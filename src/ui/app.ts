@@ -140,8 +140,10 @@ export class App {
         <main class="content" id="main" tabindex="-1" data-region="main"></main>
         <aside class="side" aria-label="经营栏" data-region="side"></aside>
       </div>
-      <div class="toasts" role="status" aria-live="polite" data-region="status"></div>
-      <div class="toasts alerts" role="alert" data-region="alert"></div>
+      <div class="toast-stack">
+        <div class="toasts alerts" role="alert" data-region="alert"></div>
+        <div class="toasts" role="status" aria-live="polite" data-region="status"></div>
+      </div>
       <div data-region="dialog"></div>
       <p class="small-screen" role="note">当前窗口小于 1280×800：已切换为纵向滚动布局，核心操作仍可达；双栏布局只在 1280×800 及以上验收。</p>
     </div>`;

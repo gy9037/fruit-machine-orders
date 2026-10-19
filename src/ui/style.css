@@ -1237,7 +1237,8 @@ textarea {
 
 /* ── 提示与确认层 ─────────────────────────────────── */
 
-.toasts {
+/* 固定在右下角，避开顶部横幅及其操作按钮；确认层（z-index 40+）打开时位于遮罩之下。 */
+.toast-stack {
   position: fixed;
   right: 16px;
   bottom: 16px;
@@ -1245,11 +1246,20 @@ textarea {
   gap: 6px;
   z-index: 30;
   width: 300px;
+  pointer-events: none;
 }
 
-.toasts.alerts {
-  bottom: auto;
-  top: 64px;
+.toasts {
+  display: grid;
+  gap: 6px;
+}
+
+.toasts:empty {
+  display: none;
+}
+
+.toast {
+  pointer-events: auto;
 }
 
 .toast {
@@ -1479,6 +1489,10 @@ textarea {
     border-top: 2px solid var(--warn);
     font-size: 14px;
     z-index: 20;
+  }
+
+  .toast-stack {
+    bottom: 64px;
   }
 
   .machine-wrap,
