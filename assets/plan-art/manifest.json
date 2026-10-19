@@ -1,0 +1,849 @@
+{
+  "version": "m1-art-v1",
+  "status": "项目决定，待统筹确认",
+  "units": "SVG 用户单位；预览 1 单位 = 1 CSS px",
+  "quality": "首批中性 Q? 占位；品质层级与颜色见 docs/plan/02-economy.md（灰/绿/蓝/紫），第二批补品质边框/徽记，不能只靠颜色",
+  "assets": [
+    {
+      "id": "symbol-apple",
+      "file": "symbols/symbol-apple.svg",
+      "label": "苹果",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "symbol-orange",
+      "file": "symbols/symbol-orange.svg",
+      "label": "橘子",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "symbol-papaya",
+      "file": "symbols/symbol-papaya.svg",
+      "label": "木瓜",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "symbol-bell",
+      "file": "symbols/symbol-bell.svg",
+      "label": "铃铛",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "symbol-watermelon",
+      "file": "symbols/symbol-watermelon.svg",
+      "label": "西瓜",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "symbol-twin-star",
+      "file": "symbols/symbol-twin-star.svg",
+      "label": "双子星",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "symbol-double-seven",
+      "file": "symbols/symbol-double-seven.svg",
+      "label": "双七",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "symbol-bar",
+      "file": "symbols/symbol-bar.svg",
+      "label": "BAR",
+      "use": "灯位、下注项、库存图案；非水果奖励映射由系统提供",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "hit"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "crate-wood",
+      "file": "crates/crate-wood.svg",
+      "label": "木箱",
+      "use": "购买列表及搜箱入口的箱型占位，不暗示掉落品质",
+      "size": [
+        160,
+        128
+      ],
+      "anchor": "bottom-center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "revealed"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "crate-metal",
+      "file": "crates/crate-metal.svg",
+      "label": "铁皮箱",
+      "use": "购买列表及搜箱入口的箱型占位，不暗示掉落品质",
+      "size": [
+        160,
+        128
+      ],
+      "anchor": "bottom-center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "revealed"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "crate-tool",
+      "file": "crates/crate-tool.svg",
+      "label": "工具箱",
+      "use": "购买列表及搜箱入口的箱型占位，不暗示掉落品质",
+      "size": [
+        160,
+        128
+      ],
+      "anchor": "bottom-center",
+      "states": [
+        "default",
+        "selected",
+        "disabled",
+        "revealed"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-coin",
+      "file": "icons/icon-coin.svg",
+      "label": "资金",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-clock",
+      "file": "icons/icon-clock.svg",
+      "label": "时钟",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-recycle",
+      "file": "icons/icon-recycle.svg",
+      "label": "回收",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-wrench",
+      "file": "icons/icon-wrench.svg",
+      "label": "扳手",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-order",
+      "file": "icons/icon-order.svg",
+      "label": "订单",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-inventory",
+      "file": "icons/icon-inventory.svg",
+      "label": "库存",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-close",
+      "file": "icons/icon-close.svg",
+      "label": "关闭",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-check",
+      "file": "icons/icon-check.svg",
+      "label": "完成",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-lock",
+      "file": "icons/icon-lock.svg",
+      "label": "锁定",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-info",
+      "file": "icons/icon-info.svg",
+      "label": "说明",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-plus",
+      "file": "icons/icon-plus.svg",
+      "label": "增加",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "icon-sound",
+      "file": "icons/icon-sound.svg",
+      "label": "声音",
+      "use": "通用操作或状态图标；须配文本或可访问名称",
+      "size": [
+        48,
+        48
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "panel-default",
+      "file": "ui/panel-default.svg",
+      "label": "面板 default",
+      "use": "HUD、订单卡、库存、物品卡、组件卡、弹窗共用底板",
+      "size": [
+        96,
+        96
+      ],
+      "anchor": "top-left",
+      "states": [
+        "default"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "panel-selected",
+      "file": "ui/panel-selected.svg",
+      "label": "面板 selected",
+      "use": "HUD、订单卡、库存、物品卡、组件卡、弹窗共用底板",
+      "size": [
+        96,
+        96
+      ],
+      "anchor": "top-left",
+      "states": [
+        "selected"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "panel-disabled",
+      "file": "ui/panel-disabled.svg",
+      "label": "面板 disabled",
+      "use": "HUD、订单卡、库存、物品卡、组件卡、弹窗共用底板",
+      "size": [
+        96,
+        96
+      ],
+      "anchor": "top-left",
+      "states": [
+        "disabled"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "panel-hit",
+      "file": "ui/panel-hit.svg",
+      "label": "面板 hit",
+      "use": "HUD、订单卡、库存、物品卡、组件卡、弹窗共用底板",
+      "size": [
+        96,
+        96
+      ],
+      "anchor": "top-left",
+      "states": [
+        "hit"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "button-default",
+      "file": "ui/button-default.svg",
+      "label": "按钮 default",
+      "use": "下注、启动、交货、确认的文字底板",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": "center",
+      "states": [
+        "default"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "button-selected",
+      "file": "ui/button-selected.svg",
+      "label": "按钮 selected",
+      "use": "下注、启动、交货、确认的文字底板",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": "center",
+      "states": [
+        "selected"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "button-pressed",
+      "file": "ui/button-pressed.svg",
+      "label": "按钮 pressed",
+      "use": "下注、启动、交货、确认的文字底板",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": "center",
+      "states": [
+        "pressed"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "button-disabled",
+      "file": "ui/button-disabled.svg",
+      "label": "按钮 disabled",
+      "use": "下注、启动、交货、确认的文字底板",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": "center",
+      "states": [
+        "disabled"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "button-hit",
+      "file": "ui/button-hit.svg",
+      "label": "按钮 hit",
+      "use": "下注、启动、交货、确认的文字底板",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": "center",
+      "states": [
+        "hit"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "display-digits",
+      "file": "ui/display-digits.svg",
+      "label": "数字窗",
+      "use": "资金、下注或结果数字背景；真实数字由宿主等宽字体绘制",
+      "size": [
+        240,
+        48
+      ],
+      "anchor": "top-left",
+      "states": [
+        "default"
+      ],
+      "slice": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "slot-empty",
+      "file": "ui/slot-empty.svg",
+      "label": "空槽",
+      "use": "组件槽或空库存格的视觉占位，不规定槽位数量",
+      "size": [
+        96,
+        96
+      ],
+      "anchor": "center",
+      "states": [
+        "default",
+        "disabled"
+      ],
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "lamp-default",
+      "file": "machine/lamp-default.svg",
+      "label": "灯位 default",
+      "use": "单灯底板，叠放图案；24 份实例由宿主排列",
+      "size": [
+        80,
+        80
+      ],
+      "anchor": "center",
+      "states": [
+        "default"
+      ],
+      "slice": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "lamp-selected",
+      "file": "machine/lamp-selected.svg",
+      "label": "灯位 selected",
+      "use": "单灯底板，叠放图案；24 份实例由宿主排列",
+      "size": [
+        80,
+        80
+      ],
+      "anchor": "center",
+      "states": [
+        "selected"
+      ],
+      "slice": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "lamp-disabled",
+      "file": "machine/lamp-disabled.svg",
+      "label": "灯位 disabled",
+      "use": "单灯底板，叠放图案；24 份实例由宿主排列",
+      "size": [
+        80,
+        80
+      ],
+      "anchor": "center",
+      "states": [
+        "disabled"
+      ],
+      "slice": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "lamp-hit",
+      "file": "machine/lamp-hit.svg",
+      "label": "灯位 hit",
+      "use": "单灯底板，叠放图案；24 份实例由宿主排列",
+      "size": [
+        80,
+        80
+      ],
+      "anchor": "center",
+      "states": [
+        "hit"
+      ],
+      "slice": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "machine-frame",
+      "file": "machine/machine-frame.svg",
+      "label": "机台框体",
+      "use": "装饰框；内部透空，标题及全部交互由 UI 绘制",
+      "size": [
+        560,
+        640
+      ],
+      "anchor": "top-left",
+      "states": [
+        "default"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "texture-arcade",
+      "file": "textures/texture-arcade.svg",
+      "label": "街机厅纹理",
+      "use": "可平铺的低对比背景；文字区上方覆盖不透明面板",
+      "size": [
+        128,
+        128
+      ],
+      "anchor": "top-left",
+      "states": [
+        "default"
+      ],
+      "slice": null,
+      "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
+      "batch": "首批 SVG 占位",
+      "source": "本任务原创几何矢量；无外部素材"
+    }
+  ]
+}
