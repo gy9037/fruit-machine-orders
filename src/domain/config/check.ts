@@ -220,6 +220,8 @@ export function checkGameConfig(config: GameConfig): string[] {
   if (recovery.target !== machine.bet.min * machine.bet.coinMinor) err('recovery.target', '必须等于 MIN_BET×BET_COIN_MINOR');
   if (recovery.withholdBp !== 0 || recovery.blockSpending.length !== 0) err('recovery', 'A 模式不得扣还或限制支出');
   if (!isPositiveInt(recovery.cooldownMs)) err('recovery.cooldownMs', '必须为正');
+  // 资格阈值不得高于补足目标，否则合格时补助可能为零或负。
+  if (recovery.threshold > recovery.target) err('params.RECOVERY_THRESHOLD', '不得高于 MIN_BET×BET_COIN_MINOR');
 
   if (config.features.warehouseCap !== null && !isPositiveInt(config.features.warehouseCap)) {
     err('params.WAREHOUSE_CAP', '必须为 null（无上限）或正整数');

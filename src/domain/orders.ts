@@ -268,6 +268,7 @@ export function timerContext(state: GameState, online: boolean): PauseContext | 
  * 推进有效时间：先推进搜箱（入场 search → 逐件揭晓 reveal → 整箱入库），再按分段上下文推进订单与补单。
  * 一个 Tick 内整箱完成时，完成前的时长按 search／reveal 计（默认暂停订单、补单），完成后的余时按正常上下文推进。
  * 开奖动画不暂停；离线时搜箱与经营计时均按 timerPolicy 暂停。deltaMs 超过 MAX_TICK_MS 的部分视为离线，不计入。
+ * R4 A 冷却只在正常上下文段递减。
  */
 export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): HandlerResult {
   if (!isSafeNonNegative(cmd.deltaMs)) return fail('E_INVALID_PARAMS', `deltaMs ${String(cmd.deltaMs)}`);
@@ -291,7 +292,13 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): Ha
     if (next.boxes === null) segments.push({ context: null, ms: box.leftoverMs });
     else if (segments.length === 0) segments.push({ context: timerContext(next, true), ms: 0 });
   }
-  for (const segment of segments) next = advanceOrderTimers(next, segment.ms, segment.context, config, seq, events);
+  for (const segment of segments) {
+    next = advanceOrderTimers(next, segment.ms, segment.context, config, seq, events);
+    // R4 A 冷却只计有效经营时间：离线、搜箱入场、逐件揭晓不计；开奖动画计入（经济 §7.1）。
+    if (segment.context === null && segment.ms > 0 && next.timers.recoveryCooldownMs > 0) {
+      next = { ...next, timers: { ...next.timers, recoveryCooldownMs: Math.max(0, next.timers.recoveryCooldownMs - segment.ms) } };
+    }
+  }
 
   return { ok: true, state: next, events, ref: null };
 }

@@ -1,8 +1,11 @@
 import { defineConfig } from 'vitest/config';
+import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
   // 相对路径，便于 dist/ 在任意静态托管或本地预览下运行（docs/plan/06-tech.md §2）。
   base: './',
+  // 存档信封 gameVersion（06-tech §8.2）。
+  define: { __GAME_VERSION__: JSON.stringify(pkg.version) },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

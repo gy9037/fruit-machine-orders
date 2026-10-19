@@ -11,6 +11,7 @@ import type { DomainEvent } from './events';
 import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_ALLOWED, startSpin } from './machine';
 import type { HandlerResult } from './machine';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
+import { claimRecovery } from './recovery';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
 
@@ -133,6 +134,8 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
       return wrap(cmd, installComponent(state, cmd, config));
     case 'UninstallComponent':
       return wrap(cmd, uninstallComponent(state, cmd, config));
+    case 'ClaimRecovery':
+      return wrap(cmd, claimRecovery(state, config, `recovery:${commandId(cmd.meta)}`));
     case 'Tick':
       return wrap(cmd, tick(state, cmd, config));
     default: {

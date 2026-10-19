@@ -1,4 +1,4 @@
-// T1 最小快照持久化：整份 GameState JSON 写入单键。信封、校验和、双槽与迁移在 T5（docs/plan/06-tech.md §8）。
+// 单键快照持久化（T1 起的测试驱动用）。正式存档走 saves.ts 的双槽信封（docs/plan/06-tech.md §8）。
 
 import type { GameState } from '../domain';
 import type { StorageAdapter } from './storage';

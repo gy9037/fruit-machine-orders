@@ -58,4 +58,11 @@ export type RejectReason =
   /** 合成费用／奖励系数超出 COMPONENT_COST_BP_BOUNDS／COMPONENT_YIELD_BP_BOUNDS。 */
   | 'E_COMPONENT_BOUNDS'
   /** 最终组合下某图案某档单押 RTP 超过 COMPONENT_RTP_CAP。 */
-  | 'E_RTP_CAP';
+  | 'E_RTP_CAP'
+  // R4 A 简单校准（T5）
+  /** 有履约中订单或冻结未结，须先交付／取消／到期。 */
+  | 'E_RECOVERY_BLOCKED'
+  /** 冷却未结束（有效经营时间）。 */
+  | 'E_RECOVERY_COOLDOWN'
+  /** 可用资金 + 可清算资产已达阈值；先普通回收或继续经营。 */
+  | 'E_RECOVERY_NOT_NEEDED';
