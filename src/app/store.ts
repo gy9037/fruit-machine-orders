@@ -3,7 +3,7 @@
 // 持久化时机（06-tech §8.3）：玩家命令与规则拒绝立即保存；persistPolicy 返回 'defer' 的命令（定期 Tick）只更新内存并标记待保存，
 // 由 flush() 定期／隐藏／关页时写入。延后写入只可能回退少量计时，不涉及资产变化。
 
-import { apply, checkInvariants, commandId, paramsHash, recordRejection } from '../domain';
+import { advanceClock, apply, checkInvariants, commandId, paramsHash, recordRejection } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState, RejectReason } from '../domain';
 
 export type PersistOutcome = 'committed' | 'rejected' | 'unknown';
@@ -34,6 +34,8 @@ export interface Store {
   /** 分配下一条命令身份；连续分配不重复，跨刷新从 lastCommandSeq + 1 继续。 */
   nextMeta(): CommandMeta;
   dispatch(cmd: Command): DispatchResult;
+  /** 内部计时推进：不占用玩家命令序号、不写命令表；保存时机由 advancePolicy 决定。 */
+  advance(deltaMs: number, online: boolean): DispatchResult;
   subscribe(fn: Listener): () => void;
   /** 内存中有尚未写入的延后提交时为 true。 */
   isDirty(): boolean;
@@ -52,6 +54,8 @@ export interface StoreOptions {
   assertInvariants?: boolean;
   /** 成功命令的保存时机；默认全部立即保存。 */
   persistPolicy?: (cmd: Command, events: DomainEvent[]) => PersistTiming;
+  /** 内部计时推进的保存时机；默认立即保存。 */
+  advancePolicy?: (events: DomainEvent[]) => PersistTiming;
 }
 
 function fail(
@@ -68,6 +72,7 @@ export function createStore({
   persist = () => 'committed',
   assertInvariants = false,
   persistPolicy = () => 'now',
+  advancePolicy = () => 'now',
 }: StoreOptions): Store {
   let state = initial;
   let allocated = initial.lastCommandSeq;
@@ -131,6 +136,13 @@ export function createStore({
       }
 
       const failure = commit(result.state, result.events, persistPolicy(cmd, result.events));
+      if (failure !== null) return fail(failure);
+      return { ok: true, state: result.state, events: result.events, replayed: false };
+    },
+    advance(deltaMs, online) {
+      const result = advanceClock(state, deltaMs, online, { config });
+      if (!result.ok) return fail(result.reason, { detail: result.detail });
+      const failure = commit(result.state, result.events, advancePolicy(result.events));
       if (failure !== null) return fail(failure);
       return { ok: true, state: result.state, events: result.events, replayed: false };
     },

@@ -84,6 +84,17 @@ function wrap(cmd: Command, result: HandlerResult): ApplyResult {
   return { ok: true, state: accept(result.state, cmd, result.ref), events: result.events };
 }
 
+/**
+ * 内部计时推进（帧循环、命令前结清）：与 Tick 同一领域规则，但不是玩家命令——不校验、不消耗命令序号，
+ * 不写命令表，也不计入 commandsApplied；只推进状态 seq（事件序号）。玩家预分配的命令身份因此跨帧仍有效。
+ */
+export function advanceClock(state: GameState, deltaMs: number, online: boolean, ctx: ApplyContext): ApplyResult {
+  const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
+  const result = tick(state, cmd, ctx.config);
+  if (!result.ok) return reject('rule', result.reason, result.detail);
+  return { ok: true, state: { ...result.state, seq: result.state.seq + 1 }, events: result.events };
+}
+
 export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
   const identity = checkCommandIdentity(state, cmd);
   if (identity !== null) return identity;

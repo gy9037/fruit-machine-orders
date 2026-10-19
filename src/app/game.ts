@@ -9,7 +9,7 @@
 // - recovery：两槽都无法加载；保留原文，可导出原文／导入／确认后新开。
 // - too-new：存档版本高于当前；拒绝加载，不覆盖。
 
-import { createInitialState } from '../domain';
+import { commandId, createInitialState } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState } from '../domain';
 import type { SlotName, WriterIdentity } from '../persistence/envelope';
 import type { LoadNotice, LoadResult, SaveManager, SaveReport, SlotDiagnosis } from '../persistence/saves';
@@ -77,9 +77,13 @@ const SAVE_NOW_EVENTS: ReadonlySet<DomainEvent['type']> = new Set([
   'BoxCompleted',
 ]);
 
-export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistTiming {
-  if (cmd.type !== 'Tick') return 'now';
+/** 计时推进（内部推进或 Tick 命令）的保存时机：含 SAVE_NOW_EVENTS 立即保存，否则延后。 */
+export function advancePersistPolicy(events: DomainEvent[]): PersistTiming {
   return events.some((e) => SAVE_NOW_EVENTS.has(e.type)) ? 'now' : 'defer';
+}
+
+export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistTiming {
+  return cmd.type === 'Tick' ? advancePersistPolicy(events) : 'now';
 }
 
 /** 一次 reconcile 内最多核对轮数（防止持续结果未知时无界重试）。 */
@@ -251,6 +255,7 @@ export class Game {
             config: this.opts.config,
             persist: (candidate) => this.persist(candidate),
             persistPolicy: tickPersistPolicy,
+            advancePolicy: advancePersistPolicy,
             assertInvariants: this.opts.assertInvariants ?? false,
           });
     this.store?.subscribe((s, events) => this.emit(s, events));
@@ -315,13 +320,12 @@ export class Game {
   // ── 命令 ────────────────────────────────────────────
 
   /**
-   * 分配命令身份（命令时点）：先结清帧间有效时间，再空出一个序号留给提交前的结清 Tick，返回其后的序号。
-   * 序号只要求单调递增，空位不影响幂等与淘汰判断。
+   * 分配命令身份（命令时点）：先结清帧间有效时间，再分配下一个玩家命令序号。
+   * 内部计时推进不占用玩家序号，预分配的身份跨一帧／多帧提交仍有效。
    */
   nextMeta(): CommandMeta | null {
     if (this.blocked() === null) this.settle(null);
     if (this.store === null) return null;
-    this.store.nextMeta();
     return this.store.nextMeta();
   }
 
@@ -358,7 +362,10 @@ export class Game {
   private execute(cmd: Command): GameDispatchResult {
     const blocked = this.blocked();
     if (blocked !== null || this.store === null) return blocked ?? { ok: false, reason: 'E_NO_GAME', replayed: false, recorded: false };
-    const result = this.store.dispatch(cmd);
+    return this.checked(this.store.dispatch(cmd));
+  }
+
+  private checked(result: DispatchResult): GameDispatchResult {
     if (!result.ok && (result.reason === 'E_PERSIST_REJECTED' || result.reason === 'E_PERSIST_UNKNOWN')) {
       this.onPersistFailure(result.reason === 'E_PERSIST_REJECTED' ? 'rejected' : 'unknown');
     }
@@ -366,26 +373,25 @@ export class Game {
   }
 
   /**
-   * 命令前结清：把上一帧到当前单调时钟的可见有效时间作为一次 Tick 先提交（到期先于本次命令生效）。
-   * target 为待执行命令的身份时，结清 Tick 使用其前一个空位序号；没有空位（重放或外部分配的连续序号）则不结清。
-   * 返回结清 Tick 的失败结果；无需结清或成功时为 null。计时未运行（隐藏、非写者、尚无基点）时不结清。
+   * 命令前结清：把上一帧到当前单调时钟的可见有效时间先作为内部推进提交（到期先于本次命令生效），
+   * 不占用玩家命令序号。target 为已处理的同 ID（重放）或他局身份时不结清，保持重放原样返回。
+   * 返回结清的失败结果；无需结清或成功时为 null。计时未运行（隐藏、非写者、尚无基点）时不结清。
    */
   private settle(target: CommandMeta | null): GameDispatchResult | null {
     if (this.lastFrameAt === null || this.st.mode !== 'writer' || this.store === null) return null;
-    const nowMs = this.opts.now?.() ?? this.clockNow;
-    let meta: CommandMeta | null = null;
     if (target !== null) {
       const s = this.store.getState();
-      if (target.sessionId !== s.sessionId || target.seq - 1 <= s.lastCommandSeq) return null;
-      meta = { sessionId: s.sessionId, seq: target.seq - 1 };
+      if (target.sessionId !== s.sessionId) return null;
+      const id = commandId(target);
+      if (s.processedCommands.some((p) => p.commandId === id)) return null;
     }
-    const result = this.advanceTo(nowMs, meta);
+    const result = this.advanceTo(this.opts.now?.() ?? this.clockNow);
     if (result === null || result.ok) return null;
     return result;
   }
 
-  /** 推进计时基点到 nowMs，整毫秒部分作为一次 Tick 提交（小数留作下一次）。基点不回退。 */
-  private advanceTo(nowMs: number, meta: CommandMeta | null): GameDispatchResult | null {
+  /** 推进计时基点到 nowMs，整毫秒部分作为一次内部推进提交（小数留作下一次）。基点不回退。 */
+  private advanceTo(nowMs: number): GameDispatchResult | null {
     if (this.lastFrameAt === null || this.store === null) return null;
     this.clockNow = Math.max(this.clockNow, nowMs);
     const total = nowMs - this.lastFrameAt + this.frameCarry;
@@ -394,7 +400,8 @@ export class Game {
     const deltaMs = Math.floor(total);
     this.frameCarry = total - deltaMs;
     if (deltaMs === 0) return null;
-    return this.execute({ type: 'Tick', deltaMs, online: true, meta: meta ?? this.store.nextMeta() });
+    if (this.blocked() !== null) return null;
+    return this.checked(this.store.advance(deltaMs, true));
   }
 
   /** 加载／接管／导入后：按已保存快照完成开奖（不重抽、不再扣款），与命令表、序号一致。 */
@@ -422,7 +429,7 @@ export class Game {
       if (this.lastSaveAt === 0) this.lastSaveAt = nowMs;
       return;
     }
-    this.advanceTo(nowMs, null);
+    this.advanceTo(nowMs);
     if (this.st.mode === 'writer' && this.store.isDirty() && nowMs - this.lastSaveAt >= (this.opts.saveIntervalMs ?? 5000)) this.flush();
   }
 
