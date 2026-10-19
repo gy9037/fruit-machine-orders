@@ -18,7 +18,7 @@ describe('apply', () => {
   it('初始状态满足不变量，资金来自配置 START_CASH', () => {
     const s = newState();
     expect(checkInvariants(s)).toEqual([]);
-    expect(s.wallet.cash).toBe(config.params.START_CASH);
+    expect(s.wallet.cash).toBe(config.startingState.cash);
     expect(s.configId).toBe('m1@m1-economy-1');
   });
 

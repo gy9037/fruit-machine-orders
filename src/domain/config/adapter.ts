@@ -1,0 +1,372 @@
+// 扁平 config.params → 嵌套 GameConfig（docs/plan/06-tech.md §5.7）。
+// 只做类型读取与单位换算：秒→毫秒、万分比→Ratio、金额保持最小单位。任一字段类型错误都记录路径并
+// 让整份配置失败；读取失败时返回的占位值只用于继续收集错误，绝不进入结果。语义与引用检查在 check.ts。
+
+import { bpRatio } from '../math';
+import type { Ratio } from '../math';
+import { INTEGER_PARAM_KEYS, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS } from './types';
+import type {
+  BoxTypeDef,
+  CellDef,
+  ComponentEffect,
+  Demand,
+  FruitDef,
+  GameConfig,
+  ItemDef,
+  OrderTemplate,
+  PauseContext,
+  QualityDef,
+  StopProfile,
+  SymbolDef,
+} from './types';
+
+type Raw = Record<string, unknown>;
+
+/**
+ * R4 已选 A 简单校准（docs/plan/01-system.md §8.3，用户确认）：补足最低基础一注、无欠款、60 秒冷却。
+ * B 方案的 RECOVERY_TARGET／COOLDOWN／WITHHOLD／BLOCK_SPENDING 保留在配置中，A 不读取。
+ */
+export const RECOVERY_A = {
+  cooldownMs: 60_000,
+  withholdBp: 0,
+  blockSpending: [] as string[],
+} as const;
+
+const RECOVERY_A_SOURCE = '[已确认] R4 选 A 简单校准（01-system §8.3）；60 秒冷却为系统建议值，B 参数不读取';
+
+const COMPONENT_KEYS = new Set([
+  'id',
+  'label',
+  'quality',
+  'source',
+  'cost_bp',
+  'yield_bp',
+  'recycle_bp',
+  'order_reward_bp',
+  'reveal_bp',
+  'weight_symbol',
+  'weight_bp',
+]);
+
+function isObject(value: unknown): value is Raw {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+class Reader {
+  readonly errors: string[] = [];
+
+  fail(path: string, message: string): void {
+    this.errors.push(`${path}: ${message}`);
+  }
+
+  int(path: string, value: unknown): number {
+    if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
+    this.fail(path, `必须是非负整数，实际为 ${JSON.stringify(value)}`);
+    return 0;
+  }
+
+  str(path: string, value: unknown): string {
+    if (typeof value === 'string' && value !== '') return value;
+    this.fail(path, `必须是非空字符串，实际为 ${JSON.stringify(value)}`);
+    return '';
+  }
+
+  bool(path: string, value: unknown): boolean {
+    if (typeof value === 'boolean') return value;
+    this.fail(path, `必须是布尔值，实际为 ${JSON.stringify(value)}`);
+    return false;
+  }
+
+  bp(path: string, value: unknown): Ratio {
+    return bpRatio(this.int(path, value));
+  }
+
+  /** 十进制比例（如 0.99）→ 万分比 Ratio；超过万分位精度的值拒绝，避免浮点误差进入规则。 */
+  decimalRatio(path: string, value: unknown): Ratio {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      const scaled = Math.round(value * 10000);
+      if (Math.abs(value * 10000 - scaled) < 1e-6) return bpRatio(scaled);
+    }
+    this.fail(path, `必须是精度不超过万分位的非负小数，实际为 ${JSON.stringify(value)}`);
+    return bpRatio(0);
+  }
+
+  obj(path: string, value: unknown): Raw {
+    if (isObject(value)) return value;
+    this.fail(path, '必须是对象');
+    return {};
+  }
+
+  arr(path: string, value: unknown): unknown[] {
+    if (Array.isArray(value)) return value;
+    this.fail(path, '必须是数组');
+    return [];
+  }
+
+  objects(path: string, value: unknown): Array<[string, Raw]> {
+    return this.arr(path, value).flatMap((item, i): Array<[string, Raw]> => {
+      if (isObject(item)) return [[`${path}[${i}]`, item]];
+      this.fail(`${path}[${i}]`, '必须是对象');
+      return [];
+    });
+  }
+
+  entries(path: string, value: unknown): Array<[string, unknown]> {
+    return Object.entries(this.obj(path, value));
+  }
+
+  intMap(path: string, value: unknown): Array<[string, number]> {
+    return this.entries(path, value).map(([k, v]) => [k, this.int(`${path}.${k}`, v)]);
+  }
+
+  bounds(path: string, value: unknown): { min: Ratio; max: Ratio } {
+    const list = this.arr(path, value);
+    if (list.length !== 2) this.fail(path, '必须是 [min, max] 两项');
+    return { min: this.bp(`${path}[0]`, list[0]), max: this.bp(`${path}[1]`, list[1]) };
+  }
+
+  pauseContexts(path: string, value: unknown): PauseContext[] {
+    return this.arr(path, value).map((v, i) => {
+      const found = PAUSE_CONTEXTS.find((c) => c === v);
+      if (found === undefined) this.fail(`${path}[${i}]`, `未知暂停上下文 ${JSON.stringify(v)}`);
+      return found ?? 'offline';
+    });
+  }
+}
+
+export type AdaptResult = { ok: true; config: GameConfig } | { ok: false; errors: string[] };
+
+export function adaptConfig(raw: unknown): AdaptResult {
+  if (!isObject(raw)) return { ok: false, errors: ['配置根必须是对象'] };
+  const r = new Reader();
+
+  const id = r.str('id', raw.id);
+  const version = r.str('version', raw.version);
+  const schemaVersion = r.str('schema_version', raw.schema_version);
+  if (!isObject(raw.params)) return { ok: false, errors: [...r.errors, 'params: 缺失或不是对象'] };
+  const params = raw.params;
+
+  const known = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
+  for (const key of known) if (!(key in params)) r.fail(`params.${key}`, '缺失');
+  for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
+  const ints = Object.fromEntries(INTEGER_PARAM_KEYS.map((k) => [k, k in params ? r.int(`params.${k}`, params[k]) : 0]));
+  const n = (key: (typeof INTEGER_PARAM_KEYS)[number]): number => ints[key] ?? 0;
+  const p = (key: string): unknown => params[key];
+  const provenance: Record<string, string> = {};
+
+  // 来源策略：source_policy 的每条进入 provenance；default_numeric 覆盖无逐项 source 的表。
+  for (const [k, v] of r.entries('source_policy', raw.source_policy)) {
+    provenance[`source_policy.${k}`] = r.str(`source_policy.${k}`, v);
+  }
+  const defaultSource = provenance['source_policy.default_numeric'] ?? '';
+
+  const fruits: FruitDef[] = r.intMap('params.FRUIT_PRICES', p('FRUIT_PRICES')).map(([fid, price]) => ({
+    id: fid,
+    priceMinor: price,
+  }));
+  const fruitIds = new Set(fruits.map((f) => f.id));
+
+  const symbols: SymbolDef[] = r.entries('params.SYMBOL_FRUIT_MAP', p('SYMBOL_FRUIT_MAP')).map(([sid, fid]) => ({
+    id: sid,
+    fruitId: r.str(`params.SYMBOL_FRUIT_MAP.${sid}`, fid),
+  }));
+
+  const cells: CellDef[] = r.objects('params.SLOT_TABLE', p('SLOT_TABLE')).map(([path, cell], index) => {
+    const cellId = r.str(`${path}.id`, cell.id);
+    provenance[`machine.cells.${cellId}.multiplier`] = r.str(`${path}.source`, cell.source);
+    return {
+      index,
+      id: cellId,
+      symbolId: r.str(`${path}.symbol`, cell.symbol),
+      multiplier: r.int(`${path}.multiplier`, cell.multiplier),
+    };
+  });
+
+  const profiles: Record<string, StopProfile> = {};
+  for (const [pid, value] of r.entries('params.PROFILE_TABLE', p('PROFILE_TABLE'))) {
+    const path = `params.PROFILE_TABLE.${pid}`;
+    const profile = r.obj(path, value);
+    profiles[pid] = {
+      id: pid,
+      label: r.str(`${path}.label`, profile.label),
+      targetRtp: r.decimalRatio(`${path}.target_rtp`, profile.target_rtp),
+      weights: r.arr(`${path}.slot_weights`, profile.slot_weights).map((w, i) => r.int(`${path}.slot_weights[${i}]`, w)),
+    };
+    provenance[`machine.profiles.${pid}.weights`] = r.str(`${path}.source`, profile.source);
+  }
+  const defaultProfile = r.str('params.DEFAULT_PROFILE', p('DEFAULT_PROFILE'));
+  const active = profiles[defaultProfile];
+  if (active === undefined && defaultProfile !== '') r.fail('params.DEFAULT_PROFILE', `引用了不存在的 profile ${defaultProfile}`);
+
+  const remainderPolicy = p('REWARD_REMAINDER_POLICY');
+  if (remainderPolicy !== 'per_fruit_minor_carry_redeemable') {
+    r.fail('params.REWARD_REMAINDER_POLICY', `不支持的尾数策略 ${JSON.stringify(remainderPolicy)}`);
+  }
+
+  const qualities: QualityDef[] = r.entries('params.QUALITY_TABLE', p('QUALITY_TABLE')).map(([qid, value]) => {
+    const path = `params.QUALITY_TABLE.${qid}`;
+    const q = r.obj(path, value);
+    return {
+      id: qid,
+      cells: r.int(`${path}.cells`, q.cells),
+      revealMs: r.int(`${path}.reveal_seconds`, q.reveal_seconds) * 1000,
+      junkPriceMinor: r.int(`${path}.junk_price`, q.junk_price),
+      componentPriceMinor: r.int(`${path}.component_price`, q.component_price),
+    };
+  });
+  const qualityById = new Map(qualities.map((q) => [q.id, q]));
+
+  // 订单中的 junk_<quality> 映射为 kind:'junk' 物品定义，不另造货币（§5.7）。
+  const junkItems: ItemDef[] = qualities.map((q) => ({
+    id: `junk_${q.id}`,
+    kind: 'junk',
+    label: `杂物（${q.id}）`,
+    qualityId: q.id,
+    sellPriceMinor: q.junkPriceMinor,
+    effects: [],
+  }));
+  for (const item of junkItems) provenance[`items.${item.id}`] = defaultSource;
+
+  const componentItems: ItemDef[] = r.objects('params.COMPONENTS', p('COMPONENTS')).map(([path, c]) => {
+    for (const key of Object.keys(c)) if (!COMPONENT_KEYS.has(key)) r.fail(`${path}.${key}`, '未知组件字段');
+    const cid = r.str(`${path}.id`, c.id);
+    const qualityId = r.str(`${path}.quality`, c.quality);
+    const effects: ComponentEffect[] = [];
+    if ('cost_bp' in c) effects.push({ kind: 'cost', ratio: r.bp(`${path}.cost_bp`, c.cost_bp) });
+    if ('yield_bp' in c) effects.push({ kind: 'yield', ratio: r.bp(`${path}.yield_bp`, c.yield_bp) });
+    if ('recycle_bp' in c) effects.push({ kind: 'recycle', ratio: r.bp(`${path}.recycle_bp`, c.recycle_bp) });
+    if ('order_reward_bp' in c) {
+      effects.push({ kind: 'order_reward', ratio: r.bp(`${path}.order_reward_bp`, c.order_reward_bp) });
+    }
+    if ('reveal_bp' in c) effects.push({ kind: 'reveal', ratio: r.bp(`${path}.reveal_bp`, c.reveal_bp) });
+    if ('weight_symbol' in c || 'weight_bp' in c) {
+      effects.push({
+        kind: 'weight',
+        symbolId: r.str(`${path}.weight_symbol`, c.weight_symbol),
+        ratio: r.bp(`${path}.weight_bp`, c.weight_bp),
+      });
+    }
+    if (effects.length === 0) r.fail(path, '组件没有任何效果字段');
+    provenance[`items.${cid}`] = r.str(`${path}.source`, c.source);
+    return {
+      id: cid,
+      kind: 'component',
+      label: r.str(`${path}.label`, c.label),
+      qualityId,
+      sellPriceMinor: qualityById.get(qualityId)?.componentPriceMinor ?? 0,
+      effects,
+    };
+  });
+  const items = [...junkItems, ...componentItems];
+
+  const templates: OrderTemplate[] = r.objects('params.ORDER_TIERS', p('ORDER_TIERS')).map(([path, tier]) => {
+    const tid = r.str(`${path}.id`, tier.id);
+    const demands: Demand[] = r.intMap(`${path}.needs`, tier.needs).map(([key, qty]) =>
+      fruitIds.has(key) ? { kind: 'fruit', fruitId: key, qty } : { kind: 'item', defId: key, qty },
+    );
+    provenance[`orders.templates.${tid}`] = defaultSource;
+    return {
+      id: tid,
+      weight: r.int(`${path}.weight`, tier.weight),
+      demands,
+      reward: r.bp(`${path}.reward_bp`, tier.reward_bp),
+      bond: r.bp(`${path}.bond_bp`, tier.bond_bp),
+      durationMs: r.int(`${path}.deadline_seconds`, tier.deadline_seconds) * 1000,
+    };
+  });
+
+  const boxTypes: BoxTypeDef[] = r.objects('params.BOX_TYPES', p('BOX_TYPES')).map(([path, box]) => {
+    const bid = r.str(`${path}.id`, box.id);
+    provenance[`boxes.types.${bid}`] = defaultSource;
+    const countWeights = r.intMap(`${path}.counts`, box.counts).map(([count, weight]) => {
+      const parsed = Number(count);
+      if (!Number.isSafeInteger(parsed) || String(parsed) !== count) r.fail(`${path}.counts.${count}`, '件数键必须是整数');
+      return { count: parsed, weight };
+    });
+    const componentChance: Record<string, Ratio> = {};
+    for (const [qid, bp] of r.intMap(`${path}.component_bp`, box.component_bp)) componentChance[qid] = bpRatio(bp);
+    return {
+      id: bid,
+      label: r.str(`${path}.label`, box.label),
+      priceMinor: r.int(`${path}.price`, box.price),
+      countWeights,
+      gridCells: r.int(`${path}.grid_cells`, box.grid_cells),
+      qualityWeights: r.intMap(`${path}.quality_weights`, box.quality_weights).map(([qualityId, weight]) => ({
+        qualityId,
+        weight,
+      })),
+      componentChance,
+    };
+  });
+
+  const slotCount = n('COMPONENT_SLOTS');
+  const warehouseCap = p('WAREHOUSE_CAP') === null ? null : r.int('params.WAREHOUSE_CAP', p('WAREHOUSE_CAP'));
+
+  // B 方案参数：只检查存在与类型（保持与经济模拟同一份契约），A 不读取其值。
+  r.arr('params.RECOVERY_BLOCK_SPENDING', p('RECOVERY_BLOCK_SPENDING'));
+  for (const key of ['recovery.mode', 'recovery.target', 'recovery.cooldownMs', 'recovery.withholdBp', 'recovery.blockSpending']) {
+    provenance[key] = RECOVERY_A_SOURCE;
+  }
+
+  const config: GameConfig = {
+    id,
+    version,
+    key: `${id}@${version}`,
+    schemaVersion,
+    isSample: typeof raw.sample_notice === 'string',
+    currency: { moneyScale: n('MONEY_SCALE') },
+    machine: {
+      symbols,
+      cells,
+      bet: { min: n('MIN_BET'), max: n('MAX_BET_PER_SYMBOL'), coinMinor: n('BET_COIN_MINOR') },
+      profiles,
+      stopWeights: { profileId: defaultProfile, weights: [...(active?.weights ?? [])] },
+      specialsEnabled: r.bool('params.SPECIAL_AWARDS_ENABLED', p('SPECIAL_AWARDS_ENABLED')),
+      scoreToFruit: { scoreValueMinor: n('SCORE_VALUE_MINOR'), remainderPolicy: 'per_fruit_minor_carry_redeemable' },
+    },
+    fruits,
+    orders: {
+      poolCap: n('ORDER_POOL_CAP'),
+      initialCount: n('ORDER_INITIAL_COUNT'),
+      refillIntervalMs: n('ORDER_REFILL_SECONDS') * 1000,
+      refillCount: n('ORDER_REFILL_COUNT'),
+      activeCap: n('ORDER_ACTIVE_CAP'),
+      offlineRefillCap: n('ORDER_OFFLINE_REFILL_CAP'),
+      cancelForfeit: bpRatio(n('ORDER_CANCEL_FORFEIT_BP')),
+      acceptReserveMinor: n('ORDER_ACCEPT_RESERVE'),
+      templates,
+    },
+    boxes: { openMs: n('BOX_OPEN_SECONDS') * 1000, types: boxTypes },
+    qualities,
+    items,
+    components: {
+      slots: Array.from({ length: slotCount }, (_, i) => `slot_${i + 1}`),
+      stacking: r.bool('params.COMPONENT_DUPLICATE_STACK', p('COMPONENT_DUPLICATE_STACK')) ? 'stack' : 'unique_by_def',
+      installFeeMinor: n('COMPONENT_INSTALL_FEE'),
+      rtpCap: r.decimalRatio('params.COMPONENT_RTP_CAP', p('COMPONENT_RTP_CAP')),
+      costBounds: r.bounds('params.COMPONENT_COST_BP_BOUNDS', p('COMPONENT_COST_BP_BOUNDS')),
+      yieldBounds: r.bounds('params.COMPONENT_YIELD_BP_BOUNDS', p('COMPONENT_YIELD_BP_BOUNDS')),
+    },
+    timerPolicy: {
+      activeOrdersPausedIn: r.pauseContexts('params.ORDER_TIMER_PAUSE_CONTEXTS', p('ORDER_TIMER_PAUSE_CONTEXTS')),
+      refillPausedIn: r.pauseContexts('params.REFILL_TIMER_PAUSE_CONTEXTS', p('REFILL_TIMER_PAUSE_CONTEXTS')),
+    },
+    features: {
+      sellItemChannel: r.bool('params.NORMAL_RECYCLE_ENABLED', p('NORMAL_RECYCLE_ENABLED')),
+      warehouseCap,
+    },
+    recovery: {
+      mode: 'A',
+      threshold: n('RECOVERY_THRESHOLD'),
+      target: n('MIN_BET') * n('BET_COIN_MINOR'),
+      cooldownMs: RECOVERY_A.cooldownMs,
+      withholdBp: RECOVERY_A.withholdBp,
+      blockSpending: [...RECOVERY_A.blockSpending],
+      includeInstalled: r.bool('params.RECOVERY_INCLUDE_INSTALLED', p('RECOVERY_INCLUDE_INSTALLED')),
+    },
+    startingState: { cash: n('START_CASH') },
+    provenance,
+  };
+
+  return r.errors.length > 0 ? { ok: false, errors: r.errors } : { ok: true, config };
+}

@@ -1,5 +1,7 @@
 {
-  "sample_notice": "[样例] T0 从 tools/economy-sim/config.json 复制，仅用于工程骨架的配置加载与校验；不是正式 M1 配置，T1 再补适配器与完整校验。经济事实源仍为 tools/economy-sim/config.json 与 docs/plan/02-economy.md。",
+  "id": "m1",
+  "version": "m1-economy-1",
+  "sample_notice": "[样例] 从 tools/economy-sim/config.json 复制的 params，加上 id／version；由 src/domain/config/adapter.ts 转为 GameConfig 并校验。不是正式 M1 配置；经济事实源仍为 tools/economy-sim/config.json 与 docs/plan/02-economy.md。R4 按已选 A 读取，B 恢复参数保留但不读取。",
   "schema_version": "m1-economy-1",
   "status": "[提案] 等待用户确认；仅供 M1 规划与敏感性模拟",
   "source_policy": {

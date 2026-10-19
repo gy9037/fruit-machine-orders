@@ -56,3 +56,20 @@ export function isRngState(value: unknown): value is RngState {
     r.s.every((x) => Number.isInteger(x) && x >= 0 && x < UINT32_RANGE)
   );
 }
+
+/** 按非负整数权重抽取下标（累加和 + nextInt）；权重和须为 1..2^32 的安全整数。 */
+export function pickWeighted(rng: RngState, weights: readonly number[]): RngDraw {
+  let total = 0;
+  for (const w of weights) {
+    if (!Number.isSafeInteger(w) || w < 0) throw new RangeError(`pickWeighted: 权重必须是非负整数，实际 ${w}`);
+    total += w;
+  }
+  if (total < 1 || total > UINT32_RANGE) throw new RangeError(`pickWeighted: 权重和必须在 [1, 2^32]，实际 ${total}`);
+  const draw = nextInt(rng, total);
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    acc += weights[i] ?? 0;
+    if (draw.value < acc) return { value: i, rng: draw.rng };
+  }
+  throw new Error('pickWeighted: 不可达');
+}

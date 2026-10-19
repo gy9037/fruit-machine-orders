@@ -13,7 +13,7 @@ describe('配置校验骨架', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.config.isSample).toBe(true);
-    expect(r.config.id).toBe('m1@m1-economy-1');
+    expect(r.config.key).toBe('m1@m1-economy-1');
   });
 
   it.each([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS])('缺少 %s 时拒绝启动', (key) => {

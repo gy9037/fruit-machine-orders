@@ -1,4 +1,4 @@
-// 命令联合类型。T0 只有 Noop／Debug；T1 起按 docs/plan/06-tech.md §4.3 扩展。
+// 命令联合类型（docs/plan/06-tech.md §4.3）。T1 只实现 Noop／Debug，其余返回 E_NOT_IMPLEMENTED。
 
 export interface CommandMeta {
   sessionId: string;
@@ -8,9 +8,52 @@ export interface CommandMeta {
 
 export type Command =
   | { type: 'Noop'; meta: CommandMeta }
-  | { type: 'Debug'; meta: CommandMeta; note: string };
+  | { type: 'Debug'; meta: CommandMeta; note: string }
+  // 机台（T2）
+  | { type: 'SetBet'; meta: CommandMeta; symbolId: string; amount: number }
+  | { type: 'ClearBets'; meta: CommandMeta }
+  | { type: 'StartSpin'; meta: CommandMeta }
+  | { type: 'CompleteSpin'; meta: CommandMeta; spinId: string }
+  | { type: 'SellFruit'; meta: CommandMeta; fruitId: string; qty: number }
+  | { type: 'SellRemainder'; meta: CommandMeta; fruitId: string }
+  // 订单（T3）
+  | { type: 'AcceptOrder'; meta: CommandMeta; orderId: string }
+  | { type: 'RejectOrder'; meta: CommandMeta; orderId: string }
+  | { type: 'CancelOrder'; meta: CommandMeta; orderId: string }
+  | { type: 'DeliverOrder'; meta: CommandMeta; orderId: string }
+  // 箱子与组件（T4）
+  | { type: 'BuyBox'; meta: CommandMeta; boxTypeId: string }
+  | { type: 'CollectBox'; meta: CommandMeta; boxId: string }
+  | { type: 'SellItem'; meta: CommandMeta; itemIds: string[] }
+  | { type: 'InstallComponent'; meta: CommandMeta; itemId: string; slotId: string }
+  | { type: 'UninstallComponent'; meta: CommandMeta; slotId: string }
+  // 恢复与计时（T3／T5）
+  | { type: 'ClaimRecovery'; meta: CommandMeta }
+  | { type: 'Tick'; meta: CommandMeta; deltaMs: number; online: boolean };
 
 export type CommandType = Command['type'];
+
+export const COMMAND_TYPES: readonly CommandType[] = [
+  'Noop',
+  'Debug',
+  'SetBet',
+  'ClearBets',
+  'StartSpin',
+  'CompleteSpin',
+  'SellFruit',
+  'SellRemainder',
+  'AcceptOrder',
+  'RejectOrder',
+  'CancelOrder',
+  'DeliverOrder',
+  'BuyBox',
+  'CollectBox',
+  'SellItem',
+  'InstallComponent',
+  'UninstallComponent',
+  'ClaimRecovery',
+  'Tick',
+];
 
 export function commandId(meta: CommandMeta): string {
   return `${meta.sessionId}:${meta.seq}`;
