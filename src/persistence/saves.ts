@@ -94,6 +94,27 @@ export class SaveManager {
     return this.decode(text);
   }
 
+  /**
+   * 校验导入文本：存档信封直接校验；替换前备份包（fmo-backup）、两槽原文包（fmo-raw）与损坏槽备份（fmo-corrupt）
+   * 取其中有效且保存序号最大的槽，玩家无需手工拆包。包内没有可加载的槽时返回首个槽的失败原因。
+   */
+  validateImport(text: string): Decoded {
+    const raws = packedSlots(text);
+    if (raws === null) return this.decode(text);
+    let best: Extract<Decoded, { ok: true }> | null = null;
+    let firstFailure: Extract<Decoded, { ok: false }> | null = null;
+    for (const raw of raws) {
+      const d = this.decode(raw);
+      if (d.ok) {
+        if (best === null || d.env.seq > best.env.seq) best = d;
+      } else if (firstFailure === null) firstFailure = d;
+    }
+    if (best !== null) return best;
+    return firstFailure === null
+      ? { ok: false, failure: 'empty', detail: '备份包中没有存档槽', env: null }
+      : { ...firstFailure, detail: `备份包中没有可加载的存档槽：${firstFailure.detail}` };
+  }
+
   /** writeBackups=false：只读页加载，不写任何键（坏槽原文由写者备份）。 */
   load({ writeBackups = true }: { writeBackups?: boolean } = {}): LoadResult {
     let raws: Record<SlotName, string | null>;
@@ -308,6 +329,24 @@ export class SaveManager {
       return null;
     }
   }
+}
+
+const PACK_KINDS: ReadonlySet<unknown> = new Set(['fmo-backup', 'fmo-raw', 'fmo-corrupt']);
+
+/** 备份／原文包中的槽原文；不是此类包时为 null。 */
+function packedSlots(text: string): string[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== 'object' || parsed === null || !PACK_KINDS.has((parsed as { kind?: unknown }).kind)) return null;
+  const p = parsed as { slotA?: unknown; slotB?: unknown; slots?: unknown };
+  const out: string[] = [];
+  for (const raw of [p.slotA, p.slotB]) if (typeof raw === 'string') out.push(raw);
+  if (Array.isArray(p.slots)) for (const s of p.slots) if (typeof (s as { raw?: unknown })?.raw === 'string') out.push((s as { raw: string }).raw);
+  return out;
 }
 
 function readHead(raw: string | null): { slot: SlotName; seq: number } | null {

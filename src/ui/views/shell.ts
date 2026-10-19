@@ -105,8 +105,13 @@ export function renderBanner(ctx: Ctx): string {
       <button type="button" data-action="refresh">刷新查看</button></span></div>`);
   }
   if (ctx.ui.replaceBackup !== null) {
-    parts.push(`<div class="banner error" role="alert" data-testid="banner-replace-backup">
-      <b>${ctx.ui.replaceBackup.label}前的原存档未能写入本地备份。</b> 已尝试下载备份文件；它是原存档的唯一副本，后续保存会覆盖旧槽。请确认文件已保存。
+    const rb = ctx.ui.replaceBackup;
+    const head =
+      rb.reason === 'unknown'
+        ? `<b>${rb.label}写入结果未知，存档可能已被替换。</b> 已尝试下载${rb.label}前的原存档备份；它可能是原存档的唯一副本，后续保存会覆盖旧槽。`
+        : `<b>${rb.label}前的原存档未能写入本地备份。</b> 已尝试下载备份文件；它是原存档的唯一副本，后续保存会覆盖旧槽。`;
+    parts.push(`<div class="banner error" role="alert" data-testid="banner-replace-backup" data-reason="${rb.reason}">
+      ${head}请确认文件已保存；需要找回时在“设置”中导入该文件即可。
       <span class="banner-actions"><button type="button" class="primary" data-action="backup-download">再次下载原存档备份</button>
       <button type="button" data-action="backup-dismiss">我已保存备份</button></span></div>`);
   }

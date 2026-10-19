@@ -1025,22 +1025,29 @@ export class App {
   }
 
   /**
-   * 导入／新开结果（共用）：备份键写入成功才宣称“已自动备份”；备份只取得文本时立即下载并保留下载入口，
-   * 因为替换档之后的轮换保存会覆盖旧槽，这份文本是原存档唯一副本。
+   * 导入／新开结果（共用）：只有提交且备份键写入成功才宣称“已自动备份”。结果未知时目标槽可能已是替换档，
+   * 备份键写入失败时替换档之后的轮换保存会覆盖旧槽：两种情况都立即下载备份并保留下载入口（核对后仍在）。
    */
   private afterReplace(r: ReplaceResult, label: '导入' | '新开'): void {
-    if (!r.ok) {
+    if (r.outcome === 'not-started' || r.outcome === 'rejected') {
       this.toast('error', `${label}未完成：${r.detail}`);
       return;
     }
     const done = label === '导入' ? '已导入存档' : '已开始新游戏';
-    if (r.backup.key !== null) {
-      this.ui.replaceBackup = null;
+    if (r.outcome === 'committed' && r.backup.key !== null) {
+      // 之前待保存的原存档备份不因本次替换成功而清除，只由玩家关闭。
       this.toast('ok', `${done}，原存档已自动备份到本地存储`);
+      this.navigate('machine');
+      return;
+    }
+    const reason = r.outcome === 'unknown' ? 'unknown' : 'no-key';
+    const fileName = `fruit-machine-backup-${stamp()}.json`;
+    this.ui.replaceBackup = { text: r.backup.text, fileName, label, reason };
+    this.download(fileName, r.backup.text);
+    if (r.outcome === 'unknown') {
+      // 详情已在核对横幅中，提示只说明备份去向，避免长文遮挡横幅按钮。
+      this.toast('error', `${label}写入结果未知：已下载${label}前的原存档备份，请妥善保存`);
     } else {
-      const fileName = `fruit-machine-backup-${stamp()}.json`;
-      this.ui.replaceBackup = { text: r.backup.text, fileName, label };
-      this.download(fileName, r.backup.text);
       this.toast('error', `${done}，但原存档未能写入本地备份：已下载备份文件，请妥善保存`);
     }
     this.navigate('machine');

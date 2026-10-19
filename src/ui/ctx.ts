@@ -80,8 +80,11 @@ export interface UiState {
   betNote: string | null;
   /** 离线（页面隐藏）返回摘要。 */
   offline: { hiddenMs: number; lines: string[] } | null;
-  /** 导入／新开时备份键写入失败：原存档备份文本只在此处（及已下载文件），保留下载入口直到玩家关闭。 */
-  replaceBackup: { text: string; fileName: string; label: '导入' | '新开' } | null;
+  /**
+   * 导入／新开后原存档备份需玩家自行保存：no-key 为备份键写入失败；unknown 为替换写入结果未知（目标槽可能已被替换）。
+   * 备份文本只在此处（及已下载文件），保留下载入口直到玩家关闭，核对完成后仍在。
+   */
+  replaceBackup: { text: string; fileName: string; label: '导入' | '新开'; reason: 'no-key' | 'unknown' } | null;
   /** 数量选择（回收确认层）。 */
   qty: number;
 }
