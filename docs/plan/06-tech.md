@@ -18,8 +18,8 @@
 
 | 项目 | 决定 | 标签 |
 | --- | --- | --- |
-| 后端服务、数据库、API | 不引入；纯静态站点 | [已确认]（平台决定） |
-| 账号、登录、云存档、跨设备同步 | 不引入；仅本机 localStorage，外加手动导出／导入 JSON | [已确认]／导入导出为 [项目决定] |
+| 后端服务、数据库、API | 不引入；纯静态站点 | [项目决定]（浏览器桌面已确认，纯静态是技术选型） |
+| 账号、登录、云存档、跨设备同步 | 不引入；仅本机 localStorage，外加手动导出／导入 JSON | [项目决定] |
 | 付费、广告、内购、遥测上报 | 不引入；试玩记录靠导出存档与人工记录 | [项目决定] |
 | 运行时 CDN、外部字体、外部图片、统计脚本 | 不引入；所有资源随构建产物离线可用 | [项目决定] |
 | UI 框架（React／Vue 等）、游戏引擎（Phaser／Pixi） | 首阶段不引入；DOM＋CSS＋SVG | [项目决定] |
@@ -41,8 +41,8 @@
 | --- | --- | --- | --- |
 | 目标环境 | 桌面 Chrome／Edge 最近两个大版本为主，Firefox／Safari 最近版本尽量可用 | [项目决定] | 试玩 3—5 人，桌面浏览器最易分发 |
 | 视口 | 设计基准 1280×800；最低支持 1280×800；低于此尺寸显示提示或允许纵向滚动，不承诺双栏布局；更大窗口居中＋等比留白，不重排 | [项目决定]，布局细节依赖 #6 | 与已确认的桌面优先一致；1024×720 不作为验收尺寸 |
-| 语言 | TypeScript（`strict: true`，`noUncheckedIndexedAccess: true`） | [已确认] 栈／编译选项为 [项目决定] | 规则多、状态复杂，类型约束减少腐败 |
-| 构建 | Vite（静态产物 `dist/`，`base: './'` 以便本地直接打开或任意静态托管） | [已确认] | |
+| 语言 | TypeScript（`strict: true`，`noUncheckedIndexedAccess: true`） | [项目决定] | 规则多、状态复杂，类型约束减少腐败 |
+| 构建 | Vite（静态产物 `dist/`，`base: './'` 以便本地直接打开或任意静态托管） | [项目决定] | |
 | 渲染 | 原生 DOM＋CSS；跑灯机台用 SVG 或 CSS Grid＋class 切换；动画用 CSS transition／Web Animations API＋`requestAnimationFrame` | [项目决定] | 依赖最少；跑灯本质是 24 格高亮切换，不需要 Canvas 引擎 |
 | 测试 | Vitest（单元／集成），`fast-check`（属性测试），`happy-dom`（存档与 UI 冒烟测试的 DOM／localStorage 环境） | [项目决定] | |
 | 端到端 | 首阶段不强制；如人工冒烟不足，再引入 Playwright（单独 Issue，需批准新依赖） | [提案] | 控制依赖 |
@@ -150,16 +150,20 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
 // src/app/store.ts（应用层，非纯）
 interface Store {
   getState(): Readonly<GameState>;
-  dispatch(cmd: Command): ApplyResult;       // 调用 apply → 替换 state → 通知订阅者 → 标记需保存
+  dispatch(cmd: Command): ApplyResult;       // apply → 候选状态 → 持久化提交 → 发布 → 通知订阅者
   subscribe(fn: (s: GameState, ev: DomainEvent[]) => void): () => void;
 }
 ```
+
+**提交点**：`apply` 只产生候选状态，不直接替换内存。`persist(candidate)` 返回 `committed | rejected | unknown`；只有 `committed` 才发布给订阅者并报告成功，`rejected` 保留旧状态并显示失败，`unknown` 进入只读核对（先读双槽，按 §8.4 判定是否已提交）。UI 不能先看到新状态再回滚。
 
 UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数，如“可用资金”“某订单是否可交付”“当前每注费用”）。选择器是 UI 查询规则结果的唯一途径，避免 UI 重新实现规则。
 
 ### 4.3 命令清单（初版）
 
 命令名为技术层占位；每条的前置条件、效果、失败处理以 #4 为准。**依赖 #4，待对齐。**
+
+**请求身份**：所有玩家命令带 `commandId`（应用层生成 UUID）。`GameState.processedCommands` 保存最近 500 条 `{ commandId, type, seq, resultCode }`；`dispatch` 先查该表，已存在则返回原结果，不重新 `apply`、不耗 RNG、不扣款。重试必须复用同一 `commandId`；玩家再次交易生成新 ID。表与状态在同一存档中原子提交；存档恢复后重试仍能命中。`spinId`／`boxId` 继续作为领域操作 ID，不能替代 `commandId`。
 
 **到期优先**：应用层在派发任何玩家写命令前，先把有效时间推进到命令时点并结清到期；若订单在此时点归零，先结算 expired，再执行或拒绝该命令。交付／取消不能抢在到期前成功。命令队列串行执行，同一时点多命令按入队顺序处理。
 
@@ -208,11 +212,19 @@ interface GameState {
   inventory: Inventory;
   machine: MachineState;
   orders: OrderBoard;
-  boxes: BoxSession | null;       // 当前搜箱会话；同时最多一个为 [项目决定]，依赖 #4
+  boxes: BoxSession | null;       // 当前搜箱会话；系统已定同时最多一个
   timers: TimerState;
   ledger: LedgerEntry[];          // 环形账本，保留最近 N 条（N 为技术设定，默认 500）
+  processedCommands: ProcessedCommand[]; // 最近 500 条命令 ID → 结果，幂等重试
   stats: Stats;                   // 试玩用计数：开奖次数、订单成败数等
   flags: { debugTainted: boolean };
+}
+
+interface ProcessedCommand {
+  commandId: string;
+  type: string;
+  seq: number;
+  resultCode: 'ok' | 'rejected' | 'unknown';
 }
 ```
 
@@ -269,12 +281,19 @@ interface MachineState {
 interface PendingSpin {
   spinId: string;
   cost: Money;                               // 实际已扣款
+  betSnapshot: Record<SymbolId, number>;     // 本局押分快照
+  configId: string;                          // 本局使用的配置版本
+  componentSnapshot: ItemId[];               // 本局生效组件实例
   stops: CellIndex[];                        // 本局点亮停留的格子（含送灯）
   base: BasePayout[];                        // 原玩法层得分：每个命中格的 symbol × 押分 × 倍率
-  fruitGrant: Record<FruitId, number>;       // 换算＋组件修正后的最终发放
+  valueAfterModifiers: Record<FruitId, Money>; // 奖励价值修正后、铸造前（含旧尾数）
+  fruitGrant: Record<FruitId, number>;       // 最终发放的整数枚数
+  newRemainders: Record<FruitId, Money>;     // 本局完成后的尾数
   modifiersApplied: AppliedModifier[];       // 记录哪些组件改变了什么
 }
 ```
+
+`CompleteSpin` 只使用 `PendingSpin` 内已保存的下注、配置、组件、价值、枚数和尾数，不读当前配置或当前槽位；因此刷新、改配置、卸组件后补发仍得到同一结果。测试固定输入至少覆盖：旧尾数非零、增产组件、配置版本变化后恢复、重复 CompleteSpin。
 
 ### 5.5 订单
 
@@ -375,6 +394,7 @@ interface GameConfig {
 ```
 
 - 配置由 #5 提供的 `config.json` 转为 `config/m1.config.json`；字段名与 #4 的 `{{占位符}}` 一一对应。集成时已核对 42 个占位符，`COMPONENT_INSTALL_FEE` 已补入配置。
+- **扁平→嵌套适配**：`config.json.params` 是唯一源，构建时由 `config/adapter.ts` 生成 `GameConfig`，不手工复制数值。映射至少包括：`SLOT_TABLE`→`machine.cells`；`SYMBOL_FRUIT_MAP`／`FRUIT_PRICES`→`machine.symbols`／`fruits`；`PROFILE_TABLE`／`DEFAULT_PROFILE`→`machine.stopWeights`；`ORDER_*`／`ORDER_TIERS`→`orders`；`BOX_TYPES`／`QUALITY_TABLE`→`boxes`／`qualities`；`COMPONENTS`／`COMPONENT_*`→`components`；`NORMAL_RECYCLE_ENABLED`／`WAREHOUSE_CAP`→`features`；`source_policy`／各字段 `source`→`provenance`。订单里的 `junk_gray`／`junk_green` 映射为 `items` 中 `kind:'junk'`、`quality:'gray'/'green'` 的定义，不另造货币或第二套模板。适配器测试必须逐字段比对源 JSON，禁止默认值兜底。
 - 加载时运行手写校验器：类型、整数性、范围、引用完整性（订单需求引用的水果存在、掉落表引用的物品存在）、权重和 > 0、`provenance` 覆盖所有概率与倍率字段。校验失败时游戏不启动并显示错误，不使用“默认值兜底”。**[项目决定]**
 - 配置中的概率、倍率必须在 `provenance` 中标记 `[项目设定]` 或来源；构建时测试检查缺失项。这是“不得把项目设定称为原厂参数”的工程保证。
 
@@ -412,6 +432,8 @@ interface TimerPolicy {
 ```
 
 `Tick` 的上下文由领域状态推导（`pendingSpin`、`boxes.status`）与应用层传入的 `online`、`screen` 共同决定。系统 §5.4／§9.3 已定义 `otherScreen` 继续计时；`screen` 仅用于区分搜箱页与隐藏状态，不用于暂停其他页面。
+
+**开奖逻辑段**：从 `StartSpin` 成功到 `CompleteSpin` 提交；`spinning` 上下文对应这段，不按 CSS 动画时长计算。减少动态、离页、动画失败时立即 `CompleteSpin`，仍用已保存的 `PendingSpin` 发放；不得等 `animationend` 才恢复订单计时。
 
 ### 6.3 “离线”的技术定义 [项目决定，系统推荐，待用户确认]
 
@@ -451,12 +473,12 @@ interface TimerPolicy {
 2. 落点层     stops = 按 stopWeights 抽取（+ 特殊奖送灯） ← [项目设定] 权重；M1 不启用特殊奖（系统 §3.4）
               组件“倾向”修正若作用于此层，必须记录修正前后权重 ← 系统 §7.4 推荐 A：允许并记录；B 则禁用
 3. 原玩法得分 base[i] = bets[symbol(stop_i)] × multiplier(stop_i) ← [已确认] 原玩法；倍率见 #5/S1
-4. 奖励换算   fruit = scoreToFruit(base[i], symbol)      ← 项目适配，依赖 #4/#5
-5. 产量修正   组件增产等（记录）                          ← 项目扩展层
+4. 奖励价值修正 value = floor(base[i] × SCORE_VALUE_MINOR × Y / 10000) + 该水果旧尾数 ← 组件增产作用于价值
+5. 水果铸造   quantity, newRemainder = divmod(value, 该水果基础价) ← 项目适配；整数枚＋尾数
 6. 发放       CompleteSpin 时入库
 ```
 
-`SpinRecord` 保存每层的输入输出，供调试面板与测试核对“原玩法层结果未被改动”。原玩法层（2 的基础权重、3）在代码中独立函数实现，组件修正只能在 1、2、5 层以显式修正记录进入；系统 §7.4 推荐 A 允许修正第 2 层，但必须记录基础权重与生效权重；B 方案则只允许 1、5 层。
+`SpinRecord` 保存每层的输入输出，供调试面板与测试核对“原玩法层结果未被改动”。原玩法层（2 的基础权重、3）在代码中独立函数实现，组件修正只能在 1、2、4 层以显式修正记录进入；系统 §7.4 推荐 A 允许修正第 2 层，但必须记录基础权重与生效权重；B 方案则只允许 1、4 层。**不得先铸造成整数水果再乘增产系数**；必须先改奖励价值，再按水果单价除出整枚与尾数（系统 §3.3、经济 §2.3）。
 
 ---
 
@@ -502,16 +524,23 @@ interface SaveEnvelope {
 
 ### 8.4 原子写入与加载
 
-写入：
+写入（提交协议）：
 
 ```text
-1. env = 构建信封（seq = state.seq）
+1. env = 构建信封（seq = candidate.seq）
 2. 目标槽 = head 指向槽的另一槽
 3. setItem(目标槽, JSON.stringify(env))          // 单键写入在 localStorage 中是原子的
-4. 回读并校验 checksum（可选，仅调试构建）
-5. setItem(head, {slot: 目标槽, seq})
-6. 任一步抛错（QuotaExceededError 等）→ 不改内存状态，界面显示“保存失败”横幅，保留另一槽为最后有效存档
+4. 回读目标槽并校验 format/checksum/seq（始终执行，不只调试）
+5. 目标槽有效 → 该候选状态已提交：发布内存状态并通知订阅者
+6. setItem(head, {slot: 目标槽, seq})            // 仅加速指针，best-effort
+   - head 失败只提示“下次启动会扫描双槽”，不回滚已提交状态
+7. 目标槽写入抛错 → 不发布；立即回读目标槽：
+   - 已是完整的新 seq → 视为已提交，按 5 处理
+   - 仍是旧内容／不可读 → 保留旧内存，显示“保存失败”，禁止继续经济写操作
+8. 目标槽写入结果未知且回读也不确定 → 进入只读恢复，不重试写入、不回滚、不抽新随机
 ```
+
+**单写者**：同一标签内所有写入串行；跨标签用 Web Locks（§8.6）。写入前取得锁，提交完成后释放；锁内不得等待用户输入。
 
 加载：
 
@@ -521,7 +550,7 @@ interface SaveEnvelope {
 3. 对迁移后的 state 跑不变量检查（§9.2）
 4. 选择通过检查且 seq 最大的槽；head 只作提示
 5. 两槽都失败 → 原文写入 corrupt 备份 → 显示恢复界面：导出原文 / 导入存档 / 开始新游戏（需二次确认）
-6. 只有一槽有效 → 静默使用，并在调试日志记录
+6. 只有一槽有效 → 使用它，并显示“已从备份槽恢复，可能损失最近一次保存”；不静默当作正常
 ```
 
 `pendingSpin` 存在时加载：直接执行 `CompleteSpin`（发放已定水果）后进入正常界面，不重播动画（或按 #6 规定播放简化结果提示）。`boxes.status === 'revealing'` 时恢复到搜箱界面，从 `revealIndex` 与 `revealElapsedMs` 继续。
@@ -535,7 +564,12 @@ interface SaveEnvelope {
 
 ### 8.6 多标签 [项目决定]
 
-同一浏览器打开两个标签会互相覆盖存档。启动时写 `lock`（含随机 `tabId` 与心跳，每 2 s 更新）；若检测到其他标签心跳在 5 s 内，当前标签进入只读提示“游戏已在其他标签打开”，提供“在此处继续”（接管锁，另一标签通过 `storage` 事件收到后转为只读）。
+**单写者用 Web Locks，不用心跳猜测。** 每次 `persist` 和启动加载都在 `navigator.locks.request('fmo:save-lock', { mode: 'exclusive' }, ...)` 内执行；锁内完成“读最新双槽 → 校验 seq → 写目标槽 → 回读 → 发布”。锁内不得等待用户输入。
+
+- 目标环境（桌面 Chrome／Edge）支持 Web Locks；这是首选。
+- 不支持 Web Locks 时，只允许一个可写标签：第二标签进入只读，不提供“接管写入”；提示关闭第一个标签后重开。不能用心跳锁模拟互斥。
+- “在此处继续”必须等旧写者释放锁，重新加载最新存档后再写；旧标签在下一次写前检测到锁已被接管，转为只读，不能用旧内存覆盖。
+- 测试至少覆盖：同时启动、同时请求接管、旧标签恢复后提交、锁释放前崩溃、锁内保存失败。
 
 ### 8.7 导出／导入
 
@@ -634,7 +668,7 @@ PRNG 与停格权重做卡方或频率容差测试（固定种子，10^5 次抽�
 
 ## 12. 工程里程碑
 
-每个里程碑对应一个或多个 Issue → 短分支 → PR。顺序按依赖排列；“前置”列出必须先完成的规划文档。
+每个里程碑对应一个或多个 Issue → 短分支 → PR。顺序按依赖排列；“前置”列出必须先完成的规划文档。任务拆分与验收口径见 [08-implementation.md](08-implementation.md)，T 编号一一对应。
 
 | 编号 | 内容 | 前置 | 完成标准（可核对） |
 | --- | --- | --- | --- |
@@ -657,11 +691,11 @@ T5 与 T2—T4 可并行；T6 可在 T2 后以占位资源先行。规则未定�
 | --- | --- | --- | --- |
 | 浏览器后台节流／冻结计时器 | 订单计时不可预测 | 以可见性定义在线；`MAX_TICK_MS` 截断；用单调时钟 | 玩家可切标签“暂停”订单，是规则取舍，交 #4 |
 | 系统睡眠、改系统时间 | 计时跳变 | 不用墙钟推进；delta 截断 | 无 |
-| 浮点误差 | 资金／数量出现小数或累计偏差 | 全整数；分数系数＋集中取整；校验器拒绝非整数 | 取整方向待 #4／#5 定 |
+| 浮点误差 | 资金／数量出现小数或累计偏差 | 全整数；奖励价值向下取整，水果用整数除法＋尾数；校验器拒绝非整数 | 逐层取整规则见 01 §3.3／02 §2.3 |
 | 状态腐败（重复物品、负资金、悬空引用） | 经济被破坏，存档不可用 | 单一写入口、不变量（开发构建每命令检查）、属性测试、加载时检查 | 不变量覆盖不到的规则缺口 |
 | 刷新重抽／动画中关闭丢奖 | 可刷结果或损失 | 结果先定并保存；`pendingSpin` 加载时补发 | 依赖 #4 确认开奖中可操作范围 |
 | localStorage 被清除、隐私模式、配额不足 | 丢档或无法保存 | 双槽、失败横幅、导出功能、启动时检测可写性并提示 | 用户清站点数据仍会丢档 |
-| 多标签覆盖 | 回档或物品复制 | 心跳锁＋只读模式 | 极端时序下仍可能有一次覆盖（锁非强一致） |
+| 多标签覆盖 | 回档或物品复制 | Web Locks 串行化每次提交；不支持时第二标签只读 | 锁内崩溃由浏览器释放；需测试接管时序 |
 | 存档兼容 | 改结构或配置后旧档不可用 | `schemaVersion`＋迁移链＋fixtures 测试；`configId` 引用检查 | 试玩期频繁改配置时需人工评估影响 |
 | 资源版权 | 发布受阻 | 只用 #7 自制或可再分发授权资源；离线扫描；不入库参考照片 | 依赖 #7 授权记录 |
 | 规则未定导致返工 | T3／T4 延误 | `features` 开关；批次库存等结构性问题在 T3 前确认 | 若 #4 选择欠款或拼格仓库，需额外 Issue |

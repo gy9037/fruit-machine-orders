@@ -2,7 +2,7 @@
   "version": "m1-art-v1",
   "status": "项目决定，待统筹确认",
   "units": "SVG 用户单位；预览 1 单位 = 1 CSS px",
-  "quality": "Q? 中性占位；层级、名称与颜色均待 #5，不预设品质数量或顺序",
+  "quality": "首批中性 Q? 占位；品质层级与颜色见 docs/plan/02-economy.md（灰/绿/蓝/紫），第二批补品质边框/徽记，不能只靠颜色",
   "assets": [
     {
       "id": "symbol-apple",

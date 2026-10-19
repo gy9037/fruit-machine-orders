@@ -20,6 +20,8 @@
 | [04-art.md](04-art.md) | Codex（美术） | 美术方向、规范、首批资源、动画规格 | 已完成，待集成审查 |
 | [05-acceptance-playtest.md](05-acceptance-playtest.md) | Codex（验收） | 验收用例、测试矩阵、外部试玩方案 | 已完成，待集成审查 |
 | [06-tech.md](06-tech.md) | Claude（开发） | 架构、数据模型、存档、测试、工程里程碑 | 已完成，待集成审查 |
+| [08-implementation.md](08-implementation.md) | 统筹 | T0—T7 实现拆分、验收与完成定义 | 已建立 |
+| [07-review.md](07-review.md) | 独立审查（Codex） | P0/P1 审查意见与统筹修复记录 | 已完成，待复审 |
 | [00-overview.md](00-overview.md) | 统筹 | 集成结论、决策、依赖、实现拆分 | 待集成 |
 
 ## 关键决定

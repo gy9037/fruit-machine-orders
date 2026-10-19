@@ -10,10 +10,10 @@
 cd tools/economy-sim
 python3 sim.py --check                 # 手算断言与配置边界
 python3 test_model.py                  # 10 组守恒／边界单元测试
-python3 sim.py --sessions 100 --draws 50000 --output results
+python3 sim.py --sessions 1500 --draws 200000 --output results
 ```
 
-`--output` 会写 `report.md`、`report.json`、`sessions.csv`、`cash-trajectories.csv`、`raw-draws.csv`、`sample-traces.csv`。`results/` 是基准配置的一次固定种子结果，供文档引用；不是试玩证据。
+`--output` 会写 `report.md`、`report.json`、`sessions.csv`、`cash-trajectories.csv`、`raw-draws.csv`、`sample-traces.csv`。`results/` 是 2026-10-19 用 1500 条轨迹、每组 200,000 次抽样生成的固定种子结果，供文档引用；不是试玩证据。R4 模拟基于 B 垫付台账；若用户选 A 简单校准，恢复相关指标需重跑。
 
 ## 边界
 
