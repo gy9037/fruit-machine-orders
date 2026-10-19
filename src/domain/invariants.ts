@@ -5,7 +5,7 @@ import type { GameConfig } from './config';
 import { isSafeNonNegative } from './math';
 import { isRngState } from './rng';
 import { LEDGER_CAP, ORDER_HISTORY_CAP, PROCESSED_COMMANDS_CAP, TERMINAL_ORDER_STATUSES } from './types';
-import type { GameState, OrderStatus } from './types';
+import type { GameState, OrderStatus, PendingSpin } from './types';
 
 export function checkInvariants(state: GameState, config?: GameConfig): string[] {
   const v: string[] = [];
@@ -127,9 +127,39 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
 
   const pending = machine.pendingSpin;
   if (pending !== null) {
-    nonNeg('machine.pendingSpin.cost', pending.cost);
     if (state.boxes !== null) v.push('pendingSpin 与搜箱会话不能同时存在');
-    for (const [fruit, qty] of Object.entries(pending.fruitGrant)) nonNeg(`machine.pendingSpin.fruitGrant.${fruit}`, qty);
+    checkSpin('machine.pendingSpin', pending, config, v, nonNeg);
+  }
+  if (machine.lastSpin !== null) {
+    checkSpin('machine.lastSpin', machine.lastSpin, config, v, nonNeg);
+    if (machine.lastSpin.completedSeq > state.seq) v.push('machine.lastSpin.completedSeq 超过 seq');
+    if (pending !== null && pending.spinId === machine.lastSpin.spinId) v.push('pendingSpin 与 lastSpin 是同一局');
+  }
+}
+
+/** 开奖快照自洽：费用为正，每种水果 枚数×单价 + 新尾数 = 铸造前价值，且新尾数 < 单价（经济 §2.3）。 */
+function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  nonNeg(`${path}.cost`, spin.cost);
+  if (spin.cost === 0) v.push(`${path}.cost 必须为正`);
+  if (config && spin.stops.some((i) => config.machine.cells[i] === undefined)) v.push(`${path}.stops 引用了不存在的格位`);
+  for (const b of spin.base) {
+    if (b.rawScore !== b.bet * b.multiplier) v.push(`${path}.base 原得分 ≠ 押分 × 倍率`);
+    if ((spin.betSnapshot[b.symbolId] ?? 0) !== b.bet) v.push(`${path}.base 押分与快照不一致`);
+  }
+  const fruits = new Set([...Object.keys(spin.valueAfterModifiers), ...Object.keys(spin.fruitGrant), ...Object.keys(spin.newRemainders)]);
+  for (const fruit of fruits) {
+    const value = spin.valueAfterModifiers[fruit];
+    const qty = spin.fruitGrant[fruit];
+    const rem = spin.newRemainders[fruit];
+    nonNeg(`${path}.fruitGrant.${fruit}`, qty);
+    nonNeg(`${path}.newRemainders.${fruit}`, rem);
+    nonNeg(`${path}.valueAfterModifiers.${fruit}`, value);
+    const price = config?.fruits.find((f) => f.id === fruit)?.priceMinor;
+    if (config && price === undefined) v.push(`${path} 引用了不存在的水果 ${fruit}`);
+    if (price !== undefined && qty !== undefined && rem !== undefined && value !== undefined) {
+      if (qty * price + rem !== value) v.push(`${path}.${fruit} 枚数×单价＋尾数 ≠ 铸造前价值`);
+      if (rem >= price) v.push(`${path}.newRemainders.${fruit} 必须小于单价`);
+    }
   }
 }
 

@@ -65,7 +65,7 @@ describe('Store 幂等', () => {
     const { store, storage } = setup();
     const cmd = sellFruit(meta(store, 1), 3);
     const first = store.dispatch(cmd);
-    expect(first).toMatchObject({ ok: false, reason: 'E_NOT_IMPLEMENTED', recorded: true, replayed: false });
+    expect(first).toMatchObject({ ok: false, reason: 'E_INSUFFICIENT_FRUIT', recorded: true, replayed: false });
 
     const s = store.getState();
     expect(s.lastCommandSeq).toBe(1);
@@ -79,12 +79,12 @@ describe('Store 幂等', () => {
         paramsHash: paramsHash(cmd),
         resultCode: 'rejected',
         resultRef: null,
-        rejectReason: 'E_NOT_IMPLEMENTED',
+        rejectReason: 'E_INSUFFICIENT_FRUIT',
       },
     ]);
     expect(readSnapshot(storage, KEY)).toEqual(s);
 
-    expect(store.dispatch(cmd)).toMatchObject({ ok: false, reason: 'E_NOT_IMPLEMENTED', replayed: true, recorded: true });
+    expect(store.dispatch(cmd)).toMatchObject({ ok: false, reason: 'E_INSUFFICIENT_FRUIT', replayed: true, recorded: true });
     expect(store.getState()).toBe(s);
   });
 
@@ -105,14 +105,14 @@ describe('Store 幂等', () => {
   });
 
   it.each<[string, Command['type']]>([
-    ['SetBet', 'SetBet'],
-    ['StartSpin', 'StartSpin'],
+    ['DeliverOrder', 'DeliverOrder'],
+    ['SellItem', 'SellItem'],
     ['AcceptOrder', 'AcceptOrder'],
     ['BuyBox', 'BuyBox'],
     ['InstallComponent', 'InstallComponent'],
     ['ClaimRecovery', 'ClaimRecovery'],
     ['Tick', 'Tick'],
-  ])('T1 未实现的 %s 返回 E_NOT_IMPLEMENTED', (_n, type) => {
+  ])('T3—T5 未实现的 %s 返回 E_NOT_IMPLEMENTED', (_n, type) => {
     const { store } = setup();
     expect(store.dispatch({ type, meta: meta(store, 1) } as unknown as Command)).toMatchObject({ reason: 'E_NOT_IMPLEMENTED' });
   });
@@ -150,7 +150,7 @@ describe('Store 幂等', () => {
     expect(checkInvariants(restored, config)).toEqual([]);
     const reloaded = createStore({ initial: restored, config, persist: snapshotPersister(storage, KEY) });
     expect(reloaded.dispatch(ok)).toMatchObject({ ok: true, replayed: true, events: [] });
-    expect(reloaded.dispatch(bad)).toMatchObject({ ok: false, reason: 'E_NOT_IMPLEMENTED', replayed: true });
+    expect(reloaded.dispatch(bad)).toMatchObject({ ok: false, reason: 'E_INSUFFICIENT_FRUIT', replayed: true });
     expect(reloaded.getState()).toEqual(restored);
 
     const next = reloaded.nextMeta();

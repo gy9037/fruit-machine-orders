@@ -7,6 +7,7 @@ export * from './errors';
 export * from './rng';
 export * from './math';
 export * from './state';
+export * from './machine';
 export * from './reducer';
 export * from './invariants';
 export * from './config';
