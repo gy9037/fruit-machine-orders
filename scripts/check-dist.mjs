@@ -1,8 +1,9 @@
-// 扫描 dist/ 中的 http(s):// 外部引用；白名单为空（docs/plan/08-implementation.md T0）。
+// 扫描 dist/ 中的 http(s):// 外部引用（docs/plan/08-implementation.md T0）。
+// 只放行 SVG／HTML 中的 xmlns 命名空间声明属性（见 check-dist-lib.mjs）；其他任何 http(s) 地址都视为外部引用。
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { externalRefs } from './check-dist-lib.mjs';
 
-const ALLOWLIST = [];
 const DIST = 'dist';
 
 function walk(dir) {
@@ -24,13 +25,9 @@ if (!files.some((f) => f.endsWith('index.html'))) {
   process.exit(1);
 }
 
-const pattern = /https?:\/\/[^\s"'`)<>]+/g;
 const hits = [];
 for (const file of files) {
-  const text = readFileSync(file, 'utf8');
-  for (const match of text.matchAll(pattern)) {
-    if (!ALLOWLIST.some((allowed) => match[0].startsWith(allowed))) hits.push(`${file}: ${match[0]}`);
-  }
+  for (const url of externalRefs(file, readFileSync(file, 'utf8'))) hits.push(`${file}: ${url}`);
 }
 
 if (hits.length > 0) {

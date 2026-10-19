@@ -494,7 +494,7 @@ describe('AC-046 恢复界面、导出与导入', () => {
     expect(game.startNewGame({ confirmed: false } as unknown as { confirmed: true })).toMatchObject({ ok: false });
     const r = game.startNewGame({ confirmed: true });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.backup).toContain('broken-a');
+    if (r.ok) expect(r.backup.text).toContain('broken-a');
     expect(game.status().mode).toBe('writer');
     expect(storage.peek(corruptKey)).toContain('broken-a');
   });
@@ -546,7 +546,7 @@ describe('AC-046 恢复界面、导出与导入', () => {
     const current = storage.peek(SAVE_KEYS.slotA)! + storage.peek(SAVE_KEYS.slotB)!;
     const r = game.importSave(exported);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(current).toContain(JSON.parse(r.backup).slotA ?? '');
+    if (r.ok) expect(current).toContain(JSON.parse(r.backup.text).slotA ?? '');
     expect(game.getState()).toEqual(atExport);
     expect(stored(storage)).toEqual(atExport);
     expect(storage.keys().some((k) => k.startsWith(SAVE_KEYS.backupPrefix))).toBe(true);

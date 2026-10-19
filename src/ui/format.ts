@@ -1,0 +1,193 @@
+// 展示格式与中文文案（docs/plan/03-ui-ux.md §11—§12）。只做显示映射，不承载规则：
+// 金额以最小单位存储，按 MONEY_SCALE 显示为“币”，最多两位小数；时长按秒向上取整；品质用文字＋形状＋序号。
+
+import type { GameConfig, ItemDef, ItemInstance, RejectReason } from '../domain';
+import type { GameRejection } from '../app/game';
+
+export function esc(value: unknown): string {
+  return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+}
+
+/** 资金：最小单位 → 币；整数省略小数，否则两位；≥1 万币用千分位。不四舍五入到整币。 */
+export function money(minor: number, scale = 100): string {
+  const sign = minor < 0 ? '−' : '';
+  const abs = Math.abs(minor);
+  const whole = Math.floor(abs / scale);
+  const frac = abs % scale;
+  const wholeText = whole >= 10000 ? whole.toLocaleString('en-US') : String(whole);
+  if (frac === 0) return `${sign}${wholeText}`;
+  const digits = String(scale - 1).length;
+  return `${sign}${wholeText}.${String(frac).padStart(digits, '0')}`;
+}
+
+export function signedMoney(minor: number, scale = 100): string {
+  return minor > 0 ? `+${money(minor, scale)}` : money(minor, scale);
+}
+
+/** 剩余时长 m:ss（向上取整到秒，避免“0:00 仍未到期”）。 */
+export function duration(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function seconds(ms: number): string {
+  const s = ms / 1000;
+  return Number.isInteger(s) ? `${s} 秒` : `${s.toFixed(1)} 秒`;
+}
+
+export function clock(epochMs: number): string {
+  const d = new Date(epochMs);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+export function ratioText(r: { num: number; den: number }): string {
+  const v = r.num / r.den;
+  return `×${Number.isInteger(v) ? v : v.toFixed(4).replace(/0+$/, '')}`;
+}
+
+// ── 名称 ────────────────────────────────────────────
+
+/** 图案显示名（S1 图案类别）。 */
+export const SYMBOL_NAMES: Record<string, string> = {
+  apple: '苹果',
+  orange: '橘子',
+  papaya: '木瓜',
+  bell: '铃铛',
+  watermelon: '西瓜',
+  star: '双子星',
+  seven: '双七',
+  bar: 'BAR',
+};
+
+export const FRUIT_NAMES: Record<string, string> = {
+  apple: '苹果',
+  orange: '橘子',
+  papaya: '木瓜',
+  pear: '梨',
+  watermelon: '西瓜',
+  grape: '葡萄',
+  peach: '桃',
+  dragonfruit: '火龙果',
+};
+
+export const symbolName = (id: string): string => SYMBOL_NAMES[id] ?? id;
+export const fruitName = (id: string): string => FRUIT_NAMES[id] ?? id;
+
+/**
+ * 品质显示（首批美术无品质徽记，见 04-art.md §4.1）：序号＋中文＋形状；边框统一中性色，颜色不承载唯一信息。
+ * 形状与序号是 UI 回退表达，不代表品质层级之外的规则。
+ */
+export const QUALITY_LABELS: Record<string, { order: number; name: string; shape: string }> = {
+  gray: { order: 1, name: '灰', shape: '○' },
+  green: { order: 2, name: '绿', shape: '△' },
+  blue: { order: 3, name: '蓝', shape: '◇' },
+  purple: { order: 4, name: '紫', shape: '☆' },
+};
+
+export function qualityText(id: string): string {
+  const q = QUALITY_LABELS[id];
+  return q ? `${q.shape} Q${q.order}·${q.name}` : `Q?·${id}`;
+}
+
+export function qualityBadge(id: string): string {
+  const q = QUALITY_LABELS[id];
+  const text = q ? `${q.shape} Q${q.order} ${q.name}` : `Q? ${id}`;
+  return `<span class="quality" data-quality="${esc(id)}"><span aria-hidden="true">${esc(text)}</span><span class="sr">品质 ${esc(q ? `${q.order} ${q.name}` : id)}</span></span>`;
+}
+
+export function itemDef(config: GameConfig, defId: string): ItemDef | undefined {
+  return config.items.find((d) => d.id === defId);
+}
+
+/** 物品名：组件用配置 label；杂物按品质命名（配置 label 内含英文 ID，不直接显示）。 */
+export function itemName(config: GameConfig, defId: string): string {
+  const def = itemDef(config, defId);
+  if (def === undefined) return defId;
+  if (def.kind === 'junk') {
+    const q = QUALITY_LABELS[def.qualityId];
+    return `${q ? q.name : def.qualityId}色杂物`;
+  }
+  return def.label;
+}
+
+export function instanceName(config: GameConfig, item: ItemInstance): string {
+  return itemName(config, item.defId);
+}
+
+export function effectText(config: GameConfig, def: ItemDef): string[] {
+  return def.effects.map((e) => {
+    switch (e.kind) {
+      case 'cost':
+        return `下注费用 ${ratioText(e.ratio)}`;
+      case 'yield':
+        return `奖励价值 ${ratioText(e.ratio)}`;
+      case 'recycle':
+        return `水果／尾数回收 ${ratioText(e.ratio)}`;
+      case 'order_reward':
+        return `接单报酬 ${ratioText(e.ratio)}`;
+      case 'reveal':
+        return `揭晓耗时 ${ratioText(e.ratio)}（购买时锁定）`;
+      case 'weight':
+        return `${symbolName(e.symbolId)}落点权重 ${ratioText(e.ratio)}（项目组件修正，非原机概率）`;
+    }
+  });
+}
+
+export const SLOT_NAMES = (config: GameConfig): Record<string, string> =>
+  Object.fromEntries(config.components.slots.map((id, i) => [id, `槽 ${i + 1}`]));
+
+// ── 拒绝原因 ─────────────────────────────────────────
+
+const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 'E_PERSIST_UNKNOWN' | 'E_RESULT_UNKNOWN', string> = {
+  E_WRONG_SESSION: '命令属于其他存档会话',
+  E_INVALID_SEQ: '命令序号无效',
+  E_EXPIRED_COMMAND: '命令已过期，请重新操作',
+  E_COMMAND_ID_CONFLICT: '同一命令参数已变化，请重新操作',
+  E_UNKNOWN_COMMAND: '未知操作',
+  E_INVALID_PARAMS: '参数无效',
+  E_NOT_IMPLEMENTED: '该玩法尚未开放',
+  E_PENDING_SPIN: '本局正在开奖，结果入库后再操作',
+  E_NO_PENDING_SPIN: '没有待完成的开奖',
+  E_SPIN_MISMATCH: '开奖编号不一致，正在核对',
+  E_INVALID_BET: '押分超出允许范围',
+  E_NO_BET: '先为至少一个图案押分',
+  E_INSUFFICIENT_FUNDS: '可用资金不足',
+  E_INSUFFICIENT_FRUIT: '水果数量不足',
+  E_NO_REMAINDER: '没有可回收的尾数',
+  E_RECYCLE_DISABLED: '普通回收未开放',
+  E_CONFIG_MISMATCH: '存档与当前配置不一致',
+  E_BOX_ACTIVE: '正在搜箱，整箱入库后再操作',
+  E_ORDER_NOT_FOUND: '订单已失效，请刷新列表',
+  E_ORDER_NOT_OFFERED: '订单已不在待接列表',
+  E_ORDER_NOT_ACTIVE: '订单已不在履约中（可能已超时）',
+  E_ORDER_ACTIVE_CAP: '履约中订单已达上限',
+  E_ORDER_INSUFFICIENT: '库存不足，不能一次交齐',
+  E_NO_BOX: '没有对应的搜箱任务',
+  E_BOX_LAYOUT: '箱子内容无法排列（配置错误），未扣款',
+  E_ITEM_NOT_FOUND: '物品不存在',
+  E_ITEM_IN_BOX: '物品仍在箱内，整箱入库后才能使用',
+  E_ITEM_INSTALLED: '组件已安装，需先卸下',
+  E_NOT_COMPONENT: '这不是组件',
+  E_INVALID_SLOT: '槽位无效',
+  E_SLOT_EMPTY: '该槽为空',
+  E_COMPONENT_DUPLICATE: '已安装同名组件，只能替换原槽',
+  E_COMPONENT_BOUNDS: '组合后的费用／奖励系数超出允许范围',
+  E_RTP_CAP: '组合后回收率超过上限，不能安装',
+  E_RECOVERY_BLOCKED: '有履约中订单或冻结资金，先交付、取消或等待结束',
+  E_RECOVERY_COOLDOWN: '校准冷却中',
+  E_RECOVERY_NOT_NEEDED: '可用资金与可回收资产已足够，先回收或继续经营',
+  E_READ_ONLY: '当前是只读副本，不能操作',
+  E_SAVE_FAILED: '进度尚未保存，重试保存后再操作',
+  E_VERIFYING: '正在核对存档，完成前不能操作',
+  E_NO_GAME: '没有已加载的进度',
+  E_PERSIST_REJECTED: '保存失败，本次操作未生效',
+  E_PERSIST_UNKNOWN: '保存结果未知，正在核对',
+  E_RESULT_UNKNOWN: '上次结果未知，正在核对',
+};
+
+export function rejectText(reason: string): string {
+  return (REJECT_TEXT as Record<string, string>)[reason] ?? reason;
+}

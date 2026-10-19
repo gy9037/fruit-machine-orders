@@ -1,0 +1,1075 @@
+// 界面控制器：订阅 Game，事件驱动表现（跑灯、弹出、提示），委托点击／键盘，确认层与焦点管理。
+// 所有资产变化都经 Game.dispatch 提交领域命令；表现层的动画只决定“何时展示”，不决定结果。
+// 跑灯：StartSpin 成功（领域已定落点、已扣款）→ 播放路径到 pendingSpin.stops → 停灯时提交 CompleteSpin。
+// 动画回调绑定会话 + 动画代次：导入、新开、重新采纳状态后旧回调全部失效；离开机台、页面隐藏、关页、
+// 运行中开启减少动态时不等计时器，立即提交已定结果的 CompleteSpin。
+
+import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
+import type { PrefsStore, UiPrefs } from '../app/prefs';
+import { ORDER_WARNING_MS } from '../domain';
+import type { DomainEvent, GameConfig, GameState } from '../domain';
+import { markAssetFailed } from './assets';
+import { modeBlock, NAV_PAGES, trial } from './ctx';
+import type { Ctx, Dialog, PageId, UiState } from './ctx';
+import { FOCUSABLE, patch } from './dom';
+import { esc, fruitName, itemName, money, rejectText } from './format';
+import { renderSearch, renderShop } from './views/boxes';
+import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
+import { betRuleBody, renderMachine } from './views/machine';
+import { acceptBody, cancelBody, deliverBody, renderOrders } from './views/orders';
+import { orderTitle, renderBanner, renderNav, renderSide, renderTop } from './views/shell';
+import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
+import { renderWorkshop } from './views/workshop';
+
+export type GameLike = Pick<
+  Game,
+  | 'getState'
+  | 'status'
+  | 'subscribe'
+  | 'dispatch'
+  | 'retrySave'
+  | 'reconcile'
+  | 'refresh'
+  | 'requestTakeover'
+  | 'exportSave'
+  | 'exportRaw'
+  | 'exportCorruptBackup'
+  | 'epoch'
+  | 'importSave'
+  | 'startNewGame'
+  | 'hasUnsavedProgress'
+>;
+
+export interface AppOptions {
+  root: HTMLElement;
+  game: GameLike;
+  config: GameConfig;
+  prefs: PrefsStore;
+  /** 合并渲染的调度；默认 requestAnimationFrame。 */
+  schedule?: (fn: () => void) => void;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  download?: (name: string, text: string) => void;
+  /** 单调时钟（离线摘要计时）；默认 performance.now，与 Game 计时同源。 */
+  now?: () => number;
+}
+
+/** 跑灯总时长（04-art.md §5）：快段共 1600ms，末 10 跳 120→300ms 逐跳加 20ms；停灯 180ms 强调后保持 700ms。 */
+export const SPIN_FAST_MS = 1600;
+export const SPIN_SLOW_STEPS = [120, 140, 160, 180, 200, 220, 240, 260, 280, 300];
+export const LAND_EMPHASIS_MS = 180;
+export const LAND_HOLD_MS = 700;
+const MIN_HOPS = 30;
+
+/** 跑灯路径：从 from 顺时针走到 to，至少 MIN_HOPS 跳；返回每跳的格位与停留时长。 */
+export function spinPath(from: number, to: number, cells: number): Array<{ cell: number; ms: number }> {
+  const offset = (((to - from) % cells) + cells) % cells;
+  let hops = offset;
+  while (hops < MIN_HOPS) hops += cells;
+  const fast = hops - SPIN_SLOW_STEPS.length;
+  return Array.from({ length: hops }, (_, k) => ({
+    cell: (from + k + 1) % cells,
+    ms: k < fast ? SPIN_FAST_MS / fast : (SPIN_SLOW_STEPS[k - fast] ?? 300),
+  }));
+}
+
+function defaultDownload(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const stamp = (): string => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+
+export class App {
+  readonly ui: UiState = {
+    page: 'machine',
+    orderTab: 'offered',
+    invTab: 'fruits',
+    dialog: null,
+    toasts: [],
+    spin: null,
+    pop: null,
+    coin: null,
+    revealed: null,
+    installed: null,
+    lastBox: null,
+    selectedComponent: null,
+    betNote: null,
+    offline: null,
+    replaceBackup: null,
+    qty: 1,
+  };
+  private readonly opts: AppOptions;
+  private readonly game: GameLike;
+  private readonly config: GameConfig;
+  private readonly regions: Record<'top' | 'banner' | 'nav' | 'main' | 'side' | 'dialog' | 'status' | 'alert', HTMLElement>;
+  private prefs: UiPrefs;
+  private prev: GameState | null;
+  private scheduled = false;
+  private seq = 0;
+  private lastCell = 0;
+  /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
+  private animGen = 0;
+  private epoch: number;
+  private dialogReturn: HTMLElement | null = null;
+  private focusDialog = false;
+  private focusHeading = false;
+  private hiddenAt: number | null = null;
+  private importText = '';
+
+  constructor(opts: AppOptions) {
+    this.opts = opts;
+    this.game = opts.game;
+    this.config = opts.config;
+    this.prefs = opts.prefs.get();
+    this.prev = this.game.getState();
+    this.epoch = this.game.epoch();
+    this.lastCell = this.prev?.machine.lastSpin?.stops[0] ?? 0;
+    const root = opts.root;
+    root.innerHTML = `<div class="app" data-testid="app">
+      <a class="skip" href="#main">跳到主内容</a>
+      <header class="topbar" data-region="top"></header>
+      <div class="banners" data-region="banner"></div>
+      <div class="body">
+        <nav class="nav" aria-label="主导航" data-region="nav"></nav>
+        <main class="content" id="main" tabindex="-1" data-region="main"></main>
+        <aside class="side" aria-label="经营栏" data-region="side"></aside>
+      </div>
+      <div class="toast-stack">
+        <div class="toasts alerts" role="alert" data-region="alert"></div>
+        <div class="toasts" role="status" aria-live="polite" data-region="status"></div>
+      </div>
+      <div data-region="dialog"></div>
+      <p class="small-screen" role="note">当前窗口小于 1280×800：已切换为纵向滚动布局，核心操作仍可达；双栏布局只在 1280×800 及以上验收。</p>
+    </div>`;
+    const region = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-region="${name}"]`)!;
+    this.regions = {
+      top: region('top'),
+      banner: region('banner'),
+      nav: region('nav'),
+      main: region('main'),
+      side: region('side'),
+      dialog: region('dialog'),
+      status: region('status'),
+      alert: region('alert'),
+    };
+    root.addEventListener('click', (e) => this.onClick(e));
+    root.addEventListener('change', (e) => this.onChange(e));
+    root.addEventListener('error', (e) => this.onAssetError(e), true);
+    root.ownerDocument.addEventListener('keydown', (e) => this.onKey(e));
+    root.ownerDocument.addEventListener('visibilitychange', () => this.onVisibility());
+    root.ownerDocument.defaultView?.addEventListener('pagehide', () => this.completePendingNow());
+    this.game.subscribe((state, events, status) => this.onGame(state, events, status));
+    this.applyPrefs();
+    this.resumePendingSpin();
+    this.render();
+  }
+
+  // ── 渲染 ────────────────────────────────────────────
+
+  private ctx(): Ctx {
+    const state = this.game.getState();
+    const status = this.game.status();
+    return {
+      config: this.config,
+      state,
+      status,
+      ui: this.ui,
+      prefs: this.prefs,
+      block: modeBlock(status, state !== null),
+      unsaved: this.game.hasUnsavedProgress(),
+      scale: this.config.currency.moneyScale,
+    };
+  }
+
+  invalidate(): void {
+    if (this.scheduled) return;
+    this.scheduled = true;
+    const run = (): void => {
+      this.scheduled = false;
+      this.render();
+    };
+    if (this.opts.schedule) this.opts.schedule(run);
+    else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    else setTimeout(run, 16);
+  }
+
+  render(): void {
+    const ctx = this.ctx();
+    patch(this.regions.top, renderTop(ctx));
+    patch(this.regions.banner, renderBanner(ctx));
+    patch(this.regions.nav, renderNav(ctx));
+    patch(this.regions.main, `<div class="page page-${this.ui.page}" data-testid="page-${this.ui.page}">${this.renderPage(ctx)}</div>`);
+    patch(this.regions.side, renderSide(ctx));
+    patch(this.regions.dialog, this.renderDialog(ctx));
+    patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
+    patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
+    this.afterRender();
+  }
+
+  private toastHtml(t: UiState['toasts'][number]): string {
+    return `<div class="toast ${t.kind}" data-key="t${t.id}">${esc(t.text)}<button type="button" class="link" data-action="toast-dismiss" data-arg="${t.id}" aria-label="关闭提示">×</button></div>`;
+  }
+
+  private renderPage(ctx: Ctx): string {
+    const page = this.ui.page;
+    if (ctx.state === null && page !== 'settings' && page !== 'help') return renderSessionPage(ctx);
+    switch (page) {
+      case 'machine':
+        return renderMachine(ctx);
+      case 'orders':
+        return renderOrders(ctx);
+      case 'inventory':
+        return renderInventory(ctx);
+      case 'shop':
+        return renderShop(ctx);
+      case 'search':
+        return renderSearch(ctx);
+      case 'workshop':
+        return renderWorkshop(ctx);
+      case 'recovery':
+        return renderRecovery(ctx);
+      case 'settings':
+        return renderSettings(ctx);
+      case 'help':
+        return renderHelp(ctx);
+    }
+  }
+
+  private renderDialog(ctx: Ctx): string {
+    const d = this.ui.dialog;
+    if (d === null) return '';
+    const blocked = d.blocked?.() ?? null;
+    const confirm =
+      d.confirmLabel === null
+        ? ''
+        : `<button type="button" class="${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
+    void ctx;
+    return `<div class="backdrop" data-action="dialog-backdrop"></div>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
+        <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
+        <div class="dialog-body">${d.body()}</div>
+        ${blocked === null ? '' : `<p class="reason">${esc(blocked)}</p>`}
+        <div class="dialog-actions"><button type="button" data-action="dialog-cancel">${esc(d.cancelLabel ?? '取消')}</button>${confirm}</div>
+      </div>`;
+  }
+
+  private afterRender(): void {
+    const doc = this.opts.root.ownerDocument;
+    if (this.focusDialog) {
+      this.focusDialog = false;
+      const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
+      (dlg?.querySelector<HTMLElement>('[data-action="dialog-confirm"]:not([disabled])') ?? dlg?.querySelector<HTMLElement>('#dialog-title'))?.focus();
+    }
+    if (this.focusHeading) {
+      this.focusHeading = false;
+      const h = this.regions.main.querySelector<HTMLElement>('h1');
+      if (h) {
+        h.tabIndex = -1;
+        h.focus();
+      } else this.regions.main.focus();
+    }
+    void doc;
+  }
+
+  private applyPrefs(): void {
+    const el = this.opts.root.querySelector('.app');
+    el?.classList.toggle('reduce-motion', this.prefs.reducedMotion);
+    el?.classList.toggle('high-contrast', this.prefs.highContrast);
+  }
+
+  // ── 游戏事件 → 表现 ─────────────────────────────────
+
+  private onGame(state: GameState | null, events: DomainEvent[], _status: GameStatus): void {
+    const prev = this.prev;
+    this.prev = state;
+    if (state !== null && prev !== null && prev.sessionId === state.sessionId && prev.wallet.cash !== state.wallet.cash) {
+      this.flash('coin', { delta: state.wallet.cash - prev.wallet.cash, key: ++this.seq }, 900);
+    }
+    const epoch = this.game.epoch();
+    const replaced = epoch !== this.epoch;
+    this.epoch = epoch;
+    if (state !== null && prev !== null && prev.sessionId !== state.sessionId) {
+      this.ui.lastBox = null;
+      this.ui.selectedComponent = null;
+    }
+    // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
+    if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
+    for (const e of events) this.onEvent(e, prev);
+    this.resumePendingSpin();
+    this.invalidate();
+  }
+
+  private onEvent(e: DomainEvent, prev: GameState | null): void {
+    const s = this.game.getState();
+    const sc = this.config.currency.moneyScale;
+    switch (e.type) {
+      case 'SpinResolved':
+        this.startSpin(e.spinId, e.stops[0] ?? 0);
+        break;
+      case 'SpinCompleted': {
+        const fruit = Object.keys(e.fruitGrant)[0];
+        if (e.won && fruit !== undefined && (e.fruitGrant[fruit] ?? 0) > 0) this.flash('pop', { spinId: e.spinId, key: ++this.seq }, 600);
+        break;
+      }
+      case 'OrderNearDeadline': {
+        const o = s?.orders.byId[e.orderId];
+        this.toast('warn', `${o ? orderTitle(o) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`);
+        break;
+      }
+      case 'OrderExpired': {
+        const o = s?.orders.byId[e.orderId];
+        this.toast('error', `${o ? orderTitle(o) : e.orderId} 已超时，罚没冻结赔偿 ${money(e.forfeited, sc)} 币`);
+        break;
+      }
+      case 'RefillTicked':
+        if (e.offered > 0) this.toast('info', `订单板补入 ${e.offered} 张新订单`);
+        break;
+      case 'OrderDelivered':
+        this.toast('ok', `交单成功：获得 ${money(e.reward, sc)} 币，解冻 ${money(e.unfrozen, sc)} 币`);
+        break;
+      case 'OrderCancelled':
+        this.toast('warn', `订单已取消，罚没 ${money(e.forfeited, sc)} 币`);
+        break;
+      case 'BoxItemRevealed':
+        this.flash('revealed', { boxId: e.boxId, index: e.index, key: ++this.seq }, 700);
+        break;
+      case 'BoxCompleted':
+        this.ui.lastBox = { boxId: e.boxId, boxTypeId: prev?.boxes?.boxTypeId ?? '', itemIds: e.itemIds };
+        this.toast('ok', `整箱 ${e.itemIds.length} 件已揭晓并入库`);
+        break;
+      case 'ComponentInstalled':
+        this.flash('installed', { slotId: e.slotId, key: ++this.seq }, 700);
+        this.toast('ok', `已安装${s?.inventory.items[e.itemId] ? `：${itemName(this.config, s.inventory.items[e.itemId]!.defId)}` : ''}${e.replaced ? '，旧件已回仓库' : ''}`);
+        break;
+      case 'ComponentUninstalled':
+        this.toast('ok', '组件已卸下并回到仓库');
+        break;
+      case 'FruitSold':
+        this.toast('ok', `回收 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
+        break;
+      case 'RemainderSold':
+        this.toast('ok', `回收${fruitName(e.fruitId)}尾数，获得 ${money(e.amount, sc)} 币`);
+        break;
+      case 'ItemsSold':
+        this.toast('ok', `出售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
+        break;
+      case 'RecoveryClaimed':
+        this.toast('ok', `校准完成：清算 ${money(e.liquidated, sc)} 币 + 补助 ${money(e.grant, sc)} 币`);
+        break;
+      case 'CommandRejected':
+        this.toast('error', `操作未生效：${rejectText(e.reason)}`);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private flash<K extends 'coin' | 'pop' | 'revealed' | 'installed'>(key: K, value: NonNullable<UiState[K]>, ms: number): void {
+    (this.ui as unknown as Record<string, unknown>)[key] = value;
+    const token = (value as { key: number }).key;
+    this.timer(() => {
+      const cur = this.ui[key] as { key: number } | null;
+      if (cur !== null && cur.key === token) {
+        (this.ui as unknown as Record<string, unknown>)[key] = null;
+        this.invalidate();
+      }
+    }, this.prefs.reducedMotion ? Math.min(ms, 300) : ms);
+  }
+
+  private timer(fn: () => void, ms: number): void {
+    (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(fn, ms);
+  }
+
+  toast(kind: UiState['toasts'][number]['kind'], text: string): void {
+    const id = ++this.seq;
+    this.ui.toasts = [...this.ui.toasts, { id, kind, text }].slice(-4);
+    this.timer(() => {
+      this.ui.toasts = this.ui.toasts.filter((t) => t.id !== id);
+      this.invalidate();
+    }, kind === 'error' ? 9000 : 5000);
+    this.invalidate();
+  }
+
+  // ── 跑灯 ────────────────────────────────────────────
+
+  /** 作废当前跑灯表现：已排队的步进／停灯／保持回调因代次变化不再生效。 */
+  private cancelSpinAnim(): void {
+    this.animGen++;
+    this.ui.spin = null;
+  }
+
+  /** 回调是否仍属于发起它的那次跑灯（同代次、同会话、同 spinId）。 */
+  private animLive(gen: number, sessionId: string, spinId: string): boolean {
+    return gen === this.animGen && this.ui.spin?.spinId === spinId && this.game.getState()?.sessionId === sessionId;
+  }
+
+  /** 有 pendingSpin 而无表现（刷新后补发失败、恢复写者等）时，按已定结果补播或直接完成。 */
+  private resumePendingSpin(): void {
+    const s = this.game.getState();
+    const pending = s?.machine.pendingSpin ?? null;
+    if (pending === null) return;
+    if (this.ui.spin?.spinId === pending.spinId) return;
+    if (this.game.status().mode !== 'writer') return;
+    if (this.ui.page !== 'machine' || this.opts.root.ownerDocument.visibilityState === 'hidden') {
+      // 不在机台或页面不可见：不播放，下一轮立即完成（不在游戏通知回调内重入提交）。
+      const gen = this.animGen;
+      this.timer(() => {
+        if (gen === this.animGen) this.completePendingNow();
+      }, 0);
+      return;
+    }
+    this.startSpin(pending.spinId, pending.stops[0] ?? 0);
+  }
+
+  /**
+   * 立即完成已定结果的开奖（离开机台、页面隐藏、关页、运行中开启减少动态）：旧动画作废，
+   * 按 pendingSpin 快照提交 CompleteSpin（不重抽、不再扣款）。保存失败等如实提示，不伪装成已入库。
+   */
+  private completePendingNow(): void {
+    const pending = this.game.getState()?.machine.pendingSpin ?? null;
+    if (pending === null) {
+      if (this.ui.spin !== null) this.cancelSpinAnim();
+      return;
+    }
+    this.cancelSpinAnim();
+    this.lastCell = pending.stops[0] ?? this.lastCell;
+    if (this.game.status().mode !== 'writer') return;
+    const r = this.game.dispatch({ type: 'CompleteSpin', spinId: pending.spinId });
+    if (!r.ok) this.reportFailure(r);
+    this.invalidate();
+  }
+
+  private startSpin(spinId: string, stop: number): void {
+    if (this.ui.spin?.spinId === spinId) return;
+    const sessionId = this.game.getState()?.sessionId ?? '';
+    const gen = ++this.animGen;
+    if (this.prefs.reducedMotion) {
+      // 减少动态：不跑灯，静态“开奖中”后直接提交完成（仍由 CompleteSpin 入库）。
+      this.ui.spin = { spinId, cell: stop, phase: 'static' };
+      this.timer(() => this.land(gen, sessionId, spinId, stop), 0);
+      this.invalidate();
+      return;
+    }
+    const path = spinPath(this.lastCell, stop, this.config.machine.cells.length);
+    this.ui.spin = { spinId, cell: this.lastCell, phase: 'run' };
+    const step = (k: number): void => {
+      if (!this.animLive(gen, sessionId, spinId)) return;
+      const hop = path[k];
+      if (hop === undefined) {
+        this.land(gen, sessionId, spinId, stop);
+        return;
+      }
+      this.ui.spin = { spinId, cell: hop.cell, phase: 'run' };
+      this.invalidate();
+      this.timer(() => step(k + 1), hop.ms);
+    };
+    step(0);
+  }
+
+  private land(gen: number, sessionId: string, spinId: string, stop: number): void {
+    if (!this.animLive(gen, sessionId, spinId)) return;
+    this.lastCell = stop;
+    this.ui.spin = { spinId, cell: stop, phase: 'land' };
+    this.invalidate();
+    const hold = this.prefs.reducedMotion ? 0 : LAND_EMPHASIS_MS;
+    this.timer(() => {
+      if (!this.animLive(gen, sessionId, spinId)) return;
+      const pending = this.game.getState()?.machine.pendingSpin ?? null;
+      if (pending !== null && pending.spinId === spinId) {
+        const r = this.game.dispatch({ type: 'CompleteSpin', spinId });
+        if (!r.ok) this.reportFailure(r);
+      }
+      this.timer(() => {
+        if (this.animLive(gen, sessionId, spinId)) {
+          this.ui.spin = null;
+          this.invalidate();
+        }
+      }, this.prefs.reducedMotion ? 0 : LAND_HOLD_MS);
+    }, hold);
+  }
+
+  // ── 命令 ────────────────────────────────────────────
+
+  private reportFailure(r: Extract<GameDispatchResult, { ok: false }>): void {
+    // 规则拒绝已由 CommandRejected 事件提示；会话层拒绝（只读、保存失败等）在此提示。
+    if (r.recorded) return;
+    this.toast('error', `操作未生效：${rejectText(r.reason)}`);
+  }
+
+  /** 先试算（与按钮可用性同源），通过才提交；防止双击在重绘前重复提交被记录为拒绝。 */
+  act(body: CommandBody): boolean {
+    const t = trial(this.ctx(), body);
+    if (!t.ok) {
+      this.toast('error', t.reason);
+      return false;
+    }
+    const r = this.game.dispatch(body);
+    if (!r.ok) {
+      this.reportFailure(r);
+      return false;
+    }
+    this.invalidate();
+    return true;
+  }
+
+  // ── 确认层 ──────────────────────────────────────────
+
+  openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
+    const doc = this.opts.root.ownerDocument;
+    this.dialogReturn = trigger ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
+    this.ui.dialog = d;
+    this.focusDialog = true;
+    this.render();
+  }
+
+  closeDialog(): void {
+    if (this.ui.dialog === null) return;
+    this.ui.dialog = null;
+    this.render();
+    const back = this.dialogReturn;
+    this.dialogReturn = null;
+    if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
+    else this.regions.main.querySelector<HTMLElement>('h1')?.focus();
+  }
+
+  private confirmDialog(): void {
+    const d = this.ui.dialog;
+    if (d === null || (d.blocked?.() ?? null) !== null) return;
+    const run = d.onConfirm;
+    this.closeDialog();
+    run?.();
+    // 确认动作可能切换页签／页面；以动作后的界面状态重绘。
+    this.render();
+  }
+
+  // ── 导航 ────────────────────────────────────────────
+
+  /** 切页后焦点移到新页主标题（无标题时主区域）；离开机台时立即完成已定结果的开奖。 */
+  navigate(page: PageId, focus = true): void {
+    if (this.ui.page === 'machine' && page !== 'machine') this.completePendingNow();
+    this.ui.page = page;
+    this.ui.betNote = null;
+    this.focusHeading = focus;
+    this.render();
+  }
+
+  // ── 输入 ────────────────────────────────────────────
+
+  private onAssetError(e: Event): void {
+    const t = e.target;
+    if (t instanceof HTMLImageElement) {
+      markAssetFailed(t.getAttribute('src') ?? '');
+      t.remove();
+      this.invalidate();
+    }
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    const target = e.target as HTMLElement | null;
+    const typing = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+    if (this.ui.dialog !== null) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeDialog();
+        return;
+      }
+      if (e.key === 'Tab') this.trapFocus(e);
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !typing) {
+      const m = /^Digit([1-6])$/.exec(e.code) ?? /^([1-6])$/.exec(e.key);
+      const page = m ? NAV_PAGES[Number(m[1]) - 1] : undefined;
+      if (page) {
+        e.preventDefault();
+        this.navigate(page.id);
+      }
+      return;
+    }
+    if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      this.navigate('help');
+    }
+  }
+
+  private trapFocus(e: KeyboardEvent): void {
+    const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
+    if (!dlg) return;
+    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    if (items.length === 0) return;
+    const first = items[0]!;
+    const last = items[items.length - 1]!;
+    const active = this.opts.root.ownerDocument.activeElement;
+    if (e.shiftKey && (active === first || !dlg.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !dlg.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  private onVisibility(): void {
+    const doc = this.opts.root.ownerDocument;
+    const now = this.opts.now?.() ?? performance.now();
+    if (doc.visibilityState === 'hidden') {
+      this.hiddenAt = now;
+      this.completePendingNow();
+      return;
+    }
+    if (this.hiddenAt === null) return;
+    const hiddenMs = now - this.hiddenAt;
+    this.hiddenAt = null;
+    const s = this.game.getState();
+    if (hiddenMs < 2000 || s === null) return;
+    const lines = s.orders.active.flatMap((id) => {
+      const o = s.orders.byId[id];
+      return o ? [`${orderTitle(o)} 仍剩 ${Math.ceil((o.remainingMs ?? 0) / 1000)} 秒`] : [];
+    });
+    if (s.boxes !== null) lines.push(`搜箱已揭晓 ${s.boxes.revealIndex}/${s.boxes.entries.length}，返回后继续`);
+    lines.push('离线期间不补单');
+    this.ui.offline = { hiddenMs, lines };
+    this.invalidate();
+  }
+
+  private onChange(e: Event): void {
+    const el = e.target as HTMLElement;
+    const action = el.getAttribute('data-action');
+    const arg = el.getAttribute('data-arg') ?? '';
+    if (action === 'bet-set' && el instanceof HTMLInputElement) {
+      const s = this.game.getState();
+      const prevBet = s?.machine.bets[arg] ?? 0;
+      const raw = el.value.trim();
+      const amount = Number(raw);
+      const { min, max } = this.config.machine.bet;
+      if (raw === '' || !Number.isInteger(amount) || (amount !== 0 && (amount < min || amount > max))) {
+        this.ui.betNote = `押分须为 0 或 ${min}—${max} 的整数，已保留原值 ${prevBet}`;
+        el.value = String(prevBet);
+        this.invalidate();
+        return;
+      }
+      this.ui.betNote = null;
+      if (amount !== prevBet) this.act({ type: 'SetBet', symbolId: arg, amount });
+      return;
+    }
+    if (action === 'pref-reduced' && el instanceof HTMLInputElement) {
+      this.setPref({ reducedMotion: el.checked }, el.checked ? '减少动态已开启' : '减少动态已关闭');
+      if (el.checked && this.ui.spin !== null) this.completePendingNow();
+      return;
+    }
+    if (action === 'pref-contrast' && el instanceof HTMLInputElement) return this.setPref({ highContrast: el.checked }, el.checked ? '高对比已开启' : '高对比已关闭');
+    if (action === 'import-file' && el instanceof HTMLInputElement) {
+      const file = el.files?.[0];
+      if (file) {
+        void file.text().then((text) => {
+          this.importText = text;
+          const area = this.opts.root.querySelector<HTMLTextAreaElement>('#import-text');
+          if (area) area.value = text;
+        });
+      }
+    }
+  }
+
+  private setPref(next: Partial<UiPrefs>, message: string): void {
+    const saved = this.opts.prefs.set(next);
+    this.prefs = this.opts.prefs.get();
+    this.applyPrefs();
+    this.toast('info', saved ? message : `${message}（无法写入本地存储，仅本页有效）`);
+  }
+
+  private onClick(e: MouseEvent): void {
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
+    if (!el || (el as HTMLButtonElement).disabled) return;
+    if (el.tagName === 'INPUT') return;
+    const action = el.getAttribute('data-action') ?? '';
+    const arg = el.getAttribute('data-arg') ?? '';
+    this.handle(action, arg, el);
+  }
+
+  /** 动作分派（点击委托与测试共用）。 */
+  handle(action: string, arg: string, trigger: HTMLElement | null = null): void {
+    const s = this.game.getState();
+    const sc = this.config.currency.moneyScale;
+    switch (action) {
+      case 'nav':
+        this.navigate(arg as PageId);
+        return;
+      case 'order-tab':
+        this.ui.orderTab = arg as UiState['orderTab'];
+        return this.render();
+      case 'inv-tab':
+        this.ui.invTab = arg as UiState['invTab'];
+        return this.render();
+      case 'toast-dismiss':
+        this.ui.toasts = this.ui.toasts.filter((t) => String(t.id) !== arg);
+        return this.render();
+      case 'offline-dismiss':
+        this.ui.offline = null;
+        return this.render();
+      case 'backup-download':
+        if (this.ui.replaceBackup === null) return;
+        this.download(this.ui.replaceBackup.fileName, this.ui.replaceBackup.text);
+        return this.toast('ok', '已下载原存档备份');
+      case 'backup-dismiss':
+        this.ui.replaceBackup = null;
+        return this.render();
+      case 'dialog-cancel':
+      case 'dialog-backdrop':
+        return this.closeDialog();
+      case 'dialog-confirm':
+        return this.confirmDialog();
+      case 'qty-inc':
+        this.ui.qty += 1;
+        return this.render();
+      case 'qty-dec':
+        this.ui.qty = Math.max(1, this.ui.qty - 1);
+        return this.render();
+
+      // 机台
+      case 'bet-inc':
+      case 'bet-dec': {
+        const bet = s?.machine.bets[arg] ?? 0;
+        const { min, max } = this.config.machine.bet;
+        const amount = action === 'bet-inc' ? (bet === 0 ? min : Math.min(max, bet + 1)) : bet <= min ? 0 : bet - 1;
+        this.ui.betNote = null;
+        this.act({ type: 'SetBet', symbolId: arg, amount });
+        return;
+      }
+      case 'bets-clear':
+        this.act({ type: 'ClearBets' });
+        return;
+      case 'spin':
+        if (this.ui.spin !== null) return;
+        this.act({ type: 'StartSpin' });
+        return;
+      case 'bet-rule':
+        return this.openDialog({ id: `rule-${arg}`, title: '下注规则', body: () => betRuleBody(this.ctx(), arg), confirmLabel: null, cancelLabel: '关闭' }, trigger);
+
+      // 订单
+      case 'order-accept': {
+        const o = s?.orders.byId[arg];
+        if (!o) return;
+        return this.openDialog(
+          {
+            id: `accept-${arg}`,
+            title: `接取${orderTitle(o)}`,
+            body: () => acceptBody(this.ctx(), arg),
+            confirmLabel: '确认接取',
+            blocked: () => this.reason({ type: 'AcceptOrder', orderId: arg }),
+            onConfirm: () => {
+              if (this.act({ type: 'AcceptOrder', orderId: arg })) this.ui.orderTab = 'active';
+            },
+          },
+          trigger,
+        );
+      }
+      case 'order-reject': {
+        const o = s?.orders.byId[arg];
+        if (!o) return;
+        return this.openDialog(
+          {
+            id: `reject-${arg}`,
+            title: `拒绝${orderTitle(o)}`,
+            body: () => '<p>拒绝未接订单不受惩罚，订单将移出待接池。</p>',
+            confirmLabel: '确认拒绝',
+            blocked: () => this.reason({ type: 'RejectOrder', orderId: arg }),
+            onConfirm: () => this.act({ type: 'RejectOrder', orderId: arg }),
+          },
+          trigger,
+        );
+      }
+      case 'order-deliver': {
+        const o = s?.orders.byId[arg];
+        if (!o) return;
+        return this.openDialog(
+          {
+            id: `deliver-${arg}`,
+            title: `交付${orderTitle(o)}`,
+            body: () => deliverBody(this.ctx(), arg),
+            confirmLabel: '确认交单',
+            blocked: () => this.reason({ type: 'DeliverOrder', orderId: arg }),
+            onConfirm: () => {
+              if (this.act({ type: 'DeliverOrder', orderId: arg })) this.ui.orderTab = 'history';
+            },
+          },
+          trigger,
+        );
+      }
+      case 'order-cancel': {
+        const o = s?.orders.byId[arg];
+        if (!o) return;
+        return this.openDialog(
+          {
+            id: `cancel-${arg}`,
+            title: `取消${orderTitle(o)}`,
+            body: () => cancelBody(this.ctx(), arg),
+            confirmLabel: '确认取消并罚没',
+            danger: true,
+            blocked: () => this.reason({ type: 'CancelOrder', orderId: arg }),
+            onConfirm: () => this.act({ type: 'CancelOrder', orderId: arg }),
+          },
+          trigger,
+        );
+      }
+
+      // 库存
+      case 'sell-fruit':
+        this.ui.qty = 1;
+        return this.openDialog(
+          {
+            id: `sell-${arg}`,
+            title: `回收${fruitName(arg)}`,
+            body: () => sellFruitBody(this.ctx(), arg),
+            confirmLabel: '确认回收',
+            blocked: () => this.reason({ type: 'SellFruit', fruitId: arg, qty: this.fruitQty(arg) }),
+            onConfirm: () => this.act({ type: 'SellFruit', fruitId: arg, qty: this.fruitQty(arg) }),
+          },
+          trigger,
+        );
+      case 'sell-remainder': {
+        const rem = s?.inventory.remainders[arg] ?? 0;
+        const t = trial(this.ctx(), { type: 'SellRemainder', fruitId: arg });
+        const amount = t.ok ? (t.events.find((ev) => ev.type === 'RemainderSold')?.amount ?? 0) : 0;
+        return this.openDialog(
+          {
+            id: `rem-${arg}`,
+            title: `回收${fruitName(arg)}尾数`,
+            body: () => `<p>${esc(fruitName(arg))}尾数 <b class="num">${money(rem, sc)}</b> 币清零 → 获得 <b class="num">${money(amount, sc)}</b> 币。尾数不能交订单，也不会凑成整枚。</p>`,
+            confirmLabel: '确认回收尾数',
+            blocked: () => this.reason({ type: 'SellRemainder', fruitId: arg }),
+            onConfirm: () => this.act({ type: 'SellRemainder', fruitId: arg }),
+          },
+          trigger,
+        );
+      }
+      case 'sell-junk':
+        this.ui.qty = 1;
+        return this.openDialog(
+          {
+            id: `junk-${arg}`,
+            title: `出售${itemName(this.config, arg)}`,
+            body: () => sellJunkBody(this.ctx(), arg),
+            confirmLabel: '确认出售',
+            blocked: () => this.reason({ type: 'SellItem', itemIds: this.junkIds(arg) }),
+            onConfirm: () => this.act({ type: 'SellItem', itemIds: this.junkIds(arg) }),
+          },
+          trigger,
+        );
+      case 'sell-component': {
+        const it = s?.inventory.items[arg];
+        if (!it) return;
+        const t = trial(this.ctx(), { type: 'SellItem', itemIds: [arg] });
+        const amount = t.ok ? (t.events.find((ev) => ev.type === 'ItemsSold')?.amount ?? 0) : 0;
+        return this.openDialog(
+          {
+            id: `comp-${arg}`,
+            title: `出售${itemName(this.config, it.defId)}`,
+            body: () => `<p>出售这件未安装组件，获得 <b class="num">${money(amount, sc)}</b> 币。出售后不可找回。</p>`,
+            confirmLabel: '确认出售',
+            blocked: () => this.reason({ type: 'SellItem', itemIds: [arg] }),
+            onConfirm: () => this.act({ type: 'SellItem', itemIds: [arg] }),
+          },
+          trigger,
+        );
+      }
+
+      // 商店
+      case 'buy-box': {
+        const box = this.config.boxes.types.find((b) => b.id === arg);
+        if (!box || s === null) return;
+        return this.openDialog(
+          {
+            id: `buy-${arg}`,
+            title: `购买${box.label}`,
+            body: () => {
+              const cur = this.game.getState();
+              const avail = cur ? cur.wallet.cash - cur.wallet.frozen : 0;
+              return `<p>价格 <b class="num">${money(box.priceMinor, sc)}</b> 币；可用资金 ${money(avail, sc)} → <b class="num">${money(avail - box.priceMinor, sc)}</b> 币。</p>
+                <p>购买时即确定全部内容。可能获得组件或杂物，不保证获得升级物品或有用物品。搜箱期间履约计时与补单暂停，整箱揭晓后自动入库。</p>`;
+            },
+            confirmLabel: '确认购买并搜箱',
+            blocked: () => this.reason({ type: 'BuyBox', boxTypeId: arg }),
+            onConfirm: () => {
+              if (this.act({ type: 'BuyBox', boxTypeId: arg })) this.navigate('search');
+            },
+          },
+          trigger,
+        );
+      }
+
+      // 工作台
+      case 'ws-pick':
+        this.ui.selectedComponent = arg;
+        return this.navigate('workshop');
+      case 'ws-select':
+        this.ui.selectedComponent = this.ui.selectedComponent === arg ? null : arg;
+        return this.render();
+      case 'ws-install': {
+        const itemId = this.ui.selectedComponent;
+        const it = itemId ? s?.inventory.items[itemId] : undefined;
+        if (!itemId || !it || s === null) return;
+        const replacedId = s.machine.slots[arg] ?? null;
+        const replaced = replacedId ? s.inventory.items[replacedId] : undefined;
+        return this.openDialog(
+          {
+            id: `install-${arg}`,
+            title: replaced ? '替换组件' : '安装组件',
+            body: () =>
+              `<p>把 <b>${esc(itemName(this.config, it.defId))}</b> 装入槽 ${this.config.components.slots.indexOf(arg) + 1}。${replaced ? `原有 <b>${esc(itemName(this.config, replaced.defId))}</b> 将回到仓库。` : ''}安装免费；效果对比见工作台。</p>`,
+            confirmLabel: replaced ? '确认替换' : '确认安装',
+            blocked: () => this.reason({ type: 'InstallComponent', itemId, slotId: arg }),
+            onConfirm: () => {
+              if (this.act({ type: 'InstallComponent', itemId, slotId: arg })) this.ui.selectedComponent = null;
+            },
+          },
+          trigger,
+        );
+      }
+      case 'ws-uninstall':
+        this.act({ type: 'UninstallComponent', slotId: arg });
+        return;
+
+      // 恢复与存档
+      case 'recovery-claim':
+        return this.openDialog(
+          {
+            id: 'recovery',
+            title: '申请机器校准',
+            body: () => recoveryBody(this.ctx()),
+            confirmLabel: '确认清算并校准',
+            blocked: () => this.reason({ type: 'ClaimRecovery' }),
+            onConfirm: () => this.act({ type: 'ClaimRecovery' }),
+          },
+          trigger,
+        );
+      case 'save-retry': {
+        const st = this.game.retrySave();
+        this.toast(st.mode === 'writer' ? 'ok' : 'error', st.mode === 'writer' ? '已重新保存' : `仍未保存：${st.lastError ?? ''}`);
+        return this.render();
+      }
+      case 'save-reconcile': {
+        const st = this.game.reconcile();
+        this.toast(st.mode === 'writer' ? 'ok' : 'warn', st.mode === 'writer' ? '核对完成，已按存储中的最新有效进度继续' : `核对未完成：${st.lastError ?? st.mode}`);
+        return this.render();
+      }
+      case 'refresh':
+        this.game.refresh();
+        return this.render();
+      case 'takeover':
+        void this.game.requestTakeover().then((r) => {
+          this.toast(r === 'acquired' ? 'ok' : 'warn', r === 'acquired' ? '已在本页继续经营' : '另一页面未交出经营权，本页仍为只读');
+          this.render();
+        });
+        return;
+      case 'export-save': {
+        const text = this.game.exportSave();
+        if (text === null) return this.toast('error', '没有可导出的进度');
+        this.download(`fruit-machine-save-${stamp()}.json`, text);
+        return this.toast('ok', '已导出存档文件');
+      }
+      case 'export-raw':
+        this.download('fruit-machine-raw-slots.json', this.game.exportRaw());
+        return this.toast('ok', '已导出两槽原文');
+      case 'export-corrupt': {
+        const text = this.game.exportCorruptBackup();
+        if (text === null) return this.toast('error', '找不到损坏槽原文备份');
+        this.download(`fruit-machine-corrupt-${stamp()}.json`, text);
+        return this.toast('ok', '已导出损坏槽原文');
+      }
+      case 'import-save': {
+        const area = this.opts.root.querySelector<HTMLTextAreaElement>('#import-text');
+        const text = (area?.value || this.importText).trim();
+        if (text === '') return this.toast('error', '请先选择存档文件或粘贴存档文本');
+        return this.openDialog(
+          {
+            id: 'import',
+            title: '导入存档',
+            body: () => '<p>导入会替换当前进度；替换前自动备份当前存档。导入文件校验失败时不改动当前进度。</p>',
+            confirmLabel: '确认导入',
+            danger: true,
+            onConfirm: () => this.afterReplace(this.game.importSave(text), '导入'),
+          },
+          trigger,
+        );
+      }
+      case 'new-game':
+        return this.openDialog(
+          {
+            id: 'new-1',
+            title: '开始新游戏？',
+            body: () => '<p>新游戏会覆盖当前进度（资金、库存、订单、组件）。覆盖前会自动备份当前存档，但本页不提供撤销。</p>',
+            confirmLabel: '继续',
+            danger: true,
+            onConfirm: () =>
+              this.openDialog({
+                id: 'new-2',
+                title: '再次确认：覆盖当前进度',
+                body: () => '<p>确认后立即以新存档开始。</p>',
+                confirmLabel: '确认覆盖并新开',
+                danger: true,
+                onConfirm: () => this.afterReplace(this.game.startNewGame({ confirmed: true }), '新开'),
+              }, trigger),
+          },
+          trigger,
+        );
+      default:
+        return;
+    }
+  }
+
+  private download(name: string, text: string): void {
+    (this.opts.download ?? defaultDownload)(name, text);
+  }
+
+  /**
+   * 导入／新开结果（共用）：只有提交且备份键写入成功才宣称“已自动备份”。结果未知时目标槽可能已是替换档，
+   * 备份键写入失败时替换档之后的轮换保存会覆盖旧槽：两种情况都立即下载备份并保留下载入口（核对后仍在）。
+   */
+  private afterReplace(r: ReplaceResult, label: '导入' | '新开'): void {
+    if (r.outcome === 'not-started' || r.outcome === 'rejected') {
+      this.toast('error', `${label}未完成：${r.detail}`);
+      return;
+    }
+    const done = label === '导入' ? '已导入存档' : '已开始新游戏';
+    if (r.outcome === 'committed' && r.backup.key !== null) {
+      // 之前待保存的原存档备份不因本次替换成功而清除，只由玩家关闭。
+      this.toast('ok', `${done}，原存档已自动备份到本地存储`);
+      this.navigate('machine');
+      return;
+    }
+    const reason = r.outcome === 'unknown' ? 'unknown' : 'no-key';
+    const fileName = `fruit-machine-backup-${stamp()}.json`;
+    this.ui.replaceBackup = { text: r.backup.text, fileName, label, reason };
+    this.download(fileName, r.backup.text);
+    if (r.outcome === 'unknown') {
+      // 详情已在核对横幅中，提示只说明备份去向，避免长文遮挡横幅按钮。
+      this.toast('error', `${label}写入结果未知：已下载${label}前的原存档备份，请妥善保存`);
+    } else {
+      this.toast('error', `${done}，但原存档未能写入本地备份：已下载备份文件，请妥善保存`);
+    }
+    this.navigate('machine');
+  }
+
+  private reason(body: CommandBody): string | null {
+    const t = trial(this.ctx(), body);
+    return t.ok ? null : t.reason;
+  }
+
+  private fruitQty(fruitId: string): number {
+    const owned = this.game.getState()?.inventory.fruits[fruitId] ?? 0;
+    return Math.min(Math.max(1, this.ui.qty), Math.max(1, owned));
+  }
+
+  private junkIds(defId: string): string[] {
+    const s = this.game.getState();
+    if (s === null) return [];
+    const ids = junkGroups(s).find((g) => g.defId === defId)?.ids ?? [];
+    return ids.slice(0, Math.min(Math.max(1, this.ui.qty), Math.max(1, ids.length)));
+  }
+}
+

@@ -40,10 +40,26 @@ export type GameDispatchResult = DispatchResult | { ok: false; reason: GameRejec
 
 export type CommandBody = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
 
+/**
+ * 替换前备份：text 总是当前两槽原文；key 为存储中的备份键，写入失败为 null（此时 text 是唯一副本，
+ * 替换档之后的轮换保存会覆盖旧槽，调用方必须提供下载，不得宣称已自动备份）。
+ */
+export interface ReplaceBackup {
+  text: string;
+  key: string | null;
+}
+
+/**
+ * 替换结果：committed／rejected／unknown 都携带替换前备份，调用方不得因 ok:false 丢弃。
+ * backup 为 null 只表示尚未开始替换（校验失败、只读、核对中、读不到当前两槽），存储未被触碰。
+ */
 export type ReplaceResult =
-  | { ok: true; backup: string }
-  /** unknown：写入结果未知，会话已进入 verify（或核对后已按存储恢复）；目标槽可能已是替换档。 */
-  | { ok: false; detail: string; unknown?: true };
+  | { ok: true; outcome: 'committed'; backup: ReplaceBackup }
+  /** rejected：目标槽未提交，最高有效槽仍是旧档。 */
+  | { ok: false; outcome: 'rejected'; detail: string; backup: ReplaceBackup }
+  /** unknown：写入结果未知，会话已进入 verify（或核对后已按存储恢复）；目标槽可能已是替换档，备份可能是旧档唯一副本。 */
+  | { ok: false; outcome: 'unknown'; unknown: true; detail: string; backup: ReplaceBackup }
+  | { ok: false; outcome: 'not-started'; detail: string; backup: null };
 
 export type GameListener = (state: GameState | null, events: DomainEvent[], status: GameStatus) => void;
 
@@ -98,6 +114,8 @@ export class Game {
   private readonly tabId: string;
   private readonly listeners = new Set<GameListener>();
   private store: Store | null = null;
+  /** 每次建立／替换 Store（加载、核对、接管、导入、新开）加一；表现层据此作废旧动画。 */
+  private storeEpoch = 0;
   private identity: WriterIdentity | null = null;
   private st: GameStatus = {
     mode: 'starting',
@@ -142,8 +160,18 @@ export class Game {
     return this.store?.getState() ?? null;
   }
 
+  /** 当前 Store 代次：重新采纳状态（含同一 sessionId）后递增。 */
+  epoch(): number {
+    return this.storeEpoch;
+  }
+
   status(): GameStatus {
     return { ...this.st, notices: [...this.st.notices] };
+  }
+
+  /** 计时进度已在内存推进、尚未写入存档（资产变化总是立即保存）；UI 据此不把“待写入”显示成“已保存”。 */
+  hasUnsavedProgress(): boolean {
+    return this.store?.isDirty() ?? false;
   }
 
   get writer(): WriterIdentity | null {
@@ -247,6 +275,7 @@ export class Game {
   }
 
   private setStore(state: GameState | null): void {
+    this.storeEpoch++;
     this.store =
       state === null
         ? null
@@ -541,22 +570,28 @@ export class Game {
     return JSON.stringify({ kind: 'fmo-raw', ...this.saves.rawSlots() }, null, 2);
   }
 
-  /** 导入：同一校验与迁移；先备份当前档；明确失败不覆盖、不改内存；结果未知进入核对。 */
+  /** 加载时损坏槽原文的备份（corruptBackupKey）；正常已加载状态下供“恢复”页导出。无备份为 null。 */
+  exportCorruptBackup(): string | null {
+    const key = this.st.corruptBackupKey;
+    return key === null ? null : this.saves.readBackup(key);
+  }
+
+  /** 导入：同一校验与迁移（也接受替换前备份包、两槽原文包，取其中最新有效槽）；先备份当前档；明确失败不覆盖、不改内存；结果未知进入核对。 */
   importSave(text: string): ReplaceResult {
-    if (!this.lock.held) return { ok: false, detail: '只读页不能导入' };
-    if (this.st.mode === 'verify') return { ok: false, detail: '正在核对存档，完成前不能导入' };
-    if (this.st.mode === 'too-new') return { ok: false, detail: '存档版本高于当前游戏，请先更新，避免覆盖新版存档' };
-    const decoded = this.saves.validate(text);
-    if (!decoded.ok) return { ok: false, detail: `${decoded.failure}：${decoded.detail}` };
+    if (!this.lock.held) return notStarted('只读页不能导入');
+    if (this.st.mode === 'verify') return notStarted('正在核对存档，完成前不能导入');
+    if (this.st.mode === 'too-new') return notStarted('存档版本高于当前游戏，请先更新，避免覆盖新版存档');
+    const decoded = this.saves.validateImport(text);
+    if (!decoded.ok) return notStarted(`${decoded.failure}：${decoded.detail}`);
     return this.replaceWith(decoded.state);
   }
 
   /** 新开游戏（覆盖当前进度）：须明确确认；先备份当前档。 */
   startNewGame(confirm: { confirmed: true }): ReplaceResult {
-    if (confirm.confirmed !== true) return { ok: false, detail: '需要确认' };
-    if (!this.lock.held) return { ok: false, detail: '只读页不能新开' };
-    if (this.st.mode === 'verify') return { ok: false, detail: '正在核对存档，完成前不能新开' };
-    if (this.st.mode === 'too-new') return { ok: false, detail: '存档版本高于当前游戏，请先更新，避免覆盖新版存档' };
+    if (confirm.confirmed !== true) return notStarted('需要确认');
+    if (!this.lock.held) return notStarted('只读页不能新开');
+    if (this.st.mode === 'verify') return notStarted('正在核对存档，完成前不能新开');
+    if (this.st.mode === 'too-new') return notStarted('存档版本高于当前游戏，请先更新，避免覆盖新版存档');
     return this.replaceWith(this.newGameState());
   }
 
@@ -572,10 +607,16 @@ export class Game {
     try {
       if (this.identity === null) generation = this.saves.scanHeaders().maxGeneration + 1;
     } catch (e) {
-      return { ok: false, detail: `存储读取失败：${e instanceof Error ? e.message : String(e)}` };
+      return notStarted(`存储读取失败：${e instanceof Error ? e.message : String(e)}`);
     }
     const identity: WriterIdentity = { writerId: this.tabId, writerGeneration: Math.max(1, generation) };
-    const backup = this.saves.backupCurrent();
+    // 读不到当前两槽就无法备份，不覆盖。
+    let backup: ReplaceBackup;
+    try {
+      backup = this.saves.backupCurrent();
+    } catch (e) {
+      return notStarted(`存储读取失败，无法备份当前档：${e instanceof Error ? e.message : String(e)}`);
+    }
     const evidenceKept = backup.key !== null || this.st.corruptBackupKey !== null;
     const report = this.saves.save(state, identity);
     this.lastReport = report;
@@ -588,11 +629,11 @@ export class Game {
         this.st.mode === 'verify'
           ? `写入结果未知，目标槽可能已写入替换档；已进入只读核对，完成前不能继续操作：${report.detail}`
           : `写入结果未知，已按双槽核对结果恢复（以存储中最新有效档为准）：${report.detail}`;
-      return { ok: false, unknown: true, detail };
+      return { ok: false, outcome: 'unknown', unknown: true, detail, backup };
     }
     if (report.outcome === 'rejected') {
       if (report.reason === 'stale-writer' && this.identity !== null) this.onPersistFailure('rejected');
-      return { ok: false, detail: `写入失败，当前档未改动：${report.detail}` };
+      return { ok: false, outcome: 'rejected', detail: `写入失败，当前档未改动：${report.detail}`, backup };
     }
     this.identity = identity;
     if (evidenceKept) this.saves.discardInvalidExcept(report.slot);
@@ -600,6 +641,10 @@ export class Game {
     this.setStore(state);
     this.setMode('writer', null, null);
     this.completePendingSpin();
-    return { ok: true, backup: backup.text };
+    return { ok: true, outcome: 'committed', backup };
   }
+}
+
+function notStarted(detail: string): ReplaceResult {
+  return { ok: false, outcome: 'not-started', detail, backup: null };
 }

@@ -1,4 +1,4 @@
-// 最小 1280×800 占位页面。完整界面在 T6 按 docs/plan/03-ui-ux.md 实现。
+// T0／T5 占位页面：现只在配置校验失败时由 main.ts 使用（游戏不启动）；完整界面见 app.ts。
 
 import type { BootResult } from '../app/bootstrap';
 import type { GameStatus } from '../app/game';
