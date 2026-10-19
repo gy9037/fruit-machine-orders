@@ -1,90 +1,15 @@
 // @vitest-environment happy-dom
 // T6 UI 冒烟：真实 Game（内存双槽 + 模拟 Web Locks）挂载 App，经点击／键盘走通导航、下注、开奖完成、订单、
 // 买箱搜箱、组件、恢复与保存失败／只读状态。断言以 GameState 为准；不替代真实浏览器布局与动画验收。
-import { afterEach, describe, expect, it } from 'vitest';
-import { createPrefs } from '../src/app/prefs';
-import type { Game } from '../src/app/game';
-import { MAX_TICK_MS } from '../src/domain';
-import type { GameConfig, GameState } from '../src/domain';
+import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '../src/persistence/storage';
-import { App, spinPath, SPIN_FAST_MS, SPIN_SLOW_STEPS } from '../src/ui/app';
+import { spinPath, SPIN_FAST_MS, SPIN_SLOW_STEPS } from '../src/ui/app';
 import { money } from '../src/ui/format';
 import { patch } from '../src/ui/dom';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
-import { makeTab, MockLockManager, seedStorage, settle } from './t5-helpers';
-
-interface Harness {
-  app: App;
-  game: Game;
-  root: HTMLElement;
-  storage: MemoryStorage;
-  config: GameConfig;
-  /** 执行所有已排队的表现计时器（跑灯、停灯、提示消失）。 */
-  runTimers(): void;
-  advance(ms: number): void;
-  click(sel: string): void;
-  state(): GameState;
-  text(sel?: string): string;
-}
-
-let mounted: HTMLElement[] = [];
-afterEach(() => {
-  for (const r of mounted) r.remove();
-  mounted = [];
-});
-
-async function mount(opts: { config?: GameConfig; state?: GameState; reducedMotion?: boolean; storage?: MemoryStorage; locks?: MockLockManager } = {}): Promise<Harness> {
-  const config = opts.config ?? sampleConfig();
-  const storage = opts.storage ?? new MemoryStorage();
-  if (opts.state) seedStorage(storage, opts.state, { writerId: 'seed', writerGeneration: 1 }, config);
-  let clock = 1000;
-  const game = makeTab({ storage, locks: opts.locks ?? new MockLockManager(), config, tabId: `ui-${mounted.length}`, now: () => clock });
-  await game.start();
-  const root = document.createElement('div');
-  document.body.append(root);
-  mounted.push(root);
-  const queue: Array<() => void> = [];
-  const app = new App({
-    root,
-    game,
-    config,
-    prefs: createPrefs(null, opts.reducedMotion ?? false),
-    schedule: (fn) => fn(),
-    setTimer: (fn) => queue.push(fn),
-    download: () => undefined,
-    now: () => clock,
-  });
-  const h: Harness = {
-    app,
-    game,
-    root,
-    storage,
-    config,
-    runTimers() {
-      for (let i = 0; i < 2000 && queue.length > 0; i++) queue.shift()!();
-    },
-    advance(ms) {
-      game.frame(clock, true);
-      for (let left = ms; left > 0; left -= MAX_TICK_MS) {
-        clock += Math.min(left, MAX_TICK_MS);
-        game.frame(clock, true);
-      }
-    },
-    click(sel) {
-      const el = root.querySelector<HTMLElement>(sel);
-      if (el === null) throw new Error(`找不到 ${sel}`);
-      el.click();
-    },
-    state: () => game.getState()!,
-    text: (sel) => (sel ? (root.querySelector(sel)?.textContent ?? '') : (root.textContent ?? '')).replace(/\s+/g, ' '),
-  };
-  return h;
-}
-
-const key = (init: KeyboardEventInit): void => {
-  document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
-};
+import { MockLockManager, settle } from './t5-helpers';
+import { key, mount } from './t6-helpers';
 
 describe('外壳与导航', () => {
   it('顶部分列可用／冻结／总资金与保存状态；6 个一级入口；Alt+数字与 ? 导航', async () => {

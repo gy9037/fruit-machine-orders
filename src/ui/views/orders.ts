@@ -1,5 +1,6 @@
 // 订单板：待接／履约中／记录（03-ui-ux.md §5）。倒计时只读 order.remainingMs（由领域 Tick 推进），UI 不自算到期。
 
+import { acceptedReward, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order } from '../../domain';
 import { icon } from '../assets';
 import { available, trial } from '../ctx';
@@ -37,14 +38,16 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
     if (!accept.ok && accept.code === 'E_INSUFFICIENT_FUNDS') {
       reason = `接单需可用资金 ≥ 冻结 ${money(order.penalty, sc)} + 保留 ${money(ctx.config.orders.acceptReserveMinor, sc)} 币`;
     }
-    meta = `<p>总报酬 ${money2(order.reward)}（已含货款）· 接单后期限 <b class="num">${duration(order.durationMs)}</b></p>
+    const reward = acceptedReward(s, order, ctx.config);
+    const mod = reward === order.reward ? '' : `，含组件修正，基础 ${money(order.reward, sc)} 币`;
+    meta = `<p>预计总报酬 <b class="num" data-testid="reward-${order.id}">${money(reward, sc)}</b> 币（已含货款${mod}；接取时锁定）· 接单后期限 <b class="num">${duration(order.durationMs)}</b></p>
       <p>接单冻结赔偿 ${money2(order.penalty)}，超时或取消时罚没</p>`;
     actions = `<button type="button" class="primary" data-action="order-accept" data-arg="${order.id}"${accept.ok ? '' : ' disabled'}>接取</button>
       <button type="button" data-action="order-reject" data-arg="${order.id}"${reject.ok ? '' : ' disabled'}>拒绝（免罚）</button>
       ${reason ? `<p class="reason">${icon('info')}${esc(reason)}</p>` : ''}`;
   } else if (order.status === 'active') {
     const remaining = order.remainingMs ?? 0;
-    const near = remaining <= 30_000;
+    const near = remaining <= ORDER_WARNING_MS;
     const deliver = trial(ctx, { type: 'DeliverOrder', orderId: order.id });
     const cancel = trial(ctx, { type: 'CancelOrder', orderId: order.id });
     const missing = missingText(ctx, s, order);
@@ -96,11 +99,10 @@ export function acceptBody(ctx: Ctx, orderId: string): string {
   const order = s?.orders.byId[orderId];
   if (s === null || order === undefined) return '<p>订单已失效，请刷新列表</p>';
   const sc = ctx.scale;
-  const t = trial(ctx, { type: 'AcceptOrder', orderId });
-  const reward = t.ok ? (t.state.orders.byId[orderId]?.reward ?? order.reward) : order.reward;
+  const reward = acceptedReward(s, order, ctx.config);
   return `<ul class="demands">${order.demands.map((d) => `<li>${demandLine(ctx, s, d)}</li>`).join('')}</ul>
     <dl class="settle"><dt>期限</dt><dd class="num">${duration(order.durationMs)}（离线／搜箱暂停）</dd>
-    <dt>总报酬</dt><dd><span class="num">${money(reward, sc)}</span> 币（已含货款，接取时锁定）</dd>
+    <dt>总报酬</dt><dd><span class="num" data-testid="accept-reward">${money(reward, sc)}</span> 币（已含货款${reward === order.reward ? '' : '与组件修正'}，接取时锁定）</dd>
     <dt>冻结赔偿</dt><dd><span class="num">${money(order.penalty, sc)}</span> 币；超时或取消时罚没，交齐后解冻</dd>
     <dt>可用资金</dt><dd><span class="num">${money(available(s), sc)} → ${money(available(s) - order.penalty, sc)}</span> 币</dd></dl>`;
 }

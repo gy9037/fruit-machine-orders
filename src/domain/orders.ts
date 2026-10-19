@@ -134,6 +134,15 @@ function lookup(state: GameState, orderId: unknown): Order | null {
 
 // ── 命令 ──────────────────────────────────────────────
 
+/**
+ * 接取时锁定的总报酬：履约账本在接取时乘合成系数并快照；赔偿、期限不变，之后拆装不追溯（系统 §7.2）。
+ * 待接订单的列表与确认层以此显示“预计报酬”，与接取结果同源。active 及之后的订单返回已锁定值。
+ */
+export function acceptedReward(state: GameState, order: Order, config: GameConfig): Money {
+  if (order.status !== 'offered') return order.reward;
+  return scaleFloor(order.reward, currentModifiers(state, config).orderReward);
+}
+
 export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: GameConfig): HandlerResult {
   const order = lookup(state, cmd.orderId);
   if (order === null) return fail('E_ORDER_NOT_FOUND', String(cmd.orderId));
@@ -146,8 +155,7 @@ export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: G
   if (available < required) return fail('E_INSUFFICIENT_FUNDS', `available ${available} < ${required}`);
 
   const seq = state.seq + 1;
-  // 履约账本：总报酬在接取时乘合成系数并快照；赔偿、期限不变，之后拆装不追溯（系统 §7.2）。
-  const reward = scaleFloor(order.reward, currentModifiers(state, config).orderReward);
+  const reward = acceptedReward(state, order, config);
   const active: Order = { ...order, status: 'active', reward, remainingMs: order.durationMs, frozenAmount: order.penalty };
   const next = addLedger(
     {
@@ -190,12 +198,17 @@ export function rejectOrder(state: GameState, cmd: Cmd<'RejectOrder'>): HandlerR
   };
 }
 
-/** 仓库中可交的杂物实例，按获得顺序（ID 计数）先到先用。 */
-function deliverableItems(state: GameState, defId: string): ItemId[] {
+/** 仓库中可交的杂物实例，按获得顺序（ID 计数）先到先用；箱内与已安装实例、组件不计。 */
+export function deliverableItems(state: GameState, defId: string): ItemId[] {
   return Object.values(state.inventory.items)
     .filter((it) => it.defId === defId && it.kind === 'junk' && it.location === 'warehouse')
     .map((it) => it.id)
     .sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** 一项需求当前可交数量（与 deliverOrder 校验同源）：水果按库存，杂物按可交实例。 */
+export function demandAvailable(state: GameState, demand: OrderDemand): number {
+  return demand.kind === 'fruit' ? (state.inventory.fruits[demand.fruitId] ?? 0) : deliverableItems(state, demand.defId).length;
 }
 
 export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): HandlerResult {

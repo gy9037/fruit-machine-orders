@@ -1,0 +1,114 @@
+// T6 UI 测试共用：真实 Game（内存双槽 + 模拟 Web Locks）挂载 App；表现计时器入队手动执行，下载与时钟可观测。
+import { afterEach } from 'vitest';
+import { createPrefs } from '../src/app/prefs';
+import type { Game } from '../src/app/game';
+import { MAX_TICK_MS } from '../src/domain';
+import type { GameConfig, GameState } from '../src/domain';
+import { MemoryStorage } from '../src/persistence/storage';
+import { App } from '../src/ui/app';
+import type { Ctx } from '../src/ui/ctx';
+import { newState, sampleConfig } from './helpers';
+import { makeTab, MockLockManager, seedStorage } from './t5-helpers';
+
+export interface Harness {
+  app: App;
+  game: Game;
+  root: HTMLElement;
+  storage: MemoryStorage;
+  config: GameConfig;
+  /** 已排队、尚未执行的表现计时器（跑灯、停灯、提示消失）。 */
+  queue: Array<() => void>;
+  /** 触发下载的文件（名称与文本）。 */
+  downloads: Array<{ name: string; text: string }>;
+  /** 执行所有已排队的表现计时器。 */
+  runTimers(): void;
+  advance(ms: number): void;
+  /** 只推进单调时钟（不跑帧）。 */
+  tick(ms: number): void;
+  click(sel: string): void;
+  state(): GameState;
+  text(sel?: string): string;
+  ctx(): Ctx;
+}
+
+export interface MountOptions {
+  config?: GameConfig;
+  state?: GameState;
+  reducedMotion?: boolean;
+  storage?: MemoryStorage;
+  locks?: MockLockManager;
+  /** 不注入 App 时钟（验证默认使用 performance.now）。 */
+  defaultNow?: boolean;
+}
+
+let mounted: HTMLElement[] = [];
+afterEach(() => {
+  for (const r of mounted) r.remove();
+  mounted = [];
+});
+
+export async function mount(opts: MountOptions = {}): Promise<Harness> {
+  const config = opts.config ?? sampleConfig();
+  const storage = opts.storage ?? new MemoryStorage();
+  if (opts.state) seedStorage(storage, opts.state, { writerId: 'seed', writerGeneration: 1 }, config);
+  let clock = 1000;
+  const game = makeTab({ storage, locks: opts.locks ?? new MockLockManager(), config, tabId: `ui-${mounted.length}`, now: () => clock });
+  await game.start();
+  const root = document.createElement('div');
+  document.body.append(root);
+  mounted.push(root);
+  const queue: Array<() => void> = [];
+  const downloads: Array<{ name: string; text: string }> = [];
+  const app = new App({
+    root,
+    game,
+    config,
+    prefs: createPrefs(null, opts.reducedMotion ?? false),
+    schedule: (fn) => fn(),
+    setTimer: (fn) => queue.push(fn),
+    download: (name, text) => downloads.push({ name, text }),
+    ...(opts.defaultNow ? {} : { now: () => clock }),
+  });
+  return {
+    app,
+    game,
+    root,
+    storage,
+    config,
+    queue,
+    downloads,
+    runTimers() {
+      for (let i = 0; i < 2000 && queue.length > 0; i++) queue.shift()!();
+    },
+    advance(ms) {
+      game.frame(clock, true);
+      for (let left = ms; left > 0; left -= MAX_TICK_MS) {
+        clock += Math.min(left, MAX_TICK_MS);
+        game.frame(clock, true);
+      }
+    },
+    tick(ms) {
+      clock += ms;
+    },
+    click(sel) {
+      const el = root.querySelector<HTMLElement>(sel);
+      if (el === null) throw new Error(`找不到 ${sel}`);
+      el.click();
+    },
+    state: () => game.getState()!,
+    text: (sel) => (sel ? (root.querySelector(sel)?.textContent ?? '') : (root.textContent ?? '')).replace(/\s+/g, ' '),
+    ctx: () => (app as unknown as { ctx(): Ctx }).ctx(),
+  };
+}
+
+export const key = (init: KeyboardEventInit): void => {
+  document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+};
+
+/** 模拟页面隐藏／显示（visibilityState + visibilitychange）。 */
+export function setHidden(hidden: boolean): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+export { newState };

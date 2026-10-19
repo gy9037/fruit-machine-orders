@@ -1,7 +1,7 @@
 // 恢复（存档状态 + R4 A 机器校准）、设置、帮助与无进度时的会话页（03-ui-ux.md §10—§11）。
 // 校准资格与清算报价只读领域 recoveryCheck／liquidationQuote；不自动卖货、不自动补钱。
 
-import { liquidationQuote, recoveryCheck } from '../../domain';
+import { liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
 import { icon } from '../assets';
 import { available } from '../ctx';
 import type { Ctx } from '../ctx';
@@ -28,13 +28,15 @@ function saveSection(ctx: Ctx): string {
     actions.push('<button type="button" data-action="refresh">刷新查看</button>');
   }
   if (ctx.state !== null) actions.push('<button type="button" data-action="export-save">导出存档</button>');
+  if (st.corruptBackupKey !== null) actions.push('<button type="button" data-action="export-corrupt" data-testid="export-corrupt">导出损坏槽原文</button>');
+  else if (st.notices.includes('backup-slot-used')) actions.push('<button type="button" data-action="export-raw">导出两槽原文</button>');
   return `<section class="panel" aria-labelledby="save-h"><h2 id="save-h">${icon('lock')}存档状态</h2>
     <dl class="settle"><dt>状态</dt><dd data-testid="save-mode">${esc(MODE_TEXT[st.mode] ?? st.mode)}</dd>
     <dt>最近成功保存</dt><dd class="num">${esc(last)}</dd>
     ${ctx.unsaved && st.mode === 'writer' ? '<dt>待写入</dt><dd>计时进度（资产变化已立即保存），稍后自动写入</dd>' : ''}
     ${st.lastError ? `<dt>最近错误</dt><dd>${esc(st.lastError)}</dd>` : ''}
     ${st.headWarning ? `<dt>提示</dt><dd>${esc(st.headWarning)}</dd>` : ''}
-    ${st.notices.includes('backup-slot-used') ? '<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存</dd>' : ''}</dl>
+    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}</dl>
     ${st.mode === 'readonly' ? '<p class="muted">本页是只读副本：显示读取时的进度，不计时、不保存；关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
     <div class="card-actions">${actions.join('')}</div></section>`;
 }
@@ -110,7 +112,7 @@ export function renderSettings(ctx: Ctx): string {
       <div class="card-actions"><button type="button" data-action="import-save"${can ? '' : ' disabled'}>导入并替换当前进度</button>
       <button type="button" class="danger" data-action="new-game"${can ? '' : ' disabled'}>开始新游戏</button></div>
       ${can ? '' : `<p class="reason">${esc(ctx.block ?? '当前状态不能导入或新开')}</p>`}
-      <p class="muted">导入与新开前会自动备份当前存档；导入失败不覆盖当前进度。</p></section></div>`;
+      <p class="muted">导入与新开前会尝试把当前存档备份到本地存储；备份写入失败时会立即下载备份文件。导入失败不覆盖当前进度。</p></section></div>`;
 }
 
 export function renderHelp(ctx: Ctx): string {
@@ -120,7 +122,7 @@ export function renderHelp(ctx: Ctx): string {
       <p>为 8 个图案押分（每项 0 或 ${ctx.config.machine.bet.min}—${ctx.config.machine.bet.max} 注），启动后先扣款，灯停在哪一格由系统决定。押中对应图案才计奖：得分 = 押分 × 该格倍率，按每分价值换成对应水果，不足一个的部分记为尾数。</p>
       <p><b>倍率不是命中概率。24 格不代表等概率。</b>格位排列与权重是项目设定，不是原厂参数。</p>
       <p>图案 → 奖励水果：${map}。</p>
-      <h2>订单</h2><p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 30 秒提醒一次。离线、搜箱与逐件揭晓时履约计时暂停。</p>
+      <h2>订单</h2><p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。离线、搜箱与逐件揭晓时履约计时暂停。</p>
       <h2>箱子与组件</h2><p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。组件有 3 个槽，同名只装一件，替换的旧件回仓库。</p>
       <h2>低资金</h2><p>资金不足时先到库存回收；仍不足一注可在“恢复”页申请机器校准。</p></section>
     <section class="panel"><h2>快捷键</h2><table class="keys"><tbody>

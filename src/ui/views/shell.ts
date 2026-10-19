@@ -1,5 +1,6 @@
 // 应用外壳：顶部资金／保存状态、横幅、左侧导航、右侧经营栏（03-ui-ux.md §2—§3）。
 
+import { demandAvailable, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order, OrderDemand } from '../../domain';
 import { icon } from '../assets';
 import { NAV_PAGES, available } from '../ctx';
@@ -13,10 +14,8 @@ export function orderTitle(order: Order): string {
   return `订单 #${Number.isFinite(n) ? n : order.id} · ${TEMPLATE_NAMES[order.templateId] ?? order.templateId}`;
 }
 
-export function demandOwned(state: GameState, d: OrderDemand): number {
-  if (d.kind === 'fruit') return state.inventory.fruits[d.fruitId] ?? 0;
-  return Object.values(state.inventory.items).filter((it) => it.defId === d.defId && it.kind === 'junk' && it.location === 'warehouse').length;
-}
+/** 需求“已有”数量：领域 demandAvailable（与交单校验同源），UI 不自行判断实例可用性。 */
+export const demandOwned = (state: GameState, d: OrderDemand): number => demandAvailable(state, d);
 
 export function demandLabel(ctx: Ctx, d: OrderDemand): string {
   return d.kind === 'fruit' ? fruitName(d.fruitId) : itemName(ctx.config, d.defId);
@@ -105,8 +104,19 @@ export function renderBanner(ctx: Ctx): string {
       <span class="banner-actions">${canTake ? '<button type="button" class="primary" data-action="takeover">在本页继续经营</button>' : ''}
       <button type="button" data-action="refresh">刷新查看</button></span></div>`);
   }
+  if (ctx.ui.replaceBackup !== null) {
+    parts.push(`<div class="banner error" role="alert" data-testid="banner-replace-backup">
+      <b>${ctx.ui.replaceBackup.label}前的原存档未能写入本地备份。</b> 已尝试下载备份文件；它是原存档的唯一副本，后续保存会覆盖旧槽。请确认文件已保存。
+      <span class="banner-actions"><button type="button" class="primary" data-action="backup-download">再次下载原存档备份</button>
+      <button type="button" data-action="backup-dismiss">我已保存备份</button></span></div>`);
+  }
   if (status.notices.includes('backup-slot-used')) {
-    parts.push(`<div class="banner info" role="status" data-testid="banner-backup">已从备份槽恢复，可能损失最近一次保存。损坏的槽原文已保留，可在“恢复”页导出。</div>`);
+    const kept = status.corruptBackupKey !== null;
+    parts.push(`<div class="banner info" role="status" data-testid="banner-backup">已从备份槽恢复，可能损失最近一次保存。${
+      kept
+        ? '损坏的槽原文已另行备份，可在“恢复”页导出。<span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">去恢复页</button></span>'
+        : '损坏的槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文。<span class="banner-actions"><button type="button" data-action="export-raw">导出两槽原文</button></span>'
+    }</div>`);
   }
   if (ctx.ui.offline !== null) {
     parts.push(`<div class="banner info" role="status" data-testid="banner-offline">
@@ -143,7 +153,7 @@ export function renderSide(ctx: Ctx): string {
     orderCard = `<p class="muted">暂无履约订单 · 去订单板看看</p>`;
   } else {
     const ready = next.demands.every((d) => demandOwned(s, d) >= d.qty);
-    const near = (next.remainingMs ?? 0) <= 30_000;
+    const near = (next.remainingMs ?? 0) <= ORDER_WARNING_MS;
     orderCard = `<p class="side-order-title">${esc(orderTitle(next))}</p>
       <p class="timer ${near ? 'near' : ''}">${icon('clock')}剩余 <b class="num">${duration(next.remainingMs ?? 0)}</b>${near ? ' · 即将超时' : ''}${s.boxes !== null ? ' · 搜箱中暂停' : ''}</p>
       <ul class="demands">${next.demands.map((d) => `<li>${demandLine(ctx, s, d)}</li>`).join('')}</ul>

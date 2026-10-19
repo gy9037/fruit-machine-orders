@@ -80,6 +80,8 @@ export interface UiState {
   betNote: string | null;
   /** 离线（页面隐藏）返回摘要。 */
   offline: { hiddenMs: number; lines: string[] } | null;
+  /** 导入／新开时备份键写入失败：原存档备份文本只在此处（及已下载文件），保留下载入口直到玩家关闭。 */
+  replaceBackup: { text: string; fileName: string; label: '导入' | '新开' } | null;
   /** 数量选择（回收确认层）。 */
   qty: number;
 }

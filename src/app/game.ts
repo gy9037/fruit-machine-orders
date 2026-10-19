@@ -40,8 +40,17 @@ export type GameDispatchResult = DispatchResult | { ok: false; reason: GameRejec
 
 export type CommandBody = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
 
+/**
+ * 替换前备份：text 总是当前两槽原文；key 为存储中的备份键，写入失败为 null（此时 text 是唯一副本，
+ * 替换档之后的轮换保存会覆盖旧槽，调用方必须提供下载，不得宣称已自动备份）。
+ */
+export interface ReplaceBackup {
+  text: string;
+  key: string | null;
+}
+
 export type ReplaceResult =
-  | { ok: true; backup: string }
+  | { ok: true; backup: ReplaceBackup }
   /** unknown：写入结果未知，会话已进入 verify（或核对后已按存储恢复）；目标槽可能已是替换档。 */
   | { ok: false; detail: string; unknown?: true };
 
@@ -98,6 +107,8 @@ export class Game {
   private readonly tabId: string;
   private readonly listeners = new Set<GameListener>();
   private store: Store | null = null;
+  /** 每次建立／替换 Store（加载、核对、接管、导入、新开）加一；表现层据此作废旧动画。 */
+  private storeEpoch = 0;
   private identity: WriterIdentity | null = null;
   private st: GameStatus = {
     mode: 'starting',
@@ -140,6 +151,11 @@ export class Game {
 
   getState(): GameState | null {
     return this.store?.getState() ?? null;
+  }
+
+  /** 当前 Store 代次：重新采纳状态（含同一 sessionId）后递增。 */
+  epoch(): number {
+    return this.storeEpoch;
   }
 
   status(): GameStatus {
@@ -252,6 +268,7 @@ export class Game {
   }
 
   private setStore(state: GameState | null): void {
+    this.storeEpoch++;
     this.store =
       state === null
         ? null
@@ -546,6 +563,12 @@ export class Game {
     return JSON.stringify({ kind: 'fmo-raw', ...this.saves.rawSlots() }, null, 2);
   }
 
+  /** 加载时损坏槽原文的备份（corruptBackupKey）；正常已加载状态下供“恢复”页导出。无备份为 null。 */
+  exportCorruptBackup(): string | null {
+    const key = this.st.corruptBackupKey;
+    return key === null ? null : this.saves.readBackup(key);
+  }
+
   /** 导入：同一校验与迁移；先备份当前档；明确失败不覆盖、不改内存；结果未知进入核对。 */
   importSave(text: string): ReplaceResult {
     if (!this.lock.held) return { ok: false, detail: '只读页不能导入' };
@@ -605,6 +628,6 @@ export class Game {
     this.setStore(state);
     this.setMode('writer', null, null);
     this.completePendingSpin();
-    return { ok: true, backup: backup.text };
+    return { ok: true, backup };
   }
 }

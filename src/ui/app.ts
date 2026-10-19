@@ -1,9 +1,12 @@
 // 界面控制器：订阅 Game，事件驱动表现（跑灯、弹出、提示），委托点击／键盘，确认层与焦点管理。
 // 所有资产变化都经 Game.dispatch 提交领域命令；表现层的动画只决定“何时展示”，不决定结果。
 // 跑灯：StartSpin 成功（领域已定落点、已扣款）→ 播放路径到 pendingSpin.stops → 停灯时提交 CompleteSpin。
+// 动画回调绑定会话 + 动画代次：导入、新开、重新采纳状态后旧回调全部失效；离开机台、页面隐藏、关页、
+// 运行中开启减少动态时不等计时器，立即提交已定结果的 CompleteSpin。
 
-import type { CommandBody, Game, GameDispatchResult, GameStatus } from '../app/game';
+import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
 import type { PrefsStore, UiPrefs } from '../app/prefs';
+import { ORDER_WARNING_MS } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
 import { modeBlock, NAV_PAGES, trial } from './ctx';
@@ -30,6 +33,8 @@ export type GameLike = Pick<
   | 'requestTakeover'
   | 'exportSave'
   | 'exportRaw'
+  | 'exportCorruptBackup'
+  | 'epoch'
   | 'importSave'
   | 'startNewGame'
   | 'hasUnsavedProgress'
@@ -44,6 +49,7 @@ export interface AppOptions {
   schedule?: (fn: () => void) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   download?: (name: string, text: string) => void;
+  /** 单调时钟（离线摘要计时）；默认 performance.now，与 Game 计时同源。 */
   now?: () => number;
 }
 
@@ -77,6 +83,8 @@ function defaultDownload(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const stamp = (): string => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+
 export class App {
   readonly ui: UiState = {
     page: 'machine',
@@ -93,6 +101,7 @@ export class App {
     selectedComponent: null,
     betNote: null,
     offline: null,
+    replaceBackup: null,
     qty: 1,
   };
   private readonly opts: AppOptions;
@@ -104,6 +113,9 @@ export class App {
   private scheduled = false;
   private seq = 0;
   private lastCell = 0;
+  /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
+  private animGen = 0;
+  private epoch: number;
   private dialogReturn: HTMLElement | null = null;
   private focusDialog = false;
   private focusHeading = false;
@@ -116,6 +128,7 @@ export class App {
     this.config = opts.config;
     this.prefs = opts.prefs.get();
     this.prev = this.game.getState();
+    this.epoch = this.game.epoch();
     this.lastCell = this.prev?.machine.lastSpin?.stops[0] ?? 0;
     const root = opts.root;
     root.innerHTML = `<div class="app" data-testid="app">
@@ -148,6 +161,7 @@ export class App {
     root.addEventListener('error', (e) => this.onAssetError(e), true);
     root.ownerDocument.addEventListener('keydown', (e) => this.onKey(e));
     root.ownerDocument.addEventListener('visibilitychange', () => this.onVisibility());
+    root.ownerDocument.defaultView?.addEventListener('pagehide', () => this.completePendingNow());
     this.game.subscribe((state, events, status) => this.onGame(state, events, status));
     this.applyPrefs();
     this.resumePendingSpin();
@@ -275,11 +289,15 @@ export class App {
     if (state !== null && prev !== null && prev.sessionId === state.sessionId && prev.wallet.cash !== state.wallet.cash) {
       this.flash('coin', { delta: state.wallet.cash - prev.wallet.cash, key: ++this.seq }, 900);
     }
+    const epoch = this.game.epoch();
+    const replaced = epoch !== this.epoch;
+    this.epoch = epoch;
     if (state !== null && prev !== null && prev.sessionId !== state.sessionId) {
       this.ui.lastBox = null;
       this.ui.selectedComponent = null;
-      this.ui.spin = null;
     }
+    // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
+    if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
     this.resumePendingSpin();
     this.invalidate();
@@ -299,7 +317,7 @@ export class App {
       }
       case 'OrderNearDeadline': {
         const o = s?.orders.byId[e.orderId];
-        this.toast('warn', `${o ? orderTitle(o) : e.orderId} 即将超时 · 剩余 30 秒内`);
+        this.toast('warn', `${o ? orderTitle(o) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`);
         break;
       }
       case 'OrderExpired': {
@@ -378,6 +396,17 @@ export class App {
 
   // ── 跑灯 ────────────────────────────────────────────
 
+  /** 作废当前跑灯表现：已排队的步进／停灯／保持回调因代次变化不再生效。 */
+  private cancelSpinAnim(): void {
+    this.animGen++;
+    this.ui.spin = null;
+  }
+
+  /** 回调是否仍属于发起它的那次跑灯（同代次、同会话、同 spinId）。 */
+  private animLive(gen: number, sessionId: string, spinId: string): boolean {
+    return gen === this.animGen && this.ui.spin?.spinId === spinId && this.game.getState()?.sessionId === sessionId;
+  }
+
   /** 有 pendingSpin 而无表现（刷新后补发失败、恢复写者等）时，按已定结果补播或直接完成。 */
   private resumePendingSpin(): void {
     const s = this.game.getState();
@@ -385,25 +414,53 @@ export class App {
     if (pending === null) return;
     if (this.ui.spin?.spinId === pending.spinId) return;
     if (this.game.status().mode !== 'writer') return;
+    if (this.ui.page !== 'machine' || this.opts.root.ownerDocument.visibilityState === 'hidden') {
+      // 不在机台或页面不可见：不播放，下一轮立即完成（不在游戏通知回调内重入提交）。
+      const gen = this.animGen;
+      this.timer(() => {
+        if (gen === this.animGen) this.completePendingNow();
+      }, 0);
+      return;
+    }
     this.startSpin(pending.spinId, pending.stops[0] ?? 0);
+  }
+
+  /**
+   * 立即完成已定结果的开奖（离开机台、页面隐藏、关页、运行中开启减少动态）：旧动画作废，
+   * 按 pendingSpin 快照提交 CompleteSpin（不重抽、不再扣款）。保存失败等如实提示，不伪装成已入库。
+   */
+  private completePendingNow(): void {
+    const pending = this.game.getState()?.machine.pendingSpin ?? null;
+    if (pending === null) {
+      if (this.ui.spin !== null) this.cancelSpinAnim();
+      return;
+    }
+    this.cancelSpinAnim();
+    this.lastCell = pending.stops[0] ?? this.lastCell;
+    if (this.game.status().mode !== 'writer') return;
+    const r = this.game.dispatch({ type: 'CompleteSpin', spinId: pending.spinId });
+    if (!r.ok) this.reportFailure(r);
+    this.invalidate();
   }
 
   private startSpin(spinId: string, stop: number): void {
     if (this.ui.spin?.spinId === spinId) return;
+    const sessionId = this.game.getState()?.sessionId ?? '';
+    const gen = ++this.animGen;
     if (this.prefs.reducedMotion) {
       // 减少动态：不跑灯，静态“开奖中”后直接提交完成（仍由 CompleteSpin 入库）。
       this.ui.spin = { spinId, cell: stop, phase: 'static' };
-      this.timer(() => this.land(spinId, stop), 0);
+      this.timer(() => this.land(gen, sessionId, spinId, stop), 0);
       this.invalidate();
       return;
     }
     const path = spinPath(this.lastCell, stop, this.config.machine.cells.length);
     this.ui.spin = { spinId, cell: this.lastCell, phase: 'run' };
     const step = (k: number): void => {
-      if (this.ui.spin?.spinId !== spinId) return;
+      if (!this.animLive(gen, sessionId, spinId)) return;
       const hop = path[k];
       if (hop === undefined) {
-        this.land(spinId, stop);
+        this.land(gen, sessionId, spinId, stop);
         return;
       }
       this.ui.spin = { spinId, cell: hop.cell, phase: 'run' };
@@ -413,20 +470,21 @@ export class App {
     step(0);
   }
 
-  private land(spinId: string, stop: number): void {
-    if (this.ui.spin?.spinId !== spinId) return;
+  private land(gen: number, sessionId: string, spinId: string, stop: number): void {
+    if (!this.animLive(gen, sessionId, spinId)) return;
     this.lastCell = stop;
     this.ui.spin = { spinId, cell: stop, phase: 'land' };
     this.invalidate();
     const hold = this.prefs.reducedMotion ? 0 : LAND_EMPHASIS_MS;
     this.timer(() => {
+      if (!this.animLive(gen, sessionId, spinId)) return;
       const pending = this.game.getState()?.machine.pendingSpin ?? null;
       if (pending !== null && pending.spinId === spinId) {
         const r = this.game.dispatch({ type: 'CompleteSpin', spinId });
         if (!r.ok) this.reportFailure(r);
       }
       this.timer(() => {
-        if (this.ui.spin?.spinId === spinId) {
+        if (this.animLive(gen, sessionId, spinId)) {
           this.ui.spin = null;
           this.invalidate();
         }
@@ -490,7 +548,9 @@ export class App {
 
   // ── 导航 ────────────────────────────────────────────
 
-  navigate(page: PageId, focus = false): void {
+  /** 切页后焦点移到新页主标题（无标题时主区域）；离开机台时立即完成已定结果的开奖。 */
+  navigate(page: PageId, focus = true): void {
+    if (this.ui.page === 'machine' && page !== 'machine') this.completePendingNow();
     this.ui.page = page;
     this.ui.betNote = null;
     this.focusHeading = focus;
@@ -525,13 +585,13 @@ export class App {
       const page = m ? NAV_PAGES[Number(m[1]) - 1] : undefined;
       if (page) {
         e.preventDefault();
-        this.navigate(page.id, true);
+        this.navigate(page.id);
       }
       return;
     }
     if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      this.navigate('help', true);
+      this.navigate('help');
     }
   }
 
@@ -554,9 +614,10 @@ export class App {
 
   private onVisibility(): void {
     const doc = this.opts.root.ownerDocument;
-    const now = this.opts.now?.() ?? Date.now();
+    const now = this.opts.now?.() ?? performance.now();
     if (doc.visibilityState === 'hidden') {
       this.hiddenAt = now;
+      this.completePendingNow();
       return;
     }
     if (this.hiddenAt === null) return;
@@ -594,7 +655,11 @@ export class App {
       if (amount !== prevBet) this.act({ type: 'SetBet', symbolId: arg, amount });
       return;
     }
-    if (action === 'pref-reduced' && el instanceof HTMLInputElement) return this.setPref({ reducedMotion: el.checked }, el.checked ? '减少动态已开启' : '减少动态已关闭');
+    if (action === 'pref-reduced' && el instanceof HTMLInputElement) {
+      this.setPref({ reducedMotion: el.checked }, el.checked ? '减少动态已开启' : '减少动态已关闭');
+      if (el.checked && this.ui.spin !== null) this.completePendingNow();
+      return;
+    }
     if (action === 'pref-contrast' && el instanceof HTMLInputElement) return this.setPref({ highContrast: el.checked }, el.checked ? '高对比已开启' : '高对比已关闭');
     if (action === 'import-file' && el instanceof HTMLInputElement) {
       const file = el.files?.[0];
@@ -643,6 +708,13 @@ export class App {
         return this.render();
       case 'offline-dismiss':
         this.ui.offline = null;
+        return this.render();
+      case 'backup-download':
+        if (this.ui.replaceBackup === null) return;
+        this.download(this.ui.replaceBackup.fileName, this.ui.replaceBackup.text);
+        return this.toast('ok', '已下载原存档备份');
+      case 'backup-dismiss':
+        this.ui.replaceBackup = null;
         return this.render();
       case 'dialog-cancel':
       case 'dialog-backdrop':
@@ -895,12 +967,18 @@ export class App {
       case 'export-save': {
         const text = this.game.exportSave();
         if (text === null) return this.toast('error', '没有可导出的进度');
-        (this.opts.download ?? defaultDownload)(`fruit-machine-save-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`, text);
+        this.download(`fruit-machine-save-${stamp()}.json`, text);
         return this.toast('ok', '已导出存档文件');
       }
       case 'export-raw':
-        (this.opts.download ?? defaultDownload)('fruit-machine-raw-slots.json', this.game.exportRaw());
+        this.download('fruit-machine-raw-slots.json', this.game.exportRaw());
         return this.toast('ok', '已导出两槽原文');
+      case 'export-corrupt': {
+        const text = this.game.exportCorruptBackup();
+        if (text === null) return this.toast('error', '找不到损坏槽原文备份');
+        this.download(`fruit-machine-corrupt-${stamp()}.json`, text);
+        return this.toast('ok', '已导出损坏槽原文');
+      }
       case 'import-save': {
         const area = this.opts.root.querySelector<HTMLTextAreaElement>('#import-text');
         const text = (area?.value || this.importText).trim();
@@ -912,13 +990,7 @@ export class App {
             body: () => '<p>导入会替换当前进度；替换前自动备份当前存档。导入文件校验失败时不改动当前进度。</p>',
             confirmLabel: '确认导入',
             danger: true,
-            onConfirm: () => {
-              const r = this.game.importSave(text);
-              if (r.ok) {
-                this.toast('ok', '已导入存档，原存档已自动备份');
-                this.navigate('machine');
-              } else this.toast('error', `导入未完成：${r.detail}`);
-            },
+            onConfirm: () => this.afterReplace(this.game.importSave(text), '导入'),
           },
           trigger,
         );
@@ -938,13 +1010,7 @@ export class App {
                 body: () => '<p>确认后立即以新存档开始。</p>',
                 confirmLabel: '确认覆盖并新开',
                 danger: true,
-                onConfirm: () => {
-                  const r = this.game.startNewGame({ confirmed: true });
-                  if (r.ok) {
-                    this.toast('ok', '已开始新游戏');
-                    this.navigate('machine');
-                  } else this.toast('error', `新开未完成：${r.detail}`);
-                },
+                onConfirm: () => this.afterReplace(this.game.startNewGame({ confirmed: true }), '新开'),
               }, trigger),
           },
           trigger,
@@ -952,6 +1018,32 @@ export class App {
       default:
         return;
     }
+  }
+
+  private download(name: string, text: string): void {
+    (this.opts.download ?? defaultDownload)(name, text);
+  }
+
+  /**
+   * 导入／新开结果（共用）：备份键写入成功才宣称“已自动备份”；备份只取得文本时立即下载并保留下载入口，
+   * 因为替换档之后的轮换保存会覆盖旧槽，这份文本是原存档唯一副本。
+   */
+  private afterReplace(r: ReplaceResult, label: '导入' | '新开'): void {
+    if (!r.ok) {
+      this.toast('error', `${label}未完成：${r.detail}`);
+      return;
+    }
+    const done = label === '导入' ? '已导入存档' : '已开始新游戏';
+    if (r.backup.key !== null) {
+      this.ui.replaceBackup = null;
+      this.toast('ok', `${done}，原存档已自动备份到本地存储`);
+    } else {
+      const fileName = `fruit-machine-backup-${stamp()}.json`;
+      this.ui.replaceBackup = { text: r.backup.text, fileName, label };
+      this.download(fileName, r.backup.text);
+      this.toast('error', `${done}，但原存档未能写入本地备份：已下载备份文件，请妥善保存`);
+    }
+    this.navigate('machine');
   }
 
   private reason(body: CommandBody): string | null {

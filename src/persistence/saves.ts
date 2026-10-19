@@ -256,6 +256,16 @@ export class SaveManager {
     return { slotA: this.storage.read(SAVE_KEYS.slotA), slotB: this.storage.read(SAVE_KEYS.slotB), head: this.storage.read(SAVE_KEYS.head) };
   }
 
+  /** 读取损坏／导入前备份原文（仅限备份键前缀）；不存在或读取失败为 null。 */
+  readBackup(key: string): string | null {
+    if (!key.startsWith(SAVE_KEYS.corruptPrefix) && !key.startsWith(SAVE_KEYS.backupPrefix)) return null;
+    try {
+      return this.storage.read(key);
+    } catch {
+      return null;
+    }
+  }
+
   /** 导入前备份当前两槽原文；返回备份文本（供下载）与键（写入失败为 null）。 */
   backupCurrent(): { text: string; key: string | null } {
     const text = JSON.stringify({ kind: 'fmo-backup', at: this.now(), ...this.rawSlots() });

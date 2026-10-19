@@ -436,7 +436,7 @@ describe('P1-3 坏槽下新开／导入后清理另一槽', () => {
     const corruptKey = game.status().corruptBackupKey!;
     const r = game.startNewGame({ confirmed: true });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.backup).toContain('broken-b');
+    if (r.ok) expect(r.backup.text).toContain('broken-b');
     expect(storage.peek(corruptKey)).toContain('broken-b');
     expect(await reloadNotices(storage, game)).not.toContain('backup-slot-used');
   });
