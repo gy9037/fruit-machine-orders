@@ -190,7 +190,17 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
     else if (lists[0] !== LIST_FOR_STATUS[order.status]) v.push(`${path} 状态 ${order.status} 与所在列表 ${lists[0]} 不一致`);
     for (const k of ['reward', 'penalty', 'durationMs', 'frozenAmount'] as const) nonNeg(`${path}.${k}`, order[k]);
     if (order.demands.length === 0) v.push(`${path} 没有需求`);
-    for (const d of order.demands) if (!isSafeNonNegative(d.qty) || d.qty === 0) v.push(`${path} 需求数量必须为正`);
+    for (const d of order.demands) {
+      if (!isSafeNonNegative(d.qty) || d.qty === 0) v.push(`${path} 需求数量必须为正`);
+      if (config && d.kind === 'fruit' && !config.fruits.some((f) => f.id === d.fruitId)) v.push(`${path} 需求引用了不存在的水果 ${d.fruitId}`);
+      if (config && d.kind === 'item' && !config.items.some((i) => i.id === d.defId && i.kind === 'junk')) {
+        v.push(`${path} 需求引用了不存在的杂物定义 ${d.defId}`);
+      }
+    }
+    // 订单 ID 由 counters.order 单调生成，不复用。
+    const serial = /^or_(\d+)$/.exec(key);
+    if (serial !== null && Number(serial[1]) > state.counters.order) v.push(`${path} 的序号超过 counters.order`);
+    if (order.status === 'active' && order.frozenAmount !== order.penalty) v.push(`${path} 履约中冻结额必须等于赔偿`);
     if (order.status === 'active') {
       if (order.remainingMs === null || !isSafeNonNegative(order.remainingMs) || order.remainingMs > order.durationMs) {
         v.push(`${path}.remainingMs 必须在 [0, durationMs]`);

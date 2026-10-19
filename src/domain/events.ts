@@ -1,7 +1,7 @@
 // 领域事件：只用于表现与日志，不参与状态推导（docs/plan/06-tech.md §4.4）。T2 起随玩法扩展。
 
 import type { RejectReason } from './errors';
-import type { BasePayout, FruitId, Money, SpinId, SymbolId } from './types';
+import type { BasePayout, FruitId, Money, OrderId, SpinId, SymbolId } from './types';
 
 export type DomainEvent =
   | { type: 'NoopApplied'; seq: number }
@@ -30,4 +30,15 @@ export type DomainEvent =
       won: boolean;
     }
   | { type: 'FruitSold'; seq: number; fruitId: FruitId; qty: number; amount: Money }
-  | { type: 'RemainderSold'; seq: number; fruitId: FruitId; amount: Money };
+  | { type: 'RemainderSold'; seq: number; fruitId: FruitId; amount: Money }
+  // 订单与计时（T3）
+  | { type: 'OrderOffered'; seq: number; orderId: OrderId; templateId: string }
+  | { type: 'OrderAccepted'; seq: number; orderId: OrderId; frozen: Money; remainingMs: number }
+  | { type: 'OrderRejected'; seq: number; orderId: OrderId }
+  | { type: 'OrderDelivered'; seq: number; orderId: OrderId; reward: Money; unfrozen: Money }
+  | { type: 'OrderCancelled'; seq: number; orderId: OrderId; forfeited: Money }
+  | { type: 'OrderExpired'; seq: number; orderId: OrderId; forfeited: Money }
+  /** 剩余有效时间首次降到 30 秒内，只提示一次。 */
+  | { type: 'OrderNearDeadline'; seq: number; orderId: OrderId; remainingMs: number }
+  /** 补单周期到点；offered 为本周期实际补入张数（空位不足时少于配置）。 */
+  | { type: 'RefillTicked'; seq: number; offered: number };

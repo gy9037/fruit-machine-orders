@@ -8,6 +8,7 @@ export * from './rng';
 export * from './math';
 export * from './state';
 export * from './machine';
+export * from './orders';
 export * from './reducer';
 export * from './invariants';
 export * from './config';

@@ -9,6 +9,7 @@ import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
 import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_ALLOWED, startSpin } from './machine';
 import type { HandlerResult } from './machine';
+import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
 
@@ -113,6 +114,16 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
       return wrap(cmd, sellFruit(state, cmd, config, `sell:${commandId(cmd.meta)}`));
     case 'SellRemainder':
       return wrap(cmd, sellRemainder(state, cmd, config, `sell:${commandId(cmd.meta)}`));
+    case 'AcceptOrder':
+      return wrap(cmd, acceptOrder(state, cmd, config));
+    case 'RejectOrder':
+      return wrap(cmd, rejectOrder(state, cmd));
+    case 'DeliverOrder':
+      return wrap(cmd, deliverOrder(state, cmd));
+    case 'CancelOrder':
+      return wrap(cmd, cancelOrder(state, cmd, config));
+    case 'Tick':
+      return wrap(cmd, tick(state, cmd, config));
     default: {
       // 来自导入或外部输入的命令类型；已定义但未实现的玩法命令与未知类型分开报告。
       const type = (cmd as { type?: unknown }).type;

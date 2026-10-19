@@ -542,6 +542,7 @@ describe('固定种子与抽取顺序', () => {
     expect(play()).toEqual(play());
   });
 
+  // T3 起新档先用 state.rng 抽首批订单模板，开局后的落点序列随之整体后移（已知且有意的变更）。
   it('基准配置下前 8 局落点锁定（修改抽取顺序视为破坏性变更）', () => {
     const d = table();
     d.bet('apple', 1);
@@ -550,13 +551,13 @@ describe('固定种子与抽取顺序', () => {
     expect(stops).toMatchInlineSnapshot(`
       [
         "apple_2",
-        "apple_1",
-        "apple_3",
-        "bell_1",
-        "apple_2",
         "apple_2",
         "orange_1",
         "bell_1",
+        "seven_1",
+        "papaya_3",
+        "orange_3",
+        "seven_2",
       ]
     `);
   });
