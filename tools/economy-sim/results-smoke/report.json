@@ -1,0 +1,821 @@
+{
+  "config_sha256": "7db219c5f06f48ae2ef47f2869afb45f7e734d0cd1e70002aa89a53ede3ae7ae",
+  "sim_sha256": "0368c70538724fdaaa43c6087edc0d0a92fbe137fb070d2935910d53d416dd58",
+  "python_version": "3.13.15",
+  "seed": 20261019,
+  "draws_per_profile": 50000,
+  "sessions_per_policy": 100,
+  "hand_examples_minor": {
+    "multi_bet_cash": 8700,
+    "two_star_value": 400,
+    "order_success_cash": 6400,
+    "order_fail_cash": 4800,
+    "recovery_cash": 1350,
+    "recovery_debt": 905,
+    "recovery_net_worth": 445
+  },
+  "raw_draws": [
+    {
+      "profile": "conservative",
+      "basket": "apple",
+      "rtp": 0.8199989999999999,
+      "hit_rate": 0.1639998,
+      "profit_rate": 0.1639998,
+      "return_sd": 1.8513769578340873,
+      "mc_rtp": 0.8203,
+      "mc_hit_rate": 0.16406,
+      "mc_profit_rate": 0.16406,
+      "mc_rtp_se": 0.00828083076750153
+    },
+    {
+      "profile": "conservative",
+      "basket": "orange",
+      "rtp": 0.8200000000000001,
+      "hit_rate": 0.184,
+      "profit_rate": 0.184,
+      "return_sd": 2.3425626992676207,
+      "mc_rtp": 0.83076,
+      "mc_hit_rate": 0.1849,
+      "mc_profit_rate": 0.1849,
+      "mc_rtp_se": 0.010564996755702294
+    },
+    {
+      "profile": "conservative",
+      "basket": "papaya",
+      "rtp": 0.820001,
+      "hit_rate": 0.1635556,
+      "profit_rate": 0.1635556,
+      "return_sd": 2.8915302799726996,
+      "mc_rtp": 0.81042,
+      "mc_hit_rate": 0.16198,
+      "mc_profit_rate": 0.16198,
+      "mc_rtp_se": 0.012853761646770955
+    },
+    {
+      "profile": "conservative",
+      "basket": "bell",
+      "rtp": 0.8200016,
+      "hit_rate": 0.1533334,
+      "profit_rate": 0.1533334,
+      "return_sd": 3.3517602205404606,
+      "mc_rtp": 0.82364,
+      "mc_hit_rate": 0.15496,
+      "mc_profit_rate": 0.15496,
+      "mc_rtp_se": 0.014995530767798785
+    },
+    {
+      "profile": "conservative",
+      "basket": "watermelon",
+      "rtp": 0.8200016,
+      "hit_rate": 0.1533334,
+      "profit_rate": 0.1533334,
+      "return_sd": 3.3517602205404606,
+      "mc_rtp": 0.82736,
+      "mc_hit_rate": 0.15214,
+      "mc_profit_rate": 0.15214,
+      "mc_rtp_se": 0.015120711246763492
+    },
+    {
+      "profile": "conservative",
+      "basket": "star",
+      "rtp": 0.8200022,
+      "hit_rate": 0.1022223,
+      "profit_rate": 0.1022223,
+      "return_sd": 4.408438362050122,
+      "mc_rtp": 0.82768,
+      "mc_hit_rate": 0.10248,
+      "mc_profit_rate": 0.10248,
+      "mc_rtp_se": 0.019825188936098442
+    },
+    {
+      "profile": "conservative",
+      "basket": "seven",
+      "rtp": 0.819997,
+      "hit_rate": 0.0613333,
+      "profit_rate": 0.0613333,
+      "return_sd": 5.3722262536113465,
+      "mc_rtp": 0.80184,
+      "mc_hit_rate": 0.06082,
+      "mc_profit_rate": 0.06082,
+      "mc_rtp_se": 0.0237355145781169
+    },
+    {
+      "profile": "conservative",
+      "basket": "bar",
+      "rtp": 0.8199975,
+      "hit_rate": 0.0182222,
+      "profit_rate": 0.0182222,
+      "return_sd": 6.949787162208189,
+      "mc_rtp": 0.8415,
+      "mc_hit_rate": 0.01866,
+      "mc_profit_rate": 0.01866,
+      "mc_rtp_se": 0.031584609464104504
+    },
+    {
+      "profile": "conservative",
+      "basket": "all_eight",
+      "rtp": 0.8199999875,
+      "hit_rate": 1.0,
+      "profit_rate": 0.210009,
+      "return_sd": 1.241754200289856,
+      "mc_rtp": 0.8229375,
+      "mc_hit_rate": 1.0,
+      "mc_profit_rate": 0.21144,
+      "mc_rtp_se": 0.005582394976340801
+    },
+    {
+      "profile": "baseline",
+      "basket": "apple",
+      "rtp": 0.8999984999999999,
+      "hit_rate": 0.17999969999999998,
+      "profit_rate": 0.17999969999999998,
+      "return_sd": 1.9209360218387677,
+      "mc_rtp": 0.9091,
+      "mc_hit_rate": 0.18182,
+      "mc_profit_rate": 0.18182,
+      "mc_rtp_se": 0.00862442715778851
+    },
+    {
+      "profile": "baseline",
+      "basket": "orange",
+      "rtp": 0.9,
+      "hit_rate": 0.18,
+      "profit_rate": 0.18,
+      "return_sd": 2.5278449319529077,
+      "mc_rtp": 0.91552,
+      "mc_hit_rate": 0.18008,
+      "mc_profit_rate": 0.18008,
+      "mc_rtp_se": 0.011442432546971821
+    },
+    {
+      "profile": "baseline",
+      "basket": "papaya",
+      "rtp": 0.9000002,
+      "hit_rate": 0.16,
+      "profit_rate": 0.16,
+      "return_sd": 3.112876971548982,
+      "mc_rtp": 0.89774,
+      "mc_hit_rate": 0.15884,
+      "mc_profit_rate": 0.15884,
+      "mc_rtp_se": 0.01392152498284581
+    },
+    {
+      "profile": "baseline",
+      "basket": "bell",
+      "rtp": 0.9000014000000001,
+      "hit_rate": 0.1500001,
+      "profit_rate": 0.1500001,
+      "return_sd": 3.6041676265121243,
+      "mc_rtp": 0.8764,
+      "mc_hit_rate": 0.14822,
+      "mc_profit_rate": 0.14822,
+      "mc_rtp_se": 0.01586437710091386
+    },
+    {
+      "profile": "baseline",
+      "basket": "watermelon",
+      "rtp": 0.9000014000000001,
+      "hit_rate": 0.1500001,
+      "profit_rate": 0.1500001,
+      "return_sd": 3.6041676265121243,
+      "mc_rtp": 0.89232,
+      "mc_hit_rate": 0.15204,
+      "mc_profit_rate": 0.15204,
+      "mc_rtp_se": 0.015970726356431007
+    },
+    {
+      "profile": "baseline",
+      "basket": "star",
+      "rtp": 0.9,
+      "hit_rate": 0.1,
+      "profit_rate": 0.1,
+      "return_sd": 4.689349635077342,
+      "mc_rtp": 0.88596,
+      "mc_hit_rate": 0.09998,
+      "mc_profit_rate": 0.09998,
+      "mc_rtp_se": 0.020768724023588928
+    },
+    {
+      "profile": "baseline",
+      "basket": "seven",
+      "rtp": 0.9000034,
+      "hit_rate": 0.0600001,
+      "profit_rate": 0.0600001,
+      "return_sd": 5.673634521185556,
+      "mc_rtp": 0.8818,
+      "mc_hit_rate": 0.059,
+      "mc_profit_rate": 0.059,
+      "mc_rtp_se": 0.025114947246609936
+    },
+    {
+      "profile": "baseline",
+      "basket": "bar",
+      "rtp": 0.9,
+      "hit_rate": 0.02,
+      "profit_rate": 0.02,
+      "return_sd": 7.2759879054324985,
+      "mc_rtp": 0.8915,
+      "mc_hit_rate": 0.02002,
+      "mc_profit_rate": 0.02002,
+      "mc_rtp_se": 0.03217692581649154
+    },
+    {
+      "profile": "baseline",
+      "basket": "all_eight",
+      "rtp": 0.9000006125,
+      "hit_rate": 1.0,
+      "profit_rate": 0.24430860000000001,
+      "return_sd": 1.2960885491304692,
+      "mc_rtp": 0.8937925,
+      "mc_hit_rate": 1.0,
+      "mc_profit_rate": 0.24356,
+      "mc_rtp_se": 0.0057399536660913035
+    },
+    {
+      "profile": "generous",
+      "basket": "apple",
+      "rtp": 0.96,
+      "hit_rate": 0.192,
+      "profit_rate": 0.192,
+      "return_sd": 1.9693653800145876,
+      "mc_rtp": 0.9679,
+      "mc_hit_rate": 0.19358,
+      "mc_profit_rate": 0.19358,
+      "mc_rtp_se": 0.00883478306468246
+    },
+    {
+      "profile": "generous",
+      "basket": "orange",
+      "rtp": 0.96,
+      "hit_rate": 0.177,
+      "profit_rate": 0.177,
+      "return_sd": 2.656764950084971,
+      "mc_rtp": 0.97444,
+      "mc_hit_rate": 0.17674,
+      "mc_profit_rate": 0.17674,
+      "mc_rtp_se": 0.012007453257373107
+    },
+    {
+      "profile": "generous",
+      "basket": "papaya",
+      "rtp": 0.9599996,
+      "hit_rate": 0.1573333,
+      "profit_rate": 0.1573333,
+      "return_sd": 3.2677813525387283,
+      "mc_rtp": 0.939,
+      "mc_hit_rate": 0.15568,
+      "mc_profit_rate": 0.15568,
+      "mc_rtp_se": 0.014429746359517204
+    },
+    {
+      "profile": "generous",
+      "basket": "bell",
+      "rtp": 0.9599991999999999,
+      "hit_rate": 0.14750000000000002,
+      "profit_rate": 0.14750000000000002,
+      "return_sd": 3.781320395840501,
+      "mc_rtp": 0.93856,
+      "mc_hit_rate": 0.14744,
+      "mc_profit_rate": 0.14744,
+      "mc_rtp_se": 0.016655224481465267
+    },
+    {
+      "profile": "generous",
+      "basket": "watermelon",
+      "rtp": 0.9599991999999999,
+      "hit_rate": 0.14750000000000002,
+      "profit_rate": 0.14750000000000002,
+      "return_sd": 3.781320395840501,
+      "mc_rtp": 0.97088,
+      "mc_hit_rate": 0.14794,
+      "mc_profit_rate": 0.14794,
+      "mc_rtp_se": 0.01702888841093276
+    },
+    {
+      "profile": "generous",
+      "basket": "star",
+      "rtp": 0.9600028,
+      "hit_rate": 0.09833340000000002,
+      "profit_rate": 0.09833340000000002,
+      "return_sd": 4.888607186509483,
+      "mc_rtp": 0.97912,
+      "mc_hit_rate": 0.09784,
+      "mc_profit_rate": 0.09784,
+      "mc_rtp_se": 0.02213719224544974
+    },
+    {
+      "profile": "generous",
+      "basket": "seven",
+      "rtp": 0.9599962,
+      "hit_rate": 0.0589999,
+      "profit_rate": 0.0589999,
+      "return_sd": 5.88882464469656,
+      "mc_rtp": 0.97592,
+      "mc_hit_rate": 0.05932,
+      "mc_profit_rate": 0.05932,
+      "mc_rtp_se": 0.026567130124874234
+    },
+    {
+      "profile": "generous",
+      "basket": "bar",
+      "rtp": 0.9600025,
+      "hit_rate": 0.0213334,
+      "profit_rate": 0.0213334,
+      "return_sd": 7.510781097861511,
+      "mc_rtp": 0.962,
+      "mc_hit_rate": 0.02146,
+      "mc_profit_rate": 0.02146,
+      "mc_rtp_se": 0.033451324637448966
+    },
+    {
+      "profile": "generous",
+      "basket": "all_eight",
+      "rtp": 0.9599999375,
+      "hit_rate": 1.0,
+      "profit_rate": 0.270033,
+      "return_sd": 1.3322381202557205,
+      "mc_rtp": 0.9634775,
+      "mc_hit_rate": 1.0,
+      "mc_profit_rate": 0.27116,
+      "mc_rtp_se": 0.005959552490739133
+    }
+  ],
+  "boxes": [
+    {
+      "box": "scrap",
+      "price": 1200,
+      "mean_items": 2.5,
+      "mean_cells": 3.5625,
+      "salvage_ev": 642.4,
+      "salvage_rtp": 0.5353333333333333,
+      "component_per_item": 0.04490000000000001,
+      "at_least_one_component": 0.10826323942450022,
+      "mean_search_seconds": 8.962500000000002
+    },
+    {
+      "box": "workshop",
+      "price": 3000,
+      "mean_items": 3.5,
+      "mean_cells": 6.370000000000001,
+      "salvage_ev": 1515.5,
+      "salvage_rtp": 0.5051666666666667,
+      "component_per_item": 0.124,
+      "at_least_one_component": 0.369456349312,
+      "mean_search_seconds": 11.729999999999999
+    },
+    {
+      "box": "premium",
+      "price": 6000,
+      "mean_items": 4.5,
+      "mean_cells": 10.215,
+      "salvage_ev": 3006.4500000000003,
+      "salvage_rtp": 0.501075,
+      "component_per_item": 0.261,
+      "at_least_one_component": 0.7406732364956505,
+      "mean_search_seconds": 15.185
+    }
+  ],
+  "sessions": [
+    {
+      "profile": "conservative",
+      "policy": "recycle",
+      "sessions": 100,
+      "spins_mean": 150.0,
+      "raw_rtp": 0.8153333333333334,
+      "hit_rate": 0.16306666666666667,
+      "cash_end_p10": 2000,
+      "cash_end_p50": 5000,
+      "cash_end_p90": 8000,
+      "net_worth_mean": 5230.0,
+      "debt_mean": 9.5,
+      "cash_shortfall_session_rate": 0.01,
+      "exhausted_session_rate": 0.01,
+      "recovery_session_rate": 0.01,
+      "recovery_count_mean": 0.01,
+      "unable_bet_steps_mean": 0.0,
+      "grant_mean": 12.0,
+      "orders_accepted_mean": 0.0,
+      "order_completion_resolved": null,
+      "order_completion_accepted": null,
+      "orders_pending_mean": 0.0,
+      "penalty_mean": 0.0,
+      "recycle_income_mean": 12160.0,
+      "order_income_mean": 0.0,
+      "order_premium_mean": 0.0,
+      "boxes_mean": 0.0,
+      "box_spend_mean": 0.0,
+      "components_installed_mean": 0.0,
+      "paused_search_seconds_mean": 0.0,
+      "tiers": {
+        "small": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 0,
+          "completed": 0
+        }
+      }
+    },
+    {
+      "profile": "conservative",
+      "policy": "prudent",
+      "sessions": 100,
+      "spins_mean": 149.58,
+      "raw_rtp": 0.8212230177839733,
+      "hit_rate": 0.17308463698355395,
+      "cash_end_p10": 250,
+      "cash_end_p50": 1800,
+      "cash_end_p90": 3435,
+      "net_worth_mean": 2959.95,
+      "debt_mean": 221.12,
+      "cash_shortfall_session_rate": 0.34,
+      "exhausted_session_rate": 0.16,
+      "recovery_session_rate": 0.15,
+      "recovery_count_mean": 0.29,
+      "unable_bet_steps_mean": 0.42,
+      "grant_mean": 334.61,
+      "orders_accepted_mean": 9.65,
+      "order_completion_resolved": 0.8853503184713376,
+      "order_completion_accepted": 0.8642487046632125,
+      "orders_pending_mean": 0.23,
+      "penalty_mean": 181.2,
+      "recycle_income_mean": 9393.25,
+      "order_income_mean": 10893.82,
+      "order_premium_mean": 3243.82,
+      "boxes_mean": 9.45,
+      "box_spend_mean": 11340.0,
+      "components_installed_mean": 0.91,
+      "paused_search_seconds_mean": 84.6175,
+      "tiers": {
+        "small": {
+          "accepted": 670,
+          "completed": 604
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 295,
+          "completed": 230
+        }
+      }
+    },
+    {
+      "profile": "conservative",
+      "policy": "aggressive",
+      "sessions": 100,
+      "spins_mean": 146.03,
+      "raw_rtp": 0.8165247515135817,
+      "hit_rate": 0.17229336437718276,
+      "cash_end_p10": 92,
+      "cash_end_p50": 600,
+      "cash_end_p90": 1100,
+      "net_worth_mean": 353.92,
+      "debt_mean": 1493.38,
+      "cash_shortfall_session_rate": 0.98,
+      "exhausted_session_rate": 0.78,
+      "recovery_session_rate": 0.75,
+      "recovery_count_mean": 2.36,
+      "unable_bet_steps_mean": 3.97,
+      "grant_mean": 2743.68,
+      "orders_accepted_mean": 9.24,
+      "order_completion_resolved": 0.707641196013289,
+      "order_completion_accepted": 0.6915584415584416,
+      "orders_pending_mean": 0.21,
+      "penalty_mean": 490.2,
+      "recycle_income_mean": 13286.5,
+      "order_income_mean": 8074.43,
+      "order_premium_mean": 2458.43,
+      "boxes_mean": 12.39,
+      "box_spend_mean": 14868.0,
+      "components_installed_mean": 1.18,
+      "paused_search_seconds_mean": 110.4825,
+      "tiers": {
+        "small": {
+          "accepted": 599,
+          "completed": 381
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 325,
+          "completed": 258
+        }
+      }
+    },
+    {
+      "profile": "baseline",
+      "policy": "recycle",
+      "sessions": 100,
+      "spins_mean": 150.0,
+      "raw_rtp": 0.9153333333333333,
+      "hit_rate": 0.18306666666666666,
+      "cash_end_p10": 3500,
+      "cash_end_p50": 6500,
+      "cash_end_p90": 10000,
+      "net_worth_mean": 6730.0,
+      "debt_mean": 4.5,
+      "cash_shortfall_session_rate": 0.01,
+      "exhausted_session_rate": 0.01,
+      "recovery_session_rate": 0.01,
+      "recovery_count_mean": 0.01,
+      "unable_bet_steps_mean": 0.0,
+      "grant_mean": 12.0,
+      "orders_accepted_mean": 0.0,
+      "order_completion_resolved": null,
+      "order_completion_accepted": null,
+      "orders_pending_mean": 0.0,
+      "penalty_mean": 0.0,
+      "recycle_income_mean": 13680.0,
+      "order_income_mean": 0.0,
+      "order_premium_mean": 0.0,
+      "boxes_mean": 0.0,
+      "box_spend_mean": 0.0,
+      "components_installed_mean": 0.0,
+      "paused_search_seconds_mean": 0.0,
+      "tiers": {
+        "small": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 0,
+          "completed": 0
+        }
+      }
+    },
+    {
+      "profile": "baseline",
+      "policy": "prudent",
+      "sessions": 100,
+      "spins_mean": 149.94,
+      "raw_rtp": 0.8929719004704921,
+      "hit_rate": 0.18233960250766973,
+      "cash_end_p10": 425,
+      "cash_end_p50": 2254,
+      "cash_end_p90": 3536,
+      "net_worth_mean": 3866.25,
+      "debt_mean": 155.08,
+      "cash_shortfall_session_rate": 0.28,
+      "exhausted_session_rate": 0.12,
+      "recovery_session_rate": 0.12,
+      "recovery_count_mean": 0.23,
+      "unable_bet_steps_mean": 0.06,
+      "grant_mean": 266.79,
+      "orders_accepted_mean": 10.05,
+      "order_completion_resolved": 0.884263959390863,
+      "order_completion_accepted": 0.8666666666666667,
+      "orders_pending_mean": 0.2,
+      "penalty_mean": 187.2,
+      "recycle_income_mean": 10645.72,
+      "order_income_mean": 11409.56,
+      "order_premium_mean": 3413.56,
+      "boxes_mean": 10.48,
+      "box_spend_mean": 12576.0,
+      "components_installed_mean": 1.18,
+      "paused_search_seconds_mean": 93.05,
+      "tiers": {
+        "small": {
+          "accepted": 686,
+          "completed": 633
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 319,
+          "completed": 238
+        }
+      }
+    },
+    {
+      "profile": "baseline",
+      "policy": "aggressive",
+      "sessions": 100,
+      "spins_mean": 146.38,
+      "raw_rtp": 0.9147140506551483,
+      "hit_rate": 0.18294849023090587,
+      "cash_end_p10": 100,
+      "cash_end_p50": 400,
+      "cash_end_p90": 1524,
+      "net_worth_mean": 1304.7,
+      "debt_mean": 825.03,
+      "cash_shortfall_session_rate": 0.91,
+      "exhausted_session_rate": 0.62,
+      "recovery_session_rate": 0.57,
+      "recovery_count_mean": 1.34,
+      "unable_bet_steps_mean": 3.62,
+      "grant_mean": 1555.96,
+      "orders_accepted_mean": 11.49,
+      "order_completion_resolved": 0.7415630550621669,
+      "order_completion_accepted": 0.7267188859878155,
+      "orders_pending_mean": 0.23,
+      "penalty_mean": 539.4,
+      "recycle_income_mean": 13943.47,
+      "order_income_mean": 10554.9,
+      "order_premium_mean": 3221.9,
+      "boxes_mean": 14.29,
+      "box_spend_mean": 17148.0,
+      "components_installed_mean": 1.32,
+      "paused_search_seconds_mean": 126.625,
+      "tiers": {
+        "small": {
+          "accepted": 729,
+          "completed": 496
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 420,
+          "completed": 339
+        }
+      }
+    },
+    {
+      "profile": "generous",
+      "policy": "recycle",
+      "sessions": 100,
+      "spins_mean": 150.0,
+      "raw_rtp": 0.96,
+      "hit_rate": 0.192,
+      "cash_end_p10": 4500,
+      "cash_end_p50": 7500,
+      "cash_end_p90": 10000,
+      "net_worth_mean": 7400.0,
+      "debt_mean": 0.0,
+      "cash_shortfall_session_rate": 0.0,
+      "exhausted_session_rate": 0.0,
+      "recovery_session_rate": 0.0,
+      "recovery_count_mean": 0.0,
+      "unable_bet_steps_mean": 0.0,
+      "grant_mean": 0.0,
+      "orders_accepted_mean": 0.0,
+      "order_completion_resolved": null,
+      "order_completion_accepted": null,
+      "orders_pending_mean": 0.0,
+      "penalty_mean": 0.0,
+      "recycle_income_mean": 14315.0,
+      "order_income_mean": 0.0,
+      "order_premium_mean": 0.0,
+      "boxes_mean": 0.0,
+      "box_spend_mean": 0.0,
+      "components_installed_mean": 0.0,
+      "paused_search_seconds_mean": 0.0,
+      "tiers": {
+        "small": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 0,
+          "completed": 0
+        }
+      }
+    },
+    {
+      "profile": "generous",
+      "policy": "prudent",
+      "sessions": 100,
+      "spins_mean": 149.72,
+      "raw_rtp": 0.9219667807804965,
+      "hit_rate": 0.1812717071867486,
+      "cash_end_p10": 500,
+      "cash_end_p50": 2520,
+      "cash_end_p90": 3855,
+      "net_worth_mean": 3690.65,
+      "debt_mean": 93.58,
+      "cash_shortfall_session_rate": 0.23,
+      "exhausted_session_rate": 0.09,
+      "recovery_session_rate": 0.09,
+      "recovery_count_mean": 0.16,
+      "unable_bet_steps_mean": 0.28,
+      "grant_mean": 184.51,
+      "orders_accepted_mean": 10.57,
+      "order_completion_resolved": 0.8838334946757018,
+      "order_completion_accepted": 0.8637653736991485,
+      "orders_pending_mean": 0.24,
+      "penalty_mean": 200.4,
+      "recycle_income_mean": 12151.13,
+      "order_income_mean": 11805.73,
+      "order_premium_mean": 3554.73,
+      "boxes_mean": 11.93,
+      "box_spend_mean": 14316.0,
+      "components_installed_mean": 0.91,
+      "paused_search_seconds_mean": 106.6775,
+      "tiers": {
+        "small": {
+          "accepted": 686,
+          "completed": 620
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 371,
+          "completed": 293
+        }
+      }
+    },
+    {
+      "profile": "generous",
+      "policy": "aggressive",
+      "sessions": 100,
+      "spins_mean": 148.46,
+      "raw_rtp": 0.9687745130027954,
+      "hit_rate": 0.19136467735416948,
+      "cash_end_p10": 99,
+      "cash_end_p50": 595,
+      "cash_end_p90": 1304,
+      "net_worth_mean": 1475.07,
+      "debt_mean": 582.03,
+      "cash_shortfall_session_rate": 0.87,
+      "exhausted_session_rate": 0.51,
+      "recovery_session_rate": 0.49,
+      "recovery_count_mean": 1.08,
+      "unable_bet_steps_mean": 1.54,
+      "grant_mean": 1255.18,
+      "orders_accepted_mean": 12.35,
+      "order_completion_resolved": 0.7793505412156536,
+      "order_completion_accepted": 0.7578947368421053,
+      "orders_pending_mean": 0.34,
+      "penalty_mean": 495.2,
+      "recycle_income_mean": 15512.58,
+      "order_income_mean": 11855.13,
+      "order_premium_mean": 3608.13,
+      "boxes_mean": 16.36,
+      "box_spend_mean": 19632.0,
+      "components_installed_mean": 1.14,
+      "paused_search_seconds_mean": 145.4125,
+      "tiers": {
+        "small": {
+          "accepted": 795,
+          "completed": 565
+        },
+        "medium": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "large": {
+          "accepted": 0,
+          "completed": 0
+        },
+        "salvage": {
+          "accepted": 440,
+          "completed": 371
+        }
+      }
+    }
+  ]
+}
