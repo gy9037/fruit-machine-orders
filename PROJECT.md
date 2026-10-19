@@ -10,12 +10,12 @@
 
 交付一台基础机型、少量订单／箱子／组件、进度保存，打通下注 → 水果入库 → 回收或履约 → 买箱搜物 → 安装组件 → 继续经营。产出试玩结论与问题记录。
 
-已确认的是阶段方向。具体验收步骤、试玩参与者、时长、预算和继续／调整标准在任务 #2 中收敛，不把长期留存写成已有成果。
+验收步骤、试玩参与者、时长、预算和继续／调整标准已在 #2 收敛（见 05-acceptance-playtest.md 与 DR-002），不把长期留存写成已有成果。
 
 ## 当前重点
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
-2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划文档已完成，用户已确认特殊奖裁剪、概率组件、规则包、90%／80 币基线和 5×50 元试玩预算（见 DR-002）。子任务 #4—#9 均已产出；草稿 PR [#10](https://github.com/gy9037/fruit-machine-orders/pull/10)。
+2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划文档已完成，用户已确认特殊奖裁剪、概率组件、规则包、90%／80 币基线和 5×50 元试玩预算（见 DR-002）。子任务 #4—#9 均已产出；PR [#10](https://github.com/gy9037/fruit-machine-orders/pull/10) 已从草稿转为可审查。
 3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；共同简报：[docs/plan/_brief.md](docs/plan/_brief.md)。当前无游戏实现、构建或试玩证据。
 
 ## 当前边界

@@ -506,11 +506,10 @@ interface TimerPolicy {
 | --- | --- |
 | `fmo:v1:slotA`、`fmo:v1:slotB` | 双槽存档信封（交替写入） |
 | `fmo:v1:head` | `{ slot: 'A' \| 'B', seq }` 最新槽指针（加速加载，非权威） |
-| `fmo:v1:lock` | 多标签锁 `{ tabId, heartbeatAt }` |
 | `fmo:v1:corrupt:<时间戳>` | 加载失败的原始文本备份（最多保留 3 份） |
 | `fmo:v1:settings` | 音量等非游戏状态，与存档分离 |
 
-前缀 `fmo` 避免与同源其他页面冲突。仅本机浏览器；清除站点数据会丢档，界面需提示并提供导出。
+前缀 `fmo` 避免与同源其他页面冲突。多标签写权由 Web Locks 提供，不使用 localStorage 心跳锁。仅本机浏览器；清除站点数据会丢档，界面需提示并提供导出。
 
 ### 8.2 存档信封
 
