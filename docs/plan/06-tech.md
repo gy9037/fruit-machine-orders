@@ -169,7 +169,9 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 2. ID 在表内且 `paramsHash` 相同 → 返回原结果，不重新 apply、不耗 RNG、不扣款。
 3. ID 在表内但 `paramsHash` 不同 → 拒绝（同一 ID 不能换参数）。
 4. `seq ≤ lastCommandSeq` 但不在表内 → 视为已淘汰的旧请求，拒绝 `E_EXPIRED_COMMAND`，绝不重新执行；UI 显示“请求已过期，请核对账本”，可按 `resultRef` 查最近记录，查不到则要求玩家发起新交易。
-5. 表与状态在同一存档中原子提交；刷新后继续用同一 `sessionId` 和 `lastCommandSeq + 1`。
+5. 领域拒绝也消耗序号并写入 `resultCode:'rejected'`；重试同 ID 返回同一拒绝，不重新校验成新交易。
+6. 请求的 `sessionId` 必须等于当前 `GameState.sessionId`；否则拒绝 `E_WRONG_SESSION`。`seq` 必须是非负安全整数；`paramsHash` 覆盖命令类型与规范化参数。
+7. 表与状态在同一存档中原子提交；刷新后继续用同一 `sessionId` 和 `lastCommandSeq + 1`。`unknown` 只进入核对，不当作成功或终态拒绝。
 
 `spinId`／`boxId` 继续作为领域操作 ID，不能替代 `commandId`。测试至少覆盖：同 ID 重放、同 ID 异参、跨 500 条淘汰后重放、刷新后重放、新 ID 合法再交易。
 
@@ -213,6 +215,7 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 ```ts
 interface GameState {
   schemaVersion: number;          // 存档结构版本，见 §8.5
+  sessionId: string;              // 新游戏生成的命令会话 ID；与 commandId 前缀一致
   configId: string;               // 使用的配置表 id + 版本，如 "m1@0.3.0"
   rng: RngState;                  // §7.2
   seq: number;                    // 已执行命令计数，单调递增，用于存档新旧比较与调试
@@ -396,16 +399,17 @@ interface GameConfig {
   boxes: BoxTypeDef[];                                // 价格、物品数量分布、品质分布、掉落表
   qualities: QualityDef[];                            // 含揭晓耗时
   items: ItemDef[];                                   // 杂物／组件定义、出售价
-  components: { slots: SlotDef[]; stacking: 'unique_by_def' | 'stack' };   // R2
+  components: { slots: SlotDef[]; stacking: 'unique_by_def' | 'stack' };   // R2 已确认
   timerPolicy: TimerPolicy;                           // §6.2
-  features: { freezePenalty: boolean; sellItemChannel: boolean; recovery: boolean; cancelActiveOrder: boolean };
+  features: { freezePenalty: boolean; sellItemChannel: boolean; cancelActiveOrder: boolean; warehouseCap: number | null };
+  recovery: { mode: 'A' | 'B'; threshold: Money; target: Money; cooldownMs: number; withholdBp: number; blockSpending: string[]; includeInstalled: boolean };
   startingState: { cash: Money; fruits?: Record<FruitId, number> };
   provenance: Record<string, string>;                 // 字段路径 → 来源标签与说明，如 "machine.cells[*].multiplier": "S1 说明书 / [已确认] BAR"
 }
 ```
 
 - 配置由 #5 提供的 `config.json` 转为 `config/m1.config.json`；字段名与 #4 的 `{{占位符}}` 一一对应。集成时已核对 42 个占位符，`COMPONENT_INSTALL_FEE` 已补入配置。
-- **扁平→嵌套适配**：`config.json.params` 是唯一源，构建时由 `config/adapter.ts` 生成 `GameConfig`，不手工复制数值。映射至少包括：`SLOT_TABLE`→`machine.cells`；`SYMBOL_FRUIT_MAP`／`FRUIT_PRICES`→`machine.symbols`／`fruits`；`PROFILE_TABLE`／`DEFAULT_PROFILE`→`machine.stopWeights`；`ORDER_*`／`ORDER_TIERS`→`orders`；`BOX_TYPES`／`QUALITY_TABLE`→`boxes`／`qualities`；`COMPONENTS`／`COMPONENT_*`→`components`；`NORMAL_RECYCLE_ENABLED`／`WAREHOUSE_CAP`→`features`；`source_policy`／各字段 `source`→`provenance`。订单里的 `junk_gray`／`junk_green` 映射为 `items` 中 `kind:'junk'`、`quality:'gray'/'green'` 的定义，不另造货币或第二套模板。适配器测试必须逐字段比对源 JSON，禁止默认值兜底。
+- **扁平→嵌套适配**：`config.json.params` 是唯一源，构建时由 `config/adapter.ts` 生成 `GameConfig`，不手工复制数值。映射至少包括：`SLOT_TABLE`→`machine.cells`；`SYMBOL_FRUIT_MAP`／`FRUIT_PRICES`→`machine.symbols`／`fruits`；`PROFILE_TABLE`／`DEFAULT_PROFILE`→`machine.stopWeights`；`ORDER_*`／`ORDER_TIERS`→`orders`；`BOX_TYPES`／`QUALITY_TABLE`→`boxes`／`qualities`；`COMPONENTS`／`COMPONENT_*`→`components`；`NORMAL_RECYCLE_ENABLED`→`features.sellItemChannel`；`WAREHOUSE_CAP`→`features.warehouseCap`；`RECOVERY_*`→`recovery`（A 模式：`mode:'A'`、`target=MIN_BET×BET_COIN_MINOR`、`cooldownMs=60000`、`withholdBp=0`、`blockSpending=[]`；B 的 1200／180s／50% 字段保留但 A 不读取）；`source_policy`／各字段 `source`→`provenance`。订单里的 `junk_gray`／`junk_green` 映射为 `items` 中 `kind:'junk'`、`quality:'gray'/'green'` 的定义，不另造货币或第二套模板。适配器测试必须逐字段比对源 JSON，禁止默认值兜底。
 - **单位与 ID 示例**：`ORDER_REFILL_SECONDS×1000`→`orders.refillIntervalMs`；`ORDER_TIERS[].deadline_seconds×1000`→`templates[].durationMs`；`reward_bp`／`bond_bp`／`COMPONENT_*_BP`÷10000→比例；金额字段保持最小单位；`QUALITY_TABLE[].reveal_seconds×1000`→`qualities[].revealMs`；`START_CASH`→`startingState.cash`；`ORDER_*_PAUSE_CONTEXTS`→`timerPolicy`；`RECOVERY_THRESHOLD`／`RECOVERY_TARGET` 保持最小单位。持久化只存英文稳定 ID（slot／fruit／quality／component／template），中文标签只用于显示；适配器输出快照测试锁定这组换算。
 - 加载时运行手写校验器：类型、整数性、范围、引用完整性（订单需求引用的水果存在、掉落表引用的物品存在）、权重和 > 0、`provenance` 覆盖所有概率与倍率字段。校验失败时游戏不启动并显示错误，不使用“默认值兜底”。**[项目决定]**
 - 配置中的概率、倍率必须在 `provenance` 中标记 `[项目设定]` 或来源；构建时测试检查缺失项。这是“不得把项目设定称为原厂参数”的工程保证。
@@ -552,7 +556,7 @@ interface SaveEnvelope {
 8. 目标槽写入结果未知且回读也不确定 → 进入只读恢复，不重试写入、不回滚、不抽新随机
 ```
 
-**单写者**：同一标签内所有写入串行；跨标签用 Web Locks（§8.6）。写入前取得锁，提交完成后释放；锁内不得等待用户输入。
+**单写者**：同一标签内所有写入串行；跨标签用会话级 `fmo:writer` Web Locks 所有权（§8.6）。每笔提交只检查当前仍持有写者锁，普通保存不释放；只有关闭、刷新或主动交接时释放。锁内不得等待用户输入。
 
 加载：
 
@@ -709,7 +713,7 @@ T5 与 T2—T4 可并行；T6 可在 T2 后以占位资源先行。规则未定�
 | 状态腐败（重复物品、负资金、悬空引用） | 经济被破坏，存档不可用 | 单一写入口、不变量（开发构建每命令检查）、属性测试、加载时检查 | 不变量覆盖不到的规则缺口 |
 | 刷新重抽／动画中关闭丢奖 | 可刷结果或损失 | 结果先定并保存；`pendingSpin` 加载时补发 | 依赖 #4 确认开奖中可操作范围 |
 | localStorage 被清除、隐私模式、配额不足 | 丢档或无法保存 | 双槽、失败横幅、导出功能、启动时检测可写性并提示 | 用户清站点数据仍会丢档 |
-| 多标签覆盖 | 回档或物品复制 | Web Locks 串行化每次提交；不支持时第二标签只读 | 锁内崩溃由浏览器释放；需测试接管时序 |
+| 多标签覆盖 | 回档或物品复制 | 会话级 Web Locks 单写者；不支持时所有标签只读 | 锁内崩溃由浏览器释放；需测试接管时序 |
 | 存档兼容 | 改结构或配置后旧档不可用 | `schemaVersion`＋迁移链＋fixtures 测试；`configId` 引用检查 | 试玩期频繁改配置时需人工评估影响 |
 | 资源版权 | 发布受阻 | 只用 #7 自制或可再分发授权资源；离线扫描；不入库参考照片 | 依赖 #7 授权记录 |
 | 规则未定导致返工 | T3／T4 延误 | `features` 开关；批次库存等结构性问题在 T3 前确认 | 若 #4 选择欠款或拼格仓库，需额外 Issue |
