@@ -1,0 +1,58 @@
+// 确定性 PRNG：sfc32（docs/plan/06-tech.md §7.2）。
+// 状态是 4 个 uint32，随 GameState 一起保存；所有函数纯函数，返回新状态。
+
+export interface RngState {
+  algo: 'sfc32';
+  s: [number, number, number, number];
+}
+
+export interface RngDraw {
+  value: number;
+  rng: RngState;
+}
+
+const UINT32_RANGE = 0x1_0000_0000;
+
+/** 由 4 个 uint32 种子初始化，并丢弃前 15 个输出以充分混合。 */
+export function createRng(seed: readonly [number, number, number, number]): RngState {
+  let rng: RngState = { algo: 'sfc32', s: [seed[0] >>> 0, seed[1] >>> 0, seed[2] >>> 0, seed[3] >>> 0] };
+  for (let i = 0; i < 15; i++) rng = nextUint32(rng).rng;
+  return rng;
+}
+
+// 与 PractRand 原版一致：tmp = a + b + counter++（使用自增前的 counter）。
+export function nextUint32(rng: RngState): RngDraw {
+  let [a, b, c, d] = rng.s;
+  const t = (((a + b) | 0) + d) | 0;
+  d = (d + 1) | 0;
+  a = b ^ (b >>> 9);
+  b = (c + (c << 3)) | 0;
+  c = (c << 21) | (c >>> 11);
+  c = (c + t) | 0;
+  return { value: t >>> 0, rng: { algo: 'sfc32', s: [a >>> 0, b >>> 0, c >>> 0, d >>> 0] } };
+}
+
+/** 均匀取 [0, n) 整数；拒绝采样消除取模偏差。n 为 1..2^32 的整数。 */
+export function nextInt(rng: RngState, n: number): RngDraw {
+  if (!Number.isSafeInteger(n) || n < 1 || n > UINT32_RANGE) {
+    throw new RangeError(`nextInt: n must be an integer in [1, 2^32], got ${n}`);
+  }
+  const limit = UINT32_RANGE - (UINT32_RANGE % n);
+  let current = rng;
+  for (;;) {
+    const draw = nextUint32(current);
+    current = draw.rng;
+    if (draw.value < limit) return { value: draw.value % n, rng: current };
+  }
+}
+
+export function isRngState(value: unknown): value is RngState {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as { algo?: unknown; s?: unknown };
+  return (
+    r.algo === 'sfc32' &&
+    Array.isArray(r.s) &&
+    r.s.length === 4 &&
+    r.s.every((x) => Number.isInteger(x) && x >= 0 && x < UINT32_RANGE)
+  );
+}
