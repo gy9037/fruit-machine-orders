@@ -2,7 +2,7 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：实现（T6 UI／美术接入已完成，待 T6 PR 合并；T7 准备中）
+当前阶段：实现（T6 已合并；T7 试玩准备，视觉基线待用户确认）
 最近更新时间：2026-10-19
 来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
 
@@ -15,7 +15,7 @@
 ## 当前重点
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
-2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划 PR #10、T0 #19、T1 #20、T2 #21、T3 #22、T4 #23、T5 #29 已合并；T6 UI／美术接入已完成，待当前 PR 合并；T7 仍为 todo。用户确认见 DR-002。
+2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划 PR #10、T0 #19、T1 #20、T2 #21、T3 #22、T4 #23、T5 #29、T6 #30 已合并；T7 试玩待用户视觉基线确认后启动。用户确认见 DR-002。
 3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 T0—T6 可玩 UI 与领域代码（634 项测试），无外部试玩或平衡证据。
 
 ## 当前边界
@@ -40,6 +40,6 @@
 - 需求与来源：[requirements.md](docs/requirements.md)、[fruit-machine.md](docs/research/fruit-machine.md)。
 - 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。
 - 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
-- 正式交付物及版本：尚无游戏版本。main 已包含项目文档、规范骨架、M1 规划、T0—T5（PR #3、#10、#19、#20、#21、#22、#23、#29）；T6 可玩 UI 在 `feat/t6-ui-art`，待合并。
-- 实际验证入口：`npm ci && npm run check`（T6：typecheck + 634 tests + build + dist 外链扫描，连续 3 次通过）；T6 已过 Codex 与 DeepSeek 双审（修复后复审无剩余 P0）；截图在 `.local/t6-screenshots/`。外部试玩随 T7 新增。
+- 正式交付物及版本：M1 可玩 UI 已进入 main（PR #3、#10、#19—#23、#29、#30）；尚无正式版本、外部试玩或发布。
+- 实际验证入口：`npm ci && npm run check`（T6：634 tests，连续 3 次通过）；Codex／DeepSeek 双审无剩余 P0；T6 截图已发飞书待用户确认。外部试玩与真实浏览器多标签复核随 T7 新增。
 - 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)。
