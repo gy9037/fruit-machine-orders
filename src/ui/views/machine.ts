@@ -1,0 +1,199 @@
+// 机台：24 灯 7×7 外环、8 项下注卡、扣款预览、启动与结算明细（03-ui-ux.md §4；04-art.md §5 跑灯／停灯／水果弹出）。
+// 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
+
+import { betCost, currentModifiers, scaleFloor } from '../../domain';
+import type { GameState, SpinRecord } from '../../domain';
+import { assetUrl, fruitIcon, icon, img, symbolAsset } from '../assets';
+import { available, trial } from '../ctx';
+import type { Ctx } from '../ctx';
+import { esc, fruitName, money, ratioText, symbolName } from '../format';
+
+/** 格位序号 → 7×7 外环坐标（顺时针：上 7、右 5、下 7、左 5）。格位排列是项目配置顺序，不代表原机布局。 */
+export function ringPosition(i: number): { row: number; col: number } {
+  if (i <= 6) return { row: 1, col: i + 1 };
+  if (i <= 11) return { row: i - 5, col: 7 };
+  if (i <= 18) return { row: 7, col: 7 - (i - 12) };
+  return { row: 7 - (i - 18), col: 1 };
+}
+
+function multipliersOf(ctx: Ctx, symbolId: string): number[] {
+  return [...new Set(ctx.config.machine.cells.filter((c) => c.symbolId === symbolId).map((c) => c.multiplier))].sort((a, b) => a - b);
+}
+
+function fruitOf(ctx: Ctx, symbolId: string): string {
+  return ctx.config.machine.symbols.find((s) => s.id === symbolId)?.fruitId ?? symbolId;
+}
+
+function lamps(ctx: Ctx, s: GameState): string {
+  const anim = ctx.ui.spin;
+  const pending = s.machine.pendingSpin;
+  const last = s.machine.lastSpin;
+  // 停灯／减少动态：亮最终格；无动画且已入库：保留上局落点；跑灯中只亮路径当前格。
+  const landed = anim !== null ? (anim.phase === 'run' ? null : anim.cell) : pending === null ? (last?.stops[0] ?? null) : null;
+  const frameDisabled = ctx.block !== null;
+  return ctx.config.machine.cells
+    .map((cell) => {
+      const pos = ringPosition(cell.index);
+      const bet = s.machine.bets[cell.symbolId] ?? 0;
+      const running = anim?.phase === 'run' && anim.cell === cell.index;
+      const hit = landed === cell.index;
+      const state = hit ? 'hit' : frameDisabled ? 'disabled' : bet > 0 ? 'selected' : 'default';
+      const name = symbolName(cell.symbolId);
+      const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}${bet > 0 ? '，已押' : ''}${hit ? '，本局落点' : ''}`;
+      return `<div class="lamp lamp-${state}${running ? ' running' : ''}" data-key="lamp-${cell.index}" style="grid-row:${pos.row};grid-column:${pos.col}" role="img" aria-label="${esc(label)}">
+        ${img(assetUrl(`lamp-${state}`), 'lamp-bg')}
+        ${img(symbolAsset(cell.symbolId), 'lamp-symbol')}
+        <span class="lamp-name">${esc(name)}</span>
+        <span class="lamp-mult num">×${cell.multiplier}</span>
+      </div>`;
+    })
+    .join('');
+}
+
+function centerDisplay(ctx: Ctx, s: GameState): string {
+  const anim = ctx.ui.spin;
+  const pending = s.machine.pendingSpin;
+  if (pending !== null) {
+    const text = anim?.phase === 'land' ? '停灯 · 结果入库中' : anim?.phase === 'static' ? '开奖中（减少动态）' : '开奖中…';
+    return `<div class="display" data-testid="machine-display"><span class="display-big">${esc(text)}</span>
+      <span class="display-small">本局已扣款 ${money(pending.cost, ctx.scale)} 币 · 离开页面不取消结算</span></div>`;
+  }
+  const last = s.machine.lastSpin;
+  if (last === null) {
+    return `<div class="display" data-testid="machine-display"><span class="display-big">待启动</span><span class="display-small">押中对应图案才计奖</span></div>`;
+  }
+  const hit = last.base[0];
+  const fruit = Object.keys(last.fruitGrant)[0];
+  const qty = fruit === undefined ? 0 : (last.fruitGrant[fruit] ?? 0);
+  const pop =
+    ctx.ui.pop?.spinId === last.spinId && fruit !== undefined
+      ? `<span class="fruit-pop" data-key="pop-${ctx.ui.pop.key}" aria-hidden="true">${fruitIcon(fruit, fruitName(fruit), 36)}+${qty}</span>`
+      : '';
+  const body =
+    hit === undefined || hit.bet === 0
+      ? `<span class="display-big">未中已押项</span><span class="display-small">落在${esc(symbolName(hit?.symbolId ?? ''))}，本次未押该项，获得 0 水果</span>`
+      : `<span class="display-big">${esc(symbolName(hit.symbolId))} ×${hit.multiplier}</span><span class="display-small">获得 ${esc(fruitName(fruit ?? ''))} ${qty} 个${Object.values(last.newRemainders).some((r) => r > 0) ? ' ＋尾数' : ''}</span>`;
+  return `<div class="display" data-testid="machine-display">${body}${pop}</div>`;
+}
+
+export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): string {
+  const sc = ctx.scale;
+  const bets = Object.entries(last.betSnapshot).filter(([, v]) => v > 0);
+  const hit = last.base[0];
+  const fruit = hit === undefined ? undefined : fruitOf(ctx, hit.symbolId);
+  const price = ctx.config.fruits.find((f) => f.id === fruit)?.priceMinor ?? 0;
+  const grant = fruit === undefined ? 0 : (last.fruitGrant[fruit] ?? 0);
+  const value = fruit === undefined ? 0 : (last.valueAfterModifiers[fruit] ?? 0);
+  const remainder = fruit === undefined ? 0 : (last.newRemainders[fruit] ?? 0);
+  const mods = last.modifiersApplied;
+  const rows: string[] = [
+    `<dt>交易编号</dt><dd class="num">${esc(last.spinId)}</dd>`,
+    `<dt>押分快照</dt><dd>${bets.length === 0 ? '无' : bets.map(([sym, v]) => `${esc(symbolName(sym))} ${v} 注`).join('、')}</dd>`,
+    `<dt>扣款</dt><dd><span class="num">${money(last.cost, sc)}</span> 币</dd>`,
+  ];
+  if (hit !== undefined) {
+    rows.push(`<dt>命中格</dt><dd>第 ${hit.cellIndex + 1} 格 ${esc(symbolName(hit.symbolId))} ×${hit.multiplier} · ${hit.bet > 0 ? `已押 ${hit.bet} 注` : '<b>未押</b>'}</dd>`);
+    rows.push(`<dt>原得分</dt><dd><span class="num">${hit.bet} × ${hit.multiplier} = ${hit.rawScore}</span> 分</dd>`);
+  }
+  if (hit === undefined || hit.rawScore === 0) {
+    rows.push(`<dt>结果</dt><dd>落在${esc(symbolName(hit?.symbolId ?? ''))}，本次未押该项，获得 0 水果</dd>`);
+  } else {
+    rows.push(`<dt>奖励价值</dt><dd><span class="num">${money(value, sc)}</span> 币（每分 ${money(ctx.config.machine.scoreToFruit.scoreValueMinor, sc)} 币，含组件修正与该水果旧尾数）</dd>`);
+    rows.push(`<dt>映射</dt><dd>${esc(symbolName(hit.symbolId))} → ${esc(fruitName(fruit ?? ''))}，单价 ${money(price, sc)} 币</dd>`);
+    rows.push(`<dt>整数处理</dt><dd><span class="num">${grant}</span> 个 ${esc(fruitName(fruit ?? ''))} ＋ 尾数 <span class="num">${money(remainder, sc)}</span> 币（尾数可单独回收，不能交订单）</dd>`);
+    rows.push(`<dt>入库</dt><dd>+${grant} 个，当前 ${esc(fruitName(fruit ?? ''))} <span class="num">${s.inventory.fruits[fruit ?? ''] ?? 0}</span> 个</dd>`);
+  }
+  if (mods.length > 0) {
+    rows.push(`<dt>组件修正</dt><dd>${mods.map((m) => `${m.layer === 'cost' ? '费用' : m.layer === 'yield' ? '奖励' : `${symbolName(m.symbolId ?? '')}权重`} ${ratioText(m.ratio)}`).join('、')}</dd>`);
+  }
+  return `<dl class="settle">${rows.join('')}</dl>`;
+}
+
+function betCards(ctx: Ctx, s: GameState): string {
+  const { min, max } = ctx.config.machine.bet;
+  return ctx.config.machine.symbols
+    .map((sym) => {
+      const bet = s.machine.bets[sym.id] ?? 0;
+      const can = trial(ctx, { type: 'SetBet', symbolId: sym.id, amount: bet });
+      const disabled = !can.ok || ctx.ui.spin !== null ? ' disabled' : '';
+      const name = symbolName(sym.id);
+      const fruit = fruitName(sym.fruitId);
+      return `<div class="bet-card${bet > 0 ? ' bet-on' : ''}" data-key="bet-${sym.id}" data-testid="bet-${sym.id}">
+        <div class="bet-head">${img(symbolAsset(sym.id), 'bet-symbol', 36)}<span class="bet-name">${esc(name)}</span>
+          <span class="bet-flag">${bet > 0 ? '✓ 已押' : '未押'}</span></div>
+        <div class="bet-info">奖励 <b>${esc(fruit)}</b> · 倍率 <span class="num">${multipliersOf(ctx, sym.id).map((m) => `×${m}`).join(' ')}</span></div>
+        <div class="bet-ctl">
+          <button type="button" class="step" data-action="bet-dec" data-arg="${sym.id}" aria-label="${esc(name)}减少押分"${disabled || bet === 0 ? ' disabled' : ''}>−</button>
+          <input class="bet-input num" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${bet}" data-action="bet-set" data-arg="${sym.id}" aria-label="${esc(name)}押分（0 或 ${min}—${max}）"${disabled}>
+          <button type="button" class="step" data-action="bet-inc" data-arg="${sym.id}" aria-label="${esc(name)}增加押分"${disabled || bet >= max ? ' disabled' : ''}>+</button>
+          <button type="button" class="link" data-action="bet-rule" data-arg="${sym.id}">规则</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+}
+
+function costRow(ctx: Ctx, s: GameState): string {
+  const sc = ctx.scale;
+  const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+  const base = betCost(s.machine.bets, ctx.config) ?? 0;
+  const ratio = currentModifiers(s, ctx.config).cost;
+  const cost = scaleFloor(base, ratio);
+  const modText = ratio.num === ratio.den ? '' : ` · 组件费用 ${ratioText(ratio)}`;
+  const can = trial(ctx, { type: 'StartSpin' });
+  const spinning = ctx.ui.spin !== null || s.machine.pendingSpin !== null;
+  let reason = '';
+  let extra = '';
+  if (spinning) reason = '正在开奖，结果入库后可再次启动';
+  else if (!can.ok) {
+    reason = can.reason;
+    if (can.code === 'E_INSUFFICIENT_FUNDS') {
+      reason = `还差 ${money(cost - available(s), sc)} 资金`;
+      extra = `<button type="button" data-action="nav" data-arg="inventory">去库存回收</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
+    }
+  }
+  const ok = can.ok && !spinning;
+  const line2 = reason
+    ? `<p class="reason" data-testid="spin-reason">${icon('info')}${esc(reason)} ${extra}</p>`
+    : `<p class="muted">可用 ${money(available(s), sc)} 币 · 扣款后 ${money(available(s) - cost, sc)} 币</p>`;
+  return `<div class="cost-row" data-testid="cost-row">
+    <div class="cost-text"><p>押分合计 <b class="num">${units}</b> 注 · 基础扣款 <b class="num">${money(base, sc)}</b> 币${esc(modText)} → 本次扣款 <b class="num" data-testid="spin-cost">${money(cost, sc)}</b> 币</p>
+      ${ctx.ui.betNote ? `<p class="reason" role="alert">${esc(ctx.ui.betNote)}</p>` : line2}</div>
+    <div class="cost-actions">
+      <button type="button" data-action="bets-clear"${units === 0 || spinning || ctx.block !== null ? ' disabled' : ''}>清空押分</button>
+      <button type="button" class="primary spin-btn" data-action="spin" data-testid="spin"${ok ? '' : ' disabled'}>启动 · 扣款 ${money(cost, sc)}</button>
+    </div>
+  </div>`;
+}
+
+export function renderMachine(ctx: Ctx): string {
+  const s = ctx.state;
+  if (s === null) return '<p>进度未加载</p>';
+  const last = s.machine.pendingSpin === null ? s.machine.lastSpin : null;
+  const detail =
+    last === null
+      ? `<p class="muted">${s.machine.pendingSpin !== null ? '开奖中，停灯后显示本局明细。' : '尚无开奖记录。押分后启动，停灯后在此显示逐项结算。'}</p>`
+      : settlementDetail(ctx, s, last);
+  return `<div class="machine-page">
+    <div class="machine-wrap">
+      <div class="machine" data-testid="machine">
+        ${img(assetUrl('machine-frame'), 'machine-frame')}
+        <div class="machine-title">FRUIT ★ ORDERS</div>
+        <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
+      </div>
+      <section class="result-panel" aria-labelledby="result-h"><h2 id="result-h">本局结算</h2>${detail}
+        <p class="rule-note">${icon('info')}押中对应图案才计奖。倍率不是命中概率；24 格不代表等概率。</p></section>
+    </div>
+    <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
+    ${costRow(ctx, s)}
+  </div>`;
+}
+
+export function betRuleBody(ctx: Ctx, symbolId: string): string {
+  const cells = ctx.config.machine.cells.filter((c) => c.symbolId === symbolId);
+  const fruit = fruitOf(ctx, symbolId);
+  return `<p>押 <b>${esc(symbolName(symbolId))}</b>：灯停在该图案的格上才计奖；奖励为 <b>${esc(fruitName(fruit))}</b>。</p>
+    <ul>${cells.map((c) => `<li>第 ${c.index + 1} 格 · ×${c.multiplier}</li>`).join('')}</ul>
+    <p>得分 = 押分 × 该格倍率；按每分价值换算成 ${esc(fruitName(fruit))}，不足一个的部分记为尾数。</p>
+    <p class="muted">倍率不是命中概率；24 格不代表等概率。格位排列与权重是项目设定，不是原厂参数。</p>`;
+}

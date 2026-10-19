@@ -146,6 +146,11 @@ export class Game {
     return { ...this.st, notices: [...this.st.notices] };
   }
 
+  /** 计时进度已在内存推进、尚未写入存档（资产变化总是立即保存）；UI 据此不把“待写入”显示成“已保存”。 */
+  hasUnsavedProgress(): boolean {
+    return this.store?.isDirty() ?? false;
+  }
+
   get writer(): WriterIdentity | null {
     return this.identity;
   }

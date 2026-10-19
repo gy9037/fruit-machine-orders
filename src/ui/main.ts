@@ -1,16 +1,20 @@
+// 入口：校验配置 → 启动浏览器会话（单写者锁、双槽存档、计时循环）→ 挂载界面。
 import { startBrowserGame } from '../app/browser';
 import { boot } from '../app/bootstrap';
-import { render, renderSession } from './render';
+import { browserPrefs } from '../app/prefs';
+import { App } from './app';
+import { render } from './render';
 import './style.css';
 
 const root = document.getElementById('app');
 if (root) {
   const result = boot();
-  render(root, result);
-  if (result.ok) {
+  if (!result.ok) {
+    render(root, result);
+  } else {
+    root.innerHTML = '<p class="boot">正在加载进度…</p>';
     void startBrowserGame(result.config).then((game) => {
-      renderSession(root, game.status());
-      game.subscribe((_state, _events, status) => renderSession(root, status));
+      new App({ root, game, config: result.config, prefs: browserPrefs() });
     });
   }
 }

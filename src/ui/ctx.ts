@@ -1,0 +1,139 @@
+// 视图共用上下文：只读快照 + 由领域纯函数得到的可用性。按钮可用与否、报价与禁用原因
+// 一律来自对当前状态的 apply 试算（不提交、不持久化），UI 不复写任何规则。
+
+import { apply } from '../domain';
+import type { ApplyResult, Command, DomainEvent, GameConfig, GameState, ItemId } from '../domain';
+import type { CommandBody, GameStatus } from '../app/game';
+import type { UiPrefs } from '../app/prefs';
+import { rejectText } from './format';
+
+export type PageId = 'machine' | 'orders' | 'inventory' | 'shop' | 'search' | 'workshop' | 'recovery' | 'settings' | 'help';
+
+export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string }> = [
+  { id: 'machine', label: '机台', icon: 'coin' },
+  { id: 'orders', label: '订单板', icon: 'order' },
+  { id: 'inventory', label: '库存', icon: 'inventory' },
+  { id: 'shop', label: '箱子商店', icon: 'plus' },
+  { id: 'search', label: '搜箱', icon: 'info' },
+  { id: 'workshop', label: '组件工作台', icon: 'wrench' },
+];
+
+export const PAGE_TITLES: Record<PageId, string> = {
+  machine: '机台',
+  orders: '订单板',
+  inventory: '库存',
+  shop: '箱子商店',
+  search: '搜箱',
+  workshop: '组件工作台',
+  recovery: '恢复与存档',
+  settings: '设置',
+  help: '帮助',
+};
+
+export interface Dialog {
+  id: string;
+  title: string;
+  /** 每次渲染重新计算（数量选择等随状态刷新）。 */
+  body: () => string;
+  confirmLabel: string | null;
+  /** 返回禁用原因时确认按钮不可用。 */
+  blocked?: () => string | null;
+  onConfirm?: () => void;
+  danger?: boolean;
+  cancelLabel?: string;
+}
+
+export interface Toast {
+  id: number;
+  kind: 'info' | 'warn' | 'error' | 'ok';
+  text: string;
+}
+
+export interface SpinAnim {
+  spinId: string;
+  /** 当前亮起的格位序号（跑灯路径上的位置）。 */
+  cell: number;
+  phase: 'run' | 'land' | 'static';
+}
+
+export interface CompletedBox {
+  boxId: string;
+  boxTypeId: string;
+  itemIds: ItemId[];
+}
+
+export interface UiState {
+  page: PageId;
+  orderTab: 'offered' | 'active' | 'history';
+  invTab: 'fruits' | 'junk' | 'components';
+  dialog: Dialog | null;
+  toasts: Toast[];
+  spin: SpinAnim | null;
+  /** 最近一次完成开奖的弹出动画（spinId 去重）。 */
+  pop: { spinId: string; key: number } | null;
+  coin: { delta: number; key: number } | null;
+  /** 刚揭晓的箱内序号（播放揭晓动画）。 */
+  revealed: { boxId: string; index: number; key: number } | null;
+  installed: { slotId: string; key: number } | null;
+  lastBox: CompletedBox | null;
+  selectedComponent: ItemId | null;
+  betNote: string | null;
+  /** 离线（页面隐藏）返回摘要。 */
+  offline: { hiddenMs: number; lines: string[] } | null;
+  /** 数量选择（回收确认层）。 */
+  qty: number;
+}
+
+export interface Ctx {
+  config: GameConfig;
+  state: GameState | null;
+  status: GameStatus;
+  ui: UiState;
+  prefs: UiPrefs;
+  /** 会话层阻止写操作的原因（只读、保存失败、核对中）；null 表示可写。 */
+  block: string | null;
+  unsaved: boolean;
+  scale: number;
+}
+
+export type Trial = { ok: true; state: GameState; events: DomainEvent[] } | { ok: false; reason: string; code: string; detail?: string };
+
+/** 会话模式 → 写操作阻止原因。 */
+export function modeBlock(status: GameStatus, hasState: boolean): string | null {
+  switch (status.mode) {
+    case 'writer':
+      return hasState ? null : rejectText('E_NO_GAME');
+    case 'readonly':
+      return '只读副本：另一页面正在经营，本页不能操作';
+    case 'save-failed':
+      return rejectText('E_SAVE_FAILED');
+    case 'verify':
+      return rejectText('E_VERIFYING');
+    case 'starting':
+      return '正在加载进度…';
+    default:
+      return rejectText('E_NO_GAME');
+  }
+}
+
+/** 试算命令：apply 是纯函数，结果不提交。会话不可写时直接返回会话原因。 */
+export function trial(ctx: Ctx, body: CommandBody): Trial {
+  const { state } = ctx;
+  if (ctx.block !== null || state === null) return { ok: false, reason: ctx.block ?? rejectText('E_NO_GAME'), code: 'E_SESSION' };
+  return dryRun(state, ctx.config, body);
+}
+
+export function dryRun(state: GameState, config: GameConfig, body: CommandBody): Trial {
+  let result: ApplyResult;
+  try {
+    result = apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } } as Command, { config });
+  } catch (e) {
+    return { ok: false, reason: `无法试算：${e instanceof Error ? e.message : String(e)}`, code: 'E_THROW' };
+  }
+  if (result.ok) return { ok: true, state: result.state, events: result.events };
+  return result.detail === undefined
+    ? { ok: false, reason: rejectText(result.reason), code: result.reason }
+    : { ok: false, reason: rejectText(result.reason), code: result.reason, detail: result.detail };
+}
+
+export const available = (s: GameState): number => s.wallet.cash - s.wallet.frozen;

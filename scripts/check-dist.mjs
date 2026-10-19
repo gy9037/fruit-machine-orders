@@ -1,8 +1,9 @@
-// 扫描 dist/ 中的 http(s):// 外部引用；白名单为空（docs/plan/08-implementation.md T0）。
+// 扫描 dist/ 中的 http(s):// 外部引用（docs/plan/08-implementation.md T0）。
+// 白名单只含 SVG 的 XML 命名空间标识（xmlns 属性值，浏览器不会请求它）；其他任何 http(s) 地址都视为外部引用。
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ALLOWLIST = [];
+const ALLOWLIST = ['http://www.w3.org/2000/svg'];
 const DIST = 'dist';
 
 function walk(dir) {
@@ -29,7 +30,7 @@ const hits = [];
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
   for (const match of text.matchAll(pattern)) {
-    if (!ALLOWLIST.some((allowed) => match[0].startsWith(allowed))) hits.push(`${file}: ${match[0]}`);
+    if (!ALLOWLIST.includes(match[0])) hits.push(`${file}: ${match[0]}`);
   }
 }
 

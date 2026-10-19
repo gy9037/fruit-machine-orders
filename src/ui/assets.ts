@@ -1,0 +1,74 @@
+// 首批美术资源（assets/plan-art，04-art.md §4.2）。构建时由 Vite 产出本地文件 URL，无外部请求。
+// 缺资源（第二批：梨／葡萄／桃／火龙果、品质徽记、物品缩略图）返回 null，由调用方以文字／色块回退；
+// 图片加载失败由 App 统一隐藏图片，旁边的文字标签与按钮保持可用。
+
+import { esc } from './format';
+
+const files = import.meta.glob('../../assets/plan-art/**/*.svg', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+
+const byId = new Map<string, string>();
+for (const [path, url] of Object.entries(files)) {
+  const id = /([^/]+)\.svg$/.exec(path)?.[1];
+  if (id) byId.set(id, url);
+}
+
+/** 加载失败的资源 URL：之后渲染不再输出该图片，只保留文字。 */
+const failed = new Set<string>();
+
+export function markAssetFailed(url: string): void {
+  failed.add(url);
+}
+
+export function assetUrl(id: string): string | null {
+  const url = byId.get(id) ?? null;
+  return url !== null && failed.has(url) ? null : url;
+}
+
+/** 图案 ID → 资源 ID。 */
+const SYMBOL_ASSET: Record<string, string> = {
+  apple: 'symbol-apple',
+  orange: 'symbol-orange',
+  papaya: 'symbol-papaya',
+  bell: 'symbol-bell',
+  watermelon: 'symbol-watermelon',
+  star: 'symbol-twin-star',
+  seven: 'symbol-double-seven',
+  bar: 'symbol-bar',
+};
+
+/** 奖励水果中与图案同形的 4 种可复用图案资源；其余 4 种待第二批，返回 null。 */
+const FRUIT_ASSET: Record<string, string> = {
+  apple: 'symbol-apple',
+  orange: 'symbol-orange',
+  papaya: 'symbol-papaya',
+  watermelon: 'symbol-watermelon',
+};
+
+/** 箱型 ID → 箱子资源（箱型外观，不表示品质高低）。 */
+const CRATE_ASSET: Record<string, string> = {
+  scrap: 'crate-wood',
+  workshop: 'crate-metal',
+  premium: 'crate-tool',
+};
+
+export const symbolAsset = (symbolId: string): string | null => assetUrl(SYMBOL_ASSET[symbolId] ?? '');
+export const fruitAsset = (fruitId: string): string | null => assetUrl(FRUIT_ASSET[fruitId] ?? '');
+export const crateAsset = (boxTypeId: string): string | null => assetUrl(CRATE_ASSET[boxTypeId] ?? 'crate-wood');
+
+/** 装饰图（旁边已有文字），alt 为空；资源缺失返回空串。 */
+export function img(url: string | null, cls: string, size?: number): string {
+  if (url === null) return '';
+  const dims = size === undefined ? '' : ` width="${size}" height="${size}"`;
+  return `<img class="${esc(cls)}" src="${esc(url)}" alt=""${dims} draggable="false">`;
+}
+
+export function icon(id: string, cls = 'icon'): string {
+  return img(assetUrl(`icon-${id}`), cls, 20);
+}
+
+/** 水果图标：有资源用 SVG，否则以名称首字色块回退（不当作品质色）。 */
+export function fruitIcon(fruitId: string, name: string, size = 32): string {
+  const url = fruitAsset(fruitId);
+  if (url !== null) return img(url, 'fruit-img', size);
+  return `<span class="fruit-chip" data-fruit="${esc(fruitId)}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
+}
