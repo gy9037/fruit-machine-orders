@@ -1,0 +1,11 @@
+// 领域层公开入口。domain 不 import app／persistence／ui。
+
+export * from './types';
+export * from './commands';
+export * from './events';
+export * from './errors';
+export * from './rng';
+export * from './state';
+export * from './reducer';
+export * from './invariants';
+export * from './config';

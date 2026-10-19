@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { INTEGER_PARAM_KEYS, STRUCTURED_PARAM_KEYS, validateConfig } from '../src/domain';
+import { loadBundledConfig } from '../src/app/config';
+import { rawSampleConfig } from './helpers';
+
+function params(raw: Record<string, unknown>): Record<string, unknown> {
+  return raw.params as Record<string, unknown>;
+}
+
+describe('配置校验骨架', () => {
+  it('打包的样例配置通过校验并标记为样例', () => {
+    const r = loadBundledConfig();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.config.isSample).toBe(true);
+    expect(r.config.id).toBe('m1@m1-economy-1');
+  });
+
+  it.each([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS])('缺少 %s 时拒绝启动', (key) => {
+    const raw = rawSampleConfig();
+    delete params(raw)[key];
+    const r = validateConfig(raw);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toContain(`params.${key}: 缺失`);
+  });
+
+  it.each([
+    ['START_CASH 为小数', (p: Record<string, unknown>) => (p.START_CASH = 80.5), 'params.START_CASH'],
+    ['BET_COIN_MINOR 为负', (p: Record<string, unknown>) => (p.BET_COIN_MINOR = -1), 'params.BET_COIN_MINOR'],
+    ['MIN_BET 为字符串', (p: Record<string, unknown>) => (p.MIN_BET = '1'), 'params.MIN_BET'],
+    [
+      '水果价格为小数',
+      (p: Record<string, unknown>) => ((p.FRUIT_PRICES as Record<string, unknown>).apple = 2.5),
+      'params.FRUIT_PRICES.apple',
+    ],
+    [
+      '停格权重为负',
+      (p: Record<string, unknown>) => {
+        const table = p.PROFILE_TABLE as Record<string, { slot_weights: number[] }>;
+        table.baseline!.slot_weights[0] = -5;
+      },
+      'params.PROFILE_TABLE.baseline.slot_weights[0]',
+    ],
+    [
+      '订单权重为小数',
+      (p: Record<string, unknown>) => ((p.ORDER_TIERS as Array<Record<string, unknown>>)[0]!.weight = 0.5),
+      'params.ORDER_TIERS[0].weight',
+    ],
+    [
+      '箱子价格为负',
+      (p: Record<string, unknown>) => ((p.BOX_TYPES as Array<Record<string, unknown>>)[0]!.price = -1200),
+      'params.BOX_TYPES[0].price',
+    ],
+    [
+      '品质权重为小数',
+      (p: Record<string, unknown>) =>
+        (((p.BOX_TYPES as Array<Record<string, unknown>>)[0]!.quality_weights as Record<string, unknown>).gray = 1.1),
+      'params.BOX_TYPES[0].quality_weights.gray',
+    ],
+  ])('拒绝：%s', (_name, mutate, path) => {
+    const raw = rawSampleConfig();
+    mutate(params(raw));
+    const r = validateConfig(raw);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.some((e) => e.startsWith(`${path}:`))).toBe(true);
+  });
+
+  it('根或 params 缺失时拒绝', () => {
+    expect(validateConfig(null).ok).toBe(false);
+    expect(validateConfig({ schema_version: 'x' }).ok).toBe(false);
+  });
+});
