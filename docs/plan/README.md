@@ -14,11 +14,11 @@
 | --- | --- | --- | --- |
 | [_brief.md](_brief.md) | 统筹 | 共同约束、状态标签、文件所有权、质量门槛 | 已建立 |
 | [glossary.md](glossary.md) | 统筹 | 货币、下注、库存、订单、箱子、恢复术语与单位 | 已建立 |
-| [01-system.md](01-system.md) | Codex（系统） | 规则契约、状态机、边界、验收用例 | 编写中（分两段） |
+| [01-system.md](01-system.md) | Codex（系统） | 规则契约、状态机、边界、验收用例 | 已完成，待集成审查 |
 | [02-economy.md](02-economy.md) | Codex（数值） | 概率、奖励换算、价格、订单／箱子／组件参数、模拟 | 已完成，待集成审查 |
 | [03-ui-ux.md](03-ui-ux.md) | Codex（UI/UX） | 信息架构、线框、交互状态、开发交接 | 已完成，待集成审查 |
 | [04-art.md](04-art.md) | Codex（美术） | 美术方向、规范、首批资源、动画规格 | 已完成，待集成审查 |
-| [05-acceptance-playtest.md](05-acceptance-playtest.md) | Codex（验收） | 验收用例、测试矩阵、外部试玩方案 | 编写中（分两段） |
+| [05-acceptance-playtest.md](05-acceptance-playtest.md) | Codex（验收） | 验收用例、测试矩阵、外部试玩方案 | 已完成，待集成审查 |
 | [06-tech.md](06-tech.md) | Claude（开发） | 架构、数据模型、存档、测试、工程里程碑 | 已完成，待集成审查 |
 | [00-overview.md](00-overview.md) | 统筹 | 集成结论、决策、依赖、实现拆分 | 待集成 |
 

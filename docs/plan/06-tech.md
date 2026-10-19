@@ -161,6 +161,8 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 
 命令名为技术层占位；每条的前置条件、效果、失败处理以 #4 为准。**依赖 #4，待对齐。**
 
+**到期优先**：应用层在派发任何玩家写命令前，先把有效时间推进到命令时点并结清到期；若订单在此时点归零，先结算 expired，再执行或拒绝该命令。交付／取消不能抢在到期前成功。命令队列串行执行，同一时点多命令按入队顺序处理。
+
 | 命令 | 参数 | 领域效果概要 | 规则来源 |
 | --- | --- | --- | --- |
 | `SetBet` | `symbol, amount` | 修改待开奖押分（不扣款） | 8 图案分别押分 [已确认]；单项范围 S1 为 1—50，采用与否依赖 #4 |
@@ -180,7 +182,7 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 | `InstallComponent` | `itemId, slot` | 安装到槽位 | 槽位模型为 R2 [提案] |
 | `UninstallComponent` | `slot` | 卸下回库存 | R2 [提案] |
 | `Tick` | `deltaMs, online: boolean` | 推进各计时器（订单补充、已接订单、揭晓） | 见第 6 节 |
-| `ClaimRecovery` | — | 低资金恢复 | R4 [提案]，未定前不开放 |
+| `ClaimRecovery` | — | 低资金恢复 | R4：系统推荐 A 简单校准（补足最低一注、无欠款、60 秒冷却）；B 垫付台账留后续，A 下 `recoveryOutstanding` 恒为 0 |
 
 **开奖期间可做什么**（例如开奖动画中能否交单、开箱、改装）**[未知]，依赖 #4**。技术上由 `pendingSpin !== null` 时的命令白名单实现，白名单写入配置或 #4 规则表，不在 UI 中硬编码。
 
@@ -220,12 +222,13 @@ interface GameState {
 interface Wallet {
   cash: Money;      // 总资金（含冻结部分）
   frozen: Money;    // 冻结资金；若 R3 不采用冻结，恒为 0
+  recoveryOutstanding: Money; // R4：A 简单校准恒为 0；B 垫付台账的未偿余额
 }
 type Money = number;  // 非负安全整数，单位为“资金最小单位”，名称见 #5
 // 派生：available = cash - frozen
 ```
 
-不变量：`0 ≤ frozen ≤ cash`；`cash`、`frozen` 为 `Number.isSafeInteger`。不支持负资金或欠款字段；若 #4 选择 R3 的“欠款”方案，需新增 `debt` 字段与迁移，届时另开 Issue。**[项目决定]，依赖 R3 结论。**
+不变量：`0 ≤ frozen ≤ cash`；`cash`、`frozen`、`recoveryOutstanding` 为 `Number.isSafeInteger`。不支持负资金或欠款字段；若 #4 选择 R3 的“欠款”方案，需新增 `debt` 字段与迁移，届时另开 Issue。**[项目决定]，依赖 R3 结论。** R4 的 A 方案（系统推荐）下 `recoveryOutstanding` 恒为 0；B 方案（#5 当前模拟）才使用未偿台账。
 
 账本：每次资金变动写 `LedgerEntry { seq, delta, reason, refId }`，`reason ∈ bet | spin_payout_cash(若有) | sell_fruit | sell_item | order_reward | order_penalty | freeze | unfreeze | box_purchase | recovery | debug`。调试与属性测试用“期初资金＋Σdelta＝当前资金”核对（账本截断时以截断点快照为期初）。
 
@@ -234,6 +237,7 @@ type Money = number;  // 非负安全整数，单位为“资金最小单位”�
 ```ts
 interface Inventory {
   fruits: Record<FruitId, number>;       // 可堆叠，整数 ≥0；水果无个体差异（当前无保质期）
+  remainders: Record<FruitId, Money>;    // 奖励尾数，0 ≤ remainder < 该水果单价；不能交订单
   items: Record<ItemId, ItemInstance>;   // 杂物、组件：每件唯一实例
 }
 interface ItemInstance {
@@ -246,11 +250,11 @@ interface ItemInstance {
 }
 ```
 
-“同一件物品不能重复使用”通过**唯一实例＋唯一位置**保证：一件物品在任一时刻只处于一个 `location`；交付、出售后从 `items` 删除。属性测试验证无重复 id、无悬空槽位引用。
+“同一件物品不能重复使用”通过**唯一实例＋唯一位置**保证：一件物品在任一时刻只处于一个 `location`；交付、出售后从 `items` 删除。属性测试验证无重复 id、无悬空槽位引用。奖励尾数按水果独立保存，回收尾数是单独命令，不能与整枚水果或订单需求混用。
 
 仓库容量 **[未知]**（是否采用拼格容量未定）。模型预留 `config.warehouse`：未配置时不限容量；若 #4 采用格子容量，需新增占格字段与放置算法，作为单独 Issue。
 
-**库存来源缺口**：`fruits` 为可替代计数。若 #4 规定“只有接单后获得的水果才能交付”（“已有库存可交”尚未确认），计数模型不够，需要批次或标记。**依赖 #4，待对齐**；在 #4 定稿前按计数模型实现会有返工风险，T3 开工前必须确认。
+**库存来源**：系统推荐允许接单前已有库存交付；技术按可替代计数模型实现。若用户改选“只有接单后获得的水果才能交付”，计数模型不够，需要批次或标记；T3 开工前必须确认。当前仍以系统推荐为准。
 
 ### 5.4 机台与组件
 
@@ -258,7 +262,7 @@ interface ItemInstance {
 interface MachineState {
   machineId: string;                         // 首阶段仅一台基础机型
   bets: Record<SymbolId, number>;            // 当前押分，8 个图案
-  slots: Record<SlotId, ItemId | null>;      // 组件槽；槽位数量与规则为 R2 [提案]
+  slots: Record<SlotId, ItemId | null>;      // 组件槽；3 个可替换槽为系统推荐，待用户确认
   pendingSpin: PendingSpin | null;
   lastSpin: SpinRecord | null;               // 供界面显示上局结果
 }
@@ -281,15 +285,15 @@ interface Order {
   templateId: string;
   status: OrderStatus;
   demands: Demand[];             // 水果数量和／或物品定义；由 #4/#5 定义需求类型
-  reward: Money;                 // 报酬口径（是否含货款）依赖 #4
-  penalty: Money;                // 超时惩罚，依赖 #4/#5
+  reward: Money;                 // 已含货款的总报酬；成功交付时一次性支付
+  penalty: Money;                // 冻结赔偿；失败或取消时扣一次
   durationMs: number;            // 履约期限
   remainingMs: number | null;    // active 时有效；只在 Tick 中按规则减少
   frozenAmount: Money;           // R3 采用冻结时 = penalty，否则 0
 }
 interface OrderBoard {
   offered: OrderId[];            // 待接池，长度 ≤ {{ORDER_POOL_CAP}}
-  active: OrderId[];             // 履约中；是否另有限额 [未知]，依赖 #4
+  active: OrderId[];             // 履约中；上限 {{ORDER_ACTIVE_CAP}}
   byId: Record<OrderId, Order>;
   history: OrderId[];            // 终态订单保留最近 N 条供界面与试玩记录
 }
@@ -304,20 +308,20 @@ interface OrderBoard {
                ┌──────────┐  RejectOrder（无惩罚）  ┌──────────┐
                │ offered  │ ───────────────────────▶│ rejected │
                └────┬─────┘                         └──────────┘
-        AcceptOrder │  （若 R3：available ≥ penalty 才可接，冻结）
+        AcceptOrder │  （R3 推荐冻结：available ≥ penalty + reserve 才可接）
                     ▼
                ┌──────────┐  DeliverOrder（一次交齐）┌───────────┐
                │  active  │ ───────────────────────▶│ delivered │
                └────┬─────┘                         └───────────┘
                     │ remainingMs 归零（仅 Tick 推进）
                     ├──────────────────────────────▶ expired（惩罚一次）
-                    │ CancelOrder [未知，未定前禁用]
+                    │ CancelOrder（罚没全部冻结）
                     └──────────────────────────────▶ cancelled
 ```
 
-- 待接订单是否也有过期 **[未知]，依赖 #4**；未定前待接订单不过期。
-- 同一 `Tick` 内 `remainingMs` 归零与玩家交付的先后：命令串行执行，`DeliverOrder` 若先于该 `Tick` 被派发则成功；`Tick` 一旦把订单置为 `expired`，后续交付被拒绝。归零边界的判定（`remainingMs ≤ 0` 即失败）为 [项目决定]，需 #4 确认。
-- “失败只罚一次”尚未确认；技术上终态不可重入，天然只结算一次。
+- 待接订单 M1 不过期（系统 §5.1）；拒绝后等下一补单时点，不立即替补。
+- 应用层在每条玩家命令前先推进有效时间并结清到期：若 `remainingMs` 在该段归零，先置 `expired`，再拒绝 `DeliverOrder`／`CancelOrder`；恰在截止点提交也失败。只有严格早于截止且库存齐全才成功。同一有效时点多命令按队列序号串行，不能靠先派发交付抢过到期。
+- 失败／取消只结算一次；终态不可重入，库存完整保留，不记欠款。
 
 ### 5.6 箱子与搜箱
 
@@ -340,8 +344,8 @@ interface BoxEntry {
 ```
 
 - 购买瞬间生成全部内容：物品数量、占格、品质、具体物品、揭晓顺序。玩家先看到数量与占格（[已确认] 表现），逐件揭晓只推进 `revealIndex`。
-- 搜索顺序能否指定 **[未知]**；默认按生成顺序。若 #4 允许指定，新增 `ChooseRevealTarget` 命令，不改变已生成的内容。
-- 揭晓进度在离线时不推进（与订单一致）为 [项目决定]，依赖 #4 确认。
+- 搜索顺序 M1 固定按生成顺序；系统 §6.2 不提供点击指定下一件。未来若开放，新增命令不能改变已生成内容。
+- 揭晓进度在页面隐藏／离线时不推进，返回后从当前件累计进度继续（系统 §6.3）；存在未完成搜箱任务时订单计时暂停，整箱入库后恢复。
 
 ### 5.7 配置表
 
@@ -350,12 +354,12 @@ interface GameConfig {
   id: string; version: string;
   currency: { name: string };                         // 资金名称，依赖 #5
   machine: {
-    symbols: SymbolDef[];                             // 8 个图案，含对应水果映射（依赖 #4/#5）
-    cells: CellDef[];                                 // 外圈格子布局与每格图案／倍率（依赖 #4/#5）
+    symbols: SymbolDef[];                             // 8 个图案，含对应水果映射（见 01/02）
+    cells: CellDef[];                                 // 外圈格子布局与每格图案／倍率（见 01/02）
     betRange: { min: number; max: number; step: number };
     stopWeights: WeightTable;                         // 停格权重，[项目设定]，必须带来源说明
-    specials: SpecialRuleDef[];                       // 送灯等特殊奖，未采用前为空
-    scoreToFruit: ConversionRule;                     // 得分→水果数量的换算与取整，依赖 #4/#5
+    specials: SpecialRuleDef[];                       // M1 为空；特殊奖未启用（系统 §3.4）
+    scoreToFruit: ConversionRule;                     // 得分→水果数量的换算与取整（见 02 §2.3）
   };
   fruits: FruitDef[];                                 // 含基础回收价
   orders: { poolCap: number; refillIntervalMs: number; refillCount: number; templates: OrderTemplate[] };
@@ -370,7 +374,7 @@ interface GameConfig {
 }
 ```
 
-- 配置由 #5 提供的 `config.json` 转为 `config/m1.config.json`；字段名与 #4 的 `{{占位符}}` 一一对应。**依赖 #4／#5，待对齐字段名。**
+- 配置由 #5 提供的 `config.json` 转为 `config/m1.config.json`；字段名与 #4 的 `{{占位符}}` 一一对应。集成时已核对 42 个占位符，`COMPONENT_INSTALL_FEE` 已补入配置。
 - 加载时运行手写校验器：类型、整数性、范围、引用完整性（订单需求引用的水果存在、掉落表引用的物品存在）、权重和 > 0、`provenance` 覆盖所有概率与倍率字段。校验失败时游戏不启动并显示错误，不使用“默认值兜底”。**[项目决定]**
 - 配置中的概率、倍率必须在 `provenance` 中标记 `[项目设定]` 或来源；构建时测试检查缺失项。这是“不得把项目设定称为原厂参数”的工程保证。
 
@@ -394,9 +398,9 @@ interface Clock { monotonicMs(): number; }          // 浏览器实现：perform
 
 | 计时器 | 在线、空闲 | 开奖动画中 | 搜箱／逐件揭晓中 | 其他界面（仓库、改装） | 离线 |
 | --- | --- | --- | --- | --- | --- |
-| 已接订单倒计时 | 推进 [已确认] | **[未知]**，依赖 #4 | **暂停 [已确认]** | **[未知]**，依赖 #4 | **暂停 [已确认]** |
-| 补单计时 | 推进 [已确认] | [未知] | [未知]（是否暂停未定） | [未知] | [未知]（离线补单未定） |
-| 揭晓计时 | — | — | 推进 | 依赖 #4（离开搜箱界面是否继续） | 暂停 [项目决定] |
+| 已接订单倒计时 | 推进 [已确认] | **暂停**（系统 §5.4） | **暂停 [已确认]** | **推进**（系统 §5.4） | **暂停 [已确认]** |
+| 补单计时 | 推进 [已确认] | **暂停**（系统 §5.1） | **暂停**（系统 §5.1） | **推进**（系统 §5.1） | **暂停**（系统 §5.1，离线不补单） |
+| 揭晓计时 | — | — | 推进（可见）；隐藏暂停（系统 §6.3） | 推进（可见）；隐藏暂停 | 暂停（系统 §9.4） |
 
 ```ts
 type TimerContext = 'idle' | 'spinning' | 'searching' | 'otherScreen' | 'offline';
@@ -407,17 +411,17 @@ interface TimerPolicy {
 }
 ```
 
-`Tick` 的上下文由领域状态推导（`pendingSpin`、`boxes.status`）与应用层传入的 `online`、`screen` 共同决定。界面上下文（`otherScreen`）是否影响计时需 #4 定义；若不影响，`screen` 参数可删除。
+`Tick` 的上下文由领域状态推导（`pendingSpin`、`boxes.status`）与应用层传入的 `online`、`screen` 共同决定。系统 §5.4／§9.3 已定义 `otherScreen` 继续计时；`screen` 仅用于区分搜箱页与隐藏状态，不用于暂停其他页面。
 
-### 6.3 “离线”的技术定义 [项目决定，需 #4 确认]
+### 6.3 “离线”的技术定义 [项目决定，系统推荐，待用户确认]
 
 以下任一情况视为离线：页面未打开；`document.visibilityState === 'hidden'`（切到其他标签或最小化）；单次 delta 超过 `MAX_TICK_MS` 的部分。返回后从存档或内存中的 `remainingMs` 继续。
 
-理由：后台标签的定时器会被浏览器节流到 ≥1 s 甚至冻结，若把后台算作在线，计时将不可预测；以“可见即在线”最可解释。代价：玩家切走标签会暂停订单，等于可以“暂停”履约期限。这是否可接受由 #4 决定；若不可接受，需要改用墙钟差并定义作弊边界。
+理由：后台标签的定时器会被浏览器节流到 ≥1 s 甚至冻结，若把后台算作在线，计时将不可预测；以“可见即在线”最可解释。代价：玩家切走标签会暂停订单，等于可以“暂停”履约期限。系统 §9.4 推荐接受这一取舍；若用户要求后台继续，需要改用墙钟差并定义作弊边界。
 
 ### 6.4 补单计时
 
-`timers.refillElapsedMs` 累加；达到 `refillIntervalMs` 时，若 `offered.length < poolCap`，补充 `min(refillCount, poolCap - offered.length)` 张，使用 RNG 选模板；超出部分丢弃，计时器归零或保留余数（**依赖 #4**）。池满时计时是否继续累积 **[未知]**；默认池满时停止累加。单次 `Tick` 的 delta 有上限，不会出现一次补多轮的跳变。
+`timers.refillElapsedMs` 累加；达到 `refillIntervalMs` 时，若 `offered.length < poolCap`，补充 `min(refillCount, poolCap - offered.length)` 张，使用 RNG 选模板；超出部分丢弃，计时器归零（系统 §5.1：池满停止并清零，出现空位后重新累计完整周期）。单次 `Tick` 的 delta 有上限，不会出现一次补多轮的跳变。
 
 ---
 
@@ -444,15 +448,15 @@ interface TimerPolicy {
 ```text
 1. 费用层     cost = Σ bets[symbol] × 单位押分价格        ← 原玩法；单位价格依赖 #5
               + 组件费用修正（记录到 modifiersApplied） ← 项目扩展层
-2. 落点层     stops = 按 stopWeights 抽取（+ 特殊奖送灯） ← [项目设定] 权重；特殊奖依赖 #4
-              组件“倾向”修正若作用于此层，必须记录修正前后权重 ← 依赖 #4 是否允许
+2. 落点层     stops = 按 stopWeights 抽取（+ 特殊奖送灯） ← [项目设定] 权重；M1 不启用特殊奖（系统 §3.4）
+              组件“倾向”修正若作用于此层，必须记录修正前后权重 ← 系统 §7.4 推荐 A：允许并记录；B 则禁用
 3. 原玩法得分 base[i] = bets[symbol(stop_i)] × multiplier(stop_i) ← [已确认] 原玩法；倍率见 #5/S1
 4. 奖励换算   fruit = scoreToFruit(base[i], symbol)      ← 项目适配，依赖 #4/#5
 5. 产量修正   组件增产等（记录）                          ← 项目扩展层
 6. 发放       CompleteSpin 时入库
 ```
 
-`SpinRecord` 保存每层的输入输出，供调试面板与测试核对“原玩法层结果未被改动”。原玩法层（2 的基础权重、3）在代码中独立函数实现，组件修正只能在 1、2、5 层以显式修正记录进入；是否允许修正第 2 层是规则问题，**依赖 #4**。
+`SpinRecord` 保存每层的输入输出，供调试面板与测试核对“原玩法层结果未被改动”。原玩法层（2 的基础权重、3）在代码中独立函数实现，组件修正只能在 1、2、5 层以显式修正记录进入；系统 §7.4 推荐 A 允许修正第 2 层，但必须记录基础权重与生效权重；B 方案则只允许 1、5 层。
 
 ---
 
@@ -588,7 +592,7 @@ L1—L6 在 `npm run check` 中运行；PR 必须通过。L8 不能用 L1—L7 �
 | 箱子内容购买时确定、逐件按品质耗时揭晓 | 表现 [已确认]／耗时依赖 #5 | L1、L4、L5（中途刷新） |
 | 不能直接购买升级道具 | [已确认] | L1（无购买组件命令）、L6（商店配置无组件条目） |
 | 组件修正被记录，原玩法层不被改动 | [项目决定]，依赖 #4 | L2（对比 `base` 与修正后结果） |
-| 冻结赔偿（若 R3 采用） | [提案] | L2、L3（不变量 2） |
+| 冻结赔偿（R3 推荐采用） | [项目决定，待用户确认] | L2、L3（不变量 2） |
 | 存档损坏恢复、迁移 | [项目决定] | L5 |
 | 无原厂概率冒充 | [已确认] 约束 | L6（`provenance` 检查） |
 
@@ -708,7 +712,7 @@ T5 与 T2—T4 可并行；T6 可在 T2 后以占位资源先行。规则未定�
 
 ### 14.5 对齐安排
 
-本文先于 #4—#7 定稿完成。统筹安排一次对齐时，需逐项关闭 §14.1—14.4，更新本文中的“依赖 #N，待对齐”标注，并确认 §6.3 离线定义、§7.3 结算分层、§8 存档方案这三项技术层 [项目决定]。
+本文起草时先于 #4—#7 定稿；2026-10-19 集成后，系统、数值、UI、美术文档均已存在，参数名、计时表、R3／R4、普通出售、搜箱与存档边界已在 00-overview 中对照。剩余 `[依赖 #N]` 标注表示需要用户确认的系统推荐或实现时再核对的接口，不表示文档缺失。
 
 ---
 

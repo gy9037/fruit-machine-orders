@@ -2,7 +2,7 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：规划（M1 首阶段规划进行中）
+当前阶段：规划（文档已完成，待用户确认与合并）
 最近更新时间：2026-10-19
 来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
 
@@ -15,7 +15,7 @@
 ## 当前重点
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
-2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划中。子任务 #4 系统、#5 数值、#6 UI/UX、#7 美术、#8 验收与试玩、#9 技术方案。数值、UI、美术、技术已进入 `docs/m1-planning`；系统与验收仍在编写。草稿 PR [#10](https://github.com/gy9037/fruit-machine-orders/pull/10)。
+2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划文档已完成，待用户确认关键取舍与合并。子任务 #4 系统、#5 数值、#6 UI/UX、#7 美术、#8 验收与试玩、#9 技术方案均已产出。草稿 PR [#10](https://github.com/gy9037/fruit-machine-orders/pull/10)。
 3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；共同简报：[docs/plan/_brief.md](docs/plan/_brief.md)。当前无游戏实现、构建或试玩证据。
 
 ## 当前边界
