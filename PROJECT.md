@@ -15,8 +15,8 @@
 ## 当前重点
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
-2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划中。子任务 #4 系统、#5 数值、#6 UI/UX、#7 美术、#8 验收与试玩、#9 技术方案并行产出，统一收敛后再拆实现任务。
-3. 规划共同简报与文件索引：[docs/plan/_brief.md](docs/plan/_brief.md)。当前无游戏实现、构建或试玩证据。
+2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划中。子任务 #4 系统、#5 数值、#6 UI/UX、#7 美术、#8 验收与试玩、#9 技术方案。数值、UI、美术、技术已进入 `docs/m1-planning`；系统与验收仍在编写。草稿 PR [#10](https://github.com/gy9037/fruit-machine-orders/pull/10)。
+3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；共同简报：[docs/plan/_brief.md](docs/plan/_brief.md)。当前无游戏实现、构建或试玩证据。
 
 ## 当前边界
 
@@ -40,6 +40,6 @@
 - 需求与来源：[requirements.md](docs/requirements.md)、[fruit-machine.md](docs/research/fruit-machine.md)。
 - 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。
 - 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
-- 正式交付物及版本：尚无游戏版本。main 已包含项目文档与规范骨架（PR #3）；规划文档在 `docs/m1-planning` 汇总。
-- 实际验证入口：目前仅检查文档链接、规范快照、来源文件哈希、Git 排除及远端状态；游戏测试和构建入口随实现新增。
+- 正式交付物及版本：尚无游戏版本。main 已包含项目文档与规范骨架（PR #3）；规划文档在 `docs/m1-planning`（PR #10），尚未合并。
+- 实际验证入口：规划阶段已跑经济模拟 `--check` 与 10 项单元测试、相对链接检查、UI／美术本地截图；游戏测试和构建入口随实现新增。
 - 重要 Decision Record：尚无。已有立项范围来自用户确认；平台、美术／题材、完成度和试玩方式已由用户于 2026-10-19 确认，待规划文档固化后建立 DR。
