@@ -90,6 +90,8 @@ export interface PendingSpin {
   fruitGrant: Record<FruitId, number>;
   newRemainders: Record<FruitId, Money>;
   modifiersApplied: AppliedModifier[];
+  /** 导向件改变落点权重时记录基础／生效权重（与 machine.cells 对应）；无导向件时为 null，即按基础权重抽取。 */
+  weights: { base: number[]; effective: number[] } | null;
 }
 
 export interface SpinRecord extends PendingSpin {
@@ -155,10 +157,11 @@ export interface BoxSession {
   pricePaid: Money;
   layout: { w: number; h: number };
   entries: BoxEntry[];
-  /** 下一件待揭晓的序号；等于 entries.length 时全部揭晓。 */
+  /** 下一件待揭晓的序号；entries[0..revealIndex) 已揭晓，之后的不得向表现层泄露。 */
   revealIndex: number;
   /** 当前件已累计的揭晓时间。 */
   revealElapsedMs: number;
+  /** opening：入场（计 search）；revealing：逐件揭晓（计 reveal）。全部揭晓即整箱入库并清空会话，不保存 done。 */
   status: 'opening' | 'revealing' | 'done';
 }
 

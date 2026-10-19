@@ -60,6 +60,7 @@ function richState(): GameState {
   s.wallet.frozen = 200;
   s.ledger = [{ seq: 0, delta: -1200, reason: 'box_purchase', refId: 'bx_000001' }];
   s.wallet.cash = s.ledgerOpeningCash - 1200;
+  s.counters = { ...s.counters, item: 4, box: 2 };
   return s;
 }
 
@@ -71,7 +72,7 @@ describe('不变量：合法状态', () => {
 
   it('搜箱中的实例位于箱内且被会话引用时通过', () => {
     const s = richState();
-    s.inventory.items.it_000004 = item('it_000004', { location: 'box', defId: 'junk_green', kind: 'junk', quality: 'green' });
+    s.inventory.items.it_000004 = item('it_000004', { location: 'box', defId: 'junk_green', kind: 'junk', quality: 'green', source: { kind: 'box', boxId: 'bx_000002' } });
     s.boxes = {
       boxId: 'bx_000002',
       boxTypeId: 'scrap',
@@ -179,7 +180,7 @@ describe('不变量：识别违反', () => {
       s.boxes = { boxId: 'b', boxTypeId: 'scrap', pricePaid: 0, layout: { w: 1, h: 1 }, entries: [], revealIndex: 0, revealElapsedMs: 0, status: 'revealing' };
       s.machine.pendingSpin = {
         spinId: 'sp', cost: 100, betSnapshot: {}, configId: s.configId, componentSnapshot: [], stops: [], base: [],
-        valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, modifiersApplied: [],
+        valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, modifiersApplied: [], weights: null,
       };
     }, 'pendingSpin 与搜箱会话不能同时存在'],
     ['含 undefined 字段', (s) => Object.assign(s.flags, { extra: undefined }), 'GameState 不能无损 JSON 往返'],

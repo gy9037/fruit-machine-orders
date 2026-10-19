@@ -2,6 +2,7 @@
 // 命令身份校验在前（stage:'identity'，不消耗序号）；通过后的规则拒绝（stage:'rule'）由 Store 调用
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 
+import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
 import type { GameConfig } from './config';
@@ -122,6 +123,16 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
       return wrap(cmd, deliverOrder(state, cmd));
     case 'CancelOrder':
       return wrap(cmd, cancelOrder(state, cmd, config));
+    case 'BuyBox':
+      return wrap(cmd, buyBox(state, cmd, config));
+    case 'CollectBox':
+      return wrap(cmd, collectBox(state, cmd));
+    case 'SellItem':
+      return wrap(cmd, sellItem(state, cmd, config, `sell:${commandId(cmd.meta)}`));
+    case 'InstallComponent':
+      return wrap(cmd, installComponent(state, cmd, config));
+    case 'UninstallComponent':
+      return wrap(cmd, uninstallComponent(state, cmd, config));
     case 'Tick':
       return wrap(cmd, tick(state, cmd, config));
     default: {

@@ -540,10 +540,12 @@ describe('计时上下文（AC-026—AC-029；系统 §9.3；技术 §6）', () 
     expect(spinning.machine.pendingSpin).not.toBeNull();
     expect(d.tick(1000)).toMatchObject({ ok: true });
     expect(progress(spinning, d.s())).toEqual([1000, 1000]);
-    // searching：T4 前以手工搜箱会话验证 timerPolicy 接入点
+    // searching：手工搜箱会话（当前件未到揭晓阈值）验证 timerPolicy 接入点；真实买箱见 tests/boxes.test.ts
     for (const status of ['opening', 'revealing'] as const) {
-      const box: BoxSession = { boxId: 'bx_t', boxTypeId: 'scrap', pricePaid: 0, layout: { w: 4, h: 3 }, entries: [], revealIndex: 0, revealElapsedMs: 0, status };
-      const searching = { ...idle, boxes: box };
+      const entries = [{ itemId: 'it_t', cells: { x: 0, y: 0, w: 1, h: 1 }, revealMs: 60_000 }];
+      const box: BoxSession = { boxId: 'bx_t', boxTypeId: 'scrap', pricePaid: 0, layout: { w: 4, h: 3 }, entries, revealIndex: 0, revealElapsedMs: 0, status };
+      const boxed: ItemInstance = { id: 'it_t', defId: 'junk_gray', kind: 'junk', quality: 'gray', location: 'box', slot: null, source: { kind: 'box', boxId: 'bx_t' } };
+      const searching = { ...idle, boxes: box, inventory: { ...idle.inventory, items: { ...idle.inventory.items, it_t: boxed } } };
       expect(progress(searching, step(searching, true))).toEqual([0, 0]);
     }
     // offline

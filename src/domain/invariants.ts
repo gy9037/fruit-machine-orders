@@ -24,7 +24,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkInventory(state, config, v, nonNeg);
   checkMachine(state, config, v, nonNeg);
   checkOrders(state, config, v, nonNeg);
-  checkBox(state, v, nonNeg);
+  checkBox(state, config, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
 
@@ -89,6 +89,11 @@ function checkInventory(state: GameState, config: GameConfig | undefined, v: str
     if (item.location === 'box' && !state.boxes?.entries.some((e) => e.itemId === item.id)) {
       v.push(`${path} 位于箱内但不在当前搜箱会话中`);
     }
+    // 实例 ID 与箱 ID 由计数器单调生成，不复用。
+    const serial = /^it_(\d+)$/.exec(key);
+    if (serial !== null && Number(serial[1]) > state.counters.item) v.push(`${path} 的序号超过 counters.item`);
+    const boxSerial = /^bx_(\d+)$/.exec(item.source.boxId);
+    if (boxSerial !== null && Number(boxSerial[1]) > state.counters.box) v.push(`${path} 的来源箱序号超过 counters.box`);
   }
 }
 
@@ -129,6 +134,7 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   if (pending !== null) {
     if (state.boxes !== null) v.push('pendingSpin 与搜箱会话不能同时存在');
     checkSpin('machine.pendingSpin', pending, config, v, nonNeg);
+    if (pending.configId !== state.configId) v.push('machine.pendingSpin.configId 与存档配置不一致');
   }
   if (machine.lastSpin !== null) {
     checkSpin('machine.lastSpin', machine.lastSpin, config, v, nonNeg);
@@ -142,6 +148,16 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
   nonNeg(`${path}.cost`, spin.cost);
   if (spin.cost === 0) v.push(`${path}.cost 必须为正`);
   if (config && spin.stops.some((i) => config.machine.cells[i] === undefined)) v.push(`${path}.stops 引用了不存在的格位`);
+  if (spin.weights !== null) {
+    const { base, effective } = spin.weights;
+    if (config && (base.length !== config.machine.cells.length || effective.length !== config.machine.cells.length)) {
+      v.push(`${path}.weights 长度与格数不一致`);
+    }
+    if ([...base, ...effective].some((w) => !isSafeNonNegative(w))) v.push(`${path}.weights 必须是非负安全整数`);
+  }
+  for (const m of spin.modifiersApplied) {
+    if (!spin.componentSnapshot.includes(m.itemId)) v.push(`${path}.modifiersApplied 引用了快照外的组件 ${m.itemId}`);
+  }
   for (const b of spin.base) {
     if (b.rawScore !== b.bet * b.multiplier) v.push(`${path}.base 原得分 ≠ 押分 × 倍率`);
     if ((spin.betSnapshot[b.symbolId] ?? 0) !== b.bet) v.push(`${path}.base 押分与快照不一致`);
@@ -218,14 +234,33 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
   }
 }
 
-function checkBox(state: GameState, v: string[], nonNeg: NonNeg): void {
+function checkBox(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
   const box = state.boxes;
-  if (box === null) return;
+  if (box === null) {
+    if (state.timers.boxOpenElapsedMs !== 0) v.push('无搜箱会话时 timers.boxOpenElapsedMs 必须为 0');
+    return;
+  }
   nonNeg('boxes.pricePaid', box.pricePaid);
   nonNeg('boxes.revealElapsedMs', box.revealElapsedMs);
+  // 全部揭晓与整箱入库同一事务并清空会话，不保存 done。
+  if (box.status === 'done') v.push('boxes 不应以 done 状态保存');
   if (!isSafeNonNegative(box.revealIndex) || box.revealIndex > box.entries.length) {
     v.push('boxes.revealIndex 必须在 [0, entries.length]');
   }
+  if (box.status === 'opening') {
+    if (box.revealIndex !== 0 || box.revealElapsedMs !== 0) v.push('boxes 入场阶段不应有揭晓进度');
+    if (config && state.timers.boxOpenElapsedMs >= config.boxes.openMs) v.push('boxes 入场进度已满却仍在 opening');
+  }
+  if (box.status === 'revealing') {
+    if (state.timers.boxOpenElapsedMs !== 0) v.push('boxes 揭晓阶段 timers.boxOpenElapsedMs 必须为 0');
+    const current = box.entries[box.revealIndex];
+    if (current !== undefined && box.revealElapsedMs >= current.revealMs) v.push('boxes 当前件已到揭晓阈值却未揭晓');
+  }
+  const serial = /^bx_(\d+)$/.exec(box.boxId);
+  if (serial !== null && Number(serial[1]) > state.counters.box) v.push('boxes.boxId 的序号超过 counters.box');
+  if (config && !config.boxes.types.some((t) => t.id === box.boxTypeId)) v.push(`boxes.boxTypeId ${box.boxTypeId} 不是配置中的箱型`);
+
+  const used = new Set<number>();
   const ids = new Set<string>();
   for (const entry of box.entries) {
     if (ids.has(entry.itemId)) v.push(`boxes.entries 重复实例 ${entry.itemId}`);
@@ -234,6 +269,19 @@ function checkBox(state: GameState, v: string[], nonNeg: NonNeg): void {
     const item = state.inventory.items[entry.itemId];
     // 整箱入库与会话完成是同一事务：未完成的会话中实例必须仍在箱内。
     if (box.status !== 'done' && item?.location !== 'box') v.push(`boxes.entries.${entry.itemId} 不是箱内实例`);
+    if (item !== undefined && item.source.boxId !== box.boxId) v.push(`boxes.entries.${entry.itemId} 的来源箱不是当前会话`);
+    const { x, y, w, h } = entry.cells;
+    if (![x, y].every(isSafeNonNegative) || ![w, h].every((n) => isSafeNonNegative(n) && n > 0) || x + w > box.layout.w || y + h > box.layout.h) {
+      v.push(`boxes.entries.${entry.itemId}.cells 越界`);
+      continue;
+    }
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        const cell = (y + dy) * box.layout.w + x + dx;
+        if (used.has(cell)) v.push(`boxes.entries.${entry.itemId}.cells 与其他件重叠`);
+        used.add(cell);
+      }
+    }
   }
 }
 
