@@ -10,16 +10,21 @@ export interface StorageAdapter {
 }
 
 export interface MemoryStorageOptions {
-  /** 测试用：模拟配额已满或写入失败。 */
+  /** 测试用：模拟配额已满或写入失败（返回 ok:false）。 */
   failWrites?: boolean;
+  /** 测试用：模拟写入结果未知（write 抛错）。 */
+  throwOnWrite?: boolean;
 }
 
 export class MemoryStorage implements StorageAdapter {
   private readonly data = new Map<string, string>();
   failWrites: boolean;
+  throwOnWrite: boolean;
+  writes = 0;
 
   constructor(options: MemoryStorageOptions = {}) {
     this.failWrites = options.failWrites ?? false;
+    this.throwOnWrite = options.throwOnWrite ?? false;
   }
 
   read(key: string): string | null {
@@ -27,7 +32,9 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   write(key: string, value: string): StorageWriteResult {
+    if (this.throwOnWrite) throw new Error('memory storage write outcome unknown');
     if (this.failWrites) return { ok: false, error: 'memory storage write disabled' };
+    this.writes++;
     this.data.set(key, value);
     return { ok: true };
   }

@@ -1,0 +1,185 @@
+// L6：配置语义校验——任何缺参数、缺来源、非法引用都拒绝启动，不默认兜底（docs/plan/06-tech.md §5.7）。
+import { describe, expect, it } from 'vitest';
+import { checkGameConfig, singleBetRtpWithin, validateConfig } from '../src/domain';
+import { rawSampleConfig, sampleConfig } from './helpers';
+
+type Raw = Record<string, unknown>;
+type Mutation = (raw: Raw, p: Raw) => void;
+
+const list = (p: Raw, key: string): Raw[] => p[key] as Raw[];
+const map = (p: Raw, key: string): Record<string, Raw> => p[key] as Record<string, Raw>;
+
+function errorsAfter(mutate: Mutation): string[] {
+  const raw = rawSampleConfig();
+  mutate(raw, raw.params as Raw);
+  const r = validateConfig(raw);
+  return r.ok ? [] : r.errors;
+}
+
+describe('样例配置', () => {
+  it('通过全部语义校验', () => {
+    expect(checkGameConfig(sampleConfig())).toEqual([]);
+  });
+
+  it('三组 profile 的单押基础 RTP 均不超过 99%', () => {
+    const c = sampleConfig();
+    for (const profile of Object.values(c.machine.profiles)) {
+      for (const s of c.machine.symbols) {
+        expect(singleBetRtpWithin(c, profile.weights, s.id, c.components.rtpCap)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('拒绝启动', () => {
+  it.each<[string, Mutation, string]>([
+    ['缺 id', (raw) => delete raw.id, 'id:'],
+    ['缺 version', (raw) => delete raw.version, 'version:'],
+    ['未知参数（拼写错误）', (_r, p) => (p.START_CAHS = 1), 'params.START_CAHS: 未知参数'],
+    ['只有 23 格', (_r, p) => list(p, 'SLOT_TABLE').pop(), 'params.SLOT_TABLE: 必须恰好 24 格'],
+    [
+      '格位 ID 重复',
+      (_r, p) => (list(p, 'SLOT_TABLE')[1]!.id = 'apple_1'),
+      'params.SLOT_TABLE: 重复 ID apple_1',
+    ],
+    [
+      '格位引用不存在的图案',
+      (_r, p) => (list(p, 'SLOT_TABLE')[0]!.symbol = 'cherry'),
+      'params.SLOT_TABLE[0].symbol',
+    ],
+    [
+      '倍率不在 S1 集合',
+      (_r, p) => (list(p, 'SLOT_TABLE')[21]!.multiplier = 30),
+      'params.SLOT_TABLE[21].multiplier',
+    ],
+    [
+      '某图案没有格位',
+      (_r, p) => {
+        for (const cell of list(p, 'SLOT_TABLE').filter((c) => c.symbol === 'apple')) {
+          cell.symbol = 'orange';
+          cell.multiplier = 2;
+        }
+      },
+      'params.SLOT_TABLE: 图案 apple 没有任何格位',
+    ],
+    ['只有 7 个图案', (_r, p) => delete map(p, 'SYMBOL_FRUIT_MAP').bar, 'params.SYMBOL_FRUIT_MAP: 必须恰好 8 个图案'],
+    [
+      '图案映射到不存在的水果',
+      (_r, p) => ((p.SYMBOL_FRUIT_MAP as Raw).bell = 'durian'),
+      'params.SYMBOL_FRUIT_MAP.bell',
+    ],
+    ['两个图案映射同一水果', (_r, p) => ((p.SYMBOL_FRUIT_MAP as Raw).bell = 'apple'), '被多个图案映射'],
+    ['水果价格为 0', (_r, p) => ((p.FRUIT_PRICES as Raw).apple = 0), 'params.FRUIT_PRICES.apple'],
+    [
+      '权重全为 0',
+      (_r, p) => (map(p, 'PROFILE_TABLE').baseline!.slot_weights = new Array(24).fill(0)),
+      'params.PROFILE_TABLE.baseline.slot_weights: 权重和',
+    ],
+    [
+      '权重长度与格数不符',
+      (_r, p) => (map(p, 'PROFILE_TABLE').baseline!.slot_weights as number[]).pop(),
+      'params.PROFILE_TABLE.baseline.slot_weights: 长度',
+    ],
+    [
+      'profile 让单押 RTP 超过 99%',
+      (_r, p) => {
+        const w = map(p, 'PROFILE_TABLE').generous!.slot_weights as number[];
+        w[23] = 2_000_000; // bar×100 格大幅加权
+      },
+      '单押 bar 的基础 RTP 超过上限',
+    ],
+    ['DEFAULT_PROFILE 不存在', (_r, p) => (p.DEFAULT_PROFILE = 'loose'), 'params.DEFAULT_PROFILE'],
+    ['RTP 上限高于 0.99', (_r, p) => (p.COMPONENT_RTP_CAP = 0.995), 'params.COMPONENT_RTP_CAP'],
+    ['RTP 上限精度过细', (_r, p) => (p.COMPONENT_RTP_CAP = 0.98765), 'params.COMPONENT_RTP_CAP'],
+    ['特殊奖开启', (_r, p) => (p.SPECIAL_AWARDS_ENABLED = true), 'params.SPECIAL_AWARDS_ENABLED'],
+    ['槽数不是 3', (_r, p) => (p.COMPONENT_SLOTS = 2), 'params.COMPONENT_SLOTS'],
+    [
+      '订单引用不存在的水果或物品',
+      (_r, p) => ((list(p, 'ORDER_TIERS')[0]!.needs as Raw).durian = 3),
+      'params.ORDER_TIERS[0].needs.durian',
+    ],
+    [
+      '订单需要组件',
+      (_r, p) => ((list(p, 'ORDER_TIERS')[0]!.needs as Raw).scanner = 1),
+      'params.ORDER_TIERS[0].needs.scanner: 订单不接收组件',
+    ],
+    [
+      '订单需求数量为 0',
+      (_r, p) => ((list(p, 'ORDER_TIERS')[0]!.needs as Raw).apple = 0),
+      'params.ORDER_TIERS[0].needs.apple',
+    ],
+    ['初始订单数超过池上限', (_r, p) => (p.ORDER_INITIAL_COUNT = 5), 'params.ORDER_INITIAL_COUNT'],
+    [
+      '未知暂停上下文',
+      (_r, p) => (p.ORDER_TIMER_PAUSE_CONTEXTS = ['offline', 'spinning']),
+      'params.ORDER_TIMER_PAUSE_CONTEXTS[1]',
+    ],
+    [
+      '箱子品质引用不存在',
+      (_r, p) => ((list(p, 'BOX_TYPES')[0]!.quality_weights as Raw).gold = 5),
+      'params.BOX_TYPES[0].quality_weights.gold',
+    ],
+    [
+      '箱子缺某品质的组件概率',
+      (_r, p) => delete (list(p, 'BOX_TYPES')[0]!.component_bp as Raw).blue,
+      'params.BOX_TYPES[0].component_bp.blue',
+    ],
+    [
+      '组件概率 > 100%',
+      (_r, p) => ((list(p, 'BOX_TYPES')[0]!.component_bp as Raw).blue = 10001),
+      'params.BOX_TYPES[0].component_bp.blue',
+    ],
+    [
+      '灰品质有组件概率但没有灰组件',
+      (_r, p) => ((list(p, 'BOX_TYPES')[0]!.component_bp as Raw).gray = 100),
+      '该品质没有任何组件定义',
+    ],
+    ['箱子件数权重和为 0', (_r, p) => (list(p, 'BOX_TYPES')[0]!.counts = { '2': 0, '3': 0 }), 'params.BOX_TYPES[0].counts'],
+    ['箱格放不下最大件数×最大占格', (_r, p) => (list(p, 'BOX_TYPES')[0]!.grid_cells = 11), 'params.BOX_TYPES[0].grid_cells'],
+    [
+      '组件引用不存在的品质',
+      (_r, p) => (list(p, 'COMPONENTS')[0]!.quality = 'gold'),
+      'items.efficiency.quality',
+    ],
+    [
+      '导向组件引用不存在的图案',
+      (_r, p) => (list(p, 'COMPONENTS')[3]!.weight_symbol = 'cherry'),
+      'items.apple_focus.weight',
+    ],
+    ['组件费用系数越界', (_r, p) => (list(p, 'COMPONENTS')[1]!.cost_bp = 13000), 'items.bulk.cost'],
+    ['组件未知字段', (_r, p) => (list(p, 'COMPONENTS')[0]!.yeild_bp = 1), 'params.COMPONENTS[0].yeild_bp: 未知组件字段'],
+    ['组件没有效果', (_r, p) => delete list(p, 'COMPONENTS')[2]!.recycle_bp, 'params.COMPONENTS[2]: 组件没有任何效果字段'],
+    ['仓库容量为 0', (_r, p) => (p.WAREHOUSE_CAP = 0), 'params.WAREHOUSE_CAP'],
+    ['尾数策略未知', (_r, p) => (p.REWARD_REMAINDER_POLICY = 'round'), 'params.REWARD_REMAINDER_POLICY'],
+  ])('%s', (_name, mutate, expected) => {
+    const errors = errorsAfter(mutate);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.some((e) => e.includes(expected)), errors.join('\n')).toBe(true);
+  });
+});
+
+describe('provenance 覆盖概率与倍率', () => {
+  it.each<[string, Mutation, string]>([
+    ['格位缺 source', (_r, p) => delete list(p, 'SLOT_TABLE')[5]!.source, 'params.SLOT_TABLE[5].source'],
+    [
+      '格位 source 无来源标签',
+      (_r, p) => (list(p, 'SLOT_TABLE')[5]!.source = '原厂倍率'),
+      'provenance.machine.cells.orange_3.multiplier: 来源缺少标签',
+    ],
+    [
+      'profile 缺 source',
+      (_r, p) => delete map(p, 'PROFILE_TABLE').baseline!.source,
+      'params.PROFILE_TABLE.baseline.source',
+    ],
+    ['组件缺 source', (_r, p) => delete list(p, 'COMPONENTS')[0]!.source, 'params.COMPONENTS[0].source'],
+    [
+      '缺 default_numeric（箱子、订单、杂物权重无来源）',
+      (raw) => delete (raw.source_policy as Raw).default_numeric,
+      'provenance.source_policy.default_numeric',
+    ],
+    ['缺 source_policy', (raw) => delete raw.source_policy, 'source_policy: 必须是对象'],
+  ])('%s → 拒绝', (_name, mutate, expected) => {
+    const errors = errorsAfter(mutate);
+    expect(errors.some((e) => e.includes(expected)), errors.join('\n')).toBe(true);
+  });
+});

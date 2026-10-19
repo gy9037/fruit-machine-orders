@@ -1,44 +1,230 @@
-// 不变量检查：返回违反项列表，空数组表示通过。T1 起随实体补充（docs/plan/06-tech.md §5）。
+// 不变量检查：返回违反项列表，空数组表示通过（docs/plan/06-tech.md §9.2；01-system §10.1）。
+// 属性测试与运行时检查共用。传入 config 时追加配置引用检查（水果、图案、槽、物品定义、上限）。
 
+import type { GameConfig } from './config';
+import { isSafeNonNegative } from './math';
 import { isRngState } from './rng';
-import { LEDGER_CAP, PROCESSED_COMMANDS_CAP } from './types';
-import type { GameState } from './types';
+import { LEDGER_CAP, ORDER_HISTORY_CAP, PROCESSED_COMMANDS_CAP, TERMINAL_ORDER_STATUSES } from './types';
+import type { GameState, OrderStatus } from './types';
 
-const isSafeNonNegative = (n: unknown): boolean => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+export function checkInvariants(state: GameState, config?: GameConfig): string[] {
+  const v: string[] = [];
+  const nonNeg = (path: string, n: unknown): void => {
+    if (!isSafeNonNegative(n)) v.push(`${path} 必须是非负安全整数`);
+  };
 
-export function checkInvariants(state: GameState): string[] {
-  const violations: string[] = [];
+  // 顶层与 RNG
+  for (const key of ['schemaVersion', 'seq', 'lastCommandSeq', 'ledgerOpeningCash'] as const) nonNeg(key, state[key]);
+  if (!isRngState(state.rng)) v.push('rng 状态无效');
+  for (const [k, n] of Object.entries(state.counters)) nonNeg(`counters.${k}`, n);
+  for (const [k, n] of Object.entries(state.stats)) nonNeg(`stats.${k}`, n);
+  for (const [k, n] of Object.entries(state.timers)) nonNeg(`timers.${k}`, n);
+
+  checkWallet(state, v, nonNeg);
+  checkInventory(state, config, v, nonNeg);
+  checkMachine(state, config, v, nonNeg);
+  checkOrders(state, config, v, nonNeg);
+  checkBox(state, v, nonNeg);
+  checkLedger(state, v);
+  checkProcessed(state, v);
+
+  if (!isJsonRoundTrip(state)) v.push('GameState 不能无损 JSON 往返');
+  return v;
+}
+
+/** 相邻两个已提交状态之间的单调性：sessionId 不变，seq／lastCommandSeq 不回退。 */
+export function checkTransition(prev: GameState, next: GameState): string[] {
+  const v: string[] = [];
+  if (next.sessionId !== prev.sessionId) v.push('sessionId 在提交之间发生变化');
+  if (next.seq < prev.seq) v.push(`seq 回退：${prev.seq} → ${next.seq}`);
+  if (next.lastCommandSeq < prev.lastCommandSeq) {
+    v.push(`lastCommandSeq 回退：${prev.lastCommandSeq} → ${next.lastCommandSeq}`);
+  }
+  return v;
+}
+
+type NonNeg = (path: string, n: unknown) => void;
+
+function checkWallet(state: GameState, v: string[], nonNeg: NonNeg): void {
   const { wallet } = state;
+  for (const key of ['cash', 'frozen', 'recoveryOutstanding'] as const) nonNeg(`wallet.${key}`, wallet[key]);
+  if (wallet.frozen > wallet.cash) v.push('wallet.frozen 不得超过 wallet.cash');
+  // R4 已选 A 简单校准：无欠款台账。
+  if (wallet.recoveryOutstanding !== 0) v.push('wallet.recoveryOutstanding 在 A 模式下必须为 0');
+  const frozenSum = state.orders.active.reduce((a, id) => a + (state.orders.byId[id]?.frozenAmount ?? 0), 0);
+  if (frozenSum !== wallet.frozen) v.push(`wallet.frozen=${wallet.frozen} 与履约中订单冻结之和 ${frozenSum} 不一致`);
+}
 
-  for (const key of ['cash', 'frozen', 'recoveryOutstanding'] as const) {
-    if (!isSafeNonNegative(wallet[key])) violations.push(`wallet.${key} 必须是非负安全整数`);
+function checkInventory(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  const { fruits, remainders, items } = state.inventory;
+  const priceById = config ? new Map(config.fruits.map((f) => [f.id, f.priceMinor])) : null;
+  for (const [fruit, qty] of Object.entries(fruits)) {
+    nonNeg(`inventory.fruits.${fruit}`, qty);
+    if (priceById && !priceById.has(fruit)) v.push(`inventory.fruits.${fruit} 不是配置中的水果`);
   }
-  if (wallet.frozen > wallet.cash) violations.push('wallet.frozen 不得超过 wallet.cash');
-
-  for (const key of ['schemaVersion', 'seq', 'lastCommandSeq'] as const) {
-    if (!isSafeNonNegative(state[key])) violations.push(`${key} 必须是非负安全整数`);
-  }
-  if (!isRngState(state.rng)) violations.push('rng 状态无效');
-
-  for (const [fruit, qty] of Object.entries(state.inventory.fruits)) {
-    if (!isSafeNonNegative(qty)) violations.push(`inventory.fruits.${fruit} 必须是非负安全整数`);
-  }
-  for (const [fruit, rem] of Object.entries(state.inventory.remainders)) {
-    if (!isSafeNonNegative(rem)) violations.push(`inventory.remainders.${fruit} 必须是非负安全整数`);
-  }
-
-  if (state.ledger.length > LEDGER_CAP) violations.push(`ledger 超过 ${LEDGER_CAP} 条`);
-  if (state.processedCommands.length > PROCESSED_COMMANDS_CAP) {
-    violations.push(`processedCommands 超过 ${PROCESSED_COMMANDS_CAP} 条`);
-  }
-  const ids = new Set(state.processedCommands.map((p) => p.commandId));
-  if (ids.size !== state.processedCommands.length) violations.push('processedCommands 存在重复 commandId');
-  for (const p of state.processedCommands) {
-    if (p.seq > state.lastCommandSeq) violations.push(`processedCommands ${p.commandId} 的 seq 超过 lastCommandSeq`);
+  for (const [fruit, rem] of Object.entries(remainders)) {
+    nonNeg(`inventory.remainders.${fruit}`, rem);
+    if (priceById) {
+      const price = priceById.get(fruit);
+      if (price === undefined) v.push(`inventory.remainders.${fruit} 不是配置中的水果`);
+      else if (rem >= price) v.push(`inventory.remainders.${fruit}=${rem} 必须小于单价 ${price}`);
+    }
   }
 
-  if (!isJsonRoundTrip(state)) violations.push('GameState 不能无损 JSON 往返');
-  return violations;
+  const defById = config ? new Map(config.items.map((d) => [d.id, d])) : null;
+  for (const [key, item] of Object.entries(items)) {
+    const path = `inventory.items.${key}`;
+    if (item.id !== key) v.push(`${path} 的 id 与键不一致`);
+    if (defById) {
+      const def = defById.get(item.defId);
+      if (def === undefined) v.push(`${path} 引用了不存在的物品定义 ${item.defId}`);
+      else if (def.kind !== item.kind || def.qualityId !== item.quality) v.push(`${path} 的种类／品质与定义不一致`);
+    }
+    if (item.location === 'installed') {
+      if (item.kind !== 'component') v.push(`${path} 不是组件却已安装`);
+      if (item.slot === null || state.machine.slots[item.slot] !== item.id) v.push(`${path} 已安装但没有被对应槽引用`);
+    } else if (item.slot !== null) {
+      v.push(`${path} 未安装但带有槽位 ${item.slot}`);
+    }
+    if (item.location === 'box' && !state.boxes?.entries.some((e) => e.itemId === item.id)) {
+      v.push(`${path} 位于箱内但不在当前搜箱会话中`);
+    }
+  }
+}
+
+function checkMachine(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  const { machine } = state;
+  for (const [symbol, bet] of Object.entries(machine.bets)) {
+    nonNeg(`machine.bets.${symbol}`, bet);
+    if (config) {
+      if (!config.machine.symbols.some((s) => s.id === symbol)) v.push(`machine.bets.${symbol} 不是配置中的图案`);
+      if (bet > config.machine.bet.max) v.push(`machine.bets.${symbol} 超过单项上限`);
+    }
+  }
+
+  if (config) {
+    const expected = [...config.components.slots].sort();
+    const actual = Object.keys(machine.slots).sort();
+    if (expected.join(',') !== actual.join(',')) v.push(`machine.slots 与配置槽位 ${expected.join('/')} 不一致`);
+  }
+  const seenItems = new Set<string>();
+  const seenDefs = new Set<string>();
+  for (const [slot, itemId] of Object.entries(machine.slots)) {
+    if (itemId === null) continue;
+    if (seenItems.has(itemId)) v.push(`machine.slots 多个槽引用同一实例 ${itemId}`);
+    seenItems.add(itemId);
+    const item = state.inventory.items[itemId];
+    if (item === undefined) {
+      v.push(`machine.slots.${slot} 引用了不存在的实例 ${itemId}`);
+      continue;
+    }
+    if (item.location !== 'installed' || item.slot !== slot) v.push(`machine.slots.${slot} 与实例 ${itemId} 位置不一致`);
+    if (config?.components.stacking !== 'stack') {
+      if (seenDefs.has(item.defId)) v.push(`machine.slots 同一组件定义 ${item.defId} 装了多件`);
+      seenDefs.add(item.defId);
+    }
+  }
+
+  const pending = machine.pendingSpin;
+  if (pending !== null) {
+    nonNeg('machine.pendingSpin.cost', pending.cost);
+    if (state.boxes !== null) v.push('pendingSpin 与搜箱会话不能同时存在');
+    for (const [fruit, qty] of Object.entries(pending.fruitGrant)) nonNeg(`machine.pendingSpin.fruitGrant.${fruit}`, qty);
+  }
+}
+
+const LIST_FOR_STATUS: Record<OrderStatus, 'offered' | 'active' | 'history'> = {
+  offered: 'offered',
+  active: 'active',
+  delivered: 'history',
+  expired: 'history',
+  rejected: 'history',
+  cancelled: 'history',
+};
+
+function checkOrders(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  const { orders } = state;
+  const placement = new Map<string, Array<'offered' | 'active' | 'history'>>();
+  for (const list of ['offered', 'active', 'history'] as const) {
+    for (const id of orders[list]) placement.set(id, [...(placement.get(id) ?? []), list]);
+  }
+  for (const [id, lists] of placement) {
+    if (lists.length !== 1) v.push(`订单 ${id} 出现在多个列表或重复：${lists.join('/')}`);
+    if (orders.byId[id] === undefined) v.push(`订单 ${id} 在列表中但不在 byId`);
+  }
+  for (const [key, order] of Object.entries(orders.byId)) {
+    const path = `orders.byId.${key}`;
+    if (order.id !== key) v.push(`${path} 的 id 与键不一致`);
+    const lists = placement.get(key);
+    if (lists === undefined) v.push(`${path} 不在任何列表中`);
+    else if (lists[0] !== LIST_FOR_STATUS[order.status]) v.push(`${path} 状态 ${order.status} 与所在列表 ${lists[0]} 不一致`);
+    for (const k of ['reward', 'penalty', 'durationMs', 'frozenAmount'] as const) nonNeg(`${path}.${k}`, order[k]);
+    if (order.demands.length === 0) v.push(`${path} 没有需求`);
+    for (const d of order.demands) if (!isSafeNonNegative(d.qty) || d.qty === 0) v.push(`${path} 需求数量必须为正`);
+    if (order.status === 'active') {
+      if (order.remainingMs === null || !isSafeNonNegative(order.remainingMs) || order.remainingMs > order.durationMs) {
+        v.push(`${path}.remainingMs 必须在 [0, durationMs]`);
+      }
+    } else {
+      if (order.remainingMs !== null) v.push(`${path} 非履约状态不应有 remainingMs`);
+      if (order.frozenAmount !== 0) v.push(`${path} 非履约状态不应有冻结`);
+    }
+    if (TERMINAL_ORDER_STATUSES.includes(order.status) && order.frozenAmount !== 0) v.push(`${path} 终态仍有冻结`);
+  }
+  if (orders.history.length > ORDER_HISTORY_CAP) v.push(`orders.history 超过 ${ORDER_HISTORY_CAP} 条`);
+  if (config) {
+    if (orders.offered.length > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
+    if (orders.active.length > config.orders.activeCap) v.push('履约中订单超过 ORDER_ACTIVE_CAP');
+  }
+}
+
+function checkBox(state: GameState, v: string[], nonNeg: NonNeg): void {
+  const box = state.boxes;
+  if (box === null) return;
+  nonNeg('boxes.pricePaid', box.pricePaid);
+  nonNeg('boxes.revealElapsedMs', box.revealElapsedMs);
+  if (!isSafeNonNegative(box.revealIndex) || box.revealIndex > box.entries.length) {
+    v.push('boxes.revealIndex 必须在 [0, entries.length]');
+  }
+  const ids = new Set<string>();
+  for (const entry of box.entries) {
+    if (ids.has(entry.itemId)) v.push(`boxes.entries 重复实例 ${entry.itemId}`);
+    ids.add(entry.itemId);
+    nonNeg(`boxes.entries.${entry.itemId}.revealMs`, entry.revealMs);
+    const item = state.inventory.items[entry.itemId];
+    // 整箱入库与会话完成是同一事务：未完成的会话中实例必须仍在箱内。
+    if (box.status !== 'done' && item?.location !== 'box') v.push(`boxes.entries.${entry.itemId} 不是箱内实例`);
+  }
+}
+
+function checkLedger(state: GameState, v: string[]): void {
+  if (state.ledger.length > LEDGER_CAP) v.push(`ledger 超过 ${LEDGER_CAP} 条`);
+  let sum = state.ledgerOpeningCash;
+  let lastSeq = 0;
+  for (const entry of state.ledger) {
+    if (!Number.isSafeInteger(entry.delta)) v.push(`ledger 条目 ${entry.refId} 的 delta 不是安全整数`);
+    if (entry.seq < lastSeq || entry.seq > state.seq) v.push(`ledger 条目 ${entry.refId} 的 seq 不单调或超前`);
+    lastSeq = entry.seq;
+    sum += entry.delta;
+  }
+  if (sum !== state.wallet.cash) v.push(`资金不守恒：期初 ${state.ledgerOpeningCash} + 账本 Σdelta ≠ cash ${state.wallet.cash}`);
+}
+
+function checkProcessed(state: GameState, v: string[]): void {
+  const list = state.processedCommands;
+  if (list.length > PROCESSED_COMMANDS_CAP) v.push(`processedCommands 超过 ${PROCESSED_COMMANDS_CAP} 条`);
+  const ids = new Set(list.map((p) => p.commandId));
+  if (ids.size !== list.length) v.push('processedCommands 存在重复 commandId');
+  let prev = -1;
+  for (const p of list) {
+    if (p.seq > state.lastCommandSeq) v.push(`processedCommands ${p.commandId} 的 seq 超过 lastCommandSeq`);
+    if (p.seq <= prev) v.push(`processedCommands ${p.commandId} 的 seq 未严格递增`);
+    prev = p.seq;
+    if (p.commandId !== `${state.sessionId}:${p.seq}`) v.push(`processedCommands ${p.commandId} 与 sessionId／seq 不符`);
+    if ((p.resultCode === 'rejected') !== (p.rejectReason !== null)) {
+      v.push(`processedCommands ${p.commandId} 的 rejectReason 与 resultCode 不一致`);
+    }
+  }
 }
 
 function isJsonRoundTrip(state: GameState): boolean {

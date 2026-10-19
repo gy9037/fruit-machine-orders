@@ -19,7 +19,7 @@ export function render(root: HTMLElement, result: BootResult): void {
   status.className = 'status';
   if (result.ok) {
     const sample = result.config.isSample ? '（样例配置）' : '';
-    status.textContent = `配置 ${result.config.id}${sample} 校验通过`;
+    status.textContent = `配置 ${result.config.key}${sample} 校验通过`;
   } else {
     status.classList.add('error');
     status.textContent = `配置校验失败，游戏未启动：${result.errors.join('；')}`;

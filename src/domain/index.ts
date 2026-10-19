@@ -5,6 +5,7 @@ export * from './commands';
 export * from './events';
 export * from './errors';
 export * from './rng';
+export * from './math';
 export * from './state';
 export * from './reducer';
 export * from './invariants';
