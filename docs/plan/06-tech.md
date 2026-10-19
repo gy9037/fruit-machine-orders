@@ -519,7 +519,9 @@ interface SaveEnvelope {
   schemaVersion: number;      // GameState 结构版本
   gameVersion: string;        // package.json version
   configId: string;           // 存档时的配置版本
-  seq: number;                // = state.seq，用于比较新旧
+  seq: number;                // 保存序号，每次成功提交 +1；独立于 state.seq（DR-007）
+  writerId: string;           // 写者会话标识（DR-007／§8.6）
+  writerGeneration: number;   // 写者代次，用于拒绝陈旧写者
   savedAt: number;            // Date.now()，仅展示
   checksum: string;           // payload 字符串的 FNV-1a 32 位或 CRC32（十六进制）
   payload: string;            // JSON.stringify(GameState)
@@ -542,8 +544,8 @@ interface SaveEnvelope {
 写入（提交协议）：
 
 ```text
-1. env = 构建信封（seq = candidate.seq）
-2. 目标槽 = head 指向槽的另一槽
+1. env = 构建信封（seq = 上次保存序号 + 1）
+2. 目标槽 = 上次成功写入槽（currentSlot）的另一槽；head 只作提示（DR-007）
 3. setItem(目标槽, JSON.stringify(env))          // 单键写入在 localStorage 中是原子的
 4. 回读目标槽并校验 format/checksum/seq（始终执行，不只调试）
 5. 目标槽有效 → 该候选状态已提交：发布内存状态并通知订阅者
