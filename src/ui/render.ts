@@ -1,6 +1,7 @@
 // 最小 1280×800 占位页面。完整界面在 T6 按 docs/plan/03-ui-ux.md 实现。
 
 import type { BootResult } from '../app/bootstrap';
+import type { GameStatus } from '../app/game';
 
 export function render(root: HTMLElement, result: BootResult): void {
   root.replaceChildren();
@@ -26,4 +27,28 @@ export function render(root: HTMLElement, result: BootResult): void {
   }
   stage.append(status);
   root.append(stage);
+}
+
+const MODE_TEXT: Record<GameStatus['mode'], string> = {
+  starting: '启动中',
+  writer: '存档：本页可写',
+  readonly: '存档：只读副本',
+  'save-failed': '存档：保存失败，已暂停经营操作',
+  verify: '存档：保存结果待核对',
+  recovery: '存档：两个槽都无法加载，原文已保留',
+  'too-new': '存档：版本高于当前游戏，未加载',
+};
+
+/** T5 占位：只显示存档／写者状态；完整界面在 T6。 */
+export function renderSession(root: HTMLElement, status: GameStatus): void {
+  let line = root.querySelector<HTMLElement>('[data-testid="session"]');
+  if (line === null) {
+    line = document.createElement('p');
+    line.className = 'status';
+    line.dataset.testid = 'session';
+    (root.querySelector('.stage') ?? root).append(line);
+  }
+  const notice = status.notices.includes('backup-slot-used') ? '；已从备份槽恢复，可能损失最近一次保存' : '';
+  line.textContent = `${MODE_TEXT[status.mode]}${notice}${status.lastError ? `（${status.lastError}）` : ''}`;
+  line.classList.toggle('error', status.mode !== 'writer' && status.mode !== 'starting');
 }

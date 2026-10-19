@@ -1,0 +1,311 @@
+// 双槽存档（docs/plan/06-tech.md §8.1—§8.7；01-system.md §9.1）。
+// 保存：写者代次检查 → 构建信封 → 写目标槽（另一槽）→ 回读校验 → committed → head best-effort。
+// 加载：读双槽 → 各自校验／迁移／不变量 → 选有效且保存序号最大者；单槽恢复给出提示；双槽坏保留原文并进入恢复，不清档。
+
+import type { GameConfig, GameState } from '../domain';
+import { CORRUPT_BACKUP_CAP, SAVE_KEYS, buildEnvelope, decodeEnvelope, readHeader, slotKey } from './envelope';
+import type { DecodeFailure, Decoded, SaveEnvelope, SlotName, WriterIdentity } from './envelope';
+import type { MigrationTable } from './migrations';
+import type { StorageAdapter } from './storage';
+
+export type SaveReport =
+  | { outcome: 'committed'; slot: SlotName; seq: number; savedAt: number; headWarning: string | null }
+  /** 明确未提交：保留旧内存状态。stale-writer 表示本页已失去写者资格，须转只读。 */
+  | { outcome: 'rejected'; reason: 'write-failed' | 'readback-mismatch' | 'read-failed' | 'stale-writer'; detail: string }
+  /** 写入结果与回读均不确定：进入只读核对，不重试、不回滚。 */
+  | { outcome: 'unknown'; detail: string };
+
+export interface SlotDiagnosis {
+  slot: SlotName;
+  raw: string | null;
+  failure: DecodeFailure | null;
+  detail: string | null;
+  seq: number | null;
+}
+
+export type LoadNotice =
+  /** 只有一槽有效，另一槽存在但无效：已从备份槽恢复，可能损失最近一次保存。 */
+  | 'backup-slot-used'
+  /** head 指针与实际最新槽不一致（只作提示，不影响选择）。 */
+  | 'head-stale'
+  /** 存档经迁移升级到当前版本。 */
+  | 'migrated';
+
+export type LoadResult =
+  | { kind: 'empty' }
+  | {
+      kind: 'ok';
+      state: GameState;
+      slot: SlotName;
+      seq: number;
+      savedAt: number;
+      /** 两槽中出现过的最大写者代次（含无效槽外层可读的），新写者取 +1。 */
+      maxGeneration: number;
+      notices: LoadNotice[];
+      slots: SlotDiagnosis[];
+      corruptBackupKey: string | null;
+    }
+  /** 两槽均无法加载：原文已备份（尽力），存档未改动。 */
+  | { kind: 'corrupt'; slots: SlotDiagnosis[]; corruptBackupKey: string | null }
+  /** 存档版本高于当前：拒绝加载，不覆盖。 */
+  | { kind: 'too-new'; slots: SlotDiagnosis[] }
+  /** 读取存储本身抛错：结果不确定。 */
+  | { kind: 'unreadable'; detail: string };
+
+export interface SaveManagerOptions {
+  storage: StorageAdapter;
+  config: GameConfig;
+  gameVersion: string;
+  /** 墙钟，仅用于 savedAt 展示与备份键。 */
+  now: () => number;
+  migrations?: MigrationTable;
+  currentVersion?: number;
+}
+
+const SLOTS: readonly SlotName[] = ['A', 'B'];
+
+export class SaveManager {
+  private readonly storage: StorageAdapter;
+  private readonly config: GameConfig;
+  private readonly gameVersion: string;
+  private readonly now: () => number;
+  private readonly migrations: MigrationTable | undefined;
+  private readonly currentVersion: number | undefined;
+  /** 最近一次已提交（或加载选中）的槽；下一次写入另一槽。 */
+  private currentSlot: SlotName | null = null;
+  private lastSeq = 0;
+
+  constructor(options: SaveManagerOptions) {
+    this.storage = options.storage;
+    this.config = options.config;
+    this.gameVersion = options.gameVersion;
+    this.now = options.now;
+    this.migrations = options.migrations;
+    this.currentVersion = options.currentVersion;
+  }
+
+  private decode(text: string | null): Decoded {
+    const ctx = { config: this.config, ...(this.migrations ? { migrations: this.migrations } : {}), ...(this.currentVersion ? { currentVersion: this.currentVersion } : {}) };
+    return decodeEnvelope(text, ctx);
+  }
+
+  /** 校验任意文本（导入文件）；与加载走同一流程。 */
+  validate(text: string): Decoded {
+    return this.decode(text);
+  }
+
+  /** writeBackups=false：只读页加载，不写任何键（坏槽原文由写者备份）。 */
+  load({ writeBackups = true }: { writeBackups?: boolean } = {}): LoadResult {
+    let raws: Record<SlotName, string | null>;
+    let headRaw: string | null;
+    try {
+      raws = { A: this.storage.read(SAVE_KEYS.slotA), B: this.storage.read(SAVE_KEYS.slotB) };
+      headRaw = this.storage.read(SAVE_KEYS.head);
+    } catch (e) {
+      return { kind: 'unreadable', detail: e instanceof Error ? e.message : String(e) };
+    }
+    if (raws.A === null && raws.B === null) {
+      this.currentSlot = null;
+      this.lastSeq = 0;
+      return { kind: 'empty' };
+    }
+
+    const decoded = SLOTS.map((slot) => ({ slot, result: this.decode(raws[slot]) }));
+    const slots: SlotDiagnosis[] = decoded.map(({ slot, result }) => ({
+      slot,
+      raw: raws[slot],
+      failure: result.ok ? null : result.failure,
+      detail: result.ok ? null : result.detail,
+      seq: result.env?.seq ?? null,
+    }));
+    if (decoded.some((d) => !d.result.ok && d.result.failure === 'too-new')) return { kind: 'too-new', slots };
+
+    const valid = decoded.flatMap((d) => (d.result.ok ? [{ slot: d.slot, ...d.result }] : []));
+    const seen = decoded.flatMap((d) => (d.result.env ? [d.result.env] : []));
+    this.lastSeq = Math.max(0, ...seen.map((e) => e.seq));
+    const maxGeneration = Math.max(0, ...seen.map((e) => e.writerGeneration));
+
+    const broken = slots.filter((s) => s.raw !== null && s.failure !== null);
+    const corruptBackupKey = broken.length > 0 && writeBackups ? this.backupCorrupt(slots, headRaw) : null;
+
+    const best = valid.reduce<(typeof valid)[number] | null>((a, b) => (a === null || b.env.seq > a.env.seq ? b : a), null);
+    if (best === null) return { kind: 'corrupt', slots, corruptBackupKey };
+
+    const notices: LoadNotice[] = [];
+    if (broken.length > 0) notices.push('backup-slot-used');
+    if (best.migratedFrom !== null) notices.push('migrated');
+    const head = readHead(headRaw);
+    // head 指向坏槽时已由 backup-slot-used 说明，不重复提示。
+    if (broken.length === 0 && head !== null && (head.slot !== best.slot || head.seq !== best.env.seq)) notices.push('head-stale');
+
+    this.currentSlot = best.slot;
+    return {
+      kind: 'ok',
+      state: best.state,
+      slot: best.slot,
+      seq: best.env.seq,
+      savedAt: best.env.savedAt,
+      maxGeneration,
+      notices,
+      slots,
+      corruptBackupKey,
+    };
+  }
+
+  /** 两槽中可读外层的最大写者代次与保存序号；新写者据此取代次。读取失败抛错。 */
+  scanHeaders(): { maxGeneration: number; maxSeq: number; envs: SaveEnvelope[] } {
+    const envs: SaveEnvelope[] = [];
+    for (const slot of SLOTS) {
+      const h = readHeader(this.storage.read(slotKey(slot)), this.currentVersion);
+      if (h.ok) envs.push(h.env);
+    }
+    return {
+      envs,
+      maxGeneration: Math.max(0, ...envs.map((e) => e.writerGeneration)),
+      maxSeq: Math.max(0, ...envs.map((e) => e.seq)),
+    };
+  }
+
+  save(state: GameState, writer: WriterIdentity): SaveReport {
+    // 1. 写者代次：任一槽已由更新代次（或同代次的其他写者）写入，本页失权，拒绝而不覆盖。
+    let scan: ReturnType<SaveManager['scanHeaders']>;
+    try {
+      scan = this.scanHeaders();
+    } catch (e) {
+      return { outcome: 'rejected', reason: 'read-failed', detail: e instanceof Error ? e.message : String(e) };
+    }
+    const newer = scan.envs.find(
+      (e) => e.writerGeneration > writer.writerGeneration || (e.writerGeneration === writer.writerGeneration && e.writerId !== writer.writerId),
+    );
+    if (newer !== undefined) {
+      return { outcome: 'rejected', reason: 'stale-writer', detail: `存档已由代次 ${newer.writerGeneration}（${newer.writerId}）写入` };
+    }
+
+    // 2. 写入另一槽。
+    const seq = Math.max(this.lastSeq, scan.maxSeq) + 1;
+    const savedAt = this.now();
+    const target: SlotName = this.currentSlot === 'A' ? 'B' : 'A';
+    const key = slotKey(target);
+    const text = JSON.stringify(buildEnvelope(state, { seq, savedAt, gameVersion: this.gameVersion, writer }));
+    let wrote: 'ok' | 'fail' | 'throw';
+    let writeError = '';
+    try {
+      const r = this.storage.write(key, text);
+      wrote = r.ok ? 'ok' : 'fail';
+      if (!r.ok) writeError = r.error;
+    } catch (e) {
+      wrote = 'throw';
+      writeError = e instanceof Error ? e.message : String(e);
+    }
+
+    // 3. 始终回读：目标槽是完整的新信封才算提交。
+    let back: string | null;
+    try {
+      back = this.storage.read(key);
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : String(e);
+      if (wrote === 'fail') return { outcome: 'rejected', reason: 'write-failed', detail: writeError };
+      return { outcome: 'unknown', detail: `回读失败：${detail}` };
+    }
+    const h = readHeader(back, this.currentVersion);
+    const committed = h.ok && h.env.seq === seq && h.env.writerId === writer.writerId && back === text;
+    if (!committed) {
+      if (wrote === 'ok') return { outcome: 'rejected', reason: 'readback-mismatch', detail: `${key} 回读与写入不一致` };
+      return { outcome: 'rejected', reason: 'write-failed', detail: writeError };
+    }
+
+    // 4. 已提交；head 只是加速指针，失败只警告。
+    this.currentSlot = target;
+    this.lastSeq = seq;
+    let headWarning: string | null = null;
+    try {
+      const r = this.storage.write(SAVE_KEYS.head, JSON.stringify({ slot: target, seq }));
+      if (!r.ok) headWarning = r.error;
+    } catch (e) {
+      headWarning = e instanceof Error ? e.message : String(e);
+    }
+    return { outcome: 'committed', slot: target, seq, savedAt, headWarning };
+  }
+
+  /**
+   * 替换存档提交后：另一槽存在但无法加载（损坏、截断）时删除，避免下次加载误报“已从备份槽恢复”。
+   * 调用方须确保其原文已另有备份（导入前备份或损坏备份）。返回是否删除；读取／删除失败保持原样。
+   */
+  discardInvalidExcept(keep: SlotName): boolean {
+    const key = slotKey(keep === 'A' ? 'B' : 'A');
+    try {
+      const raw = this.storage.read(key);
+      if (raw === null) return false;
+      const decoded = this.decode(raw);
+      // 高版本存档不是损坏，绝不删除。
+      if (decoded.ok || decoded.failure === 'too-new') return false;
+      this.storage.remove(key);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 导出：当前内存状态的完整信封文本（不写存储，不消耗保存序号）。 */
+  exportText(state: GameState, writer: WriterIdentity): string {
+    return JSON.stringify(buildEnvelope(state, { seq: this.lastSeq, savedAt: this.now(), gameVersion: this.gameVersion, writer }), null, 2);
+  }
+
+  /** 两槽与 head 的原文（恢复界面导出用）。 */
+  rawSlots(): { slotA: string | null; slotB: string | null; head: string | null } {
+    return { slotA: this.storage.read(SAVE_KEYS.slotA), slotB: this.storage.read(SAVE_KEYS.slotB), head: this.storage.read(SAVE_KEYS.head) };
+  }
+
+  /** 导入前备份当前两槽原文；返回备份文本（供下载）与键（写入失败为 null）。 */
+  backupCurrent(): { text: string; key: string | null } {
+    const text = JSON.stringify({ kind: 'fmo-backup', at: this.now(), ...this.rawSlots() });
+    return { text, key: this.writeCapped(SAVE_KEYS.backupPrefix, text) };
+  }
+
+  private backupCorrupt(slots: SlotDiagnosis[], head: string | null): string | null {
+    const text = JSON.stringify({
+      kind: 'fmo-corrupt',
+      at: this.now(),
+      head,
+      slots: slots.map((s) => ({ slot: s.slot, failure: s.failure, detail: s.detail, raw: s.raw })),
+    });
+    // 同一份原文已有备份时不重复写，避免反复刷新挤掉更早的证据。
+    for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.corruptPrefix))) {
+      try {
+        const prev = JSON.parse(this.storage.read(key) ?? 'null') as { head?: unknown; slots?: unknown } | null;
+        if (prev !== null && JSON.stringify(prev.slots) === JSON.stringify(JSON.parse(text).slots) && prev.head === head) return key;
+      } catch {
+        // 无法解析的旧备份保留不动。
+      }
+    }
+    return this.writeCapped(SAVE_KEYS.corruptPrefix, text);
+  }
+
+  /** 写入带时间戳的备份键，超过 CORRUPT_BACKUP_CAP 份时删除最旧；尽力而为，失败返回 null。 */
+  private writeCapped(prefix: string, text: string): string | null {
+    try {
+      const existing = this.storage
+        .keys()
+        .filter((k) => k.startsWith(prefix))
+        .sort((a, b) => Number(a.slice(prefix.length).split('-')[0]) - Number(b.slice(prefix.length).split('-')[0]) || (a < b ? -1 : 1));
+      let key = `${prefix}${this.now()}`;
+      for (let n = 1; existing.includes(key); n++) key = `${prefix}${this.now()}-${n}`;
+      if (!this.storage.write(key, text).ok) return null;
+      const all = [...existing, key];
+      for (const old of all.slice(0, Math.max(0, all.length - CORRUPT_BACKUP_CAP))) this.storage.remove(old);
+      return key;
+    } catch {
+      return null;
+    }
+  }
+}
+
+function readHead(raw: string | null): { slot: SlotName; seq: number } | null {
+  if (raw === null) return null;
+  try {
+    const h = JSON.parse(raw) as { slot?: unknown; seq?: unknown };
+    return (h.slot === 'A' || h.slot === 'B') && typeof h.seq === 'number' ? { slot: h.slot, seq: h.seq } : null;
+  } catch {
+    return null;
+  }
+}

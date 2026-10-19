@@ -11,6 +11,7 @@ export * from './machine';
 export * from './orders';
 export * from './boxes';
 export * from './components';
+export * from './recovery';
 export * from './reducer';
 export * from './invariants';
 export * from './config';

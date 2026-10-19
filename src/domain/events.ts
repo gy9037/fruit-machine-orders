@@ -52,4 +52,15 @@ export type DomainEvent =
   | { type: 'ItemsSold'; seq: number; itemIds: ItemId[]; amount: Money }
   /** replaced：被替换回仓的旧件，空槽安装为 null。 */
   | { type: 'ComponentInstalled'; seq: number; slotId: SlotId; itemId: ItemId; replaced: ItemId | null }
-  | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId };
+  | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId }
+  // R4 A 简单校准（T5）：清算金额与补助分列；无欠款。
+  | {
+      type: 'RecoveryClaimed';
+      seq: number;
+      liquidated: Money;
+      grant: Money;
+      fruits: Array<{ fruitId: FruitId; qty: number }>;
+      remainders: FruitId[];
+      itemIds: ItemId[];
+      cooldownMs: number;
+    };

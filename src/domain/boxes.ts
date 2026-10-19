@@ -257,6 +257,13 @@ export function collectBox(state: GameState, cmd: Cmd<'CollectBox'>): HandlerRes
 
 // ── 普通出售 ──────────────────────────────────────────
 
+/** 杂物／未装组件按品质表定价（不受回收组件修正）；无有效售价返回 null。R4 清算与普通出售共用。 */
+export function itemSellPrice(item: ItemInstance, config: GameConfig): Money | null {
+  const quality = config.qualities.find((q) => q.id === item.quality);
+  const price = item.kind === 'junk' ? quality?.junkPriceMinor : quality?.componentPriceMinor;
+  return price === undefined || price <= 0 ? null : price;
+}
+
 /** 仓库中的杂物或未安装组件按品质表定价；全部校验后一次删除并入账，不部分成交。 */
 export function sellItem(state: GameState, cmd: Cmd<'SellItem'>, config: GameConfig, ref: string): HandlerResult {
   if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
@@ -270,9 +277,8 @@ export function sellItem(state: GameState, cmd: Cmd<'SellItem'>, config: GameCon
     if (item === null) return fail('E_ITEM_NOT_FOUND', String(id));
     if (item.location === 'box') return fail('E_ITEM_IN_BOX', item.id);
     if (item.location === 'installed') return fail('E_ITEM_INSTALLED', item.id);
-    const quality = config.qualities.find((q) => q.id === item.quality);
-    const price = item.kind === 'junk' ? quality?.junkPriceMinor : quality?.componentPriceMinor;
-    if (price === undefined || price <= 0) return fail('E_CONFIG_MISMATCH', `${item.id} 无售价`);
+    const price = itemSellPrice(item, config);
+    if (price === null) return fail('E_CONFIG_MISMATCH', `${item.id} 无售价`);
     amount += price;
   }
   if (!Number.isSafeInteger(amount)) return fail('E_INVALID_PARAMS', 'amount overflow');

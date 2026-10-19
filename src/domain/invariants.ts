@@ -20,7 +20,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   for (const [k, n] of Object.entries(state.stats)) nonNeg(`stats.${k}`, n);
   for (const [k, n] of Object.entries(state.timers)) nonNeg(`timers.${k}`, n);
 
-  checkWallet(state, v, nonNeg);
+  checkWallet(state, config, v, nonNeg);
   checkInventory(state, config, v, nonNeg);
   checkMachine(state, config, v, nonNeg);
   checkOrders(state, config, v, nonNeg);
@@ -45,12 +45,13 @@ export function checkTransition(prev: GameState, next: GameState): string[] {
 
 type NonNeg = (path: string, n: unknown) => void;
 
-function checkWallet(state: GameState, v: string[], nonNeg: NonNeg): void {
+function checkWallet(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
   const { wallet } = state;
   for (const key of ['cash', 'frozen', 'recoveryOutstanding'] as const) nonNeg(`wallet.${key}`, wallet[key]);
   if (wallet.frozen > wallet.cash) v.push('wallet.frozen 不得超过 wallet.cash');
   // R4 已选 A 简单校准：无欠款台账。
   if (wallet.recoveryOutstanding !== 0) v.push('wallet.recoveryOutstanding 在 A 模式下必须为 0');
+  if (config && state.timers.recoveryCooldownMs > config.recovery.cooldownMs) v.push('timers.recoveryCooldownMs 超过配置冷却');
   const frozenSum = state.orders.active.reduce((a, id) => a + (state.orders.byId[id]?.frozenAmount ?? 0), 0);
   if (frozenSum !== wallet.frozen) v.push(`wallet.frozen=${wallet.frozen} 与履约中订单冻结之和 ${frozenSum} 不一致`);
 }
@@ -205,6 +206,7 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
     if (lists === undefined) v.push(`${path} 不在任何列表中`);
     else if (lists[0] !== LIST_FOR_STATUS[order.status]) v.push(`${path} 状态 ${order.status} 与所在列表 ${lists[0]} 不一致`);
     for (const k of ['reward', 'penalty', 'durationMs', 'frozenAmount'] as const) nonNeg(`${path}.${k}`, order[k]);
+    if (config && !config.orders.templates.some((t) => t.id === order.templateId)) v.push(`${path} 引用了不存在的订单模板 ${order.templateId}`);
     if (order.demands.length === 0) v.push(`${path} 没有需求`);
     for (const d of order.demands) {
       if (!isSafeNonNegative(d.qty) || d.qty === 0) v.push(`${path} 需求数量必须为正`);

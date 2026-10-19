@@ -104,11 +104,9 @@ describe('Store 幂等', () => {
     expect(store.getState().lastCommandSeq).toBe(1);
   });
 
-  it.each<[string, Command['type']]>([
-    ['ClaimRecovery', 'ClaimRecovery'],
-  ])('T5 未实现的 %s 返回 E_NOT_IMPLEMENTED', (_n, type) => {
+  it('T5 起 ClaimRecovery 已实现：资金充足时按规则拒绝并记录，不再是 E_NOT_IMPLEMENTED', () => {
     const { store } = setup();
-    expect(store.dispatch({ type, meta: meta(store, 1) } as unknown as Command)).toMatchObject({ reason: 'E_NOT_IMPLEMENTED' });
+    expect(store.dispatch({ type: 'ClaimRecovery', meta: meta(store, 1) })).toMatchObject({ reason: 'E_RECOVERY_NOT_NEEDED', recorded: true });
   });
 
   it('跨 500 条淘汰后旧 ID 返回 E_EXPIRED_COMMAND，绝不重新执行', () => {

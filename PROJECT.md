@@ -2,7 +2,7 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：实现（T4 箱子／搜箱／组件已完成，待 T4 PR 合并；T5 准备中）
+当前阶段：实现（T5 存档／Web Locks／R4 A 已完成，待 T5 PR 合并；T6 准备中）
 最近更新时间：2026-10-19
 来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
 
@@ -15,8 +15,8 @@
 ## 当前重点
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
-2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划 PR #10、T0 #19、T1 #20、T2 #21、T3 #22 已合并；T4 箱子／搜箱／组件已完成，待当前 PR 合并；T5—T7 仍为 todo。用户确认见 DR-002。
-3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 T0—T4 领域代码（400 项测试），无机台 UI、试玩或平衡证据。
+2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：规划 PR #10、T0 #19、T1 #20、T2 #21、T3 #22、T4 #23 已合并；T5 存档／Web Locks／R4 A 已完成，待当前 PR 合并；T6—T7 仍为 todo。用户确认见 DR-002。
+3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 T0—T5 领域代码（566 项测试），无机台 UI、试玩或平衡证据。
 
 ## 当前边界
 
@@ -40,6 +40,6 @@
 - 需求与来源：[requirements.md](docs/requirements.md)、[fruit-machine.md](docs/research/fruit-machine.md)。
 - 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。
 - 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
-- 正式交付物及版本：尚无游戏版本。main 已包含项目文档、规范骨架、M1 规划、T0—T3（PR #3、#10、#19、#20、#21、#22）；T4 箱子／搜箱／组件在 `feat/t4-boxes-components`，待合并。
-- 实际验证入口：`npm ci && npm run check`（T4：typecheck + 400 tests + build + dist 外链扫描）；规划阶段另有经济模拟测试、链接检查、UI／美术截图。完整玩法 UI 与试玩随 T6／T7 新增。
+- 正式交付物及版本：尚无游戏版本。main 已包含项目文档、规范骨架、M1 规划、T0—T4（PR #3、#10、#19、#20、#21、#22、#23）；T5 存档／Web Locks／R4 A 在 `feat/t5-persistence-recovery`，待合并。
+- 实际验证入口：`npm ci && npm run check`（T5：typecheck + 566 tests + build + dist 外链扫描）；T5 已过 Codex 与 DeepSeek 双审（复审二均建议合并）；规划阶段另有经济模拟测试、链接检查、UI／美术截图。完整玩法 UI 与试玩随 T6／T7 新增。
 - 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)。

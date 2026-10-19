@@ -1,7 +1,9 @@
 // 应用层 Store：幂等查表 → apply → 候选状态 → 持久化提交 → 发布（docs/plan/06-tech.md §4.2、§4.3）。
-// apply 保持纯函数；Store 负责序号分配、同 ID 重放、规则拒绝记录与持久化。T5 接入双槽存档与 unknown 核对。
+// apply 保持纯函数；Store 负责序号分配、同 ID 重放、规则拒绝记录与持久化。双槽存档、只读与 unknown 核对由 app/game.ts 接入。
+// 持久化时机（06-tech §8.3）：玩家命令与规则拒绝立即保存；persistPolicy 返回 'defer' 的命令（定期 Tick）只更新内存并标记待保存，
+// 由 flush() 定期／隐藏／关页时写入。延后写入只可能回退少量计时，不涉及资产变化。
 
-import { apply, checkInvariants, commandId, paramsHash, recordRejection } from '../domain';
+import { advanceClock, apply, checkInvariants, commandId, paramsHash, recordRejection } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState, RejectReason } from '../domain';
 
 export type PersistOutcome = 'committed' | 'rejected' | 'unknown';
@@ -32,8 +34,16 @@ export interface Store {
   /** 分配下一条命令身份；连续分配不重复，跨刷新从 lastCommandSeq + 1 继续。 */
   nextMeta(): CommandMeta;
   dispatch(cmd: Command): DispatchResult;
+  /** 内部计时推进：不占用玩家命令序号、不写命令表；保存时机由 advancePolicy 决定。 */
+  advance(deltaMs: number, online: boolean): DispatchResult;
   subscribe(fn: Listener): () => void;
+  /** 内存中有尚未写入的延后提交时为 true。 */
+  isDirty(): boolean;
+  /** 写入延后提交；无待保存内容返回 null。失败时保持 dirty。 */
+  flush(): PersistOutcome | null;
 }
+
+export type PersistTiming = 'now' | 'defer';
 
 export interface StoreOptions {
   initial: GameState;
@@ -42,6 +52,10 @@ export interface StoreOptions {
   persist?: (candidate: GameState) => PersistOutcome;
   /** 开发／测试：每个候选状态提交前做完整不变量断言，失败抛错。 */
   assertInvariants?: boolean;
+  /** 成功命令的保存时机；默认全部立即保存。 */
+  persistPolicy?: (cmd: Command, events: DomainEvent[]) => PersistTiming;
+  /** 内部计时推进的保存时机；默认立即保存。 */
+  advancePolicy?: (events: DomainEvent[]) => PersistTiming;
 }
 
 function fail(
@@ -52,24 +66,38 @@ function fail(
   return extra.detail === undefined ? base : { ...base, detail: extra.detail };
 }
 
-export function createStore({ initial, config, persist = () => 'committed', assertInvariants = false }: StoreOptions): Store {
+export function createStore({
+  initial,
+  config,
+  persist = () => 'committed',
+  assertInvariants = false,
+  persistPolicy = () => 'now',
+  advancePolicy = () => 'now',
+}: StoreOptions): Store {
   let state = initial;
   let allocated = initial.lastCommandSeq;
+  let dirty = false;
   const listeners = new Set<Listener>();
 
-  function commit(candidate: GameState, events: DomainEvent[]): StoreFailure | null {
+  function safePersist(candidate: GameState): PersistOutcome {
+    try {
+      return persist(candidate);
+    } catch {
+      return 'unknown';
+    }
+  }
+
+  function commit(candidate: GameState, events: DomainEvent[], timing: PersistTiming = 'now'): StoreFailure | null {
     if (assertInvariants) {
       const violations = checkInvariants(candidate, config);
       if (violations.length > 0) throw new Error(`不变量失败：\n${violations.join('\n')}`);
     }
-    let outcome: PersistOutcome;
-    try {
-      outcome = persist(candidate);
-    } catch {
-      outcome = 'unknown';
+    if (timing === 'now') {
+      const outcome = safePersist(candidate);
+      if (outcome === 'rejected') return 'E_PERSIST_REJECTED';
+      if (outcome === 'unknown') return 'E_PERSIST_UNKNOWN';
     }
-    if (outcome === 'rejected') return 'E_PERSIST_REJECTED';
-    if (outcome === 'unknown') return 'E_PERSIST_UNKNOWN';
+    dirty = timing === 'defer';
     state = candidate;
     for (const fn of listeners) fn(state, events);
     return null;
@@ -107,13 +135,27 @@ export function createStore({ initial, config, persist = () => 'committed', asse
         return fail(result.reason, { detail: result.detail, recorded: true });
       }
 
-      const failure = commit(result.state, result.events);
+      const failure = commit(result.state, result.events, persistPolicy(cmd, result.events));
+      if (failure !== null) return fail(failure);
+      return { ok: true, state: result.state, events: result.events, replayed: false };
+    },
+    advance(deltaMs, online) {
+      const result = advanceClock(state, deltaMs, online, { config });
+      if (!result.ok) return fail(result.reason, { detail: result.detail });
+      const failure = commit(result.state, result.events, advancePolicy(result.events));
       if (failure !== null) return fail(failure);
       return { ok: true, state: result.state, events: result.events, replayed: false };
     },
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
+    },
+    isDirty: () => dirty,
+    flush() {
+      if (!dirty) return null;
+      const outcome = safePersist(state);
+      if (outcome === 'committed') dirty = false;
+      return outcome;
     },
   };
 }
