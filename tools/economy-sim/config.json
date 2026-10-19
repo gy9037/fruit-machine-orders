@@ -336,14 +336,12 @@
     "ORDER_TIMER_PAUSE_CONTEXTS": [
       "offline",
       "search",
-      "reveal",
-      "spin_animation"
+      "reveal"
     ],
     "REFILL_TIMER_PAUSE_CONTEXTS": [
       "offline",
       "search",
-      "reveal",
-      "spin_animation"
+      "reveal"
     ],
     "BOX_TYPES": [
       {

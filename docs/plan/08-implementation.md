@@ -1,6 +1,6 @@
 # M1 实现拆分与验收顺序
 
-日期：2026-10-19。状态：规划草案，待用户确认关键取舍后转为 GitHub 子 Issue。实现者默认 Claude；Claude 不可用时按约定切到 Ollama DeepSeek V4.1 Flash 1017 max，恢复后交回。
+日期：2026-10-19。状态：用户已确认关键取舍（DR-002）；待合并规划 PR 后转为 GitHub 子 Issue。实现者默认 Claude；Claude 不可用时按约定切到 Ollama DeepSeek V4.1 Flash 1017 max，恢复后交回。
 
 ## 1. 原则
 

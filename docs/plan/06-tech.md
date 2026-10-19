@@ -163,7 +163,15 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 
 命令名为技术层占位；每条的前置条件、效果、失败处理以 #4 为准。**依赖 #4，待对齐。**
 
-**请求身份**：所有玩家命令带 `commandId`（应用层生成 UUID）。`GameState.processedCommands` 保存最近 500 条 `{ commandId, type, seq, resultCode }`；`dispatch` 先查该表，已存在则返回原结果，不重新 `apply`、不耗 RNG、不扣款。重试必须复用同一 `commandId`；玩家再次交易生成新 ID。表与状态在同一存档中原子提交；存档恢复后重试仍能命中。`spinId`／`boxId` 继续作为领域操作 ID，不能替代 `commandId`。
+**请求身份**：命令 ID 格式为 `${sessionId}:${seq}`，`sessionId` 在新游戏时生成并持久化，`seq` 单调递增。`GameState.lastCommandSeq` 记录已接受的最大 seq；`processedCommands` 保存最近 500 条 `{ commandId, type, seq, paramsHash, resultCode, resultRef }`。`dispatch` 规则：
+
+1. `seq > lastCommandSeq` 且不在表内 → 正常执行；成功后写表并更新 `lastCommandSeq`。
+2. ID 在表内且 `paramsHash` 相同 → 返回原结果，不重新 apply、不耗 RNG、不扣款。
+3. ID 在表内但 `paramsHash` 不同 → 拒绝（同一 ID 不能换参数）。
+4. `seq ≤ lastCommandSeq` 但不在表内 → 视为已淘汰的旧请求，拒绝 `E_EXPIRED_COMMAND`，绝不重新执行；UI 显示“请求已过期，请核对账本”，可按 `resultRef` 查最近记录，查不到则要求玩家发起新交易。
+5. 表与状态在同一存档中原子提交；刷新后继续用同一 `sessionId` 和 `lastCommandSeq + 1`。
+
+`spinId`／`boxId` 继续作为领域操作 ID，不能替代 `commandId`。测试至少覆盖：同 ID 重放、同 ID 异参、跨 500 条淘汰后重放、刷新后重放、新 ID 合法再交易。
 
 **到期优先**：应用层在派发任何玩家写命令前，先把有效时间推进到命令时点并结清到期；若订单在此时点归零，先结算 expired，再执行或拒绝该命令。交付／取消不能抢在到期前成功。命令队列串行执行，同一时点多命令按入队顺序处理。
 
@@ -175,7 +183,7 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 | `CompleteSpin` | `spinId` | 动画结束后发放 `pendingSpin` 中已定的水果，清空 `pendingSpin` | [已确认] 动画播放完成后发放 |
 | `SellFruit` | `fruit, qty` | 按回收价换资金 | [已确认] 有基础回收价；价格依赖 #5 |
 | `SellItem` | `itemId` | 出售杂物／组件 | 普通出售渠道 **[未知]**，依赖 #4；未定前命令存在但由配置开关禁用 |
-| `AcceptOrder` | `orderId` | 待接 → 履约中；如采用 R3 冻结则冻结赔偿 | 接取 [已确认]；冻结为 R3 [提案] |
+| `AcceptOrder` | `orderId` | 待接 → 履约中；冻结赔偿 | 接取 [已确认]；R3 已确认冻结 |
 | `RejectOrder` | `orderId` | 从待接池移除，无惩罚 | [已确认] |
 | `CancelOrder` | `orderId` | 已接取消 | **[未知]**，依赖 #4；未定前不开放 |
 | `DeliverOrder` | `orderId` | 一次交齐：扣库存／物品，发报酬，解冻 | 一次交齐 [已确认]；报酬口径依赖 #4／#5 |
@@ -183,12 +191,12 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 | `AdvanceReveal` / 由 `Tick` 推进 | — | 逐件揭晓，品质决定耗时 | 耗时依赖 #5 |
 | `SkipReveal` | — | 是否允许跳过 **[未知]**，依赖 #4／#6 | |
 | `CollectBox` | `boxId` | 揭晓完成后物品入库 | 依赖 #4（是否需要手动收取） |
-| `InstallComponent` | `itemId, slot` | 安装到槽位 | 槽位模型为 R2 [提案] |
-| `UninstallComponent` | `slot` | 卸下回库存 | R2 [提案] |
+| `InstallComponent` | `itemId, slot` | 安装到槽位 | R2 已确认三槽 |
+| `UninstallComponent` | `slot` | 卸下回库存 | R2 已确认 |
 | `Tick` | `deltaMs, online: boolean` | 推进各计时器（订单补充、已接订单、揭晓） | 见第 6 节 |
 | `ClaimRecovery` | — | 低资金恢复 | R4：系统推荐 A 简单校准（补足最低一注、无欠款、60 秒冷却）；B 垫付台账留后续，A 下 `recoveryOutstanding` 恒为 0 |
 
-**开奖期间可做什么**（例如开奖动画中能否交单、开箱、改装）**[未知]，依赖 #4**。技术上由 `pendingSpin !== null` 时的命令白名单实现，白名单写入配置或 #4 规则表，不在 UI 中硬编码。
+**开奖期间可做什么**：系统 §2.3 已定义白名单——跑灯中只允许 CompleteSpin、Tick、只读导航／帮助／声音设置；禁止下注、再启动、接／拒／交／取消、回收、买箱、改装、领取周转。技术上由 `pendingSpin !== null` 时的命令白名单实现，白名单写入配置或规则表，不在 UI 中硬编码。
 
 ### 4.4 领域事件
 
@@ -208,6 +216,7 @@ interface GameState {
   configId: string;               // 使用的配置表 id + 版本，如 "m1@0.3.0"
   rng: RngState;                  // §7.2
   seq: number;                    // 已执行命令计数，单调递增，用于存档新旧比较与调试
+  lastCommandSeq: number;         // 本 sessionId 已接受的最大命令序号；淘汰后拒绝旧 ID
   wallet: Wallet;
   inventory: Inventory;
   machine: MachineState;
@@ -221,10 +230,12 @@ interface GameState {
 }
 
 interface ProcessedCommand {
-  commandId: string;
+  commandId: string;              // `${sessionId}:${seq}`
   type: string;
   seq: number;
+  paramsHash: string;             // 同 ID 换参数必须拒绝
   resultCode: 'ok' | 'rejected' | 'unknown';
+  resultRef?: string;             // 账本／交易记录引用
 }
 ```
 
@@ -274,7 +285,7 @@ interface ItemInstance {
 interface MachineState {
   machineId: string;                         // 首阶段仅一台基础机型
   bets: Record<SymbolId, number>;            // 当前押分，8 个图案
-  slots: Record<SlotId, ItemId | null>;      // 组件槽；3 个可替换槽为系统推荐，待用户确认
+  slots: Record<SlotId, ItemId | null>;      // 组件槽；3 个可替换槽已确认
   pendingSpin: PendingSpin | null;
   lastSpin: SpinRecord | null;               // 供界面显示上局结果
 }
@@ -395,6 +406,7 @@ interface GameConfig {
 
 - 配置由 #5 提供的 `config.json` 转为 `config/m1.config.json`；字段名与 #4 的 `{{占位符}}` 一一对应。集成时已核对 42 个占位符，`COMPONENT_INSTALL_FEE` 已补入配置。
 - **扁平→嵌套适配**：`config.json.params` 是唯一源，构建时由 `config/adapter.ts` 生成 `GameConfig`，不手工复制数值。映射至少包括：`SLOT_TABLE`→`machine.cells`；`SYMBOL_FRUIT_MAP`／`FRUIT_PRICES`→`machine.symbols`／`fruits`；`PROFILE_TABLE`／`DEFAULT_PROFILE`→`machine.stopWeights`；`ORDER_*`／`ORDER_TIERS`→`orders`；`BOX_TYPES`／`QUALITY_TABLE`→`boxes`／`qualities`；`COMPONENTS`／`COMPONENT_*`→`components`；`NORMAL_RECYCLE_ENABLED`／`WAREHOUSE_CAP`→`features`；`source_policy`／各字段 `source`→`provenance`。订单里的 `junk_gray`／`junk_green` 映射为 `items` 中 `kind:'junk'`、`quality:'gray'/'green'` 的定义，不另造货币或第二套模板。适配器测试必须逐字段比对源 JSON，禁止默认值兜底。
+- **单位与 ID 示例**：`ORDER_REFILL_SECONDS×1000`→`orders.refillIntervalMs`；`ORDER_TIERS[].deadline_seconds×1000`→`templates[].durationMs`；`reward_bp`／`bond_bp`／`COMPONENT_*_BP`÷10000→比例；金额字段保持最小单位；`QUALITY_TABLE[].reveal_seconds×1000`→`qualities[].revealMs`；`START_CASH`→`startingState.cash`；`ORDER_*_PAUSE_CONTEXTS`→`timerPolicy`；`RECOVERY_THRESHOLD`／`RECOVERY_TARGET` 保持最小单位。持久化只存英文稳定 ID（slot／fruit／quality／component／template），中文标签只用于显示；适配器输出快照测试锁定这组换算。
 - 加载时运行手写校验器：类型、整数性、范围、引用完整性（订单需求引用的水果存在、掉落表引用的物品存在）、权重和 > 0、`provenance` 覆盖所有概率与倍率字段。校验失败时游戏不启动并显示错误，不使用“默认值兜底”。**[项目决定]**
 - 配置中的概率、倍率必须在 `provenance` 中标记 `[项目设定]` 或来源；构建时测试检查缺失项。这是“不得把项目设定称为原厂参数”的工程保证。
 
@@ -418,8 +430,8 @@ interface Clock { monotonicMs(): number; }          // 浏览器实现：perform
 
 | 计时器 | 在线、空闲 | 开奖动画中 | 搜箱／逐件揭晓中 | 其他界面（仓库、改装） | 离线 |
 | --- | --- | --- | --- | --- | --- |
-| 已接订单倒计时 | 推进 [已确认] | **暂停**（系统 §5.4） | **暂停 [已确认]** | **推进**（系统 §5.4） | **暂停 [已确认]** |
-| 补单计时 | 推进 [已确认] | **暂停**（系统 §5.1） | **暂停**（系统 §5.1） | **推进**（系统 §5.1） | **暂停**（系统 §5.1，离线不补单） |
+| 已接订单倒计时 | 推进 [已确认] | **推进**（开奖动画不暂停，系统 §5.4） | **暂停 [已确认]** | **推进**（系统 §5.4） | **暂停 [已确认]** |
+| 补单计时 | 推进 [已确认] | **推进**（开奖动画不暂停，系统 §5.1） | **暂停**（系统 §5.1） | **推进**（系统 §5.1） | **暂停**（系统 §5.1，离线不补单） |
 | 揭晓计时 | — | — | 推进（可见）；隐藏暂停（系统 §6.3） | 推进（可见）；隐藏暂停 | 暂停（系统 §9.4） |
 
 ```ts
@@ -433,9 +445,9 @@ interface TimerPolicy {
 
 `Tick` 的上下文由领域状态推导（`pendingSpin`、`boxes.status`）与应用层传入的 `online`、`screen` 共同决定。系统 §5.4／§9.3 已定义 `otherScreen` 继续计时；`screen` 仅用于区分搜箱页与隐藏状态，不用于暂停其他页面。
 
-**开奖逻辑段**：从 `StartSpin` 成功到 `CompleteSpin` 提交；`spinning` 上下文对应这段，不按 CSS 动画时长计算。减少动态、离页、动画失败时立即 `CompleteSpin`，仍用已保存的 `PendingSpin` 发放；不得等 `animationend` 才恢复订单计时。
+**开奖逻辑段**：从 `StartSpin` 成功到 `CompleteSpin` 提交，用于发放已定奖励；`spinning` 不是暂停任务，订单／补单照常推进。减少动态、离页、动画失败时立即 `CompleteSpin`，仍用已保存的 `PendingSpin` 发放；不得等 `animationend` 才发奖。
 
-### 6.3 “离线”的技术定义 [项目决定，系统推荐，待用户确认]
+### 6.3 “离线”的技术定义 [已确认]
 
 以下任一情况视为离线：页面未打开；`document.visibilityState === 'hidden'`（切到其他标签或最小化）；单次 delta 超过 `MAX_TICK_MS` 的部分。返回后从存档或内存中的 `remainingMs` 继续。
 
@@ -443,7 +455,7 @@ interface TimerPolicy {
 
 ### 6.4 补单计时
 
-`timers.refillElapsedMs` 累加；达到 `refillIntervalMs` 时，若 `offered.length < poolCap`，补充 `min(refillCount, poolCap - offered.length)` 张，使用 RNG 选模板；超出部分丢弃，计时器归零（系统 §5.1：池满停止并清零，出现空位后重新累计完整周期）。单次 `Tick` 的 delta 有上限，不会出现一次补多轮的跳变。
+`timers.refillElapsedMs` 累加；达到 `refillIntervalMs` 时，若 `offered.length < poolCap`，补充 `min(refillCount, poolCap - offered.length)` 张，并从 `refillElapsedMs` 扣除一个周期（保留跨点余时），继续处理剩余周期；若一次 Tick 内补满，停止并把 `refillElapsedMs` 清零。若 Tick 开始时池已满，直接清零并停止，不积攒欠额。示例：未满、累计 89.9 秒，Tick 250ms 后补一次，仍应保留 150ms；满池停留到 84 秒才空出一位，应从空位时点重新累计完整 90 秒，不按固定全局周期补。单次 `Tick` 的 delta 有上限，不会出现一次补多轮的跳变。
 
 ---
 
@@ -564,12 +576,14 @@ interface SaveEnvelope {
 
 ### 8.6 多标签 [项目决定]
 
-**单写者用 Web Locks，不用心跳猜测。** 每次 `persist` 和启动加载都在 `navigator.locks.request('fmo:save-lock', { mode: 'exclusive' }, ...)` 内执行；锁内完成“读最新双槽 → 校验 seq → 写目标槽 → 回读 → 发布”。锁内不得等待用户输入。
+**会话级单写者所有权，不用心跳猜测。** 启动时用 `navigator.locks.request('fmo:writer', { mode: 'exclusive', ifAvailable: true }, ...)` 申请写者锁：
 
-- 目标环境（桌面 Chrome／Edge）支持 Web Locks；这是首选。
-- 不支持 Web Locks 时，只允许一个可写标签：第二标签进入只读，不提供“接管写入”；提示关闭第一个标签后重开。不能用心跳锁模拟互斥。
-- “在此处继续”必须等旧写者释放锁，重新加载最新存档后再写；旧标签在下一次写前检测到锁已被接管，转为只读，不能用旧内存覆盖。
-- 测试至少覆盖：同时启动、同时请求接管、旧标签恢复后提交、锁释放前崩溃、锁内保存失败。
+- 拿到锁的标签是唯一写者；锁**持有到页面关闭、刷新或主动交接**，不是每笔保存后释放。所有命令、候选计算、持久化和发布都在该所有权下执行。
+- 没拿到锁的标签进入只读：可浏览，不能下注、买箱、交单、回收、改装或领取周转；显示当前是只读副本。
+- **接管**：只读标签通过 `BroadcastChannel('fmo:writer')` 发送接管请求；写者先保存、释放锁并转为只读，请求方取得锁后重新加载最新双槽再写。写者无响应时，请求方保持只读；M1 不做强制抢占。
+- **不支持 Web Locks**：所有标签只读，提示使用支持 Web Locks 的桌面 Chrome／Edge 或只开一个标签；不提供“第一标签可写”的不可靠判定。
+- 存档信封写入 `writerId` 与 `writerGeneration`；提交时若发现当前所有权代次不匹配，拒绝候选并进入只读核对。旧标签不得用旧内存覆盖。
+- 测试覆盖：同时启动两标签、只读请求接管、写者保存后交接、旧标签恢复后提交、锁内崩溃、Web Locks 不可用。
 
 ### 8.7 导出／导入
 
@@ -626,7 +640,7 @@ L1—L6 在 `npm run check` 中运行；PR 必须通过。L8 不能用 L1—L7 �
 | 箱子内容购买时确定、逐件按品质耗时揭晓 | 表现 [已确认]／耗时依赖 #5 | L1、L4、L5（中途刷新） |
 | 不能直接购买升级道具 | [已确认] | L1（无购买组件命令）、L6（商店配置无组件条目） |
 | 组件修正被记录，原玩法层不被改动 | [项目决定]，依赖 #4 | L2（对比 `base` 与修正后结果） |
-| 冻结赔偿（R3 推荐采用） | [项目决定，待用户确认] | L2、L3（不变量 2） |
+| 冻结赔偿（R3） | [已确认] | L2、L3（不变量 2） |
 | 存档损坏恢复、迁移 | [项目决定] | L5 |
 | 无原厂概率冒充 | [已确认] 约束 | L6（`provenance` 检查） |
 
@@ -711,7 +725,7 @@ T5 与 T2—T4 可并行；T6 可在 T2 后以占位资源先行。规则未定�
 1. 押分规则：单项押分范围（S1 为 1—50）、单位押分价格口径、是否必须至少押一项。
 2. 开奖：外圈格子布局与每格图案、是否采用“再一次”送灯及送灯数量规则、其他特殊奖采用与否；多个命中格的合并方式。
 3. 得分→水果换算规则与取整；非水果图标（BAR、双七、双子星、铃铛等）对应水果。
-4. 开奖动画期间允许的命令白名单（能否交单、开箱、改装、回收）。
+4. 开奖期间命令白名单：系统 §2.3 已定义，技术上按 `pendingSpin` 白名单实现。
 5. 订单：需求类型（仅水果／含杂物）、报酬口径、惩罚口径、待接订单是否过期、履约中是否限额、已接取消（`CancelOrder`）、超时与交付的边界判定、补单在池满时的计时行为、余数处理。
 6. **已有库存能否用于交付**——决定库存采用计数还是批次模型，T3 前必须确定。
 7. 计时策略表（§6.2）中所有 [未知] 单元格，以及“离线＝页面不可见”是否接受（§6.3）。
