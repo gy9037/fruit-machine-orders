@@ -3,7 +3,8 @@
 Standard Version: v1.0
 规范源：https://github.com/gy9037/project-collaboration-standards
 锁定快照：[STANDARD.md](.standards/v1.0/STANDARD.md)
-Overrides：无。
+Overrides：
+- 2026-10-19 用户常设授权：T5—T7 低风险实现 PR 在满足 [DR-003](docs/decisions/DR-003-T5-T7实现PR合并授权.md) 条件时，协调者审查后可 Squash Merge；规则、费用、发布等例外仍须用户确认。
 
 ## 开始与恢复
 
