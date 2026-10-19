@@ -227,6 +227,25 @@ export class SaveManager {
     return { outcome: 'committed', slot: target, seq, savedAt, headWarning };
   }
 
+  /**
+   * 替换存档提交后：另一槽存在但无法加载（损坏、截断）时删除，避免下次加载误报“已从备份槽恢复”。
+   * 调用方须确保其原文已另有备份（导入前备份或损坏备份）。返回是否删除；读取／删除失败保持原样。
+   */
+  discardInvalidExcept(keep: SlotName): boolean {
+    const key = slotKey(keep === 'A' ? 'B' : 'A');
+    try {
+      const raw = this.storage.read(key);
+      if (raw === null) return false;
+      const decoded = this.decode(raw);
+      // 高版本存档不是损坏，绝不删除。
+      if (decoded.ok || decoded.failure === 'too-new') return false;
+      this.storage.remove(key);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** 导出：当前内存状态的完整信封文本（不写存储，不消耗保存序号）。 */
   exportText(state: GameState, writer: WriterIdentity): string {
     return JSON.stringify(buildEnvelope(state, { seq: this.lastSeq, savedAt: this.now(), gameVersion: this.gameVersion, writer }), null, 2);

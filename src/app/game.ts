@@ -12,7 +12,7 @@
 import { createInitialState } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState } from '../domain';
 import type { SlotName, WriterIdentity } from '../persistence/envelope';
-import type { LoadNotice, SaveManager, SaveReport, SlotDiagnosis } from '../persistence/saves';
+import type { LoadNotice, LoadResult, SaveManager, SaveReport, SlotDiagnosis } from '../persistence/saves';
 import { createStore } from './store';
 import type { DispatchResult, PersistTiming, Store } from './store';
 import { WriterLock } from './writer';
@@ -40,6 +40,11 @@ export type GameDispatchResult = DispatchResult | { ok: false; reason: GameRejec
 
 export type CommandBody = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
 
+export type ReplaceResult =
+  | { ok: true; backup: string }
+  /** unknown：写入结果未知，会话已进入 verify（或核对后已按存储恢复）；目标槽可能已是替换档。 */
+  | { ok: false; detail: string; unknown?: true };
+
 export type GameListener = (state: GameState | null, events: DomainEvent[], status: GameStatus) => void;
 
 export interface GameOptions {
@@ -55,6 +60,11 @@ export interface GameOptions {
   assertInvariants?: boolean;
   takeoverTimeoutMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * 单调时钟（浏览器为 performance.now，与 frame 的 nowMs 同源）。玩家命令前据此结清“上一帧 → 命令时点”的
+   * 可见有效时间，使到期先于交付等操作生效。默认取最近一次 frame 的时刻（不结清帧间时间）。
+   */
+  now?: () => number;
 }
 
 /** 立即保存的 Tick 事件：订单状态变化（补单／超时）、开箱阶段变化与整箱入库（06-tech §8.3）。 */
@@ -71,6 +81,9 @@ export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistT
   if (cmd.type !== 'Tick') return 'now';
   return events.some((e) => SAVE_NOW_EVENTS.has(e.type)) ? 'now' : 'defer';
 }
+
+/** 一次 reconcile 内最多核对轮数（防止持续结果未知时无界重试）。 */
+const MAX_RECONCILE_ROUNDS = 3;
 
 const hex = (words: Uint32Array): string => [...words].map((w) => w.toString(16).padStart(8, '0')).join('');
 
@@ -97,6 +110,9 @@ export class Game {
   private frameCarry = 0;
   private clockNow = 0;
   private lastSaveAt = 0;
+  /** 核对进行中：期间再出现结果未知只停在 verify，不递归核对。 */
+  private reconciling = false;
+  private unknownDuringReconcile = false;
 
   constructor(opts: GameOptions) {
     this.opts = opts;
@@ -143,9 +159,16 @@ export class Game {
     return this.status();
   }
 
-  /** 读双槽建立会话；持锁时成为写者（新代次）并补发 pendingSpin。 */
-  private loadFromStorage(asWriter: boolean, { createIfEmpty }: { createIfEmpty: boolean }): void {
-    const loaded = this.saves.load({ writeBackups: asWriter });
+  private loadFromStorage(asWriter: boolean, opts: { createIfEmpty: boolean; keepIdentity?: boolean }): void {
+    this.adopt(this.saves.load({ writeBackups: asWriter }), asWriter, opts);
+  }
+
+  /**
+   * 按读到的双槽建立会话。持锁时成为写者并补发 pendingSpin：
+   * - 无身份（启动／接管／恢复后首次）：取存档最大代次 + 1，并立即写入认领；
+   * - keepIdentity 且已有身份（核对）：沿用本页代次、不认领；存档已出现更高代次则本页失权转只读。
+   */
+  private adopt(loaded: LoadResult, asWriter: boolean, { createIfEmpty, keepIdentity = false }: { createIfEmpty: boolean; keepIdentity?: boolean }): void {
     this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null };
     if (loaded.kind === 'unreadable') {
       this.setStore(null);
@@ -184,6 +207,21 @@ export class Game {
       this.identity = null;
       this.setStore(state);
       this.setMode('readonly', this.lock.supported ? 'other-tab' : 'no-web-locks', null);
+      return;
+    }
+    if (keepIdentity && this.identity !== null) {
+      if (maxGeneration > this.identity.writerGeneration) {
+        this.lock.release();
+        this.identity = null;
+        this.setStore(state);
+        this.setMode('readonly', 'stale-writer', `存档已由代次 ${maxGeneration} 写入`);
+        return;
+      }
+      this.setStore(state);
+      this.setMode('writer', null, null);
+      // 核对时存储为空（新档首存未落盘）：以本页代次补写新档，不另取代次。
+      if (loaded.kind === 'empty' && !this.saveCurrent()) return;
+      this.completePendingSpin();
       return;
     }
     this.identity = { writerId: this.tabId, writerGeneration: maxGeneration + 1 };
@@ -276,21 +314,48 @@ export class Game {
 
   // ── 命令 ────────────────────────────────────────────
 
+  /**
+   * 分配命令身份（命令时点）：先结清帧间有效时间，再空出一个序号留给提交前的结清 Tick，返回其后的序号。
+   * 序号只要求单调递增，空位不影响幂等与淘汰判断。
+   */
   nextMeta(): CommandMeta | null {
-    return this.store?.nextMeta() ?? null;
+    if (this.blocked() === null) this.settle(null);
+    if (this.store === null) return null;
+    this.store.nextMeta();
+    return this.store.nextMeta();
   }
 
   private blocked(): GameDispatchResult | null {
     const no = (reason: GameRejection): GameDispatchResult => ({ ok: false, reason, replayed: false, recorded: false });
-    if (this.store === null) return no('E_NO_GAME');
-    if (this.st.mode === 'save-failed') return no('E_SAVE_FAILED');
     if (this.st.mode === 'verify') return no('E_VERIFYING');
+    if (this.st.mode === 'save-failed') return no('E_SAVE_FAILED');
+    if (this.store === null) return no('E_NO_GAME');
     if (this.st.mode !== 'writer') return no('E_READ_ONLY');
     return null;
   }
 
   /** 提交带明确身份的命令（UI 双击复用同一 meta 即为幂等重放）。 */
   dispatchCommand(cmd: Command): GameDispatchResult {
+    const blocked = this.blocked();
+    if (blocked !== null) return blocked;
+    if (cmd.type !== 'Tick') {
+      const settled = this.settle(cmd.meta);
+      if (settled !== null) return settled;
+    }
+    return this.execute(cmd);
+  }
+
+  dispatch(body: CommandBody): GameDispatchResult {
+    const blocked = this.blocked();
+    if (blocked !== null) return blocked;
+    if (body.type !== 'Tick') {
+      const settled = this.settle(null);
+      if (settled !== null) return settled;
+    }
+    return this.execute({ ...body, meta: this.store!.nextMeta() } as Command);
+  }
+
+  private execute(cmd: Command): GameDispatchResult {
     const blocked = this.blocked();
     if (blocked !== null || this.store === null) return blocked ?? { ok: false, reason: 'E_NO_GAME', replayed: false, recorded: false };
     const result = this.store.dispatch(cmd);
@@ -300,10 +365,36 @@ export class Game {
     return result;
   }
 
-  dispatch(body: CommandBody): GameDispatchResult {
-    const blocked = this.blocked();
-    if (blocked !== null || this.store === null) return blocked ?? { ok: false, reason: 'E_NO_GAME', replayed: false, recorded: false };
-    return this.dispatchCommand({ ...body, meta: this.store.nextMeta() } as Command);
+  /**
+   * 命令前结清：把上一帧到当前单调时钟的可见有效时间作为一次 Tick 先提交（到期先于本次命令生效）。
+   * target 为待执行命令的身份时，结清 Tick 使用其前一个空位序号；没有空位（重放或外部分配的连续序号）则不结清。
+   * 返回结清 Tick 的失败结果；无需结清或成功时为 null。计时未运行（隐藏、非写者、尚无基点）时不结清。
+   */
+  private settle(target: CommandMeta | null): GameDispatchResult | null {
+    if (this.lastFrameAt === null || this.st.mode !== 'writer' || this.store === null) return null;
+    const nowMs = this.opts.now?.() ?? this.clockNow;
+    let meta: CommandMeta | null = null;
+    if (target !== null) {
+      const s = this.store.getState();
+      if (target.sessionId !== s.sessionId || target.seq - 1 <= s.lastCommandSeq) return null;
+      meta = { sessionId: s.sessionId, seq: target.seq - 1 };
+    }
+    const result = this.advanceTo(nowMs, meta);
+    if (result === null || result.ok) return null;
+    return result;
+  }
+
+  /** 推进计时基点到 nowMs，整毫秒部分作为一次 Tick 提交（小数留作下一次）。基点不回退。 */
+  private advanceTo(nowMs: number, meta: CommandMeta | null): GameDispatchResult | null {
+    if (this.lastFrameAt === null || this.store === null) return null;
+    this.clockNow = Math.max(this.clockNow, nowMs);
+    const total = nowMs - this.lastFrameAt + this.frameCarry;
+    if (!(total > 0)) return null;
+    this.lastFrameAt = nowMs;
+    const deltaMs = Math.floor(total);
+    this.frameCarry = total - deltaMs;
+    if (deltaMs === 0) return null;
+    return this.execute({ type: 'Tick', deltaMs, online: true, meta: meta ?? this.store.nextMeta() });
   }
 
   /** 加载／接管／导入后：按已保存快照完成开奖（不重抽、不再扣款），与命令表、序号一致。 */
@@ -331,12 +422,7 @@ export class Game {
       if (this.lastSaveAt === 0) this.lastSaveAt = nowMs;
       return;
     }
-    const total = nowMs - this.lastFrameAt + this.frameCarry;
-    this.lastFrameAt = nowMs;
-    if (!(total > 0)) return;
-    const deltaMs = Math.floor(total);
-    this.frameCarry = total - deltaMs;
-    if (deltaMs > 0) this.dispatch({ type: 'Tick', deltaMs, online: true });
+    this.advanceTo(nowMs, null);
     if (this.st.mode === 'writer' && this.store.isDirty() && nowMs - this.lastSaveAt >= (this.opts.saveIntervalMs ?? 5000)) this.flush();
   }
 
@@ -369,19 +455,39 @@ export class Game {
     if (this.st.mode !== 'save-failed' || this.store === null) return this.status();
     this.st.mode = 'writer';
     const ok = this.store.isDirty() ? this.flush() : this.saveCurrent();
-    if (ok) this.setMode('writer', null, null);
+    if (!ok) return this.status();
+    this.setMode('writer', null, null);
+    // 认领或补发开奖曾因保存失败中断：恢复写者后按快照补发（不重抽、不再扣款）。
+    this.completePendingSpin();
     return this.status();
   }
 
-  /** 结果未知后读双槽核对：以存储中最新有效档为准替换内存（已提交则采纳，未提交则保持旧档）。 */
+  /**
+   * 结果未知后读双槽核对：以存储中最新有效档为准替换内存（已提交则采纳，未提交则保持旧档）。
+   * 已有写者身份时沿用本页代次、不再认领写入；核对中途再出现结果未知只停在 verify，不重入。
+   */
   reconcile(): GameStatus {
-    const asWriter = this.lock.held && this.identity !== null;
-    const loaded = this.saves.load();
-    if (loaded.kind === 'unreadable') {
-      this.setMode('verify', null, `存储读取失败：${loaded.detail}`);
+    if (this.reconciling) {
+      this.unknownDuringReconcile = true;
       return this.status();
     }
-    this.loadFromStorage(asWriter, { createIfEmpty: false });
+    this.reconciling = true;
+    try {
+      // 采纳后的补发（pendingSpin）再遇结果未知：有限轮次重新核对，仍未知则停在 verify 等待手动核对。
+      for (let round = 0; round < MAX_RECONCILE_ROUNDS; round++) {
+        this.unknownDuringReconcile = false;
+        const asWriter = this.lock.held;
+        const loaded = this.saves.load({ writeBackups: asWriter });
+        if (loaded.kind === 'unreadable') {
+          this.setMode('verify', null, `存储读取失败：${loaded.detail}`);
+          break;
+        }
+        this.adopt(loaded, asWriter, { createIfEmpty: asWriter, keepIdentity: true });
+        if (!this.unknownDuringReconcile) break;
+      }
+    } finally {
+      this.reconciling = false;
+    }
     return this.status();
   }
 
@@ -428,9 +534,10 @@ export class Game {
     return JSON.stringify({ kind: 'fmo-raw', ...this.saves.rawSlots() }, null, 2);
   }
 
-  /** 导入：同一校验与迁移；先备份当前档；失败不覆盖、不改内存。 */
-  importSave(text: string): { ok: true; backup: string } | { ok: false; detail: string } {
+  /** 导入：同一校验与迁移；先备份当前档；明确失败不覆盖、不改内存；结果未知进入核对。 */
+  importSave(text: string): ReplaceResult {
     if (!this.lock.held) return { ok: false, detail: '只读页不能导入' };
+    if (this.st.mode === 'verify') return { ok: false, detail: '正在核对存档，完成前不能导入' };
     if (this.st.mode === 'too-new') return { ok: false, detail: '存档版本高于当前游戏，请先更新，避免覆盖新版存档' };
     const decoded = this.saves.validate(text);
     if (!decoded.ok) return { ok: false, detail: `${decoded.failure}：${decoded.detail}` };
@@ -438,14 +545,21 @@ export class Game {
   }
 
   /** 新开游戏（覆盖当前进度）：须明确确认；先备份当前档。 */
-  startNewGame(confirm: { confirmed: true }): { ok: true; backup: string } | { ok: false; detail: string } {
+  startNewGame(confirm: { confirmed: true }): ReplaceResult {
     if (confirm.confirmed !== true) return { ok: false, detail: '需要确认' };
     if (!this.lock.held) return { ok: false, detail: '只读页不能新开' };
+    if (this.st.mode === 'verify') return { ok: false, detail: '正在核对存档，完成前不能新开' };
     if (this.st.mode === 'too-new') return { ok: false, detail: '存档版本高于当前游戏，请先更新，避免覆盖新版存档' };
     return this.replaceWith(this.newGameState());
   }
 
-  private replaceWith(state: GameState): { ok: true; backup: string } | { ok: false; detail: string } {
+  /**
+   * 以新状态替换存档（三态）：
+   * - committed：采纳为当前会话；另一槽无法加载且原文已有备份时清除，避免下次加载误报“已从备份槽恢复”。
+   * - rejected：目标槽未提交，内存与最高有效槽仍是旧档；失权（stale-writer）转只读。
+   * - unknown：目标槽可能已写入替换档，立即停止命令与计时，进入 verify 并读双槽核对，不宣称未改动。
+   */
+  private replaceWith(state: GameState): ReplaceResult {
     // 已是写者沿用本页代次；恢复模式下首次写入取存档最大代次 + 1。
     let generation = this.identity?.writerGeneration ?? 0;
     try {
@@ -455,10 +569,26 @@ export class Game {
     }
     const identity: WriterIdentity = { writerId: this.tabId, writerGeneration: Math.max(1, generation) };
     const backup = this.saves.backupCurrent();
+    const evidenceKept = backup.key !== null || this.st.corruptBackupKey !== null;
     const report = this.saves.save(state, identity);
     this.lastReport = report;
-    if (report.outcome !== 'committed') return { ok: false, detail: `写入失败，当前档未改动：${report.detail}` };
+    if (report.outcome === 'unknown') {
+      // 本页仍持锁；替换档若已落盘即是本代次写入，核对时沿用此身份而不再认领。
+      this.identity = identity;
+      this.lastFrameAt = null;
+      this.onPersistFailure('unknown');
+      const detail =
+        this.st.mode === 'verify'
+          ? `写入结果未知，目标槽可能已写入替换档；已进入只读核对，完成前不能继续操作：${report.detail}`
+          : `写入结果未知，已按双槽核对结果恢复（以存储中最新有效档为准）：${report.detail}`;
+      return { ok: false, unknown: true, detail };
+    }
+    if (report.outcome === 'rejected') {
+      if (report.reason === 'stale-writer' && this.identity !== null) this.onPersistFailure('rejected');
+      return { ok: false, detail: `写入失败，当前档未改动：${report.detail}` };
+    }
     this.identity = identity;
+    if (evidenceKept) this.saves.discardInvalidExcept(report.slot);
     this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null, lastSave: { slot: report.slot, seq: report.seq, savedAt: report.savedAt } };
     this.setStore(state);
     this.setMode('writer', null, null);

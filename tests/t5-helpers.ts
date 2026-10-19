@@ -97,9 +97,11 @@ export interface TabOptions {
   hub?: ChannelHub;
   config?: GameConfig;
   tabId: string;
+  /** 注入的单调时钟（命令前结清帧间时间）。 */
+  now?: () => number;
 }
 
-export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId }: TabOptions): Game {
+export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now }: TabOptions): Game {
   return new Game({
     config,
     saves: saveManager(storage, config),
@@ -110,6 +112,7 @@ export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId }:
     assertInvariants: true,
     takeoverTimeoutMs: 50,
     sleep: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    ...(now ? { now } : {}),
   });
 }
 

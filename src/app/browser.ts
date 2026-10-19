@@ -49,6 +49,7 @@ export async function startBrowserGame(config: GameConfig): Promise<Game> {
     channel: browserChannel(),
     random: crypto,
     assertInvariants: import.meta.env.DEV,
+    now: () => performance.now(),
   });
   await game.start();
   const visible = (): boolean => document.visibilityState === 'visible';

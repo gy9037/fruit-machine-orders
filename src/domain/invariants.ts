@@ -206,6 +206,7 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
     if (lists === undefined) v.push(`${path} 不在任何列表中`);
     else if (lists[0] !== LIST_FOR_STATUS[order.status]) v.push(`${path} 状态 ${order.status} 与所在列表 ${lists[0]} 不一致`);
     for (const k of ['reward', 'penalty', 'durationMs', 'frozenAmount'] as const) nonNeg(`${path}.${k}`, order[k]);
+    if (config && !config.orders.templates.some((t) => t.id === order.templateId)) v.push(`${path} 引用了不存在的订单模板 ${order.templateId}`);
     if (order.demands.length === 0) v.push(`${path} 没有需求`);
     for (const d of order.demands) {
       if (!isSafeNonNegative(d.qty) || d.qty === 0) v.push(`${path} 需求数量必须为正`);

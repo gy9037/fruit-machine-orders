@@ -2,7 +2,7 @@
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
 import { checkInvariants, createInitialState } from '../domain';
-import type { GameConfig, GameState } from '../domain';
+import type { BoxSession, GameConfig, GameState, ItemInstance, LedgerReason, ModifierLayer, OrderStatus, ProcessedCommand } from '../domain';
 import { fnv1a32 } from './checksum';
 import { CURRENT_SCHEMA_VERSION, MIGRATIONS, migratePayload } from './migrations';
 import type { MigrationTable } from './migrations';
@@ -177,5 +177,177 @@ export function stateShapeErrors(raw: unknown, config: GameConfig): string[] {
   for (const path of ['inventory.fruits', 'inventory.remainders', 'inventory.items', 'machine.bets', 'machine.slots', 'orders.byId']) {
     if (!isObj(at(raw, path))) errors.push(`${path} 不是对象`);
   }
+  if (errors.length === 0) NESTED(raw, 'GameState', errors);
   return errors;
 }
+
+// ── 嵌套结构：动态表条目、枚举与判别联合（加载、导入与回读共用；配置引用由不变量检查） ──
+
+type Check = (x: unknown, path: string, out: string[]) => void;
+
+const str: Check = (x, p, o) => {
+  if (typeof x !== 'string') o.push(`${p} 不是字符串`);
+};
+const num: Check = (x, p, o) => {
+  if (typeof x !== 'number' || !Number.isFinite(x)) o.push(`${p} 不是有限数`);
+};
+const bool: Check = (x, p, o) => {
+  if (typeof x !== 'boolean') o.push(`${p} 不是布尔值`);
+};
+const nullable =
+  (c: Check): Check =>
+  (x, p, o) => {
+    if (x !== null) c(x, p, o);
+  };
+/** 枚举：Record 保证与领域类型的取值逐一对应。 */
+const oneOf =
+  <T extends string>(values: Record<T, true>): Check =>
+  (x, p, o) => {
+    if (typeof x !== 'string' || !Object.hasOwn(values, x)) o.push(`${p} 取值 ${JSON.stringify(x)} 无效`);
+  };
+const arrayOf =
+  (c: Check): Check =>
+  (x, p, o) => {
+    if (!Array.isArray(x)) o.push(`${p} 不是数组`);
+    else x.forEach((v, i) => c(v, `${p}[${i}]`, o));
+  };
+const recordOf =
+  (c: Check): Check =>
+  (x, p, o) => {
+    if (!isObj(x)) o.push(`${p} 不是对象`);
+    else for (const [k, v] of Object.entries(x)) c(v, `${p}.${k}`, o);
+  };
+/** 固定字段对象：缺字段、多字段均报错。 */
+const obj =
+  (fields: Record<string, Check>): Check =>
+  (x, p, o) => {
+    if (!isObj(x)) {
+      o.push(`${p} 不是对象`);
+      return;
+    }
+    for (const [k, c] of Object.entries(fields)) {
+      if (!(k in x)) o.push(`${p}.${k} 缺失`);
+      else c(x[k], `${p}.${k}`, o);
+    }
+    for (const k of Object.keys(x)) if (!(k in fields)) o.push(`${p}.${k} 不是当前版本字段`);
+  };
+/** 判别联合：按 tag 字段选择分支。 */
+const union =
+  (tag: string, variants: Record<string, Record<string, Check>>): Check =>
+  (x, p, o) => {
+    const t = isObj(x) ? x[tag] : undefined;
+    if (typeof t !== 'string' || !Object.hasOwn(variants, t)) {
+      o.push(`${p}.${tag} 取值 ${JSON.stringify(t)} 无效`);
+      return;
+    }
+    obj({ [tag]: str, ...variants[t] })(x, p, o);
+  };
+/** 部分字段：只检查列出的键（其余由上层模板比对负责）。 */
+const fields =
+  (spec: Record<string, Check>): Check =>
+  (x, p, o) => {
+    if (!isObj(x)) return;
+    for (const [k, c] of Object.entries(spec)) c(x[k], `${p}.${k}`, o);
+  };
+
+const ORDER_STATUS: Record<OrderStatus, true> = { offered: true, active: true, delivered: true, expired: true, rejected: true, cancelled: true };
+const BOX_STATUS: Record<BoxSession['status'], true> = { opening: true, revealing: true, done: true };
+const ITEM_KIND: Record<ItemInstance['kind'], true> = { junk: true, component: true };
+const ITEM_LOCATION: Record<ItemInstance['location'], true> = { warehouse: true, installed: true, box: true };
+const RESULT_CODE: Record<ProcessedCommand['resultCode'], true> = { ok: true, rejected: true, unknown: true };
+const MODIFIER_LAYER: Record<ModifierLayer, true> = { cost: true, weight: true, yield: true, recycle: true, order_reward: true, reveal: true };
+const LEDGER_REASON: Record<LedgerReason, true> = {
+  bet: true,
+  sell_fruit: true,
+  sell_remainder: true,
+  sell_item: true,
+  order_reward: true,
+  order_penalty: true,
+  freeze: true,
+  unfreeze: true,
+  box_purchase: true,
+  recovery: true,
+  debug: true,
+};
+
+const SPIN_FIELDS: Record<string, Check> = {
+  spinId: str,
+  cost: num,
+  betSnapshot: recordOf(num),
+  configId: str,
+  componentSnapshot: arrayOf(str),
+  stops: arrayOf(num),
+  base: arrayOf(obj({ cellIndex: num, symbolId: str, bet: num, multiplier: num, rawScore: num })),
+  valueAfterModifiers: recordOf(num),
+  fruitGrant: recordOf(num),
+  newRemainders: recordOf(num),
+  modifiersApplied: arrayOf(obj({ itemId: str, defId: str, layer: oneOf(MODIFIER_LAYER), ratio: obj({ num: num, den: num }), symbolId: nullable(str) })),
+  weights: nullable(obj({ base: arrayOf(num), effective: arrayOf(num) })),
+};
+
+const NESTED: Check = fields({
+  inventory: fields({
+    fruits: recordOf(num),
+    remainders: recordOf(num),
+    items: recordOf(
+      obj({
+        id: str,
+        defId: str,
+        kind: oneOf(ITEM_KIND),
+        quality: str,
+        location: oneOf(ITEM_LOCATION),
+        slot: nullable(str),
+        source: union('kind', { box: { boxId: str } }),
+      }),
+    ),
+  }),
+  machine: fields({
+    bets: recordOf(num),
+    slots: recordOf(nullable(str)),
+    pendingSpin: nullable(obj(SPIN_FIELDS)),
+    lastSpin: nullable(obj({ ...SPIN_FIELDS, completedSeq: num })),
+  }),
+  orders: fields({
+    offered: arrayOf(str),
+    active: arrayOf(str),
+    history: arrayOf(str),
+    byId: recordOf(
+      obj({
+        id: str,
+        templateId: str,
+        status: oneOf(ORDER_STATUS),
+        demands: arrayOf(union('kind', { fruit: { fruitId: str, qty: num }, item: { defId: str, qty: num } })),
+        reward: num,
+        penalty: num,
+        durationMs: num,
+        remainingMs: nullable(num),
+        frozenAmount: num,
+      }),
+    ),
+  }),
+  boxes: nullable(
+    obj({
+      boxId: str,
+      boxTypeId: str,
+      pricePaid: num,
+      layout: obj({ w: num, h: num }),
+      entries: arrayOf(obj({ itemId: str, cells: obj({ x: num, y: num, w: num, h: num }), revealMs: num })),
+      revealIndex: num,
+      revealElapsedMs: num,
+      status: oneOf(BOX_STATUS),
+    }),
+  ),
+  ledger: arrayOf(obj({ seq: num, delta: num, reason: oneOf(LEDGER_REASON), refId: str })),
+  processedCommands: arrayOf(
+    obj({
+      commandId: str,
+      type: str,
+      seq: num,
+      paramsHash: str,
+      resultCode: oneOf(RESULT_CODE),
+      resultRef: nullable(str),
+      rejectReason: nullable(str),
+    }),
+  ),
+  flags: fields({ debugTainted: bool }),
+});
