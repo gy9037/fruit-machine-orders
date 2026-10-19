@@ -15,6 +15,8 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     environment: 'node',
     // 属性测试在较慢机器上可超过默认 5s；逻辑仍由单次运行完成，不跳过断言。
-    testTimeout: 15000,
+    // 默认并发下 fast-check 用例会互相争抢 CPU 而偶发超时，故放宽超时并限制并发。
+    testTimeout: 30000,
+    maxWorkers: 2,
   },
 });
