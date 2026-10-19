@@ -7,6 +7,8 @@ import type { Command } from './commands';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
+import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_ALLOWED, startSpin } from './machine';
+import type { HandlerResult } from './machine';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
 
@@ -35,14 +37,19 @@ export function checkCommandIdentity(state: GameState, cmd: Command): ApplyResul
 }
 
 /** 写入命令表并消耗序号；表按 PROCESSED_COMMANDS_CAP 截断最旧记录。 */
-function consume(state: GameState, cmd: Command, record: Pick<ProcessedCommand, 'resultCode' | 'rejectReason'>): GameState {
+function consume(
+  state: GameState,
+  cmd: Command,
+  record: Pick<ProcessedCommand, 'resultCode' | 'rejectReason'>,
+  resultRef: string | null = null,
+): GameState {
   const entry: ProcessedCommand = {
     commandId: commandId(cmd.meta),
     type: String(cmd.type),
     seq: cmd.meta.seq,
     paramsHash: paramsHash(cmd),
     resultCode: record.resultCode,
-    resultRef: null,
+    resultRef,
     rejectReason: record.rejectReason,
   };
   return {
@@ -53,8 +60,8 @@ function consume(state: GameState, cmd: Command, record: Pick<ProcessedCommand, 
   };
 }
 
-function accept(state: GameState, cmd: Command): GameState {
-  const next = consume(state, cmd, { resultCode: 'ok', rejectReason: null });
+function accept(state: GameState, cmd: Command, resultRef: string | null = null): GameState {
+  const next = consume(state, cmd, { resultCode: 'ok', rejectReason: null }, resultRef);
   return { ...next, stats: { ...next.stats, commandsApplied: next.stats.commandsApplied + 1 } };
 }
 
@@ -68,10 +75,22 @@ export function recordRejection(state: GameState, cmd: Command, reason: RejectRe
   return { state: recorded, events: [{ type: 'CommandRejected', seq: recorded.seq, commandType: String(cmd.type), reason }] };
 }
 
-export function apply(state: GameState, cmd: Command, _ctx: ApplyContext): ApplyResult {
+/** 领域处理器结果 → ApplyResult：成功时在处理器产出的状态上消耗序号并写入命令表。 */
+function wrap(cmd: Command, result: HandlerResult): ApplyResult {
+  if (!result.ok) return reject('rule', result.reason, result.detail);
+  return { ok: true, state: accept(result.state, cmd, result.ref), events: result.events };
+}
+
+export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
   const identity = checkCommandIdentity(state, cmd);
   if (identity !== null) return identity;
 
+  // 开奖逻辑段命令白名单（系统 §2.3）：优先于各命令自身校验，伪造命令同样被拒。
+  if (state.machine.pendingSpin !== null && COMMAND_TYPES.includes(cmd.type) && !SPIN_LOCK_ALLOWED.includes(cmd.type)) {
+    return reject('rule', 'E_PENDING_SPIN', String(cmd.type));
+  }
+
+  const { config } = ctx;
   switch (cmd.type) {
     case 'Noop': {
       const next = accept(state, cmd);
@@ -82,6 +101,18 @@ export function apply(state: GameState, cmd: Command, _ctx: ApplyContext): Apply
       const next = { ...accept(state, cmd), flags: { ...state.flags, debugTainted: true } };
       return { ok: true, state: next, events: [{ type: 'DebugNoted', seq: next.seq, note: cmd.note }] };
     }
+    case 'SetBet':
+      return wrap(cmd, setBet(state, cmd, config));
+    case 'ClearBets':
+      return wrap(cmd, clearBets(state, config));
+    case 'StartSpin':
+      return wrap(cmd, startSpin(state, config));
+    case 'CompleteSpin':
+      return wrap(cmd, completeSpin(state, cmd));
+    case 'SellFruit':
+      return wrap(cmd, sellFruit(state, cmd, config, `sell:${commandId(cmd.meta)}`));
+    case 'SellRemainder':
+      return wrap(cmd, sellRemainder(state, cmd, config, `sell:${commandId(cmd.meta)}`));
     default: {
       // 来自导入或外部输入的命令类型；已定义但未实现的玩法命令与未知类型分开报告。
       const type = (cmd as { type?: unknown }).type;

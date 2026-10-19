@@ -1,4 +1,4 @@
-// 命令联合类型（docs/plan/06-tech.md §4.3）。T1 只实现 Noop／Debug，其余返回 E_NOT_IMPLEMENTED。
+// 命令联合类型（docs/plan/06-tech.md §4.3）。T1 实现 Noop／Debug，T2 实现机台与回收；其余返回 E_NOT_IMPLEMENTED。
 
 export interface CommandMeta {
   sessionId: string;
