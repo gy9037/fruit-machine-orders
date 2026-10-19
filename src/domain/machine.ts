@@ -1,12 +1,14 @@
 // 机台：下注、开奖结算、完成入库与普通回收（docs/plan/01-system.md §3—§4；02-economy.md §2—§3；06-tech.md §7.3）。
 // 纯函数。处理器只做规则校验与资产变化，序号消耗与命令表由 reducer 统一包裹。
-// T2 无组件：费用系数与奖励系数 Y 均为 1（10000 bp），modifiersApplied 为空；特殊奖不启用。
+// T4 起组件修正按 components.ts 在执行点取当前槽位：费用（总注费）、落点权重、奖励价值、回收；无组件时与 T2 一致。特殊奖不启用。
 
 import type { Command } from './commands';
+import { appliedFor, componentSnapshot, currentModifiers } from './components';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
 import { BP_DEN, bpRatio, isSafeNonNegative, scaleFloor } from './math';
+import type { Ratio } from './math';
 import { pickWeighted } from './rng';
 import { LEDGER_CAP } from './types';
 import type { BasePayout, FruitId, GameState, LedgerReason, Money, PendingSpin, SymbolId } from './types';
@@ -20,15 +22,15 @@ type Cmd<T extends Command['type']> = Extract<Command, { type: T }>;
 /** 开奖逻辑段（pendingSpin 存在）允许提交的命令；其余一律 E_PENDING_SPIN（系统 §2.3）。 */
 export const SPIN_LOCK_ALLOWED: readonly Command['type'][] = ['CompleteSpin', 'Tick', 'Noop', 'Debug'];
 
-/** T2 无奖励修正：Y = 10000 bp。T4 由已装组件提供。 */
+/** 无奖励修正：Y = 10000 bp。 */
 const BASE_YIELD = bpRatio(BP_DEN);
 
 function fail(reason: RejectReason, detail?: string): HandlerResult {
   return detail === undefined ? { ok: false, reason } : { ok: false, reason, detail };
 }
 
-/** 未完成的搜箱会话禁止启动／编辑下注（系统 §2.3）。T4 前恒为 null。 */
-function boxBusy(state: GameState): boolean {
+/** 未完成的搜箱会话禁止启动／编辑下注、买箱与改装（系统 §2.3、§6.1、§7.1）。 */
+export function boxBusy(state: GameState): boolean {
   return state.boxes !== null && state.boxes.status !== 'done';
 }
 
@@ -83,12 +85,13 @@ export function clearBets(state: GameState, config: GameConfig): HandlerResult {
   };
 }
 
-/** 结算管线第 3—5 层：原得分 → 奖励价值（含旧尾数）→ 整数水果＋新尾数。空奖返回空记录。 */
+/** 结算管线第 3—5 层：原得分 → 奖励价值（×Y，含旧尾数）→ 整数水果＋新尾数。空奖返回空记录。 */
 export function settle(
   config: GameConfig,
   bets: Record<SymbolId, number>,
   remainders: Record<FruitId, Money>,
   cellIndex: number,
+  yieldRatio: Ratio = BASE_YIELD,
 ): Pick<PendingSpin, 'base' | 'valueAfterModifiers' | 'fruitGrant' | 'newRemainders'> {
   const cell = config.machine.cells[cellIndex];
   if (cell === undefined) throw new RangeError(`settle: 格位 ${cellIndex} 不存在`);
@@ -103,7 +106,7 @@ export function settle(
   const fruitId = config.machine.symbols.find((s) => s.id === cell.symbolId)?.fruitId;
   const price = config.fruits.find((f) => f.id === fruitId)?.priceMinor;
   if (fruitId === undefined || price === undefined || price <= 0) throw new Error(`settle: 图案 ${cell.symbolId} 映射无效`);
-  const value = scaleFloor(rawScore * config.machine.scoreToFruit.scoreValueMinor, BASE_YIELD);
+  const value = scaleFloor(rawScore * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
   const total = value + (remainders[fruitId] ?? 0);
   if (!Number.isSafeInteger(total)) throw new RangeError(`settle: 奖励价值 ${total} 超出安全整数`);
   return {
@@ -128,17 +131,21 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   for (const id of Object.keys(machine.bets)) {
     if (!config.machine.symbols.some((s) => s.id === id)) return fail('E_INVALID_BET', id);
   }
-  const cost = betCost(machine.bets, config);
-  if (cost === null) return fail('E_INVALID_BET', 'cost overflow');
-  if (cost <= 0) return fail('E_NO_BET');
+  const baseCost = betCost(machine.bets, config);
+  if (baseCost === null) return fail('E_INVALID_BET', 'cost overflow');
+  if (baseCost <= 0) return fail('E_NO_BET');
+  // 费用层：对整次总注应用合成费用系数后取整（系统 §7.3）。
+  const mods = currentModifiers(state, config);
+  const cost = scaleFloor(baseCost, mods.cost);
+  if (cost <= 0) return fail('E_NO_BET', 'cost after modifiers');
   const available = wallet.cash - wallet.frozen;
   if (available < cost) return fail('E_INSUFFICIENT_FUNDS', `available ${available} < cost ${cost}`);
 
-  // 校验全部通过后才耗随机数：抽取顺序固定为一次普通停格（T2 无送灯）。
-  const draw = pickWeighted(state.rng, config.machine.stopWeights.weights);
+  // 校验全部通过后才耗随机数：抽取顺序固定为一次普通停格（无送灯）；导向件时按生效权重抽。
+  const draw = pickWeighted(state.rng, mods.weights);
   const cellIndex = config.machine.cells[draw.value]?.index ?? draw.value;
   const betSnapshot = { ...machine.bets };
-  const result = settle(config, betSnapshot, state.inventory.remainders, draw.value);
+  const result = settle(config, betSnapshot, state.inventory.remainders, draw.value, mods.yield);
   const counter = state.counters.spin + 1;
   const spinId = `sp_${String(counter).padStart(6, '0')}`;
   const pending: PendingSpin = {
@@ -146,10 +153,11 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
     cost,
     betSnapshot,
     configId: config.key,
-    componentSnapshot: [],
+    componentSnapshot: componentSnapshot(state, config),
     stops: [cellIndex],
     ...result,
-    modifiersApplied: [],
+    modifiersApplied: appliedFor(mods, ['cost', 'weight', 'yield']),
+    weights: mods.weightsModified ? { base: [...config.machine.stopWeights.weights], effective: mods.weights } : null,
   };
   const seq = state.seq + 1;
   const next = addLedger(
@@ -226,7 +234,7 @@ function sellLocked(state: GameState, config: GameConfig): HandlerResult | null 
   return null;
 }
 
-/** 按基础回收价卖出整数水果；T2 无回收修正。 */
+/** 卖出整数水果：基础回收价 × 数量，再应用合成回收系数取整（系统 §7.3）。 */
 export function sellFruit(state: GameState, cmd: Cmd<'SellFruit'>, config: GameConfig, ref: string): HandlerResult {
   const locked = sellLocked(state, config);
   if (locked !== null) return locked;
@@ -235,8 +243,9 @@ export function sellFruit(state: GameState, cmd: Cmd<'SellFruit'>, config: GameC
   if (!isSafeNonNegative(cmd.qty) || cmd.qty === 0) return fail('E_INVALID_PARAMS', `qty ${String(cmd.qty)}`);
   const owned = state.inventory.fruits[cmd.fruitId] ?? 0;
   if (owned < cmd.qty) return fail('E_INSUFFICIENT_FRUIT', `${cmd.fruitId} ${owned} < ${cmd.qty}`);
-  const amount = price * cmd.qty;
-  if (!Number.isSafeInteger(amount)) return fail('E_INVALID_PARAMS', 'amount overflow');
+  const gross = price * cmd.qty;
+  if (!Number.isSafeInteger(gross)) return fail('E_INVALID_PARAMS', 'amount overflow');
+  const amount = scaleFloor(gross, currentModifiers(state, config).recycle);
 
   const seq = state.seq + 1;
   const next = addLedger(
@@ -253,13 +262,14 @@ export function sellFruit(state: GameState, cmd: Cmd<'SellFruit'>, config: GameC
   return { ok: true, state: next, events: [{ type: 'FruitSold', seq, fruitId: cmd.fruitId, qty: cmd.qty, amount }], ref };
 }
 
-/** 清零单一水果的奖励尾数并按基础价值入账；不跨水果合并。 */
+/** 清零单一水果的奖励尾数，按基础价值应用回收系数后入账；不跨水果合并。 */
 export function sellRemainder(state: GameState, cmd: Cmd<'SellRemainder'>, config: GameConfig, ref: string): HandlerResult {
   const locked = sellLocked(state, config);
   if (locked !== null) return locked;
   if (fruitPrice(config, cmd.fruitId) === null) return fail('E_INVALID_PARAMS', `fruitId ${String(cmd.fruitId)}`);
-  const amount = state.inventory.remainders[cmd.fruitId] ?? 0;
-  if (amount <= 0) return fail('E_NO_REMAINDER', cmd.fruitId);
+  const remainder = state.inventory.remainders[cmd.fruitId] ?? 0;
+  if (remainder <= 0) return fail('E_NO_REMAINDER', cmd.fruitId);
+  const amount = scaleFloor(remainder, currentModifiers(state, config).recycle);
 
   const seq = state.seq + 1;
   const next = addLedger(

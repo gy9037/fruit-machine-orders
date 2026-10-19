@@ -1,0 +1,103 @@
+// T4 测试共用：Store 驱动（含不变量断言、快照持久化与重载）、固定箱型、预置物品。
+// 固定内容只改配置副本中的权重／概率，不改 RNG 实现；configId 不变。
+import { createStore } from '../src/app/store';
+import type { DispatchResult, Store } from '../src/app/store';
+import { MAX_TICK_MS } from '../src/domain';
+import type { Command, DomainEvent, GameConfig, GameState, ItemInstance } from '../src/domain';
+import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
+import { MemoryStorage } from '../src/persistence/storage';
+import { newState } from './helpers';
+
+export type Body = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
+
+const KEY = 'fmo:t4';
+
+/**
+ * 只保留一种件数、一种品质与指定组件概率的箱型副本。
+ * componentBp：该品质抽到组件的万分比（0 全杂物，10000 全组件）。
+ */
+export function fixedBox(base: GameConfig, boxId: string, opts: { count: number; quality: string; componentBp?: number }): GameConfig {
+  const cfg = structuredClone(base);
+  const box = cfg.boxes.types.find((b) => b.id === boxId);
+  if (box === undefined) throw new Error(`未知箱型 ${boxId}`);
+  box.countWeights = [{ count: opts.count, weight: 1 }];
+  box.qualityWeights = box.qualityWeights.map((q) => ({ ...q, weight: q.qualityId === opts.quality ? 1 : 0 }));
+  box.componentChance = { ...box.componentChance, [opts.quality]: { num: opts.componentBp ?? 0, den: 10000 } };
+  return cfg;
+}
+
+/** 预置仓库／已装物品（同步计数器、槽引用与期初现金，保持不变量）。 */
+export function withItems(
+  state: GameState,
+  cfg: GameConfig,
+  specs: Array<{ defId: string; slot?: string }>,
+  opts: { cash?: number } = {},
+): GameState {
+  const items: Record<string, ItemInstance> = { ...state.inventory.items };
+  const slots = { ...state.machine.slots };
+  let counter = state.counters.item;
+  for (const spec of specs) {
+    const def = cfg.items.find((d) => d.id === spec.defId);
+    if (def === undefined) throw new Error(spec.defId);
+    counter += 1;
+    const id = `it_${String(counter).padStart(6, '0')}`;
+    const installed = spec.slot !== undefined;
+    items[id] = {
+      id,
+      defId: def.id,
+      kind: def.kind,
+      quality: def.qualityId,
+      location: installed ? 'installed' : 'warehouse',
+      slot: spec.slot ?? null,
+      source: { kind: 'box', boxId: 'bx_000000' },
+    };
+    if (spec.slot !== undefined) slots[spec.slot] = id;
+  }
+  const cash = opts.cash ?? state.wallet.cash;
+  return {
+    ...state,
+    wallet: { ...state.wallet, cash },
+    ledgerOpeningCash: cash,
+    ledger: [],
+    inventory: { ...state.inventory, items },
+    machine: { ...state.machine, slots },
+    counters: { ...state.counters, item: counter },
+  };
+}
+
+export const itemId = (n: number): string => `it_${String(n).padStart(6, '0')}`;
+
+export function driver(cfg: GameConfig, initial?: GameState) {
+  const storage = new MemoryStorage();
+  const persist = snapshotPersister(storage, KEY);
+  const start = initial ?? newState(cfg);
+  persist(start);
+  let store: Store = createStore({ initial: start, config: cfg, persist, assertInvariants: true });
+  const d = {
+    get store(): Store {
+      return store;
+    },
+    s: (): GameState => store.getState(),
+    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta() } as Command),
+    ok(body: Body): DomainEvent[] {
+      const r = d.send(body);
+      if (!r.ok) throw new Error(`${body.type} 被拒：${r.reason} ${r.detail ?? ''}`);
+      return r.events;
+    },
+    tick: (deltaMs: number, online = true) => d.send({ type: 'Tick', deltaMs, online }),
+    /** 按 MAX_TICK_MS 分段推进，返回全部事件。 */
+    advance(ms: number, online = true): DomainEvent[] {
+      const events: DomainEvent[] = [];
+      for (let left = ms; left > 0; left -= MAX_TICK_MS) events.push(...d.ok({ type: 'Tick', deltaMs: Math.min(left, MAX_TICK_MS), online }));
+      return events;
+    },
+    /** 从持久化快照重建 Store（模拟刷新）。 */
+    reload() {
+      store = createStore({ initial: readSnapshot(storage, KEY) as GameState, config: cfg, persist, assertInvariants: true });
+    },
+  };
+  return d;
+}
+
+export const types = (events: DomainEvent[]): string[] => events.map((e) => e.type);
+export const available = (s: GameState): number => s.wallet.cash - s.wallet.frozen;

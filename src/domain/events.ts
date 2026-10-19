@@ -1,7 +1,7 @@
 // 领域事件：只用于表现与日志，不参与状态推导（docs/plan/06-tech.md §4.4）。T2 起随玩法扩展。
 
 import type { RejectReason } from './errors';
-import type { BasePayout, FruitId, Money, OrderId, SpinId, SymbolId } from './types';
+import type { BasePayout, BoxEntry, BoxId, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId } from './types';
 
 export type DomainEvent =
   | { type: 'NoopApplied'; seq: number }
@@ -41,4 +41,15 @@ export type DomainEvent =
   /** 剩余有效时间首次降到 30 秒内，只提示一次。 */
   | { type: 'OrderNearDeadline'; seq: number; orderId: OrderId; remainingMs: number }
   /** 补单周期到点；offered 为本周期实际补入张数（空位不足时少于配置）。 */
-  | { type: 'RefillTicked'; seq: number; offered: number };
+  | { type: 'RefillTicked'; seq: number; offered: number }
+  // 箱子与组件（T4）。BoxBought 只给件数与占格，不含未揭晓件的名称／品质。
+  | { type: 'BoxBought'; seq: number; boxId: BoxId; boxTypeId: string; price: Money; cells: Array<BoxEntry['cells']> }
+  /** 入场结束，开始逐件揭晓。 */
+  | { type: 'BoxOpened'; seq: number; boxId: BoxId }
+  | { type: 'BoxItemRevealed'; seq: number; boxId: BoxId; index: number; itemId: ItemId; defId: ItemDefId; quality: QualityId }
+  /** 整箱原子入库；每个 boxId 只发生一次。 */
+  | { type: 'BoxCompleted'; seq: number; boxId: BoxId; itemIds: ItemId[] }
+  | { type: 'ItemsSold'; seq: number; itemIds: ItemId[]; amount: Money }
+  /** replaced：被替换回仓的旧件，空槽安装为 null。 */
+  | { type: 'ComponentInstalled'; seq: number; slotId: SlotId; itemId: ItemId; replaced: ItemId | null }
+  | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId };

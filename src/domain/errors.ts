@@ -39,4 +39,23 @@ export type RejectReason =
   /** 履约中订单已达 ORDER_ACTIVE_CAP。 */
   | 'E_ORDER_ACTIVE_CAP'
   /** 一次交齐校验失败：任一需求不足。 */
-  | 'E_ORDER_INSUFFICIENT';
+  | 'E_ORDER_INSUFFICIENT'
+  // 箱子、出售与组件（T4）
+  /** 没有对应的搜箱会话（CollectBox 无箱或 boxId 不符）。 */
+  | 'E_NO_BOX'
+  /** 抽出的内容无法按确定排列放入箱格（配置错误）；不扣钱、不重抽。 */
+  | 'E_BOX_LAYOUT'
+  | 'E_ITEM_NOT_FOUND'
+  /** 实例在箱内，须等整箱入库。 */
+  | 'E_ITEM_IN_BOX'
+  /** 实例已安装，须先卸下。 */
+  | 'E_ITEM_INSTALLED'
+  | 'E_NOT_COMPONENT'
+  | 'E_INVALID_SLOT'
+  | 'E_SLOT_EMPTY'
+  /** 同一组件定义已装在其他槽（COMPONENT_DUPLICATE_STACK=false）。 */
+  | 'E_COMPONENT_DUPLICATE'
+  /** 合成费用／奖励系数超出 COMPONENT_COST_BP_BOUNDS／COMPONENT_YIELD_BP_BOUNDS。 */
+  | 'E_COMPONENT_BOUNDS'
+  /** 最终组合下某图案某档单押 RTP 超过 COMPONENT_RTP_CAP。 */
+  | 'E_RTP_CAP';

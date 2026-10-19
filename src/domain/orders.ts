@@ -1,8 +1,10 @@
 // 订单板与计时：生成、接取冻结、一次交齐、取消／超时罚没、补单（docs/plan/01-system.md §5、§9.3；
 // 02-economy.md §4.2；06-tech.md §5.5、§6）。纯函数；序号消耗与命令表由 reducer 统一包裹。
-// T3 无组件：订单报酬修正（order_reward）由 T4 在接取时锁定；搜箱／揭晓暂停由 T4 的 boxes 状态驱动。
+// 订单报酬修正（order_reward）在接取时锁定到 order.reward；搜箱／揭晓的推进与暂停分段见 boxes.ts。
 
 import type { Command } from './commands';
+import { advanceBox } from './boxes';
+import { currentModifiers } from './components';
 import type { GameConfig, PauseContext } from './config';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
@@ -144,7 +146,9 @@ export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: G
   if (available < required) return fail('E_INSUFFICIENT_FUNDS', `available ${available} < ${required}`);
 
   const seq = state.seq + 1;
-  const active: Order = { ...order, status: 'active', remainingMs: order.durationMs, frozenAmount: order.penalty };
+  // 履约账本：总报酬在接取时乘合成系数并快照；赔偿、期限不变，之后拆装不追溯（系统 §7.2）。
+  const reward = scaleFloor(order.reward, currentModifiers(state, config).orderReward);
+  const active: Order = { ...order, status: 'active', reward, remainingMs: order.durationMs, frozenAmount: order.penalty };
   const next = addLedger(
     {
       ...state,
@@ -261,19 +265,47 @@ export function timerContext(state: GameState, online: boolean): PauseContext | 
 }
 
 /**
- * 推进有效时间：先结到期，再推进补单。开奖动画不暂停；离线与搜箱／揭晓按 timerPolicy 暂停。
- * deltaMs 超过 MAX_TICK_MS 的部分视为离线，不计入。
+ * 推进有效时间：先推进搜箱（入场 search → 逐件揭晓 reveal → 整箱入库），再按分段上下文推进订单与补单。
+ * 一个 Tick 内整箱完成时，完成前的时长按 search／reveal 计（默认暂停订单、补单），完成后的余时按正常上下文推进。
+ * 开奖动画不暂停；离线时搜箱与经营计时均按 timerPolicy 暂停。deltaMs 超过 MAX_TICK_MS 的部分视为离线，不计入。
  */
 export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): HandlerResult {
   if (!isSafeNonNegative(cmd.deltaMs)) return fail('E_INVALID_PARAMS', `deltaMs ${String(cmd.deltaMs)}`);
   if (typeof cmd.online !== 'boolean') return fail('E_INVALID_PARAMS', `online ${String(cmd.online)}`);
   const delta = Math.min(cmd.deltaMs, MAX_TICK_MS);
-  const context = timerContext(state, cmd.online);
   const seq = state.seq + 1;
   const events: DomainEvent[] = [];
   let next: GameState = state;
 
-  if (cmd.online) next = { ...next, timers: { ...next.timers, activePlayMs: next.timers.activePlayMs + delta } };
+  const segments: Array<{ context: PauseContext | null; ms: number }> = [];
+  if (!cmd.online) {
+    segments.push({ context: 'offline', ms: delta });
+  } else {
+    next = { ...next, timers: { ...next.timers, activePlayMs: next.timers.activePlayMs + delta } };
+    const box = advanceBox(next, delta, config, seq);
+    next = box.state;
+    events.push(...box.events);
+    if (box.searchMs > 0) segments.push({ context: 'search', ms: box.searchMs });
+    if (box.revealMs > 0) segments.push({ context: 'reveal', ms: box.revealMs });
+    // 会话仍在（未完成）时不产生正常段；完成或本无会话时余时归入正常上下文。
+    if (next.boxes === null) segments.push({ context: null, ms: box.leftoverMs });
+    else if (segments.length === 0) segments.push({ context: timerContext(next, true), ms: 0 });
+  }
+  for (const segment of segments) next = advanceOrderTimers(next, segment.ms, segment.context, config, seq, events);
+
+  return { ok: true, state: next, events, ref: null };
+}
+
+/** 单一上下文的一段有效时间：先结到期，再推进补单；上下文在 timerPolicy 暂停列表中则整段不推进。 */
+function advanceOrderTimers(
+  state: GameState,
+  delta: number,
+  context: PauseContext | null,
+  config: GameConfig,
+  seq: number,
+  events: DomainEvent[],
+): GameState {
+  let next = state;
 
   // 1. 履约倒计时：归零即 expired，冻结罚没一次。
   if (delta > 0 && (context === null || !config.timerPolicy.activeOrdersPausedIn.includes(context))) {
@@ -315,5 +347,5 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): Ha
     }
   }
 
-  return { ok: true, state: next, events, ref: null };
+  return next;
 }
