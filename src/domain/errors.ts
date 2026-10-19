@@ -29,4 +29,14 @@ export type RejectReason =
   /** 存档配置版本与当前配置不一致，或配置启用了 M1 不支持的特殊奖。 */
   | 'E_CONFIG_MISMATCH'
   /** 未完成的搜箱会话期间禁止启动／编辑下注。 */
-  | 'E_BOX_ACTIVE';
+  | 'E_BOX_ACTIVE'
+  // 订单（T3）
+  | 'E_ORDER_NOT_FOUND'
+  /** 接取／拒绝的订单不在待接池（含已接、终态）。 */
+  | 'E_ORDER_NOT_OFFERED'
+  /** 交付／取消的订单不在履约中（含终态、已到截止）。 */
+  | 'E_ORDER_NOT_ACTIVE'
+  /** 履约中订单已达 ORDER_ACTIVE_CAP。 */
+  | 'E_ORDER_ACTIVE_CAP'
+  /** 一次交齐校验失败：任一需求不足。 */
+  | 'E_ORDER_INSUFFICIENT';

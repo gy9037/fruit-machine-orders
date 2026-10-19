@@ -1,7 +1,8 @@
 // 新游戏初始状态。种子与 sessionId 由应用层生成后传入，领域层不读随机源。
-// 订单池、首批订单等需要 RNG 的初始化在 T3 实现；T1 只建立空结构与配置引用。
+// 首批订单 min(ORDER_INITIAL_COUNT, ORDER_POOL_CAP) 张由 state.rng 抽模板生成（系统 §5.1）。
 
 import type { GameConfig } from './config';
+import { offerOrders } from './orders';
 import { createRng } from './rng';
 import { SCHEMA_VERSION } from './types';
 import type { GameState } from './types';
@@ -17,7 +18,7 @@ export const BASE_MACHINE_ID = 'base';
 export function createInitialState({ sessionId, seed, config }: NewGameInput): GameState {
   const zeroBy = (ids: readonly string[]): Record<string, number> => Object.fromEntries(ids.map((id) => [id, 0]));
   const fruitIds = config.fruits.map((f) => f.id);
-  return {
+  const blank: GameState = {
     schemaVersion: SCHEMA_VERSION,
     sessionId,
     configId: config.key,
@@ -55,4 +56,5 @@ export function createInitialState({ sessionId, seed, config }: NewGameInput): G
     },
     flags: { debugTainted: false },
   };
+  return offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
 }

@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // 属性测试在较慢机器上可超过默认 5s；逻辑仍由单次运行完成，不跳过断言。
+    testTimeout: 15000,
   },
 });

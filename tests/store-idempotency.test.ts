@@ -105,14 +105,11 @@ describe('Store 幂等', () => {
   });
 
   it.each<[string, Command['type']]>([
-    ['DeliverOrder', 'DeliverOrder'],
     ['SellItem', 'SellItem'],
-    ['AcceptOrder', 'AcceptOrder'],
     ['BuyBox', 'BuyBox'],
     ['InstallComponent', 'InstallComponent'],
     ['ClaimRecovery', 'ClaimRecovery'],
-    ['Tick', 'Tick'],
-  ])('T3—T5 未实现的 %s 返回 E_NOT_IMPLEMENTED', (_n, type) => {
+  ])('T4—T5 未实现的 %s 返回 E_NOT_IMPLEMENTED', (_n, type) => {
     const { store } = setup();
     expect(store.dispatch({ type, meta: meta(store, 1) } as unknown as Command)).toMatchObject({ reason: 'E_NOT_IMPLEMENTED' });
   });
