@@ -129,6 +129,14 @@
   .hero-sub{font-size:15px;color:var(--muted);margin:0 0 22px}
   .hero-chips{display:flex;flex-wrap:wrap;gap:8px;max-width:520px}
   .hero-chips .chip{background:var(--card);box-shadow:0 6px 16px rgba(74,53,33,.06)}
+  .hero-overview{display:flex;flex-direction:column;gap:6px;margin:18px 0 0;max-width:520px}
+  .hero-overview div{display:flex;align-items:baseline;gap:10px;padding:8px 11px;border-radius:12px;background:rgba(255,250,242,.7);border:1px solid var(--line)}
+  .hero-overview span{font-size:9.5px;letter-spacing:.12em;color:var(--muted);flex:0 0 54px}
+  .hero-overview b{font-size:12px;font-weight:600;line-height:1.4}
+  .hero-map{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:30px;padding-top:18px;border-top:1px solid var(--line)}
+  .hero-map .map-item{padding:11px 12px;border-radius:14px;background:rgba(255,250,242,.58);border:1px solid var(--line)}
+  .hero-map .map-item span{display:block;font-size:9px;letter-spacing:.13em;color:var(--orange);font-weight:700;margin-bottom:3px}
+  .hero-map .map-item b{display:block;font-size:11px;line-height:1.45;font-weight:600;color:#5f564d}
   .hero-art{position:relative}
   .hero-art::before{
     content:"";position:absolute;inset:8% 6% -6% 10%;border-radius:40px;
@@ -191,10 +199,21 @@
   .ghost-tags span{font-size:10px;color:#8d8175;border:1px solid #d9cdbf;border-radius:999px;padding:3px 7px;background:rgba(255,255,255,.5)}
   .ghost-quote{font-size:11px;color:var(--muted);position:relative}
   .ghost-quote b{color:var(--ink)}
+  .story-intro{max-width:860px;margin:0 0 20px;font-size:14px;line-height:1.8;color:#5f564d}
+  .story-intro strong{color:var(--ink)}
+  .story-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .story-panel{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 26px rgba(74,53,33,.06)}
+  .story-panel svg{display:block;width:100%;height:auto}
+  .story-caption{padding:11px 13px 14px}
+  .story-caption span{font-size:9px;letter-spacing:.14em;color:var(--orange);font-weight:700}
+  .story-caption h3{font-size:13px;margin:4px 0 4px}
+  .story-caption p{font-size:10.5px;color:var(--muted);margin:0;line-height:1.55}
+  .story-note{display:flex;align-items:center;gap:9px;margin-top:14px;padding:11px 14px;border:1.5px dashed #c9bcae;border-radius:14px;background:rgba(255,250,242,.42);font-size:11px;color:#6d6257}
+  .story-note b{color:var(--ink)}
 
   /* loop */
-  .loop-wrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:center}
-  .loop{position:relative;width:100%;max-width:620px;aspect-ratio:1;margin:0 auto}
+  .loop-wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:center}
+  .loop{position:relative;width:100%;max-width:600px;aspect-ratio:1;margin:0 auto}
   .loop-ring{position:absolute;inset:9%;border:1.5px dashed #cdbfaf;border-radius:50%}
   .loop-ring::after{
     content:"";position:absolute;left:50%;top:-7px;transform:translateX(-50%);
@@ -213,8 +232,11 @@
     width:158px;min-height:78px;padding:11px 12px;border-radius:16px;
     background:var(--card);border:1px solid var(--line);box-shadow:0 10px 24px rgba(74,53,33,.07);
     display:flex;align-items:center;gap:9px;transition:.2s;
+    font:inherit;color:var(--ink);text-align:left;cursor:pointer;appearance:none;
   }
   .loop-node:hover{transform:translate(-50%,-50%) translateY(-3px);box-shadow:0 16px 30px rgba(74,53,33,.11)}
+  .loop-node.active{border-color:#9cc4df;background:#f4f9fc;box-shadow:0 14px 30px rgba(47,111,159,.16)}
+  .loop-node.active .num{color:var(--blue)}
   .loop-node .num{
     position:absolute;right:8px;top:7px;font-size:9px;color:#b3a698;font-weight:700;
   }
@@ -231,9 +253,21 @@
   .loop-node:nth-of-type(5) .ico{background:#fdf0e6;color:var(--orange)}
   .loop-node:nth-of-type(6) .ico{background:#e4f1ee;color:var(--teal)}
   .loop-notes{display:flex;flex-direction:column;gap:10px}
-  .note-card{padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
-  .note-card strong{display:block;font-size:12px;margin-bottom:3px}
-  .note-card span{font-size:10.5px;color:var(--muted)}
+  .loop-hint{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);padding:0 2px 2px}
+  .loop-hint .icon{width:14px;height:14px;color:var(--blue)}
+  .loop-detail{display:none;padding:20px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 14px 32px rgba(74,53,33,.08)}
+  .loop-detail.active{display:block;animation:detailIn .3s ease both}
+  @keyframes detailIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .detail-kicker{font-size:9.5px;letter-spacing:.14em;color:var(--orange);font-weight:700}
+  .loop-detail h3{font-family:var(--serif);font-size:25px;margin:5px 0 8px;line-height:1.1}
+  .loop-detail h3 span{font-family:var(--sans);font-size:10.5px;color:var(--muted);font-weight:400;margin-left:6px;letter-spacing:0}
+  .loop-detail p{font-size:11.5px;color:var(--muted);line-height:1.6;margin:0 0 12px}
+  .detail-metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+  .detail-metrics div{background:#f8f1e6;border-radius:11px;padding:8px 9px}
+  .detail-metrics b{display:block;font-size:15px;line-height:1.1;color:var(--ink)}
+  .detail-metrics span{display:block;font-size:9px;color:var(--muted);margin-top:2px}
+  .detail-tags{display:flex;flex-wrap:wrap;gap:5px}
+  .detail-tags span{font-size:9.5px;color:#6d6257;background:#f4ecdf;border-radius:999px;padding:4px 7px}
 
   /* economy */
   .economy-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
@@ -378,6 +412,16 @@
   .stage-goals{display:flex;flex-wrap:wrap;gap:6px}
   .stage-goals span{font-size:10px;background:#f8f1e6;border:1px solid var(--line);border-radius:999px;padding:5px 8px}
   .stage-goals span b{font-weight:700;color:var(--ink)}
+  .stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .stage-pursuit{font-size:13px;color:var(--blue);font-weight:650;margin:0 0 12px;line-height:1.45}
+  .stage-rows{display:flex;flex-direction:column;gap:9px}
+  .stage-rows > div{display:grid;grid-template-columns:58px 1fr;gap:8px;padding-top:8px;border-top:1px solid #eee4d7}
+  .stage-rows > div:first-child{border-top:0;padding-top:0}
+  .stage-rows span{font-size:9.5px;letter-spacing:.08em;color:var(--muted);padding-top:2px}
+  .stage-rows p{font-size:10.5px;color:#5f564d;margin:0;line-height:1.55}
+  .stage-rows .highlight{background:#fdf3dc;border:1px solid #eed49a;border-radius:12px;padding:9px;margin-top:1px}
+  .stage-rows .highlight span{color:#8a6517}
+  .stage-rows .highlight p{color:#6b4a1e}
   .hook-card{padding:20px;border-radius:22px;border:1.5px dashed #c9bcae;background:rgba(255,250,242,.4);display:flex;flex-direction:column;justify-content:center;gap:8px}
   .hook-card h3{margin:0;font-size:16px;font-family:var(--serif);color:#6d6257}
   .hook-card p{margin:0;font-size:10.5px;color:var(--muted)}
@@ -412,9 +456,11 @@
 
   @media (max-width:980px){
     .hero-grid,.economy-grid,.community-grid,.upgrade-grid,.loop-wrap{grid-template-columns:1fr}
+    .hero-map{grid-template-columns:repeat(2,1fr)}
+    .story-grid{grid-template-columns:repeat(2,1fr)}
     .loop-wrap{gap:18px}
     .loop{max-width:560px}
-    .loop-notes{display:grid;grid-template-columns:repeat(3,1fr)}
+    .loop-notes{grid-template-columns:1fr}
     .community-grid{grid-template-columns:1fr}
     .phone-wrap{order:-1}
     .stage-track{grid-template-columns:1fr 1fr}
@@ -429,6 +475,7 @@
     .section{padding:54px 0 4px;scroll-margin-top:96px}
     .hero{padding-top:38px;padding-bottom:10px}
     .three-steps,.sale-grid,.upgrade-lines,.status-grid{grid-template-columns:1fr}
+    .story-grid,.hero-map{grid-template-columns:1fr}
     .shift-row{grid-template-columns:1fr}
     .loop{max-width:100%;aspect-ratio:auto;display:flex;flex-direction:column;gap:8px;padding:4px 0}
     .loop-ring,.loop-center{display:none}
@@ -502,17 +549,17 @@
   <section class="hero wrap">
     <div class="hero-grid">
       <div class="hero-copy reveal">
-        <div class="eyebrow">2015 · 南方临江小城 · 修理铺经营</div>
+        <div class="eyebrow">2015 · 南方临江小城 · 单人经营游戏</div>
         <h1>一台会<br><em>结果子</em>的旧机器</h1>
-        <p class="hero-sub">修好一台 1987 年的旧水果机，然后想办法把真水果卖出去。</p>
-        <div class="hero-chips">
-          <span class="chip"><svg class="icon"><use href="#i-machine"/></svg>机台出真水果</span>
-          <span class="chip"><svg class="icon"><use href="#i-calendar"/></svg>自然日修理收入</span>
-          <span class="chip"><svg class="icon"><use href="#i-phone"/></svg>手机街坊群</span>
-          <span class="chip"><svg class="icon"><use href="#i-wrench"/></svg>淘货升级</span>
+        <p class="hero-sub"><strong>荣记修理铺</strong> · 你是修理铺老板阿荣。淘回一台 1987 年的坏水果机，修好后发现它能结出真实水果；接下来，把它做成一条街的生意。</p>
+        <div class="hero-overview">
+          <div><span>你是谁</span><b>修理铺老板阿荣</b></div>
+          <div><span>做什么</span><b>把机器水果卖给街坊</b></div>
+          <div><span>怎么成长</span><b>发展客户 · 淘货 · 升级机台</b></div>
         </div>
         <div class="hero-foot">
           <span class="badge ok">故事 / 系统 v4</span>
+          <span class="badge blue">M1 原型</span>
           <span class="line"></span>
           <span>两阶段 · 不设第三阶段</span>
         </div>
@@ -632,102 +679,223 @@
         </svg>
       </div>
     </div>
+    <div class="hero-map reveal">
+      <div class="map-item"><span>01 故事</span><b>修理铺老板 × 一台会结果子的旧机器</b></div>
+      <div class="map-item"><span>02 循环</span><b>收入 → 社群 → 客人 → 机台 → 销售 → 成长</b></div>
+      <div class="map-item"><span>03 系统</span><b>经济 · 社群 · 升级 · 淘货</b></div>
+      <div class="map-item"><span>04 阶段</span><b>散客/社群 → 供应商</b></div>
+    </div>
   </section>
 
   <section class="section wrap" id="story">
     <div class="section-head reveal">
       <span class="kicker">01 / 故事</span>
-      <h2>保留前三点，<em>从第四点开始变</em></h2>
-      <p class="lede">不是三阶段。是故事核心的前三点；阶段按两阶段设定走。</p>
+      <h2>故事：<em>修理铺老板与一台旧水果机</em></h2>
+      <p class="lede">2015 年南方小城；一台 1987 年的坏机器，改变了阿荣的日常。</p>
     </div>
-    <div class="three-steps">
-      <article class="step-card reveal">
-        <span class="step-no">01</span>
-        <div class="step-icon"><svg class="icon"><use href="#i-shop"/></svg></div>
-        <h3>修理铺老板</h3>
-        <p>阿荣 · 荣记修理铺</p>
-      </article>
-      <article class="step-card reveal">
-        <span class="step-no">02</span>
-        <div class="step-icon"><svg class="icon"><use href="#i-box"/></svg></div>
-        <h3>淘回一台旧机</h3>
-        <p>1987 · 金果乐园 · 二手货</p>
-      </article>
-      <article class="step-card reveal">
-        <span class="step-no">03</span>
-        <div class="step-icon"><svg class="icon"><use href="#i-fruit"/></svg></div>
-        <h3>修好，出真水果</h3>
-        <p>第一颗水果滚进取果口</p>
-      </article>
-    </div>
-    <div class="shift-row">
-      <div class="shift-panel reveal">
-        <div class="shift-label">从第四点开始</div>
-        <div class="shift-flow">
-          <span class="shift-pill"><svg class="icon"><use href="#i-eye"/></svg>自己试吃</span>
-          <span class="arrow">→</span>
-          <span class="shift-pill"><svg class="icon"><use href="#i-user"/></svg>卖给修东西的客人</span>
-          <span class="arrow">→</span>
-          <span class="shift-pill accent"><svg class="icon"><use href="#i-phone"/></svg>“帮朋友代卖”</span>
+    <p class="story-intro reveal">2015 年，南方临江小城。阿荣的修理铺生意冷清，靠街坊的修理活维持。他从梁叔的废品站淘回一台 1987 年的坏水果机，修好试机时，机器吐出了真实水果。阿荣自己试吃确认没问题，开始把水果卖给来修东西的客人；对外只说一句：<strong>“帮一个做水果生意的朋友代卖尾货。”</strong></p>
+    <div class="story-grid">
+      <article class="story-panel reveal">
+        <svg viewBox="0 0 240 150" role="img" aria-label="2015 年临江路荣记修理铺，生意冷清">
+          <rect width="240" height="150" fill="#f2e6d5"/>
+          <rect y="112" width="240" height="38" fill="#d9c6ae"/>
+          <rect x="28" y="36" width="184" height="76" rx="8" fill="#fffaf2" stroke="#cdbfaf"/>
+          <path d="M28 36h184l-12-15H40z" fill="#2f6f9f"/>
+          <text x="120" y="27" text-anchor="middle" font-size="10" fill="#2c2722" font-family="PingFang SC,Microsoft YaHei,sans-serif">荣记修理铺</text>
+          <rect x="44" y="52" width="52" height="32" rx="4" fill="#cfe8e4" stroke="#7fb3a8"/>
+          <rect x="108" y="52" width="34" height="60" rx="4" fill="#b78b5e"/>
+          <rect x="154" y="54" width="44" height="30" rx="4" fill="#f8e9c3" stroke="#d9b96a"/>
+          <circle cx="176" cy="69" r="8" fill="#e59a3a"/>
+          <path d="M44 98h52" stroke="#a98f72" stroke-width="2"/>
+          <rect x="60" y="118" width="20" height="14" rx="3" fill="#b78b5e"/>
+          <circle cx="70" cy="124" r="9" fill="#7fa85b"/>
+          <path d="M70 115c0-4 3-7 6-8" stroke="#5f8f5a" stroke-width="2" fill="none"/>
+        </svg>
+        <div class="story-caption">
+          <span>01 · 生意冷清</span>
+          <h3>修理铺的日常</h3>
+          <p>2015 · 临江路；靠修理活维持，赚得不多。</p>
         </div>
-        <p class="tiny" style="margin:12px 0 0">便宜散卖 · 客户预定 · 手机街坊群 · 两阶段</p>
-      </div>
-      <div class="ghost-card reveal">
-        <div class="ghost-head">
-          <div class="ghost-avatar">?</div>
-          <div><strong>水果摊朋友</strong><span>只在台词里</span></div>
+      </article>
+      <article class="story-panel reveal">
+        <svg viewBox="0 0 240 150" role="img" aria-label="从废品站淘回一台 1987 年的旧水果机">
+          <rect width="240" height="150" fill="#e8e0d5"/>
+          <rect y="112" width="240" height="38" fill="#d2c0aa"/>
+          <path d="M20 112l18-30 20 30zM190 112l12-24 18 24z" fill="#b9a08a"/>
+          <rect x="70" y="38" width="90" height="74" rx="8" fill="#2f6f9f" opacity=".85"/>
+          <rect x="82" y="48" width="66" height="22" rx="4" fill="#f8e9c3" stroke="#d9b96a"/>
+          <circle cx="92" cy="59" r="4" fill="#f2c14e"/><circle cx="106" cy="59" r="4" fill="#f2c14e"/><circle cx="120" cy="59" r="4" fill="#f2c14e"/><circle cx="134" cy="59" r="4" fill="#f2c14e"/>
+          <rect x="82" y="78" width="66" height="20" rx="4" fill="#dff2ef" stroke="#7fb3a8"/>
+          <rect x="152" y="88" width="38" height="24" rx="3" fill="#b78b5e"/>
+          <rect x="158" y="82" width="34" height="9" rx="3" fill="#d2a878"/>
+          <rect x="96" y="118" width="48" height="10" rx="5" fill="#1e4660"/>
+          <text x="115" y="128" text-anchor="middle" font-size="7" fill="#cfe8e4" font-family="PingFang SC,Microsoft YaHei,sans-serif">1987</text>
+        </svg>
+        <div class="story-caption">
+          <span>02 · 淘回旧机</span>
+          <h3>梁叔的废品站</h3>
+          <p>1987 · 金果乐园；外壳旧、灯不亮、投币器卡死。</p>
         </div>
-        <div class="ghost-tags"><span>不登场</span><span>无立绘</span><span>无社群</span><span>无交易</span></div>
-        <div class="ghost-quote">“帮朋友代卖尾货” = <b>主角说辞</b></div>
-      </div>
+      </article>
+      <article class="story-panel reveal">
+        <svg viewBox="0 0 240 150" role="img" aria-label="修好机器，第一颗真实水果滚出来，阿荣自己试吃">
+          <rect width="240" height="150" fill="#e7f0ea"/>
+          <rect y="116" width="240" height="34" fill="#d2e0d8"/>
+          <rect x="48" y="24" width="94" height="100" rx="9" fill="#2f6f9f" stroke="#245778"/>
+          <rect x="57" y="33" width="76" height="18" rx="4" fill="#f2c14e"/>
+          <circle cx="68" cy="42" r="3" fill="#fffaf2"/><circle cx="80" cy="42" r="3" fill="#fffaf2"/><circle cx="92" cy="42" r="3" fill="#fffaf2"/><circle cx="104" cy="42" r="3" fill="#fffaf2"/><circle cx="116" cy="42" r="3" fill="#fffaf2"/>
+          <rect x="60" y="60" width="70" height="22" rx="4" fill="#dff2ef" stroke="#7fb3a8"/>
+          <rect x="60" y="88" width="70" height="10" rx="5" fill="#1e4660"/>
+          <circle cx="76" cy="88" r="7" fill="#c9553e"/>
+          <circle cx="95" cy="87" r="7" fill="#e59a3a"/>
+          <circle cx="114" cy="88" r="7" fill="#7fa85b"/>
+          <path d="M76 81c0-3 2-5 4-6M95 80c0-3 2-5 4-6M114 81c0-3 2-5 4-6" stroke="#5f8f5a" stroke-width="1.8" fill="none"/>
+          <circle cx="184" cy="52" r="25" fill="#fffaf2" stroke="#cdbfaf"/>
+          <path d="M174 52l7 7 13-14" stroke="#5f8f5a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="184" y="92" text-anchor="middle" font-size="8" fill="#5f564d" font-family="PingFang SC,Microsoft YaHei,sans-serif">自己试吃</text>
+        </svg>
+        <div class="story-caption">
+          <span>03 · 修好，出真果</span>
+          <h3>第一颗真水果</h3>
+          <p>投币、跑灯、停灯；水果滚进取果口。阿荣自己试吃。</p>
+        </div>
+      </article>
+      <article class="story-panel reveal">
+        <svg viewBox="0 0 240 150" role="img" aria-label="阿荣对客人说帮朋友代卖尾货，开始散卖和接预定">
+          <rect width="240" height="150" fill="#fdf1d5"/>
+          <rect x="24" y="20" width="64" height="108" rx="11" fill="#2c2722"/>
+          <rect x="29" y="26" width="54" height="96" rx="7" fill="#f7f2e9"/>
+          <rect x="35" y="34" width="42" height="6" rx="3" fill="#e6dbcd"/>
+          <rect x="35" y="46" width="30" height="14" rx="7" fill="#fff" stroke="#eadfd1"/>
+          <rect x="45" y="66" width="32" height="14" rx="7" fill="#dcecf4" stroke="#c5dce8"/>
+          <rect x="35" y="86" width="42" height="18" rx="5" fill="#fff" stroke="#e7d8c8"/>
+          <circle cx="44" cy="95" r="3" fill="#e07a3f"/>
+          <rect x="120" y="82" width="86" height="42" rx="6" fill="#b78b5e" stroke="#8c653f"/>
+          <path d="M126 82c5-14 18-22 33-22s28 8 33 22" fill="none" stroke="#8c653f" stroke-width="3"/>
+          <circle cx="138" cy="78" r="10" fill="#c9553e"/>
+          <circle cx="158" cy="74" r="10" fill="#e59a3a"/>
+          <circle cx="178" cy="79" r="10" fill="#7fa85b"/>
+          <circle cx="196" cy="46" r="13" fill="#f2c14e" stroke="#d5a63c"/>
+          <text x="196" y="50" text-anchor="middle" font-size="9" fill="#6b4a1e" font-family="PingFang SC,Microsoft YaHei,sans-serif">币</text>
+          <g transform="translate(100,26)">
+            <rect width="112" height="34" rx="10" fill="#fffaf2" stroke="#e2d6c6"/>
+            <text x="56" y="14" text-anchor="middle" font-size="8.5" fill="#2c2722" font-family="PingFang SC,Microsoft YaHei,sans-serif">帮朋友代卖尾货</text>
+            <text x="56" y="26" text-anchor="middle" font-size="7.5" fill="#7c7166" font-family="PingFang SC,Microsoft YaHei,sans-serif">对客人的说法</text>
+          </g>
+        </svg>
+        <div class="story-caption">
+          <span>04 · 开始卖水果</span>
+          <h3>“帮朋友代卖”</h3>
+          <p>门口散卖 + 手机街坊群接预定；生意从熟客开始。</p>
+        </div>
+      </article>
     </div>
+    <div class="story-note reveal"><svg class="icon sm" style="color:#a99a8a"><use href="#i-eye"/></svg><span><b>水果摊朋友</b>只在台词里：不登场、无立绘、无社群、无交易。</span></div>
   </section>
 
   <section class="section wrap" id="loop">
     <div class="section-head reveal">
-      <span class="kicker">02 / 日常</span>
-      <h2>一天怎么转</h2>
-      <p class="lede">自然日修理收入打底；玩机台出果；散卖或交预定；再去淘货升级。</p>
+      <span class="kicker">02 / 循环</span>
+      <h2>日常循环：<em>六个系统串成一天</em></h2>
+      <p class="lede">从收入开始，经过社群、客人、机台、销售，再回到成长；点击任一节点，右侧看它的系统定位和核心规则。</p>
     </div>
     <div class="loop-wrap">
-      <div class="loop reveal">
+      <div class="loop reveal" role="tablist" aria-label="日常经营系统循环">
         <div class="loop-ring"></div>
-        <div class="loop-center"><strong>一天</strong><span>经营循环</span></div>
-        <article class="loop-node" style="--x:50%;--y:7%">
+        <div class="loop-center"><strong>一天</strong><span>点击节点</span></div>
+        <button class="loop-node active" data-loop="income" role="tab" aria-selected="true" aria-controls="loop-income" style="--x:50%;--y:7%">
           <span class="num">1</span>
           <div class="ico"><svg class="icon sm"><use href="#i-coin"/></svg></div>
-          <div><strong>修理收入</strong><span>自然日 · 自动入账</span></div>
-        </article>
-        <article class="loop-node" style="--x:86%;--y:28%">
+          <div><strong>收入</strong><span>修理收入 · 回款</span></div>
+        </button>
+        <button class="loop-node" data-loop="community" role="tab" aria-selected="false" aria-controls="loop-community" style="--x:86%;--y:28%">
           <span class="num">2</span>
           <div class="ico"><svg class="icon sm"><use href="#i-phone"/></svg></div>
-          <div><strong>看社群</strong><span>消息 · 预定</span></div>
-        </article>
-        <article class="loop-node" style="--x:86%;--y:72%">
+          <div><strong>社群</strong><span>客户 · 预定 · 消息</span></div>
+        </button>
+        <button class="loop-node" data-loop="customer" role="tab" aria-selected="false" aria-controls="loop-customer" style="--x:86%;--y:72%">
           <span class="num">3</span>
           <div class="ico"><svg class="icon sm"><use href="#i-user"/></svg></div>
-          <div><strong>客人上门</strong><span>赠送 · 推销</span></div>
-        </article>
-        <article class="loop-node" style="--x:50%;--y:93%">
+          <div><strong>客人</strong><span>随机上门 · 发展</span></div>
+        </button>
+        <button class="loop-node" data-loop="machine" role="tab" aria-selected="false" aria-controls="loop-machine" style="--x:50%;--y:93%">
           <span class="num">4</span>
           <div class="ico"><svg class="icon sm"><use href="#i-machine"/></svg></div>
-          <div><strong>玩机台</strong><span>出真水果</span></div>
-        </article>
-        <article class="loop-node" style="--x:14%;--y:72%">
+          <div><strong>机台</strong><span>下注 · 跑灯 · 出果</span></div>
+        </button>
+        <button class="loop-node" data-loop="sale" role="tab" aria-selected="false" aria-controls="loop-sale" style="--x:14%;--y:72%">
           <span class="num">5</span>
           <div class="ico"><svg class="icon sm"><use href="#i-fruit"/></svg></div>
-          <div><strong>散卖 / 交预定</strong><span>便宜快卖 · 高价等单</span></div>
-        </article>
-        <article class="loop-node" style="--x:14%;--y:28%">
+          <div><strong>销售</strong><span>散卖 · 交预定</span></div>
+        </button>
+        <button class="loop-node" data-loop="growth" role="tab" aria-selected="false" aria-controls="loop-growth" style="--x:14%;--y:28%">
           <span class="num">6</span>
           <div class="ico"><svg class="icon sm"><use href="#i-wrench"/></svg></div>
-          <div><strong>淘货 / 升级</strong><span>材料 · 组件</span></div>
-        </article>
+          <div><strong>成长</strong><span>淘货 · 升级</span></div>
+        </button>
       </div>
-      <aside class="loop-notes reveal">
-        <div class="note-card"><strong>自然日只结算一次</strong><span>首次进店自动 +20 币，错过不累计。</span></div>
-        <div class="note-card"><strong>订单计时沿用现有规则</strong><span>离线 / 搜箱 / 揭晓暂停。</span></div>
-        <div class="note-card"><strong>不设全局经营轮次</strong><span>开奖不推进“天数”。</span></div>
+      <aside class="loop-notes reveal" aria-live="polite">
+        <div class="loop-hint"><svg class="icon sm"><use href="#i-arrow"/></svg>点击任一节点，查看系统说明</div>
+        <div class="loop-detail active" id="loop-income" data-panel="income" role="tabpanel">
+          <div class="detail-kicker">系统 01 / 收入</div>
+          <h3>收入 <span>保底 + 回款</span></h3>
+          <p>自然日修理收入保证每天有进账；散卖立即回款，预定交付后回款。</p>
+          <div class="detail-metrics">
+            <div><b>20 币</b><span>自然日修理收入</span></div>
+            <div><b>100%</b><span>散卖基础价</span></div>
+          </div>
+          <div class="detail-tags"><span>首次进店自动入账</span><span>不接单</span><span>不领取</span></div>
+        </div>
+        <div class="loop-detail" id="loop-community" data-panel="community" role="tabpanel">
+          <div class="detail-kicker">系统 02 / 社群</div>
+          <h3>社群 <span>客户与订单的主界面</span></h3>
+          <p>群聊、预定、客户、今日价目。客户从随机客人发展而来；预定有期限和冻结赔偿。</p>
+          <div class="detail-metrics">
+            <div><b>4 个</b><span>页签：群聊/预定/客户/价目</span></div>
+            <div><b>8–12 位</b><span>社群客户上限（提案）</span></div>
+          </div>
+          <div class="detail-tags"><span>群聊</span><span>预定</span><span>客户</span><span>今日价目</span></div>
+        </div>
+        <div class="loop-detail" id="loop-customer" data-panel="customer" role="tabpanel">
+          <div class="detail-kicker">系统 03 / 客人</div>
+          <h3>客人 <span>把路人变成客户</span></h3>
+          <p>随机客人上门；赠送品尝或推销，成功后进社群，之后会发预定或购买。</p>
+          <div class="detail-metrics">
+            <div><b>70%</b><span>赠送品尝成功率（提案）</span></div>
+            <div><b>40%</b><span>推销成功率（提案）</span></div>
+          </div>
+          <div class="detail-tags"><span>赠送消耗 1 果</span><span>推销不消耗</span><span>失败可再来</span></div>
+        </div>
+        <div class="loop-detail" id="loop-machine" data-panel="machine" role="tabpanel">
+          <div class="detail-kicker">系统 04 / 机台</div>
+          <h3>机台 <span>唯一货源</span></h3>
+          <p>下注、跑灯、停灯，按落点发对应水果；机台状态影响品质、数量和稳定性。</p>
+          <div class="detail-metrics">
+            <div><b>8 图案</b><span>苹果 / 橘子 / 木瓜 / 梨等</span></div>
+            <div><b>24 格</b><span>跑灯落点</span></div>
+          </div>
+          <div class="detail-tags"><span>下注</span><span>跑灯</span><span>出真水果</span></div>
+        </div>
+        <div class="loop-detail" id="loop-sale" data-panel="sale" role="tabpanel">
+          <div class="detail-kicker">系统 05 / 销售</div>
+          <h3>销售 <span>散卖 vs 预定</span></h3>
+          <p>散卖立即按基础价成交；预定价格更高，但要凑货、有期限、接单冻结赔偿。</p>
+          <div class="detail-metrics">
+            <div><b>100%</b><span>散卖基础价 · 立即</span></div>
+            <div><b>140–160%</b><span>预定 · 有期限</span></div>
+          </div>
+          <div class="detail-tags"><span>立即成交</span><span>冻结赔偿</span><span>一次交齐</span></div>
+        </div>
+        <div class="loop-detail" id="loop-growth" data-panel="growth" role="tabpanel">
+          <div class="detail-kicker">系统 06 / 成长</div>
+          <h3>成长 <span>材料 → 升级 → 更好水果</span></h3>
+          <p>教程用店内存货升一条线；之后去淘货找材料/组件，升级灯板、投币器、取果口。</p>
+          <div class="detail-metrics">
+            <div><b>3 条</b><span>灯板 / 投币器 / 取果口</span></div>
+            <div><b>2 级</b><span>至少一条线升一次</span></div>
+          </div>
+          <div class="detail-tags"><span>淘货</span><span>材料</span><span>组件</span></div>
+        </div>
       </aside>
     </div>
   </section>
@@ -735,8 +903,8 @@
   <section class="section wrap" id="economy">
     <div class="section-head reveal">
       <span class="kicker">03 / 经济</span>
-      <h2>便宜快卖，<em>还是高价等单</em></h2>
-      <p class="lede">第一版沿用现有经济：散卖基础价，预定订单溢价。后续再做收购系统。</p>
+      <h2>收入结构：<em>修理收入、散卖、预定</em></h2>
+      <p class="lede">修理收入保底；散卖立即拿基础价；预定价格更高，但有期限和冻结赔偿。</p>
     </div>
     <div class="economy-grid">
       <div class="sale-grid reveal">
@@ -793,7 +961,7 @@
   <section class="section wrap" id="community">
     <div class="section-head reveal">
       <span class="kicker">04 / 社群</span>
-      <h2>2015 年的<em>街坊群</em></h2>
+      <h2>社群：<em>客户、预定、消息都在手机里</em></h2>
       <p class="lede">柜台手机是入口；点开是 720–900 宽的 App 放大层，四个页签。</p>
     </div>
     <div class="community-grid">
@@ -850,8 +1018,8 @@
   <section class="section wrap" id="upgrade">
     <div class="section-head reveal">
       <span class="kicker">05 / 升级</span>
-      <h2>先用手边材料，<em>再去淘货</em></h2>
-      <p class="lede">三条升级线；教程用店内存货，之后去点位淘货找材料。</p>
+      <h2>机台升级：<em>三条线，材料来自淘货</em></h2>
+      <p class="lede">教程用店内存货；之后去废品站、旧货市场淘货找材料。</p>
     </div>
     <div class="upgrade-lines">
       <article class="upgrade-card reveal">
@@ -906,34 +1074,37 @@
   <section class="section wrap" id="stages">
     <div class="section-head reveal">
       <span class="kicker">06 / 阶段</span>
-      <h2>两阶段，<em>不设第三阶段</em></h2>
-      <p class="lede">第一阶段把散客和社群跑起来；第二阶段做供应商和产量。</p>
+      <h2>阶段目标：<em>先散客与社群，再供应商</em></h2>
+      <p class="lede">第一阶段跑通经营闭环；第二阶段解决产量和供货合同。</p>
     </div>
     <div class="stage-track">
       <article class="stage-card reveal">
-        <div class="stage-no">STAGE 01 · M1</div>
-        <h3>散客销售 / 社群运营</h3>
-        <p>机器水果 + 随机客人 + 手机社群 + 升级材料</p>
-        <div class="stage-goals">
-          <span>机台 <b>2 级</b></span>
-          <span>社群 <b>5 位</b>客户</span>
-          <span>回本 <b>3,000</b> 币</span>
+        <div class="stage-head"><span class="stage-no">STAGE 01 · M1</span><span class="badge ok">当前范围</span></div>
+        <h3>散客与社群</h3>
+        <p class="stage-pursuit">把一台机器，变成一条街的生意</p>
+        <div class="stage-rows">
+          <div><span>做什么</span><p>修好机器 → 自己试吃 → 门口/社群散卖 → 接预定 → 发展 5 位客户</p></div>
+          <div><span>核心追求</span><p>跑通“出果 → 卖钱 → 淘货 → 升级”的闭环</p></div>
+          <div><span>目标</span><p>机台 2 级 · 5 位客户 · 回本 3,000 币</p></div>
+          <div class="highlight"><span>吸引点</span><p>第一次把游戏水果变成真钱；路人变熟客</p></div>
         </div>
       </article>
       <article class="stage-card reveal">
-        <div class="stage-no">STAGE 02</div>
+        <div class="stage-head"><span class="stage-no">STAGE 02</span><span class="badge later">后续</span></div>
         <h3>供应商</h3>
-        <p>水果品质稳定后，水果商 / 餐馆 / 批发商来谈合作</p>
-        <div class="stage-goals">
-          <span>第一份<b>供货合同</b></span>
-          <span>产量<b>压力</b></span>
-          <span><b>插件</b>系统</span>
+        <p class="stage-pursuit">从散卖到供货，解决产量</p>
+        <div class="stage-rows">
+          <div><span>做什么</span><p>品质稳定 → 水果商/餐馆/批发商合作 → 接大单 → 插件/增产</p></div>
+          <div><span>核心追求</span><p>在期限内交付大批量、多品类水果</p></div>
+          <div><span>目标</span><p>签下并完成第一份供货合同</p></div>
+          <div class="highlight"><span>吸引点</span><p>大单、产量压力、插件组合</p></div>
         </div>
       </article>
       <article class="hook-card reveal">
-        <span class="badge later">只留钩子</span>
+        <span class="badge later">后续钩子</span>
         <h3>城市传说</h3>
         <p>旧游戏厅 · 前机主 · 机器来历</p>
+        <small style="font-size:9.5px;color:var(--muted)">不是第三阶段；M1 只留钩子。</small>
       </article>
     </div>
   </section>
@@ -941,8 +1112,8 @@
   <section class="section wrap" id="status">
     <div class="section-head reveal">
       <span class="kicker">07 / 状态</span>
-      <h2>做到哪了</h2>
-      <p class="lede">R1–R4 已合并；R5 叙事/UI 是下一步。</p>
+      <h2>当前进度：<em>R1–R4 已合并，R5 待推进</em></h2>
+      <p class="lede">故事/系统 v4 已完成；下一步接叙事/UI。</p>
     </div>
     <div class="status-grid">
       <div class="status-card now reveal">
@@ -1007,6 +1178,35 @@
   } else {
     reveals.forEach(el => el.classList.add('visible'));
   }
+
+  const loopTabs = [...document.querySelectorAll('.loop-node')];
+  const loopPanels = [...document.querySelectorAll('.loop-detail')];
+  function selectLoop(id, focusTab = false) {
+    loopTabs.forEach((tab) => {
+      const on = tab.dataset.loop === id;
+      tab.classList.toggle('active', on);
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focusTab) tab.focus();
+    });
+    loopPanels.forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === id));
+  }
+  loopTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectLoop(tab.dataset.loop));
+    tab.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const next = loopTabs[(index + 1) % loopTabs.length];
+        selectLoop(next.dataset.loop, true);
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const prev = loopTabs[(index - 1 + loopTabs.length) % loopTabs.length];
+        selectLoop(prev.dataset.loop, true);
+      }
+    });
+  });
+  if (loopTabs.length) selectLoop('income');
 
   const navLinks = [...document.querySelectorAll('.nav a')];
   const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
