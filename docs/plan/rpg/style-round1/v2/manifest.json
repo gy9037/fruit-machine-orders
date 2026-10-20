@@ -1,0 +1,29 @@
+{
+  "version": "daily-v2",
+  "status": "proposed-awaiting-user-visual-review",
+  "generator": "built-in image_gen",
+  "target_viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "image": {
+    "file": "repair-shop-daily-v2.png",
+    "width": 1586,
+    "height": 992,
+    "bytes": 2306308,
+    "sha256": "425ddd37ab581def353df42268ffe1141c0f581477a0c4b3a607060fccbb4e2c"
+  },
+  "verification": {
+    "lamp_cells": {
+      "top": 7,
+      "bottom": 7,
+      "left_between_corners": 5,
+      "right_between_corners": 5,
+      "total": 24
+    },
+    "digital_windows": 2,
+    "final_asset_pack": false,
+    "separate_layers": false,
+    "symbol_mapping_verified": false
+  }
+}
