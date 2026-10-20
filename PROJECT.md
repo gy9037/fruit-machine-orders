@@ -16,7 +16,8 @@
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
 2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：T0—T6 已合并；用户 2026-10-20 明确 RPG 定位，T6 管理面板式视觉不通过，T7 暂停。视觉基线已定为 C 的写实光影 + A 的荣记故事、非像素角色：E 主画面、D 开场、F 改装（DR-009）。下一步按 R1—R7 重做 UI/美术。
-3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 T0—T6 可玩 UI 与领域代码（634 项测试），无外部试玩或平衡证据。
+3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面、[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 机台交互、[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单与库存、[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装、[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/三阶段、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收。先做 R1，T7 继续暂停。
+4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 T0—T6 可玩 UI 与领域代码（634 项测试），无外部试玩或平衡证据。
 
 ## 当前边界
 
