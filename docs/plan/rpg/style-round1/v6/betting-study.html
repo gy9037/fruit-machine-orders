@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>下注界面 v6 · 两种构图</title>
+  <link rel="stylesheet" href="betting-study.css">
+</head>
+<body>
+  <header class="review-bar">
+    <a href="../preview.html#machine-v6">← 返回对比页</a>
+    <span>下注界面 v6 · 视觉示意</span>
+    <label>构图 <select id="variant"><option value="a">A · 专注下注</option><option value="b">B · 库存同屏</option></select></label>
+    <label>状态 <select id="state"><option value="ready">待启动</option><option value="running">开奖中</option><option value="result">结算结果</option></select></label>
+  </header>
+  <main class="viewport"><div id="stage" class="art-stage">
+    <img id="plate" class="plate" src="panel-plate-a.png" alt="暖光下的蓝白做旧机台，镜头仅保留数字窗、灯盘和两层操作台。">
+    <div class="shop-tag"><b>荣记修理铺</b><span>临江路 · 机台近景</span></div>
+    <div id="machine" inert></div>
+    <aside class="stock-note" id="stock-note" aria-label="存货速览"></aside>
+    <nav class="quick-nav" aria-label="示意内容详情">
+      <button type="button" data-detail="inventory">存货</button>
+      <button type="button" data-detail="settlement">明细</button>
+      <button type="button" data-detail="rules">规则</button>
+    </nav>
+    <span class="preview-mark">视觉示意 · 独立示例数据</span>
+  </div></main>
+  <p class="review-note">上排为功能键，下排为八项下注键与独立押分窗。画面中的下注按钮仅作外观示意；“存货 / 明细 / 规则”可展开查看示例内容。</p>
+  <dialog id="detail"><button class="close-dialog" type="button">关闭 ×</button><div id="detail-body"></div></dialog>
+  <script src="../v5/ui-snapshots.js"></script>
+  <script src="betting-study.js"></script>
+</body>
+</html>

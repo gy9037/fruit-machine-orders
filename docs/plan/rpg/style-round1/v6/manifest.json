@@ -1,0 +1,156 @@
+{
+  "round": "v6-betting-layout",
+  "status": "two-layout-proposals-awaiting-user-review",
+  "accepted_materials": "v5 warm light and worn blue/ivory cabinet",
+  "accepted_scene": "v4-B",
+  "generator": "built-in image_gen for cabinet plates and transparent symbols; HTML/CSS/Chromium for final UI previews",
+  "images": [
+    {
+      "file": "betting-v6-a-ready.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1296085,
+      "sha256": "0284038cfe566dbdd1c8eba5bf8a2b7eca4d9f0e0be2e467fbe3142ff520fb1b"
+    },
+    {
+      "file": "betting-v6-a-result.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1294809,
+      "sha256": "84acf1210c9e78e5d354a3df780e7cb10350313561c8a25266b068cc544af3b0"
+    },
+    {
+      "file": "betting-v6-a-running.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1295713,
+      "sha256": "47e03834bcfde211d172b88aeb51d878809236561b09e04f354625be65f0a021"
+    },
+    {
+      "file": "betting-v6-b-ready.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1255486,
+      "sha256": "054dd8c8131a32136862fe84fe3ecd7b647ac0763743c289fe741f74441968d9"
+    },
+    {
+      "file": "betting-v6-b-result.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1256329,
+      "sha256": "bc44b52a51cb9144185a509eafe1cf959bd26e04f8e4f7e59720642499fde9d3"
+    },
+    {
+      "file": "betting-v6-b-running.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1259702,
+      "sha256": "ad7d098dd9c0ed787230953e6e685c95dd2f90b759d5931ab7c620ffae47ba99"
+    },
+    {
+      "file": "panel-plate-a.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2377106,
+      "sha256": "b87ee135525c88d11061cacea8fa3128c7dc4fa9183b7568ba391ed4548cb877"
+    },
+    {
+      "file": "panel-plate-b.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2221845,
+      "sha256": "853313b40dac0178da4156d978100dc327efa0bce183f365fcaeeb634828cc78"
+    },
+    {
+      "file": "symbols-glossy-v6.png",
+      "width": 1774,
+      "height": 887,
+      "bytes": 1713045,
+      "sha256": "b559f0b0e620ee5766086c4f8ed075c92b24ec82f1fbdb9c18d39697b0045693"
+    }
+  ],
+  "sprite_alpha": {
+    "min": 0,
+    "max": 255,
+    "fully_transparent_pixels": 750720
+  },
+  "ui_source": "../v5/ui-snapshots.js",
+  "source_file_sha256": {
+    "src/ui/views/machine.ts": "4565e2ac2827e2d84d81b06f9dc758a9a889de359628c0fcdbfd515a92bee447",
+    "config/m1.config.json": "64d9be6bb25bd09d2cb347e34f16ebd212034df6961a4d599dd32eeb582298d4"
+  },
+  "rules_from_reference_adopted": false,
+  "runtime_modified": false,
+  "gameplay_interactive": false,
+  "verification": {
+    "variants": 2,
+    "states": 3,
+    "lamps": 24,
+    "bets": 8,
+    "presets": 4,
+    "betOrder": "reference order; unchanged IDs",
+    "bar": "25/50/100",
+    "details": 3,
+    "images": "loaded",
+    "preview": "v6 and v5 visible; v4-B and older archived",
+    "widths": [
+      1280,
+      1183,
+      640
+    ],
+    "measures": {
+      "a": {
+        "screen": {
+          "width": 740,
+          "height": 332
+        },
+        "functions": {
+          "width": 890,
+          "height": 60
+        },
+        "bets": {
+          "width": 990,
+          "height": 114
+        },
+        "key": {
+          "width": 116.87678527832031,
+          "height": 81.55682373046875
+        },
+        "meter": {
+          "width": 98.484375,
+          "height": 27
+        }
+      },
+      "b": {
+        "screen": {
+          "width": 696,
+          "height": 334
+        },
+        "functions": {
+          "width": 823,
+          "height": 60
+        },
+        "bets": {
+          "width": 904,
+          "height": 114
+        },
+        "key": {
+          "width": 107.79898071289062,
+          "height": 81.55682373046875
+        },
+        "meter": {
+          "width": 90.84375,
+          "height": 27
+        }
+      }
+    },
+    "errors": []
+  },
+  "preview": {
+    "current": "v6",
+    "previous": "v5",
+    "archive_default": "closed",
+    "accepted_scene_archived": "v4-B"
+  },
+  "user_reference": "local-only; original screenshot excluded from Git"
+}

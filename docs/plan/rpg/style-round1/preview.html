@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>荣记修理铺 · 当前 v5 / 上一版 v4</title>
+  <title>荣记修理铺 · 当前 v6 / 上一版 v5</title>
   <style>
     *{box-sizing:border-box}
     html{scroll-behavior:smooth;scroll-padding-top:72px}
@@ -36,6 +36,8 @@
     .variant-picker input:checked+label{background:#ddbc80;color:#171b1c;border-color:#ddbc80}
     .variant-picker input:focus-visible+label{outline:2px solid #f1c777;outline-offset:4px}
     .compare-stage figure{display:none;margin:0}
+    #betting-a:checked~.compare-stage #betting-view-a,
+    #betting-b:checked~.compare-stage #betting-view-b,
     #machine-a:checked~.compare-stage #cabinet-a,
     #machine-b:checked~.compare-stage #cabinet-b,
     #variant-a:checked~.compare-stage #current-a,
@@ -54,11 +56,32 @@
   </style>
 </head>
 <body>
-  <nav aria-label="方案导航"><span>荣记修理铺 · 视觉迭代</span><a href="#machine-v5">当前 v5</a><a href="#daily-v4">已确认 v4</a><a href="#archive">早期档案</a></nav>
+  <nav aria-label="方案导航"><span>荣记修理铺 · 视觉迭代</span><a href="#machine-v6">当前 v6</a><a href="#machine-v5">上一版 v5</a><a href="#archive">早期档案</a></nav>
   <main>
+    <section id="machine-v6">
+      <div class="eyebrow">CURRENT / BETTING PANEL / V6</div>
+      <h1>放大操作区 · 两种紧凑构图</h1>
+      <p>保留暖光与旧金属质感，按参考图重排为「数字窗 → 跑灯盘 → 功能键 → 八项下注键」。裁掉下柜与地面，大按键上方独立显示押分。</p>
+      <fieldset class="variant-picker">
+        <legend>比较本轮构图 · 建议先看 A</legend>
+        <input type="radio" name="betting-variant" id="betting-a" checked><label for="betting-a">A · 专注下注</label>
+        <input type="radio" name="betting-variant" id="betting-b"><label for="betting-b">B · 库存同屏</label>
+        <div class="compare-stage">
+          <figure id="betting-view-a">
+            <a href="v6/betting-v6-a-ready.png" aria-label="打开下注 v6-A 原图"><img class="full game-frame" src="v6/betting-v6-a-ready.png" alt="下注 v6-A：保留旧金属暖光，镜头贴近操作区，上方数字窗、绿色24格跑灯盘、两排功能与下注键；库存和结算收进右侧入口。" width="1280" height="800"></a>
+            <figcaption><span>A · 专注下注。灯盘和大按键为主，信息按需展开。</span><a href="v6/betting-study.html?variant=a&amp;state=ready">查看三种状态与详情 ↗</a></figcaption>
+          </figure>
+          <figure id="betting-view-b">
+            <a href="v6/betting-v6-b-ready.png" aria-label="打开下注 v6-B 原图"><img class="full game-frame" src="v6/betting-v6-b-ready.png" alt="下注 v6-B：同样的数字窗、跑灯盘与两排大按键向左集中，右侧只保留紧凑库存和本局结果摘要。" width="1280" height="800" loading="lazy"></a>
+            <figcaption><span>B · 库存同屏。操作区仍放大，右侧保留简短存货速览。</span><a href="v6/betting-study.html?variant=b&amp;state=ready">查看三种状态与详情 ↗</a></figcaption>
+          </figure>
+        </div>
+      </fieldset>
+      <div class="note">本轮主要比较操作区大小、两排按键的实体感，以及是否需要常驻库存。参考图用于样式与层次；倍率及功能键含义沿用项目配置。<a href="v6/README.md">本轮说明与生成记录</a></div>
+    </section>
     <section id="machine-v5">
-      <div class="eyebrow">CURRENT / CABINET CLOSE-UP / V5</div>
-      <h1>机台近景 · 两版材质与操作台</h1>
+      <div class="eyebrow">PREVIOUS / CABINET CLOSE-UP / V5</div>
+      <h2>上一版 v5 · 材质光线认可，布局待调整</h2>
       <p>沿用已确认的修理铺光线和蓝白柜体。A 保留更多旧漆痕迹，B 减轻漆面破损、采用橙色操作台；两版使用相同的游戏界面数据。</p>
       <fieldset class="variant-picker">
         <legend>比较本轮机台方案 · 尚未选定</legend>
@@ -77,9 +100,11 @@
       </fieldset>
       <div class="note">本轮重点：柜体做旧、操作台材质与八项下注的辨识度。灯位顺序、倍率和状态文案取自实际游戏；单排下注、中央快捷键、右侧随记的摆放是本轮提案，仍待看图确认。<a href="v5/README.md">本轮说明</a></div>
     </section>
+    <details id="archive">
+      <summary>更早版本档案 · 已确认日常 v4-B / v3 / v2 / 初版 A、B、C</summary>
     <section id="daily-v4">
-      <div class="eyebrow">PREVIOUS / ACCEPTED DAILY STATE / V4</div>
-      <h2>上一版 v4 · B 斜靠摆放已确认</h2>
+      <div class="eyebrow">ARCHIVE / ACCEPTED DAILY STATE / V4</div>
+      <h2>日常场景基线 v4 · B 斜靠摆放已确认</h2>
       <p>已确认 B 作为日常场景基线：二维码斜靠在后方第二层工作台、电风扇右侧。A/C 保留作本轮备选记录。</p>
       <fieldset class="variant-picker">
         <legend>选择当前 v4 的摆放方案</legend>
@@ -101,10 +126,8 @@
           </figure>
         </div>
       </fieldset>
-      <div class="note">日常场景基线已确认；上方 v5 开始细化机台近景，未直接覆盖这张已确认场景图。<a href="v4/README.md">本轮说明与生成记录</a></div>
+      <div class="note">日常场景基线已确认；机台近景迭代单独推进，未直接覆盖这张已确认场景图。<a href="v4/README.md">本轮说明与生成记录</a></div>
     </section>
-    <details id="archive">
-      <summary>更早版本档案 · v3 / v2 / 初版 A、B、C（展开查看）</summary>
     <section id="daily-v3">
       <div class="eyebrow">ARCHIVE / DAILY STATE / V3</div>
       <div class="section-head"><h2>日常 v3 · 历史版本</h2><a href="v3/repair-shop-daily-v3.png">打开 v3 原图 ↗</a></div>
@@ -147,7 +170,7 @@
     </section>
     <div class="note">本轮确认整体视觉。灯位、按钮、数字与细小文字为概念占位；选定风格后再细化柜体、人物和 GUI。</div>
     </details>
-    <footer>2026-10-20 · R6 / #40 · 当前 v5 两方案 / 已确认 v4-B · 柜体使用内置 image_gen，GUI 由实际视图快照排版 · 近景导出 1280 × 800</footer>
+    <footer>2026-10-20 · R6 / #40 · 当前 v6 两构图 / 上一版 v5 · 内置 image_gen 柜体与图标 + HTML/CSS 界面排版 · 导出 1280 × 800</footer>
   </main>
 </body>
 </html>
