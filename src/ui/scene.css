@@ -1197,7 +1197,7 @@
     cursor: pointer;
 
     .icon { width: 15px; height: 15px; margin: 0; vertical-align: 0; }
-    b { margin-left: auto; font: 700 10px/1 var(--mono-sc); color: #ffcf7a; }
+    b { margin-left: auto; font: 700 11px/1 var(--mono-sc); color: #ffcf7a; }
     &:hover { border-color: rgba(255, 203, 130, 0.72); color: #fff0d0; }
   }
 

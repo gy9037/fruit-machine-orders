@@ -98,6 +98,7 @@ describe('R1 场景主画面（E）', () => {
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-testid=spin]');
     expect(h.root.querySelector('.sc-coin-fx.loss')?.textContent).toContain('−');
+    expect(h.root.querySelector('.drawer-coin.loss')?.textContent).toContain('−');
     h.runTimers();
     const grant = h.state().machine.lastSpin!.fruitGrant.apple ?? 0;
     h.click('[data-testid=drawer-close]');

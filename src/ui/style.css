@@ -1408,6 +1408,18 @@ textarea {
   color: #ffe4bc;
 }
 
+.drawer-coin {
+  margin-left: auto;
+  font: 700 13px/1 var(--mono);
+  color: #9fe0a8;
+  animation: coin 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.drawer-coin.loss {
+  color: #ffb3a0;
+  animation: fade-in 160ms ease-out;
+}
+
 .drawer-close kbd {
   margin-left: 4px;
 }

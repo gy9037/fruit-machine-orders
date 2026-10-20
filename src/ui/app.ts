@@ -12,7 +12,7 @@ import { markAssetFailed } from './assets';
 import { HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
-import { esc, fruitName, itemName, money, rejectText } from './format';
+import { esc, fruitName, itemName, money, rejectText, signedMoney } from './format';
 import { renderSearch, renderShop } from './views/boxes';
 import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
 import { betRuleBody, renderMachine } from './views/machine';
@@ -228,9 +228,14 @@ export class App {
   private renderDrawer(ctx: Ctx): string {
     const page = this.ui.page;
     if (page === 'scene') return '';
+    const coin = ctx.ui.coin;
+    const coinFx =
+      coin === null
+        ? ''
+        : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
       <section class="drawer" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>
+        <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
