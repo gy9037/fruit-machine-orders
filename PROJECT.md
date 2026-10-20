@@ -43,5 +43,5 @@
 - 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。
 - 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
 - 正式交付物及版本：M1 可玩 UI 已进入 main（PR #3、#10、#19—#23、#29、#30）；尚无正式版本、外部试玩或发布。
-- 实际验证入口：`npm ci && npm run check`（R1：642 tests；含场景壳 UI 冒烟）；Codex／DeepSeek 双审待安排；R1 截图已发飞书待用户确认。外部试玩与真实浏览器多标签复核随 T7 新增。
+- 实际验证入口：`npm ci && npm run check`（R1：642 tests，连续 3 次通过）；GPT-5.6／DeepSeek V4 Pro 双审无 P0/P1；R1 截图已发飞书待用户确认。外部试玩与真实浏览器多标签复核随 T7 新增。
 - 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)、[DR-008 RPG 定位](docs/decisions/DR-008-RPG定位与视觉重做.md)、[DR-009 RPG 视觉基线](docs/decisions/DR-009-RPG视觉基线.md)。
