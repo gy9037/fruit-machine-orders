@@ -923,28 +923,28 @@
   /* ============ 机台 ============ */
   .sc-machine {
     position: absolute;
-    left: 556px;
-    top: 140px;
-    width: 332px;
-    height: 520px;
+    left: 540px;
+    top: 100px;
+    width: 360px;
+    height: 590px;
     z-index: 11;
     filter: drop-shadow(0 30px 34px rgba(0, 0, 0, 0.66));
 
-    .sc-machine-halo { position: absolute; left: -90px; top: -20px; width: 510px; height: 540px; z-index: -1; background: radial-gradient(ellipse at 52% 46%, rgba(255, 150, 80, 0.14), rgba(255, 120, 60, 0.04) 52%, transparent 72%); filter: blur(12px); }
+    .sc-machine-halo { position: absolute; left: -100px; top: -20px; width: 560px; height: 620px; z-index: -1; background: radial-gradient(ellipse at 52% 46%, rgba(255, 150, 80, 0.14), rgba(255, 120, 60, 0.04) 52%, transparent 72%); filter: blur(12px); }
     .sc-cab-side { position: absolute; right: -13px; top: 12px; width: 16px; height: calc(100% - 18px); z-index: -1; transform: skewY(-1.1deg); border-radius: 0 7px 7px 0; background: linear-gradient(90deg, #611d20, #2a0d10 76%); border-right: 2px solid #160709; box-shadow: inset 1px 0 0 rgba(255, 190, 120, 0.16); }
     .sc-cab-face { position: absolute; inset: 0; border-radius: 16px 16px 7px 7px; border: 3px solid #1a0a0c; background: radial-gradient(250px 96px at 24% 12%, rgba(255, 220, 170, 0.17), transparent 70%), linear-gradient(96deg, #3d1114 0%, #7e282a 14%, #b53a33 40%, #9b2e2d 68%, #5a191c 100%); box-shadow: inset 0 0 0 2px rgba(255, 210, 140, 0.2), inset 0 -56px 74px rgba(0, 0, 0, 0.52), inset 0 20px 40px rgba(255, 190, 120, 0.07); }
     .sc-cab-wear { position: absolute; inset: 0; border-radius: inherit; opacity: 0.55; pointer-events: none; background: repeating-linear-gradient(112deg, transparent 0 46px, rgba(255, 235, 200, 0.05) 46px 47px, transparent 47px 99px), radial-gradient(1.5px 26px at 94% 78%, rgba(255, 240, 210, 0.15), transparent 70%), radial-gradient(2px 18px at 8% 64%, rgba(255, 240, 210, 0.1), transparent 70%), radial-gradient(40px 26px at 84% 22%, rgba(30, 6, 8, 0.3), transparent 70%); }
     .sc-cab-base { position: absolute; left: -3px; right: -3px; bottom: -2px; height: 14px; border-radius: 0 0 8px 8px; background: linear-gradient(180deg, #2a2423, #0d0b0b); border-top: 1px solid #55433a; }
     .sc-cab-base::before { content: ''; position: absolute; left: 8px; top: 3px; width: 10px; height: 7px; border-radius: 1px; background: #080505; border: 1px solid #6a5542; box-shadow: 0 0 0 1px #000; }
 
-    .sc-marquee { position: absolute; left: 14px; right: 14px; top: 10px; height: 72px; z-index: 4; border-radius: 9px; border: 2px solid #cf9c50; background: linear-gradient(180deg, #2d1018 0%, #190a10 55%, #12070c 100%); display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: inset 0 0 0 2px #3d1a1e, inset 0 -14px 24px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 150, 70, 0.2); }
+    .sc-marquee { position: absolute; left: 14px; right: 14px; top: 10px; height: 76px; z-index: 4; border-radius: 9px; border: 2px solid #cf9c50; background: linear-gradient(180deg, #2d1018 0%, #190a10 55%, #12070c 100%); display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: inset 0 0 0 2px #3d1a1e, inset 0 -14px 24px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 150, 70, 0.2); }
     .sc-marquee::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(255, 212, 150, 0.22); border-radius: 5px; }
     .mq-symbol { width: 25px; height: 25px; opacity: 0.9; filter: drop-shadow(0 0 5px rgba(255, 180, 100, 0.4)); }
     .mq-text { text-align: center; line-height: 1; }
     .mq-title { display: block; font: 800 30px/1 var(--font-sc); letter-spacing: 0.2em; padding-left: 0.2em; background: linear-gradient(180deg, #fff3c2 8%, #ffd27a 46%, #e08a3b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 9px rgba(255, 150, 60, 0.55)); }
     .mq-sub { display: block; margin-top: 5px; font: 600 11px/1 var(--mono-sc); letter-spacing: 0.24em; color: #e6a66a; opacity: 0.92; }
 
-    .sc-housing { position: absolute; left: 13px; top: 90px; width: 306px; height: 306px; z-index: 3; border-radius: 11px; border: 3px solid #6b4426; background: #0b0709; box-shadow: inset 0 0 0 2px #2a1418, inset 0 0 34px rgba(0, 0, 0, 0.9), inset 0 0 46px rgba(255, 140, 60, 0.1), 0 0 0 1px #1b0c0f, 0 8px 18px rgba(0, 0, 0, 0.45); }
+    .sc-housing { position: absolute; left: 15px; top: 94px; width: 330px; height: 330px; z-index: 3; border-radius: 11px; border: 3px solid #6b4426; background: #0b0709; box-shadow: inset 0 0 0 2px #2a1418, inset 0 0 34px rgba(0, 0, 0, 0.9), inset 0 0 46px rgba(255, 140, 60, 0.1), 0 0 0 1px #1b0c0f, 0 8px 18px rgba(0, 0, 0, 0.45); }
 
     .sc-lamps { position: absolute; inset: 9px; z-index: 2; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, 1fr); gap: 3px; }
     .sc-lamp { position: relative; display: grid; place-items: center; border-radius: 5px; background: radial-gradient(circle at 42% 38%, #35252c, #180f13 72%); border: 1px solid #4c3038; box-shadow: inset 0 0 7px #000, inset 0 0 12px rgba(255, 150, 70, 0.04); }
@@ -963,27 +963,48 @@
     .sc-screen-big { position: relative; font: 800 23px/1.15 var(--font-sc); color: #ffd9a4; text-shadow: 0 0 10px rgba(255, 150, 80, 0.65); }
     .sc-screen-small { position: relative; font: 600 12px/1.35 var(--font-sc); color: #b7d9c8; }
 
-    .sc-console { position: absolute; left: 12px; right: 12px; top: 398px; height: 52px; z-index: 5; border-radius: 6px; border: 2px solid #5c3438; background: linear-gradient(180deg, #2b1218, #180b0f); box-shadow: inset 0 0 0 1px rgba(255, 190, 120, 0.12), inset 0 -8px 14px rgba(0, 0, 0, 0.55); display: flex; align-items: center; gap: 8px; padding: 0 8px; }
-    .sc-credit { flex: 0 0 56px; height: 34px; border-radius: 3px; background: #100609; border: 1px solid #4e2a2f; box-shadow: inset 0 0 10px #000; text-align: center; }
-    .sc-credit b { display: block; font: 700 20px/22px var(--mono-sc); color: #ff9d88; text-shadow: 0 0 8px rgba(255, 110, 80, 0.8); }
+    .sc-console { position: absolute; left: 12px; right: 12px; top: 426px; height: 50px; z-index: 5; border-radius: 6px; border: 2px solid #5c3438; background: linear-gradient(180deg, #2b1218, #180b0f); box-shadow: inset 0 0 0 1px rgba(255, 190, 120, 0.12), inset 0 -8px 14px rgba(0, 0, 0, 0.55); display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+    .sc-credit { flex: 0 0 56px; height: 32px; border-radius: 3px; background: #100609; border: 1px solid #4e2a2f; box-shadow: inset 0 0 10px #000; text-align: center; }
+    .sc-credit b { display: block; font: 700 19px/20px var(--mono-sc); color: #ff9d88; text-shadow: 0 0 8px rgba(255, 110, 80, 0.8); }
     .sc-credit small { display: block; font: 11px/10px var(--font-sc); color: #c08f7f; letter-spacing: 0.1em; }
-    .sc-coin-slot { flex: 1; height: 34px; border-radius: 3px; border: 1px solid #5c3a30; background: linear-gradient(180deg, #231214, #120a0c); display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+    .sc-coin-slot { flex: 1; height: 32px; border-radius: 3px; border: 1px solid #5c3a30; background: linear-gradient(180deg, #231214, #120a0c); display: flex; align-items: center; gap: 6px; padding: 0 6px; }
     .sc-coin-slot .slot { width: 8px; height: 20px; border-radius: 2px; background: #050203; border: 1px solid #cf9c50; box-shadow: inset 0 0 3px #000; }
     .sc-coin-slot span:last-child { font: 600 11px/1 var(--font-sc); color: #d7a98c; white-space: nowrap; }
-    .sc-speaker { flex: 0 0 34px; height: 30px; background: radial-gradient(circle, #0a0506 1.4px, transparent 1.7px) 0 0/6px 6px; border: 1px solid #43272c; border-radius: 3px; }
-    .sc-lower { position: absolute; left: 12px; right: 12px; top: 456px; height: 52px; z-index: 5; border-radius: 5px; border: 2px solid #4e2c30; background: linear-gradient(180deg, #34161a, #1a0b0e); box-shadow: inset 0 0 0 1px rgba(255, 200, 150, 0.09); padding: 5px 8px; }
-    .sc-lower .payout { height: 19px; border-radius: 3px; background: linear-gradient(180deg, #080405, #1b0e10); border: 1px solid #5b3338; display: flex; align-items: center; justify-content: center; font: 600 11px/1 var(--font-sc); color: #a97d68; letter-spacing: 0.12em; }
-    .sc-lower .plate { margin-top: 5px; display: flex; justify-content: space-between; font: 600 11px/1 var(--mono-sc); color: #cf9c50; opacity: 0.85; letter-spacing: 0.04em; }
-    .sc-keyhole { position: absolute; left: 10px; bottom: 6px; width: 7px; height: 11px; border-radius: 50% 50% 2px 2px; border: 1px solid #0a0506; background: #030102; box-shadow: 0 0 0 1px rgba(255, 210, 150, 0.16); }
-    .sc-keyhole::after { content: ''; position: absolute; left: 2px; top: 4px; width: 1px; height: 5px; background: #2a0d10; }
-    .sc-coin-return { position: absolute; right: 10px; bottom: 6px; width: 16px; height: 5px; border-radius: 2px; border: 1px solid #0a0506; background: #030102; box-shadow: 0 0 0 1px rgba(255, 210, 150, 0.16); }
-    .sc-cab-face::after { content: ''; position: absolute; right: 14px; bottom: 74px; width: 34px; height: 46px; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0 3px, transparent 3px 7px); opacity: 0.55; pointer-events: none; border-radius: 2px; }
+    .sc-speaker { flex: 0 0 34px; height: 28px; background: radial-gradient(circle, #0a0506 1.4px, transparent 1.7px) 0 0/6px 6px; border: 1px solid #43272c; border-radius: 3px; }
 
-    .sc-lever { position: absolute; left: -56px; top: 264px; width: 58px; height: 118px; z-index: 6; }
-    .sc-lever .bracket { position: absolute; left: 34px; top: 62px; width: 26px; height: 22px; border-radius: 3px; background: linear-gradient(180deg, #6a5a44, #2a2117); border: 1px solid #140e09; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
-    .sc-lever .shaft { position: absolute; left: 26px; top: 12px; width: 7px; height: 96px; border-radius: 4px; background: linear-gradient(90deg, #5b6263, #d8e0dd 38%, #79827f 70%, #2c3231); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); transform: rotate(1.5deg); }
-    .sc-lever .ball { position: absolute; left: 15px; top: 0; width: 29px; height: 29px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffb19b, #e2453c 44%, #8e1718 78%, #49080a); border: 1px solid #3a0608; box-shadow: 0 3px 7px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 90, 60, 0.3), inset 0 -4px 8px rgba(60, 4, 6, 0.5); }
-    .sc-lever .ball::after { content: ''; position: absolute; left: 6px; top: 5px; width: 8px; height: 5px; border-radius: 50%; background: rgba(255, 235, 220, 0.55); filter: blur(0.6px); }
+    /* 按钮台：像真实街机一样从机台下部伸出 */
+    .sc-deck {
+      position: absolute;
+      left: -8px;
+      right: -8px;
+      top: 482px;
+      height: 58px;
+      z-index: 6;
+      padding: 5px 8px 4px;
+      border-radius: 6px;
+      border: 2px solid #5c3438;
+      background:
+        linear-gradient(180deg, rgba(255, 190, 120, 0.08), transparent 24%),
+        linear-gradient(180deg, #2b1218, #180b0f 62%, #12080b);
+      box-shadow: inset 0 0 0 1px rgba(255, 190, 120, 0.12), inset 0 -8px 14px rgba(0, 0, 0, 0.55), 0 6px 12px rgba(0, 0, 0, 0.35);
+      transform: perspective(700px) rotateX(3deg);
+      transform-origin: top center;
+    }
+    .sc-deck-buttons { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(2, 1fr); gap: 3px; height: 38px; }
+    .sc-deck-buttons i { border-radius: 3px; border: 1px solid #7a3b25; background: radial-gradient(circle at 38% 30%, #ffd08a, #f08a3c 58%, #a8411d); box-shadow: 0 0 5px rgba(255, 150, 70, 0.28), inset 0 1px 0 rgba(255, 240, 200, 0.5); }
+    .sc-deck-buttons i:nth-child(3n) { background: radial-gradient(circle at 38% 30%, #ffe4ae, #f5b95f 58%, #b96a26); }
+    .sc-deck-buttons i:nth-child(4n) { background: radial-gradient(circle at 38% 30%, #ffc0a8, #e2453c 62%, #8e1718); }
+    .sc-deck-label { position: absolute; right: 10px; bottom: 1px; font: 600 11px/1 var(--font-sc); color: #a97d68; letter-spacing: 0.08em; }
+
+    .sc-lower { position: absolute; left: 12px; right: 12px; top: 544px; height: 36px; z-index: 5; border-radius: 5px; border: 2px solid #4e2c30; background: linear-gradient(180deg, #34161a, #1a0b0e); box-shadow: inset 0 0 0 1px rgba(255, 200, 150, 0.09); padding: 3px 8px; }
+    .sc-lower .payout { height: 15px; border-radius: 3px; background: linear-gradient(180deg, #080405, #1b0e10); border: 1px solid #5b3338; display: flex; align-items: center; justify-content: center; font: 600 11px/1 var(--font-sc); color: #a97d68; letter-spacing: 0.12em; }
+    .sc-lower .plate { margin-top: 3px; display: flex; justify-content: space-between; font: 600 11px/1 var(--mono-sc); color: #cf9c50; opacity: 0.85; letter-spacing: 0.04em; }
+    .sc-keyhole { position: absolute; left: 10px; bottom: 4px; width: 6px; height: 9px; border-radius: 50% 50% 2px 2px; border: 1px solid #0a0506; background: #030102; box-shadow: 0 0 0 1px rgba(255, 210, 150, 0.16); }
+    .sc-keyhole::after { content: ''; position: absolute; left: 2px; top: 3px; width: 1px; height: 4px; background: #2a0d10; }
+    .sc-coin-return { position: absolute; right: 10px; bottom: 4px; width: 14px; height: 4px; border-radius: 2px; border: 1px solid #0a0506; background: #030102; box-shadow: 0 0 0 1px rgba(255, 210, 150, 0.16); }
+    .sc-cab-face::after { content: ''; position: absolute; right: 16px; bottom: 62px; width: 26px; height: 28px; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0 3px, transparent 3px 7px); opacity: 0.55; pointer-events: none; border-radius: 2px; }
+
+    .sc-lever { display: none; }
   }
 
   /* ============ 阿荣（平滑背身插画，非像素） ============ */
@@ -1151,10 +1172,10 @@
   /* ============ 场景热点 ============ */
   .sc-machine-hit {
     position: absolute;
-    left: 556px;
-    top: 140px;
-    width: 332px;
-    height: 520px;
+    left: 540px;
+    top: 100px;
+    width: 360px;
+    height: 590px;
     z-index: 30;
     padding: 0;
     border: 0;

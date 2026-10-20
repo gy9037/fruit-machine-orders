@@ -84,8 +84,8 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     expect(s.machine.pendingSpin).toBeNull();
     expect(s.machine.lastSpin?.spinId).toBe(pending!.spinId);
     expect(s.inventory.fruits.apple).toBe(pending!.fruitGrant.apple);
-    expect(h.text('.result-panel')).toContain(pending!.spinId);
-    expect(h.text('.result-panel')).toContain('3 × 5 = 15');
+    expect(h.text('.mc-record')).toContain(pending!.spinId);
+    expect(h.text('.mc-record')).toContain('3 × 5 = 15');
     expect(h.root.querySelector('.lamp-hit')?.getAttribute('aria-label')).toContain('本局落点');
   });
 
@@ -97,7 +97,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     h.click('[data-testid=spin]');
     h.runTimers();
     expect(h.text('[data-testid=machine-display]')).toContain('未中已押项');
-    expect(h.text('.result-panel')).toContain('本次未押该项，获得 0 水果');
+    expect(h.text('.mc-record')).toContain('本次未押该项，获得 0 水果');
   });
 
   it('减少动态：不跑灯，仍经 CompleteSpin 入库', async () => {

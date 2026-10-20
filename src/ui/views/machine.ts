@@ -6,7 +6,7 @@ import type { GameState, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, symbolAsset } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { esc, fruitName, money, ratioText, symbolName } from '../format';
+import { esc, fruitName, itemName, money, ratioText, SLOT_NAMES, symbolName } from '../format';
 
 /** 格位序号 → 7×7 外环坐标（顺时针：上 7、右 5、下 7、左 5）。格位排列是项目配置顺序，不代表原机布局。 */
 export function ringPosition(i: number): { row: number; col: number } {
@@ -178,6 +178,52 @@ function costRow(ctx: Ctx, s: GameState): string {
   </div>`;
 }
 
+/** 右侧存货摘要：只读库存与已装组件；操作仍走库存/改装页。 */
+function inventoryPanel(ctx: Ctx, s: GameState): string {
+  const names = SLOT_NAMES(ctx.config);
+  const fruits = ctx.config.fruits.filter((f) => (s.inventory.fruits[f.id] ?? 0) > 0);
+  const warehouse = Object.values(s.inventory.items).filter((it) => it.location === 'warehouse');
+  const junk = warehouse.filter((it) => it.kind === 'junk').length;
+  const comps = warehouse.filter((it) => it.kind === 'component').length;
+  const slots = ctx.config.components.slots
+    .map((slot) => {
+      const id = s.machine.slots[slot] ?? null;
+      const item = id === null ? undefined : s.inventory.items[id];
+      return `<li><span>${esc(names[slot] ?? slot)}</span><b>${item ? esc(itemName(ctx.config, item.defId)) : '空'}</b></li>`;
+    })
+    .join('');
+  const fruitList =
+    fruits.length === 0
+      ? '<p class="muted">尚无水果；押中后入库。</p>'
+      : `<ul class="mc-fruits">${fruits
+          .map((f) => `<li>${fruitIcon(f.id, fruitName(f.id), 22)}<span>${esc(fruitName(f.id))}</span><b class="num">${s.inventory.fruits[f.id]}</b></li>`)
+          .join('')}</ul>`;
+  return `<section class="mc-inventory" data-testid="mc-inventory" aria-labelledby="mc-inv-h">
+    <h2 id="mc-inv-h">存货</h2>
+    ${fruitList}
+    <p class="mc-inv-line">杂物 <b class="num">${junk}</b> 件 · 未装组件 <b class="num">${comps}</b> 件</p>
+    <ul class="mc-slots">${slots}</ul>
+    <div class="mc-inv-actions">
+      <button type="button" data-action="nav" data-arg="inventory">${icon('inventory')}去库存</button>
+      <button type="button" data-action="nav" data-arg="workshop">${icon('wrench')}去改装</button>
+      <button type="button" data-action="nav" data-arg="recovery">${icon('recycle')}机器校准</button>
+    </div>
+  </section>`;
+}
+
+function presetButtons(ctx: Ctx, s: GameState): string {
+  const min = ctx.config.machine.bet.min;
+  const spinning = ctx.ui.spin !== null || s.machine.pendingSpin !== null;
+  const disabled = spinning ? ' disabled' : '';
+  const lastDisabled = spinning || s.machine.lastSpin === null ? ' disabled' : '';
+  return `<div class="mc-presets" role="group" aria-label="固定投注策略">
+    <button type="button" data-action="bets-preset" data-arg="uniform" data-testid="preset-uniform" title="每个图案都押 ${min} 注"${disabled}>均注 ${min}</button>
+    <button type="button" data-action="bets-preset" data-arg="fruit" data-testid="preset-fruit" title="苹果、橘子、木瓜、西瓜、铃铛各押 ${min} 注"${disabled}>水果 ${min}</button>
+    <button type="button" data-action="bets-preset" data-arg="high" data-testid="preset-high" title="双子星、双七、BAR 各押 ${min} 注"${disabled}>高倍 ${min}</button>
+    <button type="button" data-action="bets-preset" data-arg="last" data-testid="preset-last" title="恢复上一次开奖前的押分"${lastDisabled}>上次押分</button>
+  </div>`;
+}
+
 export function renderMachine(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p>进度未加载</p>';
@@ -193,39 +239,30 @@ export function renderMachine(ctx: Ctx): string {
       <section class="mc-stage" aria-label="水果机展示区">
         <div class="mc-cabinet" data-testid="machine">
           <div class="mc-marquee">
-            ${img(symbolAsset('seven'), 'mc-marquee-symbol')}
+            <div class="mc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
             <div class="mc-mq-text"><span class="mc-mq-title">荣记</span><span class="mc-mq-sub">FRUIT · 01</span></div>
-            ${img(symbolAsset('apple'), 'mc-marquee-symbol')}
+            <div class="mc-credit"><b class="num">${esc(money(available(s), ctx.scale))}</b><small>可用</small></div>
           </div>
           <div class="mc-housing">
             <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
           </div>
-          <div class="mc-console">
-            <div class="mc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
-            <div class="mc-coinslot"><span class="mc-slot"></span><span>投币 1 币</span></div>
-            <div class="mc-speaker" aria-hidden="true"></div>
+          <div class="mc-deck" aria-label="操作区">
+            <div class="mc-deck-head"><span>操作区</span><span>押分合计 <b class="num" data-testid="bet-units">${units}</b> 注</span></div>
+            ${presetButtons(ctx, s)}
+            <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
+            ${costRow(ctx, s)}
           </div>
-          <div class="mc-lower"><span>取果口</span><span>荣记游戏机 · 01</span></div>
+          <div class="mc-tray"><span>取果口</span><span>投币 1 币</span></div>
           <div class="mc-base"></div>
-          <div class="mc-lever" aria-hidden="true"><span class="mc-lever-ball"></span><span class="mc-lever-shaft"></span></div>
         </div>
       </section>
       <aside class="mc-side">
-        <section class="mc-record result-panel" aria-labelledby="result-h">
+        <section class="mc-record" aria-labelledby="result-h">
           <h2 id="result-h">本局结算</h2>
           <div class="mc-record-body">${detail}</div>
           <p class="rule-note">${icon('info')}押中对应图案才计奖。倍率不是命中概率；24 格不代表等概率。</p>
         </section>
-        <section class="mc-controls" aria-labelledby="controls-h">
-          <div class="mc-controls-head"><h2 id="controls-h">操作台</h2>
-            <span class="mc-controls-meta">押分合计 <b class="num" data-testid="bet-units">${units}</b> 注</span></div>
-          <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
-          ${costRow(ctx, s)}
-          <div class="mc-recovery">
-            <button type="button" data-action="nav" data-arg="inventory">${icon('inventory')}去库存回收</button>
-            <button type="button" data-action="nav" data-arg="recovery">${icon('recycle')}机器校准</button>
-          </div>
-        </section>
+        ${inventoryPanel(ctx, s)}
       </aside>
     </div>
   </div>`;

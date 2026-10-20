@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-// R2 验收：机台近景左侧整块展示、右侧结算+操作台；场景机台具备投币/取果/拉杆等实体细节，
-// 主画面入口改为“投币开台”。不改变 T2/T3 的结算与命令路径。
+// R2 验收：机台上部抽奖展示、下部操作区；右侧结算记录 + 存货摘要；场景机台具备实体细节；
+// 固定投注策略只设置押分，不启动、不扣款、不改规则。
 import { describe, expect, it } from 'vitest';
 import { mount, openMachine } from './t6-helpers';
 
 describe('R2 机台近景布局', () => {
-  it('左侧只有 24 灯与中央显示，没有下注/启动控件；右侧是结算记录与操作台', async () => {
+  it('左侧上部 24 灯/中央屏，下部操作区；右侧结算记录与存货，不重复下注控件', async () => {
     const h = await mount();
     openMachine(h);
     const stage = h.root.querySelector<HTMLElement>('.mc-stage')!;
@@ -14,23 +14,23 @@ describe('R2 机台近景布局', () => {
     expect(side).not.toBeNull();
     expect(stage.querySelectorAll('.lamp')).toHaveLength(24);
     expect(stage.querySelector('[data-testid=machine-display]')).not.toBeNull();
-    expect(stage.querySelectorAll('button')).toHaveLength(0);
-    expect(stage.querySelector('.bets')).toBeNull();
-    expect(stage.querySelector('.cost-row')).toBeNull();
+    expect(stage.querySelector('.mc-deck')).not.toBeNull();
+    expect(stage.querySelectorAll('.bet-card')).toHaveLength(8);
+    expect(stage.querySelector('[data-testid=spin]')).not.toBeNull();
+    expect(stage.querySelector('[data-testid=bets-clear]')).not.toBeNull();
+    expect(stage.querySelector('.mc-lever')).toBeNull();
     expect(side.querySelector('.mc-record')).not.toBeNull();
-    expect(side.querySelectorAll('.bet-card')).toHaveLength(8);
-    expect(side.querySelector('.cost-row')).not.toBeNull();
-    expect(side.querySelector('[data-testid=spin]')).not.toBeNull();
-    expect(side.querySelector('[data-action=nav][data-arg=inventory]')).not.toBeNull();
-    expect(side.querySelector('[data-action=nav][data-arg=recovery]')).not.toBeNull();
+    expect(side.querySelector('[data-testid=mc-inventory]')).not.toBeNull();
+    expect(side.querySelector('.bet-card')).toBeNull();
+    expect(side.querySelector('[data-testid=spin]')).toBeNull();
   });
 
-  it('场景机台有投币口、取果口、拉杆、钥匙孔、电源线与地面硬币；入口叫“投币开台”', async () => {
+  it('场景机台有投币口、取果口、操作台、钥匙孔、电源线与地面硬币；入口叫“投币开台”', async () => {
     const h = await mount();
     const machine = h.root.querySelector<HTMLElement>('[data-testid=scene-machine]')!;
     expect(machine.querySelector('.sc-coin-slot')).not.toBeNull();
     expect(machine.querySelector('.sc-lower .payout')?.textContent).toContain('取果口');
-    expect(machine.querySelector('.sc-lever .ball')).not.toBeNull();
+    expect(machine.querySelector('.sc-deck')).not.toBeNull();
     expect(machine.querySelector('.sc-keyhole')).not.toBeNull();
     expect(machine.querySelector('.sc-coin-return')).not.toBeNull();
     expect(h.root.querySelector('.sc-power-cable')).not.toBeNull();
@@ -46,5 +46,47 @@ describe('R2 机台近景布局', () => {
     expect(h.root.querySelector('[data-testid=bets-clear]')).not.toBeNull();
     expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
     expect(h.text('[data-testid=bet-bar]')).toContain('火龙果');
+  });
+
+  it('固定投注策略：均注/水果/高倍/上次押分只改押分，不启动开奖', async () => {
+    const h = await mount();
+    openMachine(h);
+    const min = h.config.machine.bet.min;
+    const bets = (): Record<string, number> => h.state().machine.bets;
+    const lastSpin = (): unknown => h.state().machine.lastSpin;
+
+    h.click('[data-testid=preset-uniform]');
+    expect(Object.values(bets()).every((v) => v === min)).toBe(true);
+    expect(lastSpin()).toBeNull();
+
+    h.click('[data-testid=preset-fruit]');
+    expect(bets().apple).toBe(min);
+    expect(bets().orange).toBe(min);
+    expect(bets().papaya).toBe(min);
+    expect(bets().watermelon).toBe(min);
+    expect(bets().bell).toBe(min);
+    expect(bets().star).toBe(0);
+    expect(bets().seven).toBe(0);
+    expect(bets().bar).toBe(0);
+
+    h.click('[data-testid=preset-high]');
+    expect(bets().star).toBe(min);
+    expect(bets().seven).toBe(min);
+    expect(bets().bar).toBe(min);
+    expect(bets().apple).toBe(0);
+    expect(lastSpin()).toBeNull();
+
+    // 上一次开奖前的押分可恢复；先设置一个非默认组合并开奖。
+    h.click('[data-testid=bets-clear]');
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-testid=spin]');
+    h.runTimers();
+    expect(lastSpin()).not.toBeNull();
+    h.click('[data-testid=preset-uniform]');
+    expect(bets().apple).toBe(min);
+    h.click('[data-testid=preset-last]');
+    expect(bets().apple).toBe(2);
+    expect(bets().orange).toBe(0);
   });
 });

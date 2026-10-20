@@ -9,7 +9,7 @@ import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { ORDER_WARNING_MS } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
-import { HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial } from './ctx';
+import { dryRun, HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
 import { esc, fruitName, itemName, money, rejectText, signedMoney } from './format';
@@ -546,6 +546,65 @@ export class App {
     return true;
   }
 
+  /**
+   * 固定投注策略：只设置押分，不启动、不扣款、不改规则。
+   * 先对整组 SetBet 试算，全部通过后再逐个提交；中途失败会如实提示并保留已生效的部分。
+   */
+  private applyBetPreset(kind: string): void {
+    const s = this.game.getState();
+    if (s === null) return;
+    if (this.ctx().block !== null) {
+      this.toast('error', this.ctx().block ?? '当前不能操作');
+      return;
+    }
+    if (s.machine.pendingSpin !== null || this.ui.spin !== null) {
+      this.toast('warn', '正在开奖，停灯后再设置押分');
+      return;
+    }
+    const ids = this.config.machine.symbols.map((x) => x.id);
+    const min = this.config.machine.bet.min;
+    const target: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+    if (kind === 'uniform') {
+      for (const id of ids) target[id] = min;
+    } else if (kind === 'fruit') {
+      for (const id of ['apple', 'orange', 'papaya', 'watermelon', 'bell']) if (id in target) target[id] = min;
+    } else if (kind === 'high') {
+      for (const id of ['star', 'seven', 'bar']) if (id in target) target[id] = min;
+    } else if (kind === 'last') {
+      const snapshot = s.machine.lastSpin?.betSnapshot;
+      if (snapshot === undefined) {
+        this.toast('warn', '还没有可重复的开奖记录');
+        return;
+      }
+      for (const id of ids) target[id] = snapshot[id] ?? 0;
+    } else {
+      return;
+    }
+
+    let projected: GameState = s;
+    for (const id of ids) {
+      const amount = target[id] ?? 0;
+      if ((projected.machine.bets[id] ?? 0) === amount) continue;
+      const t = dryRun(projected, this.config, { type: 'SetBet', symbolId: id, amount });
+      if (!t.ok) {
+        this.toast('error', t.reason);
+        return;
+      }
+      projected = t.state;
+    }
+    for (const id of ids) {
+      const amount = target[id] ?? 0;
+      if ((this.game.getState()?.machine.bets[id] ?? 0) === amount) continue;
+      const r = this.game.dispatch({ type: 'SetBet', symbolId: id, amount });
+      if (!r.ok) {
+        this.reportFailure(r);
+        return;
+      }
+    }
+    this.ui.betNote = null;
+    this.invalidate();
+  }
+
   // ── 确认层 ──────────────────────────────────────────
 
   openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
@@ -811,6 +870,9 @@ export class App {
       }
       case 'bets-clear':
         this.act({ type: 'ClearBets' });
+        return;
+      case 'bets-preset':
+        this.applyBetPreset(arg);
         return;
       case 'spin':
         if (this.ui.spin !== null) return;

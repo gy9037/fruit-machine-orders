@@ -16,9 +16,9 @@ import { renderSessionPage } from './system';
 /** DR-009 第一阶段叙事目标：本季欠租 3,000 币（300000 最小单位）。R5 接入里程碑后改为存档值。 */
 const RENT_TARGET_MINOR = 300_000;
 
-/** DR-009 概念角色资产（非像素、平滑背身）；R6 替换为最终三视图前沿用。 */
+/** DR-009 概念角色资产（非像素、平滑侧身）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
-  const url = assetUrl('rong-back');
+  const url = assetUrl('rong-side');
   if (url !== null) {
     const dims = opts.size === undefined ? '' : ` width="${opts.size}" height="${opts.size}"`;
     return `<img class="${esc(cls)}" src="${esc(url)}" alt="${esc(opts.label ?? '')}"${dims} draggable="false">`;
@@ -362,6 +362,10 @@ export function renderScene(ctx: Ctx): string {
             <div class="sc-coin-slot"><span class="slot"></span><span>投币 1 币</span></div>
             <div class="sc-speaker"></div>
           </div>
+          <div class="sc-deck" aria-hidden="true">
+            <div class="sc-deck-buttons">${'<i></i>'.repeat(16)}</div>
+            <div class="sc-deck-label">押分 · 开始</div>
+          </div>
           <div class="sc-lower">
             <span class="sc-keyhole" aria-hidden="true"></span>
             <div class="payout">取果口</div>
@@ -370,15 +374,14 @@ export function renderScene(ctx: Ctx): string {
           </div>
           <div class="sc-cab-base"></div>
         </div>
-        <div class="sc-lever" aria-hidden="true"><div class="bracket"></div><div class="shaft"></div><div class="ball"></div></div>
       </div>
       <div class="sc-power-cable" aria-hidden="true"></div>
       <div class="sc-floor-coins" aria-hidden="true"><i></i><i></i><i></i></div>
 
       <div class="sc-char-rim"></div>
       <div class="sc-char-shadow"></div>
-      <div class="sc-char" aria-label="阿荣，背身站在机台前">
-        ${rongArt('sc-char-img', { label: '阿荣，修机师，背身站在机台前' })}
+      <div class="sc-char" aria-label="阿荣，侧身站在机台前">
+        ${rongArt('sc-char-img', { label: '阿荣，修机师，侧身站在机台前' })}
       </div>
 
       <div class="sc-pendant" aria-hidden="true"><div class="cable"></div><div class="halo"></div><div class="shade"></div><div class="bulb"></div></div>

@@ -1,5 +1,6 @@
-/* R2 机台近景：左侧整块展示区，右侧结算记录 + 操作台。
-   视觉沿用 E 的红金机台、暗青玻璃与钨丝暖光；规则与结算仍由领域层决定。 */
+/* R2 机台近景：上部抽奖展示，下部操作区（均在机台柜体上）；右侧结算记录 + 存货摘要。
+   视觉沿用 E 的红金机台、暗青玻璃与钨丝暖光；规则与结算仍由领域层决定。
+   R6 收口：本文件与 scene.css 的机台视觉有重复，最终美术前评估共享色板/原子样式。 */
 
 .machine-page {
   min-height: 700px;
@@ -7,27 +8,27 @@
 
 .mc-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 14px;
-  min-height: 668px;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 12px;
+  min-height: 700px;
 }
 
-/* ── 左侧：实体机台展示 ─────────────────────────── */
+/* ── 左侧：实体机台（上抽奖、下操作） ─────────────── */
 
 .mc-stage {
   display: grid;
   place-items: center;
-  min-height: 668px;
-  padding: 2px 0 2px 14px;
+  min-height: 700px;
+  padding-left: 8px;
 }
 
 .mc-cabinet {
   position: relative;
-  width: min(100%, 500px);
+  width: min(100%, 520px);
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 10px 11px 9px;
+  padding: 9px 10px 8px;
   border-radius: 18px 18px 8px 8px;
   border: 3px solid #1a0a0c;
   background:
@@ -42,11 +43,12 @@
 .mc-marquee {
   position: relative;
   flex: none;
-  height: 60px;
+  height: 52px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
   border-radius: 9px;
   border: 2px solid #cf9c50;
   background: linear-gradient(180deg, #2d1018 0%, #190a10 55%, #12070c 100%);
@@ -59,23 +61,48 @@
   inset: 5px;
   border: 1px solid rgba(255, 212, 150, 0.22);
   border-radius: 5px;
+  pointer-events: none;
 }
 
-.mc-marquee-symbol {
-  width: 24px;
-  height: 24px;
-  opacity: 0.9;
-  filter: drop-shadow(0 0 5px rgba(255, 180, 100, 0.4));
+.mc-credit {
+  flex: 0 0 94px;
+  height: 38px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: 4px;
+  border: 1px solid #5b3338;
+  background: linear-gradient(180deg, #0b0506, #1b0e10);
+  box-shadow: inset 0 0 10px #000;
+}
+
+.mc-credit b {
+  font: 700 18px/1 var(--mono);
+  color: #ffc97e;
+  text-shadow: 0 0 8px rgba(255, 170, 80, 0.75);
+  letter-spacing: -0.02em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-credit small {
+  margin-top: 2px;
+  font: 600 11px/1 var(--font);
+  color: #b98d78;
+  letter-spacing: 0.12em;
 }
 
 .mc-mq-text {
+  flex: 1;
   text-align: center;
   line-height: 1;
+  min-width: 0;
 }
 
 .mc-mq-title {
   display: block;
-  font: 800 26px/1 var(--font);
+  font: 800 24px/1 var(--font);
   letter-spacing: 0.2em;
   padding-left: 0.2em;
   background: linear-gradient(180deg, #fff3c2 8%, #ffd27a 46%, #e08a3b 100%);
@@ -96,8 +123,10 @@
 .mc-housing {
   position: relative;
   flex: none;
-  width: 100%;
+  width: 340px;
+  max-width: 100%;
   aspect-ratio: 1;
+  margin: 0 auto;
   border-radius: 12px;
   border: 3px solid #6b4426;
   background: #0b0709;
@@ -111,17 +140,20 @@
 
 .mc-housing .lamp-grid {
   position: absolute;
-  inset: 8px;
+  inset: 7px;
   width: auto;
   height: auto;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   grid-template-rows: repeat(7, 1fr);
-  gap: 4px;
+  gap: 3px;
 }
 
 .mc-housing .lamp {
-  border-radius: 6px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
   background: radial-gradient(circle at 42% 38%, #35252c, #180f13 72%);
   border: 1px solid #4c3038;
   box-shadow: inset 0 0 7px #000, inset 0 0 12px rgba(255, 150, 70, 0.04);
@@ -132,6 +164,7 @@
 }
 
 .mc-housing .lamp-symbol {
+  position: relative;
   width: 68%;
   height: 68%;
   margin-top: 0;
@@ -142,7 +175,7 @@
 .mc-housing .lamp-name {
   display: none;
   position: relative;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #ffd9a4;
 }
@@ -153,7 +186,7 @@
 
 .mc-housing .lamp-mult {
   position: absolute;
-  bottom: 2px;
+  bottom: 1px;
   font: 700 11px/1 var(--mono);
   color: #e7c38e;
 }
@@ -204,7 +237,7 @@
   z-index: 1;
 }
 
-.mc-housing .lamp .lamp-center {
+.mc-housing .lamp-grid .lamp-center {
   grid-row: 2 / 7;
   grid-column: 2 / 7;
 }
@@ -219,132 +252,232 @@
     radial-gradient(ellipse at 50% 54%, rgba(30, 104, 88, 0.38), rgba(8, 32, 30, 0.55) 58%, #061313 100%);
   color: #ffd9a4;
   box-shadow: inset 0 0 26px #000, inset 0 0 46px rgba(90, 220, 200, 0.09), 0 0 18px rgba(255, 160, 80, 0.08);
-  padding: 12px;
+  padding: 8px;
 }
 
 .mc-housing .display-big {
-  font-size: 28px;
+  font-size: 22px;
   color: #ffe4bc;
   text-shadow: 0 0 10px rgba(255, 150, 80, 0.55);
 }
 
 .mc-housing .display-small {
-  font-size: 13px;
+  font-size: 12px;
   color: #b7d9c8;
 }
 
 .mc-housing .fruit-pop {
-  bottom: 12px;
+  bottom: 8px;
 }
 
-.mc-console {
+/* ── 操作区：抽奖区下方，机台柜体上的按钮台 ─────── */
+
+.mc-deck {
   flex: none;
-  height: 50px;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  border-radius: 6px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px 8px;
+  border-radius: 7px;
   border: 2px solid #5c3438;
-  background: linear-gradient(180deg, #2b1218, #180b0f);
-  box-shadow: inset 0 0 0 1px rgba(255, 190, 120, 0.12), inset 0 -8px 14px rgba(0, 0, 0, 0.55);
+  background:
+    linear-gradient(180deg, rgba(255, 190, 120, 0.08), transparent 18%),
+    linear-gradient(180deg, #2b1218, #180b0f 64%, #12080b);
+  box-shadow: inset 0 0 0 1px rgba(255, 190, 120, 0.12), inset 0 -10px 18px rgba(0, 0, 0, 0.55), 0 6px 12px rgba(0, 0, 0, 0.35);
 }
 
-.mc-credit {
-  flex: 0 0 58px;
-  height: 34px;
-  border-radius: 3px;
-  background: #100609;
-  border: 1px solid #4e2a2f;
-  box-shadow: inset 0 0 10px #000;
-  text-align: center;
-}
-
-.mc-credit b {
-  display: block;
-  font: 700 20px/22px var(--mono);
-  color: #ff9d88;
-  text-shadow: 0 0 8px rgba(255, 110, 80, 0.8);
-}
-
-.mc-credit small {
-  display: block;
-  font: 11px/10px var(--font);
-  color: #c08f7f;
-  letter-spacing: 0.1em;
-}
-
-.mc-coinslot {
-  flex: 1;
-  height: 34px;
+.mc-deck-head {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 8px;
-  border-radius: 3px;
-  border: 1px solid #5c3a30;
-  background: linear-gradient(180deg, #231214, #120a0c);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font: 700 12px/1 var(--font);
+  color: #ffcf99;
+  letter-spacing: 0.08em;
 }
 
-.mc-slot {
-  width: 9px;
-  height: 21px;
-  border-radius: 2px;
-  background: #050203;
-  border: 1px solid #cf9c50;
-  box-shadow: inset 0 0 3px #000, 0 0 8px rgba(255, 190, 100, 0.18);
-}
-
-.mc-coinslot span:last-child {
+.mc-deck-head span:last-child {
   font: 600 11px/1 var(--font);
-  color: #d7a98c;
+  color: #c3c8bd;
+  letter-spacing: 0;
+}
+
+.mc-deck-head b {
+  color: #ffd9a4;
+  font-size: 13px;
+}
+
+.mc-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mc-presets button {
+  min-height: 25px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 190, 120, 0.36);
+  background: linear-gradient(180deg, rgba(54, 38, 24, 0.95), rgba(28, 18, 12, 0.95));
+  color: #f0dcb8;
+  font: 600 11px/1.1 var(--font);
+}
+
+.mc-presets button:hover:not(:disabled) {
+  border-color: #ffcf7a;
+  color: #fff0d0;
+}
+
+.mc-deck .bets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mc-deck .bet-card {
+  padding: 3px 4px;
+  gap: 0;
+  border-radius: 5px;
+  border-width: 1px;
+  background: rgba(26, 20, 18, 0.92);
+}
+
+.mc-deck .bet-card.bet-on {
+  padding: 2px 3px;
+  border-width: 2px;
+}
+
+.mc-deck .bet-head {
+  gap: 3px;
+}
+
+.mc-deck .bet-symbol {
+  width: 17px;
+  height: 17px;
+}
+
+.mc-deck .bet-name {
+  font-size: 11px;
   white-space: nowrap;
 }
 
-.mc-speaker {
-  flex: 0 0 34px;
-  height: 30px;
-  border-radius: 3px;
-  border: 1px solid #43272c;
-  background: radial-gradient(circle, #0a0506 1.4px, transparent 1.7px) 0 0/6px 6px;
+.mc-deck .bet-flag {
+  font-size: 11px;
 }
 
-.mc-lower {
+.mc-deck .bet-info {
+  display: none;
+}
+
+.mc-deck .bet-ctl {
+  gap: 2px;
+}
+
+.mc-deck .step {
+  width: 21px;
+  min-height: 21px;
+  padding: 0;
+  font-size: 11px;
+}
+
+.mc-deck .bet-input {
+  width: 27px;
+  min-height: 21px;
+  font-size: 11px;
+  border-width: 1px;
+}
+
+.mc-deck .bet-ctl .link {
+  font-size: 11px;
+  padding: 0 2px;
+}
+
+.mc-deck .cost-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  border-width: 1px;
+  background: rgba(10, 18, 18, 0.9);
+}
+
+.mc-deck .cost-text {
+  font-size: 11px;
+  min-width: 0;
+}
+
+.mc-deck .cost-text p {
+  line-height: 1.3;
+}
+
+.mc-deck .cost-text b {
+  font-size: 12px;
+}
+
+.mc-deck .cost-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.mc-deck .cost-actions .spin-btn {
+  min-width: 118px;
+  min-height: 34px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+.mc-deck .cost-actions button:not(.spin-btn) {
+  min-height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.mc-deck .reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  font-size: 11px;
+  margin: 1px 0 0;
+}
+
+.mc-deck .reason button {
+  min-height: 22px;
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.mc-tray {
   flex: none;
-  height: 40px;
+  height: 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
   padding: 0 10px;
-  border-radius: 5px;
-  border: 2px solid #4e2c30;
-  background: linear-gradient(180deg, #34161a, #1a0b0e);
-  font: 700 11px/1 var(--font);
+  border-radius: 4px;
+  border: 1px solid #4e2c30;
+  background: linear-gradient(180deg, #1d0e11, #0b0506);
+  font: 600 11px/1 var(--font);
   color: #a97d68;
-  letter-spacing: 0.08em;
-  box-shadow: inset 0 0 0 1px rgba(255, 200, 150, 0.09);
+  letter-spacing: 0.06em;
 }
 
-.mc-lower span:first-child {
-  padding: 4px 10px;
+.mc-tray span:first-child {
+  padding: 2px 8px;
   border-radius: 3px;
-  background: linear-gradient(180deg, #080405, #1b0e10);
   border: 1px solid #5b3338;
-}
-
-.mc-lower span:last-child {
-  font-family: var(--mono);
-  color: #cf9c50;
-  opacity: 0.9;
+  background: #080405;
 }
 
 .mc-base {
   position: relative;
   flex: none;
-  height: 12px;
-  margin: 0 -5px -6px;
-  border-radius: 0 0 8px 8px;
+  height: 8px;
+  margin: 0 -4px -4px;
+  border-radius: 0 0 7px 7px;
   background: linear-gradient(180deg, #2a2423, #0d0b0b);
   border-top: 1px solid #55433a;
 }
@@ -352,75 +485,30 @@
 .mc-base::before {
   content: '';
   position: absolute;
-  left: 14px;
-  bottom: 6px;
-  width: 10px;
-  height: 7px;
+  left: 12px;
+  bottom: 4px;
+  width: 9px;
+  height: 6px;
   border-radius: 1px;
   background: #080505;
   border: 1px solid #6a5542;
 }
 
-.mc-lever {
-  position: absolute;
-  left: -28px;
-  top: 300px;
-  width: 30px;
-  height: 116px;
-  pointer-events: none;
-}
-
-.mc-lever-ball {
-  position: absolute;
-  left: 6px;
-  top: 0;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #ffb19b, #e2453c 44%, #8e1718 78%, #49080a);
-  border: 1px solid #3a0608;
-  box-shadow: 0 3px 7px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 90, 60, 0.3), inset 0 -4px 8px rgba(60, 4, 6, 0.5);
-}
-
-.mc-lever-ball::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 4px;
-  width: 7px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(255, 235, 220, 0.55);
-  filter: blur(0.6px);
-}
-
-.mc-lever-shaft {
-  position: absolute;
-  left: 16px;
-  top: 24px;
-  width: 6px;
-  height: 90px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #5b6263, #d8e0dd 38%, #79827f 70%, #2c3231);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-  transform: rotate(1.5deg);
-}
-
-/* ── 右侧：结算记录 + 操作台 ─────────────────────── */
+/* ── 右侧：结算记录 + 存货 ───────────────────────── */
 
 .mc-side {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 668px;
+  min-height: 700px;
   min-width: 0;
 }
 
 .mc-record {
   flex: 0 0 auto;
-  max-height: 200px;
+  max-height: 258px;
   overflow: auto;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: 8px;
   border: 1px solid rgba(255, 220, 170, 0.2);
   background:
@@ -430,36 +518,34 @@
 }
 
 .mc-record h2,
-.mc-controls h2 {
+.mc-inventory h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   color: #ffcf99;
 }
 
 .mc-record-body {
-  margin-top: 6px;
+  margin-top: 5px;
 }
 
 .mc-record .settle {
   grid-template-columns: max-content 1fr;
-  gap: 2px 10px;
-  font-size: 13px;
+  gap: 2px 9px;
+  font-size: 12px;
 }
 
 .mc-record .rule-note {
-  margin: 8px 0 0;
+  margin: 7px 0 0;
   font-size: 11px;
   line-height: 1.45;
   color: #b9c5ba;
 }
 
-.mc-controls {
+.mc-inventory {
   flex: 1 1 auto;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 10px 12px 11px;
+  overflow: auto;
+  padding: 9px 11px 10px;
   border-radius: 8px;
   border: 1px solid rgba(255, 220, 170, 0.24);
   background:
@@ -467,161 +553,78 @@
   box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.07);
 }
 
-.mc-controls-head {
+.mc-fruits {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.mc-fruits li {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #e9dcc2;
 }
 
-.mc-controls-meta {
-  font-size: 11px;
-  color: #c3c8bd;
-  white-space: nowrap;
-}
-
-.mc-controls-meta b {
+.mc-fruits li b {
+  margin-left: auto;
   color: #ffd9a4;
   font-size: 13px;
 }
 
-.mc-controls .bets {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
+.mc-inv-line {
+  margin: 7px 0 0;
+  font-size: 11px;
+  color: #c3c8bd;
+}
+
+.mc-inv-line b {
+  color: #ffd9a4;
+}
+
+.mc-slots {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  align-content: start;
-  padding-right: 2px;
+  gap: 2px;
 }
 
-.mc-controls .bet-card {
-  padding: 4px 5px;
-  gap: 1px;
-  border-radius: 6px;
-  border-width: 2px;
-  background: rgba(24, 36, 36, 0.9);
+.mc-slots li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #b9c5ba;
 }
 
-.mc-controls .bet-card.bet-on {
-  padding: 3px 4px;
-  border-width: 3px;
+.mc-slots li b {
+  color: #e9dcc2;
+  font-weight: 600;
+  text-align: right;
 }
 
-.mc-controls .bet-head {
+.mc-inv-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  margin-top: 8px;
 }
 
-.mc-controls .bet-symbol {
-  width: 20px;
-  height: 20px;
-}
-
-.mc-controls .bet-name {
-  font-size: 13px;
-}
-
-.mc-controls .bet-flag {
-  font-size: 11px;
-}
-
-.mc-controls .bet-info {
-  font-size: 11px;
-}
-
-.mc-controls .bet-ctl {
-  gap: 3px;
-}
-
-.mc-controls .step {
-  width: 26px;
-  min-height: 24px;
-  font-size: 12px;
-}
-
-.mc-controls .bet-input {
-  width: 34px;
-  min-height: 24px;
-  font-size: 12px;
-}
-
-.mc-controls .bet-ctl .link {
-  font-size: 11px;
-}
-
-.mc-controls .cost-row {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 7px;
-  border-radius: 6px;
-  border-width: 2px;
-  background: rgba(10, 18, 18, 0.92);
-}
-
-.mc-controls .cost-text {
-  font-size: 12px;
-}
-
-.mc-controls .cost-text p {
-  line-height: 1.35;
-}
-
-.mc-controls .cost-text b {
-  font-size: 14px;
-}
-
-.mc-controls .cost-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.mc-controls .cost-actions .spin-btn {
-  flex: 1 1 100%;
-  min-width: 0;
-  min-height: 38px;
-  font-size: 15px;
-}
-
-.mc-controls .cost-actions button:not(.spin-btn) {
-  flex: 0 0 auto;
-  min-height: 30px;
-  font-size: 12px;
-}
-
-.mc-controls .reason {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 6px;
-  font-size: 11px;
-}
-
-.mc-controls .reason button {
-  min-height: 26px;
-  font-size: 11px;
-  padding: 0 6px;
-}
-
-.mc-recovery {
-  display: flex;
-  gap: 6px;
-  flex: none;
-}
-
-.mc-recovery button {
-  flex: 1;
+.mc-inv-actions button {
+  flex: 1 1 30%;
   min-height: 28px;
+  padding: 2px 5px;
   font-size: 11px;
-  padding: 2px 6px;
 }
 
-.mc-recovery .icon {
-  width: 14px;
-  height: 14px;
+.mc-inv-actions .icon {
+  width: 13px;
+  height: 13px;
   margin-right: 2px;
   vertical-align: -2px;
 }
@@ -652,7 +655,7 @@
     max-height: none;
   }
 
-  .mc-controls .bets {
+  .mc-inventory {
     overflow: visible;
   }
 }

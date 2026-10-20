@@ -5,8 +5,8 @@ import { assetUrl, markAssetFailed } from '../src/ui/assets';
 import { mount } from './t6-helpers';
 
 describe('R1 角色资产失败回退', () => {
-  it('rong-back 失败后主角色、铭牌头像与独白头像显示占位', async () => {
-    const url = assetUrl('rong-back');
+  it('rong-side 失败后主角色、铭牌头像与独白头像显示占位', async () => {
+    const url = assetUrl('rong-side');
     expect(url).not.toBeNull();
     markAssetFailed(url!);
     const h = await mount();

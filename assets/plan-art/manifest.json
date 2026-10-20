@@ -862,6 +862,24 @@
       "replace": "保留 240×440 宽高比与脚底锚点；禁止 image-rendering: pixelated；R6 补正面／侧面三视图与必要姿势。",
       "batch": "R1 概念资产（DR-009）",
       "source": "docs/plan/rpg/characters/rong-back.svg（用户选定概念）"
+    },
+    {
+      "id": "character-rong-side",
+      "file": "characters/rong-side.svg",
+      "label": "阿荣 · 侧身",
+      "use": "R2 主画面、铭牌与底部独白的角色；侧脸可见，替代被帽子遮住的背身",
+      "size": [
+        240,
+        440
+      ],
+      "anchor": "bottom-center",
+      "states": [
+        "default"
+      ],
+      "slice": null,
+      "replace": "保留 240×440 宽高比与脚底锚点；禁止 image-rendering: pixelated；R6 补正面／侧面三视图与必要姿势。",
+      "batch": "R2 概念修正资产",
+      "source": "R2 按用户反馈在 rong-back.svg 基础上改为侧脸可见；仍为概念占位，R6 出最终三视图"
     }
   ]
 }

@@ -30,7 +30,7 @@ describe('R1 场景主画面（E）', () => {
     expect(h.text('[data-testid=frozen]')).toBe(money(s.wallet.frozen));
     expect(h.text('[data-testid=cash]')).toBe(money(s.wallet.cash));
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp')).toHaveLength(24);
-    expect(h.root.querySelector('.sc-char-img')?.getAttribute('src')).toContain('rong-back');
+    expect(h.root.querySelector('.sc-char-img')?.getAttribute('src')).toContain('rong-side');
     expect(h.root.querySelector('.sc-char-img')?.getAttribute('class')).not.toContain('pixel');
     // 场景本身不复制下注控件；机台操作在 R2 才会搬进场景。
     expect(h.root.querySelector('[data-testid=spin]')).toBeNull();
