@@ -47,7 +47,7 @@ function fruitsTab(ctx: Ctx, s: GameState): string {
         ${qty === 0 ? '<span class="reason">数量 0</span>' : !sell.ok ? `<span class="reason">${esc(sell.reason)}</span>` : ''}
       </div></article>`;
   });
-  return `${any ? '' : '<p class="empty">尚无水果，去机台下注。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
+  return `${any ? '' : '<p class="empty">目前没有可回收的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
 }
 
 function junkTab(ctx: Ctx, s: GameState): string {
