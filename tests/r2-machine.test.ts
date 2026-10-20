@@ -30,7 +30,7 @@ describe('R2 机台近景布局', () => {
   it('场景机台有投币口、取果口、操作台、钥匙孔、电源线与地面硬币；入口叫“投币开台”', async () => {
     const h = await mount();
     const machine = h.root.querySelector<HTMLElement>('[data-testid=scene-machine]')!;
-    expect(machine.querySelector('.sc-coin-slot')).not.toBeNull();
+    expect(machine.querySelector('.sc-deck-slot')).not.toBeNull();
     expect(machine.querySelector('.sc-lower .payout')?.textContent).toContain('取果口');
     expect(machine.querySelector('.sc-deck')).not.toBeNull();
     expect(machine.querySelector('.sc-keyhole')).not.toBeNull();
@@ -122,7 +122,30 @@ describe('R2 机台近景布局', () => {
     expect(box.text('[data-testid=preset-hint]')).toContain('正在搜箱');
   });
 
-  it('策略中途保存失败：保留已写入项并明确提示，不继续提交', async () => {
+  it('策略保存结果未知：提示待核对，不误报未写入', async () => {
+    const h = await mount();
+    openMachine(h);
+    let writes = 0;
+    let fault = false;
+    h.storage.onWrite = () => {
+      writes += 1;
+      if (writes === 3) {
+        fault = true;
+        return 'throw-after-write';
+      }
+      return 'ok';
+    };
+    h.storage.onRead = (key, stored) => {
+      if (fault && key.includes(':slot')) throw new Error('readback failed');
+      return stored;
+    };
+    h.click('[data-testid=preset-uniform]');
+    const note = h.text('[data-testid=bet-note]');
+    expect(note).toContain('待核对');
+    expect(note).not.toContain('未写入');
+  });
+
+  it('策略中途保存失败：保留已生效项并明确提示，不继续提交', async () => {
     const h = await mount();
     openMachine(h);
     const ids = h.config.machine.symbols.map((x) => x.id);
@@ -139,6 +162,6 @@ describe('R2 机台近景布局', () => {
     expect(bets[ids[2]!]).toBe(0);
     expect(h.state().machine.lastSpin).toBeNull();
     expect(h.text('[data-testid=bet-note]')).toContain('策略未全部生效');
-    expect(h.text('[data-testid=bet-note]')).toContain('已写入');
+    expect(h.text('[data-testid=bet-note]')).toContain('已生效');
   });
 });

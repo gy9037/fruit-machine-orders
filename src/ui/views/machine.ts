@@ -183,7 +183,8 @@ function costRow(ctx: Ctx, s: GameState): string {
 /** 右侧存货摘要：只读库存与已装组件；操作仍走库存/改装页。 */
 function inventoryPanel(ctx: Ctx, s: GameState): string {
   const names = SLOT_NAMES(ctx.config);
-  const fruits = ctx.config.fruits.filter((f) => (s.inventory.fruits[f.id] ?? 0) > 0);
+  const fruits = ctx.config.fruits;
+  const totalFruits = fruits.reduce((sum, f) => sum + (s.inventory.fruits[f.id] ?? 0), 0);
   const warehouse = Object.values(s.inventory.items).filter((it) => it.location === 'warehouse');
   const junk = warehouse.filter((it) => it.kind === 'junk').length;
   const comps = warehouse.filter((it) => it.kind === 'component').length;
@@ -194,16 +195,17 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
       return `<li><span>${esc(names[slot] ?? slot)}</span><b>${item ? esc(itemName(ctx.config, item.defId)) : '空'}</b></li>`;
     })
     .join('');
-  const fruitList =
-    fruits.length === 0
-      ? '<p class="muted">尚无水果；押中后入库。</p>'
-      : `<ul class="mc-fruits">${fruits
-          .map((f) => `<li>${fruitIcon(f.id, fruitName(f.id), 22)}<span>${esc(fruitName(f.id))}</span><b class="num">${s.inventory.fruits[f.id]}</b></li>`)
-          .join('')}</ul>`;
+  const fruitList = `<ul class="mc-fruits">${fruits
+    .map((f) => {
+      const qty = s.inventory.fruits[f.id] ?? 0;
+      return `<li class="${qty === 0 ? 'zero' : ''}">${fruitIcon(f.id, fruitName(f.id), 22)}<span>${esc(fruitName(f.id))}</span><b class="num">${qty}</b></li>`;
+    })
+    .join('')}</ul>`;
   return `<section class="mc-inventory" data-testid="mc-inventory" aria-labelledby="mc-inv-h">
     <h2 id="mc-inv-h">存货</h2>
     ${fruitList}
-    <p class="mc-inv-line">杂物 <b class="num">${junk}</b> 件 · 未装组件 <b class="num">${comps}</b> 件</p>
+    ${totalFruits === 0 ? '<p class="muted">押中后水果会入库。</p>' : ''}
+    <p class="mc-inv-line">水果 <b class="num">${totalFruits}</b> 个 · 杂物 <b class="num">${junk}</b> 件 · 未装组件 <b class="num">${comps}</b> 件</p>
     <ul class="mc-slots">${slots}</ul>
     <div class="mc-inv-actions">
       <button type="button" data-action="nav" data-arg="inventory">${icon('inventory')}去库存</button>
@@ -239,7 +241,8 @@ function presetButtons(ctx: Ctx, s: GameState): string {
   let hint: string | null = null;
   const buttons = defs.map((def) => {
     const target = betPresetTarget(ctx.config, s, def.kind);
-    const reason = target === null ? '还没有可重复的开奖记录' : presetReason(ctx, s, target);
+    const shared = ctx.block ?? (ctx.ui.spin !== null || s.machine.pendingSpin !== null ? '正在开奖，停灯后再设置押分' : null);
+    const reason = shared ?? (target === null ? '还没有可重复的开奖记录' : presetReason(ctx, s, target));
     if (def.kind !== 'last' && reason !== null && hint === null) hint = reason;
     const aria = reason === null ? def.title : `${def.label}：${reason}`;
     return `<button type="button" data-action="bets-preset" data-arg="${def.kind}" data-testid="${def.testid}" title="${esc(aria)}" aria-label="${esc(aria)}"${reason === null ? '' : ' disabled'}>${esc(def.label)}</button>`;
@@ -262,7 +265,7 @@ export function renderMachine(ctx: Ctx): string {
     <h1 class="sr-only" tabindex="-1">机台</h1>
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
-        <div class="mc-cabinet" data-testid="machine">
+        <div class="mc-cabinet" data-testid="machine" data-art-placeholder="cabinet">
           <div class="mc-marquee">
             <div class="mc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
             <div class="mc-mq-text"><span class="mc-mq-title">荣记</span><span class="mc-mq-sub">FRUIT · 01</span></div>

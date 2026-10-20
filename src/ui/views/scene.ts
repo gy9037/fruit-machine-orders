@@ -16,9 +16,9 @@ import { renderSessionPage } from './system';
 /** DR-009 第一阶段叙事目标：本季欠租 3,000 币（300000 最小单位）。R5 接入里程碑后改为存档值。 */
 const RENT_TARGET_MINOR = 300_000;
 
-/** DR-009 概念角色资产（非像素、平滑侧身）；R6 替换为最终三视图前沿用。 */
+/** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
-  const url = assetUrl('rong-side');
+  const url = assetUrl('rong-back-hair');
   if (url !== null) {
     const dims = opts.size === undefined ? '' : ` width="${opts.size}" height="${opts.size}"`;
     return `<img class="${esc(cls)}" src="${esc(url)}" alt="${esc(opts.label ?? '')}"${dims} draggable="false">`;
@@ -236,7 +236,7 @@ export function renderScene(ctx: Ctx): string {
   const rentText = (RENT_TARGET_MINOR / sc).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
 
-  return `<div class="scene" id="scene-main" data-testid="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记游戏机 · 雨夜">
+  return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记游戏机 · 雨夜">
     <div class="sc-bg">
       <div class="sc-wall"></div>
       <div class="sc-seams"></div>
@@ -336,34 +336,33 @@ export function renderScene(ctx: Ctx): string {
       <div class="sc-banker" aria-hidden="true"><div class="glow"></div><div class="shade"></div><div class="stem"></div><div class="base"></div></div>
 
       <div class="sc-nameplate" data-testid="nameplate" aria-label="柜台铜牌：阿荣 · 修机师">
-        <span class="avatar">${rongArt('sc-avatar-img', { size: 38, decorative: true })}</span>
+        <span class="avatar"><span class="sc-avatar-mark" aria-hidden="true">荣</span></span>
         <span class="id"><b>阿荣 · 修机师</b><i class="stamp">荣记</i></span>
         <i class="rivet r1"></i><i class="rivet r2"></i><i class="rivet r3"></i><i class="rivet r4"></i>
       </div>
 
       <div class="sc-stool" aria-label="一张红色塑料凳"><div class="seat"></div><div class="leg l1"></div><div class="leg l2"></div><div class="leg l3"></div></div>
 
-      <div class="sc-machine" data-testid="scene-machine" aria-hidden="true">
+      <div class="sc-machine" data-testid="scene-machine" data-art-placeholder="cabinet" aria-hidden="true">
         <div class="sc-machine-halo"></div>
         <div class="sc-cab-side"></div>
         <div class="sc-cab-face">
           <div class="sc-cab-wear"></div>
           <div class="sc-marquee">
-            ${img(symbolAsset('seven'), 'mq-symbol')}
+            <span class="sc-credit-window"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></span>
             <div class="mq-text"><span class="mq-title">荣记</span><span class="mq-sub">FRUIT · 01</span></div>
-            ${img(symbolAsset('apple'), 'mq-symbol')}
+            <span class="sc-credit-window"><b class="num">${esc(funds.available)}</b><small>可用</small></span>
           </div>
           <div class="sc-housing">
             <div class="sc-lamps" data-testid="scene-lamps">${lamps}</div>
             <div class="sc-screen" data-testid="scene-display">${display}</div>
           </div>
-          <div class="sc-console">
-            <div class="sc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
-            <div class="sc-coin-slot"><span class="slot"></span><span>投币 1 币</span></div>
-            <div class="sc-speaker"></div>
-          </div>
           <div class="sc-deck" aria-hidden="true">
-            <div class="sc-deck-buttons">${'<i></i>'.repeat(16)}</div>
+            <div class="sc-deck-buttons">${'<i></i>'.repeat(8)}</div>
+            <div class="sc-deck-side">
+              <span class="sc-deck-start">开始</span>
+              <span class="sc-deck-slot"><i></i>投币</span>
+            </div>
             <div class="sc-deck-label">押分 · 开始</div>
           </div>
           <div class="sc-lower">
@@ -380,8 +379,8 @@ export function renderScene(ctx: Ctx): string {
 
       <div class="sc-char-rim"></div>
       <div class="sc-char-shadow"></div>
-      <div class="sc-char" aria-label="阿荣，侧身站在机台前">
-        ${rongArt('sc-char-img', { label: '阿荣，修机师，侧身站在机台前' })}
+      <div class="sc-char" data-art-placeholder="character" aria-label="阿荣，背身站在机台前">
+        ${rongArt('sc-char-img', { label: '阿荣，修机师，背身站在机台前' })}
       </div>
 
       <div class="sc-pendant" aria-hidden="true"><div class="cable"></div><div class="halo"></div><div class="shade"></div><div class="bulb"></div></div>
@@ -430,7 +429,7 @@ export function renderScene(ctx: Ctx): string {
 
     <div class="sc-hud">
       <div class="sc-dialogue" data-testid="monologue">
-        <span class="sc-portrait" aria-hidden="true">${rongArt('sc-portrait-img', { size: 52, decorative: true })}</span>
+        <span class="sc-portrait" aria-hidden="true"><svg class="sc-portrait-mark" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" fill="#102224"/><circle cx="26" cy="19" r="9" fill="#d9a078" opacity=".85"/><path d="M8 52c2-13 10-20 18-20s16 7 18 20" fill="#1d312f"/><path d="M17 19c0-7 4-12 9-12s9 5 9 12" fill="#0f0d0c" opacity=".85"/></svg></span>
         <span class="sc-say">
           <span class="sc-who">${esc(say.who)}</span>
           <span class="sc-line">${esc(say.line)}</span>

@@ -236,7 +236,7 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
@@ -581,20 +581,23 @@ export class App {
       }
       projected = t.state;
     }
-    const applied: string[] = [];
     for (const id of ids) {
       const amount = target[id] ?? 0;
       if ((this.game.getState()?.machine.bets[id] ?? 0) === amount) continue;
       const r = this.game.dispatch({ type: 'SetBet', symbolId: id, amount });
       if (!r.ok) {
-        const done = applied.length === 0 ? '没有押分写入' : `已写入 ${applied.map((x) => symbolName(x)).join('、')}`;
-        const why = `策略未全部生效：${done}；${symbolName(id)} 未写入。请重试或清空押分。`;
+        const current = this.game.getState();
+        const doneIds = ids.filter((x) => current !== null && (current.machine.bets[x] ?? 0) === (target[x] ?? 0));
+        const done = doneIds.length === 0 ? '没有押分生效' : `已生效 ${doneIds.map((x) => symbolName(x)).join('、')}`;
+        const uncertain = r.reason === 'E_PERSIST_UNKNOWN' || r.reason === 'E_VERIFYING' || this.game.status().mode === 'verify';
+        const why = uncertain
+          ? `策略保存结果待核对：${done}；${symbolName(id)} 及后续项可能已写入。请在横幅核对存档后再操作。`
+          : `策略未全部生效：${done}；${symbolName(id)} 未写入。请重试或清空押分。`;
         this.ui.betNote = why;
         this.toast('error', why);
         this.invalidate();
         return;
       }
-      applied.push(id);
     }
     this.ui.betNote = null;
     this.invalidate();
