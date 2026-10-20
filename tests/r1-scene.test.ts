@@ -21,6 +21,7 @@ describe('R1 场景主画面（E）', () => {
     const s = h.state();
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=scene]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=scene]')?.getAttribute('data-phase')).toBe('1');
     expect(h.root.querySelector('.topbar, .nav, .side, .small-screen')).toBeNull();
     expect(h.root.querySelector('[data-testid=rent-notice]')?.textContent).toContain('3,000 币');
     expect(h.text('[data-testid=nameplate]')).toContain('阿荣 · 修机师');

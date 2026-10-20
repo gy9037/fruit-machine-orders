@@ -216,6 +216,7 @@ export function monologue(ctx: Ctx): Monologue {
   return { who: '阿荣', line: '再一次，就能把欠老陈的钱还上。', hint: '先给机台押分' };
 }
 
+/** 主画面。`data-phase` 是 R5 三阶段亮度的视觉钩子；R1 固定为 1，不接经济状态。 */
 export function renderScene(ctx: Ctx): string {
   const s = ctx.state;
   const sc = ctx.scale;
@@ -235,7 +236,7 @@ export function renderScene(ctx: Ctx): string {
   const rentText = (RENT_TARGET_MINOR / sc).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
 
-  return `<div class="scene" id="scene-main" data-testid="scene" role="main" tabindex="-1" aria-label="荣记游戏机 · 雨夜">
+  return `<div class="scene" id="scene-main" data-testid="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记游戏机 · 雨夜">
     <div class="sc-bg">
       <div class="sc-wall"></div>
       <div class="sc-seams"></div>
