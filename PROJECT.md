@@ -2,8 +2,8 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：视觉方向返工（RPG 定位；T6 视觉不通过，T7 暂停）
-最近更新时间：2026-10-19
+当前阶段：RPG 视觉基线已定（E 主画面 + D 开场 + F 改装；DR-009）；T7 暂停，R1—R7 待推进
+最近更新时间：2026-10-20
 来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
 
 ## 第一阶段目标与验收方向
@@ -15,13 +15,14 @@
 ## 当前重点
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
-2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：T0—T6 已合并；用户 2026-10-20 明确 RPG 定位，T6 管理面板式视觉不通过，T7 暂停。先做 RPG 视觉/UI 方向重做，见 DR-008。
-3. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 T0—T6 可玩 UI 与领域代码（634 项测试），无外部试玩或平衡证据。
+2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：T0—T6 已合并；用户 2026-10-20 明确 RPG 定位，T6 管理面板式视觉不通过，T7 暂停。视觉基线已定为 C 的写实光影 + A 的荣记故事、非像素角色：E 主画面、D 开场、F 改装（DR-009）。下一步按 R1—R7 重做 UI/美术。
+3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面、[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 机台交互、[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单与库存、[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装、[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/三阶段、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收。先做 R1，T7 继续暂停。
+4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 T0—T6 可玩 UI 与领域代码（634 项测试），无外部试玩或平衡证据。
 
 ## 当前边界
 
 - 当前范围：[已确认需求](docs/requirements.md)；一个基础机型和少量内容构成首阶段。
-- 呈现定位（2026-10-20 用户确认）：RPG 代入——玩家扮演角色，拥有/操作水果机获取巨额财富；不是挂机管理面板。T6 视觉基线需重做，见 DR-008。
+- 呈现定位（2026-10-20 用户确认）：RPG 代入——玩家扮演角色，拥有/操作水果机获取巨额财富；不是挂机管理面板。视觉基线为 C 的写实光影 + A 的荣记故事，非像素角色；E 主画面、D 开场、F 改装，见 DR-009。
 - 首阶段形态（用户 2026-10-19 确认）：浏览器桌面优先（约 1280×800）；复古街机厅美术／题材；可试玩原型 + 3—5 名外部试玩，每人约 30—45 分钟。
 - 后续扩展：水果保质期、腐坏及配套保鲜内容；不同数值机型的选择与切换。
 - 未定：奖励数量与非水果图标映射、原规则缺项、R2—R4、经济参数、仓库容量及完整美术包装。规划文档必须区分已确认、项目决定、提案、项目设定与未知。
@@ -43,4 +44,4 @@
 - 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
 - 正式交付物及版本：M1 可玩 UI 已进入 main（PR #3、#10、#19—#23、#29、#30）；尚无正式版本、外部试玩或发布。
 - 实际验证入口：`npm ci && npm run check`（T6：634 tests，连续 3 次通过）；Codex／DeepSeek 双审无剩余 P0；T6 截图已发飞书待用户确认。外部试玩与真实浏览器多标签复核随 T7 新增。
-- 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)。
+- 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)、[DR-008 RPG 定位](docs/decisions/DR-008-RPG定位与视觉重做.md)、[DR-009 RPG 视觉基线](docs/decisions/DR-009-RPG视觉基线.md)。

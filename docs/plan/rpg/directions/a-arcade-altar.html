@@ -1,0 +1,1596 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1360">
+<title>A · 机台神龛 · Arcade Altar — RPG 视觉方向</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  body{
+    --acc1:#ff5d8f;
+    --acc2:#59e0d0;
+    --warm:#f5b95f;
+    --bg:#0b0b12;
+    --gold:#e3ad5b;
+    --ink:#0a080d;
+  }
+  html,body{background:#07070b;}
+  .board{
+    background:
+      radial-gradient(900px 420px at 8% -2%, rgba(255,93,143,.20), transparent 70%),
+      radial-gradient(760px 420px at 94% 4%, rgba(89,224,208,.15), transparent 72%),
+      radial-gradient(1000px 600px at 50% 42%, rgba(245,185,95,.06), transparent 70%),
+      linear-gradient(180deg,#0b0b12,#0a0a10 46%,#08080c);
+  }
+  .h1-en{font:600 15px/1 var(--mono);letter-spacing:.22em;color:rgba(255,241,214,.45);margin-left:14px;vertical-align:6px;text-transform:uppercase;}
+  .sub b{color:var(--warm);font-weight:600;}
+  .tag{background:rgba(89,224,208,.05);}
+  .tag.gold{border-color:rgba(245,185,95,.5);color:#ffd9a0;background:rgba(245,185,95,.06);}
+  .kicker{display:flex;align-items:center;gap:10px;}
+  .kicker:before{content:"";width:26px;height:1px;background:var(--acc2);box-shadow:0 0 8px var(--acc2);}
+
+  /* ---------- stage ---------- */
+  .screen{
+    background:#05060a;
+    box-shadow:0 34px 90px rgba(0,0,0,.62), 0 0 0 1px rgba(0,0,0,.7) inset, 0 0 70px rgba(245,150,70,.05);
+  }
+  .scene{background:#0a080d;font-family:var(--font);}
+  .bg{overflow:hidden;}
+
+  .wall{
+    position:absolute;inset:0;
+    background:
+      radial-gradient(680px 360px at 36% 20%, rgba(245,185,95,.10), transparent 66%),
+      radial-gradient(560px 420px at 91% 20%, rgba(255,93,143,.08), transparent 70%),
+      linear-gradient(180deg,#171120 0%,#221824 34%,#241a22 55%,#1a141c 68%,#0f0c12 100%);
+  }
+  .wall:before{ /* peeling paint / damp */
+    content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(120px 220px at 10% 16%, rgba(46,92,84,.22), transparent 70%),
+      radial-gradient(180px 160px at 74% 8%, rgba(120,74,48,.18), transparent 72%),
+      radial-gradient(240px 180px at 62% 44%, rgba(0,0,0,.24), transparent 74%),
+      repeating-linear-gradient(180deg, rgba(255,255,255,.018) 0 2px, transparent 2px 9px);
+    mix-blend-mode:overlay;
+  }
+  .wall:after{ /* halftone poster texture */
+    content:"";position:absolute;inset:0;
+    background-image:radial-gradient(rgba(255,225,190,.20) .6px, transparent .9px);
+    background-size:5px 5px;opacity:.10;mix-blend-mode:soft-light;
+  }
+  .wall-stain{
+    position:absolute;left:560px;top:0;width:330px;height:260px;
+    background:radial-gradient(ellipse at 50% 0%, rgba(30,20,18,.75), transparent 68%);
+    filter:blur(6px);opacity:.7;
+  }
+  .fan{
+    position:absolute;left:350px;top:-23px;width:220px;height:150px;z-index:2;
+    opacity:.9;filter:blur(.25px);
+  }
+  .fan:before{
+    content:"";position:absolute;left:50%;top:0;width:4px;height:79px;margin-left:-2px;
+    background:linear-gradient(90deg,#443549,#171020);
+    box-shadow:1px 0 0 rgba(245,185,95,.14);
+  }
+  .fan:after{
+    content:"";position:absolute;left:50%;top:73px;width:150px;height:150px;margin-left:-75px;
+    border-radius:50%;transform:rotate(-9deg);
+    background:repeating-conic-gradient(from 14deg at 50% 50%, rgba(76,60,80,.92) 0 13deg, transparent 13deg 90deg);
+    -webkit-mask-image:radial-gradient(circle at 50% 50%, transparent 0 9px, #000 10px 60px, transparent 62px);
+    mask-image:radial-gradient(circle at 50% 50%, transparent 0 9px, #000 10px 60px, transparent 62px);
+    filter:drop-shadow(0 8px 12px rgba(0,0,0,.5));
+  }
+  .fan i{
+    position:absolute;left:50%;top:64px;width:20px;height:20px;margin-left:-10px;border-radius:50%;
+    background:radial-gradient(circle at 38% 32%,#3b2e42,#120e17 70%);
+    border:1px solid #2a2030;z-index:1;
+  }
+  .wall-clock{
+    position:absolute;left:244px;top:46px;width:58px;height:58px;z-index:3;
+    transform:rotate(1.2deg);border-radius:50%;
+    background:
+      radial-gradient(circle at 38% 32%, rgba(255,255,255,.36), transparent 25%),
+      radial-gradient(circle at 50% 50%, #e3d2b0 0%, #d2ba93 74%, #b69d74 100%);
+    border:3px solid #2a1c18;
+    box-shadow:0 8px 16px rgba(0,0,0,.55), inset 0 0 0 2px rgba(90,62,40,.35), inset 0 0 16px rgba(0,0,0,.25);
+  }
+  .wall-clock:before{
+    content:"";position:absolute;inset:5px;border-radius:50%;
+    background:repeating-conic-gradient(from -1deg, #4a3a2e 0 1.1deg, transparent 1.1deg 30deg);
+    -webkit-mask-image:radial-gradient(circle, transparent 0 17px, #000 18px 19.5px, transparent 20.5px);
+    mask-image:radial-gradient(circle, transparent 0 17px, #000 18px 19.5px, transparent 20.5px);
+  }
+  .wall-clock:after{
+    content:"";position:absolute;inset:4px;border-radius:50%;pointer-events:none;
+    background:linear-gradient(138deg, rgba(255,255,255,.26), transparent 42%);
+  }
+  .wall-clock .hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;background:#3a2a22;border-radius:1px;z-index:2;}
+  .wall-clock .hand.h{width:2px;height:12px;transform:translateX(-50%) rotate(200deg);}
+  .wall-clock .hand.m{width:1.5px;height:18px;transform:translateX(-50%) rotate(240deg);}
+  .wall-clock .pin{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#3a2a22;z-index:3;}
+  .wall-trim{
+    position:absolute;left:0;right:0;top:520px;height:20px;
+    background:linear-gradient(180deg,#2f222b,#1b131b);
+    border-top:1px solid rgba(245,185,95,.18);
+    border-bottom:1px solid rgba(0,0,0,.7);
+    box-shadow:0 5px 14px rgba(0,0,0,.5);
+  }
+  .floor{
+    position:absolute;left:0;right:0;top:540px;height:260px;
+    background:
+      radial-gradient(720px 280px at 42% 22%, rgba(245,170,90,.20), transparent 68%),
+      radial-gradient(420px 260px at 6% 10%, rgba(150,230,235,.14), transparent 72%),
+      linear-gradient(180deg,#1a141c 0%,#121016 48%,#08070b 100%);
+  }
+  .floor:before{ /* tiles */
+    content:"";position:absolute;inset:0;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 79px, rgba(255,241,214,.055) 79px 80px),
+      repeating-linear-gradient(180deg, transparent 0 39px, rgba(255,241,214,.045) 39px 40px);
+    transform:perspective(520px) rotateX(56deg) scale(1.5);
+    transform-origin:50% 0;
+    opacity:.75;
+  }
+  .floor:after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg, rgba(0,0,0,.35), transparent 26%, rgba(0,0,0,.55) 100%);
+  }
+  .pool-warm{
+    position:absolute;left:150px;top:534px;width:670px;height:280px;
+    background:radial-gradient(ellipse at 48% 42%, rgba(255,178,86,.46), rgba(220,96,50,.16) 46%, transparent 74%);
+    filter:blur(10px);mix-blend-mode:screen;
+  }
+  .pool-cool{
+    position:absolute;left:-90px;top:512px;width:460px;height:288px;
+    background:radial-gradient(ellipse at 34% 40%, rgba(150,235,240,.25), rgba(120,200,220,.06) 48%, transparent 72%);
+    filter:blur(12px);mix-blend-mode:screen;
+  }
+  .floor-light{
+    position:absolute;left:-30px;top:520px;width:440px;height:290px;
+    background:linear-gradient(104deg,rgba(188,242,248,.26),rgba(188,242,248,.06) 54%,transparent 76%);
+    clip-path:polygon(0 0,36% 0,100% 100%,18% 100%);
+    filter:blur(6px);mix-blend-mode:screen;
+  }
+  .pool-char{
+    position:absolute;left:590px;top:612px;width:330px;height:170px;
+    background:radial-gradient(ellipse at 50% 48%, rgba(255,170,90,.17), transparent 70%);
+    filter:blur(12px);mix-blend-mode:screen;
+  }
+  .reflection{
+    position:absolute;left:286px;top:668px;width:340px;height:132px;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,190,100,0) 0 14px, rgba(255,190,100,.24) 14px 20px, rgba(255,190,100,0) 20px 38px);
+    filter:blur(7px);opacity:.42;mix-blend-mode:screen;
+    transform:skewX(-9deg);
+  }
+  .haze{
+    position:absolute;left:0;right:0;top:470px;height:260px;
+    background:linear-gradient(180deg, transparent, rgba(255,196,130,.045) 42%, transparent 88%);
+    pointer-events:none;
+  }
+
+  /* ---------- shutter / morning light ---------- */
+  .shutter{
+    position:absolute;left:-24px;top:52px;width:236px;height:392px;
+    background:
+      repeating-linear-gradient(180deg,#2b2731 0 6px,#1a1720 6px 9px,#242029 9px 14px);
+    border-right:3px solid #0d0a10;
+    border-bottom:4px solid #0a080c;
+    box-shadow:18px 0 40px rgba(0,0,0,.55), inset -18px 0 30px rgba(0,0,0,.45);
+  }
+  .shutter:before{
+    content:"";position:absolute;right:-4px;top:0;bottom:0;width:6px;
+    background:linear-gradient(90deg,rgba(180,235,240,.24),transparent);
+  }
+  .shutter:after{
+    content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;
+    background:#09070b;box-shadow:0 4px 10px #000;
+  }
+  .shutter-sign{
+    position:absolute;left:110px;top:118px;width:126px;
+    transform:rotate(-1deg);opacity:.62;
+  }
+  .shutter-sign b{
+    display:block;font-size:22px;line-height:1.18;letter-spacing:.10em;
+    color:#f6e3b4;text-shadow:0 0 2px rgba(255,230,180,.35);
+  }
+  .shutter-sign span{
+    display:block;margin-top:6px;font:600 11px/1.2 var(--mono);letter-spacing:.14em;
+    color:rgba(246,227,180,.7);
+  }
+  .shutter-sign em{
+    display:inline-block;margin-top:9px;padding:2px 5px;
+    border:1px solid rgba(246,227,180,.4);border-radius:2px;
+    font-style:normal;font-size:11px;letter-spacing:.1em;color:#f6e3b4;
+  }
+  .shutter-gap{
+    position:absolute;left:-24px;top:444px;width:236px;height:100px;
+    background:linear-gradient(180deg,#eafcff 0%,#bfeef2 36%,#8fd4dc 62%,#ffd6a0 100%);
+    box-shadow:0 0 44px rgba(170,235,245,.55), 0 0 120px rgba(170,235,245,.25);
+  }
+  .shutter-gap:before{
+    content:"";position:absolute;inset:0;
+    background:
+      linear-gradient(90deg,transparent 0 36px,rgba(20,26,30,.55) 36px 42px,transparent 42px 186px,rgba(20,26,30,.4) 186px 191px,transparent 191px),
+      linear-gradient(180deg,rgba(10,8,13,.6),transparent 14%,transparent 78%,rgba(10,8,13,.55));
+  }
+  .shutter-gap:after{
+    content:"";position:absolute;left:0;right:0;top:0;height:10px;
+    background:linear-gradient(180deg,#0b090e,rgba(11,9,14,.2));
+  }
+  .light-shaft{
+    position:absolute;left:-30px;top:436px;width:560px;height:380px;
+    background:linear-gradient(108deg,rgba(196,245,250,.22),rgba(196,245,250,.07) 44%,transparent 70%);
+    clip-path:polygon(0 0,31% 0,100% 100%,18% 100%);
+    filter:blur(3px);mix-blend-mode:screen;
+  }
+  .kids{position:absolute;left:84px;top:452px;width:118px;height:94px;z-index:3;}
+  .kids svg{display:block;width:118px;height:94px;}
+
+  /* ---------- dead cabinet, chair ---------- */
+  .dead-cab{
+    position:absolute;left:-78px;top:298px;width:160px;height:396px;z-index:2;
+    transform:rotate(-1.2deg);
+    filter:drop-shadow(24px 14px 30px rgba(0,0,0,.55));
+  }
+  .dead-cab .dc-body{
+    position:absolute;inset:0;border-radius:18px 18px 6px 6px;
+    background:linear-gradient(90deg,#171219,#241b25 46%,#110d14);
+    border:2px solid #0a080c;
+    box-shadow:inset 0 0 0 3px rgba(120,170,175,.10), inset 0 0 40px rgba(0,0,0,.7);
+  }
+  .dead-cab .dc-marquee{
+    position:absolute;left:18px;right:18px;top:16px;height:42px;border-radius:3px;
+    background:#0e0b12;border:1px solid rgba(190,150,90,.30);
+    display:grid;place-items:center;font-size:18px;letter-spacing:.3em;color:rgba(240,205,150,.35);
+    text-shadow:0 0 8px rgba(255,160,90,.18);
+  }
+  .dead-cab .dc-screen{
+    position:absolute;left:24px;right:24px;top:72px;height:190px;border-radius:4px;
+    background:repeating-linear-gradient(180deg,#0c0a10 0 8px,#15111a 8px 10px);
+    border:1px solid #2a2230;
+    box-shadow:inset 0 0 30px #000;
+  }
+  .dead-cab .dc-screen i{
+    position:absolute;width:12px;height:3px;border-radius:2px;
+    background:rgba(89,224,208,.35);box-shadow:0 0 6px rgba(89,224,208,.3);
+  }
+  .dead-cab .dc-screen i:nth-child(1){left:16px;top:22px;}
+  .dead-cab .dc-screen i:nth-child(2){right:16px;bottom:26px;background:rgba(255,93,143,.30);}
+  .dead-cab .dc-deck{
+    position:absolute;left:16px;right:16px;bottom:22px;height:74px;border-radius:5px;
+    background:#120e16;border:1px solid #2a2230;
+  }
+  .dead-cab .dc-tape{
+    position:absolute;left:34px;top:150px;width:78px;padding:4px 6px;transform:rotate(-4deg);
+    background:#d8c7a4;color:#241b20;font-size:11px;line-height:1.2;letter-spacing:.12em;text-align:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.5);
+  }
+  .chair{
+    position:absolute;left:146px;top:590px;width:106px;height:128px;z-index:4;
+    transform:rotate(-2deg);
+    filter:drop-shadow(8px 12px 12px rgba(0,0,0,.55));
+  }
+  .chair .back{
+    position:absolute;left:16px;top:0;width:74px;height:62px;border-radius:8px 8px 3px 3px;
+    background:linear-gradient(180deg,#a13c3c,#6e2529 60%,#4a171c);
+    border:2px solid #371014;
+    box-shadow:inset 0 6px 0 rgba(255,170,140,.16), inset 0 0 14px rgba(0,0,0,.4);
+  }
+  .chair .back i{position:absolute;left:12px;right:12px;top:14px;bottom:14px;border:2px solid rgba(40,10,14,.5);border-radius:4px;}
+  .chair .seat{
+    position:absolute;left:8px;top:56px;width:90px;height:26px;border-radius:6px;
+    background:linear-gradient(180deg,#b34a44,#75272c 70%);
+    border:2px solid #351014;box-shadow:0 4px 0 #2a0c10;
+  }
+  .chair .leg{position:absolute;top:80px;width:9px;height:46px;background:linear-gradient(90deg,#3a2a2c,#8d6a58 55%,#2a1c1e);border-radius:3px;}
+  .chair .leg.l{left:18px;transform:rotate(5deg);}
+  .chair .leg.r{right:18px;transform:rotate(-5deg);}
+  .chair .leg.c{left:46px;height:38px;transform:rotate(-2deg);opacity:.8;}
+
+  /* ---------- wall neon + notice ---------- */
+  .neon{
+    position:absolute;left:650px;top:116px;width:184px;z-index:3;
+    transform:rotate(-.6deg);
+  }
+  .neon .wire{position:absolute;left:8px;top:-18px;width:1px;height:18px;background:rgba(255,241,214,.25);}
+  .neon .wire.r{left:auto;right:16px;}
+  .neon b{
+    display:block;font-size:25px;line-height:1.08;letter-spacing:.10em;font-weight:800;
+    color:#ffe3ec;
+    text-shadow:0 0 3px #fff, 0 0 8px #ff5d8f, 0 0 20px #ff2f6d, 0 0 38px rgba(255,47,109,.7);
+  }
+  .neon b .dim{color:#4b2431;text-shadow:0 0 2px rgba(255,93,143,.18);}
+  .neon .sub{
+    display:flex;align-items:center;gap:7px;margin-top:7px;
+    font:600 11px/1 var(--mono);letter-spacing:.16em;color:#9ff2e8;
+    text-shadow:0 0 8px rgba(89,224,208,.75);
+  }
+  .neon .sub:before{content:"";width:22px;height:1px;background:var(--acc2);box-shadow:0 0 7px var(--acc2);}
+  .neon .bracket{
+    position:absolute;left:0;right:0;bottom:-10px;height:1px;
+    background:linear-gradient(90deg,rgba(255,93,143,.5),rgba(89,224,208,.2),transparent);
+  }
+  .rent-note{
+    position:absolute;left:838px;top:108px;width:140px;height:240px;z-index:3;
+    padding:11px 9px 9px;transform:rotate(1.6deg);
+    color:#33221f;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.34), transparent 24%),
+      radial-gradient(86px 54px at 16% 84%, rgba(118,78,48,.14), transparent 70%),
+      linear-gradient(160deg,#eadcc0,#d8c5a3 70%,#c9b491);
+    box-shadow:0 14px 26px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.18);
+    clip-path:polygon(0 1%, 97% 0, 100% 97%, 55% 100%, 2% 98%);
+  }
+  .rent-note:before,.rent-note:after{
+    content:"";position:absolute;top:-6px;width:34px;height:13px;
+    background:rgba(238,226,190,.62);border:1px solid rgba(120,100,70,.2);
+  }
+  .rent-note:before{left:9px;transform:rotate(-8deg);}
+  .rent-note:after{right:9px;transform:rotate(6deg);}
+  .rn-head{
+    font-size:13px;font-weight:800;letter-spacing:.14em;text-align:center;
+    padding-bottom:5px;border-bottom:1px solid rgba(70,40,32,.45);
+  }
+  .rn-body{margin-top:6px;font-size:11px;line-height:1.5;}
+  .rn-shop{display:block;font-size:11px;letter-spacing:.01em;color:#4a332a;}
+  .rn-body b{display:block;margin:1px 0 0;font:800 23px/1.1 var(--mono);color:#9a2320;letter-spacing:-.03em;}
+  .rn-hand{
+    margin-top:7px;padding-top:5px;border-top:1px dashed rgba(80,50,35,.35);
+    transform:rotate(-1.3deg);
+    font-family:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
+    font-size:14px;line-height:1.5;color:#28344a;
+  }
+  .rn-hand span{display:block;white-space:nowrap;}
+  .rn-hand em{font-style:normal;font-weight:700;border-bottom:1px solid rgba(40,52,74,.45);}
+  .rn-check{font-style:normal;color:#a02a24;font-weight:700;margin-right:2px;}
+  .rn-goal{
+    margin-top:5px;padding-bottom:2px;
+    font-family:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
+    font-size:13px;line-height:1.35;color:#6a2a24;transform:rotate(-1deg);
+    border-bottom:1px solid rgba(150,40,30,.35);
+  }
+  .rn-threat{display:block;margin-top:5px;font-size:11px;line-height:1.35;color:#5a4038;}
+  .rn-stamp{
+    position:absolute;right:8px;bottom:9px;padding:3px 4px;transform:rotate(-9deg);
+    border:2px solid rgba(148,32,30,.75);border-radius:3px;
+    font-size:11px;font-weight:700;line-height:1.1;letter-spacing:.06em;color:rgba(148,32,30,.85);
+  }
+
+  /* ---------- counter: register + rent jar ---------- */
+  .counter{position:absolute;left:840px;top:458px;width:146px;height:142px;z-index:3;}
+  .counter .shelf{
+    position:absolute;left:0;right:0;bottom:0;height:80px;
+    background:
+      repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 2px, transparent 2px 26px),
+      linear-gradient(180deg,#4a3328,#291b19 55%,#160e11);
+    border:1px solid #5c3d2c;border-top:3px solid #75503a;
+    box-shadow:0 16px 26px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.45);
+  }
+  .counter .shelf:after{
+    content:"";position:absolute;left:8px;right:8px;top:10px;height:1px;
+    background:rgba(255,220,170,.12);
+  }
+  .register{
+    position:absolute;left:2px;bottom:80px;width:88px;height:58px;
+    background:linear-gradient(180deg,#332a2c,#1a1418 58%,#100c10);
+    border:1px solid #5b4548;border-radius:5px 5px 2px 2px;
+    box-shadow:0 6px 12px rgba(0,0,0,.5), inset 0 0 0 2px rgba(0,0,0,.35);
+  }
+  .register .reg-top{
+    position:absolute;left:8px;right:8px;top:6px;height:18px;border-radius:2px;
+    background:#120d11;border:1px solid #4a3438;
+    display:flex;align-items:center;justify-content:flex-end;padding-right:4px;
+    font:700 12px/1 var(--mono);color:#ffc46b;text-shadow:0 0 7px rgba(255,170,70,.8);
+    letter-spacing:.04em;
+  }
+  .register .reg-keys{
+    position:absolute;left:8px;right:8px;bottom:9px;height:18px;
+    background:
+      radial-gradient(circle at 4px 4px, #d8b98c 0 2px, transparent 2.5px) 0 0/12px 9px repeat,
+      linear-gradient(180deg,#241c20,#1a1318);
+    border-radius:2px;opacity:.75;
+  }
+  .register .reg-drawer{
+    position:absolute;left:-3px;right:-3px;bottom:-5px;height:8px;border-radius:2px;
+    background:linear-gradient(180deg,#5a4030,#2a1a15);border:1px solid #120b0a;
+  }
+  .register .reg-drawer:after{
+    content:"";position:absolute;left:50%;top:2px;width:14px;height:2px;margin-left:-7px;background:#b58a55;
+  }
+  .coin-jar{
+    position:absolute;right:0;bottom:80px;width:50px;height:64px;z-index:2;
+    border-radius:4px 4px 10px 10px;
+    background:
+      linear-gradient(180deg, rgba(230,255,255,.22), rgba(180,220,220,.07) 42%, rgba(255,190,100,.20)),
+      linear-gradient(90deg, rgba(255,255,255,.10), transparent 24%, transparent 76%, rgba(0,0,0,.22));
+    border:1px solid rgba(210,240,240,.34);
+    box-shadow:inset -4px 0 8px rgba(255,255,255,.12), 0 5px 10px rgba(0,0,0,.4), 0 0 20px rgba(255,190,100,.16);
+  }
+  .coin-jar:before{
+    content:"房租";position:absolute;left:5px;right:5px;top:18px;
+    padding:2px 0 1px;text-align:center;transform:rotate(-3deg);
+    background:#e0cfaa;color:#4a2c24;
+    font:700 12px/1.15 "Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
+    letter-spacing:.08em;
+    border-bottom:1px solid rgba(140,40,30,.55);
+    box-shadow:0 1px 3px rgba(0,0,0,.3);
+  }
+  .coin-jar:after{
+    content:"";position:absolute;left:4px;right:4px;bottom:4px;height:23px;border-radius:2px 2px 8px 8px;
+    background:
+      radial-gradient(circle at 10px 6px, #ffd784 0 3px, transparent 3.5px),
+      radial-gradient(circle at 23px 10px, #e9a94f 0 3px, transparent 3.5px),
+      radial-gradient(circle at 16px 16px, #ffe2a0 0 3px, transparent 3.5px),
+      radial-gradient(circle at 31px 15px, #d99a42 0 3px, transparent 3.5px),
+      radial-gradient(circle at 39px 11px, #ffd784 0 2.6px, transparent 3.1px),
+      radial-gradient(circle at 38px 18px, #c88a3a 0 2.6px, transparent 3.1px),
+      linear-gradient(180deg,#7a5424,#4a2f13);
+    box-shadow:inset 0 3px 6px rgba(0,0,0,.4);
+  }
+
+  /* ---------- main cabinet ---------- */
+  .altar-cab{left:246px;top:120px;width:398px;height:590px;z-index:4;filter:drop-shadow(0 26px 34px rgba(0,0,0,.62)) drop-shadow(0 0 36px rgba(255,155,70,.20));}
+  .altar-body{
+    position:absolute;inset:0;border-radius:22px 22px 9px 9px;
+    background:
+      linear-gradient(90deg, rgba(255,255,255,.04), transparent 12%, transparent 84%, rgba(0,0,0,.32)),
+      linear-gradient(90deg,#3b1016 0%,#7e242a 16%,#b23a37 45%,#8b2a2e 74%,#4a1319 100%);
+    border:3px solid #1c0b0f;
+    box-shadow:
+      inset 0 0 0 5px rgba(245,185,95,.30),
+      inset 0 0 70px rgba(0,0,0,.52),
+      0 0 60px rgba(245,150,70,.16);
+  }
+  .altar-body:before{
+    content:"";position:absolute;inset:6px;border-radius:18px 18px 6px 6px;
+    background:repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 2px, transparent 2px 17px);
+    mix-blend-mode:multiply;opacity:.6;pointer-events:none;
+  }
+  .altar-body:after{
+    content:"";position:absolute;left:8px;right:8px;bottom:10px;height:22px;border-radius:4px;
+    background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.42));
+    border-top:1px solid rgba(245,185,95,.22);
+  }
+  .altar-marquee{
+    position:absolute;left:28px;right:28px;top:14px;height:64px;border-radius:8px;
+    background:linear-gradient(180deg,#1c0e15,#2d111c 60%,#190b12);
+    border:2px solid var(--gold);
+    box-shadow:0 0 22px rgba(255,100,60,.25), inset 0 0 18px rgba(0,0,0,.8), inset 0 0 0 3px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  }
+  .altar-marquee b{
+    font-size:27px;line-height:1;font-weight:800;letter-spacing:.26em;padding-left:.26em;
+    color:#ffd98f;
+    text-shadow:0 0 4px #fff0b0, 0 0 12px #ffab42, 0 0 30px rgba(255,77,109,.85);
+  }
+  .altar-marquee small{
+    font:600 11px/1 var(--mono);letter-spacing:.24em;color:#d99f6e;
+  }
+  .altar-ring{
+    position:absolute;left:34px;top:90px;width:330px;height:330px;
+    display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(7,1fr);gap:3px;
+    isolation:isolate;
+  }
+  .altar-ring:before{
+    content:"";position:absolute;inset:-9px;border-radius:15px;z-index:-1;
+    background:linear-gradient(180deg,#1b1017,#120b10);
+    border:2px solid #46262c;
+    box-shadow:inset 0 0 34px #000, 0 0 24px rgba(255,140,70,.14);
+  }
+  .altar-ring i{
+    position:relative;display:grid;place-items:center;overflow:hidden;
+    border-radius:4px;border:1px solid #4b343a;
+    background:radial-gradient(circle at 42% 36%,#3b2b31,#1c1319 72%);
+    box-shadow:inset 0 0 8px rgba(0,0,0,.7);
+  }
+  .altar-ring i img{width:76%;height:76%;object-fit:contain;opacity:.24;filter:grayscale(.65) brightness(.8);}
+  .altar-ring i.on{
+    background:radial-gradient(circle at 50% 44%,#fff9d6 0%,#ffd36e 44%,#ef8c36 78%,#c25222 100%);
+    border-color:#ffe9ad;
+    box-shadow:0 0 12px rgba(255,183,80,.85), 0 0 24px rgba(255,130,50,.30), inset 0 0 7px rgba(255,255,255,.75);
+  }
+  .altar-ring i.on img{opacity:1;filter:drop-shadow(0 1px 0 rgba(90,35,10,.55)) saturate(1.05);}
+  .altar-ring i.hit{
+    z-index:2;transform:scale(1.07);
+    box-shadow:0 0 10px #fff6c8, 0 0 26px 7px rgba(255,196,90,.95), 0 0 58px 16px rgba(255,110,60,.5);
+  }
+  .altar-ring i.hit:after{
+    content:"";position:absolute;left:50%;top:50%;width:70px;height:1px;margin-left:-35px;
+    background:linear-gradient(90deg,transparent,#fff8d8,transparent);transform:rotate(-24deg);opacity:.9;
+  }
+  .altar-core{
+    grid-area:2 / 2 / 7 / 7;position:relative;overflow:hidden;border-radius:9px;
+    border:2px solid #5d373b;
+    background:
+      radial-gradient(circle at 50% 38%, #57251f 0%, #2b1318 44%, #150a0f 72%, #0b0609 100%);
+    box-shadow:inset 0 0 46px rgba(0,0,0,.85), 0 0 26px rgba(255,150,80,.18);
+    display:grid;place-items:center;
+  }
+  .altar-core:before{
+    content:"";position:absolute;inset:-30%;
+    background:repeating-conic-gradient(from -8deg at 50% 44%, rgba(255,192,100,.17) 0 4deg, transparent 4deg 15deg);
+    -webkit-mask-image:radial-gradient(circle at 50% 44%, #000 0 30%, transparent 65%);
+    mask-image:radial-gradient(circle at 50% 44%, #000 0 30%, transparent 65%);
+  }
+  .altar-core:after{
+    content:"";position:absolute;inset:10px;border-radius:6px;
+    border:1px solid rgba(245,185,95,.30);
+    box-shadow:inset 0 0 0 5px rgba(0,0,0,.28);
+    pointer-events:none;
+  }
+  .core-shine{
+    position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:linear-gradient(122deg, rgba(255,255,255,.20) 0 9%, rgba(255,255,255,.04) 20%, transparent 34%, transparent 72%, rgba(255,190,120,.05) 100%);
+    mix-blend-mode:screen;
+  }
+  .core-top{
+    position:absolute;top:12px;left:0;right:0;text-align:center;
+    font-size:11px;letter-spacing:.26em;color:#e9b878;text-indent:.26em;
+  }
+  .core-apple{position:relative;width:104px;height:104px;filter:drop-shadow(0 0 18px rgba(255,140,70,.75)) drop-shadow(0 6px 8px rgba(0,0,0,.6));}
+  .core-apple img{width:100%;height:100%;display:block;}
+  .core-plate{
+    position:absolute;bottom:13px;left:50%;transform:translateX(-50%);
+    padding:4px 9px;border-radius:2px;white-space:nowrap;
+    background:linear-gradient(180deg,#2a1913,#170e0c);border:1px solid rgba(227,173,91,.55);
+    font:600 11px/1 var(--mono);letter-spacing:.10em;color:#e8bd7c;
+    box-shadow:0 2px 6px rgba(0,0,0,.5);
+  }
+  .altar-display{
+    position:absolute;left:38px;right:38px;top:428px;height:52px;border-radius:6px;
+    background:linear-gradient(180deg,#1d0d13,#12080d);
+    border:2px solid #5b3338;
+    box-shadow:inset 0 0 22px #000, 0 0 16px rgba(255,130,70,.14);
+    display:flex;align-items:center;justify-content:space-between;padding:0 13px;
+    font:700 24px/1 var(--mono);color:#ffb35e;text-shadow:0 0 10px rgba(255,140,60,.85);
+  }
+  .altar-display span{display:flex;align-items:baseline;gap:5px;}
+  .altar-display small{font:600 11px/1 var(--font);color:#c89370;letter-spacing:.08em;text-shadow:none;}
+  .altar-display .disp-mid{font-size:12px;letter-spacing:.10em;color:#d9a06c;text-shadow:none;}
+  .altar-deck{
+    position:absolute;left:22px;right:22px;bottom:20px;height:82px;border-radius:9px;
+    background:linear-gradient(180deg,#2e161b,#1b0e12 60%,#130a0d);
+    border:2px solid #553037;
+    box-shadow:inset 0 0 24px rgba(0,0,0,.65);
+    display:flex;align-items:center;justify-content:space-around;padding:0 10px;
+  }
+  .altar-deck .deck-btn{
+    width:52px;height:52px;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 38% 30%,#ff9b76,#c33a32 55%,#651a1c 100%);
+    border:2px solid #2b0d10;
+    box-shadow:0 5px 0 #240b0e, 0 0 20px rgba(255,95,65,.35), inset 0 2px 4px rgba(255,255,255,.35);
+    display:grid;place-items:center;
+    font-size:12px;font-weight:800;letter-spacing:.08em;color:#ffd9b6;text-indent:.08em;
+    text-shadow:0 1px 0 rgba(60,10,10,.8);
+  }
+  .deck-mid{display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .deck-mid b{font-size:11px;font-weight:600;letter-spacing:.14em;color:#e3b07e;}
+  .deck-joystick{position:relative;width:8px;height:30px;border-radius:4px;background:linear-gradient(90deg,#3c2a2b,#e0c8a4 46%,#3c2a2b);transform:rotate(-7deg);box-shadow:0 6px 0 #170d10;}
+  .deck-joystick:before{content:"";position:absolute;left:50%;top:-10px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#ffd0a0,#b04a34 60%,#561b18);border:1px solid #2a0c0c;}
+  .deck-slot{
+    width:30px;height:44px;border-radius:4px;background:#170d10;border:2px solid #b9853f;
+    box-shadow:inset 0 0 8px #000, 0 0 8px rgba(227,173,91,.18);
+    display:grid;place-items:center;
+  }
+  .deck-slot:after{content:"";width:4px;height:18px;border-radius:2px;background:#050305;box-shadow:0 0 4px rgba(255,190,90,.4);}
+  .altar-base{
+    position:absolute;left:-7px;right:-7px;bottom:-12px;height:26px;border-radius:5px;
+    background:linear-gradient(180deg,#32161a,#170a0d);
+    border:2px solid #0d0608;
+    box-shadow:0 14px 20px rgba(0,0,0,.65), inset 0 2px 0 rgba(245,185,95,.15);
+  }
+  .altar-rug{
+    position:absolute;left:218px;top:678px;width:460px;height:86px;z-index:3;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 2px, transparent 2px 28px),
+      linear-gradient(180deg,#3d2a22,#211518 64%,#130d10);
+    border:1px solid rgba(227,173,91,.22);
+    border-radius:5px;
+    box-shadow:0 18px 30px rgba(0,0,0,.5), inset 0 0 26px rgba(0,0,0,.55);
+    transform:rotate(-.6deg);
+  }
+  .altar-rug:before{
+    content:"";position:absolute;inset:7px;border:1px solid rgba(227,173,91,.14);border-radius:3px;
+  }
+  .machine-shadow{
+    position:absolute;left:250px;top:688px;width:410px;height:50px;z-index:3;
+    background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.7), transparent 70%);
+    filter:blur(6px);
+  }
+  .altar-halo{
+    position:absolute;left:150px;top:74px;width:620px;height:690px;z-index:3;
+    background:radial-gradient(ellipse at 48% 42%, rgba(255,160,86,.26), rgba(255,110,60,.08) 44%, transparent 68%);
+    filter:blur(20px);mix-blend-mode:screen;pointer-events:none;
+  }
+
+  /* ---------- back door / wall keepsake ---------- */
+  .backdoor{
+    position:absolute;right:0;top:286px;width:124px;height:352px;z-index:2;
+    background:linear-gradient(90deg,#08060a 0%,#120b10 40%,#28151a 62%,#7e3d28 82%,#e7a15c 100%);
+    border-left:4px solid #09070b;
+    box-shadow:-22px 0 40px rgba(0,0,0,.55), -6px 0 60px rgba(255,150,80,.10);
+  }
+  .backdoor:before{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(90deg, rgba(8,6,10,.88) 0 5px, transparent 5px 19px);
+    opacity:.7;
+  }
+  .backdoor:after{
+    content:"";position:absolute;left:0;right:0;top:0;height:16px;
+    background:linear-gradient(180deg,#08060a,#171017);border-bottom:1px solid #2e2026;
+  }
+  .door-sign{
+    position:absolute;right:14px;top:356px;padding:3px 6px;z-index:3;
+    background:#1a0d10;border:1px solid rgba(255,93,143,.35);
+    color:#ff9db4;font-size:11px;letter-spacing:.18em;writing-mode:vertical-rl;
+    text-shadow:0 0 8px rgba(255,93,143,.75);box-shadow:0 0 12px rgba(255,93,143,.15);
+  }
+  .father-photo{
+    position:absolute;left:886px;top:358px;width:64px;height:82px;z-index:4;
+    transform:rotate(-1.6deg);padding:4px 4px 0;
+    background:linear-gradient(160deg,#6e4c33,#3a241b);
+    border:1px solid #1a0f0c;
+    box-shadow:0 8px 16px rgba(0,0,0,.45), inset 0 0 0 1px rgba(245,185,95,.18);
+  }
+  .father-photo svg{display:block;width:54px;height:56px;}
+  .father-photo .cap{
+    height:16px;display:grid;place-items:center;
+    font-size:11px;letter-spacing:.06em;color:#e2c294;
+  }
+  .nameplate{
+    position:absolute;left:844px;top:548px;width:138px;height:48px;z-index:4;
+    display:flex;align-items:center;gap:6px;padding:5px 6px;
+    transform:rotate(-1.2deg);
+    background:
+      linear-gradient(180deg, rgba(255,236,184,.48), transparent 24%),
+      linear-gradient(100deg,#c89a5b,#a06d36 45%,#d6ab6c 72%,#8a5a2c);
+    border:1px solid #4a2c14;border-radius:2px;
+    box-shadow:0 5px 10px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,226,160,.22), inset 0 -4px 8px rgba(60,30,10,.25);
+  }
+  .nameplate .np-avatar{
+    width:36px;height:36px;flex:0 0 36px;border:1px solid #2a170c;background:#15121a;
+    box-shadow:0 1px 0 rgba(255,230,170,.25);
+  }
+  .nameplate .np-avatar svg{display:block;width:36px;height:36px;}
+  .nameplate .np-copy{display:flex;flex-direction:column;gap:1px;min-width:0;}
+  .nameplate .np-copy b{
+    font-size:12px;line-height:1.15;letter-spacing:.01em;color:#2a170c;
+    white-space:nowrap;text-shadow:0 1px 0 rgba(255,230,180,.22);
+  }
+  .nameplate .np-copy em{
+    align-self:flex-start;padding:1px 3px;transform:rotate(-3deg);
+    border:1px solid rgba(130,25,20,.8);border-radius:1px;
+    color:#7a1a18;font-size:11px;line-height:1.15;letter-spacing:.04em;font-style:normal;
+    background:rgba(255,240,210,.12);
+  }
+  .nameplate .np-screw{
+    position:absolute;width:4px;height:4px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffe2a0,#4a2c14 70%);
+    box-shadow:0 1px 1px rgba(0,0,0,.6);
+  }
+  .nameplate .np-screw.a{left:4px;top:4px;}
+  .nameplate .np-screw.b{right:4px;bottom:4px;}
+  .pool-door{
+    position:absolute;right:-30px;top:500px;width:300px;height:280px;z-index:1;
+    background:radial-gradient(ellipse at 70% 38%, rgba(255,160,86,.22), transparent 66%);
+    filter:blur(14px);mix-blend-mode:screen;
+  }
+  .fg-crate{
+    position:absolute;left:1182px;top:638px;width:132px;height:106px;z-index:8;
+    transform:rotate(1.2deg);
+    filter:brightness(.44) saturate(.8) sepia(.18) drop-shadow(-12px 12px 18px rgba(0,0,0,.6)) drop-shadow(-2px 0 8px rgba(255,170,95,.14));
+  }
+  .fg-bottle{
+    position:absolute;left:1248px;top:588px;width:18px;height:54px;z-index:8;
+    transform:rotate(2deg);
+    border-radius:4px 4px 3px 3px;
+    background:linear-gradient(90deg,#0d2019,#2d6a4e 36%,#78b985 46%,#173a2b 78%,#08130f);
+    border:1px solid #0a1a13;
+    box-shadow:-2px 0 6px rgba(255,190,110,.25), 0 6px 10px rgba(0,0,0,.5);
+  }
+  .fg-bottle:before{
+    content:"";position:absolute;left:5px;top:-14px;width:8px;height:16px;border-radius:2px 2px 0 0;
+    background:linear-gradient(90deg,#12241b,#356e50 50%,#0b1a13);
+    border:1px solid #08120e;
+  }
+  .fg-bottle:after{
+    content:"";position:absolute;left:4px;top:26px;width:10px;height:12px;border-radius:1px;
+    background:#d8c7a4;opacity:.55;transform:rotate(-4deg);
+  }
+
+  /* ---------- character ---------- */
+  .character{
+    position:absolute;left:596px;top:286px;width:280px;height:400px;z-index:6;
+    filter:drop-shadow(10px 16px 18px rgba(0,0,0,.55)) drop-shadow(-2px 0 8px rgba(255,170,95,.16));
+  }
+  .character svg{display:block;width:280px;height:400px;position:relative;z-index:1;}
+  .character:after{
+    content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+    background:linear-gradient(90deg,rgba(255,186,108,.30),rgba(255,186,108,.08) 24%,transparent 42%);
+    mix-blend-mode:screen;
+    -webkit-mask-image:linear-gradient(90deg,#000 0 22%,transparent 44%);
+    mask-image:linear-gradient(90deg,#000 0 22%,transparent 44%);
+  }
+  .char-shadow{
+    position:absolute;left:614px;top:642px;width:250px;height:40px;z-index:5;
+    background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.62), transparent 70%);
+    filter:blur(4px);
+  }
+  .face-warm{
+    position:absolute;left:700px;top:318px;width:126px;height:92px;z-index:7;
+    background:radial-gradient(ellipse at 38% 50%, rgba(255,188,112,.30), transparent 68%);
+    mix-blend-mode:screen;filter:blur(7px);pointer-events:none;
+  }
+  .machine-glow{
+    position:absolute;left:150px;top:110px;width:700px;height:640px;z-index:7;
+    background:radial-gradient(circle at 44% 42%, rgba(255,196,116,.38), rgba(255,120,60,.14) 42%, transparent 68%);
+    mix-blend-mode:screen;filter:blur(5px);pointer-events:none;
+  }
+
+  /* ---------- customer ---------- */
+  .cust-halo{
+    position:absolute;left:946px;top:330px;width:330px;height:400px;z-index:4;
+    background:
+      radial-gradient(ellipse at 66% 34%, rgba(255,183,110,.27), transparent 60%),
+      radial-gradient(circle at 50% 42%, rgba(89,224,208,.14), transparent 64%),
+      radial-gradient(circle at 78% 62%, rgba(255,93,143,.09), transparent 66%);
+    filter:blur(9px);
+  }
+  .customer{
+    position:absolute;left:988px;top:360px;width:208px;height:352px;z-index:5;
+    filter:drop-shadow(-2px 0 7px rgba(255,176,104,.20)) drop-shadow(2px 0 10px rgba(255,150,90,.14));
+  }
+  .customer svg{display:block;width:208px;height:352px;}
+  .hand-note{
+    position:absolute;left:996px;top:500px;width:84px;height:72px;z-index:8;
+    transform:rotate(-5deg);padding:7px 8px;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.4), transparent 30%),
+      linear-gradient(160deg,#f6ead0,#e6d3ad 75%);
+    box-shadow:0 8px 14px rgba(0,0,0,.42), 0 0 0 1px rgba(60,35,20,.18);
+    clip-path:polygon(0 1%, 96% 0, 100% 94%, 60% 100%, 2% 98%);
+    font-family:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
+    color:#3a261c;
+  }
+  .hand-note b{display:block;font-size:12px;line-height:1.25;font-weight:700;letter-spacing:.02em;}
+  .hand-note span{display:block;margin-top:3px;font-size:11px;line-height:1.2;color:#5a3a28;}
+  .hand-note i{display:block;margin-top:4px;font-style:normal;font-size:12px;line-height:1;color:#a33a2e;font-weight:700;text-align:right;}
+  .hand-thumb{
+    position:absolute;left:1003px;top:557px;width:18px;height:12px;z-index:8;
+    transform:rotate(-8deg);border-radius:4px;
+    background:linear-gradient(180deg,#33221f,#120d12);
+    box-shadow:0 2px 4px rgba(0,0,0,.45);
+  }
+  .cust-shadow{
+    position:absolute;left:1006px;top:692px;width:186px;height:28px;z-index:4;
+    background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.55), transparent 70%);filter:blur(4px);
+  }
+
+  /* ---------- dust / texture ---------- */
+  .dust{
+    position:absolute;left:0;top:0;width:2px;height:2px;border-radius:50%;
+    background:rgba(255,236,190,.9);z-index:8;
+    box-shadow:
+      58px 498px 0 0 rgba(255,240,205,.55),
+      104px 472px 0 0 rgba(255,240,205,.35),
+      132px 516px 0 1px rgba(255,240,205,.30),
+      188px 460px 0 0 rgba(255,240,205,.45),
+      236px 506px 0 0 rgba(255,240,205,.40),
+      292px 352px 0 0 rgba(255,226,170,.60),
+      330px 310px 0 1px rgba(255,226,170,.45),
+      372px 266px 0 0 rgba(255,226,170,.55),
+      410px 332px 0 0 rgba(255,226,170,.35),
+      438px 214px 0 0 rgba(255,226,170,.45),
+      470px 386px 0 0 rgba(255,226,170,.40),
+      520px 258px 0 1px rgba(255,226,170,.30),
+      556px 430px 0 0 rgba(255,226,170,.35),
+      612px 300px 0 0 rgba(255,226,170,.28),
+      648px 500px 0 0 rgba(255,214,160,.35),
+      690px 236px 0 0 rgba(255,214,160,.26),
+      742px 414px 0 0 rgba(255,214,160,.32),
+      806px 466px 0 0 rgba(255,214,160,.22),
+      864px 302px 0 0 rgba(255,214,160,.22),
+      936px 486px 0 0 rgba(255,214,160,.18),
+      214px 556px 0 1px rgba(255,240,205,.28),
+      356px 548px 0 0 rgba(255,240,205,.30);
+    opacity:.8;
+  }
+
+  .crt-wash{
+    position:absolute;inset:0;z-index:9;pointer-events:none;
+    background:
+      radial-gradient(120% 82% at 46% 44%, transparent 52%, rgba(5,3,8,.52) 100%),
+      linear-gradient(180deg, rgba(255,93,143,.045), transparent 26%, transparent 74%, rgba(4,4,8,.35));
+  }
+
+  /* ---------- HUD: one speech-note + the RPG dialogue ---------- */
+  .hud{z-index:30;}
+
+  .order-paper{
+    position:absolute;right:24px;top:198px;width:260px;
+    transform:rotate(-1.2deg);
+    filter:drop-shadow(0 18px 28px rgba(0,0,0,.38));
+  }
+  .order-paper:before{
+    content:"";position:absolute;top:0;right:0;width:26px;height:26px;z-index:2;
+    background:linear-gradient(225deg,#d5bd92,#f4e8c8 55%);
+    clip-path:polygon(100% 0,0 0,100% 100%);
+    box-shadow:-1px 1px 2px rgba(80,50,30,.18);
+  }
+  .order-paper:after{
+    content:"";position:absolute;left:98px;bottom:-13px;width:28px;height:22px;z-index:0;
+    background:linear-gradient(135deg,#ead8b3,#e0cca4);
+    clip-path:polygon(0 0,100% 0,24% 100%);
+    transform:rotate(-4deg);
+  }
+  .op-sheet{
+    position:relative;z-index:1;padding:16px 18px 13px;
+    color:#37241c;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.46), transparent 22%),
+      radial-gradient(120px 90px at 80% 92%, rgba(170,120,70,.12), transparent 70%),
+      linear-gradient(155deg,#f4e8c8,#ead8b3 72%,#e0cca4);
+    clip-path:polygon(0 2%, 5% 0, 96% 1%, 100% 4%, 99% 96%, 94% 100%, 6% 99%, 0 97%);
+    font-family:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
+  }
+  .op-big{
+    font-size:24px;line-height:1.16;font-weight:700;letter-spacing:.02em;color:#3b241b;
+    white-space:nowrap;
+  }
+  .op-big .eight{
+    display:inline-block;padding:0 5px 0 4px;margin-right:1px;
+    transform:rotate(-3deg);border:1.6px solid #a33a2e;border-radius:50%;
+    color:#8f2f27;line-height:1.1;
+  }
+  .op-mid{margin-top:4px;font-size:16px;line-height:1.3;color:#4a2f22;}
+  .op-say{margin-top:3px;font-size:15px;line-height:1.45;color:#4a2f22;white-space:nowrap;}
+  .op-clock{
+    display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:7px;
+  }
+  .op-clock .clock-face{
+    position:relative;width:18px;height:18px;flex:0 0 18px;border:1.5px solid #8a3a2e;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%, #8a3a2e 0 1.2px, transparent 1.5px);
+  }
+  .op-clock .clock-face:before,.op-clock .clock-face:after{
+    content:"";position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;
+    background:#8a3a2e;border-radius:1px;
+  }
+  .op-clock .clock-face:before{width:1.5px;height:5px;transform:translateX(-50%) rotate(205deg);}
+  .op-clock .clock-face:after{width:1.5px;height:7px;transform:translateX(-50%) rotate(245deg);}
+  .op-clock b{font:700 12px/1 var(--mono);letter-spacing:.04em;color:#8a3a2e;}
+
+  .dialogue{
+    bottom:14px;padding:11px 18px 12px;
+    background:linear-gradient(90deg,rgba(16,13,20,.94),rgba(9,9,14,.86) 70%);
+    border-left:2px solid var(--acc2);
+  }
+  .dialogue .portrait{width:50px;height:50px;border-color:rgba(89,224,208,.32);}
+  .dialogue .portrait svg{display:block;width:52px;height:52px;}
+  .dialogue .line{font-size:17px;color:#fff1da;}
+  .dialogue .hint{color:#a99b8e;}
+
+  /* ---------- captions ---------- */
+  .caption-row{margin-top:0;}
+  .caption-card{background:linear-gradient(180deg,rgba(14,12,19,.9),rgba(9,9,14,.74));}
+  .caption-card .mini:after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      repeating-linear-gradient(180deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px),
+      radial-gradient(120% 90% at 50% 40%, transparent 48%, rgba(0,0,0,.45));
+    mix-blend-mode:overlay;opacity:.7;
+  }
+  .mini-svg{display:block;width:100%;height:168px;}
+  .mini-svg text{font-family:var(--font);}
+  .caption-card .step{font-size:11px;}
+  .caption-card h3{letter-spacing:.01em;}
+  .caption-card p{color:#bfae9c;}
+
+  .notes{margin-top:2px;}
+  .note{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));}
+  .note h4{font-size:12px;}
+  .note p{font-size:12px;color:#bdac9a;}
+  .note p b{color:#ffedcf;}
+  .footer{color:rgba(255,241,214,.42);}
+</style>
+</head>
+<body>
+
+<!-- reusable pixel portrait -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="rong-face" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#15121a"/>
+    <rect x="0" y="0" width="32" height="3" fill="#0c0a10"/>
+    <rect x="2" y="2" width="28" height="2" fill="#241a24"/>
+    <rect x="8" y="5" width="16" height="2" fill="#2a1d22"/>
+    <rect x="6" y="7" width="20" height="12" fill="#2f2024"/>
+    <rect x="8" y="7" width="15" height="2" fill="#3b2a2c"/>
+    <rect x="9" y="9" width="14" height="10" fill="#c98a63"/>
+    <rect x="9" y="9" width="4" height="10" fill="#e6a875"/>
+    <rect x="20" y="11" width="3" height="7" fill="#9c6048"/>
+    <rect x="10" y="12" width="4" height="2" fill="#1a1116"/>
+    <rect x="10" y="12" width="2" height="1" fill="#ffe2b0"/>
+    <rect x="17" y="12" width="3" height="2" fill="#1a1116"/>
+    <rect x="17" y="12" width="1" height="1" fill="#ffe2b0"/>
+    <rect x="13" y="16" width="2" height="2" fill="#a36b50"/>
+    <rect x="12" y="19" width="8" height="2" fill="#6f3c36"/>
+    <rect x="11" y="21" width="12" height="2" fill="#8d5a45"/>
+    <rect x="14" y="22" width="8" height="1" fill="#6d4236"/>
+    <rect x="10" y="24" width="14" height="2" fill="#a86a4f"/>
+    <rect x="5" y="26" width="22" height="6" fill="#3f4a3c"/>
+    <rect x="5" y="26" width="22" height="2" fill="#596047"/>
+    <rect x="12" y="26" width="8" height="6" fill="#2c6a6c"/>
+    <rect x="9" y="26" width="3" height="6" fill="#2d332c"/>
+    <rect x="21" y="26" width="3" height="6" fill="#2d332c"/>
+    <rect x="15" y="26" width="2" height="2" fill="#d9b06d"/>
+    <rect x="0" y="28" width="5" height="4" fill="#0c0a10"/>
+    <rect x="27" y="28" width="5" height="4" fill="#0c0a10"/>
+  </symbol>
+</svg>
+
+<main class="board">
+  <header class="board-head">
+    <div>
+      <div class="kicker">RPG / VISUAL DIRECTION A</div>
+      <h1>机台神龛<span class="h1-en">Arcade Altar</span></h1>
+      <p class="sub">一台祖传水果机被供在店中央，像神龛；每次开奖，都是<b>全场屏息的小型仪式</b>。</p>
+    </div>
+    <div class="tags">
+      <span class="tag">轻 RPG · 包装与成长</span>
+      <span class="tag">2D 斜侧 · 固定机位</span>
+      <span class="tag gold">机台即舞台</span>
+      <span class="tag">破店 → 翻新 → 盘下整条街</span>
+    </div>
+  </header>
+
+  <section class="screen" id="screen" aria-label="方向 A 关键画面：清晨的荣记游戏机店，阿荣守着中央的水果机">
+    <div class="scene">
+      <div class="bg">
+        <div class="wall"></div>
+        <div class="wall-stain"></div>
+        <div class="wall-clock" aria-hidden="true">
+          <i class="hand h"></i><i class="hand m"></i><b class="pin"></b>
+        </div>
+        <div class="neon" aria-hidden="true">
+          <span class="wire"></span><span class="wire r"></span>
+          <b>荣记游戏<span class="dim">机</span></b>
+          <span class="sub">修机 · 换币 · 通宵</span>
+          <span class="bracket"></span>
+        </div>
+        <div class="fan" aria-hidden="true"><i></i></div>
+
+        <div class="shutter" aria-hidden="true">
+          <div class="shutter-sign">
+            <b>荣记<br>游戏机</b>
+            <span>修机 · 换币 · 通宵</span>
+            <em>父辈留下</em>
+          </div>
+        </div>
+        <div class="shutter-gap" aria-hidden="true"></div>
+        <div class="kids" aria-hidden="true">
+          <svg viewBox="0 0 118 94">
+            <g fill="#111017">
+              <circle cx="26" cy="22" r="10"/><path d="M14 32h24l5 46H10Z"/>
+              <path d="M14 40 4 56l5 4 13-14Z"/>
+              <circle cx="36" cy="18" r="3"/>
+              <circle cx="76" cy="24" r="11"/><path d="M63 35h27l6 48H57Z"/>
+              <path d="M88 43l16-8 3 5-16 10Z"/>
+              <path d="M86 48l15-4 1 4-14 6Z"/>
+            </g>
+            <g fill="#0b0a10" opacity=".85">
+              <path d="M12 70h28l2 20H9Z"/><path d="M60 73h32l2 17H57Z"/>
+            </g>
+          </svg>
+        </div>
+        <div class="light-shaft" aria-hidden="true"></div>
+        <div class="wall-trim"></div>
+        <div class="floor"></div>
+        <div class="floor-light" aria-hidden="true"></div>
+        <div class="pool-warm"></div>
+        <div class="pool-char"></div>
+        <div class="pool-cool"></div>
+        <div class="reflection"></div>
+        <div class="haze"></div>
+        <div class="backdoor" aria-hidden="true"></div>
+        <div class="door-sign" aria-hidden="true">后巷</div>
+        <div class="pool-door" aria-hidden="true"></div>
+
+        <div class="dead-cab" aria-hidden="true">
+          <div class="dc-body"></div>
+          <div class="dc-marquee">水果</div>
+          <div class="dc-screen"><i></i><i></i></div>
+          <div class="dc-deck"></div>
+          <div class="dc-tape">报废待修</div>
+        </div>
+
+        <div class="chair" aria-hidden="true">
+          <div class="back"><i></i></div>
+          <div class="seat"></div>
+          <div class="leg l"></div><div class="leg c"></div><div class="leg r"></div>
+        </div>
+
+        <div class="rent-note" role="note" aria-label="催缴通知：荣记游戏机欠租三千元，已还四百二十元，还差两千五百八十元，月底前保住这间店">
+          <div class="rn-head">催 缴 通 知</div>
+          <div class="rn-body">
+            <span class="rn-shop">荣记游戏机 · 欠租</span>
+            <b>¥3,000</b>
+            <div class="rn-hand">
+              <span><i class="rn-check">✓</i>已还 <em>¥420</em></span>
+              <span>还差 <em>¥2,580</em></span>
+            </div>
+            <div class="rn-goal">月底前保住这间店</div>
+            <small class="rn-threat">逾期不缴，收回铺位</small>
+          </div>
+          <div class="rn-stamp">陈记物业</div>
+        </div>
+
+        <div class="counter" aria-hidden="true">
+          <div class="shelf"></div>
+          <div class="register">
+            <div class="reg-top">¥420</div>
+            <div class="reg-keys"></div>
+            <div class="reg-drawer"></div>
+          </div>
+          <div class="coin-jar"></div>
+        </div>
+
+        <div class="nameplate" role="note" aria-label="阿荣，修机师，手艺二">
+          <span class="np-avatar">
+            <svg viewBox="0 0 32 32" shape-rendering="crispEdges"><use href="#rong-face"/></svg>
+          </span>
+          <span class="np-copy"><b>阿荣 · 修机师</b><em>手艺 2</em></span>
+          <i class="np-screw a"></i><i class="np-screw b"></i>
+        </div>
+
+        <div class="father-photo" aria-hidden="true">
+          <svg viewBox="0 0 54 56">
+            <rect width="54" height="56" fill="#6a5640"/>
+            <rect width="54" height="56" fill="url(#photoFade)"/>
+            <defs>
+              <linearGradient id="photoFade" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#b39468" stop-opacity=".55"/>
+                <stop offset=".55" stop-color="#5c4634" stop-opacity=".15"/>
+                <stop offset="1" stop-color="#1b1311" stop-opacity=".8"/>
+              </linearGradient>
+            </defs>
+            <rect x="4" y="38" width="46" height="18" fill="#2b1f19"/>
+            <rect x="6" y="20" width="16" height="28" fill="#3a2620" stroke="#241713"/>
+            <rect x="9" y="23" width="10" height="8" fill="#7a4b33"/>
+            <rect x="10" y="34" width="8" height="9" fill="#251915"/>
+            <circle cx="34" cy="22" r="6" fill="#332620"/>
+            <path d="M26 30h16l4 22H22Z" fill="#2e2620"/>
+            <path d="M28 30h12l2 8H26Z" fill="#4a4a3a"/>
+            <rect x="4" y="6" width="46" height="2" fill="#d8b98a" opacity=".2"/>
+            <rect x="4" y="48" width="46" height="1" fill="#d8b98a" opacity=".15"/>
+          </svg>
+          <div class="cap">爸 · 1987</div>
+        </div>
+
+        <div class="altar-halo" aria-hidden="true"></div>
+        <div class="altar-rug" aria-hidden="true"></div>
+        <div class="machine-shadow" aria-hidden="true"></div>
+
+        <div class="cabinet altar-cab" aria-label="祖传水果机">
+          <div class="altar-body"></div>
+          <div class="altar-marquee"><b>荣记</b><small>FRUIT · 01</small></div>
+          <div class="altar-ring" aria-hidden="true">
+            <i class="on" style="grid-area:1/1"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+            <i class="on" style="grid-area:1/2"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+            <i style="grid-area:1/3"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+            <i class="on hit" style="grid-area:1/4"><img src="../../../../assets/plan-art/symbols/symbol-double-seven.svg" alt=""></i>
+            <i style="grid-area:1/5"><img src="../../../../assets/plan-art/symbols/symbol-papaya.svg" alt=""></i>
+            <i class="on" style="grid-area:1/6"><img src="../../../../assets/plan-art/symbols/symbol-watermelon.svg" alt=""></i>
+            <i class="on" style="grid-area:1/7"><img src="../../../../assets/plan-art/symbols/symbol-bar.svg" alt=""></i>
+
+            <i style="grid-area:2/1"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+            <i class="on" style="grid-area:3/1"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+            <i style="grid-area:4/1"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+            <i class="on" style="grid-area:5/1"><img src="../../../../assets/plan-art/symbols/symbol-twin-star.svg" alt=""></i>
+            <i style="grid-area:6/1"><img src="../../../../assets/plan-art/symbols/symbol-bar.svg" alt=""></i>
+
+            <i class="on" style="grid-area:2/7"><img src="../../../../assets/plan-art/symbols/symbol-watermelon.svg" alt=""></i>
+            <i style="grid-area:3/7"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+            <i class="on" style="grid-area:4/7"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+            <i style="grid-area:5/7"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+            <i class="on" style="grid-area:6/7"><img src="../../../../assets/plan-art/symbols/symbol-double-seven.svg" alt=""></i>
+
+            <i class="on" style="grid-area:7/1"><img src="../../../../assets/plan-art/symbols/symbol-twin-star.svg" alt=""></i>
+            <i style="grid-area:7/2"><img src="../../../../assets/plan-art/symbols/symbol-bar.svg" alt=""></i>
+            <i class="on" style="grid-area:7/3"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+            <i style="grid-area:7/4"><img src="../../../../assets/plan-art/symbols/symbol-watermelon.svg" alt=""></i>
+            <i class="on" style="grid-area:7/5"><img src="../../../../assets/plan-art/symbols/symbol-papaya.svg" alt=""></i>
+            <i style="grid-area:7/6"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+            <i class="on" style="grid-area:7/7"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+
+            <div class="altar-core">
+              <div class="core-shine"></div>
+              <div class="core-top">祖 传 一 号</div>
+              <div class="core-apple"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></div>
+              <div class="core-plate">父辈留下 · 1987</div>
+            </div>
+          </div>
+          <div class="altar-display">
+            <span><small>投币</small>1</span>
+            <span class="disp-mid">一局 ¥1</span>
+            <span><small>余币</small>06</span>
+          </div>
+          <div class="altar-deck">
+            <div class="deck-btn">开始</div>
+            <div class="deck-mid"><div class="deck-joystick"></div><b>拉杆开奖</b></div>
+            <div class="deck-slot"></div>
+          </div>
+          <div class="altar-base"></div>
+        </div>
+
+        <div class="char-shadow" aria-hidden="true"></div>
+        <div class="character" aria-label="阿荣，修机师，手搭在机台上">
+          <svg viewBox="0 0 140 200" shape-rendering="crispEdges" role="img">
+            <!-- shadow arm reach / left arm -->
+            <rect x="30" y="62" width="24" height="16" fill="#4c4635"/>
+            <rect x="24" y="70" width="22" height="16" fill="#45402f"/>
+            <rect x="18" y="76" width="16" height="14" fill="#3a3628"/>
+            <rect x="22" y="76" width="4" height="4" fill="#6f684c"/>
+            <rect x="18" y="78" width="8" height="14" fill="#8a7d5a"/>
+            <rect x="18" y="78" width="3" height="14" fill="#d7b17a"/>
+            <rect x="9" y="82" width="11" height="13" fill="#e8ad7c"/>
+            <rect x="9" y="82" width="4" height="11" fill="#ffcf9a"/>
+            <rect x="9" y="91" width="11" height="4" fill="#b87a58"/>
+            <rect x="9" y="82" width="2" height="3" fill="#ffe9c0"/>
+            <rect x="15" y="84" width="4" height="2" fill="#f5bd88"/>
+            <rect x="20" y="84" width="7" height="9" fill="#e8ad7c"/>
+            <rect x="20" y="84" width="7" height="2" fill="#ffcf9a"/>
+            <rect x="20" y="87" width="7" height="1" fill="#9a624a"/>
+            <rect x="20" y="90" width="7" height="1" fill="#9a624a"/>
+            <rect x="26" y="84" width="1" height="9" fill="#ffdfae"/>
+            <!-- screwdriver in chest pocket -->
+            <rect x="54" y="80" width="3" height="7" fill="#a83a32"/>
+            <rect x="55" y="87" width="1" height="5" fill="#b9b2a4"/>
+            <!-- legs -->
+            <rect x="54" y="112" width="17" height="58" fill="#30363b"/>
+            <rect x="54" y="112" width="4" height="54" fill="#525b61"/>
+            <rect x="54" y="112" width="1" height="50" fill="#8a7358"/>
+            <rect x="66" y="114" width="4" height="52" fill="#23282d"/>
+            <rect x="74" y="112" width="17" height="58" fill="#2b3136"/>
+            <rect x="74" y="112" width="4" height="54" fill="#3e464c"/>
+            <rect x="86" y="114" width="4" height="52" fill="#20252a"/>
+            <rect x="56" y="136" width="11" height="9" fill="#3b4248"/>
+            <rect x="56" y="136" width="11" height="1" fill="#5a6167"/>
+            <rect x="57" y="138" width="2" height="5" fill="#2a2f34"/>
+            <rect x="63" y="138" width="2" height="5" fill="#2a2f34"/>
+            <rect x="54" y="162" width="17" height="6" fill="#242a2f"/>
+            <rect x="74" y="162" width="17" height="6" fill="#20262b"/>
+            <!-- shoes -->
+            <rect x="50" y="168" width="21" height="13" fill="#17141a"/>
+            <rect x="50" y="168" width="19" height="3" fill="#3a333c"/>
+            <rect x="50" y="178" width="21" height="4" fill="#0a090c"/>
+            <rect x="74" y="168" width="22" height="13" fill="#151218"/>
+            <rect x="74" y="168" width="20" height="3" fill="#353039"/>
+            <rect x="74" y="178" width="22" height="4" fill="#09080b"/>
+            <!-- torso / jacket -->
+            <rect x="50" y="54" width="46" height="8" fill="#52513d"/>
+            <rect x="48" y="60" width="50" height="50" fill="#4a4937"/>
+            <rect x="48" y="60" width="5" height="48" fill="#726b4e"/>
+            <rect x="48" y="60" width="2" height="48" fill="#d7a86a"/>
+            <rect x="48" y="60" width="1" height="48" fill="#ffd59a"/>
+            <rect x="91" y="62" width="7" height="46" fill="#2c2c24"/>
+            <rect x="52" y="64" width="9" height="30" fill="#5a5741"/>
+            <rect x="86" y="64" width="8" height="28" fill="#3f3f31"/>
+            <rect x="52" y="94" width="9" height="4" fill="#2f3026"/>
+            <rect x="86" y="92" width="8" height="4" fill="#2f3026"/>
+            <!-- shirt -->
+            <rect x="69" y="55" width="15" height="55" fill="#2d686a"/>
+            <rect x="69" y="55" width="4" height="55" fill="#3f7f7d"/>
+            <rect x="66" y="53" width="21" height="5" fill="#d1c1a0"/>
+            <rect x="70" y="57" width="2" height="52" fill="#224f52"/>
+            <rect x="79" y="57" width="3" height="52" fill="#1f4a4d"/>
+            <!-- overalls bib / straps -->
+            <rect x="62" y="58" width="4" height="22" fill="#3a444b"/>
+            <rect x="87" y="58" width="4" height="22" fill="#3a444b"/>
+            <rect x="66" y="74" width="23" height="33" fill="#39434a"/>
+            <rect x="68" y="76" width="19" height="29" fill="#323c43"/>
+            <rect x="62" y="74" width="5" height="5" fill="#d3a45d"/>
+            <rect x="87" y="74" width="5" height="5" fill="#d3a45d"/>
+            <rect x="62" y="74" width="2" height="2" fill="#ffe0a0"/>
+            <rect x="87" y="74" width="2" height="2" fill="#ffe0a0"/>
+            <rect x="74" y="82" width="12" height="9" fill="#39434a"/>
+            <rect x="75" y="84" width="10" height="1" fill="#55616a"/>
+            <rect x="75" y="86" width="8" height="1" fill="#4a555d"/>
+            <rect x="83" y="95" width="5" height="4" fill="#3d3527"/>
+            <rect x="84" y="96" width="3" height="2" fill="#51452f"/>
+            <!-- belt -->
+            <rect x="50" y="108" width="45" height="6" fill="#28231f"/>
+            <rect x="69" y="108" width="8" height="6" fill="#bc9654"/>
+            <rect x="70" y="109" width="6" height="4" fill="#e2bf7c"/>
+            <!-- right arm -->
+            <rect x="94" y="60" width="13" height="33" fill="#3f3f31"/>
+            <rect x="94" y="60" width="3" height="33" fill="#5a5741"/>
+            <rect x="94" y="91" width="13" height="8" fill="#7a7254"/>
+            <rect x="94" y="91" width="3" height="8" fill="#b39a66"/>
+            <rect x="97" y="99" width="11" height="13" fill="#c98a63"/>
+            <rect x="97" y="99" width="3" height="11" fill="#e6a875"/>
+            <rect x="97" y="107" width="11" height="3" fill="#96604a"/>
+            <rect x="97" y="99" width="2" height="2" fill="#ffdca8"/>
+            <!-- neck + head -->
+            <rect x="70" y="46" width="15" height="9" fill="#c98a63"/>
+            <rect x="70" y="46" width="4" height="8" fill="#e8ad7c"/>
+            <g transform="translate(-6,2)">
+              <rect x="56" y="12" width="36" height="8" fill="#231820"/>
+              <rect x="52" y="18" width="8" height="20" fill="#1e151c"/>
+              <rect x="88" y="18" width="8" height="18" fill="#1b1319"/>
+              <rect x="58" y="10" width="30" height="4" fill="#35242a"/>
+              <rect x="60" y="22" width="28" height="25" fill="#c98a63"/>
+              <rect x="60" y="24" width="7" height="21" fill="#ffc48c"/>
+              <rect x="60" y="24" width="2" height="19" fill="#ffe4b4"/>
+              <rect x="84" y="27" width="4" height="18" fill="#8f5a45"/>
+              <rect x="86" y="34" width="4" height="8" fill="#b97a58"/>
+              <rect x="57" y="34" width="3" height="7" fill="#f0b07a"/>
+              <rect x="57" y="34" width="1" height="5" fill="#ffe4b4"/>
+              <rect x="52" y="18" width="2" height="20" fill="#6d4b3a"/>
+              <rect x="60" y="24" width="5" height="1" fill="#fff0cc"/>
+              <rect x="64" y="29" width="7" height="2" fill="#2a1b1f"/>
+              <rect x="65" y="32" width="5" height="3" fill="#1b1216"/>
+              <rect x="65" y="32" width="2" height="1" fill="#ffe3b0"/>
+              <rect x="64" y="36" width="6" height="1" fill="#a3664c"/>
+              <rect x="66" y="27" width="5" height="1" fill="#c08060"/>
+              <rect x="79" y="37" width="1" height="3" fill="#a3664c"/>
+              <rect x="78" y="31" width="4" height="2" fill="#3a2624"/>
+              <rect x="64" y="41" width="9" height="2" fill="#6e3b34"/>
+              <rect x="63" y="44" width="22" height="3" fill="#8e5a44"/>
+              <rect x="66" y="45" width="2" height="1" fill="#6d4236"/>
+              <rect x="72" y="44" width="1" height="2" fill="#6d4236"/>
+              <rect x="78" y="45" width="2" height="1" fill="#6d4236"/>
+              <rect x="60" y="22" width="2" height="2" fill="#f0b985"/>
+              <rect x="56" y="36" width="3" height="2" fill="#f0b985"/>
+            </g>
+            <rect x="48" y="60" width="2" height="3" fill="#d7b17a"/>
+            <rect x="50" y="54" width="4" height="2" fill="#d7b17a"/>
+            <rect x="50" y="108" width="2" height="4" fill="#d7b17a"/>
+            <rect x="54" y="112" width="2" height="5" fill="#d7b17a"/>
+          </svg>
+        </div>
+        <div class="face-warm" aria-hidden="true"></div>
+        <div class="machine-glow" aria-hidden="true"></div>
+
+        <div class="cust-halo" aria-hidden="true"></div>
+        <div class="cust-shadow" aria-hidden="true"></div>
+        <div class="customer" aria-label="熟客霞姐，站在机台右侧等货">
+          <svg viewBox="0 0 200 340" role="img">
+            <defs>
+              <linearGradient id="custBody" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#121018"/>
+                <stop offset=".58" stop-color="#1c1824"/>
+                <stop offset="1" stop-color="#0b0a10"/>
+              </linearGradient>
+              <linearGradient id="custBag" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#712630"/>
+                <stop offset=".62" stop-color="#481820"/>
+                <stop offset="1" stop-color="#1c0e13"/>
+              </linearGradient>
+            </defs>
+            <!-- hair bun / profile -->
+            <path d="M74 44c0-18 12-30 28-30s26 12 26 28c0 9-3 16-8 21l-4 6H78l-3-9c-1-5-1-11-1-16Z" fill="#0b0a10"/>
+            <ellipse cx="122" cy="41" rx="11" ry="9" fill="#0b0a10"/>
+            <!-- head -->
+            <path d="M78 40c0-12 9-20 21-20s21 9 21 21c0 10-5 19-12 24l-2 7H87l-1-9c-5-4-8-13-8-23Z" fill="url(#custBody)"/>
+            <path d="M76 46c-4 1-6 5-6 8l5 3" fill="#121018" stroke="#ffc07a" stroke-opacity=".46" stroke-width="1.3"/>
+            <path d="M120 38c4 4 5 9 3 14" fill="none" stroke="#ff5d8f" stroke-opacity=".46" stroke-width="1.4"/>
+            <path d="M84 54c4 2 8 2 11 1" fill="none" stroke="#33262c" stroke-width="1.4"/>
+            <path d="M82 44c4-1 7-1 9 0" fill="none" stroke="#30232a" stroke-width="1.2"/>
+            <path d="M84 62c4 3 9 3 13 1" fill="none" stroke="#33262c" stroke-width="1.2"/>
+            <circle cx="88" cy="49" r="1.7" fill="#ffcf9a" opacity=".85"/>
+            <!-- neck + scarf -->
+            <path d="M92 76h16v12H92Z" fill="#121018"/>
+            <path d="M82 83h36l5 13H77Z" fill="#6b262e"/>
+            <path d="M84 86h32" stroke="#ffc07a" stroke-opacity=".48" stroke-width="1.3"/>
+            <circle cx="88" cy="64" r="1.8" fill="#ffd79a" opacity=".85"/>
+            <!-- shoulders + coat -->
+            <path d="M58 104c8-14 22-20 42-20s35 7 43 21l8 100-18 24H67l-17-24Z" fill="url(#custBody)"/>
+            <path d="M58 104c8-14 22-20 42-20 8 0 15 1 21 4" fill="none" stroke="#ffc07a" stroke-opacity=".62" stroke-width="1.6"/>
+            <path d="M144 122l6 76-12 10 2-82Z" fill="#ff5d8f" opacity=".14"/>
+            <path d="M96 104v98" stroke="#2c2634" stroke-opacity=".85" stroke-width="1.6"/>
+            <path d="M67 204h66" stroke="#2b2330" stroke-width="2.4"/>
+            <path d="M98 204v8" stroke="#57403a" stroke-width="2"/>
+            <path d="M84 102l9 11 9-11" fill="none" stroke="#2d2634" stroke-width="1.4"/>
+            <!-- extended arm holding order paper -->
+            <path d="M68 116c-12 4-24 14-35 30l-10 18 12 9 15-18 20-20Z" fill="#15121b"/>
+            <path d="M68 116c-12 4-24 14-35 30" fill="none" stroke="#ffc07a" stroke-opacity=".65" stroke-width="1.5"/>
+            <path d="M24 163l13-4 7 11-13 6Z" fill="#121018"/>
+            <rect x="15" y="158" width="25" height="30" rx="1" transform="rotate(-11 27 173)" fill="#d9c8a6"/>
+            <g transform="rotate(-11 27 173)" fill="#5a4030">
+              <rect x="19" y="163" width="17" height="1.5"/>
+              <rect x="19" y="167" width="14" height="1.5"/>
+              <rect x="19" y="171" width="17" height="1.5"/>
+              <rect x="19" y="175" width="10" height="1.5"/>
+            </g>
+            <path d="M24 163c3 3 5 6 6 10" fill="none" stroke="#ffc07a" stroke-opacity=".38" stroke-width="1.2"/>
+            <!-- bag -->
+            <path d="M132 152c8 3 15 8 18 15l-5 52c-6 4-15 4-21-1l2-54Z" fill="url(#custBag)"/>
+            <path d="M137 150c1-12 6-21 13-26" fill="none" stroke="#241c26" stroke-width="4"/>
+            <path d="M134 166h16M133 176h17" stroke="#e8d6b8" stroke-opacity=".60" stroke-width="2"/>
+            <path d="M136 178h16" stroke="#ff5d8f" stroke-opacity=".35" stroke-width="1.2"/>
+            <path d="M133 154c7 2 13 7 16 13" fill="none" stroke="#ffc07a" stroke-opacity=".38" stroke-width="1.4"/>
+            <text x="136" y="192" font-size="13" fill="#ffd9c4" opacity=".9">果</text>
+            <!-- lower body -->
+            <path d="M66 208h68l5 102H60Z" fill="#121018"/>
+            <path d="M66 208h68l2 32H64Z" fill="#1c1722"/>
+            <path d="M67 240l-3 70h27l3-70Z" fill="#15121b"/>
+            <path d="M103 240l3 70h27l-4-70Z" fill="#110f16"/>
+            <path d="M64 306h29v17H60Z" fill="#09080d"/>
+            <path d="M102 306h29l3 17h-32Z" fill="#09080d"/>
+            <path d="M101 240v68" stroke="#08070c" stroke-width="2" opacity=".85"/>
+            <!-- rim highlights -->
+            <path d="M58 104c8-14 22-20 42-20" fill="none" stroke="#ffc07a" stroke-opacity=".55" stroke-width="1.6"/>
+            <path d="M143 120l6 76-13 12" fill="none" stroke="#ffb36e" stroke-opacity=".35" stroke-width="1.3"/>
+            <path d="M68 210l-2 60" fill="none" stroke="#ffc07a" stroke-opacity=".22" stroke-width="1.2"/>
+            <path d="M119 212l2 58" fill="none" stroke="#ffb36e" stroke-opacity=".18" stroke-width="1.2"/>
+            <path d="M67 208h12" stroke="#ffc07a" stroke-opacity=".26" stroke-width="1.2"/>
+            <path d="M85 102v108" stroke="#ffc07a" stroke-opacity=".08" stroke-width="1.5"/>
+            <path d="M60 198c9 7 20 10 32 10" fill="none" stroke="#ffc07a" stroke-opacity=".10" stroke-width="1.3"/>
+            <path d="M22 164c-3 2-4 7-1 10l7 2 2-5-4-7Z" fill="#141018" stroke="#ffc07a" stroke-opacity=".40" stroke-width="1"/>
+            <rect x="27" y="169" width="4" height="2" fill="#ffc07a" opacity=".32"/>
+          </svg>
+        </div>
+
+        <div class="hand-note" aria-hidden="true">
+          <b>8 个苹果</b>
+          <span>今晚</span>
+          <i>✓</i>
+        </div>
+        <div class="hand-thumb" aria-hidden="true"></div>
+
+        <img class="fg-crate" src="../../../../assets/plan-art/crates/crate-wood.svg" alt="" aria-hidden="true">
+        <div class="fg-bottle" aria-hidden="true"></div>
+
+        <div class="dust" aria-hidden="true"></div>
+        <div class="crt-wash"></div>
+        <div class="vignette"></div>
+        <div class="grain"></div>
+        <div class="scanlines"></div>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="order-paper" role="note" aria-label="霞姐的订单：八个苹果，今晚要，别又让我空手回去，倒计时两分四十一秒">
+        <div class="op-sheet">
+          <div class="op-big"><span class="eight">8</span> 个苹果</div>
+          <div class="op-mid">今晚要。</div>
+          <div class="op-say">别又让我空手回去。</div>
+          <div class="op-clock">
+            <span class="clock-face" aria-hidden="true"></span><b>02:41</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialogue panel">
+        <div class="portrait">
+          <svg viewBox="0 0 32 32" shape-rendering="crispEdges"><use href="#rong-face"/></svg>
+        </div>
+        <div>
+          <div class="who">阿荣 <span class="hint">（手搭在机台上，低声）</span></div>
+          <div class="line">再中一次，就能把欠老陈的钱还上。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="caption-row">
+    <article class="caption-card">
+      <div class="mini">
+        <svg class="mini-svg" viewBox="0 0 420 168" preserveAspectRatio="xMidYMid slice" role="img" aria-label="卷帘门拉起，晨光里的机台剪影">
+          <defs>
+            <linearGradient id="m1bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#191320"/><stop offset="1" stop-color="#09080d"/>
+            </linearGradient>
+            <linearGradient id="m1light" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#efffff"/><stop offset=".55" stop-color="#ace3e8"/><stop offset="1" stop-color="#ffd5a0"/>
+            </linearGradient>
+            <radialGradient id="m1glow"><stop offset="0" stop-color="#ffb75c" stop-opacity=".55"/><stop offset="1" stop-color="#ffb75c" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="420" height="168" fill="url(#m1bg)"/>
+          <rect x="0" y="0" width="420" height="120" fill="#16111c"/>
+          <rect x="0" y="118" width="420" height="50" fill="#0a090e"/>
+          <g opacity=".9">
+            <rect x="16" y="8" width="150" height="104" fill="#231f2a"/>
+            <g fill="none" stroke="#100e16" stroke-width="2">
+              <path d="M16 18h150M16 28h150M16 38h150M16 48h150M16 58h150M16 68h150M16 78h150M16 88h150M16 98h150M16 108h150"/>
+            </g>
+            <rect x="16" y="112" width="150" height="7" fill="url(#m1light)"/>
+            <text x="34" y="50" font-size="19" font-weight="800" letter-spacing="4" fill="#e7d3aa" opacity=".38">荣记游戏机</text>
+            <text x="35" y="67" font-size="11" letter-spacing="2" fill="#e7d3aa" opacity=".28">修机 · 换币</text>
+          </g>
+          <path d="M16 119 166 119 320 168 0 168Z" fill="url(#m1light)" opacity=".16"/>
+          <path d="M0 120h420M0 137h420" stroke="#ffffff" stroke-opacity=".05"/>
+          <g transform="translate(224 40)">
+            <rect width="102" height="112" rx="7" fill="#2b151a" stroke="#0b070b" stroke-width="2"/>
+            <rect x="12" y="9" width="78" height="20" rx="3" fill="#1b0e14" stroke="#c18a4e" stroke-width="1.5"/>
+            <text x="51" y="23" font-size="13" font-weight="800" letter-spacing="3" text-anchor="middle" fill="#ffd089">荣记</text>
+            <rect x="12" y="36" width="78" height="56" rx="2" fill="#150c11" stroke="#4d2b2e" stroke-width="1.5"/>
+            <g fill="#ffbd63">
+              <rect x="17" y="41" width="8" height="8" rx="1"/><rect x="29" y="41" width="8" height="8" rx="1"/><rect x="53" y="41" width="8" height="8" rx="1"/><rect x="65" y="41" width="8" height="8" rx="1"/><rect x="77" y="41" width="8" height="8" rx="1"/>
+              <rect x="17" y="79" width="8" height="8" rx="1" opacity=".45"/><rect x="29" y="79" width="8" height="8" rx="1" opacity=".45"/><rect x="41" y="79" width="8" height="8" rx="1" opacity=".45"/><rect x="53" y="79" width="8" height="8" rx="1" opacity=".45"/><rect x="65" y="79" width="8" height="8" rx="1"/><rect x="77" y="79" width="8" height="8" rx="1"/>
+            </g>
+            <image href="../../../../assets/plan-art/symbols/symbol-apple.svg" x="38" y="45" width="26" height="26" opacity=".85"/>
+            <rect x="12" y="96" width="78" height="8" rx="1" fill="#1b0f13" stroke="#4d2b2e"/>
+            <rect x="34" y="98" width="34" height="3" fill="#ff9d6e" opacity=".7"/>
+          </g>
+          <ellipse cx="275" cy="153" rx="94" ry="11" fill="url(#m1glow)"/>
+          <g fill="#ffe4b2">
+            <circle cx="58" cy="126" r="1.2" opacity=".6"/><circle cx="104" cy="108" r="1" opacity=".4"/>
+            <circle cx="150" cy="132" r="1.4" opacity=".5"/><circle cx="196" cy="96" r="1" opacity=".35"/>
+            <circle cx="214" cy="132" r="1.2" opacity=".5"/><circle cx="248" cy="90" r="1" opacity=".4"/>
+            <circle cx="300" cy="118" r="1.3" opacity=".4"/><circle cx="330" cy="140" r="1" opacity=".3"/>
+          </g>
+          <rect width="420" height="168" fill="none" stroke="#000" stroke-opacity=".2"/>
+        </svg>
+      </div>
+      <div class="cap">
+        <div class="step">第一幕 · 开场</div>
+        <h3>卷帘门拉起</h3>
+        <p>晨光先落在机台上。尘埃还没散，阿荣把电闸推上去，跑灯一盏盏亮起来。</p>
+      </div>
+    </article>
+
+    <article class="caption-card">
+      <div class="mini">
+        <svg class="mini-svg" viewBox="0 0 420 168" preserveAspectRatio="xMidYMid slice" role="img" aria-label="开奖时刻，跑灯亮起，角色与围观者屏息">
+          <defs>
+            <radialGradient id="m2glow"><stop offset="0" stop-color="#ffce7a" stop-opacity=".55"/><stop offset=".55" stop-color="#ff7a42" stop-opacity=".14"/><stop offset="1" stop-color="#ff7a42" stop-opacity="0"/></radialGradient>
+            <linearGradient id="m2bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1320"/><stop offset="1" stop-color="#08070c"/></linearGradient>
+          </defs>
+          <rect width="420" height="168" fill="url(#m2bg)"/>
+          <circle cx="224" cy="88" r="132" fill="url(#m2glow)"/>
+          <rect y="140" width="420" height="28" fill="#08070b"/>
+          <g opacity=".2" stroke="#ffbf74" stroke-width="1">
+            <path d="M224 88 48 18M224 88l-22-80M224 88l70-76M224 88l136-54M224 88l148 24M224 88l-8 80"/>
+          </g>
+          <g fill="#1a0f15" stroke="#5a3336" stroke-width="1.5">
+            <rect x="140" y="18" width="160" height="130" rx="6"/>
+            <rect x="150" y="26" width="140" height="22" rx="3" fill="#1b0d13" stroke="#c18a4e" stroke-width="1.2"/>
+          </g>
+          <text x="220" y="41" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="3" fill="#ffd089">荣记</text>
+          <rect x="154" y="52" width="132" height="72" rx="3" fill="#10090e" stroke="#3a2026"/>
+          <g fill="#ffd36e">
+            <rect x="156" y="54" width="15" height="7" rx="1.5"/><rect x="174" y="54" width="15" height="7" rx="1.5"/><rect x="192" y="54" width="15" height="7" rx="1.5"/>
+            <rect x="210" y="54" width="15" height="7" rx="1.5"/><rect x="228" y="54" width="15" height="7" rx="1.5"/><rect x="246" y="54" width="15" height="7" rx="1.5"/><rect x="264" y="54" width="15" height="7" rx="1.5"/>
+            <rect x="156" y="118" width="15" height="7" rx="1.5"/><rect x="174" y="118" width="15" height="7" rx="1.5"/><rect x="192" y="118" width="15" height="7" rx="1.5"/>
+            <rect x="210" y="118" width="15" height="7" rx="1.5"/><rect x="228" y="118" width="15" height="7" rx="1.5"/><rect x="246" y="118" width="15" height="7" rx="1.5"/><rect x="264" y="118" width="15" height="7" rx="1.5"/>
+            <rect x="156" y="64" width="15" height="7" rx="1.5"/><rect x="156" y="75" width="15" height="7" rx="1.5"/><rect x="156" y="86" width="15" height="7" rx="1.5"/><rect x="156" y="97" width="15" height="7" rx="1.5"/><rect x="156" y="108" width="15" height="7" rx="1.5"/>
+            <rect x="264" y="64" width="15" height="7" rx="1.5"/><rect x="264" y="75" width="15" height="7" rx="1.5"/><rect x="264" y="86" width="15" height="7" rx="1.5"/><rect x="264" y="97" width="15" height="7" rx="1.5"/><rect x="264" y="108" width="15" height="7" rx="1.5"/>
+          </g>
+          <g>
+            <rect x="210" y="54" width="15" height="7" rx="1.5" fill="#fffbe0"/>
+            <rect x="210" y="54" width="15" height="7" rx="1.5" fill="none" stroke="#fff" stroke-opacity=".85"/>
+            <circle cx="217" cy="57" r="12" fill="#fff3b0" opacity=".18"/>
+          </g>
+          <g transform="translate(203 74)">
+            <image href="../../../../assets/plan-art/symbols/symbol-apple.svg" x="0" y="0" width="34" height="34"/>
+          </g>
+          <rect x="154" y="128" width="132" height="8" rx="1" fill="#1b0f13" stroke="#4b2b30"/>
+          <rect x="176" y="130" width="46" height="3" fill="#ff9d6e" opacity=".7"/>
+          <rect x="268" y="130" width="10" height="3" fill="#ffcf7a" opacity=".6"/>
+          <rect x="150" y="139" width="140" height="8" rx="2" fill="#160c10" stroke="#4b2b30"/>
+          <circle cx="164" cy="143" r="3" fill="#ff8b6b"/>
+          <rect x="180" y="142" width="24" height="3" fill="#2a1a1e"/>
+          <path d="M220 156h48" stroke="#ffb35e" stroke-width="1.5" opacity=".22"/>
+          <ellipse cx="220" cy="156" rx="82" ry="7" fill="#ffb35e" opacity=".14"/>
+          <g fill="#0a080e">
+            <path d="M14 168c0-32 11-48 30-48s30 16 30 48Z"/>
+            <circle cx="44" cy="103" r="18"/>
+            <path d="M30 90c3-9 9-14 15-14 8 0 14 7 15 16Z" fill="#1b141d"/>
+            <path d="M54 106 76 96l4 7-21 13Z"/>
+            <path d="M70 108 128 118l-1 9-59-5Z"/>
+            <rect x="123" y="112" width="17" height="13" rx="2"/>
+            <path d="M126 112l6-2 2 4-6 2Z" fill="#ffc07a" opacity=".25"/>
+          </g>
+          <g fill="#ffc07a" opacity=".7">
+            <path d="M56 98c3-8 9-13 15-13" fill="none" stroke="#ffc07a" stroke-width="1.5" stroke-opacity=".55"/>
+            <path d="M70 108 126 118" stroke="#ffc07a" stroke-width="1.2" stroke-opacity=".45"/>
+            <circle cx="46" cy="104" r="1.2"/>
+          </g>
+          <g fill="#0a080e">
+            <circle cx="352" cy="121" r="14"/><path d="M332 168c0-22 9-34 20-34s20 12 20 34Z"/>
+            <circle cx="392" cy="130" r="11"/><path d="M376 168c0-18 7-28 16-28s16 10 16 28Z"/>
+          </g>
+          <g fill="none" stroke="#ffc07a" stroke-opacity=".42" stroke-width="1.3">
+            <path d="M338 119c2-8 7-13 14-14"/>
+            <path d="M382 128c2-7 6-11 10-12"/>
+          </g>
+          <g stroke="#ffb35e" stroke-width="2" opacity=".55">
+            <path d="M108 74h-22M112 84h-14M312 64h20M306 76h28"/>
+          </g>
+          <g fill="#ffd9a0">
+            <circle cx="86" cy="28" r="1.2" opacity=".7"/><circle cx="356" cy="30" r="1.2" opacity=".5"/>
+            <circle cx="374" cy="88" r="1" opacity=".4"/><circle cx="60" cy="148" r="1.2" opacity=".4"/>
+          </g>
+        </svg>
+      </div>
+      <div class="cap">
+        <div class="step">第二幕 · 开奖</div>
+        <h3>全场屏息</h3>
+        <p>跑灯绕到最后一圈，门口的少年不敢出声。阿荣的手停在机台边，指节发白。</p>
+      </div>
+    </article>
+
+    <article class="caption-card">
+      <div class="mini">
+        <svg class="mini-svg" viewBox="0 0 420 168" preserveAspectRatio="xMidYMid slice" role="img" aria-label="阶段一达成，荣记游戏机的新霓虹招牌亮起">
+          <defs>
+            <linearGradient id="m3bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0e17"/><stop offset="1" stop-color="#060509"/></linearGradient>
+            <linearGradient id="m3door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdba4"/><stop offset=".6" stop-color="#e99a56"/><stop offset="1" stop-color="#6e3828"/></linearGradient>
+            <filter id="m3glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="4" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect width="420" height="168" fill="url(#m3bg)"/>
+          <rect x="48" y="14" width="324" height="142" fill="#11151c"/>
+          <rect x="56" y="22" width="308" height="126" fill="#0b0e14"/>
+          <g opacity=".45" fill="#182029">
+            <rect x="62" y="28" width="92" height="60"/><rect x="160" y="28" width="92" height="60"/><rect x="258" y="28" width="100" height="60"/>
+          </g>
+          <g filter="url(#m3glow)">
+            <rect x="82" y="38" width="256" height="48" rx="4" fill="#120b12" stroke="#ff5d8f" stroke-width="2"/>
+            <text x="210" y="71" text-anchor="middle" font-size="25" font-weight="800" letter-spacing="5" fill="#ffe1ec">荣记游戏机</text>
+          </g>
+          <text x="210" y="98" text-anchor="middle" font-size="11" letter-spacing="3" fill="#7fe8df">修 机 · 换 币 · 通 宵</text>
+          <rect x="76" y="108" width="268" height="42" fill="#0a080c"/>
+          <rect x="90" y="112" width="146" height="38" fill="url(#m3door)" opacity=".9"/>
+          <g fill="#2a151a">
+            <rect x="112" y="122" width="42" height="28" rx="2"/>
+            <rect x="120" y="126" width="26" height="7" fill="#ffbd63"/>
+            <rect x="120" y="136" width="26" height="9" fill="#1a0e13"/>
+          </g>
+          <g fill="#0b0a0f">
+            <circle cx="198" cy="123" r="7"/><path d="M185 160c0-15 5-24 13-24s13 9 13 24Z"/>
+          </g>
+          <path d="M90 150h146" stroke="#ffd9a0" stroke-width="2" opacity=".55"/>
+          <path d="M248 116h84v34h-84Z" fill="#161119"/>
+          <path d="M256 126h68M256 136h68M270 116v34M310 116v34" stroke="#5c3a2c" stroke-width="1.5"/>
+          <g fill="#ff5d8f">
+            <circle cx="84" cy="50" r="2"/><circle cx="336" cy="54" r="2"/>
+          </g>
+          <g fill="#59e0d0">
+            <circle cx="86" cy="72" r="1.5"/><circle cx="334" cy="80" r="1.5"/>
+          </g>
+          <ellipse cx="210" cy="154" rx="150" ry="10" fill="#ffb35e" opacity=".12"/>
+          <path d="M0 156h420" stroke="#000" stroke-opacity=".5"/>
+          <g fill="#ffe2b0" opacity=".5">
+            <circle cx="52" cy="120" r="1.2"/><circle cx="370" cy="128" r="1.2"/><circle cx="390" cy="44" r="1"/>
+          </g>
+          <text x="354" y="146" font-size="11" fill="#e7b7a0" opacity=".8">新招牌</text>
+        </svg>
+      </div>
+      <div class="cap">
+        <div class="step">第三幕 · 阶段一达成</div>
+        <h3>换上新的霓虹招牌</h3>
+        <p>欠租还清那天，旧招牌拆下来。新的「荣记游戏机」亮起，整条街都看得见。</p>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <div class="note">
+      <h4>体验重心</h4>
+      <p><b>机台是舞台。</b>开奖前跑灯绕圈、镜头轻推、围观者探头；订单由熟客亲口说出。改装不是加一行数值，是让机台重新亮起来。</p>
+    </div>
+    <div class="note">
+      <h4>与 T6 的差别</h4>
+      <p>去掉左侧导航与右侧经营栏，不再让表格占据主视觉。库存是纸箱和工具箱，欠租通知贴在墙上，账本摊在机台边，<b>数字退回生活里</b>。</p>
+    </div>
+    <div class="note">
+      <h4>复用与成本</h4>
+      <p>复用现有<b>机台、水果、箱子 SVG</b>；新增阿荣、店内场景、灯光、顾客剪影与对话。成本<b>中</b>。信息密度高，要靠灯光和构图分主次。</p>
+    </div>
+    <div class="note">
+      <h4>风险</h4>
+      <p>中央元素多，容易挤成「场景版仪表盘」；顾客与订单气泡离机台太远会分散视线。<b>固定机位 + 严格焦点管理</b>是成败线。</p>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>概念板 · 非最终 UI ｜ 金额、订单与进度均为虚构展示数据</span>
+    <span>RPG / A · 1280 × 800 · 本地资源 · 本地字体</span>
+  </footer>
+</main>
+</body>
+</html>

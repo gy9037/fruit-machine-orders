@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1360">
+<title>F · 赎回 / 修机 — Buy Back · Repair</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+/* ============================================================
+   F · 赎回 / 修机
+   故事来自 A：90 年代「荣记游戏机」的修理角。
+   质感来自 C：暗青墙面、钨丝暖光、体积光、金属反光。
+   角色使用平滑插画 assets/plan-art 同级的 characters/rong-back.svg。
+   ============================================================ */
+body {
+  --acc1: #ff8a4c;
+  --acc2: #5fd8ce;
+  --warm: #ffb35c;
+  --bg: #0c1719;
+  --ink: #08100f;
+  --brass: #c9964e;
+  --paper: #f1e2c2;
+  --deep: #0a1517;
+  --hand: "Kaiti SC", "STKaiti", "KaiTi", "PingFang SC", serif;
+  background: #07070b;
+}
+
+.board {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 420px at 10% 0%, rgba(255,138,76,.16), transparent 70%),
+    radial-gradient(760px 420px at 92% 6%, rgba(95,216,206,.11), transparent 72%),
+    linear-gradient(180deg,#0b0b12,#0d1a1c 46%,#080a0c);
+}
+.board-head { border-bottom-color: rgba(255,179,92,.22); }
+h1 .en { display: inline-block; margin-left: 14px; vertical-align: 8px; font: 600 15px/1 var(--mono); letter-spacing: .18em; color: var(--acc2); opacity: .9; }
+.sub { max-width: 790px; }
+.tags { max-width: 390px; }
+.tag { border-color: rgba(255,179,92,.4); color: #ffd6a4; }
+
+/* ============ 屏幕 ============ */
+.screen { box-shadow: 0 30px 80px rgba(0,0,0,.62), 0 0 0 1px rgba(0,0,0,.65) inset, 0 0 46px rgba(255,138,76,.06); }
+.scene { background: #071012; font-family: var(--font); }
+.scene .bg { background: #071012; }
+.vignette { background: radial-gradient(128% 102% at 50% 44%, transparent 48%, rgba(0,0,0,.48) 100%); }
+.scanlines { opacity: .12; }
+.grain { opacity: .13; }
+
+/* ============ 墙、梁、地 ============ */
+.wall {
+  position: absolute; left: 0; right: 0; top: 0; height: 622px;
+  background:
+    radial-gradient(560px 400px at 806px 330px, rgba(255,168,92,.15), transparent 70%),
+    radial-gradient(440px 340px at 130px 330px, rgba(95,216,206,.12), transparent 72%),
+    radial-gradient(300px 300px at 1130px 260px, rgba(255,93,143,.06), transparent 74%),
+    linear-gradient(180deg,#081214 0%,#122a2d 34%,#102527 68%,#0a1618 100%);
+}
+.wall:before {
+  content: ""; position: absolute; inset: 88px 0 0;
+  background:
+    linear-gradient(90deg, transparent 0 228px, rgba(255,255,255,.035) 228px 230px),
+    linear-gradient(90deg, transparent 0 566px, rgba(0,0,0,.20) 566px 568px),
+    linear-gradient(180deg, transparent 0 150px, rgba(0,0,0,.22) 150px 153px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 1px, transparent 1px 57px);
+  opacity: .8;
+}
+.wall:after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(190px 230px at 310px 470px, rgba(3,9,10,.55), transparent 70%),
+    radial-gradient(160px 260px at 700px 240px, rgba(3,9,10,.40), transparent 72%),
+    radial-gradient(200px 180px at 1180px 430px, rgba(3,9,10,.46), transparent 72%),
+    radial-gradient(rgba(255,235,205,.18) .5px, transparent .8px) 0 0/5px 5px;
+  background-blend-mode: normal;
+  opacity: .5;
+}
+.ceiling {
+  position: absolute; left: 0; top: 0; width: 100%; height: 88px;
+  background: linear-gradient(180deg,#04090a 0%,#0a1517 72%,#0c1a1c 100%);
+  border-bottom: 2px solid #040809;
+  box-shadow: 0 14px 28px rgba(0,0,0,.6);
+}
+.beam { position: absolute; left: 0; width: 100%; height: 9px; background: linear-gradient(180deg,#172a2c,#081012); border-bottom: 1px solid #030708; }
+.beam.b1 { top: 70px; }
+.beam.b2 { top: 20px; opacity: .65; }
+.pipe { position: absolute; height: 9px; border-radius: 5px; background: linear-gradient(180deg,#46564f,#1a2625 56%,#0a1212); box-shadow: 0 2px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(210,240,225,.18); }
+.pipe:after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(90deg, transparent 0 88px, rgba(8,14,14,.85) 88px 96px); }
+.pipe.p1 { left: 0; top: 40px; width: 100%; }
+.pipe.p2 { left: 0; top: 56px; width: 100%; height: 5px; opacity: .7; }
+.pipe.p3 { left: 0; top: 29px; width: 100%; height: 3px; opacity: .5; }
+
+.floor {
+  position: absolute; left: 0; top: 598px; width: 100%; height: 202px;
+  background:
+    radial-gradient(430px 110px at 760px 642px, rgba(255,168,92,.14), transparent 70%),
+    linear-gradient(180deg,#0c191b 0%,#0f2022 24%,#0b1618 70%,#081113 100%);
+  border-top: 1px solid rgba(120,160,150,.13);
+  box-shadow: inset 0 26px 40px rgba(0,0,0,.5);
+}
+.floor-grid {
+  position: absolute; left: -30%; top: 600px; width: 160%; height: 330px;
+  transform: perspective(620px) rotateX(62deg); transform-origin: 50% 0;
+  background-image:
+    linear-gradient(90deg, rgba(160,200,190,.08) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(160,200,190,.06) 1px, transparent 1px);
+  background-size: 152px 88px;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.9), transparent 92%);
+  mask-image: linear-gradient(180deg, rgba(0,0,0,.9), transparent 92%);
+  opacity: .5;
+}
+.oil { position: absolute; left: 430px; top: 664px; width: 380px; height: 44px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.7), transparent 68%); filter: blur(5px); }
+.floor-pool { position: absolute; left: 602px; top: 646px; width: 380px; height: 88px; border-radius: 50%; background: radial-gradient(ellipse at 50% 50%, rgba(255,179,92,.28), transparent 68%); filter: blur(9px); z-index: 1; }
+.cool-pool { position: absolute; left: 96px; top: 660px; width: 300px; height: 74px; border-radius: 50%; background: radial-gradient(ellipse, rgba(95,216,206,.12), transparent 70%); filter: blur(10px); z-index: 1; }
+
+/* ============ 店内招牌 ============ */
+.shop-sign {
+  position: absolute; left: 34px; top: 88px; width: 330px; height: 92px; z-index: 3;
+  transform: rotate(-.8deg);
+  background:
+    radial-gradient(150px 60px at 30% 18%, rgba(255,196,120,.12), transparent 70%),
+    linear-gradient(168deg,#1b2a28,#0e1a19 62%,#091211);
+  border: 2px solid #7c5a2e; border-radius: 3px;
+  box-shadow: 0 14px 28px rgba(0,0,0,.6), inset 0 0 0 3px rgba(201,150,78,.16), inset 0 0 30px rgba(0,0,0,.6);
+  padding: 10px 16px;
+}
+.shop-sign:before { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(201,150,78,.26); }
+.shop-sign .ss-kicker { font: 600 11px/1 var(--mono); letter-spacing: .24em; color: #b98f58; }
+.shop-sign b { display: block; margin-top: 5px; font: 800 31px/1 var(--font); letter-spacing: .14em; color: #f3d49a; text-shadow: 0 0 12px rgba(255,163,74,.32), 0 2px 0 #2a160c; }
+.shop-sign small { display: block; margin-top: 7px; font: 600 11px/1 var(--font); letter-spacing: .18em; color: #8fa79c; }
+.shop-sign .bulb { position: absolute; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: #ffcf7a; box-shadow: 0 0 8px #ffb35c; opacity: .75; }
+.shop-sign .bulb.l { left: 10px; }
+.shop-sign .bulb.r { right: 10px; }
+
+/* ============ 左侧：旧街机柜 ============ */
+.arcade-cab { position: absolute; left: -78px; top: 196px; width: 200px; height: 456px; z-index: 2; transform: perspective(900px) rotateY(5deg); transform-origin: left center; }
+.ac-side {
+  position: absolute; inset: 0; border-radius: 6px 16px 4px 4px;
+  background:
+    linear-gradient(90deg, rgba(255,190,120,.10), transparent 22%),
+    linear-gradient(90deg,#2a0f13 0%,#5c1c20 48%,#3a1418 82%,#1c0a0c 100%);
+  border: 2px solid #140708;
+  box-shadow: 0 20px 34px rgba(0,0,0,.65), inset 0 0 0 2px rgba(201,150,78,.13);
+}
+.ac-side:before { content: ""; position: absolute; left: 12px; right: 8px; top: 150px; bottom: 26px; border: 1px solid rgba(255,220,170,.08); }
+.ac-side:after { content: ""; position: absolute; left: 22px; top: 172px; width: 3px; height: 180px; background: linear-gradient(180deg,transparent,#ff5d8f,transparent); opacity: .3; filter: blur(1px); }
+.ac-marquee {
+  position: absolute; left: 24px; right: 12px; top: 16px; height: 42px;
+  background: linear-gradient(180deg,#241017,#12080c); border: 2px solid #a87942; border-radius: 3px;
+  color: #ffcf8a; font: 800 17px/38px var(--font); letter-spacing: .18em; text-align: center;
+  text-shadow: 0 0 9px rgba(255,138,60,.85);
+  box-shadow: inset 0 0 14px rgba(0,0,0,.7), 0 0 16px rgba(255,150,70,.15);
+}
+.ac-screen {
+  position: absolute; left: 22px; right: 10px; top: 70px; height: 148px; overflow: hidden;
+  border: 3px solid #0a0d0d; border-radius: 4px;
+  background: radial-gradient(ellipse at 52% 46%, #17494d 0%, #0c2a2e 46%, #061114 82%);
+  box-shadow: inset 0 0 24px #000, 0 0 18px rgba(95,216,206,.12);
+}
+.ac-screen:before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(200,255,248,.10) 0 1px, transparent 1px 3px); opacity: .5; }
+.ac-screen:after { content: ""; position: absolute; left: 0; right: 0; bottom: 26px; height: 1px; background: #5fd8ce; opacity: .35; box-shadow: 0 0 8px #5fd8ce; }
+.ac-insert { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 700 11px/1 var(--mono); letter-spacing: .14em; color: #ffd08a; text-shadow: 0 0 6px rgba(255,150,60,.7); }
+.ac-fighter { position: absolute; width: 46px; height: 74px; border-radius: 22px 22px 6px 6px; background: linear-gradient(180deg, rgba(255,110,90,.75), rgba(120,24,30,.25)); filter: blur(.4px); }
+.ac-fighter.f1 { left: 36px; bottom: 24px; transform: rotate(-7deg); }
+.ac-fighter.f2 { right: 34px; bottom: 24px; transform: rotate(7deg) scaleX(-1); background: linear-gradient(180deg, rgba(95,216,206,.65), rgba(16,60,60,.22)); }
+.ac-fighter:before { content: ""; position: absolute; left: 13px; top: -13px; width: 20px; height: 20px; border-radius: 50%; background: inherit; }
+.ac-panel { position: absolute; left: 18px; right: 8px; top: 232px; height: 58px; border-radius: 5px; border: 2px solid #1a0c0e; background: linear-gradient(180deg,#2a1216,#160a0d); box-shadow: inset 0 1px 0 rgba(255,200,150,.1); }
+.ac-stick { position: absolute; left: 34px; top: 12px; width: 10px; height: 28px; border-radius: 5px; background: linear-gradient(90deg,#3a2a2b,#d8c2a0 45%,#3a2a2b); transform: rotate(-8deg); box-shadow: 0 5px 0 #0d0507; }
+.ac-btn { position: absolute; top: 17px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 38% 30%,#ff8b6b,#a62f2f 62%,#5a1519); border: 1px solid #2a0d10; box-shadow: 0 3px 0 #2a0d10; }
+.ac-btn.b1 { right: 52px; }
+.ac-btn.b2 { right: 26px; background: radial-gradient(circle at 38% 30%,#ffe08a,#c98a2e 62%,#6b4516); }
+.ac-coin { position: absolute; left: 46px; top: 314px; width: 24px; height: 40px; border-radius: 3px; background: #150a0c; border: 2px solid #c9964e; box-shadow: inset 0 0 8px #000; }
+.ac-coin:after { content: ""; position: absolute; left: 8px; top: 8px; width: 4px; height: 18px; border-radius: 2px; background: #050203; }
+.ac-kick { position: absolute; left: 18px; right: 8px; top: 366px; height: 62px; border-radius: 3px; background: linear-gradient(180deg,#3a1418,#1a090b); border: 1px solid rgba(201,150,78,.22); }
+.ac-kick:before { content: ""; position: absolute; left: 10px; right: 10px; top: 10px; height: 2px; background: repeating-linear-gradient(90deg, rgba(230,205,170,.2) 0 4px, transparent 4px 8px); box-shadow: 0 8px 0 rgba(230,205,170,.1), 0 16px 0 rgba(230,205,170,.07); }
+
+/* ============ 左侧：CRT 墙 ============ */
+.crt-wall { position: absolute; left: 116px; top: 298px; width: 282px; height: 258px; z-index: 3; }
+.crt {
+  position: absolute; border-radius: 5px; padding: 6px 7px 13px;
+  background: linear-gradient(180deg,#2b3233 0%,#1c2324 46%,#12191a 100%);
+  border: 1px solid #05090a;
+  box-shadow: inset 0 1px 0 rgba(220,240,230,.10), 0 9px 14px rgba(0,0,0,.52);
+}
+.crt .scr { position: relative; width: 100%; height: 100%; border-radius: 5px 5px 7px 7px; border: 2px solid #080d0e; background: radial-gradient(ellipse at 50% 44%,#0b1618,#050a0b 72%); box-shadow: inset 0 0 18px #000; overflow: hidden; }
+.crt .scr:after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(200,255,248,.10) 0 1px, transparent 1px 3px); opacity: .45; }
+.crt.on .scr { background: radial-gradient(ellipse at 52% 46%,#86e9e0 0%,#2f8c8b 27%,#12343a 66%,#061014 100%); box-shadow: inset 0 0 18px #000, 0 0 18px rgba(95,216,206,.28); }
+.crt.dim .scr { background: radial-gradient(ellipse at 50% 40%,#1a3338,#071013 72%); }
+.crt .led { position: absolute; right: 7px; bottom: 4px; width: 3px; height: 3px; border-radius: 50%; background: #5ad48c; box-shadow: 0 0 5px #5ad48c; }
+.crt.off .led { background: #4a2a25; box-shadow: none; }
+.crt .knob { position: absolute; right: 4px; top: 7px; width: 3px; height: 3px; border-radius: 50%; background: #55605e; }
+.crt.c1 { left: 0; top: 0; width: 84px; height: 76px; }
+.crt.c2 { left: 88px; top: 0; width: 76px; height: 70px; }
+.crt.c3 { left: 168px; top: 0; width: 114px; height: 84px; }
+.crt.c4 { left: 6px; top: 84px; width: 76px; height: 74px; }
+.crt.c5 { left: 86px; top: 78px; width: 78px; height: 78px; }
+.crt.c6 { left: 168px; top: 90px; width: 114px; height: 76px; }
+.crt.c7 { left: 20px; top: 166px; width: 120px; height: 66px; }
+.crt.c8 { left: 146px; top: 172px; width: 136px; height: 64px; }
+.crt-shelf { position: absolute; left: -4px; top: 246px; width: 290px; height: 8px; background: linear-gradient(180deg,#3c4b47,#16211f); box-shadow: 0 6px 12px #000a; }
+.crt-glow-spill { position: absolute; left: 42px; top: 330px; width: 320px; height: 300px; z-index: 2; background: radial-gradient(ellipse at 50% 50%, rgba(95,216,206,.15), transparent 68%); filter: blur(11px); }
+
+/* ============ 左侧：收银台 ============ */
+.counter { position: absolute; left: 0; top: 566px; width: 310px; height: 168px; z-index: 6; }
+.counter-top { position: absolute; left: 0; top: 0; width: 100%; height: 30px; background: repeating-linear-gradient(90deg, rgba(255,220,170,.06) 0 2px, transparent 2px 21px), linear-gradient(180deg,#7a5535 0%,#4a301b 60%,#2e1c0f 100%); border-top: 3px solid #9a6d42; box-shadow: 0 8px 16px rgba(0,0,0,.6), inset 0 -4px 0 rgba(0,0,0,.26); }
+.counter-front { position: absolute; left: 0; top: 30px; width: 100%; height: 138px; background: repeating-linear-gradient(90deg, rgba(255,220,170,.04) 0 1px, transparent 1px 46px), linear-gradient(180deg,#3a2414,#24150c); border-top: 1px solid rgba(255,220,170,.12); box-shadow: inset 0 16px 28px rgba(0,0,0,.4); }
+.counter-front:before { content: ""; position: absolute; left: 18px; top: 22px; width: 118px; height: 66px; border: 1px solid rgba(201,150,78,.16); background: rgba(10,8,6,.22); }
+.counter-front:after { content: "荣 记"; position: absolute; left: 34px; top: 42px; font: 800 22px/1 var(--font); letter-spacing: .3em; color: rgba(243,212,154,.16); }
+.counter-edge { position: absolute; left: 0; top: 30px; width: 100%; height: 2px; background: rgba(255,220,170,.14); }
+
+.register { position: absolute; left: 26px; top: 490px; width: 138px; height: 80px; z-index: 8; transform: rotate(-.6deg); filter: drop-shadow(0 8px 12px rgba(0,0,0,.6)); }
+.reg-display { position: absolute; left: 7px; right: 7px; top: 6px; height: 32px; border: 2px solid #6b4a2a; border-radius: 3px; background: linear-gradient(180deg,#0e0809,#070405); display: flex; align-items: center; justify-content: space-between; padding: 0 7px; box-shadow: inset 0 0 10px #000; }
+.reg-display b { font: 700 19px/1 var(--mono); color: #ffc978; text-shadow: 0 0 9px rgba(255,160,70,.8); letter-spacing: .02em; }
+.reg-display span { font: 600 11px/1 var(--font); color: #b08a5c; }
+.reg-body { position: absolute; left: 0; right: 0; top: 40px; height: 34px; border-radius: 3px; background: linear-gradient(180deg,#4b4a41,#2a2a25 58%,#161714); border: 1px solid #0c0d0b; box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
+.reg-keys { position: absolute; left: 8px; top: 46px; display: grid; grid-template-columns: repeat(5, 9px); gap: 3px; z-index: 2; }
+.reg-keys i { width: 9px; height: 7px; border-radius: 1px; background: linear-gradient(180deg,#d9cdb0,#9a8d70); box-shadow: 0 1px 0 #4a4335; }
+.reg-keys i:nth-child(3n) { background: linear-gradient(180deg,#c96a4f,#8a3e2c); }
+.reg-slot { position: absolute; right: 9px; top: 46px; width: 26px; height: 20px; border: 1px solid #0a0b09; background: #141512; z-index: 2; }
+.reg-slot:after { content: ""; position: absolute; left: 10px; top: 3px; width: 4px; height: 14px; background: #050604; }
+.reg-drawer { position: absolute; left: -2px; right: -2px; top: 72px; height: 12px; border-radius: 2px; background: linear-gradient(180deg,#5c5142,#302a21); border: 1px solid #0e0d0a; box-shadow: inset 0 1px 0 rgba(255,240,210,.18); }
+.reg-drawer:after { content: ""; position: absolute; left: 54px; top: 4px; width: 26px; height: 3px; border-radius: 2px; background: #b99b6a; }
+
+.coin-jar { position: absolute; left: 198px; top: 498px; width: 58px; height: 72px; z-index: 9; transform: rotate(-1.4deg); }
+.jar-lid { position: absolute; left: 4px; right: 4px; top: 0; height: 9px; border-radius: 3px; background: linear-gradient(180deg,#8c9a91,#4d5a53); border: 1px solid #2a332f; box-shadow: 0 2px 3px rgba(0,0,0,.5); }
+.jar-glass { position: absolute; left: 0; right: 0; top: 8px; bottom: 0; border-radius: 4px 4px 9px 9px; border: 1px solid rgba(190,230,220,.42); background: linear-gradient(100deg, rgba(190,230,220,.15), rgba(90,130,125,.10) 46%, rgba(210,245,235,.18)); box-shadow: inset 0 0 12px rgba(0,0,0,.45); overflow: hidden; }
+.jar-glass:before { content: ""; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 32px; background: radial-gradient(circle at 20% 30%, #e0b46a 2px, transparent 2.5px) 0 0/9px 9px, radial-gradient(circle at 65% 60%, #b98a42 2px, transparent 2.5px) 0 0/11px 11px, linear-gradient(180deg, transparent, rgba(201,150,78,.22)); opacity: .9; }
+.jar-glass:after { content: ""; position: absolute; left: 6px; top: 4px; width: 8px; height: 38px; border-radius: 4px; background: linear-gradient(180deg, rgba(255,255,255,.35), transparent); transform: rotate(4deg); }
+.jar-label { position: absolute; left: 6px; right: 6px; top: 27px; z-index: 2; background: linear-gradient(160deg,#e8d8b0,#d2bd8e); color: #3a2a18; font: 700 12px/19px var(--hand); text-align: center; transform: rotate(-3deg); box-shadow: 0 2px 3px rgba(0,0,0,.35); }
+.jar-coins { position: absolute; left: 8px; bottom: 6px; display: flex; gap: 2px; z-index: 3; }
+.jar-coins i { width: 5px; height: 8px; border-radius: 2px; background: linear-gradient(180deg,#f0cf8a,#a8782f); box-shadow: 0 1px 1px rgba(0,0,0,.4); }
+
+/* ============ 红色塑料凳 ============ */
+.stool { position: absolute; left: 318px; top: 590px; width: 96px; height: 112px; z-index: 7; transform: rotate(-.8deg); }
+.stool-seat { position: absolute; left: 0; top: 0; width: 96px; height: 22px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg,#c34a3e,#8f2b25 58%,#5c1716); border: 1px solid #3a0e0d; box-shadow: inset 0 2px 0 rgba(255,190,160,.28), 0 5px 10px rgba(0,0,0,.45); }
+.stool-seat:after { content: ""; position: absolute; left: 8px; right: 8px; top: 5px; height: 1px; background: rgba(255,220,190,.28); box-shadow: 0 7px 0 rgba(0,0,0,.14); }
+.stool-leg { position: absolute; top: 20px; width: 7px; height: 88px; background: linear-gradient(90deg,#4e1313,#a53a2f 42%,#3a0d0d); box-shadow: 0 4px 8px rgba(0,0,0,.5); }
+.stool-leg.l1 { left: 10px; transform: skewX(4deg); }
+.stool-leg.l2 { right: 10px; transform: skewX(-4deg); }
+.stool-leg.l3 { left: 44px; width: 5px; opacity: .7; }
+.stool-cross { position: absolute; left: 12px; top: 58px; width: 72px; height: 5px; border-radius: 2px; background: linear-gradient(180deg,#8f2b25,#4e1313); transform: rotate(1deg); }
+.stool-rag { position: absolute; left: 8px; top: 18px; width: 26px; height: 38px; border-radius: 3px 4px 8px 5px; background: linear-gradient(180deg,#6a6a58,#3e4136); transform: rotate(-8deg); box-shadow: 0 3px 5px rgba(0,0,0,.45); opacity: .9; }
+
+/* ============ 工作灯与体积光 ============ */
+.lamp-rig { position: absolute; left: 728px; top: 0; width: 118px; height: 170px; z-index: 14; }
+.lamp-cable { position: absolute; left: 58px; top: 0; width: 2px; height: 104px; background: linear-gradient(180deg,#0c1212,#3a4842); }
+.lamp-cable:after { content: ""; position: absolute; left: -2px; top: 24px; width: 6px; height: 6px; border-radius: 50%; background: #0a1010; box-shadow: 0 0 0 1px rgba(255,200,140,.1); }
+.lamp-shade { position: absolute; left: 8px; top: 96px; width: 102px; height: 46px; background: linear-gradient(180deg,#46564d,#1c2823 62%,#0d1513); clip-path: polygon(18% 0,82% 0,100% 100%,0 100%); border-top: 2px solid #5a6c60; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+.lamp-shade:after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 4px; background: #ffd89a; filter: blur(1px); box-shadow: 0 0 20px 7px rgba(255,179,92,.55); }
+.lamp-bulb { position: absolute; left: 51px; top: 138px; width: 16px; height: 13px; border-radius: 0 0 8px 8px; background: radial-gradient(circle at 50% 18%,#fff9dc,#ffce78 54%,#ff9d43); box-shadow: 0 0 26px 11px rgba(255,179,92,.55); }
+.light-cone {
+  position: absolute; left: 512px; top: 146px; width: 536px; height: 558px; z-index: 13;
+  background: linear-gradient(180deg, rgba(255,199,126,.25) 0%, rgba(255,176,94,.13) 42%, rgba(255,160,80,.04) 82%, transparent 100%);
+  clip-path: polygon(47.4% 0, 52.6% 0, 100% 100%, 0 100%);
+  filter: blur(2px); mix-blend-mode: screen; pointer-events: none;
+}
+.lamp-pool { position: absolute; left: 590px; top: 654px; width: 390px; height: 82px; border-radius: 50%; background: radial-gradient(ellipse at 50% 50%, rgba(255,179,92,.30), transparent 68%); filter: blur(9px); z-index: 2; }
+.dust { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: #ffd9a0; opacity: .55; z-index: 15; pointer-events: none;
+  box-shadow:
+    690px 250px 0 rgba(255,220,170,.75), 742px 312px 0 rgba(255,220,170,.5), 802px 224px 0 rgba(255,220,170,.65),
+    852px 356px 0 rgba(255,220,170,.4), 902px 286px 0 rgba(255,220,170,.7), 952px 412px 0 rgba(255,220,170,.45),
+    640px 420px 0 rgba(255,220,170,.55), 728px 470px 0 rgba(255,220,170,.35), 818px 520px 0 rgba(255,220,170,.55),
+    888px 478px 0 rgba(255,220,170,.4), 938px 548px 0 rgba(255,220,170,.3), 1004px 372px 0 rgba(255,220,170,.4),
+    706px 546px 0 rgba(255,220,170,.35), 860px 610px 0 rgba(255,220,170,.25), 780px 190px 0 rgba(255,220,170,.35),
+    540px 360px 0 rgba(255,220,170,.3), 468px 470px 0 rgba(255,220,170,.25);
+}
+
+/* ============ 右侧墙：工具挂板 ============ */
+.pegboard {
+  position: absolute; left: 998px; top: 96px; width: 110px; height: 106px; z-index: 4;
+  background: linear-gradient(180deg,#2a3531,#192320); border: 2px solid #0d1412;
+  box-shadow: inset 0 0 0 1px rgba(170,200,180,.07), 0 5px 12px rgba(0,0,0,.5);
+}
+.pegboard:before { content: ""; position: absolute; inset: 6px; background: radial-gradient(circle, rgba(195,220,205,.22) 1px, transparent 1.4px) 0 0/10px 10px; opacity: .55; }
+.peg-tool { position: absolute; background: linear-gradient(90deg,#818d89,#c3cdc8 45%,#6e7a76); box-shadow: 0 2px 3px rgba(0,0,0,.55); }
+.peg-wrench { left: 28px; top: 15px; width: 5px; height: 62px; border-radius: 2px; transform: rotate(12deg); }
+.peg-wrench:before { content: ""; position: absolute; left: -5px; top: -8px; width: 15px; height: 12px; border: 3px solid #b9c4bf; border-bottom: 0; border-radius: 5px 5px 0 0; }
+.peg-wrench:after { content: ""; position: absolute; left: -4px; top: 56px; width: 13px; height: 10px; border: 3px solid #b9c4bf; border-top: 0; border-radius: 0 0 4px 4px; }
+.peg-pliers { left: 58px; top: 22px; width: 4px; height: 48px; border-radius: 2px; transform: rotate(-10deg); }
+.peg-pliers:after { content: ""; position: absolute; left: 3px; top: 12px; width: 4px; height: 34px; background: #aab6b1; transform: rotate(13deg); }
+.peg-driver { position: absolute; left: 82px; top: 26px; width: 5px; height: 34px; background: linear-gradient(180deg,#c96a4f,#7f3525); border-radius: 2px; transform: rotate(5deg); box-shadow: 0 2px 3px rgba(0,0,0,.5); }
+.peg-driver:after { content: ""; position: absolute; left: 2px; top: 32px; width: 2px; height: 18px; background: #b8c4c0; }
+.peg-shelf { position: absolute; left: 10px; top: 96px; width: 90px; height: 3px; background: #3b4741; box-shadow: 0 3px 5px rgba(0,0,0,.4); }
+
+/* ============ 右侧墙：父亲照片 ============ */
+.dad-photo { position: absolute; left: 1128px; top: 82px; width: 132px; height: 128px; z-index: 4; transform: rotate(1deg); }
+.dad-frame { position: absolute; inset: 0; padding: 7px 7px 29px; background: linear-gradient(150deg,#7a5531,#4a3019 56%,#2e1c0e); border: 2px solid #1d1208; box-shadow: 0 10px 18px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,220,170,.18); }
+.dad-img { position: relative; height: 92px; overflow: hidden; background: linear-gradient(160deg,#c7ad83,#8d7354 58%,#5d4936); box-shadow: inset 0 0 18px rgba(0,0,0,.55); }
+.dad-img svg { display: block; width: 100%; height: 100%; }
+.dad-img:after { content: ""; position: absolute; inset: 0; background: linear-gradient(118deg, rgba(255,255,255,.22), transparent 38%, rgba(60,30,10,.2)); mix-blend-mode: soft-light; }
+.dad-cap { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 700 12px/1 var(--hand); letter-spacing: .1em; color: #e7cfa7; }
+.dad-nail { position: absolute; left: 50%; top: -7px; width: 2px; height: 10px; background: #2a2119; transform: translateX(-50%); }
+
+/* ============ 右侧墙：催缴通知 ============ */
+.rent {
+  position: absolute; left: 996px; top: 210px; width: 152px; height: 184px; z-index: 5;
+  transform: rotate(-1.6deg);
+  background:
+    radial-gradient(80px 50px at 76% 14%, rgba(255,255,255,.5), transparent 70%),
+    linear-gradient(168deg,#e9dec4 0%,#d8c8a6 64%,#c4b18c 100%);
+  border: 1px solid #9b8560; box-shadow: 0 10px 20px rgba(0,0,0,.55);
+  padding: 10px 11px 9px; color: #3a2f22;
+}
+.rent:before { content: ""; position: absolute; left: 50%; top: -5px; width: 42px; height: 10px; transform: translateX(-50%) rotate(1.5deg); background: rgba(228,220,192,.62); border-left: 1px dashed rgba(255,255,255,.5); border-right: 1px dashed rgba(255,255,255,.5); }
+.rent h4 { margin: 0 0 5px; font: 700 15px/1 var(--hand); color: #9b3429; letter-spacing: .1em; }
+.rent .rn-shop { font: 600 11px/1.35 var(--hand); color: #5b4a34; }
+.rent .rn-total { margin-top: 6px; font: 700 25px/1 var(--mono); color: #7e241c; letter-spacing: -.01em; }
+.rent .rn-row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 5px; font: 600 12px/1.3 var(--hand); color: #4b3c2a; }
+.rent .rn-row b { font: 700 13px/1 var(--mono); color: #4b3c2a; }
+.rent .rn-gap { margin-top: 3px; padding-top: 4px; border-top: 1px dashed rgba(91,74,52,.35); display: flex; align-items: baseline; justify-content: space-between; font: 700 12px/1.2 var(--hand); color: #7e241c; }
+.rent .rn-gap b { font: 700 18px/1 var(--mono); color: #8f2f25; }
+.rent .rn-foot { margin-top: 6px; font: 600 11px/1.35 var(--hand); color: #6a5540; max-width: 128px; }
+.rent .stamp { position: absolute; right: 8px; top: 9px; width: 31px; height: 31px; border: 2px solid #a53a2f; border-radius: 50%; color: #a53a2f; font: 700 11px/1.1 var(--hand); display: grid; place-items: center; text-align: center; transform: rotate(-13deg); opacity: .68; }
+
+/* ============ 右侧墙：蓝图 ============ */
+.blueprint {
+  position: absolute; left: 1152px; top: 214px; width: 112px; height: 132px; z-index: 4;
+  transform: rotate(1.4deg);
+  background:
+    linear-gradient(rgba(255,255,255,.09) 1px, transparent 1px) 0 0/12px 12px,
+    linear-gradient(90deg, rgba(255,255,255,.09) 1px, transparent 1px) 0 0/12px 12px,
+    linear-gradient(160deg,#1a626c,#0f4650 62%,#0b3841);
+  border: 1px solid #2d7b83; box-shadow: 0 9px 18px rgba(0,0,0,.5), inset 0 0 24px rgba(0,0,0,.32);
+  color: #d9f4ee; padding: 7px 8px;
+}
+.blueprint:before { content: ""; position: absolute; inset: 0; background: linear-gradient(122deg, rgba(255,255,255,.11), transparent 42%); }
+.bp-title { font: 600 11px/1.2 var(--mono); letter-spacing: .06em; opacity: .9; }
+.blueprint svg { display: block; margin: 4px auto 0; }
+.bp-pin { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #d05c46; box-shadow: 0 1px 2px #000; z-index: 2; }
+.bp-pin.p1 { left: 8px; top: 5px; }
+.bp-pin.p2 { right: 8px; top: 5px; }
+.bp-note { position: absolute; left: 9px; bottom: 5px; font: 700 11px/1 var(--hand); color: #ffb7a4; transform: rotate(-3deg); }
+
+/* ============ 右侧：零件架 ============ */
+.parts-shelf { position: absolute; left: 994px; top: 396px; width: 276px; height: 152px; z-index: 4; }
+.shelf-board { position: absolute; left: 0; width: 100%; height: 8px; background: linear-gradient(180deg,#4d3a24,#2b1e12); box-shadow: 0 6px 12px rgba(0,0,0,.55); }
+.shelf-board:before, .shelf-board:after { content: ""; position: absolute; bottom: -9px; width: 4px; height: 11px; background: #141d1b; }
+.shelf-board:before { left: 18px; } .shelf-board:after { right: 18px; }
+.shelf-board.s1 { top: 72px; }
+.shelf-board.s2 { top: 144px; }
+.parts-cabinet { position: absolute; left: 0; top: 14px; width: 94px; height: 58px; background: linear-gradient(180deg,#4d5a54,#2e3934); border: 2px solid #161d1a; box-shadow: inset 0 1px 0 rgba(220,240,230,.12), 0 5px 10px rgba(0,0,0,.5); }
+.drawer { position: absolute; left: 5px; width: 82px; height: 21px; background: linear-gradient(180deg,#6a766e,#414c46); border: 1px solid #1d2521; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.drawer.d1 { top: 4px; } .drawer.d2 { top: 28px; transform: translateX(5px) rotate(.5deg); }
+.drawer:after { content: ""; position: absolute; right: 6px; top: 7px; width: 16px; height: 3px; border-radius: 2px; background: #252e29; box-shadow: 0 1px 0 rgba(255,255,255,.1); }
+.drawer-label { position: absolute; left: 5px; top: 5px; padding: 2px 4px; background: rgba(228,214,178,.9); color: #312819; font: 700 11px/1 var(--hand); transform: rotate(-3deg); white-space: nowrap; }
+.drawer.d2 .drawer-label { left: 7px; top: 5px; transform: rotate(2deg); }
+.parts-box { position: absolute; left: 104px; top: 24px; width: 72px; height: 48px; background: linear-gradient(180deg,#7d5b39,#5b3e25 68%,#452e1b); border: 1px solid #24160c; box-shadow: inset 0 1px 0 rgba(255,220,170,.16), 0 5px 10px rgba(0,0,0,.5); }
+.parts-box:before { content: ""; position: absolute; left: -3px; top: -4px; width: 38px; height: 8px; background: #6e4f30; border: 1px solid #2a1a0e; transform: rotate(-3deg); }
+.parts-box-label { position: absolute; left: 5px; top: 8px; width: 62px; height: 18px; background: rgba(226,214,181,.94); color: #342816; font: 700 12px/18px var(--hand); text-align: center; transform: rotate(2deg); box-shadow: 0 1px 2px rgba(0,0,0,.28); z-index: 2; }
+.parts-jar { position: absolute; left: 184px; top: 26px; width: 34px; height: 46px; border-radius: 3px 3px 6px 6px; border: 1px solid rgba(180,225,215,.36); background: linear-gradient(180deg, rgba(170,215,205,.12), rgba(80,120,115,.2)); box-shadow: inset 0 0 10px rgba(0,0,0,.4); overflow: hidden; transform: rotate(-1.5deg); }
+.parts-jar:before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; height: 5px; background: #8b9a90; border-radius: 2px; }
+.parts-jar:after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 22px; background: radial-gradient(circle at 20% 30%, #d1a25c 2px, transparent 2.4px) 0 0/8px 8px, radial-gradient(circle at 60% 60%, #b6a77c 1.6px, transparent 2px) 0 0/9px 9px; opacity: .85; }
+.parts-tin { position: absolute; left: 228px; top: 34px; width: 34px; height: 38px; border-radius: 3px; background: linear-gradient(180deg,#7b3a2f,#4a1f1a 70%,#321310); border: 1px solid #1c0b09; box-shadow: inset 0 1px 0 rgba(255,200,160,.18), 0 4px 8px rgba(0,0,0,.5); transform: rotate(1.5deg); }
+.parts-tin:before { content: ""; position: absolute; left: -2px; right: -2px; top: -3px; height: 5px; border-radius: 2px; background: #8e9a92; }
+.parts-tin:after { content: ""; position: absolute; left: 7px; top: 13px; width: 20px; height: 2px; background: rgba(230,210,170,.25); box-shadow: 0 6px 0 rgba(230,210,170,.18); }
+.wire-coil { position: absolute; left: 8px; top: 94px; width: 44px; height: 18px; border: 4px solid #3c4f4a; border-radius: 50%; transform: rotate(-5deg); box-shadow: inset 0 0 0 2px #17211f, 0 2px 4px rgba(0,0,0,.4); }
+.toolbox { position: absolute; left: 62px; top: 100px; width: 64px; height: 44px; background: linear-gradient(180deg,#7a2f2a,#4e1c1a); border: 2px solid #24100f; border-radius: 3px; box-shadow: 0 5px 10px rgba(0,0,0,.5); }
+.toolbox:before { content: ""; position: absolute; left: 20px; top: -6px; width: 24px; height: 7px; border: 2px solid #24100f; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.toolbox:after { content: ""; position: absolute; left: 8px; top: 16px; width: 44px; height: 2px; background: #2a0f0e; box-shadow: 0 15px 0 #2a0f0e; }
+.parts-jar2 { position: absolute; left: 134px; top: 98px; width: 32px; height: 46px; border-radius: 3px 3px 6px 6px; border: 1px solid rgba(180,225,215,.32); background: linear-gradient(180deg, rgba(170,215,205,.1), rgba(80,120,115,.18)); box-shadow: inset 0 0 9px rgba(0,0,0,.4); overflow: hidden; transform: rotate(1deg); }
+.parts-jar2:before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; height: 5px; background: #8b9a90; border-radius: 2px; }
+.parts-jar2:after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 6px; height: 18px; background: radial-gradient(circle at 30% 30%, #e7c47a 1.8px, transparent 2.2px) 0 0/7px 7px, radial-gradient(circle at 70% 60%, #c0a060 1.4px, transparent 1.8px) 0 0/8px 8px; opacity: .8; }
+.parts-box2 { position: absolute; left: 174px; top: 106px; width: 66px; height: 38px; background: linear-gradient(180deg,#6d5136,#472f1d); border: 1px solid #24160c; box-shadow: 0 4px 8px rgba(0,0,0,.45); transform: rotate(-.8deg); }
+.parts-box2:after { content: "灯泡"; position: absolute; left: 12px; top: 10px; font: 700 11px/1 var(--hand); color: rgba(240,222,190,.55); letter-spacing: .1em; }
+.rag { position: absolute; left: 246px; top: 118px; width: 24px; height: 26px; border-radius: 3px 4px 8px 4px; background: linear-gradient(180deg,#5d5f4f,#3e4136); transform: rotate(-9deg); box-shadow: 0 3px 5px rgba(0,0,0,.4); opacity: .9; }
+
+/* ============ 工作台 ============ */
+.bench { position: absolute; left: 982px; top: 550px; width: 290px; height: 186px; z-index: 5; }
+.bench-top {
+  position: absolute; left: 0; top: 0; width: 100%; height: 32px;
+  background: repeating-linear-gradient(90deg, rgba(255,220,170,.06) 0 2px, transparent 2px 19px), linear-gradient(180deg,#6b4b30 0%,#553922 42%,#392715 100%);
+  border-top: 3px solid #8a6440; border-radius: 3px;
+  box-shadow: 0 8px 15px rgba(0,0,0,.55), inset 0 -4px 0 rgba(0,0,0,.28);
+}
+.bench-apron { position: absolute; left: 8px; top: 32px; width: calc(100% - 16px); height: 22px; background: linear-gradient(180deg,#3d2a18,#2a1c10); box-shadow: inset 0 -1px 0 rgba(255,220,170,.1); }
+.bench-leg { position: absolute; top: 54px; width: 14px; height: 130px; background: linear-gradient(90deg,#352415,#5c4027 45%,#2a1b0f); box-shadow: 0 8px 12px rgba(0,0,0,.5); }
+.bench-leg.leg-l { left: 18px; } .bench-leg.leg-r { right: 18px; }
+.bench-shelf { position: absolute; left: 26px; top: 116px; width: calc(100% - 52px); height: 8px; background: linear-gradient(180deg,#4d3620,#2a1c10); box-shadow: 0 5px 9px rgba(0,0,0,.45); }
+.bench-cup { position: absolute; left: 1220px; top: 518px; width: 32px; height: 32px; z-index: 3; }
+.bench-cup .cup-body { position: absolute; inset: 0; border-radius: 3px 3px 11px 11px; background: linear-gradient(90deg,#d8cdb4,#f0e6ce 55%,#b8a98c); border: 1px solid #8f8268; box-shadow: 0 4px 8px rgba(0,0,0,.4); }
+.bench-cup .cup-body:before { content: ""; position: absolute; left: 4px; right: 4px; top: 3px; height: 5px; border-radius: 50%; background: radial-gradient(ellipse,#5a3a22,#2a1a10); opacity: .9; }
+.bench-cup .cup-handle { position: absolute; right: -7px; top: 8px; width: 11px; height: 13px; border: 3px solid #c9bca0; border-left: 0; border-radius: 0 8px 8px 0; }
+.bench-cup .steam { position: absolute; left: 10px; top: -16px; width: 11px; height: 16px; opacity: .3; background: radial-gradient(ellipse at 50% 100%, transparent 40%, rgba(255,240,210,.5) 42% 46%, transparent 48%); filter: blur(1px); }
+
+/* 老陈的便条：订单 */
+.order-note {
+  position: absolute; left: 1002px; top: 550px; width: 218px; height: 128px; z-index: 8;
+  transform: rotate(-1.2deg);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 24px, rgba(100,120,140,.12) 24px 25px),
+    linear-gradient(158deg,#f4e7c9 0%,#ecd9b4 62%,#e0c99e 100%);
+  border: 1px solid #b99a68; border-radius: 3px;
+  color: #2b2117; padding: 9px 12px 8px;
+  box-shadow: 0 16px 26px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.35);
+}
+.order-note:before { content: ""; position: absolute; left: 50%; top: -7px; width: 76px; height: 15px; transform: translateX(-50%) rotate(-2deg); background: linear-gradient(180deg, rgba(228,218,184,.72), rgba(214,201,160,.5)); border-left: 1px dashed rgba(255,255,255,.5); border-right: 1px dashed rgba(255,255,255,.5); box-shadow: 0 2px 4px rgba(0,0,0,.18); }
+.order-note .on-to { font: 700 11px/1.2 var(--hand); color: #7a4a2e; letter-spacing: .08em; }
+.order-note p { margin: 3px 0 0; font: 700 13px/1.42 var(--hand); color: #2a2016; letter-spacing: .01em; }
+.order-note p em { font-style: normal; color: #a53a2f; display: inline-block; padding: 0 5px 1px; border: 2px solid rgba(165,58,47,.68); border-radius: 50%; transform: rotate(-2deg); }
+.order-note .on-time { margin-top: 1px; color: #7a4a2e; text-decoration: underline; text-decoration-color: rgba(165,58,47,.55); text-underline-offset: 3px; }
+.order-note .on-sign { position: absolute; right: 12px; bottom: 7px; font: 700 11px/1 var(--hand); color: #7a4a2e; transform: rotate(-2deg); }
+
+/* 工作台铜牌：身份 */
+.nameplate {
+  position: absolute; left: 1058px; top: 688px; width: 210px; height: 42px; z-index: 9;
+  display: flex; align-items: center; gap: 8px; padding: 0 9px 0 12px;
+  transform: rotate(-.8deg);
+  background: linear-gradient(180deg,#d8d0b9 0%,#b3a98d 52%,#8b8068 100%);
+  border: 2px solid #3d372a; border-radius: 3px;
+  box-shadow: 0 7px 14px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 12px rgba(60,48,30,.18);
+}
+.nameplate:before { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(60,50,35,.26); pointer-events: none; }
+.np-id { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.np-id b { font: 700 14px/1.1 var(--font); color: #241d14; letter-spacing: .02em; white-space: nowrap; }
+.np-id span { font: 700 11px/1 var(--hand); color: #241d14; letter-spacing: .06em; }
+.np-stamp { margin-left: auto; font: 700 12px/1 var(--mono); color: #8f2f25; border: 1px solid rgba(143,47,37,.65); padding: 4px 5px; transform: rotate(-3deg); white-space: nowrap; }
+.rivet { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #3b3428; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }
+.rivet.r1 { left: 4px; top: 4px; } .rivet.r2 { right: 4px; top: 4px; } .rivet.r3 { left: 4px; bottom: 4px; } .rivet.r4 { right: 4px; bottom: 4px; }
+
+/* ============ 机台 ============ */
+.machine { position: absolute; left: 630px; top: 160px; width: 344px; height: 540px; z-index: 8; filter: drop-shadow(0 32px 34px rgba(0,0,0,.62)); }
+.machine-halo { position: absolute; left: -88px; top: 24px; width: 520px; height: 500px; z-index: -2; background: radial-gradient(ellipse at 55% 50%, rgba(255,142,70,.22), rgba(255,120,50,.06) 52%, transparent 72%); filter: blur(11px); }
+.machine-side { position: absolute; right: -16px; top: 14px; width: 20px; height: calc(100% - 20px); z-index: -1; transform: skewY(-1.1deg); border-radius: 0 7px 7px 0; background: linear-gradient(90deg,#5f1c1f,#2a0d10 75%); border-right: 2px solid #150709; box-shadow: inset 1px 0 0 rgba(255,190,120,.18); }
+.cab-face {
+  position: absolute; inset: 0; border-radius: 17px 17px 7px 7px; border: 3px solid #1a0a0c;
+  background:
+    radial-gradient(240px 90px at 24% 13%, rgba(255,215,160,.15), transparent 70%),
+    linear-gradient(96deg,#3d1114 0%,#7e282a 14%,#b53a33 40%,#9b2e2d 68%,#5a191c 100%);
+  box-shadow: inset 0 0 0 2px rgba(255,210,140,.2), inset 0 -50px 70px rgba(0,0,0,.5), inset 0 20px 40px rgba(255,190,120,.08);
+}
+.cab-face:before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(112deg, rgba(255,240,210,.13) 0%, transparent 18%, transparent 62%, rgba(95,216,206,.06) 100%); }
+.cab-wear { position: absolute; inset: 0; border-radius: inherit; opacity: .5; pointer-events: none; background:
+  repeating-linear-gradient(112deg, transparent 0 46px, rgba(255,235,200,.05) 46px 47px, transparent 47px 97px),
+  radial-gradient(1.5px 26px at 94% 78%, rgba(255,240,210,.14), transparent 70%),
+  radial-gradient(2px 18px at 8% 64%, rgba(255,240,210,.10), transparent 70%);
+}
+.cab-cool { position: absolute; left: 0; top: 0; bottom: 0; width: 26px; border-radius: 17px 0 0 7px; background: linear-gradient(90deg, rgba(95,216,206,.14), transparent); pointer-events: none; }
+.cab-base { position: absolute; left: -3px; right: -3px; bottom: -2px; height: 14px; border-radius: 0 0 8px 8px; background: linear-gradient(180deg,#2a2423,#0d0b0b); border-top: 1px solid #55433a; }
+
+.marquee {
+  position: absolute; left: 20px; right: 20px; top: 12px; height: 64px; z-index: 4; border-radius: 10px; border: 3px solid #c9964e;
+  background: linear-gradient(180deg,#2d1018 0%,#190a10 55%,#12070c 100%);
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  box-shadow: inset 0 0 0 2px #3d1a1e, inset 0 -14px 24px rgba(0,0,0,.6), 0 0 18px rgba(255,150,70,.2);
+}
+.marquee:before { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(255,212,150,.22); border-radius: 6px; }
+.mq-icon { width: 24px; height: 24px; opacity: .92; filter: drop-shadow(0 0 5px rgba(255,180,100,.35)); }
+.mq-text { text-align: center; line-height: 1; }
+.mq-title { display: block; font: 800 30px/1 var(--font); letter-spacing: .2em; padding-left: .2em; background: linear-gradient(180deg,#fff3c2 8%,#ffd27a 46%,#e08a3b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 9px rgba(255,150,60,.55)); }
+.mq-sub { display: block; margin-top: 5px; font: 600 11px/1 var(--mono); letter-spacing: .22em; color: #e6a66a; opacity: .92; }
+
+.lamp-housing { position: absolute; left: 28px; top: 88px; width: 288px; height: 288px; z-index: 3; border-radius: 12px; border: 3px solid #6b4426; background: #0c080a; box-shadow: inset 0 0 0 2px #2a1418, inset 0 0 34px rgba(0,0,0,.9), 0 0 0 1px #1b0c0f, 0 8px 18px rgba(0,0,0,.45); }
+.lamp-field { position: absolute; inset: 8px; }
+.lamp-ring { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7,1fr); grid-template-rows: repeat(7,1fr); gap: 4px; z-index: 2; }
+.lamp-ring i { position: relative; display: grid; place-items: center; border-radius: 4px; background: radial-gradient(circle at 42% 36%,#33242a,#170f13 72%); border: 1px solid #462c32; box-shadow: inset 0 0 8px #000; }
+.lamp-ring i img { width: 82%; height: 82%; object-fit: contain; opacity: .27; filter: grayscale(.55) brightness(.85); }
+.lamp-ring i.on { background: radial-gradient(circle at 50% 45%,#fff6cf 0%,#ffcb74 42%,#e2762c 80%,#b8441d 100%); border-color: #ffe3a3; box-shadow: 0 0 8px rgba(255,190,90,.95), 0 0 20px rgba(255,120,40,.45), inset 0 0 5px #fff3c8; }
+.lamp-ring i.on img { opacity: 1; filter: drop-shadow(0 0 2px rgba(90,30,8,.7)); }
+.lamp-ring i.hot { background: radial-gradient(circle at 50% 45%,#fffbe0 0%,#ffd98c 38%,#f08234 74%,#c9481f 100%); border-color: #fff0b8; box-shadow: 0 0 13px rgba(255,180,80,1), 0 0 30px rgba(255,110,40,.55), inset 0 0 6px #fffbe0; }
+
+.core { position: absolute; left: 14.5%; top: 14.5%; width: 71%; height: 71%; border-radius: 14px; overflow: hidden; z-index: 1; background: radial-gradient(circle at 50% 45%,#123538,#0a1c1f 55%,#061012 100%); border: 2px solid #7a4f2a; box-shadow: inset 0 0 26px #000, 0 0 20px rgba(255,150,70,.16); }
+.core:before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%,rgba(255,180,90,.28),transparent 62%); }
+.core-apple { position: absolute; left: 50%; top: 46%; width: 62%; transform: translate(-50%,-50%); filter: drop-shadow(0 0 14px rgba(255,160,70,.85)) drop-shadow(0 0 30px rgba(255,90,60,.35)); }
+.core-brand { position: absolute; left: 0; right: 0; bottom: 9px; text-align: center; font: 800 17px/1 var(--font); letter-spacing: .3em; color: rgba(255,214,160,.24); text-indent: .3em; }
+.core-reflect { position: absolute; left: -30px; top: 10px; width: 80px; height: 260px; transform: rotate(24deg); background: linear-gradient(90deg, transparent, rgba(160,235,225,.11), transparent); }
+.core-reflect:after { content: ""; position: absolute; right: 8px; bottom: 20px; width: 70px; height: 2px; background: rgba(255,190,120,.25); transform: rotate(-18deg); box-shadow: 0 -12px 0 rgba(255,190,120,.10), 0 12px 0 rgba(255,190,120,.08); }
+.screw { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 40% 35%,#d9c59c,#6e5a3c 70%); box-shadow: 0 1px 1px #000; z-index: 5; }
+.screw.s1 { left: 6px; top: 6px; } .screw.s2 { right: 6px; top: 6px; } .screw.s3 { left: 6px; bottom: 6px; } .screw.s4 { right: 6px; bottom: 6px; }
+
+.console { position: absolute; left: 158px; right: 12px; top: 384px; height: 50px; z-index: 3; border-radius: 6px; border: 2px solid #5c3438; background: linear-gradient(180deg,#2b1218,#180b0f); box-shadow: inset 0 0 0 1px rgba(255,190,120,.12), inset 0 -8px 14px rgba(0,0,0,.5); display: flex; align-items: center; gap: 7px; padding: 0 7px; }
+.credit { flex: 0 0 52px; height: 32px; border-radius: 3px; background: #100609; border: 1px solid #4e2a2f; box-shadow: inset 0 0 10px #000; text-align: center; }
+.credit b { display: block; font: 700 19px/21px var(--mono); color: #ff9d88; text-shadow: 0 0 8px rgba(255,110,80,.8); }
+.credit small { display: block; font: 11px/12px var(--font); color: #c08f7f; letter-spacing: .08em; }
+.coin-slot { flex: 1; height: 32px; border-radius: 3px; border: 1px solid #5c3a30; background: linear-gradient(180deg,#231214,#120a0c); display: flex; align-items: center; gap: 5px; padding: 0 5px; }
+.coin-slot .slot { width: 7px; height: 19px; border-radius: 2px; background: #050203; border: 1px solid #c9964e; box-shadow: inset 0 0 3px #000; }
+.coin-slot span { font: 600 11px/1 var(--font); color: #d7a98c; white-space: nowrap; }
+.speaker { flex: 0 0 29px; height: 28px; background: radial-gradient(circle, #0a0506 1.4px, transparent 1.7px) 0 0/6px 6px; border: 1px solid #43272c; border-radius: 3px; }
+.lower { position: absolute; left: 158px; right: 12px; top: 440px; height: 52px; z-index: 3; border-radius: 5px; border: 2px solid #4e2c30; background: linear-gradient(180deg,#34161a,#1a0b0e); box-shadow: inset 0 0 0 1px rgba(255,200,150,.09); padding: 5px 7px; }
+.lower .payout { height: 18px; border-radius: 3px; background: linear-gradient(180deg,#080405,#1b0e10); border: 1px solid #5b3338; display: flex; align-items: center; justify-content: center; font: 600 11px/1 var(--font); color: #a97d68; letter-spacing: .12em; }
+.lower .plate { margin-top: 5px; display: flex; justify-content: space-between; font: 600 11px/1 var(--mono); color: #c9964e; opacity: .88; letter-spacing: .04em; }
+
+.cavity { position: absolute; left: 6px; top: 382px; width: 146px; height: 112px; z-index: 5; border-radius: 4px; overflow: hidden; border: 3px solid #4a241c; background: #040708; box-shadow: inset 0 0 26px #000, inset 0 0 0 1px rgba(255,196,140,.16), 0 0 30px rgba(255,140,60,.3); }
+.cavity svg { display: block; width: 100%; height: 100%; }
+.cavity-glow { position: absolute; left: 28px; top: 408px; width: 120px; height: 96px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,156,74,.42), transparent 70%); filter: blur(7px); z-index: 6; pointer-events: none; }
+.svc-door { position: absolute; left: 4px; top: 496px; width: 150px; height: 22px; z-index: 6; transform: rotate(-1.2deg); transform-origin: 0 50%; border-radius: 2px; background: linear-gradient(180deg,#46282a,#1c1214 70%,#0e0709); border: 2px solid #0e0709; box-shadow: 0 6px 10px rgba(0,0,0,.6); }
+.svc-door:before { content: ""; position: absolute; left: 8px; top: 8px; width: 48px; height: 2px; background: repeating-linear-gradient(90deg, rgba(230,205,170,.3) 0 4px, transparent 4px 8px); }
+.svc-door:after { content: "检修门 · 断电再碰"; position: absolute; left: 0; right: 3px; top: 2px; font: 700 11px/16px var(--hand); color: #eec28a; text-align: center; letter-spacing: .01em; }
+.hinge { position: absolute; left: 3px; width: 5px; height: 10px; border-radius: 2px; background: linear-gradient(180deg,#d3a65e,#6e4b22); z-index: 7; box-shadow: 0 1px 2px #000; }
+.hinge.h1 { top: 496px; } .hinge.h2 { left: 146px; top: 496px; }
+
+/* ============ 阿荣：平滑背身立绘 ============ */
+.char-halo { position: absolute; left: 388px; top: 292px; width: 306px; height: 432px; z-index: 7; background: radial-gradient(ellipse at 55% 42%, rgba(255,179,92,.14), rgba(95,216,206,.06) 54%, transparent 72%); filter: blur(8px); pointer-events: none; }
+.char { position: absolute; left: 432px; top: 318px; width: 203px; height: 372px; z-index: 9; filter: drop-shadow(0 18px 18px rgba(0,0,0,.62)); }
+.char img { display: block; width: 100%; height: auto; }
+.char-rim { position: absolute; left: 566px; top: 366px; width: 112px; height: 260px; z-index: 10; background: radial-gradient(ellipse at 62% 42%, rgba(255,179,92,.30), transparent 66%); mix-blend-mode: screen; filter: blur(7px); pointer-events: none; }
+.char-shadow { position: absolute; left: 438px; top: 668px; width: 212px; height: 30px; z-index: 8; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.66), transparent 70%); filter: blur(5px); }
+
+.spark-glow { position: absolute; left: 712px; top: 566px; width: 78px; height: 78px; z-index: 13; border-radius: 50%; background: radial-gradient(circle, rgba(255,246,204,.8), rgba(255,190,90,.35) 34%, transparent 68%); filter: blur(4px); mix-blend-mode: screen; pointer-events: none; }
+
+/* ============ HUD：只留底部独白 ============ */
+.hud .panel { background: linear-gradient(180deg, rgba(9,16,17,.9), rgba(7,12,13,.82)); border: 1px solid rgba(255,179,92,.24); box-shadow: 0 12px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,220,170,.08); backdrop-filter: blur(7px); }
+.dialogue { width: 820px; bottom: 18px; padding: 12px 18px 13px; border-left: 3px solid var(--acc2); }
+.dialogue .portrait { width: 52px; height: 52px; background: radial-gradient(circle at 50% 40%,#1a3433,#0a1213 72%); border-color: rgba(95,216,206,.32); }
+.dialogue .portrait svg { width: 100%; height: 100%; display: block; }
+.dialogue .who { font-size: 12px; color: #ffcf99; letter-spacing: .1em; }
+.dialogue .line { font-size: 17px; color: #fff0d8; }
+.dialogue .hint { font-size: 11px; color: #93a8a1; border: 1px solid rgba(147,168,161,.35); padding: 2px 6px; border-radius: 3px; }
+
+/* ============ 三幕小样 ============ */
+.caption-row { margin-top: 0; }
+.caption-card { background: rgba(9,14,15,.8); border-color: rgba(255,220,170,.14); }
+.caption-card .mini { height: 168px; background: #071011; }
+.caption-card .cap { padding: 11px 14px 14px; }
+.caption-card .step { color: #ff9f6a; font-size: 11px; }
+.caption-card h3 { margin: 6px 0 5px; font-size: 17px; }
+.caption-card p { font-size: 12px; color: #b8c4bc; line-height: 1.55; }
+.mini-tag { position: absolute; left: 10px; bottom: 9px; z-index: 8; padding: 4px 7px; border-radius: 3px; background: rgba(5,9,10,.74); border: 1px solid rgba(255,190,120,.3); font: 700 11px/1 var(--mono); letter-spacing: .1em; color: #ffcf99; }
+.mini-note { position: absolute; z-index: 7; font: 700 11px/1.2 var(--hand); color: #ffd6a4; background: rgba(8,12,12,.6); border: 1px solid rgba(255,190,120,.24); padding: 3px 6px; transform: rotate(-2deg); }
+
+/* 小样 01：拆机，灯线打火 */
+.mini-1 .m1-room { position: absolute; inset: 0; background: radial-gradient(230px 120px at 62% 18%, rgba(255,160,80,.16), transparent 72%), linear-gradient(180deg,#0a1517,#0d1f21 70%,#071011); }
+.mini-1 .m1-cone { position: absolute; left: 130px; top: 0; width: 190px; height: 168px; background: linear-gradient(180deg, rgba(255,190,110,.2), transparent 86%); clip-path: polygon(46% 0,54% 0,100% 100%,0 100%); mix-blend-mode: screen; }
+.mini-1 .m1-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(180deg,#0d1a1b,#060d0e); border-top: 1px solid rgba(180,220,210,.1); }
+.mini-1 .m1-cab { position: absolute; right: 0; top: 0; width: 232px; height: 168px; background: linear-gradient(96deg,#8a2e2c 0%,#6b2426 30%,#3d1114 100%); border-left: 3px solid #1a0a0c; box-shadow: inset 0 0 0 2px rgba(201,150,78,.16); }
+.mini-1 .m1-cab:before { content: ""; position: absolute; left: 12px; top: 8px; right: 18px; height: 3px; background: rgba(255,220,170,.16); }
+.mini-1 .m1-cave { position: absolute; right: 48px; top: 26px; width: 128px; height: 96px; border: 3px solid #4a241c; border-radius: 3px; overflow: hidden; background: #040708; box-shadow: inset 0 0 20px #000, 0 0 24px rgba(255,140,60,.28); }
+.mini-1 .m1-cave svg { display: block; width: 100%; height: 100%; }
+.mini-1 .m1-glow { position: absolute; right: 54px; top: 30px; width: 130px; height: 110px; background: radial-gradient(ellipse, rgba(255,156,74,.36), transparent 68%); filter: blur(8px); }
+.mini-1 .m1-door { position: absolute; right: 36px; top: 126px; width: 154px; height: 15px; transform: rotate(-1deg); border-radius: 2px; background: linear-gradient(180deg,#46282a,#1c1214 70%,#0e0709); border: 2px solid #0e0709; box-shadow: 0 5px 9px rgba(0,0,0,.6); }
+.mini-1 .m1-door:before { content: ""; position: absolute; left: 8px; top: 5px; width: 48px; height: 2px; background: repeating-linear-gradient(90deg, rgba(230,205,170,.3) 0 4px, transparent 4px 8px); }
+.mini-1 .m1-spark { position: absolute; right: 88px; top: 48px; width: 40px; height: 40px; z-index: 5; filter: drop-shadow(0 0 6px rgba(255,210,120,.9)); }
+.mini-1 .m1-arm { position: absolute; left: 92px; top: 66px; width: 158px; height: 56px; z-index: 4; filter: drop-shadow(0 5px 6px rgba(0,0,0,.55)); }
+.mini-1 .m1-arm svg { display: block; width: 100%; height: 100%; }
+.mini-1 .m1-wire { position: absolute; left: 40px; top: 146px; width: 96px; height: 4px; background: #2a3a3b; transform: rotate(12deg); }
+.mini-1 .m1-mote { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: #ffd9a0; box-shadow: 158px 44px 0 rgba(255,220,170,.6), 204px 86px 0 rgba(255,220,170,.45), 248px 34px 0 rgba(255,220,170,.55), 300px 74px 0 rgba(255,220,170,.4), 120px 128px 0 rgba(255,220,170,.35); opacity: .6; }
+
+/* 小样 02：装组件，整排灯亮 */
+.mini-2 .m2-room { position: absolute; inset: 0; background: radial-gradient(260px 150px at 62% 40%, rgba(255,170,80,.26), transparent 72%), linear-gradient(180deg,#0b1517,#0d1f20 70%,#071011); }
+.mini-2 .m2-panel { position: absolute; right: 14px; top: 6px; width: 252px; height: 156px; border-radius: 6px; background: linear-gradient(96deg,#8a2e2c 0%,#6b2426 40%,#3d1114 100%); border: 2px solid #1b0c0e; box-shadow: inset 0 0 0 2px rgba(201,150,78,.18), 0 8px 14px rgba(0,0,0,.5); }
+.mini-2 .m2-marquee { position: absolute; right: 48px; top: 14px; width: 184px; height: 22px; border: 2px solid #c9964e; border-radius: 3px; background: #1a0e12; color: #ffcf8a; font: 700 11px/18px var(--font); letter-spacing: .2em; text-align: center; text-indent: .2em; text-shadow: 0 0 7px rgba(255,150,60,.8); }
+.mini-2 .m2-housing { position: absolute; right: 40px; top: 42px; width: 126px; height: 118px; border: 2px solid #6b4426; border-radius: 6px; background: #0c080a; box-shadow: inset 0 0 20px #000; }
+.mini-2 .m2-ring { position: absolute; right: 52px; top: 54px; width: 102px; height: 102px; display: grid; grid-template-columns: repeat(7,1fr); grid-template-rows: repeat(7,1fr); gap: 2px; z-index: 2; }
+.mini-2 .m2-ring i { border-radius: 2px; background: radial-gradient(circle at 42% 36%,#33242a,#170f13 72%); box-shadow: inset 0 0 4px #000; }
+.mini-2 .m2-ring i.on { background: radial-gradient(circle at 50% 45%,#fff6cf,#ffcb74 45%,#e2762c 84%,#b8441d); box-shadow: 0 0 4px rgba(255,190,90,.95), 0 0 9px rgba(255,120,40,.5); }
+.mini-2 .m2-core { position: absolute; right: 72px; top: 74px; width: 62px; height: 62px; border-radius: 5px; overflow: hidden; background: radial-gradient(circle at 50% 46%,#123538,#071012 72%); border: 1px solid #7a4f2a; box-shadow: inset 0 0 12px #000, 0 0 14px rgba(255,150,70,.25); z-index: 3; }
+.mini-2 .m2-core img { display: block; width: 40px; height: 40px; margin: 9px auto 0; filter: drop-shadow(0 0 7px rgba(255,160,70,.8)); }
+.mini-2 .m2-glow { position: absolute; right: 10px; top: 34px; width: 230px; height: 140px; background: radial-gradient(ellipse, rgba(255,170,80,.28), transparent 68%); filter: blur(8px); }
+.mini-2 .m2-part { position: absolute; left: 128px; top: 106px; width: 38px; height: 38px; z-index: 4; filter: drop-shadow(0 0 8px rgba(255,190,90,.7)); }
+.mini-2 .m2-hand { position: absolute; left: 74px; top: 102px; width: 92px; height: 52px; z-index: 5; filter: drop-shadow(0 4px 5px rgba(0,0,0,.5)); }
+.mini-2 .m2-hand svg { display: block; width: 100%; height: 100%; }
+
+/* 小样 03：修好，推回街机厅 */
+.mini-3 .m3-hall { position: absolute; inset: 0; background: radial-gradient(300px 170px at 50% 24%, rgba(255,93,143,.14), transparent 72%), radial-gradient(200px 150px at 18% 30%, rgba(255,179,92,.18), transparent 74%), linear-gradient(180deg,#081013,#0e2426 62%,#071011); }
+.mini-3 .m3-door { position: absolute; left: 0; top: 0; width: 18px; height: 168px; background: linear-gradient(90deg,#050809,#0b1516 62%,#122222); border-right: 1px solid rgba(255,190,120,.18); box-shadow: 6px 0 16px rgba(0,0,0,.55); }
+.mini-3 .m3-door:before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 12px; background: #050809; }
+.mini-3 .m3-neon { position: absolute; left: 240px; top: 14px; width: 140px; z-index: 5; padding: 5px 8px 4px; border: 2px solid #ff5d8f; border-radius: 3px; background: rgba(24,6,16,.72); color: #ffd6e4; font: 800 15px/1.15 var(--font); letter-spacing: .12em; text-align: center; text-shadow: 0 0 7px #ff5d8f, 0 0 18px rgba(255,93,143,.8); box-shadow: 0 0 14px rgba(255,93,143,.45), inset 0 0 10px rgba(255,93,143,.3); transform: rotate(-1deg); }
+.mini-3 .m3-neon small { display: block; margin-top: 3px; font: 600 11px/1 var(--mono); letter-spacing: .1em; color: #7ce6dc; text-shadow: 0 0 6px #5fd8ce; }
+.mini-3 .m3-cab { position: absolute; bottom: 26px; width: 42px; height: 62px; border-radius: 3px 3px 2px 2px; background: linear-gradient(90deg,#3b1418,#201013); border: 1px solid #0b0506; box-shadow: inset 0 0 0 1px rgba(255,190,120,.1); }
+.mini-3 .m3-cab:before { content: ""; position: absolute; left: 5px; right: 5px; top: 5px; height: 8px; background: #e0a35c; opacity: .45; border-radius: 1px; }
+.mini-3 .m3-cab:after { content: ""; position: absolute; left: 6px; right: 6px; top: 17px; height: 26px; background: radial-gradient(ellipse at 50% 50%, rgba(95,216,206,.5), rgba(8,20,20,.2)); border: 1px solid #2a4a48; }
+.mini-3 .m3-cab.c1 { right: 26px; }
+.mini-3 .m3-cab.c2 { right: 76px; height: 56px; }
+.mini-3 .m3-cab.c3 { right: 124px; height: 68px; }
+.mini-3 .m3-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: linear-gradient(180deg,#102324,#081113); border-top: 1px solid rgba(180,220,210,.1); }
+.mini-3 .m3-floor:before { content: ""; position: absolute; left: 96px; top: 0; width: 190px; height: 30px; background: radial-gradient(ellipse at 50% 0%, rgba(255,120,80,.18), transparent 70%); }
+.mini-3 .m3-dolly { position: absolute; left: 82px; bottom: 22px; width: 96px; height: 112px; z-index: 4; transform: rotate(-2.5deg); }
+.mini-3 .m3-machine { position: absolute; inset: 0 0 12px; border-radius: 5px 5px 2px 2px; background: linear-gradient(90deg,#3d1114,#8a2e2c 42%,#5a191c); border: 2px solid #1b0c0e; box-shadow: inset 0 0 0 1px rgba(201,150,78,.2), 0 8px 12px rgba(0,0,0,.55); }
+.mini-3 .m3-machine:before { content: ""; position: absolute; left: 9px; right: 9px; top: 8px; height: 13px; border: 1px solid #c9964e; background: #1a0e12; box-shadow: 0 0 8px rgba(255,150,70,.35); }
+.mini-3 .m3-machine:after { content: ""; position: absolute; left: 11px; right: 11px; top: 26px; height: 58px; border: 1px solid #6b4426; background: radial-gradient(circle at 50% 45%, rgba(255,190,90,.55), rgba(255,140,60,.16) 55%, rgba(8,16,16,.8) 78%); box-shadow: inset 0 0 16px #000; }
+.mini-3 .m3-wheel { position: absolute; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 35%,#4a4f4a,#121615 70%); border: 1px solid #050807; }
+.mini-3 .m3-wheel.w1 { left: 8px; } .mini-3 .m3-wheel.w2 { right: 8px; }
+.mini-3 .m3-figure { position: absolute; left: 172px; bottom: 24px; width: 44px; height: 108px; z-index: 5; }
+.mini-3 .m3-head { position: absolute; left: 11px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #141d1c; }
+.mini-3 .m3-head:before { content: ""; position: absolute; left: -4px; top: 2px; width: 28px; height: 7px; border-radius: 6px; background: #2c342c; }
+.mini-3 .m3-body { position: absolute; left: 6px; top: 20px; width: 32px; height: 52px; border-radius: 12px 12px 6px 6px; background: linear-gradient(180deg,#1e2f2c,#101a19); }
+.mini-3 .m3-leg { position: absolute; top: 68px; width: 10px; height: 38px; border-radius: 4px; background: #161f24; }
+.mini-3 .m3-leg.l { left: 10px; transform: rotate(4deg); } .mini-3 .m3-leg.r { right: 10px; transform: rotate(-6deg); }
+.mini-3 .m3-push { position: absolute; left: 24px; top: 40px; width: 24px; height: 8px; border-radius: 4px; background: #1e2f2c; transform: rotate(-8deg); }
+.mini-3 .m3-rim { position: absolute; left: 14px; top: 2px; width: 12px; height: 30px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,179,92,.5), transparent 70%); filter: blur(2px); }
+
+/* ============ 四格 ============ */
+.notes { margin-top: 0; }
+.note { background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.015)); border-color: rgba(255,220,170,.13); }
+.note h4 { color: #ffcf99; font-size: 12px; letter-spacing: .14em; }
+.note p { font-size: 12px; color: #b8c4bc; }
+.note b { color: #ffe1b6; }
+.footer { border-top: 1px solid rgba(255,220,170,.12); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="board-head">
+    <div>
+      <div class="kicker">RPG DIRECTION F / CONCEPT BOARD</div>
+      <h1>赎回 / 修机<span class="en">BUY BACK · REPAIR</span></h1>
+      <p class="sub">90 年代，荣记游戏机的修理角。父亲留下的红金水果机坏了，欠租单贴在墙上；阿荣一条灯线一条灯线地修，机器每亮一排灯，赎回这间店的把握就多一分。</p>
+    </div>
+    <div class="tags">
+      <span class="tag">2D 斜侧 · 固定机位</span>
+      <span class="tag">C 的写实光影</span>
+      <span class="tag">A 的守店故事</span>
+      <span class="tag">概念板 · 虚构数据</span>
+    </div>
+  </header>
+
+  <section class="screen" aria-label="赎回 / 修机：荣记游戏机修理角的关键画面">
+    <div class="scene">
+      <div class="bg">
+        <div class="wall"></div>
+        <div class="ceiling"></div>
+        <div class="beam b1"></div>
+        <div class="beam b2"></div>
+        <div class="pipe p1"></div>
+        <div class="pipe p2"></div>
+        <div class="pipe p3"></div>
+
+        <div class="shop-sign" aria-label="店内招牌：荣记游戏机，1987 年开业">
+          <span class="bulb l"></span><span class="bulb r"></span>
+          <span class="ss-kicker">SINCE 1987</span>
+          <b>荣记游戏机</b>
+          <small>游戏机 · 修理 · 买卖</small>
+        </div>
+
+        <div class="floor"></div>
+        <div class="floor-grid"></div>
+        <div class="oil"></div>
+        <div class="floor-pool"></div>
+        <div class="cool-pool"></div>
+
+        <div class="arcade-cab" aria-hidden="true">
+          <div class="ac-side"></div>
+          <div class="ac-marquee">快 打</div>
+          <div class="ac-screen">
+            <span class="ac-fighter f1"></span>
+            <span class="ac-fighter f2"></span>
+            <span class="ac-insert">投币继续</span>
+          </div>
+          <div class="ac-panel">
+            <span class="ac-stick"></span>
+            <span class="ac-btn b1"></span>
+            <span class="ac-btn b2"></span>
+          </div>
+          <div class="ac-coin"></div>
+          <div class="ac-kick"></div>
+        </div>
+
+        <div class="crt-wall" aria-label="墙边堆着旧 CRT 和退役机台">
+          <div class="crt c1 on"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt c2 off"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt c3 dim"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt c4 off"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt c5 on"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt c6 off"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt c7 off"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt c8 dim"><div class="scr"></div><span class="knob"></span><span class="led"></span></div>
+          <div class="crt-shelf"></div>
+        </div>
+        <div class="crt-glow-spill"></div>
+
+        <div class="counter">
+          <div class="counter-top"></div>
+          <div class="counter-edge"></div>
+          <div class="counter-front"></div>
+        </div>
+
+        <div class="register" aria-label="收银机，今天收了四百二十元">
+          <div class="reg-display"><b>¥420</b><span>今日</span></div>
+          <div class="reg-body"></div>
+          <div class="reg-keys"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="reg-slot"></div>
+          <div class="reg-drawer"></div>
+        </div>
+
+        <div class="coin-jar" aria-label="贴着房租标签的硬币罐">
+          <div class="jar-lid"></div>
+          <div class="jar-glass"></div>
+          <div class="jar-label">房租</div>
+          <div class="jar-coins"><i></i><i></i><i></i><i></i></div>
+        </div>
+
+        <div class="stool" aria-label="一张红色塑料凳">
+          <div class="stool-leg l1"></div>
+          <div class="stool-leg l2"></div>
+          <div class="stool-leg l3"></div>
+          <div class="stool-cross"></div>
+          <div class="stool-seat"></div>
+          <div class="stool-rag"></div>
+        </div>
+
+        <div class="pegboard" aria-label="工具挂板">
+          <span class="peg-tool peg-wrench"></span>
+          <span class="peg-tool peg-pliers"></span>
+          <span class="peg-driver"></span>
+          <span class="peg-shelf"></span>
+        </div>
+
+        <div class="dad-photo" aria-label="父亲的照片，标签写着爸 · 1987">
+          <div class="dad-nail"></div>
+          <div class="dad-frame">
+            <div class="dad-img">
+              <svg viewBox="0 0 120 88" aria-hidden="true">
+                <defs>
+                  <linearGradient id="dadWall" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#c9b28a"/>
+                    <stop offset=".62" stop-color="#9a7f5d"/>
+                    <stop offset="1" stop-color="#6a563f"/>
+                  </linearGradient>
+                  <linearGradient id="dadFloor" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#6b573f"/>
+                    <stop offset="1" stop-color="#433425"/>
+                  </linearGradient>
+                </defs>
+                <rect width="120" height="88" fill="url(#dadWall)"/>
+                <rect y="72" width="120" height="16" fill="url(#dadFloor)"/>
+                <rect x="70" y="24" width="38" height="49" rx="3" fill="#4a1c1e" stroke="#2a1113" stroke-width="1.5"/>
+                <rect x="75" y="28" width="28" height="8" fill="#e0b06a" opacity=".62"/>
+                <rect x="76" y="40" width="26" height="23" fill="#221417" stroke="#7a4a2a" stroke-width=".8"/>
+                <g fill="#ffcf7a" opacity=".75">
+                  <circle cx="80" cy="45" r="1.2"/><circle cx="88" cy="45" r="1.2"/><circle cx="96" cy="45" r="1.2"/>
+                  <circle cx="80" cy="53" r="1.2"/><circle cx="96" cy="53" r="1.2"/>
+                  <circle cx="80" cy="60" r="1.2"/><circle cx="88" cy="60" r="1.2"/><circle cx="96" cy="60" r="1.2"/>
+                </g>
+                <rect x="74" y="66" width="30" height="4" fill="#1a0d0f"/>
+                <path d="M22 88 C22 66 30 55 43 55 C56 55 64 66 64 88 Z" fill="#2c241d"/>
+                <path d="M56 59 C64 61 68 65 69 69" stroke="#2c241d" stroke-width="6" stroke-linecap="round" fill="none"/>
+                <circle cx="43" cy="44" r="11" fill="#5a4432"/>
+                <path d="M31 41 C31 31 37 27 43 27 C50 27 56 32 56 41 L54 39 H33 Z" fill="#1f1a16"/>
+                <path d="M54 38 L64 39 L63 43 L54 42 Z" fill="#1f1a16"/>
+                <path d="M32 40 C35 44 37 46 43 46 C49 46 52 44 55 40" fill="none" stroke="#3a2c20" stroke-width="1" opacity=".55"/>
+                <path d="M20 73 L72 73" stroke="#d6b483" stroke-width="1" opacity=".28"/>
+                <path d="M0 0 H120 V88 H0 Z" fill="none" stroke="#5b4328" stroke-width="2" opacity=".35"/>
+              </svg>
+            </div>
+            <div class="dad-cap">爸 · 1987</div>
+          </div>
+        </div>
+
+        <div class="rent" role="note" aria-label="催缴通知：荣记游戏机欠租三千元，已还四百二十元，还差两千五百八十元">
+          <h4>催缴通知</h4>
+          <div class="rn-shop">荣记游戏机 · 欠租</div>
+          <div class="rn-total">¥3,000</div>
+          <div class="rn-row"><span>已还</span><b>¥420</b></div>
+          <div class="rn-gap"><span>还差</span><b>¥2,580</b></div>
+          <div class="rn-foot">月底前结清，否则收铺。</div>
+          <div class="stamp">月底<br>前</div>
+        </div>
+
+        <div class="blueprint" aria-label="灯排蓝图">
+          <span class="bp-pin p1"></span><span class="bp-pin p2"></span>
+          <div class="bp-title">灯排图 · 7×7</div>
+          <svg width="94" height="80" viewBox="0 0 94 80" aria-hidden="true">
+            <rect x="10" y="4" width="74" height="68" rx="3" fill="none" stroke="#cdeee7" stroke-width="1" opacity=".8"/>
+            <rect x="17" y="11" width="60" height="54" rx="2" fill="none" stroke="#cdeee7" stroke-width="1" stroke-dasharray="2 3" opacity=".55"/>
+            <g fill="#ffcf7a" opacity=".9">
+              <circle cx="17" cy="11" r="2"/><circle cx="27" cy="11" r="2"/><circle cx="37" cy="11" r="2"/><circle cx="47" cy="11" r="2"/><circle cx="57" cy="11" r="2"/><circle cx="67" cy="11" r="2"/><circle cx="77" cy="11" r="2"/>
+              <circle cx="17" cy="21" r="2"/><circle cx="77" cy="21" r="2"/>
+              <circle cx="17" cy="31" r="2"/><circle cx="77" cy="31" r="2"/>
+              <circle cx="17" cy="41" r="2"/><circle cx="77" cy="41" r="2"/>
+              <circle cx="17" cy="51" r="2"/><circle cx="77" cy="51" r="2"/>
+              <circle cx="17" cy="61" r="2"/><circle cx="27" cy="61" r="2"/><circle cx="37" cy="61" r="2"/><circle cx="47" cy="61" r="2"/><circle cx="57" cy="61" r="2"/><circle cx="67" cy="61" r="2"/><circle cx="77" cy="61" r="2"/>
+            </g>
+            <circle cx="47" cy="37" r="9" fill="none" stroke="#cdeee7" stroke-width=".9" opacity=".6"/>
+            <path d="M47 30 v14 M40 37 h14" stroke="#ff9f7e" stroke-width="1" opacity=".8"/>
+            <path d="M6 16 h4 M84 16 h4 M6 54 h4 M84 54 h4" stroke="#cdeee7" stroke-width="1" opacity=".5"/>
+          </svg>
+          <div class="bp-note">先修左下角</div>
+        </div>
+
+        <div class="parts-shelf" aria-label="零件架，抽屉里是灯线和铜件">
+          <div class="parts-cabinet">
+            <div class="drawer d1"><span class="drawer-label">灯线</span></div>
+            <div class="drawer d2"><span class="drawer-label">铜件</span></div>
+          </div>
+          <div class="parts-box"><span class="parts-box-label">苹果灯</span></div>
+          <div class="parts-jar"></div>
+          <div class="parts-tin"></div>
+          <div class="wire-coil"></div>
+          <div class="toolbox"></div>
+          <div class="parts-jar2"></div>
+          <div class="parts-box2"></div>
+          <div class="rag"></div>
+          <div class="shelf-board s1"></div>
+          <div class="shelf-board s2"></div>
+        </div>
+
+        <div class="bench">
+          <div class="bench-top"></div>
+          <div class="bench-apron"></div>
+          <div class="bench-leg leg-l"></div>
+          <div class="bench-leg leg-r"></div>
+          <div class="bench-shelf"></div>
+        </div>
+
+        <div class="bench-cup" aria-hidden="true">
+          <div class="cup-body"></div>
+          <div class="cup-handle"></div>
+          <div class="steam"></div>
+        </div>
+
+        <div class="order-note" role="note" aria-label="老陈的手写便条：修好后给我留十个苹果，急，明天十八点来拿">
+          <div class="on-to">老陈</div>
+          <p>修好后给我留<br><em>10 个苹果</em>，急。</p>
+          <p class="on-time">明天 18:00 来拿。</p>
+          <span class="on-sign">—— 老陈</span>
+        </div>
+
+        <div class="nameplate" aria-label="工作台铜牌：阿荣，修机师，手艺二">
+          <div class="np-id">
+            <b>阿荣 · 修机师</b>
+            <span>荣记游戏机 · 修理角</span>
+          </div>
+          <div class="np-stamp">手艺 2</div>
+          <span class="rivet r1"></span><span class="rivet r2"></span><span class="rivet r3"></span><span class="rivet r4"></span>
+        </div>
+
+        <div class="lamp-rig" aria-hidden="true">
+          <div class="lamp-cable"></div>
+          <div class="lamp-shade"></div>
+          <div class="lamp-bulb"></div>
+        </div>
+        <div class="light-cone"></div>
+        <div class="lamp-pool"></div>
+
+        <div class="char-halo"></div>
+        <div class="char-shadow"></div>
+
+        <div class="machine" aria-label="父亲留下的红金水果机，荣记，FRUIT 01，外环二十四灯，中间玻璃里一颗发光苹果，左侧检修门打开">
+          <div class="machine-halo"></div>
+          <div class="machine-side"></div>
+          <div class="cab-face">
+            <div class="cab-wear"></div>
+            <div class="cab-cool"></div>
+            <div class="cab-base"></div>
+
+            <div class="marquee">
+              <img class="mq-icon" src="../../../../assets/plan-art/symbols/symbol-double-seven.svg" alt="">
+              <div class="mq-text"><span class="mq-title">荣记</span><span class="mq-sub">FRUIT · 01</span></div>
+              <img class="mq-icon" src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt="">
+            </div>
+
+            <div class="lamp-housing">
+              <div class="lamp-field">
+                <div class="core">
+                  <img class="core-apple" src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt="玻璃里一颗发光的苹果">
+                  <span class="core-brand">荣记</span>
+                  <span class="core-reflect"></span>
+                </div>
+                <div class="lamp-ring">
+                  <i style="grid-area:1/1"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+                  <i style="grid-area:1/2"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+                  <i style="grid-area:1/3"><img src="../../../../assets/plan-art/symbols/symbol-watermelon.svg" alt=""></i>
+                  <i class="on" style="grid-area:1/4"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+                  <i style="grid-area:1/5"><img src="../../../../assets/plan-art/symbols/symbol-double-seven.svg" alt=""></i>
+                  <i class="on" style="grid-area:1/6"><img src="../../../../assets/plan-art/symbols/symbol-papaya.svg" alt=""></i>
+                  <i style="grid-area:1/7"><img src="../../../../assets/plan-art/symbols/symbol-twin-star.svg" alt=""></i>
+
+                  <i style="grid-area:2/1"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+                  <i style="grid-area:2/7"><img src="../../../../assets/plan-art/symbols/symbol-bar.svg" alt=""></i>
+
+                  <i style="grid-area:3/1"><img src="../../../../assets/plan-art/symbols/symbol-watermelon.svg" alt=""></i>
+                  <i class="on" style="grid-area:3/7"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+
+                  <i style="grid-area:4/1"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+                  <i class="on hot" style="grid-area:4/7"><img src="../../../../assets/plan-art/symbols/symbol-double-seven.svg" alt=""></i>
+
+                  <i style="grid-area:5/1"><img src="../../../../assets/plan-art/symbols/symbol-papaya.svg" alt=""></i>
+                  <i class="on" style="grid-area:5/7"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+
+                  <i style="grid-area:6/1"><img src="../../../../assets/plan-art/symbols/symbol-twin-star.svg" alt=""></i>
+                  <i style="grid-area:6/7"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+
+                  <i class="on" style="grid-area:7/1"><img src="../../../../assets/plan-art/symbols/symbol-bar.svg" alt=""></i>
+                  <i style="grid-area:7/2"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+                  <i class="on" style="grid-area:7/3"><img src="../../../../assets/plan-art/symbols/symbol-watermelon.svg" alt=""></i>
+                  <i class="on hot" style="grid-area:7/4"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></i>
+                  <i class="on" style="grid-area:7/5"><img src="../../../../assets/plan-art/symbols/symbol-bell.svg" alt=""></i>
+                  <i style="grid-area:7/6"><img src="../../../../assets/plan-art/symbols/symbol-orange.svg" alt=""></i>
+                  <i style="grid-area:7/7"><img src="../../../../assets/plan-art/symbols/symbol-double-seven.svg" alt=""></i>
+                </div>
+              </div>
+              <span class="screw s1"></span><span class="screw s2"></span><span class="screw s3"></span><span class="screw s4"></span>
+            </div>
+
+            <div class="console">
+              <div class="credit"><b>03</b><small>分数</small></div>
+              <div class="coin-slot"><span class="slot"></span><span>投币 1 元</span></div>
+              <div class="speaker"></div>
+            </div>
+
+            <div class="lower">
+              <div class="payout">取果口</div>
+              <div class="plate"><span>荣记 · 01</span><span>1987</span></div>
+            </div>
+
+            <div class="cavity" aria-label="打开的检修面板，电路、灯线和黄铜零件露出来，一根灯线在打火">
+              <svg viewBox="0 0 140 106" aria-hidden="true">
+                <rect width="140" height="106" fill="#05090a"/>
+                <rect x="2" y="2" width="136" height="102" rx="2" fill="none" stroke="#1d100d" stroke-width="2"/>
+
+                <rect x="5" y="8" width="84" height="58" rx="2" fill="#1e4639" stroke="#78b696" stroke-width="1.1"/>
+                <path d="M11 18h18v9h16v8h22M11 32h10v16h28M18 58h30v-7h17M62 12v10h18M74 40v12h10" fill="none" stroke="#9adbb0" stroke-width="1.1" opacity=".9"/>
+                <rect x="12" y="21" width="11" height="15" rx="1.5" fill="#3f6577" stroke="#8fc1cc" stroke-width=".9"/>
+                <ellipse cx="17.5" cy="21" rx="5.5" ry="2" fill="#a9cdd3" stroke="#8fc1cc" stroke-width=".7"/>
+                <rect x="27" y="27" width="8" height="13" rx="1" fill="#466b7b" stroke="#8fc1cc" stroke-width=".8"/>
+                <rect x="41" y="15" width="12" height="11" rx="1" fill="#3b4f5c" stroke="#8ca4ad" stroke-width=".9"/>
+                <rect x="44" y="18" width="6" height="2" fill="#b9d7dd"/>
+                <rect x="56" y="40" width="18" height="7" rx="1.5" fill="#d9b066" stroke="#f3d79a" stroke-width=".9"/>
+                <rect x="56" y="40" width="3" height="7" fill="#8f6a35"/><rect x="71" y="40" width="3" height="7" fill="#8f6a35"/>
+                <path d="M60 43h10" stroke="#fff0c0" stroke-width="1" opacity=".8"/>
+                <rect x="72" y="13" width="12" height="15" rx="1" fill="#4b3624" stroke="#b08a50" stroke-width=".9"/>
+                <circle cx="76" cy="18" r="1.2" fill="#e8c47e"/><circle cx="80" cy="18" r="1.2" fill="#e8c47e"/>
+                <circle cx="76" cy="23" r="1.2" fill="#e8c47e"/><circle cx="80" cy="23" r="1.2" fill="#e8c47e"/>
+                <circle cx="58" cy="18" r="4.2" fill="#25443d" stroke="#8fc7a8" stroke-width=".9"/>
+                <circle cx="58" cy="18" r="1.5" fill="#b8e8cd"/>
+                <circle cx="84" cy="54" r="2.2" fill="#ffb35c"/><circle cx="84" cy="54" r="4" fill="#ffb35c" opacity=".25"/>
+
+                <rect x="94" y="8" width="39" height="27" rx="1.5" fill="#163f35" stroke="#6aa78b" stroke-width="1"/>
+                <path d="M94 17c-6 1-6 8-11 9M94 23c-6 2-5 10-10 12M94 29c-5 3-4 12-8 15" fill="none" stroke="#c8a45c" stroke-width="1.5" opacity=".8"/>
+                <path d="M99 13h29M99 19h20M99 25h25" stroke="#4f8a72" stroke-width="1"/>
+                <circle cx="127" cy="12" r="1.4" fill="#ffd88a"/>
+
+                <g transform="translate(113 72)" stroke="#e6bb74" stroke-width="1.7" fill="#9a6b30">
+                  <circle r="12"/><circle r="5" fill="#2a1a10" stroke="none"/>
+                  <path d="M0-16v4M0 12v4M-16 0h4M12 0h4M-11-11l3 3M8 8l3 3M11-11l-3 3M-8 8l-3 3"/>
+                </g>
+                <path d="M103 32c5 10 2 20 6 28s11 8 13 15" fill="none" stroke="#b84b36" stroke-width="2.1"/>
+                <path d="M106 32c2 14-2 22 2 30s10 10 11 18" fill="none" stroke="#3f9c92" stroke-width="1.9"/>
+
+                <path d="M2 76c26-12 48 8 70-2s36 3 58-5" fill="none" stroke="#c8563f" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M0 88c24 15 48-4 70 6s42-8 66 1" fill="none" stroke="#47a89e" stroke-width="3" stroke-linecap="round"/>
+                <path d="M14 64c16 10 26-4 42 7" fill="none" stroke="#e4b25e" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M42 74c10 5 16-2 26 2" fill="none" stroke="#7b4a33" stroke-width="2"/>
+
+                <path d="M38 62c3 6 7 8 10 9" fill="none" stroke="#d06a4a" stroke-width="2.3" stroke-linecap="round"/>
+                <path d="M61 76c-4-2-6-3-8-5" fill="none" stroke="#d06a4a" stroke-width="2.3" stroke-linecap="round"/>
+                <circle cx="52" cy="70" r="4.2" fill="#fff6cc"/>
+                <g stroke="#ffd88a" stroke-width="1.7" stroke-linecap="round">
+                  <path d="M52 70l-13-10M52 70l14-7M52 70l-7 14M52 70l12 12M52 70l-13 4"/>
+                </g>
+                <circle cx="52" cy="70" r="12" fill="none" stroke="#ffcf7a" stroke-width="1" opacity=".3"/>
+              </svg>
+            </div>
+            <div class="cavity-glow"></div>
+            <div class="svc-door"></div>
+            <div class="hinge h1"></div><div class="hinge h2"></div>
+          </div>
+        </div>
+
+        <div class="char" aria-label="阿荣，修机师，戴旧帽子、穿工装外套和围裙，背身站在机台左侧">
+          <img src="../characters/rong-back.svg" alt="阿荣背身站在机台前，戴旧帽子、穿工装外套、围裙和牛仔裤，扳手插在后袋">
+        </div>
+        <div class="char-rim"></div>
+        <div class="spark-glow"></div>
+
+        <div class="dust"></div>
+      </div>
+
+      <div class="vignette"></div>
+      <div class="scanlines"></div>
+      <div class="grain"></div>
+
+      <div class="hud">
+        <div class="dialogue panel">
+          <div class="portrait" aria-hidden="true">
+            <svg viewBox="0 0 52 52">
+              <defs>
+                <linearGradient id="pCap" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#4a5142"/>
+                  <stop offset="1" stop-color="#22261f"/>
+                </linearGradient>
+                <linearGradient id="pCoat" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#29433f"/>
+                  <stop offset="1" stop-color="#12201f"/>
+                </linearGradient>
+                <linearGradient id="pSkin" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#d9a078"/>
+                  <stop offset="1" stop-color="#9d6547"/>
+                </linearGradient>
+              </defs>
+              <rect width="52" height="52" fill="#10201f"/>
+              <circle cx="26" cy="20" r="19" fill="#17302e"/>
+              <path d="M7 52 C8 40 16 34 26 34 C36 34 44 40 45 52 Z" fill="url(#pCoat)"/>
+              <path d="M18 35 C18 42 21 46 26 46 C31 46 34 42 34 35 Z" fill="url(#pSkin)"/>
+              <path d="M16 22 C16 13 20 9 26 9 C32 9 36 13 36 22 C36 28 33 33 30 35 C28 37 24 37 22 35 C19 33 16 28 16 22 Z" fill="#241d18"/>
+              <path d="M16 20 C16 12 20 8 26 8 C32 8 36 12 36 20 C36 23 35 25 34 26 L18 26 C17 25 16 23 16 20 Z" fill="url(#pCap)"/>
+              <path d="M18 26 C23 29 29 29 34 26 L33 29 C29 31 23 31 19 29 Z" fill="#22261f"/>
+              <path d="M26 9 V26" stroke="#232820" stroke-width="1" opacity=".7"/>
+              <path d="M22 26 H30" stroke="#151812" stroke-width="2" opacity=".6"/>
+              <circle cx="26" cy="11" r="1.4" fill="#a94437"/>
+              <path d="M17 20 C17 13 21 10 26 9" stroke="#ffc47e" stroke-width="1.6" opacity=".6" fill="none"/>
+              <path d="M35 21 C35 15 31 11 27 10" stroke="#6ee0d4" stroke-width="1.2" opacity=".35" fill="none"/>
+              <path d="M17 37 C20 41 23 43 26 43" stroke="#ffb35c" stroke-width="1" opacity=".3" fill="none"/>
+            </svg>
+          </div>
+          <div>
+            <div class="who">阿荣</div>
+            <div class="line">再修好一条灯线，它就能重新跑起来。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="caption-row" aria-label="三幕小样">
+    <article class="caption-card">
+      <div class="mini mini-1">
+        <div class="m1-room"></div>
+        <div class="m1-cone"></div>
+        <div class="m1-floor"></div>
+        <div class="m1-cab"></div>
+        <div class="m1-glow"></div>
+        <div class="m1-cave">
+          <svg viewBox="0 0 128 94" aria-hidden="true">
+            <rect width="128" height="94" fill="#05090a"/>
+            <rect x="5" y="7" width="78" height="50" rx="2" fill="#1e4639" stroke="#78b696" stroke-width="1"/>
+            <path d="M10 16h16v8h15v7h20M10 30h9v14h26M18 53h26v-6h15M56 11v9h16" fill="none" stroke="#9adbb0" stroke-width="1" opacity=".9"/>
+            <rect x="12" y="20" width="9" height="13" rx="1" fill="#3f6577" stroke="#8fc1cc" stroke-width=".8"/>
+            <rect x="25" y="25" width="7" height="11" rx="1" fill="#466b7b" stroke="#8fc1cc" stroke-width=".7"/>
+            <rect x="38" y="13" width="11" height="10" rx="1" fill="#3b4f5c" stroke="#8ca4ad" stroke-width=".8"/>
+            <rect x="52" y="36" width="16" height="6" rx="1.4" fill="#d9b066" stroke="#f3d79a" stroke-width=".8"/>
+            <g transform="translate(105 36)" stroke="#e6bb74" stroke-width="1.5" fill="#9a6b30">
+              <circle r="11"/><circle r="4.5" fill="#2a1a10" stroke="none"/>
+              <path d="M0-14v3M0 11v3M-14 0h3M11 0h3M-10-10l2 2M8 8l2 2M10-10l-2 2M-8 8l-2 2"/>
+            </g>
+            <path d="M2 68c22-10 40 7 60-2s32 3 52-4" fill="none" stroke="#c8563f" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M0 80c20 12 42-4 60 5s36-7 58 1" fill="none" stroke="#47a89e" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M30 54c3 5 6 7 9 8" fill="none" stroke="#d06a4a" stroke-width="2" stroke-linecap="round"/>
+            <path d="M49 67c-3-2-5-3-6-4" fill="none" stroke="#d06a4a" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="42" cy="62" r="3.6" fill="#fff6cc"/>
+            <g stroke="#ffd88a" stroke-width="1.5" stroke-linecap="round">
+              <path d="M42 62l-11-9M42 62l12-6M42 62l-6 12M42 62l10 10M42 62l-11 3"/>
+            </g>
+            <circle cx="42" cy="62" r="10" fill="none" stroke="#ffcf7a" stroke-width=".9" opacity=".3"/>
+          </svg>
+        </div>
+        <div class="m1-door"></div>
+        <div class="m1-spark">
+          <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+            <g stroke="#ffe6a0" stroke-width="1.3" stroke-linecap="round">
+              <path d="M20 21l-13-10M21 19l-3-14M22 21l13-9M21 23l10 10M19 23l-9 11"/>
+            </g>
+            <circle cx="20" cy="21" r="2.6" fill="#fff8d6"/>
+          </svg>
+        </div>
+        <div class="m1-arm">
+          <svg viewBox="0 0 158 56">
+            <defs>
+              <linearGradient id="m1Sleeve" x1="0" y1="0" x2="1" y2=".5">
+                <stop offset="0" stop-color="#2b4742"/>
+                <stop offset=".55" stop-color="#1e3431"/>
+                <stop offset="1" stop-color="#132220"/>
+              </linearGradient>
+              <linearGradient id="m1Skin" x1="0" y1="0" x2="1" y2=".5">
+                <stop offset="0" stop-color="#d9a078"/>
+                <stop offset="1" stop-color="#9d6547"/>
+              </linearGradient>
+              <linearGradient id="m1Metal" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#c9d2cd"/>
+                <stop offset=".5" stop-color="#87928e"/>
+                <stop offset="1" stop-color="#4f5a56"/>
+              </linearGradient>
+            </defs>
+            <path d="M0 14 C22 9 46 12 64 21 L67 37 C44 43 18 44 0 39 Z" fill="url(#m1Sleeve)"/>
+            <path d="M10 16 C28 22 46 26 63 27" stroke="#0b1716" stroke-width="2" opacity=".4" fill="none"/>
+            <path d="M0 35 C20 39 44 38 66 33" stroke="#ffc47e" stroke-width="1.4" opacity=".3" fill="none"/>
+            <path d="M62 19 L74 20 L75 39 L63 38 Z" fill="#13211f"/>
+            <path d="M72 21 C88 19 102 23 110 29 C114 32 113 37 108 39 C96 43 82 40 73 37 Z" fill="url(#m1Skin)"/>
+            <path d="M106 25 C114 23 122 26 125 31 C127 35 124 39 119 40 C114 41 108 38 105 35 Z" fill="#c98d5f"/>
+            <g transform="rotate(-7 128 32)">
+              <rect x="123" y="29" width="26" height="5" rx="2" fill="url(#m1Metal)"/>
+              <path d="M146 23 h6 a8 8 0 0 1 0 16 h-6 l3 -5 h4 a3 3 0 0 0 0 -6 h-4 z" fill="#aab6b2"/>
+            </g>
+            <path d="M108 23 C114 22 119 24 122 27" stroke="#ffd2a0" stroke-width="1.1" opacity=".5" fill="none"/>
+          </svg>
+        </div>
+        <div class="m1-wire"></div>
+        <div class="m1-mote"></div>
+        <span class="mini-tag">01 · 拆机</span>
+        <span class="mini-note" style="left:auto;right:12px;top:10px">灯线还在打火</span>
+      </div>
+      <div class="cap">
+        <div class="step">01 · 开场</div>
+        <h3>先断电，再碰机台</h3>
+        <p>检修门放下来，断掉的灯线还在打火。阿荣把凳子挪近半步，先摸总闸，再伸手。</p>
+      </div>
+    </article>
+
+    <article class="caption-card">
+      <div class="mini mini-2">
+        <div class="m2-room"></div>
+        <div class="m2-glow"></div>
+        <div class="m2-panel"></div>
+        <div class="m2-marquee">荣 记</div>
+        <div class="m2-housing"></div>
+        <div class="m2-ring">
+          <i style="grid-area:1/1" class="on"></i><i style="grid-area:1/2" class="on"></i><i style="grid-area:1/3" class="on"></i><i style="grid-area:1/4" class="on"></i><i style="grid-area:1/5" class="on"></i><i style="grid-area:1/6" class="on"></i><i style="grid-area:1/7" class="on"></i>
+          <i style="grid-area:2/1" class="on"></i><i style="grid-area:2/7" class="on"></i>
+          <i style="grid-area:3/1" class="on"></i><i style="grid-area:3/7" class="on"></i>
+          <i style="grid-area:4/1" class="on"></i><i style="grid-area:4/7" class="on"></i>
+          <i style="grid-area:5/1" class="on"></i><i style="grid-area:5/7" class="on"></i>
+          <i style="grid-area:6/1" class="on"></i><i style="grid-area:6/7" class="on"></i>
+          <i style="grid-area:7/1" class="on"></i><i style="grid-area:7/2" class="on"></i><i style="grid-area:7/3" class="on"></i><i style="grid-area:7/4" class="on"></i><i style="grid-area:7/5" class="on"></i><i style="grid-area:7/6" class="on"></i><i style="grid-area:7/7" class="on"></i>
+        </div>
+        <div class="m2-core"><img src="../../../../assets/plan-art/symbols/symbol-apple.svg" alt=""></div>
+        <div class="m2-part">
+          <svg viewBox="0 0 38 38" width="38" height="38" aria-hidden="true">
+            <g stroke="#f0cd8c" stroke-width="1.6" fill="#b8863f">
+              <circle cx="19" cy="19" r="12"/><circle cx="19" cy="19" r="4.5" fill="#33200f" stroke="none"/>
+              <path d="M19 5v3M19 30v3M5 19h3M30 19h3M9 9l2 2M27 27l2 2M29 9l-2 2M11 27l-2 2" stroke-linecap="round"/>
+            </g>
+            <circle cx="19" cy="19" r="2" fill="#ffe6ab"/>
+          </svg>
+        </div>
+        <div class="m2-hand">
+          <svg viewBox="0 0 92 52">
+            <defs>
+              <linearGradient id="m2Sleeve" x1="0" y1="0" x2="1" y2=".5">
+                <stop offset="0" stop-color="#2b4742"/>
+                <stop offset="1" stop-color="#132220"/>
+              </linearGradient>
+              <linearGradient id="m2Skin" x1="0" y1="0" x2="1" y2=".5">
+                <stop offset="0" stop-color="#d9a078"/>
+                <stop offset="1" stop-color="#9d6547"/>
+              </linearGradient>
+            </defs>
+            <path d="M0 18 C16 14 32 16 44 24 L46 38 C30 42 14 42 0 38 Z" fill="url(#m2Sleeve)"/>
+            <path d="M42 22 L52 23 L53 39 L43 38 Z" fill="#13211f"/>
+            <path d="M50 24 C60 22 70 26 76 32 C79 35 78 40 74 41 C66 44 58 41 51 38 Z" fill="url(#m2Skin)"/>
+            <path d="M72 30 C76 31 78 34 77 37" stroke="#8f5c40" stroke-width="1" opacity=".7" fill="none"/>
+          </svg>
+        </div>
+        <span class="mini-tag">02 · 点亮</span>
+      </div>
+      <div class="cap">
+        <div class="step">02 · 改装</div>
+        <h3>装上组件，整排灯亮</h3>
+        <p>黄铜触点擦亮，换掉烧黑的灯排。第一次通电，外环二十四盏灯一起亮起来。</p>
+      </div>
+    </article>
+
+    <article class="caption-card">
+      <div class="mini mini-3">
+        <div class="m3-hall"></div>
+        <div class="m3-door"></div>
+        <div class="m3-cab c1"></div>
+        <div class="m3-cab c2"></div>
+        <div class="m3-cab c3"></div>
+        <div class="m3-neon">荣记游戏机<small>FRUIT · 01</small></div>
+        <div class="m3-floor"></div>
+        <div class="m3-dolly">
+          <div class="m3-machine"></div>
+          <div class="m3-wheel w1"></div>
+          <div class="m3-wheel w2"></div>
+        </div>
+        <div class="m3-figure">
+          <div class="m3-rim"></div>
+          <div class="m3-head"></div>
+          <div class="m3-body"></div>
+          <div class="m3-push"></div>
+          <div class="m3-leg l"></div>
+          <div class="m3-leg r"></div>
+        </div>
+        <span class="mini-tag">03 · 推回店里</span>
+      </div>
+      <div class="cap">
+        <div class="step">03 · 阶段一达成</div>
+        <h3>修好了，推回店里</h3>
+        <p>机台重新落在「荣记」的墙角，霓虹一亮，街坊就知道今晚照常开门。</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="notes" aria-label="设计说明">
+    <article class="note">
+      <h4>体验重心</h4>
+      <p>「修好—点亮—赎回」的因果。搜箱、装组件、开奖都在机台边完成；每修好一条灯线，机台外观和声音会变，墙上的欠租数字才往下走。不是刷分，是<b>让机器重新营业</b>。</p>
+    </article>
+    <article class="note">
+      <h4>与 T6 的差别</h4>
+      <p>去掉左侧导航、右侧经营栏和悬浮属性/目标卡。身份是工作台铜牌，目标是墙上催缴单，订单是老陈的手写便条，库存是零件架。<b>中央只留人、机台和一处修理角</b>。</p>
+    </article>
+    <article class="note">
+      <h4>复用与成本</h4>
+      <p>中。复用 T6 机台、水果灯位、箱子与结算；新增阿荣背身立绘、修理角场景、检修面板与三幕小样。<b>一张立绘加场景道具</b>，动画集中在灯排、火花和推回店里。</p>
+    </article>
+    <article class="note">
+      <h4>风险</h4>
+      <p>暗调加暖光容易糊成一片；检修内部若做得太细会回到面板感。需守住机台轮廓、角色肩线与灯排节奏；1280×800 下保证 <b>11px 文字和欠租数字可读</b>。</p>
+    </article>
+  </section>
+
+  <footer class="footer">
+    <span>F · 赎回 / 修机 — Buy Back · Repair</span>
+    <span>1280×800 概念板 · 金额、订单、进度均为虚构展示 · 本地 SVG 与本机字体</span>
+  </footer>
+</main>
+</body>
+</html>
