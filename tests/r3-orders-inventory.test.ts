@@ -1,0 +1,68 @@
+// @vitest-environment happy-dom
+// R3 验收：订单/库存以账本、货架/纸箱呈现；场景书架上的账本可打开库存；
+// 既有订单/库存状态、按钮与文案保持，不新增规则。
+import { describe, expect, it } from 'vitest';
+import { apply } from '../src/domain';
+import type { Command } from '../src/domain';
+import { newState, sampleConfig } from './helpers';
+import { mount } from './t6-helpers';
+
+describe('R3 订单与库存场景化', () => {
+  it('场景书架上有账本热点，打开库存账本页', async () => {
+    const h = await mount();
+    const shelf = h.root.querySelector<HTMLElement>('[data-testid=hs-inventory]')!;
+    expect(shelf.className).toContain('sc-shelf-hit');
+    expect(h.root.querySelector('.sc-ledger-book')?.textContent).toContain('账本');
+    h.click('[data-testid=hs-inventory]');
+    expect(h.root.querySelector('[data-testid=page-inventory]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=inventory-ledger]')).not.toBeNull();
+  });
+
+  it('订单板以账本/便签呈现，保留待接/履约/记录与接取/拒绝/交单/取消入口', async () => {
+    const h = await mount();
+    h.click('[data-action=nav][data-arg=orders]');
+    const ledger = h.root.querySelector('[data-testid=order-ledger]')!;
+    expect(ledger).not.toBeNull();
+    expect(h.text('[data-testid=order-ledger]')).toContain('订单板');
+    expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card').length).toBeGreaterThan(0);
+    expect(h.root.querySelectorAll('[data-testid=order-ledger] [role=tab]')).toHaveLength(3);
+    expect(h.root.querySelector('[data-action=order-accept]')).not.toBeNull();
+    expect(h.root.querySelector('[data-action=order-reject]')).not.toBeNull();
+    h.click('[data-action=order-tab][data-arg=active]');
+    expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card')).toHaveLength(h.state().orders.active.length);
+  });
+
+  it('履约中账本显示 active 订单与剩余时间，不是 0 张的空断言', async () => {
+    const base = newState();
+    const id = base.orders.offered[0]!;
+    const r = apply(base, { type: 'AcceptOrder', orderId: id, meta: { sessionId: base.sessionId, seq: base.lastCommandSeq + 1 } } as Command, { config: sampleConfig() });
+    if (!r.ok) throw new Error(r.reason);
+    const h = await mount({ state: r.state });
+    h.click('[data-action=nav][data-arg=orders]');
+    h.click('[data-action=order-tab][data-arg=active]');
+    expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card')).toHaveLength(1);
+    expect(h.text('[data-testid=order-ledger]')).toContain('剩余');
+    expect(h.root.querySelector(`[data-testid=order-${id}]`)).not.toBeNull();
+  });
+
+  it('库存账本按水果/杂物/组件分栏，保留回收/出售/数量确认入口', async () => {
+    const base = newState();
+    const h = await mount({
+      state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 } } },
+    });
+    h.click('[data-action=nav][data-arg=inventory]');
+    expect(h.root.querySelector('[data-testid=inventory-ledger]')).not.toBeNull();
+    expect(h.root.querySelectorAll('[data-testid=inventory-ledger] [role=tab]')).toHaveLength(3);
+    expect(h.root.querySelectorAll('.inv-card.fruit-crate').length).toBeGreaterThan(0);
+    h.click('[data-action=inv-tab][data-arg=junk]');
+    expect(h.root.querySelector('[data-testid=inventory-ledger]')?.textContent).toContain('杂物');
+    h.click('[data-action=inv-tab][data-arg=components]');
+    expect(h.root.querySelector('[data-testid=inventory-ledger]')?.textContent).toContain('组件');
+
+    h.click('[data-action=inv-tab][data-arg=fruits]');
+    h.click('[data-action=sell-fruit][data-arg=orange]');
+    expect(h.text('[data-testid=dialog]')).toContain('减少 橘子');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().inventory.fruits.orange).toBe(2);
+  });
+});

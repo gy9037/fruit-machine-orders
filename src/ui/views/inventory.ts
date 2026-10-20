@@ -37,7 +37,7 @@ function fruitsTab(ctx: Ctx, s: GameState): string {
     const sell = trial(ctx, { type: 'SellFruit', fruitId: f.id, qty: 1 });
     const sellRem = trial(ctx, { type: 'SellRemainder', fruitId: f.id });
     const name = fruitName(f.id);
-    return `<article class="inv-card" data-key="fruit-${f.id}" data-testid="fruit-${f.id}">
+    return `<article class="inv-card fruit-crate" data-key="fruit-${f.id}" data-testid="fruit-${f.id}">
       <header>${fruitIcon(f.id, name)}<h3>${esc(name)}</h3><span class="num big">${qty}</span><span class="unit">个</span></header>
       <p>奖励尾数 <b class="num">${money(rem, sc)}</b> 币 · 单价 <span class="num">${money(f.priceMinor, sc)}</span> 币</p>
       ${needHints(s, (d) => d.kind === 'fruit' && d.fruitId === f.id)}
@@ -47,7 +47,7 @@ function fruitsTab(ctx: Ctx, s: GameState): string {
         ${qty === 0 ? '<span class="reason">数量 0</span>' : !sell.ok ? `<span class="reason">${esc(sell.reason)}</span>` : ''}
       </div></article>`;
   });
-  return `${any ? '' : '<p class="empty">尚无水果，去机台下注。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
+  return `${any ? '' : '<p class="empty">目前没有可回收的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
 }
 
 function junkTab(ctx: Ctx, s: GameState): string {
@@ -57,7 +57,7 @@ function junkTab(ctx: Ctx, s: GameState): string {
     .map((g) => {
       const can = trial(ctx, { type: 'SellItem', itemIds: [g.ids[0] ?? ''] });
       const unit = can.ok ? (can.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : 0;
-      return `<article class="inv-card" data-key="junk-${g.defId}" data-testid="junk-${g.defId}">
+      return `<article class="inv-card junk-box" data-key="junk-${g.defId}" data-testid="junk-${g.defId}">
         <header>${img(assetUrl('icon-inventory'), 'thumb', 32)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
         <p>${qualityBadge(g.quality)} · 出售单价 <span class="num">${money(unit, ctx.scale)}</span> 币</p>
         ${needHints(s, (d) => d.kind === 'item' && d.defId === g.defId)}
@@ -77,7 +77,7 @@ function componentsTab(ctx: Ctx, s: GameState): string {
       const sell = trial(ctx, { type: 'SellItem', itemIds: [it.id] });
       const price = sell.ok ? (sell.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : null;
       const where = it.location === 'installed' ? `已安装于${slots[it.slot ?? ''] ?? it.slot}` : '在仓库';
-      return `<article class="inv-card" data-key="${it.id}" data-testid="comp-${it.id}">
+      return `<article class="inv-card component-shelf" data-key="${it.id}" data-testid="comp-${it.id}">
         <header>${img(assetUrl('icon-wrench'), 'thumb', 32)}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
         <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
@@ -97,10 +97,12 @@ export function renderInventory(ctx: Ctx): string {
   const tabBtn = (id: Ctx['ui']['invTab'], label: string): string =>
     `<button type="button" role="tab" data-action="inv-tab" data-arg="${id}" aria-selected="${tab === id}">${label}</button>`;
   const body = tab === 'fruits' ? fruitsTab(ctx, s) : tab === 'junk' ? junkTab(ctx, s) : componentsTab(ctx, s);
-  return `<div class="page-head"><h1 tabindex="-1">库存</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
+  return `<div class="ledger inventory-ledger" data-testid="inventory-ledger">
+    <div class="page-head"><h1 tabindex="-1">库存</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。</p>
     <div class="tabs" role="tablist" aria-label="库存分类">${tabBtn('fruits', '水果')}${tabBtn('junk', '杂物')}${tabBtn('components', '组件')}</div>
-    <div role="tabpanel">${body}</div>`;
+    <div role="tabpanel">${body}</div>
+  </div>`;
 }
 
 /** 回收确认层：数量选择＋试算报价＋订单缺货提示。 */

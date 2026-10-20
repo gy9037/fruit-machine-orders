@@ -26,7 +26,7 @@ describe('场景壳与导航', () => {
     expect(h.text('[data-testid=monologue]')).toContain('阿荣');
     expect(h.root.querySelector('[data-testid=scene-machine]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp').length).toBe(24);
-    const hotspots = [...h.root.querySelectorAll('.sc-counter-menu button, .sc-system button, .sc-note, .sc-machine-hit')].map((b) => b.textContent?.trim());
+    const hotspots = [...h.root.querySelectorAll('.sc-counter-menu button, .sc-system button, .sc-note, .sc-machine-hit, .sc-shelf-hit')].map((b) => b.textContent?.trim());
     for (const label of ['库存', '箱子', '搜箱', '改装', '恢复', '设置', '帮助']) {
       expect(hotspots.some((t) => t?.includes(label))).toBe(true);
     }

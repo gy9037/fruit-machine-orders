@@ -1,0 +1,251 @@
+/* R3 临时纸张/账本视觉：订单板与库存以账本、货架、纸箱呈现。
+   这是开发版占位，最终美术见 docs/plan/rpg/art-handoff.md；规则与状态仍由既有视图输出。 */
+
+.ledger {
+  position: relative;
+  padding: 14px 16px 18px 46px;
+  border: 1px solid #b99a68;
+  border-radius: 3px;
+  background:
+    radial-gradient(520px 260px at 82% 0%, rgba(255, 255, 255, 0.28), transparent 70%),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 86, 45, 0.07) 27px 28px),
+    linear-gradient(160deg, #f3e4c4 0%, #e8d3aa 58%, #d8c08f 100%);
+  color: #2b2117;
+  box-shadow: inset 0 0 46px rgba(110, 70, 30, 0.14), 0 14px 30px rgba(0, 0, 0, 0.34);
+}
+
+.ledger::before {
+  content: '';
+  position: absolute;
+  left: 34px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(165, 58, 47, 0.28);
+  pointer-events: none;
+}
+
+.ledger::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 12px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6ecd2, #c9ad7a 70%);
+  box-shadow: 0 12px 0 #c9ad7a, 0 24px 0 #c9ad7a, 0 36px 0 #c9ad7a, 0 48px 0 #c9ad7a;
+  opacity: 0.55;
+}
+
+.ledger .page-head h1 {
+  color: #7a2a12;
+  font-family: var(--font);
+  letter-spacing: 0.04em;
+}
+
+.ledger .pool-line {
+  color: #5f4a2e;
+}
+
+.ledger .pool-line b {
+  color: #3b2a15;
+}
+
+.ledger .tabs {
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.ledger .tabs button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid #b99a68;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #eddcb8, #dcc59b);
+  color: #4a2c17;
+  font-weight: 700;
+}
+
+.ledger .tabs [aria-selected='true'] {
+  background: #fff5d9;
+  border-color: #8d2c22;
+  box-shadow: inset 0 -3px 0 #8d2c22;
+  color: #7a2a12;
+}
+
+.ledger .card-grid {
+  gap: 12px;
+}
+
+.ledger .order-card,
+.ledger .inv-card {
+  position: relative;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 23px, rgba(120, 86, 45, 0.06) 23px 24px),
+    linear-gradient(160deg, #fff8e2 0%, #f4e4bf 70%, #e7d1a4 100%);
+  border: 1px solid #c9ab78;
+  border-radius: 2px;
+  color: #2b2117;
+  box-shadow: 0 5px 12px rgba(60, 30, 10, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.ledger .order-card:nth-child(odd) {
+  transform: rotate(-0.35deg);
+}
+
+.ledger .order-card:nth-child(even) {
+  transform: rotate(0.3deg);
+}
+
+.ledger .order-card h3,
+.ledger .inv-card h3 {
+  color: #3b2a15;
+}
+
+.ledger .order-card p,
+.ledger .inv-card p {
+  color: #4e3b22;
+}
+
+.ledger .status-tag {
+  border: 1px solid #a53a2f;
+  color: #a53a2f;
+  font-weight: 700;
+  transform: rotate(-3deg);
+}
+
+.ledger .status-delivered .status-tag {
+  border-color: #3e6b45;
+  color: #3e6b45;
+}
+
+.ledger .status-expired .status-tag,
+.ledger .status-cancelled .status-tag {
+  border-style: dashed;
+}
+
+.ledger .demands li {
+  color: #4e3b22;
+}
+
+.ledger .demand b {
+  color: #3b2a15;
+}
+
+.ledger .short {
+  color: #a53a2f;
+}
+
+.ledger .enough {
+  color: #3e6b45;
+}
+
+.ledger .timer.near {
+  color: #a53a2f;
+}
+
+.ledger .need,
+.ledger .reason {
+  color: #8d2f22;
+}
+
+.high-contrast .ledger .reason,
+.high-contrast .ledger .need {
+  color: #5a1710;
+}
+
+.ledger .muted,
+.ledger .rule-note {
+  color: #6b573a;
+}
+
+.ledger .empty {
+  border-color: #b99a68;
+  color: #6b573a;
+  background: rgba(255, 248, 226, 0.45);
+}
+
+.ledger button {
+  border-color: #a8895c;
+  background: linear-gradient(180deg, #f3e6c9, #ddc79d);
+  color: #3b2a15;
+}
+
+.ledger button:hover:not(:disabled) {
+  border-color: #8d2c22;
+}
+
+.ledger button.primary {
+  background: linear-gradient(180deg, #b9473a, #8d2c22);
+  border-color: #6d1c14;
+  color: #fff3dd;
+}
+
+.ledger button.danger {
+  background: linear-gradient(180deg, #8d2c22, #641a13);
+  border-color: #4f120d;
+  color: #fff3dd;
+}
+
+.ledger button:disabled {
+  background: #e2d6bc;
+  border-color: #b8a789;
+  color: #8c7b62;
+}
+
+.ledger .quality {
+  border-color: #9a7a4a;
+  color: #4e3b22;
+}
+
+.ledger .fruit-chip {
+  border-color: #9a7a4a;
+  background: #f7ecd2;
+  color: #4e3b22;
+}
+
+.ledger .big {
+  color: #3b2a15;
+}
+
+.ledger .unit {
+  color: #6b573a;
+}
+
+.ledger .fruit-crate {
+  border-left: 4px solid #a97a45;
+}
+
+.ledger .junk-box {
+  border-left: 4px solid #7a5a35;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 28px, rgba(80, 50, 20, 0.08) 28px 30px),
+    linear-gradient(160deg, #f0dfbd 0%, #dfc79a 70%, #cdb07d 100%);
+}
+
+.ledger .component-shelf {
+  border-left: 4px solid #6b7f8a;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.25), transparent 40%),
+    linear-gradient(160deg, #e9e2d0 0%, #d6cbb2 70%, #c3b697 100%);
+}
+
+.ledger .effects li {
+  color: #4e3b22;
+}
+
+.ledger .thumb {
+  filter: sepia(0.25) saturate(0.9);
+}
+
+@media (max-width: 760px) {
+  .ledger {
+    padding: 12px 12px 16px 34px;
+  }
+
+  .ledger::before {
+    left: 24px;
+  }
+}
