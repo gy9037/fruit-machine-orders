@@ -1,0 +1,361 @@
+/* R4 临时场景化：箱子商店/搜箱为木箱与工作台，改装为修机台（F 参考）。
+   占位视觉，最终美术见 docs/plan/rpg/art-handoff.md；规则与状态仍由既有视图输出。 */
+
+/* ── 箱子商店：木箱货架 ─────────────────────────── */
+
+.shop-yard {
+  position: relative;
+  padding: 14px 16px 18px;
+  border: 1px solid #8d6a3f;
+  border-radius: 3px;
+  background:
+    radial-gradient(520px 260px at 82% 0%, rgba(255, 220, 160, 0.2), transparent 70%),
+    repeating-linear-gradient(90deg, transparent 0 96px, rgba(70, 42, 18, 0.06) 96px 98px),
+    linear-gradient(160deg, #6b4a2f 0%, #4a301d 58%, #2f1d10 100%);
+  color: #f4e6c8;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.4), 0 14px 30px rgba(0, 0, 0, 0.34);
+}
+
+.shop-yard .page-head h1 {
+  color: #ffcf99;
+}
+
+.shop-yard .pool-line {
+  color: #e4d2b2;
+}
+
+.shop-yard .pool-line b {
+  color: #ffe4bc;
+}
+
+.shop-yard .shop-card {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 26px, rgba(70, 42, 18, 0.06) 26px 28px),
+    linear-gradient(160deg, #f4e5c5 0%, #e6d1a8 68%, #d3b988 100%);
+  border: 1px solid #a98754;
+  color: #2b2117;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 250, 235, 0.6);
+}
+
+.shop-yard .shop-card h3 {
+  color: #3b2a15;
+}
+
+.shop-yard .shop-card p {
+  color: #4e3b22;
+}
+
+.shop-yard .crate {
+  background: linear-gradient(180deg, #7a5231, #4a2d18);
+  border: 3px solid #a98754;
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.5);
+}
+
+.shop-yard .price b {
+  color: #8d2c22;
+}
+
+.shop-yard .box-facts li {
+  color: #4e3b22;
+}
+
+.shop-yard .muted {
+  color: #6b573a;
+}
+
+.shop-yard .shop-card .reason {
+  color: #8d2f22;
+}
+
+.shop-yard button {
+  border-color: #a8895c;
+  background: linear-gradient(180deg, #f3e6c9, #ddc79d);
+  color: #3b2a15;
+}
+
+.shop-yard button.primary {
+  background: linear-gradient(180deg, #b9473a, #8d2c22);
+  border-color: #6d1c14;
+  color: #fff3dd;
+}
+
+.shop-yard button:disabled {
+  background: #e2d6bc;
+  border-color: #b8a789;
+  color: #4e3b22;
+}
+
+/* ── 搜箱：木箱工作台 ───────────────────────────── */
+
+.search-bench {
+  position: relative;
+  padding: 14px 16px 18px;
+  border: 1px solid #8d6a3f;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 120px, rgba(70, 42, 18, 0.06) 120px 122px),
+    linear-gradient(160deg, #6b4a2f 0%, #4a301d 58%, #2f1d10 100%);
+  color: #f4e6c8;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.4), 0 14px 30px rgba(0, 0, 0, 0.34);
+}
+
+.search-bench .page-head h1 {
+  color: #ffcf99;
+}
+
+.search-bench .empty {
+  border-color: #a98754;
+  color: #e4d2b2;
+  background: rgba(30, 18, 9, 0.35);
+}
+
+.search-bench .box-board {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 32px, rgba(255, 220, 160, 0.04) 32px 34px),
+    linear-gradient(180deg, #3b2413, #1f1208);
+  border: 3px solid #a98754;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.7), 0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
+.search-bench .box-item.unknown {
+  background: linear-gradient(180deg, #5b3a22, #3a2413);
+  border: 2px dashed #b99a68;
+  color: #e4d2b2;
+}
+
+.search-bench .box-item.searching {
+  background: linear-gradient(180deg, #24424a, #12292e);
+  border-color: #5fe0d6;
+}
+
+.search-bench .box-item.revealed {
+  background: linear-gradient(160deg, #fff8e2, #ead7b1);
+  border: 2px solid #c49a54;
+  color: #2b2117;
+}
+
+.search-bench .box-item.revealed .muted {
+  color: #6b573a;
+}
+
+.search-bench .box-item.revealed .quality,
+.search-bench .box-done .quality {
+  color: #4e3b22;
+  border-color: #9a7a4a;
+}
+
+.search-bench .search-info,
+.search-bench .box-done {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 24px, rgba(120, 86, 45, 0.07) 24px 25px),
+    linear-gradient(160deg, #f3e4c4 0%, #e8d3aa 58%, #d8c08f 100%);
+  border: 1px solid #b99a68;
+  color: #2b2117;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3);
+}
+
+.search-bench .search-info h2,
+.search-bench .box-done h2 {
+  color: #7a2a12;
+}
+
+.search-bench .search-info p,
+.search-bench .box-done p,
+.search-bench .box-done li {
+  color: #4e3b22;
+}
+
+.search-bench .muted {
+  color: #6b573a;
+}
+
+.search-bench .bar {
+  background: #d6c29c;
+}
+
+.search-bench .bar span {
+  background: #8d2c22;
+}
+
+.search-bench button {
+  border-color: #a8895c;
+  background: linear-gradient(180deg, #f3e6c9, #ddc79d);
+  color: #3b2a15;
+}
+
+.search-bench button.primary {
+  background: linear-gradient(180deg, #b9473a, #8d2c22);
+  border-color: #6d1c14;
+  color: #fff3dd;
+}
+
+/* ── 改装：修机台 ───────────────────────────────── */
+
+.workshop-bench {
+  position: relative;
+  padding: 14px 16px 18px;
+  border: 1px solid #6b7f8a;
+  border-radius: 3px;
+  background:
+    radial-gradient(520px 240px at 20% 0%, rgba(95, 224, 214, 0.12), transparent 70%),
+    linear-gradient(160deg, #26383a 0%, #162628 58%, #0c1719 100%);
+  color: #e9dcc2;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.45), 0 14px 30px rgba(0, 0, 0, 0.34);
+}
+
+.workshop-bench .page-head h1 {
+  color: #ffcf99;
+}
+
+.workshop-bench .muted {
+  color: #b9c5ba;
+}
+
+.workshop-bench .slot-card {
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.08), transparent 40%),
+    linear-gradient(160deg, #3a4c4d 0%, #253638 62%, #172628 100%);
+  border: 2px solid #6b7f8a;
+  color: #e9dcc2;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.4), 0 6px 12px rgba(0, 0, 0, 0.3);
+}
+
+.workshop-bench .slot-card.empty {
+  border-style: dashed;
+  border-color: #8fb8b2;
+}
+
+.workshop-bench .slot-card h3 {
+  color: #ffcf99;
+}
+
+.workshop-bench .slot-card .muted {
+  color: #b9c5ba;
+}
+
+.workshop-bench .cand-col {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 32px, rgba(180, 230, 220, 0.07) 32px 33px),
+    linear-gradient(180deg, #314648, #1c2e30);
+  border: 1px solid #6b7f8a;
+}
+
+.workshop-bench .cand-col h2,
+.workshop-bench .preview-col h2 {
+  color: #ffcf99;
+}
+
+.workshop-bench .cand {
+  background: rgba(12, 24, 25, 0.8);
+  border-color: #6b7f8a;
+  color: #e9dcc2;
+}
+
+.workshop-bench .cand[aria-pressed='true'] {
+  border-color: #5fe0d6;
+  box-shadow: inset 0 0 0 2px #5fe0d6;
+}
+
+.workshop-bench .preview-col {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 24px, rgba(120, 86, 45, 0.07) 24px 25px),
+    linear-gradient(160deg, #f3e4c4 0%, #e8d3aa 58%, #d8c08f 100%);
+  border: 1px solid #b99a68;
+  color: #2b2117;
+}
+
+.workshop-bench .preview-col h2,
+.workshop-bench .preview-col h3 {
+  color: #7a2a12;
+}
+
+.workshop-bench .preview-col p,
+.workshop-bench .preview-col .muted {
+  color: #4e3b22;
+}
+
+.workshop-bench .compare th,
+.workshop-bench .compare td {
+  color: #3b2a15;
+  border-bottom-color: rgba(110, 80, 46, 0.25);
+}
+
+.workshop-bench .compare tr.changed th::before {
+  color: #8d2c22;
+}
+
+.workshop-bench .effects li {
+  color: #4e3b22;
+}
+
+.workshop-bench .preview-col button {
+  border-color: #a8895c;
+  background: linear-gradient(180deg, #f3e6c9, #ddc79d);
+  color: #3b2a15;
+}
+
+.workshop-bench .preview-col button.primary {
+  background: linear-gradient(180deg, #b9473a, #8d2c22);
+  border-color: #6d1c14;
+  color: #fff3dd;
+}
+
+.workshop-bench .preview-col .reason {
+  color: #8d2f22;
+}
+
+.workshop-bench .preview-col .quality {
+  color: #4e3b22;
+  border-color: #9a7a4a;
+}
+
+.workshop-bench .preview-col button:disabled {
+  background: #e2d6bc;
+  border-color: #b8a789;
+  color: #4e3b22;
+}
+
+/* 高对比：R4 浅色纸张/木箱上的品质与禁用态也保持可读。 */
+.high-contrast .search-bench .box-item.revealed .quality,
+.high-contrast .search-bench .box-done .quality,
+.high-contrast .workshop-bench .preview-col .quality,
+.high-contrast .ledger .quality {
+  color: #000;
+  border-color: #000;
+}
+
+.high-contrast .shop-yard button:disabled,
+.high-contrast .ledger button:disabled,
+.high-contrast .workshop-bench .preview-col button:disabled {
+  background: #fff;
+  border-color: #000;
+  color: #000;
+}
+
+.high-contrast .search-bench .search-info,
+.high-contrast .search-bench .box-done,
+.high-contrast .workshop-bench .preview-col,
+.high-contrast .ledger {
+  background: #fff;
+  color: #000;
+  border-color: #000;
+}
+
+.workshop-bench .slot-card button {
+  border-color: #8fb8b2;
+  background: rgba(12, 24, 25, 0.8);
+  color: #e9dcc2;
+}
+
+.workshop-bench .quality {
+  border-color: #9a7a4a;
+  color: #e9dcc2;
+}
+
+@media (max-width: 760px) {
+  .shop-yard,
+  .search-bench,
+  .workshop-bench {
+    padding: 12px;
+  }
+}

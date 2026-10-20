@@ -233,6 +233,7 @@ export function renderScene(ctx: Ctx): string {
   const active = s === null ? null : activeOrder(s);
   const near = active !== null && (active.remainingMs ?? 0) <= ORDER_WARNING_MS;
   const pending = s?.machine.pendingSpin ?? null;
+  const tuned = s !== null && Object.values(s.machine.slots).some((id) => id !== null);
   const rentText = (RENT_TARGET_MINOR / sc).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
 
@@ -347,11 +348,12 @@ export function renderScene(ctx: Ctx): string {
 
       <div class="sc-stool" aria-label="一张红色塑料凳"><div class="seat"></div><div class="leg l1"></div><div class="leg l2"></div><div class="leg l3"></div></div>
 
-      <div class="sc-machine" data-testid="scene-machine" data-art-placeholder="cabinet" aria-hidden="true">
+      <div class="sc-machine${tuned ? ' is-tuned' : ''}" data-testid="scene-machine" data-art-placeholder="cabinet" aria-hidden="true">
         <div class="sc-machine-halo"></div>
         <div class="sc-cab-side"></div>
         <div class="sc-cab-face">
           <div class="sc-cab-wear"></div>
+          <span class="sc-tuned-led" aria-hidden="true"></span>
           <div class="sc-marquee">
             <span class="sc-credit-window"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></span>
             <div class="mq-text"><span class="mq-title">荣记</span><span class="mq-sub">FRUIT · 01</span></div>

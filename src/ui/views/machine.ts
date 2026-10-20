@@ -261,11 +261,12 @@ export function renderMachine(ctx: Ctx): string {
       ? `<p class="muted">${s.machine.pendingSpin !== null ? '开奖中，停灯后显示本局明细。' : '尚无开奖记录。押分后启动，停灯后在此显示逐项结算。'}</p>`
       : settlementDetail(ctx, s, last);
   const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+  const tuned = Object.values(s.machine.slots).some((id) => id !== null);
   return `<div class="machine-page">
     <h1 class="sr-only" tabindex="-1">机台</h1>
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
-        <div class="mc-cabinet" data-testid="machine" data-art-placeholder="cabinet">
+        <div class="mc-cabinet${tuned ? ' is-tuned' : ''}" data-testid="machine" data-art-placeholder="cabinet"><span class="mc-tuned-led" aria-hidden="true"></span>
           <div class="mc-marquee">
             <div class="mc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
             <div class="mc-mq-text"><span class="mc-mq-title">荣记</span><span class="mc-mq-sub">FRUIT · 01</span></div>
