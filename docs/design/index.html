@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>荣记修理铺 · 设计总览 v4</title>
+<title>荣记修理铺 · 设计总览 v5</title>
 <style>
   :root{
     --paper:#f6f0e6;
@@ -133,6 +133,10 @@
   .hero-overview div{display:flex;align-items:baseline;gap:10px;padding:8px 11px;border-radius:12px;background:rgba(255,250,242,.7);border:1px solid var(--line)}
   .hero-overview span{font-size:9.5px;letter-spacing:.12em;color:var(--muted);flex:0 0 54px}
   .hero-overview b{font-size:12px;font-weight:600;line-height:1.4}
+  .hero-formula{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px}
+  .hero-formula span{display:inline-flex;align-items:center;gap:5px;background:#fffaf2;border:1px solid var(--line);border-radius:999px;padding:6px 9px;font-size:10.5px;font-weight:600;color:#5f564d}
+  .hero-formula .arrow{color:#b3a698;font-size:13px;line-height:1}
+  .hero-formula span.hot{background:#fdf3dc;border-color:#eed49a;color:#6b4a1e}
   .hero-map{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:30px;padding-top:18px;border-top:1px solid var(--line)}
   .hero-map .map-item{padding:11px 12px;border-radius:14px;background:rgba(255,250,242,.58);border:1px solid var(--line)}
   .hero-map .map-item span{display:block;font-size:9px;letter-spacing:.13em;color:var(--orange);font-weight:700;margin-bottom:3px}
@@ -201,7 +205,7 @@
   .ghost-quote b{color:var(--ink)}
   .story-intro{max-width:860px;margin:0 0 20px;font-size:14px;line-height:1.8;color:#5f564d}
   .story-intro strong{color:var(--ink)}
-  .story-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .story-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
   .story-panel{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 26px rgba(74,53,33,.06)}
   .story-panel svg{display:block;width:100%;height:auto}
   .story-caption{padding:11px 13px 14px}
@@ -268,9 +272,60 @@
   .detail-metrics span{display:block;font-size:9px;color:var(--muted);margin-top:2px}
   .detail-tags{display:flex;flex-wrap:wrap;gap:5px}
   .detail-tags span{font-size:9.5px;color:#6d6257;background:#f4ecdf;border-radius:999px;padding:4px 7px}
+  .flow-map{position:relative;width:100%;max-width:660px;margin:0 auto;padding:4px 0}
+  .flow-lanes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .flow-lane{background:rgba(255,250,242,.55);border:1px solid var(--line);border-radius:18px;padding:13px;position:relative}
+  .lane-label{font-size:9.5px;letter-spacing:.16em;color:var(--orange);font-weight:700;margin-bottom:8px}
+  .flow-node{width:100%;display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:.2s;box-shadow:0 6px 16px rgba(74,53,33,.05)}
+  .flow-node:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(74,53,33,.10)}
+  .flow-node.active{border-color:#9cc4df;background:#f4f9fc;box-shadow:0 12px 26px rgba(47,111,159,.16)}
+  .flow-node .ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#eef4f8;color:var(--blue);flex:0 0 auto}
+  .flow-node strong{display:block;font-size:12px;line-height:1.2}
+  .flow-node small{display:block;font-size:9.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+  .flow-chip{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:14px;border:1px dashed #d9cdbf;background:rgba(255,255,255,.45);color:#6d6257}
+  .flow-chip .ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#f4ecdf;color:#a99a8a;flex:0 0 auto}
+  .flow-chip strong{display:block;font-size:11.5px}
+  .flow-chip small{display:block;font-size:9.5px;color:var(--muted);margin-top:1px}
+  .flow-arrow{text-align:center;color:#b3a698;font-size:16px;line-height:1;padding:4px 0}
+  .flow-join{position:relative;height:18px;margin:0 9%}
+  .flow-join::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:1.5px dashed #cdbfaf}
+  .flow-join span{position:absolute;left:50%;top:-4px;transform:translateX(-50%);background:var(--paper);color:#b3a698;font-size:13px;padding:0 4px}
+  .flow-mobile-merge{display:none}
+  .flow-merge{display:flex;justify-content:center;align-items:center;margin:0 0 6px}
+  .merge-arrow{display:none}
+  .flow-merge .flow-node{width:240px;max-width:100%;justify-content:center;text-align:center}
+  .flow-bottom{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+  .flow-bottom .flow-node{width:auto;min-width:190px}
+  .flow-loopback{margin-top:12px;text-align:center;font-size:10px;color:var(--muted);border-top:1px dashed #cdbfaf;padding-top:10px}
+  .flow-loopback b{color:var(--blue)}
+  .flow-ext{display:flex;justify-content:center;margin-top:7px;font-size:9.5px;color:var(--muted)}
+  .flow-ext span{background:#e6f0e2;color:#416b3d;border-radius:999px;padding:4px 8px}
 
   /* economy */
   .economy-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
+  .acq-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:14px;align-items:stretch}
+  .acq-parent{padding:18px;border-radius:22px;background:linear-gradient(160deg,#fffaf2,#f5ebdd);border:1px solid var(--line);box-shadow:0 12px 30px rgba(74,53,33,.07)}
+  .acq-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .acq-head h3{margin:0;font-family:var(--serif);font-size:21px}
+  .acq-head .icon{color:var(--orange)}
+  .acq-desc{margin:0 0 12px;font-size:10.5px;color:var(--muted)}
+  .acq-branches{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .acq-branch{padding:13px;border-radius:15px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column}
+  .acq-branch h4{margin:0 0 2px;font-size:12.5px}
+  .acq-branch .price{font-family:var(--serif);font-size:30px;line-height:1;margin:6px 0 8px;letter-spacing:-.04em}
+  .acq-branch .price small{font-family:var(--sans);font-size:11px;color:var(--muted);margin-left:2px}
+  .acq-branch .price-track{height:6px}
+  .acq-branch .price-scale{font-size:8px;margin-bottom:6px}
+  .acq-branch .meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+  .acq-branch .meta span{font-size:9px;color:#6d6257;background:#f4ecdf;border-radius:999px;padding:3px 6px}
+  .acq-note{margin-top:11px;padding-top:10px;border-top:1px dashed #d9cdbf;font-size:9.5px;color:var(--muted);line-height:1.5}
+  .income-side{padding:18px;border-radius:22px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 30px rgba(74,53,33,.06);display:flex;flex-direction:column}
+  .income-side .icon{color:var(--green)}
+  .income-side .badge{align-self:flex-start;margin-bottom:8px}
+  .income-side h3{margin:0 0 4px;font-family:var(--serif);font-size:28px;letter-spacing:-.03em}
+  .income-side p{margin:0 0 10px;font-size:10.5px;color:var(--muted);line-height:1.55}
+  .income-side .chips{margin-top:auto}
+  .income-side .chip{font-size:10px;padding:5px 8px}
   .sale-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .sale-card{padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 28px rgba(74,53,33,.06);position:relative;overflow:hidden}
   .sale-card.order{background:linear-gradient(160deg,#fffaf2,#fdf3df)}
@@ -373,6 +428,22 @@
   .upgrade-card:nth-child(3) .ico{background:#e9f1e6;color:var(--green)}
   .upgrade-card h3{margin:0 0 3px;font-size:14px}
   .upgrade-card p{margin:0;font-size:10.5px;color:var(--muted)}
+  .upgrade-sources{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .source-card{padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+  .source-card .ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#eef4f8;color:var(--blue);flex:0 0 auto}
+  .source-card:nth-child(2) .ico{background:#fdf1d5;color:#a8781f}
+  .source-card strong{display:block;font-size:12px}
+  .source-card span{display:block;font-size:9.5px;color:var(--muted);margin-top:2px;line-height:1.5}
+  .upgrade-core{display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:stretch}
+  .upgrade-tree{padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+  .upgrade-tree h3{margin:0 0 4px;font-size:14px;display:flex;align-items:center;gap:7px}
+  .upgrade-tree > p{margin:0 0 12px;font-size:10.5px;color:var(--muted)}
+  .direction-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .direction-card{padding:10px;border-radius:12px;background:#f8f1e6;border:1px solid var(--line)}
+  .direction-card strong{display:block;font-size:10.5px}
+  .direction-card span{display:block;font-size:8.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .stage2-note{margin-top:10px;padding:9px 10px;border:1.5px dashed #c9bcae;border-radius:12px;font-size:9.5px;color:var(--muted);background:rgba(255,250,242,.4)}
+  .stage2-note b{color:var(--ink)}
   .upgrade-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:stretch}
   .material-flow{padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
   .material-flow h3{margin:0 0 12px;font-size:14px;display:flex;align-items:center;gap:7px}
@@ -455,7 +526,7 @@
   @keyframes revealIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
   @media (max-width:980px){
-    .hero-grid,.economy-grid,.community-grid,.upgrade-grid,.loop-wrap{grid-template-columns:1fr}
+    .hero-grid,.economy-grid,.community-grid,.upgrade-grid,.loop-wrap,.acq-grid,.upgrade-core{grid-template-columns:1fr}
     .hero-map{grid-template-columns:repeat(2,1fr)}
     .story-grid{grid-template-columns:repeat(2,1fr)}
     .loop-wrap{gap:18px}
@@ -475,7 +546,12 @@
     .section{padding:54px 0 4px;scroll-margin-top:96px}
     .hero{padding-top:38px;padding-bottom:10px}
     .three-steps,.sale-grid,.upgrade-lines,.status-grid{grid-template-columns:1fr}
-    .story-grid,.hero-map{grid-template-columns:1fr}
+    .story-grid,.hero-map,.upgrade-sources,.direction-grid,.acq-branches,.flow-lanes{grid-template-columns:1fr}
+    .flow-join{display:none}
+    .flow-mobile-merge{display:block;text-align:center;font-size:10px;color:var(--muted);padding:6px 0 2px}
+    .flow-bottom{flex-direction:column;align-items:stretch;gap:4px}
+    .flow-bottom .flow-node{width:100%}
+    .flow-bottom .flow-arrow{transform:rotate(90deg);padding:0}
     .shift-row{grid-template-columns:1fr}
     .loop{max-width:100%;aspect-ratio:auto;display:flex;flex-direction:column;gap:8px;padding:4px 0}
     .loop-ring,.loop-center{display:none}
@@ -527,7 +603,7 @@
 <header class="topbar">
   <a class="brand" href="#top" aria-label="回到顶部">
     <span class="brand-mark">荣</span>
-    <span><strong>荣记修理铺</strong><small>设计总览 · v4</small></span>
+    <span><strong>荣记修理铺</strong><small>设计总览 · v5</small></span>
   </a>
   <nav class="nav" aria-label="页面导航">
     <a href="#story">故事</a>
@@ -551,15 +627,21 @@
       <div class="hero-copy reveal">
         <div class="eyebrow">2015 · 南方临江小城 · 单人经营游戏</div>
         <h1>一台会<br><em>结果子</em>的旧机器</h1>
-        <p class="hero-sub"><strong>荣记修理铺</strong> · 你是修理铺老板阿荣。淘回一台 1987 年的坏水果机，修好后发现它能结出真实水果；接下来，把它做成一条街的生意。</p>
+        <p class="hero-sub"><strong>单人经营 × 经典跑灯水果机。</strong>你下注跑灯，机器吐出真水果；把水果散卖或接街坊预定，赚钱淘货、改装机台，再把生意从修理铺做到供应商。</p>
         <div class="hero-overview">
-          <div><span>你是谁</span><b>修理铺老板阿荣</b></div>
-          <div><span>做什么</span><b>把机器水果卖给街坊</b></div>
-          <div><span>怎么成长</span><b>发展客户 · 淘货 · 升级机台</b></div>
+          <div><span>这是什么</span><b>单人经营 + 跑灯水果机 + 轻叙事成长</b></div>
+          <div><span>玩什么</span><b>下注出果 → 散卖/预定 → 淘货改装</b></div>
+          <div><span>目标是什么</span><b>从修理铺散卖，做到这条街的供应商</b></div>
+        </div>
+        <div class="hero-formula" aria-label="核心玩法公式">
+          <span class="hot">跑灯出果</span><span class="arrow">→</span>
+          <span>散卖 / 预定</span><span class="arrow">→</span>
+          <span>淘货 / 改装</span><span class="arrow">→</span>
+          <span class="hot">更多 / 更稳水果</span>
         </div>
         <div class="hero-foot">
-          <span class="badge ok">故事 / 系统 v4</span>
-          <span class="badge blue">M1 原型</span>
+          <span class="badge ok">产品层已确认</span>
+          <span class="badge blue">M1 完整循环</span>
           <span class="line"></span>
           <span>两阶段 · 不设第三阶段</span>
         </div>
@@ -680,9 +762,9 @@
       </div>
     </div>
     <div class="hero-map reveal">
-      <div class="map-item"><span>01 故事</span><b>修理铺老板 × 一台会结果子的旧机器</b></div>
-      <div class="map-item"><span>02 循环</span><b>收入 → 社群 → 客人 → 机台 → 销售 → 成长</b></div>
-      <div class="map-item"><span>03 系统</span><b>经济 · 社群 · 升级 · 淘货</b></div>
+      <div class="map-item"><span>01 概念</span><b>跑灯出果 × 经营变现</b></div>
+      <div class="map-item"><span>02 循环</span><b>供给 × 需求 → 销售 → 收入 → 成长</b></div>
+      <div class="map-item"><span>03 范围</span><b>M1 先验证完整经营循环</b></div>
       <div class="map-item"><span>04 阶段</span><b>散客/社群 → 供应商</b></div>
     </div>
   </section>
@@ -690,10 +772,10 @@
   <section class="section wrap" id="story">
     <div class="section-head reveal">
       <span class="kicker">01 / 故事</span>
-      <h2>故事：<em>修理铺老板与一台旧水果机</em></h2>
-      <p class="lede">2015 年南方小城；一台 1987 年的坏机器，改变了阿荣的日常。</p>
+      <h2>序章：<em>从一台旧机器开始</em></h2>
+      <p class="lede">玩家是阿荣；六拍开场，从冷清修理铺到第一笔水果生意。</p>
     </div>
-    <p class="story-intro reveal">2015 年，南方临江小城。阿荣的修理铺生意冷清，靠街坊的修理活维持。他从梁叔的废品站淘回一台 1987 年的坏水果机，修好试机时，机器吐出了真实水果。阿荣自己试吃确认没问题，开始把水果卖给来修东西的客人；对外只说一句：<strong>“帮一个做水果生意的朋友代卖尾货。”</strong></p>
+    <p class="story-intro reveal">2015 年，临江路。卷帘门拉开，今天也没几单修理活。梁叔的废品站里躺着一台 1987 年的旧水果机——修好它之后，阿荣发现它吐出来的不是游戏分，而是真水果。他自己先咬了一口，然后开始想：这东西，能不能卖？</p>
     <div class="story-grid">
       <article class="story-panel reveal">
         <svg viewBox="0 0 240 150" role="img" aria-label="2015 年临江路荣记修理铺，生意冷清">
@@ -712,9 +794,9 @@
           <path d="M70 115c0-4 3-7 6-8" stroke="#5f8f5a" stroke-width="2" fill="none"/>
         </svg>
         <div class="story-caption">
-          <span>01 · 生意冷清</span>
+          <span>01 · 临江路开店</span>
           <h3>修理铺的日常</h3>
-          <p>2015 · 临江路；靠修理活维持，赚得不多。</p>
+          <p>2015 · 卷帘门拉开；今天也没几单修理活。</p>
         </div>
       </article>
       <article class="story-panel reveal">
@@ -732,9 +814,30 @@
           <text x="115" y="128" text-anchor="middle" font-size="7" fill="#cfe8e4" font-family="PingFang SC,Microsoft YaHei,sans-serif">1987</text>
         </svg>
         <div class="story-caption">
-          <span>02 · 淘回旧机</span>
-          <h3>梁叔的废品站</h3>
-          <p>1987 · 金果乐园；外壳旧、灯不亮、投币器卡死。</p>
+          <span>02 · 梁叔的旧机</span>
+          <h3>废品站里的 1987</h3>
+          <p>“修得好，三百块拿走。”——这句只是开场设定，不进钱包。</p>
+        </div>
+      </article>
+      <article class="story-panel reveal">
+        <svg viewBox="0 0 240 150" role="img" aria-label="夜里修机，第一次投币跑灯">
+          <rect width="240" height="150" fill="#e6ecef"/>
+          <rect y="116" width="240" height="34" fill="#cfdbe0"/>
+          <ellipse cx="120" cy="70" rx="80" ry="55" fill="rgba(242,193,78,.18)"/>
+          <rect x="48" y="24" width="94" height="100" rx="9" fill="#2f6f9f" stroke="#245778"/>
+          <rect x="57" y="33" width="76" height="18" rx="4" fill="#f2c14e"/>
+          <circle cx="68" cy="42" r="3" fill="#fffaf2"/><circle cx="80" cy="42" r="3" fill="#fffaf2"/><circle cx="92" cy="42" r="3" fill="#fffaf2"/><circle cx="104" cy="42" r="3" fill="#fffaf2"/><circle cx="116" cy="42" r="3" fill="#fffaf2"/>
+          <rect x="60" y="60" width="70" height="22" rx="4" fill="#dff2ef" stroke="#7fb3a8"/>
+          <rect x="60" y="88" width="70" height="10" rx="5" fill="#1e4660"/>
+          <path d="M154 70l32 32" stroke="#6f7f8a" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="152" cy="68" r="9" fill="none" stroke="#6f7f8a" stroke-width="6"/>
+          <path d="M78 120h48" stroke="#8c653f" stroke-width="5" stroke-linecap="round"/>
+          <text x="120" y="142" text-anchor="middle" font-size="8.5" fill="#5f564d" font-family="PingFang SC,Microsoft YaHei,sans-serif">第一次跑灯</text>
+        </svg>
+        <div class="story-caption">
+          <span>03 · 夜里修机</span>
+          <h3>修好它</h3>
+          <p>换电容、修灯板；第一次投币、跑灯、停灯。</p>
         </div>
       </article>
       <article class="story-panel reveal">
@@ -755,9 +858,9 @@
           <text x="184" y="92" text-anchor="middle" font-size="8" fill="#5f564d" font-family="PingFang SC,Microsoft YaHei,sans-serif">自己试吃</text>
         </svg>
         <div class="story-caption">
-          <span>03 · 修好，出真果</span>
+          <span>04 · 自己试吃</span>
           <h3>第一颗真水果</h3>
-          <p>投币、跑灯、停灯；水果滚进取果口。阿荣自己试吃。</p>
+          <p>水果滚进取果口；阿荣先咬一口，确认是真的。</p>
         </div>
       </article>
       <article class="story-panel reveal">
@@ -784,101 +887,132 @@
           </g>
         </svg>
         <div class="story-caption">
-          <span>04 · 开始卖水果</span>
+          <span>05 · 第一笔生意</span>
           <h3>“帮朋友代卖”</h3>
-          <p>门口散卖 + 手机街坊群接预定；生意从熟客开始。</p>
+          <p>老陈看见水果；阿荣说“帮朋友代卖尾货”，门口散卖 + 接预定。</p>
+        </div>
+      </article>
+      <article class="story-panel reveal">
+        <svg viewBox="0 0 240 150" role="img" aria-label="手机街坊群收到第一单预定">
+          <rect width="240" height="150" fill="#fdf1d5"/>
+          <rect x="42" y="18" width="70" height="116" rx="11" fill="#2c2722"/>
+          <rect x="47" y="24" width="60" height="104" rx="7" fill="#f7f2e9"/>
+          <rect x="53" y="32" width="48" height="7" rx="3" fill="#e6dbcd"/>
+          <rect x="53" y="46" width="34" height="14" rx="7" fill="#fff" stroke="#eadfd1"/>
+          <rect x="63" y="66" width="38" height="14" rx="7" fill="#dcecf4" stroke="#c5dce8"/>
+          <rect x="53" y="88" width="48" height="22" rx="5" fill="#fff" stroke="#e7d8c8"/>
+          <circle cx="62" cy="99" r="3" fill="#e07a3f"/>
+          <path d="M58 99h34" stroke="#e9dfd2" stroke-width="2"/>
+          <g transform="translate(126,34)">
+            <rect width="88" height="42" rx="10" fill="#fffaf2" stroke="#e2d6c6"/>
+            <text x="44" y="16" text-anchor="middle" font-size="8.5" fill="#2c2722" font-family="PingFang SC,Microsoft YaHei,sans-serif">街坊群 · 新预定</text>
+            <text x="44" y="30" text-anchor="middle" font-size="7.5" fill="#7c7166" font-family="PingFang SC,Microsoft YaHei,sans-serif">苹果 8 · 明天中午</text>
+          </g>
+          <circle cx="178" cy="108" r="16" fill="#f2c14e" stroke="#d5a63c"/>
+          <text x="178" y="112" text-anchor="middle" font-size="9" fill="#6b4a1e" font-family="PingFang SC,Microsoft YaHei,sans-serif">币</text>
+        </svg>
+        <div class="story-caption">
+          <span>06 · 社群第一单</span>
+          <h3>街坊群亮了</h3>
+          <p>手机收到第一张真实预定；六拍结束，交还经营。</p>
         </div>
       </article>
     </div>
-    <div class="story-note reveal"><svg class="icon sm" style="color:#a99a8a"><use href="#i-eye"/></svg><span><b>水果摊朋友</b>只在台词里：不登场、无立绘、无社群、无交易。</span></div>
+    <div class="story-note reveal"><svg class="icon sm" style="color:#a99a8a"><use href="#i-eye"/></svg><span><b>三百块只是设定，不进钱包；水果摊朋友只在台词里</b>：不登场、无立绘、无社群、无交易。</span></div>
   </section>
 
   <section class="section wrap" id="loop">
     <div class="section-head reveal">
       <span class="kicker">02 / 循环</span>
-      <h2>日常循环：<em>六个系统串成一天</em></h2>
-      <p class="lede">从收入开始，经过社群、客人、机台、销售，再回到成长；点击任一节点，右侧看它的系统定位和核心规则。</p>
+      <h2>经营循环：<em>供给 × 需求 → 销售 → 成长</em></h2>
+      <p class="lede">机台提供水果，客人和社群提供需求；两条线在销售汇合，回款后再淘货改装。点击节点看系统说明。</p>
     </div>
     <div class="loop-wrap">
-      <div class="loop reveal" role="tablist" aria-label="日常经营系统循环">
-        <div class="loop-ring"></div>
-        <div class="loop-center"><strong>一天</strong><span>点击节点</span></div>
-        <button class="loop-node active" data-loop="income" role="tab" aria-selected="true" aria-controls="loop-income" style="--x:50%;--y:7%">
-          <span class="num">1</span>
-          <div class="ico"><svg class="icon sm"><use href="#i-coin"/></svg></div>
-          <div><strong>收入</strong><span>修理收入 · 回款</span></div>
-        </button>
-        <button class="loop-node" data-loop="community" role="tab" aria-selected="false" aria-controls="loop-community" style="--x:86%;--y:28%">
-          <span class="num">2</span>
-          <div class="ico"><svg class="icon sm"><use href="#i-phone"/></svg></div>
-          <div><strong>社群</strong><span>客户 · 预定 · 消息</span></div>
-        </button>
-        <button class="loop-node" data-loop="customer" role="tab" aria-selected="false" aria-controls="loop-customer" style="--x:86%;--y:72%">
-          <span class="num">3</span>
-          <div class="ico"><svg class="icon sm"><use href="#i-user"/></svg></div>
-          <div><strong>客人</strong><span>随机上门 · 发展</span></div>
-        </button>
-        <button class="loop-node" data-loop="machine" role="tab" aria-selected="false" aria-controls="loop-machine" style="--x:50%;--y:93%">
-          <span class="num">4</span>
-          <div class="ico"><svg class="icon sm"><use href="#i-machine"/></svg></div>
-          <div><strong>机台</strong><span>下注 · 跑灯 · 出果</span></div>
-        </button>
-        <button class="loop-node" data-loop="sale" role="tab" aria-selected="false" aria-controls="loop-sale" style="--x:14%;--y:72%">
-          <span class="num">5</span>
-          <div class="ico"><svg class="icon sm"><use href="#i-fruit"/></svg></div>
-          <div><strong>销售</strong><span>散卖 · 交预定</span></div>
-        </button>
-        <button class="loop-node" data-loop="growth" role="tab" aria-selected="false" aria-controls="loop-growth" style="--x:14%;--y:28%">
-          <span class="num">6</span>
-          <div class="ico"><svg class="icon sm"><use href="#i-wrench"/></svg></div>
-          <div><strong>成长</strong><span>淘货 · 升级</span></div>
-        </button>
+      <div class="flow-map reveal" role="tablist" aria-label="经营系统循环">
+        <div class="flow-lanes">
+          <div class="flow-lane">
+            <div class="lane-label">供给</div>
+            <button class="flow-node" data-loop="machine" role="tab" aria-selected="false" aria-controls="loop-machine">
+              <div class="ico"><svg class="icon sm"><use href="#i-machine"/></svg></div>
+              <div><strong>机台</strong><small>下注 · 跑灯 · 出真水果</small></div>
+            </button>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-chip">
+              <div class="ico"><svg class="icon sm"><use href="#i-fruit"/></svg></div>
+              <div><strong>水果库存</strong><small>按品类入库；尾数不可交单</small></div>
+            </div>
+          </div>
+          <div class="flow-lane">
+            <div class="lane-label">需求</div>
+            <button class="flow-node" data-loop="customer" role="tab" aria-selected="false" aria-controls="loop-customer">
+              <div class="ico"><svg class="icon sm"><use href="#i-user"/></svg></div>
+              <div><strong>客人</strong><small>随机上门 · 偏好 · 转化</small></div>
+            </button>
+            <div class="flow-arrow">↓</div>
+            <button class="flow-node" data-loop="community" role="tab" aria-selected="false" aria-controls="loop-community">
+              <div class="ico"><svg class="icon sm"><use href="#i-phone"/></svg></div>
+              <div><strong>社群</strong><small>客户 · 预定 · 消息</small></div>
+            </button>
+          </div>
+        </div>
+        <div class="flow-mobile-merge" aria-hidden="true">供给 + 需求 ↓</div>
+        <div class="flow-join" aria-hidden="true"><span>↓</span></div>
+        <div class="flow-merge">
+          <button class="flow-node active" data-loop="sale" role="tab" aria-selected="true" aria-controls="loop-sale">
+            <div class="ico"><svg class="icon sm"><use href="#i-coin"/></svg></div>
+            <div><strong>销售</strong><small>散卖 / 交预定</small></div>
+          </button>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-bottom">
+          <button class="flow-node" data-loop="income" role="tab" aria-selected="false" aria-controls="loop-income">
+            <div class="ico"><svg class="icon sm"><use href="#i-calendar"/></svg></div>
+            <div><strong>收入</strong><small>销售回款 + 日收入</small></div>
+          </button>
+          <span class="flow-arrow">→</span>
+          <button class="flow-node" data-loop="growth" role="tab" aria-selected="false" aria-controls="loop-growth">
+            <div class="ico"><svg class="icon sm"><use href="#i-wrench"/></svg></div>
+            <div><strong>成长</strong><small>淘货 · 改装 · 更好水果</small></div>
+          </button>
+        </div>
+        <div class="flow-loopback">↺ 成长 → 更好/更多水果 → 回到机台与客人</div>
+        <div class="flow-ext"><span>自然日修理收入 → 收入（外部保底，不进主循环）</span></div>
       </div>
       <aside class="loop-notes reveal" aria-live="polite">
         <div class="loop-hint"><svg class="icon sm"><use href="#i-arrow"/></svg>点击任一节点，查看系统说明</div>
-        <div class="loop-detail active" id="loop-income" data-panel="income" role="tabpanel">
-          <div class="detail-kicker">系统 01 / 收入</div>
-          <h3>收入 <span>保底 + 回款</span></h3>
-          <p>自然日修理收入保证每天有进账；散卖立即回款，预定交付后回款。</p>
-          <div class="detail-metrics">
-            <div><b>20 币</b><span>自然日修理收入</span></div>
-            <div><b>100%</b><span>散卖基础价</span></div>
-          </div>
-          <div class="detail-tags"><span>首次进店自动入账</span><span>不接单</span><span>不领取</span></div>
-        </div>
-        <div class="loop-detail" id="loop-community" data-panel="community" role="tabpanel">
-          <div class="detail-kicker">系统 02 / 社群</div>
-          <h3>社群 <span>客户与订单的主界面</span></h3>
-          <p>群聊、预定、客户、今日价目。客户从随机客人发展而来；预定有期限和冻结赔偿。</p>
-          <div class="detail-metrics">
-            <div><b>4 个</b><span>页签：群聊/预定/客户/价目</span></div>
-            <div><b>8–12 位</b><span>社群客户上限（提案）</span></div>
-          </div>
-          <div class="detail-tags"><span>群聊</span><span>预定</span><span>客户</span><span>今日价目</span></div>
-        </div>
-        <div class="loop-detail" id="loop-customer" data-panel="customer" role="tabpanel">
-          <div class="detail-kicker">系统 03 / 客人</div>
-          <h3>客人 <span>把路人变成客户</span></h3>
-          <p>随机客人上门；赠送品尝或推销，成功后进社群，之后会发预定或购买。</p>
-          <div class="detail-metrics">
-            <div><b>70%</b><span>赠送品尝成功率（提案）</span></div>
-            <div><b>40%</b><span>推销成功率（提案）</span></div>
-          </div>
-          <div class="detail-tags"><span>赠送消耗 1 果</span><span>推销不消耗</span><span>失败可再来</span></div>
-        </div>
         <div class="loop-detail" id="loop-machine" data-panel="machine" role="tabpanel">
-          <div class="detail-kicker">系统 04 / 机台</div>
-          <h3>机台 <span>唯一货源</span></h3>
+          <div class="detail-kicker">系统 01 / 机台</div>
+          <h3>机台 <span>供给：唯一货源</span></h3>
           <p>下注、跑灯、停灯，按落点发对应水果；机台状态影响品质、数量和稳定性。</p>
           <div class="detail-metrics">
+            <div><b>24 格</b><span>跑灯轨道</span></div>
             <div><b>8 图案</b><span>苹果 / 橘子 / 木瓜 / 梨等</span></div>
-            <div><b>24 格</b><span>跑灯落点</span></div>
           </div>
           <div class="detail-tags"><span>下注</span><span>跑灯</span><span>出真水果</span></div>
         </div>
-        <div class="loop-detail" id="loop-sale" data-panel="sale" role="tabpanel">
-          <div class="detail-kicker">系统 05 / 销售</div>
-          <h3>销售 <span>散卖 vs 预定</span></h3>
+        <div class="loop-detail" id="loop-customer" data-panel="customer" role="tabpanel">
+          <div class="detail-kicker">系统 02 / 客人</div>
+          <h3>客人 <span>需求入口：把路人变成客户</span></h3>
+          <p>随机上门；先了解偏好，再赠送品尝或推介；成功后进社群，之后会发预定或购买。</p>
+          <div class="detail-metrics">
+            <div><b>40%</b><span>推介成功（候选）</span></div>
+            <div><b>70%</b><span>赠送成功（候选）</span></div>
+          </div>
+          <div class="detail-tags"><span>匹配偏好 85%</span><span>赠送消耗 1 果</span><span>失败可再来</span></div>
+        </div>
+        <div class="loop-detail" id="loop-community" data-panel="community" role="tabpanel">
+          <div class="detail-kicker">系统 03 / 社群</div>
+          <h3>社群 <span>需求池：客户与订单</span></h3>
+          <p>群聊、预定、客户、今日价目；客户从随机客人发展而来；预定沿用现有订单规则。</p>
+          <div class="detail-metrics">
+            <div><b>8 位</b><span>客户上限（候选）</span></div>
+            <div><b>4 页签</b><span>群聊 / 预定 / 客户 / 价目</span></div>
+          </div>
+          <div class="detail-tags"><span>群聊</span><span>预定</span><span>客户</span><span>今日价目</span></div>
+        </div>
+        <div class="loop-detail active" id="loop-sale" data-panel="sale" role="tabpanel">
+          <div class="detail-kicker">系统 04 / 销售</div>
+          <h3>销售 <span>供需汇合：散卖 / 预定</span></h3>
           <p>散卖立即按基础价成交；预定价格更高，但要凑货、有期限、接单冻结赔偿。</p>
           <div class="detail-metrics">
             <div><b>100%</b><span>散卖基础价 · 立即</span></div>
@@ -886,78 +1020,81 @@
           </div>
           <div class="detail-tags"><span>立即成交</span><span>冻结赔偿</span><span>一次交齐</span></div>
         </div>
+        <div class="loop-detail" id="loop-income" data-panel="income" role="tabpanel">
+          <div class="detail-kicker">系统 05 / 收入</div>
+          <h3>收入 <span>资金池：回款 + 保底</span></h3>
+          <p>销售回款进资金池；自然日修理收入是外部保底，不进主循环。日收入 20 币，首次进店，不补过去日。</p>
+          <div class="detail-metrics">
+            <div><b>20 币</b><span>自然日修理收入（候选）</span></div>
+            <div><b>80 币</b><span>开局资金（已确认）</span></div>
+          </div>
+          <div class="detail-tags"><span>销售回款</span><span>不接单</span><span>不领取</span></div>
+        </div>
         <div class="loop-detail" id="loop-growth" data-panel="growth" role="tabpanel">
           <div class="detail-kicker">系统 06 / 成长</div>
-          <h3>成长 <span>材料 → 升级 → 更好水果</span></h3>
-          <p>教程用店内存货升一条线；之后去淘货找材料/组件，升级灯板、投币器、取果口。</p>
+          <h3>成长 <span>再投资：组件改装</span></h3>
+          <p>M1 用现有三槽组件安装；教程备件 1 件绿色回收分拣器，0 币安装；正常淘货买箱/搜箱。三方向是归属，不是三棵永久树。</p>
           <div class="detail-metrics">
-            <div><b>3 条</b><span>灯板 / 投币器 / 取果口</span></div>
-            <div><b>2 级</b><span>至少一条线升一次</span></div>
+            <div><b>1 件</b><span>教程备件（候选）</span></div>
+            <div><b>3 方向</b><span>灯板 / 投币器 / 取果口</span></div>
           </div>
-          <div class="detail-tags"><span>淘货</span><span>材料</span><span>组件</span></div>
+          <div class="detail-tags"><span>淘货</span><span>组件</span><span>插件后置</span></div>
         </div>
       </aside>
     </div>
   </section>
-
   <section class="section wrap" id="economy">
     <div class="section-head reveal">
       <span class="kicker">03 / 经济</span>
-      <h2>收入结构：<em>修理收入、散卖、预定</em></h2>
-      <p class="lede">修理收入保底；散卖立即拿基础价；预定价格更高，但有期限和冻结赔偿。</p>
+      <h2>收入结构：<em>收购系统 + 自然日修理收入</em></h2>
+      <p class="lede">收购系统是主路径；散卖和预定是它的两条出售方式。自然日修理收入独立，只做保底。</p>
     </div>
-    <div class="economy-grid">
-      <div class="sale-grid reveal">
-        <article class="sale-card">
-          <div class="sale-top"><span class="badge ok">主动散卖</span><svg class="icon"><use href="#i-fruit"/></svg></div>
-          <div class="big-price">100<small>% 基础价</small></div>
-          <div class="price-track"><i style="width:62.5%"></i></div>
-          <div class="price-scale"><span>0</span><span>100</span><span>160</span></div>
-          <div class="sale-meta"><span>立即成交</span><span>无风险</span><span>不能定价</span></div>
-          <div class="sale-visual" aria-hidden="true"><i class="r"></i><i class="o"></i><i class="g"></i><span class="sep"></span><span class="coin">币</span><span style="margin-left:auto">库存 → 金币</span></div>
-        </article>
-        <article class="sale-card order">
-          <div class="sale-top"><span class="badge ok">客户预定</span><svg class="icon"><use href="#i-clock"/></svg></div>
-          <div class="big-price">140–160<small>% 基础价</small></div>
-          <div class="price-track"><i style="width:93.75%"></i></div>
-          <div class="price-scale"><span>0</span><span>100</span><span>160</span></div>
-          <div class="sale-meta"><span>有期限</span><span>冻结赔偿</span><span>一次交齐</span></div>
-          <div class="sale-visual" aria-hidden="true"><svg class="icon sm" style="color:var(--orange)"><use href="#i-clock"/></svg><span>期限</span><span class="sep"></span><span class="coin">币</span><span style="margin-left:auto">客户 → 交付</span></div>
-        </article>
-      </div>
-      <div class="reveal" style="display:flex;flex-direction:column;gap:14px">
-        <div class="income-card">
-          <div class="income-ico"><svg class="icon lg"><use href="#i-calendar"/></svg></div>
-          <div style="flex:1">
-            <span class="badge ok">已确认</span>
-            <h3>+20 币 / 自然日</h3>
-            <p>首次进店自动入账 · 不接单 · 不领取 · 不倒计时</p>
-            <div class="income-strip" aria-hidden="true"><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
-          </div>
+    <div class="acq-grid">
+      <div class="acq-parent reveal">
+        <div class="acq-head">
+          <h3>收购系统 <span style="font-family:var(--sans);font-size:10.5px;color:var(--muted);font-weight:400">玩家出售</span></h3>
+          <svg class="icon"><use href="#i-coin"/></svg>
         </div>
-        <div class="future-card">
-          <span class="badge later">后续</span>
-          <h3>收购系统 · 每日价目表</h3>
-          <div class="range"><span>最低</span><div class="range-track"></div><span>最高</span></div>
-          <div class="split">
-            <div><b>散卖</b>当天价目表价</div>
-            <div><b>订单</b>区间最高价</div>
-          </div>
-          <p class="tiny" style="color:#c9bdae;margin:10px 0 0">水果、杂物、组件、淘货零件，同一套价格表。</p>
+        <p class="acq-desc">水果、杂物、未安装组件、淘货零件 → 金币。第一版沿用现有基础价/订单；后续再做每日价目表。</p>
+        <div class="acq-branches">
+          <article class="acq-branch">
+            <h4>主动散卖</h4>
+            <div class="price">100<small>% 基础价</small></div>
+            <div class="price-track"><i style="width:62.5%"></i></div>
+            <div class="price-scale"><span>0</span><span>100</span><span>160</span></div>
+            <div class="meta"><span>立即</span><span>无风险</span><span>不能定价</span></div>
+          </article>
+          <article class="acq-branch">
+            <h4>客户预定</h4>
+            <div class="price">140–160<small>% 基础价</small></div>
+            <div class="price-track"><i style="width:93.75%"></i></div>
+            <div class="price-scale"><span>0</span><span>100</span><span>160</span></div>
+            <div class="meta"><span>有期限</span><span>冻结赔偿</span><span>一次交齐</span></div>
+          </article>
         </div>
+        <div class="acq-note">后续价目表：每天刷新；散卖按当天价，订单按售价区间最高价；淘货零件也走同一套。</div>
       </div>
+      <aside class="income-side reveal">
+        <span class="badge ok">独立保底</span>
+        <svg class="icon lg" style="margin-bottom:8px"><use href="#i-calendar"/></svg>
+        <h3>+20 币 / 自然日</h3>
+        <p>首次进店自动入账；不接单、不领取、不倒计时；不补过去日。它不在收购系统下面，也不替代卖果。</p>
+        <div class="chips">
+          <span class="chip">已确认 · 20 币</span>
+          <span class="chip">新档当天不发</span>
+        </div>
+      </aside>
     </div>
     <table class="mini-table reveal">
-      <thead><tr><th>项目</th><th>第一版（现在开发）</th><th>后续收购系统</th></tr></thead>
+      <thead><tr><th>项目</th><th>第一版（现在）</th><th>后续收购系统</th></tr></thead>
       <tbody>
-        <tr><td>散卖</td><td><b>现有基础价</b> · 固定</td><td>当天价目表价</td></tr>
+        <tr><td>散卖</td><td><b>现有基础价</b> · 立即</td><td>当天价目表价</td></tr>
         <tr><td>预定</td><td><b>现有订单溢价</b> · 140–160%</td><td>售价区间最高价合计</td></tr>
-        <tr><td>淘货零件</td><td>现有回收价</td><td>同一套价目表 · 可出售</td></tr>
-        <tr><td>刷新</td><td>无</td><td>每自然日一次 · 当天固定</td></tr>
+        <tr><td>零件 / 杂物</td><td>现有回收价</td><td>同一套价目表 · 可出售</td></tr>
+        <tr><td>价目表</td><td>无</td><td>每自然日一次 · 当天固定</td></tr>
       </tbody>
     </table>
   </section>
-
   <section class="section wrap" id="community">
     <div class="section-head reveal">
       <span class="kicker">04 / 社群</span>
@@ -1017,48 +1154,38 @@
 
   <section class="section wrap" id="upgrade">
     <div class="section-head reveal">
-      <span class="kicker">05 / 升级</span>
-      <h2>机台升级：<em>三条线，材料来自淘货</em></h2>
-      <p class="lede">教程用店内存货；之后去废品站、旧货市场淘货找材料。</p>
+      <span class="kicker">05 / 成长</span>
+      <h2>成长系统：<em>组件改装 = M1 升级</em></h2>
+      <p class="lede">M1 用现有三槽组件安装；灯板 / 投币器 / 取果口是方向归属，不是三棵永久等级树。插件扩展留第二阶段。</p>
     </div>
-    <div class="upgrade-lines">
-      <article class="upgrade-card reveal">
+    <div class="upgrade-sources">
+      <div class="source-card reveal">
         <div class="ico"><svg class="icon"><use href="#i-spark"/></svg></div>
-        <h3>灯板</h3>
-        <p>品质 / 价值 ↑</p>
-      </article>
-      <article class="upgrade-card reveal">
-        <div class="ico"><svg class="icon"><use href="#i-coin"/></svg></div>
-        <h3>投币器</h3>
-        <p>出果数量 ↑</p>
-      </article>
-      <article class="upgrade-card reveal">
-        <div class="ico"><svg class="icon"><use href="#i-fruit"/></svg></div>
-        <h3>取果口</h3>
-        <p>品类 / 稳定 ↑</p>
-      </article>
+        <div><strong>教程备件</strong><span>1 件绿色回收分拣器；0 币安装；回收 +3%。首升教学用，不随机。</span></div>
+      </div>
+      <div class="source-card reveal">
+        <div class="ico"><svg class="icon"><use href="#i-box"/></svg></div>
+        <div><strong>正常淘货</strong><span>买箱 / 搜箱 → 组件 / 杂物；不保证有组件，也不保证有用。</span></div>
+      </div>
     </div>
-    <div class="upgrade-grid">
-      <div class="material-flow reveal">
-        <h3><svg class="icon sm" style="color:var(--blue)"><use href="#i-wrench"/></svg>材料怎么走</h3>
-        <div class="flow-line"><span class="hot">教程存货<br>3 普通 + 1 稀有</span><span class="arrow">→</span><span>工作台</span><span class="arrow">→</span><span class="hot">机台 2 级</span></div>
-        <div class="flow-line"><span class="hot">淘货</span><span class="arrow">→</span><span>材料 / 组件 / 杂物</span><span class="arrow">→</span><span>工作台</span><span class="arrow">→</span><span>继续升级</span></div>
-        <div class="chips">
-          <span class="chip"><svg class="icon"><use href="#i-box"/></svg>废品站 · 旧货市场</span>
-          <span class="chip"><svg class="icon"><use href="#i-search"/></svg>逐件揭晓</span>
-          <span class="chip"><svg class="icon"><use href="#i-clock"/></svg>品质耗时不同</span>
+    <div class="upgrade-core">
+      <div class="upgrade-tree reveal">
+        <h3><svg class="icon sm" style="color:var(--blue)"><use href="#i-wrench"/></svg>组件改装：一条主线</h3>
+        <p>安装 / 替换 / 卸下走现有三槽；首次有效安装记录为“机台完成一次升级”。当前效果从槽位派生；卸下后效果撤除，历史达成保留。</p>
+        <div class="direction-grid">
+          <div class="direction-card"><strong>灯板</strong><span>图案倾向</span></div>
+          <div class="direction-card"><strong>投币器</strong><span>费用 / 节能</span></div>
+          <div class="direction-card"><strong>取果口</strong><span>产出 / 回收</span></div>
         </div>
-        <div class="material-map" aria-label="淘货可能产出的材料">
-          <span>齿轮</span><span>电容</span><span>灯板</span><span>线材</span><span>旧电器</span>
-        </div>
-        <p class="tiny" style="margin:12px 0 0"><span class="badge prop">暂定</span> 机台 2 级 = 至少一条升级线完成一次升级；等级差异待定义。</p>
+        <div class="stage2-note"><b>第二阶段：</b>插件扩展（产量 / 品质 / 品类），不是 M1 的三棵等级树。</div>
+        <p class="tiny" style="margin:10px 0 0"><span class="badge prop">说明</span> “机台 2 级”只作旧称/目标占位；M1 不另建永久多级数值树。</p>
       </div>
       <div class="search-card reveal">
         <div class="search-head"><strong>淘货 · 旧货箱</strong><span>已揭晓 3 / 8</span></div>
         <div class="search-grid" aria-label="淘货逐件揭晓示意">
-          <div class="slot revealed gray"><span class="q"></span>齿轮</div>
-          <div class="slot revealed green"><span class="q"></span>线材</div>
-          <div class="slot revealed blue"><span class="q"></span>灯板</div>
+          <div class="slot revealed green"><span class="q"></span>组件</div>
+          <div class="slot revealed gray"><span class="q"></span>杂物</div>
+          <div class="slot revealed blue"><span class="q"></span>旧件</div>
           <div class="slot"><span class="q"></span>?</div>
           <div class="slot"><span class="q"></span>?</div>
           <div class="slot"><span class="q"></span>?</div>
@@ -1070,7 +1197,6 @@
       </div>
     </div>
   </section>
-
   <section class="section wrap" id="stages">
     <div class="section-head reveal">
       <span class="kicker">06 / 阶段</span>
@@ -1083,11 +1209,12 @@
         <h3>散客与社群</h3>
         <p class="stage-pursuit">把一台机器，变成一条街的生意</p>
         <div class="stage-rows">
-          <div><span>做什么</span><p>修好机器 → 自己试吃 → 门口/社群散卖 → 接预定 → 发展 5 位客户</p></div>
-          <div><span>核心追求</span><p>跑通“出果 → 卖钱 → 淘货 → 升级”的闭环</p></div>
-          <div><span>目标</span><p>机台 2 级 · 5 位客户 · 回本 3,000 币</p></div>
+          <div><span>做什么</span><p>修好机器 → 自己试吃 → 门口/社群散卖 → 接预定 → 发展 5 位熟客</p></div>
+          <div><span>核心追求</span><p>跑通“出果 → 卖钱 → 淘货 / 改装 → 再经营”的闭环</p></div>
+          <div><span>目标</span><p>机台一次升级 · 5 位熟客 · 生意有起色（不强制 3,000）</p></div>
           <div class="highlight"><span>吸引点</span><p>第一次把游戏水果变成真钱；路人变熟客</p></div>
         </div>
+        <p class="tiny" style="margin:9px 0 0">阶段可跨会话完成；一次试玩只要求体验完整循环。</p>
       </article>
       <article class="stage-card reveal">
         <div class="stage-head"><span class="stage-no">STAGE 02</span><span class="badge later">后续</span></div>
@@ -1112,16 +1239,16 @@
   <section class="section wrap" id="status">
     <div class="section-head reveal">
       <span class="kicker">07 / 状态</span>
-      <h2>当前进度：<em>R1–R4 已合并，R5 待推进</em></h2>
-      <p class="lede">故事/系统 v4 已完成；下一步接叙事/UI。</p>
+      <h2>当前进度：<em>设计文档已完成，R5 待推进</em></h2>
+      <p class="lede">产品 / 系统 / 数值 / 叙事 / 美术已拆分；页面按产品文档重做。</p>
     </div>
     <div class="status-grid">
       <div class="status-card now reveal">
         <h3><svg class="icon"><use href="#i-shield"/></svg>现在</h3>
         <ul>
-          <li>故事 / 系统 v4 文档</li>
-          <li>R1–R4 已合并</li>
-          <li>首页出图需求已整理</li>
+          <li>产品层 Q1—Q4 已确认</li>
+          <li>五份设计文档已出</li>
+          <li>R1—R4 已合并</li>
         </ul>
       </div>
       <div class="status-card next reveal">
@@ -1145,19 +1272,27 @@
       <span class="done">R1</span><span class="done">R2</span><span class="done">R3</span><span class="done">R4</span>
       <span class="line"></span><span class="next">R5</span><span>R6</span><span>R7</span>
     </div>
+    <div class="chips reveal" style="margin-top:12px">
+      <span class="chip">待验证：付费成长偏慢</span>
+      <span class="chip">待验证：5 位熟客节奏</span>
+      <span class="chip">待定稿：教学试吃 / 空池续接</span>
+    </div>
   </section>
 </main>
 
 <footer class="footer wrap">
   <div class="footer-inner">
     <div>
-      <strong style="color:var(--ink)">荣记修理铺 · 设计总览 v4</strong><br>
-      2026-10-20 · 故事/系统提案，不是最终数值或验收依据
+      <strong style="color:var(--ink)">荣记修理铺 · 设计总览 v5</strong><br>
+      2026-10-21 · 设计文档索引：产品 / 系统 / 数值 / 叙事 / 美术
     </div>
     <div class="footer-links">
-      <a href="../story/00-world.md">故事</a>
-      <a href="../story/01-systems-map.md">系统映射</a>
-      <a href="../story/02-homepage-brief.md">首页简报</a>
+      <a href="product-doc.md">产品</a>
+      <a href="system-spec.md">系统</a>
+      <a href="numbers-spec.md">数值</a>
+      <a href="narrative-spec.md">叙事</a>
+      <a href="art-spec.md">美术</a>
+      <a href="visual-requirements.md">画面要求</a>
       <a href="#top">回到顶部</a>
     </div>
   </div>
@@ -1179,7 +1314,7 @@
     reveals.forEach(el => el.classList.add('visible'));
   }
 
-  const loopTabs = [...document.querySelectorAll('.loop-node')];
+  const loopTabs = [...document.querySelectorAll('.flow-node')];
   const loopPanels = [...document.querySelectorAll('.loop-detail')];
   function selectLoop(id, focusTab = false) {
     loopTabs.forEach((tab) => {
@@ -1206,7 +1341,7 @@
       }
     });
   });
-  if (loopTabs.length) selectLoop('income');
+  if (loopTabs.length) selectLoop('sale');
 
   const navLinks = [...document.querySelectorAll('.nav a')];
   const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
