@@ -146,8 +146,14 @@
   color: #a53a2f;
 }
 
-.ledger .need {
+.ledger .need,
+.ledger .reason {
   color: #8d2f22;
+}
+
+.high-contrast .ledger .reason,
+.high-contrast .ledger .need {
+  color: #5a1710;
 }
 
 .ledger .muted,

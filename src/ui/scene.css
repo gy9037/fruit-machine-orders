@@ -1199,6 +1199,7 @@
   }
 
   .sc-counter-menu button {
+    position: relative;
     min-height: 32px;
     display: inline-flex;
     align-items: center;
@@ -1214,7 +1215,8 @@
     cursor: pointer;
 
     .icon { width: 15px; height: 15px; margin: 0; vertical-align: 0; }
-    b { margin-left: auto; font: 700 11px/1 var(--mono-sc); color: #ffcf7a; }
+    b { position: absolute; top: 2px; right: 3px; font: 700 11px/1 var(--mono-sc); color: #ffcf7a; }
+    &:has(b) { padding-right: 17px; }
     &:hover { border-color: rgba(255, 203, 130, 0.72); color: #fff0d0; }
   }
 

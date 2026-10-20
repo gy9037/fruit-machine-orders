@@ -2,7 +2,9 @@
 // R3 验收：订单/库存以账本、货架/纸箱呈现；场景书架上的账本可打开库存；
 // 既有订单/库存状态、按钮与文案保持，不新增规则。
 import { describe, expect, it } from 'vitest';
-import { newState } from './helpers';
+import { apply } from '../src/domain';
+import type { Command } from '../src/domain';
+import { newState, sampleConfig } from './helpers';
 import { mount } from './t6-helpers';
 
 describe('R3 订单与库存场景化', () => {
@@ -28,6 +30,19 @@ describe('R3 订单与库存场景化', () => {
     expect(h.root.querySelector('[data-action=order-reject]')).not.toBeNull();
     h.click('[data-action=order-tab][data-arg=active]');
     expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card')).toHaveLength(h.state().orders.active.length);
+  });
+
+  it('履约中账本显示 active 订单与剩余时间，不是 0 张的空断言', async () => {
+    const base = newState();
+    const id = base.orders.offered[0]!;
+    const r = apply(base, { type: 'AcceptOrder', orderId: id, meta: { sessionId: base.sessionId, seq: base.lastCommandSeq + 1 } } as Command, { config: sampleConfig() });
+    if (!r.ok) throw new Error(r.reason);
+    const h = await mount({ state: r.state });
+    h.click('[data-action=nav][data-arg=orders]');
+    h.click('[data-action=order-tab][data-arg=active]');
+    expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card')).toHaveLength(1);
+    expect(h.text('[data-testid=order-ledger]')).toContain('剩余');
+    expect(h.root.querySelector(`[data-testid=order-${id}]`)).not.toBeNull();
   });
 
   it('库存账本按水果/杂物/组件分栏，保留回收/出售/数量确认入口', async () => {
