@@ -306,7 +306,11 @@ export function renderScene(ctx: Ctx): string {
         <div class="dead-cab c2"><span class="btn"></span></div>
         <div class="tin"></div>
         <div class="shelf-board"></div>
+        <div class="sc-ledger-book" aria-hidden="true"><span>账本</span></div>
       </div>
+      <button type="button" class="sc-shelf-hit" data-action="nav" data-arg="inventory" data-key="hs-inventory" data-testid="hs-inventory" aria-label="打开库存账本">
+        <span>库存账本</span>
+      </button>
 
       <div class="sc-counter" aria-label="收银台">
         <div class="counter-top"></div>
@@ -421,7 +425,6 @@ export function renderScene(ctx: Ctx): string {
     </button>
 
     <nav class="sc-counter-menu" aria-label="经营">
-      <button type="button" data-action="nav" data-arg="inventory" data-key="hs-inventory" data-testid="hs-inventory">${icon('inventory')}库存</button>
       <button type="button" data-action="nav" data-arg="shop" data-key="hs-shop" data-testid="hs-shop">${icon('plus')}箱子</button>
       <button type="button" data-action="nav" data-arg="search" data-key="hs-search" data-testid="hs-search">${icon('info')}搜箱${box !== null ? `<b>${box.status === 'opening' ? '开箱' : `${box.revealIndex}/${box.entries.length}`}</b>` : ''}</button>
       <button type="button" data-action="nav" data-arg="workshop" data-key="hs-workshop" data-testid="hs-workshop">${icon('wrench')}改装</button>
