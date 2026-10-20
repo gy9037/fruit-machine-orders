@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>荣记 · 整体视觉第一轮</title>
+  <style>
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:72px}
+    body{margin:0;background:#141718;color:#eee8df;font:16px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif}
+    nav{position:sticky;top:0;z-index:1;display:flex;gap:12px;align-items:center;background:#141718f5;padding:12px 24px;border-bottom:1px solid #383c3d}
+    nav span{margin-right:auto;color:#bcb7ae;font-size:14px}
+    a{color:#f1c777;text-underline-offset:4px}
+    nav a{padding:3px 12px}
+    a:focus-visible{outline:2px solid #f1c777;outline-offset:4px}
+    main{max-width:1336px;margin:auto;padding:32px 28px 72px}
+    h1{font-size:32px;line-height:1.3;margin:0 0 12px;letter-spacing:.03em}
+    h2{font-size:24px;margin:0 0 6px}
+    p{margin:0 0 14px;color:#c5c0b8}
+    .eyebrow{font-size:12px;letter-spacing:.14em;color:#e7b968;margin-bottom:12px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:28px 0 54px}
+    .grid a{display:block;text-decoration:none}
+    .grid strong{display:block;margin:9px 0 2px;color:#eee8df}
+    .grid small{color:#bcb7ae}
+    img{display:block;width:100%;height:auto;background:#23292a}
+    .grid img{border:1px solid #4a4e4d}
+    section{margin-bottom:58px}
+    .section-head{display:flex;gap:18px;align-items:baseline;justify-content:space-between}
+    .section-head a{font-size:14px;white-space:nowrap}
+    .full{border:1px solid #3f4545}
+    .note{border-left:2px solid #bc955b;padding:12px 18px;background:#1b2021;margin-top:20px}
+    footer{border-top:1px solid #373c3c;padding-top:22px;color:#a6aaa6;font-size:13px}
+    @media(max-width:720px){main{padding:24px 14px}.grid{gap:10px}.grid small{display:none}nav{padding:10px 14px;gap:4px}nav span{font-size:12px}h1{font-size:26px}.section-head{display:block}.section-head a{display:inline-block;margin-bottom:10px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+  <nav aria-label="方案导航"><span>荣记 · 风格提案 v1</span><a href="#overview">总览</a><a href="#a">A</a><a href="#b">B</a><a href="#c">C</a></nav>
+  <main>
+    <header id="overview">
+      <div class="eyebrow">ART DIRECTION / ROUND 01</div>
+      <h1>同一个雨夜，三种画法。</h1>
+      <p>先选整个游戏的观感。三张保持同一构图、人物与机台，比较写实程度、笔触、光影和清晰度。</p>
+      <p>点缩略图看大图，或点「打开原图」在 Orca 标注；反馈时注明 A / B / C。</p>
+    </header>
+    <div class="grid" aria-label="三版缩略图">
+      <a href="#a"><img src="images/A-cinematic-v1.png" alt="A 电影写实：暗青雨夜的荣记街机厅，厚重材质与暖灯。" width="1586" height="992"><strong>A · 电影写实</strong><small>厚重材质 / 氛围更强</small></a>
+      <a href="#b"><img src="images/B-painterly-v1.png" alt="B 手绘叙事：同一荣记场景，以明显笔触和色块表现。" width="1586" height="992"><strong>B · 手绘叙事</strong><small>明显笔触 / 故事感</small></a>
+      <a href="#c"><img src="images/C-illustrated-v1.png" alt="C 清晰插画：同一荣记场景，轮廓清楚、材质简洁。" width="1586" height="992"><strong>C · 清晰插画</strong><small>简洁材质 / 物件更清楚</small></a>
+    </div>
+    <section id="a">
+      <div class="section-head"><h2>A · 电影写实</h2><a href="images/A-cinematic-v1.png">打开 A 原图 ↗</a></div>
+      <p>看光影与实体感，也留意是否过暗、过旧或过于接近照片。</p>
+      <a href="images/A-cinematic-v1.png" aria-label="打开 A 完整原图"><img class="full" src="images/A-cinematic-v1.png" alt="A 完整画面：阿荣操作蓝白水果机，左侧库存柜台，右侧顾客与雨夜街道，下方独白。" width="1586" height="992"></a>
+    </section>
+    <section id="b">
+      <div class="section-head"><h2>B · 手绘叙事</h2><a href="images/B-painterly-v1.png">打开 B 原图 ↗</a></div>
+      <p>看人物与环境的手绘感，也留意笔触和纹理是否显得繁杂。</p>
+      <a href="images/B-painterly-v1.png" aria-label="打开 B 完整原图"><img class="full" src="images/B-painterly-v1.png" alt="B 完整画面：保持 A 的构图和人物姿势，改为带明显笔触的手绘叙事风格。" width="1586" height="992"></a>
+    </section>
+    <section id="c">
+      <div class="section-head"><h2>C · 清晰插画</h2><a href="images/C-illustrated-v1.png">打开 C 原图 ↗</a></div>
+      <p>看机台、人物和场景入口是否更容易分辨，也留意质感是否简化过多。</p>
+      <a href="images/C-illustrated-v1.png" aria-label="打开 C 完整原图"><img class="full" src="images/C-illustrated-v1.png" alt="C 完整画面：保持相同构图，以干净轮廓、较简洁的材质和明快色彩表现荣记。" width="1586" height="992"></a>
+    </section>
+    <div class="note">本轮确认整体视觉。灯位、按钮、数字与细小文字为概念占位；选定风格后再细化柜体、人物和 GUI。</div>
+    <footer>2026-10-20 · R6 / #40 · 提案，待确认 · 三版均由内置 image_gen 生成 · 原图 1586 × 992</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "status": "proposed",
+  "generator": "built-in image_gen",
+  "images": [
+    {
+      "file": "images/A-cinematic-v1.png",
+      "bytes": 2767467,
+      "width": 1586,
+      "height": 992,
+      "sha256": "97fe11e3ba83bacf99823abd3fd68ea33f83a67d49fefa6e16fd995f5274de14"
+    },
+    {
+      "file": "images/B-painterly-v1.png",
+      "bytes": 2970041,
+      "width": 1586,
+      "height": 992,
+      "sha256": "f995e4dffe67e5bafca611553b519cf87a3e15d75c081523a578f66be06afae1"
+    },
+    {
+      "file": "images/C-illustrated-v1.png",
+      "bytes": 2452946,
+      "width": 1586,
+      "height": 992,
+      "sha256": "805709023d02fda127662d74bfa4abc6294ba8a982db9c31ce4ad8f49709bdb6"
+    }
+  ]
+}
