@@ -138,7 +138,8 @@
   color: #6b573a;
 }
 
-.search-bench .box-item.revealed .quality {
+.search-bench .box-item.revealed .quality,
+.search-bench .box-done .quality {
   color: #4e3b22;
   border-color: #9a7a4a;
 }
@@ -316,6 +317,7 @@
 
 /* 高对比：R4 浅色纸张/木箱上的品质与禁用态也保持可读。 */
 .high-contrast .search-bench .box-item.revealed .quality,
+.high-contrast .search-bench .box-done .quality,
 .high-contrast .workshop-bench .preview-col .quality,
 .high-contrast .ledger .quality {
   color: #000;
