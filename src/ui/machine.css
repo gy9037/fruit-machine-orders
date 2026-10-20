@@ -328,6 +328,12 @@
   color: #fff0d0;
 }
 
+.mc-preset-hint {
+  margin: 0;
+  font: 600 11px/1.25 var(--font);
+  color: #ffd27a;
+}
+
 .mc-deck .bets {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

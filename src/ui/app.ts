@@ -9,10 +9,12 @@ import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { ORDER_WARNING_MS } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
-import { dryRun, HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial } from './ctx';
+import { betPresetTarget } from './bets';
+import type { BetPresetKind } from './bets';
+import { HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
-import { esc, fruitName, itemName, money, rejectText, signedMoney } from './format';
+import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } from './format';
 import { renderSearch, renderShop } from './views/boxes';
 import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
 import { betRuleBody, renderMachine } from './views/machine';
@@ -562,22 +564,9 @@ export class App {
       return;
     }
     const ids = this.config.machine.symbols.map((x) => x.id);
-    const min = this.config.machine.bet.min;
-    const target: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
-    if (kind === 'uniform') {
-      for (const id of ids) target[id] = min;
-    } else if (kind === 'fruit') {
-      for (const id of ['apple', 'orange', 'papaya', 'watermelon', 'bell']) if (id in target) target[id] = min;
-    } else if (kind === 'high') {
-      for (const id of ['star', 'seven', 'bar']) if (id in target) target[id] = min;
-    } else if (kind === 'last') {
-      const snapshot = s.machine.lastSpin?.betSnapshot;
-      if (snapshot === undefined) {
-        this.toast('warn', '还没有可重复的开奖记录');
-        return;
-      }
-      for (const id of ids) target[id] = snapshot[id] ?? 0;
-    } else {
+    const target = betPresetTarget(this.config, s, kind as BetPresetKind);
+    if (target === null) {
+      this.toast('warn', '还没有可重复的开奖记录');
       return;
     }
 
@@ -592,14 +581,20 @@ export class App {
       }
       projected = t.state;
     }
+    const applied: string[] = [];
     for (const id of ids) {
       const amount = target[id] ?? 0;
       if ((this.game.getState()?.machine.bets[id] ?? 0) === amount) continue;
       const r = this.game.dispatch({ type: 'SetBet', symbolId: id, amount });
       if (!r.ok) {
-        this.reportFailure(r);
+        const done = applied.length === 0 ? '没有押分写入' : `已写入 ${applied.map((x) => symbolName(x)).join('、')}`;
+        const why = `策略未全部生效：${done}；${symbolName(id)} 未写入。请重试或清空押分。`;
+        this.ui.betNote = why;
+        this.toast('error', why);
+        this.invalidate();
         return;
       }
+      applied.push(id);
     }
     this.ui.betNote = null;
     this.invalidate();

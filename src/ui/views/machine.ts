@@ -4,7 +4,9 @@
 import { betCost, currentModifiers, scaleFloor } from '../../domain';
 import type { GameState, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, symbolAsset } from '../assets';
-import { available, trial } from '../ctx';
+import { betPresetTarget } from '../bets';
+import type { BetPresetKind } from '../bets';
+import { available, dryRun, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, fruitName, itemName, money, ratioText, SLOT_NAMES, symbolName } from '../format';
 
@@ -169,7 +171,7 @@ function costRow(ctx: Ctx, s: GameState): string {
     : `<p class="muted">可用 ${money(available(s), sc)} 币 · 扣款后 ${money(available(s) - cost, sc)} 币</p>`;
   return `<div class="cost-row" data-testid="cost-row">
     <div class="cost-text"><p>押分合计 <b class="num">${units}</b> 注 · 基础扣款 <b class="num">${money(base, sc)}</b> 币${esc(modText)} → 本次扣款 <b class="num" data-testid="spin-cost">${money(cost, sc)}</b> 币</p>
-      ${ctx.ui.betNote ? `<p class="reason" role="alert">${esc(ctx.ui.betNote)}</p>` : line2}</div>
+      ${ctx.ui.betNote ? `<p class="reason" role="alert" data-testid="bet-note">${esc(ctx.ui.betNote)}</p>` : line2}</div>
     <div class="cost-actions">
       <button type="button" data-action="bets-clear" data-testid="bets-clear"${clearReason === null ? '' : ` disabled title="${esc(clearReason)}" aria-describedby="${clearShared ? 'spin-reason' : 'clear-reason'}"`}>清空押分</button>
       ${clearReason !== null && units > 0 && !clearShared ? `<span class="reason" id="clear-reason" data-testid="clear-reason">${esc(clearReason)}</span>` : ''}
@@ -211,17 +213,40 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
   </section>`;
 }
 
+type PresetKind = BetPresetKind;
+
+function presetReason(ctx: Ctx, s: GameState, target: Record<string, number>): string | null {
+  if (ctx.block !== null) return ctx.block;
+  if (ctx.ui.spin !== null || s.machine.pendingSpin !== null) return '正在开奖，停灯后再设置押分';
+  let projected = s;
+  for (const [id, amount] of Object.entries(target)) {
+    if ((projected.machine.bets[id] ?? 0) === amount) continue;
+    const t = dryRun(projected, ctx.config, { type: 'SetBet', symbolId: id, amount });
+    if (!t.ok) return t.reason;
+    projected = t.state;
+  }
+  return null;
+}
+
 function presetButtons(ctx: Ctx, s: GameState): string {
   const min = ctx.config.machine.bet.min;
-  const spinning = ctx.ui.spin !== null || s.machine.pendingSpin !== null;
-  const disabled = spinning ? ' disabled' : '';
-  const lastDisabled = spinning || s.machine.lastSpin === null ? ' disabled' : '';
-  return `<div class="mc-presets" role="group" aria-label="固定投注策略">
-    <button type="button" data-action="bets-preset" data-arg="uniform" data-testid="preset-uniform" title="每个图案都押 ${min} 注"${disabled}>均注 ${min}</button>
-    <button type="button" data-action="bets-preset" data-arg="fruit" data-testid="preset-fruit" title="苹果、橘子、木瓜、西瓜、铃铛各押 ${min} 注"${disabled}>水果 ${min}</button>
-    <button type="button" data-action="bets-preset" data-arg="high" data-testid="preset-high" title="双子星、双七、BAR 各押 ${min} 注"${disabled}>高倍 ${min}</button>
-    <button type="button" data-action="bets-preset" data-arg="last" data-testid="preset-last" title="恢复上一次开奖前的押分"${lastDisabled}>上次押分</button>
-  </div>`;
+  const defs: Array<{ kind: PresetKind; label: string; title: string; testid: string }> = [
+    { kind: 'uniform', label: `均注 ${min}`, title: `每个图案都押 ${min} 注`, testid: 'preset-uniform' },
+    { kind: 'fruit', label: `水果 ${min}`, title: `苹果、橘子、木瓜、西瓜、铃铛各押 ${min} 注`, testid: 'preset-fruit' },
+    { kind: 'high', label: `高倍 ${min}`, title: `双子星、双七、BAR 各押 ${min} 注`, testid: 'preset-high' },
+    { kind: 'last', label: '上次押分', title: '恢复上一次开奖前的押分', testid: 'preset-last' },
+  ];
+  let hint: string | null = null;
+  const buttons = defs.map((def) => {
+    const target = betPresetTarget(ctx.config, s, def.kind);
+    const reason = target === null ? '还没有可重复的开奖记录' : presetReason(ctx, s, target);
+    if (def.kind !== 'last' && reason !== null && hint === null) hint = reason;
+    const aria = reason === null ? def.title : `${def.label}：${reason}`;
+    return `<button type="button" data-action="bets-preset" data-arg="${def.kind}" data-testid="${def.testid}" title="${esc(aria)}" aria-label="${esc(aria)}"${reason === null ? '' : ' disabled'}>${esc(def.label)}</button>`;
+  });
+  return `<div class="mc-presets" role="group" aria-label="固定投注策略">${buttons.join('')}</div>${
+    hint === null ? '' : `<p class="mc-preset-hint" data-testid="preset-hint">${esc(hint)}</p>`
+  }`;
 }
 
 export function renderMachine(ctx: Ctx): string {
