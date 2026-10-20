@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>机台近景 v5 · 材质与真实界面示意</title>
+  <link rel="stylesheet" href="machine-study.css">
+</head>
+<body>
+  <header class="review-bar">
+    <a href="../preview.html#machine-v5">← 返回对比页</a>
+    <span>机台近景 v5 · 静态视觉示意</span>
+    <label>材质 <select id="variant"><option value="a">A · 原漆做旧</option><option value="b">B · 修整漆面</option></select></label>
+    <label>屏幕 <select id="state"><option value="ready">待启动</option><option value="running">开奖中</option><option value="result">结算结果</option></select></label>
+  </header>
+  <main class="viewport"><div class="art-stage" id="stage">
+    <img class="plate" id="plate" src="cabinet-plate-a.png" alt="蓝白旧水果机正面，黄色灯盘、前伸操作台、投币机构与取果口。">
+    <div class="scene-caption"><span>荣记修理铺</span><small>机台近景 / 日常</small></div>
+    <div id="ui" inert></div>
+    <div class="study-caption">视觉方案 · 界面数据为独立示例</div>
+  </div></main>
+  <p class="review-note">切换上方材质和屏幕状态查看。24 灯位、8 项下注与结算内容取自现有游戏；画面内的按钮为摆放示意。</p>
+  <script src="ui-snapshots.js"></script>
+  <script>
+    const stage=document.querySelector('#stage'), view=document.querySelector('.viewport');
+    const variant=document.querySelector('#variant'), state=document.querySelector('#state');
+    const params=new URLSearchParams(location.search);
+    if(['a','b'].includes(params.get('variant')))variant.value=params.get('variant');
+    if(['ready','running','result'].includes(params.get('state')))state.value=params.get('state');
+    function render(){
+      document.querySelector('#plate').src=`cabinet-plate-${variant.value}.png`;
+      const ui=document.querySelector('#ui');
+      ui.innerHTML=window.V5_SNAPSHOTS.states[state.value];
+      const machine=ui.querySelector('.machine-page');
+      const presets=ui.querySelector('.mc-presets');
+      ui.querySelector('.lamp-center').append(presets);
+      const costs=ui.querySelector('.cost-row');
+      const spin=costs.querySelector('.spin-btn');
+      spin.setAttribute('title',spin.textContent);
+      spin.textContent='启动';
+      machine.append(spin);
+      ui.querySelector('.mc-side').prepend(costs);
+      ui.querySelectorAll('.bet-input').forEach(el=>el.setAttribute('readonly',''));
+      document.documentElement.dataset.variant=variant.value;
+      document.documentElement.dataset.state=state.value;
+      const url=new URL(location.href);url.searchParams.set('variant',variant.value);url.searchParams.set('state',state.value);
+      history.replaceState(null,'',url);
+    }
+    function fit(){const scale=Math.min(1,view.clientWidth/1280);stage.style.transform=`scale(${scale})`;view.style.height=`${800*scale}px`;}
+    variant.addEventListener('change',render);state.addEventListener('change',render);
+    new ResizeObserver(fit).observe(view);
+    render();fit();
+  </script>
+</body>
+</html>

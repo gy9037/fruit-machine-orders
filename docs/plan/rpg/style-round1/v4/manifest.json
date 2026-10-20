@@ -1,6 +1,6 @@
 {
   "version": "daily-v4",
-  "status": "three-placement-options-awaiting-user-selection",
+  "status": "user-confirmed-B",
   "generator": "built-in image_gen",
   "target_viewport": {
     "width": 1280,
@@ -43,5 +43,6 @@
     "old_foreground_qr_removed": true,
     "machine_ui_mapping": "deferred",
     "separate_layers": false
-  }
+  },
+  "selected_variant": "B"
 }

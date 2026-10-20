@@ -1,0 +1,79 @@
+*{box-sizing:border-box}
+:root{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;color:#eee4d4;background:#181d1c}
+body{margin:0}
+a{color:#edc589;text-underline-offset:4px}
+.review-bar{display:flex;gap:24px;align-items:center;max-width:1280px;margin:auto;padding:16px 20px;font-size:14px}
+.review-bar>span{margin-right:auto;color:#bbb9ae}
+.review-bar label{white-space:nowrap}
+select{font:inherit;color:#f1dfc2;background:#2d3735;border:1px solid #738078;padding:7px 8px;border-radius:4px}
+.viewport{width:100%;max-width:1280px;margin:auto;overflow:hidden}
+.art-stage{position:relative;width:1280px;height:800px;transform-origin:top left;isolation:isolate}
+.plate{position:absolute;inset:0;width:1280px;height:800px}
+.scene-caption{position:absolute;left:28px;top:27px;display:grid;gap:5px;padding:10px 13px;background:#142321b8;border-left:2px solid #d6b678;box-shadow:0 8px 20px #10171644}
+.scene-caption span{font-family:serif;font-size:20px;letter-spacing:.15em}
+.scene-caption small{font-size:11px;color:#d3cab5}
+.study-caption{position:absolute;right:28px;bottom:22px;font-size:11px;letter-spacing:.08em;color:#fff0d4;text-shadow:0 1px 3px #000}
+.review-note{max-width:1280px;padding:0 20px;margin:16px auto 30px;color:#bcbfb4;font-size:13px}
+.num{font-family:ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+button,input{font:inherit}
+button{border:1px solid #94704b;background:#e9dab8;color:#493520;border-radius:3px}
+button:disabled{opacity:.55}
+.sr-only,.mc-tuned-led,.mc-mq-sub,.mc-base,.mc-tray,.mc-deck-head,.bet-info,.bet-flag,.bet-ctl>.link,.lamp-name,.lamp-bg{display:none}
+.mc-marquee{position:absolute;left:304px;top:50px;width:334px;height:40px;display:flex;justify-content:space-between;align-items:center}
+.mc-credit{width:98px;height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#2b1210;border:1px solid #743b28;box-shadow:inset 0 0 8px #000;border-radius:2px}
+.mc-credit b{font-size:25px;line-height:1;color:#ff7156;text-shadow:0 0 5px #ed311d66}
+.mc-credit small{font-size:10px;color:#deaa83;letter-spacing:.12em;margin-top:2px}
+.mc-mq-text{position:absolute;left:110px;right:110px;text-align:center;font:bold 21px/1.1 serif;color:#813d24;letter-spacing:.08em}
+.mc-housing{position:absolute;left:300px;top:128px;width:345px;height:254px;background:#cfa148;border:2px solid #725026;padding:3px;box-shadow:0 0 0 2px #edcb8e,0 3px 6px #42230b66}
+.lamp-grid{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(7,1fr);gap:2px;height:100%;position:relative}
+.lamp{position:relative;display:flex;align-items:flex-start;justify-content:center;border:1px solid #b58c39;border-radius:3px;background:linear-gradient(#faf0b5,#dcb767);box-shadow:inset 0 1px 1px #fff6c4}
+.lamp-symbol{width:25px;height:25px;object-fit:contain;margin-top:0}
+.lamp-mult{position:absolute;bottom:1px;right:3px;font-size:9px;line-height:1;font-weight:700;color:#552c17;text-shadow:0 1px #ffedb5}
+.lamp-selected{border-color:#8d5720}
+.lamp-hit,.lamp.running{background:#ffdb63;outline:2px solid #fff3b0;box-shadow:0 0 10px #ffd375;z-index:2}
+.lamp-hit .lamp-mult:after{content:" 中"}
+.lamp-center{grid-row:2/7;grid-column:2/7;position:relative;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(ellipse at 45% 15%,#f5d878,#ce9634);border:1px solid #ac772b;box-shadow:inset 0 0 16px #985b2144;color:#663b20;text-align:center}
+.display{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:16px 12px 44px;height:100%}
+.display::before{content:"荣记 · 水果机";font:600 14px serif;letter-spacing:.12em;color:#7c4b22;opacity:.8}
+.display-big{font:bold 27px/1.2 serif;color:#8b341e}
+.display-small{font-size:11px;line-height:1.5;max-width:200px}
+.mc-presets{position:absolute;bottom:9px;left:9px;right:9px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.mc-presets button{padding:5px 1px;font-size:10px;background:linear-gradient(#f2dca0,#d2af64);border-color:#ad843a;box-shadow:0 2px 0 #967032}
+.mc-deck{position:absolute;left:244px;top:405px;width:387px;height:55px}
+.bets{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.bet-card{height:53px;position:relative;border:1px solid #5d432c;border-radius:5px;background:linear-gradient(#f1cf83,#c98b30);box-shadow:0 3px 0 #73552c,0 4px 3px #2a1d1855}
+.bet-head{display:flex;justify-content:center;align-items:center;height:25px;gap:1px}
+.bet-symbol{width:22px;height:22px}
+.bet-name{display:none}
+.bet-ctl{display:flex;align-items:center;justify-content:center;gap:1px}
+.step{padding:0;width:11px;height:19px;min-width:0;border:0;background:transparent;font-weight:700;font-size:11px;color:#422b1c}
+.bet-input{appearance:textfield;-moz-appearance:textfield;width:19px;padding:1px 0;height:18px;border:1px solid #704e26;background:#33291d;color:#ffd783;text-align:center;font-size:12px;line-height:1}
+.bet-input::-webkit-inner-spin-button{appearance:none}
+.spin-btn{position:absolute;left:652px;top:411px;width:42px;height:42px;border-radius:50%;border:3px solid #dbac76;background:radial-gradient(circle at 40% 20%,#e86645,#a72117 60%,#761b15);color:#fff0cc;font-size:12px;font-weight:700;box-shadow:0 4px 0 #642e22,0 5px 6px #28110a77}
+.mc-side{position:absolute;left:805px;top:126px;width:400px;max-height:594px;overflow:auto;padding:25px 25px 22px;color:#423d2f;background:linear-gradient(100deg,#e5d6b1,#f1e4c6 60%,#e1d0a6);border:1px solid #ad9974;box-shadow:0 15px 36px #10232266,0 0 0 6px #514636,0 0 0 7px #978062;border-radius:2px;font-size:12px}
+.mc-side::before{content:"机台随记";display:block;font:600 20px serif;letter-spacing:.2em;padding-bottom:12px;margin-bottom:16px;border-bottom:2px solid #746348;color:#51432e}
+.mc-side:after{content:"荣记修理铺 / 机台与存货";display:block;text-align:right;border-top:1px solid #b5a47e;margin-top:17px;padding-top:8px;font:10px serif;color:#81704b;letter-spacing:.08em}
+.mc-side h2{margin:18px 0 8px;font:700 16px serif;color:#574227}
+.mc-side p{margin:7px 0;line-height:1.6}
+.mc-record{border-top:1px solid #baaa83;margin-top:14px;padding-top:0}
+.cost-row{font-size:12px;line-height:1.5}
+.cost-text b{color:#8b3e25;font-size:14px}
+.cost-actions button{padding:4px 10px;font-size:11px}
+.mc-fruits{padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:7px 18px}
+.mc-fruits li{display:flex;align-items:center;gap:7px}
+.mc-fruits b{margin-left:auto}
+.fruit-img{width:22px;height:22px}
+.fruit-chip{display:grid;place-items:center;font:13px serif;border:1px solid #a39064;border-radius:50%;color:#74603a}
+.mc-slots{display:flex;gap:12px;list-style:none;padding:9px 0;border-top:1px dashed #b1a079;font-size:11px}
+.mc-slots li{display:flex;gap:6px}
+.mc-inv-actions{display:flex;gap:5px}
+.mc-inv-actions button{font-size:11px;padding:5px 7px}
+.icon{width:13px;height:13px;vertical-align:middle;margin-right:3px}
+.settle{display:grid;grid-template-columns:70px 1fr;gap:5px 6px;font-size:11px;line-height:1.4}
+.settle dd{margin:0}
+.settle dt{color:#7a6743}
+.rule-note{font-size:10px;color:#7d6b46}
+.muted,.mc-inv-line{color:#7b704e}
+.reason{color:#8a3a26}
+.zero{opacity:.6}
+@media(max-width:760px){.review-bar{flex-wrap:wrap;gap:10px}.review-bar>span{flex-basis:60%;font-size:12px}.review-note{font-size:12px}}

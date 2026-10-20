@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>荣记修理铺 · 当前 v4 / 上一版 v3</title>
+  <title>荣记修理铺 · 当前 v5 / 上一版 v4</title>
   <style>
     *{box-sizing:border-box}
     html{scroll-behavior:smooth;scroll-padding-top:72px}
@@ -36,6 +36,8 @@
     .variant-picker input:checked+label{background:#ddbc80;color:#171b1c;border-color:#ddbc80}
     .variant-picker input:focus-visible+label{outline:2px solid #f1c777;outline-offset:4px}
     .compare-stage figure{display:none;margin:0}
+    #machine-a:checked~.compare-stage #cabinet-a,
+    #machine-b:checked~.compare-stage #cabinet-b,
     #variant-a:checked~.compare-stage #current-a,
     #variant-b:checked~.compare-stage #current-b,
     #variant-c:checked~.compare-stage #current-c{display:block}
@@ -52,16 +54,37 @@
   </style>
 </head>
 <body>
-  <nav aria-label="方案导航"><span>荣记修理铺 · 视觉迭代</span><a href="#daily-v4">当前 v4</a><a href="#daily-v3">上一版 v3</a><a href="#archive">早期档案</a></nav>
+  <nav aria-label="方案导航"><span>荣记修理铺 · 视觉迭代</span><a href="#machine-v5">当前 v5</a><a href="#daily-v4">已确认 v4</a><a href="#archive">早期档案</a></nav>
   <main>
+    <section id="machine-v5">
+      <div class="eyebrow">CURRENT / CABINET CLOSE-UP / V5</div>
+      <h1>机台近景 · 两版材质与操作台</h1>
+      <p>沿用已确认的修理铺光线和蓝白柜体。A 保留更多旧漆痕迹，B 减轻漆面破损、采用橙色操作台；两版使用相同的游戏界面数据。</p>
+      <fieldset class="variant-picker">
+        <legend>比较本轮机台方案 · 尚未选定</legend>
+        <input type="radio" name="cabinet-variant" id="machine-a" checked><label for="machine-a">A · 原漆做旧</label>
+        <input type="radio" name="cabinet-variant" id="machine-b"><label for="machine-b">B · 修整漆面</label>
+        <div class="compare-stage">
+          <figure id="cabinet-a">
+            <a href="v5/machine-v5-a-ready.png" aria-label="打开机台 v5-A 原图"><img class="full game-frame" src="v5/machine-v5-a-ready.png" alt="机台 v5-A：保留蓝白旧漆与米白操作台，叠加实际24灯位、8项下注、红色启动按钮及待启动画面。" width="1280" height="800"></a>
+            <figcaption><span>A · 做旧更接近日常场景，米白操作台。</span><a href="v5/machine-study.html?variant=a&amp;state=ready">查看三种屏幕状态 ↗</a></figcaption>
+          </figure>
+          <figure id="cabinet-b">
+            <a href="v5/machine-v5-b-ready.png" aria-label="打开机台 v5-B 原图"><img class="full game-frame" src="v5/machine-v5-b-ready.png" alt="机台 v5-B：蓝色漆面经过修整，橙色操作台，使用与A相同的24灯位和8项下注界面。" width="1280" height="800" loading="lazy"></a>
+            <figcaption><span>B · 减轻漆面破损，橙色操作台更突出。</span><a href="v5/machine-study.html?variant=b&amp;state=ready">查看三种屏幕状态 ↗</a></figcaption>
+          </figure>
+        </div>
+      </fieldset>
+      <div class="note">本轮重点：柜体做旧、操作台材质与八项下注的辨识度。灯位顺序、倍率和状态文案取自实际游戏；单排下注、中央快捷键、右侧随记的摆放是本轮提案，仍待看图确认。<a href="v5/README.md">本轮说明</a></div>
+    </section>
     <section id="daily-v4">
-      <div class="eyebrow">CURRENT / DAILY STATE / V4</div>
-      <h1>二维码移位 · 三种摆放</h1>
-      <p>都放在后方第二层工作台、电风扇右侧。切换 A / B / C，在同一画面位置比较纸牌的大小、角度与距离。</p>
+      <div class="eyebrow">PREVIOUS / ACCEPTED DAILY STATE / V4</div>
+      <h2>上一版 v4 · B 斜靠摆放已确认</h2>
+      <p>已确认 B 作为日常场景基线：二维码斜靠在后方第二层工作台、电风扇右侧。A/C 保留作本轮备选记录。</p>
       <fieldset class="variant-picker">
         <legend>选择当前 v4 的摆放方案</legend>
-        <input type="radio" name="current-variant" id="variant-a" checked><label for="variant-a">A · 直立纸牌</label>
-        <input type="radio" name="current-variant" id="variant-b"><label for="variant-b">B · 斜靠摆放</label>
+        <input type="radio" name="current-variant" id="variant-a"><label for="variant-a">A · 直立纸牌</label>
+        <input type="radio" name="current-variant" id="variant-b" checked><label for="variant-b">B · 斜靠摆放 · 已确认</label>
         <input type="radio" name="current-variant" id="variant-c"><label for="variant-c">C · 紧凑摆放</label>
         <div class="compare-stage">
           <figure id="current-a">
@@ -78,17 +101,17 @@
           </figure>
         </div>
       </fieldset>
-      <div class="note">本轮比较二维码的位置与摆放。机台面板继续留待实际游戏 UI 同步。<a href="v4/README.md">本轮说明与生成记录</a></div>
+      <div class="note">日常场景基线已确认；上方 v5 开始细化机台近景，未直接覆盖这张已确认场景图。<a href="v4/README.md">本轮说明与生成记录</a></div>
     </section>
+    <details id="archive">
+      <summary>更早版本档案 · v3 / v2 / 初版 A、B、C（展开查看）</summary>
     <section id="daily-v3">
-      <div class="eyebrow">PREVIOUS / DAILY STATE / V3</div>
-      <div class="section-head"><h2>上一版 v3 · 二维码在前景柜台</h2><a href="v3/repair-shop-daily-v3.png">打开 v3 原图 ↗</a></div>
+      <div class="eyebrow">ARCHIVE / DAILY STATE / V3</div>
+      <div class="section-head"><h2>日常 v3 · 历史版本</h2><a href="v3/repair-shop-daily-v3.png">打开 v3 原图 ↗</a></div>
       <p>自印二维码纸牌 + 小零钱盒，保留现金罐与账本；白板擦掉进度条。</p>
       <a href="v3/repair-shop-daily-v3.png" aria-label="打开修理铺日常 v3 原图"><img class="full game-frame" src="v3/repair-shop-daily-v3.png" alt="修理铺日常 v3：收银机换为自印二维码纸牌和小零钱盒，保留账本与智能手机；墙上白板已擦掉进度条。" width="1586" height="992"></a>
       <div class="note">整体方向沿用已认可的 v2。机台屏幕和按钮仍为占位，后续同步实际游戏 UI。<a href="v3/README.md">年代核实与本轮说明</a></div>
     </section>
-    <details id="archive">
-      <summary>更早版本档案 · v2 / 初版 A、B、C（展开查看）</summary>
     <section id="daily-v2">
       <div class="eyebrow">ARCHIVE / DAILY STATE / V2</div>
       <div class="section-head"><h2>日常 v2 · 历史版本</h2><a href="v2/repair-shop-daily-v2.png">打开 v2 原图 ↗</a></div>
@@ -124,7 +147,7 @@
     </section>
     <div class="note">本轮确认整体视觉。灯位、按钮、数字与细小文字为概念占位；选定风格后再细化柜体、人物和 GUI。</div>
     </details>
-    <footer>2026-10-20 · R6 / #40 · 当前 v4 三方案 / 上一版 v3 · 内置 image_gen · 原图 1586 × 992，场景预览比例 1280 × 800</footer>
+    <footer>2026-10-20 · R6 / #40 · 当前 v5 两方案 / 已确认 v4-B · 柜体使用内置 image_gen，GUI 由实际视图快照排版 · 近景导出 1280 × 800</footer>
   </main>
 </body>
 </html>

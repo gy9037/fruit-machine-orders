@@ -1,0 +1,98 @@
+{
+  "round": "v5-cabinet-closeup",
+  "status": "two-variants-awaiting-user-review",
+  "accepted_previous": "v4-B",
+  "generator": "built-in image_gen for cabinet plates; HTML/CSS real-view snapshots rendered by Chromium for composite previews",
+  "target_viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "images": [
+    {
+      "file": "cabinet-plate-a.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2129680,
+      "sha256": "7c2db0b998e4cf90163d387fcf51d3a876a27d2acb64adbc47e48f5e7641c3c8"
+    },
+    {
+      "file": "cabinet-plate-b.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2062726,
+      "sha256": "450cc821c7c9ed5ca4fa161b37080a1731efaa84e9e303babfa5f60031db3dad"
+    },
+    {
+      "file": "machine-v5-a-ready.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1271622,
+      "sha256": "360380fbf6d946420bf3bf3e40911063c679cfa43aaf8f61a4310a3093228745"
+    },
+    {
+      "file": "machine-v5-a-result.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1286921,
+      "sha256": "574c2961da42dd3acc854316229d5dfec688cb72fb547d8f4794ae3697e538df"
+    },
+    {
+      "file": "machine-v5-a-running.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1280071,
+      "sha256": "89387af585a2c28f91b8deb9b74d706e67b950ea5d0c4518cc60e2dc52dc2b34"
+    },
+    {
+      "file": "machine-v5-b-ready.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1235951,
+      "sha256": "2e018ea331ef2c5aa8e6a63230d5d69914a696d96f2b24c46efd1045969cfc58"
+    },
+    {
+      "file": "machine-v5-b-result.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1251023,
+      "sha256": "d3e4b28cdf34f424ae5726788cbb14ec35fe160069d1df353fea92073d9a147a"
+    },
+    {
+      "file": "machine-v5-b-running.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1246984,
+      "sha256": "995453531f44be622f15be2c4a948083bc9d08bc30747848f8ca1ff1a8748a52"
+    }
+  ],
+  "source_file_sha256": {
+    "src/ui/views/machine.ts": "4565e2ac2827e2d84d81b06f9dc758a9a889de359628c0fcdbfd515a92bee447",
+    "config/m1.config.json": "64d9be6bb25bd09d2cb347e34f16ebd212034df6961a4d599dd32eeb582298d4"
+  },
+  "verification": {
+    "variant_count": 2,
+    "states": [
+      "ready",
+      "running",
+      "result"
+    ],
+    "lamp_count": 24,
+    "bet_count": 8,
+    "preset_count": 4,
+    "runtime_modified": false,
+    "payment_integration": false,
+    "gameplay_interactive": false,
+    "final_layers": false
+  },
+  "preview": {
+    "current": "v5",
+    "previous": "v4",
+    "previous_selected": "B",
+    "archive": [
+      "v3",
+      "v2",
+      "initial-ABC"
+    ],
+    "archive_default": "closed"
+  }
+}
