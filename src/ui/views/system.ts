@@ -91,14 +91,14 @@ export function recoveryBody(ctx: Ctx): string {
 }
 
 export function renderRecovery(ctx: Ctx): string {
-  return `<div class="page-head"><h1>恢复与存档</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
+  return `<div class="page-head"><h1 tabindex="-1">恢复与存档</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <div class="two-col">${saveSection(ctx)}${calibrationSection(ctx)}</div>`;
 }
 
 export function renderSettings(ctx: Ctx): string {
   const p = ctx.prefs;
   const can = ctx.status.mode === 'writer' || ctx.status.mode === 'save-failed' || ctx.status.mode === 'recovery';
-  return `<div class="page-head"><h1>设置</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
+  return `<div class="page-head"><h1 tabindex="-1">设置</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <div class="two-col"><section class="panel" aria-labelledby="disp-h"><h2 id="disp-h">显示</h2>
       <label class="check"><input type="checkbox" data-action="pref-reduced"${p.reducedMotion ? ' checked' : ''}> 减少动态</label>
       <p class="muted">关闭跑灯、弹出与位移动画，直接显示结果；不改变结算、搜箱等待或订单计时。默认跟随系统设置。</p>
@@ -117,7 +117,7 @@ export function renderSettings(ctx: Ctx): string {
 
 export function renderHelp(ctx: Ctx): string {
   const map = ctx.config.machine.symbols.map((s) => `${esc(symbolName(s.id))} → ${esc(fruitName(s.fruitId))}`).join('；');
-  return `<div class="page-head"><h1>帮助</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
+  return `<div class="page-head"><h1 tabindex="-1">帮助</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <div class="two-col help"><section class="panel"><h2>下注与结算</h2>
       <p>为 8 个图案押分（每项 0 或 ${ctx.config.machine.bet.min}—${ctx.config.machine.bet.max} 注），启动后先扣款，灯停在哪一格由系统决定。押中对应图案才计奖：得分 = 押分 × 该格倍率，按每分价值换成对应水果，不足一个的部分记为尾数。</p>
       <p><b>倍率不是命中概率。24 格不代表等概率。</b>格位排列与权重是项目设定，不是原厂参数。</p>
@@ -138,12 +138,12 @@ export function renderHelp(ctx: Ctx): string {
 /** 没有可用进度时的会话页（损坏／版本过新／加载中／核对中）。 */
 export function renderSessionPage(ctx: Ctx): string {
   const st = ctx.status;
-  if (st.mode === 'starting') return '<div class="session-page"><h1>正在加载进度…</h1></div>';
+  if (st.mode === 'starting') return '<div class="session-page"><h1 tabindex="-1">正在加载进度…</h1></div>';
   const slots = (st.slots ?? [])
     .map((d) => `<li>槽 ${d.slot}：${d.raw === null ? '空' : d.failure === null ? `有效（序号 ${d.seq ?? '?'}）` : `无法加载（${esc(d.failure)}${d.detail ? `：${esc(d.detail)}` : ''}）`}</li>`)
     .join('');
   if (st.mode === 'recovery') {
-    return `<div class="session-page" role="alert" data-testid="session-recovery"><h1>无法读取当前进度，未覆盖原记录</h1>
+    return `<div class="session-page" role="alert" data-testid="session-recovery"><h1 tabindex="-1">无法读取当前进度，未覆盖原记录</h1>
       <ul>${slots}</ul>${st.corruptBackupKey ? `<p>原文已备份到 <code>${esc(st.corruptBackupKey)}</code>。</p>` : ''}
       <div class="card-actions"><button type="button" class="primary" data-action="export-raw">导出两槽原文</button>
       <button type="button" data-action="nav" data-arg="settings">导入存档</button>
@@ -151,13 +151,13 @@ export function renderSessionPage(ctx: Ctx): string {
       <p class="muted">不会自动清档。新开前请先导出原文，并联系测试负责人。</p></div>`;
   }
   if (st.mode === 'too-new') {
-    return `<div class="session-page" role="alert" data-testid="session-too-new"><h1>存档版本高于当前游戏，未加载</h1><ul>${slots}</ul>
+    return `<div class="session-page" role="alert" data-testid="session-too-new"><h1 tabindex="-1">存档版本高于当前游戏，未加载</h1><ul>${slots}</ul>
       <p>为避免覆盖新版存档，本页不会写入。请使用更新的游戏版本打开。</p>
       <div class="card-actions"><button type="button" data-action="export-raw">导出两槽原文</button></div></div>`;
   }
   if (st.mode === 'verify') {
-    return `<div class="session-page" role="alert"><h1>正在核对进度…</h1><p>${esc(st.lastError ?? '')}</p>
+    return `<div class="session-page" role="alert"><h1 tabindex="-1">正在核对进度…</h1><p>${esc(st.lastError ?? '')}</p>
       <button type="button" class="primary" data-action="save-reconcile">核对存档</button></div>`;
   }
-  return `<div class="session-page"><h1>进度未加载</h1><p>${esc(st.lastError ?? '')}</p></div>`;
+  return `<div class="session-page"><h1 tabindex="-1">进度未加载</h1><p>${esc(st.lastError ?? '')}</p></div>`;
 }

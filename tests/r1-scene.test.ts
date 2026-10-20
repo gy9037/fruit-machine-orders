@@ -55,18 +55,25 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelector('[data-testid=page-orders]')).toBeNull();
   });
 
-  it('抽屉内 Tab 循环；打开时场景标记 aria-hidden', async () => {
+  it('抽屉内 Tab 循环；打开时场景 inert/aria-hidden，Shift+Tab 不漏到场景', async () => {
     const h = await mount();
     h.click('[data-action=nav][data-arg=orders]');
     const drawer = h.root.querySelector<HTMLElement>('[data-testid=drawer]')!;
     expect(h.root.querySelector('.scene-shell')?.getAttribute('aria-hidden')).toBe('true');
+    expect(h.root.querySelector('.scene-shell')?.hasAttribute('inert')).toBe(true);
     const items = [...drawer.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
     expect(items.length).toBeGreaterThan(1);
+    const h1 = drawer.querySelector<HTMLElement>('h1')!;
+    expect(document.activeElement).toBe(h1);
+    key({ key: 'Tab', shiftKey: true });
+    expect(drawer.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(h1);
     items.at(-1)!.focus();
     key({ key: 'Tab' });
     expect(document.activeElement).toBe(items[0]);
     key({ key: 'Escape' });
     expect(h.root.querySelector('.scene-shell')?.getAttribute('aria-hidden')).toBe('false');
+    expect(h.root.querySelector('.scene-shell')?.hasAttribute('inert')).toBe(false);
   });
 
   it('霞姐便签展示最近到期订单的真实需求与倒计时，点开订单板', async () => {
@@ -90,6 +97,7 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelectorAll('.bet-card')).toHaveLength(8);
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-testid=spin]');
+    expect(h.root.querySelector('.sc-coin-fx.loss')?.textContent).toContain('−');
     h.runTimers();
     const grant = h.state().machine.lastSpin!.fruitGrant.apple ?? 0;
     h.click('[data-testid=drawer-close]');

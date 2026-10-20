@@ -213,7 +213,9 @@ export class App {
   render(): void {
     const ctx = this.ctx();
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
-    shell?.setAttribute('aria-hidden', this.ui.page === 'scene' ? 'false' : 'true');
+    const drawerOpen = this.ui.page !== 'scene';
+    shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
+    shell?.toggleAttribute('inert', drawerOpen);
     patch(this.regions.scene, renderScene(ctx));
     patch(this.regions.banner, renderBanner(ctx));
     patch(this.regions.drawer, this.renderDrawer(ctx));
@@ -572,7 +574,7 @@ export class App {
   // ── 导航 ────────────────────────────────────────────
 
   /** 切页后焦点移到新页主标题；离开场景／机台时立即完成已定结果的开奖。 */
-  navigate(page: PageId, focus = true): void {
+  navigate(page: PageId, focus = true, opener: HTMLElement | null = null): void {
     if (page === 'scene') {
       this.closeDrawer(focus);
       return;
@@ -580,7 +582,7 @@ export class App {
     if (isMachineView(this.ui.page) && !isMachineView(page)) this.completePendingNow();
     if (this.ui.page === 'scene') {
       const active = this.opts.root.ownerDocument.activeElement;
-      this.drawerReturn = active instanceof HTMLElement && active !== this.opts.root.ownerDocument.body ? active : null;
+      this.drawerReturn = opener ?? (active instanceof HTMLElement && active !== this.opts.root.ownerDocument.body ? active : null);
     }
     this.ui.page = page;
     this.ui.betNote = null;
@@ -658,10 +660,16 @@ export class App {
     const first = items[0]!;
     const last = items[items.length - 1]!;
     const active = this.opts.root.ownerDocument.activeElement;
-    if (e.shiftKey && (active === first || !dlg.contains(active))) {
+    // 焦点落在 h1（tabindex=-1）或区域容器上时也要拦截，避免 Shift+Tab 漏到 inert 场景。
+    if (!(active instanceof HTMLElement) || !items.includes(active)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+      return;
+    }
+    if (e.shiftKey && active === first) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && (active === last || !dlg.contains(active))) {
+    } else if (!e.shiftKey && active === last) {
       e.preventDefault();
       first.focus();
     }
@@ -750,7 +758,7 @@ export class App {
     const sc = this.config.currency.moneyScale;
     switch (action) {
       case 'nav':
-        this.navigate(arg as PageId);
+        this.navigate(arg as PageId, true, trigger);
         return;
       case 'drawer-close':
         this.closeDrawer();

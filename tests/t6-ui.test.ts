@@ -42,7 +42,7 @@ describe('场景壳与导航', () => {
     expect(h.text()).toContain('倍率不是命中概率');
     h.click('[data-testid=page-help] [data-action=nav][data-arg=scene]');
     expect(h.root.querySelector('[data-testid=page-help]')).toBeNull();
-    expect(document.activeElement?.textContent).toBe('荣记游戏机 · 机台');
+    expect(h.root.querySelector('[data-testid=scene]')?.contains(document.activeElement)).toBe(true);
     key({ key: '0', code: 'Digit0', altKey: true });
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
   });

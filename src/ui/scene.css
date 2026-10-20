@@ -823,6 +823,17 @@
     .reg-brand { position: absolute; left: 12px; bottom: 5px; font: 700 11px/1 var(--hand); color: #5b4a32; letter-spacing: 0.12em; }
     .roll { position: absolute; right: 10px; top: -9px; width: 18px; height: 14px; border-radius: 2px; background: linear-gradient(180deg, #f3ead2, #cbbfa2); border: 1px solid #8d7d5f; transform: rotate(-4deg); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
     .roll::after { content: ''; position: absolute; left: 2px; right: 2px; top: 4px; height: 1px; background: rgba(80, 60, 35, 0.35); box-shadow: 0 3px 0 rgba(80, 60, 35, 0.25); }
+    .sc-coin-fx {
+      position: absolute;
+      right: 0;
+      top: -18px;
+      z-index: 2;
+      font: 700 13px/1 var(--mono-sc);
+      animation: coin 360ms cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .sc-coin-fx.gain { color: #9fe0a8; }
+    .sc-coin-fx.loss { color: #ffb3a0; animation: fade-in 160ms ease-out; }
   }
 
   .sc-coins { position: absolute; left: 154px; top: 536px; z-index: 16; display: flex; gap: 4px; }
@@ -879,6 +890,7 @@
     &::before { content: ''; position: absolute; inset: 3px; border: 1px solid rgba(60, 50, 35, 0.28); pointer-events: none; }
     .avatar { width: 38px; height: 38px; border-radius: 2px; border: 2px solid #3d372a; background: #122020; overflow: hidden; flex: none; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
     .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+    .sc-avatar-img.fallback { display: grid; place-items: center; width: 100%; height: 100%; background: #122020; color: #ffcf99; font: 700 16px/1 var(--hand); }
     .id { display: flex; flex-direction: column; gap: 3px; }
     .id b { font: 700 15px/1.05 var(--font-sc); color: #241d14; letter-spacing: 0.02em; white-space: nowrap; }
     .id .stamp { align-self: flex-start; font: 700 12px/1 var(--hand); color: #a53a2f; border: 1px solid rgba(165, 58, 47, 0.7); padding: 2px 5px; transform: rotate(-3deg); }
@@ -976,6 +988,18 @@
     z-index: 12;
 
     .sc-char-img { display: block; height: 480px; width: auto; image-rendering: auto; filter: brightness(0.96) saturate(0.96) drop-shadow(-1px 0 1px rgba(255, 180, 110, 0.38)) drop-shadow(1px 0 1px rgba(95, 224, 214, 0.22)) drop-shadow(0 18px 18px rgba(0, 0, 0, 0.55)); }
+    .sc-char-img.fallback {
+      display: grid;
+      place-items: center;
+      width: 220px;
+      height: 420px;
+      border: 1px solid rgba(255, 179, 106, 0.35);
+      border-radius: 8px;
+      background: linear-gradient(160deg, rgba(31, 55, 52, 0.85), rgba(8, 18, 19, 0.95));
+      color: #ffcf99;
+      font: 700 44px/1 var(--hand);
+      box-shadow: 0 18px 30px rgba(0, 0, 0, 0.5);
+    }
   }
 
   .sc-char-rim { position: absolute; left: 330px; top: 220px; width: 170px; height: 330px; z-index: 11; background: radial-gradient(ellipse at 24% 46%, rgba(255, 179, 106, 0.2), transparent 62%); filter: blur(9px); mix-blend-mode: screen; pointer-events: none; }
@@ -1201,6 +1225,7 @@
 
   .sc-portrait { width: 52px; height: 52px; border-radius: 7px; overflow: hidden; background: radial-gradient(circle at 50% 38%, #18302f, #0a1213 72%); border: 1px solid rgba(255, 179, 106, 0.28); }
   .sc-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; filter: brightness(1.18) saturate(1.04) contrast(1.02); }
+  .sc-portrait-img.fallback { display: grid; place-items: center; width: 100%; height: 100%; background: #122020; color: #ffcf99; font: 700 20px/1 var(--hand); }
   .sc-say { display: grid; gap: 2px; min-width: 0; }
   .sc-who { font: 600 12px/1.2 var(--font-sc); color: #ffcf99; letter-spacing: 0.1em; }
   .sc-line { font: 600 17px/1.45 var(--font-sc); color: #fff0d8; }
@@ -1225,4 +1250,59 @@
 .reduce-motion .sc-scanlines,
 .reduce-motion .sc-grain {
   display: none;
+}
+
+/* 高对比：场景内的文字、边框与独白提高对比度。 */
+.high-contrast .scene .sc-save,
+.high-contrast .scene .sc-system button,
+.high-contrast .scene .sc-counter-menu button,
+.high-contrast .scene .sc-machine-label {
+  background: #000;
+  border-color: #fff;
+  color: #fff;
+}
+
+.high-contrast .scene .sc-save .icon,
+.high-contrast .scene .sc-system button .icon,
+.high-contrast .scene .sc-counter-menu button .icon {
+  filter: brightness(2) contrast(1.4);
+}
+
+.high-contrast .scene .sc-dialogue {
+  background: #000;
+  border-color: #fff;
+}
+
+.high-contrast .scene .sc-who,
+.high-contrast .scene .sc-line,
+.high-contrast .scene .sc-screen-big,
+.high-contrast .scene .sc-screen-small,
+.high-contrast .scene .sc-hint {
+  color: #fff;
+}
+
+.high-contrast .scene .sc-rent {
+  background: #fff;
+  border-color: #000;
+  color: #000;
+}
+
+.high-contrast .scene .sc-rent .to,
+.high-contrast .scene .sc-rent .due,
+.high-contrast .scene .sc-rent .row span,
+.high-contrast .scene .sc-rent .row b {
+  color: #000;
+}
+
+.high-contrast .scene .sc-note {
+  background: #fff;
+  border-color: #000;
+  color: #000;
+}
+
+.high-contrast .scene .sc-note .note-who,
+.high-contrast .scene .sc-note .note-ask,
+.high-contrast .scene .sc-note .note-plead,
+.high-contrast .scene .sc-note .note-more {
+  color: #000;
 }

@@ -364,11 +364,13 @@ describe('P1 离线横幅使用单调时钟', () => {
 describe('P1 路由切换焦点', () => {
   it('点击导航后焦点落到新页主标题；机台页落到机台标题；确认层关闭回到触发控件', async () => {
     const h = await mount();
-    h.click('[data-action=nav][data-arg=orders]');
+    const opener = h.root.querySelector<HTMLElement>('[data-action=nav][data-arg=orders]')!;
+    opener.focus();
+    opener.click();
     expect(document.activeElement?.tagName).toBe('H1');
     expect(document.activeElement?.textContent).toBe('订单板');
     h.click('[data-testid=drawer-close]');
-    expect(document.activeElement?.textContent).toBe('荣记游戏机 · 机台');
+    expect(document.activeElement).toBe(opener);
     h.click('[data-action=nav][data-arg=machine]');
     expect(document.activeElement?.textContent).toBe('机台');
     h.click('[data-action=nav][data-arg=workshop]');
