@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>荣记修理铺 · 日常 v3 与风格参考</title>
+  <title>荣记修理铺 · 当前 v4 / 上一版 v3</title>
   <style>
     *{box-sizing:border-box}
     html{scroll-behavior:smooth;scroll-padding-top:72px}
@@ -29,6 +29,22 @@
     .section-head a{font-size:14px;white-space:nowrap}
     .full{border:1px solid #3f4545}
     .game-frame{width:100%;max-width:1280px;aspect-ratio:8/5;object-fit:contain}
+    .variant-picker{border:0;padding:0;margin:22px 0 0;min-width:0}
+    .variant-picker legend{color:#bcb7ae;font-size:14px;margin-bottom:12px}
+    .variant-picker input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .variant-picker label{display:inline-block;padding:10px 18px;margin:0 8px 16px 0;border:1px solid #505757;border-radius:5px;cursor:pointer;background:#202627;color:#d3cec5}
+    .variant-picker input:checked+label{background:#ddbc80;color:#171b1c;border-color:#ddbc80}
+    .variant-picker input:focus-visible+label{outline:2px solid #f1c777;outline-offset:4px}
+    .compare-stage figure{display:none;margin:0}
+    #variant-a:checked~.compare-stage #current-a,
+    #variant-b:checked~.compare-stage #current-b,
+    #variant-c:checked~.compare-stage #current-c{display:block}
+    figcaption{display:flex;gap:16px;justify-content:space-between;margin-top:12px;color:#c5c0b8;font-size:14px}
+    figcaption a{white-space:nowrap}
+    details{border:1px solid #3c4545;border-radius:5px;padding:18px 20px;margin:40px 0}
+    summary{cursor:pointer;color:#ddc69c;font-size:17px}
+    summary:focus-visible{outline:2px solid #f1c777;outline-offset:4px}
+    details[open]>summary{margin-bottom:36px}
     .note{border-left:2px solid #bc955b;padding:12px 18px;background:#1b2021;margin-top:20px}
     footer{border-top:1px solid #373c3c;padding-top:22px;color:#a6aaa6;font-size:13px}
     @media(max-width:720px){main{padding:24px 14px}.grid{gap:10px}.grid small{display:none}nav{padding:10px 14px;gap:4px}nav span{font-size:12px}h1{font-size:26px}.section-head{display:block}.section-head a{display:inline-block;margin-bottom:10px}}
@@ -36,25 +52,53 @@
   </style>
 </head>
 <body>
-  <nav aria-label="方案导航"><span>荣记修理铺 · 日常 v3</span><a href="#daily-v3">新版</a><a href="#daily-v2">v2</a><a href="#overview">旧稿</a><a href="#a">A</a><a href="#b">B</a><a href="#c">C</a></nav>
+  <nav aria-label="方案导航"><span>荣记修理铺 · 视觉迭代</span><a href="#daily-v4">当前 v4</a><a href="#daily-v3">上一版 v3</a><a href="#archive">早期档案</a></nav>
   <main>
+    <section id="daily-v4">
+      <div class="eyebrow">CURRENT / DAILY STATE / V4</div>
+      <h1>二维码移位 · 三种摆放</h1>
+      <p>都放在后方第二层工作台、电风扇右侧。切换 A / B / C，在同一画面位置比较纸牌的大小、角度与距离。</p>
+      <fieldset class="variant-picker">
+        <legend>选择当前 v4 的摆放方案</legend>
+        <input type="radio" name="current-variant" id="variant-a" checked><label for="variant-a">A · 直立纸牌</label>
+        <input type="radio" name="current-variant" id="variant-b"><label for="variant-b">B · 斜靠摆放</label>
+        <input type="radio" name="current-variant" id="variant-c"><label for="variant-c">C · 紧凑摆放</label>
+        <div class="compare-stage">
+          <figure id="current-a">
+            <a href="v4/repair-shop-daily-v4-a.png" aria-label="打开日常 v4-A 原图"><img class="full game-frame" src="v4/repair-shop-daily-v4-a.png" alt="日常 v4-A：二维码移到后方第二层工作台，电风扇右侧直立纸牌；前景柜台已移除原二维码。" width="1586" height="992"></a>
+            <figcaption><span>A · 纸牌直立，正面较清楚。</span><a href="v4/repair-shop-daily-v4-a.png">打开 A 原图 ↗</a></figcaption>
+          </figure>
+          <figure id="current-b">
+            <a href="v4/repair-shop-daily-v4-b.png" aria-label="打开日常 v4-B 原图"><img class="full game-frame" src="v4/repair-shop-daily-v4-b.png" alt="日常 v4-B：二维码移到后方第二层工作台，电风扇右侧略微斜靠摆放；前景柜台已移除原二维码。" width="1586" height="992" loading="lazy"></a>
+            <figcaption><span>B · 略微倾斜，呈随手靠放的感觉。</span><a href="v4/repair-shop-daily-v4-b.png">打开 B 原图 ↗</a></figcaption>
+          </figure>
+          <figure id="current-c">
+            <a href="v4/repair-shop-daily-v4-c.png" aria-label="打开日常 v4-C 原图"><img class="full game-frame" src="v4/repair-shop-daily-v4-c.png" alt="日常 v4-C：二维码移到后方第二层工作台，紧邻电风扇右侧，以较小纸牌紧凑摆放；前景柜台已移除原二维码。" width="1586" height="992" loading="lazy"></a>
+            <figcaption><span>C · 纸牌更紧凑，贴近电风扇旁。</span><a href="v4/repair-shop-daily-v4-c.png">打开 C 原图 ↗</a></figcaption>
+          </figure>
+        </div>
+      </fieldset>
+      <div class="note">本轮比较二维码的位置与摆放。机台面板继续留待实际游戏 UI 同步。<a href="v4/README.md">本轮说明与生成记录</a></div>
+    </section>
     <section id="daily-v3">
-      <div class="eyebrow">REPAIR SHOP / DAILY STATE / V3</div>
-      <div class="section-head"><h1>日常 v3 · 收银道具与白板调整</h1><a href="v3/repair-shop-daily-v3.png">打开 v3 原图 ↗</a></div>
+      <div class="eyebrow">PREVIOUS / DAILY STATE / V3</div>
+      <div class="section-head"><h2>上一版 v3 · 二维码在前景柜台</h2><a href="v3/repair-shop-daily-v3.png">打开 v3 原图 ↗</a></div>
       <p>自印二维码纸牌 + 小零钱盒，保留现金罐与账本；白板擦掉进度条。</p>
       <a href="v3/repair-shop-daily-v3.png" aria-label="打开修理铺日常 v3 原图"><img class="full game-frame" src="v3/repair-shop-daily-v3.png" alt="修理铺日常 v3：收银机换为自印二维码纸牌和小零钱盒，保留账本与智能手机；墙上白板已擦掉进度条。" width="1586" height="992"></a>
       <div class="note">整体方向沿用已认可的 v2。机台屏幕和按钮仍为占位，后续同步实际游戏 UI。<a href="v3/README.md">年代核实与本轮说明</a></div>
     </section>
+    <details id="archive">
+      <summary>更早版本档案 · v2 / 初版 A、B、C（展开查看）</summary>
     <section id="daily-v2">
       <div class="eyebrow">ARCHIVE / DAILY STATE / V2</div>
-      <div class="section-head"><h1>临江路，修理铺的平常一天。</h1><a href="v2/repair-shop-daily-v2.png">打开 v2 原图 ↗</a></div>
+      <div class="section-head"><h2>日常 v2 · 历史版本</h2><a href="v2/repair-shop-daily-v2.png">打开 v2 原图 ↗</a></div>
       <p>2015 年南方小城 · A 的自然做旧 + C 的舒适亮度 · 文字与操作文案留给 UI 叠层。</p>
       <a href="v2/repair-shop-daily-v2.png" aria-label="打开修理铺日常 v2 原图"><img class="full game-frame" src="v2/repair-shop-daily-v2.png" alt="修理铺日常 v2：白天暖光中的阿荣与旧蓝白水果机，左侧工具墙和待修电器，前景智能手机、账本与少量水果，右侧小城街景。" width="1586" height="992"></a>
       <div class="note">本轮请标注整体亮度、做旧、修理铺生活感与物件安排。24 格灯与顶部双数字窗已校正；图案映射和实际 GUI 后续单独细化。</div>
     </section>
     <header id="overview">
       <div class="eyebrow">ARCHIVE / ROUND 01</div>
-      <h1>第一轮 A / B / C · 历史参考</h1>
+      <h2>第一轮 A / B / C · 历史参考</h2>
       <p>旧稿保留用于比较材质和亮度。雨夜街机厅题材已由上方修理铺日常 v2 替代。</p>
       <p>点缩略图看大图，或点「打开原图」在 Orca 标注；反馈时注明 A / B / C。</p>
     </header>
@@ -79,7 +123,8 @@
       <a href="images/C-illustrated-v1.png" aria-label="打开 C 完整原图"><img class="full" src="images/C-illustrated-v1.png" alt="C 完整画面：保持相同构图，以干净轮廓、较简洁的材质和明快色彩表现荣记。" width="1586" height="992"></a>
     </section>
     <div class="note">本轮确认整体视觉。灯位、按钮、数字与细小文字为概念占位；选定风格后再细化柜体、人物和 GUI。</div>
-    <footer>2026-10-20 · R6 / #40 · 日常 v3 细节待看图 · 内置 image_gen · 原图 1586 × 992，场景预览比例 1280 × 800</footer>
+    </details>
+    <footer>2026-10-20 · R6 / #40 · 当前 v4 三方案 / 上一版 v3 · 内置 image_gen · 原图 1586 × 992，场景预览比例 1280 × 800</footer>
   </main>
 </body>
 </html>

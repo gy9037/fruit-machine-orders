@@ -1,0 +1,47 @@
+{
+  "version": "daily-v4",
+  "status": "three-placement-options-awaiting-user-selection",
+  "generator": "built-in image_gen",
+  "target_viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "images": [
+    {
+      "variant": "A",
+      "file": "repair-shop-daily-v4-a.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2246902,
+      "sha256": "14f2ed7f3157a2ce9b28174b551af5be2ee4d9b2f7787ffed5b64a64d352d172"
+    },
+    {
+      "variant": "B",
+      "file": "repair-shop-daily-v4-b.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2256191,
+      "sha256": "812a3fd97d3197dd476eb788338559ea90f87534fdad19690578da9d209708db"
+    },
+    {
+      "variant": "C",
+      "file": "repair-shop-daily-v4-c.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2240475,
+      "sha256": "7ff28bebdbded49dcbc0bd208a7ce9321c9bbf3e575d433e8dd708b96181d15c"
+    }
+  ],
+  "preview": {
+    "current": "v4",
+    "previous": "v3",
+    "archive_default": "closed",
+    "variant_count": 3
+  },
+  "verification": {
+    "qr_moved_to_rear_workbench": true,
+    "old_foreground_qr_removed": true,
+    "machine_ui_mapping": "deferred",
+    "separate_layers": false
+  }
+}
