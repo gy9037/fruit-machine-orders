@@ -97,7 +97,7 @@ export function renderWorkshop(ctx: Ctx): string {
       <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
       <p class="muted">安装／卸下免费；同名组件只能装一件；组合超过回收率上限时拒绝安装。</p>${perSlot}`;
   }
-  return `<div class="page-head"><h1>组件工作台</h1><button type="button" data-action="nav" data-arg="machine">返回机台</button></div>
+  return `<div class="page-head"><h1 tabindex="-1">组件工作台</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <div class="slots-row">${ctx.config.components.slots.map((id) => slotCard(ctx, s, id, names[id] ?? id)).join('')}</div>
     <div class="ws-layout"><section class="cand-col" aria-labelledby="cand-h"><h2 id="cand-h">候选组件</h2>${list}</section>
     <section class="preview-col" aria-label="安装对比">${preview}</section></div>`;

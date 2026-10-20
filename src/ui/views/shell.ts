@@ -1,11 +1,10 @@
-// 应用外壳：顶部资金／保存状态、横幅、左侧导航、右侧经营栏（03-ui-ux.md §2—§3）。
+// 场景壳共用：订单文案（与领域同源）、存档状态与异常横幅。
+// 主画面在 scene.ts；这里不再输出顶栏／左导航／右经营栏。
 
-import { demandAvailable, ORDER_WARNING_MS } from '../../domain';
+import { demandAvailable } from '../../domain';
 import type { GameState, Order, OrderDemand } from '../../domain';
-import { icon } from '../assets';
-import { NAV_PAGES, available } from '../ctx';
 import type { Ctx } from '../ctx';
-import { clock, duration, esc, fruitName, itemName, money, SLOT_NAMES, signedMoney } from '../format';
+import { clock, duration, esc, fruitName, itemName } from '../format';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
 
@@ -29,7 +28,7 @@ export function demandLine(ctx: Ctx, state: GameState, d: OrderDemand): string {
   return `<span class="demand"><b>${esc(demandLabel(ctx, d))}</b> 已有 <span class="num">${owned}</span>／需要 <span class="num">${d.qty}</span> ${tail}</span>`;
 }
 
-function saveStatus(ctx: Ctx): { text: string; cls: string } {
+export function saveStatus(ctx: Ctx): { text: string; cls: string } {
   const { status } = ctx;
   switch (status.mode) {
     case 'writer': {
@@ -52,32 +51,7 @@ function saveStatus(ctx: Ctx): { text: string; cls: string } {
   }
 }
 
-export function renderTop(ctx: Ctx): string {
-  const s = ctx.state;
-  const sc = ctx.scale;
-  const funds =
-    s === null
-      ? '<span class="funds-empty">资金：未加载</span>'
-      : `<span class="fund"><span class="label">可用</span> <b class="num" data-testid="available">${money(available(s), sc)}</b></span>
-         <span class="fund"><span class="label">冻结</span> <b class="num" data-testid="frozen">${money(s.wallet.frozen, sc)}</b></span>
-         <span class="fund"><span class="label">总资金</span> <b class="num" data-testid="cash">${money(s.wallet.cash, sc)}</b> <span class="unit">币</span></span>`;
-  const coin = ctx.ui.coin;
-  const coinFx =
-    coin === null
-      ? ''
-      : `<span class="coin-fx ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="coin-${coin.key}" aria-hidden="true">${signedMoney(coin.delta, sc)}</span>`;
-  const save = saveStatus(ctx);
-  return `
-    <div class="brand"><span class="brand-mark" aria-hidden="true">★</span> 复古水果机 <small>订单经营</small></div>
-    <div class="funds" aria-label="资金">${icon('coin', 'icon coin-icon')}${funds}${coinFx}</div>
-    <div class="save-state ${save.cls}" data-testid="save-state">${icon(save.cls === 'ok' ? 'check' : 'lock')}<span>${esc(save.text)}</span></div>
-    <div class="top-actions">
-      <button type="button" data-action="nav" data-arg="recovery" ${ctx.ui.page === 'recovery' ? 'aria-current="page"' : ''}>${icon('recycle')}恢复</button>
-      <button type="button" data-action="nav" data-arg="settings" ${ctx.ui.page === 'settings' ? 'aria-current="page"' : ''}>设置</button>
-      <button type="button" data-action="nav" data-arg="help" aria-keyshortcuts="?" ${ctx.ui.page === 'help' ? 'aria-current="page"' : ''}>${icon('info')}帮助 <kbd>?</kbd></button>
-    </div>`;
-}
-
+/** 异常横幅：保存失败、核对、只读、备份、离线等；主画面顶部临时出现，不常驻面板。 */
 export function renderBanner(ctx: Ctx): string {
   const { status } = ctx;
   const parts: string[] = [];
@@ -130,71 +104,4 @@ export function renderBanner(ctx: Ctx): string {
       <span class="banner-actions"><button type="button" data-action="offline-dismiss">继续经营</button></span></div>`);
   }
   return parts.join('');
-}
-
-export function renderNav(ctx: Ctx): string {
-  const box = ctx.state?.boxes ?? null;
-  const items = NAV_PAGES.map((p, i) => {
-    const current = ctx.ui.page === p.id ? ' aria-current="page"' : '';
-    let badge = '';
-    if (p.id === 'search' && box !== null) badge = `<span class="badge">${box.status === 'opening' ? '开箱中' : `${box.revealIndex}/${box.entries.length}`}</span>`;
-    if (p.id === 'orders' && ctx.state !== null && ctx.state.orders.active.length > 0) badge = `<span class="badge">履约 ${ctx.state.orders.active.length}</span>`;
-    return `<li><button type="button" class="nav-btn" data-action="nav" data-arg="${p.id}" aria-keyshortcuts="Alt+${i + 1}"${current}>
-      ${icon(p.icon)}<span class="nav-label">${esc(p.label)}</span><kbd>Alt+${i + 1}</kbd>${badge}</button></li>`;
-  });
-  return `<ul>${items.join('')}</ul>`;
-}
-
-export function renderSide(ctx: Ctx): string {
-  const s = ctx.state;
-  if (s === null) return '<section class="side-card"><h2>经营栏</h2><p class="muted">进度未加载</p></section>';
-  const active = s.orders.active
-    .map((id) => s.orders.byId[id])
-    .filter((o): o is Order => o !== undefined)
-    .sort((a, b) => (a.remainingMs ?? 0) - (b.remainingMs ?? 0));
-  const next = active[0];
-  let orderCard: string;
-  if (next === undefined) {
-    orderCard = `<p class="muted">暂无履约订单 · 去订单板看看</p>`;
-  } else {
-    const ready = next.demands.every((d) => demandOwned(s, d) >= d.qty);
-    const near = (next.remainingMs ?? 0) <= ORDER_WARNING_MS;
-    orderCard = `<p class="side-order-title">${esc(orderTitle(next))}</p>
-      <p class="timer ${near ? 'near' : ''}">${icon('clock')}剩余 <b class="num">${duration(next.remainingMs ?? 0)}</b>${near ? ' · 即将超时' : ''}${s.boxes !== null ? ' · 搜箱中暂停' : ''}</p>
-      <ul class="demands">${next.demands.map((d) => `<li>${demandLine(ctx, s, d)}</li>`).join('')}</ul>
-      <p class="${ready ? 'enough' : 'short'}">${ready ? '可交：库存已够一次交齐' : '缺货：还不能交单'}</p>
-      ${active.length > 1 ? `<p class="muted">另有 ${active.length - 1} 单履约中</p>` : ''}`;
-  }
-  const fruits = ctx.config.fruits.filter((f) => (s.inventory.fruits[f.id] ?? 0) > 0);
-  const warehouse = Object.values(s.inventory.items).filter((it) => it.location === 'warehouse');
-  const junk = warehouse.filter((it) => it.kind === 'junk').length;
-  const comps = warehouse.filter((it) => it.kind === 'component').length;
-  const fruitList =
-    fruits.length === 0
-      ? '<p class="muted">尚无水果，去机台下注</p>'
-      : `<ul class="chips">${fruits.map((f) => `<li>${esc(fruitName(f.id))} <b class="num">${s.inventory.fruits[f.id]}</b></li>`).join('')}</ul>`;
-  const box = s.boxes;
-  const boxLine =
-    box === null
-      ? ''
-      : `<section class="side-card search-card"><h2>搜箱进度</h2>
-        <p>${box.status === 'opening' ? '正在开箱…' : `已揭晓 <b class="num">${box.revealIndex}/${box.entries.length}</b>`} · 履约计时暂停</p>
-        <button type="button" data-action="nav" data-arg="search">去搜箱</button></section>`;
-  const names = SLOT_NAMES(ctx.config);
-  const slots = ctx.config.components.slots
-    .map((slot) => {
-      const id = s.machine.slots[slot] ?? null;
-      const item = id === null ? undefined : s.inventory.items[id];
-      return `<li><span class="muted">${esc(names[slot] ?? slot)}</span> ${item ? esc(itemName(ctx.config, item.defId)) : '空'}</li>`;
-    })
-    .join('');
-  return `
-    <section class="side-card" aria-labelledby="side-order"><h2 id="side-order">${icon('order')}最近到期订单</h2>${orderCard}
-      <button type="button" data-action="nav" data-arg="orders">${next ? '查看／去交单' : '去订单板'}</button></section>
-    ${boxLine}
-    <section class="side-card" aria-labelledby="side-inv"><h2 id="side-inv">${icon('inventory')}库存摘要</h2>${fruitList}
-      <p class="muted">杂物 ${junk} 件 · 未装组件 ${comps} 件</p>
-      <button type="button" data-action="nav" data-arg="inventory">去库存</button></section>
-    <section class="side-card" aria-labelledby="side-slots"><h2 id="side-slots">${icon('wrench')}组件槽</h2><ul class="slot-sum">${slots}</ul>
-      <button type="button" data-action="nav" data-arg="workshop">去改装</button></section>`;
 }

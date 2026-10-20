@@ -844,6 +844,24 @@
       "replace": "保留文件名、viewBox、透明安全区及锚点；状态由宿主叠层，替换后复核最小显示尺寸。",
       "batch": "首批 SVG 占位",
       "source": "本任务原创几何矢量；无外部素材"
+    },
+    {
+      "id": "character-rong-back",
+      "file": "characters/rong-back.svg",
+      "label": "阿荣 · 背身",
+      "use": "R1 主画面、铭牌与底部独白的角色；非像素平滑插画",
+      "size": [
+        240,
+        440
+      ],
+      "anchor": "bottom-center",
+      "states": [
+        "default"
+      ],
+      "slice": null,
+      "replace": "保留 240×440 宽高比与脚底锚点；禁止 image-rendering: pixelated；R6 补正面／侧面三视图与必要姿势。",
+      "batch": "R1 概念资产（DR-009）",
+      "source": "docs/plan/rpg/characters/rong-back.svg（用户选定概念）"
     }
   ]
 }

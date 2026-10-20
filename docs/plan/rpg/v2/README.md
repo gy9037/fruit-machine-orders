@@ -28,6 +28,7 @@
 - 关键画面裁图：`*-screen.jpg`。
 - 完整 2× PNG 用 `node docs/plan/rpg/screenshot.mjs <html> <png>` 生成；当前全分辨率文件在本地 `.local/reviews/rpg/v2/`，不入 Git。
 - 角色资产：`../characters/rong-back.svg`。
+- R1 构建使用：`assets/plan-art/characters/rong-back.svg`（同一概念资产副本；R6 替换为最终三视图）。
 
 ## 下一步
 

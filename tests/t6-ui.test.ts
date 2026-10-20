@@ -9,32 +9,47 @@ import { patch } from '../src/ui/dom';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { MockLockManager, settle } from './t5-helpers';
-import { key, mount } from './t6-helpers';
+import { key, mount, openMachine } from './t6-helpers';
 
-describe('外壳与导航', () => {
-  it('顶部分列可用／冻结／总资金与保存状态；6 个一级入口；Alt+数字与 ? 导航', async () => {
+describe('场景壳与导航', () => {
+  it('主画面是荣记场景；资金／保存状态可读；场景热点与 Alt+数字可到达全部页面', async () => {
     const h = await mount();
     const s = h.state();
+    expect(h.root.querySelector('[data-testid=scene]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
+    expect(h.root.querySelector('.nav, .side, .topbar')).toBeNull();
     expect(h.text('[data-testid=available]')).toBe(money(s.wallet.cash));
     expect(h.text('[data-testid=frozen]')).toBe('0');
     expect(h.text('[data-testid=save-state]')).toContain('已保存');
-    const nav = [...h.root.querySelectorAll('.nav-btn')].map((b) => b.querySelector('.nav-label')?.textContent);
-    expect(nav).toEqual(['机台', '订单板', '库存', '箱子商店', '搜箱', '组件工作台']);
+    expect(h.text('[data-testid=rent-notice]')).toContain('3,000 币');
+    expect(h.text('[data-testid=nameplate]')).toContain('阿荣 · 修机师');
+    expect(h.text('[data-testid=monologue]')).toContain('阿荣');
+    expect(h.root.querySelector('[data-testid=scene-machine]')).not.toBeNull();
+    expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp').length).toBe(24);
+    const hotspots = [...h.root.querySelectorAll('.sc-counter-menu button, .sc-system button, .sc-note, .sc-machine-hit')].map((b) => b.textContent?.trim());
+    for (const label of ['库存', '箱子', '搜箱', '改装', '恢复', '设置', '帮助']) {
+      expect(hotspots.some((t) => t?.includes(label))).toBe(true);
+    }
+
     h.click('[data-action=nav][data-arg=orders]');
     expect(h.root.querySelector('[data-testid=page-orders]')).not.toBeNull();
+    expect(document.activeElement?.tagName).toBe('H1');
     key({ key: '3', code: 'Digit3', altKey: true });
     expect(h.root.querySelector('[data-testid=page-inventory]')).not.toBeNull();
     expect(document.activeElement?.tagName).toBe('H1');
     key({ key: '?' });
     expect(h.root.querySelector('[data-testid=page-help]')).not.toBeNull();
     expect(h.text()).toContain('倍率不是命中概率');
-    // 每页都有返回机台
-    h.click('[data-testid=page-help] [data-action=nav][data-arg=machine]');
-    expect(h.root.querySelector('[data-testid=page-machine]')).not.toBeNull();
+    h.click('[data-testid=page-help] [data-action=nav][data-arg=scene]');
+    expect(h.root.querySelector('[data-testid=page-help]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=scene]')?.contains(document.activeElement)).toBe(true);
+    key({ key: '0', code: 'Digit0', altKey: true });
+    expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
   });
 
-  it('24 灯外环与 8 项下注卡来自配置', async () => {
+  it('24 灯外环与 8 项下注卡来自配置（机台抽屉）', async () => {
     const h = await mount();
+    openMachine(h);
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);
     expect(h.root.querySelectorAll('.bet-card')).toHaveLength(8);
     expect(h.text('[data-testid=bet-bell]')).toContain('梨');
@@ -47,6 +62,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
   it('未押时启动禁用并说明原因；押分走 SetBet，启动后先扣款、停灯后才入库', async () => {
     const config = forceStop(sampleConfig(), 'apple_1');
     const h = await mount({ config });
+    openMachine(h);
     const spin = (): HTMLButtonElement => h.root.querySelector<HTMLButtonElement>('[data-testid=spin]')!;
     expect(spin().disabled).toBe(true);
     expect(h.text('[data-testid=spin-reason]')).toContain('先为至少一个图案押分');
@@ -76,6 +92,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
   it('空奖明确“未中已押项”', async () => {
     const config = forceStop(sampleConfig(), 'bar_3');
     const h = await mount({ config });
+    openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-testid=spin]');
     h.runTimers();
@@ -87,6 +104,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     const config = forceStop(sampleConfig(), 'apple_1');
     const h = await mount({ config, reducedMotion: true });
     expect(h.root.querySelector('.app')?.classList.contains('reduce-motion')).toBe(true);
+    openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-testid=spin]');
     expect(h.root.querySelector('.lamp.running')).toBeNull();
@@ -98,6 +116,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
 
   it('非法押分输入保留原值并提示；资金不足给出缺口', async () => {
     const h = await mount({ state: { ...newState(), wallet: { cash: 200, frozen: 0, recoveryOutstanding: 0 }, ledgerOpeningCash: 200 } });
+    openMachine(h);
     const input = h.root.querySelector<HTMLInputElement>('[data-action=bet-set][data-arg=apple]')!;
     input.value = '99';
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -282,6 +301,7 @@ describe('恢复、保存失败与只读', () => {
 
   it('保存失败：横幅、禁止经营操作、不显示“已保存”，重试成功后恢复', async () => {
     const h = await mount();
+    openMachine(h);
     h.storage.failWrites = true;
     h.click('[data-action=bet-inc][data-arg=apple]');
     expect(h.game.status().mode).toBe('save-failed');
@@ -305,6 +325,7 @@ describe('恢复、保存失败与只读', () => {
     expect(reader.game.status().mode).toBe('readonly');
     expect(reader.text('[data-testid=banner-readonly]')).toContain('只读副本');
     expect(reader.text('[data-testid=save-state]')).toBe('只读副本');
+    openMachine(reader);
     expect(reader.root.querySelector<HTMLButtonElement>('[data-action=bet-inc][data-arg=apple]')!.disabled).toBe(true);
     reader.click('[data-action=nav][data-arg=recovery]');
     expect(reader.text('[data-testid=save-mode]')).toBe('只读副本');

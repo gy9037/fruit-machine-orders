@@ -9,15 +9,16 @@ import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { ORDER_WARNING_MS } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
-import { modeBlock, NAV_PAGES, trial } from './ctx';
+import { HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
-import { esc, fruitName, itemName, money, rejectText } from './format';
+import { esc, fruitName, itemName, money, rejectText, signedMoney } from './format';
 import { renderSearch, renderShop } from './views/boxes';
 import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
 import { betRuleBody, renderMachine } from './views/machine';
 import { acceptBody, cancelBody, deliverBody, renderOrders } from './views/orders';
-import { orderTitle, renderBanner, renderNav, renderSide, renderTop } from './views/shell';
+import { orderTitle, renderBanner } from './views/shell';
+import { renderScene } from './views/scene';
 import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWorkshop } from './views/workshop';
 
@@ -87,7 +88,7 @@ const stamp = (): string => new Date().toISOString().slice(0, 19).replace(/[:T]/
 
 export class App {
   readonly ui: UiState = {
-    page: 'machine',
+    page: HOME_PAGE,
     orderTab: 'offered',
     invTab: 'fruits',
     dialog: null,
@@ -107,7 +108,7 @@ export class App {
   private readonly opts: AppOptions;
   private readonly game: GameLike;
   private readonly config: GameConfig;
-  private readonly regions: Record<'top' | 'banner' | 'nav' | 'main' | 'side' | 'dialog' | 'status' | 'alert', HTMLElement>;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert', HTMLElement>;
   private prefs: UiPrefs;
   private prev: GameState | null;
   private scheduled = false;
@@ -117,6 +118,8 @@ export class App {
   private animGen = 0;
   private epoch: number;
   private dialogReturn: HTMLElement | null = null;
+  /** 打开抽屉的场景热点；关闭时把焦点还回去。 */
+  private drawerReturn: HTMLElement | null = null;
   private focusDialog = false;
   private focusHeading = false;
   private hiddenAt: number | null = null;
@@ -132,28 +135,25 @@ export class App {
     this.lastCell = this.prev?.machine.lastSpin?.stops[0] ?? 0;
     const root = opts.root;
     root.innerHTML = `<div class="app" data-testid="app">
-      <a class="skip" href="#main">跳到主内容</a>
-      <header class="topbar" data-region="top"></header>
+      <a class="skip" href="#scene-main">跳到主内容</a>
       <div class="banners" data-region="banner"></div>
-      <div class="body">
-        <nav class="nav" aria-label="主导航" data-region="nav"></nav>
-        <main class="content" id="main" tabindex="-1" data-region="main"></main>
-        <aside class="side" aria-label="经营栏" data-region="side"></aside>
+      <div class="scene-viewport">
+        <div class="scene-shell" data-testid="page-scene">
+          <div class="scene-scale" data-region="scene"></div>
+        </div>
       </div>
+      <div data-region="drawer" tabindex="-1"></div>
       <div class="toast-stack">
         <div class="toasts alerts" role="alert" data-region="alert"></div>
         <div class="toasts" role="status" aria-live="polite" data-region="status"></div>
       </div>
       <div data-region="dialog"></div>
-      <p class="small-screen" role="note">当前窗口小于 1280×800：已切换为纵向滚动布局，核心操作仍可达；双栏布局只在 1280×800 及以上验收。</p>
     </div>`;
     const region = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-region="${name}"]`)!;
     this.regions = {
-      top: region('top'),
+      scene: region('scene'),
       banner: region('banner'),
-      nav: region('nav'),
-      main: region('main'),
-      side: region('side'),
+      drawer: region('drawer'),
       dialog: region('dialog'),
       status: region('status'),
       alert: region('alert'),
@@ -164,10 +164,21 @@ export class App {
     root.ownerDocument.addEventListener('keydown', (e) => this.onKey(e));
     root.ownerDocument.addEventListener('visibilitychange', () => this.onVisibility());
     root.ownerDocument.defaultView?.addEventListener('pagehide', () => this.completePendingNow());
+    root.ownerDocument.defaultView?.addEventListener('resize', () => this.fitScene());
     this.game.subscribe((state, events, status) => this.onGame(state, events, status));
     this.applyPrefs();
+    this.fitScene();
     this.resumePendingSpin();
     this.render();
+  }
+
+  /** 1280×800 场景按窗口等比缩放；浏览器 200% 缩放时仍无横向滚动。 */
+  private fitScene(): void {
+    const doc = this.opts.root.ownerDocument;
+    const el = this.opts.root.querySelector<HTMLElement>('.app');
+    const width = this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
+    if (el === null || width <= 0) return;
+    el.style.setProperty('--scene-scale', String(Math.min(1, width / 1280)));
   }
 
   // ── 渲染 ────────────────────────────────────────────
@@ -201,15 +212,33 @@ export class App {
 
   render(): void {
     const ctx = this.ctx();
-    patch(this.regions.top, renderTop(ctx));
+    const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
+    const drawerOpen = this.ui.page !== 'scene';
+    shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
+    shell?.toggleAttribute('inert', drawerOpen);
+    patch(this.regions.scene, renderScene(ctx));
     patch(this.regions.banner, renderBanner(ctx));
-    patch(this.regions.nav, renderNav(ctx));
-    patch(this.regions.main, `<div class="page page-${this.ui.page}" data-testid="page-${this.ui.page}">${this.renderPage(ctx)}</div>`);
-    patch(this.regions.side, renderSide(ctx));
+    patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     this.afterRender();
+  }
+
+  private renderDrawer(ctx: Ctx): string {
+    const page = this.ui.page;
+    if (page === 'scene') return '';
+    const coin = ctx.ui.coin;
+    const coinFx =
+      coin === null
+        ? ''
+        : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
+    return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
+      <section class="drawer" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+        <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+          <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
+        <div class="drawer-body"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+      </section>`;
   }
 
   private toastHtml(t: UiState['toasts'][number]): string {
@@ -218,6 +247,7 @@ export class App {
 
   private renderPage(ctx: Ctx): string {
     const page = this.ui.page;
+    if (page === 'scene') return '';
     if (ctx.state === null && page !== 'settings' && page !== 'help') return renderSessionPage(ctx);
     switch (page) {
       case 'machine':
@@ -260,7 +290,6 @@ export class App {
   }
 
   private afterRender(): void {
-    const doc = this.opts.root.ownerDocument;
     if (this.focusDialog) {
       this.focusDialog = false;
       const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
@@ -268,13 +297,12 @@ export class App {
     }
     if (this.focusHeading) {
       this.focusHeading = false;
-      const h = this.regions.main.querySelector<HTMLElement>('h1');
+      const h = this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1');
       if (h) {
         h.tabIndex = -1;
         h.focus();
-      } else this.regions.main.focus();
+      } else this.regions.drawer.focus();
     }
-    void doc;
   }
 
   private applyPrefs(): void {
@@ -416,7 +444,7 @@ export class App {
     if (pending === null) return;
     if (this.ui.spin?.spinId === pending.spinId) return;
     if (this.game.status().mode !== 'writer') return;
-    if (this.ui.page !== 'machine' || this.opts.root.ownerDocument.visibilityState === 'hidden') {
+    if (!isMachineView(this.ui.page) || this.opts.root.ownerDocument.visibilityState === 'hidden') {
       // 不在机台或页面不可见：不播放，下一轮立即完成（不在游戏通知回调内重入提交）。
       const gen = this.animGen;
       this.timer(() => {
@@ -535,7 +563,7 @@ export class App {
     const back = this.dialogReturn;
     this.dialogReturn = null;
     if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
-    else this.regions.main.querySelector<HTMLElement>('h1')?.focus();
+    else (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
   }
 
   private confirmDialog(): void {
@@ -550,13 +578,34 @@ export class App {
 
   // ── 导航 ────────────────────────────────────────────
 
-  /** 切页后焦点移到新页主标题（无标题时主区域）；离开机台时立即完成已定结果的开奖。 */
-  navigate(page: PageId, focus = true): void {
-    if (this.ui.page === 'machine' && page !== 'machine') this.completePendingNow();
+  /** 切页后焦点移到新页主标题；离开场景／机台时立即完成已定结果的开奖。 */
+  navigate(page: PageId, focus = true, opener: HTMLElement | null = null): void {
+    if (page === 'scene') {
+      this.closeDrawer(focus);
+      return;
+    }
+    if (isMachineView(this.ui.page) && !isMachineView(page)) this.completePendingNow();
+    if (this.ui.page === 'scene') {
+      const active = this.opts.root.ownerDocument.activeElement;
+      this.drawerReturn = opener ?? (active instanceof HTMLElement && active !== this.opts.root.ownerDocument.body ? active : null);
+    }
     this.ui.page = page;
     this.ui.betNote = null;
     this.focusHeading = focus;
     this.render();
+  }
+
+  /** 关闭抽屉回到场景；焦点回到打开它的场景热点。 */
+  closeDrawer(focus = true): void {
+    if (this.ui.page === 'scene') return;
+    this.ui.page = 'scene';
+    this.ui.betNote = null;
+    this.render();
+    const back = this.drawerReturn;
+    this.drawerReturn = null;
+    if (!focus) return;
+    if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
+    else this.regions.scene.querySelector<HTMLElement>('h1')?.focus();
   }
 
   // ── 输入 ────────────────────────────────────────────
@@ -579,15 +628,27 @@ export class App {
         this.closeDialog();
         return;
       }
-      if (e.key === 'Tab') this.trapFocus(e);
+      if (e.key === 'Tab') this.trapFocus(e, this.regions.dialog);
       return;
     }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && !typing) {
-      const m = /^Digit([1-6])$/.exec(e.code) ?? /^([1-6])$/.exec(e.key);
-      const page = m ? NAV_PAGES[Number(m[1]) - 1] : undefined;
-      if (page) {
+    if (this.ui.page !== 'scene') {
+      if (e.key === 'Escape') {
         e.preventDefault();
-        this.navigate(page.id);
+        this.closeDrawer();
+        return;
+      }
+      if (e.key === 'Tab') {
+        this.trapFocus(e, this.regions.drawer);
+        return;
+      }
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !typing) {
+      const m = /^Digit([0-6])$/.exec(e.code) ?? /^([0-6])$/.exec(e.key);
+      const n = m ? Number(m[1]) : -1;
+      const page: PageId | undefined = n === 0 ? 'scene' : NAV_PAGES[n - 1]?.id;
+      if (page !== undefined) {
+        e.preventDefault();
+        this.navigate(page);
       }
       return;
     }
@@ -597,18 +658,23 @@ export class App {
     }
   }
 
-  private trapFocus(e: KeyboardEvent): void {
-    const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
-    if (!dlg) return;
+  private trapFocus(e: KeyboardEvent, root: HTMLElement): void {
+    const dlg = root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
     const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE)];
     if (items.length === 0) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;
     const active = this.opts.root.ownerDocument.activeElement;
-    if (e.shiftKey && (active === first || !dlg.contains(active))) {
+    // 焦点落在 h1（tabindex=-1）或区域容器上时也要拦截，避免 Shift+Tab 漏到 inert 场景。
+    if (!(active instanceof HTMLElement) || !items.includes(active)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+      return;
+    }
+    if (e.shiftKey && active === first) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && (active === last || !dlg.contains(active))) {
+    } else if (!e.shiftKey && active === last) {
       e.preventDefault();
       first.focus();
     }
@@ -697,7 +763,10 @@ export class App {
     const sc = this.config.currency.moneyScale;
     switch (action) {
       case 'nav':
-        this.navigate(arg as PageId);
+        this.navigate(arg as PageId, true, trigger);
+        return;
+      case 'drawer-close':
+        this.closeDrawer();
         return;
       case 'order-tab':
         this.ui.orderTab = arg as UiState['orderTab'];
@@ -1039,7 +1108,7 @@ export class App {
     if (r.outcome === 'committed' && r.backup.key !== null) {
       // 之前待保存的原存档备份不因本次替换成功而清除，只由玩家关闭。
       this.toast('ok', `${done}，原存档已自动备份到本地存储`);
-      this.navigate('machine');
+      this.navigate(HOME_PAGE);
       return;
     }
     const reason = r.outcome === 'unknown' ? 'unknown' : 'no-key';
@@ -1052,7 +1121,7 @@ export class App {
     } else {
       this.toast('error', `${done}，但原存档未能写入本地备份：已下载备份文件，请妥善保存`);
     }
-    this.navigate('machine');
+    this.navigate(HOME_PAGE);
   }
 
   private reason(body: CommandBody): string | null {

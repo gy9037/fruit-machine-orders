@@ -187,7 +187,7 @@ export function renderMachine(ctx: Ctx): string {
       ? `<p class="muted">${s.machine.pendingSpin !== null ? '开奖中，停灯后显示本局明细。' : '尚无开奖记录。押分后启动，停灯后在此显示逐项结算。'}</p>`
       : settlementDetail(ctx, s, last);
   return `<div class="machine-page">
-    <h1 class="sr-only">机台</h1>
+    <h1 class="sr-only" tabindex="-1">机台</h1>
     <div class="machine-wrap">
       <div class="machine" data-testid="machine">
         ${img(assetUrl('machine-frame'), 'machine-frame')}

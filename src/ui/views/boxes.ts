@@ -41,7 +41,7 @@ export function renderShop(ctx: Ctx): string {
       <div class="card-actions"><button type="button" class="primary" data-action="buy-box" data-arg="${box.id}"${t.ok ? '' : ' disabled'}>购买并搜箱</button>
       ${reason ? `<p class="reason">${icon('info')}${esc(reason)} ${extra}</p>` : ''}</div></article>`;
   });
-  return `<div class="page-head"><h1>箱子商店</h1><button type="button" data-action="nav" data-arg="machine">返回机台</button></div>
+  return `<div class="page-head"><h1 tabindex="-1">箱子商店</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <p class="pool-line">可用资金 <b class="num">${money(available(s), sc)}</b> 币 · 同时只能搜一个箱子 · 购买时即定内容，整箱揭晓后自动入库。箱型外观不代表品质高低；不公布精确掉率。</p>
     <div class="card-grid three">${cards.join('')}</div>`;
 }
@@ -71,7 +71,7 @@ function entryCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): stri
 export function renderSearch(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p>进度未加载</p>';
-  const head = `<div class="page-head"><h1>搜箱</h1><button type="button" data-action="nav" data-arg="machine">返回机台</button></div>`;
+  const head = `<div class="page-head"><h1 tabindex="-1">搜箱</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>`;
   const box = s.boxes;
   if (box === null) {
     const last = ctx.ui.lastBox;
@@ -105,5 +105,5 @@ export function renderSearch(ctx: Ctx): string {
       ${opening ? `<div class="bar"><span style="width:${progress}%"></span></div>` : ''}
       <p>${icon('clock')}履约计时与补单：<b>暂停</b>（整箱入库后恢复）</p>
       <p class="muted">已知件数与占格；未揭晓物品不显示名称或品质。离开本页搜索继续；切到其他标签页或最小化时暂停。整箱揭晓后自动入库，无需领取。</p>
-      <div class="card-actions"><button type="button" data-action="nav" data-arg="machine">离开，稍后查看</button></div></section></div>`;
+      <div class="card-actions"><button type="button" data-action="nav" data-arg="scene">离开，稍后查看</button></div></section></div>`;
 }
