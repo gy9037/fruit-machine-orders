@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>水果机 M1 · RPG 视觉方向对比</title>
+  <link rel="stylesheet" href="base.css" />
+  <style>
+    :root {
+      --acc1: #ff5d8f;
+      --acc2: #59e0d0;
+      --warm: #f5b95f;
+      --bg: #0b0b12;
+    }
+    .board { padding-bottom: 44px; }
+    .board-head { align-items: flex-start; }
+    .compare-sub { max-width: 780px; }
+    .compare-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+    .dir { overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: rgba(12, 12, 18, 0.78); }
+    .dir .shot { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+    .dir .body { padding: 14px 15px 15px; }
+    .dir .no { font: 700 11px/1 var(--mono); letter-spacing: 0.18em; color: var(--acc2); }
+    .dir h2 { margin: 6px 0 4px; font-size: 24px; line-height: 1.1; }
+    .dir .pitch { margin: 0; min-height: 42px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .dir dl { display: grid; grid-template-columns: 56px 1fr; gap: 6px 8px; margin: 12px 0 0; padding-top: 11px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; }
+    .dir dt { color: var(--acc2); }
+    .dir dd { margin: 0; color: var(--muted); }
+    .dir dd b { color: var(--paper); font-weight: 600; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .badge { padding: 3px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 10px; color: var(--muted); }
+    .badge.hot { border-color: color-mix(in srgb, var(--warm) 55%, transparent); color: var(--warm); }
+    .recommend { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; margin-top: 16px; padding: 16px 18px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warm) 45%, transparent); background: linear-gradient(90deg, rgba(245,185,95,0.12), rgba(12,12,18,0.7) 45%); }
+    .recommend .stamp { font: 800 26px/1 var(--mono); letter-spacing: 0.08em; color: var(--warm); text-align: center; }
+    .recommend .stamp small { display: block; margin-top: 5px; font: 500 10px/1.4 var(--font); letter-spacing: 0.1em; color: var(--muted); }
+    .recommend p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .recommend p b { color: var(--paper); }
+    .axis { display: flex; gap: 18px; margin-top: 12px; color: rgba(255,241,214,0.45); font: 11px/1.4 var(--mono); }
+  </style>
+</head>
+<body>
+  <main class="board">
+    <header class="board-head">
+      <div>
+        <div class="kicker">RPG directions / #32 / shortlist</div>
+        <h1>三条路，同一台机器</h1>
+        <p class="sub compare-sub">都满足已确认前提：轻 RPG、2D 斜侧固定机位、90 年代街机厅·修机师、三阶段翻身线。区别不在皮肤，而在「玩家每天最在意什么」。</p>
+      </div>
+      <div class="tags">
+        <span class="tag">关键画面 1280×800</span>
+        <span class="tag">概念板 / 非最终 UI</span>
+        <span class="tag">金额与进度为虚构</span>
+      </div>
+    </header>
+
+    <section class="compare-grid">
+      <article class="dir">
+        <img class="shot" src="directions/a-arcade-altar-screen.jpg" alt="方向 A 机台神龛关键画面" />
+        <div class="body">
+          <div class="no">A / ARCADE ALTAR</div>
+          <h2>机台神龛</h2>
+          <p class="pitch">祖传水果机被供在店中央，像神龛；每次开奖都是全场屏息的小型仪式。</p>
+          <div class="badge-row"><span class="badge hot">推荐主干</span><span class="badge">仪式感</span><span class="badge">店铺翻身</span></div>
+          <dl>
+            <dt>最强</dt><dd><b>空间成长直接可见</b>：破店 → 翻新 → 霓虹招牌，钱花在哪一眼能看见。</dd>
+            <dt>代价</dt><dd>场景信息密度高，需要严格焦点管理，否则会像「场景版仪表盘」。</dd>
+            <dt>成本</dt><dd><b>中</b>。机台、水果、箱子 SVG 复用最高；新增角色、店内场景、灯光、对话。</dd>
+            <dt>适合</dt><dd>想让 M1 先用最低内容量立住「一个人守着一台机器翻身」。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="dir">
+        <img class="shot" src="directions/b-night-market-screen.jpg" alt="方向 B 夜市灯火关键画面" />
+        <div class="body">
+          <div class="no">B / NIGHT MARKET LIGHTS</div>
+          <h2>夜市灯火</h2>
+          <p class="pitch">水果机装在推车上，是夜市的招财核心；街坊的订单、人情和闲话比账面数字更重要。</p>
+          <div class="badge-row"><span class="badge">人情味</span><span class="badge">口碑</span><span class="badge">推车 → 小店</span></div>
+          <dl>
+            <dt>最强</dt><dd><b>订单是人，不是列表</b>：顾客有名字、偏好和闲话，交单有交谈。</dd>
+            <dt>代价</dt><dd>NPC 与对话内容量最大；静态 NPC 很容易退化成背景板。</dd>
+            <dt>成本</dt><dd><b>中高</b>。需要夜市背景、推车、顾客角色与更多文案。</dd>
+            <dt>适合</dt><dd>想把「巨额财富」讲成「街坊都看着我翻身」的人情故事。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="dir">
+        <img class="shot" src="directions/c-backroom-workshop-screen.jpg" alt="方向 C 后巷工坊关键画面" />
+        <div class="body">
+          <div class="no">C / BACKROOM WORKSHOP</div>
+          <h2>后巷工坊</h2>
+          <p class="pitch">阿荣把一台被丢弃的水果机拆开、修好、改装，让它重新亮起来。机器是伙伴，也是离开后巷的筹码。</p>
+          <div class="badge-row"><span class="badge">机器伙伴</span><span class="badge">改装</span><span class="badge">修好一台 → 一排</span></div>
+          <dl>
+            <dt>最强</dt><dd><b>机器关系最深</b>：装一个组件，机台外观和灯光真的变，开奖是「它活过来」的验证。</dd>
+            <dt>代价</dt><dd>暗色调低亮度可读性风险；改装界面容易又回到面板感。</dd>
+            <dt>成本</dt><dd><b>中</b>。场景道具多但角色少；需要机台剖面与内部结构。</dd>
+            <dt>适合</dt><dd>想把 RPG 成长押在「手艺」和机器改装上，而不是店铺经营。</dd>
+          </dl>
+        </div>
+      </article>
+    </section>
+
+    <section class="recommend">
+      <div class="stamp">A<small>建议主干</small></div>
+      <p><b>建议以 A 为主干，吸收 B 的熟客对话与 C 的组件外观变化。</b> A 的空间成长最能把「还债 → 盘店 → 城市传说」讲清楚，现有资产复用最高，M1 内容量最可控；B 的人情订单可以作为 A 的订单表达方式，C 的「装机后机台真的变化」可以作为 A 的改装反馈，不需要另做一套场景。三套并行会直接推高美术与文案量，拖过 T7 门槛。</p>
+    </section>
+
+    <div class="axis">
+      <span>共同前提：轻 RPG · 2D 斜侧 · 90 年代街机厅 · 修机师 · 三阶段翻身</span>
+      <span>完整板见 directions/*.jpg</span>
+    </div>
+  </main>
+</body>
+</html>
