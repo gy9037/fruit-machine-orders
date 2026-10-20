@@ -8,6 +8,7 @@ import './style.css';
 import './scene.css';
 import './machine.css';
 import './ledger.css';
+import './workshop.css';
 
 const root = document.getElementById('app');
 if (root) {

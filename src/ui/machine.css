@@ -44,6 +44,11 @@
     inset 0 -40px 60px rgba(3, 14, 28, 0.38);
 }
 
+.mc-tuned-led { position: absolute; right: 16px; top: 58px; width: 8px; height: 8px; border-radius: 50%; background: #5fe0d6; box-shadow: 0 0 10px #5fe0d6, 0 0 22px rgba(95, 224, 214, 0.6); z-index: 8; opacity: 0; }
+.mc-cabinet.is-tuned .mc-tuned-led { opacity: 1; }
+.mc-cabinet.is-tuned .mc-housing { border-color: #bff7ef; box-shadow: inset 0 0 0 2px #b98a2a, inset 0 0 22px rgba(120, 78, 12, 0.22), 0 0 28px rgba(95, 224, 214, 0.4), 0 6px 14px rgba(3, 12, 22, 0.4); }
+.mc-cabinet.is-tuned .mc-marquee { box-shadow: inset 0 0 0 2px rgba(58, 104, 150, 0.18), 0 0 18px rgba(95, 224, 214, 0.3), 0 5px 12px rgba(3, 12, 22, 0.38); }
+
 .mc-marquee {
   position: relative;
   flex: none;
