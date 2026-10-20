@@ -2,6 +2,8 @@
 
 状态：2026-10-21。产品层已确认；系统/数值/叙事/美术为独立 Agent 交接稿；设计总览页 v5 已按产品文档重做，待审阅。
 
+**先看一页速览：** [one-pager.html](one-pager.html)（M1 方案速览，约 1.5 屏）。完整版：[index.html](index.html)。
+
 ## 阅读顺序
 
 1. [product-doc.md](product-doc.md) — 产品文档 v0.2：为什么做、玩家体验、范围、验证问题、文档分工。
