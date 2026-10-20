@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>荣记修理铺 · 设计总览 v4</title>
+<style>
+  :root{
+    --paper:#f6f0e6;
+    --paper-2:#efe5d6;
+    --card:#fffaf2;
+    --ink:#2c2722;
+    --muted:#7c7166;
+    --line:#e2d6c6;
+    --blue:#2f6f9f;
+    --blue-dark:#245778;
+    --yellow:#f2c14e;
+    --orange:#e07a3f;
+    --red:#c9553e;
+    --green:#5f8f5a;
+    --teal:#4d8f86;
+    --purple:#8b6aa8;
+    --shadow:0 18px 50px rgba(74,53,33,.10);
+    --radius:24px;
+    --sans:"PingFang SC","Noto Sans SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+    --serif:"Songti SC","Noto Serif SC","STSong","SimSun",serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    color:var(--ink);
+    font-family:var(--sans);
+    background:
+      radial-gradient(900px 500px at 12% -10%, rgba(242,193,78,.22), transparent 60%),
+      radial-gradient(800px 500px at 92% 8%, rgba(47,111,159,.10), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(74,53,33,.018) 0 1px, transparent 1px 4px),
+      var(--paper);
+    -webkit-font-smoothing:antialiased;
+    line-height:1.5;
+  }
+  a{color:inherit;text-decoration:none}
+  button{font:inherit}
+  .svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+  .icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+  .icon.sm{width:18px;height:18px}
+  .icon.lg{width:30px;height:30px}
+
+  /* top bar */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    display:flex;align-items:center;gap:22px;
+    padding:12px 28px;
+    background:rgba(246,240,230,.82);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(226,214,198,.8);
+  }
+  .brand{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+  .brand-mark{
+    width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+    background:linear-gradient(145deg,var(--blue),var(--blue-dark));
+    color:#fff;font-family:var(--serif);font-size:20px;font-weight:700;
+    box-shadow:0 6px 14px rgba(47,111,159,.25);
+  }
+  .brand strong{display:block;font-size:14px;letter-spacing:.04em}
+  .brand small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+  .nav{display:flex;gap:4px;overflow:auto;scrollbar-width:none;flex:1}
+  .nav::-webkit-scrollbar{display:none}
+  .nav a{
+    white-space:nowrap;padding:8px 11px;border-radius:999px;
+    font-size:12.5px;color:var(--muted);transition:.2s;
+  }
+  .nav a:hover,.nav a.active{background:var(--ink);color:#fff}
+  .legend{display:flex;gap:10px;flex:0 0 auto}
+  .legend span{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .dot.ok{background:var(--green)}
+  .dot.prop{background:#c99a2e}
+  .dot.later{background:#a79d92}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+  .section{padding:74px 0 8px;scroll-margin-top:86px}
+  .section-head{max-width:760px;margin-bottom:26px}
+  .kicker{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+    margin-bottom:10px;
+  }
+  .kicker::before{content:"";width:20px;height:1px;background:var(--orange)}
+  h2{font-family:var(--serif);font-size:clamp(28px,4vw,44px);line-height:1.14;margin:0 0 8px;font-weight:700;letter-spacing:-.02em}
+  h2 em{font-style:normal;color:var(--blue)}
+  .lede{margin:0;color:var(--muted);font-size:14px;max-width:620px}
+  .tiny{font-size:11.5px;color:var(--muted);line-height:1.55}
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;border-radius:999px;
+    padding:4px 9px;font-size:10.5px;font-weight:650;letter-spacing:.02em;white-space:nowrap;
+  }
+  .badge.ok{background:#e6f0e2;color:#416b3d}
+  .badge.prop{background:#fbf0d4;color:#8a6517}
+  .badge.later{background:#ece7e0;color:#6f665c}
+  .badge.blue{background:#e4eef5;color:#2f6f9f}
+  .badge.red{background:#f8e6e1;color:#a84632}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
+    background:rgba(255,250,242,.7);border-radius:999px;padding:6px 10px;
+    font-size:11.5px;color:#5f564d;
+  }
+  .chip .icon{width:14px;height:14px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);
+  }
+
+  /* hero */
+  .hero{padding-top:58px;padding-bottom:24px}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
+  .hero-grid > *{min-width:0}
+  .eyebrow{font-size:12px;letter-spacing:.18em;color:var(--orange);font-weight:700;margin-bottom:16px}
+  .hero h1{
+    font-family:var(--serif);font-size:clamp(46px,6.4vw,82px);line-height:.98;
+    margin:0 0 18px;font-weight:700;letter-spacing:-.045em;
+  }
+  .hero h1 em{
+    font-style:normal;color:var(--blue);
+    background:linear-gradient(transparent 62%, rgba(242,193,78,.75) 62%);
+    padding:0 .04em;
+  }
+  .hero-sub{font-size:15px;color:var(--muted);margin:0 0 22px}
+  .hero-chips{display:flex;flex-wrap:wrap;gap:8px;max-width:520px}
+  .hero-chips .chip{background:var(--card);box-shadow:0 6px 16px rgba(74,53,33,.06)}
+  .hero-art{position:relative}
+  .hero-art::before{
+    content:"";position:absolute;inset:8% 6% -6% 10%;border-radius:40px;
+    background:radial-gradient(closest-side, rgba(47,111,159,.16), transparent 72%);
+    filter:blur(18px);z-index:-1;
+  }
+  .hero-svg{width:100%;max-width:100%;height:auto;display:block;filter:drop-shadow(0 24px 34px rgba(74,53,33,.16))}
+  .hero-foot{
+    display:flex;align-items:center;gap:14px;margin-top:22px;
+    font-size:11.5px;color:var(--muted);
+  }
+  .hero-foot .line{height:1px;background:var(--line);flex:1}
+  @keyframes bulb{0%,100%{opacity:.5}50%{opacity:1}}
+  .bulb{animation:bulb 2.8s ease-in-out infinite}
+
+  /* story */
+  .three-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+  .step-card{
+    position:relative;padding:20px 18px 18px;background:var(--card);border:1px solid var(--line);
+    border-radius:20px;box-shadow:0 10px 28px rgba(74,53,33,.06);overflow:hidden;
+  }
+  .step-card::after{
+    content:"";position:absolute;right:-20px;bottom:-24px;width:96px;height:96px;border-radius:50%;
+    background:rgba(242,193,78,.14);
+  }
+  .step-no{
+    position:absolute;right:14px;top:12px;font-family:var(--serif);font-size:30px;
+    color:rgba(47,111,159,.16);font-weight:700;line-height:1;
+  }
+  .step-icon{
+    width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
+    background:#eef4f8;color:var(--blue);margin-bottom:14px;
+  }
+  .step-card h3{font-size:15px;margin:0 0 4px;letter-spacing:.01em}
+  .step-card p{margin:0;font-size:11.5px;color:var(--muted)}
+  .shift-row{display:grid;grid-template-columns:1.35fr .65fr;gap:14px}
+  .shift-panel{padding:18px;border-radius:20px;background:linear-gradient(145deg,#fffaf2,#f9f1e3);border:1px solid var(--line)}
+  .shift-label{font-size:10.5px;letter-spacing:.14em;color:var(--orange);font-weight:700;margin-bottom:12px}
+  .shift-flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .shift-pill{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 12px;font-size:12px;font-weight:600}
+  .shift-pill .icon{width:16px;height:16px;color:var(--blue)}
+  .shift-pill.accent{background:#fdf3dc;border-color:#eed49a}
+  .arrow{color:#b3a698;font-size:16px;line-height:1}
+  .ghost-card{
+    border:1.5px dashed #c9bcae;border-radius:20px;padding:16px;background:rgba(255,250,242,.45);
+    display:flex;flex-direction:column;justify-content:space-between;gap:12px;position:relative;overflow:hidden;
+  }
+  .ghost-card::before{
+    content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(124,113,102,.035) 0 6px,transparent 6px 14px);
+    pointer-events:none;
+  }
+  .ghost-head{display:flex;align-items:center;gap:10px;position:relative}
+  .ghost-avatar{
+    width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+    border:1.5px dashed #b9aa9a;color:#a99a8a;font-family:var(--serif);font-size:20px;background:#f3ece2;
+  }
+  .ghost-head strong{display:block;font-size:13px}
+  .ghost-head span{font-size:10.5px;color:var(--muted)}
+  .ghost-tags{display:flex;flex-wrap:wrap;gap:5px;position:relative}
+  .ghost-tags span{font-size:10px;color:#8d8175;border:1px solid #d9cdbf;border-radius:999px;padding:3px 7px;background:rgba(255,255,255,.5)}
+  .ghost-quote{font-size:11px;color:var(--muted);position:relative}
+  .ghost-quote b{color:var(--ink)}
+
+  /* loop */
+  .loop-wrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:center}
+  .loop{position:relative;width:100%;max-width:620px;aspect-ratio:1;margin:0 auto}
+  .loop-ring{position:absolute;inset:9%;border:1.5px dashed #cdbfaf;border-radius:50%}
+  .loop-ring::after{
+    content:"";position:absolute;left:50%;top:-7px;transform:translateX(-50%);
+    border:7px solid transparent;border-bottom-color:var(--orange);border-top:0;
+  }
+  .loop-center{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;
+    width:150px;height:150px;border-radius:50%;display:grid;place-content:center;
+    background:radial-gradient(circle at 40% 30%,#fffaf2,#f4eadb);
+    border:1px solid var(--line);box-shadow:0 14px 30px rgba(74,53,33,.08);
+  }
+  .loop-center strong{font-family:var(--serif);font-size:30px;display:block;line-height:1}
+  .loop-center span{font-size:10.5px;color:var(--muted);letter-spacing:.12em;margin-top:6px}
+  .loop-node{
+    position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);
+    width:158px;min-height:78px;padding:11px 12px;border-radius:16px;
+    background:var(--card);border:1px solid var(--line);box-shadow:0 10px 24px rgba(74,53,33,.07);
+    display:flex;align-items:center;gap:9px;transition:.2s;
+  }
+  .loop-node:hover{transform:translate(-50%,-50%) translateY(-3px);box-shadow:0 16px 30px rgba(74,53,33,.11)}
+  .loop-node .num{
+    position:absolute;right:8px;top:7px;font-size:9px;color:#b3a698;font-weight:700;
+  }
+  .loop-node .ico{
+    width:34px;height:34px;border-radius:11px;background:#eef4f8;color:var(--blue);
+    display:grid;place-items:center;flex:0 0 auto;
+  }
+  .loop-node strong{display:block;font-size:12px;line-height:1.25}
+  .loop-node span{display:block;font-size:9.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+  .loop-node:nth-of-type(1) .ico{background:#e9f1e6;color:var(--green)}
+  .loop-node:nth-of-type(2) .ico{background:#eef4f8;color:var(--blue)}
+  .loop-node:nth-of-type(3) .ico{background:#f8e6e1;color:var(--red)}
+  .loop-node:nth-of-type(4) .ico{background:#f0e9f5;color:var(--purple)}
+  .loop-node:nth-of-type(5) .ico{background:#fdf0e6;color:var(--orange)}
+  .loop-node:nth-of-type(6) .ico{background:#e4f1ee;color:var(--teal)}
+  .loop-notes{display:flex;flex-direction:column;gap:10px}
+  .note-card{padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+  .note-card strong{display:block;font-size:12px;margin-bottom:3px}
+  .note-card span{font-size:10.5px;color:var(--muted)}
+
+  /* economy */
+  .economy-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
+  .sale-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .sale-card{padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 28px rgba(74,53,33,.06);position:relative;overflow:hidden}
+  .sale-card.order{background:linear-gradient(160deg,#fffaf2,#fdf3df)}
+  .sale-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .sale-top .icon{color:var(--blue)}
+  .sale-card.order .sale-top .icon{color:var(--orange)}
+  .big-price{font-family:var(--serif);font-size:42px;line-height:1;letter-spacing:-.04em;margin-bottom:12px}
+  .big-price small{font-size:16px;color:var(--muted);letter-spacing:0;margin-left:2px}
+  .price-track{height:8px;border-radius:999px;background:#eee4d7;position:relative;margin-bottom:10px;overflow:hidden}
+  .price-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#9cc4df,var(--blue))}
+  .sale-card.order .price-track i{background:linear-gradient(90deg,#f4c46e,var(--orange))}
+  .price-scale{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:-4px;margin-bottom:10px}
+  .sale-meta{display:flex;flex-wrap:wrap;gap:5px}
+  .sale-meta span{font-size:10px;color:#6d6257;background:#f4ecdf;border-radius:999px;padding:4px 7px}
+  .sale-card{display:flex;flex-direction:column}
+  .sale-visual{margin-top:auto;padding-top:14px;border-top:1px dashed #eadfd1;display:flex;align-items:center;gap:6px;font-size:9.5px;color:var(--muted)}
+  .sale-visual i{width:13px;height:13px;border-radius:50%;display:block;border:1px solid rgba(0,0,0,.06)}
+  .sale-visual i.r{background:#c9553e}.sale-visual i.o{background:#e59a3a}.sale-visual i.g{background:#7fa85b}
+  .sale-visual .sep{width:1px;height:12px;background:#e2d6c6;margin:0 2px}
+  .sale-visual .coin{width:16px;height:16px;border-radius:50%;background:#f2c14e;border:1px solid #d5a63c;display:grid;place-items:center;font-size:8px;color:#6b4a1e;font-weight:700}
+  .income-card{padding:18px;border-radius:20px;background:linear-gradient(145deg,#fffaf2,#f6efe4);border:1px solid var(--line);box-shadow:0 10px 28px rgba(74,53,33,.06);display:flex;gap:14px;align-items:flex-start}
+  .income-ico{width:46px;height:46px;border-radius:14px;background:#e6f0e2;color:var(--green);display:grid;place-items:center;flex:0 0 auto}
+  .income-card h3{margin:2px 0 2px;font-size:16px}
+  .income-card p{margin:0 0 10px;font-size:11.5px;color:var(--muted)}
+  .income-strip{display:flex;gap:5px;margin-top:10px}
+  .income-strip i{width:16px;height:16px;border-radius:5px;background:#eee4d7;display:block}
+  .income-strip i.on{background:var(--green)}
+  .future-card{padding:18px;border-radius:20px;background:var(--ink);color:#f7efe3;box-shadow:0 18px 40px rgba(44,39,34,.18);position:relative;overflow:hidden}
+  .future-card::after{content:"";position:absolute;right:-30px;top:-40px;width:130px;height:130px;border-radius:50%;background:rgba(242,193,78,.16)}
+  .future-card h3{margin:8px 0 12px;font-size:16px;color:#fff}
+  .range{display:flex;align-items:center;gap:8px;font-size:9.5px;color:#c9bdae}
+  .range-track{height:8px;border-radius:999px;flex:1;background:linear-gradient(90deg,#6f8fa5,#f2c14e);position:relative}
+  .range-track::after{content:"";position:absolute;right:-3px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:50%;background:#f2c14e;border:2px solid var(--ink)}
+  .split{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .split div{background:rgba(255,250,242,.09);border:1px solid rgba(255,250,242,.14);border-radius:12px;padding:9px;font-size:10.5px;line-height:1.45}
+  .split b{display:block;font-size:11.5px;color:#fff;margin-bottom:2px}
+  .mini-table{width:100%;border-collapse:separate;border-spacing:0;margin-top:14px;font-size:11px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .mini-table th,.mini-table td{padding:10px 12px;text-align:left;border-bottom:1px solid #eee4d7}
+  .mini-table tr:last-child td{border-bottom:0}
+  .mini-table th{font-size:10px;letter-spacing:.08em;color:var(--muted);background:#f8f1e6;font-weight:650}
+  .mini-table td:first-child{color:var(--muted)}
+  .mini-table b{font-weight:650}
+
+  /* community */
+  .community-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:34px;align-items:center}
+  .phone-wrap{display:flex;justify-content:center;position:relative}
+  .phone-wrap::before{content:"";position:absolute;inset:10% 0 4%;border-radius:50%;background:radial-gradient(closest-side,rgba(47,111,159,.16),transparent 72%);filter:blur(14px)}
+  .phone{
+    position:relative;width:292px;height:570px;border-radius:42px;background:#2b2723;padding:10px;
+    box-shadow:0 30px 60px rgba(44,39,34,.26), inset 0 0 0 2px #4c443c;
+  }
+  .phone-screen{position:relative;height:100%;border-radius:33px;background:#f7f2e9;overflow:hidden;display:flex;flex-direction:column}
+  .phone-notch{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:86px;height:20px;border-radius:0 0 12px 12px;background:#2b2723;z-index:4}
+  .phone-status{display:flex;justify-content:space-between;padding:12px 18px 4px;font-size:9px;color:#6d6257}
+  .phone-appbar{display:flex;align-items:center;gap:8px;padding:10px 14px 10px;border-bottom:1px solid #eadfd1}
+  .phone-appbar .avatar{width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#2f6f9f,#245778);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+  .phone-appbar strong{display:block;font-size:11px}
+  .phone-appbar small{display:block;font-size:8.5px;color:#8d8175}
+  .phone-appbar .badge-dot{margin-left:auto;background:var(--red);color:#fff;font-size:8px;border-radius:999px;padding:2px 5px}
+  .phone-chat{padding:12px 12px;display:flex;flex-direction:column;gap:8px;flex:1;overflow:hidden}
+  .bubble{max-width:82%;padding:8px 10px;border-radius:12px;font-size:9.5px;line-height:1.45;background:#fff;border:1px solid #eadfd1;box-shadow:0 2px 4px rgba(74,53,33,.03)}
+  .bubble.left{align-self:flex-start;border-bottom-left-radius:4px}
+  .bubble.right{align-self:flex-end;background:#dcecf4;border-color:#c5dce8;border-bottom-right-radius:4px}
+  .order-card{align-self:flex-end;width:88%;background:#fff;border:1px solid #e7d8c8;border-radius:12px;padding:9px;box-shadow:0 4px 12px rgba(74,53,33,.05)}
+  .order-card strong{display:flex;justify-content:space-between;font-size:9.5px;margin-bottom:3px}
+  .order-card span{display:block;font-size:8.5px;color:#7c7166}
+  .order-card .progress{height:4px;border-radius:999px;background:#eee4d7;margin-top:7px;overflow:hidden}
+  .order-card .progress i{display:block;height:100%;background:var(--orange);border-radius:999px}
+  .phone-tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #eadfd1;background:#fffaf2;padding:7px 4px 10px}
+  .phone-tabs span{text-align:center;font-size:8.5px;color:#9a8d7f;padding:3px 0;border-radius:7px}
+  .phone-tabs span.active{color:var(--blue);font-weight:700;background:#eaf2f7}
+  .community-copy{display:flex;flex-direction:column;gap:14px}
+  .app-layer{
+    display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);
+  }
+  .mini-phone{width:36px;height:72px;border-radius:9px;border:2px solid var(--ink);position:relative;flex:0 0 auto}
+  .mini-phone::after{content:"";position:absolute;left:50%;bottom:4px;transform:translateX(-50%);width:8px;height:2px;border-radius:2px;background:var(--ink)}
+  .app-panel{flex:1;height:72px;border-radius:10px;border:1px solid #cdbfaf;background:linear-gradient(90deg,#fffaf2,#f4eadb);display:flex;flex-direction:column;justify-content:center;padding:8px 12px;gap:3px;position:relative;overflow:hidden}
+  .app-panel strong{font-size:10.5px;color:#5f564d;position:relative;z-index:1}
+  .app-panel small{font-size:8.5px;color:#9a8d7f;position:relative;z-index:1}
+  .app-panel .lines{display:flex;flex-direction:column;gap:3px;margin:2px 0;position:relative;z-index:1}
+  .app-panel .lines i{display:block;height:3px;border-radius:3px;background:#e6dbcd}
+  .app-panel .lines i:nth-child(2){width:78%}
+  .app-panel .lines i:nth-child(3){width:58%}
+  .tab-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .tab-card{padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;gap:9px;align-items:flex-start}
+  .tab-card .ico{width:30px;height:30px;border-radius:9px;background:#eef4f8;color:var(--blue);display:grid;place-items:center;flex:0 0 auto}
+  .tab-card strong{display:block;font-size:11.5px}
+  .tab-card span{display:block;font-size:9.5px;color:var(--muted);margin-top:1px}
+  .customer-flow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:12px;border-radius:16px;background:#f8f1e6;border:1px solid var(--line)}
+  .customer-flow span{font-size:10.5px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 8px}
+  .customer-flow .arrow{font-size:13px}
+  .ghost-inline{display:inline-flex;align-items:center;gap:6px;border:1.5px dashed #c9bcae;border-radius:999px;padding:5px 9px;font-size:10px;color:#8d8175;background:rgba(255,250,242,.4)}
+
+  /* upgrade */
+  .upgrade-lines{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+  .upgrade-card{padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 22px rgba(74,53,33,.05)}
+  .upgrade-card .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#eef4f8;color:var(--blue);margin-bottom:10px}
+  .upgrade-card:nth-child(2) .ico{background:#fdf1d5;color:#a8781f}
+  .upgrade-card:nth-child(3) .ico{background:#e9f1e6;color:var(--green)}
+  .upgrade-card h3{margin:0 0 3px;font-size:14px}
+  .upgrade-card p{margin:0;font-size:10.5px;color:var(--muted)}
+  .upgrade-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:stretch}
+  .material-flow{padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+  .material-flow h3{margin:0 0 12px;font-size:14px;display:flex;align-items:center;gap:7px}
+  .flow-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+  .flow-line span{font-size:10.5px;background:#f8f1e6;border:1px solid var(--line);border-radius:9px;padding:7px 8px;line-height:1.3}
+  .flow-line span.hot{background:#fdf3dc;border-color:#eed49a}
+  .flow-line .arrow{font-size:13px}
+  .material-map{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+  .material-map span{font-size:10px;color:#6d6257;background:#fff;border:1px dashed #d9cdbf;border-radius:999px;padding:4px 8px}
+  .search-card{padding:18px;border-radius:20px;background:linear-gradient(160deg,#fffaf2,#f6efe4);border:1px solid var(--line)}
+  .search-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .search-head strong{font-size:12px}
+  .search-head span{font-size:10px;color:var(--muted)}
+  .search-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .slot{aspect-ratio:1;border-radius:9px;border:1px solid #e1d5c7;background:#f2e9dd;display:grid;place-items:center;font-size:9px;color:#9a8d7f;position:relative}
+  .slot.revealed{background:#fff;color:var(--ink);border-width:1.5px}
+  .slot.gray{border-color:#b9ada0}
+  .slot.green{border-color:#8bb184;background:#f4faf2}
+  .slot.blue{border-color:#7fa9c4;background:#f2f8fc}
+  .slot.purple{border-color:#a58bbd;background:#f8f3fb}
+  .slot .q{position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#c9bdb0}
+  .slot.green .q{background:var(--green)}
+  .slot.blue .q{background:var(--blue)}
+  .slot.purple .q{background:var(--purple)}
+  .search-progress{height:7px;border-radius:999px;background:#e9dfd2;margin-top:10px;overflow:hidden}
+  .search-progress i{display:block;height:100%;width:38%;border-radius:999px;background:linear-gradient(90deg,var(--yellow),var(--orange))}
+  .search-note{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:6px}
+
+  /* stages */
+  .stage-track{display:grid;grid-template-columns:1fr 1fr .62fr;gap:14px;align-items:stretch}
+  .stage-card{padding:20px;border-radius:22px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 30px rgba(74,53,33,.06);position:relative;overflow:hidden}
+  .stage-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--blue)}
+  .stage-card:nth-child(2)::before{background:var(--orange)}
+  .stage-no{font-family:var(--serif);font-size:12px;letter-spacing:.16em;color:var(--muted);margin-bottom:8px}
+  .stage-card h3{margin:0 0 4px;font-size:18px;font-family:var(--serif)}
+  .stage-card p{margin:0 0 12px;font-size:10.5px;color:var(--muted)}
+  .stage-goals{display:flex;flex-wrap:wrap;gap:6px}
+  .stage-goals span{font-size:10px;background:#f8f1e6;border:1px solid var(--line);border-radius:999px;padding:5px 8px}
+  .stage-goals span b{font-weight:700;color:var(--ink)}
+  .hook-card{padding:20px;border-radius:22px;border:1.5px dashed #c9bcae;background:rgba(255,250,242,.4);display:flex;flex-direction:column;justify-content:center;gap:8px}
+  .hook-card h3{margin:0;font-size:16px;font-family:var(--serif);color:#6d6257}
+  .hook-card p{margin:0;font-size:10.5px;color:var(--muted)}
+  .hook-card .badge{align-self:flex-start}
+
+  /* status */
+  .status-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .status-card{padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+  .status-card h3{margin:0 0 10px;font-size:13px;display:flex;align-items:center;gap:7px}
+  .status-card h3 .icon{width:17px;height:17px;color:var(--blue)}
+  .status-card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+  .status-card li{font-size:11px;color:#5f564d;display:flex;align-items:center;gap:7px}
+  .status-card li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--line);flex:0 0 auto}
+  .status-card.now li::before{background:var(--green)}
+  .status-card.next li::before{background:var(--orange)}
+  .status-card.pause li::before{background:#b9ada0}
+  .roadmap{display:flex;align-items:center;gap:5px;margin-top:16px;padding:14px;border-radius:16px;background:#f8f1e6;border:1px solid var(--line);flex-wrap:wrap}
+  .roadmap span{font-size:10px;padding:4px 7px;border-radius:999px;background:#e9dfd2;color:#7c7166}
+  .roadmap span.done{background:#e6f0e2;color:#416b3d}
+  .roadmap span.next{background:#fdf1d5;color:#8a6517;font-weight:700}
+  .roadmap .line{height:1px;flex:1;min-width:12px;background:#d8cabb}
+
+  .footer{padding:54px 0 40px;color:var(--muted);font-size:11px}
+  .footer-inner{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line);padding-top:18px}
+  .footer-links{display:flex;gap:12px;flex-wrap:wrap}
+  .footer-links a{border-bottom:1px solid #cdbfaf;padding-bottom:1px}
+  .footer-links a:hover{color:var(--blue);border-color:var(--blue)}
+
+  .reveal{opacity:1;transform:none}
+  .reveal.visible{animation:revealIn .6s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes revealIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+  @media (max-width:980px){
+    .hero-grid,.economy-grid,.community-grid,.upgrade-grid,.loop-wrap{grid-template-columns:1fr}
+    .loop-wrap{gap:18px}
+    .loop{max-width:560px}
+    .loop-notes{display:grid;grid-template-columns:repeat(3,1fr)}
+    .community-grid{grid-template-columns:1fr}
+    .phone-wrap{order:-1}
+    .stage-track{grid-template-columns:1fr 1fr}
+    .hook-card{grid-column:1 / -1}
+  }
+  @media (max-width:760px){
+    .topbar{gap:10px;padding:10px 16px;flex-wrap:wrap}
+    .nav{order:3;flex-basis:100%;flex-wrap:nowrap;overflow:auto;gap:2px;padding-bottom:2px}
+    .nav a{padding:6px 8px;font-size:11px}
+    .legend{display:none}
+    .wrap{padding:0 18px}
+    .section{padding:54px 0 4px;scroll-margin-top:96px}
+    .hero{padding-top:38px;padding-bottom:10px}
+    .three-steps,.sale-grid,.upgrade-lines,.status-grid{grid-template-columns:1fr}
+    .shift-row{grid-template-columns:1fr}
+    .loop{max-width:100%;aspect-ratio:auto;display:flex;flex-direction:column;gap:8px;padding:4px 0}
+    .loop-ring,.loop-center{display:none}
+    .loop-node{position:relative;left:auto;top:auto;transform:none;width:100%;min-height:0;margin-bottom:8px}
+    .loop-node:hover{transform:translateY(-2px)}
+    .loop-node::after{content:"↓";display:block;position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);color:#b3a698;font-size:12px}
+    .loop-node:last-child::after{display:none}
+    .loop-notes{grid-template-columns:1fr}
+    .stage-track{grid-template-columns:1fr}
+    .hook-card{grid-column:auto}
+    .tab-grid{grid-template-columns:1fr}
+    .customer-flow .arrow{display:none}
+    .customer-flow{gap:6px}
+    .phone{width:270px;height:530px}
+    .mini-table{font-size:10px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .bulb{animation:none}
+    .reveal,.reveal.visible{opacity:1;transform:none;animation:none;transition:none}
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+
+<svg class="svg-defs" aria-hidden="true">
+  <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 10v9h16v-9"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10c0 1.4 1.1 2.5 2.5 2.5S8 11.4 8 10c0 1.4 1.1 2.5 2.5 2.5S13 11.4 13 10c0 1.4 1.1 2.5 2.5 2.5S18 11.4 18 10c0 1.4 1.1 2.5 2.5 2.5S23 11.4 23 10"/><path d="M9 19v-4h6v4"/></symbol>
+  <symbol id="i-machine" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8"/><path d="M8 15h3M14 15h2M8 18h8"/></symbol>
+  <symbol id="i-fruit" viewBox="0 0 24 24"><path d="M12 7c-3-4-8-2-8 4 0 4 4 9 8 9s8-5 8-9c0-6-5-8-8-4Z"/><path d="M12 7c0-2 1-4 3-5"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 19h2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></symbol>
+  <symbol id="i-group" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M14 20c0-2 2-3 4-3s4 1 4 3"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14 7a4 4 0 1 0-5 5l-6 6 2 2 6-6a4 4 0 0 0 5-5l-2 2-3-3 2-2Z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8Z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3 8-8 9-5-1-8-4-8-9V6l8-3Z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+</svg>
+
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="回到顶部">
+    <span class="brand-mark">荣</span>
+    <span><strong>荣记修理铺</strong><small>设计总览 · v4</small></span>
+  </a>
+  <nav class="nav" aria-label="页面导航">
+    <a href="#story">故事</a>
+    <a href="#loop">循环</a>
+    <a href="#economy">经济</a>
+    <a href="#community">社群</a>
+    <a href="#upgrade">升级</a>
+    <a href="#stages">阶段</a>
+    <a href="#status">状态</a>
+  </nav>
+  <div class="legend" aria-label="状态图例">
+    <span><i class="dot ok"></i>已确认</span>
+    <span><i class="dot prop"></i>提案</span>
+    <span><i class="dot later"></i>后续</span>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <div class="hero-grid">
+      <div class="hero-copy reveal">
+        <div class="eyebrow">2015 · 南方临江小城 · 修理铺经营</div>
+        <h1>一台会<br><em>结果子</em>的旧机器</h1>
+        <p class="hero-sub">修好一台 1987 年的旧水果机，然后想办法把真水果卖出去。</p>
+        <div class="hero-chips">
+          <span class="chip"><svg class="icon"><use href="#i-machine"/></svg>机台出真水果</span>
+          <span class="chip"><svg class="icon"><use href="#i-calendar"/></svg>自然日修理收入</span>
+          <span class="chip"><svg class="icon"><use href="#i-phone"/></svg>手机街坊群</span>
+          <span class="chip"><svg class="icon"><use href="#i-wrench"/></svg>淘货升级</span>
+        </div>
+        <div class="hero-foot">
+          <span class="badge ok">故事 / 系统 v4</span>
+          <span class="line"></span>
+          <span>两阶段 · 不设第三阶段</span>
+        </div>
+      </div>
+      <div class="hero-art reveal">
+        <svg class="hero-svg" viewBox="0 0 560 440" role="img" aria-label="修理铺内的蓝白水果机、手机、工具和水果筐示意图">
+          <defs>
+            <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f2e6d5"/>
+              <stop offset="1" stop-color="#e7d7c3"/>
+            </linearGradient>
+            <linearGradient id="cabGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#3a7fae"/>
+              <stop offset="1" stop-color="#245778"/>
+            </linearGradient>
+          </defs>
+          <rect width="560" height="440" rx="28" fill="url(#wallGrad)"/>
+          <rect y="330" width="560" height="110" fill="#d9c6ae"/>
+          <path d="M0 330h560" stroke="#c9b49a" stroke-width="2"/>
+          <ellipse cx="300" cy="372" rx="180" ry="24" fill="rgba(80,50,20,.12)"/>
+          <ellipse cx="300" cy="205" rx="160" ry="185" fill="rgba(242,193,78,.16)"/>
+
+          <!-- wall shelf / tools -->
+          <rect x="28" y="74" width="132" height="9" rx="4" fill="#a97f55"/>
+          <rect x="38" y="50" width="17" height="22" rx="3" fill="#8aa3b5"/>
+          <rect x="64" y="44" width="12" height="28" rx="3" fill="#b9a06e"/>
+          <path d="M92 50v22M108 48v24" stroke="#6f7f8a" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="92" cy="48" r="5" fill="#6f7f8a"/><circle cx="108" cy="46" r="5" fill="#6f7f8a"/>
+          <rect x="28" y="170" width="74" height="58" rx="7" fill="#c9b49a"/>
+          <path d="M28 190h74M28 210h74" stroke="#a98f72" stroke-width="2"/>
+          <rect x="36" y="178" width="12" height="8" rx="2" fill="#e07a3f"/>
+          <rect x="54" y="178" width="12" height="8" rx="2" fill="#2f6f9f"/>
+          <rect x="72" y="178" width="12" height="8" rx="2" fill="#5f8f5a"/>
+
+          <!-- machine -->
+          <rect x="200" y="35" width="200" height="335" rx="16" fill="url(#cabGrad)" stroke="#1d4a66" stroke-width="3"/>
+          <rect x="212" y="47" width="176" height="52" rx="8" fill="#f2c14e" stroke="#d5a63c"/>
+          <text x="300" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#2c2722" font-family="PingFang SC,Microsoft YaHei,sans-serif">金果乐园</text>
+          <text x="300" y="88" text-anchor="middle" font-size="8" letter-spacing="2" fill="#6b4a1e" font-family="PingFang SC,Microsoft YaHei,sans-serif">1987 · FRUIT-01</text>
+
+          <rect x="214" y="110" width="172" height="100" rx="10" fill="#f8e9c3" stroke="#d9b96a"/>
+          <g fill="#f2c14e" stroke="#b98a2e" stroke-width="1">
+            <circle class="bulb" cx="230" cy="128" r="5" style="animation-delay:.0s"/>
+            <circle class="bulb" cx="260" cy="128" r="5" style="animation-delay:.2s"/>
+            <circle class="bulb" cx="290" cy="128" r="5" style="animation-delay:.4s"/>
+            <circle class="bulb" cx="320" cy="128" r="5" style="animation-delay:.6s"/>
+            <circle class="bulb" cx="350" cy="128" r="5" style="animation-delay:.8s"/>
+            <circle class="bulb" cx="380" cy="128" r="5" style="animation-delay:1.0s"/>
+            <circle class="bulb" cx="230" cy="148" r="5" style="animation-delay:1.2s"/>
+            <circle class="bulb" cx="260" cy="148" r="5" style="animation-delay:.1s"/>
+            <circle class="bulb" cx="290" cy="148" r="5" style="animation-delay:.3s"/>
+            <circle class="bulb" cx="320" cy="148" r="5" style="animation-delay:.5s"/>
+            <circle class="bulb" cx="350" cy="148" r="5" style="animation-delay:.7s"/>
+            <circle class="bulb" cx="380" cy="148" r="5" style="animation-delay:.9s"/>
+            <circle class="bulb" cx="230" cy="168" r="5" style="animation-delay:.4s"/>
+            <circle class="bulb" cx="260" cy="168" r="5" style="animation-delay:.6s"/>
+            <circle class="bulb" cx="290" cy="168" r="5" style="animation-delay:.8s"/>
+            <circle class="bulb" cx="320" cy="168" r="5" style="animation-delay:1.0s"/>
+            <circle class="bulb" cx="350" cy="168" r="5" style="animation-delay:1.2s"/>
+            <circle class="bulb" cx="380" cy="168" r="5" style="animation-delay:.2s"/>
+            <circle class="bulb" cx="230" cy="188" r="5" style="animation-delay:.7s"/>
+            <circle class="bulb" cx="260" cy="188" r="5" style="animation-delay:.9s"/>
+            <circle class="bulb" cx="290" cy="188" r="5" style="animation-delay:.1s"/>
+            <circle class="bulb" cx="320" cy="188" r="5" style="animation-delay:.3s"/>
+            <circle class="bulb" cx="350" cy="188" r="5" style="animation-delay:.5s"/>
+            <circle class="bulb" cx="380" cy="188" r="5" style="animation-delay:.8s"/>
+          </g>
+
+          <rect x="232" y="220" width="136" height="54" rx="8" fill="#dff2ef" stroke="#7fb3a8"/>
+          <text x="300" y="255" text-anchor="middle" font-size="24" fill="#2f6f9f" font-family="PingFang SC,Microsoft YaHei,sans-serif">?</text>
+
+          <rect x="214" y="282" width="172" height="38" rx="8" fill="#e07a3f" stroke="#c4622e"/>
+          <circle cx="240" cy="301" r="7" fill="#f8d7a8"/><circle cx="270" cy="301" r="7" fill="#f8d7a8"/>
+          <circle cx="300" cy="301" r="7" fill="#f8d7a8"/><circle cx="330" cy="301" r="7" fill="#f8d7a8"/>
+          <circle cx="360" cy="301" r="7" fill="#f8d7a8"/>
+
+          <rect x="214" y="326" width="172" height="34" rx="6" fill="#1e4660"/>
+          <rect x="232" y="336" width="36" height="14" rx="3" fill="#0f2e42"/>
+          <rect x="290" y="336" width="70" height="14" rx="7" fill="#dff2ef"/>
+          <rect x="250" y="360" width="100" height="18" rx="8" fill="#16394f"/>
+          <circle cx="270" cy="360" r="9" fill="#c9553e"/>
+          <circle cx="292" cy="358" r="9" fill="#e59a3a"/>
+          <circle cx="314" cy="360" r="9" fill="#7fa85b"/>
+          <path d="M270 351c0-3 2-5 4-6M292 349c0-3 2-5 4-6M314 351c0-3 2-5 4-6" stroke="#5f8f5a" stroke-width="2" fill="none"/>
+
+          <!-- counter / phone / wrench -->
+          <rect x="35" y="255" width="135" height="90" rx="10" fill="#b78b5e" stroke="#8c653f"/>
+          <rect x="35" y="245" width="135" height="14" rx="7" fill="#d2a878"/>
+          <rect x="55" y="195" width="38" height="62" rx="7" fill="#2c2722"/>
+          <rect x="59" y="201" width="30" height="46" rx="4" fill="#cfe8e4"/>
+          <circle cx="74" cy="252" r="3" fill="#7c7166"/>
+          <path d="M116 218l30 30" stroke="#6f7f8a" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="114" cy="216" r="8" fill="none" stroke="#6f7f8a" stroke-width="6"/>
+          <rect x="42" y="282" width="55" height="9" rx="4" fill="#8c653f"/>
+          <rect x="42" y="300" width="86" height="9" rx="4" fill="#8c653f"/>
+
+          <!-- fruit basket -->
+          <path d="M430 320h95l-10 55h-75z" fill="#b78b5e" stroke="#8c653f"/>
+          <path d="M438 320c6-18 22-28 40-28s34 10 40 28" fill="none" stroke="#8c653f" stroke-width="5"/>
+          <circle cx="452" cy="313" r="12" fill="#c9553e"/>
+          <circle cx="478" cy="308" r="12" fill="#e59a3a"/>
+          <circle cx="504" cy="314" r="12" fill="#7fa85b"/>
+          <path d="M452 304c0-4 3-7 6-8M478 299c0-4 3-7 6-8M504 305c0-4 3-7 6-8" stroke="#5f8f5a" stroke-width="2" fill="none"/>
+
+          <!-- speech -->
+          <g transform="translate(386,62)">
+            <rect width="140" height="50" rx="14" fill="#fffaf2" stroke="#e2d6c6"/>
+            <path d="M22 50l-7 13 19-13" fill="#fffaf2" stroke="#e2d6c6"/>
+            <text x="70" y="21" text-anchor="middle" font-size="12" fill="#2c2722" font-family="PingFang SC,Microsoft YaHei,sans-serif">帮朋友代卖</text>
+            <text x="70" y="38" text-anchor="middle" font-size="9.5" fill="#7c7166" font-family="PingFang SC,Microsoft YaHei,sans-serif">只是说辞</text>
+          </g>
+
+          <g transform="translate(32,354)">
+            <rect width="128" height="28" rx="14" fill="#fffaf2" opacity=".92"/>
+            <text x="64" y="19" text-anchor="middle" font-size="10.5" fill="#2c2722" font-family="PingFang SC,Microsoft YaHei,sans-serif">荣记修理铺 · 2015</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="story">
+    <div class="section-head reveal">
+      <span class="kicker">01 / 故事</span>
+      <h2>保留前三点，<em>从第四点开始变</em></h2>
+      <p class="lede">不是三阶段。是故事核心的前三点；阶段按两阶段设定走。</p>
+    </div>
+    <div class="three-steps">
+      <article class="step-card reveal">
+        <span class="step-no">01</span>
+        <div class="step-icon"><svg class="icon"><use href="#i-shop"/></svg></div>
+        <h3>修理铺老板</h3>
+        <p>阿荣 · 荣记修理铺</p>
+      </article>
+      <article class="step-card reveal">
+        <span class="step-no">02</span>
+        <div class="step-icon"><svg class="icon"><use href="#i-box"/></svg></div>
+        <h3>淘回一台旧机</h3>
+        <p>1987 · 金果乐园 · 二手货</p>
+      </article>
+      <article class="step-card reveal">
+        <span class="step-no">03</span>
+        <div class="step-icon"><svg class="icon"><use href="#i-fruit"/></svg></div>
+        <h3>修好，出真水果</h3>
+        <p>第一颗水果滚进取果口</p>
+      </article>
+    </div>
+    <div class="shift-row">
+      <div class="shift-panel reveal">
+        <div class="shift-label">从第四点开始</div>
+        <div class="shift-flow">
+          <span class="shift-pill"><svg class="icon"><use href="#i-eye"/></svg>自己试吃</span>
+          <span class="arrow">→</span>
+          <span class="shift-pill"><svg class="icon"><use href="#i-user"/></svg>卖给修东西的客人</span>
+          <span class="arrow">→</span>
+          <span class="shift-pill accent"><svg class="icon"><use href="#i-phone"/></svg>“帮朋友代卖”</span>
+        </div>
+        <p class="tiny" style="margin:12px 0 0">便宜散卖 · 客户预定 · 手机街坊群 · 两阶段</p>
+      </div>
+      <div class="ghost-card reveal">
+        <div class="ghost-head">
+          <div class="ghost-avatar">?</div>
+          <div><strong>水果摊朋友</strong><span>只在台词里</span></div>
+        </div>
+        <div class="ghost-tags"><span>不登场</span><span>无立绘</span><span>无社群</span><span>无交易</span></div>
+        <div class="ghost-quote">“帮朋友代卖尾货” = <b>主角说辞</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="loop">
+    <div class="section-head reveal">
+      <span class="kicker">02 / 日常</span>
+      <h2>一天怎么转</h2>
+      <p class="lede">自然日修理收入打底；玩机台出果；散卖或交预定；再去淘货升级。</p>
+    </div>
+    <div class="loop-wrap">
+      <div class="loop reveal">
+        <div class="loop-ring"></div>
+        <div class="loop-center"><strong>一天</strong><span>经营循环</span></div>
+        <article class="loop-node" style="--x:50%;--y:7%">
+          <span class="num">1</span>
+          <div class="ico"><svg class="icon sm"><use href="#i-coin"/></svg></div>
+          <div><strong>修理收入</strong><span>自然日 · 自动入账</span></div>
+        </article>
+        <article class="loop-node" style="--x:86%;--y:28%">
+          <span class="num">2</span>
+          <div class="ico"><svg class="icon sm"><use href="#i-phone"/></svg></div>
+          <div><strong>看社群</strong><span>消息 · 预定</span></div>
+        </article>
+        <article class="loop-node" style="--x:86%;--y:72%">
+          <span class="num">3</span>
+          <div class="ico"><svg class="icon sm"><use href="#i-user"/></svg></div>
+          <div><strong>客人上门</strong><span>赠送 · 推销</span></div>
+        </article>
+        <article class="loop-node" style="--x:50%;--y:93%">
+          <span class="num">4</span>
+          <div class="ico"><svg class="icon sm"><use href="#i-machine"/></svg></div>
+          <div><strong>玩机台</strong><span>出真水果</span></div>
+        </article>
+        <article class="loop-node" style="--x:14%;--y:72%">
+          <span class="num">5</span>
+          <div class="ico"><svg class="icon sm"><use href="#i-fruit"/></svg></div>
+          <div><strong>散卖 / 交预定</strong><span>便宜快卖 · 高价等单</span></div>
+        </article>
+        <article class="loop-node" style="--x:14%;--y:28%">
+          <span class="num">6</span>
+          <div class="ico"><svg class="icon sm"><use href="#i-wrench"/></svg></div>
+          <div><strong>淘货 / 升级</strong><span>材料 · 组件</span></div>
+        </article>
+      </div>
+      <aside class="loop-notes reveal">
+        <div class="note-card"><strong>自然日只结算一次</strong><span>首次进店自动 +20 币，错过不累计。</span></div>
+        <div class="note-card"><strong>订单计时沿用现有规则</strong><span>离线 / 搜箱 / 揭晓暂停。</span></div>
+        <div class="note-card"><strong>不设全局经营轮次</strong><span>开奖不推进“天数”。</span></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section wrap" id="economy">
+    <div class="section-head reveal">
+      <span class="kicker">03 / 经济</span>
+      <h2>便宜快卖，<em>还是高价等单</em></h2>
+      <p class="lede">第一版沿用现有经济：散卖基础价，预定订单溢价。后续再做收购系统。</p>
+    </div>
+    <div class="economy-grid">
+      <div class="sale-grid reveal">
+        <article class="sale-card">
+          <div class="sale-top"><span class="badge ok">主动散卖</span><svg class="icon"><use href="#i-fruit"/></svg></div>
+          <div class="big-price">100<small>% 基础价</small></div>
+          <div class="price-track"><i style="width:62.5%"></i></div>
+          <div class="price-scale"><span>0</span><span>100</span><span>160</span></div>
+          <div class="sale-meta"><span>立即成交</span><span>无风险</span><span>不能定价</span></div>
+          <div class="sale-visual" aria-hidden="true"><i class="r"></i><i class="o"></i><i class="g"></i><span class="sep"></span><span class="coin">币</span><span style="margin-left:auto">库存 → 金币</span></div>
+        </article>
+        <article class="sale-card order">
+          <div class="sale-top"><span class="badge ok">客户预定</span><svg class="icon"><use href="#i-clock"/></svg></div>
+          <div class="big-price">140–160<small>% 基础价</small></div>
+          <div class="price-track"><i style="width:93.75%"></i></div>
+          <div class="price-scale"><span>0</span><span>100</span><span>160</span></div>
+          <div class="sale-meta"><span>有期限</span><span>冻结赔偿</span><span>一次交齐</span></div>
+          <div class="sale-visual" aria-hidden="true"><svg class="icon sm" style="color:var(--orange)"><use href="#i-clock"/></svg><span>期限</span><span class="sep"></span><span class="coin">币</span><span style="margin-left:auto">客户 → 交付</span></div>
+        </article>
+      </div>
+      <div class="reveal" style="display:flex;flex-direction:column;gap:14px">
+        <div class="income-card">
+          <div class="income-ico"><svg class="icon lg"><use href="#i-calendar"/></svg></div>
+          <div style="flex:1">
+            <span class="badge ok">已确认</span>
+            <h3>+20 币 / 自然日</h3>
+            <p>首次进店自动入账 · 不接单 · 不领取 · 不倒计时</p>
+            <div class="income-strip" aria-hidden="true"><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="future-card">
+          <span class="badge later">后续</span>
+          <h3>收购系统 · 每日价目表</h3>
+          <div class="range"><span>最低</span><div class="range-track"></div><span>最高</span></div>
+          <div class="split">
+            <div><b>散卖</b>当天价目表价</div>
+            <div><b>订单</b>区间最高价</div>
+          </div>
+          <p class="tiny" style="color:#c9bdae;margin:10px 0 0">水果、杂物、组件、淘货零件，同一套价格表。</p>
+        </div>
+      </div>
+    </div>
+    <table class="mini-table reveal">
+      <thead><tr><th>项目</th><th>第一版（现在开发）</th><th>后续收购系统</th></tr></thead>
+      <tbody>
+        <tr><td>散卖</td><td><b>现有基础价</b> · 固定</td><td>当天价目表价</td></tr>
+        <tr><td>预定</td><td><b>现有订单溢价</b> · 140–160%</td><td>售价区间最高价合计</td></tr>
+        <tr><td>淘货零件</td><td>现有回收价</td><td>同一套价目表 · 可出售</td></tr>
+        <tr><td>刷新</td><td>无</td><td>每自然日一次 · 当天固定</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section wrap" id="community">
+    <div class="section-head reveal">
+      <span class="kicker">04 / 社群</span>
+      <h2>2015 年的<em>街坊群</em></h2>
+      <p class="lede">柜台手机是入口；点开是 720–900 宽的 App 放大层，四个页签。</p>
+    </div>
+    <div class="community-grid">
+      <div class="phone-wrap reveal">
+        <div class="phone" role="img" aria-label="临江街坊群手机界面示意">
+          <div class="phone-screen">
+            <div class="phone-notch"></div>
+            <div class="phone-status"><span>9:41</span><span>●●● ▰</span></div>
+            <div class="phone-appbar">
+              <div class="avatar">荣</div>
+              <div><strong>临江街坊群</strong><small>32 人 · 街坊互通有无</small></div>
+              <span class="badge-dot">3</span>
+            </div>
+            <div class="phone-chat">
+              <div class="bubble left">今天有苹果吗？</div>
+              <div class="bubble right">有，按今日价目表，先到先得。</div>
+              <div class="order-card">
+                <strong><span>老陈 · 预定</span><span>查看</span></strong>
+                <span>苹果 8 个 · 明天中午前</span>
+                <div class="progress"><i style="width:62%"></i></div>
+              </div>
+              <div class="bubble left">给我留 8 个，下班来拿。</div>
+              <div class="bubble right">好，给你留着。</div>
+            </div>
+            <div class="phone-tabs"><span class="active">群聊</span><span>预定</span><span>客户</span><span>价目</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="community-copy reveal">
+        <span class="badge ok" style="align-self:flex-start">已确认 · 手机 App 放大层</span>
+        <div class="app-layer">
+          <div class="mini-phone" aria-hidden="true"></div>
+          <svg class="icon" style="color:var(--muted)"><use href="#i-arrow"/></svg>
+          <div class="app-panel">
+            <strong>手机 App 放大层</strong>
+            <div class="lines" aria-hidden="true"><i></i><i></i><i></i></div>
+            <small>720–900 宽 · 订单可读</small>
+          </div>
+        </div>
+        <div class="tab-grid">
+          <div class="tab-card"><div class="ico"><svg class="icon sm"><use href="#i-group"/></svg></div><div><strong>群聊</strong><span>客户发问 · 今日有货</span></div></div>
+          <div class="tab-card"><div class="ico"><svg class="icon sm"><use href="#i-clock"/></svg></div><div><strong>预定</strong><span>期限 · 报酬 · 冻结</span></div></div>
+          <div class="tab-card"><div class="ico"><svg class="icon sm"><use href="#i-user"/></svg></div><div><strong>客户</strong><span>偏好 · 历史 · 口碑</span></div></div>
+          <div class="tab-card"><div class="ico"><svg class="icon sm"><use href="#i-chart"/></svg></div><div><strong>今日价目</strong><span>只读 · 去散卖</span></div></div>
+        </div>
+        <div class="customer-flow">
+          <span>随机客人</span><span class="arrow">→</span><span>赠送 / 推销</span><span class="arrow">→</span><span>社群客户</span><span class="arrow">→</span><span>预定 / 散卖</span>
+        </div>
+        <div class="ghost-inline"><svg class="icon sm" style="color:#a99a8a"><use href="#i-eye"/></svg>水果摊朋友不在群里</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="upgrade">
+    <div class="section-head reveal">
+      <span class="kicker">05 / 升级</span>
+      <h2>先用手边材料，<em>再去淘货</em></h2>
+      <p class="lede">三条升级线；教程用店内存货，之后去点位淘货找材料。</p>
+    </div>
+    <div class="upgrade-lines">
+      <article class="upgrade-card reveal">
+        <div class="ico"><svg class="icon"><use href="#i-spark"/></svg></div>
+        <h3>灯板</h3>
+        <p>品质 / 价值 ↑</p>
+      </article>
+      <article class="upgrade-card reveal">
+        <div class="ico"><svg class="icon"><use href="#i-coin"/></svg></div>
+        <h3>投币器</h3>
+        <p>出果数量 ↑</p>
+      </article>
+      <article class="upgrade-card reveal">
+        <div class="ico"><svg class="icon"><use href="#i-fruit"/></svg></div>
+        <h3>取果口</h3>
+        <p>品类 / 稳定 ↑</p>
+      </article>
+    </div>
+    <div class="upgrade-grid">
+      <div class="material-flow reveal">
+        <h3><svg class="icon sm" style="color:var(--blue)"><use href="#i-wrench"/></svg>材料怎么走</h3>
+        <div class="flow-line"><span class="hot">教程存货<br>3 普通 + 1 稀有</span><span class="arrow">→</span><span>工作台</span><span class="arrow">→</span><span class="hot">机台 2 级</span></div>
+        <div class="flow-line"><span class="hot">淘货</span><span class="arrow">→</span><span>材料 / 组件 / 杂物</span><span class="arrow">→</span><span>工作台</span><span class="arrow">→</span><span>继续升级</span></div>
+        <div class="chips">
+          <span class="chip"><svg class="icon"><use href="#i-box"/></svg>废品站 · 旧货市场</span>
+          <span class="chip"><svg class="icon"><use href="#i-search"/></svg>逐件揭晓</span>
+          <span class="chip"><svg class="icon"><use href="#i-clock"/></svg>品质耗时不同</span>
+        </div>
+        <div class="material-map" aria-label="淘货可能产出的材料">
+          <span>齿轮</span><span>电容</span><span>灯板</span><span>线材</span><span>旧电器</span>
+        </div>
+        <p class="tiny" style="margin:12px 0 0"><span class="badge prop">暂定</span> 机台 2 级 = 至少一条升级线完成一次升级；等级差异待定义。</p>
+      </div>
+      <div class="search-card reveal">
+        <div class="search-head"><strong>淘货 · 旧货箱</strong><span>已揭晓 3 / 8</span></div>
+        <div class="search-grid" aria-label="淘货逐件揭晓示意">
+          <div class="slot revealed gray"><span class="q"></span>齿轮</div>
+          <div class="slot revealed green"><span class="q"></span>线材</div>
+          <div class="slot revealed blue"><span class="q"></span>灯板</div>
+          <div class="slot"><span class="q"></span>?</div>
+          <div class="slot"><span class="q"></span>?</div>
+          <div class="slot"><span class="q"></span>?</div>
+          <div class="slot"><span class="q"></span>?</div>
+          <div class="slot"><span class="q"></span>?</div>
+        </div>
+        <div class="search-progress"><i></i></div>
+        <div class="search-note"><span>逐件揭晓 · 不跳过</span><span>整批入库</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="stages">
+    <div class="section-head reveal">
+      <span class="kicker">06 / 阶段</span>
+      <h2>两阶段，<em>不设第三阶段</em></h2>
+      <p class="lede">第一阶段把散客和社群跑起来；第二阶段做供应商和产量。</p>
+    </div>
+    <div class="stage-track">
+      <article class="stage-card reveal">
+        <div class="stage-no">STAGE 01 · M1</div>
+        <h3>散客销售 / 社群运营</h3>
+        <p>机器水果 + 随机客人 + 手机社群 + 升级材料</p>
+        <div class="stage-goals">
+          <span>机台 <b>2 级</b></span>
+          <span>社群 <b>5 位</b>客户</span>
+          <span>回本 <b>3,000</b> 币</span>
+        </div>
+      </article>
+      <article class="stage-card reveal">
+        <div class="stage-no">STAGE 02</div>
+        <h3>供应商</h3>
+        <p>水果品质稳定后，水果商 / 餐馆 / 批发商来谈合作</p>
+        <div class="stage-goals">
+          <span>第一份<b>供货合同</b></span>
+          <span>产量<b>压力</b></span>
+          <span><b>插件</b>系统</span>
+        </div>
+      </article>
+      <article class="hook-card reveal">
+        <span class="badge later">只留钩子</span>
+        <h3>城市传说</h3>
+        <p>旧游戏厅 · 前机主 · 机器来历</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section wrap" id="status">
+    <div class="section-head reveal">
+      <span class="kicker">07 / 状态</span>
+      <h2>做到哪了</h2>
+      <p class="lede">R1–R4 已合并；R5 叙事/UI 是下一步。</p>
+    </div>
+    <div class="status-grid">
+      <div class="status-card now reveal">
+        <h3><svg class="icon"><use href="#i-shield"/></svg>现在</h3>
+        <ul>
+          <li>故事 / 系统 v4 文档</li>
+          <li>R1–R4 已合并</li>
+          <li>首页出图需求已整理</li>
+        </ul>
+      </div>
+      <div class="status-card next reveal">
+        <h3><svg class="icon"><use href="#i-arrow"/></svg>下一步</h3>
+        <ul>
+          <li>R5 叙事 / UI</li>
+          <li>R6 美术接入</li>
+          <li>R7 视觉验收</li>
+        </ul>
+      </div>
+      <div class="status-card pause reveal">
+        <h3><svg class="icon"><use href="#i-lock"/></svg>暂停</h3>
+        <ul>
+          <li>T7</li>
+          <li>外部试玩</li>
+          <li>支付</li>
+        </ul>
+      </div>
+    </div>
+    <div class="roadmap reveal" aria-label="实现进度">
+      <span class="done">R1</span><span class="done">R2</span><span class="done">R3</span><span class="done">R4</span>
+      <span class="line"></span><span class="next">R5</span><span>R6</span><span>R7</span>
+    </div>
+  </section>
+</main>
+
+<footer class="footer wrap">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--ink)">荣记修理铺 · 设计总览 v4</strong><br>
+      2026-10-20 · 故事/系统提案，不是最终数值或验收依据
+    </div>
+    <div class="footer-links">
+      <a href="../story/00-world.md">故事</a>
+      <a href="../story/01-systems-map.md">系统映射</a>
+      <a href="../story/02-homepage-brief.md">首页简报</a>
+      <a href="#top">回到顶部</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          io.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    reveals.forEach(el => io.observe(el));
+  } else {
+    reveals.forEach(el => el.classList.add('visible'));
+  }
+
+  const navLinks = [...document.querySelectorAll('.nav a')];
+  const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if ('IntersectionObserver' in window) {
+    const navIO = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id));
+        }
+      }
+    }, { rootMargin: '-20% 0px -65% 0px', threshold: 0 });
+    sections.forEach(sec => navIO.observe(sec));
+  }
+</script>
+</body>
+</html>
