@@ -1,0 +1,534 @@
+{
+  "round": "v7-proportions-and-perspective",
+  "status": "two-proposals-awaiting-user-review",
+  "generator": "built-in image_gen for cabinet plate and transparent symbols; HTML/CSS/Chromium for final UI previews",
+  "accepted_materials": "v5 warm light and worn blue/ivory metal",
+  "accepted_scene": "v4-B",
+  "images": [
+    {
+      "file": "betting-v7-a-ready.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1302510,
+      "sha256": "4b7fa88cb461bb57b29041362fba49eef0a49bccc9d96055187120837177e43e"
+    },
+    {
+      "file": "betting-v7-a-result.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1301949,
+      "sha256": "90e2b24815fcf5dbfdb4511e11b0d75ce3edded63770e2e08715e91b97e413f1"
+    },
+    {
+      "file": "betting-v7-a-running.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1299549,
+      "sha256": "893731b813b4f52ae45b2bb17030a810d8c019c89987e4f4b26be818be6ce2ff"
+    },
+    {
+      "file": "betting-v7-b-ready.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1287277,
+      "sha256": "2f1ebb2a9c6f26be727c731c4782a22807789a3148d423b57f974ff2005e05ce"
+    },
+    {
+      "file": "betting-v7-b-result.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1285511,
+      "sha256": "e106a586afb844d5c004c73602b26a05fe044fe12cb232addd92cda1332215f2"
+    },
+    {
+      "file": "betting-v7-b-running.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 1284597,
+      "sha256": "428f607b9af5f5a2974395b437ace022bdf0a9e179fc59026dc5fdd1e24874fc"
+    },
+    {
+      "file": "cabinet-right-plate.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2190592,
+      "sha256": "4ea913f3e51ea949e8d7e63912f34dcc1a5a65fe415507fb1989255f74223d2e"
+    },
+    {
+      "file": "symbols-enamel-v7.png",
+      "width": 1774,
+      "height": 887,
+      "bytes": 1364384,
+      "sha256": "23f709888b9b21dd6ba9677cf5ab6d09c0dc8825feb7540a6b1f8a7cc320c82b"
+    }
+  ],
+  "sprite_alpha": {
+    "min": 0,
+    "max": 255,
+    "fully_transparent_pixels": 816232
+  },
+  "ui_source": "../v5/ui-snapshots.js",
+  "ui_source_commit": "74b86c9903a74a962d6565cf8d78f53590748959",
+  "source_file_sha256": {
+    "src/ui/views/machine.ts": "4565e2ac2827e2d84d81b06f9dc758a9a889de359628c0fcdbfd515a92bee447",
+    "config/m1.config.json": "64d9be6bb25bd09d2cb347e34f16ebd212034df6961a4d599dd32eeb582298d4"
+  },
+  "source_verified_against": "current project workspace; art worktree runtime is older",
+  "rules_from_reference_adopted": false,
+  "runtime_modified": false,
+  "gameplay_interactive": false,
+  "verification": {
+    "variants": 2,
+    "states": 3,
+    "lamps": 24,
+    "bets": 8,
+    "presets": 4,
+    "details": 3,
+    "images": "loaded",
+    "preview": "v7 and v6 visible; v5 and earlier archived; accepted v4-B preserved",
+    "widths": [
+      1280,
+      1183,
+      640
+    ],
+    "measures": {
+      "a-ready": {
+        "screen": {
+          "x": 742,
+          "y": 124,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 538
+        },
+        "cell": {
+          "x": 750,
+          "y": 132,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 186.28125
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 495.78125,
+          "right": 544,
+          "bottom": 692.78125
+        },
+        "functions": {
+          "x": 703,
+          "y": 565.4510498046875,
+          "width": 487,
+          "height": 41.5489501953125,
+          "right": 1190,
+          "bottom": 607
+        },
+        "bets": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 593.496826171875,
+          "height": 84.751708984375,
+          "right": 1250.2484130859375,
+          "bottom": 729.91015625
+        },
+        "key": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 99.03082275390625,
+          "height": 84.751708984375,
+          "right": 755.7824096679688,
+          "bottom": 729.91015625
+        },
+        "meter": {
+          "x": 700.7864990234375,
+          "y": 620.418701171875,
+          "width": 53.4407958984375,
+          "height": 21.3299560546875,
+          "right": 754.227294921875,
+          "bottom": 641.7486572265625
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769
+        },
+        "deckTransform": "matrix3d(1, 0, 0, 0, 0, 0.788011, 0.615661, -0.00133839, 0, -0.615661, 0.788011, -0.00171307, 0, 0, 0, 1)",
+        "projectedDeckEdges": {
+          "rear": 514.1848530007561,
+          "front": 593.4935762398778
+        }
+      },
+      "a-running": {
+        "screen": {
+          "x": 742,
+          "y": 124,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 538
+        },
+        "cell": {
+          "x": 750,
+          "y": 132,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 186.28125
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 495.78125,
+          "right": 544,
+          "bottom": 692.78125
+        },
+        "functions": {
+          "x": 703,
+          "y": 565.4510498046875,
+          "width": 487,
+          "height": 41.5489501953125,
+          "right": 1190,
+          "bottom": 607
+        },
+        "bets": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 593.496826171875,
+          "height": 84.751708984375,
+          "right": 1250.2484130859375,
+          "bottom": 729.91015625
+        },
+        "key": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 99.03082275390625,
+          "height": 84.751708984375,
+          "right": 755.7824096679688,
+          "bottom": 729.91015625
+        },
+        "meter": {
+          "x": 700.7864990234375,
+          "y": 620.418701171875,
+          "width": 53.4407958984375,
+          "height": 21.3299560546875,
+          "right": 754.227294921875,
+          "bottom": 641.7486572265625
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769
+        },
+        "deckTransform": "matrix3d(1, 0, 0, 0, 0, 0.788011, 0.615661, -0.00133839, 0, -0.615661, 0.788011, -0.00171307, 0, 0, 0, 1)",
+        "projectedDeckEdges": {
+          "rear": 514.1848530007561,
+          "front": 593.4935762398778
+        }
+      },
+      "a-result": {
+        "screen": {
+          "x": 742,
+          "y": 124,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 538
+        },
+        "cell": {
+          "x": 750,
+          "y": 132,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 186.28125
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 508.78125,
+          "right": 544,
+          "bottom": 705.78125
+        },
+        "functions": {
+          "x": 703,
+          "y": 565.4510498046875,
+          "width": 487,
+          "height": 41.5489501953125,
+          "right": 1190,
+          "bottom": 607
+        },
+        "bets": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 593.496826171875,
+          "height": 84.751708984375,
+          "right": 1250.2484130859375,
+          "bottom": 729.91015625
+        },
+        "key": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 99.03082275390625,
+          "height": 84.751708984375,
+          "right": 755.7824096679688,
+          "bottom": 729.91015625
+        },
+        "meter": {
+          "x": 700.7864990234375,
+          "y": 620.418701171875,
+          "width": 53.4407958984375,
+          "height": 21.3299560546875,
+          "right": 754.227294921875,
+          "bottom": 641.7486572265625
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769
+        },
+        "deckTransform": "matrix3d(1, 0, 0, 0, 0, 0.788011, 0.615661, -0.00133839, 0, -0.615661, 0.788011, -0.00171307, 0, 0, 0, 1)",
+        "projectedDeckEdges": {
+          "rear": 514.1848530007561,
+          "front": 593.4935762398778
+        }
+      },
+      "b-ready": {
+        "screen": {
+          "x": 742,
+          "y": 124,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 538
+        },
+        "cell": {
+          "x": 750,
+          "y": 132,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 186.28125
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 484.78125,
+          "right": 544,
+          "bottom": 681.78125
+        },
+        "functions": {
+          "x": 703,
+          "y": 565.4510498046875,
+          "width": 487,
+          "height": 41.5489501953125,
+          "right": 1190,
+          "bottom": 607
+        },
+        "bets": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 593.496826171875,
+          "height": 84.751708984375,
+          "right": 1250.2484130859375,
+          "bottom": 729.91015625
+        },
+        "key": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 99.03082275390625,
+          "height": 84.751708984375,
+          "right": 755.7824096679688,
+          "bottom": 729.91015625
+        },
+        "meter": {
+          "x": 700.7864990234375,
+          "y": 620.418701171875,
+          "width": 53.4407958984375,
+          "height": 21.3299560546875,
+          "right": 754.227294921875,
+          "bottom": 641.7486572265625
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769
+        },
+        "deckTransform": "matrix3d(1, 0, 0, 0, 0, 0.788011, 0.615661, -0.00133839, 0, -0.615661, 0.788011, -0.00171307, 0, 0, 0, 1)",
+        "projectedDeckEdges": {
+          "rear": 514.1848530007561,
+          "front": 593.4935762398778
+        }
+      },
+      "b-running": {
+        "screen": {
+          "x": 742,
+          "y": 124,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 538
+        },
+        "cell": {
+          "x": 750,
+          "y": 132,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 186.28125
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 484.78125,
+          "right": 544,
+          "bottom": 681.78125
+        },
+        "functions": {
+          "x": 703,
+          "y": 565.4510498046875,
+          "width": 487,
+          "height": 41.5489501953125,
+          "right": 1190,
+          "bottom": 607
+        },
+        "bets": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 593.496826171875,
+          "height": 84.751708984375,
+          "right": 1250.2484130859375,
+          "bottom": 729.91015625
+        },
+        "key": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 99.03082275390625,
+          "height": 84.751708984375,
+          "right": 755.7824096679688,
+          "bottom": 729.91015625
+        },
+        "meter": {
+          "x": 700.7864990234375,
+          "y": 620.418701171875,
+          "width": 53.4407958984375,
+          "height": 21.3299560546875,
+          "right": 754.227294921875,
+          "bottom": 641.7486572265625
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769
+        },
+        "deckTransform": "matrix3d(1, 0, 0, 0, 0, 0.788011, 0.615661, -0.00133839, 0, -0.615661, 0.788011, -0.00171307, 0, 0, 0, 1)",
+        "projectedDeckEdges": {
+          "rear": 514.1848530007561,
+          "front": 593.4935762398778
+        }
+      },
+      "b-result": {
+        "screen": {
+          "x": 742,
+          "y": 124,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 538
+        },
+        "cell": {
+          "x": 750,
+          "y": 132,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 186.28125
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 497.78125,
+          "right": 544,
+          "bottom": 694.78125
+        },
+        "functions": {
+          "x": 703,
+          "y": 565.4510498046875,
+          "width": 487,
+          "height": 41.5489501953125,
+          "right": 1190,
+          "bottom": 607
+        },
+        "bets": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 593.496826171875,
+          "height": 84.751708984375,
+          "right": 1250.2484130859375,
+          "bottom": 729.91015625
+        },
+        "key": {
+          "x": 656.7515869140625,
+          "y": 645.158447265625,
+          "width": 99.03082275390625,
+          "height": 84.751708984375,
+          "right": 755.7824096679688,
+          "bottom": 729.91015625
+        },
+        "meter": {
+          "x": 700.7864990234375,
+          "y": 620.418701171875,
+          "width": 53.4407958984375,
+          "height": 21.3299560546875,
+          "right": 754.227294921875,
+          "bottom": 641.7486572265625
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769
+        },
+        "deckTransform": "matrix3d(1, 0, 0, 0, 0, 0.788011, 0.615661, -0.00133839, 0, -0.615661, 0.788011, -0.00171307, 0, 0, 0, 1)",
+        "projectedDeckEdges": {
+          "rear": 514.1848530007561,
+          "front": 593.4935762398778
+        }
+      }
+    },
+    "errors": [],
+    "local_html_links": 61,
+    "css_image_links": "present",
+    "local_mirror": "all current version files, preview.html and root README.md verified byte-identical"
+  },
+  "preview": {
+    "current": "v7",
+    "previous": "v6",
+    "archive_default": "closed",
+    "accepted_scene_archived": "v4-B"
+  },
+  "user_reference": "local only; original screenshot excluded from Git"
+}

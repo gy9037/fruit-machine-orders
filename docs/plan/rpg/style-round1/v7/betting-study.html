@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>下注界面 v7 · 右侧机台 / 左侧随记</title>
+  <link rel="stylesheet" href="betting-study.css">
+</head>
+<body>
+  <header class="review-bar">
+    <a href="../preview.html#machine-v7">← 返回对比页</a><span>下注界面 v7 · 视觉示意</span>
+    <label>方案 <select id="variant"><option value="a">A · 日志优先</option><option value="b">B · 库存优先</option></select></label>
+    <label>状态 <select id="state"><option value="ready">待启动</option><option value="running">开奖中</option><option value="result" selected>结算结果</option></select></label>
+  </header>
+  <main class="viewport"><div id="stage" class="art-stage">
+    <img id="plate" class="plate" src="cabinet-right-plate.png" alt="暖光修理铺中，右侧蓝白旧机台采用方形显示窗和前伸斜面操作台。">
+    <div class="left-shade" aria-hidden="true"></div>
+    <div class="shop-tag"><span>临江路 · 荣记修理铺</span><h1>机台随记</h1><small>押一注，看看今天的收成。</small></div>
+    <div id="machine" inert aria-label="机台外观示意"></div>
+    <aside id="ledger" class="ledger" aria-label="抽取日志与库存"></aside>
+    <nav class="quick-nav" aria-label="示意内容详情"><button type="button" data-detail="inventory">库存明细 ↗</button><button type="button" data-detail="settlement">结算明细 ↗</button><button type="button" data-detail="rules">图案规则 ↗</button></nav>
+    <span class="preview-mark">视觉示意 · 独立示例数据</span>
+  </div></main>
+  <p class="review-note">两版机台保持同一比例；A 日志在上、库存分区，B 库存在上、合为一本随记。可切换三种真实视图快照；图内下注按钮仅用于外观评审。</p>
+  <dialog id="detail"><button class="close-dialog" type="button">关闭 ×</button><div id="detail-body"></div></dialog>
+  <script src="../v5/ui-snapshots.js"></script><script src="betting-study.js"></script>
+</body>
+</html>
