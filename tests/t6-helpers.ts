@@ -105,6 +105,11 @@ export const key = (init: KeyboardEventInit): void => {
   document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
 };
 
+/** R1：主画面是场景；机台操作在抽屉里。 */
+export function openMachine(h: Harness): void {
+  h.click('[data-action=nav][data-arg=machine]');
+}
+
 /** 模拟页面隐藏／显示（visibilityState + visibilitychange）。 */
 export function setHidden(hidden: boolean): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });

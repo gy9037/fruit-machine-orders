@@ -91,14 +91,14 @@ export function recoveryBody(ctx: Ctx): string {
 }
 
 export function renderRecovery(ctx: Ctx): string {
-  return `<div class="page-head"><h1>恢复与存档</h1><button type="button" data-action="nav" data-arg="machine">返回机台</button></div>
+  return `<div class="page-head"><h1>恢复与存档</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <div class="two-col">${saveSection(ctx)}${calibrationSection(ctx)}</div>`;
 }
 
 export function renderSettings(ctx: Ctx): string {
   const p = ctx.prefs;
   const can = ctx.status.mode === 'writer' || ctx.status.mode === 'save-failed' || ctx.status.mode === 'recovery';
-  return `<div class="page-head"><h1>设置</h1><button type="button" data-action="nav" data-arg="machine">返回机台</button></div>
+  return `<div class="page-head"><h1>设置</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <div class="two-col"><section class="panel" aria-labelledby="disp-h"><h2 id="disp-h">显示</h2>
       <label class="check"><input type="checkbox" data-action="pref-reduced"${p.reducedMotion ? ' checked' : ''}> 减少动态</label>
       <p class="muted">关闭跑灯、弹出与位移动画，直接显示结果；不改变结算、搜箱等待或订单计时。默认跟随系统设置。</p>
@@ -117,7 +117,7 @@ export function renderSettings(ctx: Ctx): string {
 
 export function renderHelp(ctx: Ctx): string {
   const map = ctx.config.machine.symbols.map((s) => `${esc(symbolName(s.id))} → ${esc(fruitName(s.fruitId))}`).join('；');
-  return `<div class="page-head"><h1>帮助</h1><button type="button" data-action="nav" data-arg="machine">返回机台</button></div>
+  return `<div class="page-head"><h1>帮助</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <div class="two-col help"><section class="panel"><h2>下注与结算</h2>
       <p>为 8 个图案押分（每项 0 或 ${ctx.config.machine.bet.min}—${ctx.config.machine.bet.max} 注），启动后先扣款，灯停在哪一格由系统决定。押中对应图案才计奖：得分 = 押分 × 该格倍率，按每分价值换成对应水果，不足一个的部分记为尾数。</p>
       <p><b>倍率不是命中概率。24 格不代表等概率。</b>格位排列与权重是项目设定，不是原厂参数。</p>
@@ -127,9 +127,10 @@ export function renderHelp(ctx: Ctx): string {
       <h2>低资金</h2><p>资金不足时先到库存回收；仍不足一注可在“恢复”页申请机器校准。</p></section>
     <section class="panel"><h2>快捷键</h2><table class="keys"><tbody>
       <tr><th scope="row"><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>6</kbd></th><td>机台／订单板／库存／箱子商店／搜箱／组件工作台</td></tr>
-      <tr><th scope="row"><kbd>Tab</kbd>／<kbd>Shift</kbd>+<kbd>Tab</kbd></th><td>顺序遍历控件；确认层内循环</td></tr>
+      <tr><th scope="row"><kbd>Alt</kbd>+<kbd>0</kbd></th><td>回到主画面（场景）</td></tr>
+      <tr><th scope="row"><kbd>Tab</kbd>／<kbd>Shift</kbd>+<kbd>Tab</kbd></th><td>顺序遍历控件；抽屉与确认层内循环</td></tr>
       <tr><th scope="row"><kbd>Enter</kbd>／<kbd>空格</kbd></th><td>激活当前按钮（不绑定全局下注）</td></tr>
-      <tr><th scope="row"><kbd>Esc</kbd></th><td>关闭确认层并回到原按钮；不取消已提交操作</td></tr>
+      <tr><th scope="row"><kbd>Esc</kbd></th><td>关闭抽屉回到场景；关闭确认层并回到原按钮；不取消已提交操作</td></tr>
       <tr><th scope="row"><kbd>?</kbd></th><td>打开帮助</td></tr></tbody></table>
       <h2>规则来源</h2><p class="muted">玩法依据项目已确认需求与 S1 公开资料；概率、经济参数、箱子与组件为项目设定，配置 ${esc(ctx.config.key)}${ctx.config.isSample ? '（样例）' : ''}。未核实的原厂参数保持未知。</p></section></div>`;
 }

@@ -8,7 +8,7 @@ import { SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { newState } from './helpers';
 import { saveManager } from './t5-helpers';
-import { mount, setHidden } from './t6-helpers';
+import { mount, openMachine, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 afterEach(() => setHidden(false));
@@ -50,6 +50,7 @@ function backupRejectedThenReadbackFails(storage: MemoryStorage, persistent: boo
 async function playedGame(): Promise<{ h: Harness; exported: string; old: GameState }> {
   const h = await mount();
   const exported = h.game.exportSave()!;
+  openMachine(h);
   h.click('[data-action=bet-inc][data-arg=apple]');
   h.click('[data-action=bet-inc][data-arg=apple]');
   return { h, exported, old: h.state() };
@@ -121,6 +122,7 @@ describe('P0 替换结果未知：备份键拒写 + 目标槽已写 + 回读失�
       expect(h.downloads[2]!.text).toBe(h.downloads[0]!.text);
 
       // 两次轮换保存后两槽都不再是旧档。
+      openMachine(h);
       h.click('[data-action=bet-inc][data-arg=bell]');
       h.click('[data-action=bet-inc][data-arg=bell]');
       slotsLackOld(h, old);
@@ -166,6 +168,7 @@ describe('P0 替换结果未知：备份键拒写 + 目标槽已写 + 回读失�
     const [key] = backupKeys(h.storage);
     expect(key).toBeDefined();
     h.storage.onWrite = null;
+    openMachine(h);
     h.click('[data-action=bet-inc][data-arg=bell]');
     h.click('[data-action=bet-inc][data-arg=bell]');
     slotsLackOld(h, old);

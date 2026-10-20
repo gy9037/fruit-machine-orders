@@ -14,7 +14,7 @@ import { demandOwned } from '../src/ui/views/shell';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { saveManager } from './t5-helpers';
-import { mount, setHidden } from './t6-helpers';
+import { mount, openMachine, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 afterEach(() => {
@@ -47,6 +47,7 @@ describe('P0 导入／新开：备份失败不宣称已备份，提供下载兜�
   async function playedGame(): Promise<{ h: Harness; exported: string; old: GameState }> {
     const h = await mount();
     const exported = h.game.exportSave()!;
+    openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-action=bet-inc][data-arg=apple]');
     return { h, exported, old: h.state() };
@@ -79,6 +80,7 @@ describe('P0 导入／新开：备份失败不宣称已备份，提供下载兜�
       expect(banner?.getAttribute('role')).toBe('alert');
 
       // 轮换保存两次：两槽都被新档覆盖，存储里已无旧档。
+      openMachine(h);
       h.click('[data-action=bet-inc][data-arg=bell]');
       h.click('[data-action=bet-inc][data-arg=bell]');
       const sm = saveManager(new MemoryStorage(), h.config);
@@ -118,6 +120,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
       const config = forceStop(sampleConfig(), 'apple_1');
       const h = await mount({ config });
       const exported = h.game.exportSave()!;
+      openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
       h.click('[data-testid=spin]');
       const oldId = h.state().machine.pendingSpin!.spinId;
@@ -171,6 +174,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
     it(`${name}：pending 立即完成、水果入库一次、不重抽`, async () => {
       const config = forceStop(sampleConfig(), 'apple_1');
       const h = await mount({ config });
+      openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
       h.click('[data-testid=spin]');
       const pending = h.state().machine.pendingSpin!;
@@ -192,6 +196,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
   it('离开时保存失败：保留真实失败状态（pending 未入库、横幅），重试后按快照完成', async () => {
     const config = forceStop(sampleConfig(), 'apple_1');
     const h = await mount({ config });
+    openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-testid=spin]');
     const pending = h.state().machine.pendingSpin!;
@@ -247,6 +252,7 @@ describe('P1 搜箱期间清空押分禁用', () => {
   it('买箱后回机台：ClearBets 与押分编辑禁用，原因可读', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
+    openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-action=nav][data-arg=shop]');
     h.click('[data-action=buy-box][data-arg=scrap]');
@@ -361,8 +367,9 @@ describe('P1 路由切换焦点', () => {
     h.click('[data-action=nav][data-arg=orders]');
     expect(document.activeElement?.tagName).toBe('H1');
     expect(document.activeElement?.textContent).toBe('订单板');
-    h.click('[data-testid=page-orders] [data-action=nav][data-arg=machine]');
-    expect(document.activeElement?.tagName).toBe('H1');
+    h.click('[data-testid=drawer-close]');
+    expect(document.activeElement?.textContent).toBe('荣记游戏机 · 机台');
+    h.click('[data-action=nav][data-arg=machine]');
     expect(document.activeElement?.textContent).toBe('机台');
     h.click('[data-action=nav][data-arg=workshop]');
     expect(document.activeElement?.textContent).toBe('组件工作台');
@@ -388,6 +395,7 @@ describe('P1 结算明细列出全部命中格', () => {
   it('多命中记录：逐格展示，按水果汇总', async () => {
     const config = forceStop(sampleConfig(), 'apple_1');
     const h = await mount({ config });
+    openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-testid=spin]');
     h.runTimers();

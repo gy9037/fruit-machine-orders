@@ -7,7 +7,11 @@ import type { CommandBody, GameStatus } from '../app/game';
 import type { UiPrefs } from '../app/prefs';
 import { rejectText } from './format';
 
-export type PageId = 'machine' | 'orders' | 'inventory' | 'shop' | 'search' | 'workshop' | 'recovery' | 'settings' | 'help';
+export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'search' | 'workshop' | 'recovery' | 'settings' | 'help';
+
+/** 主画面（场景）是首页；机台操作是场景里的近景抽屉。 */
+export const HOME_PAGE: PageId = 'scene';
+export const isMachineView = (page: PageId): boolean => page === 'scene' || page === 'machine';
 
 export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string }> = [
   { id: 'machine', label: '机台', icon: 'coin' },
@@ -19,6 +23,7 @@ export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string 
 ];
 
 export const PAGE_TITLES: Record<PageId, string> = {
+  scene: '荣记游戏机',
   machine: '机台',
   orders: '订单板',
   inventory: '库存',
