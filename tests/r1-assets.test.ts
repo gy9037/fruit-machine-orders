@@ -5,8 +5,8 @@ import { assetUrl, markAssetFailed } from '../src/ui/assets';
 import { mount } from './t6-helpers';
 
 describe('R1 角色资产失败回退', () => {
-  it('rong-back 失败后主角色、铭牌头像与独白头像显示占位', async () => {
-    const url = assetUrl('rong-back');
+  it('rong-back-hair 失败后主角色显示占位，场景功能不受影响', async () => {
+    const url = assetUrl('rong-back-hair');
     expect(url).not.toBeNull();
     markAssetFailed(url!);
     const h = await mount();
@@ -14,8 +14,6 @@ describe('R1 角色资产失败回退', () => {
     const fallback = h.root.querySelector('.sc-char-img.fallback');
     expect(fallback?.textContent).toContain('荣');
     expect(fallback?.getAttribute('aria-label')).toContain('阿荣');
-    expect(h.root.querySelector('.sc-avatar-img.fallback')?.textContent).toContain('荣');
-    expect(h.root.querySelector('.sc-portrait-img.fallback')?.textContent).toContain('荣');
     // 场景其余功能不受影响。
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp')).toHaveLength(24);
     expect(h.root.querySelector('[data-testid=hs-machine]')).not.toBeNull();

@@ -1430,6 +1430,20 @@ textarea {
   padding: 0 20px 30px;
 }
 
+.drawer.drawer-wide {
+  width: 100vw;
+}
+
+.drawer-wide .drawer-body {
+  padding: 0 24px 10px;
+}
+
+.drawer-wide .drawer-body .page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-top: 8px;
+}
+
 .drawer-body .page {
   max-width: 940px;
   padding-top: 14px;

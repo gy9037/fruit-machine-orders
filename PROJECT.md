@@ -2,7 +2,7 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：R1 场景壳实现完成（待用户看图确认）；R2—R7 待推进；T7 暂停
+当前阶段：R1 已合并；R2 开发版 UI v1（结构/交互已定，视觉占位）；美术由独立会话处理；R3—R7 待推进；T7 暂停
 最近更新时间：2026-10-20
 来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
 
@@ -16,8 +16,8 @@
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
 2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：T0—T6 已合并；用户 2026-10-20 明确 RPG 定位，T6 管理面板式视觉不通过，T7 暂停。视觉基线已定为 C 的写实光影 + A 的荣记故事、非像素角色：E 主画面、D 开场、F 改装（DR-009）。下一步按 R1—R7 重做 UI/美术。
-3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面已实现 1280×800 E 场景与抽屉，待用户看图确认；[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 机台交互、[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单与库存、[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装、[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/三阶段、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收待推进。R2 起继续，T7 继续暂停。
-4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)。当前有 R1 场景壳、T0—T6 领域与页面代码（642 项测试），无外部试玩或平衡证据。
+3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面已合并（PR #42）；[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 机台近景与主界面布局已实现（PR #43 draft，待用户看图确认）；[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单与库存、[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装、[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/三阶段、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收待推进。R3 起继续，T7 继续暂停。
+4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)；开发版 UI：[docs/plan/rpg/ui-v1.md](docs/plan/rpg/ui-v1.md)；美术交接：[docs/plan/rpg/art-handoff.md](docs/plan/rpg/art-handoff.md)。当前有 R1 场景壳、R2 开发版 UI、T0—T6 领域与页面代码（650 项测试），无外部试玩或平衡证据。
 
 ## 当前边界
 
@@ -43,5 +43,5 @@
 - 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。
 - 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
 - 正式交付物及版本：M1 可玩 UI 已进入 main（PR #3、#10、#19—#23、#29、#30）；尚无正式版本、外部试玩或发布。
-- 实际验证入口：`npm ci && npm run check`（R1：642 tests，连续 3 次通过）；GPT-5.6／DeepSeek V4 Pro 双审无 P0/P1；R1 截图已发飞书待用户确认。外部试玩与真实浏览器多标签复核随 T7 新增。
-- 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)、[DR-008 RPG 定位](docs/decisions/DR-008-RPG定位与视觉重做.md)、[DR-009 RPG 视觉基线](docs/decisions/DR-009-RPG视觉基线.md)。
+- 实际验证入口：`npm ci && npm run check`（R2 开发版 UI：650 tests，连续 3 次通过）；R1 双审无 P0/P1 已合并；R2 双审完成并修复 P1；美术占位与最终视觉分开验收，见 DR-010。外部试玩与真实浏览器多标签复核随 T7 新增。
+- 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)、[DR-008 RPG 定位](docs/decisions/DR-008-RPG定位与视觉重做.md)、[DR-009 RPG 视觉基线](docs/decisions/DR-009-RPG视觉基线.md)、[DR-010 开发版 UI 与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)。

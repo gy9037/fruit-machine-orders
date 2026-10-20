@@ -1,0 +1,688 @@
+/* PLACEHOLDER ART（R2 开发版 UI）— 最终美术见 docs/plan/rpg/art-handoff.md。
+   R2 机台近景：蓝色/白色街机柜 + 黄色灯盘 + 橙色按钮台；右侧结算与存货。
+   视觉参考用户提供的真实水果机照片；规则与结算仍由领域层决定。
+   R6 收口：本文件与 scene.css 的机台视觉有重复，最终美术前评估共享色板/原子样式。 */
+
+.machine-page {
+  display: block;
+  min-height: 700px;
+}
+
+.mc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 328px;
+  gap: 24px;
+  width: 100%;
+  min-height: 700px;
+  max-width: 1232px;
+  margin: 0 auto;
+}
+
+/* ── 左侧：蓝色实体机台（上灯盘、下按钮台） ─────────── */
+
+.mc-stage {
+  display: grid;
+  place-items: center;
+  min-height: 700px;
+}
+
+.mc-cabinet {
+  position: relative;
+  width: min(100%, 640px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 12px 7px;
+  border-radius: 16px 16px 5px 5px;
+  border: 3px solid #eef7fc;
+  background:
+    radial-gradient(420px 180px at 26% 6%, rgba(255, 255, 255, 0.3), transparent 70%),
+    linear-gradient(96deg, #173c66 0%, #2f6fb5 18%, #4b8dcc 44%, #2d67a3 72%, #173c66 100%);
+  box-shadow:
+    0 30px 44px rgba(0, 0, 0, 0.66),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.26),
+    inset 0 -40px 60px rgba(3, 14, 28, 0.38);
+}
+
+.mc-marquee {
+  position: relative;
+  flex: none;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 2px solid #f6fbff;
+  background: linear-gradient(180deg, #f4faff 0%, #d7e8f5 54%, #a9c6df 100%);
+  box-shadow: inset 0 0 0 2px rgba(58, 104, 150, 0.18), 0 5px 12px rgba(3, 12, 22, 0.38);
+}
+
+.mc-credit {
+  flex: 0 0 104px;
+  height: 38px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: 3px;
+  border: 2px solid #2a4f76;
+  background: linear-gradient(180deg, #0a1c2d, #123653);
+  box-shadow: inset 0 0 8px #000;
+}
+
+.mc-credit b {
+  font: 700 18px/1 var(--mono);
+  color: #d8f4ff;
+  letter-spacing: -0.03em;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 6px rgba(120, 220, 255, 0.7);
+}
+
+.mc-credit small {
+  margin-top: 2px;
+  font: 600 11px/1 var(--font);
+  color: #93b8d4;
+  letter-spacing: 0.12em;
+}
+
+.mc-mq-text {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  line-height: 1;
+}
+
+.mc-mq-title {
+  display: block;
+  font: 800 24px/1 var(--font);
+  letter-spacing: 0.14em;
+  color: #b4232b;
+  text-shadow: 0 1px 0 #fff, 0 0 8px rgba(255, 200, 120, 0.45);
+}
+
+.mc-mq-sub {
+  display: block;
+  margin-top: 4px;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.22em;
+  color: #2b5d8e;
+}
+
+.mc-housing {
+  position: relative;
+  flex: none;
+  width: 360px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 8px;
+  border: 4px solid #eef7fc;
+  background: linear-gradient(180deg, #f8e7a4, #f2cf55);
+  box-shadow:
+    inset 0 0 0 2px #b98a2a,
+    inset 0 0 22px rgba(120, 78, 12, 0.22),
+    0 6px 14px rgba(3, 12, 22, 0.4);
+}
+
+.mc-housing .lamp-grid {
+  position: absolute;
+  inset: 8px;
+  width: auto;
+  height: auto;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.mc-housing .lamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fff8d6, #f0cf72);
+  border: 1px solid #bd8d2b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(120, 78, 12, 0.18);
+}
+
+.mc-housing .lamp-bg {
+  display: none;
+}
+
+.mc-housing .lamp-symbol {
+  position: relative;
+  width: 74%;
+  height: 74%;
+  margin-top: 0;
+  opacity: 0.97;
+  filter: saturate(1.08) contrast(1.02);
+}
+
+.mc-housing .lamp-name {
+  display: none;
+  position: relative;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7a3b12;
+}
+
+.mc-housing .lamp:not(:has(.lamp-symbol)) .lamp-name {
+  display: block;
+}
+
+.mc-housing .lamp-mult {
+  position: absolute;
+  bottom: 2px;
+  font: 700 11px/1 var(--mono);
+  color: #7a3b12;
+}
+
+.mc-housing .lamp-selected {
+  background: radial-gradient(circle at 50% 46%, #fff4bb 0%, #ffc85a 44%, #f07a2f 82%);
+  border-color: #fff1b8;
+  box-shadow: 0 0 9px rgba(255, 190, 80, 0.9), inset 0 0 5px #fff3c8;
+}
+
+.mc-housing .lamp-selected .lamp-symbol {
+  opacity: 1;
+  filter: drop-shadow(0 0 2px rgba(120, 40, 10, 0.45));
+}
+
+.mc-housing .lamp-hit {
+  z-index: 2;
+  background: radial-gradient(circle at 50% 46%, #fffbe0, #ffc85e 46%, #e64a25 100%);
+  border-color: #fff1b8;
+  box-shadow: 0 0 15px rgba(255, 170, 70, 0.95), 0 0 30px rgba(230, 80, 30, 0.5);
+  animation: land 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mc-housing .lamp-hit .lamp-symbol {
+  opacity: 1;
+}
+
+.mc-housing .lamp-hit .lamp-mult::after {
+  content: ' 中';
+}
+
+.mc-housing .lamp-disabled {
+  opacity: 0.55;
+  filter: grayscale(0.5);
+}
+
+.mc-housing .lamp.running {
+  outline: 3px solid #fff2b0;
+  outline-offset: -1px;
+  z-index: 1;
+}
+
+.mc-housing .lamp-grid .lamp-center {
+  grid-row: 2 / 7;
+  grid-column: 2 / 7;
+}
+
+.mc-housing .display {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  border: 3px solid #a96b1b;
+  background:
+    radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.65), transparent 44%),
+    radial-gradient(circle at 50% 55%, #ffe88a, #f3c63f 62%, #d99a20 100%);
+  color: #7a2a12;
+  box-shadow: inset 0 0 18px rgba(120, 70, 10, 0.35), inset 0 0 0 2px rgba(255, 248, 200, 0.45);
+  padding: 10px;
+}
+
+.mc-housing .display-big {
+  font-size: 30px;
+  color: #b3261e;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 8px rgba(255, 210, 120, 0.6);
+}
+
+.mc-housing .display-small {
+  font-size: 13px;
+  color: #5a3a12;
+}
+
+.mc-housing .fruit-pop {
+  bottom: 10px;
+}
+
+/* ── 操作区：灯盘下方的宽按钮台 ───────────────────── */
+
+.mc-deck {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px 8px;
+  border-radius: 6px;
+  border: 2px solid #f4fbff;
+  background: linear-gradient(180deg, #f0f8fd 0%, #c9dff0 46%, #8fb5d2 100%);
+  box-shadow: inset 0 0 0 1px rgba(40, 86, 130, 0.18), 0 7px 12px rgba(3, 12, 22, 0.4);
+}
+
+.mc-deck-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font: 700 13px/1 var(--font);
+  color: #123a5c;
+  letter-spacing: 0.06em;
+}
+
+.mc-deck-head span:last-child {
+  font: 600 11px/1 var(--font);
+  color: #3f5d74;
+  letter-spacing: 0;
+}
+
+.mc-deck-head b {
+  color: #b4232b;
+  font-size: 14px;
+}
+
+.mc-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.mc-presets button {
+  min-height: 27px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid #9db8cd;
+  background: linear-gradient(180deg, #ffffff, #dceaf5);
+  color: #123a5c;
+  font: 700 11px/1.1 var(--font);
+}
+
+.mc-presets button:hover:not(:disabled) {
+  border-color: #b4232b;
+  color: #8e1d16;
+}
+
+.mc-preset-hint {
+  margin: 0;
+  font: 600 11px/1.25 var(--font);
+  color: #8e1d16;
+}
+
+.mc-deck .bets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.mc-deck .bet-card {
+  padding: 4px 6px;
+  gap: 1px;
+  border-radius: 5px;
+  border: 1px solid #c49a54;
+  background: linear-gradient(180deg, #fff8dc, #f3dfa6);
+  color: #3b2a15;
+}
+
+.mc-deck .bet-card.bet-on {
+  padding: 3px 5px;
+  border: 2px solid #d9342b;
+  box-shadow: 0 0 0 1px rgba(255, 240, 190, 0.6), 0 0 8px rgba(217, 52, 43, 0.28);
+}
+
+.mc-deck .bet-head {
+  gap: 4px;
+}
+
+.mc-deck .bet-symbol {
+  width: 20px;
+  height: 20px;
+}
+
+.mc-deck .bet-name {
+  font-size: 12px;
+  white-space: nowrap;
+  color: #3b2a15;
+}
+
+.mc-deck .bet-flag {
+  font-size: 11px;
+  color: #7a5a2e;
+}
+
+.mc-deck .bet-on .bet-flag {
+  color: #b4232b;
+  font-weight: 700;
+}
+
+.mc-deck .bet-info {
+  display: none;
+}
+
+.mc-deck .bet-ctl {
+  gap: 2px;
+}
+
+.mc-deck .step {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  font-size: 12px;
+  border-radius: 3px;
+  border: 1px solid #9b7434;
+  background: linear-gradient(180deg, #fffdf2, #e8d3a0);
+  color: #3b2a15;
+}
+
+.mc-deck .bet-input {
+  width: 30px;
+  min-height: 24px;
+  font-size: 12px;
+  border: 1px solid #9b7434;
+  border-radius: 3px;
+  background: #fffdf4;
+  color: #2b1d0c;
+}
+
+.mc-deck .bet-ctl .link {
+  font-size: 11px;
+  padding: 0 2px;
+  color: #6b4a1c;
+}
+
+.mc-deck .cost-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  border: 1px solid #9db8cd;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.mc-deck .cost-text {
+  font-size: 11px;
+  min-width: 0;
+  color: #123a5c;
+}
+
+.mc-deck .cost-text p {
+  line-height: 1.3;
+}
+
+.mc-deck .cost-text b {
+  font-size: 13px;
+  color: #b4232b;
+}
+
+.mc-deck .cost-actions {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.mc-deck .cost-actions .spin-btn {
+  min-width: 132px;
+  min-height: 36px;
+  padding: 2px 10px;
+  font-size: 14px;
+  border-radius: 4px;
+  border: 1px solid #8e1d16;
+  background: linear-gradient(180deg, #ff8a6a, #d9342b 58%, #8e1d16);
+  color: #fff6e0;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 190, 0.55), 0 2px 3px rgba(70, 15, 8, 0.35);
+}
+
+.mc-deck .cost-actions button:not(.spin-btn) {
+  min-height: 28px;
+  padding: 0 7px;
+  font-size: 11px;
+  border-radius: 4px;
+  border: 1px solid #9db8cd;
+  background: linear-gradient(180deg, #fff, #dceaf5);
+  color: #123a5c;
+}
+
+.mc-deck .reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: #8e1d16;
+}
+
+.mc-deck .reason button {
+  min-height: 22px;
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.mc-tray {
+  flex: none;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  border-radius: 3px;
+  border: 3px solid #eef7fc;
+  background: linear-gradient(180deg, #2f6fb5 0%, #1d4779 58%, #12314f 100%);
+  font: 600 11px/1 var(--font);
+  color: #d7e8f4;
+  letter-spacing: 0.06em;
+}
+
+.mc-tray span:first-child {
+  padding: 2px 10px;
+  border-radius: 2px;
+  border: 1px solid #9ebbd2;
+  background: #071625;
+  box-shadow: inset 0 0 6px #000;
+}
+
+.mc-base {
+  position: relative;
+  flex: none;
+  height: 9px;
+  margin: 0 -5px -4px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(180deg, #eceff1, #8c9ba7 52%, #4a5a67);
+  border-top: 1px solid #fff;
+}
+
+.mc-base::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  bottom: 4px;
+  width: 10px;
+  height: 5px;
+  border-radius: 1px;
+  background: #1a2a38;
+  border: 1px solid #9db3c4;
+}
+
+/* ── 右侧：结算记录 + 存货 ───────────────────────── */
+
+.mc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 700px;
+  min-width: 0;
+}
+
+.mc-record {
+  flex: 0 0 auto;
+  max-height: 250px;
+  overflow: auto;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 220, 170, 0.2);
+  background:
+    radial-gradient(320px 120px at 82% 0%, rgba(255, 179, 106, 0.07), transparent 70%),
+    rgba(20, 30, 31, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.06);
+}
+
+.mc-record h2,
+.mc-inventory h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #ffcf99;
+}
+
+.mc-record-body {
+  margin-top: 5px;
+}
+
+.mc-record .settle {
+  grid-template-columns: max-content 1fr;
+  gap: 2px 9px;
+  font-size: 12px;
+}
+
+.mc-record .rule-note {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #b9c5ba;
+}
+
+.mc-inventory {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 9px 11px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 220, 170, 0.24);
+  background:
+    linear-gradient(180deg, rgba(28, 40, 40, 0.96), rgba(12, 20, 21, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.07);
+}
+
+.mc-fruits {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.mc-fruits li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #e9dcc2;
+}
+
+.mc-fruits li.zero {
+  opacity: 0.45;
+}
+
+.mc-fruits li b {
+  margin-left: auto;
+  color: #ffd9a4;
+  font-size: 13px;
+}
+
+.mc-inv-line {
+  margin: 7px 0 0;
+  font-size: 11px;
+  color: #c3c8bd;
+}
+
+.mc-inv-line b {
+  color: #ffd9a4;
+}
+
+.mc-slots {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.mc-slots li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #b9c5ba;
+}
+
+.mc-slots li b {
+  color: #e9dcc2;
+  font-weight: 600;
+  text-align: right;
+}
+
+.mc-inv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.mc-inv-actions button {
+  flex: 1 1 30%;
+  min-height: 28px;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+
+.mc-inv-actions .icon {
+  width: 13px;
+  height: 13px;
+  margin-right: 2px;
+  vertical-align: -2px;
+}
+
+/* ── 窄窗口：上下堆叠 ─────────────────────────────── */
+
+@media (max-width: 900px) {
+  .mc-layout {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .mc-stage {
+    min-height: 0;
+  }
+
+  .mc-cabinet {
+    width: min(100%, 640px);
+    margin: 0 auto;
+  }
+
+  .mc-side {
+    min-height: 0;
+  }
+
+  .mc-record {
+    max-height: none;
+  }
+
+  .mc-inventory {
+    overflow: visible;
+  }
+}
+
+.drawer-body-machine {
+  padding-bottom: 10px;
+}
+
+.drawer-body-machine .page {
+  padding-top: 8px;
+}

@@ -9,10 +9,12 @@ import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { ORDER_WARNING_MS } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
-import { HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial } from './ctx';
+import { betPresetTarget } from './bets';
+import type { BetPresetKind } from './bets';
+import { HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
-import { esc, fruitName, itemName, money, rejectText, signedMoney } from './format';
+import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } from './format';
 import { renderSearch, renderShop } from './views/boxes';
 import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
 import { betRuleBody, renderMachine } from './views/machine';
@@ -234,10 +236,10 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
-        <div class="drawer-body"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+        <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
 
@@ -546,6 +548,61 @@ export class App {
     return true;
   }
 
+  /**
+   * 固定投注策略：只设置押分，不启动、不扣款、不改规则。
+   * 先对整组 SetBet 试算，全部通过后再逐个提交；中途失败会如实提示并保留已生效的部分。
+   */
+  private applyBetPreset(kind: string): void {
+    const s = this.game.getState();
+    if (s === null) return;
+    if (this.ctx().block !== null) {
+      this.toast('error', this.ctx().block ?? '当前不能操作');
+      return;
+    }
+    if (s.machine.pendingSpin !== null || this.ui.spin !== null) {
+      this.toast('warn', '正在开奖，停灯后再设置押分');
+      return;
+    }
+    const ids = this.config.machine.symbols.map((x) => x.id);
+    const target = betPresetTarget(this.config, s, kind as BetPresetKind);
+    if (target === null) {
+      this.toast('warn', '还没有可重复的开奖记录');
+      return;
+    }
+
+    let projected: GameState = s;
+    for (const id of ids) {
+      const amount = target[id] ?? 0;
+      if ((projected.machine.bets[id] ?? 0) === amount) continue;
+      const t = dryRun(projected, this.config, { type: 'SetBet', symbolId: id, amount });
+      if (!t.ok) {
+        this.toast('error', t.reason);
+        return;
+      }
+      projected = t.state;
+    }
+    for (const id of ids) {
+      const amount = target[id] ?? 0;
+      if ((this.game.getState()?.machine.bets[id] ?? 0) === amount) continue;
+      const r = this.game.dispatch({ type: 'SetBet', symbolId: id, amount });
+      if (!r.ok) {
+        const current = this.game.getState();
+        const doneIds = ids.filter((x) => current !== null && (current.machine.bets[x] ?? 0) === (target[x] ?? 0));
+        const done = doneIds.length === 0 ? '没有押分生效' : `已生效 ${doneIds.map((x) => symbolName(x)).join('、')}`;
+        const uncertain = r.reason === 'E_PERSIST_UNKNOWN' || r.reason === 'E_VERIFYING' || this.game.status().mode === 'verify';
+        const why = uncertain
+          ? `策略保存结果待核对：${done}；${symbolName(id)} 及后续项可能已写入。请在横幅核对存档后再操作。`
+          : `策略未全部生效：${done}；${symbolName(id)} 未写入。请重试或清空押分。`;
+        this.ui.betNote = why;
+        this.toast('error', why);
+        this.invalidate();
+        return;
+      }
+    }
+    this.ui.betNote = null;
+    this.invalidate();
+  }
+
   // ── 确认层 ──────────────────────────────────────────
 
   openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
@@ -811,6 +868,9 @@ export class App {
       }
       case 'bets-clear':
         this.act({ type: 'ClearBets' });
+        return;
+      case 'bets-preset':
+        this.applyBetPreset(arg);
         return;
       case 'spin':
         if (this.ui.spin !== null) return;

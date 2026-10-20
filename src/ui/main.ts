@@ -6,6 +6,7 @@ import { App } from './app';
 import { render } from './render';
 import './style.css';
 import './scene.css';
+import './machine.css';
 
 const root = document.getElementById('app');
 if (root) {

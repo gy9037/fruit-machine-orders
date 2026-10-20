@@ -862,6 +862,24 @@
       "replace": "保留 240×440 宽高比与脚底锚点；禁止 image-rendering: pixelated；R6 补正面／侧面三视图与必要姿势。",
       "batch": "R1 概念资产（DR-009）",
       "source": "docs/plan/rpg/characters/rong-back.svg（用户选定概念）"
+    },
+    {
+      "id": "character-rong-back-hair",
+      "file": "characters/rong-back-hair.svg",
+      "label": "阿荣 · 背身（无帽无正脸）",
+      "use": "R2 主画面、铭牌与底部独白的角色；背身、头发可见、无正脸，避免恐怖谷",
+      "size": [
+        240,
+        440
+      ],
+      "anchor": "bottom-center",
+      "states": [
+        "default"
+      ],
+      "slice": null,
+      "replace": "保留 240×440 宽高比与脚底锚点；禁止 image-rendering: pixelated；R6 补正面／侧面三视图与必要姿势。",
+      "batch": "R2 概念修正资产",
+      "source": "R2 按用户反馈去掉帽子，保留背身与头发，不绘制正脸；R6 出最终三视图"
     }
   ]
 }
