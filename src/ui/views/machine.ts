@@ -186,19 +186,48 @@ export function renderMachine(ctx: Ctx): string {
     last === null
       ? `<p class="muted">${s.machine.pendingSpin !== null ? '开奖中，停灯后显示本局明细。' : '尚无开奖记录。押分后启动，停灯后在此显示逐项结算。'}</p>`
       : settlementDetail(ctx, s, last);
+  const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
   return `<div class="machine-page">
     <h1 class="sr-only" tabindex="-1">机台</h1>
-    <div class="machine-wrap">
-      <div class="machine" data-testid="machine">
-        ${img(assetUrl('machine-frame'), 'machine-frame')}
-        <div class="machine-title">FRUIT ★ ORDERS</div>
-        <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
-      </div>
-      <section class="result-panel" aria-labelledby="result-h"><h2 id="result-h">本局结算</h2>${detail}
-        <p class="rule-note">${icon('info')}押中对应图案才计奖。倍率不是命中概率；24 格不代表等概率。</p></section>
+    <div class="mc-layout">
+      <section class="mc-stage" aria-label="水果机展示区">
+        <div class="mc-cabinet" data-testid="machine">
+          <div class="mc-marquee">
+            ${img(symbolAsset('seven'), 'mc-marquee-symbol')}
+            <div class="mc-mq-text"><span class="mc-mq-title">荣记</span><span class="mc-mq-sub">FRUIT · 01</span></div>
+            ${img(symbolAsset('apple'), 'mc-marquee-symbol')}
+          </div>
+          <div class="mc-housing">
+            <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
+          </div>
+          <div class="mc-console">
+            <div class="mc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
+            <div class="mc-coinslot"><span class="mc-slot"></span><span>投币 1 币</span></div>
+            <div class="mc-speaker" aria-hidden="true"></div>
+          </div>
+          <div class="mc-lower"><span>取果口</span><span>荣记游戏机 · 01</span></div>
+          <div class="mc-base"></div>
+          <div class="mc-lever" aria-hidden="true"><span class="mc-lever-ball"></span><span class="mc-lever-shaft"></span></div>
+        </div>
+      </section>
+      <aside class="mc-side">
+        <section class="mc-record result-panel" aria-labelledby="result-h">
+          <h2 id="result-h">本局结算</h2>
+          <div class="mc-record-body">${detail}</div>
+          <p class="rule-note">${icon('info')}押中对应图案才计奖。倍率不是命中概率；24 格不代表等概率。</p>
+        </section>
+        <section class="mc-controls" aria-labelledby="controls-h">
+          <div class="mc-controls-head"><h2 id="controls-h">操作台</h2>
+            <span class="mc-controls-meta">押分合计 <b class="num" data-testid="bet-units">${units}</b> 注</span></div>
+          <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
+          ${costRow(ctx, s)}
+          <div class="mc-recovery">
+            <button type="button" data-action="nav" data-arg="inventory">${icon('inventory')}去库存回收</button>
+            <button type="button" data-action="nav" data-arg="recovery">${icon('recycle')}机器校准</button>
+          </div>
+        </section>
+      </aside>
     </div>
-    <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
-    ${costRow(ctx, s)}
   </div>`;
 }
 

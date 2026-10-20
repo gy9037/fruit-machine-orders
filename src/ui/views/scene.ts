@@ -362,11 +362,18 @@ export function renderScene(ctx: Ctx): string {
             <div class="sc-coin-slot"><span class="slot"></span><span>投币 1 币</span></div>
             <div class="sc-speaker"></div>
           </div>
-          <div class="sc-lower"><div class="payout">取果口</div><div class="plate"><span>荣记游戏机</span><span>01</span></div></div>
+          <div class="sc-lower">
+            <span class="sc-keyhole" aria-hidden="true"></span>
+            <div class="payout">取果口</div>
+            <span class="sc-coin-return" aria-hidden="true"></span>
+            <div class="plate"><span>荣记游戏机</span><span>01</span></div>
+          </div>
           <div class="sc-cab-base"></div>
         </div>
         <div class="sc-lever" aria-hidden="true"><div class="bracket"></div><div class="shaft"></div><div class="ball"></div></div>
       </div>
+      <div class="sc-power-cable" aria-hidden="true"></div>
+      <div class="sc-floor-coins" aria-hidden="true"><i></i><i></i><i></i></div>
 
       <div class="sc-char-rim"></div>
       <div class="sc-char-shadow"></div>
@@ -408,7 +415,7 @@ export function renderScene(ctx: Ctx): string {
     </div>
 
     <button type="button" class="sc-machine-hit" data-action="nav" data-arg="machine" data-key="hs-machine" data-testid="hs-machine" aria-label="打开机台操作：${near ? '有订单快到期，' : ''}${pending !== null ? '正在开奖，' : ''}押分 ${units} 注">
-      <span class="sc-machine-label">${pending !== null ? '开奖中…' : '机台操作'}</span>
+      <span class="sc-machine-label">${pending !== null ? '开奖中…' : `${icon('coin')}投币开台`}</span>
     </button>
 
     <nav class="sc-counter-menu" aria-label="经营">
