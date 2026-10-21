@@ -150,7 +150,7 @@ export interface OrderBoard {
   history: OrderId[];
 }
 
-// ── 客户与来访（系统 §3、§8.1；v0.6 2a 实现调度与偏好发现，转化在 2b） ──
+// ── 客户与来访（系统 §3、§8.1；v0.6 2a 调度与偏好发现，2b 赠送／推介与转化入群） ──
 
 export interface CustomerPreference {
   /** 主偏好水果；建立后稳定，不随刷新重抽。 */
@@ -218,8 +218,8 @@ export interface Visit {
 export interface CustomerBoard {
   /** 客户流程是否已由 StartCustomerFlow 启动；未启动时不累计访客时间、不产生来访。 */
   started: boolean;
-  /** 客户域随机流；visitor 与开奖／箱子／补单的主 RNG 隔离。 */
-  rng: { visitor: RngState };
+  /** 客户域随机流；visitor（来访调度）与 conversion（转化抽取）均与开奖／箱子／补单的主 RNG 隔离。 */
+  rng: { visitor: RngState; conversion: RngState };
   /** 下一次来访尝试的访客时钟时点；无待接待来访且已启动时为正，其余为 0。 */
   nextVisitAtMs: number;
   byId: Record<CustomerId, Customer>;
@@ -361,7 +361,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

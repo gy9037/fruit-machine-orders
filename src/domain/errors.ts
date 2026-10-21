@@ -73,5 +73,10 @@ export type RejectReason =
   | 'E_CUSTOMER_FLOW_DISABLED'
   /** 当前没有待接待来访。 */
   | 'E_NO_VISIT'
-  /** 引用的来访已结束，不能继续了解偏好或送客。 */
-  | 'E_VISIT_ENDED';
+  /** 引用的来访已结束，不能继续了解偏好、赠送、推介或送客。 */
+  | 'E_VISIT_ENDED'
+  // 客户转化（v0.6 2b）
+  /** 赠送需要 1 枚实际整果；水果数量不足。尾数不能用于品尝。 */
+  | 'E_INSUFFICIENT_STOCK'
+  /** 未入群客户转化前，已入群人数已达 config.customers.capacity。 */
+  | 'E_CUSTOMER_CAP';

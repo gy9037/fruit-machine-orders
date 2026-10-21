@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { localDate } from '../src/app/local-date';
-import { apply, checkInvariants, createInitialState, deriveRng, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../src/domain';
+import { apply, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriveRng, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../src/domain';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { fnv1a32 } from '../src/persistence/checksum';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
@@ -99,13 +99,13 @@ describe('R5 教程件与旧档迁移', () => {
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 
-  it('真实 v1 样本迁移到 v4：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
+  it('真实 v1 样本迁移到 v5：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) throw new Error(decoded.detail);
     const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
     const after = decoded.state as Record<string, any>;
-    expect(after.schemaVersion).toBe(4);
+    expect(after.schemaVersion).toBe(5);
     for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'inventory', 'machine', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
       expect(after[key]).toEqual(before[key]);
     }
@@ -113,6 +113,7 @@ describe('R5 教程件与旧档迁移', () => {
     expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false });
     expect(after.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(after.customers.rng.visitor).toEqual(deriveRng(before.rng, VISITOR_RNG_LABEL));
+    expect(after.customers.rng.conversion).toEqual(deriveRng(before.rng, CONVERSION_RNG_LABEL));
     expect(after.counters).toEqual({ ...before.counters, customer: 0, visit: 0 });
     expect(after.orders.offered).toEqual(before.orders.offered);
     expect(after.orders.active).toEqual(before.orders.active);
@@ -122,7 +123,7 @@ describe('R5 教程件与旧档迁移', () => {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, config)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(SCHEMA_VERSION).toBe(5);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

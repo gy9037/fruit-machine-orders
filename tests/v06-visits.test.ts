@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // v0.6 2a：来访调度、等候／送客／到期、偏好发现、RNG 隔离与容量（系统 §3.2；NS §2.5）。
-// 不测试赠送／推介／转化入群／订单归属／社群 UI；这些属于 2b／2c。
+// 不测试赠送／推介／转化入群（见 v06-conversion.test.ts）、订单归属或社群 UI；这些属于 2b／2c。
 import { describe, expect, it } from 'vitest';
-import { checkInvariants, createInitialState, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
+import { checkInvariants, CONVERSION_RNG_LABEL, createInitialState, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
 import { migratePayload } from '../src/persistence/migrations';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import type { Customer, CustomerConfig, DomainEvent, GameConfig, GameState, Visit } from '../src/domain';
@@ -100,7 +100,10 @@ function joinedState(config: GameConfig): GameState {
     seq: 8,
     customers: {
       started: true,
-      rng: { visitor: deriveRng(state.rng, VISITOR_RNG_LABEL) },
+      rng: {
+        visitor: deriveRng(state.rng, VISITOR_RNG_LABEL),
+        conversion: deriveRng(state.rng, CONVERSION_RNG_LABEL),
+      },
       nextVisitAtMs: 1_000,
       byId,
       visits,
@@ -473,45 +476,47 @@ describe('访客时钟边界', () => {
   });
 });
 
-describe('v3→v4 迁移校验', () => {
+describe('v3→v5 迁移校验（经 v4）', () => {
   it('合法 v3 waiting 来访迁移为 dismissed，不追认', () => {
     const raw = v3VisitPayload();
     const visitId = raw.customers.activeVisitId as string;
-    const result = migratePayload(raw, 3, 4);
+    const result = migratePayload(raw, 3, 5);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const after = result.value as Record<string, any>;
-    expect(after.schemaVersion).toBe(4);
+    expect(after.schemaVersion).toBe(5);
     expect(after.customers.started).toBe(false);
     expect(after.customers.activeVisitId).toBeNull();
     expect(after.customers.visits[visitId]).toMatchObject({ status: 'ended', remainingMs: null, endReason: 'dismissed' });
     expect(after.timers.visitElapsedMs).toBe(0);
+    expect(after.customers.rng.visitor).toEqual(deriveRng(after.rng, VISITOR_RNG_LABEL));
+    expect(after.customers.rng.conversion).toEqual(deriveRng(after.rng, CONVERSION_RNG_LABEL));
   });
 
   it('拒绝缺失/悬空 activeVisitId 与损坏 waiting 字段', () => {
     const missing = v3VisitPayload();
     delete missing.customers.activeVisitId;
-    expect(migratePayload(missing, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(missing, 3, 5)).toMatchObject({ ok: false });
 
     const dangling = v3VisitPayload();
     dangling.customers.activeVisitId = 'vs_999999';
-    expect(migratePayload(dangling, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(dangling, 3, 5)).toMatchObject({ ok: false });
 
     const nullWithWaiting = v3VisitPayload();
     nullWithWaiting.customers.activeVisitId = null;
-    expect(migratePayload(nullWithWaiting, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(nullWithWaiting, 3, 5)).toMatchObject({ ok: false });
 
     const badRemaining = v3VisitPayload();
     badRemaining.customers.visits[badRemaining.customers.activeVisitId].remainingMs = 'BROKEN';
-    expect(migratePayload(badRemaining, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(badRemaining, 3, 5)).toMatchObject({ ok: false });
 
     const decimalRemaining = v3VisitPayload();
     decimalRemaining.customers.visits[decimalRemaining.customers.activeVisitId].remainingMs = 1_000.5;
-    expect(migratePayload(decimalRemaining, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(decimalRemaining, 3, 5)).toMatchObject({ ok: false });
 
     const missingEnd = v3VisitPayload();
     delete missingEnd.customers.visits[missingEnd.customers.activeVisitId].endReason;
-    expect(migratePayload(missingEnd, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(missingEnd, 3, 5)).toMatchObject({ ok: false });
   });
 
   it('decodeEnvelope 按当前配置上限拒绝 v3 超长等候', () => {
@@ -572,6 +577,7 @@ describe('App 启动接线', () => {
     const on = run({ ...base, features: { ...base.features, customerFlow: true } });
     expect(on).toEqual(off);
     expect(isRngState(on.customers.rng.visitor)).toBe(true);
+    expect(isRngState(on.customers.rng.conversion)).toBe(true);
     expect(on.customers.started).toBe(false);
   });
 });

@@ -30,6 +30,9 @@ export type Command =
   // 客户来访（v0.6 2a）
   | { type: 'StartCustomerFlow'; meta: CommandMeta }
   | { type: 'DiscoverPreference'; meta: CommandMeta; visitId: string }
+  // 客户转化（v0.6 2b）：赠送消耗 1 枚整果，推介不扣果；两者都只对当前 waiting 来访。
+  | { type: 'GiftTaste'; meta: CommandMeta; visitId: string; fruitId: string }
+  | { type: 'Recommend'; meta: CommandMeta; visitId: string }
   | { type: 'DismissVisit'; meta: CommandMeta; visitId: string }
   // 恢复与计时（T3／T5）
   | { type: 'ClaimRecovery'; meta: CommandMeta }
@@ -58,6 +61,8 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'UninstallComponent',
   'StartCustomerFlow',
   'DiscoverPreference',
+  'GiftTaste',
+  'Recommend',
   'DismissVisit',
   'ClaimRecovery',
   'GrantDailyIncome',

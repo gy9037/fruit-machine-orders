@@ -1,22 +1,28 @@
-// 来访调度与偏好发现（系统 §3.2；NS §2.5）。只消费已确认的客户状态，不生成订单、不结算转化。
+// 来访调度、偏好发现与赠送／推介转化（系统 §3.2；NS §2.5）。不生成订单，也不把转化扩成好感或熟客。
 // 访客时钟 timers.visitElapsedMs 与主 RNG 分离：调度使用 customers.rng.visitor（访客流），
-// 因此来访抽取不会移动开奖、箱子、补单的随机序列；离线／搜箱／揭晓不推进访客时钟。
+// 转化使用 customers.rng.conversion（转化流），因此不会移动开奖、箱子、补单的随机序列；
+// 离线／搜箱／揭晓不推进访客时钟。
 
 import type { Command } from './commands';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
+import { isSafeNonNegative } from './math';
+import type { Ratio } from './math';
 import { deriveRng, nextInt, pickWeighted } from './rng';
 import type { RngState } from './rng';
-import type { Customer, CustomerBoard, CustomerId, GameState, Visit, VisitId } from './types';
+import type { Customer, CustomerBoard, CustomerId, GameState, Visit, VisitId, VisitInteraction } from './types';
 
 /** 派生访客流 RNG 的标签；修改会让旧档派生结果变化，须同步迁移版本。 */
 export const VISITOR_RNG_LABEL = 'customers.visitor';
+/** 派生转化流 RNG 的标签；同样由主 RNG 稳定派生，不推进主 RNG。 */
+export const CONVERSION_RNG_LABEL = 'customers.conversion';
 
 type Cmd<T extends Command['type']> = Extract<Command, { type: T }>;
+type Failure = Extract<HandlerResult, { ok: false }>;
 
-function fail(reason: RejectReason, detail?: string): HandlerResult {
+function fail(reason: RejectReason, detail?: string): Failure {
   return detail === undefined ? { ok: false, reason } : { ok: false, reason, detail };
 }
 
@@ -24,11 +30,11 @@ function stableId(prefix: 'cu' | 'vs', serial: number): string {
   return `${prefix}_${String(serial).padStart(6, '0')}`;
 }
 
-/** 新档客户板：尚未启动、无客户、无来访；visitor 流由主 RNG 派生但不推进主 RNG。 */
+/** 新档客户板：尚未启动、无客户、无来访；visitor／conversion 流由主 RNG 派生但不推进主 RNG。 */
 export function createCustomerBoard(rng: RngState): CustomerBoard {
   return {
     started: false,
-    rng: { visitor: deriveRng(rng, VISITOR_RNG_LABEL) },
+    rng: { visitor: deriveRng(rng, VISITOR_RNG_LABEL), conversion: deriveRng(rng, CONVERSION_RNG_LABEL) },
     nextVisitAtMs: 0,
     byId: {},
     visits: {},
@@ -99,13 +105,14 @@ function endVisit(
   reason: NonNullable<Visit['endReason']>,
   config: GameConfig,
   seq: number,
+  interaction: VisitInteraction | null = null,
 ): { state: GameState; event: Extract<DomainEvent, { type: 'VisitLeft' }> } {
   const visit = state.customers.visits[visitId];
   if (visit === undefined) throw new Error(`endVisit: 未知来访 ${visitId}`);
   const customer = state.customers.byId[visit.customerId];
   if (customer === undefined) throw new Error(`endVisit: 未知客户 ${visit.customerId}`);
   const scheduled = drawRepeat(state, config);
-  const ended: Visit = { ...visit, status: 'ended', remainingMs: null, endReason: reason };
+  const ended: Visit = { ...visit, status: 'ended', remainingMs: null, interaction: interaction ?? visit.interaction, endReason: reason };
   const cooldownUntilMs = isFailure(reason) ? state.timers.visitElapsedMs + config.customers.revisitCooldownMs : 0;
   return {
     state: {
@@ -153,6 +160,123 @@ export function discoverPreference(state: GameState, cmd: Cmd<'DiscoverPreferenc
     events: [{ type: 'PreferenceDiscovered', seq: state.seq + 1, visitId: visit.id, customerId: customer.id, fruitId: preference.fruitId }],
     ref: visit.id,
   };
+}
+
+// ── 赠送／推介与转化入群（系统 §3.2；NS §2.5） ─────────
+
+type Settlement = { kind: 'gift'; fruitId: string } | { kind: 'recommend' };
+
+/** 匹配加成只承认已发现且水果一致的偏好；未发现时按普通赠送。 */
+function conversionRate(customer: Customer, settlement: Settlement, config: GameConfig): Ratio {
+  if (settlement.kind === 'recommend') return config.customers.conversion.recommend;
+  const matched = customer.preference.discovered && customer.preference.fruitId === settlement.fruitId;
+  return matched ? config.customers.conversion.giftMatched : config.customers.conversion.gift;
+}
+
+/** 未入群客户在已入群人数达容量时不能转化；已入群者再访不受容量限制。 */
+function capacityFailure(state: GameState, customer: Customer, config: GameConfig): Failure | null {
+  if (customer.joined !== null) return null;
+  const joined = Object.values(state.customers.byId).filter((item) => item.joined !== null).length;
+  return joined >= config.customers.capacity ? fail('E_CUSTOMER_CAP', `${joined}/${config.customers.capacity}`) : null;
+}
+
+/**
+ * 转化事务：合法提交时从 conversion 流抽取一次；结果、库存消耗（调用方已完成）、
+ * 来访终态、入群证据与下一周期在同一状态中保存。成功也走 endVisit 以复用排期，冷却为 0。
+ */
+function settleInteraction(
+  state: GameState,
+  visit: Visit,
+  customer: Customer,
+  settlement: Settlement,
+  config: GameConfig,
+  seq: number,
+): HandlerResult {
+  const rate = conversionRate(customer, settlement, config);
+  const draw = nextInt(state.customers.rng.conversion, rate.den);
+  const converted = draw.value < rate.num;
+  const interaction: VisitInteraction =
+    settlement.kind === 'gift'
+      ? { kind: 'gift', fruitId: settlement.fruitId, qty: 1, converted }
+      : { kind: 'recommend', converted };
+  const drawn: GameState = {
+    ...state,
+    customers: { ...state.customers, rng: { ...state.customers.rng, conversion: draw.rng } },
+  };
+  const ended = endVisit(drawn, visit.id, converted ? 'converted' : 'declined', config, seq, interaction);
+
+  let next = ended.state;
+  const firstJoin = converted && customer.joined === null;
+  if (firstJoin) {
+    const after = next.customers.byId[customer.id];
+    if (after === undefined) throw new Error(`settleInteraction: 未知客户 ${customer.id}`);
+    // 入群证据只在首次成功转化时写入；已入群者再访成功不覆盖首次证据、不重复发 CustomerJoined。
+    next = {
+      ...next,
+      customers: {
+        ...next.customers,
+        byId: {
+          ...next.customers.byId,
+          [customer.id]: { ...after, joined: { visitId: visit.id, seq, method: settlement.kind }, cooldownUntilMs: 0 },
+        },
+      },
+    };
+  }
+
+  const events: DomainEvent[] = [];
+  if (settlement.kind === 'gift') {
+    events.push({
+      type: 'GiftSettled',
+      seq,
+      visitId: visit.id,
+      customerId: visit.customerId,
+      fruitId: settlement.fruitId,
+      converted,
+    });
+  } else {
+    events.push({ type: 'RecommendSettled', seq, visitId: visit.id, customerId: visit.customerId, converted });
+  }
+  if (firstJoin) {
+    events.push({ type: 'CustomerJoined', seq, visitId: visit.id, customerId: visit.customerId, method: settlement.kind });
+  }
+  events.push(ended.event);
+  return { ok: true, state: next, events, ref: visit.id };
+}
+
+/**
+ * 赠送品尝：只对当前 waiting 来访；先校验容量与整果库存，再消耗 1 枚并抽取转化。
+ * 库存不足整笔拒绝——不扣果、不抽随机、不结束来访；尾数不能使用。失败也消耗。
+ */
+export function giftTaste(state: GameState, cmd: Cmd<'GiftTaste'>, config: GameConfig): HandlerResult {
+  if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
+  const visit = requireActive(state, cmd.visitId);
+  if ('ok' in visit) return visit;
+  const customer = state.customers.byId[visit.customerId];
+  if (customer === undefined) throw new Error(`giftTaste: 未知客户 ${visit.customerId}`);
+  const blocked = capacityFailure(state, customer, config);
+  if (blocked !== null) return blocked;
+
+  const fruitId = typeof cmd.fruitId === 'string' ? cmd.fruitId : '';
+  const stock = fruitId === '' ? 0 : (state.inventory.fruits[fruitId] ?? 0);
+  if (!isSafeNonNegative(stock) || stock < 1) return fail('E_INSUFFICIENT_STOCK', String(cmd.fruitId));
+
+  const consumed: GameState = {
+    ...state,
+    inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [fruitId]: stock - 1 } },
+  };
+  return settleInteraction(consumed, visit, customer, { kind: 'gift', fruitId }, config, state.seq + 1);
+}
+
+/** 免费推介：只对当前 waiting 来访；不扣水果，合法提交时抽取一次转化。 */
+export function recommend(state: GameState, cmd: Cmd<'Recommend'>, config: GameConfig): HandlerResult {
+  if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
+  const visit = requireActive(state, cmd.visitId);
+  if ('ok' in visit) return visit;
+  const customer = state.customers.byId[visit.customerId];
+  if (customer === undefined) throw new Error(`recommend: 未知客户 ${visit.customerId}`);
+  const blocked = capacityFailure(state, customer, config);
+  if (blocked !== null) return blocked;
+  return settleInteraction(state, visit, customer, { kind: 'recommend' }, config, state.seq + 1);
 }
 
 function candidateCustomer(state: GameState, candidateKey: string): Customer | undefined {

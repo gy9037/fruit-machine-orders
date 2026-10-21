@@ -278,6 +278,7 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
   const seenCandidateKeys = new Set<string>();
 
   if (!isRngState(rng?.visitor)) v.push('customers.rng.visitor 状态无效');
+  if (!isRngState(rng?.conversion)) v.push('customers.rng.conversion 状态无效');
   nonNeg('customers.nextVisitAtMs', nextVisitAtMs);
 
   for (const [key, customer] of Object.entries(byId)) {
@@ -333,6 +334,17 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
         } else if (visit.interaction.kind !== joined.method) {
           v.push(`${path}.joined.method 与互动方式不一致`);
         }
+      }
+      // 入群证据必须是该客户最早的成功转化；同一客户再访成功不能覆盖首次证据。
+      let firstConverted: { id: string; serial: number } | null = null;
+      for (const [visitId, candidate] of Object.entries(visits)) {
+        if (candidate.customerId !== key || candidate.endReason !== 'converted' || candidate.interaction?.converted !== true) continue;
+        const serial = stableSerial(visitId, 'vs');
+        if (serial === null) continue;
+        if (firstConverted === null || serial < firstConverted.serial) firstConverted = { id: visitId, serial };
+      }
+      if (firstConverted !== null && joined.visitId !== firstConverted.id) {
+        v.push(`${path}.joined 不是该客户首次成功转化`);
       }
     }
 
@@ -449,7 +461,8 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
 
     if (visit.endReason === 'converted') {
       const customer = byId[visit.customerId];
-      if (customer !== undefined && customer.joined?.visitId !== key) {
+      // 入群证据是首次成功入群；已入群者再访可再次成功互动，但不要求覆盖或重复记录。
+      if (customer !== undefined && customer.joined === null) {
         v.push(`${path} 转化来访缺少该客户的入群证据`);
       }
     }
