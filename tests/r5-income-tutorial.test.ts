@@ -99,14 +99,28 @@ describe('R5 教程件与旧档迁移', () => {
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 
-  it('真实 v1 样本迁移到 v2：只补 flags，原资产/订单/开奖/计数器/RNG 完全保留且不补教程件', () => {
+  it('真实 v1 样本迁移到 v3：只补 flags、客户空板与订单来源，原资产/计数器/RNG 完全保留且不补教程件', () => {
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) throw new Error(decoded.detail);
-    const before = JSON.parse(fixtureV1.payload);
-    expect(decoded.state).toEqual({ ...before, schemaVersion: 2, flags: { ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false } });
+    const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
+    const after = decoded.state as Record<string, any>;
+    expect(after.schemaVersion).toBe(3);
+    for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'inventory', 'machine', 'timers', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
+      expect(after[key]).toEqual(before[key]);
+    }
+    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false });
+    expect(after.customers).toEqual({ byId: {}, visits: {}, activeVisitId: null });
+    expect(after.counters).toEqual({ ...before.counters, customer: 0, visit: 0 });
+    expect(after.orders.offered).toEqual(before.orders.offered);
+    expect(after.orders.active).toEqual(before.orders.active);
+    expect(after.orders.history).toEqual(before.orders.history);
+    expect(Object.keys(after.orders.byId)).toEqual(Object.keys(before.orders.byId));
+    for (const [id, order] of Object.entries(before.orders.byId as Record<string, object>)) {
+      expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
+    }
     expect(checkInvariants(decoded.state, config)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(2);
+    expect(SCHEMA_VERSION).toBe(3);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

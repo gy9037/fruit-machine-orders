@@ -51,6 +51,8 @@ export const STRUCTURED_PARAM_KEYS = [
   'RECOVERY_INCLUDE_INSTALLED',
   'NORMAL_RECYCLE_ENABLED',
   'WAREHOUSE_CAP',
+  'CUSTOMER_FLOW_ENABLED',
+  'CUSTOMERS',
 ] as const;
 
 export type IntegerParamKey = (typeof INTEGER_PARAM_KEYS)[number];
@@ -136,6 +138,33 @@ export interface ItemDef {
 export type PauseContext = 'offline' | 'search' | 'reveal';
 export const PAUSE_CONTEXTS: readonly PauseContext[] = ['offline', 'search', 'reveal'];
 
+/**
+ * 客户域参数（NS §2.5）。当前全部为项目默认候选，不是用户已确认的平衡值；
+ * 本阶段只校验与保存，不用于调度、转化或归属。
+ */
+export interface CustomerConfig {
+  /** 已入群客户上限。 */
+  capacity: number;
+  /** 六拍后首次自然来访间隔（有效经营时间）。 */
+  firstVisitMs: { min: number; max: number };
+  /** 上次来访结束后的后续来访间隔。 */
+  repeatVisitMs: { min: number; max: number };
+  /** 在店等候上限。 */
+  waitMs: number;
+  /** 同一失败来访者的再访冷却（有效经营时间）。 */
+  revisitCooldownMs: number;
+  conversion: {
+    /** 免费推介成功率。 */
+    recommend: Ratio;
+    /** 普通赠送成功率。 */
+    gift: Ratio;
+    /** 已发现偏好匹配时的赠送成功率。 */
+    giftMatched: Ratio;
+  };
+  /** 每张兼容水果模板的归属权重：公开／已入群未熟客／熟客。 */
+  attributionWeights: { public: number; joined: number; regular: number };
+}
+
 export interface GameConfig {
   /** 配置 id，如 "m1"。 */
   id: string;
@@ -179,8 +208,9 @@ export interface GameConfig {
     costBounds: { min: Ratio; max: Ratio };
     yieldBounds: { min: Ratio; max: Ratio };
   };
+  customers: CustomerConfig;
   timerPolicy: { activeOrdersPausedIn: PauseContext[]; refillPausedIn: PauseContext[] };
-  features: { sellItemChannel: boolean; warehouseCap: number | null };
+  features: { sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean };
   recovery: {
     mode: 'A';
     threshold: number;

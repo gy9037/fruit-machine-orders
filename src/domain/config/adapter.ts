@@ -9,6 +9,7 @@ import type {
   BoxTypeDef,
   CellDef,
   ComponentEffect,
+  CustomerConfig,
   Demand,
   FruitDef,
   GameConfig,
@@ -123,6 +124,13 @@ class Reader {
     const list = this.arr(path, value);
     if (list.length !== 2) this.fail(path, '必须是 [min, max] 两项');
     return { min: this.bp(`${path}[0]`, list[0]), max: this.bp(`${path}[1]`, list[1]) };
+  }
+
+  /** [min, max] 秒 → 毫秒区间。 */
+  secondsRange(path: string, value: unknown): { min: number; max: number } {
+    const list = this.arr(path, value);
+    if (list.length !== 2) this.fail(path, '必须是 [min, max] 两项');
+    return { min: this.int(`${path}[0]`, list[0]) * 1000, max: this.int(`${path}[1]`, list[1]) * 1000 };
   }
 
   pauseContexts(path: string, value: unknown): PauseContext[] {
@@ -299,6 +307,29 @@ export function adaptConfig(raw: unknown): AdaptResult {
     };
   });
 
+  // 客户域参数：NS §2.5 的项目默认候选，只读取与校验，不参与本阶段行为。
+  const customerFlow = r.bool('params.CUSTOMER_FLOW_ENABLED', p('CUSTOMER_FLOW_ENABLED'));
+  const customerRaw = r.obj('params.CUSTOMERS', p('CUSTOMERS'));
+  const customerWeights = r.obj('params.CUSTOMERS.attribution_weights', customerRaw.attribution_weights);
+  const customers: CustomerConfig = {
+    capacity: r.int('params.CUSTOMERS.capacity', customerRaw.capacity),
+    firstVisitMs: r.secondsRange('params.CUSTOMERS.first_visit_seconds', customerRaw.first_visit_seconds),
+    repeatVisitMs: r.secondsRange('params.CUSTOMERS.repeat_visit_seconds', customerRaw.repeat_visit_seconds),
+    waitMs: r.int('params.CUSTOMERS.wait_seconds', customerRaw.wait_seconds) * 1000,
+    revisitCooldownMs: r.int('params.CUSTOMERS.revisit_cooldown_seconds', customerRaw.revisit_cooldown_seconds) * 1000,
+    conversion: {
+      recommend: r.bp('params.CUSTOMERS.recommend_bp', customerRaw.recommend_bp),
+      gift: r.bp('params.CUSTOMERS.gift_bp', customerRaw.gift_bp),
+      giftMatched: r.bp('params.CUSTOMERS.gift_matched_bp', customerRaw.gift_matched_bp),
+    },
+    attributionWeights: {
+      public: r.int('params.CUSTOMERS.attribution_weights.public', customerWeights.public),
+      joined: r.int('params.CUSTOMERS.attribution_weights.joined', customerWeights.joined),
+      regular: r.int('params.CUSTOMERS.attribution_weights.regular', customerWeights.regular),
+    },
+  };
+  provenance['customers.params'] = r.str('params.CUSTOMERS.source', customerRaw.source);
+
   const slotCount = n('COMPONENT_SLOTS');
   const warehouseCap = p('WAREHOUSE_CAP') === null ? null : r.int('params.WAREHOUSE_CAP', p('WAREHOUSE_CAP'));
 
@@ -347,6 +378,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
       costBounds: r.bounds('params.COMPONENT_COST_BP_BOUNDS', p('COMPONENT_COST_BP_BOUNDS')),
       yieldBounds: r.bounds('params.COMPONENT_YIELD_BP_BOUNDS', p('COMPONENT_YIELD_BP_BOUNDS')),
     },
+    customers,
     timerPolicy: {
       activeOrdersPausedIn: r.pauseContexts('params.ORDER_TIMER_PAUSE_CONTEXTS', p('ORDER_TIMER_PAUSE_CONTEXTS')),
       refillPausedIn: r.pauseContexts('params.REFILL_TIMER_PAUSE_CONTEXTS', p('REFILL_TIMER_PAUSE_CONTEXTS')),
@@ -354,6 +386,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
     features: {
       sellItemChannel: r.bool('params.NORMAL_RECYCLE_ENABLED', p('NORMAL_RECYCLE_ENABLED')),
       warehouseCap,
+      customerFlow,
     },
     recovery: {
       mode: 'A',

@@ -59,6 +59,9 @@ function generateOrder(state: GameState, config: GameConfig): { state: GameState
     templateId: template.id,
     status: 'offered',
     demands,
+    // v0.6：现有补单只产公开单；客户归属（权重与匹配）在下一阶段接入，不改变模板供给。
+    sourceKind: 'public',
+    customerId: null,
     reward: scaleFloor(value, template.reward),
     penalty: scaleFloor(value, template.bond),
     durationMs: template.durationMs,

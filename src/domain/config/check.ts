@@ -227,6 +227,36 @@ export function checkGameConfig(config: GameConfig): string[] {
     err('params.WAREHOUSE_CAP', '必须为 null（无上限）或正整数');
   }
 
+  // 客户域（NS §2.5 项目默认候选）：本阶段只做范围、正数、权重与容量校验。
+  const { customers } = config;
+  if (!isPositiveInt(customers.capacity)) err('params.CUSTOMERS.capacity', '必须为正');
+  for (const [name, range] of [
+    ['first_visit_seconds', customers.firstVisitMs],
+    ['repeat_visit_seconds', customers.repeatVisitMs],
+  ] as const) {
+    if (!isPositiveInt(range.min) || !isPositiveInt(range.max)) {
+      err(`params.CUSTOMERS.${name}`, '必须为两个正整数秒');
+    } else if (range.min > range.max) {
+      err(`params.CUSTOMERS.${name}`, 'min 不得大于 max');
+    }
+  }
+  if (!isPositiveInt(customers.waitMs)) err('params.CUSTOMERS.wait_seconds', '必须为正');
+  if (!isPositiveInt(customers.revisitCooldownMs)) err('params.CUSTOMERS.revisit_cooldown_seconds', '必须为正');
+  for (const [name, rate] of [
+    ['recommend_bp', customers.conversion.recommend],
+    ['gift_bp', customers.conversion.gift],
+    ['gift_matched_bp', customers.conversion.giftMatched],
+  ] as const) {
+    if (rate.num <= 0 || !ratioLe(rate, ONE)) err(`params.CUSTOMERS.${name}`, '必须在 (0, 10000]');
+  }
+  // 匹配偏好只应提高成功率：85% = 70% + 15pp（NS §2.5），不得反向。
+  if (!ratioLe(customers.conversion.gift, customers.conversion.giftMatched)) {
+    err('params.CUSTOMERS.gift_matched_bp', '不得低于 gift_bp');
+  }
+  for (const [name, weight] of Object.entries(customers.attributionWeights)) {
+    if (!isPositiveInt(weight)) err(`params.CUSTOMERS.attribution_weights.${name}`, '必须为正整数');
+  }
+
   errors.push(...checkProvenance(config));
   return errors;
 }
@@ -240,6 +270,7 @@ export function requiredProvenanceKeys(config: GameConfig): string[] {
     ...config.items.map((i) => `items.${i.id}`),
     ...config.orders.templates.map((t) => `orders.templates.${t.id}`),
     ...config.boxes.types.map((b) => `boxes.types.${b.id}`),
+    'customers.params',
   ];
 }
 

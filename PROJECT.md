@@ -2,7 +2,7 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：R1—R4 已合并；R5 可玩垂直切片已实现（草稿，待试玩/审查）；R6—R7 待推进；T7 暂停；美术由独立会话处理
+当前阶段：R1—R5 已合并（main `83449a3`）；v0.6 客户来访与转化进行中（#57）；R6—R7 待推进；T7 暂停；Workspace V1 迁移暂停；设计总览页 WIP
 最近更新时间：2026-10-21
 来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
 
@@ -16,8 +16,8 @@
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
 2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：T0—T6 已合并；用户 2026-10-20 明确 RPG 定位，T6 管理面板式视觉不通过，T7 暂停。视觉基线为 C 的写实光影 + v4 修理铺故事、非像素角色；下一步按 R1—R7 重做 UI/美术，故事与系统见 [docs/story/00-world.md](docs/story/00-world.md)。
-3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面已合并（PR #42）；[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 开发版 UI v1 已合并（PR #43；视觉占位）；[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单/库存账本已合并（PR #44，临时资源）；[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装已合并（PR #45，临时资源）；[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/两阶段、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收待推进；[#47](https://github.com/gy9037/fruit-machine-orders/issues/47) R5 可玩垂直切片已实现（草稿）。故事/系统 v4 见 [docs/story/00-world.md](docs/story/00-world.md)，产品文档与可视化总览见 [docs/design/README.md](docs/design/README.md)。T7 继续暂停。
-4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)；开发版 UI：[docs/plan/rpg/ui-v1.md](docs/plan/rpg/ui-v1.md)；美术交接：[docs/plan/rpg/art-handoff.md](docs/plan/rpg/art-handoff.md)、[docs/design/art-pipeline.md](docs/design/art-pipeline.md)。当前 R5 切片 693 项测试通过；无外部试玩或平衡证据。
+3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面已合并（PR #42）；[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 开发版 UI v1 已合并（PR #43；视觉占位）；[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单/库存账本已合并（PR #44，临时资源）；[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装已合并（PR #45，临时资源）；[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/两阶段待按 v0.6 重写、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收待推进；[#47](https://github.com/gy9037/fruit-machine-orders/issues/47) R5 已合并（PR #48，main `83449a3`）；[#55](https://github.com/gy9037/fruit-machine-orders/issues/55)/PR #56 主界面 A 灰盒交接 draft；[#57](https://github.com/gy9037/fruit-machine-orders/issues/57) v0.6 客户域进行中。故事/系统 v4 见 [docs/story/00-world.md](docs/story/00-world.md)，产品文档与可视化总览见 [docs/design/README.md](docs/design/README.md)。T7 继续暂停。
+4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)；开发版 UI：[docs/plan/rpg/ui-v1.md](docs/plan/rpg/ui-v1.md)；美术交接：[docs/plan/rpg/art-handoff.md](docs/plan/rpg/art-handoff.md)、[docs/design/art-pipeline.md](docs/design/art-pipeline.md)。版本计划/美术清单见 PR #52（待确认）；当前 698 项测试通过；无外部试玩或平衡证据。
 
 ## 当前边界
 
@@ -42,6 +42,6 @@
 - 需求与来源：[requirements.md](docs/requirements.md)、[fruit-machine.md](docs/research/fruit-machine.md)。
 - 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。
 - 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
-- 正式交付物及版本：M1 可玩 UI 已进入 main（PR #3、#10、#19—#23、#29、#30）；尚无正式版本、外部试玩或发布。
-- 实际验证入口：`npm ci && npm run check`（R5 切片：693 tests）；R1—R4 已合并；R4 审查记录见 PR #45；R5 已做 1280×800 开场/主画面/机台/库存/改装截图与交互检查；美术占位与最终视觉分开验收，见 DR-010。故事/系统/数值/叙事/美术文档不是功能验收。外部试玩与真实浏览器多标签复核随 T7 新增。
+- 正式交付物及版本：M1 可玩 UI 已进入 main（PR #3、#10、#19—#23、#29、#30、#48）；尚无正式版本、外部试玩或发布。
+- 实际验证入口：`npm ci && npm run check`（R5 合并后：698 tests）；R1—R5 已合并；R5 双模型审查与修复见 PR #48 / `.local/reviews/`；真实浏览器 1280×800、多标签与外部试玩仍随 R7/T7；美术占位与最终视觉分开验收，见 DR-010。故事/系统/数值/叙事/美术文档不是功能验收。
 - 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)、[DR-008 RPG 定位](docs/decisions/DR-008-RPG定位与视觉重做.md)、[DR-009 RPG 视觉基线](docs/decisions/DR-009-RPG视觉基线.md)、[DR-010 开发版 UI 与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)。

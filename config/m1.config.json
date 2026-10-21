@@ -526,7 +526,30 @@
     ],
     "RECOVERY_INCLUDE_INSTALLED": false,
     "NORMAL_RECYCLE_ENABLED": true,
-    "WAREHOUSE_CAP": null
+    "WAREHOUSE_CAP": null,
+    "CUSTOMER_FLOW_ENABLED": false,
+    "CUSTOMERS": {
+      "source": "[项目设定] NS §2.5 项目默认候选；[待验证] 来访节奏、成功率、容量与归属权重未经试玩或用户确认",
+      "capacity": 8,
+      "first_visit_seconds": [
+        60,
+        90
+      ],
+      "repeat_visit_seconds": [
+        120,
+        180
+      ],
+      "wait_seconds": 90,
+      "revisit_cooldown_seconds": 300,
+      "recommend_bp": 4000,
+      "gift_bp": 7000,
+      "gift_matched_bp": 8500,
+      "attribution_weights": {
+        "public": 1,
+        "joined": 4,
+        "regular": 1
+      }
+    }
   },
   "simulation": {
     "source": "[项目设定] 代理策略与采样预算",

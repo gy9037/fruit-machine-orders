@@ -3,7 +3,20 @@
 
 import { checkInvariants, createInitialState } from '../domain';
 import { isCalendarDate } from '../domain/daily-income';
-import type { BoxSession, GameConfig, GameState, ItemInstance, LedgerReason, ModifierLayer, OrderStatus, ProcessedCommand } from '../domain';
+import type {
+  BoxSession,
+  CustomerJoinEvidence,
+  GameConfig,
+  GameState,
+  ItemInstance,
+  LedgerReason,
+  ModifierLayer,
+  OrderSourceKind,
+  OrderStatus,
+  ProcessedCommand,
+  VisitEndReason,
+  VisitStatus,
+} from '../domain';
 import { fnv1a32 } from './checksum';
 import { CURRENT_SCHEMA_VERSION, MIGRATIONS, migratePayload } from './migrations';
 import type { MigrationTable } from './migrations';
@@ -146,7 +159,7 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
 }
 
 /** 固定字段的对象路径；动态键对象（水果、物品、订单表等）只检查类型，由不变量检查引用。 */
-const FIXED_PATHS = ['', 'wallet', 'inventory', 'machine', 'orders', 'timers', 'counters', 'stats', 'flags'] as const;
+const FIXED_PATHS = ['', 'wallet', 'inventory', 'machine', 'orders', 'customers', 'timers', 'counters', 'stats', 'flags'] as const;
 const ARRAY_PATHS = ['ledger', 'processedCommands', 'orders.offered', 'orders.active', 'orders.history'] as const;
 
 function at(root: unknown, path: string): unknown {
@@ -175,7 +188,16 @@ export function stateShapeErrors(raw: unknown, config: GameConfig): string[] {
     for (const k of Object.keys(got)) if (!(k in want)) errors.push(`${label}.${k} 不是当前版本字段`);
   }
   for (const path of ARRAY_PATHS) if (!Array.isArray(at(raw, path))) errors.push(`${path} 不是数组`);
-  for (const path of ['inventory.fruits', 'inventory.remainders', 'inventory.items', 'machine.bets', 'machine.slots', 'orders.byId']) {
+  for (const path of [
+    'inventory.fruits',
+    'inventory.remainders',
+    'inventory.items',
+    'machine.bets',
+    'machine.slots',
+    'orders.byId',
+    'customers.byId',
+    'customers.visits',
+  ]) {
     if (!isObj(at(raw, path))) errors.push(`${path} 不是对象`);
   }
   if (errors.length === 0) NESTED(raw, 'GameState', errors);
@@ -252,6 +274,10 @@ const fields =
   };
 
 const ORDER_STATUS: Record<OrderStatus, true> = { offered: true, active: true, delivered: true, expired: true, rejected: true, cancelled: true };
+const ORDER_SOURCE_KIND: Record<OrderSourceKind, true> = { public: true, customer: true };
+const VISIT_STATUS: Record<VisitStatus, true> = { waiting: true, ended: true };
+const VISIT_END_REASON: Record<VisitEndReason, true> = { converted: true, declined: true, dismissed: true, expired: true };
+const JOIN_METHOD: Record<CustomerJoinEvidence['method'], true> = { gift: true, recommend: true };
 const BOX_STATUS: Record<BoxSession['status'], true> = { opening: true, revealing: true, done: true };
 const ITEM_KIND: Record<ItemInstance['kind'], true> = { junk: true, component: true };
 const ITEM_LOCATION: Record<ItemInstance['location'], true> = { warehouse: true, installed: true, box: true };
@@ -318,6 +344,8 @@ const NESTED: Check = fields({
         id: str,
         templateId: str,
         status: oneOf(ORDER_STATUS),
+        sourceKind: oneOf(ORDER_SOURCE_KIND),
+        customerId: nullable(str),
         demands: arrayOf(union('kind', { fruit: { fruitId: str, qty: num }, item: { defId: str, qty: num } })),
         reward: num,
         penalty: num,
@@ -326,6 +354,36 @@ const NESTED: Check = fields({
         frozenAmount: num,
       }),
     ),
+  }),
+  customers: fields({
+    byId: recordOf(
+      obj({
+        id: str,
+        preference: obj({ fruitId: str, discovered: bool, discoveredByVisitId: nullable(str) }),
+        joined: nullable(obj({ visitId: str, seq: num, method: oneOf(JOIN_METHOD) })),
+        fulfillment: obj({
+          deliveredOrders: num,
+          firstDeliveredOrderId: nullable(str),
+          lastDeliveredOrderId: nullable(str),
+        }),
+      }),
+    ),
+    visits: recordOf(
+      obj({
+        id: str,
+        customerId: str,
+        status: oneOf(VISIT_STATUS),
+        remainingMs: nullable(num),
+        interaction: nullable(
+          union('kind', {
+            gift: { fruitId: str, qty: num, converted: bool },
+            recommend: { converted: bool },
+          }),
+        ),
+        endReason: nullable(oneOf(VISIT_END_REASON)),
+      }),
+    ),
+    activeVisitId: nullable(str),
   }),
   boxes: nullable(
     obj({
