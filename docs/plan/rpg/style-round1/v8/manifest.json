@@ -1,0 +1,2498 @@
+{
+  "round": "v8-upright-bet-display",
+  "status": "two-button-proposals-awaiting-user-review",
+  "preferred_layout": "v7-A; user preference, not final full-screen acceptance",
+  "accepted_scene": "v4-B",
+  "generator": "built-in image_gen edited cabinet plate; HTML/CSS and SVG seven-segment digits; Chromium at deviceScaleFactor 2",
+  "logical_canvas": [
+    1280,
+    800
+  ],
+  "export_canvas": [
+    2560,
+    1600
+  ],
+  "images": [
+    {
+      "file": "betting-v8-a-ready@2x.png",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 3940849,
+      "sha256": "0d1c526e9a3128f2c57ed3ffea36b85a45ebc4ac0c0cf47fedd5e96cb5362eee"
+    },
+    {
+      "file": "betting-v8-a-result@2x.png",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 3941986,
+      "sha256": "34bbefcf28ce816d9547671a1e1b9269782eba7bfa0e4337c8427fa446960ff5"
+    },
+    {
+      "file": "betting-v8-a-running@2x.png",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 3942937,
+      "sha256": "72c4734f2f99eb282c0e4ec77576a8b6d67ce99fa52a51546e9ae6071ea4b6bb"
+    },
+    {
+      "file": "betting-v8-b-ready@2x.png",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 3924209,
+      "sha256": "40f2eda0445cb0a27821a3feec0a12067dd3ab91d7a551405aa51d5bf384d207"
+    },
+    {
+      "file": "betting-v8-b-result@2x.png",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 3924963,
+      "sha256": "354695be3ba325109fcce5c47ff41fb802dab56328aa37e729a477d9b06ba860"
+    },
+    {
+      "file": "betting-v8-b-running@2x.png",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 3926991,
+      "sha256": "0a83f232d2bc07e710514be8318e27b84af1830144556a93a02de8b9d3718abf"
+    },
+    {
+      "file": "cabinet-control-plate.png",
+      "width": 1586,
+      "height": 992,
+      "bytes": 2137953,
+      "sha256": "3bb1715281eac9becb0f8d378f9baefcd31d0c5cf5281b34763e608c3ee7fd5a"
+    },
+    {
+      "file": "controls-v8-a@2x.png",
+      "width": 1100,
+      "height": 510,
+      "bytes": 511784,
+      "sha256": "835202e3e457a05349d0c2afa152a0d482b9c837cca155c9723aa8e9236b4e69"
+    },
+    {
+      "file": "controls-v8-b@2x.png",
+      "width": 1100,
+      "height": 510,
+      "bytes": 494505,
+      "sha256": "eaf12bc9f93b639ef5fe6595fbc02a0a231d13711fcd739996d2c6bb4808fc87"
+    }
+  ],
+  "reused_symbol_atlas": {
+    "file": "../v7/symbols-enamel-v7.png",
+    "sha256": "23f709888b9b21dd6ba9677cf5ab6d09c0dc8825feb7540a6b1f8a7cc320c82b",
+    "alpha": {
+      "min": 0,
+      "max": 255,
+      "fully_transparent_pixels": 816232
+    }
+  },
+  "ui_source": "../v5/ui-snapshots.js",
+  "ui_source_commit": "74b86c9903a74a962d6565cf8d78f53590748959",
+  "source_file_sha256": {
+    "src/ui/views/machine.ts": "4565e2ac2827e2d84d81b06f9dc758a9a889de359628c0fcdbfd515a92bee447",
+    "config/m1.config.json": "64d9be6bb25bd09d2cb347e34f16ebd212034df6961a4d599dd32eeb582298d4"
+  },
+  "source_verified_against": "current project workspace",
+  "rules_from_reference_adopted": false,
+  "runtime_modified": false,
+  "gameplay_interactive": false,
+  "verification": {
+    "variants": 2,
+    "states": 3,
+    "lamps": 24,
+    "bets": 8,
+    "presets": 4,
+    "details": 3,
+    "exportScale": 2,
+    "widths": [
+      1280,
+      1183,
+      640
+    ],
+    "preview": "v8/v7 visible; v6 and older archived; v7-A and v4-B selections preserved",
+    "leftLayout": "v7-A preserved in both variants",
+    "alignmentTolerance": 0.01,
+    "measures": {
+      "a-ready": {
+        "screen": {
+          "x": 742,
+          "y": 120,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 534,
+          "cx": 949
+        },
+        "cell": {
+          "x": 750,
+          "y": 128,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 182.28125,
+          "cx": 777.140625
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 495.78125,
+          "right": 544,
+          "bottom": 692.78125,
+          "cx": 305
+        },
+        "register": {
+          "x": 704,
+          "y": 542,
+          "width": 500,
+          "height": 104,
+          "right": 1204,
+          "bottom": 646,
+          "cx": 954
+        },
+        "buttons": {
+          "x": 714,
+          "y": 663,
+          "width": 480,
+          "height": 63,
+          "right": 1194,
+          "bottom": 726,
+          "cx": 954
+        },
+        "functions": {
+          "x": 693,
+          "y": 733.8809814453125,
+          "width": 512,
+          "height": 34.238037109375,
+          "right": 1205,
+          "bottom": 768.1190185546875,
+          "cx": 949
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769,
+          "cx": 305
+        },
+        "columns": [
+          {
+            "id": "bar",
+            "cell": {
+              "x": 714,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 774,
+              "bottom": 642,
+              "cx": 744
+            },
+            "amount": {
+              "x": 718,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 770,
+              "bottom": 640,
+              "cx": 744
+            },
+            "symbol": {
+              "x": 721,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 767,
+              "bottom": 592.5,
+              "cx": 744
+            },
+            "button": {
+              "x": 723,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 765,
+              "bottom": 713.0418701171875,
+              "cx": 744
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "seven",
+            "cell": {
+              "x": 774,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 834,
+              "bottom": 642,
+              "cx": 804
+            },
+            "amount": {
+              "x": 778,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 830,
+              "bottom": 640,
+              "cx": 804
+            },
+            "symbol": {
+              "x": 781,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 827,
+              "bottom": 592.5,
+              "cx": 804
+            },
+            "button": {
+              "x": 783,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 825,
+              "bottom": 713.0418701171875,
+              "cx": 804
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "star",
+            "cell": {
+              "x": 834,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 894,
+              "bottom": 642,
+              "cx": 864
+            },
+            "amount": {
+              "x": 838,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 890,
+              "bottom": 640,
+              "cx": 864
+            },
+            "symbol": {
+              "x": 841,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 887,
+              "bottom": 592.5,
+              "cx": 864
+            },
+            "button": {
+              "x": 843,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 885,
+              "bottom": 713.0418701171875,
+              "cx": 864
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "watermelon",
+            "cell": {
+              "x": 894,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 954,
+              "bottom": 642,
+              "cx": 924
+            },
+            "amount": {
+              "x": 898,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 950,
+              "bottom": 640,
+              "cx": 924
+            },
+            "symbol": {
+              "x": 901,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 947,
+              "bottom": 592.5,
+              "cx": 924
+            },
+            "button": {
+              "x": 903,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 945,
+              "bottom": 713.0418701171875,
+              "cx": 924
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "bell",
+            "cell": {
+              "x": 954,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1014,
+              "bottom": 642,
+              "cx": 984
+            },
+            "amount": {
+              "x": 958,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1010,
+              "bottom": 640,
+              "cx": 984
+            },
+            "symbol": {
+              "x": 961,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1007,
+              "bottom": 592.5,
+              "cx": 984
+            },
+            "button": {
+              "x": 963,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1005,
+              "bottom": 713.0418701171875,
+              "cx": 984
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "papaya",
+            "cell": {
+              "x": 1014,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1074,
+              "bottom": 642,
+              "cx": 1044
+            },
+            "amount": {
+              "x": 1018,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1070,
+              "bottom": 640,
+              "cx": 1044
+            },
+            "symbol": {
+              "x": 1021,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1067,
+              "bottom": 592.5,
+              "cx": 1044
+            },
+            "button": {
+              "x": 1023,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1065,
+              "bottom": 713.0418701171875,
+              "cx": 1044
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "orange",
+            "cell": {
+              "x": 1074,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1134,
+              "bottom": 642,
+              "cx": 1104
+            },
+            "amount": {
+              "x": 1078,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1130,
+              "bottom": 640,
+              "cx": 1104
+            },
+            "symbol": {
+              "x": 1081,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1127,
+              "bottom": 592.5,
+              "cx": 1104
+            },
+            "button": {
+              "x": 1083,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1125,
+              "bottom": 713.0418701171875,
+              "cx": 1104
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "apple",
+            "cell": {
+              "x": 1134,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1194,
+              "bottom": 642,
+              "cx": 1164
+            },
+            "amount": {
+              "x": 1138,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1190,
+              "bottom": 640,
+              "cx": 1164
+            },
+            "symbol": {
+              "x": 1141,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1187,
+              "bottom": 592.5,
+              "cx": 1164
+            },
+            "button": {
+              "x": 1143,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1185,
+              "bottom": 713.0418701171875,
+              "cx": 1164
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          }
+        ]
+      },
+      "a-running": {
+        "screen": {
+          "x": 742,
+          "y": 120,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 534,
+          "cx": 949
+        },
+        "cell": {
+          "x": 750,
+          "y": 128,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 182.28125,
+          "cx": 777.140625
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 495.78125,
+          "right": 544,
+          "bottom": 692.78125,
+          "cx": 305
+        },
+        "register": {
+          "x": 704,
+          "y": 542,
+          "width": 500,
+          "height": 104,
+          "right": 1204,
+          "bottom": 646,
+          "cx": 954
+        },
+        "buttons": {
+          "x": 714,
+          "y": 663,
+          "width": 480,
+          "height": 63,
+          "right": 1194,
+          "bottom": 726,
+          "cx": 954
+        },
+        "functions": {
+          "x": 693,
+          "y": 733.8809814453125,
+          "width": 512,
+          "height": 34.238037109375,
+          "right": 1205,
+          "bottom": 768.1190185546875,
+          "cx": 949
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769,
+          "cx": 305
+        },
+        "columns": [
+          {
+            "id": "bar",
+            "cell": {
+              "x": 714,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 774,
+              "bottom": 642,
+              "cx": 744
+            },
+            "amount": {
+              "x": 718,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 770,
+              "bottom": 640,
+              "cx": 744
+            },
+            "symbol": {
+              "x": 721,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 767,
+              "bottom": 592.5,
+              "cx": 744
+            },
+            "button": {
+              "x": 723,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 765,
+              "bottom": 713.0418701171875,
+              "cx": 744
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "seven",
+            "cell": {
+              "x": 774,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 834,
+              "bottom": 642,
+              "cx": 804
+            },
+            "amount": {
+              "x": 778,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 830,
+              "bottom": 640,
+              "cx": 804
+            },
+            "symbol": {
+              "x": 781,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 827,
+              "bottom": 592.5,
+              "cx": 804
+            },
+            "button": {
+              "x": 783,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 825,
+              "bottom": 713.0418701171875,
+              "cx": 804
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "star",
+            "cell": {
+              "x": 834,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 894,
+              "bottom": 642,
+              "cx": 864
+            },
+            "amount": {
+              "x": 838,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 890,
+              "bottom": 640,
+              "cx": 864
+            },
+            "symbol": {
+              "x": 841,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 887,
+              "bottom": 592.5,
+              "cx": 864
+            },
+            "button": {
+              "x": 843,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 885,
+              "bottom": 713.0418701171875,
+              "cx": 864
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "watermelon",
+            "cell": {
+              "x": 894,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 954,
+              "bottom": 642,
+              "cx": 924
+            },
+            "amount": {
+              "x": 898,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 950,
+              "bottom": 640,
+              "cx": 924
+            },
+            "symbol": {
+              "x": 901,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 947,
+              "bottom": 592.5,
+              "cx": 924
+            },
+            "button": {
+              "x": 903,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 945,
+              "bottom": 713.0418701171875,
+              "cx": 924
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "bell",
+            "cell": {
+              "x": 954,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1014,
+              "bottom": 642,
+              "cx": 984
+            },
+            "amount": {
+              "x": 958,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1010,
+              "bottom": 640,
+              "cx": 984
+            },
+            "symbol": {
+              "x": 961,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1007,
+              "bottom": 592.5,
+              "cx": 984
+            },
+            "button": {
+              "x": 963,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1005,
+              "bottom": 713.0418701171875,
+              "cx": 984
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "papaya",
+            "cell": {
+              "x": 1014,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1074,
+              "bottom": 642,
+              "cx": 1044
+            },
+            "amount": {
+              "x": 1018,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1070,
+              "bottom": 640,
+              "cx": 1044
+            },
+            "symbol": {
+              "x": 1021,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1067,
+              "bottom": 592.5,
+              "cx": 1044
+            },
+            "button": {
+              "x": 1023,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1065,
+              "bottom": 713.0418701171875,
+              "cx": 1044
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "orange",
+            "cell": {
+              "x": 1074,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1134,
+              "bottom": 642,
+              "cx": 1104
+            },
+            "amount": {
+              "x": 1078,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1130,
+              "bottom": 640,
+              "cx": 1104
+            },
+            "symbol": {
+              "x": 1081,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1127,
+              "bottom": 592.5,
+              "cx": 1104
+            },
+            "button": {
+              "x": 1083,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1125,
+              "bottom": 713.0418701171875,
+              "cx": 1104
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "apple",
+            "cell": {
+              "x": 1134,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1194,
+              "bottom": 642,
+              "cx": 1164
+            },
+            "amount": {
+              "x": 1138,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1190,
+              "bottom": 640,
+              "cx": 1164
+            },
+            "symbol": {
+              "x": 1141,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1187,
+              "bottom": 592.5,
+              "cx": 1164
+            },
+            "button": {
+              "x": 1143,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1185,
+              "bottom": 713.0418701171875,
+              "cx": 1164
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          }
+        ]
+      },
+      "a-result": {
+        "screen": {
+          "x": 742,
+          "y": 120,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 534,
+          "cx": 949
+        },
+        "cell": {
+          "x": 750,
+          "y": 128,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 182.28125,
+          "cx": 777.140625
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 508.78125,
+          "right": 544,
+          "bottom": 705.78125,
+          "cx": 305
+        },
+        "register": {
+          "x": 704,
+          "y": 542,
+          "width": 500,
+          "height": 104,
+          "right": 1204,
+          "bottom": 646,
+          "cx": 954
+        },
+        "buttons": {
+          "x": 714,
+          "y": 663,
+          "width": 480,
+          "height": 63,
+          "right": 1194,
+          "bottom": 726,
+          "cx": 954
+        },
+        "functions": {
+          "x": 693,
+          "y": 733.8809814453125,
+          "width": 512,
+          "height": 34.238037109375,
+          "right": 1205,
+          "bottom": 768.1190185546875,
+          "cx": 949
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769,
+          "cx": 305
+        },
+        "columns": [
+          {
+            "id": "bar",
+            "cell": {
+              "x": 714,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 774,
+              "bottom": 642,
+              "cx": 744
+            },
+            "amount": {
+              "x": 718,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 770,
+              "bottom": 640,
+              "cx": 744
+            },
+            "symbol": {
+              "x": 721,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 767,
+              "bottom": 592.5,
+              "cx": 744
+            },
+            "button": {
+              "x": 723,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 765,
+              "bottom": 713.0418701171875,
+              "cx": 744
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "seven",
+            "cell": {
+              "x": 774,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 834,
+              "bottom": 642,
+              "cx": 804
+            },
+            "amount": {
+              "x": 778,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 830,
+              "bottom": 640,
+              "cx": 804
+            },
+            "symbol": {
+              "x": 781,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 827,
+              "bottom": 592.5,
+              "cx": 804
+            },
+            "button": {
+              "x": 783,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 825,
+              "bottom": 713.0418701171875,
+              "cx": 804
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "star",
+            "cell": {
+              "x": 834,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 894,
+              "bottom": 642,
+              "cx": 864
+            },
+            "amount": {
+              "x": 838,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 890,
+              "bottom": 640,
+              "cx": 864
+            },
+            "symbol": {
+              "x": 841,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 887,
+              "bottom": 592.5,
+              "cx": 864
+            },
+            "button": {
+              "x": 843,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 885,
+              "bottom": 713.0418701171875,
+              "cx": 864
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "watermelon",
+            "cell": {
+              "x": 894,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 954,
+              "bottom": 642,
+              "cx": 924
+            },
+            "amount": {
+              "x": 898,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 950,
+              "bottom": 640,
+              "cx": 924
+            },
+            "symbol": {
+              "x": 901,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 947,
+              "bottom": 592.5,
+              "cx": 924
+            },
+            "button": {
+              "x": 903,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 945,
+              "bottom": 713.0418701171875,
+              "cx": 924
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "bell",
+            "cell": {
+              "x": 954,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1014,
+              "bottom": 642,
+              "cx": 984
+            },
+            "amount": {
+              "x": 958,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1010,
+              "bottom": 640,
+              "cx": 984
+            },
+            "symbol": {
+              "x": 961,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1007,
+              "bottom": 592.5,
+              "cx": 984
+            },
+            "button": {
+              "x": 963,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1005,
+              "bottom": 713.0418701171875,
+              "cx": 984
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "papaya",
+            "cell": {
+              "x": 1014,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1074,
+              "bottom": 642,
+              "cx": 1044
+            },
+            "amount": {
+              "x": 1018,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1070,
+              "bottom": 640,
+              "cx": 1044
+            },
+            "symbol": {
+              "x": 1021,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1067,
+              "bottom": 592.5,
+              "cx": 1044
+            },
+            "button": {
+              "x": 1023,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1065,
+              "bottom": 713.0418701171875,
+              "cx": 1044
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "orange",
+            "cell": {
+              "x": 1074,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1134,
+              "bottom": 642,
+              "cx": 1104
+            },
+            "amount": {
+              "x": 1078,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1130,
+              "bottom": 640,
+              "cx": 1104
+            },
+            "symbol": {
+              "x": 1081,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1127,
+              "bottom": 592.5,
+              "cx": 1104
+            },
+            "button": {
+              "x": 1083,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1125,
+              "bottom": 713.0418701171875,
+              "cx": 1104
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "apple",
+            "cell": {
+              "x": 1134,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1194,
+              "bottom": 642,
+              "cx": 1164
+            },
+            "amount": {
+              "x": 1138,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1190,
+              "bottom": 640,
+              "cx": 1164
+            },
+            "symbol": {
+              "x": 1141,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1187,
+              "bottom": 592.5,
+              "cx": 1164
+            },
+            "button": {
+              "x": 1143,
+              "y": 675.9581298828125,
+              "width": 42,
+              "height": 37.083740234375,
+              "right": 1185,
+              "bottom": 713.0418701171875,
+              "cx": 1164
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          }
+        ]
+      },
+      "b-ready": {
+        "screen": {
+          "x": 742,
+          "y": 120,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 534,
+          "cx": 949
+        },
+        "cell": {
+          "x": 750,
+          "y": 128,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 182.28125,
+          "cx": 777.140625
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 495.78125,
+          "right": 544,
+          "bottom": 692.78125,
+          "cx": 305
+        },
+        "register": {
+          "x": 704,
+          "y": 542,
+          "width": 500,
+          "height": 104,
+          "right": 1204,
+          "bottom": 646,
+          "cx": 954
+        },
+        "buttons": {
+          "x": 714,
+          "y": 663,
+          "width": 480,
+          "height": 63,
+          "right": 1194,
+          "bottom": 726,
+          "cx": 954
+        },
+        "functions": {
+          "x": 693,
+          "y": 733.8809814453125,
+          "width": 512,
+          "height": 34.238037109375,
+          "right": 1205,
+          "bottom": 768.1190185546875,
+          "cx": 949
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769,
+          "cx": 305
+        },
+        "columns": [
+          {
+            "id": "bar",
+            "cell": {
+              "x": 714,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 774,
+              "bottom": 642,
+              "cx": 744
+            },
+            "amount": {
+              "x": 718,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 770,
+              "bottom": 640,
+              "cx": 744
+            },
+            "symbol": {
+              "x": 721,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 767,
+              "bottom": 592.5,
+              "cx": 744
+            },
+            "button": {
+              "x": 722,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 766,
+              "bottom": 709.9515991210938,
+              "cx": 744
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "seven",
+            "cell": {
+              "x": 774,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 834,
+              "bottom": 642,
+              "cx": 804
+            },
+            "amount": {
+              "x": 778,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 830,
+              "bottom": 640,
+              "cx": 804
+            },
+            "symbol": {
+              "x": 781,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 827,
+              "bottom": 592.5,
+              "cx": 804
+            },
+            "button": {
+              "x": 782,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 826,
+              "bottom": 709.9515991210938,
+              "cx": 804
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "star",
+            "cell": {
+              "x": 834,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 894,
+              "bottom": 642,
+              "cx": 864
+            },
+            "amount": {
+              "x": 838,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 890,
+              "bottom": 640,
+              "cx": 864
+            },
+            "symbol": {
+              "x": 841,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 887,
+              "bottom": 592.5,
+              "cx": 864
+            },
+            "button": {
+              "x": 842,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 886,
+              "bottom": 709.9515991210938,
+              "cx": 864
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "watermelon",
+            "cell": {
+              "x": 894,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 954,
+              "bottom": 642,
+              "cx": 924
+            },
+            "amount": {
+              "x": 898,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 950,
+              "bottom": 640,
+              "cx": 924
+            },
+            "symbol": {
+              "x": 901,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 947,
+              "bottom": 592.5,
+              "cx": 924
+            },
+            "button": {
+              "x": 902,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 946,
+              "bottom": 709.9515991210938,
+              "cx": 924
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "bell",
+            "cell": {
+              "x": 954,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1014,
+              "bottom": 642,
+              "cx": 984
+            },
+            "amount": {
+              "x": 958,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1010,
+              "bottom": 640,
+              "cx": 984
+            },
+            "symbol": {
+              "x": 961,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1007,
+              "bottom": 592.5,
+              "cx": 984
+            },
+            "button": {
+              "x": 962,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1006,
+              "bottom": 709.9515991210938,
+              "cx": 984
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "papaya",
+            "cell": {
+              "x": 1014,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1074,
+              "bottom": 642,
+              "cx": 1044
+            },
+            "amount": {
+              "x": 1018,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1070,
+              "bottom": 640,
+              "cx": 1044
+            },
+            "symbol": {
+              "x": 1021,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1067,
+              "bottom": 592.5,
+              "cx": 1044
+            },
+            "button": {
+              "x": 1022,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1066,
+              "bottom": 709.9515991210938,
+              "cx": 1044
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "orange",
+            "cell": {
+              "x": 1074,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1134,
+              "bottom": 642,
+              "cx": 1104
+            },
+            "amount": {
+              "x": 1078,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1130,
+              "bottom": 640,
+              "cx": 1104
+            },
+            "symbol": {
+              "x": 1081,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1127,
+              "bottom": 592.5,
+              "cx": 1104
+            },
+            "button": {
+              "x": 1082,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1126,
+              "bottom": 709.9515991210938,
+              "cx": 1104
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "apple",
+            "cell": {
+              "x": 1134,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1194,
+              "bottom": 642,
+              "cx": 1164
+            },
+            "amount": {
+              "x": 1138,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1190,
+              "bottom": 640,
+              "cx": 1164
+            },
+            "symbol": {
+              "x": 1141,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1187,
+              "bottom": 592.5,
+              "cx": 1164
+            },
+            "button": {
+              "x": 1142,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1186,
+              "bottom": 709.9515991210938,
+              "cx": 1164
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          }
+        ]
+      },
+      "b-running": {
+        "screen": {
+          "x": 742,
+          "y": 120,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 534,
+          "cx": 949
+        },
+        "cell": {
+          "x": 750,
+          "y": 128,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 182.28125,
+          "cx": 777.140625
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 495.78125,
+          "right": 544,
+          "bottom": 692.78125,
+          "cx": 305
+        },
+        "register": {
+          "x": 704,
+          "y": 542,
+          "width": 500,
+          "height": 104,
+          "right": 1204,
+          "bottom": 646,
+          "cx": 954
+        },
+        "buttons": {
+          "x": 714,
+          "y": 663,
+          "width": 480,
+          "height": 63,
+          "right": 1194,
+          "bottom": 726,
+          "cx": 954
+        },
+        "functions": {
+          "x": 693,
+          "y": 733.8809814453125,
+          "width": 512,
+          "height": 34.238037109375,
+          "right": 1205,
+          "bottom": 768.1190185546875,
+          "cx": 949
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769,
+          "cx": 305
+        },
+        "columns": [
+          {
+            "id": "bar",
+            "cell": {
+              "x": 714,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 774,
+              "bottom": 642,
+              "cx": 744
+            },
+            "amount": {
+              "x": 718,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 770,
+              "bottom": 640,
+              "cx": 744
+            },
+            "symbol": {
+              "x": 721,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 767,
+              "bottom": 592.5,
+              "cx": 744
+            },
+            "button": {
+              "x": 722,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 766,
+              "bottom": 709.9515991210938,
+              "cx": 744
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "seven",
+            "cell": {
+              "x": 774,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 834,
+              "bottom": 642,
+              "cx": 804
+            },
+            "amount": {
+              "x": 778,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 830,
+              "bottom": 640,
+              "cx": 804
+            },
+            "symbol": {
+              "x": 781,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 827,
+              "bottom": 592.5,
+              "cx": 804
+            },
+            "button": {
+              "x": 782,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 826,
+              "bottom": 709.9515991210938,
+              "cx": 804
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "star",
+            "cell": {
+              "x": 834,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 894,
+              "bottom": 642,
+              "cx": 864
+            },
+            "amount": {
+              "x": 838,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 890,
+              "bottom": 640,
+              "cx": 864
+            },
+            "symbol": {
+              "x": 841,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 887,
+              "bottom": 592.5,
+              "cx": 864
+            },
+            "button": {
+              "x": 842,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 886,
+              "bottom": 709.9515991210938,
+              "cx": 864
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "watermelon",
+            "cell": {
+              "x": 894,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 954,
+              "bottom": 642,
+              "cx": 924
+            },
+            "amount": {
+              "x": 898,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 950,
+              "bottom": 640,
+              "cx": 924
+            },
+            "symbol": {
+              "x": 901,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 947,
+              "bottom": 592.5,
+              "cx": 924
+            },
+            "button": {
+              "x": 902,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 946,
+              "bottom": 709.9515991210938,
+              "cx": 924
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "bell",
+            "cell": {
+              "x": 954,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1014,
+              "bottom": 642,
+              "cx": 984
+            },
+            "amount": {
+              "x": 958,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1010,
+              "bottom": 640,
+              "cx": 984
+            },
+            "symbol": {
+              "x": 961,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1007,
+              "bottom": 592.5,
+              "cx": 984
+            },
+            "button": {
+              "x": 962,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1006,
+              "bottom": 709.9515991210938,
+              "cx": 984
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "papaya",
+            "cell": {
+              "x": 1014,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1074,
+              "bottom": 642,
+              "cx": 1044
+            },
+            "amount": {
+              "x": 1018,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1070,
+              "bottom": 640,
+              "cx": 1044
+            },
+            "symbol": {
+              "x": 1021,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1067,
+              "bottom": 592.5,
+              "cx": 1044
+            },
+            "button": {
+              "x": 1022,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1066,
+              "bottom": 709.9515991210938,
+              "cx": 1044
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "orange",
+            "cell": {
+              "x": 1074,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1134,
+              "bottom": 642,
+              "cx": 1104
+            },
+            "amount": {
+              "x": 1078,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1130,
+              "bottom": 640,
+              "cx": 1104
+            },
+            "symbol": {
+              "x": 1081,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1127,
+              "bottom": 592.5,
+              "cx": 1104
+            },
+            "button": {
+              "x": 1082,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1126,
+              "bottom": 709.9515991210938,
+              "cx": 1104
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "apple",
+            "cell": {
+              "x": 1134,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1194,
+              "bottom": 642,
+              "cx": 1164
+            },
+            "amount": {
+              "x": 1138,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1190,
+              "bottom": 640,
+              "cx": 1164
+            },
+            "symbol": {
+              "x": 1141,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1187,
+              "bottom": 592.5,
+              "cx": 1164
+            },
+            "button": {
+              "x": 1142,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1186,
+              "bottom": 709.9515991210938,
+              "cx": 1164
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          }
+        ]
+      },
+      "b-result": {
+        "screen": {
+          "x": 742,
+          "y": 120,
+          "width": 414,
+          "height": 414,
+          "right": 1156,
+          "bottom": 534,
+          "cx": 949
+        },
+        "cell": {
+          "x": 750,
+          "y": 128,
+          "width": 54.28125,
+          "height": 54.28125,
+          "right": 804.28125,
+          "bottom": 182.28125,
+          "cx": 777.140625
+        },
+        "ledger": {
+          "x": 66,
+          "y": 197,
+          "width": 478,
+          "height": 508.78125,
+          "right": 544,
+          "bottom": 705.78125,
+          "cx": 305
+        },
+        "register": {
+          "x": 704,
+          "y": 542,
+          "width": 500,
+          "height": 104,
+          "right": 1204,
+          "bottom": 646,
+          "cx": 954
+        },
+        "buttons": {
+          "x": 714,
+          "y": 663,
+          "width": 480,
+          "height": 63,
+          "right": 1194,
+          "bottom": 726,
+          "cx": 954
+        },
+        "functions": {
+          "x": 693,
+          "y": 733.8809814453125,
+          "width": 512,
+          "height": 34.238037109375,
+          "right": 1205,
+          "bottom": 768.1190185546875,
+          "cx": 949
+        },
+        "nav": {
+          "x": 66,
+          "y": 730,
+          "width": 478,
+          "height": 39,
+          "right": 544,
+          "bottom": 769,
+          "cx": 305
+        },
+        "columns": [
+          {
+            "id": "bar",
+            "cell": {
+              "x": 714,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 774,
+              "bottom": 642,
+              "cx": 744
+            },
+            "amount": {
+              "x": 718,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 770,
+              "bottom": 640,
+              "cx": 744
+            },
+            "symbol": {
+              "x": 721,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 767,
+              "bottom": 592.5,
+              "cx": 744
+            },
+            "button": {
+              "x": 722,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 766,
+              "bottom": 709.9515991210938,
+              "cx": 744
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "seven",
+            "cell": {
+              "x": 774,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 834,
+              "bottom": 642,
+              "cx": 804
+            },
+            "amount": {
+              "x": 778,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 830,
+              "bottom": 640,
+              "cx": 804
+            },
+            "symbol": {
+              "x": 781,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 827,
+              "bottom": 592.5,
+              "cx": 804
+            },
+            "button": {
+              "x": 782,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 826,
+              "bottom": 709.9515991210938,
+              "cx": 804
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "star",
+            "cell": {
+              "x": 834,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 894,
+              "bottom": 642,
+              "cx": 864
+            },
+            "amount": {
+              "x": 838,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 890,
+              "bottom": 640,
+              "cx": 864
+            },
+            "symbol": {
+              "x": 841,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 887,
+              "bottom": 592.5,
+              "cx": 864
+            },
+            "button": {
+              "x": 842,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 886,
+              "bottom": 709.9515991210938,
+              "cx": 864
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "watermelon",
+            "cell": {
+              "x": 894,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 954,
+              "bottom": 642,
+              "cx": 924
+            },
+            "amount": {
+              "x": 898,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 950,
+              "bottom": 640,
+              "cx": 924
+            },
+            "symbol": {
+              "x": 901,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 947,
+              "bottom": 592.5,
+              "cx": 924
+            },
+            "button": {
+              "x": 902,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 946,
+              "bottom": 709.9515991210938,
+              "cx": 924
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "bell",
+            "cell": {
+              "x": 954,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1014,
+              "bottom": 642,
+              "cx": 984
+            },
+            "amount": {
+              "x": 958,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1010,
+              "bottom": 640,
+              "cx": 984
+            },
+            "symbol": {
+              "x": 961,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1007,
+              "bottom": 592.5,
+              "cx": 984
+            },
+            "button": {
+              "x": 962,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1006,
+              "bottom": 709.9515991210938,
+              "cx": 984
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "papaya",
+            "cell": {
+              "x": 1014,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1074,
+              "bottom": 642,
+              "cx": 1044
+            },
+            "amount": {
+              "x": 1018,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1070,
+              "bottom": 640,
+              "cx": 1044
+            },
+            "symbol": {
+              "x": 1021,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1067,
+              "bottom": 592.5,
+              "cx": 1044
+            },
+            "button": {
+              "x": 1022,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1066,
+              "bottom": 709.9515991210938,
+              "cx": 1044
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "orange",
+            "cell": {
+              "x": 1074,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1134,
+              "bottom": 642,
+              "cx": 1104
+            },
+            "amount": {
+              "x": 1078,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1130,
+              "bottom": 640,
+              "cx": 1104
+            },
+            "symbol": {
+              "x": 1081,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1127,
+              "bottom": 592.5,
+              "cx": 1104
+            },
+            "button": {
+              "x": 1082,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1126,
+              "bottom": 709.9515991210938,
+              "cx": 1104
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          },
+          {
+            "id": "apple",
+            "cell": {
+              "x": 1134,
+              "y": 548,
+              "width": 60,
+              "height": 94,
+              "right": 1194,
+              "bottom": 642,
+              "cx": 1164
+            },
+            "amount": {
+              "x": 1138,
+              "y": 615,
+              "width": 52,
+              "height": 25,
+              "right": 1190,
+              "bottom": 640,
+              "cx": 1164
+            },
+            "symbol": {
+              "x": 1141,
+              "y": 546.5,
+              "width": 46,
+              "height": 46,
+              "right": 1187,
+              "bottom": 592.5,
+              "cx": 1164
+            },
+            "button": {
+              "x": 1142,
+              "y": 679.0484008789062,
+              "width": 44,
+              "height": 30.9031982421875,
+              "right": 1186,
+              "bottom": 709.9515991210938,
+              "cx": 1164
+            },
+            "amountTransform": "none",
+            "symbolTransform": "none"
+          }
+        ]
+      }
+    },
+    "errors": [],
+    "local_html_links": 71,
+    "local_mirror": "all current version files, preview.html and root README.md verified byte-identical"
+  },
+  "preview": {
+    "current": "v8",
+    "previous": "v7",
+    "archive_default": "closed",
+    "accepted_scene_archived": "v4-B"
+  },
+  "user_reference": "local only; original physical-cabinet photo excluded from Git"
+}

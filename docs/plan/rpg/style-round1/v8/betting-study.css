@@ -1,0 +1,33 @@
+/* Fixed front-plane columns: information, amount and pushbutton share the same x centres. */
+.art-stage{--rail-x:714px;--rail-w:480px}
+.plate{object-fit:cover}
+.screen-frame{top:120px}
+.bet-register{position:absolute;left:704px;top:542px;width:500px;height:104px;padding:0;border:2px solid #ad996c;border-radius:3px;background:linear-gradient(105deg,#12271f,#1f3427 52%,#16271d);box-shadow:0 0 0 2px #4b3e29,inset 0 2px 5px #06170b,0 2px 3px #241e1255;color:#e8ddb3}
+.register-head{display:none}
+/* Absolute stage coordinates deliberately match .push-row; no perspective ancestor. */
+.display-columns{position:absolute;left:8px;top:4px;width:var(--rail-w);height:94px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0}
+.bet-display{position:relative;display:grid;grid-template-rows:43px 12px 12px 25px;justify-items:center;align-items:center;min-width:0}
+.bet-display:not(:last-child):after{content:"";position:absolute;right:0;top:2px;bottom:2px;width:1px;background:#b8b17a35}
+.bet-display .symbol{width:46px;height:46px;transform:none;filter:none;clip-path:inset(1%)}
+.bet-display .bet-name{margin:0;font:600 11px/12px "PingFang SC",sans-serif;color:#e9dfba}
+.bet-display .bet-multipliers{font:600 10px/12px ui-monospace,Menlo,monospace;letter-spacing:-.35px;color:#c1bb91;margin:0;white-space:nowrap}
+.bet-amount{width:52px;height:25px;display:flex;justify-content:center;align-items:center;gap:2px;background:#07130f;border:1px solid #799077;border-radius:2px;box-shadow:inset 0 1px 2px #000}
+.led-digits{width:35px;height:23px;display:block;flex:none;overflow:visible}
+.led-digits .lit{fill:#80e7d6}.led-digits .unlit{fill:#17372c}
+.bet-amount small{font:9px/1 sans-serif;color:#a9bca0;align-self:flex-end;margin-bottom:4px}
+.push-row{position:absolute;left:var(--rail-x);top:663px;width:var(--rail-w);height:63px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0}
+.button-slot{position:relative;display:flex;justify-content:center;align-items:center;min-width:0}
+.alignment-tick{position:absolute;left:calc(50% - .5px);top:-9px;width:1px;height:12px;background:#867344;box-shadow:1px 0 #f5e0b6}
+.bet-push{width:42px;height:42px;border:3px solid #b94335;border-radius:50%;background:radial-gradient(ellipse at 40% 20%,#f39d86 0,#e15d49 35%,#c6322b 75%,#9b2724 100%);box-shadow:0 4px 0 #8a3429,0 6px 0 2px #ce8461,0 8px 3px 3px #62493299,inset 0 2px 2px #ffcab7;color:#8c3028;transform:rotateX(28deg);transform-origin:center;position:relative;display:grid;place-items:center;padding:0}
+.bet-push span{font:700 19px/1 Arial,sans-serif;text-shadow:0 1px #f59073;transform:translateY(-1px)}
+.bet-push:disabled{filter:saturate(.5) brightness(.85)}
+[data-control=b] .bet-push{width:44px;height:35px;border-radius:6px;border:3px solid #a4ad79;background:linear-gradient(115deg,#d1d6a2,#f3ecc7 38%,#ddd7a4 70%,#adb682);box-shadow:0 4px 0 #71804e,0 6px 0 2px #bbbd8c,0 8px 3px 3px #62493299,inset 0 2px 2px #ffffdf;color:#6d7946}
+[data-control=b] .bet-push span{text-shadow:0 1px #fff1ce;font-size:18px}
+.function-row{left:693px;top:733px;width:512px;height:36px;gap:9px;transform:rotateX(18deg);transform-origin:center}
+.function-key{font-size:13px;border-width:2px;box-shadow:0 4px 0 #294528,0 5px 3px #111d1966,inset 0 1px 1px #ffffd780}
+.function-2,.function-3{font-size:11px;box-shadow:0 4px 0 #173c36,0 5px 3px #14221b66,inset 0 1px 1px #d7fff080}
+.clear-key{font-size:11px;box-shadow:0 4px 0 #43452e,0 5px 3px #14221b66}
+.start-key{font-size:20px;box-shadow:0 4px 0 #642a22,0 5px 3px #24180d66,inset 0 1px 1px #ffe9d080}
+.start-key span{font-size:8px;margin-top:2px}
+/* A layout remains the baseline in BOTH control variants. */
+.ledger{top:197px}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>荣记修理铺 · 当前 v7 / 上一版 v6</title>
+  <title>荣记修理铺 · 当前 v8 / 上一版 v7</title>
   <style>
     *{box-sizing:border-box}
     html{scroll-behavior:smooth;scroll-padding-top:72px}
@@ -36,6 +36,8 @@
     .variant-picker input:checked+label{background:#ddbc80;color:#171b1c;border-color:#ddbc80}
     .variant-picker input:focus-visible+label{outline:2px solid #f1c777;outline-offset:4px}
     .compare-stage figure{display:none;margin:0}
+    #control-a:checked~.compare-stage #control-view-a,
+    #control-b:checked~.compare-stage #control-view-b,
     #layout-a:checked~.compare-stage #layout-view-a,
     #layout-b:checked~.compare-stage #layout-view-b,
     #betting-a:checked~.compare-stage #betting-view-a,
@@ -46,7 +48,7 @@
     #variant-b:checked~.compare-stage #current-b,
     #variant-c:checked~.compare-stage #current-c{display:block}
     figcaption{display:flex;gap:16px;justify-content:space-between;margin-top:12px;color:#c5c0b8;font-size:14px}
-    figcaption a{white-space:nowrap}
+    figcaption a{white-space:nowrap} @media(max-width:720px){figcaption{flex-direction:column;gap:5px}}
     details{border:1px solid #3c4545;border-radius:5px;padding:18px 20px;margin:40px 0}
     summary{cursor:pointer;color:#ddc69c;font-size:17px}
     summary:focus-visible{outline:2px solid #f1c777;outline-offset:4px}
@@ -58,15 +60,36 @@
   </style>
 </head>
 <body>
-  <nav aria-label="方案导航"><span>荣记修理铺 · 视觉迭代</span><a href="#machine-v7">当前 v7</a><a href="#machine-v6">上一版 v6</a><a href="#archive">早期档案</a></nav>
+  <nav aria-label="方案导航"><span>荣记修理铺 · 视觉迭代</span><a href="#machine-v8">当前 v8</a><a href="#machine-v7">上一版 v7</a><a href="#archive">早期档案</a></nav>
   <main>
+    <section id="machine-v8">
+      <div class="eyebrow">CURRENT / BET DISPLAY &amp; PUSHBUTTONS / V8</div>
+      <h1>正面显示下注 · 操作区只留按钮</h1>
+      <p>沿用 A 的日志 / 库存布局。八项图案、倍率和下注额移到灯盘下方，逐列对齐独立小按钮；收掉更多底部柜体，给操作台留出空间。</p>
+      <fieldset class="variant-picker">
+        <legend>本轮只比较按钮样式 · 图案、读数、位置和左侧布局相同</legend>
+        <input type="radio" name="control-variant" id="control-a" checked><label for="control-a">A · 红色圆钮</label>
+        <input type="radio" name="control-variant" id="control-b"><label for="control-b">B · 米白方钮</label>
+        <div class="compare-stage">
+          <figure id="control-view-a">
+            <a href="v8/betting-v8-a-result@2x.png" aria-label="打开下注 v8-A 高清原图"><img class="full game-frame" src="v8/betting-v8-a-result@2x.png" alt="下注 v8-A：保留左侧上日志下库存，右侧方形灯盘下新增正面八列图案与数码下注窗；每列对齐一个小红色圆按钮，功能按钮在前排，更多下柜被隐藏。" width="1280" height="800"></a>
+            <figcaption><span>A · 红色圆钮，更接近实体机的按钮形态。</span><span><a href="v8/controls-v8-a@2x.png">操作区放大图 ↗</a> · <a href="v8/betting-study.html?variant=a&amp;state=result">三种状态 ↗</a></span></figcaption>
+          </figure>
+          <figure id="control-view-b">
+            <a href="v8/betting-v8-b-result@2x.png" aria-label="打开下注 v8-B 高清原图"><img class="full game-frame" src="v8/betting-v8-b-result@2x.png" alt="下注 v8-B：沿用同一左侧布局和正面八列下注显示，每列对应一个米白小方按钮；按钮与图案、数字窗保持中心对齐，斜面不再放图案与读数。" width="1280" height="800" loading="lazy"></a>
+            <figcaption><span>B · 米白方钮，与蓝白柜体配色更统一。</span><span><a href="v8/controls-v8-b@2x.png">操作区放大图 ↗</a> · <a href="v8/betting-study.html?variant=b&amp;state=result">三种状态 ↗</a></span></figcaption>
+          </figure>
+        </div>
+      </fieldset>
+      <div class="note">画面按 1280 × 800 排版，高清图以 2 倍密度导出为 2560 × 1600；点击原图或操作区放大图检查清晰度、对齐和按钮大小。读数仍是现有游戏快照，各项 1 注。<a href="v8/README.md">本轮说明与生成记录</a></div>
+    </section>
     <section id="machine-v7">
-      <div class="eyebrow">CURRENT / CABINET PROPORTIONS / V7</div>
-      <h1>右侧机台 · 方形灯盘与斜面按键</h1>
+      <div class="eyebrow">PREVIOUS / CABINET PROPORTIONS / V7</div>
+      <h2>上一版 v7 · 沿用 A 布局，下注细节继续优化</h2>
       <p>恢复竖向机台比例，24 格灯盘保持正方形；八项按键共用前伸斜面，图案与键面一起倾斜。左侧常驻抽取日志与库存。</p>
       <fieldset class="variant-picker">
-        <legend>两版保持相同机台 · 比较左侧信息顺序和材质</legend>
-        <input type="radio" name="layout-variant" id="layout-a" checked><label for="layout-a">A · 日志优先</label>
+        <legend>用户偏向 A 布局 · 保留上一轮对照</legend>
+        <input type="radio" name="layout-variant" id="layout-a" checked><label for="layout-a">A · 日志优先 · 本轮沿用</label>
         <input type="radio" name="layout-variant" id="layout-b"><label for="layout-b">B · 库存优先</label>
         <div class="compare-stage">
           <figure id="layout-view-a">
@@ -81,9 +104,11 @@
       </fieldset>
       <div class="note">本轮重点看机台比例、俯视按键与图标辨识度。两图使用同一份真实结算示例：木瓜 ×15，入库 30 个；图案顺序、倍率和功能继续沿用项目配置。<a href="v7/README.md">本轮说明与生成记录</a></div>
     </section>
+    <details id="archive">
+      <summary>更早版本档案 · v6 / v5 / 已确认日常 v4-B / v3 / v2 / 初版 A、B、C</summary>
     <section id="machine-v6">
-      <div class="eyebrow">PREVIOUS / BETTING PANEL / V6</div>
-      <h2>上一版 v6 · 灯盘横向偏宽，按钮倾斜不足</h2>
+      <div class="eyebrow">ARCHIVE / BETTING PANEL / V6</div>
+      <h2>v6 · 灯盘横向偏宽，留作历史对照</h2>
       <p>保留暖光与旧金属质感，按参考图重排为「数字窗 → 跑灯盘 → 功能键 → 八项下注键」。裁掉下柜与地面，大按键上方独立显示押分。</p>
       <fieldset class="variant-picker">
         <legend>比较上一轮构图 · 留作修改对照</legend>
@@ -102,8 +127,7 @@
       </fieldset>
       <div class="note">本轮主要比较操作区大小、两排按键的实体感，以及是否需要常驻库存。参考图用于样式与层次；倍率及功能键含义沿用项目配置。<a href="v6/README.md">本轮说明与生成记录</a></div>
     </section>
-    <details id="archive">
-      <summary>更早版本档案 · v5 / 已确认日常 v4-B / v3 / v2 / 初版 A、B、C</summary>
+
     <section id="machine-v5">
       <div class="eyebrow">ARCHIVE / CABINET CLOSE-UP / V5</div>
       <h2>机台 v5 · 材质光线认可，布局已迭代</h2>
@@ -194,7 +218,7 @@
     </section>
     <div class="note">本轮确认整体视觉。灯位、按钮、数字与细小文字为概念占位；选定风格后再细化柜体、人物和 GUI。</div>
     </details>
-    <footer>2026-10-21 · R6 / #40 · 当前 v7 两方案 / 上一版 v6 · 内置 image_gen 柜体与图标 + HTML/CSS 界面排版 · 导出 1280 × 800</footer>
+    <footer>2026-10-21 · R6 / #40 · 当前 v8 两按钮方案 / 上一版 v7 · 内置 image_gen 柜体与图标 + HTML/CSS 界面排版 · v8 导出 2560 × 1600</footer>
   </main>
 </body>
 </html>
