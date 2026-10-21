@@ -518,18 +518,13 @@ export class App {
         const name = this.customerName(e.customerId);
         this.toast(
           e.converted ? 'ok' : 'warn',
-          e.converted
-            ? `${name}尝了${fruitName(e.fruitId)}，愿意加入街坊群。`
-            : `${name}尝了${fruitName(e.fruitId)}，这次还是没答应。`,
+          e.converted ? `${name}尝了${fruitName(e.fruitId)}，聊得不错。` : `${name}尝了${fruitName(e.fruitId)}，这次没多聊。`,
         );
         break;
       }
       case 'RecommendSettled': {
         const name = this.customerName(e.customerId);
-        this.toast(
-          e.converted ? 'ok' : 'warn',
-          e.converted ? `${name}听了推介，愿意加入街坊群。` : `${name}听了推介，这次没答应。`,
-        );
+        this.toast(e.converted ? 'ok' : 'warn', e.converted ? `${name}听了推介，聊得不错。` : `${name}听了推介，这次没多聊。`);
         break;
       }
       case 'CustomerJoined': {
@@ -827,7 +822,11 @@ export class App {
     this.drawerReturn = null;
     if (!focus) return;
     if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
-    else this.regions.scene.querySelector<HTMLElement>('h1')?.focus();
+    else {
+      // 访客热点可能随来访结束被移除；退回仍存在的接待热点，再退回场景标题。
+      const reception = this.regions.scene.querySelector<HTMLElement>('[data-testid=hs-reception]');
+      (reception ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+    }
   }
 
   // ── 输入 ────────────────────────────────────────────
@@ -1040,8 +1039,25 @@ export class App {
       case 'visit-gift': {
         const view = currentVisit(this.ctx());
         if (view === null) return this.visitGone();
-        if (this.act({ type: 'GiftTaste', visitId: view.visit.id, fruitId: arg }) && this.ui.page === 'visit') this.closeDrawer();
-        return;
+        const fruit = this.config.fruits.find((item) => item.id === arg);
+        if (fruit === undefined) return;
+        const name = fruitName(fruit.id);
+        // 赠送会不可逆消耗库存并结束来访，和接单／安装一样先过确认层。
+        return this.openDialog(
+          {
+            id: `gift-${view.visit.id}-${fruit.id}`,
+            title: `赠送${name}？`,
+            body: () =>
+              `<p>将消耗 1 枚存库整果，并结束本次来访。即使这次没有入群，水果也不会返还。尾数不能直接用于品尝。</p>`,
+            confirmLabel: '赠送 1 枚',
+            blocked: () => this.reason({ type: 'GiftTaste', visitId: view.visit.id, fruitId: fruit.id }),
+            onConfirm: () => {
+              if (currentVisit(this.ctx())?.visit.id !== view.visit.id) return;
+              if (this.act({ type: 'GiftTaste', visitId: view.visit.id, fruitId: fruit.id }) && this.ui.page === 'visit') this.closeDrawer();
+            },
+          },
+          trigger,
+        );
       }
       case 'visit-recommend': {
         const view = currentVisit(this.ctx());

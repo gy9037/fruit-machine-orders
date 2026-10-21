@@ -233,6 +233,32 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     expect(h.text('[data-testid=scene-visitor]')).toContain('偏好：苹果');
   });
 
+  it('赠送确认层可取消：不扣果、不结束来访、留在接待页', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-gift-btn-apple]');
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    h.click('[data-action=dialog-cancel]');
+    expect(h.state()).toEqual(state);
+    expect(h.app.ui.page).toBe('visit');
+  });
+
+  it('接待抽屉打开时来访到期：关闭回场景、显示离店提示、焦点回接待热点', async () => {
+    const config = uiConfig();
+    const state = arrived(config);
+    const h = await mount({ config, state });
+    h.click('[data-testid=hs-reception]');
+    expect(h.app.ui.page).toBe('visit');
+    h.advance(config.customers.waitMs);
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.state().customers.activeVisitId).toBeNull();
+    expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
+    expect(h.text()).toContain('等不到招呼，先走了');
+    expect(document.activeElement).toBe(h.root.querySelector('[data-testid=hs-reception]'));
+  });
+
   it('赠送整果：扣 1 枚、写成功转化与入群证据、清在店并回场景；事件提示来自真实结果', async () => {
     const config = uiConfig();
     const state = arrived(config, { fruits: { apple: 2 } });
@@ -241,6 +267,10 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     const customerId = visit.customerId;
     h.click('[data-testid=hs-reception]');
     h.click('[data-testid=visit-gift-btn-apple]');
+    // 赠送先过确认层：对话框打开时库存与来访都不变。
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    expect(h.state()).toEqual(state);
+    h.click('[data-testid=dialog-confirm]');
 
     const after = h.state();
     expect(after.inventory.fruits.apple).toBe(1);
@@ -250,7 +280,7 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     expect(after.customers.byId[customerId]!.joined).toEqual({ visitId: visit.id, seq: expect.any(Number), method: 'gift' });
     expect(h.app.ui.page).toBe('scene');
     expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
-    expect(h.text()).toContain('老陈尝了苹果，愿意加入街坊群');
+    expect(h.text()).toContain('老陈尝了苹果，聊得不错');
     expect(h.text()).toContain('老陈加入了街坊群（1/8）');
   });
 
@@ -261,6 +291,8 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     const visit = activeVisit(h.state());
     h.click('[data-testid=hs-reception]');
     h.click('[data-testid=visit-gift-btn-apple]');
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    h.click('[data-testid=dialog-confirm]');
 
     const after = h.state();
     expect(after.inventory.fruits.apple).toBe(1);
@@ -269,7 +301,7 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'gift', fruitId: 'apple', qty: 1, converted: false });
     expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
     expect(after.customers.byId[visit.customerId]!.cooldownUntilMs).toBeGreaterThan(0);
-    expect(h.text()).toContain('这次还是没答应');
+    expect(h.text()).toContain('这次没多聊');
   });
 
   it('无整果时赠送禁用并说明尾数不可用；不会扣尾数或改来访', async () => {
@@ -301,7 +333,7 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     expect(after.customers.visits[visit.id]!.endReason).toBe('converted');
     expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'recommend', converted: true });
     expect(after.customers.byId[visit.customerId]!.joined).toMatchObject({ visitId: visit.id, method: 'recommend' });
-    expect(h.text()).toContain('听了推介，愿意加入街坊群');
+    expect(h.text()).toContain('听了推介，聊得不错');
   });
 
   it('送客：结束为 dismissed、进入冷却，不扣果也不入群', async () => {

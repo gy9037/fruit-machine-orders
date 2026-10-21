@@ -59,10 +59,10 @@ function giftRows(ctx: Ctx, view: VisitView): string {
             : null;
       const matched = customer.preference.discovered && customer.preference.fruitId === fruit.id;
       const name = fruitName(fruit.id);
-      return `<article class="visit-fruit${matched ? ' is-preferred' : ''}" data-key="gift-${fruit.id}" data-testid="visit-gift-${fruit.id}">
+      return `<article class="visit-fruit${matched ? ' is-preferred' : ''}" data-key="gift-${esc(fruit.id)}" data-testid="visit-gift-${esc(fruit.id)}">
         <header>${fruitIcon(fruit.id, name, 28)}<h3>${esc(name)}</h3>${matched ? '<span class="visit-pref-tag">偏好</span>' : ''}</header>
         <p><b class="num">${qty}</b> 枚整果 · 尾数 <span class="num">${money(remainder, ctx.scale)}</span> 币</p>
-        <button type="button" data-action="visit-gift" data-arg="${fruit.id}" data-testid="visit-gift-btn-${fruit.id}"${reason === null ? '' : ' disabled'}>赠送 1 枚</button>
+        <button type="button" data-action="visit-gift" data-arg="${esc(fruit.id)}" data-testid="visit-gift-btn-${esc(fruit.id)}"${reason === null ? '' : ' disabled'}>赠送 1 枚</button>
         ${reasonLine(reason)}
       </article>`;
     })
@@ -122,7 +122,7 @@ export function renderVisit(ctx: Ctx): string {
 
       <section class="visit-gift-card" data-testid="visit-gifts">
         <h2>赠送品尝</h2>
-        <p>每次赠送消耗 <b>1 枚整果</b>；奖励尾数不能凑成整果，也不能用于品尝。结果由领域事件结算。</p>
+        <p>每次赠送消耗 <b>1 枚存库整果</b>；当前奖励尾数不能直接用于品尝；同种水果后续奖励会继续累计，可凑成整果。结果由领域事件结算。</p>
         ${allGiftBlocked ? reasonLine('没有整果可赠送；尾数不能品尝', 'visit-gift-empty') : ''}
         <div class="visit-fruit-grid">${giftRows(ctx, view)}</div>
       </section>
