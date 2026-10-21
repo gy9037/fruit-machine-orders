@@ -1061,7 +1061,7 @@
 
 .scene-quicknav {
   display: none;
-}@media (max-width: 900px) {
+}@media (max-width: 1279px) {
   .scene-quicknav {
     display: flex;
     flex-wrap: wrap;

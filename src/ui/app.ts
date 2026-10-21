@@ -720,7 +720,7 @@ export class App {
   // ── 导航 ────────────────────────────────────────────
 
   /** 切页后焦点移到新页主标题；离开场景／机台时立即完成已定结果的开奖。 */
-  navigate(page: PageId, focus = true, opener: HTMLElement | null = null): void {
+  navigate(page: PageId, focus = true, opener: HTMLElement | null = null, fromShortcut = false): void {
     if (page === 'scene') {
       this.closeDrawer(focus);
       return;
@@ -733,6 +733,8 @@ export class App {
     // 仓库是导航容器：从场景仓库门进入后，子页保留同一 opener，最终关闭仍回仓库门。
     if (page === 'warehouse') this.ui.warehouseFlow = true;
     else if (this.ui.page === 'scene') this.ui.warehouseFlow = false;
+    // 快捷键直达不是仓库内部跳转：清掉仓库流程，避免非仓库子页显示“返回仓库”。
+    if (fromShortcut) this.ui.warehouseFlow = false;
     if (page === 'machine') this.ui.rongPose = 'machine';
     this.ui.page = page;
     this.ui.betNote = null;
@@ -799,7 +801,7 @@ export class App {
       const page: PageId | undefined = n === 0 ? 'scene' : NAV_PAGES[n - 1]?.id;
       if (page !== undefined) {
         e.preventDefault();
-        this.navigate(page);
+        this.navigate(page, true, null, true);
       }
       return;
     }

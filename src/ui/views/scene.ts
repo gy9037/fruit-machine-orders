@@ -1,5 +1,6 @@
 // 主界面 A 开发灰盒：左接待柜台、右内墙机台、后方仓库、弱化外门、单果盘。
-// 布局来源：docs/art/main-a-graybox/layout.json（PR #56 交接，1280×800，左上原点）。
+// 布局来源：PR #56 / 分支 docs/issue-55-main-a-graybox 的 docs/art/main-a-graybox/layout.json；
+// 本地交接副本：.local/art-main-handoff-a/layout.json（不入 Git）。
 // 场景只读当前 GameState：资金进柜台账匣、预定进柜台手机、身份进柜台铭牌；
 // 所有操作仍走现有领域命令与抽屉页面，不在场景里重算规则。
 // 灰盒只固定空间关系与入口；角色外观、机台近景、材质和最终插画另行替换。

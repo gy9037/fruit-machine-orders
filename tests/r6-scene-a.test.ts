@@ -103,6 +103,20 @@ describe('仓库导航容器', () => {
     expect(h.root.querySelector('[data-testid=back-warehouse]')).toBeNull();
   });
 
+  it('仓库内 Alt 直达不继承仓库返回入口', async () => {
+    const h = await mount();
+    h.click('[data-testid=hs-warehouse]');
+    key({ key: '3', code: 'Digit3', altKey: true });
+    expect(h.root.querySelector('[data-testid=page-inventory]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=back-warehouse]')).toBeNull();
+
+    key({ key: '0', code: 'Digit0', altKey: true });
+    h.click('[data-testid=hs-warehouse]');
+    key({ key: '6', code: 'Digit6', altKey: true });
+    expect(h.root.querySelector('[data-testid=page-workshop]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=back-warehouse]')).toBeNull();
+  });
+
   it('打开仓库不开始搜箱；搜箱进行中从仓库进入显示真实状态', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
