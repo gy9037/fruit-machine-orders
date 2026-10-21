@@ -34,6 +34,8 @@ export type DomainEvent =
   | { type: 'RemainderSold'; seq: number; fruitId: FruitId; amount: Money }
   // 订单与计时（T3）
   | { type: 'OrderOffered'; seq: number; orderId: OrderId; templateId: string }
+  /** 新单归属已入群客户；与 OrderOffered 同一次生成，公开单不发此事件。 */
+  | { type: 'CustomerOrderAttributed'; seq: number; orderId: OrderId; customerId: CustomerId }
   | { type: 'OrderAccepted'; seq: number; orderId: OrderId; frozen: Money; remainingMs: number }
   | { type: 'OrderRejected'; seq: number; orderId: OrderId }
   | { type: 'OrderDelivered'; seq: number; orderId: OrderId; reward: Money; unfrozen: Money }

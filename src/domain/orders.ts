@@ -5,15 +5,16 @@
 import type { Command } from './commands';
 import { advanceBox } from './boxes';
 import { currentModifiers } from './components';
-import type { GameConfig, PauseContext } from './config';
+import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
 import { isSafeNonNegative, scaleFloor } from './math';
-import { pickWeighted } from './rng';
+import { deriveRng, pickWeighted } from './rng';
+import type { RngState } from './rng';
 import { ORDER_HISTORY_CAP } from './types';
-import type { GameState, ItemId, Money, Order, OrderBoard, OrderDemand, OrderId, OrderStatus } from './types';
+import type { CustomerId, GameState, ItemId, Money, Order, OrderBoard, OrderDemand, OrderId, OrderSourceKind, OrderStatus } from './types';
 
 type Cmd<T extends Command['type']> = Extract<Command, { type: T }>;
 
@@ -43,6 +44,53 @@ export function demandValue(demands: readonly OrderDemand[], config: GameConfig)
   return total;
 }
 
+/** 归属流标签：从抽完模板后的主 RNG 稳定派生，只读不推进，因此不新增存档字段。 */
+const ATTRIBUTION_RNG_LABEL = 'customers.attribution';
+
+/** 只有全部需求都是水果的模板才可能归属客户；杂物／混合模板一律公开。 */
+function isFruitTemplate(template: OrderTemplate): boolean {
+  return template.demands.every((demand) => demand.kind === 'fruit');
+}
+
+/**
+ * 模板已抽出后决定来源（系统 §3.3；NS §2.5）：公开权重 1，每个兼容的已入群客户权重 4。
+ * 兼容＝模板水果需求包含客户偏好水果；只归属 joined !== null 的客户。
+ * 没有兼容客户时直接公开，不抽归属随机；feature 关闭时不读取客户。
+ * 本阶段没有熟客标记，regular 权重留 v0.7。
+ */
+function attributeOrder(
+  state: GameState,
+  config: GameConfig,
+  template: OrderTemplate,
+  afterTemplate: RngState,
+): { sourceKind: OrderSourceKind; customerId: CustomerId | null } {
+  const publicOrder = { sourceKind: 'public' as const, customerId: null };
+  if (!config.features.customerFlow || !isFruitTemplate(template)) return publicOrder;
+
+  const demandedFruits = new Set(
+    template.demands.flatMap((demand) => (demand.kind === 'fruit' ? [demand.fruitId] : [])),
+  );
+  const candidates = Object.values(state.customers.byId)
+    .filter(
+      (customer) =>
+        customer.joined !== null &&
+        customer.preference.discovered &&
+        demandedFruits.has(customer.preference.fruitId),
+    )
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (candidates.length === 0) return publicOrder;
+
+  const weights = [
+    config.customers.attributionWeights.public,
+    ...candidates.map(() => config.customers.attributionWeights.joined),
+  ];
+  const draw = pickWeighted(deriveRng(afterTemplate, ATTRIBUTION_RNG_LABEL), weights);
+  if (draw.value === 0) return publicOrder;
+  const customer = candidates[draw.value - 1];
+  if (customer === undefined) throw new Error('attributeOrder: 客户下标越界');
+  return { sourceKind: 'customer', customerId: customer.id };
+}
+
 /** 按模板权重抽一张新订单并写入 offered；快照需求、报酬、冻结赔偿与期限。 */
 function generateOrder(state: GameState, config: GameConfig): { state: GameState; order: Order } {
   const { templates } = config.orders;
@@ -55,14 +103,15 @@ function generateOrder(state: GameState, config: GameConfig): { state: GameState
   const demands: OrderDemand[] = template.demands.map((d) => ({ ...d }));
   const value = demandValue(demands, config);
   const counter = state.counters.order + 1;
+  // 归属只决定来源，不改模板、需求、报酬、冻结、期限或补单数量。
+  const attribution = attributeOrder(state, config, template, draw.rng);
   const order: Order = {
     id: `or_${String(counter).padStart(6, '0')}`,
     templateId: template.id,
     status: 'offered',
     demands,
-    // v0.6：现有补单只产公开单；客户归属（权重与匹配）在下一阶段接入，不改变模板供给。
-    sourceKind: 'public',
-    customerId: null,
+    sourceKind: attribution.sourceKind,
+    customerId: attribution.customerId,
     reward: scaleFloor(value, template.reward),
     penalty: scaleFloor(value, template.bond),
     durationMs: template.durationMs,
@@ -80,7 +129,7 @@ function generateOrder(state: GameState, config: GameConfig): { state: GameState
   };
 }
 
-/** 补入至多 count 张，不超过池上限；返回 OrderOffered 事件。 */
+/** 补入至多 count 张，不超过池上限；每张先发 OrderOffered，归属客户时紧跟一次归属事件。 */
 export function offerOrders(state: GameState, config: GameConfig, count: number, seq: number): { state: GameState; events: DomainEvent[] } {
   const n = Math.max(0, Math.min(count, config.orders.poolCap - state.orders.offered.length));
   const events: DomainEvent[] = [];
@@ -89,6 +138,9 @@ export function offerOrders(state: GameState, config: GameConfig, count: number,
     const made = generateOrder(next, config);
     next = made.state;
     events.push({ type: 'OrderOffered', seq, orderId: made.order.id, templateId: made.order.templateId });
+    if (made.order.sourceKind === 'customer' && made.order.customerId !== null) {
+      events.push({ type: 'CustomerOrderAttributed', seq, orderId: made.order.id, customerId: made.order.customerId });
+    }
   }
   return { state: next, events };
 }
@@ -246,6 +298,29 @@ export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): Handle
     orders: finish(state.orders, order, 'delivered'),
     stats: { ...state.stats, ordersDelivered: state.stats.ordersDelivered + 1 },
   };
+  // 客户单交付时同事务累计履约摘要；只记事实，不做熟客判定（C1 留 v0.7）。
+  if (order.sourceKind === 'customer' && order.customerId !== null) {
+    const customer = next.customers.byId[order.customerId];
+    if (customer === undefined) throw new Error(`deliverOrder: 未知客户 ${order.customerId}`);
+    const fulfillment = customer.fulfillment;
+    next = {
+      ...next,
+      customers: {
+        ...next.customers,
+        byId: {
+          ...next.customers.byId,
+          [customer.id]: {
+            ...customer,
+            fulfillment: {
+              deliveredOrders: fulfillment.deliveredOrders + 1,
+              firstDeliveredOrderId: fulfillment.firstDeliveredOrderId ?? order.id,
+              lastDeliveredOrderId: order.id,
+            },
+          },
+        },
+      },
+    };
+  }
   next = addLedger(next, seq, 0, 'unfreeze', order.id);
   next = addLedger(next, seq, order.reward, 'order_reward', order.id);
   return {
