@@ -9,6 +9,7 @@ import type { StorageAdapter } from '../persistence/storage';
 export interface UiPrefs {
   reducedMotion: boolean;
   highContrast: boolean;
+  prologueSeen: boolean;
 }
 
 export const UI_PREFS_KEY = 'fmo:v1:ui';
@@ -19,10 +20,10 @@ export interface PrefsStore {
   set(next: Partial<UiPrefs>): boolean;
 }
 
-function readHighContrast(storage: StorageAdapter): boolean {
+function readUiFlag(storage: StorageAdapter, key: 'highContrast' | 'prologueSeen'): boolean {
   try {
-    const raw = JSON.parse(storage.read(UI_PREFS_KEY) ?? 'null') as { highContrast?: unknown } | null;
-    return raw?.highContrast === true;
+    const raw = JSON.parse(storage.read(UI_PREFS_KEY) ?? 'null') as Record<string, unknown> | null;
+    return raw?.[key] === true;
   } catch {
     return false;
   }
@@ -30,7 +31,7 @@ function readHighContrast(storage: StorageAdapter): boolean {
 
 export function createPrefs(storage: StorageAdapter | null, systemReducedMotion: boolean): PrefsStore {
   let hasSetting = false;
-  let current: UiPrefs = { reducedMotion: systemReducedMotion, highContrast: false };
+  let current: UiPrefs = { reducedMotion: systemReducedMotion, highContrast: false, prologueSeen: false };
   if (storage !== null) {
     try {
       hasSetting = storage.read(SAVE_KEYS.settings) !== null;
@@ -39,7 +40,8 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
     }
     current = {
       reducedMotion: hasSetting ? loadSettings(storage).reducedMotion : systemReducedMotion,
-      highContrast: readHighContrast(storage),
+      highContrast: readUiFlag(storage, 'highContrast'),
+      prologueSeen: readUiFlag(storage, 'prologueSeen'),
     };
   }
   return {
@@ -49,9 +51,11 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
       if (storage === null) return false;
       let ok = true;
       if (next.reducedMotion !== undefined) ok = saveSettings(storage, { ...loadSettings(storage), reducedMotion: current.reducedMotion }) && ok;
-      if (next.highContrast !== undefined) {
+      if (next.highContrast !== undefined || next.prologueSeen !== undefined) {
         try {
-          ok = storage.write(UI_PREFS_KEY, JSON.stringify({ highContrast: current.highContrast })).ok && ok;
+          // 另一个标签页看过序章后，修改高对比也不能擦掉全局已看标记。
+          current.prologueSeen ||= readUiFlag(storage, 'prologueSeen');
+          ok = storage.write(UI_PREFS_KEY, JSON.stringify({ highContrast: current.highContrast, prologueSeen: current.prologueSeen })).ok && ok;
         } catch {
           ok = false;
         }

@@ -2,6 +2,7 @@
 // 属性测试与运行时检查共用。传入 config 时追加配置引用检查（水果、图案、槽、物品定义、上限）。
 
 import type { GameConfig } from './config';
+import { isCalendarDate } from './daily-income';
 import { isSafeNonNegative } from './math';
 import { isRngState } from './rng';
 import { LEDGER_CAP, ORDER_HISTORY_CAP, PROCESSED_COMMANDS_CAP, TERMINAL_ORDER_STATUSES } from './types';
@@ -19,6 +20,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   for (const [k, n] of Object.entries(state.counters)) nonNeg(`counters.${k}`, n);
   for (const [k, n] of Object.entries(state.stats)) nonNeg(`stats.${k}`, n);
   for (const [k, n] of Object.entries(state.timers)) nonNeg(`timers.${k}`, n);
+  if (state.flags.dailyIncomeDate !== null && !isCalendarDate(state.flags.dailyIncomeDate)) v.push('flags.dailyIncomeDate 日期无效');
 
   checkWallet(state, config, v, nonNeg);
   checkInventory(state, config, v, nonNeg);
@@ -93,7 +95,7 @@ function checkInventory(state: GameState, config: GameConfig | undefined, v: str
     // 实例 ID 与箱 ID 由计数器单调生成，不复用。
     const serial = /^it_(\d+)$/.exec(key);
     if (serial !== null && Number(serial[1]) > state.counters.item) v.push(`${path} 的序号超过 counters.item`);
-    const boxSerial = /^bx_(\d+)$/.exec(item.source.boxId);
+    const boxSerial = item.source.kind === 'box' ? /^bx_(\d+)$/.exec(item.source.boxId) : null;
     if (boxSerial !== null && Number(boxSerial[1]) > state.counters.box) v.push(`${path} 的来源箱序号超过 counters.box`);
   }
 }
@@ -271,7 +273,7 @@ function checkBox(state: GameState, config: GameConfig | undefined, v: string[],
     const item = state.inventory.items[entry.itemId];
     // 整箱入库与会话完成是同一事务：未完成的会话中实例必须仍在箱内。
     if (box.status !== 'done' && item?.location !== 'box') v.push(`boxes.entries.${entry.itemId} 不是箱内实例`);
-    if (item !== undefined && item.source.boxId !== box.boxId) v.push(`boxes.entries.${entry.itemId} 的来源箱不是当前会话`);
+    if (item !== undefined && (item.source.kind !== 'box' || item.source.boxId !== box.boxId)) v.push(`boxes.entries.${entry.itemId} 的来源箱不是当前会话`);
     const { x, y, w, h } = entry.cells;
     if (![x, y].every(isSafeNonNegative) || ![w, h].every((n) => isSafeNonNegative(n) && n > 0) || x + w > box.layout.w || y + h > box.layout.h) {
       v.push(`boxes.entries.${entry.itemId}.cells 越界`);

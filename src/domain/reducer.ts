@@ -6,6 +6,7 @@ import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } fr
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
 import type { GameConfig } from './config';
+import { grantDailyIncome } from './daily-income';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
 import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_ALLOWED, startSpin } from './machine';
@@ -147,6 +148,8 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
       return wrap(cmd, uninstallComponent(state, cmd, config));
     case 'ClaimRecovery':
       return wrap(cmd, claimRecovery(state, config, `recovery:${commandId(cmd.meta)}`));
+    case 'GrantDailyIncome':
+      return wrap(cmd, grantDailyIncome(state, cmd.date, config));
     case 'Tick':
       return wrap(cmd, tick(state, cmd, config));
     default: {

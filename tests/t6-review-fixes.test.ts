@@ -368,13 +368,13 @@ describe('P1 路由切换焦点', () => {
     opener.focus();
     opener.click();
     expect(document.activeElement?.tagName).toBe('H1');
-    expect(document.activeElement?.textContent).toBe('订单板');
+    expect(document.activeElement?.textContent).toBe('街坊预定');
     h.click('[data-testid=drawer-close]');
     expect(document.activeElement).toBe(opener);
     h.click('[data-action=nav][data-arg=machine]');
     expect(document.activeElement?.textContent).toBe('机台');
     h.click('[data-action=nav][data-arg=workshop]');
-    expect(document.activeElement?.textContent).toBe('组件工作台');
+    expect(document.activeElement?.textContent).toBe('改装');
     h.click('[data-action=nav][data-arg=orders]');
     const btn = h.root.querySelector<HTMLButtonElement>('[data-action=order-reject]')!;
     btn.focus();

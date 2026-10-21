@@ -6,6 +6,7 @@
 
 import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
 import type { PrefsStore, UiPrefs } from '../app/prefs';
+import { localDate } from '../app/local-date';
 import { ORDER_WARNING_MS } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
@@ -23,6 +24,8 @@ import { orderTitle, renderBanner } from './views/shell';
 import { renderScene } from './views/scene';
 import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWorkshop } from './views/workshop';
+import { PROLOGUE_BEATS, renderPrologue } from './views/prologue';
+import type { PrologueTimer } from './views/prologue';
 
 export type GameLike = Pick<
   Game,
@@ -54,6 +57,7 @@ export interface AppOptions {
   download?: (name: string, text: string) => void;
   /** 单调时钟（离线摘要计时）；默认 performance.now，与 Game 计时同源。 */
   now?: () => number;
+  today?: () => string;
 }
 
 /** 跑灯总时长（04-art.md §5）：快段共 1600ms，末 10 跳 120→300ms 逐跳加 20ms；停灯 180ms 强调后保持 700ms。 */
@@ -110,7 +114,13 @@ export class App {
   private readonly opts: AppOptions;
   private readonly game: GameLike;
   private readonly config: GameConfig;
-  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert', HTMLElement>;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue', HTMLElement>;
+  private prologueStep: number | null;
+  private focusPrologue = true;
+  private incomeAttempt: string | null = null;
+  private incomeAttempts = 0;
+  private incomeQueued = false;
+  private pendingIncomeNotice: string | null = null;
   private prefs: UiPrefs;
   private prev: GameState | null;
   private scheduled = false;
@@ -132,11 +142,13 @@ export class App {
     this.game = opts.game;
     this.config = opts.config;
     this.prefs = opts.prefs.get();
+    this.prologueStep = this.prefs.prologueSeen ? null : 0;
     this.prev = this.game.getState();
     this.epoch = this.game.epoch();
     this.lastCell = this.prev?.machine.lastSpin?.stops[0] ?? 0;
     const root = opts.root;
     root.innerHTML = `<div class="app" data-testid="app">
+      <div class="game-content">
       <a class="skip" href="#scene-main">跳到主内容</a>
       <div class="banners" data-region="banner"></div>
       <div class="scene-viewport">
@@ -150,6 +162,8 @@ export class App {
         <div class="toasts" role="status" aria-live="polite" data-region="status"></div>
       </div>
       <div data-region="dialog"></div>
+      </div>
+      <div data-region="prologue"></div>
     </div>`;
     const region = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-region="${name}"]`)!;
     this.regions = {
@@ -159,6 +173,7 @@ export class App {
       dialog: region('dialog'),
       status: region('status'),
       alert: region('alert'),
+      prologue: region('prologue'),
     };
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('change', (e) => this.onChange(e));
@@ -171,6 +186,7 @@ export class App {
     this.applyPrefs();
     this.fitScene();
     this.resumePendingSpin();
+    this.grantDailyIncome();
     this.render();
   }
 
@@ -214,6 +230,9 @@ export class App {
 
   render(): void {
     const ctx = this.ctx();
+    const content = this.opts.root.querySelector<HTMLElement>('.game-content');
+    content?.toggleAttribute('inert', this.prologueStep !== null);
+    content?.setAttribute('aria-hidden', String(this.prologueStep !== null));
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
     const drawerOpen = this.ui.page !== 'scene';
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
@@ -224,6 +243,7 @@ export class App {
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
+    patch(this.regions.prologue, renderPrologue(this.prologueStep, this.prologueTimer(ctx.status, ctx.state)));
     this.afterRender();
   }
 
@@ -292,6 +312,11 @@ export class App {
   }
 
   private afterRender(): void {
+    if (this.prologueStep !== null) {
+      if (this.focusPrologue) this.regions.prologue.querySelector<HTMLElement>('#prologue-title')?.focus();
+      this.focusPrologue = false;
+      return;
+    }
     if (this.focusDialog) {
       this.focusDialog = false;
       const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
@@ -332,13 +357,58 @@ export class App {
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
     this.resumePendingSpin();
+    // 避免在 Store 发布事件途中重入提交；加载、接管与在线跨日均在安全点检查。
+    if (!this.incomeQueued) {
+      this.incomeQueued = true;
+      queueMicrotask(() => { this.incomeQueued = false; this.grantDailyIncome(); });
+    }
     this.invalidate();
+  }
+
+  /** 序章计时提示：只转述实际计时条件（写者、搜箱暂停、会话模式），不改变订单暂停规则。 */
+  private prologueTimer(status: GameStatus, state: GameState | null): PrologueTimer {
+    if ((state?.orders.active.length ?? 0) === 0) return 'none';
+    switch (status.mode) {
+      case 'writer':
+        return state?.boxes !== null ? 'search' : 'running';
+      case 'readonly':
+        return 'readonly';
+      case 'save-failed':
+        return 'save';
+      case 'verify':
+        return 'verify';
+      default:
+        return 'unavailable';
+    }
+  }
+
+  private grantDailyIncome(): void {
+    const state = this.game.getState();
+    if (state === null || this.game.status().mode !== 'writer' || state.machine.pendingSpin !== null) return;
+    // 安全点：开奖或搜箱事务未完成时不结算日收入（R5 系统规格 §6.1）。
+    // 箱结束、开奖完成等状态发布后会经 onGame 的微任务重新尝试，届时按当时自然日只结算一次。
+    if (state.boxes !== null) return;
+    const date = (this.opts.today ?? localDate)();
+    if (state.flags.dailyIncomeDate !== null && state.flags.dailyIncomeDate >= date) return;
+    const key = `${state.sessionId}:${date}`;
+    if (this.incomeAttempt === key && this.incomeAttempts >= 2) return;
+    if (this.incomeAttempt !== key) this.incomeAttempts = 0;
+    this.incomeAttempt = key;
+    this.incomeAttempts++;
+    // 失败不弹确认层，不阻塞开场；存储故障继续由原有保存横幅与核对机制处理。
+    // unknown 未落盘后自动核对可重试一次；持续故障不形成微任务循环。
+    const result = this.game.dispatch({ type: 'GrantDailyIncome', date });
+    if (result.ok) { this.incomeAttempt = null; this.incomeAttempts = 0; }
   }
 
   private onEvent(e: DomainEvent, prev: GameState | null): void {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (e.type) {
+      case 'DailyIncomeGranted':
+        if (this.prologueStep !== null) this.pendingIncomeNotice = `修理铺收入 +${money(e.amount, sc)} 币`;
+        else this.toast('ok', `修理铺收入 +${money(e.amount, sc)} 币`);
+        break;
       case 'SpinResolved':
         this.startSpin(e.spinId, e.stops[0] ?? 0);
         break;
@@ -358,13 +428,13 @@ export class App {
         break;
       }
       case 'RefillTicked':
-        if (e.offered > 0) this.toast('info', `订单板补入 ${e.offered} 张新订单`);
+        if (e.offered > 0) this.toast('info', `街坊预定补入 ${e.offered} 单`);
         break;
       case 'OrderDelivered':
-        this.toast('ok', `交单成功：获得 ${money(e.reward, sc)} 币，解冻 ${money(e.unfrozen, sc)} 币`);
+        this.toast('ok', `预定交付：获得 ${money(e.reward, sc)} 币，解冻 ${money(e.unfrozen, sc)} 币`);
         break;
       case 'OrderCancelled':
-        this.toast('warn', `订单已取消，罚没 ${money(e.forfeited, sc)} 币`);
+        this.toast('warn', `预定已取消，罚没 ${money(e.forfeited, sc)} 币`);
         break;
       case 'BoxItemRevealed':
         this.flash('revealed', { boxId: e.boxId, index: e.index, key: ++this.seq }, 700);
@@ -376,15 +446,16 @@ export class App {
       case 'ComponentInstalled':
         this.flash('installed', { slotId: e.slotId, key: ++this.seq }, 700);
         this.toast('ok', `已安装${s?.inventory.items[e.itemId] ? `：${itemName(this.config, s.inventory.items[e.itemId]!.defId)}` : ''}${e.replaced ? '，旧件已回仓库' : ''}`);
+        if (!prev?.flags.firstUpgradeCompleted) this.toast('ok', '完成一次升级 · 这回，是照我的想法改的');
         break;
       case 'ComponentUninstalled':
         this.toast('ok', '组件已卸下并回到仓库');
         break;
       case 'FruitSold':
-        this.toast('ok', `回收 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
+        this.toast('ok', `散卖 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
         break;
       case 'RemainderSold':
-        this.toast('ok', `回收${fruitName(e.fruitId)}尾数，获得 ${money(e.amount, sc)} 币`);
+        this.toast('ok', `结算${fruitName(e.fruitId)}尾数，获得 ${money(e.amount, sc)} 币`);
         break;
       case 'ItemsSold':
         this.toast('ok', `出售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
@@ -534,6 +605,8 @@ export class App {
 
   /** 先试算（与按钮可用性同源），通过才提交；防止双击在重绘前重复提交被记录为拒绝。 */
   act(body: CommandBody): boolean {
+    // 用户重新操作是新的安全重试机会；不由收入自己的核对事件重置预算。
+    if (body.type !== 'GrantDailyIncome') this.incomeAttempt = null;
     const t = trial(this.ctx(), body);
     if (!t.ok) {
       this.toast('error', t.reason);
@@ -677,6 +750,11 @@ export class App {
   }
 
   private onKey(e: KeyboardEvent): void {
+    if (this.prologueStep !== null) {
+      if (e.key === 'Tab') this.trapFocus(e, this.regions.prologue);
+      if (e.key === 'Escape') { e.preventDefault(); this.finishPrologue(); }
+      return;
+    }
     const target = e.target as HTMLElement | null;
     const typing = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
     if (this.ui.dialog !== null) {
@@ -745,6 +823,8 @@ export class App {
       this.completePendingNow();
       return;
     }
+    this.incomeAttempt = null;
+    this.grantDailyIncome();
     if (this.hiddenAt === null) return;
     const hiddenMs = now - this.hiddenAt;
     this.hiddenAt = null;
@@ -816,9 +896,24 @@ export class App {
 
   /** 动作分派（点击委托与测试共用）。 */
   handle(action: string, arg: string, trigger: HTMLElement | null = null): void {
+    if (this.prologueStep !== null) {
+      if (action === 'prologue-skip' || (action === 'prologue-next' && this.prologueStep === PROLOGUE_BEATS.length - 1)) this.finishPrologue();
+      else if (action === 'prologue-next') {
+        this.prologueStep++;
+        this.focusPrologue = true;
+        this.render();
+      }
+      return;
+    }
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (action) {
+      case 'prologue-replay':
+        this.completePendingNow();
+        this.prologueStep = 0;
+        this.focusPrologue = true;
+        this.render();
+        return;
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
         return;
@@ -952,9 +1047,9 @@ export class App {
         return this.openDialog(
           {
             id: `sell-${arg}`,
-            title: `回收${fruitName(arg)}`,
+            title: `散卖${fruitName(arg)}`,
             body: () => sellFruitBody(this.ctx(), arg),
-            confirmLabel: '确认回收',
+            confirmLabel: '确认散卖',
             blocked: () => this.reason({ type: 'SellFruit', fruitId: arg, qty: this.fruitQty(arg) }),
             onConfirm: () => this.act({ type: 'SellFruit', fruitId: arg, qty: this.fruitQty(arg) }),
           },
@@ -967,9 +1062,9 @@ export class App {
         return this.openDialog(
           {
             id: `rem-${arg}`,
-            title: `回收${fruitName(arg)}尾数`,
+            title: `结算${fruitName(arg)}尾数`,
             body: () => `<p>${esc(fruitName(arg))}尾数 <b class="num">${money(rem, sc)}</b> 币清零 → 获得 <b class="num">${money(amount, sc)}</b> 币。尾数不能交订单，也不会凑成整枚。</p>`,
-            confirmLabel: '确认回收尾数',
+            confirmLabel: '确认结算尾数',
             blocked: () => this.reason({ type: 'SellRemainder', fruitId: arg }),
             onConfirm: () => this.act({ type: 'SellRemainder', fruitId: arg }),
           },
@@ -1049,7 +1144,7 @@ export class App {
             id: `install-${arg}`,
             title: replaced ? '替换组件' : '安装组件',
             body: () =>
-              `<p>把 <b>${esc(itemName(this.config, it.defId))}</b> 装入槽 ${this.config.components.slots.indexOf(arg) + 1}。${replaced ? `原有 <b>${esc(itemName(this.config, replaced.defId))}</b> 将回到仓库。` : ''}安装免费；效果对比见工作台。</p>`,
+              `<p>把 <b>${esc(itemName(this.config, it.defId))}</b> 装入槽 ${this.config.components.slots.indexOf(arg) + 1}。${replaced ? `原有 <b>${esc(itemName(this.config, replaced.defId))}</b> 将回到仓库。` : ''}安装免费；效果对比见改装。</p>`,
             confirmLabel: replaced ? '确认替换' : '确认安装',
             blocked: () => this.reason({ type: 'InstallComponent', itemId, slotId: arg }),
             onConfirm: () => {
@@ -1077,11 +1172,13 @@ export class App {
           trigger,
         );
       case 'save-retry': {
+        this.incomeAttempt = null;
         const st = this.game.retrySave();
         this.toast(st.mode === 'writer' ? 'ok' : 'error', st.mode === 'writer' ? '已重新保存' : `仍未保存：${st.lastError ?? ''}`);
         return this.render();
       }
       case 'save-reconcile': {
+        this.incomeAttempt = null;
         const st = this.game.reconcile();
         this.toast(st.mode === 'writer' ? 'ok' : 'warn', st.mode === 'writer' ? '核对完成，已按存储中的最新有效进度继续' : `核对未完成：${st.lastError ?? st.mode}`);
         return this.render();
@@ -1153,6 +1250,20 @@ export class App {
 
   private download(name: string, text: string): void {
     (this.opts.download ?? defaultDownload)(name, text);
+  }
+
+  private finishPrologue(): void {
+    const saved = this.opts.prefs.set({ prologueSeen: true });
+    this.prefs = this.opts.prefs.get();
+    this.prologueStep = null;
+    this.navigate(HOME_PAGE);
+    this.render();
+    this.regions.scene.querySelector<HTMLElement>('h1')?.focus();
+    if (this.pendingIncomeNotice !== null) {
+      this.toast('ok', this.pendingIncomeNotice);
+      this.pendingIncomeNotice = null;
+    }
+    if (!saved) this.toast('info', '序章已关闭；本地偏好无法保存，本页内不会再次自动弹出');
   }
 
   /**

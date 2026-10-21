@@ -26,7 +26,7 @@ export function renderShop(ctx: Ctx): string {
     let extra = '';
     if (!t.ok && t.code === 'E_INSUFFICIENT_FUNDS') {
       reason = `还差 ${money(box.priceMinor - available(s), sc)} 资金`;
-      extra = '<button type="button" data-action="nav" data-arg="inventory">去库存回收</button>';
+      extra = '<button type="button" data-action="nav" data-arg="inventory">去库存散卖</button>';
     } else if (!t.ok && t.code === 'E_BOX_ACTIVE') {
       reason = '已有搜箱任务，整箱入库后才能再买';
       extra = '<button type="button" data-action="nav" data-arg="search">去搜箱</button>';
@@ -92,7 +92,7 @@ export function renderSearch(ctx: Ctx): string {
           return `<li>#${i + 1} <b>${esc(itemName(ctx.config, it.defId))}</b> ${qualityBadge(it.quality)} ${def && def.kind === 'component' ? `<span class="muted">${esc(effectText(ctx.config, def).join('；'))}</span>` : ''}</li>`;
         })
         .join('')}</ul>
-      <div class="card-actions">${hasComp ? '<button type="button" class="primary" data-action="nav" data-arg="workshop">去工作台</button>' : ''}
+      <div class="card-actions">${hasComp ? '<button type="button" class="primary" data-action="nav" data-arg="workshop">去改装</button>' : ''}
       <button type="button" data-action="nav" data-arg="inventory">去库存</button><button type="button" data-action="nav" data-arg="shop">再买一箱</button></div></section>`);
   }
   const opening = box.status === 'opening';

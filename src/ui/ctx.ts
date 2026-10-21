@@ -15,21 +15,21 @@ export const isMachineView = (page: PageId): boolean => page === 'scene' || page
 
 export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string }> = [
   { id: 'machine', label: '机台', icon: 'coin' },
-  { id: 'orders', label: '订单板', icon: 'order' },
+  { id: 'orders', label: '街坊预定', icon: 'order' },
   { id: 'inventory', label: '库存', icon: 'inventory' },
   { id: 'shop', label: '箱子商店', icon: 'plus' },
   { id: 'search', label: '搜箱', icon: 'info' },
-  { id: 'workshop', label: '组件工作台', icon: 'wrench' },
+  { id: 'workshop', label: '改装', icon: 'wrench' },
 ];
 
 export const PAGE_TITLES: Record<PageId, string> = {
-  scene: '荣记游戏机',
+  scene: '荣记修理铺',
   machine: '机台',
-  orders: '订单板',
+  orders: '街坊预定',
   inventory: '库存',
   shop: '箱子商店',
   search: '搜箱',
-  workshop: '组件工作台',
+  workshop: '改装',
   recovery: '恢复与存档',
   settings: '设置',
   help: '帮助',

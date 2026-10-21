@@ -16,15 +16,15 @@ const acceptFirst = (base: GameState): { state: GameState; id: string } => {
 };
 
 describe('R1 场景主画面（E）', () => {
-  it('以荣记场景为首页：欠租单、铭牌、收银机、底部独白、24 灯机台都在；没有常驻管理栏', async () => {
+  it('以荣记场景为首页：修理铺铭牌、收银机、底部独白、24 灯机台都在；没有常驻管理栏', async () => {
     const h = await mount();
     const s = h.state();
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=scene]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=scene]')?.getAttribute('data-phase')).toBe('1');
     expect(h.root.querySelector('.topbar, .nav, .side, .small-screen')).toBeNull();
-    expect(h.root.querySelector('[data-testid=rent-notice]')?.textContent).toContain('3,000 币');
-    expect(h.text('[data-testid=nameplate]')).toContain('阿荣 · 修机师');
+    expect(h.root.querySelector('[data-testid=rent-notice]')).toBeNull();
+    expect(h.text('[data-testid=nameplate]')).toContain('阿荣 · 修理铺老板');
     expect(h.text('[data-testid=monologue]')).toContain('阿荣');
     expect(h.text('[data-testid=available]')).toBe(money(s.wallet.cash));
     expect(h.text('[data-testid=frozen]')).toBe(money(s.wallet.frozen));
@@ -77,11 +77,11 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelector('.scene-shell')?.hasAttribute('inert')).toBe(false);
   });
 
-  it('霞姐便签展示最近到期订单的真实需求与倒计时，点开订单板', async () => {
+  it('街坊便签展示最近到期订单的真实需求与倒计时，点开街坊预定', async () => {
     const { state, id } = acceptFirst(newState());
     const h = await mount({ state });
     const note = h.root.querySelector('[data-testid=scene-order-note]');
-    expect(note?.textContent).toContain('订单 #');
+    expect(note?.textContent).toContain('的预定 #');
     expect(note?.textContent).toContain('剩');
     h.advance(3000);
     h.click('[data-testid=scene-order-note]');

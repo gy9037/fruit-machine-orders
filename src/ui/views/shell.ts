@@ -7,10 +7,13 @@ import type { Ctx } from '../ctx';
 import { clock, duration, esc, fruitName, itemName } from '../format';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
+/** 仅标题显示映射，不创建客户、社群或关系状态，也不改变订单模板。 */
+export const ORDER_CUSTOMERS = ['老陈', '小满', '梁叔', '万利', '阿芬', '阿琴', '周伯', '阿海'] as const;
 
 export function orderTitle(order: Order): string {
   const n = Number(order.id.replace(/\D/g, ''));
-  return `订单 #${Number.isFinite(n) ? n : order.id} · ${TEMPLATE_NAMES[order.templateId] ?? order.templateId}`;
+  const customer = ORDER_CUSTOMERS[Number.isSafeInteger(n) && n > 0 ? (n - 1) % ORDER_CUSTOMERS.length : 0];
+  return `${customer}的预定 #${Number.isFinite(n) ? n : order.id} · ${TEMPLATE_NAMES[order.templateId] ?? order.templateId}`;
 }
 
 /** 需求“已有”数量：领域 demandAvailable（与交单校验同源），UI 不自行判断实例可用性。 */

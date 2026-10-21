@@ -541,7 +541,7 @@ describe('AC-046 恢复界面、导出与导入', () => {
     const exported = game.exportSave()!;
     const atExport = game.getState();
     expect(JSON.parse(exported)).toMatchObject({ format: 'fmo-save', configId: config.key });
-    expect(JSON.parse(JSON.parse(exported).payload).flags).toEqual({ debugTainted: false });
+    expect(JSON.parse(JSON.parse(exported).payload).flags).toEqual(atExport!.flags);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 9 });
     const current = storage.peek(SAVE_KEYS.slotA)! + storage.peek(SAVE_KEYS.slotB)!;
     const r = game.importSave(exported);

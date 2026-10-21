@@ -1,5 +1,5 @@
-// R1 主画面：E「最后一局·夜」的场景壳（DR-009）。
-// 场景只读当前 GameState：资金上收银机、目标上欠租单、订单上霞姐便签、身份上柜台铭牌，
+// R5 修理铺临时场景皮肤，复用现有布局与热点；最终美术另行验收。
+// 场景只读当前 GameState：资金上收银机、预定上街坊便签、身份上柜台铭牌，
 // 屏幕内只留底部独白；所有操作仍走现有领域命令与抽屉里的页面，不在场景里重算规则。
 // 概念板中的金额/订单/进度为虚构数据；这里全部换成真实状态或项目叙事目标。
 
@@ -13,8 +13,6 @@ import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { ringPosition } from './machine';
 import { renderSessionPage } from './system';
 
-/** DR-009 第一阶段叙事目标：本季欠租 3,000 币（300000 最小单位）。R5 接入里程碑后改为存档值。 */
-const RENT_TARGET_MINOR = 300_000;
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -51,53 +49,7 @@ const TEENS_SVG = `<svg viewBox="0 0 86 190" aria-hidden="true">
   <path d="M80 130c2 10 1 22-2 30" stroke="#5fe0d6" stroke-width="1" opacity=".22" fill="none"/>
 </svg>`;
 
-const XIA_SVG = `<svg viewBox="0 0 104 176" aria-hidden="true">
-  <defs>
-    <linearGradient id="sc-xia-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#263a3a"/><stop offset=".5" stop-color="#16282a"/><stop offset="1" stop-color="#0a1719"/></linearGradient>
-    <linearGradient id="sc-xia-warm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffb37a" stop-opacity=".34"/><stop offset=".55" stop-color="#ffb37a" stop-opacity=".04"/><stop offset="1" stop-color="#ffb37a" stop-opacity="0"/></linearGradient>
-  </defs>
-  <ellipse cx="52" cy="172" rx="34" ry="4" fill="#020708" opacity=".55"/>
-  <path d="M20 84c-9 8-13 20-13 34l-2 52h94l-2-52c0-14-4-26-13-34-12-8-52-8-64 0z" fill="url(#sc-xia-body)"/>
-  <path d="M20 84c-9 8-13 20-13 34l-2 52h94l-2-52c0-14-4-26-13-34-12-8-52-8-64 0z" fill="url(#sc-xia-warm)" opacity=".7"/>
-  <path d="M84 88c8 10 12 24 12 38l-1 44H82l-2-44c0-12-3-22-9-30z" fill="#1c3031"/>
-  <path d="M84 88c8 10 12 24 12 38" stroke="#ff6b9a" stroke-width="1.3" opacity=".45" fill="none"/>
-  <circle cx="52" cy="42" r="22" fill="#0b1517"/>
-  <g fill="#0b1517">
-    <circle cx="34" cy="36" r="9"/><circle cx="42" cy="27" r="10"/><circle cx="54" cy="24" r="10"/>
-    <circle cx="65" cy="30" r="9"/><circle cx="72" cy="41" r="8"/><circle cx="32" cy="48" r="8"/><circle cx="70" cy="54" r="7"/>
-  </g>
-  <path d="M38 42c-6 3-9 8-9 14 0 4 1 7 3 10-2 2-3 4-2 6 1 1 3 1 4 0 0 3 2 5 4 6 2 1 5 1 7-1 2-2 3-5 3-9V54c0-6-4-11-10-12z" fill="#a97550"/>
-  <path d="M38 42c-6 3-9 8-9 14" stroke="#ffcf9a" stroke-width="1.5" opacity=".68" fill="none" stroke-linecap="round"/>
-  <path d="M29 57c-2 1-2 3-1 4 1 1 2 1 3 0" fill="none" stroke="#ffcf9a" stroke-width="1" opacity=".5"/>
-  <path d="M31 67c2 1 4 1 6 0" stroke="#5d3727" stroke-width="1" opacity=".55" fill="none"/>
-  <path d="M40 84c4 5 8 7 12 7s8-2 12-7l5 7c-5 8-10 11-17 11s-12-3-17-11z" fill="#0a1517"/>
-  <path d="M52 98v26" stroke="#0a1517" stroke-width="2" opacity=".7"/>
-  <circle cx="52" cy="110" r="1.6" fill="#c49a5d" opacity=".65"/>
-  <circle cx="52" cy="124" r="1.6" fill="#c49a5d" opacity=".55"/>
-  <path d="M20 84c-9 8-13 20-13 34l-2 50" stroke="#ffb37a" stroke-width="2" opacity=".65" fill="none" stroke-linecap="round"/>
-  <path d="M34 27c5-5 11-7 18-7" stroke="#ffcf9a" stroke-width="1.4" opacity=".5" fill="none" stroke-linecap="round"/>
-  <path d="M66 27c5 3 8 7 10 12" stroke="#ff8fae" stroke-width="1.2" opacity=".4" fill="none" stroke-linecap="round"/>
-  <circle cx="72" cy="54" r="2.2" fill="none" stroke="#d3a55e" stroke-width="1" opacity=".75"/>
-  <path d="M86 90c8 10 12 24 12 38" stroke="#ff8fae" stroke-width="1.2" opacity=".35" fill="none"/>
-</svg>`;
 
-const FATHER_PHOTO_SVG = `<svg viewBox="0 0 68 68" aria-hidden="true">
-  <defs>
-    <linearGradient id="sc-sepia" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a67c4d"/><stop offset="1" stop-color="#4b3320"/></linearGradient>
-    <radialGradient id="sc-photo-light"><stop offset="0" stop-color="#f6d7a0" stop-opacity=".55"/><stop offset="1" stop-color="#f6d7a0" stop-opacity="0"/></radialGradient>
-  </defs>
-  <rect width="68" height="68" fill="url(#sc-sepia)"/>
-  <rect width="68" height="68" fill="url(#sc-photo-light)"/>
-  <rect y="44" width="68" height="24" fill="#2f2013" opacity=".7"/>
-  <path d="M10 68c2-13 10-19 24-19s23 6 25 19z" fill="#2c2118"/>
-  <path d="M27 49h15v10H27z" fill="#8f6440"/>
-  <path d="M22 50c2-7 6-10 12-10s10 3 12 10z" fill="#3a2c1e"/>
-  <circle cx="34" cy="35" r="10" fill="#b98558"/>
-  <path d="M23 33c0-7 5-11 11-11s11 4 11 11v2H23z" fill="#2b2118"/>
-  <path d="M23 33h22l1 3H22z" fill="#1d1611"/>
-  <path d="M31 43c2 1 4 1 6 0" stroke="#5f3a28" stroke-width="1" fill="none" opacity=".5"/>
-  <rect x="3" y="3" width="62" height="62" fill="none" stroke="#24170d" stroke-width="1" opacity=".5"/>
-</svg>`;
 
 function sceneLamps(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
@@ -148,7 +100,7 @@ function activeOrder(s: GameState): Order | null {
 
 function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; plead: string; aria: string; cls: string } {
   if (s === null) {
-    return { who: '订单板', ask: '进度未加载', plead: '先恢复存档', aria: '订单板：进度未加载', cls: 'muted' };
+    return { who: '街坊预定', ask: '进度未加载', plead: '先恢复存档', aria: '街坊预定：进度未加载', cls: 'muted' };
   }
   const active = activeOrder(s);
   if (active !== null) {
@@ -164,15 +116,15 @@ function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; p
       who: orderTitle(active),
       ask,
       plead: pleading,
-      aria: `${orderTitle(active)}：${ask}；${pleading}${moreAria}。打开订单板`,
+      aria: `${orderTitle(active)}：${ask}；${pleading}${moreAria}。打开街坊预定`,
       cls: `${ready ? 'ok' : 'short'}${near ? ' near' : ''}`,
     };
   }
   const offered = s.orders.offered.length;
   if (offered > 0) {
-    return { who: '订单板', ask: `有 ${offered} 张单子等着`, plead: '接一张，今晚就有活干', aria: `订单板：有 ${offered} 张待接订单。打开订单板`, cls: 'idle' };
+    return { who: '街坊预定', ask: `有 ${offered} 张单子等着`, plead: '先看看需求，再决定接不接', aria: `街坊预定：有 ${offered} 张待接订单。打开街坊预定`, cls: 'idle' };
   }
-  return { who: '订单板', ask: '今晚还没有单子', plead: '先开一局，等客人上门', aria: '订单板：今晚还没有单子。打开订单板', cls: 'idle' };
+  return { who: '街坊预定', ask: '暂时没有新预定', plead: '先去机台看看，稍后再来', aria: '街坊预定：暂时没有新预定。打开街坊预定', cls: 'idle' };
 }
 
 function totalBets(s: GameState | null): number {
@@ -198,25 +150,25 @@ export interface Monologue {
 export function monologue(ctx: Ctx): Monologue {
   const s = ctx.state;
   const status = ctx.status;
-  if (s === null) return { who: '阿荣', line: '进度还没加载。', hint: status.mode === 'recovery' ? '先看看恢复页' : '等一等' };
-  if (status.mode === 'save-failed') return { who: '阿荣', line: '账本没能落笔——先让进度存下来。', hint: '在横幅里重试保存' };
-  if (status.mode === 'readonly') return { who: '阿荣', line: '这一页只是账本的副本。', hint: '另一个标签页正在经营' };
-  if (status.mode === 'verify') return { who: '阿荣', line: '先核对账本，别急着开下一局。', hint: '在横幅里核对存档' };
+  if (s === null) return { who: '阿荣 · 修理铺老板', line: '进度还没加载。', hint: status.mode === 'recovery' ? '先看看恢复页' : '等一等' };
+  if (status.mode === 'save-failed') return { who: '阿荣 · 修理铺老板', line: '账本没能落笔——先让进度存下来。', hint: '在横幅里重试保存' };
+  if (status.mode === 'readonly') return { who: '阿荣 · 修理铺老板', line: '这一页只是账本的副本。', hint: '另一个标签页正在经营' };
+  if (status.mode === 'verify') return { who: '阿荣 · 修理铺老板', line: '先核对账本，别急着开下一局。', hint: '在横幅里核对存档' };
   const active = activeOrder(s);
   if (active !== null) {
     const ready = active.demands.every((d) => demandOwned(s, d) >= d.qty);
-    if ((active.remainingMs ?? 0) <= ORDER_WARNING_MS) return { who: '阿荣', line: '这单快到期了，先把货凑齐。', hint: '点门口的便签' };
-    if (ready) return { who: '阿荣', line: '货齐了，可以交单。', hint: '点门口的便签' };
-    return { who: '阿荣', line: '先把这单的货凑齐。', hint: '点门口的便签看缺口' };
+    if ((active.remainingMs ?? 0) <= ORDER_WARNING_MS) return { who: '阿荣 · 修理铺老板', line: '这单快到期了，先把货凑齐。', hint: '点门口的便签' };
+    if (ready) return { who: '阿荣 · 修理铺老板', line: '货齐了，可以交单。', hint: '点门口的便签' };
+    return { who: '阿荣 · 修理铺老板', line: '先把这单的货凑齐。', hint: '点门口的便签看缺口' };
   }
-  if (s.boxes !== null) return { who: '阿荣', line: '箱子还开着，履约计时停着。', hint: '去搜箱' };
-  if (s.machine.pendingSpin !== null) return { who: '阿荣', line: '灯还在转，等它停。', hint: '离开机台也不会取消结算' };
+  if (s.boxes !== null) return { who: '阿荣 · 修理铺老板', line: '箱子还开着，履约计时停着。', hint: '去搜箱' };
+  if (s.machine.pendingSpin !== null) return { who: '阿荣 · 修理铺老板', line: '灯还在转，等它停。', hint: '离开机台也不会取消结算' };
   const fruits = Object.values(s.inventory.fruits).reduce((a, b) => a + b, 0);
-  if (fruits > 0 && s.orders.offered.length === 0) return { who: '阿荣', line: `今天收了 ${fruits} 个水果。`, hint: '留着交单，或去库存回收' };
-  return { who: '阿荣', line: '再一次，就能把欠老陈的钱还上。', hint: '先给机台押分' };
+  if (fruits > 0 && s.orders.offered.length === 0) return { who: '阿荣 · 修理铺老板', line: `今天收了 ${fruits} 个水果。`, hint: '留着交预定，或去库存散卖' };
+  return { who: '阿荣 · 修理铺老板', line: '店开着，果子也能卖。把这门小生意做起来。', hint: '先给机台押分' };
 }
 
-/** 主画面。`data-phase` 是 R5 三阶段亮度的视觉钩子；R1 固定为 1，不接经济状态。 */
+/** 主画面。`data-phase` 保留为旧皮肤的亮度钩子，不新增阶段系统。 */
 export function renderScene(ctx: Ctx): string {
   const s = ctx.state;
   const sc = ctx.scale;
@@ -234,10 +186,9 @@ export function renderScene(ctx: Ctx): string {
   const near = active !== null && (active.remainingMs ?? 0) <= ORDER_WARNING_MS;
   const pending = s?.machine.pendingSpin ?? null;
   const tuned = s !== null && Object.values(s.machine.slots).some((id) => id !== null);
-  const rentText = (RENT_TARGET_MINOR / sc).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
 
-  return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记游戏机 · 雨夜">
+  return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记修理铺 · 店内">
     <div class="sc-bg">
       <div class="sc-wall"></div>
       <div class="sc-seams"></div>
@@ -275,30 +226,16 @@ export function renderScene(ctx: Ctx): string {
       <div class="sc-threshold"></div>
       <div class="sc-neon-spill"></div>
 
-      <div class="sc-neon" aria-label="荣记游戏机霓虹招牌">
-        <div class="sc-neon-text">荣记游戏机</div>
-        <div class="sc-neon-sub">RONG KEE · GAME CENTER</div>
+      <div class="sc-neon" aria-label="荣记修理铺霓虹招牌">
+        <div class="sc-neon-text">荣记修理铺</div>
+        <div class="sc-neon-sub">RONG KEE · REPAIR SHOP</div>
       </div>
 
-      <div class="sc-rent-glow"></div>
-      <div class="sc-rent" data-testid="rent-notice" role="note" aria-label="催缴通知：本季欠租 ${esc(rentText)} 币，月底前结清，否则收回铺面">
-        <h2>催缴通知</h2>
-        <p class="to">荣记游戏机 · 陈记物业</p>
-        <p class="row"><span>本季欠租</span><b>${esc(rentText)} 币</b></p>
-        <p class="due">月底前结清，<br>否则收回铺面。</p>
-        <span class="stamp">欠</span>
-      </div>
-
-      <div class="sc-photo" aria-label="父亲照片，爸 · 1987">
-        <div class="pic">${FATHER_PHOTO_SVG}</div>
-        <div class="cap">爸 · 1987</div>
-      </div>
-
-      <div class="sc-poster" aria-label="金果乐园旧海报，1994">
+      <div class="sc-poster" aria-label="金果乐园 1987 旧海报">
         <h3>金果乐园</h3>
-        <div class="yr">1994 · 荣记</div>
+        <div class="yr">1987 · 金果乐园</div>
         <div class="art"><div class="sun"></div>${img(symbolAsset('apple'), 'poster-apple')}<div class="mini-cab"></div></div>
-        <div class="tagline">一晚八局，局局有果</div>
+        <div class="tagline">金果乐园 · 旧机新生</div>
         <div class="tear"></div>
       </div>
 
@@ -327,22 +264,22 @@ export function renderScene(ctx: Ctx): string {
         </div>
         ${coin === null ? '' : `<span class="sc-coin-fx ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, sc))}</span>`}
         <div class="reg-keys">${'<i></i>'.repeat(14)}</div>
-        <div class="reg-brand">荣记 · 收银</div>
+        <div class="reg-brand">荣记修理铺 · 收银</div>
         <div class="roll"></div>
       </div>
       <div class="sc-coins" aria-hidden="true"><i></i><i></i><i></i></div>
 
-      <div class="sc-jar" aria-label="贴着房租标签的硬币罐">
+      <div class="sc-jar" aria-label="柜台上的零钱罐">
         <div class="jar-lid"></div>
         <div class="jar-glass"><div class="jar-coins"></div><div class="jar-shine"></div></div>
-        <div class="jar-label">房租</div>
+        <div class="jar-label">零钱</div>
       </div>
 
       <div class="sc-banker" aria-hidden="true"><div class="glow"></div><div class="shade"></div><div class="stem"></div><div class="base"></div></div>
 
-      <div class="sc-nameplate" data-testid="nameplate" aria-label="柜台铜牌：阿荣 · 修机师">
+      <div class="sc-nameplate" data-testid="nameplate" aria-label="柜台铜牌：阿荣 · 修理铺老板">
         <span class="avatar"><span class="sc-avatar-mark" aria-hidden="true">荣</span></span>
-        <span class="id"><b>阿荣 · 修机师</b><i class="stamp">荣记</i></span>
+        <span class="id"><b>阿荣 · 修理铺老板</b><i class="stamp">荣记</i></span>
         <i class="rivet r1"></i><i class="rivet r2"></i><i class="rivet r3"></i><i class="rivet r4"></i>
       </div>
 
@@ -356,7 +293,7 @@ export function renderScene(ctx: Ctx): string {
           <span class="sc-tuned-led" aria-hidden="true"></span>
           <div class="sc-marquee">
             <span class="sc-credit-window"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></span>
-            <div class="mq-text"><span class="mq-title">荣记</span><span class="mq-sub">FRUIT · 01</span></div>
+            <div class="mq-text"><span class="mq-title">金果乐园</span><span class="mq-sub">1987</span></div>
             <span class="sc-credit-window"><b class="num">${esc(funds.available)}</b><small>可用</small></span>
           </div>
           <div class="sc-housing">
@@ -375,7 +312,7 @@ export function renderScene(ctx: Ctx): string {
             <span class="sc-keyhole" aria-hidden="true"></span>
             <div class="payout">取果口</div>
             <span class="sc-coin-return" aria-hidden="true"></span>
-            <div class="plate"><span>荣记游戏机</span><span>01</span></div>
+            <div class="plate"><span>金果乐园</span><span>1987</span></div>
           </div>
           <div class="sc-cab-base"></div>
         </div>
@@ -385,16 +322,14 @@ export function renderScene(ctx: Ctx): string {
 
       <div class="sc-char-rim"></div>
       <div class="sc-char-shadow"></div>
-      <div class="sc-char" data-art-placeholder="character" aria-label="阿荣，背身站在机台前">
-        ${rongArt('sc-char-img', { label: '阿荣，修机师，背身站在机台前' })}
+      <div class="sc-char" data-art-placeholder="character" aria-label="阿荣，修理铺老板，背身站在机台前">
+        ${rongArt('sc-char-img', { label: '阿荣，修理铺老板，背身站在机台前' })}
       </div>
 
       <div class="sc-pendant" aria-hidden="true"><div class="cable"></div><div class="halo"></div><div class="shade"></div><div class="bulb"></div></div>
       <div class="sc-light-cone"></div>
       <div class="sc-dust"></div>
 
-      <div class="sc-xia-glow"></div>
-      <div class="sc-xia" aria-label="霞姐，五十岁上下，短卷发，开衫，站在门口">${XIA_SVG}</div>
 
       <button type="button" class="sc-note ${note.cls}" data-action="nav" data-arg="orders" data-key="hs-orders" data-testid="scene-order-note" aria-label="${esc(note.aria)}">
         <span class="note-who">${esc(note.who)}</span>
@@ -411,7 +346,7 @@ export function renderScene(ctx: Ctx): string {
     <div class="sc-scanlines"></div>
     <div class="sc-grain"></div>
 
-    <h1 class="sr-only" tabindex="-1">荣记游戏机 · 机台</h1>
+    <h1 class="sr-only" tabindex="-1">荣记修理铺 · 机台</h1>
 
     <div class="sc-corner">
       <span class="sc-save ${save.cls}">${icon(save.cls === 'ok' ? 'check' : 'lock')}<span data-testid="save-state">${esc(save.text)}</span></span>

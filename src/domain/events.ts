@@ -6,6 +6,7 @@ import type { BasePayout, BoxEntry, BoxId, FruitId, ItemDefId, ItemId, Money, Or
 export type DomainEvent =
   | { type: 'NoopApplied'; seq: number }
   | { type: 'DebugNoted'; seq: number; note: string }
+  | { type: 'DailyIncomeGranted'; seq: number; date: string; amount: Money }
   | { type: 'CommandRejected'; seq: number; commandType: string; reason: RejectReason }
   // 机台（T2）。SpinResolved 供跑灯播放到已定格；发奖只由 CompleteSpin 提交，不由动画结束事件触发。
   | { type: 'BetPlaced'; seq: number; symbolId: SymbolId; amount: number; previous: number }

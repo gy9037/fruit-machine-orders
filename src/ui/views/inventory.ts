@@ -42,12 +42,12 @@ function fruitsTab(ctx: Ctx, s: GameState): string {
       <p>奖励尾数 <b class="num">${money(rem, sc)}</b> 币 · 单价 <span class="num">${money(f.priceMinor, sc)}</span> 币</p>
       ${needHints(s, (d) => d.kind === 'fruit' && d.fruitId === f.id)}
       <div class="card-actions">
-        <button type="button" data-action="sell-fruit" data-arg="${f.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}回收水果</button>
-        <button type="button" data-action="sell-remainder" data-arg="${f.id}"${sellRem.ok ? '' : ' disabled'}>回收尾数</button>
+        <button type="button" data-action="sell-fruit" data-arg="${f.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}散卖水果</button>
+        <button type="button" data-action="sell-remainder" data-arg="${f.id}"${sellRem.ok ? '' : ' disabled'}>结算尾数</button>
         ${qty === 0 ? '<span class="reason">数量 0</span>' : !sell.ok ? `<span class="reason">${esc(sell.reason)}</span>` : ''}
       </div></article>`;
   });
-  return `${any ? '' : '<p class="empty">目前没有可回收的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
+  return `${any ? '' : '<p class="empty">目前没有可散卖的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
 }
 
 function junkTab(ctx: Ctx, s: GameState): string {
@@ -82,7 +82,7 @@ function componentsTab(ctx: Ctx, s: GameState): string {
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
         <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
         <div class="card-actions">
-          ${it.location === 'installed' ? '<span class="reason">已安装组件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去工作台卸下</button>' : `<button type="button" data-action="sell-component" data-arg="${it.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}出售 ${price === null ? '' : `${money(price, ctx.scale)} 币`}</button>
+          ${it.location === 'installed' ? '<span class="reason">已安装组件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去改装卸下</button>' : `<button type="button" data-action="sell-component" data-arg="${it.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}出售 ${price === null ? '' : `${money(price, ctx.scale)} 币`}</button>
           <button type="button" data-action="ws-pick" data-arg="${it.id}">去安装</button>${sell.ok ? '' : `<span class="reason">${esc(sell.reason)}</span>`}`}
         </div></article>`;
     })
