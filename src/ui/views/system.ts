@@ -128,7 +128,7 @@ export function renderHelp(ctx: Ctx): string {
       <h2>低资金</h2><p>资金不足时先到库存散卖；仍不足一注可在“恢复”页申请机器校准。</p></section>
     <section class="panel"><h2>修理铺收入与改装</h2><p>每个本地自然日首次进入，修理铺收入 +20 币；新档创建当天不发，不补过去日。新档仓库有一件绿色回收分拣器，可免费安装完成首次升级；出售后不补发，旧档不补教程件。</p></section>
     <section class="panel"><h2>快捷键</h2><table class="keys"><tbody>
-      <tr><th scope="row"><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>6</kbd></th><td>机台／街坊预定／库存／箱子商店／搜箱／改装</td></tr>
+      <tr><th scope="row"><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>6</kbd></th><td>机台／手机（街坊预定）／库存／箱子商店／搜箱／改装</td></tr>
       <tr><th scope="row"><kbd>Alt</kbd>+<kbd>0</kbd></th><td>回到主画面（场景）</td></tr>
       <tr><th scope="row"><kbd>Tab</kbd>／<kbd>Shift</kbd>+<kbd>Tab</kbd></th><td>顺序遍历控件；抽屉与确认层内循环</td></tr>
       <tr><th scope="row"><kbd>Enter</kbd>／<kbd>空格</kbd></th><td>激活当前按钮（不绑定全局下注）</td></tr>

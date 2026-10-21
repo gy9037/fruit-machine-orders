@@ -180,7 +180,7 @@ export function renderSceneQuickNav(ctx: Ctx): string {
       action: visitor === null ? 'scene-reception' : 'scene-visit',
       arg: visitor?.visit.id ?? '',
     },
-    { key: 'quick-orders', label: '手机·订单', action: 'nav', arg: 'orders' },
+    { key: 'quick-orders', label: '手机', action: 'nav', arg: 'orders' },
     { key: 'quick-warehouse', label: '仓库', action: 'nav', arg: 'warehouse' },
     { key: 'quick-workshop', label: '改装', action: 'nav', arg: 'workshop' },
     { key: 'quick-settings', label: '设置', action: 'nav', arg: 'settings' },

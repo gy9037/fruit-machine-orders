@@ -1,0 +1,422 @@
+/* 手机社群外壳：开发版占位。手机是独立放大层，不把整个桌面页缩小；
+   群聊/客户/价目使用真实状态，订单页复用现有账本。最终皮肤与头像框见美术清单 L09。 */
+
+.drawer-phone {
+  width: min(940px, 100vw);
+}
+
+.drawer-body-orders {
+  padding: 0 18px 24px;
+}
+
+.phone-shell {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px 0 2px;
+}
+
+.phone-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 8px;
+  color: #9d8d72;
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.phone-head {
+  padding: 0 4px 10px;
+}
+
+.phone-head h1 {
+  margin: 0 0 4px;
+  color: #ffcf99;
+  font-family: var(--font);
+  font-size: 25px;
+  letter-spacing: 0.04em;
+  outline: none;
+}
+
+.phone-head p {
+  margin: 0;
+  color: #bfae92;
+  font-size: 13px;
+}
+
+.phone-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(255, 220, 170, 0.18);
+  border-radius: 10px;
+  background: rgba(3, 9, 10, 0.5);
+}
+
+.phone-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 220, 170, 0.2);
+  border-radius: 7px;
+  background: rgba(37, 51, 50, 0.72);
+  color: #d8c6a6;
+  font: 700 14px/1.2 var(--font);
+  cursor: pointer;
+}
+
+.phone-tabs button:hover {
+  border-color: rgba(255, 203, 130, 0.62);
+  color: #fff0d0;
+}
+
+.phone-tabs button[aria-selected='true'] {
+  border-color: #e0a45f;
+  background: rgba(111, 67, 34, 0.72);
+  color: #fff3d8;
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 153, 0.22);
+}
+
+.phone-tabs b {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 207, 153, 0.16);
+  color: #ffd79f;
+  font: 700 11px/1.4 var(--mono);
+}
+
+.phone-content {
+  margin-top: 12px;
+}
+
+.phone-card {
+  padding: 16px 18px 18px;
+  border: 1px solid #b99a68;
+  border-radius: 4px;
+  background:
+    radial-gradient(480px 220px at 82% 0%, rgba(255, 255, 255, 0.25), transparent 70%),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 86, 45, 0.06) 27px 28px),
+    linear-gradient(160deg, #f3e4c4 0%, #e8d3aa 58%, #d8c08f 100%);
+  color: #2b2117;
+  box-shadow: inset 0 0 40px rgba(110, 70, 30, 0.12), 0 12px 26px rgba(0, 0, 0, 0.28);
+}
+
+.phone-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.phone-section-head h2 {
+  margin: 0;
+  color: #7a2a12;
+  font-family: var(--font);
+  font-size: 19px;
+}
+
+.phone-section-head span {
+  color: #6b573a;
+  font: 600 12px/1.4 var(--mono);
+  text-align: right;
+}
+
+.phone-card h3 {
+  margin: 14px 0 6px;
+  color: #4a2c17;
+  font-size: 14px;
+}
+
+.phone-empty {
+  margin: 8px 0 2px;
+  padding: 12px;
+  border: 1px dashed rgba(122, 42, 18, 0.35);
+  border-radius: 3px;
+  color: #5f4a2e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.phone-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.phone-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 3px;
+  border: 1px solid #c9ab78;
+  border-radius: 999px;
+  background: rgba(255, 248, 226, 0.7);
+  color: #3b2a15;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.phone-member i,
+.phone-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #7a2a12;
+  color: #ffe7bf;
+  font: 700 12px/1 var(--font);
+  font-style: normal;
+}
+
+.phone-member small {
+  color: #7a2a12;
+  font-size: 10px;
+}
+
+.phone-feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-feed li {
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(122, 42, 18, 0.24);
+  color: #4e3b22;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.phone-feed li:last-child {
+  border-bottom: 0;
+}
+
+.phone-feed b {
+  color: #7a2a12;
+}
+
+.phone-note {
+  margin: 10px 0 0;
+  color: #6b573a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.phone-cta {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 6px 14px;
+  border: 1px solid #8d2c22;
+  border-radius: 3px;
+  background: #7a2a12;
+  color: #fff1d2;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.phone-customer-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.phone-customer {
+  padding: 10px 11px;
+  border: 1px solid #c9ab78;
+  border-radius: 3px;
+  background: rgba(255, 248, 226, 0.66);
+}
+
+.phone-customer header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phone-customer h3 {
+  margin: 0;
+  color: #3b2a15;
+  font-size: 15px;
+}
+
+.phone-customer header p {
+  margin: 2px 0 0;
+  color: #7a2a12;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.phone-customer header .phone-avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+
+.phone-tag {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid #3e6b45;
+  border-radius: 2px;
+  color: #3e6b45;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.phone-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 8px;
+  margin: 9px 0 0;
+  font-size: 12px;
+}
+
+.phone-facts dt {
+  color: #6b573a;
+}
+
+.phone-facts dd {
+  margin: 0;
+  color: #3b2a15;
+  font-weight: 600;
+}
+
+.phone-prices h3:first-of-type {
+  margin-top: 8px;
+}
+
+.phone-price-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-price-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(122, 42, 18, 0.24);
+  color: #3b2a15;
+  font-size: 13px;
+}
+
+.phone-price-list li:last-child {
+  border-bottom: 0;
+}
+
+.phone-price-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.phone-price-name .fruit-img,
+.phone-price-name .fruit-chip {
+  flex: none;
+}
+
+.phone-price-list b {
+  color: #7a2a12;
+  font-family: var(--mono);
+}
+
+.phone-price-unit {
+  color: #6b573a;
+  font-size: 11px;
+}
+
+.phone-price-stock {
+  grid-column: 1 / -1;
+  color: #6b573a;
+  font-size: 11px;
+}
+
+.phone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.phone-actions button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #b99a68;
+  border-radius: 3px;
+  background: #f7e8c9;
+  color: #4a2c17;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.phone-order-sheet {
+  margin: 0;
+}
+
+.phone-order-sheet .pool-line {
+  margin-top: 0;
+}
+
+/* 手机内复用订单板时，页签与卡片操作也保持可触达尺寸。 */
+.phone-order-sheet .tabs button,
+.phone-order-sheet .card-actions button {
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .drawer-phone {
+    width: 100vw;
+  }
+
+  .drawer-body-orders {
+    padding: 0 10px 18px;
+  }
+
+  .phone-shell {
+    padding-top: 10px;
+  }
+
+  .phone-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .phone-card {
+    padding: 12px 13px 14px;
+  }
+
+  .phone-customer-list {
+    grid-template-columns: 1fr;
+  }
+
+  .phone-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .phone-section-head span {
+    text-align: left;
+  }
+
+  .phone-price-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .phone-price-unit {
+    display: none;
+  }
+}
