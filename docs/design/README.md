@@ -6,6 +6,10 @@
 
 **先看一页速览：** [one-pager.html](one-pager.html)（M1 方案速览，约 1.5 屏）。完整版：[index.html](index.html)。
 
+## 美术逐项推进
+
+[美术需求分阶段清单](../art-production/README.md) / [可筛选清单](../art-production/index.html)：汇总最新确认方向、界面灰盒、部件、合成、验收与旧资产去向。下一项为 L01 机台近景灰盒；旧版机台坐标、果筐和图案替换提案须按清单中的冲突记录核对。
+
 ## 阅读顺序
 
 1. [product-doc.md](product-doc.md) — 产品文档 v0.2：为什么做、玩家体验、范围、验证问题、文档分工。

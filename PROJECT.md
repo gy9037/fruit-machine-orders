@@ -38,6 +38,8 @@
 
 ## 入口与事实状态
 
+- 美术分阶段推进：[#65](https://github.com/gy9037/fruit-machine-orders/issues/65)，[需求清单](docs/art-production/README.md) / [可筛选版本](docs/art-production/index.html)。已定主界面 A、初始机台 A、角色自然比例和适中材质；下一项 L01 为机台近景灰盒。该记录不代表最终资源或游戏内验收通过。
+
 - 执行规则：[AGENTS.md](AGENTS.md)，锁定规范 v1.0。
 - 需求与来源：[requirements.md](docs/requirements.md)、[fruit-machine.md](docs/research/fruit-machine.md)。
 - 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。

@@ -1,0 +1,2363 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "date": "2026-10-21",
+  "issue": 65,
+  "baseCommit": "292f4ce",
+  "title": "美术需求与分阶段交付清单",
+  "scope": "当前 M1 已有与规划界面、美术资产和验证状态；后置范围明确单列。不是规则/数值变更或运行时完成声明。",
+  "nextTask": "L01",
+  "workflow": "先整体布局→关键部件样本→成组部件→回到父图合成→逐批实机验证。共享部件先做代表样本再供多个父图复用。",
+  "phases": [
+    {
+      "id": "layout",
+      "title": "1 · 布局与开发占位",
+      "gate": "每个界面单独确认布局即可交开发，其他界面和最终贴图不用一起等待。"
+    },
+    {
+      "id": "parts",
+      "title": "2 · 共用部件与独立素材",
+      "gate": "相关布局或尺寸确定后制作；可与其他界面的灰盒并行。"
+    },
+    {
+      "id": "compose",
+      "title": "3 · 合成界面与状态",
+      "gate": "把已定部件放回父界面，检查比例、遮挡、文字和状态。"
+    },
+    {
+      "id": "verify",
+      "title": "4 · 开发接入与实机验收",
+      "gate": "按界面逐批替换占位并验证；不以概念图通过代替运行时验收。"
+    },
+    {
+      "id": "later",
+      "title": "5 · 后置与备选",
+      "gate": "记录全部去向，不阻塞当前布局；新功能与费用仍另行授权。"
+    }
+  ],
+  "baselines": [
+    {
+      "id": "B01",
+      "title": "整体风格",
+      "status": "已确认方向",
+      "value": "2015 年南方临江小城修理铺、轻微魔幻、暖光、非像素；自然做旧。"
+    },
+    {
+      "id": "B02",
+      "title": "主界面 A",
+      "status": "布局已确认并交灰盒",
+      "value": "左接待、右内墙机台、后仓库、弱化外门、单果盘；坐姿/机台站姿；不是最终分层资源验收。"
+    },
+    {
+      "id": "B03",
+      "title": "机台 A / B",
+      "status": "方向已确认，灰盒待同步",
+      "value": "A 初始，B 升级外观备选；包边/缝隙远近统一；中央方形画面两个数字模块移除。具体字段、图案身份与点击区仍需核对。"
+    },
+    {
+      "id": "B04",
+      "title": "阿荣比例 A",
+      "status": "比例已确认",
+      "value": "自然体型；机台站姿和柜台坐姿沿用。正脸、精确身高和最终透明素材未确认。"
+    },
+    {
+      "id": "B05",
+      "title": "五类材质",
+      "status": "适中方向可接受",
+      "value": "木材、金属、纸张、玻璃/塑料、水果均以适中档推进；当前是方向板，不是五张可接入贴图。"
+    }
+  ],
+  "sourcePolicy": "最新明确反馈更新对应视觉决策；代码/配置决定当前动作与状态；待审PR中的旧尺寸与图案要求不覆盖新决定。图像里的数值与装饰不定义游戏规则。",
+  "statusPolicy": {
+    "confirmed": "方向确认、布局交接、资源完成、运行时验收分别记；任何一项不能代替其他项。",
+    "change": "布局确认后微调在原区域内完成；改变导航/信息层级/主要热点时回到该项重看灰盒；仅改纹理则不重开布局。",
+    "user": "用户看图决定构图、可读性、人物与材质观感；Agent负责文件规格、依赖和技术校验；开发负责真实字段/动作/接入。",
+    "progress": "Issue/PR记录正式执行状态；本表记录覆盖范围和依赖；不因浏览器勾选或未回复自动算批准。"
+  },
+  "notes": [
+    "阶段不是全项目串行门槛。L01灰盒就绪就可交开发；同时继续L02。C02已具备方向，可在需要时先做纸张/按钮小样。",
+    "表内待开发的客户/手机/教程内容先核对功能契约；缺数据不阻塞机台、仓库等独立项。",
+    "旧资源ID与数量仅用于覆盖审计，正式数量以当前配置和确认后的manifest为准。",
+    "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。"
+  ],
+  "conflicts": [
+    {
+      "id": "X01",
+      "topic": "旧主场景坐标/果筐/固定街景",
+      "resolution": "由最新 A 主界面灰盒与单果盘替代；不重问旧TBD坐标。",
+      "blocks": [
+        "L13",
+        "C05"
+      ]
+    },
+    {
+      "id": "X02",
+      "topic": "旧 v8 灯盘尺寸/按钮/中央屏",
+      "resolution": "当前机台A是视觉基线；L01推导最终像素与动作映射。中心无数字模块，外侧读数保留。",
+      "blocks": [
+        "L01",
+        "C03"
+      ]
+    },
+    {
+      "id": "X03",
+      "topic": "旧清单要求全水果符号，现代码/参考使用经典符号",
+      "resolution": "保留当前玩法ID与奖励；C04核对每个外观，不把整体机台接受推成所有图标已定。该取舍只阻塞符号成品，不阻塞灯格灰盒。",
+      "blocks": [
+        "C04"
+      ]
+    },
+    {
+      "id": "X04",
+      "topic": "手机四页签和宽度仍是规划",
+      "resolution": "L09结合 v0.6 真正字段/动作确认；订单L07可先做，不等手机皮肤。",
+      "blocks": [
+        "L09",
+        "C09"
+      ]
+    },
+    {
+      "id": "X05",
+      "topic": "旧清单的订单便签/目标板/满果筐",
+      "resolution": "独立订单便签入口撤销，订单走手机；目标条在L10定位置；不恢复满果筐库存表现。",
+      "blocks": [
+        "C05",
+        "L10"
+      ]
+    },
+    {
+      "id": "X06",
+      "topic": "材质中档与P2磨损",
+      "resolution": "基础适中质感属于当前风格；P2仅更细的纹理/动画，不推迟基础风格一致性。",
+      "blocks": [
+        "C02",
+        "D02"
+      ]
+    },
+    {
+      "id": "X07",
+      "topic": "旧尺寸/格式并非全部验证",
+      "resolution": "仅沿用兼容的技术约束；最终尺寸/slice/alpha由消费界面推导并实际检查，不直接复制512/96等示例。",
+      "blocks": [
+        "V01"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "L00",
+      "phase": "layout",
+      "parent": "shared",
+      "title": "共用画布、抽屉与导航",
+      "status": "待技术核对",
+      "dependsOn": [],
+      "scope": "1280×800 基准；场景→机台/仓库/手机/接待/改装；抽屉、遮罩、关闭、返回、键盘焦点与缩放。",
+      "confirm": "跟随机台首轮看展开尺寸与主要信息区；不单独发一轮空框选型。",
+      "deliver": "界面地图、共用框架 SVG/HTML、layout.json（区域/层级/热点/返回路径）。",
+      "accept": "开发逐条对应 PageId 与动作；仓库子页回仓库，关闭回原入口；200% 下操作可达。",
+      "later": "材质、圆角装饰、微动效。",
+      "source": "src/ui/ctx.ts; src/ui/views/shell.ts; 主界面 A 交接",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L01",
+      "phase": "layout",
+      "parent": "machine",
+      "title": "机台近景灰盒与操作状态",
+      "status": "下一项",
+      "dependsOn": [
+        "L00"
+      ],
+      "scope": "24 格轨道、顶部读数、中央静态果画、六功能键位置、八列押分区、启动、结果/规则/禁用原因、返回。",
+      "confirm": "把已选机台 A 放进完整游戏画幅，核对读数、按钮、结果位置；中央不再放两个数字框。",
+      "deliver": "待机/下注/跑灯/结果/低资金与搜箱禁用的灰盒；点击区与状态对照表。",
+      "accept": "每个按钮都有既有动作或明确待实现项；图案顺序取配置；完整数据仍有可读位置，生成文字不当字段定义。",
+      "later": "符号画法、金属划痕、按钮高光、升级 B。",
+      "source": "src/ui/views/machine.ts; 最新机台 A 与删框记录",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L02",
+      "phase": "layout",
+      "parent": "warehouse",
+      "title": "仓库内部入口",
+      "status": "待布局",
+      "dependsOn": [
+        "L00"
+      ],
+      "scope": "库存、搜箱、箱子商店三个子入口；当前搜箱提示和返回场景。",
+      "confirm": "仓库内画面结构与三入口的可辨认位置；不把货架格数变成容量。",
+      "deliver": "仓库首页灰盒、入口热点、普通/搜索中状态与返回链。",
+      "accept": "开仓库不会开始搜箱；使用现有页面，不复制库存或结算；入口与提示互不遮挡。",
+      "later": "货架杂物、箱皮纹理、仓库环境细节。",
+      "source": "src/ui/views/warehouse.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L03",
+      "phase": "layout",
+      "parent": "warehouse",
+      "title": "库存与出售详情",
+      "status": "待布局",
+      "dependsOn": [
+        "L02"
+      ],
+      "scope": "水果/杂物/组件三分类、数量/可用/已装状态、详情、出售数量与价格、尾数、去改装。",
+      "confirm": "列表或货架的信息密度、切换方式、详情和出售操作位置。",
+      "deliver": "三类库存及空/长列表/已安装不可卖的灰盒；出售确认层。",
+      "accept": "数量与禁用原因来自状态；长名称及多条库存可读，已装组件不会误当可出售。",
+      "later": "物品缩略图与品质装饰。",
+      "source": "src/ui/views/inventory.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L04",
+      "phase": "layout",
+      "parent": "warehouse",
+      "title": "淘货／箱子商店",
+      "status": "待布局",
+      "dependsOn": [
+        "L02"
+      ],
+      "scope": "三种现有箱型、价格、资金、购买并搜箱；资金不足及已有箱子提示。",
+      "confirm": "箱型比较与购买操作位置；淘货只包装现有箱子商店。",
+      "deliver": "商店列表、购买确认与两种禁用状态灰盒。",
+      "accept": "不出现直接购买组件、保底奖励或地图点位；购买后进入既有搜箱流程。",
+      "later": "箱体绘制、封条、商店道具。",
+      "source": "src/ui/views/boxes.ts: renderShop",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L05",
+      "phase": "layout",
+      "parent": "warehouse",
+      "title": "搜箱与逐件揭晓",
+      "status": "待布局",
+      "dependsOn": [
+        "L04"
+      ],
+      "scope": "空闲/开箱进度/未揭晓占格/搜索中/已揭晓/完成入库；离开、返回、继续与去改装。",
+      "confirm": "箱内占格、进度、揭晓详情、结果操作的层级。",
+      "deliver": "六种状态灰盒与状态切换演示；尺寸按实际 entries 验证。",
+      "accept": "揭晓前不泄露品质或内容；暂停/恢复及入库语义与开发一致；占格不新增仓库拼格规则。",
+      "later": "开箱动画、物品质感、品质光效。",
+      "source": "src/ui/views/boxes.ts: renderSearch",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L06",
+      "phase": "layout",
+      "parent": "workshop",
+      "title": "改装工作台",
+      "status": "待布局",
+      "dependsOn": [
+        "L03"
+      ],
+      "scope": "现有三槽、已装件、候选组件、安装/替换/卸载、前后效果、限制原因和返回。",
+      "confirm": "槽位、候选区和对比区布局；机台变化预览位置。",
+      "deliver": "无组件/候选/已装/替换/不可装灰盒与确认层。",
+      "accept": "读当前配置，三槽不误画成三条升级树；不引入新效果或配方。",
+      "later": "组件图、工作台垫、具体改装覆盖层。",
+      "source": "src/ui/views/workshop.ts; docs/design/system-spec.md",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L07",
+      "phase": "layout",
+      "parent": "phone",
+      "title": "订单／街坊预定",
+      "status": "待布局",
+      "dependsOn": [
+        "L00"
+      ],
+      "scope": "待接/履约中/历史，需求、已有/缺口、期限/暂停、报酬/冻结、接拒/交齐/取消与结算。",
+      "confirm": "卡片密度、期限提醒、订单详情与确认层；先沿用真实订单数据结构。",
+      "deliver": "订单三类与空/将到期/暂停/终态灰盒，可嵌入后续手机外壳。",
+      "accept": "不需要等手机材质；长订单与多项需求可读，不混淆报酬与冻结资金。",
+      "later": "纸张、头像、消息气泡。",
+      "source": "src/ui/views/orders.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "prop-order-note"
+      ],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L08",
+      "phase": "layout",
+      "parent": "scene",
+      "title": "顾客接待操作层",
+      "status": "待布局，字段需开发同步",
+      "dependsOn": [
+        "L00"
+      ],
+      "scope": "坐姿接待、顾客姓名/身份/等待提示、对话、赠送/推介/离开及反馈。",
+      "confirm": "人物与操作层的位置；顾客来了先看见什么、在哪里选择行为。",
+      "deliver": "有客/无客/操作中/成功或不满足/离开占位；功能按当前客户域契约。",
+      "accept": "不从姿势推断交易；不伪造收款或关系增长；显示真实可用动作。",
+      "later": "具名客户形象、表情、台词润色。",
+      "source": "src/ui/views/scene.ts; docs/design/system-spec.md; #57/#61/#63",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L09",
+      "phase": "layout",
+      "parent": "phone",
+      "title": "手机社群外壳与客户内容",
+      "status": "待布局，依赖客户 UI",
+      "dependsOn": [
+        "L07",
+        "L08"
+      ],
+      "scope": "手机放大层、消息/群聊、预定复用 L07、客户列表/偏好/关系、价目；提示角标与空态。",
+      "confirm": "手机展开方式、页签及信息层级；四页签属于待落地提案，按实际功能校准。",
+      "deliver": "手机首页与各内容区灰盒；暂缺系统的区域标注提案，不假装能操作。",
+      "accept": "手机不是缩小网页；正文清楚、消息角标来自状态、没有系统支持的行为不当上线需求。",
+      "later": "手机皮肤、头像框、气泡和装饰图。",
+      "source": "PR #52 §2.7; docs/design/system-spec.md; orders.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L10",
+      "phase": "layout",
+      "parent": "scene",
+      "title": "序章、互动引导与阶段提示",
+      "status": "待布局，依赖流程契约",
+      "dependsOn": [
+        "L01",
+        "L08",
+        "L09"
+      ],
+      "scope": "现有六拍序章及计划中的互动引导、目标提示、达成反馈、跳过/继续/恢复。",
+      "confirm": "文字层、引导指示和目标的摆放；目标是否用墙板须在此确定，不自动恢复旧墙板。",
+      "deliver": "引导覆盖层、目标条、达成反馈灰盒；既有序章与待开发互动明确区分。",
+      "accept": "不把读完文本当完成操作；未完成条件不显示成功；跳过策略由系统提供。",
+      "later": "额外剧情插图、印章/达成光效。",
+      "source": "src/ui/views/prologue.ts; docs/design/narrative-spec.md",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L11",
+      "phase": "layout",
+      "parent": "shared",
+      "title": "设置、帮助、恢复与存档",
+      "status": "待布局，可复用共用框架",
+      "dependsOn": [
+        "L00"
+      ],
+      "scope": "设置、帮助、规则入口、低资金恢复、导入/导出/新游戏、加载/损坏/新版本/只读及保存失败。",
+      "confirm": "仅在整体样板中核对阅读层级与危险操作位置，不逐页另造风格。",
+      "deliver": "系统页与异常状态占位，危险操作双确认、错误横幅和返回。",
+      "accept": "保留真实恢复与导出能力；错误不被装饰遮盖；不改保护原存档语义。",
+      "later": "专属图标、边框细节。",
+      "source": "src/ui/views/system.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L12",
+      "phase": "layout",
+      "parent": "shared",
+      "title": "全局弹窗、反馈与空态",
+      "status": "待布局，可随页面确认",
+      "dependsOn": [
+        "L00"
+      ],
+      "scope": "数量选择、购买/出售/接单/取消/替换确认、结果小票、Toast、Tooltip、离线摘要、加载、空、禁用、焦点。",
+      "confirm": "先以机台/库存两例确认共用样式，其他复用；保留动作原因。",
+      "deliver": "状态样板页与复用规则，后续各界面补领域特有字段。",
+      "accept": "关键金额与后果可读；Tab/Esc/焦点恢复与背景锁定明确；禁用不只靠颜色。",
+      "later": "纹理与非必要装饰。",
+      "source": "src/ui/ctx.ts; src/ui/views/shell.ts; src/ui/app.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "待确认",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "L13",
+      "phase": "layout",
+      "parent": "scene",
+      "title": "主界面 A 灰盒回归核对",
+      "status": "已交灰盒，待最终回归",
+      "dependsOn": [
+        "L00"
+      ],
+      "scope": "左接待、右内墙机台、后仓库、弱化街门、单果盘、手机/改装/系统入口、坐姿与机台站姿。",
+      "confirm": "沿用已定 A，只检查新操作层与人物占位有无冲突，不重开布局选型。",
+      "deliver": "现有灰盒与接入截图差异表；仅必要时更新坐标版本。",
+      "accept": "仓库通道、机台、客户与热点可见；遵守已定局部调整容差；不增库存果箱。",
+      "later": "背景小物、光影精修。",
+      "source": "主界面 A HANDOFF/layout.json; #55/#58; src/ui/views/scene.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "先交布局与占位",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "已交接；代码有A布局与仓库入口，本轮仅回归核对",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "C01",
+      "phase": "parts",
+      "parent": "shared",
+      "title": "共用 UI 部件库",
+      "status": "待制作",
+      "dependsOn": [
+        "L12"
+      ],
+      "scope": "按钮各态、页签、面板、纸张/气泡边框、焦点/禁用、错误提示、通用图标、小票、文字留白。",
+      "confirm": "先看一组按钮+卡片+弹窗组合，选定后成组扩展；不逐个螺钉确认。",
+      "deliver": "可拉伸底板/图标与状态文件、slice/文字内距/manifest。",
+      "accept": "同一状态全界面一致；正文区域干净；小尺寸和拉伸后不变形。",
+      "later": "精细噪点、按钮光效。",
+      "source": "PR #52 §2.8–2.9",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "ui-paper",
+        "prop-receipt-blank",
+        "ui-ledger-page",
+        "ui-button",
+        "ui-focus-disabled",
+        "ui-icon",
+        "ui-panel-tab",
+        "ui-feedback"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "C02",
+      "phase": "parts",
+      "parent": "shared",
+      "title": "五类适中材质的可用版本",
+      "status": "方向已定，待资源制作",
+      "dependsOn": [],
+      "scope": "木材、蓝白金属、纸张、玻璃/塑料、水果表面；均以适中样板作为风格基线。",
+      "confirm": "只检查输出用途与缩放表现；不再问轻中重。",
+      "deliver": "适用的平铺贴图、局部包边/玻璃叠层及水果参考；与实际消费者匹配的规格。",
+      "accept": "平铺接缝/alpha/拉伸单独验证；五张概念板不直接当512贴图；玻璃不笼统承诺平铺。",
+      "later": "高频细纹、布/混凝土/橡胶扩展。",
+      "source": "材质反馈；art-pipeline.md §6；PR #52 §2.1",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "style-tile-wood",
+        "style-tile-metal",
+        "style-tile-paper",
+        "style-tile-glass",
+        "style-tile-fruit"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "C03",
+      "phase": "parts",
+      "parent": "machine",
+      "title": "机台共用结构与部件",
+      "status": "待制作",
+      "dependsOn": [
+        "L01",
+        "C02"
+      ],
+      "scope": "场景/近景同源柜壳、24灯底/灯态、外侧数字窗、中心果画、按钮、投币口、出口后腔/前唇、灯箱、铭牌、下柜及检修细节。",
+      "confirm": "一组近景细节回放场景尺寸核对；局部修改只回归相关部件。",
+      "deliver": "独立部件、状态、透视/锚点与分层 manifest；动态数值不烘入。",
+      "accept": "轨道数量和按钮列准确；两距离同机型；中心删除数字框，外侧显示独立。",
+      "later": "新增 B 外壳、逐帧动画。",
+      "source": "最新机台 A；PR #52 §2.3",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "machine-cabinet",
+        "machine-dial-face",
+        "machine-lamp",
+        "machine-display",
+        "machine-button",
+        "machine-coin-slot",
+        "machine-outlet",
+        "machine-nameplate",
+        "machine-marquee",
+        "machine-lower-panel",
+        "machine-wear",
+        "machine-service-details"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "C04",
+      "phase": "parts",
+      "parent": "shared",
+      "title": "机台符号、库存水果与出果果体",
+      "status": "待语义核对后制作",
+      "dependsOn": [
+        "L01"
+      ],
+      "scope": "八项玩法符号与八种奖励水果分开核对；灯格、按钮、订单/库存图标、96px出果与果盘实体对应。",
+      "confirm": "先在40–48px看代表小样，锁定符号身份与画法后补全；解决旧清单全水果和当前经典符号的冲突。",
+      "deliver": "symbolId→符号外观→奖励fruitId表；图标、果体、状态和别名清单。",
+      "accept": "不把铃铛/星/77/BAR直接改成另一玩法身份；读当前配置；不改奖励映射；轮廓能区分。",
+      "later": "与身份无关的光泽精修。",
+      "source": "src/ui/assets.ts; config/m1.config.json; PR #52 §2.4/3.6 存在冲突",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "fruit-outlet",
+        "symbol-apple",
+        "symbol-orange",
+        "symbol-papaya",
+        "symbol-bell",
+        "symbol-watermelon",
+        "symbol-star",
+        "symbol-seven",
+        "symbol-bar"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "C05",
+      "phase": "parts",
+      "parent": "scene",
+      "title": "店铺背景与独立道具",
+      "status": "待制作",
+      "dependsOn": [
+        "L13",
+        "C02",
+        "L02"
+      ],
+      "scope": "房间背景、门后/门前、柜台/修理台、工具墙/零件柜、凳、手机机身/屏/玻璃、账本、单果盘与低对比杂物。 仓库若在 L02 选择场景式，背景/货架归本包的独立子批次；列表式则复用 C01，不新增环境资产。",
+      "confirm": "沿用主图 A 拆层；独立道具放回父图检查比例，不逐个重新选风格。",
+      "deliver": "共享画布/锚点的背景、道具和遮挡；可独立替换手机/角色/机台。",
+      "accept": "无烘焙功能文字、无果箱；门外弱化；各层无重复阴影和空洞。",
+      "later": "不影响操作的小物和微细纹理。",
+      "source": "主界面 A；PR #52 §2.2",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "scene-bg-daily",
+        "scene-door-back",
+        "prop-workbench",
+        "prop-counter",
+        "prop-fruit-basket",
+        "prop-phone",
+        "scene-door-front",
+        "prop-toolwall",
+        "prop-parts-cabinet",
+        "prop-fruit-pile",
+        "prop-counter-detail",
+        "prop-phone-glass",
+        "prop-shop-foreground",
+        "prop-ledger-book"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "shop",
+          "title": "店铺背景/道具",
+          "needs": [
+            "L13",
+            "C02"
+          ],
+          "note": "不等待仓库方案；主界面 A 已定",
+          "status": "待执行"
+        },
+        {
+          "id": "warehouse",
+          "title": "仓库环境/货架",
+          "needs": [
+            "L02",
+            "C02"
+          ],
+          "note": "仅场景式仓库制作；列表式记为不适用，改用 C01",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "C06",
+      "phase": "parts",
+      "parent": "scene",
+      "title": "阿荣角色姿势组",
+      "status": "比例 A 已定，待制作",
+      "dependsOn": [
+        "L13",
+        "L08",
+        "L06"
+      ],
+      "scope": "自然体型，机台站姿、柜台接待坐姿、日常修理/检修所需姿势，服装一致。",
+      "confirm": "看姿势、手脚接触与遮挡；脸部在画面需要时再确认，当前不做头像特写。",
+      "deliver": "透明人物与接地影，统一脚底/坐姿锚点、安全边距和状态命名。",
+      "accept": "不同时显示两个阿荣；坐姿不穿柜台；站姿不挡仓库/灯盘/按钮。",
+      "later": "正脸三视图、表情动画。",
+      "source": "角色 A selection；PR #52 §2.5",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "character-rong",
+        "character-rong-extra"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "standing",
+          "title": "机台站姿",
+          "needs": [
+            "L13"
+          ],
+          "note": "可先制作，A比例已定",
+          "status": "待执行"
+        },
+        {
+          "id": "seated",
+          "title": "柜台坐姿",
+          "needs": [
+            "L13"
+          ],
+          "note": "按已选坐姿制作，接待操作层后续校准",
+          "status": "待执行"
+        },
+        {
+          "id": "repair",
+          "title": "额外检修/接待姿态",
+          "needs": [
+            "L08",
+            "L06"
+          ],
+          "note": "按实际动作决定所需姿势，不预做完整动画",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "C07",
+      "phase": "parts",
+      "parent": "scene",
+      "title": "街坊客户形象组",
+      "status": "待身份资料与样本",
+      "dependsOn": [
+        "L08"
+      ],
+      "scope": "先中性占位；具名街坊按稳定ID、身份和随身物区分，旧清单5+3名单作为待校准覆盖。",
+      "confirm": "先看1–2名代表人物与阿荣同框，确认尺度后扩展；不从背身裁正脸头像。",
+      "deliver": "客户剪影/侧背、锚点、身份对应表、适用的手机识别符号。",
+      "accept": "门口/接待/手机同一人能对应；名单与当前客户内容匹配；无虚构关系状态。",
+      "later": "额外客户、表情特写。",
+      "source": "PR #52 §2.6; 客户域配置/叙事资料",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "customer-p0",
+        "customer-p1"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "sample",
+          "title": "中性占位/代表客户",
+          "needs": [
+            "L08"
+          ],
+          "note": "身份资料可暂用真实具名代表；布局先用中性剪影",
+          "status": "待执行"
+        },
+        {
+          "id": "set",
+          "title": "其余客户组",
+          "needs": [
+            "L08"
+          ],
+          "note": "名单资料逐位就绪逐位扩展，不阻塞代表人物接入",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "C08",
+      "phase": "parts",
+      "parent": "warehouse",
+      "title": "箱体、搜索格与品质物品",
+      "status": "待制作",
+      "dependsOn": [
+        "L03",
+        "L04",
+        "L05",
+        "L06",
+        "C02",
+        "C01"
+      ],
+      "scope": "三种箱型及盖/封条、搜索托盘与格各态、组件空槽、现有组件/杂物图、四品质识别、工作台垫。",
+      "confirm": "先一箱+一组件+一杂物+品质四态看组合，统一后扩展配置清单。",
+      "deliver": "独立箱体/盖、缩略图、品质徽记、格/槽/台垫及manifest。",
+      "accept": "箱型不等于品质；未知格不泄露；图标数按配置而非硬编码旧文件数。",
+      "later": "逐帧开箱/翻页、物品放大精修。",
+      "source": "PR #52 §2.8; boxes.ts/workshop.ts/inventory.ts",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "crate",
+        "ui-box-grid-cell",
+        "slot-empty",
+        "crate-open",
+        "quality-badge",
+        "item-thumb",
+        "ui-bench-surface"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "crates",
+          "title": "箱型/箱盖/封条",
+          "needs": [
+            "L04",
+            "C02"
+          ],
+          "note": "先供箱子商店使用，不等改装",
+          "status": "待执行"
+        },
+        {
+          "id": "search",
+          "title": "搜索格/托盘",
+          "needs": [
+            "L05",
+            "C01"
+          ],
+          "note": "供搜箱界面",
+          "status": "待执行"
+        },
+        {
+          "id": "items",
+          "title": "物品缩略图/品质",
+          "needs": [
+            "L03",
+            "C02"
+          ],
+          "note": "按库存与配置先做，改装复用",
+          "status": "待执行"
+        },
+        {
+          "id": "slots",
+          "title": "组件槽/工作台垫",
+          "needs": [
+            "L06",
+            "C02"
+          ],
+          "note": "供改装界面",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "C09",
+      "phase": "parts",
+      "parent": "phone",
+      "title": "手机、订单与客户 UI 皮肤",
+      "status": "待布局后制作",
+      "dependsOn": [
+        "L09",
+        "C01"
+      ],
+      "scope": "App底/页签、气泡、预定卡、客户行、价目行、角标底、可选头像框。",
+      "confirm": "先把一个真实长度订单和消息放入样板，检查可读性和手机年代感。",
+      "deliver": "可伸缩皮肤、空白内容区、状态与排版规格；字段仍由UI呈现。",
+      "accept": "无烘焙台词/金额/客户名；复用 L07 订单；手机机身与App底分离。",
+      "later": "通知循环动效、头像精修。",
+      "source": "PR #52 §2.7; L09 的确认结果",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "phone-app-chrome",
+        "phone-chat-bubble",
+        "phone-order-card",
+        "phone-customer-row",
+        "phone-price-row"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "C10",
+      "phase": "parts",
+      "parent": "scene",
+      "title": "改装可见变化与阶段反馈",
+      "status": "待表现契约",
+      "dependsOn": [
+        "L06",
+        "L10",
+        "C03",
+        "C01"
+      ],
+      "scope": "当前组件方向对应的场景/近景覆盖层、检修姿势、目标条/章圈和阶段达成提示。",
+      "confirm": "看真实已装组件前后对比；升级 B 仅备选，不强行用于首次升级。",
+      "deliver": "可加/可撤覆盖层及状态映射；阶段反馈空白底。",
+      "accept": "不把三个方向变成三棵树；卸下撤层；达成提示只随真实状态。",
+      "later": "B全机外观、夸张庆典。",
+      "source": "PR #52 §2.3/2.8; system-spec.md",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "prop-goal-board",
+        "machine-overlay",
+        "ui-goal-progress"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "upgrade",
+          "title": "改装覆盖层",
+          "needs": [
+            "L06",
+            "C03"
+          ],
+          "note": "不等待手机/阶段目标",
+          "status": "待执行"
+        },
+        {
+          "id": "goals",
+          "title": "阶段目标/达成反馈",
+          "needs": [
+            "L10",
+            "C01"
+          ],
+          "note": "等真实目标条件，不能预印达成",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "C11",
+      "phase": "parts",
+      "parent": "shared",
+      "title": "光效、前景与静态回退",
+      "status": "待制作",
+      "dependsOn": [
+        "C03",
+        "C05"
+      ],
+      "scope": "暖光、灯格光晕、门外柔光、低密度尘光、手机提示、前景遮挡、减少动态与加载失败静态图。",
+      "confirm": "放回整图看操作区亮度，不单独追求特效强度。",
+      "deliver": "独立光效/遮挡、关闭规则、静态替代。",
+      "accept": "不盖数字/正文/热点；减少动态保留结果；恢复页面不补播旧奖励。",
+      "later": "循环尘光、追帧和出果弹跳。",
+      "source": "PR #52 §2.10",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "fx-warm-light",
+        "fx-lamp-glow",
+        "fx-atmosphere",
+        "foreground-occlusion",
+        "fx-phone-notice",
+        "scene-still-daily"
+      ],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "F01",
+      "phase": "compose",
+      "parent": "scene",
+      "title": "主界面整图与人物状态",
+      "status": "待合成",
+      "dependsOn": [
+        "C03",
+        "C04",
+        "C05",
+        "C06",
+        "C07",
+        "C11",
+        "L08",
+        "C10"
+      ],
+      "scope": "日常/接待/机台操作；升级与阶段达成变体待 C10 就绪后追加。",
+      "confirm": "整图气氛、人物比例和重点；使用已选 A，不再选全新布局。",
+      "deliver": "分层合成预览、1280×800检查图、父子资源索引。",
+      "accept": "父图与部件一致，遮挡/热点/状态清楚；不以漂亮整图代替可替换层。",
+      "later": "不影响核心三状态的装饰变体。",
+      "source": "L13；主界面 A",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "daily",
+          "title": "日常/机台操作",
+          "needs": [
+            "C03",
+            "C04",
+            "C05",
+            "C06",
+            "C11"
+          ],
+          "note": "只需这些包中日常与站姿部分",
+          "status": "待执行"
+        },
+        {
+          "id": "reception",
+          "title": "接待状态",
+          "needs": [
+            "L08",
+            "C06",
+            "C07"
+          ],
+          "note": "需要坐姿与一位代表客户，不等全部街坊",
+          "status": "待执行"
+        },
+        {
+          "id": "progress",
+          "title": "升级/阶段变体",
+          "needs": [
+            "C10"
+          ],
+          "note": "基础主界面可先接入",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "phase": "compose",
+      "parent": "machine",
+      "title": "机台整页与运行状态",
+      "status": "待合成",
+      "dependsOn": [
+        "C01",
+        "C03",
+        "C04"
+      ],
+      "scope": "完整游戏画幅内待机、下注、跑灯、结果、低资金/禁用、规则详情；C10 覆盖层后续追加。",
+      "confirm": "机台实体与独立UI的组合；读数和操作反馈比装饰优先。",
+      "deliver": "整页各状态图、场景/近景对应图、缩放检查。",
+      "accept": "八项操作与24灯一致；结果不回填进已删中心数字框；非正常状态仍可读。",
+      "later": "B外观、按压多帧。",
+      "source": "L01",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "F03",
+      "phase": "compose",
+      "parent": "warehouse",
+      "title": "仓库经营界面整合",
+      "status": "待合成",
+      "dependsOn": [
+        "L02",
+        "C01",
+        "C04",
+        "C08",
+        "C05",
+        "L03",
+        "L04",
+        "L05",
+        "L06"
+      ],
+      "scope": "仓库首页、库存/详情/出售、箱子商店、搜箱各态、改装对比与确认层。",
+      "confirm": "沿 L02–L06 布局整合，不要求再逐张重选风格。",
+      "deliver": "一套往返可演示原型与各状态预览。",
+      "accept": "入口/返回一致，字段和道具不冲突；完成入库与已装状态明确。",
+      "later": "非功能装饰。",
+      "source": "L02–L06",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "hub",
+          "title": "仓库首页",
+          "needs": [
+            "L02",
+            "C01",
+            "C05"
+          ],
+          "note": "场景式取仓库环境子批；列表式跳过环境资产",
+          "status": "待执行"
+        },
+        {
+          "id": "inventory",
+          "title": "库存与出售",
+          "needs": [
+            "L03",
+            "C01",
+            "C04",
+            "C08"
+          ],
+          "note": "只需水果/物品/品质子批",
+          "status": "待执行"
+        },
+        {
+          "id": "shop",
+          "title": "箱子商店",
+          "needs": [
+            "L04",
+            "C01",
+            "C08"
+          ],
+          "note": "只需箱体子批",
+          "status": "待执行"
+        },
+        {
+          "id": "search",
+          "title": "搜箱各态",
+          "needs": [
+            "L05",
+            "C01",
+            "C08"
+          ],
+          "note": "只需箱体/搜索格子批",
+          "status": "待执行"
+        },
+        {
+          "id": "workshop",
+          "title": "改装各态",
+          "needs": [
+            "L06",
+            "C01",
+            "C08"
+          ],
+          "note": "只需组件/槽位子批",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "phase": "compose",
+      "parent": "phone",
+      "title": "接待与手机经营整合",
+      "status": "待合成",
+      "dependsOn": [
+        "C06",
+        "C07",
+        "C09",
+        "L08",
+        "C01",
+        "L07",
+        "L09"
+      ],
+      "scope": "来客对话/赠送/推介反馈、消息/预定/客户/价目与订单确认、提示。",
+      "confirm": "检查看人→操作→查看结果的顺序，以及真实内容长度。",
+      "deliver": "接待与手机状态组合预览，空/忙/成功/失败覆盖。",
+      "accept": "手机与柜台可识别同一客户，交易数据不凭画面臆造。",
+      "later": "额外对白插画。",
+      "source": "L07–L09",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "receive",
+          "title": "接待",
+          "needs": [
+            "L08",
+            "C01",
+            "C06",
+            "C07"
+          ],
+          "note": "可先用真实内容占位，不等手机完整皮肤",
+          "status": "待执行"
+        },
+        {
+          "id": "phone",
+          "title": "手机/订单",
+          "needs": [
+            "L07",
+            "L09",
+            "C09"
+          ],
+          "note": "按已实现页签逐项接入",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "phase": "compose",
+      "parent": "shared",
+      "title": "教程、系统页与共用状态整合",
+      "status": "待合成",
+      "dependsOn": [
+        "L10",
+        "L11",
+        "C01",
+        "C10",
+        "L12"
+      ],
+      "scope": "序章/互动提示/目标/达成、设置/帮助/恢复、存档与全局异常；先做已实现部分。",
+      "confirm": "关键提示可读、动作后果清楚；同类弹窗只确认代表例。",
+      "deliver": "系统/异常截图矩阵和交互说明。",
+      "accept": "危险操作/保存异常/低资金不被装饰掩盖；未实现教程标明提案。",
+      "later": "额外过场与动画。",
+      "source": "L10–L12",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "布局可先开发，成品逐批替换",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      },
+      "subBatches": [
+        {
+          "id": "system",
+          "title": "设置/帮助/恢复/异常",
+          "needs": [
+            "L11",
+            "L12",
+            "C01"
+          ],
+          "note": "不等待手机、教程或目标条",
+          "status": "待执行"
+        },
+        {
+          "id": "prologue",
+          "title": "既有序章",
+          "needs": [
+            "C01"
+          ],
+          "note": "使用现有序章行为，不冒充互动教程",
+          "status": "待执行"
+        },
+        {
+          "id": "tutorial",
+          "title": "互动引导/阶段反馈",
+          "needs": [
+            "L10",
+            "C10"
+          ],
+          "note": "仅这部分等待系统流程与目标契约",
+          "status": "待执行"
+        }
+      ]
+    },
+    {
+      "id": "V01",
+      "phase": "verify",
+      "parent": "shared",
+      "title": "分批交付契约与资源检查",
+      "status": "逐批执行",
+      "dependsOn": [],
+      "scope": "每项交付稳定ID、文件、原始/显示尺寸、锚点、层、状态、alpha、slice、来源和回退；灰盒另含热点与字段。",
+      "confirm": "技术项由Agent检查，用户无需选文件格式/螺钉宽度。",
+      "deliver": "每个已就绪父界面的版本化交接包与自查报告。",
+      "accept": "文件存在、尺寸/状态齐全、无烘焙动态数据、来源合规、相对路径离线可用。",
+      "later": "不阻塞开发的补充细节登记新版本。",
+      "source": "art-pipeline.md §4/7；game-art-production delivery",
+      "owner": "开发接入，美术复核，用户看图验收",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "正式视觉验收前必须完成",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "V02",
+      "phase": "verify",
+      "parent": "shared",
+      "title": "开发接入与截图回传",
+      "status": "逐批执行",
+      "dependsOn": [
+        "V01"
+      ],
+      "scope": "接入每个已就绪 L/F 批次；位图加载、别名兼容、热点/DOM、正常与异常状态。",
+      "confirm": "用户只看本批实际截图；不重新确认已锁定内容。",
+      "deliver": "开发分支/PR、检查结果、实际游戏截图与差异清单。",
+      "accept": "扩展现有SVG-only资源加载时另开实现任务；保持动作、规则、焦点与存档语义。",
+      "later": "其他未就绪页面继续占位。",
+      "source": "src/ui/assets.ts; PR #52 §5",
+      "owner": "开发接入，美术复核，用户看图验收",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "正式视觉验收前必须完成",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "V03",
+      "phase": "verify",
+      "parent": "shared",
+      "title": "可读性、缩放与回退检查",
+      "status": "逐批执行",
+      "dependsOn": [
+        "V02"
+      ],
+      "scope": "1280×800、200%/小视口、长文/空/溢出、键盘/高对比/减少动态、缺图、保存异常。",
+      "confirm": "只让用户判断最终观感与操作体验；数值/功能由开发验证。",
+      "deliver": "每批截图矩阵、缺陷等级、修复与复验记录。",
+      "accept": "关键操作可达、文字可读、缺图不阻塞；报告哪些真正验证过。",
+      "later": "大规模性能与外部试玩独立排期。",
+      "source": "R7 #41; art-spec.md; 现有交互测试",
+      "owner": "开发接入，美术复核，用户看图验收",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "正式视觉验收前必须完成",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "V04",
+      "phase": "verify",
+      "parent": "shared",
+      "title": "版本美术收口",
+      "status": "待各批完成",
+      "dependsOn": [
+        "V03"
+      ],
+      "scope": "M1 所有必需页面/状态清单、残留占位、后置项与用户确认记录汇总。",
+      "confirm": "最终游戏内画面，而非概念稿集合。",
+      "deliver": "验收矩阵、剩余项和可回退资源版本。",
+      "accept": "功能存在与视觉通过分开；未完成不伪标已验收；发布/试玩不由本清单自动授权。",
+      "later": "P2与新增功能继续后置。",
+      "source": "#40/#41；版本计划",
+      "owner": "开发接入，美术复核，用户看图验收",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "正式视觉验收前必须完成",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "D01",
+      "phase": "later",
+      "parent": "machine",
+      "title": "升级 B 外观备选",
+      "status": "已保留，未排实施",
+      "dependsOn": [],
+      "scope": "B 作为后续机台变化候选，不代表触发规则或第一次改装一定换壳。",
+      "confirm": "真正需要升级外观时再比对 A→B 的变化。",
+      "deliver": "备选概念与后续子任务。",
+      "accept": "复用已定灯盘/动作几何，不擅加数值机型。",
+      "later": "当前全部后置。",
+      "source": "用户已保留 A初始/B备选",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "不阻塞当前开发",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "D02",
+      "phase": "later",
+      "parent": "shared",
+      "title": "细纹与精细磨损",
+      "status": "后置",
+      "dependsOn": [],
+      "scope": "布料/墙地混凝土/电线橡胶/磨损遮罩、机台细掉漆、UI底纹和大图细节。",
+      "confirm": "按父图需要抽样看，不逐纹理送审。",
+      "deliver": "局部增强层和对比图。",
+      "accept": "不改变现已接受的适中材质，不提高信息噪声。",
+      "later": "不阻塞M1占位。",
+      "source": "PR #52 P2",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "style-tile-detail",
+        "machine-detail",
+        "ui-detail"
+      ],
+      "developmentNeed": "不阻塞当前开发",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "D03",
+      "phase": "later",
+      "parent": "shared",
+      "title": "循环与逐帧动画",
+      "status": "后置",
+      "dependsOn": [],
+      "scope": "灯追帧、按钮多帧、出果滚动/弹跳、开箱翻页、手机脉冲、尘光呼吸、阶段光效。",
+      "confirm": "只在基础交互通过后看节奏。",
+      "deliver": "动画图集/时序与减少动态静态替代。",
+      "accept": "只表现已提交结果，不参与判定/发奖。",
+      "later": "当前用CSS/静态表现即可。",
+      "source": "PR #52 P2",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [
+        "machine-animation",
+        "phone-detail",
+        "paper-detail",
+        "fx-loop",
+        "fx-fruit-pop",
+        "fx-milestone-light"
+      ],
+      "developmentNeed": "不阻塞当前开发",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "D04",
+      "phase": "later",
+      "parent": "scene",
+      "title": "角色正脸与额外人物细化",
+      "status": "按需要另确认",
+      "dependsOn": [],
+      "scope": "阿荣正脸三视图、特写/表情、追加客户；仅在实际界面需要时进入。",
+      "confirm": "不以比例 A 的确认推定正脸批准。",
+      "deliver": "相应角色任务与样图。",
+      "accept": "与已定身体/服装身份一致。",
+      "later": "不阻塞核心站姿/坐姿。",
+      "source": "PR #52 TBD-06/07",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "不阻塞当前开发",
+      "parentOrder": "先父界面布局，后部件，最后回父界面检查",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    },
+    {
+      "id": "D05",
+      "phase": "later",
+      "parent": "shared",
+      "title": "后续玩法带来的新界面",
+      "status": "范围外记录",
+      "dependsOn": [],
+      "scope": "保质期/腐坏/保鲜、不同数值机型、插件、地图点位淘货等后续内容。",
+      "confirm": "先走产品/系统范围确认，再排新灰盒；本清单不承诺开发。",
+      "deliver": "未来需求入口。",
+      "accept": "当前M1不因后置项加界面或字段。",
+      "later": "全部待后续范围授权。",
+      "source": "requirements.md; system-spec.md",
+      "owner": "美术主责；功能与字段由开发提供",
+      "approvalEvidence": null,
+      "legacyAssets": [],
+      "developmentNeed": "不阻塞当前开发",
+      "parentOrder": "先代表样本，后复用到相关父界面",
+      "progress": {
+        "layout": "见依赖项",
+        "resource": "未交最终资源",
+        "runtime": "未做本轮实机验收"
+      }
+    }
+  ],
+  "legacyCoverage": [
+    {
+      "id": "style-tile-wood",
+      "oldBatch": "P0",
+      "oldFile": "style/wood-512.webp",
+      "target": "C02",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "style-tile-metal",
+      "oldBatch": "P0",
+      "oldFile": "style/metal-512.webp",
+      "target": "C02",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "style-tile-paper",
+      "oldBatch": "P0",
+      "oldFile": "style/paper-512.webp",
+      "target": "C02",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "style-tile-glass",
+      "oldBatch": "P0",
+      "oldFile": "style/glass-512.webp",
+      "target": "C02",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "style-tile-fruit",
+      "oldBatch": "P0",
+      "oldFile": "style/fruit-512.webp",
+      "target": "C02",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "style-tile-detail",
+      "oldBatch": "P2",
+      "oldFile": "style/{fabric,concrete,rubber,wear-mask}-512.webp",
+      "target": "D02",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "scene-bg-daily",
+      "oldBatch": "P0",
+      "oldFile": "scene/scene-bg-daily.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "scene-door-back",
+      "oldBatch": "P0",
+      "oldFile": "scene/scene-door-back.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-workbench",
+      "oldBatch": "P0",
+      "oldFile": "props/workbench.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-counter",
+      "oldBatch": "P0",
+      "oldFile": "props/counter.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-fruit-basket",
+      "oldBatch": "P0",
+      "oldFile": "props/fruit-basket-{back,front}.webp",
+      "target": "C05",
+      "disposition": "替代",
+      "note": "主界面已改为单果盘，交果盘本体；不制作库存水果筐。"
+    },
+    {
+      "id": "prop-phone",
+      "oldBatch": "P0",
+      "oldFile": "props/phone-{body,screen}.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "scene-door-front",
+      "oldBatch": "P1",
+      "oldFile": "scene/scene-door-front.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-toolwall",
+      "oldBatch": "P1",
+      "oldFile": "props/toolwall.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-parts-cabinet",
+      "oldBatch": "P1",
+      "oldFile": "props/parts-cabinet.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-fruit-pile",
+      "oldBatch": "P1",
+      "oldFile": "props/fruit-pile-{empty,sparse,full}.webp",
+      "target": "C05",
+      "disposition": "取消旧库存表现",
+      "note": "空/少/满筐不再作为主场景库存指示；果盘装饰果体归C04/C05。"
+    },
+    {
+      "id": "prop-goal-board",
+      "oldBatch": "P1",
+      "oldFile": "props/goal-board-blank.webp",
+      "target": "C10",
+      "disposition": "待布局确定载体",
+      "note": "目标反馈保留；是否墙板由L10决定，不自动重加白板。"
+    },
+    {
+      "id": "prop-counter-detail",
+      "oldBatch": "P1",
+      "oldFile": "props/counter-detail-{clutter,stool}.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-phone-glass",
+      "oldBatch": "P1",
+      "oldFile": "props/phone-glass.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-shop-foreground",
+      "oldBatch": "P1",
+      "oldFile": "props/shop-foreground.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-cabinet",
+      "oldBatch": "P0",
+      "oldFile": "machine/cabinet-{scene,near}.webp",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-dial-face",
+      "oldBatch": "P0",
+      "oldFile": "machine/dial-face.svg",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-lamp",
+      "oldBatch": "P0",
+      "oldFile": "machine/lamp-{idle,active,result,disabled}.svg",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-display",
+      "oldBatch": "P0",
+      "oldFile": "machine/{screen-center,credit-window}.webp",
+      "target": "C03",
+      "disposition": "按最新中心删框修正",
+      "note": "不再为中心果画制作两个数字框；外侧顶部/押分读数仍需独立底窗。"
+    },
+    {
+      "id": "machine-button",
+      "oldBatch": "P0",
+      "oldFile": "machine/{button-push-{idle,selected,pressed,disabled},button-start-{idle,pressed,disabled}}.svg",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-coin-slot",
+      "oldBatch": "P0",
+      "oldFile": "machine/coin-slot.webp",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-outlet",
+      "oldBatch": "P0",
+      "oldFile": "machine/outlet-{back,lip}.webp",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fruit-outlet",
+      "oldBatch": "P0",
+      "oldFile": "machine/fruit-{apple,orange,papaya,pear,watermelon,grape,peach,dragonfruit}-outlet.webp",
+      "target": "C04",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-nameplate",
+      "oldBatch": "P0",
+      "oldFile": "machine/nameplate-blank.svg",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-marquee",
+      "oldBatch": "P0",
+      "oldFile": "machine/marquee-plate.webp",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-lower-panel",
+      "oldBatch": "P0",
+      "oldFile": "machine/lower-panel-{scene,near}.webp",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-overlay",
+      "oldBatch": "P1",
+      "oldFile": "machine/overlay-{dial,coin,outlet}-{scene,near}.webp",
+      "target": "C10",
+      "disposition": "按当前组件契约制作",
+      "note": "只作现有安装的可见变化；B外观备选不自动并入。"
+    },
+    {
+      "id": "machine-wear",
+      "oldBatch": "P1",
+      "oldFile": "machine/wear-{scene,near}.webp",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-service-details",
+      "oldBatch": "P1",
+      "oldFile": "machine/{coin-return,keyhole}.svg",
+      "target": "C03",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-detail",
+      "oldBatch": "P2",
+      "oldFile": "machine/{wear-fine,paint-chips}.webp",
+      "target": "D02",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "machine-animation",
+      "oldBatch": "P2",
+      "oldFile": "machine/{lamp-chase,button-press,outlet-roll}.webp",
+      "target": "D03",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "symbol-apple",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-apple.svg",
+      "target": "C04",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "symbol-orange",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-orange.svg",
+      "target": "C04",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "symbol-papaya",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-papaya.svg",
+      "target": "C04",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "symbol-bell",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-bell.svg",
+      "target": "C04",
+      "disposition": "待外观语义核对",
+      "note": "旧清单全水果替换与现经典符号冲突，C04先核对；规则ID和奖励不变。"
+    },
+    {
+      "id": "symbol-watermelon",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-watermelon.svg",
+      "target": "C04",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "symbol-star",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-star.svg",
+      "target": "C04",
+      "disposition": "待外观语义核对",
+      "note": "旧清单全水果替换与现经典符号冲突，C04先核对；规则ID和奖励不变。"
+    },
+    {
+      "id": "symbol-seven",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-seven.svg",
+      "target": "C04",
+      "disposition": "待外观语义核对",
+      "note": "旧清单全水果替换与现经典符号冲突，C04先核对；规则ID和奖励不变。"
+    },
+    {
+      "id": "symbol-bar",
+      "oldBatch": "P0",
+      "oldFile": "symbols/symbol-bar.svg",
+      "target": "C04",
+      "disposition": "待外观语义核对",
+      "note": "旧清单全水果替换与现经典符号冲突，C04先核对；规则ID和奖励不变。"
+    },
+    {
+      "id": "character-rong",
+      "oldBatch": "P0",
+      "oldFile": "characters/rong-{back-idle,side-operate}.webp",
+      "target": "C06",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "character-rong-extra",
+      "oldBatch": "P1",
+      "oldFile": "characters/rong-{side-repair,side-receive}.webp",
+      "target": "C06",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "customer-p0",
+      "oldBatch": "P0",
+      "oldFile": "customers/customer-{neutral,old-chen,xiao-man,liang-shu,wan-li,a-fen}.webp",
+      "target": "C07",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "customer-p1",
+      "oldBatch": "P1",
+      "oldFile": "customers/customer-{a-qin,zhou-bo,a-hai}.webp",
+      "target": "C07",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "phone-app-chrome",
+      "oldBatch": "P1",
+      "oldFile": "phone/{app-bg,tabbar}.webp",
+      "target": "C09",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "phone-chat-bubble",
+      "oldBatch": "P1",
+      "oldFile": "phone/chat-bubble.webp",
+      "target": "C09",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "phone-order-card",
+      "oldBatch": "P1",
+      "oldFile": "phone/order-card.webp",
+      "target": "C09",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "phone-customer-row",
+      "oldBatch": "P1",
+      "oldFile": "phone/customer-row.webp",
+      "target": "C09",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "phone-price-row",
+      "oldBatch": "P1",
+      "oldFile": "phone/price-row.webp",
+      "target": "C09",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "phone-detail",
+      "oldBatch": "P2",
+      "oldFile": "phone/{notice-pulse,chat-texture,avatar-frame}.webp",
+      "target": "D03",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-paper",
+      "oldBatch": "P0",
+      "oldFile": "ui/{paper-frame,speech-frame}.webp",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-order-note",
+      "oldBatch": "P0",
+      "oldFile": "props/order-note.webp",
+      "target": "L07",
+      "disposition": "取消独立入口",
+      "note": "订单入口已迁手机；卡片/纸张需求在L07/C01/C09复用。"
+    },
+    {
+      "id": "crate",
+      "oldBatch": "P0",
+      "oldFile": "crates/crate-{wood,metal,tool}.webp",
+      "target": "C08",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-box-grid-cell",
+      "oldBatch": "P0",
+      "oldFile": "ui/box-grid-cell.webp",
+      "target": "C08",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "slot-empty",
+      "oldBatch": "P0",
+      "oldFile": "ui/slot-empty.webp",
+      "target": "C08",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-ledger-book",
+      "oldBatch": "P0",
+      "oldFile": "props/ledger-book.webp",
+      "target": "C05",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "prop-receipt-blank",
+      "oldBatch": "P1",
+      "oldFile": "props/receipt-blank.webp",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "crate-open",
+      "oldBatch": "P1",
+      "oldFile": "crates/{crate-lid,crate-seal}.webp",
+      "target": "C08",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "quality-badge",
+      "oldBatch": "P1",
+      "oldFile": "ui/quality-badge-{gray,green,blue,purple}.webp",
+      "target": "C08",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "item-thumb",
+      "oldBatch": "P1",
+      "oldFile": "ui/item-{component,junk}-*.webp",
+      "target": "C08",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-ledger-page",
+      "oldBatch": "P1",
+      "oldFile": "ui/ledger-page.webp",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-bench-surface",
+      "oldBatch": "P1",
+      "oldFile": "ui/{workbench-mat,search-tray}.webp",
+      "target": "C08",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-goal-progress",
+      "oldBatch": "P1",
+      "oldFile": "ui/goal-progress.webp",
+      "target": "C10",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "paper-detail",
+      "oldBatch": "P2",
+      "oldFile": "ui/{item-detail,crate-open,page-turn}.webp",
+      "target": "D03",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-button",
+      "oldBatch": "P0",
+      "oldFile": "ui/{button-{idle,hover,pressed,selected,disabled},button-primary-{idle,pressed,disabled}}.webp",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-focus-disabled",
+      "oldBatch": "P0",
+      "oldFile": "ui/{focus-ring,disabled-hatch}.webp",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-icon",
+      "oldBatch": "P0",
+      "oldFile": "ui/icon-{name}.svg",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-panel-tab",
+      "oldBatch": "P1",
+      "oldFile": "ui/{panel-{default,selected,disabled,error},tab-{default,selected,disabled}}.webp",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-feedback",
+      "oldBatch": "P1",
+      "oldFile": "ui/{tooltip,error-banner,toast}.webp",
+      "target": "C01",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "ui-detail",
+      "oldBatch": "P2",
+      "oldFile": "ui/{button-glow,panel-noise,icon-detail-*}.webp",
+      "target": "D02",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fx-warm-light",
+      "oldBatch": "P0",
+      "oldFile": "fx/warm-light.webp",
+      "target": "C11",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fx-lamp-glow",
+      "oldBatch": "P0",
+      "oldFile": "fx/lamp-glow.webp",
+      "target": "C11",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fx-atmosphere",
+      "oldBatch": "P1",
+      "oldFile": "fx/{door-reflection,dust}.webp",
+      "target": "C11",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "foreground-occlusion",
+      "oldBatch": "P1",
+      "oldFile": "fx/foreground-occlusion.webp",
+      "target": "C11",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fx-phone-notice",
+      "oldBatch": "P1",
+      "oldFile": "fx/phone-notice.webp",
+      "target": "C11",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "scene-still-daily",
+      "oldBatch": "P1",
+      "oldFile": "scene/scene-still-daily.webp",
+      "target": "C11",
+      "disposition": "纳入当前制作",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fx-loop",
+      "oldBatch": "P2",
+      "oldFile": "fx/{dust-loop,light-breathe}.webp",
+      "target": "D03",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fx-fruit-pop",
+      "oldBatch": "P2",
+      "oldFile": "fx/fruit-pop.webp",
+      "target": "D03",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    },
+    {
+      "id": "fx-milestone-light",
+      "oldBatch": "P2",
+      "oldFile": "fx/milestone-light.webp",
+      "target": "D03",
+      "disposition": "后置增强",
+      "note": "规格按当前消费者复核，旧文件名不自动成为最终交付命名。"
+    }
+  ],
+  "pageCoverage": {
+    "scene": [
+      "L13",
+      "L08",
+      "L10"
+    ],
+    "machine": [
+      "L01"
+    ],
+    "warehouse": [
+      "L02"
+    ],
+    "inventory": [
+      "L03"
+    ],
+    "shop": [
+      "L04"
+    ],
+    "search": [
+      "L05"
+    ],
+    "workshop": [
+      "L06"
+    ],
+    "orders": [
+      "L07",
+      "L09"
+    ],
+    "settings": [
+      "L11"
+    ],
+    "recovery": [
+      "L11"
+    ],
+    "help": [
+      "L11"
+    ]
+  },
+  "sources": [
+    {
+      "id": "S01",
+      "label": "当前美术任务 #40",
+      "url": "https://github.com/gy9037/fruit-machine-orders/issues/40",
+      "role": "原始美术范围；后续明确反馈更新相应视觉决定"
+    },
+    {
+      "id": "S02",
+      "label": "PR #52 美术资源清单",
+      "url": "https://github.com/gy9037/fruit-machine-orders/blob/e0ca72f/docs/design/art-asset-list.md",
+      "role": "待审提案，83个旧逻辑资产逐项映射；不能覆盖新布局",
+      "sha256": "a0d559eb132cc7f9a4f4f8f76e3681db52d1e968bbabea74dca6661ae4ba86c5"
+    },
+    {
+      "id": "S03",
+      "label": "当前页面/状态定义",
+      "path": "../../src/ui/ctx.ts",
+      "role": "运行时PageId；客户App等未必已实现"
+    },
+    {
+      "id": "S04",
+      "label": "美术对接协议",
+      "path": "../design/art-pipeline.md",
+      "role": "资产契约与五类材质"
+    },
+    {
+      "id": "S05",
+      "label": "主界面A灰盒交接",
+      "url": "https://github.com/gy9037/fruit-machine-orders/pull/56",
+      "role": "已交占位与导航契约；最终接入需回归"
+    },
+    {
+      "id": "S06",
+      "label": "整理后的最新视觉基线",
+      "path": "checklist.json",
+      "role": "本表B01–B05；原图/原始反馈仅留项目.local"
+    },
+    {
+      "id": "S07",
+      "label": "系统与叙事规格",
+      "path": "../design/system-spec.md",
+      "role": "规划行为，执行前与当前实现核对"
+    }
+  ],
+  "nextBrief": {
+    "id": "L01",
+    "includes": [
+      "L00 共用展开框架随本项核对",
+      "L12 只展示本项用到的提示/结果样式"
+    ],
+    "purpose": "把已接受的机台A外观转成开发能定位与操作的完整界面。",
+    "keep": [
+      "A初始机型和现有环形布局",
+      "中央水果画面无两个数字框",
+      "主界面位置与整体风格",
+      "游戏既有动作/结算/配置ID"
+    ],
+    "produce": [
+      "完整1280×800近景灰盒",
+      "待机/下注、跑灯、结果、禁用四组可切换示意",
+      "灯格/读数/按钮/结果/返回的坐标与热点表",
+      "每个可操作按钮对应现有动作的清单"
+    ],
+    "userLooksAt": [
+      "哪里看钱、押分与本局结果",
+      "按钮大小/距离是否顺手",
+      "机台占比及结果区是否遮挡",
+      "返回入口与异常提示是否清楚"
+    ],
+    "agentDecides": [
+      "实际导出尺寸、锚点、图层与文件名",
+      "生成图装饰文字与真实UI字段的拆分",
+      "现有数据和动作逐一核对"
+    ],
+    "defer": [
+      "八个符号最终画法在C04确认，灰盒先用当前ID占位",
+      "金属划痕、脸部、逐帧动画",
+      "B升级机型细化"
+    ],
+    "exit": "用户接受布局后立即交开发占位；继续L02，不等所有部件精修。",
+    "keepSummary": "A 初始机型、环形布局、中央无两个数字框。只补完整界面的操作位置和状态。",
+    "maintenance": "推进到下一项时同步 nextTask 与 nextBrief；记录明确反馈和交付证据。"
+  },
+  "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。"
+}
