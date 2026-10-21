@@ -21,8 +21,9 @@ import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './view
 import { betRuleBody, renderMachine } from './views/machine';
 import { acceptBody, cancelBody, deliverBody, renderOrders } from './views/orders';
 import { orderTitle, renderBanner } from './views/shell';
-import { renderScene } from './views/scene';
+import { renderScene, renderSceneQuickNav } from './views/scene';
 import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
+import { renderWarehouse } from './views/warehouse';
 import { renderWorkshop } from './views/workshop';
 import { PROLOGUE_BEATS, renderPrologue } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
@@ -97,6 +98,9 @@ export class App {
     page: HOME_PAGE,
     orderTab: 'offered',
     invTab: 'fruits',
+    rongPose: 'reception',
+    customerPresent: false,
+    warehouseFlow: false,
     dialog: null,
     toasts: [],
     spin: null,
@@ -114,7 +118,7 @@ export class App {
   private readonly opts: AppOptions;
   private readonly game: GameLike;
   private readonly config: GameConfig;
-  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue', HTMLElement>;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav', HTMLElement>;
   private prologueStep: number | null;
   private focusPrologue = true;
   private incomeAttempt: string | null = null;
@@ -155,6 +159,7 @@ export class App {
         <div class="scene-shell" data-testid="page-scene">
           <div class="scene-scale" data-region="scene"></div>
         </div>
+        <nav class="scene-quicknav" data-region="quicknav" data-testid="scene-quicknav" aria-label="场景快捷入口"></nav>
       </div>
       <div data-region="drawer" tabindex="-1"></div>
       <div class="toast-stack">
@@ -174,6 +179,7 @@ export class App {
       status: region('status'),
       alert: region('alert'),
       prologue: region('prologue'),
+      quicknav: region('quicknav'),
     };
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('change', (e) => this.onChange(e));
@@ -238,6 +244,9 @@ export class App {
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
     shell?.toggleAttribute('inert', drawerOpen);
     patch(this.regions.scene, renderScene(ctx));
+    patch(this.regions.quicknav, renderSceneQuickNav());
+    this.regions.quicknav.toggleAttribute('inert', drawerOpen);
+    this.regions.quicknav.setAttribute('aria-hidden', String(drawerOpen));
     patch(this.regions.banner, renderBanner(ctx));
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
@@ -276,6 +285,8 @@ export class App {
         return renderMachine(ctx);
       case 'orders':
         return renderOrders(ctx);
+      case 'warehouse':
+        return renderWarehouse(ctx);
       case 'inventory':
         return renderInventory(ctx);
       case 'shop':
@@ -719,6 +730,10 @@ export class App {
       const active = this.opts.root.ownerDocument.activeElement;
       this.drawerReturn = opener ?? (active instanceof HTMLElement && active !== this.opts.root.ownerDocument.body ? active : null);
     }
+    // 仓库是导航容器：从场景仓库门进入后，子页保留同一 opener，最终关闭仍回仓库门。
+    if (page === 'warehouse') this.ui.warehouseFlow = true;
+    else if (this.ui.page === 'scene') this.ui.warehouseFlow = false;
+    if (page === 'machine') this.ui.rongPose = 'machine';
     this.ui.page = page;
     this.ui.betNote = null;
     this.focusHeading = focus;
@@ -729,6 +744,7 @@ export class App {
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
     this.ui.page = 'scene';
+    this.ui.warehouseFlow = false;
     this.ui.betNote = null;
     this.render();
     const back = this.drawerReturn;
@@ -916,6 +932,11 @@ export class App {
         return;
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
+        return;
+      case 'scene-reception':
+        // 客户系统未接入：只回到坐姿并如实说明，不生成订单、不收款。
+        this.ui.rongPose = 'reception';
+        this.toast('info', '接待区还没接上来客系统；先当作日常修理。');
         return;
       case 'drawer-close':
         this.closeDrawer();

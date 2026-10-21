@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
-import { mount, openMachine } from './t6-helpers';
+import { mount, key, openMachine } from './t6-helpers';
 
 describe('R2 机台近景布局', () => {
   it('左侧上部 24 灯/中央屏，下部操作区；右侧结算记录与存货，不重复下注控件', async () => {
@@ -114,10 +114,10 @@ describe('R2 机台近景布局', () => {
 
     const config = fixedBox(sampleConfig(), 'scrap', { count: 1, quality: 'green', componentBp: 10000 });
     const box = await mount({ config });
-    box.click('[data-action=nav][data-arg=shop]');
+    key({ key: '4', code: 'Digit4', altKey: true });
     box.click('[data-action=buy-box][data-arg=scrap]');
     box.click('[data-testid=dialog-confirm]');
-    box.click('[data-action=nav][data-arg=machine]');
+    key({ key: '1', code: 'Digit1', altKey: true });
     expect(box.root.querySelector<HTMLButtonElement>('[data-testid=preset-uniform]')!.disabled).toBe(true);
     expect(box.text('[data-testid=preset-hint]')).toContain('正在搜箱');
   });

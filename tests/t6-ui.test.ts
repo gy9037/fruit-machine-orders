@@ -26,9 +26,9 @@ describe('场景壳与导航', () => {
     expect(h.text('[data-testid=monologue]')).toContain('阿荣');
     expect(h.root.querySelector('[data-testid=scene-machine]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp').length).toBe(24);
-    const hotspots = [...h.root.querySelectorAll('.sc-counter-menu button, .sc-system button, .sc-note, .sc-machine-hit, .sc-shelf-hit')].map((b) => b.textContent?.trim());
-    for (const label of ['库存', '箱子', '搜箱', '改装', '恢复', '设置', '帮助']) {
-      expect(hotspots.some((t) => t?.includes(label))).toBe(true);
+    const hotspots = [...h.root.querySelectorAll('.sc-hotspot, .sc-system button')].map((b) => b.textContent?.trim());
+    for (const label of ['机台', '仓库', '接待', '手机', '改装', '恢复', '设置', '帮助']) {
+      expect(hotspots.some((t) => t?.includes(label)), label).toBe(true);
     }
 
     h.click('[data-action=nav][data-arg=orders]');
@@ -207,7 +207,7 @@ describe('库存、商店与搜箱', () => {
     const h = await mount({
       state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 }, remainders: { ...base.inventory.remainders, orange: 15 } } },
     });
-    h.click('[data-action=nav][data-arg=inventory]');
+    key({ key: '3', code: 'Digit3', altKey: true });
     h.click('[data-action=sell-fruit][data-arg=orange]');
     h.click('[data-action=qty-inc]');
     expect(h.text('[data-testid=sell-qty]')).toBe('2');
@@ -224,7 +224,8 @@ describe('库存、商店与搜箱', () => {
   it('买箱 → 先显示件数与占格 → 逐件揭晓（不泄露未揭晓件）→ 整箱入库；离开页面保留', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
-    h.click('[data-action=nav][data-arg=shop]');
+    h.click('[data-action=nav][data-arg=warehouse]');
+    h.click('[data-testid=hs-shop]');
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     const box = h.state().boxes!;
@@ -235,13 +236,13 @@ describe('库存、商店与搜箱', () => {
     const label = config.items.find((d) => d.id === unknownName)!.label;
     expect(h.text('[data-testid=box-board]')).not.toContain(label);
     // 再买禁用，原因可读
-    h.click('[data-action=nav][data-arg=shop]');
+    key({ key: '4', code: 'Digit4', altKey: true });
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);
     expect(h.text('[data-testid=shop-scrap]')).toContain('已有搜箱任务');
-    h.click('[data-action=nav][data-arg=machine]');
+    key({ key: '1', code: 'Digit1', altKey: true });
     h.advance(config.boxes.openMs + 2500);
     expect(h.state().boxes?.revealIndex).toBe(1);
-    h.click('[data-action=nav][data-arg=search]');
+    key({ key: '5', code: 'Digit5', altKey: true });
     expect(h.root.querySelector('[data-testid=box-entry-0].revealed')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=box-entry-1].searching')).not.toBeNull();
     h.advance(3000);

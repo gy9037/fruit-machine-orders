@@ -1,7 +1,8 @@
-// R5 修理铺临时场景皮肤，复用现有布局与热点；最终美术另行验收。
-// 场景只读当前 GameState：资金上收银机、预定上街坊便签、身份上柜台铭牌，
-// 屏幕内只留底部独白；所有操作仍走现有领域命令与抽屉里的页面，不在场景里重算规则。
-// 概念板中的金额/订单/进度为虚构数据；这里全部换成真实状态或项目叙事目标。
+// 主界面 A 开发灰盒：左接待柜台、右内墙机台、后方仓库、弱化外门、单果盘。
+// 布局来源：docs/art/main-a-graybox/layout.json（PR #56 交接，1280×800，左上原点）。
+// 场景只读当前 GameState：资金进柜台账匣、预定进柜台手机、身份进柜台铭牌；
+// 所有操作仍走现有领域命令与抽屉页面，不在场景里重算规则。
+// 灰盒只固定空间关系与入口；角色外观、机台近景、材质和最终插画另行替换。
 
 import { ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order } from '../../domain';
@@ -12,7 +13,6 @@ import { duration, esc, fruitName, money, signedMoney, symbolName } from '../for
 import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { ringPosition } from './machine';
 import { renderSessionPage } from './system';
-
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -25,31 +25,6 @@ function rongArt(cls: string, opts: { size?: number; label?: string; decorative?
   const a11y = opts.decorative ? 'aria-hidden="true"' : `role="img" aria-label="${esc(label)}"`;
   return `<span class="${esc(cls)} fallback" ${a11y}>荣</span>`;
 }
-
-const TEENS_SVG = `<svg viewBox="0 0 86 190" aria-hidden="true">
-  <defs>
-    <linearGradient id="sc-teen-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a1d"/><stop offset="1" stop-color="#050d0f"/></linearGradient>
-    <linearGradient id="sc-teen-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1c1e"/><stop offset="1" stop-color="#040a0c"/></linearGradient>
-  </defs>
-  <ellipse cx="24" cy="186" rx="18" ry="3" fill="#03090a" opacity=".6"/>
-  <path d="M15 92c-1-13 4-22 10-22s11 9 10 22l-2 34H17z" fill="url(#sc-teen-a)"/>
-  <path d="M14 120h24l3 56h-8l-3-34-2 34h-8l-2-34-2 34H6z" fill="url(#sc-teen-a)"/>
-  <circle cx="24" cy="62" r="14" fill="url(#sc-teen-b)"/>
-  <path d="M9 60c0-9 7-16 15-16s15 7 15 16v4H9z" fill="#0a1517"/>
-  <path d="M14 50h21l3 6H11z" fill="#162225"/>
-  <path d="M13 56c1-7 5-11 10-12" stroke="#ff8fae" stroke-width="1.2" opacity=".55" fill="none"/>
-  <path d="M38 96c3 8 3 18 1 26" stroke="#5fe0d6" stroke-width="1" opacity=".3" fill="none"/>
-  <ellipse cx="65" cy="186" rx="17" ry="3" fill="#03090a" opacity=".6"/>
-  <path d="M50 82c0-14 7-24 16-24s16 10 16 24l-2 38H52z" fill="url(#sc-teen-b)"/>
-  <path d="M49 118h34l2 60h-9l-3-36-3 36h-9l-2-36-3 36h-9z" fill="url(#sc-teen-b)"/>
-  <path d="M66 54c8 0 14 7 14 15 0 9-6 15-14 15-9 0-15-6-15-15 0-8 6-15 15-15z" fill="url(#sc-teen-b)"/>
-  <path d="M51 61c0-9 6-15 15-15 8 0 14 6 14 15l-2 7c-3-8-7-12-12-12s-10 4-13 12z" fill="#0a1618"/>
-  <path d="M48 88c-3 2-4 7-2 10" stroke="#ff8fae" stroke-width="1" opacity=".4" fill="none"/>
-  <path d="M84 90c3 3 4 8 2 12" stroke="#5fe0d6" stroke-width="1" opacity=".3" fill="none"/>
-  <path d="M80 130c2 10 1 22-2 30" stroke="#5fe0d6" stroke-width="1" opacity=".22" fill="none"/>
-</svg>`;
-
-
 
 function sceneLamps(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
@@ -100,7 +75,7 @@ function activeOrder(s: GameState): Order | null {
 
 function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; plead: string; aria: string; cls: string } {
   if (s === null) {
-    return { who: '街坊预定', ask: '进度未加载', plead: '先恢复存档', aria: '街坊预定：进度未加载', cls: 'muted' };
+    return { who: '街坊预定', ask: '进度未加载', plead: '先恢复存档', aria: '柜台手机 · 街坊预定：进度未加载', cls: 'muted' };
   }
   const active = activeOrder(s);
   if (active !== null) {
@@ -116,15 +91,15 @@ function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; p
       who: orderTitle(active),
       ask,
       plead: pleading,
-      aria: `${orderTitle(active)}：${ask}；${pleading}${moreAria}。打开街坊预定`,
+      aria: `柜台手机 · ${orderTitle(active)}：${ask}；${pleading}${moreAria}。打开街坊预定`,
       cls: `${ready ? 'ok' : 'short'}${near ? ' near' : ''}`,
     };
   }
   const offered = s.orders.offered.length;
   if (offered > 0) {
-    return { who: '街坊预定', ask: `有 ${offered} 张单子等着`, plead: '先看看需求，再决定接不接', aria: `街坊预定：有 ${offered} 张待接订单。打开街坊预定`, cls: 'idle' };
+    return { who: '街坊预定', ask: `有 ${offered} 张单子等着`, plead: '先看看需求，再决定接不接', aria: `柜台手机 · 街坊预定：有 ${offered} 张待接订单。打开街坊预定`, cls: 'idle' };
   }
-  return { who: '街坊预定', ask: '暂时没有新预定', plead: '先去机台看看，稍后再来', aria: '街坊预定：暂时没有新预定。打开街坊预定', cls: 'idle' };
+  return { who: '街坊预定', ask: '暂时没有新预定', plead: '先去机台看看，稍后再来', aria: '柜台手机 · 街坊预定：暂时没有新预定。打开街坊预定', cls: 'idle' };
 }
 
 function totalBets(s: GameState | null): number {
@@ -157,15 +132,35 @@ export function monologue(ctx: Ctx): Monologue {
   const active = activeOrder(s);
   if (active !== null) {
     const ready = active.demands.every((d) => demandOwned(s, d) >= d.qty);
-    if ((active.remainingMs ?? 0) <= ORDER_WARNING_MS) return { who: '阿荣 · 修理铺老板', line: '这单快到期了，先把货凑齐。', hint: '点门口的便签' };
-    if (ready) return { who: '阿荣 · 修理铺老板', line: '货齐了，可以交单。', hint: '点门口的便签' };
-    return { who: '阿荣 · 修理铺老板', line: '先把这单的货凑齐。', hint: '点门口的便签看缺口' };
+    if ((active.remainingMs ?? 0) <= ORDER_WARNING_MS) return { who: '阿荣 · 修理铺老板', line: '这单快到期了，先把货凑齐。', hint: '看柜台手机' };
+    if (ready) return { who: '阿荣 · 修理铺老板', line: '货齐了，可以交单。', hint: '看柜台手机' };
+    return { who: '阿荣 · 修理铺老板', line: '先把这单的货凑齐。', hint: '看柜台手机上的缺口' };
   }
-  if (s.boxes !== null) return { who: '阿荣 · 修理铺老板', line: '箱子还开着，履约计时停着。', hint: '去搜箱' };
+  if (s.boxes !== null) return { who: '阿荣 · 修理铺老板', line: '箱子还开着，履约计时停着。', hint: '去仓库看搜箱' };
   if (s.machine.pendingSpin !== null) return { who: '阿荣 · 修理铺老板', line: '灯还在转，等它停。', hint: '离开机台也不会取消结算' };
   const fruits = Object.values(s.inventory.fruits).reduce((a, b) => a + b, 0);
   if (fruits > 0 && s.orders.offered.length === 0) return { who: '阿荣 · 修理铺老板', line: `今天收了 ${fruits} 个水果。`, hint: '留着交预定，或去库存散卖' };
   return { who: '阿荣 · 修理铺老板', line: '店开着，果子也能卖。把这门小生意做起来。', hint: '先给机台押分' };
+}
+
+/** 窄屏等价入口：不随 1280 画布一起缩小，每个按钮保持 44px 以上。 */
+export function renderSceneQuickNav(): string {
+  const items: Array<{ key: string; label: string; action: string; arg: string }> = [
+    { key: 'quick-machine', label: '机台', action: 'nav', arg: 'machine' },
+    { key: 'quick-reception', label: '接待', action: 'scene-reception', arg: '' },
+    { key: 'quick-orders', label: '手机·订单', action: 'nav', arg: 'orders' },
+    { key: 'quick-warehouse', label: '仓库', action: 'nav', arg: 'warehouse' },
+    { key: 'quick-workshop', label: '改装', action: 'nav', arg: 'workshop' },
+    { key: 'quick-settings', label: '设置', action: 'nav', arg: 'settings' },
+    { key: 'quick-recovery', label: '恢复', action: 'nav', arg: 'recovery' },
+    { key: 'quick-help', label: '帮助', action: 'nav', arg: 'help' },
+  ];
+  return items
+    .map(
+      (it) =>
+        `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}">${esc(it.label)}</button>`,
+    )
+    .join('');
 }
 
 /** 主画面。`data-phase` 保留为旧皮肤的亮度钩子，不新增阶段系统。 */
@@ -187,103 +182,50 @@ export function renderScene(ctx: Ctx): string {
   const pending = s?.machine.pendingSpin ?? null;
   const tuned = s !== null && Object.values(s.machine.slots).some((id) => id !== null);
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
+  const pose = ctx.ui.rongPose;
+  const poseLabel = pose === 'machine' ? '阿荣，站在右侧机台旁' : '阿荣，坐在左侧柜台后';
+  const warehouseStatus = box === null ? '库存 · 搜箱 · 箱子' : box.status === 'opening' ? '搜箱：开箱中' : `搜箱：已揭晓 ${box.revealIndex}/${box.entries.length}`;
+  const visitor = ctx.ui.customerPresent
+    ? `<div class="sc-visitor" data-testid="scene-visitor" aria-label="来客占位（仅供开发预览，未接入客户系统）">
+        <span class="sc-visitor-head"></span><span class="sc-visitor-body"></span><span class="sc-visitor-tag">来客</span>
+      </div>`
+    : '';
 
-  return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记修理铺 · 店内">
+  return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" data-layout="main-a-graybox-v1" role="main" tabindex="-1" data-phase="1" aria-label="荣记修理铺 · 店内（A 布局灰盒）">
     <div class="sc-bg">
-      <div class="sc-wall"></div>
-      <div class="sc-seams"></div>
-      <div class="sc-damp d1"></div><div class="sc-damp d2"></div><div class="sc-damp d3"></div>
+      <div class="sc-room"></div>
+      <div class="sc-backwall"></div>
+      <div class="sc-rightwall"></div>
+      <div class="sc-shop-sign" aria-hidden="true"><span>荣记修理铺</span><small>RONG KEE · REPAIR SHOP</small></div>
+      <div class="sc-floor" aria-hidden="true"></div>
+      <div class="sc-floor-grid" aria-hidden="true"></div>
+      <div class="sc-floor-shadow" aria-hidden="true"></div>
 
-      <div class="sc-ceiling"></div>
-      <div class="sc-beam b1"></div><div class="sc-beam b2"></div>
-      <div class="sc-pipe p1"></div><div class="sc-pipe p2"></div>
-      <div class="sc-wire w1"></div><div class="sc-wire w2"></div>
+      <div class="sc-entry" data-testid="scene-entry" aria-label="最左侧顾客入口，门外只保留模糊光影">
+        <div class="sc-entry-street"></div>
+        <div class="sc-entry-glow"></div>
+        <div class="sc-entry-rain"></div>
+        <div class="sc-entry-frame"></div>
+        <span class="sc-entry-word">入口</span>
+      </div>
 
-      <div class="sc-fan" aria-hidden="true"><div class="rod"></div><div class="blades"></div><div class="canopy"></div><div class="hub"></div></div>
+      <div class="sc-toolwall" aria-hidden="true">
+        <div class="sc-toolwall-board"></div>
+        <i class="tool t1"></i><i class="tool t2"></i><i class="tool t3"></i><i class="tool t4"></i>
+        <div class="sc-toolwall-shelf"></div>
+      </div>
 
-      <div class="sc-floor"></div>
-      <div class="sc-floor-grid"></div>
-      <div class="sc-floor-shadow"></div>
-      <div class="sc-floor-warm"></div>
-      <div class="sc-floor-wet"></div>
-
-      <div class="sc-door" aria-label="玻璃门口，外面在下雨">
-        <div class="sc-street">
-          <div class="sc-bldg b1"></div><div class="sc-bldg b2"></div><div class="sc-bldg b3"></div><div class="sc-bldg b4"></div>
-          <i class="sc-lit lw1"></i><i class="sc-lit lw2"></i><i class="sc-lit lw3"></i><i class="sc-lit lw4"></i>
-          <div class="sc-street-lamp"></div>
-          <div class="sc-street-neon">夜<br>宵</div>
-          <div class="sc-street-neon cool">冰<br>室</div>
-          <div class="sc-stall" aria-hidden="true"><div class="awning"></div><div class="win"></div><div class="bulbs"></div><div class="crates"><i></i><i></i><i></i></div></div>
-          <div class="sc-teens" aria-label="门口两个围观少年剪影">${TEENS_SVG}</div>
-          <div class="sc-rain"></div><div class="sc-rain far"></div><div class="sc-fog"></div>
+      <div class="sc-warehouse" data-testid="scene-warehouse" aria-hidden="true">
+        <div class="sc-wh-sign"><b>仓库</b><small>WAREHOUSE</small></div>
+        <div class="sc-wh-frame"></div>
+        <div class="sc-wh-interior">
+          <div class="sc-wh-beam b1"></div><div class="sc-wh-beam b2"></div>
+          <div class="sc-wh-shelf s1"></div><div class="sc-wh-shelf s2"></div><div class="sc-wh-shelf s3"></div><div class="sc-wh-shelf s4"></div>
+          <i class="crate c1"></i><i class="crate c2"></i><i class="crate c3"></i><i class="crate c4"></i><i class="crate c5"></i>
+          <div class="sc-wh-lamp"></div>
         </div>
-        <div class="sc-glass"></div>
-        <div class="sc-glass-neon"></div><div class="sc-glass-neon cool"></div>
-        <div class="sc-mullion"></div><div class="sc-rail"></div><div class="sc-kick"></div><div class="sc-handle"></div>
-        <div class="sc-open">营业中</div>
+        <div class="sc-wh-spill"></div>
       </div>
-      <div class="sc-threshold"></div>
-      <div class="sc-neon-spill"></div>
-
-      <div class="sc-neon" aria-label="荣记修理铺霓虹招牌">
-        <div class="sc-neon-text">荣记修理铺</div>
-        <div class="sc-neon-sub">RONG KEE · REPAIR SHOP</div>
-      </div>
-
-      <div class="sc-poster" aria-label="金果乐园 1987 旧海报">
-        <h3>金果乐园</h3>
-        <div class="yr">1987 · 金果乐园</div>
-        <div class="art"><div class="sun"></div>${img(symbolAsset('apple'), 'poster-apple')}<div class="mini-cab"></div></div>
-        <div class="tagline">金果乐园 · 旧机新生</div>
-        <div class="tear"></div>
-      </div>
-
-      <div class="sc-shelf" aria-label="架子上两台不再亮的旧机柜">
-        <div class="dead-cab c1"><span class="btn"></span></div>
-        <div class="dead-cab c2"><span class="btn"></span></div>
-        <div class="tin"></div>
-        <div class="shelf-board"></div>
-        <div class="sc-ledger-book" aria-hidden="true"><span>账本</span></div>
-      </div>
-      <button type="button" class="sc-shelf-hit" data-action="nav" data-arg="inventory" data-key="hs-inventory" data-testid="hs-inventory" aria-label="打开库存账本">
-        <span>库存账本</span>
-      </button>
-
-      <div class="sc-counter" aria-label="收银台">
-        <div class="counter-top"></div>
-        <div class="counter-front"></div>
-      </div>
-
-      <div class="sc-register" aria-label="收银机">
-        <div class="reg-body"></div>
-        <div class="sc-reg-screen">
-          <b class="num" data-testid="available">${esc(funds.available)}</b>
-          <span class="sc-reg-label">可用</span>
-          <small class="sc-reg-sub">冻结 <i class="num" data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i class="num" data-testid="cash">${esc(funds.cash)}</i></small>
-        </div>
-        ${coin === null ? '' : `<span class="sc-coin-fx ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, sc))}</span>`}
-        <div class="reg-keys">${'<i></i>'.repeat(14)}</div>
-        <div class="reg-brand">荣记修理铺 · 收银</div>
-        <div class="roll"></div>
-      </div>
-      <div class="sc-coins" aria-hidden="true"><i></i><i></i><i></i></div>
-
-      <div class="sc-jar" aria-label="柜台上的零钱罐">
-        <div class="jar-lid"></div>
-        <div class="jar-glass"><div class="jar-coins"></div><div class="jar-shine"></div></div>
-        <div class="jar-label">零钱</div>
-      </div>
-
-      <div class="sc-banker" aria-hidden="true"><div class="glow"></div><div class="shade"></div><div class="stem"></div><div class="base"></div></div>
-
-      <div class="sc-nameplate" data-testid="nameplate" aria-label="柜台铜牌：阿荣 · 修理铺老板">
-        <span class="avatar"><span class="sc-avatar-mark" aria-hidden="true">荣</span></span>
-        <span class="id"><b>阿荣 · 修理铺老板</b><i class="stamp">荣记</i></span>
-        <i class="rivet r1"></i><i class="rivet r2"></i><i class="rivet r3"></i><i class="rivet r4"></i>
-      </div>
-
-      <div class="sc-stool" aria-label="一张红色塑料凳"><div class="seat"></div><div class="leg l1"></div><div class="leg l2"></div><div class="leg l3"></div></div>
 
       <div class="sc-machine${tuned ? ' is-tuned' : ''}" data-testid="scene-machine" data-art-placeholder="cabinet" aria-hidden="true">
         <div class="sc-machine-halo"></div>
@@ -306,7 +248,6 @@ export function renderScene(ctx: Ctx): string {
               <span class="sc-deck-start">开始</span>
               <span class="sc-deck-slot"><i></i>投币</span>
             </div>
-            <div class="sc-deck-label">押分 · 开始</div>
           </div>
           <div class="sc-lower">
             <span class="sc-keyhole" aria-hidden="true"></span>
@@ -320,52 +261,83 @@ export function renderScene(ctx: Ctx): string {
       <div class="sc-power-cable" aria-hidden="true"></div>
       <div class="sc-floor-coins" aria-hidden="true"><i></i><i></i><i></i></div>
 
-      <div class="sc-char-rim"></div>
-      <div class="sc-char-shadow"></div>
-      <div class="sc-char" data-art-placeholder="character" aria-label="阿荣，修理铺老板，背身站在机台前">
-        ${rongArt('sc-char-img', { label: '阿荣，修理铺老板，背身站在机台前' })}
+      <div class="sc-bench" data-testid="scene-bench" aria-hidden="true">
+        <div class="sc-bench-top"></div>
+        <div class="sc-bench-leg l1"></div><div class="sc-bench-leg l2"></div>
+        <div class="sc-bench-drawers"><i></i><i></i><i></i></div>
+        <div class="sc-bench-mat"></div>
+        <div class="sc-bench-tools"><i class="wrench"></i><i class="driver"></i><i class="box"></i></div>
       </div>
 
-      <div class="sc-pendant" aria-hidden="true"><div class="cable"></div><div class="halo"></div><div class="shade"></div><div class="bulb"></div></div>
-      <div class="sc-light-cone"></div>
-      <div class="sc-dust"></div>
+      <div class="sc-pegboard" aria-hidden="true">
+        ${'<i></i>'.repeat(6)}
+      </div>
 
+      <div class="sc-counter" aria-label="接待柜台">
+        <div class="sc-counter-top"></div>
+        <div class="sc-counter-front"></div>
+        <div class="sc-counter-edge"></div>
+      </div>
 
-      <button type="button" class="sc-note ${note.cls}" data-action="nav" data-arg="orders" data-key="hs-orders" data-testid="scene-order-note" aria-label="${esc(note.aria)}">
-        <span class="note-who">${esc(note.who)}</span>
-        <span class="note-ask">${note.ask}</span>
-        <span class="note-plead">${esc(note.plead)}</span>
-        ${orderCount > 1 ? `<span class="note-more">另有 ${orderCount - 1} 单履约中</span>` : ''}
-        <span class="note-ring"></span><span class="note-fold"></span>
-      </button>
+      <div class="sc-char sc-char-${pose}" data-testid="scene-character" data-pose="${pose}" aria-label="${esc(poseLabel)}">
+        ${rongArt('sc-char-img', { label: poseLabel })}
+      </div>
+      ${visitor}
 
-      <div class="sc-puddle"></div><div class="sc-wet-track"></div><div class="sc-reflect"></div>
+      <div class="sc-fruit-dish" data-testid="scene-fruit-dish" aria-label="柜台上的一只装饰果盘" aria-hidden="true">
+        <span class="dish"></span><i class="fruit f1"></i><i class="fruit f2"></i><i class="fruit f3"></i>
+      </div>
+
+      <div class="sc-till" data-testid="scene-till">
+        <span class="sc-till-label">可用</span>
+        <b class="num" data-testid="available">${esc(funds.available)}</b>
+        <small>冻结 <i class="num" data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i class="num" data-testid="cash">${esc(funds.cash)}</i></small>
+        ${coin === null ? '' : `<span class="sc-coin-fx ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, sc))}</span>`}
+      </div>
+
+      <div class="sc-nameplate" data-testid="nameplate" aria-label="柜台铜牌：阿荣 · 修理铺老板">
+        <span class="avatar"><span class="sc-avatar-mark" aria-hidden="true">荣</span></span>
+        <span class="id"><b>阿荣 · 修理铺老板</b><i class="stamp">荣记</i></span>
+        <i class="rivet r1"></i><i class="rivet r2"></i><i class="rivet r3"></i><i class="rivet r4"></i>
+      </div>
+
+      <div class="sc-vignette"></div>
+      <div class="sc-scanlines"></div>
+      <div class="sc-grain"></div>
     </div>
 
-    <div class="sc-vignette"></div>
-    <div class="sc-scanlines"></div>
-    <div class="sc-grain"></div>
+    <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
 
-    <h1 class="sr-only" tabindex="-1">荣记修理铺 · 机台</h1>
-
-    <div class="sc-corner">
-      <span class="sc-save ${save.cls}">${icon(save.cls === 'ok' ? 'check' : 'lock')}<span data-testid="save-state">${esc(save.text)}</span></span>
-      <nav class="sc-system" aria-label="系统">
-        <button type="button" data-action="nav" data-arg="recovery" data-key="sys-recovery">${icon('recycle')}恢复</button>
-        <button type="button" data-action="nav" data-arg="settings" data-key="sys-settings">设置</button>
-        <button type="button" data-action="nav" data-arg="help" data-key="sys-help" aria-keyshortcuts="?">${icon('info')}帮助</button>
-      </nav>
-    </div>
-
-    <button type="button" class="sc-machine-hit" data-action="nav" data-arg="machine" data-key="hs-machine" data-testid="hs-machine" aria-label="打开机台操作：${near ? '有订单快到期，' : ''}${pending !== null ? '正在开奖，' : ''}押分 ${units} 注">
-      <span class="sc-machine-label">${pending !== null ? '开奖中…' : `${icon('coin')}投币开台`}</span>
+    <button type="button" class="sc-hotspot sc-machine-hit" data-action="nav" data-arg="machine" data-key="hs-machine" data-testid="hs-machine" data-rect="808,112,244,434" aria-label="打开机台操作：${near ? '有订单快到期，' : ''}${pending !== null ? '正在开奖，' : ''}押分 ${units} 注">
+      <span class="sc-hit-tag">01 机台</span>
+      <span class="sc-hit-sub">${pending !== null ? '开奖中…' : `${icon('coin')}投币开台`}</span>
     </button>
 
-    <nav class="sc-counter-menu" aria-label="经营">
-      <button type="button" data-action="nav" data-arg="shop" data-key="hs-shop" data-testid="hs-shop">${icon('plus')}箱子</button>
-      <button type="button" data-action="nav" data-arg="search" data-key="hs-search" data-testid="hs-search">${icon('info')}搜箱${box !== null ? `<b>${box.status === 'opening' ? '开箱' : `${box.revealIndex}/${box.entries.length}`}</b>` : ''}</button>
-      <button type="button" data-action="nav" data-arg="workshop" data-key="hs-workshop" data-testid="hs-workshop">${icon('wrench')}改装</button>
-    </nav>
+    <button type="button" class="sc-hotspot sc-warehouse-hit" data-action="nav" data-arg="warehouse" data-key="hs-warehouse" data-testid="hs-warehouse" data-rect="542,112,162,340" aria-label="打开仓库：库存、搜箱与箱子商店">
+      <span class="sc-hit-tag">02 仓库</span>
+      <span class="sc-hit-sub">${esc(warehouseStatus)}</span>
+    </button>
+
+    <button type="button" class="sc-hotspot sc-reception-hit" data-action="scene-reception" data-key="hs-reception" data-testid="hs-reception" data-rect="292,245,170,120" aria-label="接待区：暂无来客系统，只做布置占位">
+      <span class="sc-hit-tag">03 接待</span>
+      <span class="sc-hit-sub">暂无来客</span>
+    </button>
+
+    <!-- 稳定测试标识沿用 scene-order-note；入口已从门口便签迁到柜台手机，语义以 aria-label 为准。 -->
+    <button type="button" class="sc-hotspot sc-phone ${note.cls}" data-action="nav" data-arg="orders" data-key="hs-orders" data-testid="scene-order-note" data-rect="470,356,64,88" aria-label="${esc(note.aria)}">
+      <span class="sc-phone-body" aria-hidden="true">
+        <span class="sc-phone-screen"><b>04</b><i></i></span>
+        <span class="sc-phone-home"></span>
+      </span>
+      ${orderCount > 0 ? `<span class="sc-phone-badge" aria-hidden="true">${orderCount}</span>` : ''}
+      <span class="sc-phone-label" aria-hidden="true">04 手机</span>
+      <span class="sc-phone-bubble" aria-hidden="true"><b>${esc(note.who)}</b><span>${note.ask}</span><span>${esc(note.plead)}</span></span>
+    </button>
+
+    <button type="button" class="sc-hotspot sc-workshop-hit" data-action="nav" data-arg="workshop" data-key="hs-workshop" data-testid="hs-workshop" data-rect="1110,288,144,260" aria-label="打开改装工作台">
+      <span class="sc-hit-tag">05 改装</span>
+      <span class="sc-hit-sub">${icon('wrench')}修理台</span>
+    </button>
 
     <div class="sc-hud">
       <div class="sc-dialogue" data-testid="monologue">
@@ -376,6 +348,15 @@ export function renderScene(ctx: Ctx): string {
           <span class="sc-hint">${esc(say.hint)}</span>
         </span>
       </div>
+    </div>
+
+    <div class="sc-corner">
+      <span class="sc-save ${save.cls}">${icon(save.cls === 'ok' ? 'check' : 'lock')}<span data-testid="save-state">${esc(save.text)}</span></span>
+      <nav class="sc-system" aria-label="系统">
+        <button type="button" class="sc-sys sc-sys-settings" data-action="nav" data-arg="settings" data-key="sys-settings">设置</button>
+        <button type="button" class="sc-sys sc-sys-recovery" data-action="nav" data-arg="recovery" data-key="sys-recovery">恢复</button>
+        <button type="button" class="sc-sys sc-sys-help" data-action="nav" data-arg="help" data-key="sys-help" aria-keyshortcuts="?">帮助</button>
+      </nav>
     </div>
 
     ${session}

@@ -10,7 +10,8 @@ describe('R4 箱子、搜箱与改装场景化（临时资源）', () => {
   it('箱子商店以木箱货架呈现，购买后进入搜箱工作台', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
-    h.click('[data-action=nav][data-arg=shop]');
+    h.click('[data-action=nav][data-arg=warehouse]');
+    h.click('[data-testid=hs-shop]');
     expect(h.root.querySelector('[data-testid=shop-yard]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=shop-yard] .shop-card').length).toBeGreaterThan(0);
     h.click('[data-action=buy-box][data-arg=scrap]');

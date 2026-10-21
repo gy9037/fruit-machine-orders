@@ -14,7 +14,7 @@ import { demandOwned } from '../src/ui/views/shell';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { saveManager } from './t5-helpers';
-import { mount, openMachine, setHidden } from './t6-helpers';
+import { mount, key, openMachine, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 afterEach(() => {
@@ -254,11 +254,13 @@ describe('P1 搜箱期间清空押分禁用', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
-    h.click('[data-action=nav][data-arg=shop]');
+    h.click('[data-testid=drawer-close]');
+    h.click('[data-action=nav][data-arg=warehouse]');
+    h.click('[data-testid=hs-shop]');
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().boxes).not.toBeNull();
-    h.click('[data-action=nav][data-arg=machine]');
+    key({ key: '1', code: 'Digit1', altKey: true });
     const clear = h.root.querySelector<HTMLButtonElement>('[data-testid=bets-clear]')!;
     expect(clear.disabled).toBe(true);
     expect(clear.getAttribute('title')).toContain('正在搜箱');
@@ -386,7 +388,8 @@ describe('P1 路由切换焦点', () => {
   it('确认购买后跳到搜箱页并聚焦其标题', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 1, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
-    h.click('[data-action=nav][data-arg=shop]');
+    h.click('[data-action=nav][data-arg=warehouse]');
+    h.click('[data-testid=hs-shop]');
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     expect(document.activeElement?.textContent).toBe('搜箱');

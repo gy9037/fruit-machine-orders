@@ -7,6 +7,7 @@ import { assetUrl, icon, img } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { effectText, esc, itemDef, itemName, money, qualityBadge, ratioText, SLOT_NAMES, symbolName } from '../format';
+import { warehouseBack } from './warehouse';
 
 function share(ctx: Ctx, mods: Modifiers, symbolId: string): number {
   const total = mods.weights.reduce((a, w) => a + w, 0);
@@ -105,7 +106,7 @@ export function renderWorkshop(ctx: Ctx): string {
       <p class="muted">安装／卸下免费；同名组件只能装一件；组合超过回收率上限时拒绝安装。</p>${perSlot}`;
   }
   return `<div class="workshop-bench" data-testid="workshop-bench">
-    <div class="page-head"><h1 tabindex="-1">改装</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
+    <div class="page-head"><h1 tabindex="-1">改装</h1><div class="page-head-actions">${warehouseBack(ctx)}<button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
     <p class="muted">安装组件后，机台灯盘与铭牌灯会变化；关掉改装回场景即可看到。</p>
     ${tutorial}
     <p class="upgrade-progress" data-testid="upgrade-progress">${s.flags.firstUpgradeCompleted ? '已完成一次升级' : '首次安装任意组件，即完成一次升级'}</p>

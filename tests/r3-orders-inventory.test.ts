@@ -5,14 +5,18 @@ import { describe, expect, it } from 'vitest';
 import { apply } from '../src/domain';
 import type { Command } from '../src/domain';
 import { newState, sampleConfig } from './helpers';
-import { mount } from './t6-helpers';
+import { mount, key } from './t6-helpers';
 
 describe('R3 订单与库存场景化', () => {
-  it('场景书架上有账本热点，打开库存账本页', async () => {
+  it('场景仓库门通向仓库容器，库存账本从仓库子入口打开', async () => {
     const h = await mount();
+    const door = h.root.querySelector<HTMLElement>('[data-testid=hs-warehouse]')!;
+    expect(door.className).toContain('sc-warehouse-hit');
+    expect(h.root.querySelector('[data-testid=scene-warehouse]')).not.toBeNull();
+    h.click('[data-testid=hs-warehouse]');
+    expect(h.root.querySelector('[data-testid=warehouse-hub]')).not.toBeNull();
     const shelf = h.root.querySelector<HTMLElement>('[data-testid=hs-inventory]')!;
-    expect(shelf.className).toContain('sc-shelf-hit');
-    expect(h.root.querySelector('.sc-ledger-book')?.textContent).toContain('账本');
+    expect(shelf.textContent).toContain('库存');
     h.click('[data-testid=hs-inventory]');
     expect(h.root.querySelector('[data-testid=page-inventory]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=inventory-ledger]')).not.toBeNull();
@@ -50,7 +54,7 @@ describe('R3 订单与库存场景化', () => {
     const h = await mount({
       state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 } } },
     });
-    h.click('[data-action=nav][data-arg=inventory]');
+    key({ key: '3', code: 'Digit3', altKey: true });
     expect(h.root.querySelector('[data-testid=inventory-ledger]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=inventory-ledger] [role=tab]')).toHaveLength(3);
     expect(h.root.querySelectorAll('.inv-card.fruit-crate').length).toBeGreaterThan(0);
