@@ -10,6 +10,7 @@ import './machine.css';
 import './ledger.css';
 import './workshop.css';
 import './visit.css';
+import './phone.css';
 import './prologue.css';
 
 const root = document.getElementById('app');

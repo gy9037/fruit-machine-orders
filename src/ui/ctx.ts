@@ -16,7 +16,7 @@ export const isMachineView = (page: PageId): boolean => page === 'scene' || page
 
 export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string }> = [
   { id: 'machine', label: '机台', icon: 'coin' },
-  { id: 'orders', label: '街坊预定', icon: 'order' },
+  { id: 'orders', label: '手机', icon: 'order' },
   { id: 'inventory', label: '库存', icon: 'inventory' },
   { id: 'shop', label: '箱子商店', icon: 'plus' },
   { id: 'search', label: '搜箱', icon: 'info' },
@@ -26,7 +26,7 @@ export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string 
 export const PAGE_TITLES: Record<PageId, string> = {
   scene: '荣记修理铺',
   machine: '机台',
-  orders: '街坊预定',
+  orders: '街坊手机',
   warehouse: '仓库',
   inventory: '库存',
   shop: '箱子商店',
@@ -70,9 +70,13 @@ export interface CompletedBox {
   itemIds: ItemId[];
 }
 
+export type PhoneTab = 'chat' | 'orders' | 'customers' | 'prices';
+
 export interface UiState {
   page: PageId;
   orderTab: 'offered' | 'active' | 'history';
+  /** 手机社群四页签；默认“预定”兼容原有订单入口。 */
+  phoneTab: PhoneTab;
   invTab: 'fruits' | 'junk' | 'components';
   /** 场景表现输入：阿荣坐姿／机台姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';

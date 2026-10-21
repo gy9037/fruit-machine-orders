@@ -19,7 +19,8 @@ import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } 
 import { renderSearch, renderShop } from './views/boxes';
 import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
 import { betRuleBody, renderMachine } from './views/machine';
-import { acceptBody, cancelBody, deliverBody, renderOrders } from './views/orders';
+import { acceptBody, cancelBody, deliverBody } from './views/orders';
+import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
 import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
@@ -98,6 +99,7 @@ export class App {
   readonly ui: UiState = {
     page: HOME_PAGE,
     orderTab: 'offered',
+    phoneTab: 'orders',
     invTab: 'fruits',
     rongPose: 'reception',
     customerPreview: false,
@@ -270,7 +272,7 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
@@ -289,7 +291,7 @@ export class App {
       case 'machine':
         return renderMachine(ctx);
       case 'orders':
-        return renderOrders(ctx);
+        return renderPhone(ctx);
       case 'warehouse':
         return renderWarehouse(ctx);
       case 'inventory':
@@ -1074,6 +1076,9 @@ export class App {
       case 'drawer-close':
         this.closeDrawer();
         return;
+      case 'phone-tab':
+        this.ui.phoneTab = arg === 'chat' || arg === 'customers' || arg === 'prices' ? arg : 'orders';
+        return this.render();
       case 'order-tab':
         this.ui.orderTab = arg as UiState['orderTab'];
         return this.render();
