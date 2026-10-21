@@ -1,7 +1,7 @@
 // 领域事件：只用于表现与日志，不参与状态推导（docs/plan/06-tech.md §4.4）。T2 起随玩法扩展。
 
 import type { RejectReason } from './errors';
-import type { BasePayout, BoxEntry, BoxId, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId } from './types';
+import type { BasePayout, BoxEntry, BoxId, CustomerId, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId, VisitEndReason, VisitId } from './types';
 
 export type DomainEvent =
   | { type: 'NoopApplied'; seq: number }
@@ -54,6 +54,25 @@ export type DomainEvent =
   /** replaced：被替换回仓的旧件，空槽安装为 null。 */
   | { type: 'ComponentInstalled'; seq: number; slotId: SlotId; itemId: ItemId; replaced: ItemId | null }
   | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId }
+  // 客户来访（v0.6 2a）：到达与离店只记录调度事实，不代表入群或成为熟客。
+  | {
+      type: 'VisitArrived';
+      seq: number;
+      visitId: VisitId;
+      customerId: CustomerId;
+      candidateKey: string;
+      name: string;
+      remainingMs: number;
+    }
+  | {
+      type: 'VisitLeft';
+      seq: number;
+      visitId: VisitId;
+      customerId: CustomerId;
+      reason: VisitEndReason;
+      nextVisitAtMs: number;
+    }
+  | { type: 'PreferenceDiscovered'; seq: number; visitId: VisitId; customerId: CustomerId; fruitId: FruitId }
   // R4 A 简单校准（T5）：清算金额与补助分列；无欠款。
   | {
       type: 'RecoveryClaimed';

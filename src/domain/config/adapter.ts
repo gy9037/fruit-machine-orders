@@ -9,6 +9,7 @@ import type {
   BoxTypeDef,
   CellDef,
   ComponentEffect,
+  CustomerCandidate,
   CustomerConfig,
   Demand,
   FruitDef,
@@ -307,12 +308,18 @@ export function adaptConfig(raw: unknown): AdaptResult {
     };
   });
 
-  // 客户域参数：NS §2.5 的项目默认候选，只读取与校验，不参与本阶段行为。
+  // 客户域参数：NS §2.5 的项目默认候选；2a 读取来访调度、等候、冷却与候选偏好。
   const customerFlow = r.bool('params.CUSTOMER_FLOW_ENABLED', p('CUSTOMER_FLOW_ENABLED'));
   const customerRaw = r.obj('params.CUSTOMERS', p('CUSTOMERS'));
   const customerWeights = r.obj('params.CUSTOMERS.attribution_weights', customerRaw.attribution_weights);
+  const candidates: CustomerCandidate[] = r.objects('params.CUSTOMERS.candidates', customerRaw.candidates).map(([path, candidate]) => ({
+    key: r.str(`${path}.key`, candidate.key),
+    name: r.str(`${path}.name`, candidate.name),
+    preferenceFruitId: r.str(`${path}.preference_fruit_id`, candidate.preference_fruit_id),
+  }));
   const customers: CustomerConfig = {
     capacity: r.int('params.CUSTOMERS.capacity', customerRaw.capacity),
+    candidates,
     firstVisitMs: r.secondsRange('params.CUSTOMERS.first_visit_seconds', customerRaw.first_visit_seconds),
     repeatVisitMs: r.secondsRange('params.CUSTOMERS.repeat_visit_seconds', customerRaw.repeat_visit_seconds),
     waitMs: r.int('params.CUSTOMERS.wait_seconds', customerRaw.wait_seconds) * 1000,

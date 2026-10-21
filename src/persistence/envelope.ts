@@ -122,6 +122,18 @@ export function readHeader(text: string | null, currentVersion = CURRENT_SCHEMA_
   return { ok: true, env };
 }
 
+/** v3 待接待来访的等候时间必须先按当前配置上限校验；迁移会把该字段改写为 null。 */
+function v3WaitingTimingError(payload: unknown, waitMs: number): string | null {
+  if (!isObj(payload) || !isObj(payload.customers) || !isObj(payload.customers.visits)) return null;
+  for (const [id, visit] of Object.entries(payload.customers.visits)) {
+    if (!isObj(visit) || visit.status !== 'waiting') continue;
+    if (typeof visit.remainingMs === 'number' && visit.remainingMs > waitMs) {
+      return `v3 待接待来访 ${id} 的 remainingMs 超过配置等候上限`;
+    }
+  }
+  return null;
+}
+
 export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded {
   const current = ctx.currentVersion ?? CURRENT_SCHEMA_VERSION;
   const header = readHeader(text, current);
@@ -136,6 +148,11 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
     return bad('parse', 'payload 解析失败');
   }
   if (!isObj(payload) || payload.schemaVersion !== env.schemaVersion) return bad('format', 'payload.schemaVersion 与信封不一致');
+  // v3→v4 会把 waiting.remainingMs 改写为 null；改写前用当前配置的上限拒绝旧档异常。
+  if (env.schemaVersion === 3) {
+    const timing = v3WaitingTimingError(payload, ctx.config.customers.waitMs);
+    if (timing !== null) return bad('migration', timing);
+  }
   const migrated = migratePayload(payload, env.schemaVersion, current, ctx.migrations ?? MIGRATIONS);
   if (!migrated.ok) return bad('migration', migrated.detail);
   const value = migrated.value;
@@ -356,9 +373,15 @@ const NESTED: Check = fields({
     ),
   }),
   customers: fields({
+    started: bool,
+    rng: obj({ visitor: obj({ algo: str, s: arrayOf(num) }) }),
+    nextVisitAtMs: num,
     byId: recordOf(
       obj({
         id: str,
+        candidateKey: nullable(str),
+        name: str,
+        cooldownUntilMs: num,
         preference: obj({ fruitId: str, discovered: bool, discoveredByVisitId: nullable(str) }),
         joined: nullable(obj({ visitId: str, seq: num, method: oneOf(JOIN_METHOD) })),
         fulfillment: obj({

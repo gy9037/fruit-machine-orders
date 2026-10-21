@@ -86,7 +86,7 @@ export interface GameOptions {
   today?: () => string;
 }
 
-/** 立即保存的 Tick 事件：订单状态变化（补单／超时）、开箱阶段变化与整箱入库（06-tech §8.3）。 */
+/** 立即保存的 Tick 事件：订单状态变化（补单／超时）、开箱阶段变化与整箱入库、来访到达／离店（06-tech §8.3）。 */
 const SAVE_NOW_EVENTS: ReadonlySet<DomainEvent['type']> = new Set([
   'OrderExpired',
   'OrderOffered',
@@ -94,6 +94,8 @@ const SAVE_NOW_EVENTS: ReadonlySet<DomainEvent['type']> = new Set([
   'BoxOpened',
   'BoxItemRevealed',
   'BoxCompleted',
+  'VisitArrived',
+  'VisitLeft',
 ]);
 
 /** 计时推进（内部推进或 Tick 命令）的保存时机：含 SAVE_NOW_EVENTS 立即保存，否则延后。 */

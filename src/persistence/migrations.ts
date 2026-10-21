@@ -2,8 +2,9 @@
 // 加载时在副本上顺序执行；缺少任一步骤即失败并保留原档。高于当前版本的存档拒载，不降级。
 // v1→v2 只补标记，不补发钱、教程件或其他资产。历史箱来源保持原样。
 // v2→v3 只补客户空板、客户／来访计数器与订单来源 public/null；不追认客户或熟客、不补发资源、不重抽 RNG。
+// v3→v4 补客户流程启动标记、派生访客流 RNG、来访调度计时与候选身份；旧待接待来访结束为 dismissed，不追认。
 
-import { SCHEMA_VERSION } from '../domain';
+import { deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
 export type Migration = (raw: unknown) => unknown;
 export type MigrationTable = Readonly<Record<number, Migration>>;
@@ -35,6 +36,72 @@ export const MIGRATIONS: MigrationTable = {
       orders: { ...raw.orders, byId },
       customers: { byId: {}, visits: {}, activeVisitId: null },
       counters: { ...raw.counters, customer: 0, visit: 0 },
+    };
+  },
+  3: (raw) => {
+    if (!isObject(raw) || !isObject(raw.customers)) throw new Error('v3 customers 缺失或无效');
+    if (!isObject(raw.customers.byId) || !isObject(raw.customers.visits)) throw new Error('v3 客户板缺失或无效');
+    if (!isObject(raw.timers)) throw new Error('v3 timers 缺失或无效');
+    if (!isRngState(raw.rng)) throw new Error('v3 rng 缺失或无效');
+    if (!Object.hasOwn(raw.customers, 'activeVisitId')) throw new Error('v3 activeVisitId 缺失');
+    const activeVisitId = raw.customers.activeVisitId;
+    if (activeVisitId !== null && typeof activeVisitId !== 'string') throw new Error('v3 activeVisitId 无效');
+    const rawById = raw.customers.byId as Record<string, unknown>;
+    const rawVisits = raw.customers.visits as Record<string, unknown>;
+    const waiting: string[] = [];
+    const byId: Record<string, unknown> = {};
+    for (const [id, customer] of Object.entries(rawById)) {
+      if (!isObject(customer)) throw new Error(`v3 客户 ${id} 缺失或无效`);
+      // 旧档没有候选身份，不追认到 8 位候选；保持记录但不参与来访调度。
+      byId[id] = { ...customer, name: '街坊', candidateKey: null, cooldownUntilMs: 0 };
+    }
+    const visits: Record<string, unknown> = {};
+    for (const [id, visit] of Object.entries(rawVisits)) {
+      if (!isObject(visit)) throw new Error(`v3 来访 ${id} 缺失或无效`);
+      if (visit.id !== id) throw new Error(`v3 来访 ${id} 的 id 与键不一致`);
+      if (typeof visit.customerId !== 'string' || !Object.hasOwn(rawById, visit.customerId)) {
+        throw new Error(`v3 来访 ${id} 引用了不存在的客户`);
+      }
+      if (visit.status === 'waiting') {
+        // 迁移会把这些旧字段改写为 dismissed；改写前必须确认旧档本身可解释。
+        if (typeof visit.remainingMs !== 'number' || !Number.isSafeInteger(visit.remainingMs) || visit.remainingMs < 0) {
+          throw new Error(`v3 待接待来访 ${id} 的 remainingMs 无效`);
+        }
+        if (visit.endReason !== null) throw new Error(`v3 待接待来访 ${id} 不应有 endReason`);
+        if (visit.interaction !== null) throw new Error(`v3 待接待来访 ${id} 不应有 interaction`);
+        waiting.push(id);
+        visits[id] = { ...visit, status: 'ended', remainingMs: null, endReason: 'dismissed' };
+      } else if (visit.status === 'ended') {
+        if (visit.remainingMs !== null) throw new Error(`v3 已结束来访 ${id} 不应保留 remainingMs`);
+        if (visit.endReason !== 'converted' && visit.endReason !== 'declined' && visit.endReason !== 'dismissed' && visit.endReason !== 'expired') {
+          throw new Error(`v3 已结束来访 ${id} 的 endReason 无效`);
+        }
+        visits[id] = visit;
+      } else {
+        throw new Error(`v3 来访 ${id} 的 status 无效`);
+      }
+    }
+    if (waiting.length > 1) throw new Error('v3 同时存在多个待接待来访');
+    if (activeVisitId === null) {
+      if (waiting.length > 0) throw new Error('v3 activeVisitId 为空但存在待接待来访');
+    } else {
+      const active = rawVisits[activeVisitId];
+      if (!isObject(active) || active.status !== 'waiting') throw new Error('v3 activeVisitId 未指向待接待来访');
+      if (waiting.length !== 1 || waiting[0] !== activeVisitId) throw new Error('v3 activeVisitId 与唯一待接待来访不一致');
+    }
+    return {
+      ...raw,
+      schemaVersion: 4,
+      customers: {
+        ...raw.customers,
+        started: false,
+        rng: { visitor: deriveRng(raw.rng, VISITOR_RNG_LABEL) },
+        nextVisitAtMs: 0,
+        byId,
+        visits,
+        activeVisitId: null,
+      },
+      timers: { ...raw.timers, visitElapsedMs: 0 },
     };
   },
 };

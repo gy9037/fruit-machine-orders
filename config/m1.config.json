@@ -531,6 +531,16 @@
     "CUSTOMERS": {
       "source": "[项目设定] NS §2.5 项目默认候选；[待验证] 来访节奏、成功率、容量与归属权重未经试玩或用户确认",
       "capacity": 8,
+      "candidates": [
+        { "key": "lao_chen", "name": "老陈", "preference_fruit_id": "apple" },
+        { "key": "xiao_man", "name": "小满", "preference_fruit_id": "orange" },
+        { "key": "liang_shu", "name": "梁叔", "preference_fruit_id": "pear" },
+        { "key": "wan_li", "name": "万利", "preference_fruit_id": "watermelon" },
+        { "key": "a_fen", "name": "阿芬", "preference_fruit_id": "apple" },
+        { "key": "a_qin", "name": "阿琴", "preference_fruit_id": "orange" },
+        { "key": "zhou_bo", "name": "周伯", "preference_fruit_id": "apple" },
+        { "key": "a_hai", "name": "阿海", "preference_fruit_id": "watermelon" }
+      ],
       "first_visit_seconds": [
         60,
         90

@@ -66,6 +66,29 @@ export function nextIntWide(rng: RngState, n: number): RngDraw {
   }
 }
 
+/** 由任一 RNG 状态与标签派生独立流：同一输入稳定，不读取也不推进原状态。 */
+export function deriveRng(rng: RngState, label: string): RngState {
+  const avalanche = (value: number): number => {
+    let h = value >>> 0;
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
+    return h >>> 0;
+  };
+  const word = (index: number): number => {
+    let h = 0x811c9dc5;
+    const text = `${label}|${index}|${rng.s.join(',')}`;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return avalanche(h);
+  };
+  return createRng([word(0), word(1), word(2), word(3)]);
+}
+
 export function isRngState(value: unknown): value is RngState {
   if (typeof value !== 'object' || value === null) return false;
   const r = value as { algo?: unknown; s?: unknown };
