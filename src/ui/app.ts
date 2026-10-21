@@ -125,6 +125,8 @@ export class App {
   private incomeAttempts = 0;
   private incomeQueued = false;
   private customerFlowQueued = false;
+  /** 每个 App 会话最多自动启动一次客户流程；保存未知时等待显式恢复/重载，不进入微任务重试。 */
+  private customerFlowAttempted = false;
   private pendingIncomeNotice: string | null = null;
   private prefs: UiPrefs;
   private prev: GameState | null;
@@ -381,10 +383,14 @@ export class App {
 
   /** 序章结束／跳过或已看过序章加载时启动客户流程；flag 关闭或仍在序章时不提交，也不显示入口。 */
   private maybeStartCustomerFlow(): void {
+    if (this.customerFlowAttempted) return;
     if (this.prologueStep !== null) return;
     if (!this.config.features.customerFlow) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.customers.started) return;
+    // 一次会话只尝试一次：保存未知时 Game 会核对，但旧档仍可能 started=false；
+    // 自动重试会形成微任务循环，改为等待显式恢复或重载后重试。
+    this.customerFlowAttempted = true;
     this.game.dispatch({ type: 'StartCustomerFlow' });
   }
 
@@ -1322,10 +1328,13 @@ export class App {
       return;
     }
     const done = label === '导入' ? '已导入存档' : '已开始新游戏';
+    // 新开/导入是新的会话起点：允许新档重新自动启动客户流程。
+    this.customerFlowAttempted = false;
     if (r.outcome === 'committed' && r.backup.key !== null) {
       // 之前待保存的原存档备份不因本次替换成功而清除，只由玩家关闭。
       this.toast('ok', `${done}，原存档已自动备份到本地存储`);
       this.navigate(HOME_PAGE);
+      this.maybeStartCustomerFlow();
       return;
     }
     const reason = r.outcome === 'unknown' ? 'unknown' : 'no-key';
@@ -1339,6 +1348,7 @@ export class App {
       this.toast('error', `${done}，但原存档未能写入本地备份：已下载备份文件，请妥善保存`);
     }
     this.navigate(HOME_PAGE);
+    this.maybeStartCustomerFlow();
   }
 
   private reason(body: CommandBody): string | null {

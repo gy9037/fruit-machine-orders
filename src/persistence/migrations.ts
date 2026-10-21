@@ -43,17 +43,51 @@ export const MIGRATIONS: MigrationTable = {
     if (!isObject(raw.customers.byId) || !isObject(raw.customers.visits)) throw new Error('v3 客户板缺失或无效');
     if (!isObject(raw.timers)) throw new Error('v3 timers 缺失或无效');
     if (!isRngState(raw.rng)) throw new Error('v3 rng 缺失或无效');
+    if (!Object.hasOwn(raw.customers, 'activeVisitId')) throw new Error('v3 activeVisitId 缺失');
+    const activeVisitId = raw.customers.activeVisitId;
+    if (activeVisitId !== null && typeof activeVisitId !== 'string') throw new Error('v3 activeVisitId 无效');
+    const rawById = raw.customers.byId as Record<string, unknown>;
+    const rawVisits = raw.customers.visits as Record<string, unknown>;
+    const waiting: string[] = [];
     const byId: Record<string, unknown> = {};
-    for (const [id, customer] of Object.entries(raw.customers.byId)) {
+    for (const [id, customer] of Object.entries(rawById)) {
       if (!isObject(customer)) throw new Error(`v3 客户 ${id} 缺失或无效`);
       // 旧档没有候选身份，不追认到 8 位候选；保持记录但不参与来访调度。
       byId[id] = { ...customer, name: '街坊', candidateKey: null, cooldownUntilMs: 0 };
     }
     const visits: Record<string, unknown> = {};
-    for (const [id, visit] of Object.entries(raw.customers.visits)) {
+    for (const [id, visit] of Object.entries(rawVisits)) {
       if (!isObject(visit)) throw new Error(`v3 来访 ${id} 缺失或无效`);
-      // v3 的待接待来访不追认：结束为 dismissed，保留历史但需要重新启动流程。
-      visits[id] = visit.status === 'waiting' ? { ...visit, status: 'ended', remainingMs: null, endReason: 'dismissed' } : visit;
+      if (visit.id !== id) throw new Error(`v3 来访 ${id} 的 id 与键不一致`);
+      if (typeof visit.customerId !== 'string' || !Object.hasOwn(rawById, visit.customerId)) {
+        throw new Error(`v3 来访 ${id} 引用了不存在的客户`);
+      }
+      if (visit.status === 'waiting') {
+        // 迁移会把这些旧字段改写为 dismissed；改写前必须确认旧档本身可解释。
+        if (typeof visit.remainingMs !== 'number' || !Number.isSafeInteger(visit.remainingMs) || visit.remainingMs < 0) {
+          throw new Error(`v3 待接待来访 ${id} 的 remainingMs 无效`);
+        }
+        if (visit.endReason !== null) throw new Error(`v3 待接待来访 ${id} 不应有 endReason`);
+        if (visit.interaction !== null) throw new Error(`v3 待接待来访 ${id} 不应有 interaction`);
+        waiting.push(id);
+        visits[id] = { ...visit, status: 'ended', remainingMs: null, endReason: 'dismissed' };
+      } else if (visit.status === 'ended') {
+        if (visit.remainingMs !== null) throw new Error(`v3 已结束来访 ${id} 不应保留 remainingMs`);
+        if (visit.endReason !== 'converted' && visit.endReason !== 'declined' && visit.endReason !== 'dismissed' && visit.endReason !== 'expired') {
+          throw new Error(`v3 已结束来访 ${id} 的 endReason 无效`);
+        }
+        visits[id] = visit;
+      } else {
+        throw new Error(`v3 来访 ${id} 的 status 无效`);
+      }
+    }
+    if (waiting.length > 1) throw new Error('v3 同时存在多个待接待来访');
+    if (activeVisitId === null) {
+      if (waiting.length > 0) throw new Error('v3 activeVisitId 为空但存在待接待来访');
+    } else {
+      const active = rawVisits[activeVisitId];
+      if (!isObject(active) || active.status !== 'waiting') throw new Error('v3 activeVisitId 未指向待接待来访');
+      if (waiting.length !== 1 || waiting[0] !== activeVisitId) throw new Error('v3 activeVisitId 与唯一待接待来访不一致');
     }
     return {
       ...raw,

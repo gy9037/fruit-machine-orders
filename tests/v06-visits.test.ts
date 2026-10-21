@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, createInitialState, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
 import { migratePayload } from '../src/persistence/migrations';
+import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import type { Customer, CustomerConfig, DomainEvent, GameConfig, GameState, Visit } from '../src/domain';
 import { mount } from './t6-helpers';
 import { driver } from './t4-helpers';
@@ -149,17 +150,25 @@ describe('启动与首次来访', () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: flowConfig(), storage, prologueSeen: false });
     let attempts = 0;
+    let failRead = false;
     storage.onWrite = (_key, value) => {
       if (!value.includes('StartCustomerFlow')) return 'ok';
       attempts++;
+      failRead = true;
       return 'throw';
     };
+    storage.onRead = (_key, stored) => {
+      if (failRead) {
+        failRead = false;
+        throw new Error('read after unknown write');
+      }
+      return stored;
+    };
     h.click('[data-action=prologue-skip]');
-    for (let i = 0; i < 50; i++) await Promise.resolve();
-    // 保存未知后只允许一次启动尝试；旧实现会在核对恢复旧档后重复排微任务。
+    for (let i = 0; i < 100; i++) await Promise.resolve();
+    // 保存未知 → 核对恢复旧档后只允许一次启动尝试；旧实现会在 writer 恢复时继续重排。
     expect(attempts).toBeGreaterThanOrEqual(1);
     expect(attempts).toBeLessThanOrEqual(2);
-    h.game.close();
     h.game.close();
   });
 
@@ -496,9 +505,20 @@ describe('v3→v4 迁移校验', () => {
     badRemaining.customers.visits[badRemaining.customers.activeVisitId].remainingMs = 'BROKEN';
     expect(migratePayload(badRemaining, 3, 4)).toMatchObject({ ok: false });
 
+    const decimalRemaining = v3VisitPayload();
+    decimalRemaining.customers.visits[decimalRemaining.customers.activeVisitId].remainingMs = 1_000.5;
+    expect(migratePayload(decimalRemaining, 3, 4)).toMatchObject({ ok: false });
+
     const missingEnd = v3VisitPayload();
     delete missingEnd.customers.visits[missingEnd.customers.activeVisitId].endReason;
     expect(migratePayload(missingEnd, 3, 4)).toMatchObject({ ok: false });
+  });
+
+  it('decodeEnvelope 按当前配置上限拒绝 v3 超长等候', () => {
+    const raw = v3VisitPayload();
+    raw.customers.visits[raw.customers.activeVisitId].remainingMs = base.customers.waitMs + 1;
+    const env = buildEnvelope(raw as GameState, { seq: 1, savedAt: 1, gameVersion: 'test', writer: { writerId: 'w', writerGeneration: 1 } });
+    expect(decodeEnvelope(JSON.stringify(env), { config: base })).toMatchObject({ ok: false, failure: 'migration' });
   });
 });
 
