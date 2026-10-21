@@ -360,7 +360,7 @@ export function installComponent(state: GameState, cmd: Cmd<'InstallComponent'>,
   if ('ok' in result) return result;
   return {
     ok: true,
-    state: result,
+    state: { ...result, flags: { ...result.flags, firstUpgradeCompleted: true } },
     events: [{ type: 'ComponentInstalled', seq: state.seq + 1, slotId, itemId: item.id, replaced }],
     ref: item.id,
   };

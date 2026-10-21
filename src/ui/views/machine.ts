@@ -158,7 +158,7 @@ function costRow(ctx: Ctx, s: GameState): string {
     reason = can.reason;
     if (can.code === 'E_INSUFFICIENT_FUNDS') {
       reason = `还差 ${money(cost - available(s), sc)} 资金`;
-      extra = `<button type="button" data-action="nav" data-arg="inventory">去库存回收</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
+      extra = `<button type="button" data-action="nav" data-arg="inventory">去库存散卖</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
     }
   }
   const ok = can.ok && !spinning;
@@ -269,7 +269,7 @@ export function renderMachine(ctx: Ctx): string {
         <div class="mc-cabinet${tuned ? ' is-tuned' : ''}" data-testid="machine" data-art-placeholder="cabinet"><span class="mc-tuned-led" aria-hidden="true"></span>
           <div class="mc-marquee">
             <div class="mc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
-            <div class="mc-mq-text"><span class="mc-mq-title">荣记</span><span class="mc-mq-sub">FRUIT · 01</span></div>
+            <div class="mc-mq-text"><span class="mc-mq-title">金果乐园</span><span class="mc-mq-sub">1987</span></div>
             <div class="mc-credit"><b class="num">${esc(money(available(s), ctx.scale))}</b><small>可用</small></div>
           </div>
           <div class="mc-housing">

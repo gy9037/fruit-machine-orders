@@ -2,6 +2,7 @@
 // 首批订单 min(ORDER_INITIAL_COUNT, ORDER_POOL_CAP) 张由 state.rng 抽模板生成（系统 §5.1）。
 
 import type { GameConfig } from './config';
+import { isCalendarDate } from './daily-income';
 import { offerOrders } from './orders';
 import { createRng } from './rng';
 import { SCHEMA_VERSION } from './types';
@@ -11,11 +12,14 @@ export interface NewGameInput {
   sessionId: string;
   seed: readonly [number, number, number, number];
   config: GameConfig;
+  /** 应用层提供的创建日。领域测试可省略，领域本身不读取墙钟。 */
+  createdOn?: string;
 }
 
 export const BASE_MACHINE_ID = 'base';
 
-export function createInitialState({ sessionId, seed, config }: NewGameInput): GameState {
+export function createInitialState({ sessionId, seed, config, createdOn }: NewGameInput): GameState {
+  if (createdOn !== undefined && !isCalendarDate(createdOn)) throw new Error('createdOn 必须为有效日期 YYYY-MM-DD');
   const zeroBy = (ids: readonly string[]): Record<string, number> => Object.fromEntries(ids.map((id) => [id, 0]));
   const fruitIds = config.fruits.map((f) => f.id);
   const blank: GameState = {
@@ -26,7 +30,9 @@ export function createInitialState({ sessionId, seed, config }: NewGameInput): G
     seq: 0,
     lastCommandSeq: 0,
     wallet: { cash: config.startingState.cash, frozen: 0, recoveryOutstanding: 0 },
-    inventory: { fruits: zeroBy(fruitIds), remainders: zeroBy(fruitIds), items: {} },
+    inventory: { fruits: zeroBy(fruitIds), remainders: zeroBy(fruitIds), items: {
+      it_000001: { id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' } },
+    } },
     machine: {
       machineId: BASE_MACHINE_ID,
       bets: zeroBy(config.machine.symbols.map((s) => s.id)),
@@ -40,7 +46,7 @@ export function createInitialState({ sessionId, seed, config }: NewGameInput): G
     ledgerOpeningCash: config.startingState.cash,
     ledger: [],
     processedCommands: [],
-    counters: { item: 0, spin: 0, box: 0, order: 0 },
+    counters: { item: 1, spin: 0, box: 0, order: 0 },
     stats: {
       commandsApplied: 0,
       commandsRejected: 0,
@@ -54,7 +60,7 @@ export function createInitialState({ sessionId, seed, config }: NewGameInput): G
       recoveryClaims: 0,
       recoveryGranted: 0,
     },
-    flags: { debugTainted: false },
+    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false },
   };
   return offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
 }

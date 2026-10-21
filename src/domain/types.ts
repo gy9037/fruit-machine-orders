@@ -41,7 +41,7 @@ export interface ItemInstance {
   location: ItemLocation;
   /** location === 'installed' 时为所在槽，否则为 null。 */
   slot: SlotId | null;
-  source: { kind: 'box'; boxId: BoxId };
+  source: { kind: 'box'; boxId: BoxId } | { kind: 'tutorial' };
 }
 
 export interface Inventory {
@@ -189,6 +189,7 @@ export type LedgerReason =
   | 'unfreeze'
   | 'box_purchase'
   | 'recovery'
+  | 'daily_income'
   | 'debug';
 
 export interface LedgerEntry {
@@ -227,6 +228,11 @@ export interface Stats {
 
 export interface GameFlags {
   debugTainted: boolean;
+  /** 最近已处理的本地自然日；新档创建日登记但不发钱，旧档迁移为 null。 */
+  dailyIncomeDate: string | null;
+  /** 保留已发教程件的身份，出售后仍可显示状态；旧档为 null，不补发。 */
+  tutorialItemId: ItemId | null;
+  firstUpgradeCompleted: boolean;
 }
 
 /** 非随机 ID 的单调计数器（物品、开奖、箱子、订单）。 */
@@ -262,7 +268,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

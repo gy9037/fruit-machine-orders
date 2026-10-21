@@ -1,4 +1,4 @@
-// 三槽组件工作台（03-ui-ux.md §9）。安装前后对比用领域导出的 installedComponents／computeModifiers 计算，
+// 三槽改装（03-ui-ux.md §9）。安装前后对比用领域导出的 installedComponents／computeModifiers 计算，
 // 可否安装（同名、RTP 上限、搜箱中等）以 InstallComponent 试算结果为准；UI 不复写规则。
 
 import { computeModifiers, installedComponents, scaleFloor } from '../../domain';
@@ -57,6 +57,13 @@ function slotCard(ctx: Ctx, s: GameState, slotId: string, name: string): string 
 export function renderWorkshop(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p>进度未加载</p>';
+  const tutorialId = s.flags.tutorialItemId;
+  const spare = tutorialId === null ? undefined : s.inventory.items[tutorialId];
+  const tutorial = tutorialId === null ? '' : `<section class="tutorial-spare" data-testid="tutorial-spare">
+    <h2>教程备件：回收分拣器（0 币安装）</h2>
+    <p>${spare === undefined ? '已出售；不会补发，后续可从旧货箱寻找组件。' : spare.location === 'installed' ? '已安装；水果与尾数回收 ×1.03。' : '未安装 · 绿色组件 · 店内存货。选中备件，再装入任一槽位。出售后不会补发。'}</p>
+    ${spare?.location === 'warehouse' ? `<button type="button" data-action="ws-pick" data-arg="${esc(tutorialId)}">选择教程备件</button>` : ''}
+  </section>`;
   const names = SLOT_NAMES(ctx.config);
   const candidates = Object.values(s.inventory.items)
     .filter((i): i is ItemInstance => i.kind === 'component' && i.location === 'warehouse')
@@ -98,8 +105,10 @@ export function renderWorkshop(ctx: Ctx): string {
       <p class="muted">安装／卸下免费；同名组件只能装一件；组合超过回收率上限时拒绝安装。</p>${perSlot}`;
   }
   return `<div class="workshop-bench" data-testid="workshop-bench">
-    <div class="page-head"><h1 tabindex="-1">组件工作台</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
+    <div class="page-head"><h1 tabindex="-1">改装</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <p class="muted">安装组件后，机台灯盘与铭牌灯会变化；关掉工作台回场景即可看到。</p>
+    ${tutorial}
+    <p class="upgrade-progress" data-testid="upgrade-progress">${s.flags.firstUpgradeCompleted ? '已完成一次升级' : '首次安装任意组件，即完成一次升级'}</p>
     <div class="slots-row">${ctx.config.components.slots.map((id) => slotCard(ctx, s, id, names[id] ?? id)).join('')}</div>
     <div class="ws-layout"><section class="cand-col" aria-labelledby="cand-h"><h2 id="cand-h">候选组件</h2>${list}</section>
     <section class="preview-col" aria-label="安装对比">${preview}</section></div>

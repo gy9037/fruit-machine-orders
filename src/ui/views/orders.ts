@@ -1,4 +1,4 @@
-// 订单板：待接／履约中／记录（03-ui-ux.md §5）。倒计时只读 order.remainingMs（由领域 Tick 推进），UI 不自算到期。
+// 街坊预定：待接／履约中／记录（03-ui-ux.md §5）。倒计时只读 order.remainingMs（由领域 Tick 推进），UI 不自算到期。
 
 import { acceptedReward, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order } from '../../domain';
@@ -88,7 +88,7 @@ export function renderOrders(ctx: Ctx): string {
         ? '<p class="empty">暂无履约订单。接取后计时开始，可用已有库存一次交齐。</p>'
         : '<p class="empty">尚无订单记录</p>';
   return `<div class="ledger order-ledger" data-testid="order-ledger">
-    <div class="page-head"><h1 tabindex="-1">订单板</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
+    <div class="page-head"><h1 tabindex="-1">街坊预定</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
     <p class="pool-line">待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约中 <b class="num">${s.orders.active.length}/${activeCap}</b> · 可用资金 <b class="num">${money(available(s), ctx.scale)}</b> 币</p>
     <div class="tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '履约中', s.orders.active.length)}${tabBtn('history', '记录', s.orders.history.length)}</div>
     <div class="card-grid" role="tabpanel">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o)).join('')}</div>
