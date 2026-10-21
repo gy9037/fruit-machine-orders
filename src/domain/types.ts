@@ -16,6 +16,8 @@ export type SymbolId = string;
 export type OrderId = string;
 export type BoxId = string;
 export type SpinId = string;
+export type CustomerId = string;
+export type VisitId = string;
 
 // ── 资金 ──────────────────────────────────────────────
 
@@ -118,11 +120,17 @@ export type OrderDemand =
   | { kind: 'fruit'; fruitId: FruitId; qty: number }
   | { kind: 'item'; defId: ItemDefId; qty: number };
 
+export type OrderSourceKind = 'public' | 'customer';
+
 export interface Order {
   id: OrderId;
   templateId: string;
   status: OrderStatus;
   demands: OrderDemand[];
+  /** 来源在生成时锁定；旧档与现有公开单均为 public。 */
+  sourceKind: OrderSourceKind;
+  /** sourceKind === 'customer' 时为已入群客户；public 为 null。 */
+  customerId: CustomerId | null;
   /** 已含货款的总报酬；接取时快照（含履约账本修正）。 */
   reward: Money;
   /** 冻结赔偿；失败或取消时扣一次。 */
@@ -140,6 +148,73 @@ export interface OrderBoard {
   byId: Record<OrderId, Order>;
   /** 终态订单，保留最近 ORDER_HISTORY_CAP 条。 */
   history: OrderId[];
+}
+
+// ── 客户与来访（系统 §3、§8.1；v0.6 只建数据模型，不调度） ──
+
+export interface CustomerPreference {
+  /** 主偏好水果；建立后稳定，不随刷新重抽。 */
+  fruitId: FruitId;
+  /** 玩家是否已发现该偏好；发现后保持 true。 */
+  discovered: boolean;
+  /** 发现该偏好的来访；未发现为 null。本阶段只证明归属关联，具体“了解偏好”事务在第二阶段校验。 */
+  discoveredByVisitId: VisitId | null;
+}
+
+/** 入群证据：只由已结算成功的赠送／推介产生。 */
+export interface CustomerJoinEvidence {
+  visitId: VisitId;
+  /** 提交时的 GameState.seq。 */
+  seq: number;
+  method: 'gift' | 'recommend';
+}
+
+/** 履约摘要；熟客判定在 v0.7，不在此写布尔。 */
+export interface CustomerFulfillment {
+  /** 归属该客户且已 delivered 的订单数（持久摘要，不依赖被裁剪的订单历史）。 */
+  deliveredOrders: number;
+  /** 首次成功履约的订单；无则 null。 */
+  firstDeliveredOrderId: OrderId | null;
+  /** 最近一次成功履约的订单；无则 null。 */
+  lastDeliveredOrderId: OrderId | null;
+}
+
+/** 稳定人物记录：首次来访即建立，未入群也保留；离店不删除。 */
+export interface Customer {
+  id: CustomerId;
+  preference: CustomerPreference;
+  /** 未入群为 null。 */
+  joined: CustomerJoinEvidence | null;
+  fulfillment: CustomerFulfillment;
+}
+
+export type VisitStatus = 'waiting' | 'ended';
+export type VisitEndReason = 'converted' | 'declined' | 'dismissed' | 'expired';
+
+/** 已结算互动；未结算为 null。赠送在提交时消耗，失败不返还。 */
+export type VisitInteraction =
+  | { kind: 'gift'; fruitId: FruitId; qty: number; converted: boolean }
+  | { kind: 'recommend'; converted: boolean };
+
+export interface Visit {
+  id: VisitId;
+  /** 同一人物再访沿用 customerId，新建 visitId。 */
+  customerId: CustomerId;
+  status: VisitStatus;
+  /** waiting 时为剩余等候毫秒；ended 为 null。 */
+  remainingMs: number | null;
+  /** 已结算互动；未结算为 null。 */
+  interaction: VisitInteraction | null;
+  /** ended 时为结束原因；waiting 为 null。 */
+  endReason: VisitEndReason | null;
+}
+
+export interface CustomerBoard {
+  byId: Record<CustomerId, Customer>;
+  /** 来访记录（含已结束）；不按终态删除，保证入群与偏好证据可核对。 */
+  visits: Record<VisitId, Visit>;
+  /** 当前在店来访；至多一个。 */
+  activeVisitId: VisitId | null;
 }
 
 // ── 箱子 ──────────────────────────────────────────────
@@ -235,12 +310,14 @@ export interface GameFlags {
   firstUpgradeCompleted: boolean;
 }
 
-/** 非随机 ID 的单调计数器（物品、开奖、箱子、订单）。 */
+/** 非随机 ID 的单调计数器（物品、开奖、箱子、订单、客户、来访）。 */
 export interface IdCounters {
   item: number;
   spin: number;
   box: number;
   order: number;
+  customer: number;
+  visit: number;
 }
 
 export interface GameState {
@@ -256,6 +333,8 @@ export interface GameState {
   inventory: Inventory;
   machine: MachineState;
   orders: OrderBoard;
+  /** 客户与来访（v0.6 数据模型；关闭 feature 时保持空板）。 */
+  customers: CustomerBoard;
   /** 当前搜箱会话；同时最多一个。 */
   boxes: BoxSession | null;
   timers: TimerState;
@@ -268,7 +347,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

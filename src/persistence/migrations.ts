@@ -1,6 +1,7 @@
 // 存档结构迁移（docs/plan/06-tech.md §8.5）。MIGRATIONS[n] 把 schemaVersion n 的 payload 迁移到 n+1，纯函数。
 // 加载时在副本上顺序执行；缺少任一步骤即失败并保留原档。高于当前版本的存档拒载，不降级。
 // v1→v2 只补标记，不补发钱、教程件或其他资产。历史箱来源保持原样。
+// v2→v3 只补客户空板、客户／来访计数器与订单来源 public/null；不追认客户或熟客、不补发资源、不重抽 RNG。
 
 import { SCHEMA_VERSION } from '../domain';
 
@@ -17,6 +18,23 @@ export const MIGRATIONS: MigrationTable = {
       ...raw,
       schemaVersion: 2,
       flags: { ...raw.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: Object.values(slots).some((id) => typeof id === 'string') },
+    };
+  },
+  2: (raw) => {
+    if (!isObject(raw) || !isObject(raw.orders) || !isObject(raw.orders.byId)) throw new Error('v2 orders 缺失或无效');
+    if (!isObject(raw.counters)) throw new Error('v2 counters 缺失或无效');
+    const byId: Record<string, unknown> = {};
+    for (const [id, order] of Object.entries(raw.orders.byId)) {
+      if (!isObject(order)) throw new Error(`v2 订单 ${id} 缺失或无效`);
+      // 旧合同保持需求、金额与终态；来源一律视为公开，不随机重新归属。
+      byId[id] = { ...order, sourceKind: 'public', customerId: null };
+    }
+    return {
+      ...raw,
+      schemaVersion: 3,
+      orders: { ...raw.orders, byId },
+      customers: { byId: {}, visits: {}, activeVisitId: null },
+      counters: { ...raw.counters, customer: 0, visit: 0 },
     };
   },
 };

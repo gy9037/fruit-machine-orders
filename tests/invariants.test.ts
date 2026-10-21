@@ -24,6 +24,8 @@ function order(id: string, patch: Partial<Order> = {}): Order {
     id,
     templateId: 'small',
     status: 'offered',
+    sourceKind: 'public',
+    customerId: null,
     demands: [{ kind: 'fruit', fruitId: 'apple', qty: 24 }],
     reward: 1400,
     penalty: 200,

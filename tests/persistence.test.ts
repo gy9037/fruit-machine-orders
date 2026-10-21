@@ -274,12 +274,14 @@ describe('迁移框架与 v1 样本', () => {
     saveManager(storage).save(newState(), W1);
     storage.put(SAVE_KEYS.slotA, JSON.stringify(fixtureV1));
     storage.put(SAVE_KEYS.head, JSON.stringify({ slot: 'A', seq: fixtureV1.seq }));
-    const step = vi.fn(MIGRATIONS[1]!);
-    const sm = new SaveManager({ storage, config, gameVersion: 'test', now: wall, currentVersion: 2, migrations: { 1: step } });
+    const step1 = vi.fn(MIGRATIONS[1]!);
+    const step2 = vi.fn(MIGRATIONS[2]!);
+    const sm = new SaveManager({ storage, config, gameVersion: 'test', now: wall, currentVersion: 3, migrations: { 1: step1, 2: step2 } });
     const loaded = sm.load();
-    expect(step).toHaveBeenCalledTimes(1);
+    expect(step1).toHaveBeenCalledTimes(1);
+    expect(step2).toHaveBeenCalledTimes(1);
     expect(loaded).toMatchObject({ kind: 'ok', notices: ['migrated'] });
-    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(2);
+    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(3);
   });
 
   it('缺少迁移步骤或迁移抛错：失败并保留原档', () => {

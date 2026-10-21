@@ -41,12 +41,14 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       lastSpin: null,
     },
     orders: { offered: [], active: [], byId: {}, history: [] },
+    // v0.6：客户域只建空板；来访调度与转化在下一阶段，新档不预置客户或来访。
+    customers: { byId: {}, visits: {}, activeVisitId: null },
     boxes: null,
     timers: { refillElapsedMs: 0, boxOpenElapsedMs: 0, recoveryCooldownMs: 0, activePlayMs: 0 },
     ledgerOpeningCash: config.startingState.cash,
     ledger: [],
     processedCommands: [],
-    counters: { item: 1, spin: 0, box: 0, order: 0 },
+    counters: { item: 1, spin: 0, box: 0, order: 0, customer: 0, visit: 0 },
     stats: {
       commandsApplied: 0,
       commandsRejected: 0,

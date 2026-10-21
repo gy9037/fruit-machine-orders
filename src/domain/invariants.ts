@@ -8,6 +8,17 @@ import { isRngState } from './rng';
 import { LEDGER_CAP, ORDER_HISTORY_CAP, PROCESSED_COMMANDS_CAP, TERMINAL_ORDER_STATUSES } from './types';
 import type { GameState, OrderStatus, PendingSpin } from './types';
 
+/** 稳定 ID 序号：prefix_ + 至少 6 位补零；返回序号或 null。 */
+function stableSerial(id: string, prefix: 'or' | 'cu' | 'vs'): number | null {
+  const m = new RegExp(`^${prefix}_(\\d+)$`).exec(id);
+  if (m === null) return null;
+  const digits = m[1]!;
+  const n = Number(digits);
+  if (!Number.isSafeInteger(n) || n < 1) return null;
+  if (digits !== String(n).padStart(6, '0')) return null;
+  return n;
+}
+
 export function checkInvariants(state: GameState, config?: GameConfig): string[] {
   const v: string[] = [];
   const nonNeg = (path: string, n: unknown): void => {
@@ -26,6 +37,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkInventory(state, config, v, nonNeg);
   checkMachine(state, config, v, nonNeg);
   checkOrders(state, config, v, nonNeg);
+  checkCustomers(state, config, v, nonNeg);
   checkBox(state, config, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
@@ -209,6 +221,20 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
     else if (lists[0] !== LIST_FOR_STATUS[order.status]) v.push(`${path} 状态 ${order.status} 与所在列表 ${lists[0]} 不一致`);
     for (const k of ['reward', 'penalty', 'durationMs', 'frozenAmount'] as const) nonNeg(`${path}.${k}`, order[k]);
     if (config && !config.orders.templates.some((t) => t.id === order.templateId)) v.push(`${path} 引用了不存在的订单模板 ${order.templateId}`);
+    if (order.sourceKind !== 'public' && order.sourceKind !== 'customer') {
+      v.push(`${path}.sourceKind 非法 ${String(order.sourceKind)}`);
+    }
+    if (order.sourceKind === 'customer') {
+      if (order.customerId === null) {
+        v.push(`${path}.customerId 客户单必须引用客户`);
+      } else {
+        const customer = state.customers.byId[order.customerId];
+        if (customer === undefined) v.push(`${path}.customerId 引用了不存在的客户 ${order.customerId}`);
+        else if (customer.joined === null) v.push(`${path}.customerId 引用了未入群客户 ${order.customerId}`);
+      }
+    } else if (order.customerId !== null) {
+      v.push(`${path}.customerId 公开单不得引用客户`);
+    }
     if (order.demands.length === 0) v.push(`${path} 没有需求`);
     for (const d of order.demands) {
       if (!isSafeNonNegative(d.qty) || d.qty === 0) v.push(`${path} 需求数量必须为正`);
@@ -235,6 +261,196 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
   if (config) {
     if (orders.offered.length > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
     if (orders.active.length > config.orders.activeCap) v.push('履约中订单超过 ORDER_ACTIVE_CAP');
+  }
+}
+
+/**
+ * 客户与来访（系统 §3、§8.3）：人物记录、偏好证据、入群证据与履约摘要互相一致；
+ * 来访引用人物，最多一个在店；订单归属只指向已入群客户。关闭 feature 时空板自然通过。
+ */
+function checkCustomers(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  const { byId, visits, activeVisitId } = state.customers;
+  const customerIds = new Set(Object.keys(byId));
+  const waiting: string[] = [];
+  /** 首／末履约订单摘要不能被多个客户重复声称；存在订单时由订单归属再校验。 */
+  const claimedFulfillmentOrders = new Set<string>();
+
+  for (const [key, customer] of Object.entries(byId)) {
+    const path = `customers.byId.${key}`;
+    if (customer.id !== key) v.push(`${path} 的 id 与键不一致`);
+
+    const pref = customer.preference;
+    if (config && !config.fruits.some((f) => f.id === pref.fruitId)) {
+      v.push(`${path}.preference.fruitId 不是配置中的水果 ${pref.fruitId}`);
+    }
+    if (pref.discovered !== (pref.discoveredByVisitId !== null)) {
+      v.push(`${path}.preference 发现状态与发现来访不一致`);
+    }
+    if (pref.discoveredByVisitId !== null) {
+      const visit = visits[pref.discoveredByVisitId];
+      if (visit === undefined) v.push(`${path}.preference.discoveredByVisitId 引用了不存在的来访`);
+      else if (visit.customerId !== key) v.push(`${path}.preference.discoveredByVisitId 不是该客户的来访`);
+    }
+
+    const joined = customer.joined;
+    if (joined !== null) {
+      nonNeg(`${path}.joined.seq`, joined.seq);
+      if (joined.seq > state.seq) v.push(`${path}.joined.seq 超过 seq`);
+      const visit = visits[joined.visitId];
+      if (visit === undefined) {
+        v.push(`${path}.joined.visitId 引用了不存在的来访`);
+      } else {
+        if (visit.customerId !== key) v.push(`${path}.joined.visitId 不是该客户的来访`);
+        if (visit.endReason !== 'converted') v.push(`${path}.joined.visitId 的来访未以转化结束`);
+        if (visit.interaction === null || !visit.interaction.converted) {
+          v.push(`${path}.joined.visitId 的互动未成功`);
+        } else if (visit.interaction.kind !== joined.method) {
+          v.push(`${path}.joined.method 与互动方式不一致`);
+        }
+      }
+    }
+
+    const f = customer.fulfillment;
+    nonNeg(`${path}.fulfillment.deliveredOrders`, f.deliveredOrders);
+    if (f.deliveredOrders > state.counters.order) {
+      v.push(`${path}.fulfillment.deliveredOrders 超过已生成订单总数`);
+    }
+    const presentDelivered = Object.values(state.orders.byId).filter(
+      (o) => o.status === 'delivered' && o.sourceKind === 'customer' && o.customerId === key,
+    ).length;
+    if (f.deliveredOrders < presentDelivered) {
+      v.push(`${path}.fulfillment.deliveredOrders 少于现存已交付订单数`);
+    }
+    const fulfilledIds = new Set<string>();
+    for (const [id, o] of Object.entries(state.orders.byId)) {
+      if (o.status === 'delivered' && o.sourceKind === 'customer' && o.customerId === key) fulfilledIds.add(id);
+    }
+    if (f.firstDeliveredOrderId !== null) fulfilledIds.add(f.firstDeliveredOrderId);
+    if (f.lastDeliveredOrderId !== null) fulfilledIds.add(f.lastDeliveredOrderId);
+    if (f.deliveredOrders < fulfilledIds.size) {
+      v.push(`${path}.fulfillment.deliveredOrders 少于可核对交付订单数`);
+    }
+    if (f.deliveredOrders === 0) {
+      if (f.firstDeliveredOrderId !== null || f.lastDeliveredOrderId !== null) {
+        v.push(`${path}.fulfillment 无交付却记录了履约订单`);
+      }
+    } else {
+      if (joined === null) v.push(`${path}.fulfillment 有交付但客户未入群`);
+      if (f.firstDeliveredOrderId === null || f.lastDeliveredOrderId === null) {
+        v.push(`${path}.fulfillment 有交付却缺少首／末订单`);
+      } else if (f.deliveredOrders === 1 && f.firstDeliveredOrderId !== f.lastDeliveredOrderId) {
+        v.push(`${path}.fulfillment 只有一次交付但首／末订单不同`);
+      } else if (f.deliveredOrders > 1 && f.firstDeliveredOrderId === f.lastDeliveredOrderId) {
+        v.push(`${path}.fulfillment 多次交付却首／末订单相同`);
+      }
+    }
+    const claimedByThisCustomer = new Set<string>();
+    for (const field of ['firstDeliveredOrderId', 'lastDeliveredOrderId'] as const) {
+      const orderId = f[field];
+      if (orderId === null) continue;
+      const orderSerial = stableSerial(orderId, 'or');
+      if (orderSerial === null) {
+        v.push(`${path}.fulfillment.${field} 订单 ID 必须为 or_000000 形式`);
+        continue;
+      }
+      if (orderSerial > state.counters.order) {
+        v.push(`${path}.fulfillment.${field} 引用了从未生成的订单 ${orderId}`);
+        continue;
+      }
+      if (!claimedByThisCustomer.has(orderId)) {
+        if (claimedFulfillmentOrders.has(orderId)) {
+          v.push(`${path}.fulfillment.${field} 与其他客户重复引用 ${orderId}`);
+        }
+        claimedFulfillmentOrders.add(orderId);
+        claimedByThisCustomer.add(orderId);
+      }
+      const order = state.orders.byId[orderId];
+      // 订单历史会裁剪；序号已在 counters 内的缺失订单可视为已裁剪的合法引用。
+      if (order === undefined) continue;
+      if (order.status !== 'delivered') v.push(`${path}.fulfillment.${field} 不是已交付订单`);
+      if (order.sourceKind !== 'customer' || order.customerId !== key) {
+        v.push(`${path}.fulfillment.${field} 不属于该客户`);
+      }
+    }
+
+    const customerSerial = stableSerial(key, 'cu');
+    if (customerSerial === null) {
+      v.push(`${path} 的客户 ID 必须为 cu_000000 形式`);
+    } else if (customerSerial > state.counters.customer) {
+      v.push(`${path} 的序号超过 counters.customer`);
+    }
+  }
+
+  for (const [key, visit] of Object.entries(visits)) {
+    const path = `customers.visits.${key}`;
+    if (visit.id !== key) v.push(`${path} 的 id 与键不一致`);
+    if (!customerIds.has(visit.customerId)) v.push(`${path} 引用了不存在的客户 ${visit.customerId}`);
+
+    if (visit.status === 'waiting') {
+      waiting.push(key);
+      if (visit.remainingMs === null) v.push(`${path} 待接待却没有等候时间`);
+      else {
+        nonNeg(`${path}.remainingMs`, visit.remainingMs);
+        if (config && visit.remainingMs > config.customers.waitMs) {
+          v.push(`${path}.remainingMs 超过配置等候上限`);
+        }
+      }
+      if (visit.interaction !== null) v.push(`${path} 待接待不应已有结算互动`);
+      if (visit.endReason !== null) v.push(`${path} 待接待不应有结束原因`);
+    } else {
+      if (visit.remainingMs !== null) v.push(`${path} 已结束不应保留等候时间`);
+      if (visit.endReason === null) v.push(`${path} 已结束必须记录结束原因`);
+      const interaction = visit.interaction;
+      if (visit.endReason === 'converted' || visit.endReason === 'declined') {
+        if (interaction === null) {
+          v.push(`${path} 互动结束却没有结算记录`);
+        } else {
+          if (interaction.converted !== (visit.endReason === 'converted')) {
+            v.push(`${path} 互动结果与结束原因不一致`);
+          }
+          if (interaction.kind === 'gift') {
+            nonNeg(`${path}.interaction.qty`, interaction.qty);
+            if (interaction.qty === 0) v.push(`${path}.interaction.qty 必须为正`);
+            if (config && !config.fruits.some((f) => f.id === interaction.fruitId)) {
+              v.push(`${path}.interaction.fruitId 不是配置中的水果 ${interaction.fruitId}`);
+            }
+          }
+        }
+      } else if (interaction !== null) {
+        v.push(`${path} 未结算互动却记录为 ${String(visit.endReason)}`);
+      }
+    }
+
+    if (visit.endReason === 'converted') {
+      const customer = byId[visit.customerId];
+      if (customer !== undefined && customer.joined?.visitId !== key) {
+        v.push(`${path} 转化来访缺少该客户的入群证据`);
+      }
+    }
+
+    const visitSerial = stableSerial(key, 'vs');
+    if (visitSerial === null) {
+      v.push(`${path} 的来访 ID 必须为 vs_000000 形式`);
+    } else if (visitSerial > state.counters.visit) {
+      v.push(`${path} 的序号超过 counters.visit`);
+    }
+  }
+
+  if (waiting.length > 1) v.push('customers 同时存在多个待接待来访');
+  if (activeVisitId !== null) {
+    const active = visits[activeVisitId];
+    if (active === undefined) v.push('customers.activeVisitId 引用了不存在的来访');
+    else if (active.status !== 'waiting') v.push('customers.activeVisitId 不是待接待来访');
+  }
+  if (waiting.length === 1 && activeVisitId !== waiting[0]) {
+    v.push('customers.activeVisitId 与唯一待接待来访不一致');
+  }
+
+  if (config) {
+    const joinedCount = Object.values(byId).filter((c) => c.joined !== null).length;
+    if (joinedCount > config.customers.capacity) {
+      v.push(`已入群客户 ${joinedCount} 超过容量 ${config.customers.capacity}`);
+    }
   }
 }
 
