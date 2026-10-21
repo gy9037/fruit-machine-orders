@@ -227,9 +227,22 @@ export function checkGameConfig(config: GameConfig): string[] {
     err('params.WAREHOUSE_CAP', '必须为 null（无上限）或正整数');
   }
 
-  // 客户域（NS §2.5 项目默认候选）：本阶段只做范围、正数、权重与容量校验。
+  // 客户域（NS §2.5 项目默认候选）：本阶段只做范围、正数、权重、候选与容量校验。
   const { customers } = config;
   if (!isPositiveInt(customers.capacity)) err('params.CUSTOMERS.capacity', '必须为正');
+  if (customers.candidates.length === 0) err('params.CUSTOMERS.candidates', '至少需要一位候选');
+  const candidateKeys = new Set<string>();
+  const candidateNames = new Set<string>();
+  for (const [index, candidate] of customers.candidates.entries()) {
+    const path = `params.CUSTOMERS.candidates[${index}]`;
+    if (candidateKeys.has(candidate.key)) err(`${path}.key`, `候选键重复：${candidate.key}`);
+    candidateKeys.add(candidate.key);
+    if (candidateNames.has(candidate.name)) err(`${path}.name`, `候选名重复：${candidate.name}`);
+    candidateNames.add(candidate.name);
+    if (!config.fruits.some((fruit) => fruit.id === candidate.preferenceFruitId)) {
+      err(`${path}.preference_fruit_id`, `不是配置中的水果：${candidate.preferenceFruitId}`);
+    }
+  }
   for (const [name, range] of [
     ['first_visit_seconds', customers.firstVisitMs],
     ['repeat_visit_seconds', customers.repeatVisitMs],

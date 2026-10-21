@@ -6,6 +6,7 @@ import type { Command } from './commands';
 import { advanceBox } from './boxes';
 import { currentModifiers } from './components';
 import type { GameConfig, PauseContext } from './config';
+import { advanceVisitors } from './customers';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
@@ -310,6 +311,12 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): Ha
   }
   for (const segment of segments) {
     next = advanceOrderTimers(next, segment.ms, segment.context, config, seq, events);
+    // 来访调度只计正常经营时间；离线、搜箱入场与逐件揭晓暂停（NS §2.5）。
+    if (segment.context === null && segment.ms > 0) {
+      const visitors = advanceVisitors(next, segment.ms, config, seq);
+      next = visitors.state;
+      events.push(...visitors.events);
+    }
     // R4 A 冷却只计有效经营时间：离线、搜箱入场、逐件揭晓不计；开奖动画计入（经济 §7.1）。
     if (segment.context === null && segment.ms > 0 && next.timers.recoveryCooldownMs > 0) {
       next = { ...next, timers: { ...next.timers, recoveryCooldownMs: Math.max(0, next.timers.recoveryCooldownMs - segment.ms) } };

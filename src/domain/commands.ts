@@ -27,6 +27,10 @@ export type Command =
   | { type: 'SellItem'; meta: CommandMeta; itemIds: string[] }
   | { type: 'InstallComponent'; meta: CommandMeta; itemId: string; slotId: string }
   | { type: 'UninstallComponent'; meta: CommandMeta; slotId: string }
+  // 客户来访（v0.6 2a）
+  | { type: 'StartCustomerFlow'; meta: CommandMeta }
+  | { type: 'DiscoverPreference'; meta: CommandMeta; visitId: string }
+  | { type: 'DismissVisit'; meta: CommandMeta; visitId: string }
   // 恢复与计时（T3／T5）
   | { type: 'ClaimRecovery'; meta: CommandMeta }
   | { type: 'GrantDailyIncome'; meta: CommandMeta; date: string }
@@ -52,6 +56,9 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'SellItem',
   'InstallComponent',
   'UninstallComponent',
+  'StartCustomerFlow',
+  'DiscoverPreference',
+  'DismissVisit',
   'ClaimRecovery',
   'GrantDailyIncome',
   'Tick',

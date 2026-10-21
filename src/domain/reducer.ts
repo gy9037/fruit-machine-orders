@@ -6,6 +6,7 @@ import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } fr
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
 import type { GameConfig } from './config';
+import { discoverPreference, dismissVisit, startCustomerFlow } from './customers';
 import { grantDailyIncome } from './daily-income';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
@@ -146,6 +147,12 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
       return wrap(cmd, installComponent(state, cmd, config));
     case 'UninstallComponent':
       return wrap(cmd, uninstallComponent(state, cmd, config));
+    case 'StartCustomerFlow':
+      return wrap(cmd, startCustomerFlow(state, config));
+    case 'DiscoverPreference':
+      return wrap(cmd, discoverPreference(state, cmd));
+    case 'DismissVisit':
+      return wrap(cmd, dismissVisit(state, cmd, config));
     case 'ClaimRecovery':
       return wrap(cmd, claimRecovery(state, config, `recovery:${commandId(cmd.meta)}`));
     case 'GrantDailyIncome':

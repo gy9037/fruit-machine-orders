@@ -2,6 +2,7 @@
 // 首批订单 min(ORDER_INITIAL_COUNT, ORDER_POOL_CAP) 张由 state.rng 抽模板生成（系统 §5.1）。
 
 import type { GameConfig } from './config';
+import { createCustomerBoard } from './customers';
 import { isCalendarDate } from './daily-income';
 import { offerOrders } from './orders';
 import { createRng } from './rng';
@@ -22,11 +23,12 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
   if (createdOn !== undefined && !isCalendarDate(createdOn)) throw new Error('createdOn 必须为有效日期 YYYY-MM-DD');
   const zeroBy = (ids: readonly string[]): Record<string, number> => Object.fromEntries(ids.map((id) => [id, 0]));
   const fruitIds = config.fruits.map((f) => f.id);
+  const rng = createRng(seed);
   const blank: GameState = {
     schemaVersion: SCHEMA_VERSION,
     sessionId,
     configId: config.key,
-    rng: createRng(seed),
+    rng,
     seq: 0,
     lastCommandSeq: 0,
     wallet: { cash: config.startingState.cash, frozen: 0, recoveryOutstanding: 0 },
@@ -41,10 +43,10 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       lastSpin: null,
     },
     orders: { offered: [], active: [], byId: {}, history: [] },
-    // v0.6：客户域只建空板；来访调度与转化在下一阶段，新档不预置客户或来访。
-    customers: { byId: {}, visits: {}, activeVisitId: null },
+    // v0.6 2a：客户流程由 StartCustomerFlow 启动；新档不预置客户或来访。
+    customers: createCustomerBoard(rng),
     boxes: null,
-    timers: { refillElapsedMs: 0, boxOpenElapsedMs: 0, recoveryCooldownMs: 0, activePlayMs: 0 },
+    timers: { refillElapsedMs: 0, visitElapsedMs: 0, boxOpenElapsedMs: 0, recoveryCooldownMs: 0, activePlayMs: 0 },
     ledgerOpeningCash: config.startingState.cash,
     ledger: [],
     processedCommands: [],
@@ -64,5 +66,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
     },
     flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false },
   };
-  return offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
+  const offered = offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
+  // visitor 流从最终保存的主 RNG 派生（与 v3→v4 迁移同一约定），但之后不共享推进。
+  return { ...offered, customers: createCustomerBoard(offered.rng) };
 }

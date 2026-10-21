@@ -356,9 +356,15 @@ const NESTED: Check = fields({
     ),
   }),
   customers: fields({
+    started: bool,
+    rng: obj({ visitor: obj({ algo: str, s: arrayOf(num) }) }),
+    nextVisitAtMs: num,
     byId: recordOf(
       obj({
         id: str,
+        candidateKey: nullable(str),
+        name: str,
+        cooldownUntilMs: num,
         preference: obj({ fruitId: str, discovered: bool, discoveredByVisitId: nullable(str) }),
         joined: nullable(obj({ visitId: str, seq: num, method: oneOf(JOIN_METHOD) })),
         fulfillment: obj({

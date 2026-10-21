@@ -2,6 +2,7 @@
 // 持久化只用英文稳定 ID；中文 label 只用于显示。比例统一为 Ratio，时长为毫秒，金额为最小单位。
 
 import type { Ratio } from '../math';
+import type { FruitId } from '../types';
 
 /** 必须存在且为非负整数的标量参数（金额为最小单位，时长为秒，比例为万分比）。 */
 export const INTEGER_PARAM_KEYS = [
@@ -142,9 +143,19 @@ export const PAUSE_CONTEXTS: readonly PauseContext[] = ['offline', 'search', 're
  * 客户域参数（NS §2.5）。当前全部为项目默认候选，不是用户已确认的平衡值；
  * 本阶段只校验与保存，不用于调度、转化或归属。
  */
+export interface CustomerCandidate {
+  /** 稳定候选键；同一人物再访与客户记录都以此对齐。 */
+  key: string;
+  name: string;
+  /** 主偏好水果；建立客户后固定，不随刷新重抽。 */
+  preferenceFruitId: FruitId;
+}
+
 export interface CustomerConfig {
   /** 已入群客户上限。 */
   capacity: number;
+  /** 项目默认候选；不是用户已确认的角色名单。 */
+  candidates: CustomerCandidate[];
   /** 六拍后首次自然来访间隔（有效经营时间）。 */
   firstVisitMs: { min: number; max: number };
   /** 上次来访结束后的后续来访间隔。 */

@@ -124,6 +124,7 @@ export class App {
   private incomeAttempt: string | null = null;
   private incomeAttempts = 0;
   private incomeQueued = false;
+  private customerFlowQueued = false;
   private pendingIncomeNotice: string | null = null;
   private prefs: UiPrefs;
   private prev: GameState | null;
@@ -194,6 +195,7 @@ export class App {
     this.resumePendingSpin();
     this.grantDailyIncome();
     this.render();
+    this.queueStartCustomerFlow();
   }
 
   /** 1280×800 场景按窗口等比缩放；浏览器 200% 缩放时仍无横向滚动。 */
@@ -371,9 +373,29 @@ export class App {
     // 避免在 Store 发布事件途中重入提交；加载、接管与在线跨日均在安全点检查。
     if (!this.incomeQueued) {
       this.incomeQueued = true;
-      queueMicrotask(() => { this.incomeQueued = false; this.grantDailyIncome(); });
+      queueMicrotask(() => { this.incomeQueued = false; this.grantDailyIncome(); this.maybeStartCustomerFlow(); });
     }
+    this.queueStartCustomerFlow();
     this.invalidate();
+  }
+
+  /** 序章结束／跳过或已看过序章加载时启动客户流程；flag 关闭或仍在序章时不提交，也不显示入口。 */
+  private maybeStartCustomerFlow(): void {
+    if (this.prologueStep !== null) return;
+    if (!this.config.features.customerFlow) return;
+    const state = this.game.getState();
+    if (state === null || this.game.status().mode !== 'writer' || state.customers.started) return;
+    this.game.dispatch({ type: 'StartCustomerFlow' });
+  }
+
+  /** 安全点排队：避免在 Store 发布事件途中重入提交；重复排队合并为一次。 */
+  private queueStartCustomerFlow(): void {
+    if (this.customerFlowQueued) return;
+    this.customerFlowQueued = true;
+    queueMicrotask(() => {
+      this.customerFlowQueued = false;
+      this.maybeStartCustomerFlow();
+    });
   }
 
   /** 序章计时提示：只转述实际计时条件（写者、搜箱暂停、会话模式），不改变订单暂停规则。 */
@@ -1281,6 +1303,7 @@ export class App {
     this.prologueStep = null;
     this.navigate(HOME_PAGE);
     this.render();
+    this.maybeStartCustomerFlow();
     this.regions.scene.querySelector<HTMLElement>('h1')?.focus();
     if (this.pendingIncomeNotice !== null) {
       this.toast('ok', this.pendingIncomeNotice);

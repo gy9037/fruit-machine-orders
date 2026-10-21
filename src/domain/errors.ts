@@ -67,4 +67,11 @@ export type RejectReason =
   /** 冷却未结束（有效经营时间）。 */
   | 'E_RECOVERY_COOLDOWN'
   /** 可用资金 + 可清算资产已达阈值；先普通回收或继续经营。 */
-  | 'E_RECOVERY_NOT_NEEDED';
+  | 'E_RECOVERY_NOT_NEEDED'
+  // 客户来访（v0.6 2a）
+  /** 配置未开启 features.customerFlow。 */
+  | 'E_CUSTOMER_FLOW_DISABLED'
+  /** 当前没有待接待来访。 */
+  | 'E_NO_VISIT'
+  /** 引用的来访已结束，不能继续了解偏好或送客。 */
+  | 'E_VISIT_ENDED';

@@ -150,7 +150,7 @@ export interface OrderBoard {
   history: OrderId[];
 }
 
-// ── 客户与来访（系统 §3、§8.1；v0.6 只建数据模型，不调度） ──
+// ── 客户与来访（系统 §3、§8.1；v0.6 2a 实现调度与偏好发现，转化在 2b） ──
 
 export interface CustomerPreference {
   /** 主偏好水果；建立后稳定，不随刷新重抽。 */
@@ -182,10 +182,16 @@ export interface CustomerFulfillment {
 /** 稳定人物记录：首次来访即建立，未入群也保留；离店不删除。 */
 export interface Customer {
   id: CustomerId;
+  /** 配置候选的稳定键；v3 迁移的旧客户为 null，不追认到候选。 */
+  candidateKey: string | null;
+  /** 展示名；候选客户沿用配置名，旧档补为“街坊”。 */
+  name: string;
   preference: CustomerPreference;
   /** 未入群为 null。 */
   joined: CustomerJoinEvidence | null;
   fulfillment: CustomerFulfillment;
+  /** 非转化来访结束后的再访冷却终点（访客时钟，见 timers.visitElapsedMs）；0 表示无冷却。 */
+  cooldownUntilMs: number;
 }
 
 export type VisitStatus = 'waiting' | 'ended';
@@ -210,6 +216,12 @@ export interface Visit {
 }
 
 export interface CustomerBoard {
+  /** 客户流程是否已由 StartCustomerFlow 启动；未启动时不累计访客时间、不产生来访。 */
+  started: boolean;
+  /** 客户域随机流；visitor 与开奖／箱子／补单的主 RNG 隔离。 */
+  rng: { visitor: RngState };
+  /** 下一次来访尝试的访客时钟时点；无待接待来访且已启动时为正，其余为 0。 */
+  nextVisitAtMs: number;
   byId: Record<CustomerId, Customer>;
   /** 来访记录（含已结束）；不按终态删除，保证入群与偏好证据可核对。 */
   visits: Record<VisitId, Visit>;
@@ -245,6 +257,8 @@ export interface BoxSession {
 export interface TimerState {
   /** 补单计时已累计的有效毫秒。 */
   refillElapsedMs: number;
+  /** 来访调度已累计的有效经营毫秒（访客时钟）；启动前与离线／搜箱／揭晓暂停。 */
+  visitElapsedMs: number;
   /** 开箱入场已累计毫秒（BOX_OPEN_SECONDS）。 */
   boxOpenElapsedMs: number;
   /** R4 A 校准剩余冷却（有效经营时间）。 */
@@ -347,7 +361,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

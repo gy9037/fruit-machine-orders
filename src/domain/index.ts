@@ -9,6 +9,7 @@ export * from './math';
 export * from './state';
 export * from './machine';
 export * from './orders';
+export * from './customers';
 export * from './boxes';
 export * from './components';
 export * from './recovery';

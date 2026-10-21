@@ -269,15 +269,41 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
  * 来访引用人物，最多一个在店；订单归属只指向已入群客户。关闭 feature 时空板自然通过。
  */
 function checkCustomers(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
-  const { byId, visits, activeVisitId } = state.customers;
+  const { byId, visits, activeVisitId, started, nextVisitAtMs, rng } = state.customers;
   const customerIds = new Set(Object.keys(byId));
   const waiting: string[] = [];
   /** 首／末履约订单摘要不能被多个客户重复声称；存在订单时由订单归属再校验。 */
   const claimedFulfillmentOrders = new Set<string>();
+  /** 同一候选只能对应一位稳定客户；再访沿用原 ID，不复制人物。 */
+  const seenCandidateKeys = new Set<string>();
+
+  if (!isRngState(rng?.visitor)) v.push('customers.rng.visitor 状态无效');
+  nonNeg('customers.nextVisitAtMs', nextVisitAtMs);
 
   for (const [key, customer] of Object.entries(byId)) {
     const path = `customers.byId.${key}`;
     if (customer.id !== key) v.push(`${path} 的 id 与键不一致`);
+    if (typeof customer.name !== 'string' || customer.name === '') v.push(`${path}.name 不能为空`);
+    nonNeg(`${path}.cooldownUntilMs`, customer.cooldownUntilMs);
+    if (config && customer.cooldownUntilMs > state.timers.visitElapsedMs + config.customers.revisitCooldownMs) {
+      v.push(`${path}.cooldownUntilMs 超过再访冷却上限`);
+    }
+    if (customer.candidateKey !== null) {
+      if (typeof customer.candidateKey !== 'string' || customer.candidateKey === '') {
+        v.push(`${path}.candidateKey 必须为空或非空字符串`);
+      } else {
+        if (seenCandidateKeys.has(customer.candidateKey)) v.push(`${path}.candidateKey 与另一客户重复`);
+        seenCandidateKeys.add(customer.candidateKey);
+        if (config) {
+          const candidate = config.customers.candidates.find((item) => item.key === customer.candidateKey);
+          if (candidate === undefined) {
+            v.push(`${path}.candidateKey 不是配置中的候选 ${customer.candidateKey}`);
+          } else if (candidate.preferenceFruitId !== customer.preference.fruitId) {
+            v.push(`${path}.preference.fruitId 与候选 ${candidate.key} 的偏好不一致`);
+          }
+        }
+      }
+    }
 
     const pref = customer.preference;
     if (config && !config.fruits.some((f) => f.id === pref.fruitId)) {
@@ -444,6 +470,15 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
   }
   if (waiting.length === 1 && activeVisitId !== waiting[0]) {
     v.push('customers.activeVisitId 与唯一待接待来访不一致');
+  }
+
+  if (!started) {
+    if (waiting.length > 0 || activeVisitId !== null) v.push('客户流程未启动却有待接待来访');
+    if (nextVisitAtMs !== 0) v.push('客户流程未启动却安排了下次来访');
+  } else if (waiting.length === 0) {
+    if (nextVisitAtMs <= 0) v.push('客户流程已启动却没有安排下次来访');
+  } else if (nextVisitAtMs !== 0) {
+    v.push('有待接待来访时不应安排下次来访');
   }
 
   if (config) {
