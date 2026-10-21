@@ -188,7 +188,7 @@ export function renderScene(ctx: Ctx): string {
   const tuned = s !== null && Object.values(s.machine.slots).some((id) => id !== null);
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
 
-  return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记修理铺 · 雨夜">
+  return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" role="main" tabindex="-1" data-phase="1" aria-label="荣记修理铺 · 店内">
     <div class="sc-bg">
       <div class="sc-wall"></div>
       <div class="sc-seams"></div>

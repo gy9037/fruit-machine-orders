@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { createPrefs } from '../src/app/prefs';
+import { apply, createInitialState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { ORDER_CUSTOMERS, orderTitle } from '../src/ui/views/shell';
 import { PROLOGUE_BEATS } from '../src/ui/views/prologue';
+import { SEED, sampleConfig } from './helpers';
 import { key, mount, newState } from './t6-helpers';
 import { MockLockManager, settle } from './t5-helpers';
 
@@ -199,5 +201,100 @@ describe('R5 开场与临时修理铺', () => {
     for (let n = 0; n < 6; n++) await Promise.resolve();
     expect(h.state().wallet.cash).toBe(10000);
     expect(h.state().ledger.filter((e) => e.reason === 'daily_income')).toHaveLength(1);
+  });
+});
+
+const config = sampleConfig();
+
+/** 新档接第一张预定单：用于序章计时提示测试。 */
+function activeOrderState() {
+  const base = createInitialState({ config, seed: SEED, sessionId: 'r5-ui-active', createdOn: '2026-10-21' });
+  const orderId = base.orders.offered[0]!;
+  const accepted = apply(base, { type: 'AcceptOrder', orderId, meta: { sessionId: base.sessionId, seq: base.lastCommandSeq + 1 } }, { config });
+  if (!accepted.ok) throw new Error(`接单失败：${accepted.reason}`);
+  return accepted.state;
+}
+
+describe('R5 日收入安全点', () => {
+  it('跨日遇搜箱：opening/revealing 期间不入账，整箱结束后只按当前日入账一次', async () => {
+    const base = createInitialState({ config, seed: SEED, sessionId: 'r5-box-income', createdOn: '2026-10-21' });
+    let date = '2026-10-21';
+    const h = await mount({ config, state: base, today: () => date });
+    expect(h.state().wallet.cash).toBe(8000);
+    expect(h.game.dispatch({ type: 'BuyBox', boxTypeId: 'scrap' }).ok).toBe(true);
+    const cash = h.state().wallet.cash;
+    expect(h.state().boxes?.status).toBe('opening');
+
+    date = '2026-10-22';
+    h.advance(250);
+    await Promise.resolve();
+    expect(h.state().boxes?.status).toBe('opening');
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.state().flags.dailyIncomeDate).toBe('2026-10-21');
+
+    h.advance(config.boxes.openMs + 100);
+    await Promise.resolve();
+    expect(h.state().boxes?.status).toBe('revealing');
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.state().flags.dailyIncomeDate).toBe('2026-10-21');
+
+    // 整箱揭晓完成会发布新状态；下一次微任务按当前自然日（2026-10-22）补结算一次，不补中间日。
+    h.advance(60_000);
+    for (let n = 0; n < 6; n++) await Promise.resolve();
+    expect(h.state().boxes).toBeNull();
+    expect(h.state().wallet.cash).toBe(cash + 2000);
+    expect(h.state().flags.dailyIncomeDate).toBe('2026-10-22');
+    expect(h.state().ledger.filter((e) => e.reason === 'daily_income')).toHaveLength(1);
+
+    h.advance(250);
+    await Promise.resolve();
+    expect(h.state().ledger.filter((e) => e.reason === 'daily_income')).toHaveLength(1);
+  });
+});
+
+describe('R5 序章计时提示', () => {
+  it('无履约单不提示；正常写者提示计时；搜箱 opening/revealing 提示暂停', async () => {
+    const idle = await mount({ config, prologueSeen: false, today: () => '2026-10-21' });
+    expect(idle.text('.prologue-note')).not.toContain('预定计时');
+    idle.game.close();
+
+    const h = await mount({ config, state: activeOrderState(), prologueSeen: false, today: () => '2026-10-21' });
+    expect(h.text('.prologue-note')).toContain('已接预定正在计时');
+    expect(h.game.dispatch({ type: 'BuyBox', boxTypeId: 'scrap' }).ok).toBe(true);
+    expect(h.text('.prologue-note')).toContain('搜箱中，预定计时暂停');
+    h.advance(config.boxes.openMs + 100);
+    expect(h.state().boxes?.status).toBe('revealing');
+    expect(h.text('.prologue-note')).toContain('搜箱中，预定计时暂停');
+  });
+
+  it('只读页提示暂停', async () => {
+    const storage = new MemoryStorage();
+    const locks = new MockLockManager();
+    const writer = await mount({ config, state: activeOrderState(), storage, locks, prologueSeen: false, today: () => '2026-10-21' });
+    const reader = await mount({ config, storage, locks, prologueSeen: false, today: () => '2026-10-21' });
+    expect(reader.game.status().mode).toBe('readonly');
+    expect(reader.text('.prologue-note')).toContain('本页只读，预定计时暂停');
+    writer.game.close();
+  });
+
+  it('保存失败时提示保存暂停', async () => {
+    const h = await mount({ config, state: activeOrderState(), prologueSeen: false, today: () => '2026-10-21' });
+    h.storage.failWrites = true;
+    h.game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    expect(h.game.status().mode).toBe('save-failed');
+    expect(h.text('.prologue-note')).toContain('保存暂停，预定计时暂停');
+  });
+
+  it('核对中时提示核对暂停', async () => {
+    const h = await mount({ config, state: activeOrderState(), prologueSeen: false, today: () => '2026-10-21' });
+    let wrote = false;
+    h.storage.onWrite = () => { wrote = true; return 'throw-after-write'; };
+    h.storage.onRead = (key, stored) => {
+      if (wrote) throw new Error('回读失败');
+      return stored;
+    };
+    h.game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    expect(h.game.status().mode).toBe('verify');
+    expect(h.text('.prologue-note')).toContain('核对中，预定计时暂停');
   });
 });

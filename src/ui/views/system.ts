@@ -76,7 +76,7 @@ function calibrationSection(ctx: Ctx): string {
     <dt>冷却</dt><dd class="num">${s.timers.recoveryCooldownMs > 0 ? `剩余 ${duration(s.timers.recoveryCooldownMs)}` : '无'}</dd></dl>
     ${state}${blocked}
     <div class="card-actions"><button type="button" class="primary" data-action="recovery-claim"${check.eligible && ctx.block === null ? '' : ' disabled'}>申请校准</button>
-    <button type="button" data-action="nav" data-arg="inventory">去库存回收</button></div>
+    <button type="button" data-action="nav" data-arg="inventory">去库存散卖</button></div>
     <p class="muted">不会自动卖货或自动补钱；只有点击并确认后才清算。</p></section>`;
 }
 
@@ -125,7 +125,7 @@ export function renderHelp(ctx: Ctx): string {
       <p>图案 → 奖励水果：${map}。</p>
       <h2>订单</h2><p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。离线、搜箱与逐件揭晓时履约计时暂停。</p>
       <h2>箱子与组件</h2><p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。组件有 3 个槽，同名只装一件，替换的旧件回仓库。</p>
-      <h2>低资金</h2><p>资金不足时先到库存回收；仍不足一注可在“恢复”页申请机器校准。</p></section>
+      <h2>低资金</h2><p>资金不足时先到库存散卖；仍不足一注可在“恢复”页申请机器校准。</p></section>
     <section class="panel"><h2>修理铺收入与改装</h2><p>每个本地自然日首次进入，修理铺收入 +20 币；新档创建当天不发，不补过去日。新档仓库有一件绿色回收分拣器，可免费安装完成首次升级；出售后不补发，旧档不补教程件。</p></section>
     <section class="panel"><h2>快捷键</h2><table class="keys"><tbody>
       <tr><th scope="row"><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>6</kbd></th><td>机台／街坊预定／库存／箱子商店／搜箱／改装</td></tr>

@@ -10,7 +10,20 @@ export const PROLOGUE_BEATS = [
   { title: '社群第一单', text: '街坊群里传来了预定的需求。先看自己有什么，再决定接不接；接下来，把这门小生意做起来。' },
 ] as const;
 
-export function renderPrologue(step: number | null, activeOrders: boolean): string {
+// 序章计时提示：none 无履约单；running 正常计时；其余为实际暂停原因（搜箱／只读／保存／核对／其他不可写）。
+export type PrologueTimer = 'none' | 'running' | 'search' | 'readonly' | 'save' | 'verify' | 'unavailable';
+
+const TIMER_NOTE: Record<PrologueTimer, string> = {
+  none: '',
+  running: '；已接预定正在计时',
+  search: '；搜箱中，预定计时暂停',
+  readonly: '；本页只读，预定计时暂停',
+  save: '；保存暂停，预定计时暂停',
+  verify: '；核对中，预定计时暂停',
+  unavailable: '；当前不可写，预定计时暂停',
+};
+
+export function renderPrologue(step: number | null, timer: PrologueTimer): string {
   if (step === null) return '';
   const beat = PROLOGUE_BEATS[step]!;
   return `<section class="prologue" role="dialog" aria-modal="true" aria-labelledby="prologue-title" aria-describedby="prologue-copy" data-testid="prologue">
@@ -20,7 +33,7 @@ export function renderPrologue(step: number | null, activeOrders: boolean): stri
       <p class="prologue-chapter">序章 <span data-testid="prologue-progress">${step + 1} / ${PROLOGUE_BEATS.length}</span></p>
       <h1 id="prologue-title" tabindex="-1">${esc(beat.title)}</h1>
       <p id="prologue-copy">${esc(beat.text)}</p>
-      <p class="prologue-note">故事开场 · 翻页与跳过不会改变资金或库存${activeOrders ? '；已接预定仍在计时' : ''}</p>
+      <p class="prologue-note">故事开场 · 翻页与跳过不会改变资金或库存${TIMER_NOTE[timer]}</p>
       <div class="prologue-actions">
         <button type="button" data-action="prologue-skip">跳过</button>
         <button type="button" class="primary" data-action="prologue-next">${step === PROLOGUE_BEATS.length - 1 ? '开始经营' : '下一步'}</button>

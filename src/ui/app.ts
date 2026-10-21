@@ -25,6 +25,7 @@ import { renderScene } from './views/scene';
 import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWorkshop } from './views/workshop';
 import { PROLOGUE_BEATS, renderPrologue } from './views/prologue';
+import type { PrologueTimer } from './views/prologue';
 
 export type GameLike = Pick<
   Game,
@@ -242,7 +243,7 @@ export class App {
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.prologue, renderPrologue(this.prologueStep, (ctx.state?.orders.active.length ?? 0) > 0));
+    patch(this.regions.prologue, renderPrologue(this.prologueStep, this.prologueTimer(ctx.status, ctx.state)));
     this.afterRender();
   }
 
@@ -364,9 +365,29 @@ export class App {
     this.invalidate();
   }
 
+  /** 序章计时提示：只转述实际计时条件（写者、搜箱暂停、会话模式），不改变订单暂停规则。 */
+  private prologueTimer(status: GameStatus, state: GameState | null): PrologueTimer {
+    if ((state?.orders.active.length ?? 0) === 0) return 'none';
+    switch (status.mode) {
+      case 'writer':
+        return state?.boxes !== null ? 'search' : 'running';
+      case 'readonly':
+        return 'readonly';
+      case 'save-failed':
+        return 'save';
+      case 'verify':
+        return 'verify';
+      default:
+        return 'unavailable';
+    }
+  }
+
   private grantDailyIncome(): void {
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.machine.pendingSpin !== null) return;
+    // 安全点：开奖或搜箱事务未完成时不结算日收入（R5 系统规格 §6.1）。
+    // 箱结束、开奖完成等状态发布后会经 onGame 的微任务重新尝试，届时按当时自然日只结算一次。
+    if (state.boxes !== null) return;
     const date = (this.opts.today ?? localDate)();
     if (state.flags.dailyIncomeDate !== null && state.flags.dailyIncomeDate >= date) return;
     const key = `${state.sessionId}:${date}`;
@@ -1123,7 +1144,7 @@ export class App {
             id: `install-${arg}`,
             title: replaced ? '替换组件' : '安装组件',
             body: () =>
-              `<p>把 <b>${esc(itemName(this.config, it.defId))}</b> 装入槽 ${this.config.components.slots.indexOf(arg) + 1}。${replaced ? `原有 <b>${esc(itemName(this.config, replaced.defId))}</b> 将回到仓库。` : ''}安装免费；效果对比见工作台。</p>`,
+              `<p>把 <b>${esc(itemName(this.config, it.defId))}</b> 装入槽 ${this.config.components.slots.indexOf(arg) + 1}。${replaced ? `原有 <b>${esc(itemName(this.config, replaced.defId))}</b> 将回到仓库。` : ''}安装免费；效果对比见改装。</p>`,
             confirmLabel: replaced ? '确认替换' : '确认安装',
             blocked: () => this.reason({ type: 'InstallComponent', itemId, slotId: arg }),
             onConfirm: () => {

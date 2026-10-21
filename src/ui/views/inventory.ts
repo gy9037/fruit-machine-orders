@@ -82,7 +82,7 @@ function componentsTab(ctx: Ctx, s: GameState): string {
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
         <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
         <div class="card-actions">
-          ${it.location === 'installed' ? '<span class="reason">已安装组件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去工作台卸下</button>' : `<button type="button" data-action="sell-component" data-arg="${it.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}出售 ${price === null ? '' : `${money(price, ctx.scale)} 币`}</button>
+          ${it.location === 'installed' ? '<span class="reason">已安装组件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去改装卸下</button>' : `<button type="button" data-action="sell-component" data-arg="${it.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}出售 ${price === null ? '' : `${money(price, ctx.scale)} 币`}</button>
           <button type="button" data-action="ws-pick" data-arg="${it.id}">去安装</button>${sell.ok ? '' : `<span class="reason">${esc(sell.reason)}</span>`}`}
         </div></article>`;
     })

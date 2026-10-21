@@ -106,7 +106,7 @@ export function renderWorkshop(ctx: Ctx): string {
   }
   return `<div class="workshop-bench" data-testid="workshop-bench">
     <div class="page-head"><h1 tabindex="-1">改装</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
-    <p class="muted">安装组件后，机台灯盘与铭牌灯会变化；关掉工作台回场景即可看到。</p>
+    <p class="muted">安装组件后，机台灯盘与铭牌灯会变化；关掉改装回场景即可看到。</p>
     ${tutorial}
     <p class="upgrade-progress" data-testid="upgrade-progress">${s.flags.firstUpgradeCompleted ? '已完成一次升级' : '首次安装任意组件，即完成一次升级'}</p>
     <div class="slots-row">${ctx.config.components.slots.map((id) => slotCard(ctx, s, id, names[id] ?? id)).join('')}</div>
