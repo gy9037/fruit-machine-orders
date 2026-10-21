@@ -1,7 +1,7 @@
 // 领域事件：只用于表现与日志，不参与状态推导（docs/plan/06-tech.md §4.4）。T2 起随玩法扩展。
 
 import type { RejectReason } from './errors';
-import type { BasePayout, BoxEntry, BoxId, CustomerId, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId, VisitEndReason, VisitId } from './types';
+import type { BasePayout, BoxEntry, BoxId, CustomerId, CustomerJoinEvidence, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId, VisitEndReason, VisitId } from './types';
 
 export type DomainEvent =
   | { type: 'NoopApplied'; seq: number }
@@ -73,6 +73,23 @@ export type DomainEvent =
       nextVisitAtMs: number;
     }
   | { type: 'PreferenceDiscovered'; seq: number; visitId: VisitId; customerId: CustomerId; fruitId: FruitId }
+  // 客户转化（v0.6 2b）：结算事件已含转化结果；CustomerJoined 只在成功时出现。
+  | {
+      type: 'GiftSettled';
+      seq: number;
+      visitId: VisitId;
+      customerId: CustomerId;
+      fruitId: FruitId;
+      converted: boolean;
+    }
+  | { type: 'RecommendSettled'; seq: number; visitId: VisitId; customerId: CustomerId; converted: boolean }
+  | {
+      type: 'CustomerJoined';
+      seq: number;
+      visitId: VisitId;
+      customerId: CustomerId;
+      method: CustomerJoinEvidence['method'];
+    }
   // R4 A 简单校准（T5）：清算金额与补助分列；无欠款。
   | {
       type: 'RecoveryClaimed';

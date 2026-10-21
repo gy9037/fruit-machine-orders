@@ -374,7 +374,10 @@ const NESTED: Check = fields({
   }),
   customers: fields({
     started: bool,
-    rng: obj({ visitor: obj({ algo: str, s: arrayOf(num) }) }),
+    rng: obj({
+      visitor: obj({ algo: str, s: arrayOf(num) }),
+      conversion: obj({ algo: str, s: arrayOf(num) }),
+    }),
     nextVisitAtMs: num,
     byId: recordOf(
       obj({

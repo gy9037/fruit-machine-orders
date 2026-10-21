@@ -1,7 +1,7 @@
-// v0.6 客户域：数据模型、配置、v2→v3／v3→v4 迁移与不变量（系统 §3、§8；NS §2.5）。
+// v0.6 客户域：数据模型、配置、v2→v3／v3→v5 迁移与不变量（系统 §3、§8；NS §2.5）。
 // 2a 的来访调度与偏好发现测试见 v06-visits.test.ts；本文件验证状态契约与配置边界。
 import { describe, expect, it } from 'vitest';
-import { bpRatio, checkInvariants, createInitialState, deriveRng, SCHEMA_VERSION, validateConfig, VISITOR_RNG_LABEL } from '../src/domain';
+import { bpRatio, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriveRng, SCHEMA_VERSION, validateConfig, VISITOR_RNG_LABEL } from '../src/domain';
 import type { Customer, GameState, Order, Visit } from '../src/domain';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { fnv1a32 } from '../src/persistence/checksum';
@@ -50,9 +50,10 @@ const PRESERVED_KEYS = [
 describe('新档客户空板', () => {
   it('客户板为空、计数器归零、现有补单全部是公开单', () => {
     const s = fresh();
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(SCHEMA_VERSION).toBe(5);
     expect(s.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(s.customers.rng.visitor).toEqual(deriveRng(s.rng, VISITOR_RNG_LABEL));
+    expect(s.customers.rng.conversion).toEqual(deriveRng(s.rng, CONVERSION_RNG_LABEL));
     expect(s.timers.visitElapsedMs).toBe(0);
     expect(s.counters).toMatchObject({ customer: 0, visit: 0 });
     expect(s.orders.offered).toHaveLength(config.orders.initialCount);
@@ -89,13 +90,14 @@ describe('v2→v3 迁移', () => {
     expect('customers' in v2).toBe(false);
   });
 
-  it('v1 样本经 v1→v2→v3→v4 链可加载，并保持原资产与 RNG', () => {
+  it('v1 样本经 v1→v2→v3→v4→v5 链可加载，并保持原资产与 RNG', () => {
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(4);
+    expect(decoded.state.schemaVersion).toBe(5);
     expect(decoded.state.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(decoded.state.customers.rng.visitor).toEqual(deriveRng(decoded.state.rng, VISITOR_RNG_LABEL));
+    expect(decoded.state.customers.rng.conversion).toEqual(deriveRng(decoded.state.rng, CONVERSION_RNG_LABEL));
     expect(decoded.state.timers.visitElapsedMs).toBe(0);
     expect(decoded.state.counters).toMatchObject({ customer: 0, visit: 0 });
     expect(decoded.state.rng).toEqual((JSON.parse(fixtureV1.payload) as GameState).rng);
@@ -143,19 +145,20 @@ function v3Payload(): Record<string, any> {
   return payload;
 }
 
-describe('v3→v4 迁移', () => {
-  it('补启动标记、派生访客流与计时；旧客户补街坊身份，待接待来访不追认', () => {
+describe('v3→v5 迁移（经 v4）', () => {
+  it('补启动标记、派生访客／转化流与计时；旧客户补街坊身份，待接待来访不追认', () => {
     const v3 = v3Payload();
-    const r = migratePayload(v3, 3, 4);
+    const r = migratePayload(v3, 3, 5);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const after = r.value as Record<string, any>;
 
-    expect(after.schemaVersion).toBe(4);
+    expect(after.schemaVersion).toBe(5);
     expect(after.rng).toEqual(v3.rng);
     expect(after.customers.started).toBe(false);
     expect(after.customers.nextVisitAtMs).toBe(0);
     expect(after.customers.rng.visitor).toEqual(deriveRng(v3.rng, VISITOR_RNG_LABEL));
+    expect(after.customers.rng.conversion).toEqual(deriveRng(v3.rng, CONVERSION_RNG_LABEL));
     expect(after.customers.activeVisitId).toBeNull();
     expect(after.timers).toEqual({ ...v3.timers, visitElapsedMs: 0 });
     expect(after.counters).toEqual(v3.counters);
@@ -181,23 +184,23 @@ describe('v3→v4 迁移', () => {
   it('客户板、计时或主 RNG 损坏时迁移失败', () => {
     const noCustomers = v3Payload();
     delete noCustomers.customers;
-    expect(migratePayload(noCustomers, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(noCustomers, 3, 5)).toMatchObject({ ok: false });
 
     const badTimer = v3Payload();
     delete badTimer.timers;
-    expect(migratePayload(badTimer, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(badTimer, 3, 5)).toMatchObject({ ok: false });
 
     const badRng = v3Payload();
     badRng.rng = { algo: 'sfc32', s: [1, 2, 3] };
-    expect(migratePayload(badRng, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(badRng, 3, 5)).toMatchObject({ ok: false });
 
     const badVisit = v3Payload();
     badVisit.customers.visits.vs_000001 = null;
-    expect(migratePayload(badVisit, 3, 4)).toMatchObject({ ok: false });
+    expect(migratePayload(badVisit, 3, 5)).toMatchObject({ ok: false });
   });
 });
 
-describe('v4 存档形状', () => {
+describe('v5 存档形状', () => {
   it('含客户与来访的状态可无损保存、加载并通过不变量', () => {
     const state = customerState();
     const env = buildEnvelope(state, { seq: 1, savedAt: 1, gameVersion: 'test', writer: { writerId: 'w', writerGeneration: 1 } });
@@ -215,6 +218,7 @@ describe('v4 存档形状', () => {
     ['客户板缺 started', (raw) => delete raw.customers.started],
     ['客户板缺访客流 RNG', (raw) => delete raw.customers.rng],
     ['访客流缺 visitor', (raw) => delete raw.customers.rng.visitor],
+    ['转化流缺 conversion', (raw) => delete raw.customers.rng.conversion],
     ['客户缺候选键', (raw) => delete raw.customers.byId.cu_000001.candidateKey],
     ['计时缺 visitElapsedMs', (raw) => delete raw.timers.visitElapsedMs],
     ['来访状态非法', (raw) => (raw.customers.visits.vs_000003.status = 'arrived')],
@@ -429,7 +433,12 @@ describe('客户不变量', () => {
     ['偏好与候选不一致', (s) => (s.customers.byId.cu_000001!.preference.fruitId = 'orange'), '与候选 lao_chen 的偏好不一致'],
     ['客户名为空', (s) => (s.customers.byId.cu_000001!.name = ''), 'name 不能为空'],
     ['再访冷却超过上限', (s) => (s.customers.byId.cu_000001!.cooldownUntilMs = config.customers.revisitCooldownMs + 1), '超过再访冷却上限'],
-    ['访客流 RNG 无效', (s) => (s.customers.rng = { visitor: { algo: 'x', s: [1, 2, 3, 4] } } as never), 'customers.rng.visitor 状态无效'],
+    ['访客流 RNG 无效', (s) => (s.customers.rng.visitor = { algo: 'x', s: [1, 2, 3, 4] } as never), 'customers.rng.visitor 状态无效'],
+    [
+      '转化流 RNG 无效',
+      (s) => (s.customers.rng.conversion = { algo: 'x', s: [1, 2, 3, 4] } as never),
+      'customers.rng.conversion 状态无效',
+    ],
     [
       '流程未启动却有待接待来访',
       (s) => {
@@ -570,7 +579,10 @@ function customerState(): GameState {
   };
   s.customers = {
     started: true,
-    rng: { visitor: deriveRng(s.rng, VISITOR_RNG_LABEL) },
+    rng: {
+      visitor: deriveRng(s.rng, VISITOR_RNG_LABEL),
+      conversion: deriveRng(s.rng, CONVERSION_RNG_LABEL),
+    },
     nextVisitAtMs: 0,
     byId: { cu_000001: customer },
     visits,

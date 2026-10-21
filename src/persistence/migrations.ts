@@ -3,8 +3,9 @@
 // v1→v2 只补标记，不补发钱、教程件或其他资产。历史箱来源保持原样。
 // v2→v3 只补客户空板、客户／来访计数器与订单来源 public/null；不追认客户或熟客、不补发资源、不重抽 RNG。
 // v3→v4 补客户流程启动标记、派生访客流 RNG、来访调度计时与候选身份；旧待接待来访结束为 dismissed，不追认。
+// v4→v5 只补客户转化流 RNG（由主 RNG 稳定派生）；资产、订单、主 RNG 与既有随机序列均保持原值。
 
-import { deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
+import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
 export type Migration = (raw: unknown) => unknown;
 export type MigrationTable = Readonly<Record<number, Migration>>;
@@ -102,6 +103,21 @@ export const MIGRATIONS: MigrationTable = {
         activeVisitId: null,
       },
       timers: { ...raw.timers, visitElapsedMs: 0 },
+    };
+  },
+  4: (raw) => {
+    if (!isObject(raw) || !isObject(raw.customers)) throw new Error('v4 customers 缺失或无效');
+    if (!isObject(raw.customers.rng)) throw new Error('v4 customers.rng 缺失或无效');
+    if (!isRngState(raw.customers.rng.visitor)) throw new Error('v4 customers.rng.visitor 缺失或无效');
+    if (!isRngState(raw.rng)) throw new Error('v4 rng 缺失或无效');
+    // 只补 conversion；visitor 与主 RNG 原样保留，不重抽已发生的调度或转化。
+    return {
+      ...raw,
+      schemaVersion: 5,
+      customers: {
+        ...raw.customers,
+        rng: { ...raw.customers.rng, conversion: deriveRng(raw.rng, CONVERSION_RNG_LABEL) },
+      },
     };
   },
 };

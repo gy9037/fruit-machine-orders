@@ -278,6 +278,7 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
   const seenCandidateKeys = new Set<string>();
 
   if (!isRngState(rng?.visitor)) v.push('customers.rng.visitor 状态无效');
+  if (!isRngState(rng?.conversion)) v.push('customers.rng.conversion 状态无效');
   nonNeg('customers.nextVisitAtMs', nextVisitAtMs);
 
   for (const [key, customer] of Object.entries(byId)) {
@@ -449,7 +450,8 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
 
     if (visit.endReason === 'converted') {
       const customer = byId[visit.customerId];
-      if (customer !== undefined && customer.joined?.visitId !== key) {
+      // 入群证据是首次成功入群；已入群者再访可再次成功互动，但不要求覆盖或重复记录。
+      if (customer !== undefined && customer.joined === null) {
         v.push(`${path} 转化来访缺少该客户的入群证据`);
       }
     }
