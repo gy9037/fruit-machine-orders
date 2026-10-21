@@ -11,8 +11,9 @@
 3. [numbers-spec.md](numbers-spec.md) — 数值规格：参数、经济模型、可达性、风险与敏感性。
 4. [narrative-spec.md](narrative-spec.md) — 叙事规格：六拍脚本、人物/社群文案、阶段表达。
 5. [art-spec.md](art-spec.md) — 美术规格：24 格跑灯、8 图案、机台状态、构图、资产与交接。
-6. [visual-requirements.md](visual-requirements.md) — 画面要求 v1（已发飞书）。
-7. [product-definition.md](product-definition.md) — 产品定义 v0（产品文档的上游摘要）。
+6. [art-pipeline.md](art-pipeline.md) — 美术资源对接协议：manifest、目录、批次、材质与验收。
+7. [visual-requirements.md](visual-requirements.md) — 画面要求 v1（已发飞书）。
+8. [product-definition.md](product-definition.md) — 产品定义 v0（产品文档的上游摘要）。
 
 故事/世界资料：[../story/00-world.md](../story/00-world.md)、[../story/01-systems-map.md](../story/01-systems-map.md)、[../story/02-homepage-brief.md](../story/02-homepage-brief.md)。
 
