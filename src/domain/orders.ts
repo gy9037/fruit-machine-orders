@@ -442,7 +442,9 @@ function advanceOrderTimers(
         elapsed -= refillIntervalMs;
         const offered = offerOrders(next, config, refillCount, seq);
         next = offered.state;
-        events.push({ type: 'RefillTicked', seq, offered: offered.events.length }, ...offered.events);
+        // RefillTicked.offered 只表示本周期实际补入的订单数；归属事件不是订单。
+        const added = offered.events.filter((event) => event.type === 'OrderOffered').length;
+        events.push({ type: 'RefillTicked', seq, offered: added }, ...offered.events);
         if (next.orders.offered.length >= poolCap) {
           elapsed = 0;
           break;

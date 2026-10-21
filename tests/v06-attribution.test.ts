@@ -197,6 +197,20 @@ describe('客户资格与权重', () => {
     expect(attributionEvents(made.events)).toEqual([]);
   });
 
+  it('RefillTicked.offered 只数订单，不把归属事件算作补单', () => {
+    const config = configFor({ template: 'small', poolCap: 10, initialCount: 0, customerFlow: true });
+    const state = blankState(config, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }]);
+    const d = driver(config, state);
+    const events = d.advance(config.orders.refillIntervalMs);
+    const refill = events.find((event) => event.type === 'RefillTicked');
+    expect(refill).toBeDefined();
+    if (refill?.type !== 'RefillTicked') return;
+    const added = events.filter((event) => event.type === 'OrderOffered').length;
+    expect(added).toBe(config.orders.refillCount);
+    expect(refill.offered).toBe(added);
+    expect(events.filter((event) => event.type === 'CustomerOrderAttributed')).toHaveLength(added);
+  });
+
   it('没有兼容客户时直接公开，不额外抽归属随机', () => {
     const config = configFor({ template: 'small', poolCap: 30 });
     const plain = createInitialState({ sessionId: 'v06-attribution', seed: SEED, config, createdOn: '2026-10-21' });
