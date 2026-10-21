@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>游戏美术对比</title>
+  <style>
+    *{box-sizing:border-box} [hidden]{display:none!important}
+    body{margin:0;background:#f3f1ec;color:#292d2c;font:16px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif}
+    header,main{max-width:1280px;margin:auto;padding:24px} header{padding-bottom:8px}
+    h1{font-size:28px;margin:0 0 10px} h2{font-size:22px;margin:0 0 8px}
+    p{margin:8px 0} section{margin:22px 0 40px} a{color:#17645c}
+    .toolbar,.choices{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+    button,select{font:inherit;border:1px solid #8b9691;border-radius:6px;padding:7px 13px;background:#fff;color:inherit}
+    button{cursor:pointer}button[aria-pressed="true"]{background:#2a6255;color:white;border-color:#2a6255}
+    :focus-visible{outline:3px solid #b46824;outline-offset:3px}
+    figure{margin:0} .stage{overflow:auto;padding:18px;background:#fff;border:1px solid #bbc1bb;border-radius:8px}
+    html[data-surface="dark"] .stage{background:#242a29}
+    .stage img{display:block;margin:auto;height:auto;max-width:100%}
+    html[data-size="target"] .stage img{max-width:none}
+    figcaption{padding:10px 0}.meta{font-size:14px;color:#606862} .error{color:#a42323}
+    details{border-top:1px solid #a5aea5;padding:20px 0}summary{cursor:pointer;font-weight:600}
+    .links{display:flex;gap:18px;flex-wrap:wrap} .empty{padding:30px;border:1px dashed #99a49b}
+    @media(max-width:600px){header,main{padding:16px}.stage{padding:8px}h1{font-size:24px}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">游戏美术对比</h1>
+    <p id="intro">比较具体差异，也可以指出希望保留的局部。</p>
+    <div class="toolbar">
+      <label>显示尺寸 <select id="size"><option value="fit">适应窗口</option><option value="target">按目标尺寸</option></select></label>
+      <label>检查背景 <select id="surface"><option value="light">浅底</option><option value="dark">深底</option></select></label>
+    </div>
+  </header>
+  <main id="rounds"></main>
+  <!-- 填入实际数据；路径相对此文件。JSON 字符串中的小于号请转义为 \u003c。 -->
+  <script id="review-data" type="application/json">
+  {"title":"游戏美术对比","intro":"比较具体差异，也可以指出希望保留的局部。","rounds":[]}
+  </script>
+  <script>
+    const el = (tag, text, cls) => {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (cls) node.className = cls;
+      return node;
+    };
+    const localPath = value => {
+      if (typeof value !== 'string' || !value.trim() || /^(?:[a-z]+:|\/|\\)/i.test(value)) throw new Error('图片需使用本地相对路径');
+      return value;
+    };
+    const root = document.querySelector('#rounds');
+    function roundView(round, index) {
+      if (!Array.isArray(round.variants) || !round.variants.length) throw new Error('每轮需加入实际方案');
+      const section = el('section');section.id = `round-${index + 1}`;
+      section.append(el('h2', round.label), el('p', round.question || '指出希望保留或调整的部位。'));
+      const choices = el('div', undefined, 'choices');choices.setAttribute('aria-label', '选择方案');
+      section.append(choices);
+      const figures = [], buttons = [];
+      round.variants.forEach((variant, n) => {
+        const width = variant.display_width;
+        if (!Number.isFinite(width) || width <= 0) throw new Error('每个方案需填写正数 display_width');
+        const button = el('button', variant.label || `方案 ${n+1}`);button.type = 'button';
+        const figure = el('figure');figure.id = `round-${index+1}-variant-${n+1}`;
+        button.setAttribute('aria-controls', figure.id);
+        const stage = el('div', undefined, 'stage');
+        const img = el('img');img.src = localPath(variant.image);img.alt = variant.alt || variant.label || '方案图';img.style.width = width + 'px';
+        const meta = el('p', `目标宽度 ${width} CSS px`, 'meta');
+        img.addEventListener('load', () => {meta.textContent = `目标宽度 ${width} CSS px · 原图 ${img.naturalWidth} × ${img.naturalHeight}`;});
+        img.addEventListener('error', () => {meta.textContent = '图片未加载，请检查路径';meta.classList.add('error');});
+        stage.append(img);
+        const caption = el('figcaption', variant.note || '');
+        const links = el('div', undefined, 'links');const original = el('a', '打开原图');original.href = img.getAttribute('src');links.append(original);
+        if (variant.detail) {const detail = el('a', '局部放大图');detail.href = localPath(variant.detail);links.append(detail);}
+        figure.append(stage, caption, meta, links);section.append(figure);choices.append(button);
+        figures.push(figure);buttons.push(button);
+        button.addEventListener('click', () => select(n));
+      });
+      function select(n) {
+        figures.forEach((f, i) => {f.hidden = i !== n;buttons[i].setAttribute('aria-pressed', String(i === n));});
+      }
+      select(0);return section;
+    }
+    try {
+      const data = JSON.parse(document.querySelector('#review-data').textContent);
+      document.title = data.title || '游戏美术对比';document.querySelector('#title').textContent = document.title;
+      document.querySelector('#intro').textContent = data.intro || '比较具体差异，也可以指出希望保留的局部。';
+      if (!Array.isArray(data.rounds)) throw new Error('rounds 需要是数组');
+      if (!data.rounds.length) root.append(el('p', '待加入实际图片。当前是预览模板。', 'empty'));
+      data.rounds.slice(0,2).forEach((round,index) => root.append(roundView(round,index)));
+      if (data.rounds.length > 2) {
+        const archive = el('details');archive.id = 'archive';archive.append(el('summary', '更早版本'));
+        data.rounds.slice(2).forEach((round,index) => archive.append(roundView(round,index+2)));root.append(archive);
+      }
+    } catch (error) {root.append(el('p', `预览数据错误：${error.message}`, 'error'));}
+    ['size', 'surface'].forEach(name => {
+      const input = document.getElementById(name);
+      input.addEventListener('change', () => {document.documentElement.dataset[name] = input.value;});
+      document.documentElement.dataset[name] = input.value;
+    });
+  </script>
+</body>
+</html>

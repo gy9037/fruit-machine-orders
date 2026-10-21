@@ -1,0 +1,4 @@
+interface:
+  display_name: "2D 游戏美术制作"
+  short_description: "通过看图与小样表达偏好，制作风格一致、可检查与交付的 2D 游戏资源"
+  default_prompt: "请使用 $game-art-production，根据我的游戏和现有参考制作美术资源；不清楚的偏好通过小样比较，技术规格优先从项目推导。"

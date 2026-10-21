@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "notes": ["示例清单：替换为实际资源。尺寸是示例，不能直接当项目规范。"],
+  "assets": [
+    {
+      "id": "example-item",
+      "file": "images/example-item.png",
+      "kind": "raster",
+      "pixel_size": [256, 256],
+      "display_size": [64, 64],
+      "anchor": [0.5, 0.5],
+      "layer": "inventory-item",
+      "states": ["default"],
+      "alpha": "cutout",
+      "status": "draft",
+      "source": {
+        "mode": "填写实际工具或已有来源",
+        "prompt_file": null,
+        "generated_pixel_size": null,
+        "processing": []
+      }
+    }
+  ]
+}
