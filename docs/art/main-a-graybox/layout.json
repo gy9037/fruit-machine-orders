@@ -319,6 +319,7 @@
       ],
       "target": "machine",
       "existing": true,
+      "display_label": "01 机台",
       "normalized_rect": [
         0.63125,
         0.14,
@@ -341,6 +342,7 @@
       ],
       "target": "warehouse",
       "existing": false,
+      "display_label": "02 仓库",
       "normalized_rect": [
         0.423438,
         0.14,
@@ -363,6 +365,7 @@
       ],
       "target": "reception",
       "existing": false,
+      "display_label": "03 接待",
       "normalized_rect": [
         0.228125,
         0.30625,
@@ -385,6 +388,7 @@
       ],
       "target": "orders",
       "existing": true,
+      "display_label": "04 手机",
       "normalized_rect": [
         0.367188,
         0.445,
@@ -407,6 +411,7 @@
       ],
       "target": "workshop",
       "existing": true,
+      "display_label": "05 改装",
       "normalized_rect": [
         0.867188,
         0.36,
@@ -429,6 +434,7 @@
       ],
       "target": "settings",
       "existing": true,
+      "display_label": "设置",
       "normalized_rect": [
         0.8125,
         0.9225,
@@ -451,6 +457,7 @@
       ],
       "target": "recovery",
       "existing": true,
+      "display_label": "恢复",
       "normalized_rect": [
         0.867188,
         0.9225,
@@ -473,6 +480,7 @@
       ],
       "target": "help",
       "existing": true,
+      "display_label": "帮助",
       "normalized_rect": [
         0.921875,
         0.9225,
