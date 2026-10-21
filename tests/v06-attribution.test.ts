@@ -60,18 +60,28 @@ function withCustomers(state: GameState, specs: CustomerSpec[]): GameState {
   for (const spec of specs) {
     customerSerial += 1;
     const customerId = `cu_${pad(customerSerial)}`;
+    const discovered = spec.discovered ?? spec.joined;
     let visitId: string | null = null;
-    if (spec.joined) {
+    if (spec.joined || discovered) {
       visitSerial += 1;
       visitId = `vs_${pad(visitSerial)}`;
-      visits[visitId] = {
-        id: visitId,
-        customerId,
-        status: 'ended',
-        remainingMs: null,
-        interaction: { kind: 'gift', fruitId: spec.fruitId, qty: 1, converted: true },
-        endReason: 'converted',
-      };
+      visits[visitId] = spec.joined
+        ? {
+            id: visitId,
+            customerId,
+            status: 'ended',
+            remainingMs: null,
+            interaction: { kind: 'gift', fruitId: spec.fruitId, qty: 1, converted: true },
+            endReason: 'converted',
+          }
+        : {
+            id: visitId,
+            customerId,
+            status: 'ended',
+            remainingMs: null,
+            interaction: null,
+            endReason: 'dismissed',
+          };
     }
     const candidate = spec.candidateKey === undefined
       ? undefined
@@ -80,12 +90,8 @@ function withCustomers(state: GameState, specs: CustomerSpec[]): GameState {
       id: customerId,
       candidateKey: candidate?.key ?? null,
       name: candidate?.name ?? '街坊',
-      preference: {
-        fruitId: spec.fruitId,
-        discovered: spec.discovered ?? spec.joined,
-        discoveredByVisitId: (spec.discovered ?? spec.joined) ? visitId : null,
-      },
-      joined: visitId === null ? null : { visitId, seq: Math.max(1, state.seq), method: 'gift' },
+      preference: { fruitId: spec.fruitId, discovered, discoveredByVisitId: discovered ? visitId : null },
+      joined: spec.joined ? { visitId: visitId!, seq: Math.max(1, state.seq), method: 'gift' } : null,
       fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null },
       cooldownUntilMs: 0,
     };
@@ -209,6 +215,37 @@ describe('客户资格与权重', () => {
     expect(added).toBe(config.orders.refillCount);
     expect(refill.offered).toBe(added);
     expect(events.filter((event) => event.type === 'CustomerOrderAttributed')).toHaveLength(added);
+  });
+
+  it('未入群但偏好已发现的客户仍不参与归属', () => {
+    const config = configFor({ template: 'small', poolCap: 30 });
+    const state = blankState(config, [{ candidateKey: 'a_fen', fruitId: 'apple', joined: false, discovered: true }]);
+    expect(checkInvariants(state, config)).toEqual([]);
+    const made = generate(state, config, 30);
+    expect(made.orders.every((order) => order.sourceKind === 'public' && order.customerId === null)).toBe(true);
+    expect(attributionEvents(made.events)).toEqual([]);
+  });
+
+  it('两个兼容客户按 1:4:4 分配，双方都出现且公开单保留', () => {
+    const count = 2000;
+    const config = configFor({ template: 'small', poolCap: count });
+    const state = blankState(config, [
+      { candidateKey: 'lao_chen', fruitId: 'apple', joined: true },
+      { candidateKey: 'a_fen', fruitId: 'apple', joined: true },
+    ]);
+    const made = generate(state, config, count);
+    const publicOrders = made.orders.filter((order) => order.sourceKind === 'public').length;
+    const first = made.orders.filter((order) => order.customerId === 'cu_000001').length;
+    const second = made.orders.filter((order) => order.customerId === 'cu_000002').length;
+    expect(publicOrders).toBeGreaterThan(0);
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(0);
+    expect(publicOrders / count).toBeGreaterThan(0.06);
+    expect(publicOrders / count).toBeLessThan(0.16);
+    expect(first / count).toBeGreaterThan(0.38);
+    expect(first / count).toBeLessThan(0.5);
+    expect(second / count).toBeGreaterThan(0.38);
+    expect(second / count).toBeLessThan(0.5);
   });
 
   it('没有兼容客户时直接公开，不额外抽归属随机', () => {
