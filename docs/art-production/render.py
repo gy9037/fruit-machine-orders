@@ -8,7 +8,7 @@ d=json.loads((HERE/'checklist.json').read_text())
 items=d['items']; by_id={x['id']:x for x in items}
 next_item=by_id[d['nextTask']]
 assert d['nextBrief']['id']==next_item['id'], 'Update nextBrief together with nextTask'
-parents={'shared':'共用','scene':'主界面与人物','machine':'机台','warehouse':'仓库经营','workshop':'改装','phone':'手机与订单'}
+parents={'shared':'共用','scene':'主界面与人物','machine':'机台','warehouse':'仓库经营','workshop':'改装','phone':'手机与订单','destination':'外出目的地','search':'搜箱','operations':'经营流程整合'}
 def join(xs):return '、'.join(xs) if xs else '无前置阻塞'
 def link_task(i):return f'<a href="#{i}" class="task-link">{i} {e(by_id[i]["title"])}</a>'
 def ul(xs):return '<ul>'+''.join('<li>'+e(x)+'</li>' for x in xs)+'</ul>'
