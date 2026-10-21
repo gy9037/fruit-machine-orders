@@ -36,9 +36,9 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelector('[data-testid=spin]')).toBeNull();
   });
 
-  it('场景热点可到达全部现有页面；Esc 关闭抽屉并把焦点还给热点；Alt+0 回场景', async () => {
+  it('场景热点可到达现有页面；Esc 关闭抽屉并把焦点还给热点；Alt+0 回场景', async () => {
     const h = await mount();
-    const pages = ['orders', 'inventory', 'shop', 'search', 'workshop', 'recovery', 'settings', 'help', 'machine'] as const;
+    const pages = ['orders', 'workshop', 'recovery', 'settings', 'help', 'machine'] as const;
     for (const page of pages) {
       const opener = h.root.querySelector<HTMLElement>(`[data-action=nav][data-arg=${page}]`);
       expect(opener, page).not.toBeNull();
@@ -77,12 +77,12 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelector('.scene-shell')?.hasAttribute('inert')).toBe(false);
   });
 
-  it('街坊便签展示最近到期订单的真实需求与倒计时，点开街坊预定', async () => {
+  it('柜台手机展示最近到期订单的真实需求与倒计时，点开街坊预定', async () => {
     const { state, id } = acceptFirst(newState());
     const h = await mount({ state });
-    const note = h.root.querySelector('[data-testid=scene-order-note]');
-    expect(note?.textContent).toContain('的预定 #');
-    expect(note?.textContent).toContain('剩');
+    const phone = h.root.querySelector('[data-testid=scene-order-note]');
+    expect(phone?.getAttribute('aria-label')).toContain('的预定 #');
+    expect(phone?.getAttribute('aria-label')).toContain('剩');
     h.advance(3000);
     h.click('[data-testid=scene-order-note]');
     expect(h.root.querySelector('[data-testid=page-orders]')).not.toBeNull();
@@ -112,11 +112,14 @@ describe('R1 场景主画面（E）', () => {
   it('搜索/改装/恢复抽屉保留原有状态与文案，场景资金同步变化', async () => {
     const base = newState();
     const h = await mount({ state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 } } } });
-    h.click('[data-action=nav][data-arg=inventory]');
+    h.click('[data-action=nav][data-arg=warehouse]');
+    h.click('[data-testid=hs-inventory]');
     expect(h.text('[data-testid=page-inventory]')).toContain('橘子');
     expect(h.text('[data-testid=available]')).toBe(money(base.wallet.cash));
+    h.click('[data-testid=drawer-close]');
     h.click('[data-action=nav][data-arg=recovery]');
     expect(h.text('[data-testid=page-recovery]')).toContain('机器校准');
+    h.click('[data-testid=drawer-close]');
     h.click('[data-action=nav][data-arg=workshop]');
     expect(h.text('[data-testid=page-workshop]')).toContain('槽 1');
   });

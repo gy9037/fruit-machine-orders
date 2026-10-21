@@ -1455,7 +1455,7 @@ textarea {
 }
 
 /* 抽屉顶部已有返回场景；页面内的重复入口不再显示。 */
-.drawer .page-head > button[data-action='nav'][data-arg='scene'] {
+.drawer .page-head [data-action='nav'][data-arg='scene'] {
   display: none;
 }
 
