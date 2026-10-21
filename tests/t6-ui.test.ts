@@ -21,8 +21,8 @@ describe('场景壳与导航', () => {
     expect(h.text('[data-testid=available]')).toBe(money(s.wallet.cash));
     expect(h.text('[data-testid=frozen]')).toBe('0');
     expect(h.text('[data-testid=save-state]')).toContain('已保存');
-    expect(h.text('[data-testid=rent-notice]')).toContain('3,000 币');
-    expect(h.text('[data-testid=nameplate]')).toContain('阿荣 · 修机师');
+    expect(h.root.querySelector('[data-testid=rent-notice]')).toBeNull();
+    expect(h.text('[data-testid=nameplate]')).toContain('阿荣 · 修理铺老板');
     expect(h.text('[data-testid=monologue]')).toContain('阿荣');
     expect(h.root.querySelector('[data-testid=scene-machine]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp').length).toBe(24);
@@ -137,7 +137,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
   });
 });
 
-describe('订单板', () => {
+describe('街坊预定', () => {
   it('接取（确认层）冻结赔偿；缺货时交单禁用并写明缺口；取消罚没；Esc 关闭确认层并回到触发按钮', async () => {
     const h = await mount();
     h.click('[data-action=nav][data-arg=orders]');
@@ -251,7 +251,7 @@ describe('库存、商店与搜箱', () => {
   });
 });
 
-describe('组件工作台', () => {
+describe('改装', () => {
   it('选择候选 → 前后对比 → 安装；同名拒绝原因可读；替换旧件回仓', async () => {
     const config = sampleConfig();
     const seeded = withItems(newState(config), config, [{ defId: 'efficiency' }, { defId: 'efficiency' }, { defId: 'recycler' }]);

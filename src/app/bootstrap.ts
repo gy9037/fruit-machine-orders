@@ -4,6 +4,7 @@ import { createInitialState } from '../domain';
 import type { GameConfig } from '../domain';
 import { loadBundledConfig } from './config';
 import { createStore } from './store';
+import { localDate } from './local-date';
 import type { Store } from './store';
 
 export type BootResult = { ok: true; store: Store; config: GameConfig } | { ok: false; errors: string[] };
@@ -18,6 +19,7 @@ export function boot(random: Pick<Crypto, 'getRandomValues'> = globalThis.crypto
     sessionId,
     seed: [seed[0] ?? 0, seed[1] ?? 0, seed[2] ?? 0, seed[3] ?? 0],
     config: loaded.config,
+    createdOn: localDate(),
   });
   return { ok: true, store: createStore({ initial, config: loaded.config }), config: loaded.config };
 }

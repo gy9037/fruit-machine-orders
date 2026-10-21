@@ -8,6 +8,8 @@ export type RejectReason =
   | 'E_COMMAND_ID_CONFLICT'
   | 'E_UNKNOWN_COMMAND'
   | 'E_INVALID_PARAMS'
+  | 'E_DAILY_INCOME_ALREADY_GRANTED'
+  | 'E_DAILY_INCOME_DATE_PASSED'
   /** 命令类型已定义，玩法在后续任务（T2—T5）实现。 */
   | 'E_NOT_IMPLEMENTED'
   // 机台与回收（T2）

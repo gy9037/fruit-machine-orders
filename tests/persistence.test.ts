@@ -1,11 +1,11 @@
 // L5 存档：信封／校验和／双槽提交协议／加载选择／损坏恢复／版本与迁移／写入失败（AC-043、AC-045—AC-047；06-tech §8）。
 import { describe, expect, it, vi } from 'vitest';
-import { checkInvariants } from '../src/domain';
+import { checkInvariants, SCHEMA_VERSION } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { fnv1a32 } from '../src/persistence/checksum';
 import { SAVE_KEYS, decodeEnvelope, readHeader } from '../src/persistence/envelope';
 import type { SaveEnvelope } from '../src/persistence/envelope';
-import { migratePayload } from '../src/persistence/migrations';
+import { MIGRATIONS, migratePayload } from '../src/persistence/migrations';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
@@ -57,7 +57,7 @@ describe('校验和与信封', () => {
     expect(Object.keys(env).sort()).toEqual(
       ['checksum', 'configId', 'format', 'gameVersion', 'payload', 'savedAt', 'schemaVersion', 'seq', 'writerGeneration', 'writerId'].sort(),
     );
-    expect(env).toMatchObject({ format: 'fmo-save', schemaVersion: 1, configId: config.key, seq: 1, savedAt: wall(), writerId: 'tab-1', writerGeneration: 1 });
+    expect(env).toMatchObject({ format: 'fmo-save', schemaVersion: SCHEMA_VERSION, configId: config.key, seq: 1, savedAt: wall(), writerId: 'tab-1', writerGeneration: 1 });
     expect(env.checksum).toBe(fnv1a32(env.payload));
   });
 
@@ -213,8 +213,8 @@ describe('AC-046 双槽／版本异常', () => {
     sm.save(newState(), W1);
     sm.save(newState(), W1);
     rewrite(storage, SAVE_KEYS.slotB, (p, env) => {
-      p.schemaVersion = 2;
-      env.schemaVersion = 2;
+      p.schemaVersion = SCHEMA_VERSION + 1;
+      env.schemaVersion = SCHEMA_VERSION + 1;
     });
     const before = storage.peek(SAVE_KEYS.slotB);
     const loaded = saveManager(storage).load();
@@ -263,7 +263,7 @@ describe('迁移框架与 v1 样本', () => {
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
-    expect(decoded.migratedFrom).toBeNull();
+    expect(decoded.migratedFrom).toBe(1);
     expect(checkInvariants(decoded.state, config)).toEqual([]);
     expect(decoded.state.machine.pendingSpin).not.toBeNull();
     expect(decoded.state.boxes).toBeNull();
@@ -272,7 +272,9 @@ describe('迁移框架与 v1 样本', () => {
   it('按版本顺序在副本上执行迁移，标记 migrated', () => {
     const storage = new MemoryStorage();
     saveManager(storage).save(newState(), W1);
-    const step = vi.fn((raw: unknown) => ({ ...(raw as object), schemaVersion: 2 }));
+    storage.put(SAVE_KEYS.slotA, JSON.stringify(fixtureV1));
+    storage.put(SAVE_KEYS.head, JSON.stringify({ slot: 'A', seq: fixtureV1.seq }));
+    const step = vi.fn(MIGRATIONS[1]!);
     const sm = new SaveManager({ storage, config, gameVersion: 'test', now: wall, currentVersion: 2, migrations: { 1: step } });
     const loaded = sm.load();
     expect(step).toHaveBeenCalledTimes(1);
@@ -283,6 +285,7 @@ describe('迁移框架与 v1 样本', () => {
   it('缺少迁移步骤或迁移抛错：失败并保留原档', () => {
     const storage = new MemoryStorage();
     saveManager(storage).save(newState(), W1);
+    storage.put(SAVE_KEYS.slotA, JSON.stringify(fixtureV1));
     const before = storage.peek(SAVE_KEYS.slotA);
     const missing = new SaveManager({ storage, config, gameVersion: 'test', now: wall, currentVersion: 3, migrations: { 1: (r) => ({ ...(r as object), schemaVersion: 2 }) } });
     expect(missing.load()).toMatchObject({ kind: 'corrupt', slots: [{ failure: 'migration' }, { failure: 'empty' }] });

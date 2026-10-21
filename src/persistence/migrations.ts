@@ -1,13 +1,25 @@
 // 存档结构迁移（docs/plan/06-tech.md §8.5）。MIGRATIONS[n] 把 schemaVersion n 的 payload 迁移到 n+1，纯函数。
 // 加载时在副本上顺序执行；缺少任一步骤即失败并保留原档。高于当前版本的存档拒载，不降级。
-// v1 为首个持久化版本，暂无迁移步骤；新增结构变更时在此登记并在 tests/fixtures/saves/ 保留样本。
+// v1→v2 只补标记，不补发钱、教程件或其他资产。历史箱来源保持原样。
 
 import { SCHEMA_VERSION } from '../domain';
 
 export type Migration = (raw: unknown) => unknown;
 export type MigrationTable = Readonly<Record<number, Migration>>;
 
-export const MIGRATIONS: MigrationTable = {};
+const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
+
+export const MIGRATIONS: MigrationTable = {
+  1: (raw) => {
+    if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v1 flags 缺失或无效');
+    const slots = isObject(raw.machine) && isObject(raw.machine.slots) ? raw.machine.slots : {};
+    return {
+      ...raw,
+      schemaVersion: 2,
+      flags: { ...raw.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: Object.values(slots).some((id) => typeof id === 'string') },
+    };
+  },
+};
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSION;
 

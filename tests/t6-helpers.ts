@@ -39,6 +39,8 @@ export interface MountOptions {
   locks?: MockLockManager;
   /** 不注入 App 时钟（验证默认使用 performance.now）。 */
   defaultNow?: boolean;
+  prologueSeen?: boolean;
+  today?: () => string;
 }
 
 let mounted: HTMLElement[] = [];
@@ -52,22 +54,25 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
   const storage = opts.storage ?? new MemoryStorage();
   if (opts.state) seedStorage(storage, opts.state, { writerId: 'seed', writerGeneration: 1 }, config);
   let clock = 1000;
-  const game = makeTab({ storage, locks: opts.locks ?? new MockLockManager(), config, tabId: `ui-${mounted.length}`, now: () => clock });
+  const game = makeTab({ storage, locks: opts.locks ?? new MockLockManager(), config, tabId: `ui-${mounted.length}`, now: () => clock, ...(opts.today ? { today: opts.today } : {}) });
   await game.start();
   const root = document.createElement('div');
   document.body.append(root);
   mounted.push(root);
   const queue: Array<() => void> = [];
   const downloads: Array<{ name: string; text: string }> = [];
+  const prefs = createPrefs(storage, opts.reducedMotion ?? false);
+  if (opts.prologueSeen !== false) prefs.set({ prologueSeen: true });
   const app = new App({
     root,
     game,
     config,
-    prefs: createPrefs(null, opts.reducedMotion ?? false),
+    prefs,
     schedule: (fn) => fn(),
     setTimer: (fn) => queue.push(fn),
     download: (name, text) => downloads.push({ name, text }),
     ...(opts.defaultNow ? {} : { now: () => clock }),
+    ...(opts.today ? { today: opts.today } : {}),
   });
   return {
     app,

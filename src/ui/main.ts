@@ -9,6 +9,7 @@ import './scene.css';
 import './machine.css';
 import './ledger.css';
 import './workshop.css';
+import './prologue.css';
 
 const root = document.getElementById('app');
 if (root) {

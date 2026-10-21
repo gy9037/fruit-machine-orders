@@ -18,12 +18,12 @@ describe('R3 订单与库存场景化', () => {
     expect(h.root.querySelector('[data-testid=inventory-ledger]')).not.toBeNull();
   });
 
-  it('订单板以账本/便签呈现，保留待接/履约/记录与接取/拒绝/交单/取消入口', async () => {
+  it('街坊预定以账本/便签呈现，保留待接/履约/记录与接取/拒绝/交单/取消入口', async () => {
     const h = await mount();
     h.click('[data-action=nav][data-arg=orders]');
     const ledger = h.root.querySelector('[data-testid=order-ledger]')!;
     expect(ledger).not.toBeNull();
-    expect(h.text('[data-testid=order-ledger]')).toContain('订单板');
+    expect(h.text('[data-testid=order-ledger]')).toContain('街坊预定');
     expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card').length).toBeGreaterThan(0);
     expect(h.root.querySelectorAll('[data-testid=order-ledger] [role=tab]')).toHaveLength(3);
     expect(h.root.querySelector('[data-action=order-accept]')).not.toBeNull();

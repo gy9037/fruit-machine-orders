@@ -29,6 +29,7 @@ export type Command =
   | { type: 'UninstallComponent'; meta: CommandMeta; slotId: string }
   // 恢复与计时（T3／T5）
   | { type: 'ClaimRecovery'; meta: CommandMeta }
+  | { type: 'GrantDailyIncome'; meta: CommandMeta; date: string }
   | { type: 'Tick'; meta: CommandMeta; deltaMs: number; online: boolean };
 
 export type CommandType = Command['type'];
@@ -52,6 +53,7 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'InstallComponent',
   'UninstallComponent',
   'ClaimRecovery',
+  'GrantDailyIncome',
   'Tick',
 ];
 

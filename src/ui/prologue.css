@@ -1,0 +1,40 @@
+/* R5 临时暖色皮肤与文字序章；不代表最终美术。 */
+.prologue {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 40px 24px;
+  color: #f1dfbf;
+  background: radial-gradient(ellipse at 70% 20%, #6b4329 0, transparent 60%), #211e19;
+}
+.prologue-card { width: min(100%, 680px); margin: auto; }
+.prologue-brand { color: #edc892; font-size: 20px; letter-spacing: .12em; }
+.prologue-brand span { color: #c6bca9; font-size: 13px; letter-spacing: .02em; }
+.prologue-mark { display: grid; place-items: center; width: 68px; height: 68px; border: 1px solid #a77e4c; border-radius: 12px; margin: 44px 0 32px; font-size: 38px; font-family: serif; color: #e4b869; transform: rotate(-4deg); }
+.prologue-chapter { display: flex; justify-content: space-between; color: #c7ae87; letter-spacing: .16em; }
+.prologue h1 { color: #fff1d6; font-family: "Songti SC", serif; font-size: clamp(28px, 4vw, 46px); margin: 18px 0 24px; }
+#prologue-copy { min-height: 100px; font-size: 20px; line-height: 1.9; }
+.prologue .prologue-note { font-size: 13px; color: #c8b99f; margin-top: 24px; }
+.prologue-actions { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid #80674b; padding-top: 24px; margin-top: 24px; }
+.prologue button { min-width: 112px; min-height: 46px; border-color: #a78960; background: #302820; color: #f7e7c9; }
+.prologue button.primary { background: #e9be78; color: #292018; border-color: #e9be78; }
+.prologue :focus-visible { outline: 3px solid #fff0b2; outline-offset: 5px; }
+.tutorial-spare { border: 1px solid #ba985b; background: #342d21; padding: 16px; border-radius: 10px; margin: 12px 0; }
+.tutorial-spare h2 { margin: 0 0 8px; font-size: 18px; }
+.upgrade-progress { color: #d9c59a; }
+.scene .sc-wall { background: radial-gradient(ellipse at 48% 26%, #68503966, transparent 65%), linear-gradient(180deg, #322f26, #3c382c 50%, #211f19); }
+.scene .sc-neon-text { color: #ffd99e; text-shadow: 0 0 8px #cd875c, 0 0 26px #a77041; }
+.scene .sc-neon-sub { color: #e0b788; }
+.scene .mq-title { font-size: 25px; letter-spacing: 3px; }
+.mc-mq-title { font-size: 22px; }
+.scene .plate { font-size: 10px; }
+@media (max-height: 620px) {
+  .prologue { padding: 20px; }
+  .prologue-mark { display: none; }
+  #prologue-copy { min-height: auto; font-size: 17px; }
+}
+
+.scene .sc-screen::after { content: "1987"; }

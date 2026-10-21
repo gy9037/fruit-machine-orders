@@ -42,12 +42,12 @@ function fruitsTab(ctx: Ctx, s: GameState): string {
       <p>奖励尾数 <b class="num">${money(rem, sc)}</b> 币 · 单价 <span class="num">${money(f.priceMinor, sc)}</span> 币</p>
       ${needHints(s, (d) => d.kind === 'fruit' && d.fruitId === f.id)}
       <div class="card-actions">
-        <button type="button" data-action="sell-fruit" data-arg="${f.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}回收水果</button>
-        <button type="button" data-action="sell-remainder" data-arg="${f.id}"${sellRem.ok ? '' : ' disabled'}>回收尾数</button>
+        <button type="button" data-action="sell-fruit" data-arg="${f.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}散卖水果</button>
+        <button type="button" data-action="sell-remainder" data-arg="${f.id}"${sellRem.ok ? '' : ' disabled'}>结算尾数</button>
         ${qty === 0 ? '<span class="reason">数量 0</span>' : !sell.ok ? `<span class="reason">${esc(sell.reason)}</span>` : ''}
       </div></article>`;
   });
-  return `${any ? '' : '<p class="empty">目前没有可回收的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
+  return `${any ? '' : '<p class="empty">目前没有可散卖的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
 }
 
 function junkTab(ctx: Ctx, s: GameState): string {

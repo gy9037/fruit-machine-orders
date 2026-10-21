@@ -14,6 +14,7 @@ import type { Command, CommandMeta, DomainEvent, GameConfig, GameState } from '.
 import type { SlotName, WriterIdentity } from '../persistence/envelope';
 import type { LoadNotice, LoadResult, SaveManager, SaveReport, SlotDiagnosis } from '../persistence/saves';
 import { createStore } from './store';
+import { localDate } from './local-date';
 import type { DispatchResult, PersistTiming, Store } from './store';
 import { WriterLock } from './writer';
 import type { ChannelFactory, LockManagerLike, TakeoverResult } from './writer';
@@ -81,6 +82,8 @@ export interface GameOptions {
    * 可见有效时间，使到期先于交付等操作生效。默认取最近一次 frame 的时刻（不结清帧间时间）。
    */
   now?: () => number;
+  /** 新档创建日，浏览器默认本地自然日；与单调经营时钟分开。 */
+  today?: () => string;
 }
 
 /** 立即保存的 Tick 事件：订单状态变化（补单／超时）、开箱阶段变化与整箱入库（06-tech §8.3）。 */
@@ -271,6 +274,7 @@ export class Game {
       sessionId: `s${hex(session)}`,
       seed: [seed[0] ?? 0, seed[1] ?? 0, seed[2] ?? 0, seed[3] ?? 0],
       config: this.opts.config,
+      createdOn: (this.opts.today ?? localDate)(),
     });
   }
 

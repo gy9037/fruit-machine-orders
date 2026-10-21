@@ -2,6 +2,7 @@
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
 import { checkInvariants, createInitialState } from '../domain';
+import { isCalendarDate } from '../domain/daily-income';
 import type { BoxSession, GameConfig, GameState, ItemInstance, LedgerReason, ModifierLayer, OrderStatus, ProcessedCommand } from '../domain';
 import { fnv1a32 } from './checksum';
 import { CURRENT_SCHEMA_VERSION, MIGRATIONS, migratePayload } from './migrations';
@@ -169,7 +170,7 @@ export function stateShapeErrors(raw: unknown, config: GameConfig): string[] {
     for (const k of Object.keys(want)) {
       // 新档中为 null 的字段（pendingSpin、boxes 等）可空，其余必须非空且类型一致。
       if (!(k in got)) errors.push(`${label}.${k} 缺失`);
-      else if (want[k] !== null && (got[k] === null || typeof got[k] !== typeof want[k])) errors.push(`${label}.${k} 类型错误`);
+      else if (want[k] !== null && `${path}.${k}` !== 'flags.tutorialItemId' && (got[k] === null || typeof got[k] !== typeof want[k])) errors.push(`${label}.${k} 类型错误`);
     }
     for (const k of Object.keys(got)) if (!(k in want)) errors.push(`${label}.${k} 不是当前版本字段`);
   }
@@ -267,6 +268,7 @@ const LEDGER_REASON: Record<LedgerReason, true> = {
   unfreeze: true,
   box_purchase: true,
   recovery: true,
+  daily_income: true,
   debug: true,
 };
 
@@ -297,7 +299,7 @@ const NESTED: Check = fields({
         quality: str,
         location: oneOf(ITEM_LOCATION),
         slot: nullable(str),
-        source: union('kind', { box: { boxId: str } }),
+        source: union('kind', { box: { boxId: str }, tutorial: {} }),
       }),
     ),
   }),
@@ -349,5 +351,10 @@ const NESTED: Check = fields({
       rejectReason: nullable(str),
     }),
   ),
-  flags: fields({ debugTainted: bool }),
+  flags: fields({
+    debugTainted: bool,
+    dailyIncomeDate: nullable((x, p, o) => { if (!isCalendarDate(x)) o.push(`${p} 不是有效日期 YYYY-MM-DD`); }),
+    tutorialItemId: nullable(str),
+    firstUpgradeCompleted: bool,
+  }),
 });
