@@ -164,8 +164,9 @@ export function renderPhone(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p class="empty">进度未加载</p>';
   const active = ctx.ui.phoneTab;
-  const joined = joinedCount(s);
-  const customers = Object.values(s.customers.byId).length;
+  // flag 关闭时客户/群聊内容统一为空，页签角标与页头计数也不能显示旧档人数。
+  const joined = ctx.config.features.customerFlow ? joinedCount(s) : 0;
+  const customers = ctx.config.features.customerFlow ? Object.values(s.customers.byId).length : 0;
   const counts: Record<PhoneTab, number> = {
     chat: joined,
     orders: s.orders.offered.length + s.orders.active.length,

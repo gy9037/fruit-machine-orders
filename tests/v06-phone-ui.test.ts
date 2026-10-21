@@ -107,7 +107,7 @@ describe('手机社群外壳', () => {
     expect(h.root.querySelector('#phone-tab-orders')?.getAttribute('tabindex')).toBe('0');
     expect(h.root.querySelector('#phone-tab-chat')?.getAttribute('tabindex')).toBe('-1');
     expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊预定');
-    expect(h.root.querySelector('[data-testid=order-ledger]')).not.toBeNull();
+    expect(h.root.querySelector('#phone-panel-orders:not([hidden]) [data-testid=order-ledger]')).not.toBeNull();
     expect(document.activeElement?.tagName).toBe('H1');
 
     h.click('#phone-tab-chat');
@@ -182,7 +182,7 @@ describe('手机社群外壳', () => {
     expect(feed).toContain('加入了街坊群');
     expect(feed).toContain('小满');
     expect(feed).toContain('正在门口等候');
-    expect(feed).not.toContain('最近交付'); // 没有真实交付，不补假消息
+    expect(feed).not.toContain('最近客户交付'); // 没有真实交付，不补假消息
     expect(feed).toContain('没有可发送的聊天');
     expect(feed).not.toMatch(/你好|在吗|收到/);
     expect(h.root.querySelector('[data-testid=phone-chat-members]')).not.toBeNull();
@@ -204,6 +204,16 @@ describe('手机社群外壳', () => {
     off.click('#phone-tab-customers');
     expect(off.text('[data-testid=phone-customers]')).toContain('客户来访尚未开启');
     off.click('#phone-tab-orders');
-    expect(off.root.querySelector('[data-testid=order-ledger]')).not.toBeNull();
+    expect(off.root.querySelector('#phone-panel-orders:not([hidden]) [data-testid=order-ledger]')).not.toBeNull();
+
+    // flag 关闭但载入旧客户档时，客户页/角标/页头也不显示旧人数。
+    const disabled = structuredClone(config);
+    disabled.features.customerFlow = false;
+    const old = await mount({ config: disabled, state });
+    openPhone(old);
+    expect(old.text('#phone-tab-chat')).not.toContain('1');
+    old.click('#phone-tab-customers');
+    expect(old.text('[data-testid=phone-customers]')).toContain('0 位');
+    expect(old.text('[data-testid=phone-customers]')).not.toContain('老陈');
   });
 });
