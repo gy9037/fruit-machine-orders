@@ -30,7 +30,8 @@ const JOIN_METHOD: Record<'gift' | 'recommend', string> = {
 };
 
 function tabButton(id: PhoneTab, label: string, count: number, active: PhoneTab): string {
-  return `<button type="button" role="tab" id="phone-tab-${id}" aria-controls="phone-panel-${id}" aria-selected="${active === id}" data-action="phone-tab" data-arg="${id}">${esc(label)}${count > 0 ? `<b class="num">${count}</b>` : ''}</button>`;
+  const selected = active === id;
+  return `<button type="button" role="tab" id="phone-tab-${id}" aria-controls="phone-panel-${id}" aria-selected="${selected}" tabindex="${selected ? '0' : '-1'}" data-action="phone-tab" data-arg="${id}">${esc(label)}${count > 0 ? `<b class="num">${count}</b>` : ''}</button>`;
 }
 
 function chatTab(ctx: Ctx, s: GameState): string {
@@ -62,7 +63,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
     .map((id) => s.orders.byId[id])
     .find((o): o is Order => o !== undefined && o.status === 'delivered' && o.customerId !== null);
   if (recent !== undefined) {
-    notices.push(`<li data-key="delivered-${esc(recent.id)}">最近交付：${esc(orderTitle(recent, s))}</li>`);
+    notices.push(`<li data-key="delivered-${esc(recent.id)}">最近客户交付：${esc(orderTitle(recent, s))}</li>`);
   }
   const members =
     joined.length === 0
@@ -84,12 +85,18 @@ function chatTab(ctx: Ctx, s: GameState): string {
 }
 
 function customersTab(ctx: Ctx, s: GameState): string {
+  if (!ctx.config.features.customerFlow) {
+    return `<section class="phone-card" data-testid="phone-customers">
+      <header class="phone-section-head"><h2>街坊客户</h2><span>0 位</span></header>
+      <p class="phone-empty" data-testid="phone-customers-empty">客户来访尚未开启。当前不会产生新的街坊记录。</p>
+    </section>`;
+  }
   const all = Object.values(s.customers.byId);
   const joined = joinedCount(s);
   if (all.length === 0) {
     return `<section class="phone-card" data-testid="phone-customers">
       <header class="phone-section-head"><h2>街坊客户</h2><span>0 位</span></header>
-      <p class="phone-empty" data-testid="phone-customers-empty">${ctx.config.features.customerFlow ? '还没有街坊客户。门口来客并完成一次成功互动后，会在这里留下人物记录。' : '客户来访尚未开启。当前不会产生新的街坊记录。'}</p>
+      <p class="phone-empty" data-testid="phone-customers-empty">还没有街坊客户。门口来客并完成一次成功互动后，会在这里留下人物记录。</p>
     </section>`;
   }
   const active = currentVisit(ctx);
@@ -98,7 +105,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
     .sort((a, b) => Number(b.joined !== null) - Number(a.joined !== null) || a.name.localeCompare(b.name, 'zh'))
     .map((c) => {
       const regular = c.joined !== null && c.fulfillment.deliveredOrders > 0;
-      const status = regular ? '熟客' : c.joined !== null ? '已入群' : c.fulfillment.deliveredOrders > 0 ? '已成交' : '仅相识';
+      const status = regular ? '熟客' : c.joined !== null ? '已入群' : '仅相识';
       const onSite = active?.customer.id === c.id;
       const cooldown = Math.max(0, c.cooldownUntilMs - s.timers.visitElapsedMs);
       const joinedText = c.joined === null ? '未入群' : `${JOIN_METHOD[c.joined.method]}入群`;
@@ -173,18 +180,22 @@ export function renderPhone(ctx: Ctx): string {
         : active === 'customers'
           ? `${customers} 位街坊 · ${joined} 已入群`
           : '配置单价 · 实际成交以提交校验为准';
-  const body =
-    active === 'chat'
+  const bodyFor = (tab: PhoneTab): string =>
+    tab === 'chat'
       ? chatTab(ctx, s)
-      : active === 'orders'
+      : tab === 'orders'
         ? `<div class="ledger order-ledger phone-order-sheet" data-testid="order-ledger">${orderBoard(ctx)}</div>`
-        : active === 'customers'
+        : tab === 'customers'
           ? customersTab(ctx, s)
           : pricesTab(ctx, s);
+  const panels = TABS.map(
+    (t) =>
+      `<div class="phone-content" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
+  ).join('');
   return `<div class="phone-shell" data-testid="phone-shell">
     <div class="phone-status"><span>荣记修理铺</span><span>街坊手机 · 4G</span></div>
     <div class="phone-head"><h1 tabindex="-1">${esc(TITLES[active])}</h1><p>${esc(meta)}</p></div>
     <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, counts[t.id], active)).join('')}</div>
-    <div class="phone-content" id="phone-panel-${active}" role="tabpanel" aria-labelledby="phone-tab-${active}">${body}</div>
+    ${panels}
   </div>`;
 }

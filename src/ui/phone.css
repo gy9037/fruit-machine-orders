@@ -371,6 +371,12 @@
   margin-top: 0;
 }
 
+/* 手机内复用订单板时，页签与卡片操作也保持可触达尺寸。 */
+.phone-order-sheet .tabs button,
+.phone-order-sheet .card-actions button {
+  min-height: 44px;
+}
+
 @media (max-width: 760px) {
   .drawer-phone {
     width: 100vw;

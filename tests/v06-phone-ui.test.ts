@@ -94,8 +94,18 @@ describe('手机社群外壳', () => {
     openPhone(h);
     expect(h.root.querySelector('.drawer')?.classList.contains('drawer-phone')).toBe(true);
     expect(h.root.querySelector('[data-testid=phone-shell]')).not.toBeNull();
-    expect(h.root.querySelectorAll('.phone-tabs [role=tab]')).toHaveLength(4);
+    const tabs = [...h.root.querySelectorAll<HTMLElement>('.phone-tabs [role=tab]')];
+    expect(tabs).toHaveLength(4);
+    expect(tabs.map((tab) => tab.getAttribute('aria-controls'))).toEqual([
+      'phone-panel-chat',
+      'phone-panel-orders',
+      'phone-panel-customers',
+      'phone-panel-prices',
+    ]);
+    for (const tab of tabs) expect(h.root.querySelector(`#${tab.getAttribute('aria-controls')}`)).not.toBeNull();
     expect(h.root.querySelector('#phone-tab-orders')?.getAttribute('aria-selected')).toBe('true');
+    expect(h.root.querySelector('#phone-tab-orders')?.getAttribute('tabindex')).toBe('0');
+    expect(h.root.querySelector('#phone-tab-chat')?.getAttribute('tabindex')).toBe('-1');
     expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊预定');
     expect(h.root.querySelector('[data-testid=order-ledger]')).not.toBeNull();
     expect(document.activeElement?.tagName).toBe('H1');
@@ -104,6 +114,7 @@ describe('手机社群外壳', () => {
     expect(h.app.ui.phoneTab).toBe('chat');
     expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊群');
     expect(h.root.querySelector('#phone-tab-chat')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(h.root.querySelector('#phone-tab-chat'));
     expect(h.text('[data-testid=phone-chat-empty]')).toContain('客户来访还没开始');
 
     h.click('#phone-tab-prices');
@@ -116,6 +127,32 @@ describe('手机社群外壳', () => {
     key({ key: 'Escape' });
     expect(h.app.ui.page).toBe('scene');
     expect(document.activeElement).toBe(opener);
+
+    // 从场景热点重开手机回到“预定”，不保留上次的客户/价目页。
+    h.click('[data-testid=scene-order-note]');
+    expect(h.app.ui.phoneTab).toBe('orders');
+    expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊预定');
+    key({ key: 'Escape' });
+  });
+
+  it('页签支持左右方向键和 Home/End，焦点跟随选中页签', async () => {
+    const h = await mount();
+    openPhone(h);
+    const orders = h.root.querySelector<HTMLElement>('#phone-tab-orders')!;
+    orders.focus();
+    orders.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(h.app.ui.phoneTab).toBe('customers');
+    expect(document.activeElement).toBe(h.root.querySelector('#phone-tab-customers'));
+    h.root
+      .querySelector<HTMLElement>('#phone-tab-customers')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(h.app.ui.phoneTab).toBe('prices');
+    expect(document.activeElement).toBe(h.root.querySelector('#phone-tab-prices'));
+    h.root
+      .querySelector<HTMLElement>('#phone-tab-prices')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(h.app.ui.phoneTab).toBe('chat');
+    expect(document.activeElement).toBe(h.root.querySelector('#phone-tab-chat'));
   });
 
   it('客户列表只读真实人物记录：入群方式、偏好发现、在店、再访冷却；没有关系分', async () => {

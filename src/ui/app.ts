@@ -144,6 +144,7 @@ export class App {
   private drawerReturn: HTMLElement | null = null;
   private focusDialog = false;
   private focusHeading = false;
+  private focusPhoneTab = false;
   private hiddenAt: number | null = null;
   private importText = '';
 
@@ -349,6 +350,10 @@ export class App {
         h.tabIndex = -1;
         h.focus();
       } else this.regions.drawer.focus();
+    }
+    if (this.focusPhoneTab) {
+      this.focusPhoneTab = false;
+      this.regions.drawer.querySelector<HTMLElement>('.phone-tabs [role=tab][aria-selected=true]')?.focus();
     }
   }
 
@@ -801,6 +806,8 @@ export class App {
       const active = this.opts.root.ownerDocument.activeElement;
       this.drawerReturn = opener ?? (active instanceof HTMLElement && active !== this.opts.root.ownerDocument.body ? active : null);
     }
+    // 从场景热点或快捷键打开手机时先回到“预定”；手机内切页不重置。
+    if (page === 'orders' && (this.ui.page === 'scene' || fromShortcut)) this.ui.phoneTab = 'orders';
     // 仓库是导航容器：从场景仓库门进入后，子页保留同一 opener，最终关闭仍回仓库门。
     if (page === 'warehouse') this.ui.warehouseFlow = true;
     else if (this.ui.page === 'scene') this.ui.warehouseFlow = false;
@@ -859,6 +866,22 @@ export class App {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.dialog);
       return;
     }
+    if (this.ui.page === 'orders' && target instanceof HTMLElement && target.closest('.phone-tabs') !== null) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+        const tabs = [...this.regions.drawer.querySelectorAll<HTMLElement>('.phone-tabs [role=tab]')];
+        const index = tabs.indexOf(target);
+        if (index < 0) return;
+        const nextIndex =
+          e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        const next = tabs[nextIndex];
+        const tab = next?.getAttribute('data-arg') as UiState['phoneTab'] | null;
+        if (next !== undefined && tab !== null) {
+          e.preventDefault();
+          this.handle('phone-tab', tab, next);
+        }
+        return;
+      }
+    }
     if (this.ui.page !== 'scene') {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -888,7 +911,9 @@ export class App {
 
   private trapFocus(e: KeyboardEvent, root: HTMLElement): void {
     const dlg = root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
-    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (el) => el.closest('[hidden]') === null && el.tabIndex >= 0,
+    );
     if (items.length === 0) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;
@@ -1078,6 +1103,7 @@ export class App {
         return;
       case 'phone-tab':
         this.ui.phoneTab = arg === 'chat' || arg === 'customers' || arg === 'prices' ? arg : 'orders';
+        this.focusPhoneTab = true;
         return this.render();
       case 'order-tab':
         this.ui.orderTab = arg as UiState['orderTab'];
