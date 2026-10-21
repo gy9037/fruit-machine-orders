@@ -3,9 +3,11 @@
 // 不测试赠送／推介／转化入群／订单归属／社群 UI；这些属于 2b／2c。
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, createInitialState, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
+import { migratePayload } from '../src/persistence/migrations';
 import type { Customer, CustomerConfig, DomainEvent, GameConfig, GameState, Visit } from '../src/domain';
 import { mount } from './t6-helpers';
 import { driver } from './t4-helpers';
+import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig, SEED } from './helpers';
 
 const base = sampleConfig();
@@ -44,6 +46,26 @@ function startAndArrive(d: ReturnType<typeof driver>): Visit {
 
 function pad(n: number): string {
   return String(n).padStart(6, '0');
+}
+
+/** 构造一个含 waiting 来访的 v3 形状（用于迁移校验测试）。 */
+function v3VisitPayload(): Record<string, any> {
+  const d = driver(flowConfig());
+  d.ok({ type: 'StartCustomerFlow' });
+  const s = d.s();
+  d.advance(s.customers.nextVisitAtMs - s.timers.visitElapsedMs);
+  const raw = JSON.parse(JSON.stringify(d.s())) as Record<string, any>;
+  raw.schemaVersion = 3;
+  delete raw.customers.started;
+  delete raw.customers.rng;
+  delete raw.customers.nextVisitAtMs;
+  delete raw.timers.visitElapsedMs;
+  for (const customer of Object.values(raw.customers.byId) as Array<Record<string, unknown>>) {
+    delete customer.name;
+    delete customer.candidateKey;
+    delete customer.cooldownUntilMs;
+  }
+  return raw;
 }
 
 /** 8 位已入群客户，每位都有转化来访证据；用于验证容量只约束入群人数、不阻止再访。 */
@@ -121,6 +143,24 @@ describe('启动与首次来访', () => {
     const out = advanceVisitors(started, 100_000, base, 1);
     expect(out.state).toEqual(started);
     expect(out.events).toEqual([]);
+  });
+
+  it('启动保存未知时不形成无界重试', async () => {
+    const storage = new MemoryStorage();
+    const h = await mount({ config: flowConfig(), storage, prologueSeen: false });
+    let attempts = 0;
+    storage.onWrite = (_key, value) => {
+      if (!value.includes('StartCustomerFlow')) return 'ok';
+      attempts++;
+      return 'throw';
+    };
+    h.click('[data-action=prologue-skip]');
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+    // 保存未知后只允许一次启动尝试；旧实现会在核对恢复旧档后重复排微任务。
+    expect(attempts).toBeGreaterThanOrEqual(1);
+    expect(attempts).toBeLessThanOrEqual(2);
+    h.game.close();
+    h.game.close();
   });
 
   it('flag 关闭时拒绝启动；开启后首次间隔 60—90 秒，重复调用幂等且不重抽', () => {
@@ -396,6 +436,72 @@ describe('候选池、冷却与容量', () => {
   });
 });
 
+describe('访客时钟边界', () => {
+  it('跨到达边界的不同 Tick 切分得到同一状态', () => {
+    const cfg = flowConfig({ firstVisitMs: { min: 60_001, max: 60_001 }, repeatVisitMs: { min: 60_001, max: 60_001 } });
+    const baseState = createInitialState({ sessionId: 'split-arrival', seed: SEED, config: cfg, createdOn: '2026-10-21' });
+    const started: GameState = {
+      ...baseState,
+      customers: { ...baseState.customers, started: true, nextVisitAtMs: 60_001 },
+      timers: { ...baseState.timers, visitElapsedMs: 60_000 },
+    };
+    const whole = advanceVisitors(started, 1_000, cfg, 1).state;
+    const split = advanceVisitors(advanceVisitors(started, 1, cfg, 1).state, 999, cfg, 1).state;
+    expect(whole.customers).toEqual(split.customers);
+    expect(whole.timers).toEqual(split.timers);
+  });
+
+  it('跨等候到期的不同 Tick 切分得到同一状态', () => {
+    const cfg = flowConfig({ waitMs: 90_000, repeatVisitMs: { min: 1_000, max: 1_000 } });
+    const d = driver(cfg);
+    const visit = startAndArrive(d);
+    const state = structuredClone(d.s());
+    state.customers.visits[visit.id] = { ...state.customers.visits[visit.id]!, remainingMs: 1 };
+    const whole = advanceVisitors(state, 1_000, cfg, 1).state;
+    const split = advanceVisitors(advanceVisitors(state, 1, cfg, 1).state, 999, cfg, 1).state;
+    expect(whole.customers).toEqual(split.customers);
+    expect(whole.timers).toEqual(split.timers);
+  });
+});
+
+describe('v3→v4 迁移校验', () => {
+  it('合法 v3 waiting 来访迁移为 dismissed，不追认', () => {
+    const raw = v3VisitPayload();
+    const visitId = raw.customers.activeVisitId as string;
+    const result = migratePayload(raw, 3, 4);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const after = result.value as Record<string, any>;
+    expect(after.schemaVersion).toBe(4);
+    expect(after.customers.started).toBe(false);
+    expect(after.customers.activeVisitId).toBeNull();
+    expect(after.customers.visits[visitId]).toMatchObject({ status: 'ended', remainingMs: null, endReason: 'dismissed' });
+    expect(after.timers.visitElapsedMs).toBe(0);
+  });
+
+  it('拒绝缺失/悬空 activeVisitId 与损坏 waiting 字段', () => {
+    const missing = v3VisitPayload();
+    delete missing.customers.activeVisitId;
+    expect(migratePayload(missing, 3, 4)).toMatchObject({ ok: false });
+
+    const dangling = v3VisitPayload();
+    dangling.customers.activeVisitId = 'vs_999999';
+    expect(migratePayload(dangling, 3, 4)).toMatchObject({ ok: false });
+
+    const nullWithWaiting = v3VisitPayload();
+    nullWithWaiting.customers.activeVisitId = null;
+    expect(migratePayload(nullWithWaiting, 3, 4)).toMatchObject({ ok: false });
+
+    const badRemaining = v3VisitPayload();
+    badRemaining.customers.visits[badRemaining.customers.activeVisitId].remainingMs = 'BROKEN';
+    expect(migratePayload(badRemaining, 3, 4)).toMatchObject({ ok: false });
+
+    const missingEnd = v3VisitPayload();
+    delete missingEnd.customers.visits[missingEnd.customers.activeVisitId].endReason;
+    expect(migratePayload(missingEnd, 3, 4)).toMatchObject({ ok: false });
+  });
+});
+
 describe('App 启动接线', () => {
   it('已看过序章的加载提交一次 StartCustomerFlow；flag 关闭不提交', async () => {
     const h = await mount({ config: flowConfig(), prologueSeen: true });
@@ -420,6 +526,16 @@ describe('App 启动接线', () => {
     await Promise.resolve();
     expect(h.state().customers.started).toBe(true);
     expect(h.state().customers.nextVisitAtMs).toBeGreaterThan(0);
+  });
+
+  it('同种子两次独立调度得到相同来访序列', () => {
+    const run = (): unknown => {
+      const d = driver(flowConfig());
+      d.ok({ type: 'StartCustomerFlow' });
+      d.advance(180_000);
+      return d.s().customers;
+    };
+    expect(run()).toEqual(run());
   });
 
   it('R5 命令序列在 flag 开启但未启动时与关闭时一致', () => {

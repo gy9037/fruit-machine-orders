@@ -125,6 +125,7 @@ function endVisit(
 
 /** 主动送客：结束当前 waiting 来访为 dismissed，并进入再访冷却与下一周期。 */
 export function dismissVisit(state: GameState, cmd: Cmd<'DismissVisit'>, config: GameConfig): HandlerResult {
+  if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
   const visit = requireActive(state, cmd.visitId);
   if ('ok' in visit) return visit;
   const ended = endVisit(state, visit.id, 'dismissed', config, state.seq + 1);
@@ -132,7 +133,8 @@ export function dismissVisit(state: GameState, cmd: Cmd<'DismissVisit'>, config:
 }
 
 /** 了解偏好：只记录当前 waiting 来访的发现证据，不改资产；重复调用原样返回（幂等）。 */
-export function discoverPreference(state: GameState, cmd: Cmd<'DiscoverPreference'>): HandlerResult {
+export function discoverPreference(state: GameState, cmd: Cmd<'DiscoverPreference'>, config: GameConfig): HandlerResult {
+  if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
   const visit = requireActive(state, cmd.visitId);
   if ('ok' in visit) return visit;
   const customer = state.customers.byId[visit.customerId];
@@ -251,25 +253,48 @@ function attemptArrival(state: GameState, config: GameConfig, seq: number): { st
 export function advanceVisitors(state: GameState, deltaMs: number, config: GameConfig, seq: number): { state: GameState; events: DomainEvent[] } {
   if (!config.features.customerFlow || !state.customers.started) return { state, events: [] };
   if (deltaMs <= 0) return { state, events: [] };
-  const elapsed = state.timers.visitElapsedMs + deltaMs;
-  let next: GameState = { ...state, timers: { ...state.timers, visitElapsedMs: elapsed } };
+  let next = state;
+  let remaining = deltaMs;
   const events: DomainEvent[] = [];
 
-  const visit = activeVisit(next);
-  if (visit !== null && visit.status === 'waiting') {
-    const remaining = (visit.remainingMs ?? 0) - deltaMs;
-    if (remaining > 0) {
-      next = {
-        ...next,
-        customers: { ...next.customers, visits: { ...next.customers.visits, [visit.id]: { ...visit, remainingMs: remaining } } },
-      };
-      return { state: next, events };
+  // 按段内事件边界推进：到达/到期发生在真实访客时钟上，余时继续推进，
+  // 保证 1000ms 与 1+999ms 等不同切分得到同一状态。
+  while (remaining > 0) {
+    const visit = activeVisit(next);
+    if (visit !== null && visit.status === 'waiting') {
+      const wait = visit.remainingMs ?? 0;
+      if (remaining < wait) {
+        next = {
+          ...next,
+          timers: { ...next.timers, visitElapsedMs: next.timers.visitElapsedMs + remaining },
+          customers: {
+            ...next.customers,
+            visits: { ...next.customers.visits, [visit.id]: { ...visit, remainingMs: wait - remaining } },
+          },
+        };
+        remaining = 0;
+        break;
+      }
+      // 先推进到等候真正到期的时点，再按该时点结束并排下一周期。
+      next = { ...next, timers: { ...next.timers, visitElapsedMs: next.timers.visitElapsedMs + wait } };
+      const ended = endVisit(next, visit.id, 'expired', config, seq);
+      next = ended.state;
+      events.push(ended.event);
+      remaining -= wait;
+      continue;
     }
-    const ended = endVisit(next, visit.id, 'expired', config, seq);
-    return { state: ended.state, events: [ended.event] };
-  }
 
-  if (elapsed >= next.customers.nextVisitAtMs) {
+    const until = Math.max(0, next.customers.nextVisitAtMs - next.timers.visitElapsedMs);
+    if (until > remaining) {
+      next = { ...next, timers: { ...next.timers, visitElapsedMs: next.timers.visitElapsedMs + remaining } };
+      remaining = 0;
+      break;
+    }
+    if (until > 0) {
+      next = { ...next, timers: { ...next.timers, visitElapsedMs: next.timers.visitElapsedMs + until } };
+      remaining -= until;
+    }
+    // 到达时点（或已过时点但无 waiting）：尝试一次；无候选会排下一周期，不会伪造。
     const arrival = attemptArrival(next, config, seq);
     next = arrival.state;
     if (arrival.event !== null) events.push(arrival.event);

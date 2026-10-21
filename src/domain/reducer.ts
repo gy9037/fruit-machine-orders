@@ -150,7 +150,7 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
     case 'StartCustomerFlow':
       return wrap(cmd, startCustomerFlow(state, config));
     case 'DiscoverPreference':
-      return wrap(cmd, discoverPreference(state, cmd));
+      return wrap(cmd, discoverPreference(state, cmd, config));
     case 'DismissVisit':
       return wrap(cmd, dismissVisit(state, cmd, config));
     case 'ClaimRecovery':
