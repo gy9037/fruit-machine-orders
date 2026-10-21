@@ -105,6 +105,10 @@ describe('v2→v3 迁移', () => {
     const badOrder = v2Payload();
     badOrder.orders.byId.or_000001 = null;
     expect(migratePayload(badOrder, 2, 3)).toMatchObject({ ok: false });
+
+    const noCounters = v2Payload();
+    delete noCounters.counters;
+    expect(migratePayload(noCounters, 2, 3)).toMatchObject({ ok: false });
   });
 });
 
@@ -254,6 +258,30 @@ describe('客户不变量', () => {
       '不属于该客户',
     ],
     [
+      '履约摘要引用从未生成的订单',
+      (s) =>
+        (s.customers.byId.cu_000001!.fulfillment = { deliveredOrders: 1, firstDeliveredOrderId: 'or_999999', lastDeliveredOrderId: 'or_999999' }),
+      '从未生成',
+    ],
+    [
+      '履约摘要少于现存交付',
+      (s) =>
+        (s.customers.byId.cu_000001!.fulfillment = { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null }),
+      '少于现存',
+    ],
+    [
+      '一次交付首末订单不同',
+      (s) =>
+        (s.customers.byId.cu_000001!.fulfillment = { deliveredOrders: 1, firstDeliveredOrderId: 'or_000005', lastDeliveredOrderId: 'or_000004' }),
+      '首／末订单不同',
+    ],
+    [
+      '多次交付首末订单相同',
+      (s) =>
+        (s.customers.byId.cu_000001!.fulfillment = { deliveredOrders: 2, firstDeliveredOrderId: 'or_000005', lastDeliveredOrderId: 'or_000005' }),
+      '首／末订单相同',
+    ],
+    [
       '等候时间超过配置上限',
       (s) => (s.customers.visits.vs_000003!.remainingMs = config.customers.waitMs + 1),
       '超过配置等候上限',
@@ -290,6 +318,19 @@ describe('客户不变量', () => {
     const s = customerState();
     s.orders.byId.or_000005!.customerId = null;
     expect(checkInvariants(s, config).some((msg) => msg.includes('客户单必须引用客户'))).toBe(true);
+  });
+
+  it('拒绝非规范客户/来访 ID 与非法 sourceKind', () => {
+    const s = customerState();
+    const customer = s.customers.byId.cu_000001!;
+    delete s.customers.byId.cu_000001;
+    s.customers.byId.cu_1 = { ...customer, id: 'cu_1' };
+    s.customers.visits.vs_1 = { ...s.customers.visits.vs_000001!, id: 'vs_1' };
+    s.orders.byId.or_000001!.sourceKind = 'mystery' as never;
+    const violations = checkInvariants(s, config);
+    expect(violations.some((msg) => msg.includes('cu_000000'))).toBe(true);
+    expect(violations.some((msg) => msg.includes('vs_000000'))).toBe(true);
+    expect(violations.some((msg) => msg.includes('sourceKind 非法'))).toBe(true);
   });
 });
 

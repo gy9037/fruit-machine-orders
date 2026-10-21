@@ -210,6 +210,9 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
     else if (lists[0] !== LIST_FOR_STATUS[order.status]) v.push(`${path} 状态 ${order.status} 与所在列表 ${lists[0]} 不一致`);
     for (const k of ['reward', 'penalty', 'durationMs', 'frozenAmount'] as const) nonNeg(`${path}.${k}`, order[k]);
     if (config && !config.orders.templates.some((t) => t.id === order.templateId)) v.push(`${path} 引用了不存在的订单模板 ${order.templateId}`);
+    if (order.sourceKind !== 'public' && order.sourceKind !== 'customer') {
+      v.push(`${path}.sourceKind 非法 ${String(order.sourceKind)}`);
+    }
     if (order.sourceKind === 'customer') {
       if (order.customerId === null) {
         v.push(`${path}.customerId 客户单必须引用客户`);
@@ -258,6 +261,8 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
   const { byId, visits, activeVisitId } = state.customers;
   const customerIds = new Set(Object.keys(byId));
   const waiting: string[] = [];
+  /** 首／末履约订单摘要不能被多个客户重复声称；存在订单时由订单归属再校验。 */
+  const claimedFulfillmentOrders = new Set<string>();
 
   for (const [key, customer] of Object.entries(byId)) {
     const path = `customers.byId.${key}`;
@@ -296,6 +301,12 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
 
     const f = customer.fulfillment;
     nonNeg(`${path}.fulfillment.deliveredOrders`, f.deliveredOrders);
+    const presentDelivered = Object.values(state.orders.byId).filter(
+      (o) => o.status === 'delivered' && o.sourceKind === 'customer' && o.customerId === key,
+    ).length;
+    if (f.deliveredOrders < presentDelivered) {
+      v.push(`${path}.fulfillment.deliveredOrders 少于现存已交付订单数`);
+    }
     if (f.deliveredOrders === 0) {
       if (f.firstDeliveredOrderId !== null || f.lastDeliveredOrderId !== null) {
         v.push(`${path}.fulfillment 无交付却记录了履约订单`);
@@ -304,13 +315,35 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
       if (joined === null) v.push(`${path}.fulfillment 有交付但客户未入群`);
       if (f.firstDeliveredOrderId === null || f.lastDeliveredOrderId === null) {
         v.push(`${path}.fulfillment 有交付却缺少首／末订单`);
+      } else if (f.deliveredOrders === 1 && f.firstDeliveredOrderId !== f.lastDeliveredOrderId) {
+        v.push(`${path}.fulfillment 只有一次交付但首／末订单不同`);
+      } else if (f.deliveredOrders > 1 && f.firstDeliveredOrderId === f.lastDeliveredOrderId) {
+        v.push(`${path}.fulfillment 多次交付却首／末订单相同`);
       }
     }
+    const claimedByThisCustomer = new Set<string>();
     for (const field of ['firstDeliveredOrderId', 'lastDeliveredOrderId'] as const) {
       const orderId = f[field];
       if (orderId === null) continue;
+      const idMatch = /^or_(\d{6})$/.exec(orderId);
+      if (idMatch === null) {
+        v.push(`${path}.fulfillment.${field} 订单 ID 必须为 or_000000 形式`);
+        continue;
+      }
+      const orderSerial = Number(idMatch[1]);
+      if (orderSerial < 1 || orderSerial > state.counters.order) {
+        v.push(`${path}.fulfillment.${field} 引用了从未生成的订单 ${orderId}`);
+        continue;
+      }
+      if (!claimedByThisCustomer.has(orderId)) {
+        if (claimedFulfillmentOrders.has(orderId)) {
+          v.push(`${path}.fulfillment.${field} 与其他客户重复引用 ${orderId}`);
+        }
+        claimedFulfillmentOrders.add(orderId);
+        claimedByThisCustomer.add(orderId);
+      }
       const order = state.orders.byId[orderId];
-      // 订单历史会裁剪；摘要仍保留，引用已被裁剪时不视为悬空。
+      // 订单历史会裁剪；序号已在 counters 内的缺失订单可视为已裁剪的合法引用。
       if (order === undefined) continue;
       if (order.status !== 'delivered') v.push(`${path}.fulfillment.${field} 不是已交付订单`);
       if (order.sourceKind !== 'customer' || order.customerId !== key) {
@@ -318,8 +351,13 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
       }
     }
 
-    const serial = /^cu_(\d+)$/.exec(key);
-    if (serial !== null && Number(serial[1]) > state.counters.customer) v.push(`${path} 的序号超过 counters.customer`);
+    const customerSerial = /^cu_(\d{6})$/.exec(key);
+    if (customerSerial === null) {
+      v.push(`${path} 的客户 ID 必须为 cu_000000 形式`);
+    } else {
+      const n = Number(customerSerial[1]);
+      if (n < 1 || n > state.counters.customer) v.push(`${path} 的序号超过 counters.customer`);
+    }
   }
 
   for (const [key, visit] of Object.entries(visits)) {
@@ -369,8 +407,13 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
       }
     }
 
-    const serial = /^vs_(\d+)$/.exec(key);
-    if (serial !== null && Number(serial[1]) > state.counters.visit) v.push(`${path} 的序号超过 counters.visit`);
+    const visitSerial = /^vs_(\d{6})$/.exec(key);
+    if (visitSerial === null) {
+      v.push(`${path} 的来访 ID 必须为 vs_000000 形式`);
+    } else {
+      const n = Number(visitSerial[1]);
+      if (n < 1 || n > state.counters.visit) v.push(`${path} 的序号超过 counters.visit`);
+    }
   }
 
   if (waiting.length > 1) v.push('customers 同时存在多个待接待来访');

@@ -157,7 +157,7 @@ export interface CustomerPreference {
   fruitId: FruitId;
   /** 玩家是否已发现该偏好；发现后保持 true。 */
   discovered: boolean;
-  /** 发现该偏好的来访；未发现为 null。 */
+  /** 发现该偏好的来访；未发现为 null。本阶段只证明归属关联，具体“了解偏好”事务在第二阶段校验。 */
   discoveredByVisitId: VisitId | null;
 }
 
