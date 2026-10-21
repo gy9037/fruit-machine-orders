@@ -333,6 +333,15 @@ describe('客户不变量', () => {
       '转化来访缺少该客户的入群证据',
     ],
     [
+      'joined 指向第二次成功转化',
+      (s) => {
+        s.customers.visits.vs_000004 = { ...s.customers.visits.vs_000002!, id: 'vs_000004' };
+        s.counters.visit = 4;
+        s.customers.byId.cu_000001!.joined = { visitId: 'vs_000004', seq: 5, method: 'gift' };
+      },
+      '首次成功转化',
+    ],
+    [
       '客户单引用未入群客户',
       (s) => {
         s.customers.byId.cu_000001!.joined = null;

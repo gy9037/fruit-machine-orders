@@ -335,6 +335,17 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
           v.push(`${path}.joined.method 与互动方式不一致`);
         }
       }
+      // 入群证据必须是该客户最早的成功转化；同一客户再访成功不能覆盖首次证据。
+      let firstConverted: { id: string; serial: number } | null = null;
+      for (const [visitId, candidate] of Object.entries(visits)) {
+        if (candidate.customerId !== key || candidate.endReason !== 'converted' || candidate.interaction?.converted !== true) continue;
+        const serial = stableSerial(visitId, 'vs');
+        if (serial === null) continue;
+        if (firstConverted === null || serial < firstConverted.serial) firstConverted = { id: visitId, serial };
+      }
+      if (firstConverted !== null && joined.visitId !== firstConverted.id) {
+        v.push(`${path}.joined 不是该客户首次成功转化`);
+      }
     }
 
     const f = customer.fulfillment;

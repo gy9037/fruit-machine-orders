@@ -149,6 +149,40 @@ function capacityState(config: GameConfig, joined: number, activeJoined = false)
   };
 }
 
+describe('库存竞争', () => {
+  it('赠送与交单竞争同一批整果：先成功者消耗，后者整笔拒绝', () => {
+    const config = flowConfig();
+    const small = (d: ReturnType<typeof driver>): string => {
+      const state = d.s();
+      const id = state.orders.offered.find((orderId) => state.orders.byId[orderId]?.templateId === 'small');
+      expect(id).toBeDefined();
+      return id!;
+    };
+
+    // 先赠送：吃掉 1 个苹果，24 个的小单交不齐。
+    const giftFirst = driver(config, stocked(config, { apple: 24, orange: 10 }));
+    const giftOrderId = small(giftFirst);
+    giftFirst.ok({ type: 'AcceptOrder', orderId: giftOrderId });
+    const giftVisit = startAndArrive(giftFirst);
+    giftFirst.ok({ type: 'GiftTaste', visitId: giftVisit.id, fruitId: 'apple' });
+    expect(giftFirst.send({ type: 'DeliverOrder', orderId: giftOrderId })).toMatchObject({ ok: false, reason: 'E_ORDER_INSUFFICIENT' });
+
+    // 先交单：消耗 24 苹果＋10 橘子，随后赠送因无整果被拒绝，来访不结束、不抽 conversion。
+    const deliverFirst = driver(config, stocked(config, { apple: 24, orange: 10 }));
+    const deliverOrderId = small(deliverFirst);
+    deliverFirst.ok({ type: 'AcceptOrder', orderId: deliverOrderId });
+    const deliverVisit = startAndArrive(deliverFirst);
+    deliverFirst.ok({ type: 'DeliverOrder', orderId: deliverOrderId });
+    const before = rngs(deliverFirst);
+    expect(deliverFirst.send({ type: 'GiftTaste', visitId: deliverVisit.id, fruitId: 'apple' })).toMatchObject({
+      ok: false,
+      reason: 'E_INSUFFICIENT_STOCK',
+    });
+    expect(deliverFirst.s().customers.activeVisitId).toBe(deliverVisit.id);
+    expect(rngs(deliverFirst)).toEqual(before);
+  });
+});
+
 describe('赠送品尝', () => {
   it('成功：消耗 1 枚整果、写转化与入群证据、清在店并排下一周期；主 RNG 不动', () => {
     const config = flowConfig();
