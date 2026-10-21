@@ -1,0 +1,426 @@
+// @vitest-environment happy-dom
+// v0.6 2c-2a：来访接待 UI 与客户订单展示。覆盖有／无访客、偏好、赠送、推介、送客、
+// 容量／无库存／只读／保存失败、订单客户名、焦点与窄屏等价入口；不测试手机四页签社群。
+
+import { describe, expect, it } from 'vitest';
+import { bpRatio, deriveRng, CONVERSION_RNG_LABEL, VISITOR_RNG_LABEL } from '../src/domain';
+import type { Customer, GameConfig, GameState, Visit } from '../src/domain';
+import { MemoryStorage } from '../src/persistence/storage';
+import { driver } from './t4-helpers';
+import { key, mount } from './t6-helpers';
+import { MockLockManager, settle } from './t5-helpers';
+import { newState, sampleConfig } from './helpers';
+
+/** 开启客户流程并固定为老陈（苹果）；默认成功／失败由用例指定。 */
+function uiConfig(opts: { gift?: number; recommend?: number; capacity?: number; candidates?: 'one' | 'all' } = {}): GameConfig {
+  const base = sampleConfig();
+  const config = structuredClone(base);
+  config.features.customerFlow = true;
+  if (opts.candidates !== 'all') config.customers.candidates = [base.customers.candidates[0]!];
+  config.customers.capacity = opts.capacity ?? base.customers.capacity;
+  config.customers.firstVisitMs = { min: 1_000, max: 1_000 };
+  config.customers.repeatVisitMs = { min: 1_000, max: 1_000 };
+  config.customers.conversion = {
+    recommend: bpRatio(opts.recommend ?? 10_000),
+    gift: bpRatio(opts.gift ?? 10_000),
+    giftMatched: bpRatio(10_000),
+  };
+  return config;
+}
+
+/** 启动流程并推进到老陈到店；可预置整果、尾数与“已发现偏好”。 */
+function arrived(
+  config: GameConfig,
+  opts: { fruits?: Record<string, number>; remainders?: Record<string, number>; discovered?: boolean } = {},
+): GameState {
+  const initial = newState(config, 'ui-visit');
+  initial.inventory.fruits = { ...initial.inventory.fruits, ...(opts.fruits ?? {}) };
+  initial.inventory.remainders = { ...initial.inventory.remainders, ...(opts.remainders ?? {}) };
+  const d = driver(config, initial);
+  d.ok({ type: 'StartCustomerFlow' });
+  const before = d.s();
+  d.advance(before.customers.nextVisitAtMs - before.timers.visitElapsedMs);
+  const visitId = d.s().customers.activeVisitId;
+  expect(visitId).not.toBeNull();
+  if (opts.discovered) d.ok({ type: 'DiscoverPreference', visitId: visitId! });
+  return d.s();
+}
+
+function activeVisit(state: GameState): Visit {
+  const id = state.customers.activeVisitId;
+  expect(id).not.toBeNull();
+  return state.customers.visits[id!]!;
+}
+
+function customerOf(state: GameState): Customer {
+  return state.customers.byId[activeVisit(state).customerId]!;
+}
+
+function joinedCustomer(
+  id: string,
+  candidate: GameConfig['customers']['candidates'][number],
+  visitId: string,
+): Customer {
+  return {
+    id,
+    candidateKey: candidate.key,
+    name: candidate.name,
+    preference: { fruitId: candidate.preferenceFruitId, discovered: true, discoveredByVisitId: visitId },
+    joined: { visitId, seq: 1, method: 'gift' },
+    fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null },
+    cooldownUntilMs: 0,
+  };
+}
+
+function seedCustomerBoard(state: GameState, config: GameConfig, joined: boolean): GameState {
+  const first = config.customers.candidates[0]!;
+  const second = config.customers.candidates[1]!;
+  const byId: Record<string, Customer> = {
+    cu_000002: {
+      id: 'cu_000002',
+      candidateKey: second.key,
+      name: second.name,
+      preference: { fruitId: second.preferenceFruitId, discovered: false, discoveredByVisitId: null },
+      joined: null,
+      fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null },
+      cooldownUntilMs: 0,
+    },
+  };
+  const visits: Record<string, Visit> = {
+    vs_000002: {
+      id: 'vs_000002',
+      customerId: 'cu_000002',
+      status: 'waiting',
+      remainingMs: config.customers.waitMs,
+      interaction: null,
+      endReason: null,
+    },
+  };
+  if (joined) {
+    byId.cu_000001 = joinedCustomer('cu_000001', first, 'vs_000001');
+    visits.vs_000001 = {
+      id: 'vs_000001',
+      customerId: 'cu_000001',
+      status: 'ended',
+      remainingMs: null,
+      interaction: { kind: 'gift', fruitId: first.preferenceFruitId, qty: 1, converted: true },
+      endReason: 'converted',
+    };
+  }
+  return {
+    ...state,
+    seq: 2,
+    customers: {
+      ...state.customers,
+      started: true,
+      rng: {
+        visitor: deriveRng(state.rng, VISITOR_RNG_LABEL),
+        conversion: deriveRng(state.rng, CONVERSION_RNG_LABEL),
+      },
+      nextVisitAtMs: 0,
+      byId,
+      visits,
+      activeVisitId: 'vs_000002',
+    },
+    counters: { ...state.counters, customer: joined ? 2 : 1, visit: 2 },
+    timers: { ...state.timers, visitElapsedMs: 0 },
+  };
+}
+
+describe('场景访客层与接待入口', () => {
+  it('有真实来访时显示姓名／剩余等候／未发现偏好不泄露，点击打开接待抽屉；Esc 回场景并回焦', async () => {
+    const config = uiConfig();
+    const state = arrived(config);
+    const customer = customerOf(state);
+    expect(customer.name).toBe('老陈');
+    const h = await mount({ config, state });
+
+    const visitor = h.root.querySelector<HTMLElement>('[data-testid=scene-visitor]')!;
+    expect(visitor.getAttribute('data-preview')).toBe('false');
+    expect(visitor.textContent).toContain('老陈');
+    expect(visitor.textContent).toMatch(/还剩 \d+:\d{2}/);
+    expect(visitor.textContent).toContain('偏好：还没了解');
+    expect(visitor.textContent).not.toContain('苹果');
+    expect(h.text('[data-testid=hs-reception]')).toContain('老陈');
+    expect(h.text('[data-testid=monologue]')).toContain('老陈');
+
+    const hit = h.root.querySelector<HTMLElement>('[data-testid=hs-visit]')!;
+    hit.focus();
+    hit.click();
+    expect(h.app.ui.page).toBe('visit');
+    expect(h.root.querySelector('[data-testid=page-visit]')).not.toBeNull();
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(h.root.querySelector('.scene-shell')?.hasAttribute('inert')).toBe(true);
+    expect(h.root.querySelector('.scene-shell')?.getAttribute('aria-hidden')).toBe('true');
+    expect(h.text('[data-testid=visit-identity]')).toContain('老陈');
+    expect(h.text('[data-testid=visit-pref]')).toContain('还没了解');
+    expect(h.text('[data-testid=visit-pref]')).not.toContain('苹果');
+
+    key({ key: 'Escape' });
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=page-visit]')).toBeNull();
+    expect(document.activeElement).toBe(h.root.querySelector('[data-testid=hs-visit]'));
+  });
+
+  it('无访客不显示访客层，也不能进入接待抽屉；开发预览不伪造真实来访', async () => {
+    const h = await mount();
+    expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
+    h.click('[data-testid=hs-reception]');
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.text()).toContain('门口现在没有街坊在等');
+    expect(h.root.querySelector('[data-testid=page-visit]')).toBeNull();
+
+    h.app.navigate('visit');
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.text()).toContain('门前没有正在等候的街坊');
+    expect(h.root.querySelectorAll('[data-testid=scene-character]')).toHaveLength(1);
+  });
+
+  it('flag 关闭时不显示已有访客、入口与预览；flag 开启才按真实状态显示', async () => {
+    const on = uiConfig();
+    const state = arrived(on);
+    const off = sampleConfig();
+    const h = await mount({ config: off, state });
+    expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
+    expect(h.root.querySelector<HTMLElement>('[data-testid=hs-reception]')?.getAttribute('data-action')).toBe('scene-reception');
+    h.click('[data-testid=hs-reception]');
+    expect(h.app.ui.page).toBe('scene');
+
+    const enabled = await mount({ config: on, state });
+    expect(enabled.root.querySelector('[data-testid=scene-visitor]')).not.toBeNull();
+    expect(enabled.root.querySelector<HTMLElement>('[data-testid=hs-reception]')?.getAttribute('data-action')).toBe('scene-visit');
+  });
+
+  it('窄屏快捷入口的接待保持 44px 等价按钮，有访客时直接打开接待抽屉', async () => {
+    const config = uiConfig();
+    const state = arrived(config);
+    const h = await mount({ config, state });
+    const quick = h.root.querySelector<HTMLElement>('[data-testid=scene-quicknav]')!;
+    const reception = quick.querySelector<HTMLElement>('[data-key=quick-reception]')!;
+    expect(reception.getAttribute('data-action')).toBe('scene-visit');
+    expect(reception.textContent).toContain('接待');
+    expect(reception.textContent).toContain('老陈');
+    reception.focus();
+    reception.click();
+    expect(h.app.ui.page).toBe('visit');
+    expect(h.root.querySelector('[data-testid=page-visit]')).not.toBeNull();
+    key({ key: 'Escape' });
+    expect(document.activeElement).toBe(reception);
+  });
+});
+
+describe('接待抽屉：偏好、赠送、推介、送客', () => {
+  it('了解偏好只写发现证据并保持来访；发现后场景与抽屉才显示水果', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    const visitId = activeVisit(h.state()).id;
+    const apples = h.state().inventory.fruits.apple;
+    h.click('[data-testid=hs-reception]');
+    expect(h.text('[data-testid=visit-pref]')).not.toContain('苹果');
+
+    h.click('[data-testid=visit-discover]');
+    expect(customerOf(h.state()).preference.discovered).toBe(true);
+    expect(customerOf(h.state()).preference.discoveredByVisitId).toBe(visitId);
+    expect(h.state().customers.activeVisitId).toBe(visitId);
+    expect(h.state().inventory.fruits.apple).toBe(apples);
+    expect(h.text('[data-testid=visit-pref]')).toContain('苹果');
+    expect(h.text('[data-testid=visit-gift-apple]')).toContain('偏好');
+    expect(h.text()).toContain('喜欢苹果');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-discover]')!.disabled).toBe(true);
+
+    key({ key: 'Escape' });
+    expect(h.text('[data-testid=scene-visitor]')).toContain('偏好：苹果');
+  });
+
+  it('赠送整果：扣 1 枚、写成功转化与入群证据、清在店并回场景；事件提示来自真实结果', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    const customerId = visit.customerId;
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-gift-btn-apple]');
+
+    const after = h.state();
+    expect(after.inventory.fruits.apple).toBe(1);
+    expect(after.customers.activeVisitId).toBeNull();
+    expect(after.customers.visits[visit.id]).toMatchObject({ status: 'ended', endReason: 'converted' });
+    expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'gift', fruitId: 'apple', qty: 1, converted: true });
+    expect(after.customers.byId[customerId]!.joined).toEqual({ visitId: visit.id, seq: expect.any(Number), method: 'gift' });
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
+    expect(h.text()).toContain('老陈尝了苹果，愿意加入街坊群');
+    expect(h.text()).toContain('老陈加入了街坊群（1/8）');
+  });
+
+  it('赠送失败也扣果、结束来访并进入冷却；不写 joined', async () => {
+    const config = uiConfig({ gift: 0 });
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-gift-btn-apple]');
+
+    const after = h.state();
+    expect(after.inventory.fruits.apple).toBe(1);
+    expect(after.customers.activeVisitId).toBeNull();
+    expect(after.customers.visits[visit.id]).toMatchObject({ status: 'ended', endReason: 'declined' });
+    expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'gift', fruitId: 'apple', qty: 1, converted: false });
+    expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
+    expect(after.customers.byId[visit.customerId]!.cooldownUntilMs).toBeGreaterThan(0);
+    expect(h.text()).toContain('这次还是没答应');
+  });
+
+  it('无整果时赠送禁用并说明尾数不可用；不会扣尾数或改来访', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { remainders: { apple: 20 } });
+    const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    h.click('[data-testid=hs-reception]');
+    expect(h.text('[data-testid=visit-gift-apple]')).toContain('0 枚整果');
+    expect(h.text('[data-testid=visit-gift-apple]')).toContain('0.20');
+    expect(h.text('[data-testid=visit-gift-apple]')).toContain('尾数 0.20 币不能品尝');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
+    expect(h.text('[data-testid=visit-gift-empty]')).toContain('尾数不能品尝');
+    expect(h.state().inventory.remainders.apple).toBe(20);
+    expect(h.state().customers.activeVisitId).toBe(visit.id);
+  });
+
+  it('推介不扣果；成功写 recommend 入群证据并回场景', async () => {
+    const config = uiConfig({ recommend: 10_000 });
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-recommend]');
+
+    const after = h.state();
+    expect(after.inventory.fruits.apple).toBe(2);
+    expect(after.customers.activeVisitId).toBeNull();
+    expect(after.customers.visits[visit.id]!.endReason).toBe('converted');
+    expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'recommend', converted: true });
+    expect(after.customers.byId[visit.customerId]!.joined).toMatchObject({ visitId: visit.id, method: 'recommend' });
+    expect(h.text()).toContain('听了推介，愿意加入街坊群');
+  });
+
+  it('送客：结束为 dismissed、进入冷却，不扣果也不入群', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-dismiss]');
+
+    const after = h.state();
+    expect(after.inventory.fruits.apple).toBe(2);
+    expect(after.customers.activeVisitId).toBeNull();
+    expect(after.customers.visits[visit.id]).toMatchObject({ status: 'ended', endReason: 'dismissed' });
+    expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
+    expect(after.customers.byId[visit.customerId]!.cooldownUntilMs).toBeGreaterThan(0);
+    expect(h.text()).toContain('离开了柜台');
+  });
+
+  it('容量已满时阻止未入群客户转化；按钮禁用并显示原因，不扣果', async () => {
+    const config = uiConfig({ capacity: 1, candidates: 'all' });
+    const state = seedCustomerBoard(newState(config, 'ui-cap'), config, true);
+    state.inventory.fruits.apple = 1;
+    const h = await mount({ config, state });
+    h.click('[data-testid=hs-reception]');
+    expect(h.text('[data-testid=visit-cap]')).toBe('1/1');
+    expect(h.text('[data-testid=visit-cap-reason]')).toContain('社群客户已满');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
+    expect(h.text('[data-testid=visit-gift-apple]')).toContain('社群客户已满');
+    expect(h.state().customers.activeVisitId).toBe('vs_000002');
+  });
+
+  it('只读副本可看访客与接待信息，但操作按钮禁用并显示只读原因', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const storage = new MemoryStorage();
+    const locks = new MockLockManager();
+    const writer = await mount({ storage, locks, config, state });
+    const reader = await mount({ storage, locks, config });
+    expect(reader.game.status().mode).toBe('readonly');
+    expect(reader.root.querySelector('[data-testid=scene-visitor]')).not.toBeNull();
+    reader.click('[data-testid=hs-reception]');
+    expect(reader.root.querySelector('[data-testid=page-visit]')).not.toBeNull();
+    expect(reader.text('[data-testid=visit-block]')).toContain('只读副本');
+    for (const id of ['visit-discover', 'visit-recommend', 'visit-dismiss', 'visit-gift-btn-apple']) {
+      expect(reader.root.querySelector<HTMLButtonElement>(`[data-testid=${id}]`)!.disabled, id).toBe(true);
+    }
+    expect(reader.state().customers.activeVisitId).not.toBeNull();
+    writer.game.close();
+    await settle();
+  });
+
+  it('保存失败时接待抽屉保留真实访客信息，按钮禁用并说明进度尚未保存', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    h.storage.failWrites = true;
+    h.click('[data-testid=hs-machine]');
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    expect(h.game.status().mode).toBe('save-failed');
+    h.click('[data-testid=drawer-close]');
+    h.click('[data-testid=hs-reception]');
+    expect(h.root.querySelector('[data-testid=page-visit]')).not.toBeNull();
+    expect(h.text('[data-testid=visit-block]')).toContain('进度尚未保存');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
+    expect(h.state().customers.activeVisitId).not.toBeNull();
+  });
+});
+
+describe('订单页客户来源', () => {
+  it('客户单显示 Customer.name 与来源，公开单保持街坊预定；不改订单数据／列表', async () => {
+    const config = uiConfig();
+    const state = newState(config, 'ui-order');
+    const first = config.customers.candidates[0]!;
+    state.customers = {
+      ...state.customers,
+      started: true,
+      nextVisitAtMs: 999_999,
+      byId: {
+        cu_000001: joinedCustomer('cu_000001', first, 'vs_000001'),
+      },
+      visits: {
+        vs_000001: {
+          id: 'vs_000001',
+          customerId: 'cu_000001',
+          status: 'ended',
+          remainingMs: null,
+          interaction: { kind: 'gift', fruitId: first.preferenceFruitId, qty: 1, converted: true },
+          endReason: 'converted',
+        },
+      },
+      activeVisitId: null,
+    };
+    state.counters = { ...state.counters, customer: 1, visit: 1 };
+    state.seq = 1;
+    const customerOrderId = state.orders.offered[0]!;
+    const publicOrderId = state.orders.offered[1]!;
+    state.orders.byId[customerOrderId] = { ...state.orders.byId[customerOrderId]!, sourceKind: 'customer', customerId: 'cu_000001' };
+    const customerSnapshot = structuredClone(state.orders.byId[customerOrderId]!);
+    const publicSnapshot = structuredClone(state.orders.byId[publicOrderId]!);
+    const offeredSnapshot = [...state.orders.offered];
+    const activeSnapshot = [...state.orders.active];
+    const h = await mount({ config, state });
+    h.click('[data-action=nav][data-arg=orders]');
+
+    const customerCard = h.text(`[data-testid=order-${customerOrderId}]`);
+    expect(customerCard).toContain('老陈的预定');
+    expect(customerCard).toContain('客户预定 · 老陈');
+    expect(h.root.querySelector(`[data-testid=order-source-${customerOrderId}]`)?.getAttribute('data-source')).toBe('customer');
+    const publicCard = h.text(`[data-testid=order-${publicOrderId}]`);
+    expect(publicCard).toContain('街坊预定');
+    expect(publicCard).not.toContain('的预定');
+    expect(h.root.querySelector(`[data-testid=order-source-${publicOrderId}]`)?.getAttribute('data-source')).toBe('public');
+
+    expect(h.state().orders.byId[customerOrderId]).toEqual(customerSnapshot);
+    expect(h.state().orders.byId[publicOrderId]).toEqual(publicSnapshot);
+    expect(h.state().orders.offered).toEqual(offeredSnapshot);
+    expect(h.state().orders.active).toEqual(activeSnapshot);
+  });
+});

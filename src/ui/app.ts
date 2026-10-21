@@ -25,6 +25,7 @@ import { renderScene, renderSceneQuickNav } from './views/scene';
 import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWarehouse } from './views/warehouse';
 import { renderWorkshop } from './views/workshop';
+import { currentVisit, renderVisit } from './views/visit';
 import { PROLOGUE_BEATS, renderPrologue } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
 
@@ -99,7 +100,7 @@ export class App {
     orderTab: 'offered',
     invTab: 'fruits',
     rongPose: 'reception',
-    customerPresent: false,
+    customerPreview: false,
     warehouseFlow: false,
     dialog: null,
     toasts: [],
@@ -248,7 +249,7 @@ export class App {
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
     shell?.toggleAttribute('inert', drawerOpen);
     patch(this.regions.scene, renderScene(ctx));
-    patch(this.regions.quicknav, renderSceneQuickNav());
+    patch(this.regions.quicknav, renderSceneQuickNav(ctx));
     this.regions.quicknav.toggleAttribute('inert', drawerOpen);
     this.regions.quicknav.setAttribute('aria-hidden', String(drawerOpen));
     patch(this.regions.banner, renderBanner(ctx));
@@ -299,6 +300,8 @@ export class App {
         return renderSearch(ctx);
       case 'workshop':
         return renderWorkshop(ctx);
+      case 'visit':
+        return renderVisit(ctx);
       case 'recovery':
         return renderRecovery(ctx);
       case 'settings':
@@ -371,6 +374,8 @@ export class App {
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
+    // 来访在抽屉打开期间结束（赠送／推介／送客／到期）时立即回场景，避免停留在空的接待页。
+    if (this.ui.page === 'visit' && currentVisit(this.ctx()) === null) this.closeDrawer();
     this.resumePendingSpin();
     // 避免在 Store 发布事件途中重入提交；加载、接管与在线跨日均在安全点检查。
     if (!this.incomeQueued) {
@@ -458,12 +463,12 @@ export class App {
       }
       case 'OrderNearDeadline': {
         const o = s?.orders.byId[e.orderId];
-        this.toast('warn', `${o ? orderTitle(o) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`);
+        this.toast('warn', `${o ? orderTitle(o, s) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`);
         break;
       }
       case 'OrderExpired': {
         const o = s?.orders.byId[e.orderId];
-        this.toast('error', `${o ? orderTitle(o) : e.orderId} 已超时，罚没冻结赔偿 ${money(e.forfeited, sc)} 币`);
+        this.toast('error', `${o ? orderTitle(o, s) : e.orderId} 已超时，罚没冻结赔偿 ${money(e.forfeited, sc)} 币`);
         break;
       }
       case 'RefillTicked':
@@ -501,6 +506,41 @@ export class App {
         break;
       case 'RecoveryClaimed':
         this.toast('ok', `校准完成：清算 ${money(e.liquidated, sc)} 币 + 补助 ${money(e.grant, sc)} 币`);
+        break;
+      // 客户来访（v0.6）：只转述领域事件与当前状态，不伪造人数、入群或订单。
+      case 'VisitArrived':
+        this.toast('info', `${e.name}来到店里，在柜台前等着。`);
+        break;
+      case 'PreferenceDiscovered':
+        this.toast('ok', `聊了几句，${this.customerName(e.customerId)}喜欢${fruitName(e.fruitId)}。`);
+        break;
+      case 'GiftSettled': {
+        const name = this.customerName(e.customerId);
+        this.toast(
+          e.converted ? 'ok' : 'warn',
+          e.converted
+            ? `${name}尝了${fruitName(e.fruitId)}，愿意加入街坊群。`
+            : `${name}尝了${fruitName(e.fruitId)}，这次还是没答应。`,
+        );
+        break;
+      }
+      case 'RecommendSettled': {
+        const name = this.customerName(e.customerId);
+        this.toast(
+          e.converted ? 'ok' : 'warn',
+          e.converted ? `${name}听了推介，愿意加入街坊群。` : `${name}听了推介，这次没答应。`,
+        );
+        break;
+      }
+      case 'CustomerJoined': {
+        const name = this.customerName(e.customerId);
+        const joined = s === null ? 0 : Object.values(s.customers.byId).filter((customer) => customer.joined !== null).length;
+        this.toast('ok', `${name}加入了街坊群（${joined}/${this.config.customers.capacity}）。`);
+        break;
+      }
+      case 'VisitLeft':
+        if (e.reason === 'dismissed') this.toast('info', `${this.customerName(e.customerId)}离开了柜台。`);
+        else if (e.reason === 'expired') this.toast('warn', `${this.customerName(e.customerId)}等不到招呼，先走了。`);
         break;
       case 'CommandRejected':
         this.toast('error', `操作未生效：${rejectText(e.reason)}`);
@@ -749,6 +789,12 @@ export class App {
 
   /** 切页后焦点移到新页主标题；离开场景／机台时立即完成已定结果的开奖。 */
   navigate(page: PageId, focus = true, opener: HTMLElement | null = null, fromShortcut = false): void {
+    if (page === 'visit' && currentVisit(this.ctx()) === null) {
+      this.ui.rongPose = 'reception';
+      this.toast('info', '门前没有正在等候的街坊。');
+      this.render();
+      return;
+    }
     if (page === 'scene') {
       this.closeDrawer(focus);
       return;
@@ -878,7 +924,7 @@ export class App {
     if (hiddenMs < 2000 || s === null) return;
     const lines = s.orders.active.flatMap((id) => {
       const o = s.orders.byId[id];
-      return o ? [`${orderTitle(o)} 仍剩 ${Math.ceil((o.remainingMs ?? 0) / 1000)} 秒`] : [];
+      return o ? [`${orderTitle(o, s)} 仍剩 ${Math.ceil((o.remainingMs ?? 0) / 1000)} 秒`] : [];
     });
     if (s.boxes !== null) lines.push(`搜箱已揭晓 ${s.boxes.revealIndex}/${s.boxes.entries.length}，返回后继续`);
     lines.push('离线期间不补单');
@@ -963,11 +1009,52 @@ export class App {
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
         return;
-      case 'scene-reception':
-        // 客户系统未接入：只回到坐姿并如实说明，不生成订单、不收款。
+      case 'scene-reception': {
+        // 无访客只回到坐姿并如实说明；不打开空接待抽屉、不生成订单或人数。
         this.ui.rongPose = 'reception';
-        this.toast('info', '接待区还没接上来客系统；先当作日常修理。');
+        if (currentVisit(this.ctx()) === null) {
+          this.toast('info', '门口现在没有街坊在等。');
+          this.render();
+          return;
+        }
+        this.navigate('visit', true, trigger);
         return;
+      }
+      case 'scene-visit': {
+        this.ui.rongPose = 'reception';
+        const view = currentVisit(this.ctx());
+        if (view === null || (arg !== '' && arg !== view.visit.id)) {
+          this.toast('warn', '这位街坊已经离开。');
+          this.render();
+          return;
+        }
+        this.navigate('visit', true, trigger);
+        return;
+      }
+      case 'visit-discover': {
+        const view = currentVisit(this.ctx());
+        if (view === null) return this.visitGone();
+        this.act({ type: 'DiscoverPreference', visitId: view.visit.id });
+        return;
+      }
+      case 'visit-gift': {
+        const view = currentVisit(this.ctx());
+        if (view === null) return this.visitGone();
+        if (this.act({ type: 'GiftTaste', visitId: view.visit.id, fruitId: arg }) && this.ui.page === 'visit') this.closeDrawer();
+        return;
+      }
+      case 'visit-recommend': {
+        const view = currentVisit(this.ctx());
+        if (view === null) return this.visitGone();
+        if (this.act({ type: 'Recommend', visitId: view.visit.id }) && this.ui.page === 'visit') this.closeDrawer();
+        return;
+      }
+      case 'visit-dismiss': {
+        const view = currentVisit(this.ctx());
+        if (view === null) return this.visitGone();
+        if (this.act({ type: 'DismissVisit', visitId: view.visit.id }) && this.ui.page === 'visit') this.closeDrawer();
+        return;
+      }
       case 'drawer-close':
         this.closeDrawer();
         return;
@@ -1032,7 +1119,7 @@ export class App {
         return this.openDialog(
           {
             id: `accept-${arg}`,
-            title: `接取${orderTitle(o)}`,
+            title: `接取${orderTitle(o, s)}`,
             body: () => acceptBody(this.ctx(), arg),
             confirmLabel: '确认接取',
             blocked: () => this.reason({ type: 'AcceptOrder', orderId: arg }),
@@ -1049,7 +1136,7 @@ export class App {
         return this.openDialog(
           {
             id: `reject-${arg}`,
-            title: `拒绝${orderTitle(o)}`,
+            title: `拒绝${orderTitle(o, s)}`,
             body: () => '<p>拒绝未接订单不受惩罚，订单将移出待接池。</p>',
             confirmLabel: '确认拒绝',
             blocked: () => this.reason({ type: 'RejectOrder', orderId: arg }),
@@ -1064,7 +1151,7 @@ export class App {
         return this.openDialog(
           {
             id: `deliver-${arg}`,
-            title: `交付${orderTitle(o)}`,
+            title: `交付${orderTitle(o, s)}`,
             body: () => deliverBody(this.ctx(), arg),
             confirmLabel: '确认交单',
             blocked: () => this.reason({ type: 'DeliverOrder', orderId: arg }),
@@ -1081,7 +1168,7 @@ export class App {
         return this.openDialog(
           {
             id: `cancel-${arg}`,
-            title: `取消${orderTitle(o)}`,
+            title: `取消${orderTitle(o, s)}`,
             body: () => cancelBody(this.ctx(), arg),
             confirmLabel: '确认取消并罚没',
             danger: true,
@@ -1354,6 +1441,15 @@ export class App {
   private reason(body: CommandBody): string | null {
     const t = trial(this.ctx(), body);
     return t.ok ? null : t.reason;
+  }
+
+  private customerName(customerId: string): string {
+    return this.game.getState()?.customers.byId[customerId]?.name ?? '街坊';
+  }
+
+  private visitGone(): void {
+    this.toast('warn', '这位街坊已经离开。');
+    this.closeDrawer();
   }
 
   private fruitQty(fruitId: string): number {

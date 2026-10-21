@@ -6,7 +6,7 @@ import { icon } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, money } from '../format';
-import { demandLabel, demandLine, demandOwned, orderTitle } from './shell';
+import { demandLabel, demandLine, demandOwned, orderSource, orderTitle } from './shell';
 
 const STATUS_TEXT: Record<Order['status'], string> = {
   offered: '待接',
@@ -63,7 +63,8 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
     meta = `<p>${lost}</p>`;
   }
   return `<article class="order-card status-${order.status}" data-key="${order.id}" data-testid="order-${order.id}">
-    <header><h3>${icon('order')}${esc(orderTitle(order))}</h3><span class="status-tag">${STATUS_TEXT[order.status]}</span></header>
+    <header><h3>${icon('order')}${esc(orderTitle(order, s))}</h3><span class="status-tag">${STATUS_TEXT[order.status]}</span></header>
+    <p class="order-source" data-testid="order-source-${order.id}" data-source="${order.sourceKind}">${esc(orderSource(order, s))}</p>
     ${order.status === 'offered' || order.status === 'active' ? demands : ''}${meta}<div class="card-actions">${actions}</div></article>`;
 }
 

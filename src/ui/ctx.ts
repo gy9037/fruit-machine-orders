@@ -8,7 +8,7 @@ import type { UiPrefs } from '../app/prefs';
 import { rejectText } from './format';
 
 /** warehouse 是仓库导航容器：只提供 inventory／search／shop 三个子入口，不承载库存副本或结算。 */
-export type PageId = 'scene' | 'machine' | 'orders' | 'warehouse' | 'inventory' | 'shop' | 'search' | 'workshop' | 'recovery' | 'settings' | 'help';
+export type PageId = 'scene' | 'machine' | 'orders' | 'warehouse' | 'inventory' | 'shop' | 'search' | 'workshop' | 'visit' | 'recovery' | 'settings' | 'help';
 
 /** 主画面（场景）是首页；机台操作是场景里的近景抽屉。仓库不是机台视图，不参与开奖完成判定。 */
 export const HOME_PAGE: PageId = 'scene';
@@ -32,6 +32,7 @@ export const PAGE_TITLES: Record<PageId, string> = {
   shop: '箱子商店',
   search: '搜箱',
   workshop: '改装',
+  visit: '接待来访',
   recovery: '恢复与存档',
   settings: '设置',
   help: '帮助',
@@ -75,8 +76,8 @@ export interface UiState {
   invTab: 'fruits' | 'junk' | 'components';
   /** 场景表现输入：阿荣坐姿／机台姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';
-  /** 来客层独立表现输入；客户系统未接入前保持 false，不由姿态推导。 */
-  customerPresent: boolean;
+  /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */
+  customerPreview: boolean;
   /** 当前抽屉是否从场景仓库门进入；子页据此显示“返回仓库”。关闭抽屉即结束。 */
   warehouseFlow: boolean;
   dialog: Dialog | null;

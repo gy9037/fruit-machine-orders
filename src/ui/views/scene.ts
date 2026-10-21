@@ -14,6 +14,7 @@ import { duration, esc, fruitName, money, signedMoney, symbolName } from '../for
 import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { ringPosition } from './machine';
 import { renderSessionPage } from './system';
+import { currentVisit, preferenceText } from './visit';
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -25,6 +26,26 @@ function rongArt(cls: string, opts: { size?: number; label?: string; decorative?
   const label = opts.label ?? '阿荣';
   const a11y = opts.decorative ? 'aria-hidden="true"' : `role="img" aria-label="${esc(label)}"`;
   return `<span class="${esc(cls)} fallback" ${a11y}>荣</span>`;
+}
+
+/** 在店访客层：真实来访优先；开发预览只在 flag 开启且没有真实来访时作为空场占位。 */
+function sceneVisitor(ctx: Ctx): string {
+  const current = currentVisit(ctx);
+  if (current !== null) {
+    const { visit, customer } = current;
+    const wait = duration(visit.remainingMs ?? 0);
+    const pref = preferenceText(customer);
+    return `<div class="sc-visitor is-real" data-testid="scene-visitor" data-preview="false" data-visit-id="${esc(visit.id)}">
+      <span class="sc-visitor-head"></span><span class="sc-visitor-body"></span>
+      <button type="button" class="sc-visitor-hit" data-action="scene-visit" data-arg="${esc(visit.id)}" data-key="hs-visit" data-testid="hs-visit" aria-label="接待${esc(customer.name)}：还剩 ${esc(wait)}；${esc(pref)}">
+        <span class="sc-visitor-info"><b>${esc(customer.name)}</b><i>还剩 ${esc(wait)}</i><i>${esc(pref)}</i></span>
+      </button>
+    </div>`;
+  }
+  if (!ctx.config.features.customerFlow || !ctx.ui.customerPreview) return '';
+  return `<div class="sc-visitor is-preview" data-testid="scene-visitor" data-preview="true" aria-label="来客占位（开发预览，不是真实来访）">
+    <span class="sc-visitor-head"></span><span class="sc-visitor-body"></span><span class="sc-visitor-tag">来客</span>
+  </div>`;
 }
 
 function sceneLamps(ctx: Ctx, s: GameState): string {
@@ -89,10 +110,10 @@ function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; p
     const others = s.orders.active.length - 1;
     const moreAria = others > 0 ? `；另有 ${others} 单履约中` : '';
     return {
-      who: orderTitle(active),
+      who: orderTitle(active, s),
       ask,
       plead: pleading,
-      aria: `柜台手机 · ${orderTitle(active)}：${ask}；${pleading}${moreAria}。打开街坊预定`,
+      aria: `柜台手机 · ${orderTitle(active, s)}：${ask}；${pleading}${moreAria}。打开街坊预定`,
       cls: `${ready ? 'ok' : 'short'}${near ? ' near' : ''}`,
     };
   }
@@ -130,6 +151,10 @@ export function monologue(ctx: Ctx): Monologue {
   if (status.mode === 'save-failed') return { who: '阿荣 · 修理铺老板', line: '账本没能落笔——先让进度存下来。', hint: '在横幅里重试保存' };
   if (status.mode === 'readonly') return { who: '阿荣 · 修理铺老板', line: '这一页只是账本的副本。', hint: '另一个标签页正在经营' };
   if (status.mode === 'verify') return { who: '阿荣 · 修理铺老板', line: '先核对账本，别急着开下一局。', hint: '在横幅里核对存档' };
+  const visitor = currentVisit(ctx);
+  if (visitor !== null) {
+    return { who: '阿荣 · 修理铺老板', line: `${visitor.customer.name}在柜台前等着。`, hint: '点访客或接待区，先招呼一声' };
+  }
   const active = activeOrder(s);
   if (active !== null) {
     const ready = active.demands.every((d) => demandOwned(s, d) >= d.qty);
@@ -145,10 +170,16 @@ export function monologue(ctx: Ctx): Monologue {
 }
 
 /** 窄屏等价入口：不随 1280 画布一起缩小，每个按钮保持 44px 以上。 */
-export function renderSceneQuickNav(): string {
+export function renderSceneQuickNav(ctx: Ctx): string {
+  const visitor = currentVisit(ctx);
   const items: Array<{ key: string; label: string; action: string; arg: string }> = [
     { key: 'quick-machine', label: '机台', action: 'nav', arg: 'machine' },
-    { key: 'quick-reception', label: '接待', action: 'scene-reception', arg: '' },
+    {
+      key: 'quick-reception',
+      label: visitor === null ? '接待' : `接待·${visitor.customer.name}`,
+      action: visitor === null ? 'scene-reception' : 'scene-visit',
+      arg: visitor?.visit.id ?? '',
+    },
     { key: 'quick-orders', label: '手机·订单', action: 'nav', arg: 'orders' },
     { key: 'quick-warehouse', label: '仓库', action: 'nav', arg: 'warehouse' },
     { key: 'quick-workshop', label: '改装', action: 'nav', arg: 'workshop' },
@@ -186,11 +217,16 @@ export function renderScene(ctx: Ctx): string {
   const pose = ctx.ui.rongPose;
   const poseLabel = pose === 'machine' ? '阿荣，站在右侧机台旁' : '阿荣，坐在左侧柜台后';
   const warehouseStatus = box === null ? '库存 · 搜箱 · 箱子' : box.status === 'opening' ? '搜箱：开箱中' : `搜箱：已揭晓 ${box.revealIndex}/${box.entries.length}`;
-  const visitor = ctx.ui.customerPresent
-    ? `<div class="sc-visitor" data-testid="scene-visitor" aria-label="来客占位（仅供开发预览，未接入客户系统）">
-        <span class="sc-visitor-head"></span><span class="sc-visitor-body"></span><span class="sc-visitor-tag">来客</span>
-      </div>`
-    : '';
+  const visitorView = currentVisit(ctx);
+  const visitor = sceneVisitor(ctx);
+  const receptionAction = visitorView === null ? 'scene-reception' : 'scene-visit';
+  const receptionArg = visitorView === null ? '' : ` data-arg="${esc(visitorView.visit.id)}"`;
+  const receptionSub =
+    visitorView === null ? '暂无来客' : `${visitorView.customer.name} · 还剩 ${duration(visitorView.visit.remainingMs ?? 0)}`;
+  const receptionAria =
+    visitorView === null
+      ? '接待区：现在没有街坊在等'
+      : `接待${visitorView.customer.name}：还剩 ${duration(visitorView.visit.remainingMs ?? 0)}；${preferenceText(visitorView.customer)}`;
 
   return `<div class="scene" id="scene-main" data-testid="scene" data-art-placeholder="scene" data-layout="main-a-graybox-v1" role="main" tabindex="-1" data-phase="1" aria-label="荣记修理铺 · 店内（A 布局灰盒）">
     <div class="sc-bg">
@@ -319,9 +355,9 @@ export function renderScene(ctx: Ctx): string {
       <span class="sc-hit-sub">${esc(warehouseStatus)}</span>
     </button>
 
-    <button type="button" class="sc-hotspot sc-reception-hit" data-action="scene-reception" data-key="hs-reception" data-testid="hs-reception" data-rect="292,245,170,120" aria-label="接待区：暂无来客系统，只做布置占位">
+    <button type="button" class="sc-hotspot sc-reception-hit${visitorView === null ? '' : ' has-visitor'}" data-action="${receptionAction}"${receptionArg} data-key="hs-reception" data-testid="hs-reception" data-rect="292,245,170,120" aria-label="${esc(receptionAria)}">
       <span class="sc-hit-tag">03 接待</span>
-      <span class="sc-hit-sub">暂无来客</span>
+      <span class="sc-hit-sub">${esc(receptionSub)}</span>
     </button>
 
     <!-- 稳定测试标识沿用 scene-order-note；入口已从门口便签迁到柜台手机，语义以 aria-label 为准。 -->

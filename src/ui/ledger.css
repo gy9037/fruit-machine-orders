@@ -109,6 +109,20 @@
   color: #4e3b22;
 }
 
+.ledger .order-source {
+  margin: 2px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #7a2a12;
+  text-transform: none;
+}
+
+.ledger .order-source[data-source='public'] {
+  color: #6b573a;
+  font-weight: 600;
+}
+
 .ledger .status-tag {
   border: 1px solid #a53a2f;
   color: #a53a2f;

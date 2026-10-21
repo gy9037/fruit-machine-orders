@@ -185,17 +185,25 @@ describe('阿荣姿态与来客层', () => {
     expect(h.app.ui.rongPose).toBe('reception');
     expect(char().getAttribute('data-pose')).toBe('reception');
     expect(h.state()).toEqual(before);
-    expect(h.text()).toContain('还没接上来客系统');
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.text()).toContain('门口现在没有街坊在等');
     expect(h.root.querySelectorAll('[data-testid=scene-character]')).toHaveLength(1);
   });
 
-  it('来客显隐独立于姿态，默认隐藏；预览开关只改表现层', async () => {
-    const h = await mount();
+  it('来客预览只在 flag 开启且无真实来访时显示，独立于姿态且不写状态', async () => {
+    const config = sampleConfig();
+    config.features.customerFlow = true;
+    const state = newState(config);
+    state.customers.started = true;
+    state.customers.nextVisitAtMs = 999_999;
+    const h = await mount({ config, state });
     const before = structuredClone(h.state());
     expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
-    h.app.ui.customerPresent = true;
+    h.app.ui.customerPreview = true;
     h.app.render();
-    expect(h.root.querySelector('[data-testid=scene-visitor]')).not.toBeNull();
+    const preview = h.root.querySelector('[data-testid=scene-visitor]');
+    expect(preview).not.toBeNull();
+    expect(preview?.getAttribute('data-preview')).toBe('true');
     expect(h.root.querySelector('[data-testid=scene-character]')?.getAttribute('data-pose')).toBe('reception');
 
     h.app.ui.rongPose = 'machine';
@@ -203,7 +211,7 @@ describe('阿荣姿态与来客层', () => {
     expect(h.root.querySelector('[data-testid=scene-visitor]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=scene-character]')).toHaveLength(1);
 
-    h.app.ui.customerPresent = false;
+    h.app.ui.customerPreview = false;
     h.app.render();
     expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
     expect(h.state()).toEqual(before);
