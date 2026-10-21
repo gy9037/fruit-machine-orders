@@ -270,6 +270,20 @@ describe('客户不变量', () => {
       '少于现存',
     ],
     [
+      '履约摘要超过已生成订单总数',
+      (s) =>
+        (s.customers.byId.cu_000001!.fulfillment = { deliveredOrders: 999, firstDeliveredOrderId: 'or_000005', lastDeliveredOrderId: 'or_000005' }),
+      '超过已生成订单总数',
+    ],
+    [
+      '摘要首末指向缺失单但现存另一交付单',
+      (s) => {
+        s.counters.order = 6;
+        s.customers.byId.cu_000001!.fulfillment = { deliveredOrders: 1, firstDeliveredOrderId: 'or_000006', lastDeliveredOrderId: 'or_000006' };
+      },
+      '少于可核对交付订单数',
+    ],
+    [
       '一次交付首末订单不同',
       (s) =>
         (s.customers.byId.cu_000001!.fulfillment = { deliveredOrders: 1, firstDeliveredOrderId: 'or_000005', lastDeliveredOrderId: 'or_000004' }),
@@ -318,6 +332,18 @@ describe('客户不变量', () => {
     const s = customerState();
     s.orders.byId.or_000005!.customerId = null;
     expect(checkInvariants(s, config).some((msg) => msg.includes('客户单必须引用客户'))).toBe(true);
+  });
+
+  it('裁剪后的履约摘要仍可加载：缺失订单序号在 counters 内且摘要自洽', () => {
+    const s = customerState();
+    delete s.orders.byId.or_000005;
+    s.orders.history = [];
+    s.customers.byId.cu_000001!.fulfillment = {
+      deliveredOrders: 1,
+      firstDeliveredOrderId: 'or_000005',
+      lastDeliveredOrderId: 'or_000005',
+    };
+    expect(checkInvariants(s, config)).toEqual([]);
   });
 
   it('拒绝非规范客户/来访 ID 与非法 sourceKind', () => {

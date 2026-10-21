@@ -8,6 +8,17 @@ import { isRngState } from './rng';
 import { LEDGER_CAP, ORDER_HISTORY_CAP, PROCESSED_COMMANDS_CAP, TERMINAL_ORDER_STATUSES } from './types';
 import type { GameState, OrderStatus, PendingSpin } from './types';
 
+/** 稳定 ID 序号：prefix_ + 至少 6 位补零；返回序号或 null。 */
+function stableSerial(id: string, prefix: 'or' | 'cu' | 'vs'): number | null {
+  const m = new RegExp(`^${prefix}_(\\d+)$`).exec(id);
+  if (m === null) return null;
+  const digits = m[1]!;
+  const n = Number(digits);
+  if (!Number.isSafeInteger(n) || n < 1) return null;
+  if (digits !== String(n).padStart(6, '0')) return null;
+  return n;
+}
+
 export function checkInvariants(state: GameState, config?: GameConfig): string[] {
   const v: string[] = [];
   const nonNeg = (path: string, n: unknown): void => {
@@ -301,11 +312,23 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
 
     const f = customer.fulfillment;
     nonNeg(`${path}.fulfillment.deliveredOrders`, f.deliveredOrders);
+    if (f.deliveredOrders > state.counters.order) {
+      v.push(`${path}.fulfillment.deliveredOrders 超过已生成订单总数`);
+    }
     const presentDelivered = Object.values(state.orders.byId).filter(
       (o) => o.status === 'delivered' && o.sourceKind === 'customer' && o.customerId === key,
     ).length;
     if (f.deliveredOrders < presentDelivered) {
       v.push(`${path}.fulfillment.deliveredOrders 少于现存已交付订单数`);
+    }
+    const fulfilledIds = new Set<string>();
+    for (const [id, o] of Object.entries(state.orders.byId)) {
+      if (o.status === 'delivered' && o.sourceKind === 'customer' && o.customerId === key) fulfilledIds.add(id);
+    }
+    if (f.firstDeliveredOrderId !== null) fulfilledIds.add(f.firstDeliveredOrderId);
+    if (f.lastDeliveredOrderId !== null) fulfilledIds.add(f.lastDeliveredOrderId);
+    if (f.deliveredOrders < fulfilledIds.size) {
+      v.push(`${path}.fulfillment.deliveredOrders 少于可核对交付订单数`);
     }
     if (f.deliveredOrders === 0) {
       if (f.firstDeliveredOrderId !== null || f.lastDeliveredOrderId !== null) {
@@ -325,13 +348,12 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
     for (const field of ['firstDeliveredOrderId', 'lastDeliveredOrderId'] as const) {
       const orderId = f[field];
       if (orderId === null) continue;
-      const idMatch = /^or_(\d{6})$/.exec(orderId);
-      if (idMatch === null) {
+      const orderSerial = stableSerial(orderId, 'or');
+      if (orderSerial === null) {
         v.push(`${path}.fulfillment.${field} 订单 ID 必须为 or_000000 形式`);
         continue;
       }
-      const orderSerial = Number(idMatch[1]);
-      if (orderSerial < 1 || orderSerial > state.counters.order) {
+      if (orderSerial > state.counters.order) {
         v.push(`${path}.fulfillment.${field} 引用了从未生成的订单 ${orderId}`);
         continue;
       }
@@ -351,12 +373,11 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
       }
     }
 
-    const customerSerial = /^cu_(\d{6})$/.exec(key);
+    const customerSerial = stableSerial(key, 'cu');
     if (customerSerial === null) {
       v.push(`${path} 的客户 ID 必须为 cu_000000 形式`);
-    } else {
-      const n = Number(customerSerial[1]);
-      if (n < 1 || n > state.counters.customer) v.push(`${path} 的序号超过 counters.customer`);
+    } else if (customerSerial > state.counters.customer) {
+      v.push(`${path} 的序号超过 counters.customer`);
     }
   }
 
@@ -407,12 +428,11 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
       }
     }
 
-    const visitSerial = /^vs_(\d{6})$/.exec(key);
+    const visitSerial = stableSerial(key, 'vs');
     if (visitSerial === null) {
       v.push(`${path} 的来访 ID 必须为 vs_000000 形式`);
-    } else {
-      const n = Number(visitSerial[1]);
-      if (n < 1 || n > state.counters.visit) v.push(`${path} 的序号超过 counters.visit`);
+    } else if (visitSerial > state.counters.visit) {
+      v.push(`${path} 的序号超过 counters.visit`);
     }
   }
 
