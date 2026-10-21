@@ -832,6 +832,70 @@
   .sc-visitor-tag { position: absolute; left: 50%; top: 160px; transform: translateX(-50%); padding: 3px 7px; border-radius: 3px; background: rgba(8, 18, 18, 0.82); border: 1px solid rgba(200, 230, 220, 0.22); color: #cfe1d8; font: 700 11px/1 var(--font-sc); }
 }
 
+/* 真实访客：姓名／等候／已发现偏好来自 customers.activeVisitId；整块是 44px 以上点击区。 */
+.sc-visitor.is-real {
+  pointer-events: auto;
+}
+
+.sc-visitor-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sc-visitor-hit:hover,
+.sc-visitor-hit:focus-visible {
+  border-color: rgba(255, 203, 130, 0.72);
+  background: radial-gradient(120px 220px at 50% 34%, rgba(255, 203, 130, 0.12), transparent 72%);
+}
+
+.sc-visitor-info {
+  position: absolute;
+  left: 50%;
+  top: 182px;
+  width: 150px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  border: 1px solid rgba(255, 220, 170, 0.32);
+  border-radius: 4px;
+  background: rgba(8, 18, 18, 0.9);
+  color: #ffe4bc;
+  text-align: left;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+}
+
+.sc-visitor-info b {
+  font: 700 14px/1.2 var(--font-sc);
+}
+
+.sc-visitor-info i {
+  color: #cfe1d8;
+  font: 500 11px/1.25 var(--font-sc);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.sc-reception-hit.has-visitor {
+  border-color: rgba(255, 203, 130, 0.55);
+  box-shadow: 0 0 18px rgba(255, 190, 110, 0.16);
+}
+
+.sc-reception-hit.has-visitor .sc-hit-sub {
+  color: #ffe4bc;
+  font-weight: 700;
+}
+
 /* 单果盘：纯装饰，不表达库存数量。 */
 .sc-fruit-dish {
   position: absolute;

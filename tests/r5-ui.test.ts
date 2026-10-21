@@ -4,7 +4,7 @@ import { createPrefs } from '../src/app/prefs';
 import { apply, createInitialState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
-import { ORDER_CUSTOMERS, orderTitle } from '../src/ui/views/shell';
+import { orderTitle } from '../src/ui/views/shell';
 import { PROLOGUE_BEATS } from '../src/ui/views/prologue';
 import { SEED, sampleConfig } from './helpers';
 import { key, mount, newState } from './t6-helpers';
@@ -115,10 +115,14 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.state().flags.firstUpgradeCompleted).toBe(true);
   });
 
-  it('八位客户只是稳定的标题映射，不修改订单数据', () => {
-    const order = Object.values(newState().orders.byId)[0]!;
+  it('公开单固定显示街坊预定，不按订单号编造客户名，也不修改订单数据', () => {
+    const state = newState();
+    const order = Object.values(state.orders.byId)[0]!;
     const snapshot = structuredClone(order);
-    for (let n = 1; n <= 8; n++) expect(orderTitle({ ...order, id: `od_${n}` })).toContain(ORDER_CUSTOMERS[n - 1]);
+    expect(order.sourceKind).toBe('public');
+    expect(orderTitle(order, state)).toContain('街坊预定');
+    expect(orderTitle(order, state)).not.toContain('的预定');
+    expect(orderTitle({ ...order, id: 'od_1' }, state)).toContain('街坊预定');
     expect(order).toEqual(snapshot);
   });
 

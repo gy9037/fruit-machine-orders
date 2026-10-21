@@ -1,0 +1,184 @@
+/* 接待来访抽屉：开发版纸张布局。身份/等候/偏好只读真实状态；赠送按钮只来自整果库存。 */
+
+.visit-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.25fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.visit-card,
+.visit-gift-card {
+  padding: 14px;
+  border: 1px solid #c9ab78;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 23px, rgba(120, 86, 45, 0.05) 23px 24px),
+    rgba(255, 248, 226, 0.62);
+  color: #2b2117;
+}
+
+.visit-card header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.visit-avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border: 1px solid #a8895c;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff5d9, #d8c08f 72%);
+  color: #7a2a12;
+  font: 700 20px/1 var(--font);
+  box-shadow: inset 0 0 12px rgba(110, 70, 30, 0.18);
+}
+
+.visit-card h2,
+.visit-gift-card h2 {
+  margin: 0;
+  color: #7a2a12;
+  font-size: 19px;
+}
+
+.visit-card header p {
+  margin: 2px 0 0;
+  color: #6b573a;
+  font-size: 13px;
+}
+
+.visit-card .status-tag {
+  margin-left: auto;
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid #a53a2f;
+  border-radius: 3px;
+  color: #a53a2f;
+  font-size: 12px;
+  font-weight: 700;
+  transform: rotate(-3deg);
+}
+
+.visit-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px dashed #b99a68;
+  background: rgba(255, 248, 226, 0.55);
+  font-size: 14px;
+}
+
+.visit-facts dt {
+  color: #7a6747;
+}
+
+.visit-facts dd {
+  margin: 0;
+  color: #3b2a15;
+}
+
+.visit-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.visit-actions button,
+.visit-fruit button {
+  min-height: 44px;
+}
+
+.visit-actions button {
+  padding: 6px 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.visit-gift-card > p {
+  margin: 4px 0 10px;
+  color: #6b573a;
+  font-size: 13px;
+}
+
+.visit-fruit-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.visit-fruit {
+  padding: 9px 10px;
+  border: 1px dashed #c2a574;
+  border-radius: 3px;
+  background: rgba(255, 252, 240, 0.62);
+}
+
+.visit-fruit.is-preferred {
+  border-color: #8d2c22;
+  box-shadow: inset 0 0 0 1px rgba(141, 44, 34, 0.18);
+}
+
+.visit-fruit header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.visit-fruit h3 {
+  margin: 0;
+  color: #3b2a15;
+  font-size: 15px;
+}
+
+.visit-fruit p {
+  margin: 3px 0 6px;
+  color: #5f4a2e;
+  font-size: 12px;
+}
+
+.visit-fruit button {
+  width: 100%;
+}
+
+.visit-pref-tag {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid #8d2c22;
+  border-radius: 2px;
+  color: #8d2c22;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.visit-ledger .reason {
+  color: #8d2c22;
+  font-size: 13px;
+}
+
+.visit-ledger .rule-note {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1000px) {
+  .visit-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .visit-fruit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .visit-actions,
+  .visit-fruit-grid {
+    grid-template-columns: 1fr;
+  }
+}

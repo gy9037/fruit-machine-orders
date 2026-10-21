@@ -15,7 +15,7 @@ function activeOrders(s: GameState): Order[] {
 }
 
 function needHints(s: GameState, match: (d: Order['demands'][number]) => boolean): string {
-  const hints = activeOrders(s).flatMap((o) => o.demands.filter(match).map((d) => `${orderTitle(o)} 需要 ${d.qty}`));
+  const hints = activeOrders(s).flatMap((o) => o.demands.filter(match).map((d) => `${orderTitle(o, s)} 需要 ${d.qty}`));
   return hints.length === 0 ? '' : `<p class="need">${icon('order')}${hints.map(esc).join('；')}</p>`;
 }
 
@@ -115,7 +115,7 @@ export function sellFruitBody(ctx: Ctx, fruitId: string): string {
   const t = trial(ctx, { type: 'SellFruit', fruitId, qty });
   const amount = t.ok ? (t.events.find((e) => e.type === 'FruitSold')?.amount ?? 0) : null;
   const warn = activeOrders(s).flatMap((o) =>
-    o.demands.flatMap((d) => (d.kind === 'fruit' && d.fruitId === fruitId && owned - qty < d.qty ? [`出售后，${orderTitle(o)} 将缺 ${d.qty - (owned - qty)} 个`] : [])),
+    o.demands.flatMap((d) => (d.kind === 'fruit' && d.fruitId === fruitId && owned - qty < d.qty ? [`出售后，${orderTitle(o, s)} 将缺 ${d.qty - (owned - qty)} 个`] : [])),
   );
   return `<div class="qty-row"><button type="button" class="step" data-action="qty-dec" aria-label="减少数量"${qty <= 1 ? ' disabled' : ''}>−</button>
     <output class="num big" data-testid="sell-qty">${qty}</output>
@@ -134,7 +134,7 @@ export function sellJunkBody(ctx: Ctx, defId: string): string {
   const t = trial(ctx, { type: 'SellItem', itemIds: (group?.ids ?? []).slice(0, qty) });
   const amount = t.ok ? (t.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : null;
   const warn = activeOrders(s).flatMap((o) =>
-    o.demands.flatMap((d) => (d.kind === 'item' && d.defId === defId && owned - qty < d.qty ? [`出售后，${orderTitle(o)} 将缺 ${d.qty - (owned - qty)} 件`] : [])),
+    o.demands.flatMap((d) => (d.kind === 'item' && d.defId === defId && owned - qty < d.qty ? [`出售后，${orderTitle(o, s)} 将缺 ${d.qty - (owned - qty)} 件`] : [])),
   );
   return `<div class="qty-row"><button type="button" class="step" data-action="qty-dec" aria-label="减少数量"${qty <= 1 ? ' disabled' : ''}>−</button>
     <output class="num big">${qty}</output>

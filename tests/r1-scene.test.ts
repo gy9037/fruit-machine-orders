@@ -81,7 +81,8 @@ describe('R1 场景主画面（E）', () => {
     const { state, id } = acceptFirst(newState());
     const h = await mount({ state });
     const phone = h.root.querySelector('[data-testid=scene-order-note]');
-    expect(phone?.getAttribute('aria-label')).toContain('的预定 #');
+    expect(phone?.getAttribute('aria-label')).toContain('街坊预定');
+    expect(phone?.getAttribute('aria-label')).toContain('#');
     expect(phone?.getAttribute('aria-label')).toContain('剩');
     h.advance(3000);
     h.click('[data-testid=scene-order-note]');
