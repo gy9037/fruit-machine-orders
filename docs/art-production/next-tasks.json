@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-10-22",
-  "sourceChecklistRevision": 29,
+  "sourceChecklistRevision": 30,
   "firstProductionBatch": "P01",
   "phase": "approved-art-to-production",
   "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
@@ -9,7 +9,7 @@
   "developerStatus": {
     "UI-01": "PR77已合并，开发功能/截图验证，不等于最终美术验收",
     "UI-02": "PR79已合并0201338，开发功能验收完成，最终美术另验",
-    "AUDIO-01": "Issue75独立会话已启动，本会话不接管"
+    "AUDIO-01": "原Issue75独立线已收录音，后续Issue81；本会话不接管"
   },
   "batches": [
     {
@@ -271,9 +271,10 @@
   ],
   "representativeDelivery": {
     "batch": "P01",
-    "status": "settings-representative-offline-checked",
-    "report": "p01-settings-representative.md",
-    "assetCount": 12,
-    "next": "帮助/恢复按各自确认图扩展；确认态和游戏接入待做"
+    "status": "three-baselines-and-protection-samples-offline-checked",
+    "report": "p01-system-family-r3.md",
+    "newAssetCount": 27,
+    "reusedAssetCount": 12,
+    "next": "P01消费者适配/剩余故障组合/实机；独立制作可按P02机台继续"
   }
 }
