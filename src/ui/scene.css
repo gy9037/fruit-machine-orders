@@ -972,6 +972,10 @@
   .icon { width: 12px; height: 12px; margin: 0; vertical-align: 0; }
 }
 
+.sc-door-hit { left: 16px; top: 110px; width: 100px; height: 540px; border-radius: 0; }
+.sc-door-hit .sc-hit-tag { top: 12px; }
+.sc-door-hit .sc-hit-sub { top: 40px; max-width: 92px; white-space: normal; text-align: center; }
+
 .sc-machine-hit { left: 808px; top: 112px; width: 244px; height: 434px; }
 .sc-machine-hit .sc-hit-tag { left: 12px; transform: none; }
 .sc-machine-hit .sc-hit-sub { left: auto; right: 12px; top: auto; bottom: 12px; transform: none; padding: 5px 10px; border-radius: 999px; background: rgba(7, 24, 40, 0.9); border-color: #e9f1f5; color: #eaf7ff; font-size: 11px; font-weight: 700; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); }
@@ -1179,84 +1183,116 @@
   color: #fff0d0;
 }
 
-.warehouse-hub {
+/* UI-01：旧货铺独立页（老板／淘货／收购占位）。灰盒布局，不是最终美术。 */
+
+.shop-home,
+.shop-buyback {
   position: relative;
   padding: 16px 18px 22px;
   border: 1px solid #6a5838;
   border-radius: 4px;
   background:
-    radial-gradient(420px 220px at 82% 0%, rgba(255, 220, 160, 0.08), transparent 70%),
+    radial-gradient(420px 220px at 18% 0%, rgba(255, 220, 160, 0.1), transparent 70%),
     repeating-linear-gradient(90deg, transparent 0 118px, rgba(40, 25, 12, 0.09) 118px 120px),
     linear-gradient(160deg, #2a2116 0%, #1a1712 58%, #12110e 100%);
   color: #e8d6b4;
   box-shadow: inset 0 0 44px rgba(0, 0, 0, 0.44), 0 14px 30px rgba(0, 0, 0, 0.34);
 }
 
-.warehouse-hub .page-head h1 {
+.shop-home .page-head h1,
+.shop-buyback .page-head h1,
+.shop-yard .page-head h1 {
   color: #ffcf99;
 }
 
-.warehouse-lead,
-.warehouse-note {
-  max-width: 760px;
-  margin: 4px 0 0;
-  color: #bfae92;
+.shop-owner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 128px;
+  margin: 10px 0 14px;
+  padding: 14px 18px;
+  border: 1px solid rgba(255, 220, 170, 0.18);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(58, 43, 27, 0.7), rgba(24, 19, 14, 0.7));
+}
+
+.shop-owner-figure {
+  flex: none;
+  width: 64px;
+  height: 84px;
+  border-radius: 6px 6px 3px 3px;
+  border: 1px solid rgba(255, 220, 170, 0.24);
+  background:
+    radial-gradient(circle at 50% 28%, #d9a078 0 14px, transparent 15px),
+    linear-gradient(180deg, #3d4f45 0%, #1c2a24 70%);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+}
+
+.shop-owner-say b {
+  display: block;
+  font: 700 13px/1.2 var(--font-sc);
+  color: #ffcf99;
+}
+
+.shop-owner-say p {
+  margin: 6px 0 0;
+  color: #d7c6a8;
   font-size: 13px;
   line-height: 1.55;
 }
 
-.warehouse-grid {
+.shop-doors {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin: 16px 0 14px;
+  margin: 0 0 14px;
 }
 
-.warehouse-door {
+.shop-door {
   position: relative;
-  min-height: 156px;
+  min-height: 132px;
   display: grid;
   align-content: start;
   gap: 7px;
-  padding: 16px 14px 14px;
+  padding: 14px;
   text-align: left;
   border: 1px solid #6e5838;
   border-radius: 4px;
   background:
     radial-gradient(180px 90px at 78% 6%, rgba(255, 226, 160, 0.1), transparent 70%),
-    repeating-linear-gradient(90deg, transparent 0 42px, rgba(255, 225, 170, 0.035) 42px 43px),
     linear-gradient(165deg, #4a3620 0%, #332516 62%, #241a10 100%);
   color: #f0dcb8;
   box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.12), 0 7px 14px rgba(0, 0, 0, 0.34);
   cursor: pointer;
 }
 
-.warehouse-door:hover,
-.warehouse-door:focus-visible {
+.shop-door:hover,
+.shop-door:focus-visible {
   border-color: rgba(255, 203, 130, 0.78);
   box-shadow: inset 0 0 0 1px rgba(255, 203, 130, 0.32), 0 0 22px rgba(255, 170, 90, 0.18);
   outline: none;
 }
 
-.warehouse-door .wh-index {
+.shop-door-index {
   font: 700 11px/1 var(--mono-sc);
   color: #c79a5d;
   letter-spacing: 0.14em;
 }
 
-.warehouse-door b {
+.shop-door b {
   font: 800 20px/1.15 var(--font-sc);
   color: #ffe4bc;
   letter-spacing: 0.04em;
 }
 
-.warehouse-door .wh-desc {
+.shop-door-desc {
   color: #cbbda2;
   font-size: 12px;
   line-height: 1.4;
 }
 
-.warehouse-door .wh-go {
+.shop-door-go {
   align-self: end;
   margin-top: auto;
   padding-top: 8px;
@@ -1265,9 +1301,62 @@
   font: 600 12px/1.2 var(--font-sc);
 }
 
-@media (max-width: 720px) {
-  .warehouse-grid { grid-template-columns: 1fr; }
-  .warehouse-door { min-height: 112px; }
+.shop-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 220, 170, 0.18);
+  border-radius: 4px;
+  background: rgba(12, 20, 18, 0.72);
+}
+
+.shop-status div {
+  display: grid;
+  gap: 3px;
+}
+
+.shop-status b {
+  color: #ffcf99;
+  font: 700 12px/1.2 var(--font-sc);
+}
+
+.shop-status span {
+  color: #d7c6a8;
+  font-size: 13px;
+}
+
+.shop-status button {
+  min-height: 44px;
+  flex: none;
+  padding: 6px 14px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 220, 170, 0.28);
+  background: rgba(28, 42, 42, 0.9);
+  color: #f0dcb8;
+  font: 600 13px/1.2 var(--font-sc);
+  cursor: pointer;
+}
+
+.shop-status button.primary {
+  background: linear-gradient(180deg, #b9473a, #8d2c22);
+  border-color: #6d1c14;
+  color: #fff3dd;
+}
+
+.shop-buyback .empty {
+  margin: 12px 0 8px;
+  color: #ffcf99;
+  font: 700 16px/1.4 var(--font-sc);
+}
+
+@media (max-width: 760px) {
+  .shop-doors { grid-template-columns: 1fr; }
+  .shop-door { min-height: 112px; }
+  .shop-owner { align-items: flex-start; }
+  .shop-status { align-items: flex-start; flex-direction: column; }
 }
 
 /* R5 三阶段亮度钩子：阶段 2/3 逐步接近“阳光变多”；R1 只使用 phase 1。 */

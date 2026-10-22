@@ -115,6 +115,7 @@ describe('R2 机台近景布局', () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 1, quality: 'green', componentBp: 10000 });
     const box = await mount({ config });
     key({ key: '4', code: 'Digit4', altKey: true });
+    box.click('[data-testid=shop-browse]');
     box.click('[data-action=buy-box][data-arg=scrap]');
     box.click('[data-testid=dialog-confirm]');
     key({ key: '1', code: 'Digit1', altKey: true });
