@@ -18,7 +18,7 @@ import { FOCUSABLE, patch } from './dom';
 import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } from './format';
 import { renderSearch, renderShop } from './views/boxes';
 import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
-import { betRuleBody, renderMachine } from './views/machine';
+import { betRuleBody, renderMachine, settlementDetail } from './views/machine';
 import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
@@ -1191,6 +1191,28 @@ export class App {
         return;
       case 'bet-rule':
         return this.openDialog({ id: `rule-${arg}`, title: '下注规则', body: () => betRuleBody(this.ctx(), arg), confirmLabel: null, cancelLabel: '关闭' }, trigger);
+      case 'machine-detail': {
+        // L01-C：短卡“查看明细”复用既有确认层与 settlementDetail；只读最近一局，不新增历史。
+        const last = s?.machine.lastSpin ?? null;
+        if (last === null || s?.machine.pendingSpin !== null) return;
+        return this.openDialog(
+          {
+            id: `detail-${last.spinId}`,
+            title: '最近一局 · 完整结算',
+            body: () => {
+              const cur = this.game.getState();
+              const curLast = cur?.machine.lastSpin ?? null;
+              if (cur === null || curLast === null || curLast.spinId !== last.spinId) {
+                return '<p class="muted">最近一局已更新，关闭后重新查看。</p>';
+              }
+              return settlementDetail(this.ctx(), cur, curLast);
+            },
+            confirmLabel: null,
+            cancelLabel: '关闭明细',
+          },
+          trigger,
+        );
+      }
 
       // 订单
       case 'order-accept': {
@@ -1544,4 +1566,3 @@ export class App {
     return ids.slice(0, Math.min(Math.max(1, this.ui.qty), Math.max(1, ids.length)));
   }
 }
-

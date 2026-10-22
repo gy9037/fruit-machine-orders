@@ -55,27 +55,71 @@ function lamps(ctx: Ctx, s: GameState): string {
 function centerDisplay(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
   const pending = s.machine.pendingSpin;
-  if (pending !== null) {
-    const text = anim?.phase === 'land' ? '停灯 · 结果入库中' : anim?.phase === 'static' ? '开奖中（减少动态）' : '开奖中…';
-    return `<div class="display" data-testid="machine-display"><span class="display-big">${esc(text)}</span>
-      <span class="display-small">本局已扣款 ${money(pending.cost, ctx.scale)} 币 · 离开页面不取消结算</span></div>`;
-  }
   const last = s.machine.lastSpin;
-  if (last === null) {
-    return `<div class="display" data-testid="machine-display"><span class="display-big">待启动</span><span class="display-small">押中对应图案才计奖</span></div>`;
+  // L01-C：中央只做静态果画与状态，不放金额、押分或结果数字；最近一局在左侧短卡。
+  const big =
+    pending !== null
+      ? anim?.phase === 'land'
+        ? '停灯 · 入库中'
+        : anim?.phase === 'static'
+          ? '开奖中（减少动态）'
+          : '开奖中…'
+      : last !== null
+        ? '本局已入库'
+        : '待启动';
+  const small = pending !== null ? '结果自动入库 · 明细见左侧' : last !== null ? '最近一局见左侧短卡' : '押中对应图案才计奖';
+  return `<div class="display" data-testid="machine-display">
+    <span class="display-art" aria-hidden="true">${fruitIcon('apple', fruitName('apple'), 30)}${fruitIcon('orange', fruitName('orange'), 30)}${fruitIcon('watermelon', fruitName('watermelon'), 30)}</span>
+    <span class="display-big">${esc(big)}</span>
+    <span class="display-small">${esc(small)}</span>
+  </div>`;
+}
+
+/** L01-C 左上短结果卡：只读 pendingSpin／lastSpin；完整字段仍由 settlementDetail 在弹层展示。 */
+function resultCard(ctx: Ctx, s: GameState): string {
+  const sc = ctx.scale;
+  const pending = s.machine.pendingSpin;
+  const last = s.machine.lastSpin;
+  let tag = '尚无记录';
+  let summary = '尚无开奖记录';
+  let meta = '押分后启动，停灯后在此显示最近一局。';
+  let canDetail = false;
+  let disabledReason = '尚无开奖记录';
+
+  if (pending !== null) {
+    tag = '待入库';
+    summary = '开奖中，等待停灯';
+    meta = `交易 <span class="num">${esc(pending.spinId)}</span> · 已扣款 ${money(pending.cost, sc)} 币 · 停灯后显示本局明细`;
+    disabledReason = '开奖中，停灯后可查看明细';
+  } else if (last !== null) {
+    tag = '已入库';
+    canDetail = true;
+    const wins = last.base.filter((h) => h.rawScore > 0);
+    if (wins.length === 0) {
+      const where = last.base.map((h) => symbolName(h.symbolId)).join('、');
+      summary = '未中已押项';
+      meta = `交易 <span class="num">${esc(last.spinId)}</span> · 落在${esc(where)}，本次未押该项，获得 0 水果`;
+    } else {
+      const grants = Object.entries(last.fruitGrant).filter(([, qty]) => qty > 0);
+      summary =
+        grants.length > 0
+          ? grants.map(([fruit, qty]) => `${fruitName(fruit)} +${qty}`).join(' · ')
+          : '本局不足整果，奖励计入尾数';
+      const hits = last.base
+        .filter((h) => h.bet > 0)
+        .map((h) => `第 ${h.cellIndex + 1} 格 ${symbolName(h.symbolId)} ×${h.multiplier} · 已押 ${h.bet} 注`)
+        .join('；');
+      meta = `交易 <span class="num">${esc(last.spinId)}</span> · 扣款 ${money(last.cost, sc)} 币${hits === '' ? '' : ` · ${esc(hits)}`}`;
+    }
   }
-  const hit = last.base[0];
-  const fruit = Object.keys(last.fruitGrant)[0];
-  const qty = fruit === undefined ? 0 : (last.fruitGrant[fruit] ?? 0);
-  const pop =
-    ctx.ui.pop?.spinId === last.spinId && fruit !== undefined
-      ? `<span class="fruit-pop" data-key="pop-${ctx.ui.pop.key}" aria-hidden="true">${fruitIcon(fruit, fruitName(fruit), 36)}+${qty}</span>`
-      : '';
-  const body =
-    hit === undefined || hit.bet === 0
-      ? `<span class="display-big">未中已押项</span><span class="display-small">落在${esc(symbolName(hit?.symbolId ?? ''))}，本次未押该项，获得 0 水果</span>`
-      : `<span class="display-big">${esc(symbolName(hit.symbolId))} ×${hit.multiplier}</span><span class="display-small">获得 ${esc(fruitName(fruit ?? ''))} ${qty} 个${Object.values(last.newRemainders).some((r) => r > 0) ? ' ＋尾数' : ''}</span>`;
-  return `<div class="display" data-testid="machine-display">${body}${pop}</div>`;
+  return `<section class="mc-record" data-testid="mc-record" aria-labelledby="result-h">
+    <div class="mc-record-head"><h2 id="result-h">本局结算</h2><span class="mc-tag">${esc(tag)}</span></div>
+    <p class="mc-result-summary" data-testid="mc-result-summary">${esc(summary)}</p>
+    <div class="mc-result-foot">
+      <p class="mc-result-meta" data-testid="mc-result-meta">${meta}</p>
+      <button type="button" class="mc-detail-btn" data-action="machine-detail" data-testid="machine-detail"${canDetail ? '' : ` disabled title="${esc(disabledReason)}"`}>查看明细</button>
+    </div>
+  </section>`;
 }
 
 export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): string {
@@ -141,8 +185,21 @@ function betCards(ctx: Ctx, s: GameState): string {
     .join('');
 }
 
-function costRow(ctx: Ctx, s: GameState): string {
-  const sc = ctx.scale;
+interface SpinUi {
+  units: number;
+  base: number;
+  cost: number;
+  modText: string;
+  spinning: boolean;
+  reason: string;
+  extra: string;
+  ok: boolean;
+  clearReason: string | null;
+  clearShared: boolean;
+}
+
+/** 扣款与禁用原因的唯一来源：均来自领域试算，短卡下的反馈行与机台启动/清空共用。 */
+function spinUi(ctx: Ctx, s: GameState): SpinUi {
   const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
   const base = betCost(s.machine.bets, ctx.config) ?? 0;
   const ratio = currentModifiers(s, ctx.config).cost;
@@ -157,7 +214,7 @@ function costRow(ctx: Ctx, s: GameState): string {
   else if (!can.ok) {
     reason = can.reason;
     if (can.code === 'E_INSUFFICIENT_FUNDS') {
-      reason = `还差 ${money(cost - available(s), sc)} 资金`;
+      reason = `还差 ${money(cost - available(s), ctx.scale)} 资金`;
       extra = `<button type="button" data-action="nav" data-arg="inventory">去库存散卖</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
     }
   }
@@ -166,21 +223,31 @@ function costRow(ctx: Ctx, s: GameState): string {
   const clearReason = units === 0 ? '尚未押分' : spinning ? '正在开奖，结果入库后可清空' : clear.ok ? null : clear.reason;
   // 清空原因与启动原因相同（如搜箱中）时不重复显示，按钮指向同一行说明。
   const clearShared = clearReason !== null && clearReason === reason && !ctx.ui.betNote;
-  const line2 = reason
-    ? `<p class="reason" id="spin-reason" data-testid="spin-reason">${icon('info')}${esc(reason)} ${extra}</p>`
-    : `<p class="muted">可用 ${money(available(s), sc)} 币 · 扣款后 ${money(available(s) - cost, sc)} 币</p>`;
-  return `<div class="cost-row" data-testid="cost-row">
-    <div class="cost-text"><p>押分合计 <b class="num">${units}</b> 注 · 基础扣款 <b class="num">${money(base, sc)}</b> 币${esc(modText)} → 本次扣款 <b class="num" data-testid="spin-cost">${money(cost, sc)}</b> 币</p>
-      ${ctx.ui.betNote ? `<p class="reason" role="alert" data-testid="bet-note">${esc(ctx.ui.betNote)}</p>` : line2}</div>
-    <div class="cost-actions">
-      <button type="button" data-action="bets-clear" data-testid="bets-clear"${clearReason === null ? '' : ` disabled title="${esc(clearReason)}" aria-describedby="${clearShared ? 'spin-reason' : 'clear-reason'}"`}>清空押分</button>
-      ${clearReason !== null && units > 0 && !clearShared ? `<span class="reason" id="clear-reason" data-testid="clear-reason">${esc(clearReason)}</span>` : ''}
-      <button type="button" class="primary spin-btn" data-action="spin" data-testid="spin"${ok ? '' : ' disabled'}>启动 · 扣款 ${money(cost, sc)}</button>
-    </div>
-  </div>`;
+  return { units, base, cost, modText, spinning, reason, extra, ok, clearReason, clearShared };
 }
 
-/** 右侧存货摘要：只读库存与已装组件；操作仍走库存/改装页。 */
+/** L01-C 短卡下方的扣款/禁用原因行：无底色，只转述现有 bets／available／cost 与试算原因。 */
+function feedbackPanel(ctx: Ctx, s: GameState, ui: SpinUi, presetHint: string | null): string {
+  const sc = ctx.scale;
+  const after = available(s) - ui.cost;
+  return `<section class="mc-feedback" data-testid="mc-feedback" aria-live="polite">
+    <p class="mc-cost-line" data-testid="cost-row">押分合计 <b class="num">${ui.units}</b> 注 · 基础扣款 <b class="num">${money(ui.base, sc)}</b> 币${esc(ui.modText)} → 本次扣款 <b class="num" data-testid="spin-cost">${money(ui.cost, sc)}</b> 币</p>
+    <p class="mc-avail-line">可用 ${money(available(s), sc)} 币 · ${s.machine.pendingSpin === null ? `扣款后 ${money(after, sc)} 币` : `本局已扣 ${money(s.machine.pendingSpin.cost, sc)} 币`}</p>
+    ${ui.reason === '' ? '' : `<p class="reason" id="spin-reason" data-testid="spin-reason">${icon('info')}${esc(ui.reason)} ${ui.extra}</p>`}
+    ${ctx.ui.betNote === null ? '' : `<p class="reason" role="alert" data-testid="bet-note">${esc(ctx.ui.betNote)}</p>`}
+    ${presetHint === null ? '' : `<p class="mc-preset-hint" data-testid="preset-hint">${esc(presetHint)}</p>`}
+    ${ui.clearReason !== null && ui.units > 0 && !ui.clearShared ? `<p class="reason" id="clear-reason" data-testid="clear-reason">${esc(ui.clearReason)}</p>` : ''}
+  </section>`;
+}
+
+/** 机台六功能键中的清空与启动；保留既有 data-action／data-testid 与禁用原因关联。 */
+function machineActions(ui: SpinUi, ctx: Ctx): string {
+  const clearDesc = ui.clearReason === null ? '' : ui.clearShared ? 'spin-reason' : ui.units > 0 ? 'clear-reason' : '';
+  return `<button type="button" class="mc-func" data-action="bets-clear" data-testid="bets-clear" aria-label="清空押分"${ui.clearReason === null ? '' : ` disabled title="${esc(ui.clearReason)}"${clearDesc === '' ? '' : ` aria-describedby="${clearDesc}"`}`}>清空</button>
+    <button type="button" class="primary spin-btn mc-func" data-action="spin" data-testid="spin" aria-label="启动，扣款 ${money(ui.cost, ctx.scale)} 币"${ui.ok ? '' : ' disabled'}${ui.reason === '' ? '' : ' aria-describedby="spin-reason"'}>启动</button>`;
+}
+
+/** 左下存货栏：只读库存与已装组件；操作仍走库存/改装页。 */
 function inventoryPanel(ctx: Ctx, s: GameState): string {
   const names = SLOT_NAMES(ctx.config);
   const fruits = ctx.config.fruits;
@@ -192,7 +259,7 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
     .map((slot) => {
       const id = s.machine.slots[slot] ?? null;
       const item = id === null ? undefined : s.inventory.items[id];
-      return `<li><span>${esc(names[slot] ?? slot)}</span><b>${item ? esc(itemName(ctx.config, item.defId)) : '空'}</b></li>`;
+      return `<li data-testid="mc-slot-${slot}"><span>${esc(names[slot] ?? slot)}</span><b>${item ? esc(itemName(ctx.config, item.defId)) : '空'}</b></li>`;
     })
     .join('');
   const fruitList = `<ul class="mc-fruits">${fruits
@@ -202,11 +269,11 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
     })
     .join('')}</ul>`;
   return `<section class="mc-inventory" data-testid="mc-inventory" aria-labelledby="mc-inv-h">
-    <h2 id="mc-inv-h">存货</h2>
+    <div class="mc-inv-head"><h2 id="mc-inv-h">存货</h2><span>入库后更新</span></div>
     ${fruitList}
     ${totalFruits === 0 ? '<p class="muted">押中后水果会入库。</p>' : ''}
-    <p class="mc-inv-line">水果 <b class="num">${totalFruits}</b> 个 · 杂物 <b class="num">${junk}</b> 件 · 未装组件 <b class="num">${comps}</b> 件</p>
-    <ul class="mc-slots">${slots}</ul>
+    <p class="mc-inv-line" data-testid="mc-inventory-counts">水果 <b class="num">${totalFruits}</b> 个 · 杂物 <b class="num">${junk}</b> 件 · 未装组件 <b class="num">${comps}</b> 件</p>
+    <ul class="mc-slots" aria-label="机台组件槽">${slots}</ul>
     <div class="mc-inv-actions">
       <button type="button" data-action="nav" data-arg="inventory">${icon('inventory')}去库存</button>
       <button type="button" data-action="nav" data-arg="workshop">${icon('wrench')}去改装</button>
@@ -230,7 +297,7 @@ function presetReason(ctx: Ctx, s: GameState, target: Record<string, number>): s
   return null;
 }
 
-function presetButtons(ctx: Ctx, s: GameState): string {
+function presetButtons(ctx: Ctx, s: GameState): { buttons: string; hint: string | null } {
   const min = ctx.config.machine.bet.min;
   const defs: Array<{ kind: PresetKind; label: string; title: string; testid: string }> = [
     { kind: 'uniform', label: `均注 ${min}`, title: `每个图案都押 ${min} 注`, testid: 'preset-uniform' },
@@ -245,23 +312,18 @@ function presetButtons(ctx: Ctx, s: GameState): string {
     const reason = shared ?? (target === null ? '还没有可重复的开奖记录' : presetReason(ctx, s, target));
     if (def.kind !== 'last' && reason !== null && hint === null) hint = reason;
     const aria = reason === null ? def.title : `${def.label}：${reason}`;
-    return `<button type="button" data-action="bets-preset" data-arg="${def.kind}" data-testid="${def.testid}" title="${esc(aria)}" aria-label="${esc(aria)}"${reason === null ? '' : ' disabled'}>${esc(def.label)}</button>`;
+    return `<button type="button" class="mc-func" data-action="bets-preset" data-arg="${def.kind}" data-testid="${def.testid}" title="${esc(aria)}" aria-label="${esc(aria)}"${reason === null ? '' : ' disabled'}>${esc(def.label)}</button>`;
   });
-  return `<div class="mc-presets" role="group" aria-label="固定投注策略">${buttons.join('')}</div>${
-    hint === null ? '' : `<p class="mc-preset-hint" data-testid="preset-hint">${esc(hint)}</p>`
-  }`;
+  return { buttons: buttons.join(''), hint };
 }
 
 export function renderMachine(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p>进度未加载</p>';
-  const last = s.machine.pendingSpin === null ? s.machine.lastSpin : null;
-  const detail =
-    last === null
-      ? `<p class="muted">${s.machine.pendingSpin !== null ? '开奖中，停灯后显示本局明细。' : '尚无开奖记录。押分后启动，停灯后在此显示逐项结算。'}</p>`
-      : settlementDetail(ctx, s, last);
   const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
   const tuned = Object.values(s.machine.slots).some((id) => id !== null);
+  const ui = spinUi(ctx, s);
+  const presets = presetButtons(ctx, s);
   return `<div class="machine-page">
     <h1 class="sr-only" tabindex="-1">机台</h1>
     <div class="mc-layout">
@@ -277,20 +339,19 @@ export function renderMachine(ctx: Ctx): string {
           </div>
           <div class="mc-deck" aria-label="操作区">
             <div class="mc-deck-head"><span>操作区</span><span>押分合计 <b class="num" data-testid="bet-units">${units}</b> 注</span></div>
-            ${presetButtons(ctx, s)}
+            <div class="mc-funcs" role="group" aria-label="投注与开奖">
+              ${presets.buttons}
+              ${machineActions(ui, ctx)}
+            </div>
             <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
-            ${costRow(ctx, s)}
           </div>
           <div class="mc-tray"><span>取果口</span><span>投币 1 币</span></div>
           <div class="mc-base"></div>
         </div>
       </section>
       <aside class="mc-side">
-        <section class="mc-record" aria-labelledby="result-h">
-          <h2 id="result-h">本局结算</h2>
-          <div class="mc-record-body">${detail}</div>
-          <p class="rule-note">${icon('info')}押中对应图案才计奖。倍率不是命中概率；24 格不代表等概率。</p>
-        </section>
+        ${resultCard(ctx, s)}
+        ${feedbackPanel(ctx, s, ui, presets.hint)}
         ${inventoryPanel(ctx, s)}
       </aside>
     </div>

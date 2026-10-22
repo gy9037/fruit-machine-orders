@@ -85,7 +85,14 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     expect(s.machine.lastSpin?.spinId).toBe(pending!.spinId);
     expect(s.inventory.fruits.apple).toBe(pending!.fruitGrant.apple);
     expect(h.text('.mc-record')).toContain(pending!.spinId);
-    expect(h.text('.mc-record')).toContain('3 × 5 = 15');
+    const detail = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
+    expect(detail.disabled).toBe(false);
+    detail.click();
+    expect(h.text('[data-testid=dialog]')).toContain(pending!.spinId);
+    expect(h.text('[data-testid=dialog]')).toContain('3 × 5 = 15');
+    key({ key: 'Escape' });
+    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(detail);
     expect(h.root.querySelector('.lamp-hit')?.getAttribute('aria-label')).toContain('本局落点');
   });
 
@@ -96,7 +103,8 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-testid=spin]');
     h.runTimers();
-    expect(h.text('[data-testid=machine-display]')).toContain('未中已押项');
+    expect(h.text('[data-testid=mc-record]')).toContain('未中已押项');
+    expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
     expect(h.text('.mc-record')).toContain('本次未押该项，获得 0 水果');
   });
 
