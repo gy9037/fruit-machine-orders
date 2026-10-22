@@ -8,12 +8,18 @@ import { orderTitle } from '../src/ui/views/shell';
 import { PROLOGUE_BEATS } from '../src/ui/views/prologue';
 import { SEED, sampleConfig } from './helpers';
 import { key, mount, newState } from './t6-helpers';
+
+const noCustomerFlow = () => {
+  const config = sampleConfig();
+  config.features.customerFlow = false;
+  return config;
+};
 import { MockLockManager, settle } from './t5-helpers';
 
 describe('R5 开场与临时修理铺', () => {
   it('六拍摘要与键盘焦点；下一步/开始经营不改变资产；重进不弹，帮助可重看/跳过', async () => {
     const storage = new MemoryStorage();
-    const h = await mount({ storage, prologueSeen: false });
+    const h = await mount({ config: noCustomerFlow(), storage, prologueSeen: false });
     const state = structuredClone(h.state());
     expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(true);
     key({ altKey: true, key: '2', code: 'Digit2' });
@@ -30,7 +36,7 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
     h.game.close();
     await settle();
-    const again = await mount({ storage, prologueSeen: false });
+    const again = await mount({ config: noCustomerFlow(), storage, prologueSeen: false });
     expect(again.root.querySelector('[data-testid=prologue]')).toBeNull();
     again.click('[data-action=nav][data-arg=help]');
     again.click('[data-testid=prologue-replay]');
@@ -43,7 +49,8 @@ describe('R5 开场与临时修理铺', () => {
   });
 
   it('已有存档也显示一次，偏好存储不可写时跳过仍可继续经营', async () => {
-    const h = await mount({ state: newState(), prologueSeen: false });
+    const config = noCustomerFlow();
+    const h = await mount({ config, state: newState(config), prologueSeen: false });
     h.storage.failWrites = true;
     h.click('[data-action=prologue-skip]');
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();

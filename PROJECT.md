@@ -2,7 +2,7 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：R1—R5 已合并；v0.6 2c-2a 来访接待 UI、2c-2b 手机社群四页签已合并（main `69b7f6a`）；下一步开启 CUSTOMER_FLOW 并做 v0.6 完整验收；R6—R7 待推进；T7 暂停；Workspace V1 迁移暂停；设计总览页 WIP
+当前阶段：R1—R5 已合并；v0.6 2c-2a/2c-2b 已合并；客户流程开关已开启并完成首轮浏览器验收（#73）；R6—R7 待推进；T7 暂停；Workspace V1 迁移暂停；设计总览页 WIP
 最近更新时间：2026-10-21
 来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
 
@@ -16,8 +16,8 @@
 
 1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
 2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：T0—T6 已合并；用户 2026-10-20 明确 RPG 定位，T6 管理面板式视觉不通过，T7 暂停。视觉基线为 C 的写实光影 + v4 修理铺故事、非像素角色；下一步按 R1—R7 重做 UI/美术，故事与系统见 [docs/story/00-world.md](docs/story/00-world.md)。
-3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面已合并（PR #42）；[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 开发版 UI v1 已合并（PR #43；视觉占位）；[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单/库存账本已合并（PR #44，临时资源）；[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装已合并（PR #45，临时资源）；[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/两阶段待按 v0.6 重写、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收待推进；[#47](https://github.com/gy9037/fruit-machine-orders/issues/47) R5 已合并（PR #48，main `83449a3`）；[#55](https://github.com/gy9037/fruit-machine-orders/issues/55)/PR #56 主界面 A 灰盒交接 draft；[#57](https://github.com/gy9037/fruit-machine-orders/issues/57) v0.6 客户域进行中（2c-2a 来访 UI、2c-2b 手机四页签已合并；下一步开启 flag 验收）。故事/系统 v4 见 [docs/story/00-world.md](docs/story/00-world.md)，产品文档与可视化总览见 [docs/design/README.md](docs/design/README.md)。T7 继续暂停。
-4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)；开发版 UI：[docs/plan/rpg/ui-v1.md](docs/plan/rpg/ui-v1.md)；美术交接：[docs/plan/rpg/art-handoff.md](docs/plan/rpg/art-handoff.md)、[docs/design/art-pipeline.md](docs/design/art-pipeline.md)。版本计划/美术清单见 PR #52（待确认）；当前 874 项测试通过（含 #60 A 灰盒、2c-2a 来访 UI、2c-2b 手机四页签）；无外部试玩或平衡证据。
+3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面已合并（PR #42）；[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 开发版 UI v1 已合并（PR #43；视觉占位）；[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单/库存账本已合并（PR #44，临时资源）；[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装已合并（PR #45，临时资源）；[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/两阶段待按 v0.6 重写、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收待推进；[#47](https://github.com/gy9037/fruit-machine-orders/issues/47) R5 已合并（PR #48，main `83449a3`）；[#55](https://github.com/gy9037/fruit-machine-orders/issues/55)/PR #56 主界面 A 灰盒交接 draft；[#57](https://github.com/gy9037/fruit-machine-orders/issues/57) v0.6 客户域进行中（2c-2a/2c-2b 已合并；客户流程开关已开启，首轮浏览器验收完成，后续完整试玩验收）。故事/系统 v4 见 [docs/story/00-world.md](docs/story/00-world.md)，产品文档与可视化总览见 [docs/design/README.md](docs/design/README.md)。T7 继续暂停。
+4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)；开发版 UI：[docs/plan/rpg/ui-v1.md](docs/plan/rpg/ui-v1.md)；美术交接：[docs/plan/rpg/art-handoff.md](docs/plan/rpg/art-handoff.md)、[docs/design/art-pipeline.md](docs/design/art-pipeline.md)。版本计划/美术清单见 PR #52（待确认）；当前 874 项测试通过（含 #60 A 灰盒、2c-2a 来访 UI、2c-2b 手机四页签、客户流程开启）；无外部试玩或平衡证据。
 
 ## 当前边界
 

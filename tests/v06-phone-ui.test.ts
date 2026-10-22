@@ -15,6 +15,12 @@ function phoneConfig(): GameConfig {
   return config;
 }
 
+function phoneConfigOff(): GameConfig {
+  const config = structuredClone(sampleConfig());
+  config.features.customerFlow = false;
+  return config;
+}
+
 function customer(
   id: string,
   candidate: GameConfig['customers']['candidates'][number],
@@ -88,7 +94,7 @@ function openPhone(h: Awaited<ReturnType<typeof mount>>): void {
 
 describe('手机社群外壳', () => {
   it('柜台手机打开独立手机层，默认“预定”，四页签可切换并保留返回焦点', async () => {
-    const h = await mount();
+    const h = await mount({ config: phoneConfigOff() });
     const opener = h.root.querySelector<HTMLElement>('[data-testid=scene-order-note]')!;
     opener.focus();
     openPhone(h);
@@ -199,7 +205,7 @@ describe('手机社群外壳', () => {
     expect(price).toContain('尾数');
     expect(h.root.querySelector('[data-testid=phone-price-box-scrap]')).not.toBeNull();
 
-    const off = await mount();
+    const off = await mount({ config: phoneConfigOff() });
     openPhone(off);
     off.click('#phone-tab-customers');
     expect(off.text('[data-testid=phone-customers]')).toContain('客户来访尚未开启');
