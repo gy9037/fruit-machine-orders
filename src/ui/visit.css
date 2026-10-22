@@ -182,3 +182,59 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* UI-04 L08：人物/柜台区域先用原生形状占位，交互面板沿已确认主次。 */
+.visit-ledger { display: grid; grid-template-columns: minmax(180px, .9fr) minmax(0, 1.1fr); gap: 24px; align-items: start; min-width: 0; }
+.visit-stage { position: sticky; top: 20px; height: 570px; max-height: 75vh; overflow: hidden; background: radial-gradient(ellipse at 35% 15%, #d5b47a44, transparent 70%), linear-gradient(135deg, #34443f, #152522); border: 1px solid #816c4b; border-radius: 8px; }
+.visit-person { position: absolute; width: 38%; height: 42%; border-radius: 35% 35% 12% 12%; background: #426960; box-shadow: inset -18px -10px 25px #0004; }
+.visit-person i { position: absolute; width: 52%; aspect-ratio: .8; border-radius: 45%; background: #b58b64; top: -30%; left: 23%; border-top: 20px solid #292b25; }
+.visit-person span { display: block; text-align: center; padding-top: 24px; color: #efdbb6; font-weight: 700; }
+.visit-owner { top: 26%; right: 12%; transform: rotate(-5deg); }
+.visit-counter { position: absolute; width: 90%; height: 36%; top: 50%; left: 5%; border: 8px ridge #92704c; background: repeating-linear-gradient(90deg, #5c3d27 0 30px, #4b3222 30px 34px); transform: skewY(-5deg); }
+.visit-guest { top: 56%; left: 6%; background: #615e4b; transform: rotate(6deg); }
+.visit-panel { min-width: 0; padding: 16px; background: repeating-linear-gradient(0deg, #0000 0 26px, #986c3820 26px 27px), #ead8b5; border: 7px ridge #94754d; border-radius: 8px; color: #352a1c; }
+.visit-panel .page-head { gap: 8px; flex-wrap: wrap; }
+.visit-panel .page-head h1 { color: #623c22; font-size: 24px; }
+.visit-panel .visit-card { padding: 8px 0; background: transparent; border: 0; }
+.visit-panel h2, .visit-panel h3 { overflow-wrap: anywhere; }
+.visit-panel .visit-card header > div { min-width: 0; }
+.visit-panel .visit-card .status-tag { white-space: nowrap; }
+.visit-panel .visit-facts { gap: 4px 8px; padding: 8px; margin: 10px 0; }
+.visit-panel .visit-gift-card { border: 0; padding: 0; background: transparent; }
+.visit-panel .visit-fruit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 350px; overflow-y: auto; padding: 3px; }
+.visit-panel .visit-fruit { padding: 6px; min-width: 0; }
+.visit-panel .visit-fruit header { flex-wrap: wrap; gap: 4px; }
+.visit-panel .visit-fruit.is-selected { outline: 2px solid #486d46; background: #d5e2b8; }
+.visit-panel .visit-fruit button[aria-pressed=true] { border-color: #315b36; background: #d5e2b8; }
+.visit-home-actions { display: grid; gap: 10px; }
+.visit-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.visit-panel .visit-choices button { display: grid; align-content: center; gap: 12px; min-height: 128px; background: #b67c3f; color: #fff4db; border: 3px ridge #ba945d; }
+.visit-panel .visit-choices button:last-child { background: #365e64; }
+.visit-choices b { font-size: 20px; }
+.visit-choices span { font-size: 12px; }
+.visit-submit { display: grid; gap: 8px; margin-top: 12px; }
+.visit-promotion { font-size: 15px; line-height: 1.65; }
+.visit-promotion h2 { color: #5b3e23; }
+.visit-fruit-plate { display: flex; justify-content: center; align-items: center; gap: 16px; min-height: 150px; background: radial-gradient(ellipse 60% 20% at 50% 65%, #fff3da 60%, #8f9a8c 64%, transparent 68%); }
+.visit-ledger .muted, .visit-returning { color: #65543d; font-size: 13px; }
+.visit-ledger button,
+.dialog[data-key^='dlg-gift-'] .dialog-actions button { min-height: 44px; min-width: 44px; }
+.visit-panel button { border-color: #92744b; background-color: #f2e5c8; color: #463421; }
+.visit-panel button.primary { background: #345d4e; border-color: #284a3b; color: #fff2d3; }
+.visit-panel button:disabled { color: #655a44; background: #d9cbb0; }
+.visit-panel .reason { color: #873b2e; }
+@media (max-width: 900px) {
+  .visit-ledger { grid-template-columns: minmax(0, 1fr); }
+  .visit-stage { display: none; }
+  .visit-panel { max-width: 540px; width: 100%; margin: auto; }
+}
+@media (max-width: 440px) {
+  .visit-panel { padding: 10px; border-width: 4px; }
+  .visit-panel .visit-card header { flex-wrap: wrap; }
+  .visit-panel .visit-fruit-grid { max-height: 330px; }
+  .visit-panel .visit-avatar { width: 36px; height: 36px; }
+  .visit-panel .visit-choices button { padding: 8px; }
+  .visit-choices b { font-size: 18px; }
+}
+
+.drawer-visit .drawer-close { min-height: 44px; min-width: 44px; }

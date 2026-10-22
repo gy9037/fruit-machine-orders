@@ -75,7 +75,7 @@ export function orderBoard(ctx: Ctx): string {
   const { poolCap, activeCap, refillIntervalMs } = ctx.config.orders;
   const tab = ctx.ui.orderTab;
   const tabBtn = (id: Ctx['ui']['orderTab'], label: string, n: number): string =>
-    `<button type="button" role="tab" data-action="order-tab" data-arg="${id}" aria-selected="${tab === id}">${label} <span class="num">${n}</span></button>`;
+    `<button type="button" role="tab" id="order-tab-${id}" aria-controls="order-panel" tabindex="${tab === id ? 0 : -1}" data-action="order-tab" data-arg="${id}" aria-selected="${tab === id}">${label} <span class="num">${n}</span></button>`;
   let refill: string;
   if (s.orders.offered.length >= poolCap) refill = '待接已满，补单暂停';
   else if (s.boxes !== null) refill = '搜箱中，补单计时暂停';
@@ -90,8 +90,8 @@ export function orderBoard(ctx: Ctx): string {
         ? '<p class="empty">暂无履约订单。接取后计时开始，可用已有库存一次交齐。</p>'
         : '<p class="empty">尚无订单记录</p>';
   return `<p class="pool-line">待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约中 <b class="num">${s.orders.active.length}/${activeCap}</b> · 可用资金 <b class="num">${money(available(s), ctx.scale)}</b> 币</p>
-    <div class="tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '履约中', s.orders.active.length)}${tabBtn('history', '记录', s.orders.history.length)}</div>
-    <div class="card-grid" role="tabpanel">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o)).join('')}</div>
+    <div class="tabs order-tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '履约中', s.orders.active.length)}${tabBtn('history', '记录', s.orders.history.length)}</div>
+    <div class="card-grid" role="tabpanel" id="order-panel" aria-labelledby="order-tab-${tab}">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o)).join('')}</div>
     <p class="muted rule-note">拒绝未接订单不受惩罚。接单后冻结赔偿；一次交齐才算完成，不支持部分交付。离线、搜箱与逐件揭晓时履约计时暂停；同时到期与交单时到期优先。</p>`;
 }
 

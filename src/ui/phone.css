@@ -420,3 +420,65 @@
     display: none;
   }
 }
+
+/* UI-04 L07/L09：竖屏手机为主，左下库存记事板为辅。 */
+.drawer-phone { width: min(1100px, 100vw); }
+.drawer-body-orders { padding: 12px 18px 24px; }
+.phone-desk { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 440px); justify-content: center; gap: 28px; align-items: end; }
+.phone-shell { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; height: min(720px, calc(100dvh - 100px)); min-height: 620px; width: 100%; max-width: 440px; padding: 12px 10px; border: 8px ridge #8d7959; border-radius: 38px; background: #18211f; box-shadow: 0 10px 26px #0007, inset 0 0 0 3px #0a100f; overflow: hidden; }
+.phone-earpiece { flex: none; width: 80px; height: 7px; border: 2px solid #7d7565; border-radius: 5px; background: #070c0b; margin: 0 auto 12px; }
+.phone-home-key { flex: none; width: 60px; height: 22px; margin: 8px auto 0; border: 2px solid #8d7959; border-radius: 18px; background: #111a18; }
+.phone-status { font-size: 10px; padding: 0 5px 8px; letter-spacing: 0; }
+.phone-head { padding: 10px; background: #1d5c46; }
+.phone-head h1 { font-size: 21px; color: #fff1d1; }
+.phone-head p { font-size: 12px; color: #e2dcbf; }
+.phone-tabs { flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 4px 0; border-radius: 0; background: #f1e7d0; }
+.phone-tabs button { min-width: 44px; padding: 5px 2px; border-radius: 0; border: 0; color: #435247; background: transparent; font-size: 13px; gap: 3px; flex-wrap: wrap; }
+.phone-tabs button[aria-selected=true] { color: #174c35; background: #d9e4c3; box-shadow: inset 0 -4px #376d4b; }
+.phone-tabs b { color: #376d4b; background: #d2d9c2; padding: 1px 3px; min-width: 14px; }
+.phone-screen { flex: 1; min-height: 0; overflow-y: auto; background: #f1e7d0; color: #352b1c; }
+.phone-content { margin: 0; }
+.phone-card, .phone-order-sheet { padding: 12px; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.phone-order-sheet .card-grid { grid-template-columns: minmax(0, 1fr); }
+.phone-order-sheet .order-card { padding: 10px; }
+.phone-order-sheet .order-card header { flex-wrap: wrap; }
+.phone-order-sheet .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.phone-order-sheet .tabs button { margin: 0; padding: 4px; font-size: 12px; white-space: normal; }
+.phone-order-sheet .pool-line, .phone-order-sheet .rule-note { font-size: 11px; }
+.phone-order-sheet .order-card p, .phone-order-sheet .demands { font-size: 13px; }
+.phone-order-sheet .card-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+.phone-customer-list { grid-template-columns: minmax(0, 1fr); }
+.phone-section-head { flex-wrap: wrap; gap: 4px; }
+.phone-section-head h2 { font-size: 17px; }
+.phone-customer header > div { min-width: 0; }
+.phone-customer h3, .phone-feed li, .phone-member, .phone-facts dd { overflow-wrap: anywhere; }
+.phone-stock { grid-column: 1; grid-row: 1; min-width: 0; padding: 16px; border: 7px ridge #9c784a; border-radius: 8px; background: repeating-linear-gradient(0deg, transparent 0 29px, #9b80562b 29px 30px), #ead7b3; color: #463621; box-shadow: 0 10px 22px #0006; }
+.phone-stock h2 { margin: 0 0 8px; color: #5c4126; font-size: 22px; }
+.phone-stock-summary, .phone-stock-body p { font-size: 12px; }
+.phone-stock-body ul { list-style: none; padding: 0; margin: 0; }
+.phone-stock-body li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px; align-items: center; padding: 7px 0; border-bottom: 1px solid #ae92663d; font-size: 14px; }
+.phone-stock-body small { grid-column: 2 / -1; font-size: 11px; color: #75603e; }
+.phone-stock-toggle { display: none; }
+.phone-desk button,
+.dialog[data-key^='dlg-accept-'] .dialog-actions button,
+.dialog[data-key^='dlg-reject-'] .dialog-actions button,
+.dialog[data-key^='dlg-deliver-'] .dialog-actions button,
+.dialog[data-key^='dlg-cancel-'] .dialog-actions button { min-height: 44px; min-width: 44px; }
+@media (max-width: 760px) {
+  .drawer-body-orders { padding: 10px 8px 20px; }
+  .phone-desk { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .phone-shell { margin: 0; }
+  .phone-stock { width: min(100%, 440px); padding: 12px; }
+  .phone-stock-toggle { display: block; width: 100%; }
+  .phone-stock-body:not(.is-expanded) { display: none; }
+  .phone-stock-body.is-expanded { margin-top: 8px; }
+  .phone-price-list li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .phone-price-unit { display: inline; }
+}
+@media (max-width: 440px) {
+  .phone-shell { border-width: 6px; padding: 10px 7px; border-radius: 28px; }
+  .phone-card, .phone-order-sheet { padding: 8px; }
+  .phone-head h1 { font-size: 20px; }
+}
+
+.drawer-phone .drawer-close { min-height: 44px; min-width: 44px; }

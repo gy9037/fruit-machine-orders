@@ -8,7 +8,7 @@ import type { Ctx, PhoneTab } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
 import { orderTitle } from './shell';
 import { orderBoard } from './orders';
-import { currentVisit, joinedCount, preferenceText } from './visit';
+import { currentVisit, joinedCount, preferenceText, preferenceValue } from './visit';
 
 const TABS: ReadonlyArray<{ id: PhoneTab; label: string }> = [
   { id: 'chat', label: '群聊' },
@@ -114,7 +114,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
           <div><h3>${esc(c.name)}</h3><p>${esc(status)}${onSite ? ' · 正在门口' : ''}</p></div>
           ${onSite ? '<span class="phone-tag">在店</span>' : ''}</header>
         <dl class="phone-facts">
-          <dt>偏好</dt><dd>${esc(preferenceText(c))}</dd>
+          <dt>偏好</dt><dd>${esc(preferenceValue(c))}</dd>
           <dt>履约</dt><dd>${c.fulfillment.deliveredOrders} 单${regular ? ' · 已是回头客' : ''}</dd>
           <dt>社群</dt><dd>${esc(joinedText)}</dd>
         </dl>
@@ -160,6 +160,17 @@ function pricesTab(ctx: Ctx, s: GameState): string {
   </section>`;
 }
 
+/** 辅助库存与订单板共享本次 ctx.state，不预留库存，也不复制计数。 */
+function stockNote(ctx: Ctx, s: GameState): string {
+  const total = Object.values(s.inventory.fruits).reduce((sum, qty) => sum + qty, 0);
+  return `<aside class="phone-stock" data-testid="phone-stock" aria-labelledby="phone-stock-title">
+    <h2 id="phone-stock-title">当前库存</h2><p class="phone-stock-summary">${total} 枚整果 · 库存未预留</p>
+    <button type="button" class="phone-stock-toggle" data-action="phone-stock" aria-expanded="${ctx.ui.phoneStockExpanded}" aria-controls="phone-stock-list">${ctx.ui.phoneStockExpanded ? '收起' : '查看'}水果与尾数</button>
+    <div id="phone-stock-list" class="phone-stock-body${ctx.ui.phoneStockExpanded ? ' is-expanded' : ''}"><ul>${ctx.config.fruits.map(f => `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${fruitIcon(f.id, fruitName(f.id), 24)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 枚</span><small>尾数 ${money(s.inventory.remainders[f.id] ?? 0, ctx.scale)} 币</small></li>`).join('')}</ul>
+    <p>尾数不能品尝或交单；同种奖励继续累计为整果。</p></div>
+  </aside>`;
+}
+
 export function renderPhone(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p class="empty">进度未加载</p>';
@@ -193,10 +204,12 @@ export function renderPhone(ctx: Ctx): string {
     (t) =>
       `<div class="phone-content" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
   ).join('');
-  return `<div class="phone-shell" data-testid="phone-shell">
+  return `<div class="phone-desk" data-testid="phone-desk"><div class="phone-shell" data-testid="phone-shell">
+    <div class="phone-earpiece" aria-hidden="true"></div>
     <div class="phone-status"><span>荣记修理铺</span><span>街坊手机 · 4G</span></div>
     <div class="phone-head"><h1 tabindex="-1">${esc(TITLES[active])}</h1><p>${esc(meta)}</p></div>
     <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, counts[t.id], active)).join('')}</div>
-    ${panels}
-  </div>`;
+    <div class="phone-screen">${panels}</div>
+    <div class="phone-home-key" aria-hidden="true"></div>
+  </div>${stockNote(ctx, s)}</div>`;
 }
