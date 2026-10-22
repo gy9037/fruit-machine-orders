@@ -2,46 +2,51 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：R1—R5、v0.6 客户流程已合并；UI-01 共用壳/导航已合并（main `ed6a020`）；UI-02 机台 C 布局已实现并通过本次验收（#78 / PR #79，最终美术另验）；R6—R7 待推进；T7 暂停；Workspace V1 迁移暂停；设计总览页 WIP
-最近更新时间：2026-10-22
-来源 Idea：IDEA-0007，来源仓库 https://github.com/gy9037/idea-lab
-
-## 第一阶段目标与验收方向
-
-交付一台基础机型、少量订单／箱子／组件、进度保存，打通下注 → 水果入库 → 回收或履约 → 买箱搜物 → 安装组件 → 继续经营。产出试玩结论与问题记录。
-
-验收步骤、试玩参与者、时长、预算和继续／调整标准已在 #2 收敛（见 05-acceptance-playtest.md 与 DR-002），不把长期留存写成已有成果。
+当前阶段：核心与客户流程、UI-01/02已合并；继续UI接入、录音整理与美术忠实拆分；产品细则收口中；R7未通过，T7与Workspace V1迁移暂停。
+最近核对：2026-10-22；开发基线main `0201338`（PR #79），45文件/886 tests。
+来源：IDEA-0007，https://github.com/gy9037/idea-lab
 
 ## 当前重点
 
-1. [资料移交 #1](https://github.com/gy9037/fruit-machine-orders/issues/1) 已完成：初始化文档 PR #3 经用户批准合并到 main。
-2. [首阶段 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)：T0—T6 已合并；用户 2026-10-20 明确 RPG 定位，T6 管理面板式视觉不通过，T7 暂停。视觉基线为 C 的写实光影 + v4 修理铺故事、非像素角色；下一步按 R1—R7 重做 UI/美术，故事与系统见 [docs/story/00-world.md](docs/story/00-world.md)。
-3. RPG 视觉重做 R1—R7：[#35](https://github.com/gy9037/fruit-machine-orders/issues/35) 场景壳/主画面已合并（PR #42）；[#36](https://github.com/gy9037/fruit-machine-orders/issues/36) 开发版 UI v1 已合并（PR #43；视觉占位）；[#37](https://github.com/gy9037/fruit-machine-orders/issues/37) 订单/库存账本已合并（PR #44，临时资源）；[#38](https://github.com/gy9037/fruit-machine-orders/issues/38) 箱子/搜箱/改装已合并（PR #45，临时资源）；[#39](https://github.com/gy9037/fruit-machine-orders/issues/39) 角色/叙事/两阶段待按 v0.6 重写、[#40](https://github.com/gy9037/fruit-machine-orders/issues/40) 美术资源包、[#41](https://github.com/gy9037/fruit-machine-orders/issues/41) 真实浏览器视觉验收待推进；[#47](https://github.com/gy9037/fruit-machine-orders/issues/47) R5 已合并（PR #48，main `83449a3`）；[#55](https://github.com/gy9037/fruit-machine-orders/issues/55)/PR #56 主界面 A 灰盒交接 draft；[#57](https://github.com/gy9037/fruit-machine-orders/issues/57) v0.6 客户域进行中（2c-2a/2c-2b 已合并；客户流程开关已开启，首轮浏览器验收完成，后续完整试玩验收）。故事/系统 v4 见 [docs/story/00-world.md](docs/story/00-world.md)，产品文档与可视化总览见 [docs/design/README.md](docs/design/README.md)。T7 继续暂停。
-4. 规划总览：[docs/plan/00-overview.md](docs/plan/00-overview.md)；实现拆分：[docs/plan/08-implementation.md](docs/plan/08-implementation.md)；开发版 UI：[docs/plan/rpg/ui-v1.md](docs/plan/rpg/ui-v1.md)；美术交接：[docs/plan/rpg/art-handoff.md](docs/plan/rpg/art-handoff.md)、[docs/design/art-pipeline.md](docs/design/art-pipeline.md)。版本计划/美术清单见 PR #52（待确认）；当前 886 项测试通过（含客户流程、手机 UI、UI-01 共用壳/导航和 UI-02 机台 C）；无外部试玩或平衡证据。
+1. [统筹同步 #80](https://github.com/gy9037/fruit-machine-orders/issues/80)：按原统筹最后消息、实际文件和Issue/PR对齐。旧压缩摘要及交接顶部不代表最新进度；任务状态以[主任务 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)最新记录和子任务为准。
+2. [录音内容映射 #81](https://github.com/gy9037/fruit-machine-orders/issues/81)与[UI-03 #82](https://github.com/gy9037/fruit-machine-orders/issues/82)：录音已收到，不再等待重录；已确认布局用原生占位继续接入，最终资源按批替换。
+3. [产品细则 #83](https://github.com/gy9037/fruit-machine-orders/issues/83)与[客户成功链路验收 #84](https://github.com/gy9037/fruit-machine-orders/issues/84)：保留已确认果篮/LUCK/指定收购方向，具体参数未批准前不混入UI实现。
 
-## 当前边界
+## 任务进度
 
-- 当前范围：[已确认需求](docs/requirements.md)；一个基础机型和少量内容构成首阶段。
-- 呈现定位（2026-10-20 用户确认）：RPG 代入——玩家扮演修理铺老板，操作一台会产出真水果的旧机台；2015 年南方临江小城，非像素角色，两阶段（散客/社群 → 供应商），不设第三阶段。故事与系统见 [docs/story/00-world.md](docs/story/00-world.md)。
-- 首阶段形态（用户 2026-10-19 确认，2026-10-20 故事更新）：浏览器桌面优先（约 1280×800）；2015 年小城修理铺题材；可试玩原型 + 3—5 名外部试玩，每人约 30—45 分钟。
-- 后续扩展：水果保质期、腐坏及配套保鲜内容；不同数值机型的选择与切换。
-- 未定：奖励数量与非水果图标映射、原规则缺项、R2—R4、经济参数、仓库容量及完整美术包装。规划文档必须区分已确认、项目决定、提案、项目设定与未知。
-- 关键约束：抽奖遵循原玩法，仅把奖励改为对应水果；BAR 当前 25／50／100 倍。未核实概率不得冒充原厂规则。开奖不推进经营时间，订单独立计时。
-- 已知风险：原资料未披露完整概率；经济循环可能只产生重复下注；订单赔偿和开箱成本可能挤压继续经营能力；组件改动与原玩法边界待衔接。
-- 依赖验证计划：#4—#9 的规划产物经统筹一致性审查和用户关键取舍确认后，再拆实现 Issue；试玩前不宣称平衡或留存成立。
+| 工作线 | 已完成 | 剩余与入口 |
+| --- | --- | --- |
+| 核心与客户 | R1—R5、客户基础/来访/转化/归属/接待/手机四页签及默认开关已合并；#57/#58/#61/#63/#66按PR证据关闭 | #84补成功入群→归属订单→履约的浏览器证据；不等于5熟客/阶段已完成 |
+| UI-01/02 | #77仓库直达库存/大门旧货铺；#79机台C短卡/库存/明细；886 tests及本次浏览器验收通过 | 最终美术另验，下一包#82 |
+| UI-03 | #82已建立 | 淘货确认、实体箱蒙版/固定圈、正面三通用槽；不改目录交易或成长规则 |
+| UI-04/05/06 | 接入工作包已在集中交接定义，尚未实现 | 接待/竖屏手机、系统三页、九镜序章依次排期；试机/试吃事务门控先收口 |
+| 音频 | 本人16条录音已收，137.38秒，格式/散列核对；#75设计规格已交 | #81识别/18句映射/合录拆句/字幕草稿；无转录或正式混音完成证据，不上传声音 |
+| 美术 | #65 / Draft #69：20页、120区域、121状态契约；P01设置代表组合R2已有本地12件切片/原生文字样本 | 帮助/恢复及P02—P08继续忠实拆分/回贴/实机检查；代表样本不等于整套完成 |
+| 产品调整 | 果篮、一级机LUCK、指定收购目录与老板剩余额度方向已有确认 | #83收口配方/概率/灯盘/额度刷新/价格/旧档/G1，未实现部分另拆任务 |
+| R7/T7 | #41 / #18保留 | 最终资源、200%缩放/多标签/恢复/可访问性及视觉门槛未通过；外部试玩与费用仍按原确认边界 |
+| 版本/迁移 | #51 / PR #52；首个正式版目标完整M1 + P0/P1美术 + T7 | 尚无正式发布；#50总览表达后置；Workspace V1迁移继续暂停 |
 
-## Critical Areas
+## 已确认方向与实施边界
 
-- 抽奖与奖励结算：对应项押分、倍率和水果换算影响整个经济系统；需可核对的结算案例。
-- 资金、库存和存档：消费／发奖／交货必须一致，同一件物品不能重复使用；保存失败与恢复需验证。
-- 订单计时及惩罚：离线和搜箱暂停边界、超时与交货冲突会改变玩家损失，需状态及边界验证。
+- 玩家扮演2015年南方临江小城修理铺老板；非像素角色，散客/社群→供应商两阶段，不恢复旧欠租/三阶段方案。入口见[设计索引](docs/design/README.md)与[世界设定](docs/story/00-world.md)。
+- 当前程序仍使用原8类水果映射。用户已确认水果符号给单果、铃/星/7/BAR对应果篮的方向；配方、最终水果集合、订单/数值/旧档处理尚未实现，跟踪#83。
+- 一级机LUCK不可押分、左右中间各一灯、吃灯/1/2/3灯方向已确认；概率、普通格重排、重复/再落LUCK仍待收口。猜大小/火车等后置。未核实概率不称原厂还原，BAR当前25/50/100。
+- 订单独立计时，离线及搜箱暂停边界沿现有规则；开奖不推进经营轮次。持续存档、不重置资产；保质期/腐坏与多机型后置。
+- L04c显示店铺指定目录和老板还收数量；额度值/刷新/匹配/报价仍待产品。G1成长与首升未收口；当前三槽不等于完整成长批准。
+- **系统视觉基准仍为第六批三张已确认图。** `art-ui-parts-r1`已撤回，不作接入候选。P01 R2为固定坐标代表样本，限制按其交接；不因技术样板通过重新设计已确认页面。
+- 图片、原始讨论和用户声音仅留本地排除目录。代码合并、方向认可、成品交付、实机验收和最终听审分别记录。
 
-## 入口与事实状态
+## 验证与关键区域
 
-- 执行规则：[AGENTS.md](AGENTS.md)，锁定规范 v1.0。
-- 需求与来源：[requirements.md](docs/requirements.md)、[fruit-machine.md](docs/research/fruit-machine.md)。
-- 阶段与缺项：[first-stage.md](docs/first-stage.md)；规划入口：[docs/plan/_brief.md](docs/plan/_brief.md)。
-- 接手：[handoff.md](docs/handoff.md)；接入清单：[ADOPTION.md](.standards/ADOPTION.md)。
-- 正式交付物及版本：M1 可玩 UI 已进入 main（PR #3、#10、#19—#23、#29、#30、#48）；尚无正式版本、外部试玩或发布。
-- 实际验证入口：`npm ci && npm run check`（R5 合并后：698 tests；含 #60 后：766 tests；2a：814 tests；2b：832 tests；订单归属：851 tests；来访 UI：868 tests；2c-2b 手机 UI：874 tests；UI-01：882 tests；UI-02：886 tests）；R1—R5 已合并；R5 双模型审查与修复见 PR #48 / `.local/reviews/`；真实浏览器 1280×800、多标签与外部试玩仍随 R7/T7；美术占位与最终视觉分开验收，见 DR-010。故事/系统/数值/叙事/美术文档不是功能验收。
-- 重要 Decision Record：[DR-001 首阶段形态](docs/decisions/DR-001-M1首阶段形态.md)、[DR-002 规则包与经济基线](docs/decisions/DR-002-M1规则包与经济基线.md)、[DR-008 RPG 定位](docs/decisions/DR-008-RPG定位与视觉重做.md)、[DR-009 RPG 视觉基线](docs/decisions/DR-009-RPG视觉基线.md)、[DR-010 开发版 UI 与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)。
+- 验证入口：`npm ci && npm run check`。基线0201338为45文件/886 tests、typecheck、build、check-dist通过；UI-02双模型审查和1280/640/390检查已完成。长明细为合成呈现检查，不冒充全状态组合或最终视觉通过。
+- 客户首轮浏览器仅走通自然来访/偏好发现/推介失败；成功链路另见#84。尚无外部试玩、平衡或留存证据。
+- 抽奖与奖励、资金/库存/存档、订单计时与惩罚是关键区域；规则或数据变更需可核对案例、边界验证和独立复审。
+- 低风险实现合并按DR-003/004/006；规则/经济/费用/发布/权限/最终视觉和试玩结论保持原确认边界。
+
+## 事实源与恢复入口
+
+- 执行规则：[AGENTS.md](AGENTS.md)、[锁定规范v1.0](.standards/v1.0/STANDARD.md)。
+- 需求与来源：[requirements.md](docs/requirements.md)、[原机调研](docs/research/fruit-machine.md)；[first-stage.md](docs/first-stage.md)保留立项历史缺项，不可覆盖后续已确认决定。
+- 规划：[总览](docs/plan/00-overview.md)、[实现拆分](docs/plan/08-implementation.md)、[美术交接](docs/plan/rpg/art-handoff.md)。最新美术任务见#65/#69；旧源码快照687a038保留为历史证据。
+- 本地恢复：`.local/SESSION.md`最新追加段、`.local/system-gameplay-delta-register.md`；美术`.local/art-next-session-20261022/START-HERE.md`；录音本地接收清单。私有素材不随Git克隆。
+- 决策：[DR-003合并授权](docs/decisions/DR-003-T5-T7实现PR合并授权.md)、[DR-004独立审查](docs/decisions/DR-004-代码审查分派与多模型比对.md)、[DR-006通知边界](docs/decisions/DR-006-项目通知与确认边界.md)、[DR-010 UI与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)。
