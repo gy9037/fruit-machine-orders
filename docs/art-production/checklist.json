@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 22,
+  "revision": 23,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
@@ -599,26 +599,35 @@
       "phase": "layout",
       "parent": "scene",
       "title": "序章、互动引导与阶段提示",
-      "status": "序章改独立漫画，三页九镜提案待反馈",
+      "status": "独立漫画故事方向已确认，九镜动态样片待节奏反馈",
       "dependsOn": [
         "L01",
         "L08",
         "L09"
       ],
-      "scope": "现有六拍序章及计划中的互动引导、目标提示、达成反馈、跳过/继续/恢复。 用户否定主场景对话框序章，改为独立开篇动画或漫画并丰富阿荣背景。当前先交三页九镜漫画分镜，动画待分镜确认。",
-      "confirm": "独立开篇故事、人物动机、分镜与漫画画风；其余操作提示/阶段反馈另看。",
-      "deliver": "独立开篇分镜与演出交接；确认后拆镜头、字幕、图层与时序；操作/阶段灰盒另行补齐。",
+      "scope": "独立开篇漫画、互动引导、目标提示、达成反馈、跳过/继续/恢复。三页九镜故事与漫画方向已获确认；本轮拆九幅全画面并制作字幕、运镜、淡入和基础音效的独立播放样片。",
+      "confirm": "九镜节奏、字幕停留与教学交接；操作提示/阶段反馈仍另看。",
+      "deliver": "九幅独立镜头、86秒演出时序、可播放预览与教学交接说明；最终分层/水果变体/游戏接入另行完成。",
       "accept": "不把读完文本当完成操作；未完成条件不显示成功；跳过策略由系统提供。",
       "later": "额外剧情插图、印章/达成光效。",
       "source": "src/ui/views/prologue.ts; docs/design/narrative-spec.md; opening-comic-proposal.md",
       "owner": "美术主责；功能与字段由开发提供",
-      "approvalEvidence": null,
+      "approvalEvidence": {
+        "scope": "三页九镜故事及漫画方向，允许按计划完善",
+        "source": "用户明确认可本段故事效果并授权完善",
+        "excludes": [
+          "九镜样片节奏验收",
+          "最终分层资源",
+          "操作提示与阶段反馈",
+          "运行时验收"
+        ]
+      },
       "legacyAssets": [],
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "旧底部序章对话框被否定并撤下；新三页九镜漫画：小店手艺/淘机异变/试吃推销。新增背景与台词为提案，互动/阶段提示未随本次自动批准。",
-        "resource": "未交最终资源",
+        "layout": "独立漫画故事与画风获认可；九镜动态样片待节奏反馈。第5镜后暂停交教学，后段仅为有效结果后的演出样例。",
+        "resource": "九幅独立PNG、字幕与播放时序、基础合成音效样片；非配音/人物逐帧动画或最终机台结构资源",
         "runtime": "未做本轮实机验收"
       },
       "technicalEvidence": {
@@ -2565,11 +2574,11 @@
   "nextBrief": {
     "id": "L10",
     "includes": [
-      "独立开篇漫画三页九镜",
-      "阿荣背景与人物弧线",
-      "漫画转轻动画的镜头和教程交接"
+      "九镜动态漫画样片",
+      "独立字幕、运镜、淡入与基础音效",
+      "教学试机停点与后段条件"
     ],
-    "purpose": "按用户纠正重做独立开篇，用画面建立人物与发现水果的转折，撤下主界面对话框序章。",
+    "purpose": "完善已确认的故事方向，核对演出节奏和教学衔接。",
     "keep": [
       "阿荣外形/工作服/围裙与小城写实暖色",
       "原有开店三年、自己试吃、代卖说辞",
@@ -2577,14 +2586,14 @@
       "独立镜头，不绑定主场景机位"
     ],
     "produce": [
-      "三页独立漫画分镜和翻页预览",
-      "新增经历/台词明确为提案",
-      "九镜动作/转场/音效建议与真实事务触发边界"
+      "九幅独立镜头与86秒可播放预览",
+      "播放/暂停/逐镜/结束/重播/音效开关",
+      "时序与接入边界说明"
     ],
     "userLooksAt": [
-      "阿荣的背景是否有代入感",
-      "三个篇章的节奏是否自然",
-      "独立漫画镜头与画风是否合适"
+      "整体节奏与停顿",
+      "字幕位置和阅读时间",
+      "教学前停点是否自然"
     ],
     "agentDecides": [
       "真实触发与文字呈现分离",
@@ -2592,13 +2601,13 @@
       "计时/核对/重复提交边界"
     ],
     "defer": [
-      "分镜确认后制作独立镜头/动态字幕/局部动作/声音",
-      "人物脸手、机台结构和果种变体精修",
-      "教学事务、跳过/恢复正式接入",
-      "操作提示与阶段达成仍待另行反馈"
+      "配音、人物逐帧动作与最终分层",
+      "机台跨镜结构和水果品种变体统一",
+      "真实教学、跳过、事务与恢复接入",
+      "操作提示与阶段达成仍另行反馈"
     ],
     "exit": "本批视觉反馈后推进第六批系统与通用状态；已定布局同步纳入集中开发交接。",
-    "keepSummary": "旧序章对话框被否定；三页九镜独立漫画已出，待故事/分镜反馈。未制作动画或接入游戏。",
+    "keepSummary": "三页九镜故事与漫画方向已确认；本轮拆镜并交动态漫画样片，尚未接入游戏。",
     "maintenance": "当前六拍文本与未来互动分开；回看/跳过不能代替事务。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
@@ -2648,11 +2657,17 @@
       "status": "hierarchy approved; content variants delivered; user authorized moving on; full state/runtime pending"
     },
     "currentArtifacts": {
-      "batch": "05-narrative-comic-r1",
+      "batch": "05-narrative-motion-r1",
       "newConcepts": [
-        "L10-comic-01",
-        "L10-comic-02",
-        "L10-comic-03"
+        "L10-shot-01",
+        "L10-shot-02",
+        "L10-shot-03",
+        "L10-shot-04",
+        "L10-shot-05",
+        "L10-shot-06",
+        "L10-shot-07",
+        "L10-shot-08",
+        "L10-shot-09"
       ],
       "superseded": [
         "L10-prologue home-scene dialogue overlay"
@@ -2661,9 +2676,13 @@
         "L10-guide",
         "L10-milestone"
       ],
-      "visualApproval": null,
+      "visualApproval": {
+        "scope": "三页九镜故事与漫画方向",
+        "motionPacingApproved": false
+      },
       "videoProduced": false,
-      "runtimeVerified": false
+      "runtimeVerified": false,
+      "playableMotionComicProduced": true
     }
   }
 }
