@@ -113,6 +113,8 @@ export class App {
     installed: null,
     lastBox: null,
     selectedComponent: null,
+    selectedSlot: null,
+    workshopDetails: false,
     betNote: null,
     offline: null,
     replaceBackup: null,
@@ -1370,6 +1372,13 @@ export class App {
       case 'ws-pick':
         this.ui.selectedComponent = arg;
         return this.navigate('workshop');
+      case 'ws-details':
+        this.ui.workshopDetails = !this.ui.workshopDetails;
+        return this.render();
+      case 'ws-slot':
+        if (!this.config.components.slots.includes(arg)) return;
+        this.ui.selectedSlot = arg;
+        return this.render();
       case 'ws-select':
         this.ui.selectedComponent = this.ui.selectedComponent === arg ? null : arg;
         return this.render();
@@ -1388,14 +1397,20 @@ export class App {
             confirmLabel: replaced ? '确认替换' : '确认安装',
             blocked: () => this.reason({ type: 'InstallComponent', itemId, slotId: arg }),
             onConfirm: () => {
-              if (this.act({ type: 'InstallComponent', itemId, slotId: arg })) this.ui.selectedComponent = null;
+              if (this.act({ type: 'InstallComponent', itemId, slotId: arg })) {
+                this.ui.selectedComponent = null;
+                this.render();
+                this.regions.drawer.querySelector<HTMLElement>(`[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
+              }
             },
           },
           trigger,
         );
       }
       case 'ws-uninstall':
-        this.act({ type: 'UninstallComponent', slotId: arg });
+        if (this.act({ type: 'UninstallComponent', slotId: arg })) {
+          this.regions.drawer.querySelector<HTMLElement>(`[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
+        }
         return;
 
       // 恢复与存档

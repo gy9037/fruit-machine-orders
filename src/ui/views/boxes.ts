@@ -1,12 +1,12 @@
 // 箱子商店与搜箱（03-ui-ux.md §7—§8）。搜箱进度只读 state.boxes（领域 Tick 推进）；
-// 未揭晓件只显示序号与占格，不读取其物品定义；当前件只显示已用时间（总耗时与品质相关，不显示）。
+// 未揭晓件只显示序号与占格，不读取其物品定义；当前件只显示与计时无关的固定弧长循环圈。
 // UI-01：商店是店外独立旧货铺，返回修理铺大门；收购只保留入口，不接 L04c 目录／额度／交易。
 
 import type { BoxSession, GameState } from '../../domain';
 import { assetUrl, crateAsset, icon, img } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { effectText, esc, itemDef, itemName, money, qualityBadge, qualityText, seconds } from '../format';
+import { effectText, esc, itemDef, itemName, money, qualityBadge, qualityText } from '../format';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
   return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
@@ -18,9 +18,7 @@ function searchLine(ctx: Ctx): string {
   const box = state?.boxes ?? null;
   if (box === null) return '当前没有搜箱任务。';
   if (box.status === 'opening') {
-    const total = Math.max(1, ctx.config.boxes.openMs);
-    const pct = Math.min(100, Math.floor((state?.timers.boxOpenElapsedMs ?? 0) / total * 100));
-    return `开箱中 ${pct}%`;
+    return '开箱中';
   }
   return `已揭晓 ${box.revealIndex}/${box.entries.length} 件；离开也能继续。`;
 }
@@ -127,16 +125,14 @@ function entryCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): stri
     const item = s.inventory.items[entry.itemId];
     const fresh = ctx.ui.revealed?.boxId === box.boxId && ctx.ui.revealed.index === index;
     const name = item ? itemName(ctx.config, item.defId) : '已揭晓';
-    return `<div class="box-item revealed${fresh ? ' fresh' : ''}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
+    return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
       <span class="ordinal">#${n}</span>${img(assetUrl(item?.kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', 28)}
-      <b>${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="muted">${item?.kind === 'component' ? '组件' : '杂物'} · 占 ${w * h} 格</span></div>`;
+      <b>${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item?.kind === 'component' ? '组件' : '杂物'} · 占 ${w * h} 格</span></div>`;
   }
-  if (index === box.revealIndex && box.status === 'revealing') {
-    return `<div class="box-item searching" data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
-      <span class="ordinal">#${n}</span><b>搜寻中</b><span class="num">已用 ${seconds(Math.floor(box.revealElapsedMs / 100) * 100)}</span>
-      <span class="scan" aria-hidden="true"></span></div>`;
-  }
-  return `<div class="box-item unknown" data-key="e${index}" style="${style}" data-testid="box-entry-${index}"><span class="ordinal">#${n}</span><b aria-label="未揭晓">?</b><span class="muted">占 ${w * h} 格</span></div>`;
+  const current = index === box.revealIndex && box.status === 'revealing';
+  // 不读取未知物品实例：文字、aria、属性和样式都只依赖公开格位及顺序。
+  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${n} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w * h} 格">
+    ${current ? '<span class="search-ring" aria-hidden="true"></span>' : ''}</div>`;
 }
 
 export function renderSearch(ctx: Ctx): string {
@@ -170,16 +166,19 @@ export function renderSearch(ctx: Ctx): string {
       <button type="button" data-action="nav" data-arg="inventory">去库存</button><button type="button" data-action="nav" data-arg="shop">再买一箱</button></div></section>`);
   }
   const opening = box.status === 'opening';
-  const progress = opening ? Math.min(100, Math.floor((s.timers.boxOpenElapsedMs / Math.max(1, ctx.config.boxes.openMs)) * 100)) : null;
   const status = opening
-    ? `正在开箱 <span class="num">${progress}%</span>`
+    ? '正在开箱'
     : `第 <b class="num">${box.revealIndex + 1}</b> 件搜寻中 · 已揭晓 <b class="num">${box.revealIndex}/${box.entries.length}</b>`;
   const cells = box.entries.map((_, i) => entryCell(ctx, s, box, i)).join('');
+  const grid = Array.from({ length: box.layout.w * box.layout.h }, (_, i) =>
+    `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${i % box.layout.w + 1};grid-row:${Math.floor(i / box.layout.w) + 1}"></span>`).join('');
   return bench(`${head}<div class="search-layout">
-    <div class="box-board" style="grid-template-columns:repeat(${box.layout.w}, 1fr);grid-template-rows:repeat(${box.layout.h}, 72px)" data-testid="box-board">${cells}</div>
+    <div class="physical-box${opening ? ' is-opening' : ''}" data-testid="physical-box">
+      <div class="box-lid" aria-hidden="true"><span></span></div>
+      <div class="box-board" style="--box-cols:${box.layout.w};--box-rows:${box.layout.h}" data-testid="box-board">${grid}${cells}</div>
+      <div class="box-front" aria-hidden="true"><i></i><i></i></div></div>
     <section class="search-info"><h2>${img(crateAsset(box.boxTypeId), 'crate-mini', 48)}${esc(boxLabel(ctx, box.boxTypeId))} · 发现 ${box.entries.length} 件物品</h2>
       <p data-testid="search-status">${status}</p>
-      ${opening ? `<div class="bar"><span style="width:${progress}%"></span></div>` : ''}
       <p>${icon('clock')}履约计时与补单：<b>暂停</b>（整箱入库后恢复）</p>
       <p class="muted">已知件数与占格；未揭晓物品不显示名称或品质。离开本页搜索继续；切到其他标签页或最小化时暂停。整箱揭晓后自动入库，无需领取。</p>
       <div class="card-actions"><button type="button" data-action="nav" data-arg="scene">离开，稍后查看</button></div></section></div>`);

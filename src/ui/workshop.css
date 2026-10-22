@@ -359,3 +359,107 @@
     padding: 12px;
   }
 }
+
+/* UI-03：已确认 L04b/L05/L06 布局的原生占位；成品美术另行替换。 */
+.shop-yard .card-grid.three { align-items: stretch; gap: 20px; }
+.shop-yard .shop-card { display: flex; flex-direction: column; padding: 16px; }
+.shop-yard .crate { min-height: 150px; display: grid; place-items: center; }
+.shop-yard .crate-img { width: min(100%, 190px); height: 140px; object-fit: contain; }
+.shop-yard .card-actions { margin-top: auto; }
+.shop-yard .card-actions > button.primary { width: 100%; }
+
+.search-bench .search-layout { grid-template-columns: minmax(0, 1.65fr) minmax(240px, 1fr); gap: 24px; }
+.physical-box { min-width: 0; perspective: 900px; padding: 0 12px; }
+.box-lid { height: 64px; border: 9px ridge #95633e; border-bottom-width: 6px; background: repeating-linear-gradient(0deg, #785335 0 20px, #68472e 20px 22px); transform-origin: bottom; transform: rotateX(-18deg); border-radius: 6px 6px 0 0; box-shadow: inset 0 0 20px #24170d; }
+.box-lid span { display: block; width: 46%; height: 16px; margin: 12px auto; background: #a78661; opacity: .4; }
+.search-bench .box-board { position: relative; grid-template-columns: repeat(var(--box-cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--box-rows), minmax(0, 1fr)); aspect-ratio: var(--box-cols) / var(--box-rows); gap: 4px; padding: 10px; border: 12px ridge #946039; border-radius: 4px; background: #201c19; }
+.box-grid-cell { min-width: 0; min-height: 0; border: 1px solid #3c3933; background: #292c2b; border-radius: 3px; }
+.search-bench .box-item { min-width: 0; min-height: 0; z-index: 1; border-radius: 4px; padding: 4px; overflow: auto; font-size: clamp(10px, 1.1vw, 14px); overflow-wrap: anywhere; }
+.search-bench .box-item.masked { background: repeating-linear-gradient(135deg, transparent 0 10px, #ffffff08 10px 11px), #6d706d; border: 2px solid #b1afa3; box-shadow: inset 0 0 0 3px #383d3c; }
+.search-bench .box-item.masked.searching { border-color: #ede3c8; box-shadow: inset 0 0 0 3px #555b57, 0 0 8px #eee0bf33; }
+.search-ring { display: block; width: clamp(26px, 4.5vw, 52px); aspect-ratio: 1; border: 5px solid #f5efdc; border-right-color: transparent; border-radius: 50%; animation: search-orbit 1.2s linear infinite; }
+@keyframes search-orbit { to { transform: rotate(360deg); } }
+.box-front { height: 30px; border: 5px ridge #8c5a33; border-top: 0; display: flex; justify-content: space-around; background: #593b24; }
+.box-front i { width: 20px; height: 26px; border: 4px ridge #8f8c76; background: #4c4b3f; }
+.physical-box.is-opening .box-lid { animation: box-lid-open 900ms ease-out both; }
+@keyframes box-lid-open { from { transform: rotateX(-80deg); } to { transform: rotateX(-18deg); } }
+.search-bench .search-info { margin-top: 64px; }
+.search-bench .box-item.revealed[data-quality='gray'] { background: #c5c1b5; border-color: #e0dacc; }
+.search-bench .box-item.revealed[data-quality='white'] { background: #f2eddd; border-color: #fff9ec; }
+.search-bench .box-item.revealed[data-quality='green'] { background: #b7d3a3; border-color: #448044; }
+.search-bench .box-item.revealed[data-quality='blue'] { background: #a9c9df; border-color: #426d9c; }
+.search-bench .box-item.revealed[data-quality='purple'] { background: #c9b1d5; border-color: #79558f; }
+.search-bench .box-item .ordinal { color: #393a32; font-size: 10px; top: 0; left: 3px; }
+.search-bench .box-item .quality { font-size: 10px; padding: 1px 3px; }
+.search-bench .box-item .thumb { width: 24px; height: 24px; }
+
+/* 整扇前门和本体成对出现；可交互槽位只在右侧机腔里。 */
+.workshop-bench .ws-layout { grid-template-columns: minmax(0, 1.45fr) minmax(310px, 1fr); gap: 24px; align-items: start; }
+.open-machine { display: grid; grid-template-columns: .7fr 1fr; gap: 5px; min-width: 0; padding: 12px 0 22px; perspective: 1200px; align-items: stretch; }
+.machine-door { position: relative; min-width: 0; border: 10px ridge #69847f; border-radius: 6px 2px 2px 6px; background: #202c2b; transform-origin: right center; transform: rotateY(18deg); box-shadow: inset 0 0 30px #000, -8px 8px 14px #0005; display: flex; flex-direction: column; gap: 18px; padding: 18px 9px; }
+.machine-door::after { content: ''; position: absolute; right: -15px; top: 14%; bottom: 14%; width: 12px; border-top: 24px solid #bba16d; border-bottom: 24px solid #bba16d; }
+.door-lamp-board { height: 42%; min-height: 150px; border: 5px ridge #8e9278; background: radial-gradient(circle at 15% 15%, #e7c973 0 5px, transparent 6px), radial-gradient(circle at 85% 15%, #e7c973 0 5px, transparent 6px), repeating-linear-gradient(90deg, transparent 0 20px, #95a27a40 20px 22px), #365243; box-shadow: inset 0 0 20px #0007; }
+.door-wires { flex: 1; min-height: 50px; border: 5px double #a7904d; border-left-color: #ac513d; border-radius: 30% 10% 40% 10%; }
+.door-button-board { height: 20%; min-height: 85px; border: 5px ridge #8e9278; background: repeating-linear-gradient(90deg, #a7a592 0 8px, transparent 8px 22px), #233c31; background-size: 100% 20px; background-repeat: no-repeat; background-position: center; }
+.machine-interior { min-width: 0; padding: 12px 14px 18px; border: 12px ridge #668079; background: repeating-linear-gradient(90deg, #1c2927 0 20px, #a87c3e 20px 22px, #1c2927 22px 29px, #6b3026 29px 32px); border-radius: 6px; box-shadow: 10px 10px 0 #122826, inset 0 0 24px #000; }
+.machine-marquee { background: #713e2e; border: 3px ridge #aa8861; color: #f8d990; text-align: center; font-weight: 700; padding: 8px 3px; margin-bottom: 18px; }
+.workshop-bench .slots-row { grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; }
+.workshop-bench .slot-card { padding: 0; border: 3px ridge #969b8a; min-width: 0; border-radius: 3px; }
+.workshop-bench .slot-card.selected { border-color: #e7d080; box-shadow: 0 0 12px #e7d08055; }
+.workshop-bench .slot-pick { min-height: 120px; width: 100%; display: grid; gap: 3px; justify-items: center; align-content: center; padding: 10px 5px; border: 0; border-radius: 0; overflow-wrap: anywhere; }
+.workshop-bench .slot-pick b { color: #e5cfa8; }
+.workshop-bench .slot-pick .slot-img { width: 32px; height: 32px; }
+.ws-clipboard { min-width: 0; padding: 12px; border: 8px ridge #94744e; border-radius: 8px; background: #e7d2aa; color: #342718; box-shadow: 0 10px 20px #0006; }
+.workshop-bench .cand-col, .workshop-bench .preview-col { padding: 10px; border: 0; background: transparent; border-radius: 0; min-width: 0; }
+.workshop-bench .cand-col { border-bottom: 1px solid #aa916a; }
+.workshop-bench .cand-col h2 { color: #503d25; }
+.workshop-bench .cand-list { max-height: 180px; overflow: auto; padding: 2px; }
+.workshop-bench .cand { background: #f1e4c8; color: #382d20; border-color: #ad9065; }
+.workshop-bench .cand[aria-pressed='true'] { background: #c6d6ad; border-color: #4c703d; box-shadow: inset 0 0 0 1px #4c703d; }
+.workshop-bench .cand .quality { color: #493b27; }
+.workshop-bench .slot-preview { padding: 8px; background: #fffbef66; border: 1px solid #b49b71; }
+.workshop-bench .compare-scroll { overflow-x: auto; }
+.workshop-bench .compare { font-size: 12px; }
+.workshop-bench .compare th, .workshop-bench .compare td { padding: 4px; }
+.workshop-bench .compare td:last-child { min-width: 115px; }
+.workshop-bench .preview-col .effects, .workshop-bench .installed-detail .effects { font-size: 13px; }
+.ws-rule { color: #624d31; font-size: 12px; margin: 10px; }
+.reduce-motion .search-ring, .reduce-motion .physical-box.is-opening .box-lid { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .search-ring, .physical-box.is-opening .box-lid { animation: none; }
+}
+@media (max-width: 900px) {
+  .workshop-bench .ws-layout { grid-template-columns: minmax(0, 1fr); }
+  .open-machine { max-width: 620px; width: 100%; margin: auto; }
+  .ws-clipboard { width: 100%; }
+}
+@media (max-width: 760px) {
+  .search-bench .search-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .search-bench .search-info { margin-top: 0; }
+  .physical-box { padding: 0; }
+  .search-bench .box-board { border-width: 8px; padding: 5px; gap: 3px; }
+  .search-bench .box-item { font-size: 11px; }
+}
+@media (max-width: 440px) {
+  .machine-door { border-width: 6px; padding: 10px 4px; }
+  .machine-interior { border-width: 7px; padding: 8px; }
+  .open-machine { grid-template-columns: .55fr 1fr; }
+  .workshop-bench .slot-pick { min-height: 108px; font-size: 12px; }
+  .workshop-bench .ws-layout { gap: 12px; }
+  .ws-clipboard { padding: 4px; border-width: 5px; }
+}
+
+.workshop-bench .all-effects { margin: 6px 0; font-size: 12px; }
+.workshop-bench .all-effects-toggle { font-size: 12px; margin: 4px 0; }
+@media (max-width: 760px) { .search-bench .box-item .thumb { display: none; } }
+
+/* UI-03 触控目标：仅限淘货/搜箱/改装及购买、安装确认，不改变全局按钮。 */
+.shop-yard button,
+.search-bench button,
+.shop-status button,
+.workshop-bench button,
+.dialog[data-key^='dlg-buy-'] .dialog-actions button,
+.dialog[data-key^='dlg-install-'] .dialog-actions button {
+  min-height: 44px;
+  min-width: 44px;
+}
