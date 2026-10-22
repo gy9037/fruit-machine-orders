@@ -101,6 +101,9 @@ export interface UiState {
   installed: { slotId: string; key: number } | null;
   lastBox: CompletedBox | null;
   selectedComponent: ItemId | null;
+  /** 改装面板当前预览的通用槽，仅属 UI 选择，不写存档。 */
+  selectedSlot: string | null;
+  workshopDetails: boolean;
   betNote: string | null;
   /** 离线（页面隐藏）返回摘要。 */
   offline: { hiddenMs: number; lines: string[] } | null;

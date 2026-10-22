@@ -275,9 +275,11 @@ describe('改装', () => {
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().machine.slots.slot_1).toBe(a);
     h.click(`[data-action=ws-select][data-arg=${b}]`);
+    h.click('[data-action=ws-slot][data-arg=slot_2]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=ws-install][data-arg=slot_2]')!.disabled).toBe(true);
     expect(h.text('[data-testid=install-reason-slot_2]')).toContain('同名');
     h.click(`[data-action=ws-select][data-arg=${c}]`);
+    h.click('[data-action=ws-slot][data-arg=slot_1]');
     h.click('[data-action=ws-install][data-arg=slot_1]');
     expect(h.text('[data-testid=dialog]')).toContain('回到仓库');
     h.click('[data-testid=dialog-confirm]');
