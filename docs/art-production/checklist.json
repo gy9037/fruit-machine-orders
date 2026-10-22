@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "revision": 15,
+  "revision": 16,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
   "title": "美术需求与分阶段交付清单",
   "scope": "当前 M1 已有与规划界面、美术资产和验证状态；后置范围明确单列。不是规则/数值变更或运行时完成声明。",
-  "nextTask": "L03",
+  "nextTask": "L02",
   "workflow": "先整体布局→关键部件样本→成组部件→回到父图合成→逐批实机验证。共享部件先做代表样本再供多个父图复用。",
   "phases": [
     {
@@ -257,7 +257,7 @@
       "phase": "layout",
       "parent": "scene",
       "title": "仓库直达与大门目的地",
-      "status": "第三轮修改稿待确认",
+      "status": "第三批集中回看：遮罩目的地沿用",
       "dependsOn": [
         "L00"
       ],
@@ -273,7 +273,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "第三轮代表图已完成，待视觉反馈；未做精确状态灰盒或运行时验收。",
+        "layout": "沿用遮罩目的地图，第三批补进入/留店/关闭返回示意；未扩大视觉批准。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       },
@@ -323,14 +323,14 @@
       "phase": "layout",
       "parent": "destination",
       "title": "旧货铺老板／淘货／杂货收购",
-      "status": "L04c布局基本认可；剩余收购数量明确；标签文案交策划",
+      "status": "L04c暂定；第三批L04a细节/L04b新图集中回看",
       "dependsOn": [
         "L02",
         "L00",
         "L03"
       ],
       "scope": "首页老板与淘货、杂货收购两个入口。淘货独立选箱。收购由店铺指定目录驱动，杂物和组件混排并标类型；有匹配可售物才可出售，无货需求保留且禁售。 列表数量为老板剩余收购件数，玩家可出售库存另列详情；本次数量不超过两者较小值。",
-      "confirm": "L04c布局基本认可；类型标签与最终文案待策划。L04a细节、L04b选箱仍按各自反馈确认。",
+      "confirm": "本批看老板店面细节、淘货三箱比较及购买确认；L04c布局/余量表达暂定，标签文案由策划设计。",
       "deliver": "老板入口、淘货、购买确认与状态灰盒；指定收购清单、匹配库存/无货/组件选件及确认状态灰盒。",
       "accept": "店铺首页与选箱不混为一屏；返回老板/大门清楚；保留既有买箱确认和计时。收购清单不从玩家库存反向生成；不收未列明物品；无货项可查看但禁止出售；杂物/组件同列且类型清楚；组件确认绑定具体实例。具体目录/匹配/刷新/额度数值/新价待产品收口，不把预览当已实现。 老板余量与玩家库存独立；无货和收满分别禁售；确认时重新校验并在成功交易中一致扣减余量、物品和入账。",
       "later": "店主身份/表情、杂货收购完整交易与最终素材。",
@@ -349,7 +349,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "用户基本认可指定收购构图；数量纠正为老板还收几件。原生样板区分余量/玩家库存/本次数量与无货/收满。类型标签、文案与额度配置留策划，完整灰盒未完成。",
+        "layout": "L04c布局与剩余收购数量表达获用户暂定；第三批沿用老板页，选箱页统一灯具及右后方家用品货架，补购买/不足资金/已有任务/开奖中示意，待本批反馈。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       },
@@ -375,8 +375,8 @@
           "needs": [
             "L00"
           ],
-          "note": "独立于老板页；当前三箱、确认、资金不足与继续搜箱。",
-          "status": "第三轮待确认"
+          "note": "三箱并排沿用，背景统一至老板页的一盏绿吊灯与右家用品货架；12/30/60币、件数/箱格均核对配置，确认后才购买并进入搜箱。",
+          "status": "第三批共享店面新图待确认"
         },
         {
           "id": "buyback",
@@ -386,7 +386,7 @@
             "L00"
           ],
           "note": "指定目录混排；清单显示老板还收几件，详情另列玩家可出售库存；本次数量受两者限制。类型标签与文案交策划，额度值/补充刷新/匹配条件未定。",
-          "status": "布局基本认可；余量字段已明确，标签文案待策划"
+          "status": "用户暂定布局及余量表达；标签文案待策划"
         }
       ]
     },
@@ -2545,48 +2545,48 @@
     }
   ],
   "nextBrief": {
-    "id": "L03",
+    "id": "L02",
     "includes": [
-      "02库存与交易：L03库存出售",
-      "L04c杂货收购",
-      "L12数量/报价/交易确认"
+      "03外出与淘货：L02目的地",
+      "L04a老板/L04b选箱",
+      "L12购买确认与禁用状态"
     ],
-    "purpose": "第一接待批布局通过后，转入库存与交易同类批次；并行准备接待完整状态灰盒。",
+    "purpose": "同批核对大门到独立旧货铺、老板双入口、三箱比较与购买确认，统一共享场景。",
     "keep": [
-      "已选主场景A与机台C方向",
-      "已确认交易与计时规则",
-      "共同关闭/焦点/禁用语义，导航按最新反馈更新"
+      "主场景A及蒙版目的地方向",
+      "老板构图与一盏主吊灯/旧货陈列",
+      "现有三箱型、报价、购买确认和搜箱语义",
+      "L04c布局/余量表达按上一批暂定"
     ],
     "produce": [
-      "L04c剩余收购数量字段与无货/收满状态样板",
-      "策划待办：类型标签、交易文案、额度数值与补充/刷新机制",
-      "保留库存其他页面的独立待确认状态",
-      "收购完整状态灰盒与组内一致性后续补齐"
+      "L02/L04a沿用图集中回看",
+      "L04b共享店面修订图及新旧对比",
+      "购买确认、资金不足、已有任务/继续搜箱与开奖中样板",
+      "返回与焦点、状态和后续接入说明"
     ],
     "userLooksAt": [
-      "库存与收购信息区是否顺手",
-      "数量、报价和确认是否清楚",
-      "同类交易是否保持一致"
+      "目的地蒙版与入口是否清楚",
+      "老板与选箱是否像同一家店",
+      "箱子/价格/件数能否比较，购买确认与返回是否顺畅"
     ],
     "agentDecides": [
-      "容器尺寸与窄屏重排",
-      "字段动作、图层、点击区和文件名",
-      "完整状态与确认层覆盖"
+      "对应字段/状态映射",
+      "共享场景统一与后续拆层",
+      "确认层及返回焦点示意"
     ],
     "defer": [
-      "精细材质、图标与动效",
-      "未定4/8水果及新奖励通道",
-      "运行时代码接入与实机验收",
-      "L04c类型标签/最终文案/额度配置与补充机制，由策划规划",
-      "L06 G1方向及首次升级定义由产品收口；不阻碍当前组件界面暂用。"
+      "最终文字图标与精细材质",
+      "收购标签文案/额度数值与补充机制交策划",
+      "真实UI接入/交易竞态/存档/实机",
+      "L06完整成长范围由产品收口"
     ],
-    "exit": "交易批布局认可后补状态灰盒与组内一致性；未定收购规则明确隔离，不阻碍既有库存占位。",
-    "keepSummary": "L04c布局基本认可；数量字段为老板剩余收购量。标签及文案交策划，原生样板已区分老板余量与玩家库存；不扩大其他页面批准。",
-    "maintenance": "维护activeBatch各项反馈；全批次交接前记录批准范围和未完成项。"
+    "exit": "本批视觉反馈后补精确灰盒与组内一致性；经营批次对齐后集中交接。",
+    "keepSummary": "第三批一张新选箱图＋目的地/老板沿用图已出；原生购买与状态流程待本批反馈，未改gameplay。",
+    "maintenance": "分项记录批准范围；不将收购暂定推广为库存或其他页面通过。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
   "activeBatch": [
-    "L03",
+    "L02",
     "L04",
     "L12"
   ],
@@ -2618,7 +2618,7 @@
   },
   "productionBatches": {
     "document": "batch-plan.md",
-    "active": "02-inventory-trade",
+    "active": "03-outing",
     "order": [
       "01人物接待",
       "02库存与交易",
@@ -2629,30 +2629,27 @@
     ],
     "policy": "通常每批2—3张关键新图；旧图合批参考；每批布局通过后修组内一致性，灰盒尺寸通过后做最终精修。",
     "previous": {
-      "batch": "01-reception",
-      "status": "layout accepted; gaze repaired; graybox/runtime pending"
+      "batch": "02-inventory-trade",
+      "status": "L04c layout and merchant remaining-demand presentation provisionally accepted; labels/text/quota settings deferred; L03 not implicitly approved"
     },
     "currentArtifacts": {
-      "batch": "02-inventory-trade",
+      "batch": "03-outing",
       "newConcepts": [
-        "L04c-requests-r2"
+        "L04b-shared-store"
       ],
       "carried": [
-        "L03"
+        "L02",
+        "L04a"
       ],
       "nativeSamples": [
-        "matching-stock",
-        "no-stock",
-        "all-unavailable",
-        "installed-only",
-        "component-instance-selection",
-        "sale-confirmation",
-        "merchant-remaining-demand",
-        "stock-vs-demand-limit",
-        "demand-exhausted"
+        "destination-owner-browse-navigation",
+        "purchase-confirmation",
+        "insufficient-funds",
+        "active-search-resume",
+        "pending-spin",
+        "scene-and-search-reference-destinations"
       ],
-      "visualApproval": "L04c layout broadly accepted only; type labels and final wording deferred to planning",
-      "confirmedDirection": "specified merchant catalog; matching saleable stock required; mixed junk and component entries with type badges; list quantity means merchant remaining demand, separate from player eligible stock"
+      "visualApproval": null
     }
   }
 }
