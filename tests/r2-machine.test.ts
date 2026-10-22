@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// R2 验收：机台上部抽奖展示、下部操作区；右侧结算记录 + 存货摘要；场景机台具备实体细节；
+// R2 验收（UI-02 更新）：右机台上部抽奖展示、下部操作区；左侧短结算 + 存货摘要；场景机台具备实体细节；
 // 固定投注策略只设置押分，不启动、不扣款、不改规则。
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
@@ -7,7 +7,7 @@ import { fixedBox } from './t4-helpers';
 import { mount, key, openMachine } from './t6-helpers';
 
 describe('R2 机台近景布局', () => {
-  it('左侧上部 24 灯/中央屏，下部操作区；右侧结算记录与存货，不重复下注控件', async () => {
+  it('右侧机台 24 灯/中央屏/8 押分列与六功能键；左侧短结果卡与存货，不重复下注控件', async () => {
     const h = await mount();
     openMachine(h);
     const stage = h.root.querySelector<HTMLElement>('.mc-stage')!;

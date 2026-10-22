@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+// UI-02：L01-C 机台整页占位。验证右侧机台、左上短结果卡、左下存货与明细弹层的结构／数据来源；
+// 不替代真实浏览器几何、200% 缩放或最终美术验收。
+import { describe, expect, it } from 'vitest';
+import { MemoryStorage } from '../src/persistence/storage';
+import { forceStop, sampleConfig } from './helpers';
+import { MockLockManager, settle } from './t5-helpers';
+import { key, mount, openMachine } from './t6-helpers';
+
+describe('UI-02 机台 C 布局', () => {
+  it('机台在右、左侧依次为短结果卡／反馈／存货；存货含 8 水果、3 槽与三个入口', async () => {
+    const h = await mount();
+    openMachine(h);
+    const stage = h.root.querySelector<HTMLElement>('.mc-stage')!;
+    const side = h.root.querySelector<HTMLElement>('.mc-side')!;
+    expect(stage.querySelectorAll('.lamp')).toHaveLength(24);
+    expect(stage.querySelectorAll('.bet-card')).toHaveLength(8);
+    expect(stage.querySelector('[data-testid=machine-display]')).not.toBeNull();
+    expect(stage.querySelector('[data-testid=spin]')).not.toBeNull();
+    expect(stage.querySelector('[data-testid=bets-clear]')).not.toBeNull();
+
+    const children = [...side.children].map((el) => el.className);
+    expect(children[0]).toContain('mc-record');
+    expect(children[1]).toContain('mc-feedback');
+    expect(children[2]).toContain('mc-inventory');
+    expect(side.querySelector('.bet-card')).toBeNull();
+
+    const inventory = side.querySelector<HTMLElement>('[data-testid=mc-inventory]')!;
+    expect(inventory.querySelectorAll('.mc-fruits li')).toHaveLength(8);
+    expect(inventory.querySelectorAll('.mc-slots li')).toHaveLength(3);
+    expect(inventory.querySelectorAll('.mc-inv-actions button')).toHaveLength(3);
+    expect(h.text('[data-testid=mc-inventory-counts]')).toContain('杂物');
+    expect(h.text('[data-testid=mc-inventory-counts]')).toContain('未装组件');
+    expect(h.text('[data-testid=mc-inventory-counts]')).toContain('水果');
+    // 没有多局历史：只有一张最近一局短卡。
+    expect(h.root.querySelectorAll('[data-testid=mc-record]')).toHaveLength(1);
+    expect(h.root.querySelector('.mc-history, .mc-log-item')).toBeNull();
+  });
+
+  it('待机与待开奖中央屏无数字；待开奖时明细禁用并写明原因', async () => {
+    const config = forceStop(sampleConfig(), 'apple_1');
+    const h = await mount({ config });
+    openMachine(h);
+    expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
+    expect(h.text('[data-testid=mc-result-summary]')).toContain('尚无开奖记录');
+    const disabled = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
+    expect(disabled.disabled).toBe(true);
+    expect(disabled.getAttribute('title')).toContain('尚无开奖记录');
+
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-testid=spin]');
+    const pending = h.state().machine.pendingSpin!;
+    expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
+    expect(h.text('[data-testid=mc-result-summary]')).toContain('开奖中');
+    expect(h.text('[data-testid=mc-record]')).toContain(pending.spinId);
+    const pendingDetail = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
+    expect(pendingDetail.disabled).toBe(true);
+    expect(pendingDetail.getAttribute('title')).toContain('停灯后');
+    // StartSpin 已扣款，待开奖时不能把同一费用再减一次来预测余额。
+    expect(h.text('.mc-avail-line')).toContain('本局已扣');
+    expect(h.text('.mc-avail-line')).not.toContain('扣款后');
+  });
+
+  it('停灯后短卡显示最近一局；查看明细复用 settlementDetail，Esc 关闭并回到入口', async () => {
+    const config = forceStop(sampleConfig(), 'apple_1');
+    const h = await mount({ config });
+    openMachine(h);
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-testid=spin]');
+    h.runTimers();
+    expect(h.state().machine.pendingSpin).toBeNull();
+    expect(h.text('[data-testid=mc-result-summary]')).toContain('苹果');
+    expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
+
+    const btn = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
+    expect(btn.disabled).toBe(false);
+    btn.focus();
+    btn.click();
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    const dialog = h.text('[data-testid=dialog]');
+    expect(dialog).toContain('最近一局 · 完整结算');
+    expect(dialog).toContain('交易编号');
+    expect(dialog).toContain('押分快照');
+    expect(dialog).toContain('奖励价值');
+    expect(dialog).toContain('入库');
+    key({ key: 'Escape' });
+    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(btn);
+  });
+
+  it('只读副本仍保留具体禁用原因；短卡与存货照常显示', async () => {
+    const storage = new MemoryStorage();
+    const locks = new MockLockManager();
+    const writer = await mount({ storage, locks });
+    const reader = await mount({ storage, locks });
+    openMachine(reader);
+    expect(reader.game.status().mode).toBe('readonly');
+    expect(reader.text('[data-testid=spin-reason]')).toContain('只读副本');
+    expect(reader.root.querySelector<HTMLButtonElement>('[data-testid=spin]')!.disabled).toBe(true);
+    expect(reader.text('[data-testid=mc-result-summary]')).toContain('尚无开奖记录');
+    expect(reader.root.querySelector('[data-testid=mc-inventory]')).not.toBeNull();
+    writer.game.close();
+    await settle();
+  });
+});
