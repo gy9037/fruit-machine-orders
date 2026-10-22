@@ -9,7 +9,7 @@ import { patch } from '../src/ui/dom';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { MockLockManager, settle } from './t5-helpers';
-import { key, mount, openMachine } from './t6-helpers';
+import { key, mount, openMachine, openShopBoxes } from './t6-helpers';
 
 describe('场景壳与导航', () => {
   it('主画面是荣记场景；资金／保存状态可读；场景热点与 Alt+数字可到达全部页面', async () => {
@@ -27,7 +27,7 @@ describe('场景壳与导航', () => {
     expect(h.root.querySelector('[data-testid=scene-machine]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp').length).toBe(24);
     const hotspots = [...h.root.querySelectorAll('.sc-hotspot, .sc-system button')].map((b) => b.textContent?.trim());
-    for (const label of ['机台', '仓库', '接待', '手机', '改装', '恢复', '设置', '帮助']) {
+    for (const label of ['大门', '机台', '仓库', '接待', '手机', '改装', '恢复', '设置', '帮助']) {
       expect(hotspots.some((t) => t?.includes(label)), label).toBe(true);
     }
 
@@ -224,8 +224,7 @@ describe('库存、商店与搜箱', () => {
   it('买箱 → 先显示件数与占格 → 逐件揭晓（不泄露未揭晓件）→ 整箱入库；离开页面保留', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
-    h.click('[data-action=nav][data-arg=warehouse]');
-    h.click('[data-testid=hs-shop]');
+    openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     const box = h.state().boxes!;
@@ -237,6 +236,8 @@ describe('库存、商店与搜箱', () => {
     expect(h.text('[data-testid=box-board]')).not.toContain(label);
     // 再买禁用，原因可读
     key({ key: '4', code: 'Digit4', altKey: true });
+    expect(h.root.querySelector('[data-testid=shop-home]')).not.toBeNull();
+    h.click('[data-testid=shop-browse]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);
     expect(h.text('[data-testid=shop-scrap]')).toContain('已有搜箱任务');
     key({ key: '1', code: 'Digit1', altKey: true });

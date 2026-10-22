@@ -24,7 +24,6 @@ import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
 import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
-import { renderWarehouse } from './views/warehouse';
 import { renderWorkshop } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
 import { PROLOGUE_BEATS, renderPrologue } from './views/prologue';
@@ -103,7 +102,8 @@ export class App {
     invTab: 'fruits',
     rongPose: 'reception',
     customerPreview: false,
-    warehouseFlow: false,
+    shopView: 'home',
+    searchReturn: 'scene',
     dialog: null,
     toasts: [],
     spin: null,
@@ -293,8 +293,6 @@ export class App {
         return renderMachine(ctx);
       case 'orders':
         return renderPhone(ctx);
-      case 'warehouse':
-        return renderWarehouse(ctx);
       case 'inventory':
         return renderInventory(ctx);
       case 'shop':
@@ -801,18 +799,21 @@ export class App {
       this.closeDrawer(focus);
       return;
     }
-    if (isMachineView(this.ui.page) && !isMachineView(page)) this.completePendingNow();
-    if (this.ui.page === 'scene') {
+    const from = this.ui.page;
+    if (isMachineView(from) && !isMachineView(page)) this.completePendingNow();
+    if (from === 'scene') {
       const active = this.opts.root.ownerDocument.activeElement;
       this.drawerReturn = opener ?? (active instanceof HTMLElement && active !== this.opts.root.ownerDocument.body ? active : null);
     }
     // 从场景热点或快捷键打开手机时先回到“预定”；手机内切页不重置。
-    if (page === 'orders' && (this.ui.page === 'scene' || fromShortcut)) this.ui.phoneTab = 'orders';
-    // 仓库是导航容器：从场景仓库门进入后，子页保留同一 opener，最终关闭仍回仓库门。
-    if (page === 'warehouse') this.ui.warehouseFlow = true;
-    else if (this.ui.page === 'scene') this.ui.warehouseFlow = false;
-    // 快捷键直达不是仓库内部跳转：清掉仓库流程，避免非仓库子页显示“返回仓库”。
-    if (fromShortcut) this.ui.warehouseFlow = false;
+    if (page === 'orders' && (from === 'scene' || fromShortcut)) this.ui.phoneTab = 'orders';
+    // 旧货铺是店外独立页：从场景／快捷键进入先看老板，从搜箱返回则回到淘货。
+    if (page === 'shop') {
+      if (from === 'scene' || fromShortcut) this.ui.shopView = 'home';
+      else if (from === 'search') this.ui.shopView = 'boxes';
+    }
+    // 搜箱返回目标是会话级导航，不写存档；只有从旧货铺正常进入才显示“返回旧货铺”，快捷键只回场景。
+    this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'machine') this.ui.rongPose = 'machine';
     this.ui.page = page;
     this.ui.betNote = null;
@@ -824,7 +825,8 @@ export class App {
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
     this.ui.page = 'scene';
-    this.ui.warehouseFlow = false;
+    this.ui.searchReturn = 'scene';
+    this.ui.shopView = 'home';
     this.ui.betNote = null;
     this.render();
     const back = this.drawerReturn;
@@ -1035,6 +1037,37 @@ export class App {
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
         return;
+      case 'door-open':
+        return this.openDialog(
+          {
+            id: 'door',
+            title: '出门去哪里',
+            body: () =>
+              `<p class="dialog-lead">店门开着，街口亮着灯。今天只去一个地方。</p>
+              <div class="door-destinations">
+                <button type="button" class="door-destination" data-action="door-go" data-arg="shop" data-testid="door-destination-shop">
+                  <b>街口旧货铺</b><span>淘旧货箱；收购清单待老板整理</span><i>出门 →</i>
+                </button>
+              </div>`,
+            confirmLabel: null,
+            cancelLabel: '留在店里',
+          },
+          trigger,
+        );
+      case 'door-go': {
+        if (arg !== 'shop') return;
+        const door = this.dialogReturn;
+        this.closeDialog();
+        this.navigate('shop', true, door);
+        return;
+      }
+      case 'shop-view': {
+        if (this.ui.page !== 'shop') return;
+        this.ui.shopView = arg === 'boxes' || arg === 'buyback' ? arg : 'home';
+        this.focusHeading = true;
+        this.render();
+        return;
+      }
       case 'scene-reception': {
         // 无访客只回到坐姿并如实说明；不打开空接待抽屉、不生成订单或人数。
         this.ui.rongPose = 'reception';

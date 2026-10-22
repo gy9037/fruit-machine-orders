@@ -1,6 +1,7 @@
-// 主界面 A 开发灰盒：左接待柜台、右内墙机台、后方仓库、弱化外门、单果盘。
+// 主界面 A 开发灰盒：左接待柜台、右内墙机台、后方仓库、左侧大门、单果盘。
 // 布局来源：PR #56 / 分支 docs/issue-55-main-a-graybox 的 docs/art/main-a-graybox/layout.json；
 // 本地交接副本：.local/art-main-handoff-a/layout.json（不入 Git）。
+// UI-01：仓库门直达库存；左侧大门先打开目的地遮罩，再进入独立旧货铺，不新增领域旅行或费用。
 // 场景只读当前 GameState：资金进柜台账匣、预定进柜台手机、身份进柜台铭牌；
 // 所有操作仍走现有领域命令与抽屉页面，不在场景里重算规则。
 // 灰盒只固定空间关系与入口；角色外观、机台近景、材质和最终插画另行替换。
@@ -162,7 +163,7 @@ export function monologue(ctx: Ctx): Monologue {
     if (ready) return { who: '阿荣 · 修理铺老板', line: '货齐了，可以交单。', hint: '看柜台手机' };
     return { who: '阿荣 · 修理铺老板', line: '先把这单的货凑齐。', hint: '看柜台手机上的缺口' };
   }
-  if (s.boxes !== null) return { who: '阿荣 · 修理铺老板', line: '箱子还开着，履约计时停着。', hint: '去仓库看搜箱' };
+  if (s.boxes !== null) return { who: '阿荣 · 修理铺老板', line: '箱子还开着，履约计时停着。', hint: '去库存看搜箱' };
   if (s.machine.pendingSpin !== null) return { who: '阿荣 · 修理铺老板', line: '灯还在转，等它停。', hint: '离开机台也不会取消结算' };
   const fruits = Object.values(s.inventory.fruits).reduce((a, b) => a + b, 0);
   if (fruits > 0 && s.orders.offered.length === 0) return { who: '阿荣 · 修理铺老板', line: `今天收了 ${fruits} 个水果。`, hint: '留着交预定，或去库存散卖' };
@@ -181,7 +182,8 @@ export function renderSceneQuickNav(ctx: Ctx): string {
       arg: visitor?.visit.id ?? '',
     },
     { key: 'quick-orders', label: '手机', action: 'nav', arg: 'orders' },
-    { key: 'quick-warehouse', label: '仓库', action: 'nav', arg: 'warehouse' },
+    { key: 'quick-inventory', label: '库存', action: 'nav', arg: 'inventory' },
+    { key: 'quick-door', label: '出门', action: 'door-open', arg: '' },
     { key: 'quick-workshop', label: '改装', action: 'nav', arg: 'workshop' },
     { key: 'quick-settings', label: '设置', action: 'nav', arg: 'settings' },
     { key: 'quick-recovery', label: '恢复', action: 'nav', arg: 'recovery' },
@@ -216,7 +218,7 @@ export function renderScene(ctx: Ctx): string {
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
   const pose = ctx.ui.rongPose;
   const poseLabel = pose === 'machine' ? '阿荣，站在右侧机台旁' : '阿荣，坐在左侧柜台后';
-  const warehouseStatus = box === null ? '库存 · 搜箱 · 箱子' : box.status === 'opening' ? '搜箱：开箱中' : `搜箱：已揭晓 ${box.revealIndex}/${box.entries.length}`;
+  const inventoryStatus = box === null ? '库存 · 搜箱' : box.status === 'opening' ? '搜箱：开箱中' : `搜箱：已揭晓 ${box.revealIndex}/${box.entries.length}`;
   const visitorView = currentVisit(ctx);
   const visitor = sceneVisitor(ctx);
   const receptionAction = visitorView === null ? 'scene-reception' : 'scene-visit';
@@ -238,12 +240,12 @@ export function renderScene(ctx: Ctx): string {
       <div class="sc-floor-grid" aria-hidden="true"></div>
       <div class="sc-floor-shadow" aria-hidden="true"></div>
 
-      <div class="sc-entry" data-testid="scene-entry" aria-label="最左侧顾客入口，门外只保留模糊光影">
+      <div class="sc-entry" data-testid="scene-entry" aria-label="最左侧大门，门外是街口">
         <div class="sc-entry-street"></div>
         <div class="sc-entry-glow"></div>
         <div class="sc-entry-rain"></div>
         <div class="sc-entry-frame"></div>
-        <span class="sc-entry-word">入口</span>
+        <span class="sc-entry-word">大门</span>
       </div>
 
       <div class="sc-toolwall" aria-hidden="true">
@@ -350,9 +352,14 @@ export function renderScene(ctx: Ctx): string {
       <span class="sc-hit-sub">${pending !== null ? '开奖中…' : `${icon('coin')}投币开台`}</span>
     </button>
 
-    <button type="button" class="sc-hotspot sc-warehouse-hit" data-action="nav" data-arg="warehouse" data-key="hs-warehouse" data-testid="hs-warehouse" data-rect="542,112,162,340" aria-label="打开仓库：库存、搜箱与箱子商店">
+    <button type="button" class="sc-hotspot sc-door-hit" data-action="door-open" data-key="hs-door" data-testid="hs-door" data-rect="16,110,100,540" aria-label="打开大门：选择出门目的地">
+      <span class="sc-hit-tag">00 大门</span>
+      <span class="sc-hit-sub">街口旧货铺</span>
+    </button>
+
+    <button type="button" class="sc-hotspot sc-warehouse-hit" data-action="nav" data-arg="inventory" data-key="hs-warehouse" data-testid="hs-warehouse" data-rect="542,112,162,340" aria-label="打开库存：仓库门直达库存与搜箱状态">
       <span class="sc-hit-tag">02 仓库</span>
-      <span class="sc-hit-sub">${esc(warehouseStatus)}</span>
+      <span class="sc-hit-sub">${esc(inventoryStatus)}</span>
     </button>
 
     <button type="button" class="sc-hotspot sc-reception-hit${visitorView === null ? '' : ' has-visitor'}" data-action="${receptionAction}"${receptionArg} data-key="hs-reception" data-testid="hs-reception" data-rect="292,245,170,120" aria-label="${esc(receptionAria)}">

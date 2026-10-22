@@ -1147,6 +1147,72 @@ textarea {
   margin-top: 12px;
 }
 
+/* UI-01：大门目的地弹层。全屏遮罩由 .backdrop 提供；目的地是普通按钮，不产生领域命令。 */
+
+.dialog-lead {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.door-destinations {
+  display: grid;
+  gap: 10px;
+}
+
+.door-destination {
+  min-height: 84px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 196, 120, 0.1), rgba(255, 196, 120, 0.03));
+  color: var(--text);
+  cursor: pointer;
+}
+
+.door-destination:hover,
+.door-destination:focus-visible {
+  border-color: var(--brass);
+  background: rgba(255, 196, 120, 0.14);
+}
+
+.door-destination b {
+  grid-column: 1;
+  color: var(--brass);
+  font-size: 17px;
+}
+
+.door-destination span {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.door-destination i {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--hit);
+  font-style: normal;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .door-destination {
+    grid-template-columns: 1fr;
+  }
+
+  .door-destination i {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
 .qty-row {
   display: flex;
   align-items: center;

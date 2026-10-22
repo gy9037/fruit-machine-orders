@@ -113,8 +113,7 @@ describe('R1 场景主画面（E）', () => {
   it('搜索/改装/恢复抽屉保留原有状态与文案，场景资金同步变化', async () => {
     const base = newState();
     const h = await mount({ state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 } } } });
-    h.click('[data-action=nav][data-arg=warehouse]');
-    h.click('[data-testid=hs-inventory]');
+    h.click('[data-testid=hs-warehouse]');
     expect(h.text('[data-testid=page-inventory]')).toContain('橘子');
     expect(h.text('[data-testid=available]')).toBe(money(base.wallet.cash));
     h.click('[data-testid=drawer-close]');

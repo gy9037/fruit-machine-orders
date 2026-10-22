@@ -7,18 +7,23 @@ import type { CommandBody, GameStatus } from '../app/game';
 import type { UiPrefs } from '../app/prefs';
 import { rejectText } from './format';
 
-/** warehouse 是仓库导航容器：只提供 inventory／search／shop 三个子入口，不承载库存副本或结算。 */
-export type PageId = 'scene' | 'machine' | 'orders' | 'warehouse' | 'inventory' | 'shop' | 'search' | 'workshop' | 'visit' | 'recovery' | 'settings' | 'help';
+/** UI-01：仓库不再是导航中转页；场景仓库门直达 inventory。 */
+export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'search' | 'workshop' | 'visit' | 'recovery' | 'settings' | 'help';
 
-/** 主画面（场景）是首页；机台操作是场景里的近景抽屉。仓库不是机台视图，不参与开奖完成判定。 */
+/** 主画面（场景）是首页；机台操作是场景里的近景抽屉。库存不是机台视图，不参与开奖完成判定。 */
 export const HOME_PAGE: PageId = 'scene';
 export const isMachineView = (page: PageId): boolean => page === 'scene' || page === 'machine';
+
+/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为尚未接入的收购占位。 */
+export type ShopView = 'home' | 'boxes' | 'buyback';
+/** 搜箱页的会话级返回目标：从旧货铺进入才显示“返回旧货铺”，其余入口只回场景。 */
+export type SearchReturn = 'scene' | 'shop';
 
 export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string }> = [
   { id: 'machine', label: '机台', icon: 'coin' },
   { id: 'orders', label: '手机', icon: 'order' },
   { id: 'inventory', label: '库存', icon: 'inventory' },
-  { id: 'shop', label: '箱子商店', icon: 'plus' },
+  { id: 'shop', label: '旧货铺', icon: 'plus' },
   { id: 'search', label: '搜箱', icon: 'info' },
   { id: 'workshop', label: '改装', icon: 'wrench' },
 ];
@@ -27,9 +32,8 @@ export const PAGE_TITLES: Record<PageId, string> = {
   scene: '荣记修理铺',
   machine: '机台',
   orders: '街坊手机',
-  warehouse: '仓库',
   inventory: '库存',
-  shop: '箱子商店',
+  shop: '旧货铺',
   search: '搜箱',
   workshop: '改装',
   visit: '接待来访',
@@ -82,8 +86,10 @@ export interface UiState {
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */
   customerPreview: boolean;
-  /** 当前抽屉是否从场景仓库门进入；子页据此显示“返回仓库”。关闭抽屉即结束。 */
-  warehouseFlow: boolean;
+  /** 旧货铺子态：老板／淘货／收购占位；只在本会话有效，不写存档。 */
+  shopView: ShopView;
+  /** 搜箱返回目标；从旧货铺进入时显示“返回旧货铺”，关闭抽屉仍回场景。 */
+  searchReturn: SearchReturn;
   dialog: Dialog | null;
   toasts: Toast[];
   spin: SpinAnim | null;

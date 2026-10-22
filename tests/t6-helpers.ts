@@ -115,6 +115,18 @@ export function openMachine(h: Harness): void {
   h.click('[data-action=nav][data-arg=machine]');
 }
 
+/** UI-01：场景大门 → 目的地遮罩 → 旧货铺老板。 */
+export function openShop(h: Harness): void {
+  h.click('[data-testid=hs-door]');
+  h.click('[data-testid=door-destination-shop]');
+}
+
+/** UI-01：进入旧货铺后再打开“淘货”选箱页。 */
+export function openShopBoxes(h: Harness): void {
+  openShop(h);
+  h.click('[data-testid=shop-browse]');
+}
+
 /** 模拟页面隐藏／显示（visibilityState + visibilitychange）。 */
 export function setHidden(hidden: boolean): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });

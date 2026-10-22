@@ -8,18 +8,18 @@ import { newState, sampleConfig } from './helpers';
 import { mount, key } from './t6-helpers';
 
 describe('R3 订单与库存场景化', () => {
-  it('场景仓库门通向仓库容器，库存账本从仓库子入口打开', async () => {
+  it('场景仓库门直达库存账本，不再出现仓库中转页', async () => {
     const h = await mount();
     const door = h.root.querySelector<HTMLElement>('[data-testid=hs-warehouse]')!;
     expect(door.className).toContain('sc-warehouse-hit');
+    expect(door.getAttribute('data-arg')).toBe('inventory');
     expect(h.root.querySelector('[data-testid=scene-warehouse]')).not.toBeNull();
     h.click('[data-testid=hs-warehouse]');
-    expect(h.root.querySelector('[data-testid=warehouse-hub]')).not.toBeNull();
-    const shelf = h.root.querySelector<HTMLElement>('[data-testid=hs-inventory]')!;
-    expect(shelf.textContent).toContain('库存');
-    h.click('[data-testid=hs-inventory]');
     expect(h.root.querySelector('[data-testid=page-inventory]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=inventory-ledger]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=warehouse-hub]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=page-warehouse]')).toBeNull();
+    expect(h.text()).not.toContain('返回仓库');
   });
 
   it('街坊预定以账本/便签呈现，保留待接/履约/记录与接取/拒绝/交单/取消入口', async () => {
