@@ -12,6 +12,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig, SEED } from './helpers';
 
 const base = sampleConfig();
+const baseOff: GameConfig = { ...base, features: { ...base.features, customerFlow: false } };
 const candidates = base.customers.candidates;
 
 /** 开启客户流程，并把首次／后续间隔缩短为 1 秒；可按用例覆盖。 */
@@ -138,13 +139,13 @@ describe('启动与首次来访', () => {
   });
 
   it('flag 关闭时已启动的来访时钟也暂停', () => {
-    const state = createInitialState({ sessionId: 'flag-off', seed: SEED, config: base, createdOn: '2026-10-21' });
+    const state = createInitialState({ sessionId: 'flag-off', seed: SEED, config: baseOff, createdOn: '2026-10-21' });
     const started: GameState = {
       ...state,
       customers: { ...state.customers, started: true },
       timers: { ...state.timers, visitElapsedMs: 5_000 },
     };
-    const out = advanceVisitors(started, 100_000, base, 1);
+    const out = advanceVisitors(started, 100_000, baseOff, 1);
     expect(out.state).toEqual(started);
     expect(out.events).toEqual([]);
   });
@@ -176,7 +177,7 @@ describe('启动与首次来访', () => {
   });
 
   it('flag 关闭时拒绝启动；开启后首次间隔 60—90 秒，重复调用幂等且不重抽', () => {
-    const off = driver(base);
+    const off = driver(baseOff);
     const rejected = off.send({ type: 'StartCustomerFlow' });
     expect(rejected).toMatchObject({ ok: false, reason: 'E_CUSTOMER_FLOW_DISABLED', recorded: true });
     expect(off.s().customers.started).toBe(false);
@@ -537,7 +538,7 @@ describe('App 启动接线', () => {
     await Promise.resolve();
     expect(h.state().customers).toEqual(started);
 
-    const off = await mount({ config: base, prologueSeen: true });
+    const off = await mount({ config: baseOff, prologueSeen: true });
     await Promise.resolve();
     expect(off.state().customers.started).toBe(false);
   });
@@ -573,8 +574,8 @@ describe('App 启动接线', () => {
       d.advance(1_000);
       return d.s();
     };
-    const off = run(base);
-    const on = run({ ...base, features: { ...base.features, customerFlow: true } });
+    const off = run(baseOff);
+    const on = run(base);
     expect(on).toEqual(off);
     expect(isRngState(on.customers.rng.visitor)).toBe(true);
     expect(isRngState(on.customers.rng.conversion)).toBe(true);

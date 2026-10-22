@@ -527,7 +527,7 @@
     "RECOVERY_INCLUDE_INSTALLED": false,
     "NORMAL_RECYCLE_ENABLED": true,
     "WAREHOUSE_CAP": null,
-    "CUSTOMER_FLOW_ENABLED": false,
+    "CUSTOMER_FLOW_ENABLED": true,
     "CUSTOMERS": {
       "source": "[项目设定] NS §2.5 项目默认候选；[待验证] 来访节奏、成功率、容量与归属权重未经试玩或用户确认",
       "capacity": 8,

@@ -177,7 +177,7 @@ describe('配置适配器：箱子、品质、组件', () => {
   });
 
   it('NORMAL_RECYCLE_ENABLED／WAREHOUSE_CAP／CUSTOMER_FLOW_ENABLED → features；null 表示无上限', () => {
-    expect(config.features).toEqual({ sellItemChannel: true, warehouseCap: null, customerFlow: false });
+    expect(config.features).toEqual({ sellItemChannel: true, warehouseCap: null, customerFlow: true });
     expect(adapted((_r, p) => (p.WAREHOUSE_CAP = 40)).features.warehouseCap).toBe(40);
     expect(adapted((_r, p) => (p.NORMAL_RECYCLE_ENABLED = false)).features.sellItemChannel).toBe(false);
     expect(adapted((_r, p) => (p.CUSTOMER_FLOW_ENABLED = true)).features.customerFlow).toBe(true);

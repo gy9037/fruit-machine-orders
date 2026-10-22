@@ -17,6 +17,7 @@ import { driver } from './t4-helpers';
 import { newState, sampleConfig, SEED } from './helpers';
 
 const base = sampleConfig();
+const baseOff: GameConfig = { ...base, features: { ...base.features, customerFlow: false } };
 /** 老陈，偏好苹果；只保留这一位候选，来访结果确定。 */
 const CANDIDATE = base.customers.candidates[0]!;
 const APPLE_PRICE = base.fruits.find((fruit) => fruit.id === 'apple')!.priceMinor;
@@ -397,7 +398,7 @@ describe('容量与拒绝边界', () => {
   });
 
   it('flag 关闭、无来访、已结束或 ID 不符时拒绝，且不消耗任何 RNG', () => {
-    const off = driver(base);
+    const off = driver(baseOff);
     const offBefore = rngs(off);
     expect(off.send({ type: 'GiftTaste', visitId: 'vs_000001', fruitId: 'apple' })).toMatchObject({
       ok: false,
@@ -539,8 +540,8 @@ describe('flag 关闭时不回归 R5', () => {
       d.advance(1_000);
       return d.s();
     };
-    const off = run(base);
-    const on = run({ ...base, features: { ...base.features, customerFlow: true } });
+    const off = run(baseOff);
+    const on = run(base);
     expect(on).toEqual(off);
     expect(on.customers).toMatchObject({ started: false, byId: {}, visits: {}, activeVisitId: null });
     expect(on.customers.rng.conversion).toBeDefined();

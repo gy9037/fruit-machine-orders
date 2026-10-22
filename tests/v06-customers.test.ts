@@ -61,8 +61,8 @@ describe('新档客户空板', () => {
     expect(checkInvariants(s, config)).toEqual([]);
   });
 
-  it('feature 默认关闭，状态里不预置客户或来访', () => {
-    expect(config.features.customerFlow).toBe(false);
+  it('feature 默认开启，但状态里不预置客户或来访', () => {
+    expect(config.features.customerFlow).toBe(true);
     const s = fresh();
     expect(Object.keys(s.customers.byId)).toEqual([]);
     expect(Object.keys(s.customers.visits)).toEqual([]);
@@ -540,8 +540,8 @@ describe('R5 不回归', () => {
       d.advance(1_000);
       return d.s();
     };
-    const off = run(config);
-    const on = run({ ...config, features: { ...config.features, customerFlow: true } });
+    const off = run({ ...config, features: { ...config.features, customerFlow: false } });
+    const on = run(config);
     expect(on).toEqual(off);
     expect(on.customers).toEqual(off.customers);
     expect(on.customers).toMatchObject({ started: false, byId: {}, visits: {}, activeVisitId: null });
