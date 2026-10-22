@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 14,
+  "revision": 15,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
@@ -323,16 +323,16 @@
       "phase": "layout",
       "parent": "destination",
       "title": "旧货铺老板／淘货／杂货收购",
-      "status": "L04c指定收购方向已明确，新图待视觉确认",
+      "status": "L04c布局基本认可；剩余收购数量明确；标签文案交策划",
       "dependsOn": [
         "L02",
         "L00",
         "L03"
       ],
-      "scope": "首页老板与淘货、杂货收购两个入口。淘货独立选箱。收购由店铺指定目录驱动，杂物和组件混排并标类型；有匹配可售物才可出售，无货需求保留且禁售。",
-      "confirm": "L04a灯具与陈列、L04b选箱另批回看；本批确认L04c指定收购新图、无货详情与组件选件。",
+      "scope": "首页老板与淘货、杂货收购两个入口。淘货独立选箱。收购由店铺指定目录驱动，杂物和组件混排并标类型；有匹配可售物才可出售，无货需求保留且禁售。 列表数量为老板剩余收购件数，玩家可出售库存另列详情；本次数量不超过两者较小值。",
+      "confirm": "L04c布局基本认可；类型标签与最终文案待策划。L04a细节、L04b选箱仍按各自反馈确认。",
       "deliver": "老板入口、淘货、购买确认与状态灰盒；指定收购清单、匹配库存/无货/组件选件及确认状态灰盒。",
-      "accept": "店铺首页与选箱不混为一屏；返回老板/大门清楚；保留既有买箱确认和计时。收购清单不从玩家库存反向生成；不收未列明物品；无货项可查看但禁止出售；杂物/组件同列且类型清楚；组件确认绑定具体实例。具体目录/匹配/刷新/限额/新价待产品收口，不把预览当已实现。",
+      "accept": "店铺首页与选箱不混为一屏；返回老板/大门清楚；保留既有买箱确认和计时。收购清单不从玩家库存反向生成；不收未列明物品；无货项可查看但禁止出售；杂物/组件同列且类型清楚；组件确认绑定具体实例。具体目录/匹配/刷新/额度数值/新价待产品收口，不把预览当已实现。 老板余量与玩家库存独立；无货和收满分别禁售；确认时重新校验并在成功交易中一致扣减余量、物品和入账。",
       "later": "店主身份/表情、杂货收购完整交易与最终素材。",
       "source": "src/ui/views/boxes.ts: renderShop",
       "owner": "美术主责；功能与字段由开发提供",
@@ -349,7 +349,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "指定收购、匹配有货才可售、类型混排已由用户明确；一张修订图与交互状态样板待视觉反馈，上一轮两页签逻辑废止。",
+        "layout": "用户基本认可指定收购构图；数量纠正为老板还收几件。原生样板区分余量/玩家库存/本次数量与无货/收满。类型标签、文案与额度配置留策划，完整灰盒未完成。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       },
@@ -385,8 +385,8 @@
             "L03",
             "L00"
           ],
-          "note": "用户明确由店铺指定目录、杂物组件混排、匹配可售库存才可卖；缺货项保留。已安装/箱内排除可售；组件详情按实例确认。目录具体内容及刷新等未定。",
-          "status": "指定清单方向明确，第二批修订图待确认"
+          "note": "指定目录混排；清单显示老板还收几件，详情另列玩家可出售库存；本次数量受两者限制。类型标签与文案交策划，额度值/补充刷新/匹配条件未定。",
+          "status": "布局基本认可；余量字段已明确，标签文案待策划"
         }
       ]
     },
@@ -2558,10 +2558,10 @@
       "共同关闭/焦点/禁用语义，导航按最新反馈更新"
     ],
     "produce": [
-      "L04c指定收购混合清单修订图与新旧对比",
-      "匹配有货/无货/全部无货/仅已安装、组件选件与确认样板",
-      "目录与可售库存分离的交接要求；真实实现需补目录匹配验证",
-      "本批通过后补完整状态灰盒与组内统一"
+      "L04c剩余收购数量字段与无货/收满状态样板",
+      "策划待办：类型标签、交易文案、额度数值与补充/刷新机制",
+      "保留库存其他页面的独立待确认状态",
+      "收购完整状态灰盒与组内一致性后续补齐"
     ],
     "userLooksAt": [
       "库存与收购信息区是否顺手",
@@ -2577,11 +2577,11 @@
       "精细材质、图标与动效",
       "未定4/8水果及新奖励通道",
       "运行时代码接入与实机验收",
-      "L04c杂货收购交易口径与子页布局，已建子项不遗漏",
+      "L04c类型标签/最终文案/额度配置与补充机制，由策划规划",
       "L06 G1方向及首次升级定义由产品收口；不阻碍当前组件界面暂用。"
     ],
     "exit": "交易批布局认可后补状态灰盒与组内一致性；未定收购规则明确隔离，不阻碍既有库存占位。",
-    "keepSummary": "用户明确店铺指定收购、匹配有货才可出售、杂物组件混排并标类型；修订图已出待视觉反馈，旧库存式两页签提案废止。",
+    "keepSummary": "L04c布局基本认可；数量字段为老板剩余收购量。标签及文案交策划，原生样板已区分老板余量与玩家库存；不扩大其他页面批准。",
     "maintenance": "维护activeBatch各项反馈；全批次交接前记录批准范围和未完成项。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
@@ -2646,10 +2646,13 @@
         "all-unavailable",
         "installed-only",
         "component-instance-selection",
-        "sale-confirmation"
+        "sale-confirmation",
+        "merchant-remaining-demand",
+        "stock-vs-demand-limit",
+        "demand-exhausted"
       ],
-      "visualApproval": null,
-      "confirmedDirection": "specified merchant catalog; matching saleable stock required; mixed junk and component entries with type badges"
+      "visualApproval": "L04c layout broadly accepted only; type labels and final wording deferred to planning",
+      "confirmedDirection": "specified merchant catalog; matching saleable stock required; mixed junk and component entries with type badges; list quantity means merchant remaining demand, separate from player eligible stock"
     }
   }
 }
