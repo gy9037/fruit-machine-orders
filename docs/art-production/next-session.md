@@ -1,6 +1,6 @@
 # 美术新会话接手
 
-目标：使用game-art-production v0.2.0，按已确认稿制作实际可用资源；本轮切换前只完成skill更新与任务整理，不开始新图制作。
+目标：使用game-art-production v0.2.0，按已确认稿制作实际可用资源；P01设置代表组合R2已完成，先读[p01-settings-representative.md](p01-settings-representative.md)，再扩展帮助/恢复。原图不变，固定切片及原生字体差异如实保留。
 
 1. 读项目AGENTS.md/PROJECT.md和实时Issue/PR；总美术跟踪Issue65、Draft PR69。美术文档分支为 `docs/issue-65-art-checklist`。不要在其他开发正在使用的分支上切换、暂存或修改代码。
 2. 读[后续任务](next-tasks.md)，再按当前批次读取checklist对应ID；不用通读所有旧会话/旧图。
@@ -13,3 +13,5 @@
 已核实进度：UI-01 PR77已合并；UI-02 Issue78 / Draft PR79进行中，开发恢复点be32ed3。集中交接R1的 `687a038` 为历史快照，后续已合并 `ed6a020`。实时状态可能继续变化，接手时重查。
 
 切换前证据：skill格式和本地引用检查；独立首批brief试用；39工作包/83旧资产去向和批次依赖检查。尚未证明新skill能保证生成图忠实，也没有新成品或游戏内视觉验收。
+
+最新续接：UI-02 PR79已合并main 0201338。P01设置R2在本地 `.local/art-p01-system-r2/index.html`；12件固定坐标切片、原位回贴、QA与提示词齐全。尚未做三页全状态或实机验收。
