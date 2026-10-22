@@ -46,3 +46,23 @@ for p in h.iterdir():
 assert sum(len(s['regions']) for s in spec['screens'])==120
 assert sum(len(s['states']) for s in spec['screens'])==121
 print(f'PASS 39 tasks, 83 legacy assets, {len(pages)} current PageIds, DAG, deterministic render; 20 layouts/120 regions/121 state contracts; links/targets/bounds; no private paths')
+
+# Continuation batches must preserve the entire original work-package set.
+if d.get('continuation'):
+ c=d['continuation'];plan=json.loads((BASE/c['structuredTasks']).read_text())
+ assert plan['sourceChecklistRevision']==d['revision']
+ batches={b['id']:b for b in plan['batches']}
+ assert len(batches)==len(plan['batches'])
+ assert {i for b in batches.values() for i in b['tasks']}==set(items)
+ seen=set();visiting=set()
+ def check_batch(k):
+  if k in seen:return
+  assert k not in visiting,k
+  visiting.add(k)
+  for dep in batches[k]['depends']:check_batch(dep)
+  visiting.remove(k);seen.add(k)
+ for k in batches:check_batch(k)
+ for key in ['tasks','structuredTasks','handoff']:
+  p=BASE/c[key];assert p.is_file();assert '/Users/' not in p.read_text() and '/private/' not in p.read_text()
+ assert c['firstBatch']==plan['firstProductionBatch'] and c['firstBatch'] in batches
+ print('PASS continuation: all 39 IDs covered, batch DAG, current revision, entry files, no private paths')

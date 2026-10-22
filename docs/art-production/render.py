@@ -26,6 +26,8 @@ html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewpo
 html+='<h1>美术需求分阶段清单</h1><p>先把布局交给开发，再把细节放回界面。每个界面独立推进，已确认方向不反复重选。</p>'
 html+=f'<div class="stats"><span class="badge">{len(d["baselines"])} 项已定方向</span><span class="badge">{len(items)} 个工作包</span><span class="badge">{len(d["legacyCoverage"])} 个旧资产全部有去向</span><span class="badge">{len(d["pageCoverage"])} 个现有页面全部覆盖</span></div>'
 html+='<p class="muted">本表区分视觉方向、布局交接、资源完成与游戏内验收。工作包是交付单元，不代表同等数量的选择或新界面。</p>'
+if d.get('continuation'):
+ c=d['continuation'];html+='<p><a href="'+e(c['tasks'],quote=True)+'">后续分批任务</a> · <a href="'+e(c['handoff'],quote=True)+'">新会话接手</a> · Skill '+e(c['skillVersion'])+'</p>'
 html+='<div class="flow"><div>① 整体布局<small>入口、信息区、主要操作、遮挡</small></div><div>② 共用部件<small>先代表样本，再成组制作</small></div><div>③ 合回父图<small>部件放回界面检查一致性</small></div><div>④ 游戏内验证<small>开发截图、修复差异、逐批验收</small></div></div>'
 n=d['nextBrief']
 html+='<section class="next"><h2>下一项：'+e(next_item['id']+' '+next_item['title'])+'</h2><p>'+e(n['purpose'])+'</p><p>已定：'+e(n['keepSummary'])+'</p><div class="columns"><div><h3>本轮会交</h3>'+ul(n['produce'])+'</div><div><h3>你只需要看</h3>'+ul(n['userLooksAt'])+'</div></div><p><b>完成后：</b>'+e(n['exit'])+'</p><a href="#'+next_item['id']+'" class="task-link">查看本项完整说明</a></section>'
@@ -48,7 +50,7 @@ for phase in d['phases']:
  html+='</section>'
 html+='<section id="conflicts"><h2>旧稿冲突与处理</h2>'+''.join('<div class="box"><b>'+e(x['id']+' · '+x['topic'])+'</b><p>'+e(x['resolution'])+'</p><div class="dependencies">'+' '.join(link_task(i) for i in x['blocks'])+'</div></div>' for x in d['conflicts'])+'</section>'
 html+='<section id="coverage"><h2>覆盖检查</h2><details class="box"><summary>'+str(len(d['legacyCoverage']))+' 个旧资产的去向（含替代、取消与后置）</summary><div class="table-wrap"><table><thead><tr><th>旧 ID</th><th>旧批次</th><th>工作包</th><th>处理</th><th>说明</th></tr></thead><tbody>'+''.join('<tr><td>'+e(x['id'])+'</td><td>'+e(x['oldBatch'])+'</td><td>'+link_task(x['target'])+'</td><td>'+e(x['disposition'])+'</td><td>'+e(x['note'])+'</td></tr>' for x in d['legacyCoverage'])+'</tbody></table></div></details>'
-html+='<details class="box"><summary>'+str(len(d['pageCoverage']))+' 个现有页面与补充状态</summary>'+''.join('<p><b>'+e(k)+'</b> → '+'；'.join(link_task(i) for i in v)+'</p>' for k,v in d['pageCoverage'].items())+'<p>额外覆盖：接待操作、规划中的手机社群、教程/阶段反馈、全局弹窗及异常状态。是否已实现按代码核对。</p></details></section>'
+html+='<details class="box"><summary>'+str(len(d['pageCoverage']))+' 个现有页面与补充状态</summary>'+''.join('<p><b>'+e(k)+'</b> → '+'；'.join(link_task(i) for i in v)+'</p>' for k,v in d['pageCoverage'].items())+'<p>额外覆盖：接待操作、手机四页签及其视觉状态、教程/阶段反馈、全局弹窗及异常状态。是否已实现按代码核对。</p></details></section>'
 html+='<details class="box"><summary>需求来源与可追溯记录</summary><ul>'+''.join('<li><a href="'+e(source_url(x),quote=True)+'">'+e(x['id']+' · '+x['label'])+'</a>：'+e(x['role'])+'</li>' for x in d['sources'])+'</ul></details>'
 html+='<footer>'+e(d['date'])+' · 修订 '+str(d['revision'])+' · 基线 '+d['baseCommit']+' · <a href="README.md">文字版</a> · <a href="checklist.json">结构化清单</a> · <a href="https://github.com/gy9037/fruit-machine-orders/issues/'+str(d['issue'])+'">任务 #'+str(d['issue'])+'</a><p>本页只读；展开、筛选与点击不表示批准。图片、原始反馈留在本地。后续由 Agent 根据明确反馈更新版本和任务状态。</p></footer></main>'
 html+='''<script>
@@ -65,6 +67,8 @@ filter();if(location.hash){const t=document.querySelector(location.hash);if(t?.c
 (HERE/'index.html').write_text(html)
 
 md=['# 美术需求与分阶段交付清单','',f'修订：{d["revision"]}；日期：{d["date"]}；任务：[#{d["issue"]}](https://github.com/gy9037/fruit-machine-orders/issues/{d["issue"]})；代码基线：`{d["baseCommit"]}`。','', '[打开可筛选清单](index.html) · [结构化数据](checklist.json)','',d['scope'],'','## 推进方法','',d['workflow'],'']
+if d.get('continuation'):
+ c=d['continuation'];md += ['[后续分批任务]('+c['tasks']+') · [新会话接手]('+c['handoff']+') · Skill '+c['skillVersion'],'']
 md += ['- '+x for x in d['notes']]+['']
 md += ['技术规格由 Agent 处理。用户每轮看一个可理解的画面或一组代表状态，确认布局与观感；不是逐个资产审批。','', '## 已确认基线','']
 md += ['- **'+x['title']+'（'+x['status']+'）**：'+x['value'] for x in d['baselines']]
@@ -84,7 +88,7 @@ md+=['## 旧稿冲突','']+['- **'+x['id']+' '+x['topic']+'**：'+x['resolution'
 md+=['','## '+str(len(d['legacyCoverage']))+' 个旧资产的去向','', '来源：PR #52 的待审清单（`e0ca72f`）；所有条目有去向，不代表全部应按旧规格制作。','', '| 旧 ID | 旧批次 | 工作包 | 处理 | 说明 |','|---|---|---|---|---|']
 md += ['| '+ ' | '.join(x[k].replace('|','／') for k in ['id','oldBatch','target','disposition','note'])+' |' for x in d['legacyCoverage']]
 md+=['','## 页面覆盖','']+['- `'+k+'` → '+join(v) for k,v in d['pageCoverage'].items()]
-md+=['','## 维护与恢复','', '1. 后续执行以当前 `nextTask` 开始；L00 与 L12 的共用部分随 L01 一起核对。','2. 在 `checklist.json` 更新明确反馈、状态和交付证据；推进时同步 nextTask 与 nextBrief，再运行 `python3 docs/art-production/render.py`。','3. 每个布局或资源批次建立/关联实施 Issue，交接后记录 commit/PR、截图、未完成和下一步。','4. 不以此清单自动批准玩法变化、费用、发布或 T7；不把待开发功能写成已存在。','5. 旧资产映射保留，新增资产需要关联父界面；布局变化只回归受影响的子项与消费者。','6. 本页没有审批按钮；浏览记录不是确认记录。原始图与原始讨论不进入 Git。','']
+md+=['','## 维护与恢复','', '1. 后续执行读 `next-tasks.md`，从当前 `nextTask` 对应子批开始；共用项按实际依赖核对。','2. 在 `checklist.json` 更新明确反馈、状态和交付证据；推进时同步 nextTask 与 nextBrief，再运行 `python3 docs/art-production/render.py`。','3. 每个布局或资源批次建立/关联实施 Issue，交接后记录 commit/PR、截图、未完成和下一步。','4. 不以此清单自动批准玩法变化、费用、发布或 T7；不把待开发功能写成已存在。','5. 旧资产映射保留，新增资产需要关联父界面；布局变化只回归受影响的子项与消费者。','6. 本页没有审批按钮；浏览记录不是确认记录。原始图与原始讨论不进入 Git。','']
 md+=['## 来源','']+['- ['+x['label']+']('+source_url(x)+')：'+x['role'] for x in d['sources']]
 (HERE/'README.md').write_text('\n'.join(md)+'\n')
 print('Rendered README.md and index.html from checklist.json')
