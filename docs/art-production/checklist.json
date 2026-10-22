@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "revision": 24,
+  "revision": 25,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
   "title": "美术需求与分阶段交付清单",
   "scope": "当前 M1 已有与规划界面、美术资产和验证状态；后置范围明确单列。不是规则/数值变更或运行时完成声明。",
-  "nextTask": "L11",
+  "nextTask": "V01",
   "workflow": "先整体布局→关键部件样本→成组部件→回到父图合成→逐批实机验证。共享部件先做代表样本再供多个父图复用。",
   "phases": [
     {
@@ -113,7 +113,8 @@
     "用户已选择 L01 左侧 C 方向。继续 C 灰盒与接入复核，不把本次选择扩展为最终资源或游戏内验收。",
     "L02—L07先集中看图、后集中交接。第一轮仓库首页已被取消；第二轮六图待视觉反馈，统筹仅完成技术复核。L01 C随总包保留。",
     "第2轮商店全宽目的地、库存任务条和机内通用安装点为美术提案；现有代码尚未接入。原仓库页面基线仅用于旧页面覆盖审计，不代表继续制作中转页。",
-    "第三轮替代第二轮侧开门、平板式手机及旧货铺首页直接购箱。L03原图沿用不代表批准。新增L04a/b代表图与L13无人来访，L04c杂货收购子页尚未出图。"
+    "第三轮替代第二轮侧开门、平板式手机及旧货铺首页直接购箱。L03原图沿用不代表批准。新增L04a/b代表图与L13无人来访，L04c杂货收购子页尚未出图。",
+    "集中交接按当前main 687a038核对到12个PageId（新增visit），此前11页覆盖是旧文档分支的源码快照，不能继续称当前页面总数。"
   ],
   "conflicts": [
     {
@@ -640,7 +641,7 @@
       "phase": "layout",
       "parent": "shared",
       "title": "设置、帮助、恢复与存档",
-      "status": "第六批三张代表效果图与状态样板待反馈",
+      "status": "第六批布局与代表样式已确认，集中灰盒交接",
       "dependsOn": [
         "L00"
       ],
@@ -651,12 +652,20 @@
       "later": "专属图标、边框细节。",
       "source": "src/ui/views/system.ts",
       "owner": "美术主责；功能与字段由开发提供",
-      "approvalEvidence": null,
+      "approvalEvidence": {
+        "scope": "第六批设置/帮助/恢复代表布局与样式",
+        "source": "用户明确表示没问题并授权继续",
+        "excludes": [
+          "全量状态与真实存档验收",
+          "成品分层",
+          "音频实现"
+        ]
+      },
       "legacyAssets": [],
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
-        "layout": "设置、帮助、保存失败三图；八类存档状态原生样板。代表层级待视觉反馈，尚非完整精确灰盒。",
+        "layout": "第六批三图与代表样板已认可；纳入集中交接20页区域规格。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       }
@@ -666,7 +675,7 @@
       "phase": "layout",
       "parent": "shared",
       "title": "全局弹窗、反馈与空态",
-      "status": "第六批补新开双确认、导入/校准确认与通用反馈",
+      "status": "代表确认/反馈样式已确认，完整领域状态随接入验证",
       "dependsOn": [
         "L00"
       ],
@@ -678,11 +687,10 @@
       "source": "src/ui/ctx.ts; src/ui/views/shell.ts; src/ui/app.ts",
       "owner": "美术主责；功能与字段由开发提供",
       "approvalEvidence": {
-        "scope": "接待批配套赠果确认与推销结果示意的呈现方向",
-        "source": "接待批反馈：除人物视线外其他无需调整",
+        "scope": "接待批确认结果样式、第六批重要确认与通用反馈代表样式",
+        "source": "对应批次用户认可",
         "excludes": [
-          "其余全局弹窗",
-          "完整状态灰盒",
+          "未展示领域状态",
           "运行时验收"
         ]
       },
@@ -690,7 +698,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
-        "layout": "接待代表层方向认可；第二交易批补水果/杂物数量报价、组件单件、尾数结算示意与禁用样例，新增部分待看。 第六批补新开双确认、导入/清算确认、空态、加载、禁用原因及轻反馈位置；新部分待反馈。",
+        "layout": "接待代表层方向认可；第二交易批补水果/杂物数量报价、组件单件、尾数结算示意与禁用样例，新增部分待看。 第六批补新开双确认、导入/清算确认、空态、加载、禁用原因及轻反馈位置；新部分待反馈。 第六批新开双确认/导入/校准及通用代表样式已获认可。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       }
@@ -1587,7 +1595,7 @@
       "phase": "verify",
       "parent": "shared",
       "title": "分批交付契约与资源检查",
-      "status": "逐批执行",
+      "status": "集中交接R1已产出，最终资源检查仍待",
       "dependsOn": [],
       "scope": "每项交付稳定ID、文件、原始/显示尺寸、锚点、层、状态、alpha、slice、来源和回退；灰盒另含热点与字段。",
       "confirm": "技术项由Agent检查，用户无需选文件格式/螺钉宽度。",
@@ -1601,9 +1609,9 @@
       "developmentNeed": "正式视觉验收前必须完成",
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
-        "layout": "见依赖项",
-        "resource": "未交最终资源",
-        "runtime": "未做本轮实机验收"
+        "layout": "20页/子态、120区域、121状态契约、5套详细样板已集中",
+        "resource": "当前为参考与占位；最终alpha/slice/分层成品未交齐",
+        "runtime": "未接入游戏"
       }
     },
     {
@@ -1611,7 +1619,7 @@
       "phase": "verify",
       "parent": "shared",
       "title": "开发接入与截图回传",
-      "status": "逐批执行",
+      "status": "接入任务边界已整理，等待开发排期与截图回传",
       "dependsOn": [
         "V01"
       ],
@@ -2518,6 +2526,10 @@
     ],
     "help": [
       "L11"
+    ],
+    "visit": [
+      "L08",
+      "L13"
     ]
   },
   "sources": [
@@ -2572,46 +2584,47 @@
     }
   ],
   "nextBrief": {
-    "id": "L11",
+    "id": "V01",
     "includes": [
-      "第六批：设置、经营手册、恢复与存档",
-      "L12重要确认与通用反馈"
+      "集中灰盒与字段/动作/返回契约",
+      "已确认与产品待决边界",
+      "接入顺序与成品资源后续"
     ],
-    "purpose": "确认最后一批系统代表样式，随后集中整理已确认界面灰盒与开发交接。",
+    "purpose": "把逐批看图结果集中交给开发，先接布局和原生字段，再替换分层美术。",
     "keep": [
-      "已确认修理铺无客坐修背景",
-      "适中纸张/深绿包边材质",
-      "现有存档保护与真实状态语义"
+      "主界面A与完整机台C",
+      "仓库直达库存、大门独立旧货铺",
+      "手机突出、库存辅助、搜箱占格蒙版",
+      "系统第六批代表布局已确认"
     ],
     "produce": [
-      "三张代表效果图",
-      "八类存档状态与原生确认样板",
-      "音频独立会话交接说明"
+      "20个页面/子态的区域与主要热区JSON",
+      "121状态检查条目与接入任务顺序",
+      "自包含内部包：参考图及机台/搜箱/收购/系统/序章样板"
     ],
     "userLooksAt": [
-      "资料夹的比例和材质",
-      "帮助正文与目录层级",
-      "错误提示和危险按钮位置"
+      "开发回传截图出现的新布局差异",
+      "L10操作提示和阶段反馈的剩余视觉项"
     ],
     "agentDecides": [
-      "状态映射与存档保护语义",
-      "文字独立渲染和焦点返回",
-      "假数据与真实事务隔离"
+      "规格一致性、来源与几何验证",
+      "将产品规则待决与可直接接UI分开",
+      "分层资源规格和后续精修批次"
     ],
     "defer": [
-      "音频制作与音量设置",
-      "最终文字与纹理分层",
-      "完整状态灰盒与实际游戏接入",
-      "叙事操作提示/阶段反馈未自动批准"
+      "收购额度刷新等产品契约",
+      "超出组件的改装与再访语义",
+      "音频独立会话",
+      "最终资源与游戏内验收"
     ],
-    "exit": "本批反馈后集中交付已确认布局、待补状态和UI接入任务；音频另会话并行。",
-    "keepSummary": "系统三图与原生状态样板待视觉反馈；音频不足已拆独立工作，不阻塞界面推进。",
-    "maintenance": "无gameplay修改；恢复、导入、清算和新开均为独立预览。"
+    "exit": "交开发按UI-01—06接入，回传真实截图；美术继续分层成品与组内精修。",
+    "keepSummary": "第六批通过代表布局审阅；集中交接R1完成，未宣称全量状态或实机通过。",
+    "maintenance": "禁止旧仓库中转/手机规划说法覆盖新决定；图中文字不是最终数据。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
   "activeBatch": [
-    "L11",
-    "L12"
+    "V01",
+    "V02"
   ],
   "remainingLayoutReview": {
     "document": "remaining-layouts.md",
@@ -2637,11 +2650,11 @@
       "L05"
     ],
     "notRuntimeApproval": true,
-    "note": "上一轮覆盖快照；L08本轮已出两态，最新分批执行见productionBatches。"
+    "note": "旧逐图顺序已替代；最新余项/已确认范围见remaining-layouts.md，集中规格见handoff/README.md。"
   },
   "productionBatches": {
     "document": "batch-plan.md",
-    "active": "06-system",
+    "active": "handoff-r1",
     "order": [
       "01人物接待",
       "02库存与交易",
@@ -2652,27 +2665,19 @@
     ],
     "policy": "通常每批2—3张关键新图；旧图合批参考；每批布局通过后修组内一致性，灰盒尺寸通过后做最终精修。",
     "previous": {
-      "batch": "05-narrative-motion-r1",
-      "status": "故事方向已确认，九镜样片已交；用户指出无配音且音效/配乐不足，要求音频独立会话，本会话继续。"
+      "batch": "06-system",
+      "status": "代表布局与样式已获用户认可"
     },
     "currentArtifacts": {
-      "batch": "06-system",
-      "newConcepts": [
-        "L11-settings",
-        "L11-help",
-        "L11-recovery"
-      ],
-      "nativeSamples": [
-        "8 save modes",
-        "new-game two-stage confirm",
-        "import confirm",
-        "calibration confirm",
-        "help topics",
-        "empty/loading/disabled/feedback"
-      ],
-      "visualApproval": null,
-      "runtimeVerified": false,
-      "audioWorkstream": "separate session; brief prepared, not started"
+      "batch": "handoff-r1",
+      "document": "handoff/README.md",
+      "screens": 20,
+      "regions": 120,
+      "stateContracts": 121,
+      "stateContractsAreTests": false,
+      "geometryMeasured": true,
+      "runtimeVerified": false
     }
-  }
+  },
+  "runtimeSourceCommit": "687a0388ddd9b12b3b0c9828ad2066d02262a92a"
 }
