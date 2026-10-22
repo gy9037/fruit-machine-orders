@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 19,
+  "revision": 20,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
@@ -481,7 +481,7 @@
       "phase": "layout",
       "parent": "phone",
       "title": "订单／街坊预定",
-      "status": "第四轮左右互换与实物库存板待确认",
+      "status": "手机主次已确认，同组内容已统一待反馈",
       "dependsOn": [
         "L00"
       ],
@@ -499,7 +499,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "第四轮左库存板右手机待看图；无新增视觉批准，灰盒须复核长订单与多项需求。",
+        "layout": "用户确认L09-chat-r2手机主/左下库存辅的比例。按该基线同步客户、价目和预定三张概念，内容待本轮反馈；完整状态灰盒与实机未完成。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       },
@@ -507,6 +507,11 @@
         "date": "2026-10-22",
         "reviewer": "现有项目统筹与美术源码核对",
         "scope": "第二轮入口/返回、搜箱恢复、品质保密、机内通用槽和订单同屏库存；非视觉批准"
+      },
+      "hierarchyApproval": {
+        "date": "2026-10-22",
+        "scope": "L09-chat-r2 representative composition; shared phone/board hierarchy",
+        "approved": true
       }
     },
     {
@@ -558,7 +563,7 @@
       "phase": "layout",
       "parent": "phone",
       "title": "手机社群外壳与客户内容",
-      "status": "第四批主次调整样图已出，待反馈",
+      "status": "手机主次已确认，同组内容已统一待反馈",
       "dependsOn": [
         "L07",
         "L08"
@@ -575,13 +580,18 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "用户反馈库存板抢眼、手机信息弱。第二轮先修改群聊代表样图：手机放大靠近中央，库存板缩小至左下、降低文字强调；客户/价目/L07尚未同步，待比例反馈。旧三页和新样图均不标为批准。",
+        "layout": "用户确认L09-chat-r2手机主/左下库存辅的比例。按该基线同步客户、价目和预定三张概念，内容待本轮反馈；完整状态灰盒与实机未完成。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       },
       "technicalEvidence": {
         "date": "2026-10-22",
         "scope": "main 687a038 phone.ts与当前配置；群聊仅既有状态动态，无发送；客户未知偏好隐藏；价目基准价/尾数与真实试算区分；非视觉批准"
+      },
+      "hierarchyApproval": {
+        "date": "2026-10-22",
+        "scope": "L09-chat-r2 representative composition; shared phone/board hierarchy",
+        "approved": true
       }
     },
     {
@@ -2554,7 +2564,7 @@
       "04手机信息：群聊/客户/价目",
       "L07预定与外置库存板参考"
     ],
-    "purpose": "先核对手机主视觉与左侧辅助库存的主次，再统一第四批页面。",
+    "purpose": "已定手机主次，核对客户、价目、预定统一后的内容排布。",
     "keep": [
       "L07左手写库存板/右竖手机",
       "当前四页签顺序及只读动态",
@@ -2562,13 +2572,14 @@
       "L05第六轮蒙版已确认"
     ],
     "produce": [
-      "群聊主次修正版一张及同画幅前后对比",
-      "确认后同步客户/价目/预定，共享手机框与库存板",
-      "完整状态灰盒与最终资源另行推进"
+      "客户/价目/预定三张同组内容派生图",
+      "群聊复用已选基线，提供四页及新旧切换",
+      "完整状态灰盒和分层素材继续追踪"
     ],
     "userLooksAt": [
-      "手机内容是否成为第一视觉焦点",
-      "左下库存板是否仍方便查阅但不抢眼"
+      "客户列表是否容易查找偏好与履约",
+      "订单需求/缺口/剩余时间是否明确",
+      "价目与尾数字体密度是否合适"
     ],
     "agentDecides": [
       "字段来源与未知状态处理",
@@ -2582,7 +2593,7 @@
       "收购类型标签/文案/额度和补充机制交策划"
     ],
     "exit": "本批视觉反馈后统一细节并补完整状态灰盒；已定经营批次另汇总交接，不用辅助页阻塞。",
-    "keepSummary": "搜箱蒙版第六轮已确认；手机三页被反馈库存过强，群聊第二轮代表样图已出待反馈，未改gameplay。",
+    "keepSummary": "手机主次获确认；客户、价目、预定三页已同步新比例，待内容反馈，未改gameplay。",
     "maintenance": "只记录本批明确批准范围，L07沿用不自动新增批准。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
@@ -2633,34 +2644,23 @@
       "status": "overall resource direction accepted; L05 round6 masks accepted; complete graybox/runtime pending"
     },
     "currentArtifacts": {
-      "batch": "04-phone",
+      "batch": "04-phone-r3",
       "newConcepts": [
-        "L09-chat",
-        "L09-customers",
-        "L09-prices"
+        "L09-customers-r3",
+        "L09-prices-r3",
+        "L07-orders-r3"
       ],
       "carried": [
-        "L07"
+        "L09-chat-r2"
       ],
-      "nativeSamples": [
-        "populated",
-        "no-active-visitor",
-        "empty-records",
-        "customer-flow-disabled",
-        "price-scroll",
-        "keyboard-tabs"
-      ],
+      "hierarchyApproval": {
+        "date": "2026-10-22",
+        "source": "user accepted representative revision",
+        "scope": "phone primary / small lower-left inventory secondary"
+      },
       "visualApproval": null,
-      "hierarchyRevision": {
-        "representative": "L09-chat-r2",
-        "status": "awaiting visual feedback",
-        "pendingSync": [
-          "L09-customers",
-          "L09-prices",
-          "L07"
-        ],
-        "nativePreview": "previous proportions; not revised runtime evidence"
-      }
+      "nativeSamples": "previous round retained, old proportions only",
+      "runtimeVerified": false
     }
   }
 }
