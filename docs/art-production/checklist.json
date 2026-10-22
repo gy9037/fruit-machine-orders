@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "revision": 23,
+  "revision": 24,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
   "title": "美术需求与分阶段交付清单",
   "scope": "当前 M1 已有与规划界面、美术资产和验证状态；后置范围明确单列。不是规则/数值变更或运行时完成声明。",
-  "nextTask": "L10",
+  "nextTask": "L11",
   "workflow": "先整体布局→关键部件样本→成组部件→回到父图合成→逐批实机验证。共享部件先做代表样本再供多个父图复用。",
   "phases": [
     {
@@ -599,7 +599,7 @@
       "phase": "layout",
       "parent": "scene",
       "title": "序章、互动引导与阶段提示",
-      "status": "独立漫画故事方向已确认，九镜动态样片待节奏反馈",
+      "status": "故事方向已确认；动态样片已交，音频拆独立会话",
       "dependsOn": [
         "L01",
         "L08",
@@ -626,8 +626,8 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "独立漫画故事与画风获认可；九镜动态样片待节奏反馈。第5镜后暂停交教学，后段仅为有效结果后的演出样例。",
-        "resource": "九幅独立PNG、字幕与播放时序、基础合成音效样片；非配音/人物逐帧动画或最终机台结构资源",
+        "layout": "独立漫画故事与画风获认可；九镜动态样片待节奏反馈。第5镜后暂停交教学，后段仅为有效结果后的演出样例。 用户要求继续后续界面，不把此授权扩展为完整叙事/阶段验收。",
+        "resource": "九幅独立PNG、字幕与播放时序、基础合成音效样片；非配音/人物逐帧动画或最终机台结构资源 配音缺失、音效与配乐不足，音频未通过；已整理独立制作交接。",
         "runtime": "未做本轮实机验收"
       },
       "technicalEvidence": {
@@ -640,12 +640,12 @@
       "phase": "layout",
       "parent": "shared",
       "title": "设置、帮助、恢复与存档",
-      "status": "待布局，可复用共用框架",
+      "status": "第六批三张代表效果图与状态样板待反馈",
       "dependsOn": [
         "L00"
       ],
       "scope": "设置、帮助、规则入口、低资金恢复、导入/导出/新游戏、加载/损坏/新版本/只读及保存失败。",
-      "confirm": "仅在整体样板中核对阅读层级与危险操作位置，不逐页另造风格。",
+      "confirm": "资料夹比例、阅读层级、错误优先级与危险操作位置；音频控制待独立音频工作确定。",
       "deliver": "系统页与异常状态占位，危险操作双确认、错误横幅和返回。",
       "accept": "保留真实恢复与导出能力；错误不被装饰遮盖；不改保护原存档语义。",
       "later": "专属图标、边框细节。",
@@ -656,7 +656,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
-        "layout": "待确认",
+        "layout": "设置、帮助、保存失败三图；八类存档状态原生样板。代表层级待视觉反馈，尚非完整精确灰盒。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       }
@@ -666,7 +666,7 @@
       "phase": "layout",
       "parent": "shared",
       "title": "全局弹窗、反馈与空态",
-      "status": "待布局，可随页面确认",
+      "status": "第六批补新开双确认、导入/校准确认与通用反馈",
       "dependsOn": [
         "L00"
       ],
@@ -690,7 +690,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
-        "layout": "接待代表层方向认可；第二交易批补水果/杂物数量报价、组件单件、尾数结算示意与禁用样例，新增部分待看。",
+        "layout": "接待代表层方向认可；第二交易批补水果/杂物数量报价、组件单件、尾数结算示意与禁用样例，新增部分待看。 第六批补新开双确认、导入/清算确认、空态、加载、禁用原因及轻反馈位置；新部分待反馈。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       }
@@ -2572,47 +2572,46 @@
     }
   ],
   "nextBrief": {
-    "id": "L10",
+    "id": "L11",
     "includes": [
-      "九镜动态漫画样片",
-      "独立字幕、运镜、淡入与基础音效",
-      "教学试机停点与后段条件"
+      "第六批：设置、经营手册、恢复与存档",
+      "L12重要确认与通用反馈"
     ],
-    "purpose": "完善已确认的故事方向，核对演出节奏和教学衔接。",
+    "purpose": "确认最后一批系统代表样式，随后集中整理已确认界面灰盒与开发交接。",
     "keep": [
-      "阿荣外形/工作服/围裙与小城写实暖色",
-      "原有开店三年、自己试吃、代卖说辞",
-      "室内机台与前门开合的结构依据",
-      "独立镜头，不绑定主场景机位"
+      "已确认修理铺无客坐修背景",
+      "适中纸张/深绿包边材质",
+      "现有存档保护与真实状态语义"
     ],
     "produce": [
-      "九幅独立镜头与86秒可播放预览",
-      "播放/暂停/逐镜/结束/重播/音效开关",
-      "时序与接入边界说明"
+      "三张代表效果图",
+      "八类存档状态与原生确认样板",
+      "音频独立会话交接说明"
     ],
     "userLooksAt": [
-      "整体节奏与停顿",
-      "字幕位置和阅读时间",
-      "教学前停点是否自然"
+      "资料夹的比例和材质",
+      "帮助正文与目录层级",
+      "错误提示和危险按钮位置"
     ],
     "agentDecides": [
-      "真实触发与文字呈现分离",
-      "动态文字和层级拆分",
-      "计时/核对/重复提交边界"
+      "状态映射与存档保护语义",
+      "文字独立渲染和焦点返回",
+      "假数据与真实事务隔离"
     ],
     "defer": [
-      "配音、人物逐帧动作与最终分层",
-      "机台跨镜结构和水果品种变体统一",
-      "真实教学、跳过、事务与恢复接入",
-      "操作提示与阶段达成仍另行反馈"
+      "音频制作与音量设置",
+      "最终文字与纹理分层",
+      "完整状态灰盒与实际游戏接入",
+      "叙事操作提示/阶段反馈未自动批准"
     ],
-    "exit": "本批视觉反馈后推进第六批系统与通用状态；已定布局同步纳入集中开发交接。",
-    "keepSummary": "三页九镜故事与漫画方向已确认；本轮拆镜并交动态漫画样片，尚未接入游戏。",
-    "maintenance": "当前六拍文本与未来互动分开；回看/跳过不能代替事务。"
+    "exit": "本批反馈后集中交付已确认布局、待补状态和UI接入任务；音频另会话并行。",
+    "keepSummary": "系统三图与原生状态样板待视觉反馈；音频不足已拆独立工作，不阻塞界面推进。",
+    "maintenance": "无gameplay修改；恢复、导入、清算和新开均为独立预览。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
   "activeBatch": [
-    "L10"
+    "L11",
+    "L12"
   ],
   "remainingLayoutReview": {
     "document": "remaining-layouts.md",
@@ -2642,7 +2641,7 @@
   },
   "productionBatches": {
     "document": "batch-plan.md",
-    "active": "05-narrative",
+    "active": "06-system",
     "order": [
       "01人物接待",
       "02库存与交易",
@@ -2653,36 +2652,27 @@
     ],
     "policy": "通常每批2—3张关键新图；旧图合批参考；每批布局通过后修组内一致性，灰盒尺寸通过后做最终精修。",
     "previous": {
-      "batch": "04-phone-r3",
-      "status": "hierarchy approved; content variants delivered; user authorized moving on; full state/runtime pending"
+      "batch": "05-narrative-motion-r1",
+      "status": "故事方向已确认，九镜样片已交；用户指出无配音且音效/配乐不足，要求音频独立会话，本会话继续。"
     },
     "currentArtifacts": {
-      "batch": "05-narrative-motion-r1",
+      "batch": "06-system",
       "newConcepts": [
-        "L10-shot-01",
-        "L10-shot-02",
-        "L10-shot-03",
-        "L10-shot-04",
-        "L10-shot-05",
-        "L10-shot-06",
-        "L10-shot-07",
-        "L10-shot-08",
-        "L10-shot-09"
+        "L11-settings",
+        "L11-help",
+        "L11-recovery"
       ],
-      "superseded": [
-        "L10-prologue home-scene dialogue overlay"
+      "nativeSamples": [
+        "8 save modes",
+        "new-game two-stage confirm",
+        "import confirm",
+        "calibration confirm",
+        "help topics",
+        "empty/loading/disabled/feedback"
       ],
-      "carriedUnapproved": [
-        "L10-guide",
-        "L10-milestone"
-      ],
-      "visualApproval": {
-        "scope": "三页九镜故事与漫画方向",
-        "motionPacingApproved": false
-      },
-      "videoProduced": false,
+      "visualApproval": null,
       "runtimeVerified": false,
-      "playableMotionComicProduced": true
+      "audioWorkstream": "separate session; brief prepared, not started"
     }
   }
 }
