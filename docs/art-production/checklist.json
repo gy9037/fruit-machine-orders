@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "revision": 17,
+  "revision": 18,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
   "title": "美术需求与分阶段交付清单",
   "scope": "当前 M1 已有与规划界面、美术资产和验证状态；后置范围明确单列。不是规则/数值变更或运行时完成声明。",
-  "nextTask": "L05",
+  "nextTask": "L09",
   "workflow": "先整体布局→关键部件样本→成组部件→回到父图合成→逐批实机验证。共享部件先做代表样本再供多个父图复用。",
   "phases": [
     {
@@ -395,20 +395,20 @@
       "phase": "layout",
       "parent": "search",
       "title": "搜箱与逐件揭晓",
-      "status": "构图沿用；第六轮蒙版可读性补强待反馈",
+      "status": "第六轮占格蒙版已确认；完整灰盒/接入待补",
       "dependsOn": [
         "L04"
       ],
       "scope": "空闲/开箱进度/未揭晓占格/搜索中/已揭晓/完成入库；离开、返回、继续与去改装。 参考提取物品格与品质底色，不用颜色名称作物品标签；来自商店/库存/直达时保留相应返回。 第三轮改为俯视实体开箱工作面，箱盖/箱沿/衬纸与包装台，移除库存式框架；保留品质底色与短物名。 第四轮箱体与格位正向对齐屏幕，减轻透视歪斜；包装杂物保留在操作区域外。 第五轮：未揭晓与当前搜寻物品按占格覆盖中性蒙版，当前项只叠固定弧长循环加载圈；去掉问号、搜寻中文字及已用秒数。 第六轮加强当前/等待物品的整块蒙版：中性不透明填充、连续外框与物品间暗缝；空格保留暗底。",
-      "confirm": "只看当前/待开蒙版与空格的区分；构图不重新选型。",
+      "confirm": "蒙版补强已确认，不重新选型；后续检查精确占格、状态与实际尺寸。",
       "deliver": "六种状态灰盒与状态切换演示；尺寸按实际 entries 验证。",
       "accept": "揭晓前不泄露品质或内容；暂停/恢复及入库语义与开发一致；占格不新增仓库拼格规则。 未揭晓不露名称/图案/品质；蒙版按entries.cells独立绘制，空格不填。所有品质加载圈同速同弧长，不绑定实际进度；无百分比/已用/剩余时间，保留已揭晓件数。耗时沿品质配置，不新增或重排数值。 每个物品独立蒙版，连续外围框明显于内部格线；当前蒙版有圈、待开无圈，空格不填；揭晓立即移除该蒙版和加载圈。",
       "later": "开箱动画、物品质感、品质光效。",
       "source": "src/ui/views/boxes.ts: renderSearch",
       "owner": "美术主责；功能与字段由开发提供",
       "approvalEvidence": {
-        "scope": "第五轮实体箱布局、未揭晓占格蒙版与非进度循环加载圈",
-        "source": "用户明确当前这版没问题，并要求整理其余布局",
+        "scope": "实体箱构图、未揭晓占格蒙版及非进度循环圈；含第六轮独立蒙版块/空格可辨性补强",
+        "source": "用户在第六轮蒙版补强后明确可以并要求继续",
         "excludes": [
           "完整状态灰盒及精确坐标",
           "最终分层素材",
@@ -420,7 +420,7 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "第五轮构图已确认，用户在第三批复核中要求补强当前/待开蒙版；第六轮修订位图与四状态原生样板已出，待局部反馈。",
+        "layout": "用户确认第六轮蒙版修订，独立占格蒙版/当前循环圈及状态示意通过；完整opening/恢复等状态灰盒与实机待接入。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
       },
@@ -558,13 +558,13 @@
       "phase": "layout",
       "parent": "phone",
       "title": "手机社群外壳与客户内容",
-      "status": "开发容器已落地，视觉待确认",
+      "status": "第四批三页概念已出，待视觉反馈",
       "dependsOn": [
         "L07",
         "L08"
       ],
-      "scope": "手机放大层（桌面940/内层860）、群聊真实动态、预定复用L07、客户偏好/入群/履约、价目；角标与空态。无聊天发送、无好感等级。",
-      "confirm": "四页签已在当前代码落地；按真实群聊/客户/价目字段核对最终皮肤与层级，不重新发明交互。",
+      "scope": "手机放大层（桌面940/内层860）、群聊真实动态、预定复用L07、客户偏好/入群/履约、价目；角标与空态。无聊天发送、无好感等级。 第四批三页沿L07手机外壳与外置手写库存板；旧“免费推介”改“推销”。价目基准价不代表有效成交，尾数保留为次要字段。",
+      "confirm": "群聊/客户/价目三页内容层级、手机感、与L07外置库存板的一致性；真实字段与空态同步核对。",
       "deliver": "手机首页与各内容区灰盒；暂缺系统的区域标注提案，不假装能操作。",
       "accept": "手机不是缩小网页；正文清楚、消息角标来自状态、没有系统支持的行为不当上线需求。",
       "later": "手机皮肤、头像框、气泡和装饰图。",
@@ -575,9 +575,13 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "待确认",
+        "layout": "以L07右手机/左手写库存板为共同基线，新增群聊/客户/价目三页；原生空态/无来客/功能关闭/滚动与键盘样例已出，待本批反馈。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
+      },
+      "technicalEvidence": {
+        "date": "2026-10-22",
+        "scope": "main 687a038 phone.ts与当前配置；群聊仅既有状态动态，无发送；客户未知偏好隐藏；价目基准价/尾数与真实试算区分；非视觉批准"
       }
     },
     {
@@ -2545,47 +2549,48 @@
     }
   ],
   "nextBrief": {
-    "id": "L05",
+    "id": "L09",
     "includes": [
-      "第三批补充：L05当前/待开蒙版",
-      "L02/L04外出淘货整体资源方向沿用"
+      "04手机信息：群聊/客户/价目",
+      "L07预定与外置库存板参考"
     ],
-    "purpose": "针对搜箱蒙版与空格不易区分的问题做局部补强，保留当前构图与已定搜寻规则。",
+    "purpose": "沿已有竖手机与外置库存板统一三个内容页，按现有字段核对层级与状态，不新增社交玩法。",
     "keep": [
-      "主场景A及蒙版目的地方向",
-      "老板构图与一盏主吊灯/旧货陈列",
-      "现有三箱型、报价、购买确认和搜箱语义",
-      "L04c布局/余量表达按上一批暂定"
+      "L07左手写库存板/右竖手机",
+      "当前四页签顺序及只读动态",
+      "已确认赠送品尝/推销用语",
+      "L05第六轮蒙版已确认"
     ],
     "produce": [
-      "L05两个独立占格蒙版增强图及前后对比",
-      "全部待开/当前搜寻/下一件/全部揭晓原生状态示意",
-      "每个entry独立覆盖与揭晓移除的交接说明"
+      "群聊/客户/价目三张新概念",
+      "预定页沿用参考",
+      "原生页签/键盘、空记录/无来客/功能关闭及价目滚动示意",
+      "真实字段、最终素材与接入边界"
     ],
     "userLooksAt": [
-      "待开与正在开的物品占格是否明确",
-      "空格与蒙版是否能区分，加载圈是否只在当前项"
+      "四页是否像同一台手机",
+      "群动态/客户状态与偏好是否易读",
+      "价目和库存阅读密度，手机内滚动是否合适"
     ],
     "agentDecides": [
-      "对应字段/状态映射",
-      "共享场景统一与后续拆层",
-      "确认层及返回焦点示意"
+      "字段来源与未知状态处理",
+      "共享手机框和头像等后续复用",
+      "禁用/空态与键盘语义"
     ],
     "defer": [
-      "最终文字图标与精细材质",
-      "收购标签文案/额度数值与补充机制交策划",
-      "真实UI接入/交易竞态/存档/实机",
-      "L06完整成长范围由产品收口"
+      "最终头像/图标/文字与分层素材",
+      "群满/冷却及全部状态组合灰盒",
+      "真实同步/窄屏游戏布局及实机",
+      "收购类型标签/文案/额度和补充机制交策划"
     ],
-    "exit": "本批视觉反馈后补精确灰盒与组内一致性；经营批次对齐后集中交接。",
-    "keepSummary": "第三批整体资源方向按可用记录；L05第六轮补强蒙版块与空格区分，局部图待反馈，未改gameplay。",
-    "maintenance": "分项记录批准范围；不将收购暂定推广为库存或其他页面通过。"
+    "exit": "本批视觉反馈后统一细节并补完整状态灰盒；已定经营批次另汇总交接，不用辅助页阻塞。",
+    "keepSummary": "搜箱蒙版第六轮已确认；第四批三手机内容页已出待看，未改gameplay。",
+    "maintenance": "只记录本批明确批准范围，L07沿用不自动新增批准。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
   "activeBatch": [
-    "L05",
-    "L04",
-    "L12"
+    "L09",
+    "L07"
   ],
   "remainingLayoutReview": {
     "document": "remaining-layouts.md",
@@ -2615,7 +2620,7 @@
   },
   "productionBatches": {
     "document": "batch-plan.md",
-    "active": "03-outing",
+    "active": "04-phone",
     "order": [
       "01人物接待",
       "02库存与交易",
@@ -2626,29 +2631,28 @@
     ],
     "policy": "通常每批2—3张关键新图；旧图合批参考；每批布局通过后修组内一致性，灰盒尺寸通过后做最终精修。",
     "previous": {
-      "batch": "02-inventory-trade",
-      "status": "L04c layout and merchant remaining-demand presentation provisionally accepted; labels/text/quota settings deferred; L03 not implicitly approved"
+      "batch": "03-outing",
+      "status": "overall resource direction accepted; L05 round6 masks accepted; complete graybox/runtime pending"
     },
     "currentArtifacts": {
-      "batch": "03-outing",
+      "batch": "04-phone",
       "newConcepts": [
-        "L04b-shared-store",
-        "L05-mask-r6"
+        "L09-chat",
+        "L09-customers",
+        "L09-prices"
       ],
       "carried": [
-        "L02",
-        "L04a"
+        "L07"
       ],
       "nativeSamples": [
-        "destination-owner-browse-navigation",
-        "purchase-confirmation",
-        "insufficient-funds",
-        "active-search-resume",
-        "pending-spin",
-        "scene-and-search-reference-destinations",
-        "L05-four-mask-reveal-states"
+        "populated",
+        "no-active-visitor",
+        "empty-records",
+        "customer-flow-disabled",
+        "price-scroll",
+        "keyboard-tabs"
       ],
-      "visualApproval": "batch 03 overall resource direction acceptable; L05 masking repair requested; repaired masks pending"
+      "visualApproval": null
     }
   }
 }
