@@ -452,3 +452,14 @@
 .workshop-bench .all-effects { margin: 6px 0; font-size: 12px; }
 .workshop-bench .all-effects-toggle { font-size: 12px; margin: 4px 0; }
 @media (max-width: 760px) { .search-bench .box-item .thumb { display: none; } }
+
+/* UI-03 触控目标：仅限淘货/搜箱/改装及购买、安装确认，不改变全局按钮。 */
+.shop-yard button,
+.search-bench button,
+.shop-status button,
+.workshop-bench button,
+.dialog[data-key^='dlg-buy-'] .dialog-actions button,
+.dialog[data-key^='dlg-install-'] .dialog-actions button {
+  min-height: 44px;
+  min-width: 44px;
+}
