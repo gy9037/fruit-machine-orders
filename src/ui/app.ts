@@ -99,6 +99,9 @@ export class App {
     page: HOME_PAGE,
     orderTab: 'offered',
     phoneTab: 'orders',
+    phoneStockExpanded: false,
+    visitView: 'home',
+    selectedGift: null,
     invTab: 'fruits',
     rongPose: 'reception',
     customerPreview: false,
@@ -275,7 +278,7 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
@@ -377,12 +380,18 @@ export class App {
     if (state !== null && prev !== null && prev.sessionId !== state.sessionId) {
       this.ui.lastBox = null;
       this.ui.selectedComponent = null;
+      this.ui.visitView = 'home';
+      this.ui.selectedGift = null;
     }
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
     // 来访在抽屉打开期间结束（赠送／推介／送客／到期）时立即回场景，避免停留在空的接待页。
-    if (this.ui.page === 'visit' && currentVisit(this.ctx()) === null) this.closeDrawer();
+    if (this.ui.page === 'visit' && currentVisit(this.ctx()) === null) {
+      // 来访已结束的确认层立即失效；先关闭它，再把焦点送回仍存在的接待入口。
+      if (this.ui.dialog?.id.startsWith('gift-')) this.closeDialog();
+      this.closeDrawer();
+    }
     this.resumePendingSpin();
     // 避免在 Store 发布事件途中重入提交；加载、接管与在线跨日均在安全点检查。
     if (!this.incomeQueued) {
@@ -785,6 +794,9 @@ export class App {
     run?.();
     // 确认动作可能切换页签／页面；以动作后的界面状态重绘。
     this.render();
+    if (this.ui.page === 'orders' && /^(accept|reject|deliver|cancel)-/.test(d.id)) {
+      this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
+    }
   }
 
   // ── 导航 ────────────────────────────────────────────
@@ -816,6 +828,7 @@ export class App {
     }
     // 搜箱返回目标是会话级导航，不写存档；只有从旧货铺正常进入才显示“返回旧货铺”，快捷键只回场景。
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
+    if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
     this.ui.page = page;
     this.ui.betNote = null;
@@ -827,6 +840,8 @@ export class App {
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
     this.ui.page = 'scene';
+    this.ui.visitView = 'home';
+    this.ui.selectedGift = null;
     this.ui.searchReturn = 'scene';
     this.ui.shopView = 'home';
     this.ui.betNote = null;
@@ -870,18 +885,18 @@ export class App {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.dialog);
       return;
     }
-    if (this.ui.page === 'orders' && target instanceof HTMLElement && target.closest('.phone-tabs') !== null) {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
-        const tabs = [...this.regions.drawer.querySelectorAll<HTMLElement>('.phone-tabs [role=tab]')];
-        const index = tabs.indexOf(target);
-        if (index < 0) return;
-        const nextIndex =
-          e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    if (this.ui.page === 'orders' && target instanceof HTMLElement) {
+      const tab = target.closest<HTMLElement>('[role=tab]');
+      const list = tab?.closest<HTMLElement>('[role=tablist]');
+      if (tab && list && (list.classList.contains('phone-tabs') || list.classList.contains('order-tabs')) &&
+          ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        const tabs = [...list.querySelectorAll<HTMLElement>('[role=tab]')];
+        const index = tabs.indexOf(tab);
+        const nextIndex = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
         const next = tabs[nextIndex];
-        const tab = next?.getAttribute('data-arg') as UiState['phoneTab'] | null;
-        if (next !== undefined && tab !== null) {
+        if (next) {
           e.preventDefault();
-          this.handle('phone-tab', tab, next);
+          this.handle(list.classList.contains('phone-tabs') ? 'phone-tab' : 'order-tab', next.getAttribute('data-arg') ?? '', next);
         }
         return;
       }
@@ -889,7 +904,8 @@ export class App {
     if (this.ui.page !== 'scene') {
       if (e.key === 'Escape') {
         e.preventDefault();
-        this.closeDrawer();
+        if (this.ui.page === 'visit' && this.ui.visitView !== 'home') this.handle('visit-view', 'home');
+        else this.closeDrawer();
         return;
       }
       if (e.key === 'Tab') {
@@ -1092,6 +1108,20 @@ export class App {
         this.navigate('visit', true, trigger);
         return;
       }
+      case 'visit-view': {
+        if (this.ui.page !== 'visit' || currentVisit(this.ctx()) === null) return this.visitGone();
+        const previous = this.ui.visitView;
+        this.ui.visitView = arg === 'gift' || arg === 'recommend' ? arg : 'home';
+        this.ui.selectedGift = null;
+        this.focusHeading = this.ui.visitView !== 'home';
+        this.render();
+        if (this.ui.visitView === 'home') this.regions.drawer.querySelector<HTMLElement>(`[data-action="visit-view"][data-arg="${previous}"]`)?.focus();
+        return;
+      }
+      case 'visit-select':
+        if (this.ui.page !== 'visit' || this.ui.visitView !== 'gift' || !this.config.fruits.some(f => f.id === arg)) return;
+        this.ui.selectedGift = arg;
+        return this.render();
       case 'visit-discover': {
         const view = currentVisit(this.ctx());
         if (view === null) return this.visitGone();
@@ -1099,6 +1129,7 @@ export class App {
         return;
       }
       case 'visit-gift': {
+        if (this.ui.visitView !== 'gift' || this.ui.selectedGift !== arg) return;
         const view = currentVisit(this.ctx());
         if (view === null) return this.visitGone();
         const fruit = this.config.fruits.find((item) => item.id === arg);
@@ -1122,6 +1153,7 @@ export class App {
         );
       }
       case 'visit-recommend': {
+        if (this.ui.visitView !== 'recommend') return;
         const view = currentVisit(this.ctx());
         if (view === null) return this.visitGone();
         if (this.act({ type: 'Recommend', visitId: view.visit.id }) && this.ui.page === 'visit') this.closeDrawer();
@@ -1136,13 +1168,18 @@ export class App {
       case 'drawer-close':
         this.closeDrawer();
         return;
+      case 'phone-stock':
+        this.ui.phoneStockExpanded = !this.ui.phoneStockExpanded;
+        return this.render();
       case 'phone-tab':
         this.ui.phoneTab = arg === 'chat' || arg === 'customers' || arg === 'prices' ? arg : 'orders';
         this.focusPhoneTab = true;
         return this.render();
       case 'order-tab':
-        this.ui.orderTab = arg as UiState['orderTab'];
-        return this.render();
+        this.ui.orderTab = arg === 'active' || arg === 'history' ? arg : 'offered';
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
+        return;
       case 'inv-tab':
         this.ui.invTab = arg as UiState['invTab'];
         return this.render();

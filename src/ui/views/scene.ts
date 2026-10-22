@@ -217,7 +217,8 @@ export function renderScene(ctx: Ctx): string {
   const tuned = s !== null && Object.values(s.machine.slots).some((id) => id !== null);
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
   const pose = ctx.ui.rongPose;
-  const poseLabel = pose === 'machine' ? '阿荣，站在右侧机台旁' : '阿荣，坐在左侧柜台后';
+  const activity = pose === 'machine' ? 'machine' : currentVisit(ctx) ? 'greeting' : 'repair';
+  const poseLabel = activity === 'machine' ? '阿荣，站在右侧机台旁' : activity === 'greeting' ? '阿荣，坐在柜台后看向来访街坊' : '阿荣，坐在柜台后维修';
   const inventoryStatus = box === null ? '库存 · 搜箱' : box.status === 'opening' ? '搜箱：开箱中' : `搜箱：已揭晓 ${box.revealIndex}/${box.entries.length}`;
   const visitorView = currentVisit(ctx);
   const visitor = sceneVisitor(ctx);
@@ -318,7 +319,7 @@ export function renderScene(ctx: Ctx): string {
         <div class="sc-counter-edge"></div>
       </div>
 
-      <div class="sc-char sc-char-${pose}" data-testid="scene-character" data-pose="${pose}" aria-label="${esc(poseLabel)}">
+      <div class="sc-char sc-char-${pose}" data-testid="scene-character" data-pose="${pose}" data-activity="${activity}" data-facing="${activity === 'greeting' ? 'customer' : activity === 'machine' ? 'machine' : 'workbench'}" aria-label="${esc(poseLabel)}">
         ${rongArt('sc-char-img', { label: poseLabel })}
       </div>
       ${visitor}

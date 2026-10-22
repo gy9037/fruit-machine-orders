@@ -81,6 +81,9 @@ export interface UiState {
   orderTab: 'offered' | 'active' | 'history';
   /** 手机社群四页签；默认“预定”兼容原有订单入口。 */
   phoneTab: PhoneTab;
+  phoneStockExpanded: boolean;
+  visitView: 'home' | 'gift' | 'recommend';
+  selectedGift: string | null;
   invTab: 'fruits' | 'junk' | 'components';
   /** 场景表现输入：阿荣坐姿／机台姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';

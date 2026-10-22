@@ -226,10 +226,12 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     expect(h.state().customers.activeVisitId).toBe(visitId);
     expect(h.state().inventory.fruits.apple).toBe(apples);
     expect(h.text('[data-testid=visit-pref]')).toContain('苹果');
-    expect(h.text('[data-testid=visit-gift-apple]')).toContain('偏好');
     expect(h.text()).toContain('喜欢苹果');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-discover]')!.disabled).toBe(true);
 
+    h.click('[data-testid=visit-open-gift]');
+    expect(h.text('[data-testid=visit-gift-apple]')).toContain('偏好');
+    key({ key: 'Escape' });
     key({ key: 'Escape' });
     expect(h.text('[data-testid=scene-visitor]')).toContain('偏好：苹果');
   });
@@ -239,7 +241,9 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     const state = arrived(config, { fruits: { apple: 2 } });
     const h = await mount({ config, state });
     h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-gift]');
     h.click('[data-testid=visit-gift-btn-apple]');
+    h.click('[data-testid=visit-gift-confirm]');
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     h.click('[data-action=dialog-cancel]');
     expect(h.state()).toEqual(state);
@@ -267,7 +271,9 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     const visit = activeVisit(h.state());
     const customerId = visit.customerId;
     h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-gift]');
     h.click('[data-testid=visit-gift-btn-apple]');
+    h.click('[data-testid=visit-gift-confirm]');
     // 赠送先过确认层：对话框打开时库存与来访都不变。
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     expect(h.state()).toEqual(state);
@@ -291,7 +297,9 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     const h = await mount({ config, state });
     const visit = activeVisit(h.state());
     h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-gift]');
     h.click('[data-testid=visit-gift-btn-apple]');
+    h.click('[data-testid=visit-gift-confirm]');
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     h.click('[data-testid=dialog-confirm]');
 
@@ -311,6 +319,7 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     const h = await mount({ config, state });
     const visit = activeVisit(h.state());
     h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-gift]');
     expect(h.text('[data-testid=visit-gift-apple]')).toContain('0 枚整果');
     expect(h.text('[data-testid=visit-gift-apple]')).toContain('0.20');
     expect(h.text('[data-testid=visit-gift-apple]')).toContain('尾数 0.20 币不能品尝');
@@ -326,6 +335,7 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     const h = await mount({ config, state });
     const visit = activeVisit(h.state());
     h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-recommend]');
     h.click('[data-testid=visit-recommend]');
 
     const after = h.state();
@@ -362,7 +372,10 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     h.click('[data-testid=hs-reception]');
     expect(h.text('[data-testid=visit-cap]')).toBe('1/1');
     expect(h.text('[data-testid=visit-cap-reason]')).toContain('社群客户已满');
+    h.click('[data-testid=visit-open-recommend]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    h.click('[data-testid=visit-back]');
+    h.click('[data-testid=visit-open-gift]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
     expect(h.text('[data-testid=visit-gift-apple]')).toContain('社群客户已满');
     expect(h.state().customers.activeVisitId).toBe('vs_000002');
@@ -380,9 +393,14 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     reader.click('[data-testid=hs-reception]');
     expect(reader.root.querySelector('[data-testid=page-visit]')).not.toBeNull();
     expect(reader.text('[data-testid=visit-block]')).toContain('只读副本');
-    for (const id of ['visit-discover', 'visit-recommend', 'visit-dismiss', 'visit-gift-btn-apple']) {
+    for (const id of ['visit-discover', 'visit-dismiss']) {
       expect(reader.root.querySelector<HTMLButtonElement>(`[data-testid=${id}]`)!.disabled, id).toBe(true);
     }
+    reader.click('[data-testid=visit-open-recommend]');
+    expect(reader.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    reader.click('[data-testid=visit-back]');
+    reader.click('[data-testid=visit-open-gift]');
+    expect(reader.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
     expect(reader.state().customers.activeVisitId).not.toBeNull();
     writer.game.close();
     await settle();
@@ -400,7 +418,10 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     h.click('[data-testid=hs-reception]');
     expect(h.root.querySelector('[data-testid=page-visit]')).not.toBeNull();
     expect(h.text('[data-testid=visit-block]')).toContain('进度尚未保存');
+    h.click('[data-testid=visit-open-recommend]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    h.click('[data-testid=visit-back]');
+    h.click('[data-testid=visit-open-gift]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
     expect(h.state().customers.activeVisitId).not.toBeNull();
   });
