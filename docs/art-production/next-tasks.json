@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "date": "2026-10-22",
-  "sourceChecklistRevision": 30,
+  "date": "2026-10-23",
+  "sourceChecklistRevision": 31,
   "firstProductionBatch": "P01",
   "phase": "approved-art-to-production",
   "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
@@ -276,5 +276,13 @@
     "newAssetCount": 27,
     "reusedAssetCount": 12,
     "next": "P01消费者适配/剩余故障组合/实机；独立制作可按P02机台继续"
+  },
+  "currentBatch": "P02",
+  "machineRepresentativeDelivery": {
+    "document": "p02-machine-representative-r1.md",
+    "assetCount": 8,
+    "level": "offline-local-composite",
+    "completeBatch": false,
+    "next": "柜体/灯框与远近开门锚点；再补整页状态"
   }
 }
