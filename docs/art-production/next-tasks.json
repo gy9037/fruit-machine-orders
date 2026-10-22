@@ -11,7 +11,7 @@
     "UI-02": "PR79已合并0201338，开发功能验收完成，最终美术另验",
     "AUDIO-01": "Issue81草稿已交，听审/混音与未定位台词转父任务75",
     "UI-03": "Issue82/PR86已合并225958e，原生占位与最终美术分别验",
-    "UI-04": "Issue87已开启，开发独立推进"
+    "UI-04": "Issue87/PR88已合并ba7d134，下一开发包按实时Issue"
   },
   "batches": [
     {
@@ -295,7 +295,7 @@
     "level": "offline-dynamic-sample",
     "runtimeVerified": false
   },
-  "latestObservedMergedCommit": "225958e",
+  "latestObservedMergedCommit": "ba7d134",
   "machineStructureDelivery": {
     "document": "p02-structure-r3.md",
     "newAssets": 14,

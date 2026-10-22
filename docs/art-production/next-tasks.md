@@ -1,6 +1,6 @@
 # 最新：结构R3与统一交接
 
-新增14件结构与局部修补，见[p02-structure-r3.md](p02-structure-r3.md)；当前接手先读[current-production-handoff.md](current-production-handoff.md)，本地有五包入口/校验/撤回/消费者边界。下一步下柜/取果口与剩余门背、动态字段和完整状态。UI-03已合并225958e，开发转#87，音频#75，产品#83。下方为历史记录。
+新增14件结构与局部修补，见[p02-structure-r3.md](p02-structure-r3.md)；当前接手先读[current-production-handoff.md](current-production-handoff.md)，本地有五包入口/校验/撤回/消费者边界。下一步下柜/取果口与剩余门背、动态字段和完整状态。收口UI-04也已合并ba7d134，下一开发包按实时Issue；音频#75，产品#83。下方为历史记录。
 
 # 最新续接：P02数字R2已补齐
 
