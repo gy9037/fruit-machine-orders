@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "revision": 20,
+  "revision": 21,
   "date": "2026-10-22",
   "issue": 65,
   "baseCommit": "292f4ce",
   "title": "美术需求与分阶段交付清单",
   "scope": "当前 M1 已有与规划界面、美术资产和验证状态；后置范围明确单列。不是规则/数值变更或运行时完成声明。",
-  "nextTask": "L09",
+  "nextTask": "L10",
   "workflow": "先整体布局→关键部件样本→成组部件→回到父图合成→逐批实机验证。共享部件先做代表样本再供多个父图复用。",
   "phases": [
     {
@@ -599,7 +599,7 @@
       "phase": "layout",
       "parent": "scene",
       "title": "序章、互动引导与阶段提示",
-      "status": "待布局，依赖流程契约",
+      "status": "第五批三张概念与状态示意已出，待反馈",
       "dependsOn": [
         "L01",
         "L08",
@@ -617,9 +617,13 @@
       "developmentNeed": "先交布局与占位",
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
-        "layout": "待确认",
+        "layout": "新增底部序章层、左上目标条与机台旁指示、阶段达成记事卡；共用无客修理场景，不新增墙板。原生样例区分文字翻页、条件待满足、核对中与真实达成触发。",
         "resource": "未交最终资源",
         "runtime": "未做本轮实机验收"
+      },
+      "technicalEvidence": {
+        "date": "2026-10-22",
+        "scope": "prologue.ts仅文字六拍；system-spec §7/§11.4与narrative-spec为互动/阶段契约，尚未接入；无新增资产或暂停规则"
       }
     },
     {
@@ -2559,47 +2563,46 @@
     }
   ],
   "nextBrief": {
-    "id": "L09",
+    "id": "L10",
     "includes": [
-      "04手机信息：群聊/客户/价目",
-      "L07预定与外置库存板参考"
+      "序章文字层",
+      "操作目标与场景指示",
+      "阶段达成反馈"
     ],
-    "purpose": "已定手机主次，核对客户、价目、预定统一后的内容排布。",
+    "purpose": "确认叙事文字、目标与反馈的位置和占用，不增加未定义玩法。",
     "keep": [
-      "L07左手写库存板/右竖手机",
-      "当前四页签顺序及只读动态",
-      "已确认赠送品尝/推销用语",
-      "L05第六轮蒙版已确认"
+      "修理铺现有构图与无客坐修",
+      "机台在室内右侧",
+      "轻微魔幻现实与短对白",
+      "无新增墙上目标板或水果筐"
     ],
     "produce": [
-      "客户/价目/预定三张同组内容派生图",
-      "群聊复用已选基线，提供四页及新旧切换",
-      "完整状态灰盒和分层素材继续追踪"
+      "三张同场景代表概念",
+      "六拍文字/跳过/回看原生样例",
+      "提示收起/条件不足/核对中与阶段未齐/达成样例"
     ],
     "userLooksAt": [
-      "客户列表是否容易查找偏好与履约",
-      "订单需求/缺口/剩余时间是否明确",
-      "价目与尾数字体密度是否合适"
+      "底部文字是否遮挡过多",
+      "目标条与提示卡是否容易找到又不抢景",
+      "阶段反馈的分量是否合适"
     ],
     "agentDecides": [
-      "字段来源与未知状态处理",
-      "共享手机框和头像等后续复用",
-      "禁用/空态与键盘语义"
+      "真实触发与文字呈现分离",
+      "动态文字和层级拆分",
+      "计时/核对/重复提交边界"
     ],
     "defer": [
-      "最终头像/图标/文字与分层素材",
-      "群满/冷却及全部状态组合灰盒",
-      "真实同步/窄屏游戏布局及实机",
-      "收购类型标签/文案/额度和补充机制交策划"
+      "互动引导跳过与教学参数由产品系统交付",
+      "完整状态灰盒及游戏接入",
+      "额外剧情镜头/角色动作与最终字形"
     ],
-    "exit": "本批视觉反馈后统一细节并补完整状态灰盒；已定经营批次另汇总交接，不用辅助页阻塞。",
-    "keepSummary": "手机主次获确认；客户、价目、预定三页已同步新比例，待内容反馈，未改gameplay。",
-    "maintenance": "只记录本批明确批准范围，L07沿用不自动新增批准。"
+    "exit": "本批视觉反馈后推进第六批系统与通用状态；已定布局同步纳入集中开发交接。",
+    "keepSummary": "手机主次已定、三页派生已交；用户允许继续第五批。L10三图与独立状态示意待反馈，未改gameplay。",
+    "maintenance": "当前六拍文本与未来互动分开；回看/跳过不能代替事务。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
   "activeBatch": [
-    "L09",
-    "L07"
+    "L10"
   ],
   "remainingLayoutReview": {
     "document": "remaining-layouts.md",
@@ -2629,7 +2632,7 @@
   },
   "productionBatches": {
     "document": "batch-plan.md",
-    "active": "04-phone",
+    "active": "05-narrative",
     "order": [
       "01人物接待",
       "02库存与交易",
@@ -2640,26 +2643,24 @@
     ],
     "policy": "通常每批2—3张关键新图；旧图合批参考；每批布局通过后修组内一致性，灰盒尺寸通过后做最终精修。",
     "previous": {
-      "batch": "03-outing",
-      "status": "overall resource direction accepted; L05 round6 masks accepted; complete graybox/runtime pending"
+      "batch": "04-phone-r3",
+      "status": "hierarchy approved; content variants delivered; user authorized moving on; full state/runtime pending"
     },
     "currentArtifacts": {
-      "batch": "04-phone-r3",
+      "batch": "05-narrative",
       "newConcepts": [
-        "L09-customers-r3",
-        "L09-prices-r3",
-        "L07-orders-r3"
+        "L10-prologue",
+        "L10-guide",
+        "L10-milestone"
       ],
-      "carried": [
-        "L09-chat-r2"
+      "nativeSamples": [
+        "six text beats",
+        "skip/replay text",
+        "running/search timer note",
+        "guide collapse/waiting/verify",
+        "incomplete/complete milestone"
       ],
-      "hierarchyApproval": {
-        "date": "2026-10-22",
-        "source": "user accepted representative revision",
-        "scope": "phone primary / small lower-left inventory secondary"
-      },
       "visualApproval": null,
-      "nativeSamples": "previous round retained, old proportions only",
       "runtimeVerified": false
     }
   }
