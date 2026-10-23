@@ -306,6 +306,22 @@ describe('UI-05 恢复与存档：各会话模式保留对应动作', () => {
     expect(slots(storage)).toEqual(['{broken', '{broken-b']);
   });
 
+  it('无进度会话页：画布外另有原尺寸副本；其“导入存档”直接展开导入面板，有进度时副本为空', async () => {
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, '{broken');
+    storage.put(SAVE_KEYS.slotB, '{broken-b');
+    const h = await mount({ storage });
+    const region = h.root.querySelector('[data-testid=session-region]')!;
+    expect(region.closest('.scene-scale')).toBeNull();
+    expect(region.querySelector('[data-testid=session-recovery]')).not.toBeNull();
+    region.querySelector<HTMLButtonElement>('[data-action=import-open]')!.click();
+    expect(h.app.ui.page).toBe('settings');
+    expect(h.root.querySelector('#import-text')).not.toBeNull();
+    expect(region.hasAttribute('inert')).toBe(true);
+    const fresh = await mount();
+    expect(fresh.root.querySelector('[data-testid=session-region]')!.innerHTML).toBe('');
+  });
+
   it('保存失败：重试与导出保留，校准禁用并说明；重试成功后回到可写', async () => {
     const h = await mount({ state: poorState() });
     h.click('[data-action=nav][data-arg=machine]');

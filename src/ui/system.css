@@ -3,6 +3,7 @@
 
 .drawer.drawer-system {
   top: var(--banner-h, 0px);
+  bottom: var(--toast-h, 0px);
   left: 0;
   width: 100vw;
   display: block;
@@ -372,9 +373,14 @@
   margin: 0;
 }
 
+.sys-import > * {
+  min-width: 0;
+}
+
+/* 原生文件框的固有宽度在窄屏会撑出纸面；限制在面板内。 */
 .sys-import input[type='file'] {
+  width: 100%;
   min-height: 44px;
-  max-width: 100%;
   color: var(--sys-ink);
 }
 
@@ -719,21 +725,23 @@
     height: auto;
   }
 
+  /* 目录两列铺开，不横向滚动藏章节；正文与“重看序章”按文档流排列，不互相覆盖。 */
   .sys-toc {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(max-content, 1fr);
-    overflow-x: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
   }
 
   .sys-paper .sys-toc-item {
     min-height: 44px;
-    border-bottom: 0;
-    white-space: nowrap;
   }
 
   .sys-paper .sys-toc-item[aria-selected='true'] {
     border-left: 0;
     border-bottom: 4px solid #b0702a;
+  }
+
+  .sys-help-main {
+    display: block;
   }
 
   .sys-help-body {
@@ -742,6 +750,31 @@
 
   .sys-help-foot {
     flex-wrap: wrap;
+    margin-top: 8px;
+  }
+}
+
+/* 无进度会话页：1280 以下改用画布外的原尺寸副本，画布内缩小的浮层不显示。 */
+.session-region {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  .session-region:not(:empty) {
+    display: block;
+    padding: 12px;
+  }
+
+  .session-region .session-page {
+    margin: 0;
+  }
+
+  .session-region .card-actions {
+    flex-wrap: wrap;
+  }
+
+  .sc-session {
+    display: none;
   }
 }
 

@@ -129,7 +129,7 @@ export class App {
   private readonly opts: AppOptions;
   private readonly game: GameLike;
   private readonly config: GameConfig;
-  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav', HTMLElement>;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session', HTMLElement>;
   private prologueStep: number | null;
   private focusPrologue = true;
   private incomeAttempt: string | null = null;
@@ -176,6 +176,7 @@ export class App {
         </div>
         <nav class="scene-quicknav" data-region="quicknav" data-testid="scene-quicknav" aria-label="场景快捷入口"></nav>
       </div>
+      <div class="session-region" data-region="session" data-testid="session-region"></div>
       <div data-region="drawer" tabindex="-1"></div>
       <div class="toast-stack">
         <div class="toasts alerts" role="alert" data-region="alert"></div>
@@ -195,6 +196,7 @@ export class App {
       alert: region('alert'),
       prologue: region('prologue'),
       quicknav: region('quicknav'),
+      session: region('session'),
     };
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('change', (e) => this.onChange(e));
@@ -263,14 +265,20 @@ export class App {
     patch(this.regions.quicknav, renderSceneQuickNav(ctx));
     this.regions.quicknav.toggleAttribute('inert', drawerOpen);
     this.regions.quicknav.setAttribute('aria-hidden', String(drawerOpen));
+    // 无进度会话页：窄屏时场景画布按比例缩小，按钮会低于 44px；在画布外以原尺寸再呈现一份（CSS 只显示其一）。
+    patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
+    this.regions.session.toggleAttribute('inert', drawerOpen);
     patch(this.regions.banner, renderBanner(ctx));
-    // 系统资料夹从横幅下沿开始，异常横幅不遮挡标题与“返回店铺”。
-    this.opts.root.querySelector<HTMLElement>('.app')?.style.setProperty('--banner-h', `${this.regions.banner.offsetHeight}px`);
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.prologueStep, this.prologueTimer(ctx.status, ctx.state)));
+    // 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
+    const app = this.opts.root.querySelector<HTMLElement>('.app');
+    const toastH = this.opts.root.querySelector<HTMLElement>('.toast-stack')?.offsetHeight ?? 0;
+    app?.style.setProperty('--banner-h', `${this.regions.banner.offsetHeight}px`);
+    app?.style.setProperty('--toast-h', `${toastH > 0 ? toastH + 16 : 0}px`);
     this.afterRender();
   }
 

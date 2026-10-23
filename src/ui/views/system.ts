@@ -392,7 +392,7 @@ export function renderSessionPage(ctx: Ctx): string {
     return `<div class="session-page" role="alert" data-testid="session-recovery"><h1 tabindex="-1">无法读取当前进度，未覆盖原记录</h1>
       <ul>${slots}</ul>${st.corruptBackupKey ? `<p>原文已备份到 <code>${esc(st.corruptBackupKey)}</code>。</p>` : ''}
       <div class="card-actions"><button type="button" class="primary" data-action="export-raw">导出两槽原文</button>
-      <button type="button" data-action="nav" data-arg="settings">导入存档</button>
+      <button type="button" data-action="import-open">导入存档</button>
       <button type="button" class="danger" data-action="new-game">确认后新开游戏</button></div>
       <p class="muted">不会自动清档。新开前请先导出原文，并联系测试负责人。</p></div>`;
   }
