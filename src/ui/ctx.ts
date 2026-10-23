@@ -169,6 +169,8 @@ export function modeBlock(status: GameStatus, hasState: boolean): string | null 
       return rejectText('E_SAVE_FAILED');
     case 'verify':
       return rejectText('E_VERIFYING');
+    case 'migration-backup-failed':
+      return rejectText('E_MIGRATION_HELD');
     case 'starting':
       return '正在加载进度…';
     default:

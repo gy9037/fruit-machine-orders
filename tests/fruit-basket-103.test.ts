@@ -8,7 +8,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
-import type { Store } from '../src/app/store';
 import {
   bpRatio,
   checkInvariants,
@@ -21,22 +20,19 @@ import {
   settle,
   splitRewardValue,
 } from '../src/domain';
-import type { Command, GameConfig, GameState, Order } from '../src/domain';
+import type { Command, GameConfig, GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, readHeader, SAVE_KEYS } from '../src/persistence/envelope';
 import { MIGRATIONS } from '../src/persistence/migrations';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
-import { forceStop, legacyConfig, sampleConfig } from './helpers';
+import { buildLegacy, FOUR, legacy, needsRetired, RETIRED, seededStorage } from './fruit-103-helpers';
+import type { Body } from './fruit-103-helpers';
+import { forceStop, sampleConfig } from './helpers';
 import { makeTab, MockLockManager, saveManager, settle as flush, wall } from './t5-helpers';
 import { mount } from './t6-helpers';
 
 const config = sampleConfig();
-const legacy = legacyConfig();
-const FOUR = ['apple', 'orange', 'papaya', 'watermelon'];
-const RETIRED = ['pear', 'grape', 'peach', 'dragonfruit'];
 const price = (c: GameConfig, id: string): number => c.fruits.find((f) => f.id === id)!.priceMinor;
-
-type Body = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
 
 // ── 1. 价值守恒 ─────────────────────────────────────────
 
@@ -162,115 +158,7 @@ describe('#103 新订单与梁叔偏好 [单元]', () => {
 
 // ── 3. 合法虚构前置档（旧配置真实命令） ─────────────────────
 
-interface Built {
-  state: GameState;
-  /** 旧程序 v5 存档文本（configId = m1@m1-economy-1）。 */
-  text: string;
-  retiredActive: Order;
-  smallActive: Order;
-}
-
-function legacyDriver(seed: readonly [number, number, number, number]) {
-  let cfg = legacy;
-  let store: Store = createStore({ initial: createInitialState({ sessionId: 'legacy-103', seed, config: legacy, createdOn: '2026-10-20' }), config: cfg, assertInvariants: true });
-  const d = {
-    s: (): GameState => store.getState(),
-    send(body: Body): void {
-      const r = store.dispatch({ ...body, meta: store.nextMeta() } as Command);
-      if (!r.ok) throw new Error(`${body.type} 被拒：${r.reason}`);
-    },
-    force(cellId: string): void {
-      cfg = forceStop(legacy, cellId);
-      store = createStore({ initial: store.getState(), config: cfg, assertInvariants: true });
-    },
-    spin(symbol: string, cellId: string, complete = true): void {
-      d.force(cellId);
-      d.send({ type: 'ClearBets' });
-      d.send({ type: 'SetBet', symbolId: symbol, amount: 1 });
-      d.send({ type: 'StartSpin' });
-      if (complete) d.send({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
-    },
-  };
-  return d;
-}
-
-const needsRetired = (o: Order): boolean => o.demands.some((x) => x.kind === 'fruit' && RETIRED.includes(x.fruitId));
-
-/** 旧程序格式：v5、无 fruitRuleMigration 字段。 */
-function asV5Text(state: GameState): string {
-  const raw = structuredClone(state) as unknown as Record<string, any>;
-  raw.schemaVersion = 5;
-  delete raw.flags.fruitRuleMigration;
-  return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 7, savedAt: 1, gameVersion: 'legacy', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
-}
-
-/** 构造客户：梁叔（梨偏好，按需已发现／入群，历史赠送梨）与阿芬（苹果，未发现）。 */
-function withCustomers(state: GameState, liangDiscovered: boolean): GameState {
-  const visits = {
-    vs_000001: { id: 'vs_000001', customerId: 'cu_000001', status: 'ended' as const, remainingMs: null, interaction: { kind: 'gift' as const, fruitId: 'pear', qty: 1, converted: true }, endReason: 'converted' as const },
-    vs_000002: { id: 'vs_000002', customerId: 'cu_000002', status: 'ended' as const, remainingMs: null, interaction: null, endReason: 'dismissed' as const },
-  };
-  const empty = { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null };
-  return {
-    ...state,
-    customers: {
-      ...state.customers,
-      byId: {
-        cu_000001: {
-          id: 'cu_000001',
-          candidateKey: 'liang_shu',
-          name: '梁叔',
-          preference: { fruitId: 'pear', discovered: liangDiscovered, discoveredByVisitId: liangDiscovered ? 'vs_000001' : null },
-          joined: { visitId: 'vs_000001', seq: state.seq, method: 'gift' },
-          fulfillment: empty,
-          cooldownUntilMs: 0,
-        },
-        cu_000002: {
-          id: 'cu_000002',
-          candidateKey: 'a_fen',
-          name: '阿芬',
-          preference: { fruitId: 'apple', discovered: false, discoveredByVisitId: null },
-          joined: null,
-          fulfillment: empty,
-          cooldownUntilMs: 0,
-        },
-      },
-      visits,
-    },
-    counters: { ...state.counters, customer: 2, visit: 2 },
-  };
-}
-
-function buildLegacy({ liangDiscovered = true, pending = true } = {}): Built {
-  // 固定种子中找首批待接含小单与退役水果单的一组（确定性搜索，不改 RNG 实现）。
-  let seed: [number, number, number, number] | null = null;
-  for (let i = 1; i < 200 && seed === null; i++) {
-    const s = createInitialState({ sessionId: 'probe', seed: [i, 103, 7, 9], config: legacy });
-    const offered = s.orders.offered.map((id) => s.orders.byId[id]!);
-    if (offered.some((o) => o.templateId === 'small') && offered.some(needsRetired)) seed = [i, 103, 7, 9];
-  }
-  if (seed === null) throw new Error('未找到合适种子');
-  const d = legacyDriver(seed);
-  d.spin('bell', 'bell_1'); // 梨 2＋0.40
-  d.spin('star', 'star_1'); // 葡萄 1＋0.75
-  d.spin('apple', 'apple_1'); // 苹果 20
-  const offered = d.s().orders.offered.map((id) => d.s().orders.byId[id]!);
-  const small = offered.find((o) => o.templateId === 'small')!;
-  const retired = offered.find(needsRetired)!;
-  d.send({ type: 'AcceptOrder', orderId: small.id });
-  d.send({ type: 'AcceptOrder', orderId: retired.id });
-  if (pending) d.spin('seven', 'seven_1', false); // 迁移前已定：桃 1＋0.40，尚未入库
-  const state = withCustomers(d.s(), liangDiscovered);
-  expect(checkInvariants(state, legacy)).toEqual([]);
-  return { state, text: asV5Text(state), retiredActive: state.orders.byId[retired.id]!, smallActive: state.orders.byId[small.id]! };
-}
-
-function seededStorage(text: string): MemoryStorage {
-  const storage = new MemoryStorage();
-  storage.put(SAVE_KEYS.slotA, text);
-  storage.put(SAVE_KEYS.head, JSON.stringify({ slot: 'A', seq: 7 }));
-  return storage;
-}
+// 前置档构造见 fruit-103-helpers.ts（buildLegacy／asV5Text／seededStorage 等）。
 
 describe('#103 旧档前置档本身合法 [合法虚构前置档]', () => {
   it('旧程序格式 v5、旧配置下结构与不变量通过；含退役果库存／尾数、退役需求履约单与 pending 桃', () => {
@@ -589,12 +477,16 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     expect(unknown.root.querySelector('[data-testid=pref-update-cu_000001]')).toBeNull();
   });
 
-  it('存档页常驻迁移记录（含备份键）', async () => {
+  it('存档页常驻迁移记录，并列出可导出的迁移前原档（说明三份轮换边界）', async () => {
     const h = await mount({ storage: seededStorage(buildLegacy().text) });
     h.app.handle('nav', 'recovery');
     const text = h.text('[data-testid=save-fruit-migration]');
-    expect(text).toContain('m1@m1-economy-1 → m1@m1-economy-2');
+    expect(text).toContain('已按四果规则更新（m1@m1-economy-1 → m1@m1-economy-2）');
     expect(text).toContain('现金不变、不发报酬');
-    expect(text).toContain('迁移前原档已备份到');
+    const list = h.text('[data-testid=legacy-backups]');
+    expect(list).toContain('最多 3 份备份');
+    const btn = h.root.querySelector<HTMLButtonElement>('[data-action=export-legacy-backup]')!;
+    btn.click();
+    expect(h.downloads.at(-1)!.text).toContain('fruit-rules-migration');
   });
 });

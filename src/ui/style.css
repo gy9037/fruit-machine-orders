@@ -1425,9 +1425,11 @@ textarea {
   backdrop-filter: blur(2px);
 }
 
+/* 抽屉从异常横幅下沿开始（--banner-h 由 App 实测，横幅换行、出现／消失与窗口变化时更新），
+   横幅不再遮挡抽屉顶部的页签与关闭按钮（#103 QA：390 宽迁移横幅压住手机页签）。 */
 .drawer {
   position: fixed;
-  top: 0;
+  top: var(--banner-h, 0px);
   right: 0;
   bottom: 0;
   z-index: 51;

@@ -44,6 +44,8 @@ export type GameLike = Pick<
   | 'exportSave'
   | 'exportRaw'
   | 'exportCorruptBackup'
+  | 'exportLegacyBackup'
+  | 'retryMigrationBackup'
   | 'epoch'
   | 'importSave'
   | 'previewImport'
@@ -1669,6 +1671,17 @@ export class App {
       case 'export-raw':
         this.download('fruit-machine-raw-slots.json', this.game.exportRaw());
         return this.toast('ok', '已导出两槽原文');
+      case 'export-legacy-backup': {
+        const text = this.game.exportLegacyBackup(arg);
+        if (text === null) return this.toast('error', '本机已找不到这份迁移前原档备份');
+        this.download(`fruit-machine-before-four-fruit-${stamp()}.json`, text);
+        return this.toast('ok', '已导出迁移前原档（可在“设置”中导入恢复）');
+      }
+      case 'migration-backup-retry': {
+        const st = this.game.retryMigrationBackup();
+        this.toast(st.mode === 'writer' ? 'ok' : 'error', st.mode === 'writer' ? '迁移前原档已备份，已按四果规则写入' : `备份仍未成功，原存档未改动：${st.lastError ?? st.mode}`);
+        return this.render();
+      }
       case 'export-corrupt': {
         const text = this.game.exportCorruptBackup();
         if (text === null) return this.toast('error', '找不到损坏槽原文备份');

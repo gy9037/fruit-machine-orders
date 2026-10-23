@@ -11,6 +11,7 @@
 
 import { commandId, createInitialState } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState } from '../domain';
+import { CORRUPT_BACKUP_CAP } from '../persistence/envelope';
 import type { SlotName, WriterIdentity } from '../persistence/envelope';
 import type { LoadNotice, LoadResult, SaveManager, SaveReport, SlotDiagnosis } from '../persistence/saves';
 import { createStore } from './store';
@@ -19,7 +20,20 @@ import type { DispatchResult, PersistTiming, Store } from './store';
 import { WriterLock } from './writer';
 import type { ChannelFactory, LockManagerLike, TakeoverResult } from './writer';
 
-export type GameMode = 'starting' | 'writer' | 'readonly' | 'save-failed' | 'verify' | 'recovery' | 'too-new';
+/**
+ * migration-paused：合法旧档因规则缺口暂缓四果迁移，未加载、不写入（#103）。
+ * migration-backup-failed：迁移前原档备份未写入成功；只展示内存预览，不认领、不写入，可重试备份或导出原文。
+ */
+export type GameMode =
+  | 'starting'
+  | 'writer'
+  | 'readonly'
+  | 'save-failed'
+  | 'verify'
+  | 'recovery'
+  | 'too-new'
+  | 'migration-paused'
+  | 'migration-backup-failed';
 export type ReadonlyReason = 'no-web-locks' | 'other-tab' | 'handed-over' | 'stale-writer';
 
 export interface GameStatus {
@@ -36,9 +50,16 @@ export interface GameStatus {
   corruptBackupKey: string | null;
   /** 本次加载触发四果规则迁移时，迁移前两槽原文的备份键（#103）；未迁移或备份失败为 null。 */
   legacyBackupKey: string | null;
+  /** 内存中的状态已按四果规则迁移、但尚未写入存档（只读预览、备份失败或认领写入失败）。 */
+  fruitMigrationUnsaved: boolean;
+  /** 本机现存的迁移前原档备份（共用三份轮换）；刷新后仍可列出与导出。 */
+  legacyBackups: Array<{ key: string; at: number }>;
 }
 
-export type GameRejection = 'E_READ_ONLY' | 'E_SAVE_FAILED' | 'E_VERIFYING' | 'E_NO_GAME';
+/** 本机备份（导入前／迁移前共用）的轮换上限，UI 据此说明保留边界。 */
+export const BACKUP_KEEP_CAP = CORRUPT_BACKUP_CAP;
+
+export type GameRejection = 'E_READ_ONLY' | 'E_SAVE_FAILED' | 'E_VERIFYING' | 'E_NO_GAME' | 'E_MIGRATION_HELD';
 export type GameDispatchResult = DispatchResult | { ok: false; reason: GameRejection; replayed: false; recorded: false; detail?: string };
 
 export type CommandBody = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
@@ -134,6 +155,8 @@ export class Game {
     slots: null,
     corruptBackupKey: null,
     legacyBackupKey: null,
+    fruitMigrationUnsaved: false,
+    legacyBackups: [],
   };
   private lastReport: SaveReport | null = null;
   private lastFrameAt: number | null = null;
@@ -214,7 +237,7 @@ export class Game {
    * - keepIdentity 且已有身份（核对）：沿用本页代次、不认领；存档已出现更高代次则本页失权转只读。
    */
   private adopt(loaded: LoadResult, asWriter: boolean, { createIfEmpty, keepIdentity = false }: { createIfEmpty: boolean; keepIdentity?: boolean }): void {
-    this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null, legacyBackupKey: null };
+    this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null, legacyBackupKey: null, fruitMigrationUnsaved: false, legacyBackups: this.saves.legacyBackups() };
     if (loaded.kind === 'unreadable') {
       this.setStore(null);
       this.setMode('verify', null, `存储读取失败：${loaded.detail}`);
@@ -224,6 +247,14 @@ export class Game {
       this.setStore(null);
       this.st.slots = loaded.slots;
       this.setMode('too-new', null, '存档版本高于当前游戏，已拒绝加载且未改动存档');
+      return;
+    }
+    if (loaded.kind === 'paused') {
+      // 不回落到另一槽、不新建档：写者也不认领，原文保持，待续接方案。
+      this.setStore(null);
+      this.identity = null;
+      this.st.slots = loaded.slots;
+      this.setMode('migration-paused', null, loaded.detail);
       return;
     }
     if (loaded.kind === 'corrupt') {
@@ -243,6 +274,7 @@ export class Game {
       this.st.slots = loaded.slots;
       this.st.corruptBackupKey = loaded.corruptBackupKey;
       this.st.legacyBackupKey = loaded.legacyBackupKey;
+      this.st.fruitMigrationUnsaved = loaded.notices.includes('fruit-rules-migrated');
       this.st.lastSave = { slot: loaded.slot, seq: loaded.seq, savedAt: loaded.savedAt };
     } else {
       if (!createIfEmpty) return;
@@ -253,6 +285,13 @@ export class Game {
       this.identity = null;
       this.setStore(state);
       this.setMode('readonly', this.lock.supported ? 'other-tab' : 'no-web-locks', null);
+      return;
+    }
+    // 迁移前原档备份必须先落盘，才可认领写入新档（#103 修复 P1-2）；否则保留两槽原文，只给内存预览。
+    if (loaded.kind === 'ok' && this.st.fruitMigrationUnsaved && loaded.legacyBackupKey === null) {
+      this.identity = null;
+      this.setStore(state);
+      this.setMode('migration-backup-failed', null, '迁移前原档备份未能写入本机存储：两个存档槽未改动；可重试备份，或先导出两槽原文');
       return;
     }
     if (keepIdentity && this.identity !== null) {
@@ -328,6 +367,7 @@ export class Game {
     const report = this.saves.save(candidate, this.identity);
     this.lastReport = report;
     if (report.outcome === 'committed') {
+      this.st.fruitMigrationUnsaved = false;
       this.lastSaveAt = this.clockNow;
       this.st.lastSave = { slot: report.slot, seq: report.seq, savedAt: report.savedAt };
       this.st.headWarning = report.headWarning;
@@ -377,6 +417,7 @@ export class Game {
     const no = (reason: GameRejection): GameDispatchResult => ({ ok: false, reason, replayed: false, recorded: false });
     if (this.st.mode === 'verify') return no('E_VERIFYING');
     if (this.st.mode === 'save-failed') return no('E_SAVE_FAILED');
+    if (this.st.mode === 'migration-backup-failed') return no('E_MIGRATION_HELD');
     if (this.store === null) return no('E_NO_GAME');
     if (this.st.mode !== 'writer') return no('E_READ_ONLY');
     return null;
@@ -542,6 +583,19 @@ export class Game {
     return this.status();
   }
 
+  /** 迁移前原档备份失败后重试：重新读取两槽、再次迁移并备份；备份成功才认领写入。 */
+  retryMigrationBackup(): GameStatus {
+    if (this.st.mode !== 'migration-backup-failed' || !this.lock.held) return this.status();
+    this.loadFromStorage(true, { createIfEmpty: false });
+    return this.status();
+  }
+
+  /** 迁移前原档备份原文（仅限现存键）；不存在返回 null。 */
+  exportLegacyBackup(key: string): string | null {
+    if (!this.st.legacyBackups.some((b) => b.key === key)) return null;
+    return this.saves.readBackup(key);
+  }
+
   /** 只读页：重新读取存储查看最新进度。 */
   refresh(): GameStatus {
     if (this.st.mode === 'readonly') this.loadFromStorage(false, { createIfEmpty: false });
@@ -602,6 +656,8 @@ export class Game {
     if (!this.lock.held) return notStarted('只读页不能导入');
     if (this.st.mode === 'verify') return notStarted('正在核对存档，完成前不能导入');
     if (this.st.mode === 'too-new') return notStarted('存档版本高于当前游戏，请先更新，避免覆盖新版存档');
+    const held = migrationHeld(this.st.mode);
+    if (held !== null) return notStarted(held);
     const decoded = this.saves.validateImport(text);
     if (!decoded.ok) return notStarted(`${decoded.failure}：${decoded.detail}`);
     return this.replaceWith(decoded.state);
@@ -613,6 +669,8 @@ export class Game {
     if (!this.lock.held) return notStarted('只读页不能新开');
     if (this.st.mode === 'verify') return notStarted('正在核对存档，完成前不能新开');
     if (this.st.mode === 'too-new') return notStarted('存档版本高于当前游戏，请先更新，避免覆盖新版存档');
+    const held = migrationHeld(this.st.mode);
+    if (held !== null) return notStarted(held);
     return this.replaceWith(this.newGameState());
   }
 
@@ -658,12 +716,28 @@ export class Game {
     }
     this.identity = identity;
     if (evidenceKept) this.saves.discardInvalidExcept(report.slot);
-    this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null, legacyBackupKey: null, lastSave: { slot: report.slot, seq: report.seq, savedAt: report.savedAt } };
+    this.st = {
+      ...this.st,
+      notices: [],
+      slots: null,
+      corruptBackupKey: null,
+      legacyBackupKey: null,
+      fruitMigrationUnsaved: false,
+      legacyBackups: this.saves.legacyBackups(),
+      lastSave: { slot: report.slot, seq: report.seq, savedAt: report.savedAt },
+    };
     this.setStore(state);
     this.setMode('writer', null, null);
     this.completePendingSpin();
     return { ok: true, outcome: 'committed', backup };
   }
+}
+
+/** 暂缓迁移／备份失败时不导入、不新开，避免覆盖唯一的旧规则原档。 */
+function migrationHeld(mode: GameMode): string | null {
+  if (mode === 'migration-paused') return '旧存档的四果规则迁移暂缓中：为保护原档，本页不导入、不新开；可先导出两槽原文';
+  if (mode === 'migration-backup-failed') return '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请先重试备份或导出两槽原文';
+  return null;
 }
 
 function notStarted(detail: string): ReplaceResult {

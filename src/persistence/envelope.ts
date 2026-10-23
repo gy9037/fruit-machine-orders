@@ -1,7 +1,7 @@
 // 存档信封：格式、校验和、版本、配置标识、保存序号与写者身份（docs/plan/06-tech.md §8.1—§8.2、§8.6）。
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
-import { checkInvariants, createInitialState, migrateFruitRules } from '../domain';
+import { checkInvariants, createInitialState, fruitMigrationHolds, migrateFruitRules } from '../domain';
 import { isCalendarDate } from '../domain/daily-income';
 import type {
   BoxSession,
@@ -64,7 +64,8 @@ export interface SaveEnvelope extends WriterIdentity {
   payload: string;
 }
 
-export type DecodeFailure = 'empty' | 'parse' | 'format' | 'too-new' | 'checksum' | 'migration' | 'config' | 'shape' | 'invariants';
+/** paused：合法旧档因规则缺口暂缓迁移（#103），不是损坏，不得删除或越过。 */
+export type DecodeFailure = 'empty' | 'parse' | 'format' | 'too-new' | 'checksum' | 'migration' | 'config' | 'shape' | 'invariants' | 'paused';
 
 export type HeaderResult = { ok: true; env: SaveEnvelope } | { ok: false; failure: DecodeFailure; detail: string };
 
@@ -173,6 +174,12 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
   if (legacy === undefined) return bad('config', `存档配置 ${env.configId} 与当前配置 ${ctx.config.key} 不一致`);
   const before = checkState(value, legacy);
   if (!before.ok) return bad(before.failure, `旧配置 ${legacy.key} 下原档无效：${before.detail}`);
+  // 合法但受影响的旧客户档：整档暂缓迁移，原文不动（#103 修复 P1-1）。偏好已由玩家了解，可在说明中写出。
+  const holds = fruitMigrationHolds(before.state, ctx.config);
+  if (holds.length > 0) {
+    const who = holds.map((h) => `${h.name}（${h.customerId}，已知偏好 ${h.fruitId}）`).join('、');
+    return bad('paused', `四果规则迁移暂缓：已入群客户 ${who} 的偏好水果不再产出，续接方案未定；原存档未改动，可导出原文`);
+  }
   let moved: ReturnType<typeof migrateFruitRules>;
   try {
     moved = migrateFruitRules(before.state, legacy, ctx.config);

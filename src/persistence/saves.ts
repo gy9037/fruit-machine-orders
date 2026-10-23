@@ -53,6 +53,8 @@ export type LoadResult =
   | { kind: 'corrupt'; slots: SlotDiagnosis[]; corruptBackupKey: string | null }
   /** 存档版本高于当前：拒绝加载，不覆盖。 */
   | { kind: 'too-new'; slots: SlotDiagnosis[] }
+  /** 任一槽是暂缓四果迁移的合法旧档（#103）：不加载、不写、不回落到另一槽，原文保持。 */
+  | { kind: 'paused'; slots: SlotDiagnosis[]; detail: string }
   /** 读取存储本身抛错：结果不确定。 */
   | { kind: 'unreadable'; detail: string };
 
@@ -69,6 +71,9 @@ export interface SaveManagerOptions {
 }
 
 const SLOTS: readonly SlotName[] = ['A', 'B'];
+
+/** 四果迁移前原档备份包的 reason 标记。 */
+export const LEGACY_BACKUP_REASON = 'fruit-rules-migration';
 
 export class SaveManager {
   private readonly storage: StorageAdapter;
@@ -148,6 +153,8 @@ export class SaveManager {
       seq: result.env?.seq ?? null,
     }));
     if (decoded.some((d) => !d.result.ok && d.result.failure === 'too-new')) return { kind: 'too-new', slots };
+    const paused = decoded.find((d) => !d.result.ok && d.result.failure === 'paused');
+    if (paused !== undefined && !paused.result.ok) return { kind: 'paused', slots, detail: paused.result.detail };
 
     const valid = decoded.flatMap((d) => (d.result.ok ? [{ slot: d.slot, ...d.result }] : []));
     const seen = decoded.flatMap((d) => (d.result.env ? [d.result.env] : []));
@@ -273,8 +280,8 @@ export class SaveManager {
       const raw = this.storage.read(key);
       if (raw === null) return false;
       const decoded = this.decode(raw);
-      // 高版本存档不是损坏，绝不删除。
-      if (decoded.ok || decoded.failure === 'too-new') return false;
+      // 高版本存档与暂缓迁移的旧档不是损坏，绝不删除。
+      if (decoded.ok || decoded.failure === 'too-new' || decoded.failure === 'paused') return false;
       this.storage.remove(key);
       return true;
     } catch {
@@ -308,6 +315,27 @@ export class SaveManager {
     return { text, key: this.writeCapped(SAVE_KEYS.backupPrefix, text) };
   }
 
+  /**
+   * 本机现存的四果迁移前原档备份（与导入前备份共用 backupPrefix 与 CORRUPT_BACKUP_CAP 份轮换），按时间先后。
+   * 只列出能解析且标记 reason 的条目；读取失败返回空表，不假称存在。
+   */
+  legacyBackups(): Array<{ key: string; at: number }> {
+    const out: Array<{ key: string; at: number }> = [];
+    try {
+      for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.backupPrefix))) {
+        try {
+          const parsed = JSON.parse(this.storage.read(key) ?? 'null') as { reason?: unknown; at?: unknown } | null;
+          if (parsed !== null && parsed.reason === LEGACY_BACKUP_REASON) out.push({ key, at: typeof parsed.at === 'number' ? parsed.at : 0 });
+        } catch {
+          // 无法解析的备份不列出。
+        }
+      }
+    } catch {
+      return [];
+    }
+    return out.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
+  }
+
   /** 迁移前两槽原文（fmo-backup 包，可直接导入）；同一份原文已有备份时复用原键，不重复挤占。 */
   private backupLegacy(raws: Record<SlotName, string | null>, head: string | null): string | null {
     try {
@@ -322,7 +350,7 @@ export class SaveManager {
     } catch {
       return null;
     }
-    const text = JSON.stringify({ kind: 'fmo-backup', reason: 'fruit-rules-migration', at: this.now(), slotA: raws.A, slotB: raws.B, head });
+    const text = JSON.stringify({ kind: 'fmo-backup', reason: LEGACY_BACKUP_REASON, at: this.now(), slotA: raws.A, slotB: raws.B, head });
     return this.writeCapped(SAVE_KEYS.backupPrefix, text);
   }
 

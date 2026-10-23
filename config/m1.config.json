@@ -1,7 +1,7 @@
 {
   "id": "m1",
   "version": "m1-economy-2",
-  "sample_notice": "[样例] 从 tools/economy-sim/config.json 复制的 params，加上 id／version；由 src/domain/config/adapter.ts 转为 GameConfig 并校验。首轮基线已按 DR-002 确认；经济事实源仍为 tools/economy-sim/config.json 与 docs/plan/02-economy.md。R4 按已选 A 读取，B 恢复参数保留但不读取。m1-economy-2 只按 #83/#103 已批准第 1 项改为四果单果/果篮、新订单配方与梁叔偏好；旧档按 migrates_from 迁移，旧配置原样保存在 config/legacy/。",
+  "sample_notice": "[样例] 现行配置 m1-economy-2：在 DR-002 首轮基线上，按 #83 已批准第 1 项（#103 合同）改为四果单果/果篮、新订单配方与梁叔偏好；现行经济来源为本文件与 docs/plan/02-economy.md §2.4。tools/economy-sim/config.json 与其模拟结果是 m1-economy-1 八果映射的历史规则模型，不代表现行配置。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 迁移，旧配置原样保存在 config/legacy/。",
   "schema_version": "m1-economy-2",
   "migrates_from": ["m1@m1-economy-1"],
   "status": "[已确认首轮基线，见 docs/decisions/DR-002-M1规则包与经济基线.md] 样例配置，正式冻结在 T2；B 恢复参数保留但不读取",
