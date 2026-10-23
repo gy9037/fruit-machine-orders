@@ -1,6 +1,7 @@
 // L6：扁平 params → GameConfig 逐字段比对源 JSON（docs/plan/06-tech.md §5.7）。
 import { describe, expect, it } from 'vitest';
 import rawConfig from '../config/m1.config.json';
+import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
 import { adaptConfig, bpRatio, validateConfig } from '../src/domain';
 import type { GameConfig } from '../src/domain';
 import { rawSampleConfig, sampleConfig } from './helpers';
@@ -20,9 +21,21 @@ describe('配置适配器：身份与样例标记', () => {
   it('id／version 来自配置文件，key 写入状态', () => {
     expect(config.id).toBe(rawConfig.id);
     expect(config.version).toBe(rawConfig.version);
-    expect(config.key).toBe('m1@m1-economy-1');
+    expect(config.key).toBe('m1@m1-economy-2');
     expect(config.schemaVersion).toBe(rawConfig.schema_version);
+    expect(config.migratesFrom).toEqual(['m1@m1-economy-1']);
     expect(config.isSample).toBe(true);
+  });
+
+  it('旧配置文件（SYMBOL_FRUIT_MAP）仍可适配为单果列表，且不声明迁移来源', () => {
+    const legacy = validateConfig(rawLegacyConfig);
+    expect(legacy.ok).toBe(true);
+    if (!legacy.ok) return;
+    expect(legacy.config.key).toBe('m1@m1-economy-1');
+    expect(legacy.config.migratesFrom).toEqual([]);
+    expect(legacy.config.machine.symbols).toEqual(
+      Object.entries(rawLegacyConfig.params.SYMBOL_FRUIT_MAP).map(([id, fruitId]) => ({ id, fruits: [fruitId] })),
+    );
   });
 });
 
@@ -35,9 +48,9 @@ describe('配置适配器：机台', () => {
     });
   });
 
-  it('SYMBOL_FRUIT_MAP／FRUIT_PRICES → symbols／fruits', () => {
+  it('SYMBOL_REWARD_MAP／FRUIT_PRICES → symbols／fruits（列表顺序保留）', () => {
     expect(config.machine.symbols).toEqual(
-      Object.entries(params.SYMBOL_FRUIT_MAP).map(([id, fruitId]) => ({ id, fruitId })),
+      Object.entries(params.SYMBOL_REWARD_MAP).map(([id, fruits]) => ({ id, fruits })),
     );
     expect(config.fruits).toEqual(Object.entries(params.FRUIT_PRICES).map(([id, priceMinor]) => ({ id, priceMinor })));
   });
@@ -250,7 +263,7 @@ describe('配置适配器：快照锁定单位换算', () => {
           "bar_focus",
           "scanner",
         ],
-        "key": "m1@m1-economy-1",
+        "key": "m1@m1-economy-2",
         "openMs": 2000,
         "recovery": [
           100,

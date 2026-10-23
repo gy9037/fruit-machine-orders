@@ -5,6 +5,7 @@ import { demandAvailable } from '../../domain';
 import type { Customer, GameState, Order, OrderDemand } from '../../domain';
 import type { Ctx } from '../ctx';
 import { clock, duration, esc, fruitName, itemName } from '../format';
+import { fruitMigrationText } from './system';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
 
@@ -112,6 +113,13 @@ export function renderBanner(ctx: Ctx): string {
         ? '损坏的槽原文已另行备份，可在“恢复”页导出。<span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">去恢复页</button></span>'
         : '损坏的槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文。<span class="banner-actions"><button type="button" data-action="export-raw">导出两槽原文</button></span>'
     }</div>`);
+  }
+  const migration = ctx.state?.flags.fruitRuleMigration ?? null;
+  if (status.notices.includes('fruit-rules-migrated') && migration !== null && !ctx.ui.fruitNoticeDismissed) {
+    const backup = status.legacyBackupKey !== null ? '迁移前原存档已在本地另存备份，可在“存档”页查看。' : '';
+    parts.push(`<div class="banner info" role="status" data-testid="banner-fruit-rules">
+      <b>水果规则已更新为四果。</b> ${esc(fruitMigrationText(ctx, migration))}。${backup}
+      <span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">查看存档记录</button><button type="button" data-action="fruit-notice-dismiss">知道了</button></span></div>`);
   }
   if (ctx.ui.offline !== null) {
     parts.push(`<div class="banner info" role="status" data-testid="banner-offline">

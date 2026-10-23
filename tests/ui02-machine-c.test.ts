@@ -8,7 +8,7 @@ import { MockLockManager, settle } from './t5-helpers';
 import { key, mount, openMachine } from './t6-helpers';
 
 describe('UI-02 机台 C 布局', () => {
-  it('机台在右、左侧依次为短结果卡／反馈／存货；存货含 8 水果、3 槽与三个入口', async () => {
+  it('机台在右、左侧依次为短结果卡／反馈／存货；存货含四果主面板（新档无历史水果）、3 槽与三个入口', async () => {
     const h = await mount();
     openMachine(h);
     const stage = h.root.querySelector<HTMLElement>('.mc-stage')!;
@@ -26,7 +26,12 @@ describe('UI-02 机台 C 布局', () => {
     expect(side.querySelector('.bet-card')).toBeNull();
 
     const inventory = side.querySelector<HTMLElement>('[data-testid=mc-inventory]')!;
-    expect(inventory.querySelectorAll('.mc-fruits li')).toHaveLength(8);
+    expect([...inventory.querySelectorAll('.mc-fruits li')].map((li) => li.getAttribute('data-testid'))).toEqual([
+      'mc-fruit-apple',
+      'mc-fruit-orange',
+      'mc-fruit-papaya',
+      'mc-fruit-watermelon',
+    ]);
     expect(inventory.querySelectorAll('.mc-slots li')).toHaveLength(3);
     expect(inventory.querySelectorAll('.mc-inv-actions button')).toHaveLength(3);
     expect(h.text('[data-testid=mc-inventory-counts]')).toContain('杂物');

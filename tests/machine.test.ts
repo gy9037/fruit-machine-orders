@@ -199,66 +199,80 @@ describe('AC-004 未押落点', () => {
   });
 });
 
-describe('AC-005 BAR 三倍率', () => {
-  // 火龙果 2 币；押 1：原得分 25／50／100 → 价值 2500／5000／10000 → 12 枚＋100、25 枚、50 枚。
+describe('AC-005 BAR 三倍率（#103 四果篮）', () => {
+  // 押 1：原得分 25／50／100 → 价值 2500／5000／10000，四等分 625／1250／2500 给苹果 0.25／橘子 0.40／木瓜 0.50／西瓜 1。
   it.each([
-    ['bar_1', 25, 12, 100],
-    ['bar_2', 50, 25, 0],
-    ['bar_3', 100, 50, 0],
-  ])('%s：原得分 = 押分 × %i，发火龙果 %i 枚＋尾数 %i', (cell, multiplier, qty, rem) => {
+    ['bar_1', 25, { apple: 25, orange: 15, papaya: 12, watermelon: 6 }, { apple: 0, orange: 25, papaya: 25, watermelon: 25 }],
+    ['bar_2', 50, { apple: 50, orange: 31, papaya: 25, watermelon: 12 }, { apple: 0, orange: 10, papaya: 0, watermelon: 50 }],
+    ['bar_3', 100, { apple: 100, orange: 62, papaya: 50, watermelon: 25 }, { apple: 0, orange: 20, papaya: 0, watermelon: 0 }],
+  ])('%s：原得分 = 押分 × %i，四果篮整果＋尾数守恒', (cell, multiplier, grant, rems) => {
     const d = table(cell);
     d.bet('bar', 1);
     const spin = d.spin();
     expect(spin.base[0]).toMatchObject({ symbolId: 'bar', bet: 1, multiplier, rawScore: multiplier });
-    expect(spin.fruitGrant).toEqual({ dragonfruit: qty });
-    expect(spin.newRemainders).toEqual({ dragonfruit: rem });
-    expect(qty * price('dragonfruit') + rem).toBe(multiplier * 100);
-    expect(d.s().inventory.fruits.dragonfruit).toBe(qty);
-    expect(d.s().inventory.remainders.dragonfruit).toBe(rem);
+    expect(spin.fruitGrant).toEqual(grant);
+    expect(spin.newRemainders).toEqual(rems);
+    const minted = Object.entries(grant).reduce((a, [f, q]) => a + q * price(f) + (rems as Record<string, number>)[f]!, 0);
+    expect(minted).toBe(multiplier * 100);
+    expect(d.s().inventory.fruits).toMatchObject(grant);
+    expect(d.s().inventory.remainders).toMatchObject(rems);
+    expect(d.s().inventory.fruits.dragonfruit).toBe(0);
   });
 });
 
-describe('AC-006 非水果映射', () => {
-  // 押 1 中 ×2 小图：价值 200。梨 0.8 → 2＋40；葡萄 1.25 → 1＋75；桃 1.6 → 1＋40；BAR×25 价值 2500 → 火龙果 12＋100。
+describe('AC-006 非水果图案 → 四果篮（#103）', () => {
+  // 押 1 中 ×2 小图：价值 200 → 每果 50：苹果 2＋0、橘子 1＋10、木瓜 1＋0、西瓜 0＋50。不再产出梨／葡萄／桃／火龙果。
   it.each([
-    ['bell', 'bell_1', 'pear', 2, 40],
-    ['star', 'star_1', 'grape', 1, 75],
-    ['seven', 'seven_1', 'peach', 1, 40],
-    ['bar', 'bar_1', 'dragonfruit', 12, 100],
-  ])('%s（%s）→ %s %i 枚＋尾数 %i，图案名保留', (symbol, cell, fruit, qty, rem) => {
+    ['bell', 'bell_1'],
+    ['star', 'star_1'],
+    ['seven', 'seven_1'],
+  ])('%s（%s）→ 四果篮，图案名保留', (symbol, cell) => {
     const d = table(cell);
     d.bet(symbol, 1);
     const spin = d.spin();
     expect(spin.base[0]?.symbolId).toBe(symbol);
-    expect(spin.fruitGrant).toEqual({ [fruit]: qty });
-    expect(spin.newRemainders).toEqual({ [fruit]: rem });
-    expect(d.s().inventory.fruits[fruit]).toBe(qty);
+    expect(spin.valueAfterModifiers).toEqual({ apple: 50, orange: 50, papaya: 50, watermelon: 50 });
+    expect(spin.fruitGrant).toEqual({ apple: 2, orange: 1, papaya: 1, watermelon: 0 });
+    expect(spin.newRemainders).toEqual({ apple: 0, orange: 10, papaya: 0, watermelon: 50 });
+    expect(d.s().inventory.fruits).toMatchObject({ apple: 2, orange: 1, papaya: 1, watermelon: 0, pear: 0, grape: 0, peach: 0, dragonfruit: 0 });
     expect(d.s().inventory.fruits[symbol]).toBeUndefined();
+  });
+
+  it('单果图案仍只给对应水果（价值全额，与旧实现逐位一致）', () => {
+    const d = table('orange_1');
+    d.bet('orange', 1);
+    const spin = d.spin();
+    expect(spin.valueAfterModifiers).toEqual({ orange: 200 });
+    expect(spin.fruitGrant).toEqual({ orange: 5 });
+    expect(spin.newRemainders).toEqual({ orange: 0 });
   });
 });
 
-describe('AC-007 尾数累计（经济 §8 例 2）', () => {
-  it('双子星押 1 连中 ×2：1 枚＋0.75 → 再 2 枚＋0.25；全回收得 4 币，净赚 2 币；现金不自动加', () => {
+describe('AC-007 尾数累计（经济 §8 例 2，#103 改为四果篮）', () => {
+  it('双子星押 1 连中 ×2：各果尾数分别累计；全回收得 4 币，净赚 2 币；现金不自动加', () => {
     const d = table('star_1');
     d.bet('star', 1);
     const first = d.spin();
-    expect(first.valueAfterModifiers).toEqual({ grape: 200 });
-    expect(first.fruitGrant).toEqual({ grape: 1 });
-    expect(first.newRemainders).toEqual({ grape: 75 });
+    expect(first.valueAfterModifiers).toEqual({ apple: 50, orange: 50, papaya: 50, watermelon: 50 });
+    expect(first.newRemainders).toEqual({ apple: 0, orange: 10, papaya: 0, watermelon: 50 });
     expect(d.s().wallet.cash).toBe(7900);
 
+    // 第二局每果份额 50 只加该果旧尾数一次：橘子 50＋10 = 60 → 1＋20；西瓜 50＋50 = 100 → 1＋0。
     const second = d.spin();
-    expect(second.valueAfterModifiers).toEqual({ grape: 275 });
-    expect(second.fruitGrant).toEqual({ grape: 2 });
-    expect(second.newRemainders).toEqual({ grape: 25 });
-    expect(d.s().inventory.fruits.grape).toBe(3);
-    expect(d.s().inventory.remainders.grape).toBe(25);
+    expect(second.valueAfterModifiers).toEqual({ apple: 50, orange: 60, papaya: 50, watermelon: 100 });
+    expect(second.fruitGrant).toEqual({ apple: 2, orange: 1, papaya: 1, watermelon: 1 });
+    expect(second.newRemainders).toEqual({ apple: 0, orange: 20, papaya: 0, watermelon: 0 });
+    expect(d.s().inventory.fruits).toMatchObject({ apple: 4, orange: 2, papaya: 2, watermelon: 1 });
+    expect(d.s().inventory.remainders).toMatchObject({ apple: 0, orange: 20, papaya: 0, watermelon: 0 });
     expect(d.s().wallet.cash).toBe(7800);
-    // 两次新增价值＋尾数 = 两次奖励价值
-    expect(3 * price('grape') + 25).toBe(400);
+    // 两次新增价值 400 = 整果价值＋尾数
+    expect(4 * price('apple') + 2 * price('orange') + 2 * price('papaya') + 1 * price('watermelon') + 20).toBe(400);
 
-    d.send({ type: 'SellFruit', fruitId: 'grape', qty: 3 });
-    d.send({ type: 'SellRemainder', fruitId: 'grape' });
+    for (const fruitId of ['apple', 'orange', 'papaya', 'watermelon']) {
+      const qty = d.s().inventory.fruits[fruitId] ?? 0;
+      if (qty > 0) d.send({ type: 'SellFruit', fruitId, qty });
+    }
+    d.send({ type: 'SellRemainder', fruitId: 'orange' });
     expect(d.s().wallet.cash).toBe(8200);
     expect(d.s().wallet.cash - 8000).toBe(200);
   });
@@ -268,41 +282,35 @@ describe('AC-008 尾数隔离', () => {
   it('两种水果各有尾数：再中一种只累积该种；回收该种尾数只清该种且只入账一次', () => {
     const d = table('star_1');
     d.bet('star', 1);
-    d.bet('bell', 1);
-    d.spin(); // 葡萄 1＋75
-    d.force('bell_1');
-    d.spin(); // 梨 2＋40
-    d.send({ type: 'SellFruit', fruitId: 'grape', qty: 1 });
-    d.send({ type: 'SellFruit', fruitId: 'pear', qty: 2 });
-    expect(d.s().inventory.fruits).toMatchObject({ grape: 0, pear: 0 });
-    expect(d.s().inventory.remainders).toMatchObject({ grape: 75, pear: 40 });
+    d.bet('orange', 1);
+    d.spin(); // 四果篮：橘子 1＋10、西瓜 0＋50
+    expect(d.s().inventory.remainders).toMatchObject({ orange: 10, watermelon: 50 });
 
-    d.force('star_1');
-    d.spin(); // 葡萄 200 + 75 = 275 → 2＋25
-    expect(d.s().inventory.remainders).toMatchObject({ grape: 25, pear: 40 });
-    expect(d.s().inventory.fruits).toMatchObject({ grape: 2, pear: 0 });
+    d.force('orange_1');
+    d.spin(); // 橘子单果 200＋10 = 210 → 5＋10；西瓜尾数不动
+    expect(d.s().inventory.remainders).toMatchObject({ orange: 10, watermelon: 50 });
+    expect(d.s().inventory.fruits).toMatchObject({ orange: 6, watermelon: 0 });
 
     const cash = d.s().wallet.cash;
-    const sell: Command = { type: 'SellRemainder', meta: d.store.nextMeta(), fruitId: 'pear' };
+    const sell: Command = { type: 'SellRemainder', meta: d.store.nextMeta(), fruitId: 'watermelon' };
     const r = d.store.dispatch(sell);
-    expect(eventsOf(r)).toEqual([{ type: 'RemainderSold', seq: d.s().seq, fruitId: 'pear', amount: 40 }]);
-    expect(d.s().wallet.cash).toBe(cash + 40);
-    expect(d.s().inventory.remainders).toMatchObject({ grape: 25, pear: 0 });
-    expect(d.s().inventory.fruits).toMatchObject({ grape: 2, pear: 0 });
+    expect(eventsOf(r)).toEqual([{ type: 'RemainderSold', seq: d.s().seq, fruitId: 'watermelon', amount: 50 }]);
+    expect(d.s().wallet.cash).toBe(cash + 50);
+    expect(d.s().inventory.remainders).toMatchObject({ orange: 10, watermelon: 0 });
+    expect(d.s().inventory.fruits).toMatchObject({ orange: 6, watermelon: 0 });
     // 同事务重放与新事务都不再入账
     expect(d.store.dispatch(sell)).toMatchObject({ ok: true, replayed: true });
-    expect(d.send({ type: 'SellRemainder', fruitId: 'pear' })).toMatchObject({ ok: false, reason: 'E_NO_REMAINDER' });
-    expect(d.s().wallet.cash).toBe(cash + 40);
+    expect(d.send({ type: 'SellRemainder', fruitId: 'watermelon' })).toMatchObject({ ok: false, reason: 'E_NO_REMAINDER' });
+    expect(d.s().wallet.cash).toBe(cash + 50);
   });
 
   it('尾数不是水果：不计入 fruits（订单交付 T3 只读 fruits）', () => {
     const d = table('star_1');
     d.bet('star', 1);
     d.spin();
-    d.send({ type: 'SellFruit', fruitId: 'grape', qty: 1 });
-    expect(d.s().inventory.fruits.grape).toBe(0);
-    expect(d.s().inventory.remainders.grape).toBe(75);
-    expect(d.send({ type: 'SellFruit', fruitId: 'grape', qty: 1 })).toMatchObject({ ok: false, reason: 'E_INSUFFICIENT_FRUIT' });
+    expect(d.s().inventory.fruits.watermelon).toBe(0);
+    expect(d.s().inventory.remainders.watermelon).toBe(50);
+    expect(d.send({ type: 'SellFruit', fruitId: 'watermelon', qty: 1 })).toMatchObject({ ok: false, reason: 'E_INSUFFICIENT_FRUIT' });
   });
 });
 
@@ -614,7 +622,8 @@ describe('配置与账本边界', () => {
     d.send({ type: 'StartSpin' });
     const s = d.s();
     const pending = s.machine.pendingSpin as PendingSpin;
-    const bad: GameState = { ...s, machine: { ...s.machine, pendingSpin: { ...pending, fruitGrant: { grape: 2 } } } };
+    // 四果篮：橘子份额 50 → 1 枚＋10；篡改为 2 枚即不守恒。
+    const bad: GameState = { ...s, machine: { ...s.machine, pendingSpin: { ...pending, fruitGrant: { ...pending.fruitGrant, orange: 2 } } } };
     expect(checkInvariants(bad, config).some((m) => m.includes('铸造前价值'))).toBe(true);
   });
 });

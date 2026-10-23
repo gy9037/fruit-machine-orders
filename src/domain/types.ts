@@ -322,6 +322,32 @@ export interface GameFlags {
   /** 保留已发教程件的身份，出售后仍可显示状态；旧档为 null，不补发。 */
   tutorialItemId: ItemId | null;
   firstUpgradeCompleted: boolean;
+  /** 四果规则迁移记录（#103）；新档与未迁移旧档为 null。只由加载迁移写入一次。 */
+  fruitRuleMigration: FruitRuleMigration | null;
+}
+
+/** 已有客户的偏好按新候选同步；discovered 为迁移时是否已发现，决定能否向玩家说明具体水果。 */
+export interface PreferenceUpdate {
+  customerId: CustomerId;
+  candidateKey: string;
+  from: FruitId;
+  to: FruitId;
+  discovered: boolean;
+}
+
+/**
+ * 旧配置存档迁到四果规则时的对账记录（#103）：含退役水果需求的待接／履约单免罚撤销，
+ * 履约单按实际冻结额释放一次；不加现金、不发奖励。撤销单的迁移前原样快照保存在此，不进入订单历史。
+ */
+export interface FruitRuleMigration {
+  fromConfigId: string;
+  toConfigId: string;
+  /** 迁移时的 GameState.seq；迁移不消耗序号。 */
+  atSeq: number;
+  /** 释放的冻结合计 = Σ 撤销履约单的 frozenAmount。 */
+  releasedFrozen: Money;
+  withdrawnOrders: Order[];
+  preferenceUpdates: PreferenceUpdate[];
 }
 
 /** 非随机 ID 的单调计数器（物品、开奖、箱子、订单、客户、来访）。 */
@@ -361,7 +387,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

@@ -21,7 +21,7 @@ describe('占位页面', () => {
   it('存档状态行：写者／只读／单槽恢复提示', () => {
     const root = document.createElement('div');
     render(root, boot());
-    const base = { readonlyReason: null, notices: [], lastSave: null, lastError: null, headWarning: null, slots: null, corruptBackupKey: null };
+    const base = { readonlyReason: null, notices: [], lastSave: null, lastError: null, headWarning: null, slots: null, corruptBackupKey: null, legacyBackupKey: null };
     renderSession(root, { ...base, mode: 'writer' });
     expect(root.querySelector('[data-testid="session"]')?.textContent).toContain('本页可写');
     renderSession(root, { ...base, mode: 'readonly', readonlyReason: 'other-tab', notices: ['backup-slot-used'] });

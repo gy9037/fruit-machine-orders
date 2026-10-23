@@ -3,12 +3,13 @@
 // 导入／新开的可用性只是与 Game 拒绝条件同向的提示，最终以 Game.importSave／startNewGame 的结果为准。
 
 import { liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
-import type { GameState } from '../../domain';
+import type { FruitRuleMigration, GameState } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { icon } from '../assets';
 import { available, SYSTEM_PAGES } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
 import { clock, duration, esc, fruitName, itemName, money, rejectText, seconds, symbolName } from '../format';
+import { BASKET_NAME, fruitList, symbolRewardName } from '../fruits';
 
 const MODE_TEXT: Record<string, string> = {
   starting: '加载中',
@@ -141,6 +142,19 @@ function situation(ctx: Ctx): string {
   }
 }
 
+/** 四果规则迁移对账摘要（#103）：只转述存档记录，不另算。 */
+export function fruitMigrationText(ctx: Ctx, record: FruitRuleMigration): string {
+  const withdrawn = record.withdrawnOrders;
+  const active = withdrawn.filter((o) => o.status === 'active').length;
+  const orders =
+    withdrawn.length === 0
+      ? '没有需要撤销的订单'
+      : `免罚撤销含旧水果需求的订单 ${withdrawn.length} 份（待接 ${withdrawn.length - active}、履约 ${active}），释放冻结 ${money(record.releasedFrozen, ctx.scale)} 币，现金不变、不发报酬`;
+  const known = record.preferenceUpdates.filter((u) => u.discovered).length;
+  const prefs = record.preferenceUpdates.length === 0 ? '' : `；${record.preferenceUpdates.length} 位客户偏好按新规则同步${known > 0 ? `（${known} 位已了解的在客户卡说明）` : ''}`;
+  return `已按四果规则更新（${record.fromConfigId} → ${record.toConfigId}）：${orders}${prefs}；旧水果库存与尾数保留`;
+}
+
 function saveCard(ctx: Ctx): string {
   const st = ctx.status;
   const last = st.lastSave ? `${clock(st.lastSave.savedAt)} · 槽 ${st.lastSave.slot} · 保存序号 ${st.lastSave.seq}` : '尚无成功保存';
@@ -169,7 +183,8 @@ function saveCard(ctx: Ctx): string {
     <dt>当前情况</dt><dd data-testid="save-situation">${esc(situation(ctx))}</dd>
     ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(st.lastError)}</dd>` : ''}
     ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
-    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}</dl>
+    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}
+    ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}${st.legacyBackupKey !== null ? `；迁移前原档已备份到 <code>${esc(st.legacyBackupKey)}</code>` : ''}</dd>` : ''}</dl>
     ${st.mode === 'readonly' && st.readonlyReason !== 'no-web-locks' ? '<p class="muted">关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
     ${st.mode === 'readonly' && st.readonlyReason === 'no-web-locks' ? '<p class="reason" data-testid="no-locks-reason">此浏览器不支持页面锁，无法安全判断其他页面是否在写入，因此没有接管入口；可点“刷新查看”读取最新进度。</p>' : ''}
     <div class="sys-actions">${actions.join('')}</div>${empty}
@@ -339,11 +354,13 @@ function helpTopic(ctx: Ctx, topic: HelpTopic): string {
   const sc = ctx.scale;
   switch (topic) {
     case 'machine': {
-      const map = c.machine.symbols.map((s) => `<li>${esc(symbolName(s.id))} → ${esc(fruitName(s.fruitId))}</li>`).join('');
+      const map = c.machine.symbols
+        .map((s) => `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}${s.fruits.length > 1 ? `（${esc(fruitList(s.fruits))}等分）` : ''}</li>`)
+        .join('');
       return `<h2>从机台到水果</h2>
         <ol class="sys-steps">
           ${step(1, '选择图案并押分', `为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），启动后先扣款，灯停在哪一格由系统决定。押中对应图案才会计算奖励。`)}
-          ${step(2, '结算水果', '得分 = 押分 × 该格倍率，按每分价值换算为对应水果，不足一个的部分记为尾数。')}
+          ${step(2, '结算水果', `得分 = 押分 × 该格倍率，按每分价值换算为对应水果，不足一个的部分记为尾数。${esc(BASKET_NAME)}把本局价值等分给四种水果，不能整除时余数按列出顺序分配。`)}
           ${step(3, '查看库存', '整果可以出售或用于完成订单。不足一个的价值按同种水果留作尾数，之后同种水果的奖励会与它累计，凑够即成整果；不同水果的尾数不混算。尾数不能直接交订单，也可以单独结算成币。')}
         </ol>
         <p class="sys-note"><b>倍率不是命中概率，${c.machine.cells.length} 格不代表等概率。</b>格位排列与权重是项目设定，不是原厂参数。</p>

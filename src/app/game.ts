@@ -34,6 +34,8 @@ export interface GameStatus {
   /** recovery／too-new 时两槽诊断（原文可经 exportRaw 导出）。 */
   slots: SlotDiagnosis[] | null;
   corruptBackupKey: string | null;
+  /** 本次加载触发四果规则迁移时，迁移前两槽原文的备份键（#103）；未迁移或备份失败为 null。 */
+  legacyBackupKey: string | null;
 }
 
 export type GameRejection = 'E_READ_ONLY' | 'E_SAVE_FAILED' | 'E_VERIFYING' | 'E_NO_GAME';
@@ -131,6 +133,7 @@ export class Game {
     headWarning: null,
     slots: null,
     corruptBackupKey: null,
+    legacyBackupKey: null,
   };
   private lastReport: SaveReport | null = null;
   private lastFrameAt: number | null = null;
@@ -211,7 +214,7 @@ export class Game {
    * - keepIdentity 且已有身份（核对）：沿用本页代次、不认领；存档已出现更高代次则本页失权转只读。
    */
   private adopt(loaded: LoadResult, asWriter: boolean, { createIfEmpty, keepIdentity = false }: { createIfEmpty: boolean; keepIdentity?: boolean }): void {
-    this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null };
+    this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null, legacyBackupKey: null };
     if (loaded.kind === 'unreadable') {
       this.setStore(null);
       this.setMode('verify', null, `存储读取失败：${loaded.detail}`);
@@ -239,6 +242,7 @@ export class Game {
       this.st.notices = loaded.notices;
       this.st.slots = loaded.slots;
       this.st.corruptBackupKey = loaded.corruptBackupKey;
+      this.st.legacyBackupKey = loaded.legacyBackupKey;
       this.st.lastSave = { slot: loaded.slot, seq: loaded.seq, savedAt: loaded.savedAt };
     } else {
       if (!createIfEmpty) return;
@@ -654,7 +658,7 @@ export class Game {
     }
     this.identity = identity;
     if (evidenceKept) this.saves.discardInvalidExcept(report.slot);
-    this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null, lastSave: { slot: report.slot, seq: report.seq, savedAt: report.savedAt } };
+    this.st = { ...this.st, notices: [], slots: null, corruptBackupKey: null, legacyBackupKey: null, lastSave: { slot: report.slot, seq: report.seq, savedAt: report.savedAt } };
     this.setStore(state);
     this.setMode('writer', null, null);
     this.completePendingSpin();

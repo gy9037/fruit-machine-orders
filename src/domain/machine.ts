@@ -85,7 +85,22 @@ export function clearBets(state: GameState, config: GameConfig): HandlerResult {
   };
 }
 
-/** 结算管线第 3—5 层：原得分 → 奖励价值（×Y，含旧尾数）→ 整数水果＋新尾数。空奖返回空记录。 */
+/**
+ * 本局修正后新增价值按图案奖励列表分配（#103）：每项 floor(value/n)，余数 value mod n 按列表顺序各补 1。
+ * 单果图案 n = 1 即全额。返回与列表同序；份额为 0 的项也保留，由调用方决定是否写入快照。
+ */
+export function splitRewardValue(value: Money, fruits: readonly FruitId[]): Array<{ fruitId: FruitId; share: Money }> {
+  if (fruits.length === 0) throw new RangeError('splitRewardValue: 奖励列表为空');
+  const each = Math.floor(value / fruits.length);
+  const extra = value % fruits.length;
+  return fruits.map((fruitId, i) => ({ fruitId, share: each + (i < extra ? 1 : 0) }));
+}
+
+/**
+ * 结算管线第 3—5 层：原得分 → 本局奖励价值（×Y，不含旧尾数）→ 按图案奖励列表分配 → 每果加该果旧尾数一次
+ * → 整数水果＋新尾数。valueAfterModifiers 记录每果“份额＋旧尾数”，与既有快照口径一致。份额为 0 的水果不写入快照，
+ * 其尾数保持不变（单果图案始终记录）。空奖返回空记录。
+ */
 export function settle(
   config: GameConfig,
   bets: Record<SymbolId, number>,
@@ -103,18 +118,24 @@ export function settle(
   const rawScore = base[0]?.rawScore ?? 0;
   if (rawScore === 0) return empty;
 
-  const fruitId = config.machine.symbols.find((s) => s.id === cell.symbolId)?.fruitId;
-  const price = config.fruits.find((f) => f.id === fruitId)?.priceMinor;
-  if (fruitId === undefined || price === undefined || price <= 0) throw new Error(`settle: 图案 ${cell.symbolId} 映射无效`);
+  const fruits = config.machine.symbols.find((s) => s.id === cell.symbolId)?.fruits;
+  if (fruits === undefined || fruits.length === 0) throw new Error(`settle: 图案 ${cell.symbolId} 映射无效`);
   const value = scaleFloor(rawScore * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
-  const total = value + (remainders[fruitId] ?? 0);
-  if (!Number.isSafeInteger(total)) throw new RangeError(`settle: 奖励价值 ${total} 超出安全整数`);
-  return {
-    base,
-    valueAfterModifiers: { [fruitId]: total },
-    fruitGrant: { [fruitId]: Math.floor(total / price) },
-    newRemainders: { [fruitId]: total % price },
-  };
+  const valueAfterModifiers: Record<FruitId, Money> = {};
+  const fruitGrant: Record<FruitId, number> = {};
+  const newRemainders: Record<FruitId, Money> = {};
+  for (const { fruitId, share } of splitRewardValue(value, fruits)) {
+    const price = config.fruits.find((f) => f.id === fruitId)?.priceMinor;
+    if (price === undefined || price <= 0) throw new Error(`settle: 图案 ${cell.symbolId} 映射无效`);
+    // 果篮小值时部分水果分不到价值：不进快照，尾数原样。单果保持既有口径（始终记录）。
+    if (share === 0 && fruits.length > 1) continue;
+    const total = share + (remainders[fruitId] ?? 0);
+    if (!Number.isSafeInteger(total)) throw new RangeError(`settle: 奖励价值 ${total} 超出安全整数`);
+    valueAfterModifiers[fruitId] = total;
+    fruitGrant[fruitId] = Math.floor(total / price);
+    newRemainders[fruitId] = total % price;
+  }
+  return { base, valueAfterModifiers, fruitGrant, newRemainders };
 }
 
 export function startSpin(state: GameState, config: GameConfig): HandlerResult {

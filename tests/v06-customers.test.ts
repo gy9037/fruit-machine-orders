@@ -7,7 +7,7 @@ import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { fnv1a32 } from '../src/persistence/checksum';
 import { migratePayload } from '../src/persistence/migrations';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
-import { newState, rawSampleConfig, sampleConfig, SEED } from './helpers';
+import { legacyConfig, newState, rawSampleConfig, sampleConfig, SEED } from './helpers';
 import { driver } from './t4-helpers';
 
 const config = sampleConfig();
@@ -50,7 +50,7 @@ const PRESERVED_KEYS = [
 describe('新档客户空板', () => {
   it('客户板为空、计数器归零、现有补单全部是公开单', () => {
     const s = fresh();
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     expect(s.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(s.customers.rng.visitor).toEqual(deriveRng(s.rng, VISITOR_RNG_LABEL));
     expect(s.customers.rng.conversion).toEqual(deriveRng(s.rng, CONVERSION_RNG_LABEL));
@@ -90,18 +90,19 @@ describe('v2→v3 迁移', () => {
     expect('customers' in v2).toBe(false);
   });
 
-  it('v1 样本经 v1→v2→v3→v4→v5 链可加载，并保持原资产与 RNG', () => {
-    const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config });
+  it('v1 样本经 v1→…→v6 链可加载（按样本旧配置），并保持原资产与 RNG', () => {
+    const legacy = legacyConfig();
+    const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(5);
+    expect(decoded.state.schemaVersion).toBe(6);
     expect(decoded.state.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(decoded.state.customers.rng.visitor).toEqual(deriveRng(decoded.state.rng, VISITOR_RNG_LABEL));
     expect(decoded.state.customers.rng.conversion).toEqual(deriveRng(decoded.state.rng, CONVERSION_RNG_LABEL));
     expect(decoded.state.timers.visitElapsedMs).toBe(0);
     expect(decoded.state.counters).toMatchObject({ customer: 0, visit: 0 });
     expect(decoded.state.rng).toEqual((JSON.parse(fixtureV1.payload) as GameState).rng);
-    expect(checkInvariants(decoded.state, config)).toEqual([]);
+    expect(checkInvariants(decoded.state, legacy)).toEqual([]);
   });
 
   it('客户板或订单表损坏时迁移失败，不生成半个 v3 状态', () => {
@@ -242,7 +243,8 @@ describe('客户配置（NS §2.5 项目默认候选）', () => {
       candidates: [
         { key: 'lao_chen', name: '老陈', preferenceFruitId: 'apple' },
         { key: 'xiao_man', name: '小满', preferenceFruitId: 'orange' },
-        { key: 'liang_shu', name: '梁叔', preferenceFruitId: 'pear' },
+        // #103 第 1 项：梁叔偏好随四果规则由梨改为木瓜。
+        { key: 'liang_shu', name: '梁叔', preferenceFruitId: 'papaya' },
         { key: 'wan_li', name: '万利', preferenceFruitId: 'watermelon' },
         { key: 'a_fen', name: '阿芬', preferenceFruitId: 'apple' },
         { key: 'a_qin', name: '阿琴', preferenceFruitId: 'orange' },

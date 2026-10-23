@@ -129,6 +129,7 @@ export class App {
     betNote: null,
     offline: null,
     replaceBackup: null,
+    fruitNoticeDismissed: false,
     qty: 1,
     helpTopic: 'machine',
     importPanel: { open: false, error: null, reading: false },
@@ -1367,6 +1368,9 @@ export class App {
         return this.toast('ok', '已下载原存档备份');
       case 'backup-dismiss':
         this.ui.replaceBackup = null;
+        return this.render();
+      case 'fruit-notice-dismiss':
+        this.ui.fruitNoticeDismissed = true;
         return this.render();
       case 'dialog-cancel':
       case 'dialog-backdrop':

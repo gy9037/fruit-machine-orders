@@ -29,7 +29,9 @@ export type LoadNotice =
   /** head 指针与实际最新槽不一致（只作提示，不影响选择）。 */
   | 'head-stale'
   /** 存档经迁移升级到当前版本。 */
-  | 'migrated';
+  | 'migrated'
+  /** 旧配置存档已按四果规则迁移（#103）；迁移前两槽原文已尽力备份。 */
+  | 'fruit-rules-migrated';
 
 export type LoadResult =
   | { kind: 'empty' }
@@ -44,6 +46,8 @@ export type LoadResult =
       notices: LoadNotice[];
       slots: SlotDiagnosis[];
       corruptBackupKey: string | null;
+      /** 四果规则迁移前的两槽原文备份键；未迁移、只读加载或写入失败为 null。 */
+      legacyBackupKey: string | null;
     }
   /** 两槽均无法加载：原文已备份（尽力），存档未改动。 */
   | { kind: 'corrupt'; slots: SlotDiagnosis[]; corruptBackupKey: string | null }
@@ -55,6 +59,8 @@ export type LoadResult =
 export interface SaveManagerOptions {
   storage: StorageAdapter;
   config: GameConfig;
+  /** 随包旧配置（#103 四果规则迁移来源）；省略时旧配置存档按配置不一致处理。 */
+  legacyConfigs?: readonly GameConfig[];
   gameVersion: string;
   /** 墙钟，仅用于 savedAt 展示与备份键。 */
   now: () => number;
@@ -67,6 +73,7 @@ const SLOTS: readonly SlotName[] = ['A', 'B'];
 export class SaveManager {
   private readonly storage: StorageAdapter;
   private readonly config: GameConfig;
+  private readonly legacyConfigs: readonly GameConfig[] | undefined;
   private readonly gameVersion: string;
   private readonly now: () => number;
   private readonly migrations: MigrationTable | undefined;
@@ -78,6 +85,7 @@ export class SaveManager {
   constructor(options: SaveManagerOptions) {
     this.storage = options.storage;
     this.config = options.config;
+    this.legacyConfigs = options.legacyConfigs;
     this.gameVersion = options.gameVersion;
     this.now = options.now;
     this.migrations = options.migrations;
@@ -85,7 +93,7 @@ export class SaveManager {
   }
 
   private decode(text: string | null): Decoded {
-    const ctx = { config: this.config, ...(this.migrations ? { migrations: this.migrations } : {}), ...(this.currentVersion ? { currentVersion: this.currentVersion } : {}) };
+    const ctx = { config: this.config, ...(this.legacyConfigs ? { legacyConfigs: this.legacyConfigs } : {}), ...(this.migrations ? { migrations: this.migrations } : {}), ...(this.currentVersion ? { currentVersion: this.currentVersion } : {}) };
     return decodeEnvelope(text, ctx);
   }
 
@@ -155,6 +163,12 @@ export class SaveManager {
     const notices: LoadNotice[] = [];
     if (broken.length > 0) notices.push('backup-slot-used');
     if (best.migratedFrom !== null) notices.push('migrated');
+    // 四果规则迁移：写者认领写入前先保存两槽原文，迁移档覆盖另一槽后原规则档仍可导入恢复。
+    let legacyBackupKey: string | null = null;
+    if (best.configMigratedFrom !== null) {
+      notices.push('fruit-rules-migrated');
+      if (writeBackups) legacyBackupKey = this.backupLegacy(raws, headRaw);
+    }
     const head = readHead(headRaw);
     // head 指向坏槽时已由 backup-slot-used 说明，不重复提示。
     if (broken.length === 0 && head !== null && (head.slot !== best.slot || head.seq !== best.env.seq)) notices.push('head-stale');
@@ -170,6 +184,7 @@ export class SaveManager {
       notices,
       slots,
       corruptBackupKey,
+      legacyBackupKey,
     };
   }
 
@@ -291,6 +306,24 @@ export class SaveManager {
   backupCurrent(): { text: string; key: string | null } {
     const text = JSON.stringify({ kind: 'fmo-backup', at: this.now(), ...this.rawSlots() });
     return { text, key: this.writeCapped(SAVE_KEYS.backupPrefix, text) };
+  }
+
+  /** 迁移前两槽原文（fmo-backup 包，可直接导入）；同一份原文已有备份时复用原键，不重复挤占。 */
+  private backupLegacy(raws: Record<SlotName, string | null>, head: string | null): string | null {
+    try {
+      for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.backupPrefix))) {
+        try {
+          const prev = JSON.parse(this.storage.read(key) ?? 'null') as { slotA?: unknown; slotB?: unknown } | null;
+          if (prev !== null && prev.slotA === raws.A && prev.slotB === raws.B) return key;
+        } catch {
+          // 无法解析的旧备份保留不动。
+        }
+      }
+    } catch {
+      return null;
+    }
+    const text = JSON.stringify({ kind: 'fmo-backup', reason: 'fruit-rules-migration', at: this.now(), slotA: raws.A, slotB: raws.B, head });
+    return this.writeCapped(SAVE_KEYS.backupPrefix, text);
   }
 
   private backupCorrupt(slots: SlotDiagnosis[], head: string | null): string | null {
