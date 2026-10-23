@@ -6,6 +6,7 @@ import { fruitIcon, icon } from '../assets';
 import { available } from '../ctx';
 import type { Ctx, PhoneTab } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
+import { isRegular, regularProgress, regularProgressText } from '../regular-progress';
 import { orderTitle } from './shell';
 import { orderBoard } from './orders';
 import { currentVisit, joinedCount, preferenceText, preferenceValue } from './visit';
@@ -32,6 +33,11 @@ const JOIN_METHOD: Record<'gift' | 'recommend', string> = {
 function tabButton(id: PhoneTab, label: string, count: number, active: PhoneTab): string {
   const selected = active === id;
   return `<button type="button" role="tab" id="phone-tab-${id}" aria-controls="phone-panel-${id}" aria-selected="${selected}" tabindex="${selected ? '0' : '-1'}" data-action="phone-tab" data-arg="${id}">${esc(label)}${count > 0 ? `<b class="num">${count}</b>` : ''}</button>`;
+}
+
+/** 群聊与客户页共用的只读熟客进度行；与成员数分开，不加焦点或播报。 */
+function progressLine(s: GameState, where: 'chat' | 'customers'): string {
+  return `<p class="phone-note phone-progress" data-testid="phone-regular-progress-${where}">${esc(regularProgressText(regularProgress(s)))}</p>`;
 }
 
 function chatTab(ctx: Ctx, s: GameState): string {
@@ -71,11 +77,12 @@ function chatTab(ctx: Ctx, s: GameState): string {
       : `<div class="phone-members" data-testid="phone-chat-members">${joined
           .map(
             (c) =>
-              `<span class="phone-member"><i aria-hidden="true">${esc(c.name.slice(0, 1))}</i>${esc(c.name)}${c.fulfillment.deliveredOrders > 0 ? '<small>熟客</small>' : ''}</span>`,
+              `<span class="phone-member"><i aria-hidden="true">${esc(c.name.slice(0, 1))}</i>${esc(c.name)}${isRegular(c) ? '<small>熟客</small>' : ''}</span>`,
           )
           .join('')}</div>`;
   return `<section class="phone-card phone-chat" data-testid="phone-chat">
     <header class="phone-section-head"><h2>街坊群</h2><span>${joined.length} 位成员 · 上限 ${ctx.config.customers.capacity}</span></header>
+    ${progressLine(s, 'chat')}
     ${members}
     <h3>群里的动静</h3>
     <ul class="phone-feed" data-testid="phone-chat-feed">${notices.length === 0 ? '<li>群里还没有新动静。街坊入群、来访和预定会记录在这里。</li>' : notices.join('')}</ul>
@@ -96,6 +103,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
   if (all.length === 0) {
     return `<section class="phone-card" data-testid="phone-customers">
       <header class="phone-section-head"><h2>街坊客户</h2><span>0 位</span></header>
+      ${progressLine(s, 'customers')}
       <p class="phone-empty" data-testid="phone-customers-empty">还没有街坊客户。门口来客并完成一次成功互动后，会在这里留下人物记录。</p>
     </section>`;
   }
@@ -104,7 +112,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
     .slice()
     .sort((a, b) => Number(b.joined !== null) - Number(a.joined !== null) || a.name.localeCompare(b.name, 'zh'))
     .map((c) => {
-      const regular = c.joined !== null && c.fulfillment.deliveredOrders > 0;
+      const regular = isRegular(c);
       const status = regular ? '熟客' : c.joined !== null ? '已入群' : '仅相识';
       const onSite = active?.customer.id === c.id;
       const cooldown = Math.max(0, c.cooldownUntilMs - s.timers.visitElapsedMs);
@@ -124,6 +132,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
     .join('');
   return `<section class="phone-card" data-testid="phone-customers">
     <header class="phone-section-head"><h2>街坊客户</h2><span>${all.length} 位 · ${joined} 已入群</span></header>
+    ${progressLine(s, 'customers')}
     ${active === null ? '' : '<button type="button" class="phone-cta" data-action="nav" data-arg="visit">去门口接待</button>'}
     <div class="phone-customer-list">${cards}</div>
     <p class="phone-note">熟客 = 已入群，且完成过归属于本人的预定；这里不显示好感分或关系等级。</p>
