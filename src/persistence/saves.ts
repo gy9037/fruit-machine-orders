@@ -109,19 +109,26 @@ export class SaveManager {
 
   /**
    * 校验导入文本：存档信封直接校验；替换前备份包（fmo-backup）、两槽原文包（fmo-raw）与损坏槽备份（fmo-corrupt）
-   * 取其中有效且保存序号最大的槽，玩家无需手工拆包。包内没有可加载的槽时返回首个槽的失败原因。
+   * 取其中有效且保存序号最大的槽，玩家无需手工拆包。包内没有可加载的槽时返回首个槽的失败原因；
+   * 任一槽是暂缓迁移的旧规则档时整包拒绝（不回落）。
    */
   validateImport(text: string): Decoded {
     const raws = packedSlots(text);
     if (raws === null) return this.decode(text);
     let best: Extract<Decoded, { ok: true }> | null = null;
     let firstFailure: Extract<Decoded, { ok: false }> | null = null;
+    let paused: Extract<Decoded, { ok: false }> | null = null;
     for (const raw of raws) {
       const d = this.decode(raw);
       if (d.ok) {
         if (best === null || d.env.seq > best.env.seq) best = d;
-      } else if (firstFailure === null) firstFailure = d;
+      } else {
+        if (firstFailure === null) firstFailure = d;
+        if (paused === null && d.failure === 'paused') paused = d;
+      }
     }
+    // 与 load 同一语义（#103）：包内任一槽暂缓迁移即整包拒绝，不回落到另一个可加载槽。
+    if (paused !== null) return { ...paused, detail: `备份包中有暂缓迁移的旧规则存档，整包不导入：${paused.detail}` };
     if (best !== null) return best;
     return firstFailure === null
       ? { ok: false, failure: 'empty', detail: '备份包中没有存档槽', env: null }
@@ -336,13 +343,17 @@ export class SaveManager {
     return out.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
   }
 
-  /** 迁移前两槽原文（fmo-backup 包，可直接导入）；同一份原文已有备份时复用原键，不重复挤占。 */
+  /**
+   * 迁移前两槽原文（fmo-backup 包，可直接导入）。只复用已带迁移标记、且两槽原文逐字相同的备份——与
+   * legacyBackups 的识别条件一致，复用的备份刷新后仍能列出与导出。普通导入前备份即使原文相同也不复用：
+   * 另写一份带标记的备份；该写入失败时返回 null（保护未完成，调用方不得认领写入）。
+   */
   private backupLegacy(raws: Record<SlotName, string | null>, head: string | null): string | null {
     try {
       for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.backupPrefix))) {
         try {
-          const prev = JSON.parse(this.storage.read(key) ?? 'null') as { slotA?: unknown; slotB?: unknown } | null;
-          if (prev !== null && prev.slotA === raws.A && prev.slotB === raws.B) return key;
+          const prev = JSON.parse(this.storage.read(key) ?? 'null') as { reason?: unknown; slotA?: unknown; slotB?: unknown } | null;
+          if (prev !== null && prev.reason === LEGACY_BACKUP_REASON && prev.slotA === raws.A && prev.slotB === raws.B) return key;
         } catch {
           // 无法解析的旧备份保留不动。
         }
@@ -351,7 +362,14 @@ export class SaveManager {
       return null;
     }
     const text = JSON.stringify({ kind: 'fmo-backup', reason: LEGACY_BACKUP_REASON, at: this.now(), slotA: raws.A, slotB: raws.B, head });
-    return this.writeCapped(SAVE_KEYS.backupPrefix, text);
+    const key = this.writeCapped(SAVE_KEYS.backupPrefix, text);
+    if (key === null) return null;
+    // 回读核对：只有逐字落盘的带标记备份才算保护完成。
+    try {
+      return this.storage.read(key) === text ? key : null;
+    } catch {
+      return null;
+    }
   }
 
   private backupCorrupt(slots: SlotDiagnosis[], head: string | null): string | null {

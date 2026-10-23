@@ -146,6 +146,15 @@ export function buildLegacy({ liangDiscovered = true, pending = true } = {}): Bu
   return { state, text: asV5Text(state), retiredActive: state.orders.byId[retired.id]!, smallActive: state.orders.byId[small.id]! };
 }
 
+/** 受影响旧档：梁叔记录失去候选身份（v3 迁入的“街坊”），已入群、已了解偏好为梨。 */
+export function affectedLegacyState(): GameState {
+  const s = buildLegacy().state;
+  const c = s.customers.byId.cu_000001!;
+  const state = { ...s, customers: { ...s.customers, byId: { ...s.customers.byId, cu_000001: { ...c, candidateKey: null, name: '街坊' } } } };
+  expect(checkInvariants(state, legacy)).toEqual([]);
+  return state;
+}
+
 export function seededStorage(text: string, slotB?: string): MemoryStorage {
   const storage = new MemoryStorage();
   storage.put(SAVE_KEYS.slotA, text);

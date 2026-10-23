@@ -4,6 +4,7 @@
 
 import { liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
 import { BACKUP_KEEP_CAP } from '../../app/game';
+import type { GameStatus } from '../../app/game';
 import type { FruitRuleMigration, GameState } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { icon } from '../assets';
@@ -179,6 +180,33 @@ export function fruitMigrationText(ctx: Ctx, record: FruitRuleMigration): string
   const prefs = record.preferenceUpdates.length === 0 ? '' : `；${record.preferenceUpdates.length} 位客户偏好${will}按新规则同步${known > 0 ? `（${known} 位已了解的在客户卡说明）` : ''}`;
   const head = unsaved ? `四果规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已按四果规则更新（${record.fromConfigId} → ${record.toConfigId}）`;
   return `${head}：${orders}${prefs}；旧水果库存与尾数保留`;
+}
+
+/**
+ * “重试备份并迁移”的结果说明（#103）：只按重试后的 GameStatus 事实表述——是否已有迁移前备份、
+ * 内存迁移是否已写入（fruitMigrationUnsaved）与当前模式；不从“不是写者”推断原存档未改动。
+ */
+export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn' | 'error'; text: string } {
+  const backup = status.legacyBackups.length > 0 ? '迁移前原档已备份' : '本机未找到迁移前原档备份';
+  const why = status.lastError ? `（${status.lastError}）` : '';
+  switch (status.mode) {
+    case 'writer':
+      return { kind: 'ok', text: '迁移前原档已备份，已按四果规则写入存档' };
+    case 'migration-backup-failed':
+      return { kind: 'error', text: `迁移前原档备份仍未成功，两个存档槽未改动${why}` };
+    case 'migration-paused':
+      return { kind: 'error', text: `旧规则存档迁移暂缓，存档未改动${why}` };
+    case 'save-failed':
+      return status.fruitMigrationUnsaved
+        ? { kind: 'error', text: `${backup}；新规则存档写入失败，尚未写入，可在“存档”页重试保存${why}` }
+        : { kind: 'error', text: `${backup}；新规则存档已写入，但后续保存（如补发开奖）失败，可在“存档”页重试保存${why}` };
+    case 'verify':
+      return { kind: 'warn', text: `${backup}；存档写入结果未知，正在核对，完成前不能操作${why}` };
+    case 'readonly':
+      return { kind: 'warn', text: `${backup}；本页已不持有写入权，请刷新查看最新进度${why}` };
+    default:
+      return { kind: 'error', text: `${backup}；当前：${MODE_TEXT[status.mode] ?? status.mode}${why}` };
+  }
 }
 
 /**

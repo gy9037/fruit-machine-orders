@@ -1392,9 +1392,12 @@ textarea {
 
 /* ── RPG 场景壳（R1） ─────────────────────────────── */
 
+/* 场景与窄屏快捷入口从固定横幅下沿开始：一条或多条横幅（如只读＋迁移预览）叠加时也不压住入口，
+   不需要先关闭提示（#103 QA2：390 宽双横幅压住快捷导航“恢复”）。--banner-h 由 App 实测。 */
 .scene-viewport {
   width: 100%;
   overflow: hidden;
+  padding-top: var(--banner-h, 0px);
 }
 
 .scene-shell {
