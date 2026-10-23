@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "revision": 37,
+  "revision": 38,
   "date": "2026-10-23",
   "issue": 65,
   "baseCommit": "292f4ce",
   "title": "美术需求与分阶段交付清单",
   "scope": "当前 M1 已有与规划界面、美术资产和验证状态；后置范围明确单列。不是规则/数值变更或运行时完成声明。",
-  "nextTask": "C06",
+  "nextTask": "V02",
   "workflow": "先整体布局→关键部件样本→成组部件→回到父图合成→逐批实机验证。共享部件先做代表样本再供多个父图复用。",
   "phases": [
     {
@@ -126,7 +126,8 @@
     "2026-10-23 P02结构R3新增14件，正面13件与维修八背钮局部补丁；统一交接/校验清单收敛。main观察225958e，UI-03已合并，开发#87/音频#75/产品#83。详见p02-structure-r3.md。",
     "2026-10-23 P02下柜/门背R4新增16件、复用八背钮；下柜/取果口原图分层，六功能键背件局部补齐。上板逐灯/线路及隐藏机构未核实，C03不关闭。详见p02-cabinet-r4.md。",
     "2026-10-23 R5新增30/复用18：八项操作、短卡与库存动态字段、四个离线快照；LUCK待新统筹回复，按用户要求独立制作继续。长数/热区/顶部语义与完整实机仍待，见p02-controls-r5.md。",
-    "2026-10-23 新统筹已回复LUCK局部制作合同，R6交左右默认/点亮4件；22格规则未定。用户纠正存货旧八果，R5库存集合撤回为当前基准，沿已确认四果方向继续，见p02-luck-r6.md。"
+    "2026-10-23 新统筹已回复LUCK局部制作合同，R6交左右默认/点亮4件；22格规则未定。用户纠正存货旧八果，R5库存集合撤回为当前基准，沿已确认四果方向继续，见p02-luck-r6.md。",
+    "2026-10-23用户要求缺少资源一次性补齐：R2交78新增/48复用、7画面81离线状态；十包316文件/315原始ID。站姿/节能及8客户/8组件/三箱/独立效果已补；新外观为制作候选，下一步真实消费者。四果旧档展示边界已获新统筹回复；详见completion-r2.md。"
   ],
   "conflicts": [
     {
@@ -757,7 +758,7 @@
       "phase": "parts",
       "parent": "shared",
       "title": "共用 UI 部件库",
-      "status": "系统三页代表资源与保护样板已回贴，待实机消费",
+      "status": "复用已交，待实机与最终视觉",
       "dependsOn": [
         "L12"
       ],
@@ -783,16 +784,17 @@
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
         "layout": "见依赖项",
-        "resource": "R3新增27件+复用R2设置12件；帮助/恢复底板、目录/卡片、警告条、按钮、开关开态、确认纸面。固定底色切片，不是通用透明库；R1仍撤回。",
-        "runtime": "未做本轮实机验收"
-      }
+        "resource": "前包系统/纸类控件完整复用；按父图固定坐标，不宣称通用九宫格。",
+        "runtime": "本轮离线81状态，未接真实游戏"
+      },
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C02",
       "phase": "parts",
       "parent": "shared",
       "title": "五类适中材质的可用版本",
-      "status": "方向已定，待资源制作",
+      "status": "用途资源已交，待实机与最终视觉",
       "dependsOn": [],
       "scope": "木材、蓝白金属、纸张、玻璃/塑料、水果表面；均以适中样板作为风格基线。",
       "confirm": "只检查输出用途与缩放表现；不再问轻中重。",
@@ -813,17 +815,17 @@
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
         "layout": "见依赖项",
-        "resource": "集中包R1已交115件（12透明PNG/97固定裁片/6原生叠层）及132复用条目，具体本项去向见报告；不等于本项全范围/实机通过。",
-        "runtime": "未做本轮实机验收"
+        "resource": "木/金属/纸/玻璃原用途切片+四实体果面；当前消费不要求新增无缝贴图。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C03",
       "phase": "parts",
       "parent": "machine",
       "title": "机台共用结构与部件",
-      "status": "制作中",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "L01",
         "C02"
@@ -854,17 +856,17 @@
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
         "layout": "见依赖项",
-        "resource": "已交机台六键/空窗/原图读数/数字与结构R3；R4再交下柜12件、门背4件并复用八背钮。逐灯线路/隐藏机构/实机仍待，不关闭整包。",
-        "runtime": "未做本轮实机验收"
+        "resource": "24灯亮灭/门背镜像+6功能/8押分背件+线束；前批柜体/出果后腔前唇复用。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
-      "deliveryReport": "p02-cabinet-r4.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C04",
       "phase": "parts",
       "parent": "shared",
       "title": "机台符号、库存水果与出果果体",
-      "status": "制作中",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "L01"
       ],
@@ -891,17 +893,17 @@
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
         "layout": "见依赖项",
-        "resource": "四果透明图标与4处消费者夹具、8普通符号底色灯牌已交；左右LUCK复用R6；22格、果篮、旧档及完整出果仍未验。",
-        "runtime": "未做本轮实机验收"
+        "resource": "8经典符号与两LUCK复用；四库存果+四实体果体分用途。规则映射待产品。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C05",
       "phase": "parts",
       "parent": "scene",
       "title": "店铺背景与独立道具",
-      "status": "待制作",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "L13",
         "C02",
@@ -936,8 +938,8 @@
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
         "layout": "见依赖项",
-        "resource": "集中包R1已交115件（12透明PNG/97固定裁片/6原生叠层）及132复用条目，具体本项去向见报告；不等于本项全范围/实机通过。",
-        "runtime": "未做本轮实机验收"
+        "resource": "旧货铺/主场景/手机/柜台前景复用；新账本片、独立凳与净底。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
       "subBatches": [
         {
@@ -948,7 +950,7 @@
             "C02"
           ],
           "note": "不等待仓库方案；主界面 A 已定",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "warehouse",
@@ -968,17 +970,17 @@
             "C02"
           ],
           "note": "店主页与选箱子页共用店面；收购入口按最新要求，不仅是筹备招牌。 第四轮L04a先精修，L04b本轮未重画，成品合成统一共享陈列与灯具。",
-          "status": "待布局确认"
+          "status": "静态候选已交，待消费者/最终视觉"
         }
       ],
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C06",
       "phase": "parts",
       "parent": "scene",
       "title": "阿荣角色姿势组",
-      "status": "比例 A 已定，待制作",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "L13",
         "L08",
@@ -1000,8 +1002,8 @@
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
         "layout": "见依赖项",
-        "resource": "坐修/接待坐姿透明重建与人物净底已交；站姿两次带背景雾撤回，需技术返工；脸部未最终定稿。",
-        "runtime": "未做本轮实机验收"
+        "resource": "站姿透明件已替代失败项，两坐姿复用；同源服装/原位净底。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
       "subBatches": [
         {
@@ -1011,7 +1013,7 @@
             "L13"
           ],
           "note": "可先制作，A比例已定",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "seated",
@@ -1020,7 +1022,7 @@
             "L13"
           ],
           "note": "按已选坐姿制作，接待操作层后续校准",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "repair",
@@ -1030,7 +1032,7 @@
             "L06"
           ],
           "note": "按实际动作决定所需姿势，不预做完整动画",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "seated-idle-repair",
@@ -1039,17 +1041,17 @@
             "L13"
           ],
           "note": "第三轮阿荣坐修风扇概念；与有人接待并列，不等额外检修批。",
-          "status": "方向稿待确认"
+          "status": "静态候选已交，待消费者/最终视觉"
         }
       ],
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C07",
       "phase": "parts",
       "parent": "scene",
       "title": "街坊客户与旧货铺老板",
-      "status": "待身份资料与样本",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "L08",
         "L04"
@@ -1070,8 +1072,8 @@
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
         "layout": "见依赖项",
-        "resource": "旧货铺老板透明重建已交；具名客户稳定身份/头像缺少确认资料，仍未制作。",
-        "runtime": "未做本轮实机验收"
+        "resource": "8稳定candidateKey完整坐姿/半身/头像，老板独立；年龄衣服为工作假设。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
       "subBatches": [
         {
@@ -1081,7 +1083,7 @@
             "L08"
           ],
           "note": "身份资料可暂用真实具名代表；布局先用中性剪影",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "set",
@@ -1090,7 +1092,7 @@
             "L08"
           ],
           "note": "名单资料逐位就绪逐位扩展，不阻塞代表人物接入",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "salvage-owner",
@@ -1099,17 +1101,17 @@
             "L04"
           ],
           "note": "老板姿态与柜台接触，服装与阿荣区分；身份未命名。",
-          "status": "第三轮样本待确认"
+          "status": "静态候选已交，待消费者/最终视觉"
         }
       ],
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C08",
       "phase": "parts",
       "parent": "warehouse",
       "title": "箱体、搜索格与品质物品",
-      "status": "待制作",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "L03",
         "L04",
@@ -1139,8 +1141,8 @@
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
         "layout": "见依赖项",
-        "resource": "三箱、16格空盘/蒙版/圈/品质框、三槽、分拣器/电线已交；节能电路只有带底缩略；其余6组件/12与20格箱体缺确认基准，独立箱盖/封条状态未交。",
-        "runtime": "未做本轮实机验收"
+        "resource": "8组件、3箱体/盖/封条/拆封闭合态、12/16/20四列格盘与品质/蒙版。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
       "subBatches": [
         {
@@ -1151,7 +1153,7 @@
             "C02"
           ],
           "note": "先供箱子商店使用，不等改装",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "search",
@@ -1161,7 +1163,7 @@
             "C01"
           ],
           "note": "供搜箱界面",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "items",
@@ -1171,7 +1173,7 @@
             "C02"
           ],
           "note": "按库存与配置先做，改装复用",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "slots",
@@ -1181,17 +1183,17 @@
             "C02"
           ],
           "note": "供改装界面",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         }
       ],
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C09",
       "phase": "parts",
       "parent": "phone",
       "title": "手机、订单与客户 UI 皮肤",
-      "status": "待布局后制作",
+      "status": "复用并补头像，待实机与最终视觉",
       "dependsOn": [
         "L09",
         "C01"
@@ -1215,17 +1217,17 @@
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
         "layout": "见依赖项",
-        "resource": "集中包R1已交115件（12透明PNG/97固定裁片/6原生叠层）及132复用条目，具体本项去向见报告；不等于本项全范围/实机通过。",
-        "runtime": "未做本轮实机验收"
+        "resource": "前包四页手机与订单/气泡等复用，新增8同源头像与旧身份回退。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C10",
       "phase": "parts",
       "parent": "scene",
       "title": "改装可见变化与阶段反馈",
-      "status": "待表现契约",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "L06",
         "L10",
@@ -1249,8 +1251,8 @@
       "parentOrder": "先父界面布局，后部件，最后回父界面检查",
       "progress": {
         "layout": "见依赖项",
-        "resource": "未交最终资源",
-        "runtime": "未做本轮实机验收"
+        "resource": "安装/卸下覆盖、空目标纸/条/章/对勾；真实门槛与事件由产品/消费者控制。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
       "subBatches": [
         {
@@ -1261,7 +1263,7 @@
             "C03"
           ],
           "note": "不等待手机/阶段目标",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         },
         {
           "id": "goals",
@@ -1271,16 +1273,17 @@
             "C01"
           ],
           "note": "等真实目标条件，不能预印达成",
-          "status": "待执行"
+          "status": "静态候选已交，待消费者/最终视觉"
         }
-      ]
+      ],
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "C11",
       "phase": "parts",
       "parent": "shared",
       "title": "光效、前景与静态回退",
-      "status": "待制作",
+      "status": "静态资源补齐候选，待实机与最终视觉",
       "dependsOn": [
         "C03",
         "C05"
@@ -1305,10 +1308,10 @@
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
         "layout": "见依赖项",
-        "resource": "静态等待圈/减弱动态和局部暖光/前景固定片已交；独立尘光、动态/失败全部覆盖未完成。",
-        "runtime": "未做本轮实机验收"
+        "resource": "独立光效/尘光/提示、前景复用、减少动态和缺图静态回退。",
+        "runtime": "本轮离线81状态，未接真实游戏"
       },
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "F01",
@@ -1631,7 +1634,7 @@
       "phase": "verify",
       "parent": "shared",
       "title": "分批交付契约与资源检查",
-      "status": "集中交接R1已产出，最终资源检查仍待",
+      "status": "R2离线资源检查完成，实机检查待续",
       "dependsOn": [],
       "scope": "每项交付稳定ID、文件、原始/显示尺寸、锚点、层、状态、alpha、slice、来源和回退；灰盒另含热点与字段。",
       "confirm": "技术项由Agent检查，用户无需选文件格式/螺钉宽度。",
@@ -1646,17 +1649,17 @@
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
         "layout": "20页/子态、120区域、121状态契约、5套详细样板已集中",
-        "resource": "115+132文件与29来源SHA，12透明件、10画面56状态、查看器三宽/键盘/减弱动态已检；真200%/真机/读屏未验。",
+        "resource": "78新增/48复用、42PNG、81状态及三宽/键盘/减少动态已检；316文件/315原ID重名已显式分用途。",
         "runtime": "未接入游戏"
       },
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "V02",
       "phase": "verify",
       "parent": "shared",
       "title": "开发接入与截图回传",
-      "status": "UI-01已合并，UI-02进行中；其余待开发推进",
+      "status": "开发底座独立推进，最终资源待接入",
       "dependsOn": [
         "V01"
       ],
@@ -1674,7 +1677,7 @@
       "progress": {
         "layout": "见依赖项",
         "resource": "未交最终资源",
-        "runtime": "UI-01 PR77合并至ed6a020；UI-02 Issue78 / Draft PR79进行中；最终资源未接入验收。"
+        "runtime": "main观察b68a475，UI01—UI06a已合并；#95焦点/#96 PNG与重名回退由Claude独立；本批未接实机。"
       }
     },
     {
@@ -1682,7 +1685,7 @@
       "phase": "verify",
       "parent": "shared",
       "title": "可读性、缩放与回退检查",
-      "status": "逐批执行",
+      "status": "R2离线资源检查完成，实机检查待续",
       "dependsOn": [
         "V02"
       ],
@@ -1699,10 +1702,10 @@
       "parentOrder": "先代表样本，后复用到相关父界面",
       "progress": {
         "layout": "见依赖项",
-        "resource": "115+132文件与29来源SHA，12透明件、10画面56状态、查看器三宽/键盘/减弱动态已检；真200%/真机/读屏未验。",
+        "resource": "78新增/48复用、42PNG、81状态及三宽/键盘/减少动态已检；316文件/315原ID重名已显式分用途。",
         "runtime": "未做本轮实机验收"
       },
-      "deliveryReport": "confirmed-remainder-r1.md"
+      "deliveryReport": "completion-r2.md"
     },
     {
       "id": "V04",
@@ -2622,45 +2625,42 @@
     }
   ],
   "nextBrief": {
-    "id": "C06",
+    "id": "V02",
     "includes": [
-      "C06站姿与C08节能透明件技术返工",
-      "已交资源消费者核对",
-      "缺确认外观/产品集中收口"
+      "显式资源选择与#96格式/同ID回退",
+      "按真实消费者接入与逐页回传",
+      "新候选外观集中验收"
     ],
-    "purpose": "完成明确技术余项并推进消费者，已确认静态资源按集中包直接复用。",
+    "purpose": "静态缺项候选已集中交付，进入真实消费者核对。",
     "keep": [
-      "已确认页面与材质",
-      "数字原图效果",
-      "四果与两LUCK分组",
-      "原始图与失败候选状态"
+      "已定整页与材料",
+      "原图数字效果",
+      "两LUCK与四果",
+      "未批准规则不推定"
     ],
     "produce": [
-      "阿荣站姿透明件及节能电路透明件；当前失败不算已交",
-      "消费者完整绑定/遮挡/顶部字段与热区验证",
-      "剩余外观和产品缺口交统筹，不按代码名称捏造确认"
+      "真实页面图层/字段/遮挡/焦点/长值检查",
+      "最终视觉差异与回退记录"
     ],
     "userLooksAt": [
-      "集中包的真实制作差异，无需重选已定整页"
+      "实际游戏画面与新外观局部"
     ],
     "agentDecides": [
-      "提取/清底/坐标/字层与检查"
+      "显式映射/alpha布局/锚点与工具检查"
     ],
     "defer": [
-      "普通22格与果篮细则",
-      "新增身份/无基准外观",
-      "B升级/新增玩法"
+      "普通22格/果篮等具体规则",
+      "B外壳和逐帧动画"
     ],
-    "exit": "本包制作交付与完整资源/实机验收分别记录，未完成不关闭。",
-    "keepSummary": "一次性集中推进，保持原稿；115新增不代表全清单完成。",
-    "maintenance": "完整提示词/来源/哈希与失败记录留本地。"
+    "exit": "资源制作、实机技术与用户最终视觉分别记录。",
+    "keepSummary": "R2补齐当前静态缺项；不重选整页，不把候选称已最终确认。",
+    "maintenance": "78新增/48复用与来源/提示词/哈希留本地；公开仅规格。"
   },
   "dependencySemantics": "dependsOn 列出整包完成所涉及的依赖，不代表必须全部满足才能开工。含 subBatches 的项目按子批次 needs 独立启动和交付；只有整包收口才要求所有子批次完成。",
   "activeBatch": [
-    "C06",
-    "C08",
     "V01",
-    "V02"
+    "V02",
+    "V03"
   ],
   "remainingLayoutReview": {
     "document": "remaining-layouts.md",
@@ -2723,5 +2723,6 @@
     "handoff": "next-session.md",
     "skillVersion": "0.2.0",
     "firstBatch": "P01"
-  }
+  },
+  "latestObservedMergedCommit": "b68a475"
 }

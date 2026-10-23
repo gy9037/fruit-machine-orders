@@ -45,7 +45,7 @@ for p in h.iterdir():
   text=p.read_text();assert '/Users/' not in text and '/private/' not in text,p
 assert sum(len(s['regions']) for s in spec['screens'])==120
 assert sum(len(s['states']) for s in spec['screens'])==121
-print(f'PASS 39 tasks, 83 legacy assets, {len(pages)} current PageIds, DAG, deterministic render; 20 layouts/120 regions/121 state contracts; links/targets/bounds; no private paths')
+print(f'PASS 39 tasks, 83 legacy assets, {len(pages)} source-snapshot PageIds, DAG, deterministic render; 20 layouts/120 regions/121 state contracts; links/targets/bounds; no private paths')
 
 # Continuation batches must preserve the entire original work-package set.
 if d.get('continuation'):

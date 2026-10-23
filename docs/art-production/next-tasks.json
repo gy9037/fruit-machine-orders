@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-10-23",
-  "sourceChecklistRevision": 37,
+  "sourceChecklistRevision": 38,
   "firstProductionBatch": "P01",
   "phase": "approved-art-to-production",
   "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
@@ -12,7 +12,10 @@
     "AUDIO-01": "Issue81草稿已交，听审/混音与未定位台词转父任务75",
     "UI-03": "Issue82/PR86已合并225958e，原生占位与最终美术分别验",
     "UI-04": "Issue87/PR88已合并ba7d134，下一开发包按实时Issue",
-    "UI-05": "Issue89/PR90已合并797060b；最终美术与真实200%另验"
+    "UI-05": "Issue89/PR90已合并797060b；最终美术与真实200%另验",
+    "UI-06a": "#91/PR93已合并ee312c5，九镜原生容器；非音频/最终美术验收",
+    "REGULAR-92": "#92/PR94已合并b68a475，熟客x/5子目标",
+    "ASSET-96": "#96由Claude独立处理PNG/同ID回退，未接私有素材"
   },
   "batches": [
     {
@@ -262,7 +265,7 @@
       "affects": [
         "P02"
       ],
-      "detail": "LUCK概率/格位与4水果/果篮奖励映射尚需产品确定；不固化旧8水果为未来结论。"
+      "detail": "两LUCK位置/四果主面板已明确；普通22格/BAR25/概率、果篮与旧档迁移等规则待定。"
     },
     {
       "id": "AUDIO-01",
@@ -280,7 +283,7 @@
     "reusedAssetCount": 12,
     "next": "P01消费者适配/剩余故障组合/实机；独立制作可按P02机台继续"
   },
-  "currentBatch": "confirmed-remainder-r1",
+  "currentBatch": "completion-r2",
   "machineRepresentativeDelivery": {
     "document": "p02-machine-representative-r1.md",
     "assetCount": 8,
@@ -296,7 +299,7 @@
     "level": "offline-dynamic-sample",
     "runtimeVerified": false
   },
-  "latestObservedMergedCommit": "797060b",
+  "latestObservedMergedCommit": "b68a475",
   "machineStructureDelivery": {
     "document": "p02-structure-r3.md",
     "newAssets": 14,
@@ -333,7 +336,7 @@
       "papaya",
       "watermelon"
     ],
-    "legacySaveDisplay": "awaiting-coordinator"
+    "legacySaveDisplay": "coordinator-replied-separate-native-history-list; no migration approval"
   },
   "consolidatedDelivery": {
     "report": "confirmed-remainder-r1.md",
@@ -346,9 +349,21 @@
     "packages": 9,
     "uniqueAssets": 238,
     "runtimeVerified": false,
-    "technicalRework": [
-      "阿荣站姿透明件",
-      "节能电路透明件"
-    ]
+    "technicalRework": [],
+    "supersededBy": "completion-r2.md"
+  },
+  "completionDelivery": {
+    "report": "completion-r2.md",
+    "newAssets": 78,
+    "transparentPng": 42,
+    "svg": 36,
+    "reuseEntries": 48,
+    "states": 81,
+    "packages": 10,
+    "resourceFiles": 316,
+    "rawUniqueIds": 315,
+    "runtimeVerified": false,
+    "technicalRework": [],
+    "next": "显式消费选择/#96/真实页面绑定和最终视觉"
   }
 }
