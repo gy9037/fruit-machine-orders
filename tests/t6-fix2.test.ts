@@ -59,6 +59,7 @@ async function playedGame(): Promise<{ h: Harness; exported: string; old: GameSt
 function replace(h: Harness, how: 'import' | 'new', text: string): void {
   h.click('[data-action=nav][data-arg=settings]');
   if (how === 'import') {
+    h.click('[data-action=import-open]');
     h.root.querySelector<HTMLTextAreaElement>('#import-text')!.value = text;
     h.click('[data-action=import-save]');
     h.click('[data-testid=dialog-confirm]');

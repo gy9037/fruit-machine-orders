@@ -12,6 +12,7 @@ import './workshop.css';
 import './visit.css';
 import './phone.css';
 import './prologue.css';
+import './system.css';
 
 const root = document.getElementById('app');
 if (root) {

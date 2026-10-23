@@ -1,0 +1,781 @@
+/* UI-05 系统资料夹：沿第六批已确认结构的原生呈现（深青布面夹 + 左侧三张侧签 + 米色纸面 + 铜扣）。
+   不引用私有位图；最终位图接入另验。本包按钮与开关触控目标不小于 44px；纸面内部滚动，标题与返回不随内容滚走。 */
+
+.drawer.drawer-system {
+  top: var(--banner-h, 0px);
+  left: 0;
+  width: 100vw;
+  display: block;
+  padding: clamp(8px, 3vh, 36px) clamp(8px, 4vw, 56px);
+  background: rgba(3, 8, 9, 0.66);
+  border-left: 0;
+  box-shadow: none;
+  --sys-cloth: #1d3f44;
+  --sys-cloth-edge: #102629;
+  --sys-paper: #f2e6cc;
+  --sys-paper-2: #e9dbbb;
+  --sys-ink: #2b1d12;
+  --sys-muted: #5e4a34;
+  --sys-line: #8a7253;
+  --sys-red: #8e2f26;
+  --sys-teal: #1f4a50;
+  --sys-brass: #b8924a;
+}
+
+/* 资料夹自带标题与“返回店铺”；抽屉顶条不重复显示。 */
+.drawer-system .drawer-bar {
+  display: none;
+}
+
+.drawer-system .drawer-body {
+  height: 100%;
+  padding: 0;
+  overflow: visible;
+}
+
+.drawer-system .drawer-body .page {
+  max-width: 1120px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0;
+}
+
+.sys-folder {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  height: min(100%, 860px);
+  padding: 14px 14px 14px 0;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 5px),
+    linear-gradient(160deg, var(--sys-cloth) 0%, #17363a 60%, var(--sys-cloth-edge) 100%);
+  border: 2px solid #0c1d20;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 0 0 3px rgba(255, 255, 255, 0.04);
+}
+
+/* 铜扣：纯装饰。 */
+.sys-folder::before,
+.sys-folder::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 46px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #8a6a2c, #e0c27a 45%, #8a6a2c);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.sys-folder::before {
+  top: 8%;
+}
+
+.sys-folder::after {
+  bottom: 8%;
+}
+
+.sys-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18% 0 0 30px;
+}
+
+.sys-tab {
+  min-height: 64px;
+  min-width: 44px;
+  padding: 8px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: linear-gradient(180deg, #24494e, #1b3a3f);
+  color: #e8dcc0;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.sys-tab[aria-current='page'] {
+  margin-right: -14px;
+  background: var(--sys-paper);
+  color: var(--sys-ink);
+  border-left: 4px solid var(--sys-brass);
+  box-shadow: -3px 3px 6px rgba(0, 0, 0, 0.35);
+}
+
+.sys-tab:hover:not([aria-current='page']) {
+  border-color: var(--sys-brass);
+}
+
+.sys-paper {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
+    linear-gradient(180deg, var(--sys-paper), var(--sys-paper-2));
+  color: var(--sys-ink);
+  box-shadow: inset 0 0 40px rgba(120, 86, 45, 0.18), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --muted: var(--sys-muted);
+  --line: var(--sys-line);
+  --warn: #7a4a00;
+  --err: var(--sys-red);
+  --ok: #24602f;
+}
+
+.drawer-system .sys-head {
+  margin: 0 28px;
+  padding: 14px 0 8px;
+  border-bottom: 2px solid var(--sys-line);
+  gap: 12px;
+}
+
+.drawer-system .sys-head h1 {
+  color: var(--sys-ink);
+  font-size: clamp(24px, 3.2vw, 40px);
+  letter-spacing: 0.12em;
+  font-family: 'Songti SC', 'STSong', 'SimSun', serif;
+}
+
+/* 抽屉通用规则会隐藏页内“返回场景”；资料夹以“返回店铺”作为唯一返回入口。 */
+.drawer.drawer-system .sys-head .sys-back[data-action='nav'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--sys-ink);
+  border-radius: 0;
+  color: var(--sys-ink);
+  font-weight: 700;
+}
+
+.sys-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 28px 16px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.sys-card {
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: rgba(255, 252, 240, 0.55);
+  border: 1px solid rgba(138, 114, 83, 0.35);
+}
+
+.drawer-system .sys-card h2,
+.sys-help-body h2 {
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--sys-line);
+  color: var(--sys-ink);
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  font-family: 'Songti SC', 'STSong', 'SimSun', serif;
+}
+
+.sys-help-body h3 {
+  margin: 12px 0 4px;
+  font-size: 16px;
+}
+
+.sys-paper p,
+.sys-paper li,
+.sys-paper dd,
+.sys-paper td,
+.sys-paper th {
+  font-size: 15px;
+}
+
+.sys-paper .muted,
+.sys-small {
+  color: var(--sys-muted);
+}
+
+.sys-small {
+  font-size: 13px;
+}
+
+.sys-lead {
+  margin: 0 0 8px;
+  color: var(--sys-muted);
+}
+
+.sys-long {
+  overflow-wrap: anywhere;
+}
+
+.sys-paper code,
+.sys-paper kbd {
+  color: var(--sys-ink);
+  border-color: var(--sys-line);
+}
+
+.sys-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+.sys-paper button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 18px;
+  border: 2px solid #12302f;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a5a5f, var(--sys-teal));
+  color: #f6ecd4;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.sys-paper button.primary {
+  background: linear-gradient(180deg, #2f6268, #1a3f44);
+  border-color: var(--sys-brass);
+}
+
+.sys-paper button.danger {
+  background: linear-gradient(180deg, #a5392e, var(--sys-red));
+  border-color: #5a1a14;
+}
+
+.sys-paper button:disabled {
+  background: #cfc6b4;
+  border: 2px dashed #8b8172;
+  color: #4f4638;
+}
+
+.sys-paper :focus-visible {
+  outline: 3px solid #0d6b73;
+  outline-offset: 2px;
+}
+
+/* ── 显示：原生复选框作为 role=switch ── */
+
+.sys-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(138, 114, 83, 0.4);
+  cursor: pointer;
+}
+
+.sys-switch-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.sys-switch-text b {
+  font-size: 18px;
+}
+
+.sys-switch-text small {
+  font-size: 13px;
+  color: var(--sys-muted);
+}
+
+/* 输入框覆盖在轨道上，命中区域 = 轨道（72×44），仍是原生可聚焦控件。 */
+.sys-switch-input {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 72px;
+  height: 44px;
+  margin: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.sys-switch-track {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 44px;
+  border-radius: 22px;
+  background: #8d8577;
+  border: 2px solid #5b5447;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+  transition: background 160ms ease;
+}
+
+.sys-switch-knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f5ecd7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: left 160ms ease;
+}
+
+.sys-switch-state {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.sys-switch-input:checked + .sys-switch-track {
+  background: var(--sys-teal);
+  border-color: #0f2c2f;
+}
+
+.sys-switch-input:checked + .sys-switch-track .sys-switch-knob {
+  left: 34px;
+}
+
+.sys-switch-input:checked + .sys-switch-track .sys-switch-state {
+  right: auto;
+  left: 11px;
+}
+
+.sys-switch-input:focus-visible + .sys-switch-track {
+  outline: 3px solid #0d6b73;
+  outline-offset: 3px;
+}
+
+/* ── 存档管理与导入面板 ── */
+
+.sys-import {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--sys-line);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.35);
+  display: grid;
+  gap: 6px;
+}
+
+.sys-import p {
+  margin: 0;
+}
+
+.sys-import input[type='file'] {
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--sys-ink);
+}
+
+.sys-import textarea {
+  min-height: 72px;
+  max-height: 30vh;
+  resize: vertical;
+  background: #fffaf0;
+  color: var(--sys-ink);
+  border-color: var(--sys-line);
+}
+
+.sys-danger {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sys-line);
+  text-align: center;
+}
+
+.sys-danger p {
+  margin: 0;
+}
+
+/* ── 恢复与存档 ── */
+
+.sys-strip {
+  display: grid;
+  gap: 2px;
+  padding: 10px 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(138, 114, 83, 0.4);
+  text-align: center;
+}
+
+.sys-strip-head {
+  font-size: clamp(18px, 2.2vw, 26px);
+  letter-spacing: 0.06em;
+}
+
+.sys-strip-sub {
+  font-size: 14px;
+}
+
+.sys-strip-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--sys-red);
+  color: #fff;
+  font-size: 0.9em;
+}
+
+.sys-strip.error {
+  background: linear-gradient(180deg, rgba(214, 120, 104, 0.45), rgba(232, 170, 152, 0.35));
+  color: #6e1d16;
+}
+
+.sys-strip.warn {
+  background: rgba(230, 190, 110, 0.4);
+  color: #5a3a00;
+}
+
+.sys-strip.warn .sys-strip-mark {
+  background: #8a5a00;
+}
+
+.sys-strip.ok,
+.sys-strip.info {
+  background: rgba(150, 190, 170, 0.3);
+  color: #1d3f2a;
+}
+
+.sys-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.sys-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+}
+
+.sys-facts dt {
+  font-weight: 700;
+}
+
+.sys-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.sys-facts ul,
+.sys-slots {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.sys-paper .enough {
+  color: #24602f;
+}
+
+.sys-paper .reason {
+  color: #7a3a00;
+}
+
+.sys-foot {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--sys-line);
+  text-align: center;
+  font-size: 14px;
+  color: var(--sys-muted);
+}
+
+/* ── 经营手册：目录与正文各自滚动 ── */
+
+.sys-help {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+  height: 100%;
+}
+
+.drawer-system [data-page='help'] .sys-body {
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.sys-toc {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(255, 252, 240, 0.45);
+}
+
+.sys-paper .sys-toc-item {
+  justify-content: flex-start;
+  min-height: 52px;
+  padding: 6px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--sys-line);
+  border-radius: 0;
+  background: none;
+  color: var(--sys-ink);
+  text-align: left;
+  font-size: 17px;
+}
+
+.sys-paper .sys-toc-item[aria-selected='true'] {
+  background: rgba(214, 180, 120, 0.45);
+  border-left: 4px solid #b0702a;
+}
+
+.sys-help-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 0;
+}
+
+.sys-help-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgba(255, 252, 240, 0.45);
+}
+
+.sys-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.sys-step {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(214, 196, 160, 0.35);
+}
+
+.sys-step p {
+  margin: 2px 0 0;
+}
+
+.sys-step-no {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #4b4136;
+  color: #f2e6cc;
+  font-size: 17px;
+}
+
+.sys-note {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: rgba(150, 140, 120, 0.25);
+}
+
+.sys-map {
+  columns: 2;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.sys-help-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.sys-help-foot p {
+  margin: 0;
+}
+
+.sys-paper .sys-replay {
+  background: none;
+  color: var(--sys-ink);
+  border: 2px solid var(--sys-ink);
+}
+
+/* ── 通用确认／错误／提示层：触控目标不小于 44px ── */
+
+.dialog-actions button,
+.banner-actions button,
+.session-page button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.toast button.link[data-action='toast-dismiss'] {
+  min-height: 44px;
+  min-width: 44px;
+  margin: -6px -8px -6px 0;
+  text-decoration: none;
+  font-size: 18px;
+}
+
+.dialog-actions {
+  flex-wrap: wrap;
+}
+
+/* ── 高对比与减少动态 ── */
+
+.high-contrast .drawer-system {
+  --sys-paper: #fffaf0;
+  --sys-paper-2: #fffaf0;
+  --sys-ink: #000;
+  --sys-muted: #2a1d10;
+  --sys-line: #3a2a18;
+}
+
+.high-contrast .sys-card,
+.high-contrast .sys-help-body,
+.high-contrast .sys-toc {
+  background: #fff;
+  border-color: #3a2a18;
+}
+
+.high-contrast .sys-paper button:not(.sys-toc-item):not(.sys-replay) {
+  border-color: #000;
+}
+
+.high-contrast .sys-switch-track {
+  border-color: #000;
+}
+
+.reduce-motion .sys-switch-track,
+.reduce-motion .sys-switch-knob {
+  transition: none;
+}
+
+/* ── 窄屏与 200% 缩放：侧签移到顶部，单列，纸面内滚动 ── */
+
+@media (max-width: 900px) {
+  .sys-folder {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 8px;
+  }
+
+  .sys-folder::before,
+  .sys-folder::after {
+    display: none;
+  }
+
+  .sys-tabs {
+    flex-direction: row;
+    padding: 0 0 0 8px;
+    gap: 6px;
+  }
+
+  .sys-tab {
+    min-height: 44px;
+    flex: 1;
+    border-right: 1px solid rgba(0, 0, 0, 0.35);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    font-size: 16px;
+  }
+
+  .sys-tab[aria-current='page'] {
+    margin: 0 0 -8px;
+    border-left: 1px solid rgba(0, 0, 0, 0.35);
+    border-top: 4px solid var(--sys-brass);
+  }
+
+  .sys-cols,
+  .sys-help {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drawer-system [data-page='help'] .sys-body {
+    overflow: auto;
+  }
+
+  .sys-help {
+    height: auto;
+  }
+
+  .sys-toc {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(max-content, 1fr);
+    overflow-x: auto;
+  }
+
+  .sys-paper .sys-toc-item {
+    min-height: 44px;
+    border-bottom: 0;
+    white-space: nowrap;
+  }
+
+  .sys-paper .sys-toc-item[aria-selected='true'] {
+    border-left: 0;
+    border-bottom: 4px solid #b0702a;
+  }
+
+  .sys-help-body {
+    overflow: visible;
+  }
+
+  .sys-help-foot {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 520px), (max-height: 520px) {
+  .drawer.drawer-system {
+    padding: 4px;
+  }
+
+  .drawer-system .sys-head {
+    margin: 0 12px;
+    padding: 6px 0 4px;
+  }
+
+  .sys-body {
+    padding: 8px 12px 12px;
+  }
+
+  .sys-card {
+    padding: 8px 10px;
+  }
+
+  .sys-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sys-facts dt {
+    margin-top: 4px;
+  }
+
+  .sys-map {
+    columns: 1;
+  }
+
+  .sys-paper button {
+    padding: 6px 12px;
+  }
+}

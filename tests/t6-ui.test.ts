@@ -369,6 +369,7 @@ describe('设置与存档', () => {
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().sessionId).not.toBe(original);
     h.click('[data-action=nav][data-arg=settings]');
+    h.click('[data-action=import-open]');
     h.root.querySelector<HTMLTextAreaElement>('#import-text')!.value = exported;
     h.click('[data-action=import-save]');
     h.click('[data-testid=dialog-confirm]');

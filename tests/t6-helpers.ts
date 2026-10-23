@@ -36,7 +36,8 @@ export interface MountOptions {
   state?: GameState;
   reducedMotion?: boolean;
   storage?: MemoryStorage;
-  locks?: MockLockManager;
+  /** null 模拟浏览器不支持 Web Locks（只读打开、无接管）。 */
+  locks?: MockLockManager | null;
   /** 不注入 App 时钟（验证默认使用 performance.now）。 */
   defaultNow?: boolean;
   prologueSeen?: boolean;
@@ -54,7 +55,7 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
   const storage = opts.storage ?? new MemoryStorage();
   if (opts.state) seedStorage(storage, opts.state, { writerId: 'seed', writerGeneration: 1 }, config);
   let clock = 1000;
-  const game = makeTab({ storage, locks: opts.locks ?? new MockLockManager(), config, tabId: `ui-${mounted.length}`, now: () => clock, ...(opts.today ? { today: opts.today } : {}) });
+  const game = makeTab({ storage, locks: opts.locks === undefined ? new MockLockManager() : opts.locks, config, tabId: `ui-${mounted.length}`, now: () => clock, ...(opts.today ? { today: opts.today } : {}) });
   await game.start();
   const root = document.createElement('div');
   document.body.append(root);

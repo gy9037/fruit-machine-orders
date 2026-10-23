@@ -56,6 +56,7 @@ describe('P0 导入／新开：备份失败不宣称已备份，提供下载兜�
   async function replace(h: Harness, how: 'import' | 'new', exported: string): Promise<void> {
     h.click('[data-action=nav][data-arg=settings]');
     if (how === 'import') {
+      h.click('[data-action=import-open]');
       h.root.querySelector<HTMLTextAreaElement>('#import-text')!.value = exported;
       h.click('[data-action=import-save]');
       h.click('[data-testid=dialog-confirm]');
