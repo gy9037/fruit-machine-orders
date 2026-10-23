@@ -1030,13 +1030,23 @@ export class App {
 
   private trapFocus(e: KeyboardEvent, root: HTMLElement): void {
     const dlg = root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
+    // CSS 隐藏的控件（如宽屏 display:none 的手机库存按钮）浏览器 Tab 会跳过，不能当首尾，否则焦点漏到 BODY。
     const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (el) => el.closest('[hidden]') === null && el.tabIndex >= 0,
+      (el) => el.closest('[hidden]') === null && el.tabIndex >= 0 && shown(el),
     );
     if (items.length === 0) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;
     const active = this.opts.root.ownerDocument.activeElement;
+    // Chrome 会让无可聚焦子项的滚动容器（如果品全禁用的接待水果栅格）可 Tab 聚焦；它不在列表里，
+    // 按文档顺序移到该方向最近的一项，避免跳过相邻项或在它与末项之间来回。
+    if (active instanceof HTMLElement && dlg.contains(active) && !items.includes(active) && !active.hasAttribute('tabindex')) {
+      const ahead = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+      const near = items.filter((el) => (active.compareDocumentPosition(el) & ahead) !== 0);
+      e.preventDefault();
+      (e.shiftKey ? near.at(-1) ?? last : near[0] ?? first).focus();
+      return;
+    }
     // 焦点落在 h1（tabindex=-1）或区域容器上时也要拦截，避免 Shift+Tab 漏到 inert 场景。
     if (!(active instanceof HTMLElement) || !items.includes(active)) {
       e.preventDefault();
