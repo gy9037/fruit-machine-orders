@@ -91,6 +91,8 @@ export type HelpTopic = 'machine' | 'orders' | 'boxes' | 'keys';
 export interface ImportPanel {
   open: boolean;
   error: string | null;
+  /** 正在异步读取所选文件；期间不能提交校验。 */
+  reading: boolean;
 }
 
 export interface UiState {
@@ -147,6 +149,8 @@ export interface Ctx {
   /** 会话层阻止写操作的原因（只读、保存失败、核对中）；null 表示可写。 */
   block: string | null;
   unsaved: boolean;
+  /** 本页写者锁能力／持有（只读）；两槽损坏但未持锁时据此提前说明不能替换。 */
+  lock: { supported: boolean; held: boolean };
   scale: number;
 }
 

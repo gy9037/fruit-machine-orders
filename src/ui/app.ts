@@ -47,6 +47,7 @@ export type GameLike = Pick<
   | 'previewImport'
   | 'startNewGame'
   | 'hasUnsavedProgress'
+  | 'writerLock'
 >;
 
 export interface AppOptions {
@@ -124,7 +125,7 @@ export class App {
     replaceBackup: null,
     qty: 1,
     helpTopic: 'machine',
-    importPanel: { open: false, error: null },
+    importPanel: { open: false, error: null, reading: false },
   };
   private readonly opts: AppOptions;
   private readonly game: GameLike;
@@ -148,13 +149,16 @@ export class App {
   private animGen = 0;
   private epoch: number;
   private dialogReturn: HTMLElement | null = null;
+  /** 回焦后备：触发按钮被重绘替换时，按同一标识重新查找（如导入错误消失后操作行重建）。 */
+  private dialogReturnSel: string | null = null;
   /** 打开抽屉的场景热点；关闭时把焦点还回去。 */
   private drawerReturn: HTMLElement | null = null;
   private focusDialog = false;
   private focusHeading = false;
   private focusPhoneTab = false;
   private hiddenAt: number | null = null;
-  private importText = '';
+  /** 文件读取代次：收起面板、换文件或离页后，较早的异步读取结果作废，不回填文本框。 */
+  private importReadSeq = 0;
 
   constructor(opts: AppOptions) {
     this.opts = opts;
@@ -236,6 +240,7 @@ export class App {
       prefs: this.prefs,
       block: modeBlock(status, state !== null),
       unsaved: this.game.hasUnsavedProgress(),
+      lock: this.game.writerLock(),
       scale: this.config.currency.moneyScale,
     };
   }
@@ -292,7 +297,7 @@ export class App {
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
       <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+        <div class="drawer-bar"${isSystemPage(page) ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
@@ -786,6 +791,11 @@ export class App {
   openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
     const doc = this.opts.root.ownerDocument;
     this.dialogReturn = trigger ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
+    const ret = this.dialogReturn;
+    const testid = ret?.getAttribute('data-testid');
+    const action = ret?.getAttribute('data-action');
+    const arg = ret?.getAttribute('data-arg');
+    this.dialogReturnSel = testid ? `[data-testid="${testid}"]` : action ? `[data-action="${action}"]${arg ? `[data-arg="${arg}"]` : ''}` : null;
     this.ui.dialog = d;
     this.focusDialog = true;
     this.render();
@@ -795,8 +805,13 @@ export class App {
     if (this.ui.dialog === null) return;
     this.ui.dialog = null;
     this.render();
-    const back = this.dialogReturn;
+    let back = this.dialogReturn;
+    const sel = this.dialogReturnSel;
     this.dialogReturn = null;
+    this.dialogReturnSel = null;
+    if ((back === null || !back.isConnected) && sel !== null) {
+      back = this.regions.drawer.querySelector<HTMLElement>(sel) ?? (this.ui.page === 'scene' ? this.regions.scene.querySelector<HTMLElement>(sel) : null);
+    }
     if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
     else (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
   }
@@ -846,18 +861,24 @@ export class App {
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
     // 导入面板只属于“显示”页本次打开；离开即收起。
-    if (page !== 'settings') this.ui.importPanel = { open: false, error: null };
+    if (page !== 'settings') this.resetImportPanel();
     this.ui.page = page;
     this.ui.betNote = null;
     this.focusHeading = focus;
     this.render();
   }
 
+  /** 收起导入面板并作废未完成的文件读取。 */
+  private resetImportPanel(): void {
+    this.importReadSeq++;
+    this.ui.importPanel = { open: false, error: null, reading: false };
+  }
+
   /** 关闭抽屉回到场景；焦点回到打开它的场景热点。 */
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
     this.ui.page = 'scene';
-    this.ui.importPanel = { open: false, error: null };
+    this.resetImportPanel();
     this.ui.visitView = 'home';
     this.ui.selectedGift = null;
     this.ui.searchReturn = 'scene';
@@ -1039,16 +1060,29 @@ export class App {
     }
     if (action === 'pref-contrast' && el instanceof HTMLInputElement) return this.setPref({ highContrast: el.checked }, el.checked ? '高对比已开启' : '高对比已关闭');
     if (action === 'import-file' && el instanceof HTMLInputElement) {
+      // 候选只认文本框里可见的内容：文件读完回填文本框；取消选择不改文本框；读取期间“校验并导入”禁用。
       const file = el.files?.[0];
-      if (file) {
-        void file.text().then((text) => {
-          this.importText = text;
-          this.ui.importPanel = { ...this.ui.importPanel, error: null };
-          const area = this.opts.root.querySelector<HTMLTextAreaElement>('#import-text');
-          if (area) area.value = text;
-          this.invalidate();
-        });
+      const seq = ++this.importReadSeq;
+      if (!file) {
+        this.ui.importPanel = { ...this.ui.importPanel, reading: false };
+        return this.render();
       }
+      this.ui.importPanel = { ...this.ui.importPanel, reading: true, error: null };
+      this.render();
+      file.text().then(
+        (text) => {
+          if (seq !== this.importReadSeq || !this.ui.importPanel.open) return;
+          const area = this.regions.drawer.querySelector<HTMLTextAreaElement>('#import-text');
+          if (area) area.value = text;
+          this.ui.importPanel = { ...this.ui.importPanel, reading: false, error: null };
+          this.render();
+        },
+        (err: unknown) => {
+          if (seq !== this.importReadSeq || !this.ui.importPanel.open) return;
+          this.ui.importPanel = { ...this.ui.importPanel, reading: false, error: `读取文件失败，文本框未改动：${err instanceof Error ? err.message : String(err)}` };
+          this.render();
+        },
+      );
     }
   }
 
@@ -1104,15 +1138,15 @@ export class App {
         // 只展开文件／粘贴入口，不读取存储、不校验；“存档”页的入口切到“显示”页再展开。
         const toggle = this.ui.page === 'settings' && this.ui.importPanel.open;
         if (this.ui.page !== 'settings') this.navigate('settings', false, trigger);
-        this.ui.importPanel = { open: !toggle, error: null };
+        this.importReadSeq++;
+        this.ui.importPanel = { open: !toggle, error: null, reading: false };
         this.render();
         if (toggle) this.regions.drawer.querySelector<HTMLElement>('[data-testid=import-open]')?.focus();
         else (this.regions.drawer.querySelector<HTMLElement>('#import-file') ?? this.regions.drawer.querySelector<HTMLElement>('h1'))?.focus();
         return;
       }
       case 'import-close':
-        this.ui.importPanel = { open: false, error: null };
-        this.importText = '';
+        this.resetImportPanel();
         this.render();
         this.regions.drawer.querySelector<HTMLElement>('[data-testid=import-open]')?.focus();
         return;
@@ -1561,8 +1595,10 @@ export class App {
         return this.toast('ok', '已导出损坏槽原文');
       }
       case 'import-save': {
-        const area = this.opts.root.querySelector<HTMLTextAreaElement>('#import-text');
-        const text = (area?.value || this.importText).trim();
+        if (this.ui.importPanel.reading) return;
+        // 只用可见文本框的内容作候选；不回退到任何缓存。
+        const area = this.regions.drawer.querySelector<HTMLTextAreaElement>('#import-text');
+        const text = (area?.value ?? '').trim();
         if (text === '') {
           this.ui.importPanel = { ...this.ui.importPanel, error: '请先选择存档文件或粘贴存档文本' };
           return this.render();

@@ -179,6 +179,11 @@ export class Game {
     return this.store?.isDirty() ?? false;
   }
 
+  /** 只读：本页写者锁能力与持有情况（UI 前置说明用；导入／新开仍由 importSave／startNewGame 最终判定）。 */
+  writerLock(): { supported: boolean; held: boolean } {
+    return { supported: this.lock.supported, held: this.lock.held };
+  }
+
   get writer(): WriterIdentity | null {
     return this.identity;
   }

@@ -36,8 +36,13 @@ export function replaceBlock(ctx: Ctx): string | null {
   switch (st.mode) {
     case 'writer':
     case 'save-failed':
-    case 'recovery':
       return null;
+    case 'recovery':
+      // 两槽损坏时未取得写者锁也会进入 recovery；Game 仍会最终拒绝，这里先说明真实原因。
+      if (ctx.lock.held) return null;
+      return ctx.lock.supported
+        ? '另一个页面正持有此存档的写入锁：本页不能导入或新开；请关闭其他页面后刷新本页'
+        : '此浏览器不支持页面锁，本页只读：不能导入或新开，只能导出原文';
     case 'too-new':
       return '存档版本高于当前游戏：为避免覆盖新版存档，本页不导入、不新开、不写入，只能导出原文';
     case 'readonly':
@@ -103,7 +108,7 @@ function modeStrip(ctx: Ctx): string {
     case 'recovery':
       tone = 'error';
       head = '两个存档槽都无法加载';
-      sub = '原文已保留，未覆盖；可导出原文、导入存档，或两次确认后新开。';
+      sub = replaceBlock(ctx) === null ? '原文已保留，未覆盖；可导出原文、导入存档，或两次确认后新开。' : '原文已保留，未覆盖；本页不能替换存档，只能导出原文。';
       break;
     case 'too-new':
       tone = 'error';
@@ -151,21 +156,24 @@ function saveCard(ctx: Ctx): string {
   if (rawOnly) actions.push(`<button type="button"${st.mode === 'too-new' ? ' class="primary"' : ''} data-action="export-raw">导出两槽原文</button>`);
   if (st.corruptBackupKey !== null) actions.push('<button type="button" data-action="export-corrupt" data-testid="export-corrupt">导出损坏槽原文</button>');
   else if (!rawOnly && st.notices.includes('backup-slot-used')) actions.push('<button type="button" data-action="export-raw">导出两槽原文</button>');
+  const block = st.mode === 'recovery' ? replaceBlock(ctx) : null;
   if (st.mode === 'recovery') {
-    actions.push('<button type="button" data-action="import-open" data-testid="recovery-import">导入存档</button>');
-    actions.push('<button type="button" class="danger" data-action="new-game">确认后新开游戏</button>');
+    const dis = block === null ? '' : ' disabled';
+    actions.push(`<button type="button" data-action="import-open" data-testid="recovery-import"${dis}>导入存档</button>`);
+    actions.push(`<button type="button" class="danger" data-action="new-game"${dis}>确认后新开游戏</button>`);
   }
   const empty = actions.length === 0 ? `<p class="muted" data-testid="save-actions-empty">${st.mode === 'starting' ? '加载完成前暂无可用操作。' : '当前没有可用的存档操作。'}</p>` : '';
   return `<section class="sys-card" aria-labelledby="save-h"><h2 id="save-h">存档状态</h2>
     <dl class="sys-facts"><dt>状态</dt><dd data-testid="save-mode">${esc(MODE_TEXT[st.mode] ?? st.mode)}</dd>
     <dt>最近成功保存</dt><dd class="num">${esc(last)}</dd>
     <dt>当前情况</dt><dd data-testid="save-situation">${esc(situation(ctx))}</dd>
-    ${st.lastError ? `<dt>最近错误</dt><dd class="sys-long">${esc(st.lastError)}</dd>` : ''}
+    ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(st.lastError)}</dd>` : ''}
     ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
     ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}</dl>
     ${st.mode === 'readonly' && st.readonlyReason !== 'no-web-locks' ? '<p class="muted">关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
     ${st.mode === 'readonly' && st.readonlyReason === 'no-web-locks' ? '<p class="reason" data-testid="no-locks-reason">此浏览器不支持页面锁，无法安全判断其他页面是否在写入，因此没有接管入口；可点“刷新查看”读取最新进度。</p>' : ''}
-    <div class="sys-actions">${actions.join('')}</div>${empty}</section>`;
+    <div class="sys-actions">${actions.join('')}</div>${empty}
+    ${block === null ? '' : `<p class="reason" data-testid="recovery-replace-block">${esc(block)}</p>`}</section>`;
 }
 
 /** 未加载进度：只列两槽诊断，不生成校准卡或报价。 */
@@ -250,16 +258,18 @@ function prefSwitch(action: string, id: string, label: string, desc: string, on:
     <span class="sys-switch-track" aria-hidden="true"><span class="sys-switch-knob"></span><span class="sys-switch-state">${on ? '开' : '关'}</span></span></label>`;
 }
 
+/** 子项带 data-key：错误提示出现／消失时操作行保持同一元素，确认层取消后可回到“校验并导入”。 */
 function importPanel(ctx: Ctx): string {
-  const error = ctx.ui.importPanel.error;
+  const { error, reading } = ctx.ui.importPanel;
   return `<div class="sys-import" id="import-panel" data-testid="import-panel">
-    <p class="sys-small">先选择导出的存档文件或粘贴存档文本；校验通过后才显示替换确认，校验失败不改动当前进度。</p>
-    <label class="sys-file" for="import-file">选择存档文件</label>
-    <input type="file" id="import-file" accept=".json,application/json,text/plain" data-action="import-file">
-    <label for="import-text">或粘贴存档文本</label>
-    <textarea id="import-text" rows="3" data-keep placeholder="粘贴导出的存档文本"></textarea>
-    ${error === null ? '' : `<p class="reason sys-long" role="alert" data-testid="import-error">校验未通过，当前进度未改动：${esc(error)}</p>`}
-    <div class="sys-actions"><button type="button" class="primary" data-action="import-save" data-testid="import-check">校验并导入</button>
+    <p class="sys-small" data-key="imp-hint">先选择导出的存档文件或粘贴存档文本；只以文本框中的内容为候选，校验通过后才显示替换确认，校验失败不改动当前进度。</p>
+    <label class="sys-file" for="import-file" data-key="imp-file-label">选择存档文件（读取后填入下方文本框）</label>
+    <input type="file" id="import-file" accept=".json,application/json,text/plain" data-action="import-file" data-key="imp-file">
+    <label for="import-text" data-key="imp-text-label">存档文本</label>
+    <textarea id="import-text" rows="3" data-keep data-key="imp-text" placeholder="粘贴导出的存档文本"></textarea>
+    ${reading ? '<p class="sys-small" role="status" data-key="imp-reading" data-testid="import-reading">正在读取文件…</p>' : ''}
+    ${error === null ? '' : `<p class="reason sys-long" role="alert" data-key="imp-error" data-testid="import-error">${error.startsWith('读取文件失败') ? '' : '校验未通过，当前进度未改动：'}${esc(error)}</p>`}
+    <div class="sys-actions" data-key="imp-actions"><button type="button" class="primary" data-action="import-save" data-testid="import-check"${reading ? ' disabled' : ''}>校验并导入</button>
     <button type="button" data-action="import-close">收起</button></div></div>`;
 }
 
@@ -334,7 +344,7 @@ function helpTopic(ctx: Ctx, topic: HelpTopic): string {
         <ol class="sys-steps">
           ${step(1, '选择图案并押分', `为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），启动后先扣款，灯停在哪一格由系统决定。押中对应图案才会计算奖励。`)}
           ${step(2, '结算水果', '得分 = 押分 × 该格倍率，按每分价值换算为对应水果，不足一个的部分记为尾数。')}
-          ${step(3, '查看库存', '整果可以出售或用于完成订单；尾数只能结算成币，不能交订单，也不会凑成整枚。')}
+          ${step(3, '查看库存', '整果可以出售或用于完成订单。不足一个的价值按同种水果留作尾数，之后同种水果的奖励会与它累计，凑够即成整果；不同水果的尾数不混算。尾数不能直接交订单，也可以单独结算成币。')}
         </ol>
         <p class="sys-note"><b>倍率不是命中概率，${c.machine.cells.length} 格不代表等概率。</b>格位排列与权重是项目设定，不是原厂参数。</p>
         <h3>图案 → 奖励水果（当前配置）</h3><ul class="sys-map">${map}</ul>
@@ -389,11 +399,13 @@ export function renderSessionPage(ctx: Ctx): string {
     .map((d) => `<li>槽 ${d.slot}：${d.raw === null ? '空' : d.failure === null ? `有效（序号 ${d.seq ?? '?'}）` : `无法加载（${esc(d.failure)}${d.detail ? `：${esc(d.detail)}` : ''}）`}</li>`)
     .join('');
   if (st.mode === 'recovery') {
+    const block = replaceBlock(ctx);
     return `<div class="session-page" role="alert" data-testid="session-recovery"><h1 tabindex="-1">无法读取当前进度，未覆盖原记录</h1>
       <ul>${slots}</ul>${st.corruptBackupKey ? `<p>原文已备份到 <code>${esc(st.corruptBackupKey)}</code>。</p>` : ''}
       <div class="card-actions"><button type="button" class="primary" data-action="export-raw">导出两槽原文</button>
-      <button type="button" data-action="import-open">导入存档</button>
-      <button type="button" class="danger" data-action="new-game">确认后新开游戏</button></div>
+      <button type="button" data-action="import-open"${block === null ? '' : ' disabled'}>导入存档</button>
+      <button type="button" class="danger" data-action="new-game"${block === null ? '' : ' disabled'}>确认后新开游戏</button></div>
+      ${block === null ? '' : `<p class="reason">${esc(block)}</p>`}
       <p class="muted">不会自动清档。新开前请先导出原文，并联系测试负责人。</p></div>`;
   }
   if (st.mode === 'too-new') {

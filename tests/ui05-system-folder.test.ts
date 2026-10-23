@@ -412,3 +412,190 @@ describe('UI-05 机器校准：只读真实资格，取消不改，确认只清�
     expect(h.text('[data-testid=recovery-reason]')).toContain('冷却');
   });
 });
+
+// ── 首轮审查修复（5e57da2 后） ─────────────────────────
+
+/** 抽屉内可 Tab 的控件（与 trapFocus 同一筛选：排除 [hidden] 祖先与负 tabindex）。 */
+const tabbables = (h: Harness): HTMLElement[] =>
+  [...h.root.querySelectorAll<HTMLElement>('[data-region=drawer] .drawer button:not([disabled]), [data-region=drawer] .drawer input:not([disabled]), [data-region=drawer] .drawer textarea, [data-region=drawer] .drawer [tabindex]:not([tabindex="-1"])')].filter(
+    (el) => el.closest('[hidden]') === null && el.tabIndex >= 0,
+  );
+
+describe('审查修复：资料夹焦点陷阱不含隐藏顶条', () => {
+  for (const page of ['settings', 'recovery', 'help'] as const) {
+    it(`${page}：标题 Tab 进入首个可见控件，首项 Shift+Tab 回末项，末项 Tab 回首项；确认层取消后仍循环`, async () => {
+      const h = await mount();
+      h.click(`[data-action=nav][data-arg=${page}]`);
+      const bar = h.root.querySelector('.drawer-bar')!;
+      expect(bar.hasAttribute('hidden')).toBe(true);
+      expect(active()?.tagName).toBe('H1');
+      press('Tab');
+      expect(active()?.getAttribute('data-testid')).toBe('sys-tab-settings');
+      press('Tab');
+      // happy-dom 不做原生 Tab 移动；陷阱只在边界接管，这里确认没有被拉回隐藏按钮或标题。
+      expect(active()?.getAttribute('data-testid')).toBe('sys-tab-settings');
+      const items = tabbables(h);
+      expect(items.some((el) => el.closest('.drawer-bar'))).toBe(false);
+      items[0]!.focus();
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+      expect(active()).toBe(items.at(-1));
+      press('Tab');
+      expect(active()).toBe(items[0]);
+      if (page === 'settings') {
+        btn(h, '[data-testid=page-settings] [data-action=new-game]')!.click();
+        h.click('[data-testid=dialog-cancel]');
+        expect(active()?.getAttribute('data-action')).toBe('new-game');
+        const again = tabbables(h);
+        again.at(-1)!.focus();
+        press('Tab');
+        expect(active()).toBe(again[0]);
+      }
+    });
+  }
+});
+
+describe('审查修复：导入候选只来自可见文本框，回焦稳定', () => {
+  it('无效导入 → 改为合法文本 → 确认层 Esc，焦点回“校验并导入”，存储不变', async () => {
+    const h = await mount();
+    const exported = h.game.exportSave()!;
+    const before = slots(h.storage);
+    h.click('[data-action=nav][data-arg=settings]');
+    h.click('[data-testid=import-open]');
+    const area = h.root.querySelector<HTMLTextAreaElement>('#import-text')!;
+    area.value = '{invalid';
+    h.click('[data-testid=import-check]');
+    expect(h.root.querySelector('[data-testid=import-error]')).not.toBeNull();
+    area.value = exported;
+    const check = btn(h, '[data-testid=import-check]')!;
+    check.click();
+    expect(h.root.querySelector('[data-testid=import-error]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    key({ key: 'Escape' });
+    expect(active()?.getAttribute('data-testid')).toBe('import-check');
+    expect(slots(h.storage)).toEqual(before);
+  });
+
+  function deferredFile(): { file: { text(): Promise<string> }; resolve(t: string): void; reject(e: Error): void } {
+    let resolve!: (t: string) => void;
+    let reject!: (e: Error) => void;
+    const p = new Promise<string>((res, rej) => { resolve = res; reject = rej; });
+    return { file: { text: () => p }, resolve, reject };
+  }
+  function choose(h: Harness, files: Array<{ text(): Promise<string> }>): void {
+    const input = h.root.querySelector<HTMLInputElement>('#import-file')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: files });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+  it('读文件后清空文本框再提交：不复用旧文件内容；读取期间禁用提交', async () => {
+    const h = await mount();
+    const exported = h.game.exportSave()!;
+    h.click('[data-action=nav][data-arg=settings]');
+    h.click('[data-testid=import-open]');
+    const d = deferredFile();
+    choose(h, [d.file]);
+    expect(btn(h, '[data-testid=import-check]')!.disabled).toBe(true);
+    expect(h.root.querySelector('[data-testid=import-reading]')).not.toBeNull();
+    d.resolve(exported);
+    await flush();
+    const area = h.root.querySelector<HTMLTextAreaElement>('#import-text')!;
+    expect(area.value).toBe(exported);
+    expect(btn(h, '[data-testid=import-check]')!.disabled).toBe(false);
+    area.value = '';
+    h.click('[data-testid=import-check]');
+    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+    expect(h.text('[data-testid=import-error]')).toContain('请先选择');
+  });
+
+  it('收起后迟到的读取结果作废；先选后到的旧文件不覆盖新文件；取消选择不改文本；读取失败如实报错', async () => {
+    const h = await mount();
+    h.click('[data-action=nav][data-arg=settings]');
+    h.click('[data-testid=import-open]');
+    const late = deferredFile();
+    choose(h, [late.file]);
+    h.click('[data-action=import-close]');
+    h.click('[data-testid=import-open]');
+    late.resolve('OLD-FILE');
+    await flush();
+    const area = (): HTMLTextAreaElement => h.root.querySelector<HTMLTextAreaElement>('#import-text')!;
+    expect(area().value).toBe('');
+    expect(btn(h, '[data-testid=import-check]')!.disabled).toBe(false);
+
+    const first = deferredFile();
+    const second = deferredFile();
+    choose(h, [first.file]);
+    choose(h, [second.file]);
+    second.resolve('SECOND');
+    await flush();
+    first.resolve('FIRST');
+    await flush();
+    expect(area().value).toBe('SECOND');
+
+    choose(h, []);
+    expect(area().value).toBe('SECOND');
+    expect(btn(h, '[data-testid=import-check]')!.disabled).toBe(false);
+
+    const bad = deferredFile();
+    choose(h, [bad.file]);
+    bad.reject(new Error('NotReadableError'));
+    await flush();
+    expect(area().value).toBe('SECOND');
+    expect(h.text('[data-testid=import-error]')).toContain('读取文件失败');
+    expect(btn(h, '[data-testid=import-check]')!.disabled).toBe(false);
+  });
+});
+
+describe('审查修复：两槽损坏但本页未持写入锁', () => {
+  async function corrupt(locks: MockLockManager | null, storage = new MemoryStorage()): Promise<Harness> {
+    storage.put(SAVE_KEYS.slotA, '{broken');
+    storage.put(SAVE_KEYS.slotB, '{broken-b');
+    return mount({ storage, locks });
+  }
+
+  it('不支持页面锁：资料夹先给原因并禁用导入/新开；强行触发仍由 Game 拒绝且原文不变', async () => {
+    const h = await corrupt(null);
+    expect(h.game.status().mode).toBe('recovery');
+    h.click('[data-action=nav][data-arg=recovery]');
+    expect(btn(h, '[data-testid=recovery-import]')!.disabled).toBe(true);
+    expect(btn(h, '[data-testid=page-recovery] [data-action=new-game]')!.disabled).toBe(true);
+    expect(h.text('[data-testid=recovery-replace-block]')).toContain('不支持页面锁');
+    expect(h.text('[data-testid=recovery-mode]')).toContain('本页不能替换存档');
+    expect(btn(h, '.session-page [data-action=new-game]')!.disabled).toBe(true);
+    h.click('[data-testid=sys-tab-settings]');
+    expect(btn(h, '[data-testid=import-open]')!.disabled).toBe(true);
+    const writes = h.storage.writes;
+    h.app.handle('new-game', '');
+    h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.text()).toContain('只读页不能新开');
+    expect(h.storage.writes).toBe(writes);
+    expect(slots(h.storage)).toEqual(['{broken', '{broken-b']);
+  });
+
+  it('另一页持锁：说明另一页持有写入锁；持锁页仍可替换', async () => {
+    const storage = new MemoryStorage();
+    const locks = new MockLockManager();
+    const owner = await corrupt(locks, storage);
+    const other = await mount({ storage, locks });
+    expect(other.game.status().mode).toBe('recovery');
+    other.click('[data-action=nav][data-arg=recovery]');
+    expect(btn(other, '[data-testid=recovery-import]')!.disabled).toBe(true);
+    expect(other.text('[data-testid=recovery-replace-block]')).toContain('另一个页面正持有');
+    owner.click('[data-action=nav][data-arg=recovery]');
+    expect(btn(owner, '[data-testid=recovery-import]')!.disabled).toBe(false);
+    expect(owner.root.querySelector('[data-testid=recovery-replace-block]')).toBeNull();
+    await settle();
+  });
+});
+
+describe('审查修复：手册尾数文案与现行规则一致', () => {
+  it('说明同种尾数与后续同种奖励累计可凑整、不同水果不混算', async () => {
+    const h = await mount();
+    h.click('[data-action=nav][data-arg=help]');
+    const t = h.text('[data-testid=help-panel]');
+    expect(t).toContain('同种水果的奖励会与它累计');
+    expect(t).toContain('不同水果的尾数不混算');
+    expect(t).not.toContain('不会凑成整枚');
+  });
+});
