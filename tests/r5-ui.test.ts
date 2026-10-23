@@ -5,7 +5,7 @@ import { apply, createInitialState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { orderTitle } from '../src/ui/views/shell';
-import { PROLOGUE_BEATS } from '../src/ui/views/prologue';
+import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
 import { SEED, sampleConfig } from './helpers';
 import { key, mount, newState } from './t6-helpers';
 
@@ -17,7 +17,7 @@ const noCustomerFlow = () => {
 import { MockLockManager, settle } from './t5-helpers';
 
 describe('R5 开场与临时修理铺', () => {
-  it('六拍摘要与键盘焦点；下一步/开始经营不改变资产；重进不弹，帮助可重看/跳过', async () => {
+  it('九镜前五镜与键盘焦点；翻镜到停点、回到店里不改变资产；重进不弹，帮助可重看/结束回看', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noCustomerFlow(), storage, prologueSeen: false });
     const state = structuredClone(h.state());
@@ -26,10 +26,13 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.app.ui.page).toBe('scene');
     key({ key: 'Tab' });
     expect(h.root.querySelector('[data-testid=prologue]')?.contains(document.activeElement)).toBe(true);
-    for (const beat of PROLOGUE_BEATS) {
-      expect(h.text('#prologue-title')).toBe(beat.title);
+    for (const shot of PROLOGUE_SHOTS.slice(0, GATE_SHOT + 1)) {
+      expect(h.text('#prologue-title')).toBe(shot.title);
       h.click('[data-action=prologue-next]');
     }
+    expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
+    expect(h.state()).toEqual(state);
+    h.click('[data-action=prologue-exit]');
     expect(h.state()).toEqual(state);
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(createPrefs(storage, false).get().prologueSeen).toBe(true);
@@ -40,10 +43,13 @@ describe('R5 开场与临时修理铺', () => {
     expect(again.root.querySelector('[data-testid=prologue]')).toBeNull();
     again.click('[data-action=nav][data-arg=help]');
     again.click('[data-testid=prologue-replay]');
-    expect(again.text('#prologue-title')).toBe(PROLOGUE_BEATS[0].title);
+    expect(again.text('#prologue-title')).toBe(PROLOGUE_SHOTS[0]!.title);
     again.click('[data-action=prologue-skip]');
     expect(again.state()).toEqual(state);
-    expect(again.app.ui.page).toBe('scene');
+    // 手册回看结束回到手册本身（入口所在页），焦点回“重看序章”。
+    expect(again.app.ui.page).toBe('help');
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('prologue-replay');
+    again.click('[data-action=drawer-close]');
     expect(again.text()).not.toMatch(/欠租|父亲照片|霞姐|月底|荣记游戏机/);
     expect(again.text('[data-testid=nameplate]')).toContain('阿荣 · 修理铺老板');
   });
@@ -149,7 +155,9 @@ describe('R5 开场与临时修理铺', () => {
     state.flags.dailyIncomeDate = null;
     const h = await mount({ state, prologueSeen: false });
     h.runTimers();
-    h.click('[data-action=prologue-skip]');
+    // 计时器跑完只播到 05 后停点，不会自行结束序章。
+    expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
+    h.click('[data-action=prologue-exit]');
     expect(h.text()).toContain('修理铺收入 +20 币');
     expect(h.state().wallet.cash).toBe(10000);
   });
