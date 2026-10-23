@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-10-23",
-  "sourceChecklistRevision": 35,
+  "sourceChecklistRevision": 36,
   "firstProductionBatch": "P01",
   "phase": "approved-art-to-production",
   "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
@@ -317,5 +317,22 @@
     "reusedAssets": 18,
     "completeBatch": false,
     "next": "未中奖/尾数/拒绝/长内容回退，顶部字段、热区与消费者；LUCK映射单独等待"
+  },
+  "machineLuckDelivery": {
+    "document": "p02-luck-r6.md",
+    "newAssets": 4,
+    "visualContractConfirmedByCoordinator": true,
+    "fullRingRulesApproved": false,
+    "runtimeVerified": false
+  },
+  "inventoryVisualCorrection": {
+    "legacyEightFruitMainPanel": "withdrawn",
+    "approvedNewFruits": [
+      "apple",
+      "orange",
+      "papaya",
+      "watermelon"
+    ],
+    "legacySaveDisplay": "awaiting-coordinator"
   }
 }
