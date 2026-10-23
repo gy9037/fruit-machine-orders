@@ -1,15 +1,21 @@
 // 首批美术资源（assets/plan-art，04-art.md §4.2）。构建时由 Vite 产出本地文件 URL，无外部请求。
 // 缺资源（第二批：梨／葡萄／桃／火龙果、品质徽记、物品缩略图）返回 null，由调用方以文字／色块回退；
 // 图片加载失败由 App 统一隐藏图片，旁边的文字标签与按钮保持可用。
+// 收集 SVG 与 PNG；同 ID 对应不同资源时该 ID 返回 null（见 asset-index.ts），不按枚举顺序或扩展名择一。
 
+import { buildAssetIndex } from './asset-index';
 import { esc } from './format';
 
-const files = import.meta.glob('../../assets/plan-art/**/*.svg', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const files = import.meta.glob(['../../assets/plan-art/**/*.svg', '../../assets/plan-art/**/*.png'], {
+  query: '?url',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
 
-const byId = new Map<string, string>();
-for (const [path, url] of Object.entries(files)) {
-  const id = /([^/]+)\.svg$/.exec(path)?.[1];
-  if (id) byId.set(id, url);
+const index = buildAssetIndex(files);
+const byId = index.urls;
+if (import.meta.env.DEV && index.ambiguous.size > 0) {
+  console.warn(`[assets] 同名资源有歧义，已回退：${[...index.ambiguous.keys()].join(', ')}`);
 }
 
 /** 加载失败的资源 URL：之后渲染不再输出该图片，只保留文字。 */
@@ -66,7 +72,7 @@ export function icon(id: string, cls = 'icon'): string {
   return img(assetUrl(`icon-${id}`), cls, 20);
 }
 
-/** 水果图标：有资源用 SVG，否则以名称首字色块回退（不当作品质色）。 */
+/** 水果图标：有资源用图片，否则以名称首字色块回退（不当作品质色）。 */
 export function fruitIcon(fruitId: string, name: string, size = 32): string {
   const url = fruitAsset(fruitId);
   if (url !== null) return img(url, 'fruit-img', size);
