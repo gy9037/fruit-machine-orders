@@ -1,4 +1,4 @@
-/* R5 临时暖色皮肤与文字序章；不代表最终美术。 */
+/* R5 临时暖色皮肤与九镜序章原生容器；画面框为文字回退占位，不代表最终美术或演出。 */
 .prologue {
   position: fixed;
   inset: 0;
@@ -6,22 +6,87 @@
   display: grid;
   place-items: center;
   overflow: auto;
-  padding: 40px 24px;
+  padding: 28px 24px;
   color: #f1dfbf;
   background: radial-gradient(ellipse at 70% 20%, #6b4329 0, transparent 60%), #211e19;
 }
-.prologue-card { width: min(100%, 680px); margin: auto; }
-.prologue-brand { color: #edc892; font-size: 20px; letter-spacing: .12em; }
+.prologue-card { width: min(100%, 880px); margin: auto; overflow-wrap: anywhere; }
+.prologue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.prologue-brand { margin: 0; color: #edc892; font-size: 20px; letter-spacing: .12em; }
 .prologue-brand span { color: #c6bca9; font-size: 13px; letter-spacing: .02em; }
-.prologue-mark { display: grid; place-items: center; width: 68px; height: 68px; border: 1px solid #a77e4c; border-radius: 12px; margin: 44px 0 32px; font-size: 38px; font-family: serif; color: #e4b869; transform: rotate(-4deg); }
-.prologue-chapter { display: flex; justify-content: space-between; color: #c7ae87; letter-spacing: .16em; }
-.prologue h1 { color: #fff1d6; font-family: "Songti SC", serif; font-size: clamp(28px, 4vw, 46px); margin: 18px 0 24px; }
-#prologue-copy { min-height: 100px; font-size: 20px; line-height: 1.9; }
-.prologue .prologue-note { font-size: 13px; color: #c8b99f; margin-top: 24px; }
-.prologue-actions { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid #80674b; padding-top: 24px; margin-top: 24px; }
+.prologue-badge { margin: 0; padding: 4px 12px; border: 1px solid #e9be78; border-radius: 999px; color: #ffe2ad; font-size: 14px; }
+.prologue-chapter { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 16px 0 10px; color: #c7ae87; letter-spacing: .12em; }
+.prologue-stage { margin: 0; }
+.prologue-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, calc(42vh * 1.6));
+  aspect-ratio: 1280 / 800;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #7d6243;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 40%, #5a3d26, #241d16 72%);
+  animation: prologue-in .6s ease-out both;
+}
+.prologue[data-shot="03"] .prologue-art,
+.prologue[data-shot="05"] .prologue-art { background: radial-gradient(ellipse at 50% 35%, #3e3a52, #14131b 72%); }
+.prologue[data-shot="06"] .prologue-art,
+.prologue[data-shot="07"] .prologue-art { background: radial-gradient(ellipse at 50% 45%, #7a5226, #2a1d12 72%); }
+.prologue-art-glyph { color: #e9be78; font-family: "Songti SC", serif; font-size: clamp(56px, 12vh, 120px); opacity: .55; animation: prologue-drift 9s ease-in-out infinite alternate; }
+.prologue-art-no { position: absolute; left: 14px; bottom: 10px; color: #c7ae87; font-size: 14px; letter-spacing: .2em; }
+.prologue[data-playing="false"] .prologue-art-glyph { animation-play-state: paused; }
+.prologue-desc { margin: 8px auto 0; width: min(100%, calc(42vh * 1.6)); color: #c8b99f; font-size: 14px; line-height: 1.6; }
+.prologue h1 { color: #fff1d6; font-family: "Songti SC", serif; font-size: clamp(24px, 3.4vw, 40px); margin: 14px 0 8px; }
+.prologue-captions { min-height: 4.2em; font-size: 20px; line-height: 1.7; }
+.prologue-line { margin: 0; color: #c9b896; }
+.prologue-line.current { color: #fff1d6; }
+.prologue-gate { padding: 20px 24px; margin-top: 8px; border: 1px solid #a78960; border-radius: 10px; background: #2b241c; font-size: 18px; line-height: 1.8; }
+.prologue-gate h1 { margin-top: 0; }
+.prologue-gate p { margin: 8px 0 0; }
+.prologue .prologue-small { color: #c8b99f; font-size: 15px; }
+.prologue .prologue-note { font-size: 13px; color: #c8b99f; margin-top: 16px; }
+.prologue-state { color: #ffe2ad; }
+.prologue-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; border-top: 1px solid #80674b; padding-top: 18px; margin-top: 12px; }
+.prologue-actions [data-testid="prologue-prev"] { margin-right: auto; }
 .prologue button { min-width: 112px; min-height: 46px; border-color: #a78960; background: #302820; color: #f7e7c9; }
 .prologue button.primary { background: #e9be78; color: #292018; border-color: #e9be78; }
 .prologue :focus-visible { outline: 3px solid #fff0b2; outline-offset: 5px; }
+@keyframes prologue-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes prologue-drift { from { transform: scale(1) translateY(0); } to { transform: scale(1.06) translateY(-4px); } }
+/* 减少动态：不做镜头漂移与淡入，画面静止；字幕与翻镜照常。 */
+.reduce-motion .prologue-art,
+.reduce-motion .prologue-art-glyph { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .prologue-art,
+  .prologue-art-glyph { animation: none; }
+}
+.high-contrast .prologue { background: #000; color: #fff; }
+.high-contrast .prologue-art { background: #111; border-color: #fff; }
+.high-contrast .prologue-art-glyph { color: #fff; opacity: .8; }
+.high-contrast .prologue h1,
+.high-contrast .prologue-line,
+.high-contrast .prologue-line.current,
+.high-contrast .prologue-desc,
+.high-contrast .prologue .prologue-note,
+.high-contrast .prologue .prologue-small,
+.high-contrast .prologue-chapter,
+.high-contrast .prologue-art-no,
+.high-contrast .prologue-brand,
+.high-contrast .prologue-brand span { color: #fff; }
+.high-contrast .prologue-gate { background: #000; border-color: #fff; }
+.high-contrast .prologue-badge { border-color: #fff; color: #fff; }
+.high-contrast .prologue button { background: #000; color: #fff; border: 2px solid #fff; }
+.high-contrast .prologue button.primary { background: #ffe066; color: #000; border-color: #ffe066; }
+.high-contrast .prologue :focus-visible { outline-color: #ffe066; }
+@media (max-width: 640px) {
+  .prologue { padding: 16px 14px; }
+  .prologue-captions { font-size: 18px; }
+  .prologue-actions { gap: 10px; }
+  .prologue-actions button { flex: 1 1 calc(50% - 10px); min-width: 0; }
+  .prologue-actions [data-testid="prologue-prev"] { margin-right: 0; }
+}
 .tutorial-spare { border: 1px solid #ba985b; background: #342d21; padding: 16px; border-radius: 10px; margin: 12px 0; }
 .tutorial-spare h2 { margin: 0 0 8px; font-size: 18px; }
 .upgrade-progress { color: #d9c59a; }
@@ -32,9 +97,11 @@
 .mc-mq-title { font-size: 22px; }
 .scene .plate { font-size: 10px; }
 @media (max-height: 620px) {
-  .prologue { padding: 20px; }
-  .prologue-mark { display: none; }
-  #prologue-copy { min-height: auto; font-size: 17px; }
+  .prologue { padding: 14px 20px; }
+  .prologue-art,
+  .prologue-desc { width: min(100%, calc(34vh * 1.6)); }
+  .prologue-captions { min-height: auto; font-size: 17px; }
+  .prologue-gate { padding: 12px 16px; font-size: 16px; }
 }
 
 .scene .sc-screen::after { content: "1987"; }

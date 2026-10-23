@@ -1,21 +1,42 @@
 import { esc } from '../format';
+import type { StoryView } from '../prologue-player';
 
-// narrative-spec 六拍摘要：故事开场，不执行试机、试吃、交易或关系事务。
-export const PROLOGUE_BEATS = [
-  { title: '临江路开店', text: '2015 年，南方临江小城。阿荣在临江路经营着荣记修理铺，手边是待修的电扇，店里多了一台旧机器。' },
-  { title: '梁叔的旧机', text: '旧机从梁叔那里淘来，铭牌上写着“金果乐园 1987”。阿荣想把它修好，给铺子添点动静。' },
-  { title: '夜里修机', text: '夜里，最后一处接线修好了，灯盘重新亮起。灯停下来时，取果口里竟滚出了真水果。' },
-  { title: '自己试吃', text: '阿荣自己尝了一口，还真是水果。修好一台机器，没想到也给店里修出了一门新生意。' },
-  { title: '第一笔生意', text: '老陈来修电扇，看见了柜台上的水果。阿荣说是帮朋友代卖尾货，卖果的生意就这样开了头。' },
-  { title: '社群第一单', text: '街坊群里传来了预定的需求。先看自己有什么，再决定接不接；接下来，把这门小生意做起来。' },
-] as const;
+// 开篇九镜（开篇动态漫画交接 timeline）：原生画面框 + 画面描述 + 独立字幕，不含私有位图与录音。
+// 时长与字幕时刻为样片排布（秒），不是游戏已验时长；字幕展示另有阅读下限（prologue-player）。
+// 06—09 中的水果只是故事样例，不锁定首转果种；画面描述不点名具体果种。
+export interface PrologueShot {
+  id: string;
+  title: string;
+  chapter: string;
+  duration: number;
+  /** 画面描述：图像缺席时的叙事回退，也是读屏文字。 */
+  alt: string;
+  /** 装饰字（原生占位画面），不承载信息。 */
+  glyph: string;
+  captions: ReadonlyArray<readonly [number, string]>;
+}
+
+export const PROLOGUE_SHOTS: readonly PrologueShot[] = [
+  { id: '01', title: '挂招牌', chapter: '第一章 · 一门手艺', duration: 9, glyph: '招', alt: '三年前，阿荣站在梯子上亲手挂起荣记修理铺招牌', captions: [[0, '三年前，阿荣在江边租下了一间小铺。'], [4.5, '招牌是自己挂的，手艺也是一点点攒的。']] },
+  { id: '02', title: '修电扇', chapter: '第一章 · 一门手艺', duration: 8, glyph: '扇', alt: '阿荣坐在工作台前修理旧电风扇', captions: [[0, '哪台电扇闹脾气，哪台收音机接触不好，'], [4, '街坊们总会先来找他。']] },
+  { id: '03', title: '空凳子', chapter: '第一章 · 一门手艺', duration: 9, glyph: '凳', alt: '维修笔记摊在桌上，阿荣守着空凳子，窗外有人提着新风扇走过', captions: [[0, '可这几年，买新的越来越方便。'], [4.5, '笔记记得越来越厚，等修的东西却越来越少。']] },
+  { id: '04', title: '淘旧机', chapter: '第二章 · 多修一样', duration: 12, glyph: '机', alt: '旧货铺老板揭开蓝色水果机的盖布，阿荣站在一旁查看', captions: [[0, '旧货铺老板：这台坏了挺久，你还要？'], [5, '阿荣：东西没坏透，就还有办法。']] },
+  { id: '05', title: '夜里修', chapter: '第二章 · 多修一样', duration: 10, glyph: '修', alt: '阿荣夜里维修水果机，机台前门朝左打开，露出灯板和线路', captions: [[0, '那天，他又把店里的灯留到了很晚。'], [5, '接好最后一根线，旧机器终于亮了。']] },
+  { id: '06', title: '真水果', chapter: '第二章 · 多修一样', duration: 8, glyph: '果', alt: '一颗真水果落在出果口，阿荣惊讶地凑近查看', captions: [[0, ''], [2, '阿荣：……真果子？']] },
+  { id: '07', title: '先尝尝', chapter: '第三章 · 学着开口', duration: 9, glyph: '尝', alt: '阿荣洗净手剥开水果尝了一口，桌上摆着干净果盘', captions: [[0, '他洗净手，剥开一颗，自己先尝了一瓣。'], [4.5, '阿荣：我修的是游戏机，还是果园？']] },
+  { id: '08', title: '面对客人', chapter: '第三章 · 学着开口', duration: 12, glyph: '客', alt: '第二天老陈来取风扇，阿荣看向客人，把果盘递近', captions: [[0, '第二天，老陈来取修好的风扇。'], [4, '老陈：阿荣，你这儿怎么还摆起水果了？'], [8, '阿荣：帮朋友代卖点尾货。您尝尝？']] },
+  { id: '09', title: '未发草稿', chapter: '第三章 · 学着开口', duration: 9, glyph: '稿', alt: '阿荣拿起旧手机，手指停在一条还没发出的水果推销草稿上', captions: [[0, '修东西，他熟。'], [4, '开口做生意，还得练。']] },
+];
+
+/** 教学停点所在镜（05 夜里修，下标 4）：之后的镜头不随首次开场自动或手动续播。 */
+export const GATE_SHOT = 4;
 
 // 序章计时提示：none 无履约单；running 正常计时；其余为实际暂停原因（搜箱／只读／保存／核对／其他不可写）。
 export type PrologueTimer = 'none' | 'running' | 'search' | 'readonly' | 'save' | 'verify' | 'unavailable';
 
 const TIMER_NOTE: Record<PrologueTimer, string> = {
   none: '',
-  running: '；已接预定正在计时',
+  running: '；已接预定正在计时，暂停故事不会停下预定',
   search: '；搜箱中，预定计时暂停',
   readonly: '；本页只读，预定计时暂停',
   save: '；保存暂停，预定计时暂停',
@@ -23,21 +44,75 @@ const TIMER_NOTE: Record<PrologueTimer, string> = {
   unavailable: '；当前不可写，预定计时暂停',
 };
 
-export function renderPrologue(step: number | null, timer: PrologueTimer): string {
-  if (step === null) return '';
-  const beat = PROLOGUE_BEATS[step]!;
-  return `<section class="prologue" role="dialog" aria-modal="true" aria-labelledby="prologue-title" aria-describedby="prologue-copy" data-testid="prologue">
+const pad = (n: number): string => String(n + 1).padStart(2, '0');
+
+function button(testid: string, label: string, primary = false): string {
+  return `<button type="button"${primary ? ' class="primary"' : ''} data-action="${testid}" data-testid="${testid}" data-key="${testid}">${esc(label)}</button>`;
+}
+
+function stage(v: StoryView): string {
+  const shot = PROLOGUE_SHOTS[v.shot]!;
+  const lines = shot.captions
+    .slice(0, v.line + 1)
+    .map(([, text], i) => (text === '' ? '' : `<p class="prologue-line${i === v.line ? ' current' : ''}" data-key="line-${shot.id}-${i}">${esc(text)}</p>`))
+    .join('');
+  return `<figure class="prologue-stage" data-testid="prologue-stage" data-key="stage-${shot.id}">
+      <div class="prologue-art" aria-hidden="true"><span class="prologue-art-glyph">${esc(shot.glyph)}</span><span class="prologue-art-no">${shot.id}</span></div>
+      <figcaption class="prologue-desc" data-testid="prologue-desc">画面：${esc(shot.alt)}</figcaption>
+    </figure>
+    <h1 id="prologue-title" tabindex="-1" data-key="title-${shot.id}">${esc(shot.title)}</h1>
+    <div class="prologue-captions" data-testid="prologue-captions" aria-live="${v.playing ? 'polite' : 'off'}">${lines}</div>`;
+}
+
+function gate(v: StoryView, hasState: boolean): string {
+  if (v.phase === 'end') {
+    return `<div class="prologue-gate" data-testid="prologue-end" data-key="end">
+      <h1 id="prologue-title" tabindex="-1">故事回看结束</h1>
+      <p>回到经营手册，继续打理修理铺。</p></div>`;
+  }
+  if (v.mode === 'replay') {
+    return `<div class="prologue-gate" data-testid="prologue-gate" data-key="gate">
+      <h1 id="prologue-title" tabindex="-1">首次开场停在这里</h1>
+      <p>旧机器修好后，首次开场会把机台交给你亲手试。</p>
+      <p>后面的 06—09 是故事回看：不代表这一局已经转出水果、尝过水果或做成生意。</p></div>`;
+  }
+  return `<div class="prologue-gate" data-testid="prologue-gate" data-key="gate">
+      <h1 id="prologue-title" tabindex="-1">机器修好了</h1>
+      <p>接下来得你亲手试试${hasState ? '：去机台押分、开始。押分照常扣币，转出什么由机器决定' : ''}。这一段暂时没有专门的试机引导。</p>
+      <p class="prologue-small">后面的故事可以随时在“经营手册”里点“重看序章”回看。</p></div>`;
+}
+
+function actions(v: StoryView, hasState: boolean): string {
+  const prev = button('prologue-prev', '上一镜');
+  if (v.phase === 'play') {
+    return `${prev}${button('prologue-toggle', v.playing ? '暂停' : '继续播放')}${button('prologue-next', '下一镜', true)}${button('prologue-skip', v.mode === 'replay' ? '结束回看' : '跳过')}`;
+  }
+  if (v.phase === 'end') return `${prev}${button('prologue-exit', '返回手册', true)}`;
+  if (v.mode === 'replay') return `${prev}${button('prologue-exit', '返回手册')}${button('prologue-more', '继续回看后续故事', true)}`;
+  return `${prev}${button('prologue-exit', '回到店里', !hasState)}${hasState ? button('prologue-to-machine', '去机台', true) : ''}`;
+}
+
+/**
+ * 序章覆盖层。first：首次开场 01—05，05 后停点交给玩家；replay：手册重看，持续标明“故事回看”。
+ * 只渲染演出与控制，不含任何经营动作；“去机台”只是导航。
+ */
+export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean): string {
+  if (v === null) return '';
+  const shot = PROLOGUE_SHOTS[v.phase === 'play' ? v.shot : v.phase === 'gate' ? GATE_SHOT : PROLOGUE_SHOTS.length - 1]!;
+  const sample = v.mode === 'replay' && (v.phase === 'end' || (v.phase === 'play' && v.shot > GATE_SHOT));
+  const badge = v.mode === 'replay' ? `<p class="prologue-badge" data-testid="prologue-badge">${sample ? '故事样例' : '故事回看'} · 不代表本局进度</p>` : '';
+  const progress = v.phase === 'gate' ? `05 / 09 · ${v.mode === 'replay' ? '回看暂停' : '轮到你了'}` : v.phase === 'end' ? '09 / 09 · 完' : `${pad(v.shot)} / ${pad(PROLOGUE_SHOTS.length - 1)}`;
+  const state = v.phase !== 'play' ? '' : v.playing ? '播放中' : v.pause === 'hidden' ? '页面离开，已暂停' : '已暂停';
+  return `<section class="prologue" role="dialog" aria-modal="true" aria-labelledby="prologue-title" data-testid="prologue" data-mode="${v.mode}" data-phase="${v.phase}" data-shot="${shot.id}" data-playing="${v.playing}">
     <div class="prologue-card">
-      <p class="prologue-brand">荣记修理铺 <span>· M1 试玩版</span></p>
-      <div class="prologue-mark" aria-hidden="true">荣</div>
-      <p class="prologue-chapter">序章 <span data-testid="prologue-progress">${step + 1} / ${PROLOGUE_BEATS.length}</span></p>
-      <h1 id="prologue-title" tabindex="-1">${esc(beat.title)}</h1>
-      <p id="prologue-copy">${esc(beat.text)}</p>
-      <p class="prologue-note">故事开场 · 翻页与跳过不会改变资金或库存${TIMER_NOTE[timer]}</p>
-      <div class="prologue-actions">
-        <button type="button" data-action="prologue-skip">跳过</button>
-        <button type="button" class="primary" data-action="prologue-next">${step === PROLOGUE_BEATS.length - 1 ? '开始经营' : '下一步'}</button>
+      <div class="prologue-head">
+        <p class="prologue-brand">荣记修理铺 <span>· 序章</span></p>
+        ${badge}
       </div>
+      <p class="prologue-chapter"><span>${esc(shot.chapter)}</span><span data-testid="prologue-progress">${progress}</span></p>
+      ${v.phase === 'play' ? stage(v) : gate(v, hasState)}
+      <p class="prologue-note" data-testid="prologue-note">${v.mode === 'replay' ? '故事回看' : '故事开场'} · 暂停、翻镜与跳过只控制故事，不改变资金或库存${TIMER_NOTE[timer]}${state === '' ? '' : `<span class="prologue-state" data-testid="prologue-state"> · ${state}</span>`}</p>
+      <div class="prologue-actions">${actions(v, hasState)}</div>
     </div>
   </section>`;
 }

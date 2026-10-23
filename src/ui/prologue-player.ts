@@ -1,0 +1,151 @@
+// 序章演出时钟：只管镜头与字幕的呈现位置，与 Game 计时、订单计时和存档完全无关。
+// 每句字幕为一段，单个定时器按“剩余毫秒”排下一段；暂停时记下本段已播时长，恢复只排剩余部分。
+// 定时回调绑定代次：暂停、翻镜、退出后旧回调全部失效，迟到也不会推进。
+// 第 05 镜之后是教学停点：自动播放和“下一镜”都只能到停点，不能越过它进入 06；
+// 06—09 只在手册回看模式下由玩家显式选择“继续回看”后呈现，属故事样例，不代表本局进度。
+
+import { GATE_SHOT, PROLOGUE_SHOTS } from './views/prologue';
+
+export type StoryMode = 'first' | 'replay';
+/** play：播放镜头；gate：05 后停点；end：回看全部结束。 */
+export type StoryPhase = 'play' | 'gate' | 'end';
+export type StoryPause = 'user' | 'hidden' | null;
+
+export interface StoryView {
+  mode: StoryMode;
+  phase: StoryPhase;
+  shot: number;
+  line: number;
+  playing: boolean;
+  pause: StoryPause;
+}
+
+export interface StoryDeps {
+  now: () => number;
+  timer: (fn: () => void, ms: number) => void;
+  onChange: () => void;
+}
+
+/** 字幕阅读下限：空句（留白）不设下限；有字时 1.2 秒起，每字加 0.16 秒。 */
+export function readingMs(text: string): number {
+  return text === '' ? 0 : 1200 + 160 * [...text].length;
+}
+
+/** 某镜第 line 句的展示时长：样片间隔与阅读下限取大者。 */
+export function lineMs(shot: number, line: number): number {
+  const s = PROLOGUE_SHOTS[shot]!;
+  const cap = s.captions[line]!;
+  const end = s.captions[line + 1]?.[0] ?? s.duration;
+  return Math.max(Math.round((end - cap[0]) * 1000), readingMs(cap[1]));
+}
+
+export class StoryPlayer {
+  private readonly deps: StoryDeps;
+  private v: StoryView;
+  private gen = 0;
+  /** 当前段已播毫秒（暂停时累计）；startedAt 为本次连续播放的起点。 */
+  private elapsed = 0;
+  private startedAt = 0;
+  private disposed = false;
+
+  constructor(mode: StoryMode, deps: StoryDeps) {
+    this.deps = deps;
+    this.v = { mode, phase: 'play', shot: 0, line: 0, playing: false, pause: null };
+    this.play();
+  }
+
+  view(): StoryView {
+    return { ...this.v };
+  }
+
+  /** 停点或回看结束时没有可播内容；其余情况从当前句的剩余时长继续。 */
+  play(): void {
+    if (this.disposed || this.v.phase !== 'play' || this.v.playing) return;
+    this.v.playing = true;
+    this.v.pause = null;
+    this.schedule();
+  }
+
+  pause(reason: 'user' | 'hidden'): void {
+    if (this.disposed || !this.v.playing) return;
+    this.elapsed = Math.min(this.elapsed + Math.max(0, this.deps.now() - this.startedAt), lineMs(this.v.shot, this.v.line));
+    this.gen++;
+    this.v.playing = false;
+    this.v.pause = reason;
+  }
+
+  toggle(): void {
+    if (this.v.playing) this.pause('user');
+    else this.play();
+  }
+
+  /** 页面重新可见：只恢复由隐藏造成的暂停；玩家自己按的暂停保持。 */
+  resumeFromHidden(): void {
+    if (this.v.pause === 'hidden') this.play();
+  }
+
+  /** 下一镜：05 及停点前只到停点；回看样例段到 09 后结束。 */
+  next(): void {
+    if (this.disposed) return;
+    if (this.v.phase === 'play') this.advanceShot();
+    this.deps.onChange();
+  }
+
+  prev(): void {
+    if (this.disposed) return;
+    if (this.v.phase === 'gate') this.goto(GATE_SHOT);
+    else if (this.v.phase === 'end') this.goto(PROLOGUE_SHOTS.length - 1);
+    else if (this.v.shot > 0) this.goto(this.v.shot - 1);
+    else this.goto(0);
+    this.deps.onChange();
+  }
+
+  /** 回看模式在停点处显式继续：进入 06—09 故事样例。首次模式没有这一步。 */
+  more(): void {
+    if (this.disposed || this.v.mode !== 'replay' || this.v.phase !== 'gate') return;
+    this.goto(GATE_SHOT + 1);
+    this.deps.onChange();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.gen++;
+    this.v.playing = false;
+  }
+
+  /** 跳到某镜开头，并保持“正在播放”或“已暂停”的原状态。 */
+  private goto(shot: number): void {
+    const wasPlaying = this.v.playing || this.v.phase !== 'play';
+    this.gen++;
+    this.elapsed = 0;
+    this.v = { ...this.v, phase: 'play', shot, line: 0, playing: false };
+    if (wasPlaying && this.v.pause !== 'user') {
+      this.v.playing = true;
+      this.v.pause = null;
+      this.schedule();
+    }
+  }
+
+  private advanceShot(): void {
+    const last = this.v.shot === GATE_SHOT || this.v.shot === PROLOGUE_SHOTS.length - 1;
+    if (!last) return this.goto(this.v.shot + 1);
+    this.gen++;
+    this.elapsed = 0;
+    this.v = { ...this.v, phase: this.v.shot === GATE_SHOT ? 'gate' : 'end', line: 0, playing: false, pause: null };
+  }
+
+  private schedule(): void {
+    const gen = ++this.gen;
+    this.startedAt = this.deps.now();
+    const left = Math.max(0, lineMs(this.v.shot, this.v.line) - this.elapsed);
+    this.deps.timer(() => {
+      if (this.disposed || gen !== this.gen || !this.v.playing) return;
+      this.elapsed = 0;
+      if (this.v.line + 1 < PROLOGUE_SHOTS[this.v.shot]!.captions.length) {
+        this.v.line++;
+        this.schedule();
+      } else this.advanceShot();
+      this.deps.onChange();
+    }, left);
+  }
+}

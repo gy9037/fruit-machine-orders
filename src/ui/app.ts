@@ -26,8 +26,10 @@ import { renderScene, renderSceneQuickNav } from './views/scene';
 import { importSummary, isHelpTopic, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWorkshop } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
-import { PROLOGUE_BEATS, renderPrologue } from './views/prologue';
+import { renderPrologue } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
+import { StoryPlayer } from './prologue-player';
+import type { StoryMode } from './prologue-player';
 
 export type GameLike = Pick<
   Game,
@@ -135,7 +137,8 @@ export class App {
   private readonly game: GameLike;
   private readonly config: GameConfig;
   private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session', HTMLElement>;
-  private prologueStep: number | null;
+  /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
+  private story: StoryPlayer | null = null;
   private focusPrologue = true;
   private incomeAttempt: string | null = null;
   private incomeAttempts = 0;
@@ -169,7 +172,6 @@ export class App {
     this.game = opts.game;
     this.config = opts.config;
     this.prefs = opts.prefs.get();
-    this.prologueStep = this.prefs.prologueSeen ? null : 0;
     this.prev = this.game.getState();
     this.epoch = this.game.epoch();
     this.lastCell = this.prev?.machine.lastSpin?.stops[0] ?? 0;
@@ -206,6 +208,7 @@ export class App {
       quicknav: region('quicknav'),
       session: region('session'),
     };
+    if (!this.prefs.prologueSeen) this.story = this.newStory('first');
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('change', (e) => this.onChange(e));
     root.addEventListener('error', (e) => this.onAssetError(e), true);
@@ -274,8 +277,8 @@ export class App {
   render(): void {
     const ctx = this.ctx();
     const content = this.opts.root.querySelector<HTMLElement>('.game-content');
-    content?.toggleAttribute('inert', this.prologueStep !== null);
-    content?.setAttribute('aria-hidden', String(this.prologueStep !== null));
+    content?.toggleAttribute('inert', this.story !== null);
+    content?.setAttribute('aria-hidden', String(this.story !== null));
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
     const drawerOpen = this.ui.page !== 'scene';
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
@@ -292,7 +295,7 @@ export class App {
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.prologue, renderPrologue(this.prologueStep, this.prologueTimer(ctx.status, ctx.state)));
+    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null));
     this.measureOverlays();
     this.afterRender();
   }
@@ -378,8 +381,12 @@ export class App {
   }
 
   private afterRender(): void {
-    if (this.prologueStep !== null) {
-      if (this.focusPrologue) this.regions.prologue.querySelector<HTMLElement>('#prologue-title')?.focus();
+    if (this.story !== null) {
+      // 翻镜、到停点时被替换的控件或标题会丢焦点：退回本镜标题，焦点不漏到 inert 的经营层。
+      const doc = this.opts.root.ownerDocument;
+      const active = doc.activeElement;
+      const lost = active === null || active === doc.body || (this.opts.root.contains(active) && !this.regions.prologue.contains(active));
+      if (this.focusPrologue || lost) this.regions.prologue.querySelector<HTMLElement>('#prologue-title')?.focus();
       this.focusPrologue = false;
       return;
     }
@@ -449,7 +456,7 @@ export class App {
   /** 序章结束／跳过或已看过序章加载时启动客户流程；flag 关闭或仍在序章时不提交，也不显示入口。 */
   private maybeStartCustomerFlow(): void {
     if (this.customerFlowAttempted) return;
-    if (this.prologueStep !== null) return;
+    if (this.story !== null) return;
     if (!this.config.features.customerFlow) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.customers.started) return;
@@ -510,7 +517,7 @@ export class App {
     const sc = this.config.currency.moneyScale;
     switch (e.type) {
       case 'DailyIncomeGranted':
-        if (this.prologueStep !== null) this.pendingIncomeNotice = `修理铺收入 +${money(e.amount, sc)} 币`;
+        if (this.story !== null) this.pendingIncomeNotice = `修理铺收入 +${money(e.amount, sc)} 币`;
         else this.toast('ok', `修理铺收入 +${money(e.amount, sc)} 币`);
         break;
       case 'SpinResolved':
@@ -945,9 +952,9 @@ export class App {
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (this.prologueStep !== null) {
+    if (this.story !== null) {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.prologue);
-      if (e.key === 'Escape') { e.preventDefault(); this.finishPrologue(); }
+      if (e.key === 'Escape') { e.preventDefault(); this.finishPrologue('exit'); }
       return;
     }
     const target = e.target as HTMLElement | null;
@@ -1048,10 +1055,17 @@ export class App {
   private onVisibility(): void {
     const doc = this.opts.root.ownerDocument;
     const now = this.opts.now?.() ?? performance.now();
+    // 序章随页面隐藏暂停、可见后续播，只影响演出；经营计时照旧由 Game 按既有规则处理。
     if (doc.visibilityState === 'hidden') {
       this.hiddenAt = now;
+      this.story?.pause('hidden');
       this.completePendingNow();
+      this.invalidate();
       return;
+    }
+    if (this.story !== null) {
+      this.story.resumeFromHidden();
+      this.invalidate();
     }
     this.incomeAttempt = null;
     this.grantDailyIncome();
@@ -1141,21 +1155,37 @@ export class App {
 
   /** 动作分派（点击委托与测试共用）。 */
   handle(action: string, arg: string, trigger: HTMLElement | null = null): void {
-    if (this.prologueStep !== null) {
-      if (action === 'prologue-skip' || (action === 'prologue-next' && this.prologueStep === PROLOGUE_BEATS.length - 1)) this.finishPrologue();
-      else if (action === 'prologue-next') {
-        this.prologueStep++;
-        this.focusPrologue = true;
-        this.render();
+    if (this.story !== null) {
+      // 序章显示期间只响应演出控制；任何经营动作都不穿透覆盖层。
+      const story = this.story;
+      switch (action) {
+        case 'prologue-skip':
+        case 'prologue-exit':
+          return this.finishPrologue('exit');
+        case 'prologue-to-machine':
+          return this.finishPrologue('machine');
+        case 'prologue-toggle':
+          story.toggle();
+          return this.render();
+        case 'prologue-next':
+          story.next();
+          return;
+        case 'prologue-prev':
+          story.prev();
+          return;
+        case 'prologue-more':
+          story.more();
+          return;
+        default:
+          return;
       }
-      return;
     }
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (action) {
       case 'prologue-replay':
         this.completePendingNow();
-        this.prologueStep = 0;
+        this.story = this.newStory('replay');
         this.focusPrologue = true;
         this.render();
         return;
@@ -1689,14 +1719,46 @@ export class App {
     (this.opts.download ?? defaultDownload)(name, text);
   }
 
-  private finishPrologue(): void {
-    const saved = this.opts.prefs.set({ prologueSeen: true });
-    this.prefs = this.opts.prefs.get();
-    this.prologueStep = null;
-    this.navigate(HOME_PAGE);
-    this.render();
+  /** 演出时钟走 App 注入的定时器与单调时钟；每次进入都是新的播放器，旧播放器的迟到回调随 dispose 失效。 */
+  private newStory(mode: StoryMode): StoryPlayer {
+    return new StoryPlayer(mode, {
+      now: () => this.opts.now?.() ?? performance.now(),
+      timer: (fn, ms) => this.timer(fn, ms),
+      onChange: () => this.invalidate(),
+    });
+  }
+
+  /**
+   * 退出序章：只写“已看过”界面偏好（不是试机、试吃或任何教学完成凭证），不提交领域命令。
+   * 首次开场退出回店铺，或经“去机台”打开既有机台（不代押分、不开奖）；手册回看退回手册并回焦“重看序章”，不写偏好。
+   */
+  private finishPrologue(target: 'exit' | 'machine'): void {
+    const story = this.story;
+    if (story === null) return;
+    const mode = story.view().mode;
+    story.dispose();
+    this.story = null;
+    let saved = true;
+    if (mode === 'first') {
+      saved = this.opts.prefs.set({ prologueSeen: true });
+      this.prefs = this.opts.prefs.get();
+    }
+    if (mode === 'replay' && this.ui.page === 'help') {
+      this.render();
+      const replay = this.regions.drawer.querySelector<HTMLElement>('[data-testid=prologue-replay]');
+      if (replay !== null && shown(replay)) replay.focus();
+      else this.regions.drawer.querySelector<HTMLElement>('h1')?.focus();
+    } else {
+      this.navigate(HOME_PAGE);
+      this.render();
+      this.regions.scene.querySelector<HTMLElement>('h1')?.focus();
+    }
     this.maybeStartCustomerFlow();
-    this.regions.scene.querySelector<HTMLElement>('h1')?.focus();
+    if (target === 'machine' && this.game.getState() !== null) {
+      // 关闭机台后回到当前可见的机台入口（场景热点或窄屏快捷导航）。
+      const entry = [...this.opts.root.querySelectorAll<HTMLElement>('[data-action=nav][data-arg=machine]')].find(shown) ?? null;
+      this.navigate('machine', true, entry);
+    }
     if (this.pendingIncomeNotice !== null) {
       this.toast('ok', this.pendingIncomeNotice);
       this.pendingIncomeNotice = null;

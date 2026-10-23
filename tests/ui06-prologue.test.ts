@@ -1,0 +1,438 @@
+// @vitest-environment happy-dom
+// UI-06a 九镜序章容器：演出时钟独立、05 后停点、回看模式分离、去机台真实交接，且演出全程不提交经营事务。
+import { describe, expect, it } from 'vitest';
+import { createPrefs, UI_PREFS_KEY } from '../src/app/prefs';
+import { apply, createInitialState } from '../src/domain';
+import { SAVE_KEYS } from '../src/persistence/envelope';
+import { MemoryStorage } from '../src/persistence/storage';
+import { StoryPlayer, lineMs, readingMs } from '../src/ui/prologue-player';
+import type { StoryMode } from '../src/ui/prologue-player';
+import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
+import { SEED, forceStop, sampleConfig } from './helpers';
+import { MockLockManager, settle } from './t5-helpers';
+import { key, mount, setHidden } from './t6-helpers';
+import type { Harness } from './t6-helpers';
+
+const LATER = PROLOGUE_SHOTS.slice(GATE_SHOT + 1);
+
+/** 可控时钟的播放器夹具：timers 记录排队时长，fire 依次触发。 */
+function rig(mode: StoryMode) {
+  let clock = 0;
+  const timers: Array<{ fn: () => void; ms: number }> = [];
+  let changes = 0;
+  const p = new StoryPlayer(mode, { now: () => clock, timer: (fn, ms) => timers.push({ fn, ms }), onChange: () => changes++ });
+  return {
+    p,
+    timers,
+    changes: () => changes,
+    tick: (ms: number) => { clock += ms; },
+    /** 按排队顺序触发全部定时器（含触发中新排的），返回经过的演出毫秒。 */
+    drain(): number {
+      let total = 0;
+      for (let i = 0; i < 500 && timers.length > 0; i++) {
+        const t = timers.shift()!;
+        clock += t.ms;
+        total += t.ms;
+        t.fn();
+      }
+      return total;
+    },
+  };
+}
+
+const noFlow = () => {
+  const config = sampleConfig();
+  config.features.customerFlow = false;
+  return config;
+};
+
+const slots = (s: MemoryStorage) => [s.peek(SAVE_KEYS.slotA), s.peek(SAVE_KEYS.slotB), s.peek(SAVE_KEYS.head)];
+
+/** 资产、RNG、账本与订单的对照快照（不含随帧推进的计时）。 */
+const assets = (h: Harness) => {
+  const s = h.state();
+  return structuredClone({ wallet: s.wallet, inventory: s.inventory, rng: s.rng, ledger: s.ledger, orders: s.orders, machine: s.machine, customers: s.customers });
+};
+
+const visible = (h: Harness, sel: string) => h.root.querySelector(sel) !== null;
+const active = () => document.activeElement as HTMLElement | null;
+
+describe('UI-06a 演出时钟（StoryPlayer）', () => {
+  it('每句时长 = 样片间隔与阅读下限取大；每镜不短于样片时长', () => {
+    PROLOGUE_SHOTS.forEach((shot, i) => {
+      let sum = 0;
+      shot.captions.forEach(([, text], j) => {
+        expect(lineMs(i, j)).toBeGreaterThanOrEqual(readingMs(text));
+        sum += lineMs(i, j);
+      });
+      expect(sum).toBeGreaterThanOrEqual(shot.duration * 1000);
+    });
+    // 02 第一句 18 字：样片间隔 4 秒不足阅读下限，按下限展示。
+    expect(lineMs(1, 0)).toBe(readingMs(PROLOGUE_SHOTS[1]!.captions[0]![1]));
+    expect(lineMs(1, 0)).toBeGreaterThan(4000);
+    expect(readingMs('')).toBe(0);
+  });
+
+  it('首次模式自动播放逐句走完 01—05，停在停点，不排后续定时器', () => {
+    const r = rig('first');
+    const seen: string[] = [];
+    for (let i = 0; i < 100 && r.timers.length > 0; i++) {
+      const v = r.p.view();
+      seen.push(`${v.shot}:${v.line}`);
+      const t = r.timers.shift()!;
+      r.tick(t.ms);
+      t.fn();
+    }
+    const expected = PROLOGUE_SHOTS.slice(0, GATE_SHOT + 1).flatMap((s, i) => s.captions.map((_, j) => `${i}:${j}`));
+    expect(seen).toEqual(expected);
+    expect(r.p.view()).toMatchObject({ phase: 'gate', playing: false, shot: GATE_SHOT });
+    expect(r.timers).toHaveLength(0);
+    r.p.play();
+    r.p.next();
+    r.p.more();
+    expect(r.p.view().phase).toBe('gate');
+    expect(r.timers).toHaveLength(0);
+  });
+
+  it('快速连按“下一镜”只到停点；上一镜回到 05；首次模式没有后续', () => {
+    const r = rig('first');
+    for (let i = 0; i < 20; i++) r.p.next();
+    expect(r.p.view()).toMatchObject({ phase: 'gate', shot: GATE_SHOT });
+    r.p.prev();
+    expect(r.p.view()).toMatchObject({ phase: 'play', shot: GATE_SHOT, line: 0 });
+    // 旧定时器在翻镜后全部失效：一次性触发也只停在停点。
+    r.drain();
+    expect(r.p.view().phase).toBe('gate');
+  });
+
+  it('暂停记录已播时长，恢复只排剩余；旧回调迟到不推进', () => {
+    const r = rig('first');
+    const full = lineMs(0, 0);
+    expect(r.timers[0]!.ms).toBe(full);
+    const stale = r.timers.shift()!;
+    r.tick(1500);
+    r.p.pause('user');
+    stale.fn();
+    expect(r.p.view()).toMatchObject({ shot: 0, line: 0, playing: false, pause: 'user' });
+    r.tick(60_000);
+    r.p.resumeFromHidden();
+    expect(r.p.view().playing).toBe(false);
+    r.p.toggle();
+    expect(r.timers.at(-1)!.ms).toBe(full - 1500);
+    r.drain();
+    expect(r.p.view().phase).toBe('gate');
+  });
+
+  it('隐藏暂停可自动恢复，且从同一句继续，不跳过字幕', () => {
+    const r = rig('first');
+    r.timers.shift()!.fn();
+    expect(r.p.view().line).toBe(1);
+    r.tick(800);
+    r.p.pause('hidden');
+    r.timers.length = 0;
+    r.p.resumeFromHidden();
+    expect(r.p.view()).toMatchObject({ shot: 0, line: 1, playing: true });
+    expect(r.timers[0]!.ms).toBe(lineMs(0, 1) - 800);
+  });
+
+  it('暂停中翻镜保持暂停；dispose 后迟到回调与操作都不生效', () => {
+    const r = rig('first');
+    r.p.pause('user');
+    r.p.next();
+    expect(r.p.view()).toMatchObject({ shot: 1, playing: false });
+    r.p.toggle();
+    const pending = r.timers.at(-1)!;
+    const before = r.changes();
+    r.p.dispose();
+    pending.fn();
+    r.p.next();
+    r.p.play();
+    expect(r.changes()).toBe(before);
+    expect(r.p.view()).toMatchObject({ shot: 1, playing: false });
+  });
+
+  it('回看模式也停在 05 后；显式继续才进入 06—09，播完为结束', () => {
+    const r = rig('replay');
+    r.drain();
+    expect(r.p.view().phase).toBe('gate');
+    r.p.more();
+    expect(r.p.view()).toMatchObject({ phase: 'play', shot: GATE_SHOT + 1, playing: true });
+    r.drain();
+    expect(r.p.view()).toMatchObject({ phase: 'end', playing: false });
+    r.p.prev();
+    expect(r.p.view().shot).toBe(PROLOGUE_SHOTS.length - 1);
+  });
+});
+
+describe('UI-06a 首次开场：停点、焦点与交接', () => {
+  it('九镜内容来自交接；自动播放全程不出现 06—09，也不提交任何事务', async () => {
+    const storage = new MemoryStorage();
+    const h = await mount({ config: noFlow(), storage, prologueSeen: false });
+    const before = assets(h);
+    const raw = slots(storage);
+    expect(PROLOGUE_SHOTS.map((s) => s.title)).toEqual(['挂招牌', '修电扇', '空凳子', '淘旧机', '夜里修', '真水果', '先尝尝', '面对客人', '未发草稿']);
+    expect(PROLOGUE_SHOTS.reduce((t, s) => t + s.duration, 0)).toBe(86);
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-mode')).toBe('first');
+    expect(h.text('[data-testid=prologue-captions]')).toBe(PROLOGUE_SHOTS[0]!.captions[0]![1]);
+    expect(visible(h, '[data-testid=prologue-badge]')).toBe(false);
+    for (let i = 0; i < 400 && h.queue.length > 0; i++) {
+      h.queue.shift()!();
+      const text = h.text('[data-testid=prologue]');
+      for (const s of LATER) expect(text).not.toContain(s.captions.at(-1)![1]);
+    }
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+    expect(h.text('[data-testid=prologue-gate]')).toContain('暂时没有专门的试机引导');
+    expect(h.text('[data-testid=prologue]')).not.toMatch(/橘子|已入库|试机完成|教学完成/);
+    expect(visible(h, '[data-testid=prologue-more]')).toBe(false);
+    expect(active()?.id).toBe('prologue-title');
+    expect(assets(h)).toEqual(before);
+    expect(slots(storage)).toEqual(raw);
+  });
+
+  it('Tab/Shift+Tab 在覆盖层内闭环；经营快捷键不穿透；Esc 退出回场景标题', async () => {
+    const storage = new MemoryStorage();
+    const h = await mount({ config: noFlow(), storage, prologueSeen: false });
+    const buttons = [...h.root.querySelectorAll<HTMLElement>('[data-testid=prologue] button')];
+    expect(buttons.map((b) => b.dataset.testid)).toEqual(['prologue-prev', 'prologue-toggle', 'prologue-next', 'prologue-skip']);
+    key({ key: 'Tab' });
+    expect(active()).toBe(buttons[0]);
+    buttons.at(-1)!.focus();
+    key({ key: 'Tab' });
+    expect(active()).toBe(buttons[0]);
+    key({ key: 'Tab', shiftKey: true });
+    expect(active()).toBe(buttons.at(-1));
+    key({ key: '?' });
+    key({ altKey: true, key: '1', code: 'Digit1' });
+    expect(h.app.ui.page).toBe('scene');
+    h.app.handle('nav', 'machine');
+    expect(h.app.ui.page).toBe('scene');
+    key({ key: 'Escape' });
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
+    expect(active()?.tagName).toBe('H1');
+    expect(h.root.querySelector('[data-region=scene]')?.contains(active())).toBe(true);
+    expect(createPrefs(storage, false).get().prologueSeen).toBe(true);
+  });
+
+  it('在 05 按“下一镜”进停点：焦点落到停点标题而非 inert 经营层', async () => {
+    const h = await mount({ config: noFlow(), prologueSeen: false });
+    for (let i = 0; i < GATE_SHOT; i++) h.click('[data-testid=prologue-next]');
+    expect(h.text('#prologue-title')).toBe('夜里修');
+    const next = h.root.querySelector<HTMLElement>('[data-testid=prologue-next]')!;
+    next.focus();
+    next.click();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+    expect(active()?.id).toBe('prologue-title');
+    expect(h.text('#prologue-title')).toBe('机器修好了');
+    h.click('[data-testid=prologue-prev]');
+    expect(h.text('#prologue-title')).toBe('夜里修');
+  });
+
+  it('“去机台”解除 inert、打开既有机台且不代押分/开奖；之后玩家真实操作才走 StartSpin', async () => {
+    const config = forceStop(noFlow(), 'apple_1');
+    const storage = new MemoryStorage();
+    const h = await mount({ config, storage, prologueSeen: false });
+    const before = assets(h);
+    const raw = slots(storage);
+    h.runTimers();
+    h.click('[data-testid=prologue-to-machine]');
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
+    expect(h.root.querySelector('.game-content')?.getAttribute('aria-hidden')).toBe('false');
+    expect(h.app.ui.page).toBe('machine');
+    expect(active()?.tagName).toBe('H1');
+    expect(h.root.querySelector('[data-region=drawer]')?.contains(active())).toBe(true);
+    expect(assets(h)).toEqual(before);
+    expect(slots(storage)).toEqual(raw);
+    expect(h.state().machine.pendingSpin).toBeNull();
+
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-testid=spin]');
+    expect(h.state().machine.pendingSpin).not.toBeNull();
+    expect(h.state().wallet.cash).toBeLessThan(before.wallet.cash);
+    h.runTimers();
+    expect(h.state().machine.pendingSpin).toBeNull();
+    expect(h.state().machine.lastSpin?.completedSeq).not.toBeNull();
+    key({ key: 'Escape' });
+    expect(active()?.getAttribute('data-testid')).toBe('hs-machine');
+  });
+
+  it('偏好写入失败：仍可去机台，提示仅本页有效，游戏档原文不变', async () => {
+    const storage = new MemoryStorage();
+    const h = await mount({ config: noFlow(), storage, prologueSeen: false });
+    const raw = slots(storage);
+    storage.onWrite = (k) => (k === UI_PREFS_KEY ? 'fail' : 'ok');
+    h.runTimers();
+    h.click('[data-testid=prologue-to-machine]');
+    expect(h.app.ui.page).toBe('machine');
+    expect(h.text()).toContain('本地偏好无法保存');
+    expect(slots(storage)).toEqual(raw);
+    expect(storage.peek(UI_PREFS_KEY)).toBeNull();
+  });
+
+  it('无可用进度（两槽损坏）：停点不给“去机台”，仍能回到店里且不写槽', async () => {
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, '{broken');
+    storage.put(SAVE_KEYS.slotB, '{broken-b');
+    const h = await mount({ storage, prologueSeen: false });
+    expect(h.game.getState()).toBeNull();
+    for (let i = 0; i <= GATE_SHOT; i++) h.click('[data-testid=prologue-next]');
+    expect(visible(h, '[data-testid=prologue-to-machine]')).toBe(false);
+    expect(h.text('[data-testid=prologue-gate]')).not.toContain('去机台押分');
+    h.click('[data-testid=prologue-exit]');
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(storage.peek(SAVE_KEYS.slotA)).toBe('{broken');
+    expect(storage.peek(SAVE_KEYS.slotB)).toBe('{broken-b');
+  });
+
+  it('只读页：去机台只看不提交，原文不变', async () => {
+    const storage = new MemoryStorage();
+    const locks = new MockLockManager();
+    // 已看标记是跨标签共享的界面偏好：两页都未看过才都显示序章。
+    await mount({ storage, locks, prologueSeen: false });
+    const reader = await mount({ storage, locks, prologueSeen: false });
+    expect(reader.game.status().mode).toBe('readonly');
+    const raw = slots(storage);
+    expect(reader.text('[data-testid=prologue-note]')).not.toContain('正在计时');
+    for (let i = 0; i <= GATE_SHOT; i++) reader.click('[data-testid=prologue-next]');
+    reader.click('[data-testid=prologue-to-machine]');
+    expect(reader.app.ui.page).toBe('machine');
+    expect(slots(storage)).toEqual(raw);
+  });
+});
+
+describe('UI-06a 演出与经营计时分离', () => {
+  it('暂停演出不暂停已接预定：订单照常倒计时，提示如实说明', async () => {
+    const config = noFlow();
+    const base = createInitialState({ config, seed: SEED, sessionId: 'ui06-order', createdOn: '2026-10-21' });
+    const orderId = base.orders.offered[0]!;
+    const accepted = apply(base, { type: 'AcceptOrder', orderId, meta: { sessionId: base.sessionId, seq: base.lastCommandSeq + 1 } }, { config });
+    if (!accepted.ok) throw new Error(accepted.reason);
+    const h = await mount({ config, state: accepted.state, prologueSeen: false, today: () => '2026-10-21' });
+    h.click('[data-testid=prologue-toggle]');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+    expect(h.text('[data-testid=prologue-note]')).toContain('暂停故事不会停下预定');
+    expect(h.text('[data-testid=prologue-state]')).toContain('已暂停');
+    const left = h.state().orders.byId[orderId]!.remainingMs!;
+    h.advance(5000);
+    expect(h.state().orders.byId[orderId]!.remainingMs).toBe(left - 5000);
+    expect(h.text('#prologue-title')).toBe('挂招牌');
+  });
+
+  it('页面隐藏暂停演出（不漏过停点），可见后从同一句续播；玩家暂停不被自动恢复', async () => {
+    const h = await mount({ config: noFlow(), prologueSeen: false });
+    h.queue.shift()!();
+    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]![1]);
+    setHidden(true);
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+    h.runTimers();
+    expect(h.text('#prologue-title')).toBe('挂招牌');
+    expect(h.text('[data-testid=prologue-state]')).toContain('页面离开');
+    setHidden(false);
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]![1]);
+    h.click('[data-testid=prologue-toggle]');
+    setHidden(true);
+    setHidden(false);
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+    h.click('[data-testid=prologue-toggle]');
+    h.runTimers();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+  });
+
+  it('客户流程开启：序章中不启动；退出只启动一次；再回看/退出不再提交', async () => {
+    const config = sampleConfig();
+    config.features.customerFlow = true;
+    const storage = new MemoryStorage();
+    let starts = 0;
+    storage.onWrite = (_k, v) => {
+      if (v.includes('StartCustomerFlow')) starts++;
+      return 'ok';
+    };
+    const h = await mount({ config, storage, prologueSeen: false });
+    h.runTimers();
+    await Promise.resolve();
+    expect(h.state().customers.started).toBe(false);
+    h.click('[data-testid=prologue-to-machine]');
+    await Promise.resolve();
+    expect(h.state().customers.started).toBe(true);
+    const once = starts;
+    expect(once).toBeGreaterThanOrEqual(1);
+    h.click('[data-action=nav][data-arg=help]');
+    h.click('[data-testid=prologue-replay]');
+    h.click('[data-testid=prologue-skip]');
+    await Promise.resolve();
+    expect(starts).toBe(once);
+  });
+
+  it('序章前留下的待开奖：加载时由既有恢复只完成一次；看序章、去机台不重放、不再扣款', async () => {
+    const config = forceStop(noFlow(), 'apple_1');
+    const storage = new MemoryStorage();
+    const a = await mount({ config, storage });
+    a.click('[data-action=nav][data-arg=machine]');
+    a.click('[data-action=bet-inc][data-arg=apple]');
+    a.click('[data-testid=spin]');
+    const spinId = a.state().machine.pendingSpin!.spinId;
+    const charged = a.state().wallet.cash;
+    a.game.close();
+    await settle();
+    // 模拟未看过序章的同一存档（界面偏好与游戏档分键）。
+    storage.remove(UI_PREFS_KEY);
+    const h = await mount({ config, storage, prologueSeen: false });
+    expect(visible(h, '[data-testid=prologue]')).toBe(true);
+    expect(h.state().machine.pendingSpin).toBeNull();
+    expect(h.state().machine.lastSpin?.spinId).toBe(spinId);
+    const done = assets(h);
+    expect(done.wallet.cash).toBeGreaterThanOrEqual(charged);
+    h.runTimers();
+    h.click('[data-testid=prologue-to-machine]');
+    h.runTimers();
+    expect(assets(h)).toEqual(done);
+  });
+});
+
+describe('UI-06a 手册回看', () => {
+  it('回看持续标明“不代表本局进度”；06—09 需显式继续；退出回手册并回焦，不写偏好与游戏档', async () => {
+    const storage = new MemoryStorage();
+    const h = await mount({ config: noFlow(), storage });
+    const before = assets(h);
+    const raw = slots(storage);
+    const prefsRaw = storage.peek(UI_PREFS_KEY);
+    h.click('[data-action=nav][data-arg=help]');
+    h.click('[data-testid=prologue-replay]');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-mode')).toBe('replay');
+    expect(h.text('[data-testid=prologue-badge]')).toBe('故事回看 · 不代表本局进度');
+    expect(h.text('[data-testid=prologue-skip]')).toBe('结束回看');
+    h.runTimers();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+    expect(h.text('[data-testid=prologue-gate]')).toContain('不代表这一局已经转出水果');
+    expect(visible(h, '[data-testid=prologue-to-machine]')).toBe(false);
+    h.click('[data-testid=prologue-more]');
+    expect(h.text('#prologue-title')).toBe('真水果');
+    expect(h.text('[data-testid=prologue-badge]')).toBe('故事样例 · 不代表本局进度');
+    expect(h.text('[data-testid=prologue-desc]')).not.toContain('橘子');
+    for (const s of LATER) {
+      expect(h.text('#prologue-title')).toBe(s.title);
+      h.click('[data-testid=prologue-next]');
+    }
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('end');
+    expect(h.text('[data-testid=prologue]')).not.toMatch(/已发送|已入群|成交|订单已/);
+    h.click('[data-testid=prologue-exit]');
+    expect(h.app.ui.page).toBe('help');
+    expect(active()?.getAttribute('data-testid')).toBe('prologue-replay');
+    expect(assets(h)).toEqual(before);
+    expect(slots(storage)).toEqual(raw);
+    expect(storage.peek(UI_PREFS_KEY)).toBe(prefsRaw);
+  });
+
+  it('回看中 Esc 同样回手册；首次停点在回看中不出现', async () => {
+    const h = await mount({ config: noFlow() });
+    h.click('[data-action=nav][data-arg=help]');
+    h.click('[data-testid=prologue-replay]');
+    h.click('[data-testid=prologue-next]');
+    key({ key: 'Escape' });
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(h.app.ui.page).toBe('help');
+    expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
+  });
+});
