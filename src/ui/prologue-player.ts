@@ -35,8 +35,8 @@ export function readingMs(text: string): number {
 export function lineMs(shot: number, line: number): number {
   const s = PROLOGUE_SHOTS[shot]!;
   const cap = s.captions[line]!;
-  const end = s.captions[line + 1]?.[0] ?? s.duration;
-  return Math.max(Math.round((end - cap[0]) * 1000), readingMs(cap[1]));
+  const end = s.captions[line + 1]?.at ?? s.duration;
+  return Math.max(Math.round((end - cap.at) * 1000), readingMs(cap.text));
 }
 
 export class StoryPlayer {

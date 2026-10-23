@@ -57,18 +57,71 @@ const assets = (h: Harness) => {
 const visible = (h: Harness, sel: string) => h.root.querySelector(sel) !== null;
 const active = () => document.activeElement as HTMLElement | null;
 
+describe('UI-06a 字幕版本：第一人称录音目标稿 18 句', () => {
+  // 目标稿原文（字幕/录制文本列）；说话人另行显示，不写进字幕。
+  const TARGET: Record<string, readonly [string, string]> = {
+    V01a: ['旁白', '三年前，我在江边租下了一间小铺。'],
+    V01b: ['旁白', '招牌是我自己挂的，手艺也是一点点攒的。'],
+    V02a: ['旁白', '哪台电扇闹脾气，哪台收音机接触不好，'],
+    V02b: ['旁白', '街坊们总会先来找我。'],
+    V03a: ['旁白', '可这几年，买新的越来越方便。'],
+    V03b: ['旁白', '我的笔记越记越厚，等修的东西却越来越少。'],
+    V04a: ['旧货铺老板', '这台坏了挺久，你还要？'],
+    V04b: ['阿荣', '东西没坏透，就还有办法。'],
+    V05a: ['旁白', '那天，我又把店里的灯留到了很晚。'],
+    V05b: ['旁白', '接好最后一根线，那台旧机器终于亮了。'],
+    V06a: ['阿荣', '……真果子？'],
+    V07a: ['旁白', '我洗净手，剥开一颗，自己先尝了一瓣。'],
+    V07b: ['阿荣', '我修的是游戏机，还是果园？'],
+    V08a: ['旁白', '第二天，老陈来取我修好的风扇。'],
+    V08b: ['老陈', '阿荣，你这儿怎么还摆起水果了？'],
+    V08c: ['阿荣', '帮朋友代卖点尾货。您尝尝？'],
+    V09a: ['旁白', '修东西，我熟。'],
+    V09b: ['旁白', '可开口做生意，还得练。'],
+  };
+
+  it('按镜头顺序逐字对应 18 个 ID；只有 06 开头留白；镜头时长与停点不变', () => {
+    const lines = PROLOGUE_SHOTS.flatMap((s) => s.captions.map((c) => ({ shot: s.id, ...c })));
+    const voiced = lines.filter((c) => c.id !== null);
+    expect(voiced.map((c) => c.id)).toEqual(Object.keys(TARGET));
+    for (const c of voiced) expect([c.speaker, c.text]).toEqual([...TARGET[c.id!]!]);
+    expect(voiced.every((c) => c.id!.slice(1, 3) === c.shot)).toBe(true);
+    expect(lines.filter((c) => c.id === null)).toEqual([{ shot: '06', at: 0, id: null, speaker: null, text: '' }]);
+    expect(PROLOGUE_SHOTS.map((s) => s.duration)).toEqual([9, 8, 9, 12, 10, 8, 9, 12, 9]);
+    expect(GATE_SHOT).toBe(4);
+  });
+
+  it('对白另显示说话人，字幕文本仍为原文；旁白不加标签', async () => {
+    const h = await mount({ config: noFlow() });
+    h.click('[data-action=nav][data-arg=help]');
+    h.click('[data-testid=prologue-replay]');
+    for (let i = 0; i < 3; i++) h.click('[data-testid=prologue-next]');
+    expect(h.text('#prologue-title')).toBe('淘旧机');
+    // 只触发最新排队的定时器（旧镜头的定时器已因翻镜作废）：04 第一句播完进入第二句。
+    h.queue.pop()!();
+    const rows = [...h.root.querySelectorAll('.prologue-line')].map((p) => [p.getAttribute('data-line'), p.querySelector('.prologue-speaker')?.textContent ?? null, p.querySelector('.prologue-text')?.textContent]);
+    expect(rows).toEqual([
+      ['V04a', '旧货铺老板：', TARGET.V04a![1]],
+      ['V04b', '阿荣：', TARGET.V04b![1]],
+    ]);
+    h.click('[data-testid=prologue-prev]');
+    expect(h.root.querySelector('.prologue-line .prologue-speaker')).toBeNull();
+    expect(h.root.querySelector('.prologue-line')?.getAttribute('data-line')).toBe('V03a');
+  });
+});
+
 describe('UI-06a 演出时钟（StoryPlayer）', () => {
   it('每句时长 = 样片间隔与阅读下限取大；每镜不短于样片时长', () => {
     PROLOGUE_SHOTS.forEach((shot, i) => {
       let sum = 0;
-      shot.captions.forEach(([, text], j) => {
+      shot.captions.forEach(({ text }, j) => {
         expect(lineMs(i, j)).toBeGreaterThanOrEqual(readingMs(text));
         sum += lineMs(i, j);
       });
       expect(sum).toBeGreaterThanOrEqual(shot.duration * 1000);
     });
     // 02 第一句 18 字：样片间隔 4 秒不足阅读下限，按下限展示。
-    expect(lineMs(1, 0)).toBe(readingMs(PROLOGUE_SHOTS[1]!.captions[0]![1]));
+    expect(lineMs(1, 0)).toBe(readingMs(PROLOGUE_SHOTS[1]!.captions[0]!.text));
     expect(lineMs(1, 0)).toBeGreaterThan(4000);
     expect(readingMs('')).toBe(0);
   });
@@ -173,15 +226,18 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(PROLOGUE_SHOTS.map((s) => s.title)).toEqual(['挂招牌', '修电扇', '空凳子', '淘旧机', '夜里修', '真水果', '先尝尝', '面对客人', '未发草稿']);
     expect(PROLOGUE_SHOTS.reduce((t, s) => t + s.duration, 0)).toBe(86);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-mode')).toBe('first');
-    expect(h.text('[data-testid=prologue-captions]')).toBe(PROLOGUE_SHOTS[0]!.captions[0]![1]);
+    expect(h.text('[data-testid=prologue-captions]')).toBe(PROLOGUE_SHOTS[0]!.captions[0]!.text);
     expect(visible(h, '[data-testid=prologue-badge]')).toBe(false);
     for (let i = 0; i < 400 && h.queue.length > 0; i++) {
       h.queue.shift()!();
       const text = h.text('[data-testid=prologue]');
-      for (const s of LATER) expect(text).not.toContain(s.captions.at(-1)![1]);
+      for (const s of LATER) expect(text).not.toContain(s.captions.at(-1)!.text);
     }
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
-    expect(h.text('[data-testid=prologue-gate]')).toContain('暂时没有专门的试机引导');
+    // 停点保留真实代价说明，不写开发进度。
+    expect(h.text('[data-testid=prologue-gate]')).toContain('押分照常扣币，转出什么由机台决定');
+    expect(h.text('[data-testid=prologue]')).not.toMatch(/暂时没有|引导|教学|不改变资金或库存/);
+    expect(h.text('[data-testid=prologue-note]')).toContain('按自己的节奏阅读，可随时跳过或从经营手册重看');
     expect(h.text('[data-testid=prologue]')).not.toMatch(/橘子|已入库|试机完成|教学完成/);
     expect(visible(h, '[data-testid=prologue-more]')).toBe(false);
     expect(active()?.id).toBe('prologue-title');
@@ -322,7 +378,7 @@ describe('UI-06a 演出与经营计时分离', () => {
   it('页面隐藏暂停演出（不漏过停点），可见后从同一句续播；玩家暂停不被自动恢复', async () => {
     const h = await mount({ config: noFlow(), prologueSeen: false });
     h.queue.shift()!();
-    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]![1]);
+    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
     setHidden(true);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
     h.runTimers();
@@ -330,7 +386,7 @@ describe('UI-06a 演出与经营计时分离', () => {
     expect(h.text('[data-testid=prologue-state]')).toContain('页面离开');
     setHidden(false);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
-    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]![1]);
+    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
     h.click('[data-testid=prologue-toggle]');
     setHidden(true);
     setHidden(false);
