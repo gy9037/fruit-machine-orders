@@ -179,6 +179,11 @@ export class Game {
     return this.store?.isDirty() ?? false;
   }
 
+  /** 只读：本页写者锁能力与持有情况（UI 前置说明用；导入／新开仍由 importSave／startNewGame 最终判定）。 */
+  writerLock(): { supported: boolean; held: boolean } {
+    return { supported: this.lock.supported, held: this.lock.held };
+  }
+
   get writer(): WriterIdentity | null {
     return this.identity;
   }
@@ -580,6 +585,12 @@ export class Game {
   exportCorruptBackup(): string | null {
     const key = this.st.corruptBackupKey;
     return key === null ? null : this.saves.readBackup(key);
+  }
+
+  /** 导入前只读校验（与 importSave 同一校验与迁移）：不读写存储、不改会话；确认层据此先拒绝无效文件并展示候选摘要。 */
+  previewImport(text: string): { ok: true; state: GameState } | { ok: false; detail: string } {
+    const decoded = this.saves.validateImport(text);
+    return decoded.ok ? { ok: true, state: decoded.state } : { ok: false, detail: `${decoded.failure}：${decoded.detail}` };
   }
 
   /** 导入：同一校验与迁移（也接受替换前备份包、两槽原文包，取其中最新有效槽）；先备份当前档；明确失败不覆盖、不改内存；结果未知进入核对。 */

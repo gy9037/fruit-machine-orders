@@ -12,7 +12,7 @@ import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
 import { betPresetTarget } from './bets';
 import type { BetPresetKind } from './bets';
-import { HOME_PAGE, isMachineView, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
+import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
 import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } from './format';
@@ -23,7 +23,7 @@ import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
-import { recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
+import { importSummary, isHelpTopic, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWorkshop } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
 import { PROLOGUE_BEATS, renderPrologue } from './views/prologue';
@@ -44,8 +44,10 @@ export type GameLike = Pick<
   | 'exportCorruptBackup'
   | 'epoch'
   | 'importSave'
+  | 'previewImport'
   | 'startNewGame'
   | 'hasUnsavedProgress'
+  | 'writerLock'
 >;
 
 export interface AppOptions {
@@ -92,7 +94,11 @@ function defaultDownload(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const stamp = (): string => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+/** 可接收焦点的可见控件：仍在文档中、未禁用、未被 display:none 等隐藏（无 checkVisibility 的环境视为可见）。 */
+const shown = (el: HTMLElement): boolean =>
+  el.isConnected && !(el as HTMLButtonElement).disabled && el.closest('[inert]') === null && (typeof el.checkVisibility !== 'function' || el.checkVisibility());
+
+const stamp = (): string =>new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
 export class App {
   readonly ui: UiState = {
@@ -122,11 +128,13 @@ export class App {
     offline: null,
     replaceBackup: null,
     qty: 1,
+    helpTopic: 'machine',
+    importPanel: { open: false, error: null, reading: false },
   };
   private readonly opts: AppOptions;
   private readonly game: GameLike;
   private readonly config: GameConfig;
-  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav', HTMLElement>;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session', HTMLElement>;
   private prologueStep: number | null;
   private focusPrologue = true;
   private incomeAttempt: string | null = null;
@@ -145,13 +153,16 @@ export class App {
   private animGen = 0;
   private epoch: number;
   private dialogReturn: HTMLElement | null = null;
+  /** 回焦后备：触发按钮被重绘替换时，按同一标识重新查找（如导入错误消失后操作行重建）。 */
+  private dialogReturnSel: string | null = null;
   /** 打开抽屉的场景热点；关闭时把焦点还回去。 */
   private drawerReturn: HTMLElement | null = null;
   private focusDialog = false;
   private focusHeading = false;
   private focusPhoneTab = false;
   private hiddenAt: number | null = null;
-  private importText = '';
+  /** 文件读取代次：收起面板、换文件或离页后，较早的异步读取结果作废，不回填文本框。 */
+  private importReadSeq = 0;
 
   constructor(opts: AppOptions) {
     this.opts = opts;
@@ -173,6 +184,7 @@ export class App {
         </div>
         <nav class="scene-quicknav" data-region="quicknav" data-testid="scene-quicknav" aria-label="场景快捷入口"></nav>
       </div>
+      <div class="session-region" data-region="session" data-testid="session-region"></div>
       <div data-region="drawer" tabindex="-1"></div>
       <div class="toast-stack">
         <div class="toasts alerts" role="alert" data-region="alert"></div>
@@ -192,6 +204,7 @@ export class App {
       alert: region('alert'),
       prologue: region('prologue'),
       quicknav: region('quicknav'),
+      session: region('session'),
     };
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('change', (e) => this.onChange(e));
@@ -199,7 +212,17 @@ export class App {
     root.ownerDocument.addEventListener('keydown', (e) => this.onKey(e));
     root.ownerDocument.addEventListener('visibilitychange', () => this.onVisibility());
     root.ownerDocument.defaultView?.addEventListener('pagehide', () => this.completePendingNow());
-    root.ownerDocument.defaultView?.addEventListener('resize', () => this.fitScene());
+    root.ownerDocument.defaultView?.addEventListener('resize', () => {
+      this.fitScene();
+      this.measureOverlays();
+    });
+    const RO = root.ownerDocument.defaultView?.ResizeObserver;
+    if (typeof RO === 'function') {
+      const ro = new RO(() => this.measureOverlays());
+      ro.observe(this.regions.banner);
+      const stack = root.querySelector<HTMLElement>('.toast-stack');
+      if (stack !== null) ro.observe(stack);
+    }
     this.game.subscribe((state, events, status) => this.onGame(state, events, status));
     this.applyPrefs();
     this.fitScene();
@@ -231,6 +254,7 @@ export class App {
       prefs: this.prefs,
       block: modeBlock(status, state !== null),
       unsaved: this.game.hasUnsavedProgress(),
+      lock: this.game.writerLock(),
       scale: this.config.currency.moneyScale,
     };
   }
@@ -260,13 +284,31 @@ export class App {
     patch(this.regions.quicknav, renderSceneQuickNav(ctx));
     this.regions.quicknav.toggleAttribute('inert', drawerOpen);
     this.regions.quicknav.setAttribute('aria-hidden', String(drawerOpen));
+    // 无进度会话页：窄屏时场景画布按比例缩小，按钮会低于 44px；在画布外以原尺寸再呈现一份（CSS 只显示其一）。
+    patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
+    this.regions.session.toggleAttribute('inert', drawerOpen);
     patch(this.regions.banner, renderBanner(ctx));
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.prologueStep, this.prologueTimer(ctx.status, ctx.state)));
+    this.measureOverlays();
     this.afterRender();
+  }
+
+  /**
+   * 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
+   * 渲染后、窗口尺寸变化及横幅／提示自身尺寸变化（换行变高）时重测；只写 CSS 变量，不重绘、不提交。
+   */
+  private measureOverlays(): void {
+    const app = this.opts.root.querySelector<HTMLElement>('.app');
+    if (app === null) return;
+    const toastH = this.opts.root.querySelector<HTMLElement>('.toast-stack')?.offsetHeight ?? 0;
+    const banner = `${this.regions.banner.offsetHeight}px`;
+    const toast = `${toastH > 0 ? toastH + 16 : 0}px`;
+    if (app.style.getPropertyValue('--banner-h') !== banner) app.style.setProperty('--banner-h', banner);
+    if (app.style.getPropertyValue('--toast-h') !== toast) app.style.setProperty('--toast-h', toast);
   }
 
   private renderDrawer(ctx: Ctx): string {
@@ -278,8 +320,8 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+        <div class="drawer-bar"${isSystemPage(page) ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
@@ -292,7 +334,7 @@ export class App {
   private renderPage(ctx: Ctx): string {
     const page = this.ui.page;
     if (page === 'scene') return '';
-    if (ctx.state === null && page !== 'settings' && page !== 'help') return renderSessionPage(ctx);
+    if (ctx.state === null && !isSystemPage(page)) return renderSessionPage(ctx);
     switch (page) {
       case 'machine':
         return renderMachine(ctx);
@@ -331,7 +373,7 @@ export class App {
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body">${d.body()}</div>
         ${blocked === null ? '' : `<p class="reason">${esc(blocked)}</p>`}
-        <div class="dialog-actions"><button type="button" data-action="dialog-cancel">${esc(d.cancelLabel ?? '取消')}</button>${confirm}</div>
+        <div class="dialog-actions"><button type="button" data-action="dialog-cancel" data-testid="dialog-cancel">${esc(d.cancelLabel ?? '取消')}</button>${confirm}</div>
       </div>`;
   }
 
@@ -344,7 +386,9 @@ export class App {
     if (this.focusDialog) {
       this.focusDialog = false;
       const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
-      (dlg?.querySelector<HTMLElement>('[data-action="dialog-confirm"]:not([disabled])') ?? dlg?.querySelector<HTMLElement>('#dialog-title'))?.focus();
+      // 覆盖类（导入、新开、罚没）确认层先聚焦取消，避免回车直接执行不可撤销操作。
+      const first = this.ui.dialog?.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-confirm"]:not([disabled])';
+      (dlg?.querySelector<HTMLElement>(first) ?? dlg?.querySelector<HTMLElement>('#dialog-title'))?.focus();
     }
     if (this.focusHeading) {
       this.focusHeading = false;
@@ -771,6 +815,11 @@ export class App {
   openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
     const doc = this.opts.root.ownerDocument;
     this.dialogReturn = trigger ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
+    const ret = this.dialogReturn;
+    const testid = ret?.getAttribute('data-testid');
+    const action = ret?.getAttribute('data-action');
+    const arg = ret?.getAttribute('data-arg');
+    this.dialogReturnSel = testid ? `[data-testid="${testid}"]` : action ? `[data-action="${action}"]${arg ? `[data-arg="${arg}"]` : ''}` : null;
     this.ui.dialog = d;
     this.focusDialog = true;
     this.render();
@@ -780,8 +829,13 @@ export class App {
     if (this.ui.dialog === null) return;
     this.ui.dialog = null;
     this.render();
-    const back = this.dialogReturn;
+    let back = this.dialogReturn;
+    const sel = this.dialogReturnSel;
     this.dialogReturn = null;
+    this.dialogReturnSel = null;
+    if ((back === null || !back.isConnected) && sel !== null) {
+      back = this.regions.drawer.querySelector<HTMLElement>(sel) ?? (this.ui.page === 'scene' ? this.regions.scene.querySelector<HTMLElement>(sel) : null);
+    }
     if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
     else (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
   }
@@ -830,16 +884,25 @@ export class App {
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
+    // 导入面板只属于“显示”页本次打开；离开即收起。
+    if (page !== 'settings') this.resetImportPanel();
     this.ui.page = page;
     this.ui.betNote = null;
     this.focusHeading = focus;
     this.render();
   }
 
+  /** 收起导入面板并作废未完成的文件读取。 */
+  private resetImportPanel(): void {
+    this.importReadSeq++;
+    this.ui.importPanel = { open: false, error: null, reading: false };
+  }
+
   /** 关闭抽屉回到场景；焦点回到打开它的场景热点。 */
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
     this.ui.page = 'scene';
+    this.resetImportPanel();
     this.ui.visitView = 'home';
     this.ui.selectedGift = null;
     this.ui.searchReturn = 'scene';
@@ -849,12 +912,25 @@ export class App {
     const back = this.drawerReturn;
     this.drawerReturn = null;
     if (!focus) return;
-    if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
+    // 打开期间跨过 1280 断点时，原入口可能仍在 DOM 但已隐藏（画布内/外会话页、热点/快捷导航切换）：改回当前可见的同一入口。
+    const target = back !== null && shown(back) ? back : back === null ? null : this.visibleTwin(back);
+    if (target !== null) target.focus();
     else {
-      // 访客热点可能随来访结束被移除；退回仍存在的接待热点，再退回场景标题。
+      // 访客热点可能随来访结束被移除；退回仍存在的接待热点，再退回可见的快捷导航，最后场景标题。
       const reception = this.regions.scene.querySelector<HTMLElement>('[data-testid=hs-reception]');
-      (reception ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+      const quick = [...this.regions.quicknav.querySelectorAll<HTMLElement>('button')].find(shown) ?? null;
+      (reception !== null && shown(reception) ? reception : quick ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
     }
+  }
+
+  /** 与 el 同一动作的当前可见控件（同 data-testid，或同 data-action + data-arg）；抽屉与确认层之外查找。 */
+  private visibleTwin(el: HTMLElement): HTMLElement | null {
+    const testid = el.getAttribute('data-testid');
+    const action = el.getAttribute('data-action');
+    const arg = el.getAttribute('data-arg');
+    const sel = testid ? `[data-testid="${testid}"]` : action ? `[data-action="${action}"]${arg ? `[data-arg="${arg}"]` : ':not([data-arg])'}` : null;
+    if (sel === null) return null;
+    return [...this.opts.root.querySelectorAll<HTMLElement>(sel)].find((c) => !this.regions.drawer.contains(c) && !this.regions.dialog.contains(c) && shown(c)) ?? null;
   }
 
   // ── 输入 ────────────────────────────────────────────
@@ -883,6 +959,22 @@ export class App {
         return;
       }
       if (e.key === 'Tab') this.trapFocus(e, this.regions.dialog);
+      return;
+    }
+    // 显示开关是原生复选框（Space 切换）；按 role=switch 约定补 Enter。
+    if (e.key === 'Enter' && target instanceof HTMLInputElement && target.getAttribute('role') === 'switch' && this.regions.drawer.contains(target)) {
+      e.preventDefault();
+      target.click();
+      return;
+    }
+    if (this.ui.page === 'help' && target instanceof HTMLElement && target.matches('.sys-toc [role=tab]') && this.regions.drawer.contains(target) &&
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      const tabs = [...this.regions.drawer.querySelectorAll<HTMLElement>('.sys-toc [role=tab]')];
+      const index = tabs.indexOf(target);
+      const forward = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+      const nextIndex = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (index + (forward ? 1 : -1) + tabs.length) % tabs.length;
+      e.preventDefault();
+      this.handle('help-topic', tabs[nextIndex]?.getAttribute('data-arg') ?? '');
       return;
     }
     if (this.ui.page === 'orders' && target instanceof HTMLElement) {
@@ -1005,14 +1097,29 @@ export class App {
     }
     if (action === 'pref-contrast' && el instanceof HTMLInputElement) return this.setPref({ highContrast: el.checked }, el.checked ? '高对比已开启' : '高对比已关闭');
     if (action === 'import-file' && el instanceof HTMLInputElement) {
+      // 候选只认文本框里可见的内容：文件读完回填文本框；取消选择不改文本框；读取期间“校验并导入”禁用。
       const file = el.files?.[0];
-      if (file) {
-        void file.text().then((text) => {
-          this.importText = text;
-          const area = this.opts.root.querySelector<HTMLTextAreaElement>('#import-text');
-          if (area) area.value = text;
-        });
+      const seq = ++this.importReadSeq;
+      if (!file) {
+        this.ui.importPanel = { ...this.ui.importPanel, reading: false };
+        return this.render();
       }
+      this.ui.importPanel = { ...this.ui.importPanel, reading: true, error: null };
+      this.render();
+      file.text().then(
+        (text) => {
+          if (seq !== this.importReadSeq || !this.ui.importPanel.open) return;
+          const area = this.regions.drawer.querySelector<HTMLTextAreaElement>('#import-text');
+          if (area) area.value = text;
+          this.ui.importPanel = { ...this.ui.importPanel, reading: false, error: null };
+          this.render();
+        },
+        (err: unknown) => {
+          if (seq !== this.importReadSeq || !this.ui.importPanel.open) return;
+          this.ui.importPanel = { ...this.ui.importPanel, reading: false, error: `读取文件失败，文本框未改动：${err instanceof Error ? err.message : String(err)}` };
+          this.render();
+        },
+      );
     }
   }
 
@@ -1054,6 +1161,31 @@ export class App {
         return;
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
+        return;
+      case 'help-topic': {
+        if (this.ui.page !== 'help' || !isHelpTopic(arg)) return;
+        this.ui.helpTopic = arg;
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>(`#help-tab-${arg}`)?.focus();
+        const panel = this.regions.drawer.querySelector<HTMLElement>('#help-panel');
+        if (panel) panel.scrollTop = 0;
+        return;
+      }
+      case 'import-open': {
+        // 只展开文件／粘贴入口，不读取存储、不校验；“存档”页的入口切到“显示”页再展开。
+        const toggle = this.ui.page === 'settings' && this.ui.importPanel.open;
+        if (this.ui.page !== 'settings') this.navigate('settings', false, trigger);
+        this.importReadSeq++;
+        this.ui.importPanel = { open: !toggle, error: null, reading: false };
+        this.render();
+        if (toggle) this.regions.drawer.querySelector<HTMLElement>('[data-testid=import-open]')?.focus();
+        else (this.regions.drawer.querySelector<HTMLElement>('#import-file') ?? this.regions.drawer.querySelector<HTMLElement>('h1'))?.focus();
+        return;
+      }
+      case 'import-close':
+        this.resetImportPanel();
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>('[data-testid=import-open]')?.focus();
         return;
       case 'door-open':
         return this.openDialog(
@@ -1500,14 +1632,27 @@ export class App {
         return this.toast('ok', '已导出损坏槽原文');
       }
       case 'import-save': {
-        const area = this.opts.root.querySelector<HTMLTextAreaElement>('#import-text');
-        const text = (area?.value || this.importText).trim();
-        if (text === '') return this.toast('error', '请先选择存档文件或粘贴存档文本');
+        if (this.ui.importPanel.reading) return;
+        // 只用可见文本框的内容作候选；不回退到任何缓存。
+        const area = this.regions.drawer.querySelector<HTMLTextAreaElement>('#import-text');
+        const text = (area?.value ?? '').trim();
+        if (text === '') {
+          this.ui.importPanel = { ...this.ui.importPanel, error: '请先选择存档文件或粘贴存档文本' };
+          return this.render();
+        }
+        // 先只读校验：失败只在面板内说明，不打开确认层、不触碰存储；确认时 importSave 仍会再次校验。
+        const preview = this.game.previewImport(text);
+        if (!preview.ok) {
+          this.ui.importPanel = { ...this.ui.importPanel, error: preview.detail };
+          return this.render();
+        }
+        this.ui.importPanel = { ...this.ui.importPanel, error: null };
+        const candidate = preview.state;
         return this.openDialog(
           {
             id: 'import',
-            title: '导入存档',
-            body: () => '<p>导入会替换当前进度；替换前自动备份当前存档。导入文件校验失败时不改动当前进度。</p>',
+            title: '导入存档并替换当前进度？',
+            body: () => importSummary(this.ctx(), candidate),
             confirmLabel: '确认导入',
             danger: true,
             onConfirm: () => this.afterReplace(this.game.importSave(text), '导入'),
@@ -1520,14 +1665,14 @@ export class App {
           {
             id: 'new-1',
             title: '开始新游戏？',
-            body: () => '<p>新游戏会覆盖当前进度（资金、库存、订单、组件）。覆盖前会自动备份当前存档，但本页不提供撤销。</p>',
+            body: () => newGameBody(this.ctx(), 1),
             confirmLabel: '继续',
             danger: true,
             onConfirm: () =>
               this.openDialog({
                 id: 'new-2',
                 title: '再次确认：覆盖当前进度',
-                body: () => '<p>确认后立即以新存档开始。</p>',
+                body: () => newGameBody(this.ctx(), 2),
                 confirmLabel: '确认覆盖并新开',
                 danger: true,
                 onConfirm: () => this.afterReplace(this.game.startNewGame({ confirmed: true }), '新开'),

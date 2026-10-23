@@ -76,6 +76,25 @@ export interface CompletedBox {
 
 export type PhoneTab = 'chat' | 'orders' | 'customers' | 'prices';
 
+/** UI-05：系统资料夹三页（侧签：显示／存档／帮助）。 */
+export const SYSTEM_PAGES: ReadonlyArray<{ id: PageId; tab: string }> = [
+  { id: 'settings', tab: '显示' },
+  { id: 'recovery', tab: '存档' },
+  { id: 'help', tab: '帮助' },
+];
+export const isSystemPage = (page: PageId): boolean => page === 'settings' || page === 'recovery' || page === 'help';
+
+/** 经营手册目录；只属本页阅读位置，不写存档。 */
+export type HelpTopic = 'machine' | 'orders' | 'boxes' | 'keys';
+
+/** 导入面板：只在本页有效；error 为导入前只读校验的失败原因（失败时不打开确认层、不触碰存储）。 */
+export interface ImportPanel {
+  open: boolean;
+  error: string | null;
+  /** 正在异步读取所选文件；期间不能提交校验。 */
+  reading: boolean;
+}
+
 export interface UiState {
   page: PageId;
   orderTab: 'offered' | 'active' | 'history';
@@ -117,6 +136,8 @@ export interface UiState {
   replaceBackup: { text: string; fileName: string; label: '导入' | '新开'; reason: 'no-key' | 'unknown' } | null;
   /** 数量选择（回收确认层）。 */
   qty: number;
+  helpTopic: HelpTopic;
+  importPanel: ImportPanel;
 }
 
 export interface Ctx {
@@ -128,6 +149,8 @@ export interface Ctx {
   /** 会话层阻止写操作的原因（只读、保存失败、核对中）；null 表示可写。 */
   block: string | null;
   unsaved: boolean;
+  /** 本页写者锁能力／持有（只读）；两槽损坏但未持锁时据此提前说明不能替换。 */
+  lock: { supported: boolean; held: boolean };
   scale: number;
 }
 
