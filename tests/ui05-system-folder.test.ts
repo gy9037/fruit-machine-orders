@@ -589,6 +589,37 @@ describe('审查修复：两槽损坏但本页未持写入锁', () => {
   });
 });
 
+describe('审查修复：跨断点后退出资料夹回到可见入口', () => {
+  it('原入口仍在 DOM 但已隐藏：Esc 回到当前可见的同一入口，不落 BODY', async () => {
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, '{broken');
+    storage.put(SAVE_KEYS.slotB, '{broken-b');
+    const h = await mount({ storage });
+    const proto = HTMLElement.prototype as unknown as { checkVisibility?: () => boolean };
+    const original = proto.checkVisibility;
+    // 渲染夹具：happy-dom 无布局；模拟“窄屏 → 1280”后画布外会话副本被 CSS 隐藏、画布内会话卡可见。
+    let hideRegion = false;
+    proto.checkVisibility = function (this: HTMLElement) {
+      return !(hideRegion && this.closest('[data-testid=session-region]'));
+    };
+    try {
+      const opener = h.root.querySelector<HTMLButtonElement>('[data-testid=session-region] [data-action=import-open]')!;
+      opener.focus();
+      opener.click();
+      expect(h.app.ui.page).toBe('settings');
+      hideRegion = true;
+      key({ key: 'Escape' });
+      expect(h.app.ui.page).toBe('scene');
+      expect(active()).not.toBe(document.body);
+      expect(active()?.getAttribute('data-action')).toBe('import-open');
+      expect(active()?.closest('[data-testid=scene-session]')).not.toBeNull();
+    } finally {
+      if (original === undefined) delete proto.checkVisibility;
+      else proto.checkVisibility = original;
+    }
+  });
+});
+
 describe('审查修复：手册尾数文案与现行规则一致', () => {
   it('说明同种尾数与后续同种奖励累计可凑整、不同水果不混算', async () => {
     const h = await mount();

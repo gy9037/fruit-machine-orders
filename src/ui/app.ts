@@ -94,7 +94,11 @@ function defaultDownload(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const stamp = (): string => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+/** 可接收焦点的可见控件：仍在文档中、未禁用、未被 display:none 等隐藏（无 checkVisibility 的环境视为可见）。 */
+const shown = (el: HTMLElement): boolean =>
+  el.isConnected && !(el as HTMLButtonElement).disabled && el.closest('[inert]') === null && (typeof el.checkVisibility !== 'function' || el.checkVisibility());
+
+const stamp = (): string =>new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
 export class App {
   readonly ui: UiState = {
@@ -208,7 +212,17 @@ export class App {
     root.ownerDocument.addEventListener('keydown', (e) => this.onKey(e));
     root.ownerDocument.addEventListener('visibilitychange', () => this.onVisibility());
     root.ownerDocument.defaultView?.addEventListener('pagehide', () => this.completePendingNow());
-    root.ownerDocument.defaultView?.addEventListener('resize', () => this.fitScene());
+    root.ownerDocument.defaultView?.addEventListener('resize', () => {
+      this.fitScene();
+      this.measureOverlays();
+    });
+    const RO = root.ownerDocument.defaultView?.ResizeObserver;
+    if (typeof RO === 'function') {
+      const ro = new RO(() => this.measureOverlays());
+      ro.observe(this.regions.banner);
+      const stack = root.querySelector<HTMLElement>('.toast-stack');
+      if (stack !== null) ro.observe(stack);
+    }
     this.game.subscribe((state, events, status) => this.onGame(state, events, status));
     this.applyPrefs();
     this.fitScene();
@@ -279,12 +293,22 @@ export class App {
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.prologueStep, this.prologueTimer(ctx.status, ctx.state)));
-    // 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
-    const app = this.opts.root.querySelector<HTMLElement>('.app');
-    const toastH = this.opts.root.querySelector<HTMLElement>('.toast-stack')?.offsetHeight ?? 0;
-    app?.style.setProperty('--banner-h', `${this.regions.banner.offsetHeight}px`);
-    app?.style.setProperty('--toast-h', `${toastH > 0 ? toastH + 16 : 0}px`);
+    this.measureOverlays();
     this.afterRender();
+  }
+
+  /**
+   * 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
+   * 渲染后、窗口尺寸变化及横幅／提示自身尺寸变化（换行变高）时重测；只写 CSS 变量，不重绘、不提交。
+   */
+  private measureOverlays(): void {
+    const app = this.opts.root.querySelector<HTMLElement>('.app');
+    if (app === null) return;
+    const toastH = this.opts.root.querySelector<HTMLElement>('.toast-stack')?.offsetHeight ?? 0;
+    const banner = `${this.regions.banner.offsetHeight}px`;
+    const toast = `${toastH > 0 ? toastH + 16 : 0}px`;
+    if (app.style.getPropertyValue('--banner-h') !== banner) app.style.setProperty('--banner-h', banner);
+    if (app.style.getPropertyValue('--toast-h') !== toast) app.style.setProperty('--toast-h', toast);
   }
 
   private renderDrawer(ctx: Ctx): string {
@@ -888,12 +912,25 @@ export class App {
     const back = this.drawerReturn;
     this.drawerReturn = null;
     if (!focus) return;
-    if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
+    // 打开期间跨过 1280 断点时，原入口可能仍在 DOM 但已隐藏（画布内/外会话页、热点/快捷导航切换）：改回当前可见的同一入口。
+    const target = back !== null && shown(back) ? back : back === null ? null : this.visibleTwin(back);
+    if (target !== null) target.focus();
     else {
-      // 访客热点可能随来访结束被移除；退回仍存在的接待热点，再退回场景标题。
+      // 访客热点可能随来访结束被移除；退回仍存在的接待热点，再退回可见的快捷导航，最后场景标题。
       const reception = this.regions.scene.querySelector<HTMLElement>('[data-testid=hs-reception]');
-      (reception ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+      const quick = [...this.regions.quicknav.querySelectorAll<HTMLElement>('button')].find(shown) ?? null;
+      (reception !== null && shown(reception) ? reception : quick ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
     }
+  }
+
+  /** 与 el 同一动作的当前可见控件（同 data-testid，或同 data-action + data-arg）；抽屉与确认层之外查找。 */
+  private visibleTwin(el: HTMLElement): HTMLElement | null {
+    const testid = el.getAttribute('data-testid');
+    const action = el.getAttribute('data-action');
+    const arg = el.getAttribute('data-arg');
+    const sel = testid ? `[data-testid="${testid}"]` : action ? `[data-action="${action}"]${arg ? `[data-arg="${arg}"]` : ':not([data-arg])'}` : null;
+    if (sel === null) return null;
+    return [...this.opts.root.querySelectorAll<HTMLElement>(sel)].find((c) => !this.regions.drawer.contains(c) && !this.regions.dialog.contains(c) && shown(c)) ?? null;
   }
 
   // ── 输入 ────────────────────────────────────────────
