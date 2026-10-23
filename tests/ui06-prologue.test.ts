@@ -188,6 +188,28 @@ describe('UI-06a 演出时钟（StoryPlayer）', () => {
     expect(r.timers[0]!.ms).toBe(lineMs(0, 1) - 800);
   });
 
+  it('创建时已隐藏：不排定时器；恢复可见从 01 首句完整时长开始', () => {
+    let clock = 0;
+    const timers: Array<{ fn: () => void; ms: number }> = [];
+    const p = new StoryPlayer('first', { now: () => clock, timer: (fn, ms) => timers.push({ fn, ms }), onChange: () => {} }, true);
+    expect(p.view()).toMatchObject({ shot: 0, line: 0, playing: false, pause: 'hidden' });
+    expect(timers).toHaveLength(0);
+    clock += 70_000;
+    p.resumeFromHidden();
+    expect(p.view()).toMatchObject({ shot: 0, line: 0, playing: true, pause: null });
+    expect(timers).toEqual([{ fn: expect.any(Function), ms: lineMs(0, 0) }]);
+  });
+
+  it('创建时已隐藏期间翻镜仍保持隐藏暂停，可见后从所选镜开始', () => {
+    const timers: Array<() => void> = [];
+    const p = new StoryPlayer('first', { now: () => 0, timer: (fn) => timers.push(fn), onChange: () => {} }, true);
+    p.next();
+    expect(p.view()).toMatchObject({ shot: 1, playing: false, pause: 'hidden' });
+    expect(timers).toHaveLength(0);
+    p.resumeFromHidden();
+    expect(p.view()).toMatchObject({ shot: 1, line: 0, playing: true });
+  });
+
   it('暂停中翻镜保持暂停；dispose 后迟到回调与操作都不生效', () => {
     const r = rig('first');
     r.p.pause('user');
@@ -235,7 +257,9 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     }
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
     // 停点保留真实代价说明，不写开发进度。
-    expect(h.text('[data-testid=prologue-gate]')).toContain('押分照常扣币，转出什么由机台决定');
+    // 押分（SetBet）本身不扣款，开始（StartSpin）才扣。
+    expect(h.text('[data-testid=prologue-gate]')).toContain('开始后按押分扣币，转出什么由机台决定');
+    expect(h.text('[data-testid=prologue-gate]')).not.toContain('押分照常扣币');
     expect(h.text('[data-testid=prologue]')).not.toMatch(/暂时没有|引导|教学|不改变资金或库存/);
     expect(h.text('[data-testid=prologue-note]')).toContain('按自己的节奏阅读，可随时跳过或从经营手册重看');
     expect(h.text('[data-testid=prologue]')).not.toMatch(/橘子|已入库|试机完成|教学完成/);
@@ -394,6 +418,54 @@ describe('UI-06a 演出与经营计时分离', () => {
     h.click('[data-testid=prologue-toggle]');
     h.runTimers();
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+  });
+
+  it('启动前页面已隐藏：首次序章不自动播放、不漏过 01—05；可见后从 01 同句续播', async () => {
+    setHidden(true);
+    try {
+      const h = await mount({ config: noFlow(), prologueSeen: false });
+      const first = PROLOGUE_SHOTS[0]!.captions[0]!.text;
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+      expect(h.text('[data-testid=prologue-state]')).toContain('页面离开');
+      h.advance(70_000);
+      h.runTimers();
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('play');
+      expect(h.text('#prologue-title')).toBe('挂招牌');
+      expect(h.text('[data-testid=prologue-captions]')).toBe(first);
+      setHidden(false);
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+      expect(h.text('[data-testid=prologue-captions]')).toBe(first);
+      // 续播后正常推进到第二句，再到停点为止。
+      h.queue.pop()!();
+      expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
+      h.runTimers();
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+    } finally {
+      setHidden(false);
+    }
+  });
+
+  it('隐藏时开启手册回看同样以隐藏暂停开始；可见后从 01 播放；玩家暂停仍不被可见恢复', async () => {
+    const h = await mount({ config: noFlow() });
+    h.click('[data-action=nav][data-arg=help]');
+    try {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      h.app.handle('prologue-replay', '');
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-mode')).toBe('replay');
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+      h.runTimers();
+      expect(h.text('#prologue-title')).toBe('挂招牌');
+      setHidden(false);
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+      h.click('[data-testid=prologue-toggle]');
+      setHidden(true);
+      setHidden(false);
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+      // 仍是玩家暂停（不是“页面离开”）。
+      expect(h.text('[data-testid=prologue-state]').trim()).toBe('· 已暂停');
+    } finally {
+      setHidden(false);
+    }
   });
 
   it('客户流程开启：序章中不启动；退出只启动一次；再回看/退出不再提交', async () => {

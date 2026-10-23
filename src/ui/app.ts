@@ -1719,13 +1719,17 @@ export class App {
     (this.opts.download ?? defaultDownload)(name, text);
   }
 
-  /** 演出时钟走 App 注入的定时器与单调时钟；每次进入都是新的播放器，旧播放器的迟到回调随 dispose 失效。 */
+  /**
+   * 演出时钟走 App 注入的定时器与单调时钟；每次进入都是新的播放器，旧播放器的迟到回调随 dispose 失效。
+   * 创建时按当刻可见性初始化：页面已隐藏则以“隐藏暂停”开始，不依赖之后才会到来的 visibilitychange。
+   */
   private newStory(mode: StoryMode): StoryPlayer {
+    const hidden = this.opts.root.ownerDocument.visibilityState === 'hidden';
     return new StoryPlayer(mode, {
       now: () => this.opts.now?.() ?? performance.now(),
       timer: (fn, ms) => this.timer(fn, ms),
       onChange: () => this.invalidate(),
-    });
+    }, hidden);
   }
 
   /**

@@ -97,7 +97,7 @@ function gate(v: StoryView, hasState: boolean): string {
   }
   return `<div class="prologue-gate" data-testid="prologue-gate" data-key="gate">
       <h1 id="prologue-title" tabindex="-1">机器修好了</h1>
-      <p>接下来得你亲手试试${hasState ? '：去机台押分、开始。押分照常扣币，转出什么由机台决定' : ''}。</p>
+      <p>接下来得你亲手试试${hasState ? '：去机台押分、开始。开始后按押分扣币，转出什么由机台决定' : ''}。</p>
       <p class="prologue-small">后面的故事可以随时在“经营手册”里点“重看序章”回看。</p></div>`;
 }
 
