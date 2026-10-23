@@ -349,27 +349,64 @@ export class SaveManager {
    * 另写一份带标记的备份；该写入失败时返回 null（保护未完成，调用方不得认领写入）。
    */
   private backupLegacy(raws: Record<SlotName, string | null>, head: string | null): string | null {
-    try {
-      for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.backupPrefix))) {
-        try {
-          const prev = JSON.parse(this.storage.read(key) ?? 'null') as { reason?: unknown; slotA?: unknown; slotB?: unknown } | null;
-          if (prev !== null && prev.reason === LEGACY_BACKUP_REASON && prev.slotA === raws.A && prev.slotB === raws.B) return key;
-        } catch {
-          // 无法解析的旧备份保留不动。
-        }
+    const prefix = SAVE_KEYS.backupPrefix;
+    const same = (key: string): boolean => {
+      try {
+        const prev = JSON.parse(this.storage.read(key) ?? 'null') as { reason?: unknown; slotA?: unknown; slotB?: unknown } | null;
+        return prev !== null && prev.reason === LEGACY_BACKUP_REASON && prev.slotA === raws.A && prev.slotB === raws.B;
+      } catch {
+        // 读不出或无法解析：不能确认，也不删除。
+        return false;
       }
-    } catch {
-      return null;
-    }
-    const text = JSON.stringify({ kind: 'fmo-backup', reason: LEGACY_BACKUP_REASON, at: this.now(), slotA: raws.A, slotB: raws.B, head });
-    const key = this.writeCapped(SAVE_KEYS.backupPrefix, text);
-    if (key === null) return null;
-    // 回读核对：只有逐字落盘的带标记备份才算保护完成。
+    };
+    let existing: string[];
     try {
-      return this.storage.read(key) === text ? key : null;
+      existing = this.sortedKeys(prefix);
     } catch {
       return null;
     }
+    // 复用：已带标记且两槽原文逐字相同（能读出即已确认）。
+    let confirmed = existing.find(same) ?? null;
+    if (confirmed === null) {
+      // 写新键 → 精确回读确认；确认前不删除任何旧备份（失败重试不淘汰已确认的旧恢复点），
+      // 也不删除结果未知的新键。
+      const text = JSON.stringify({ kind: 'fmo-backup', reason: LEGACY_BACKUP_REASON, at: this.now(), slotA: raws.A, slotB: raws.B, head });
+      let key = `${prefix}${this.now()}`;
+      for (let n = 1; existing.includes(key); n++) key = `${prefix}${this.now()}-${n}`;
+      try {
+        if (!this.storage.write(key, text).ok) return null;
+        if (this.storage.read(key) !== text) return null;
+      } catch {
+        return null;
+      }
+      confirmed = key;
+    }
+    this.convergeLegacyBackups(prefix, confirmed, same);
+    return confirmed;
+  }
+
+  /**
+   * 确认之后收敛（新写与复用同一策略）：删除与已确认备份同一恢复点、可读出的重复带标记副本（多为故障期间
+   * 重试留下的），再按既有三份上限从最旧淘汰；已确认的键本身不删。读不出的键不当重复删除，只参与正常轮换。
+   * 尽力而为：删除失败不影响已确认的保护。
+   */
+  private convergeLegacyBackups(prefix: string, confirmed: string, same: (key: string) => boolean): void {
+    try {
+      for (const key of this.sortedKeys(prefix)) if (key !== confirmed && same(key)) this.storage.remove(key);
+      const rest = this.sortedKeys(prefix);
+      const excess = Math.max(0, rest.length - CORRUPT_BACKUP_CAP);
+      for (const old of rest.filter((k) => k !== confirmed).slice(0, excess)) this.storage.remove(old);
+    } catch {
+      // 收敛失败只会多留备份，不影响原档保护。
+    }
+  }
+
+  /** 前缀下的键按写入时间（键名时间戳、同时间后缀）从旧到新排序。 */
+  private sortedKeys(prefix: string): string[] {
+    return this.storage
+      .keys()
+      .filter((k) => k.startsWith(prefix))
+      .sort((a, b) => Number(a.slice(prefix.length).split('-')[0]) - Number(b.slice(prefix.length).split('-')[0]) || (a < b ? -1 : 1));
   }
 
   private backupCorrupt(slots: SlotDiagnosis[], head: string | null): string | null {

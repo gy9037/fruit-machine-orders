@@ -305,7 +305,9 @@ export class Game {
       this.setStore(state);
       this.setMode('writer', null, null);
       // 核对时存储为空（新档首存未落盘）：以本页代次补写新档，不另取代次。
-      if (loaded.kind === 'empty' && !this.saveCurrent()) return;
+      // 核对读到的仍是旧规则档（四果迁移只在内存、备份已确认）：认领写入未落盘，同样以本页代次补写，
+      // 不能把未 dirty 的 Store 当成已持久化（#103 第三轮）。
+      if ((loaded.kind === 'empty' || this.st.fruitMigrationUnsaved) && !this.saveCurrent()) return;
       this.completePendingSpin();
       return;
     }

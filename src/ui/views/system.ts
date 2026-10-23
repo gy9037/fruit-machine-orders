@@ -191,7 +191,10 @@ export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn'
   const why = status.lastError ? `（${status.lastError}）` : '';
   switch (status.mode) {
     case 'writer':
-      return { kind: 'ok', text: '迁移前原档已备份，已按四果规则写入存档' };
+      // 写者模式不等于已落盘：只有迁移已提交（fruitMigrationUnsaved=false）才说已写入；不猜具体原因。
+      return status.fruitMigrationUnsaved
+        ? { kind: 'warn', text: `${backup}；四果规则迁移目前只在本页内存中，尚未写入存档${why}` }
+        : { kind: 'ok', text: '迁移前原档已备份，已按四果规则写入存档' };
     case 'migration-backup-failed':
       return { kind: 'error', text: `迁移前原档备份仍未成功，两个存档槽未改动${why}` };
     case 'migration-paused':

@@ -82,8 +82,8 @@ export function fakeRandom(seed: string): Pick<Crypto, 'getRandomValues'> {
 export const wall = (): number => 1_760_000_000_000;
 
 /** 与浏览器接线一致：随包旧配置可用于四果规则迁移（#103）。 */
-export function saveManager(storage: MemoryStorage, config: GameConfig = sampleConfig()): SaveManager {
-  return new SaveManager({ storage, config, legacyConfigs: [legacyConfig()], gameVersion: 'test', now: wall });
+export function saveManager(storage: MemoryStorage, config: GameConfig = sampleConfig(), now: () => number = wall): SaveManager {
+  return new SaveManager({ storage, config, legacyConfigs: [legacyConfig()], gameVersion: 'test', now });
 }
 
 /** 直接把状态写入双槽（模拟此前已保存的进度）。 */
@@ -101,12 +101,14 @@ export interface TabOptions {
   /** 注入的单调时钟（命令前结清帧间时间）。 */
   now?: () => number;
   today?: () => string;
+  /** 存档墙钟（备份键名与 savedAt）；默认固定值。 */
+  wallClock?: () => number;
 }
 
-export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today }: TabOptions): Game {
+export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today, wallClock }: TabOptions): Game {
   return new Game({
     config,
-    saves: saveManager(storage, config),
+    saves: saveManager(storage, config, wallClock),
     locks,
     channel: hub?.factory() ?? null,
     random: fakeRandom(tabId),
