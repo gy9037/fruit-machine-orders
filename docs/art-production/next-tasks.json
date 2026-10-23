@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-10-23",
-  "sourceChecklistRevision": 36,
+  "sourceChecklistRevision": 37,
   "firstProductionBatch": "P01",
   "phase": "approved-art-to-production",
   "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
@@ -12,7 +12,7 @@
     "AUDIO-01": "Issue81草稿已交，听审/混音与未定位台词转父任务75",
     "UI-03": "Issue82/PR86已合并225958e，原生占位与最终美术分别验",
     "UI-04": "Issue87/PR88已合并ba7d134，下一开发包按实时Issue",
-    "UI-05": "Issue89由Claude独立实现中，最终状态读实时Issue，美术不接管"
+    "UI-05": "Issue89/PR90已合并797060b；最终美术与真实200%另验"
   },
   "batches": [
     {
@@ -280,7 +280,7 @@
     "reusedAssetCount": 12,
     "next": "P01消费者适配/剩余故障组合/实机；独立制作可按P02机台继续"
   },
-  "currentBatch": "P02",
+  "currentBatch": "confirmed-remainder-r1",
   "machineRepresentativeDelivery": {
     "document": "p02-machine-representative-r1.md",
     "assetCount": 8,
@@ -296,7 +296,7 @@
     "level": "offline-dynamic-sample",
     "runtimeVerified": false
   },
-  "latestObservedMergedCommit": "ba7d134",
+  "latestObservedMergedCommit": "797060b",
   "machineStructureDelivery": {
     "document": "p02-structure-r3.md",
     "newAssets": 14,
@@ -334,5 +334,21 @@
       "watermelon"
     ],
     "legacySaveDisplay": "awaiting-coordinator"
+  },
+  "consolidatedDelivery": {
+    "report": "confirmed-remainder-r1.md",
+    "newAssets": 115,
+    "transparentPng": 12,
+    "fixedSlices": 97,
+    "nativeOverlays": 6,
+    "reuseEntries": 132,
+    "states": 56,
+    "packages": 9,
+    "uniqueAssets": 238,
+    "runtimeVerified": false,
+    "technicalRework": [
+      "阿荣站姿透明件",
+      "节能电路透明件"
+    ]
   }
 }
