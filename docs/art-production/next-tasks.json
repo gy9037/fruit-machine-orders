@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-10-23",
-  "sourceChecklistRevision": 33,
+  "sourceChecklistRevision": 34,
   "firstProductionBatch": "P01",
   "phase": "approved-art-to-production",
   "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
@@ -300,7 +300,14 @@
     "document": "p02-structure-r3.md",
     "newAssets": 14,
     "completeBatch": false,
-    "next": "下柜/取果口、剩余门背结构、动态字段及完整状态"
+    "next": "见下柜R4增量；剩余逐灯/线路与隐藏机构核实"
   },
-  "currentHandoff": "current-production-handoff.md"
+  "currentHandoff": "current-production-handoff.md",
+  "machineCabinetDelivery": {
+    "document": "p02-cabinet-r4.md",
+    "newAssets": 16,
+    "reusedAssets": 1,
+    "completeBatch": false,
+    "next": "下排八项及左侧动态字段、待机/运行/结算；上板逐灯与隐藏机构证据仍待"
+  }
 }
