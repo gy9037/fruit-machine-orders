@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-10-23",
-  "sourceChecklistRevision": 34,
+  "sourceChecklistRevision": 35,
   "firstProductionBatch": "P01",
   "phase": "approved-art-to-production",
   "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
@@ -11,7 +11,8 @@
     "UI-02": "PR79已合并0201338，开发功能验收完成，最终美术另验",
     "AUDIO-01": "Issue81草稿已交，听审/混音与未定位台词转父任务75",
     "UI-03": "Issue82/PR86已合并225958e，原生占位与最终美术分别验",
-    "UI-04": "Issue87/PR88已合并ba7d134，下一开发包按实时Issue"
+    "UI-04": "Issue87/PR88已合并ba7d134，下一开发包按实时Issue",
+    "UI-05": "Issue89由Claude独立实现中，最终状态读实时Issue，美术不接管"
   },
   "batches": [
     {
@@ -309,5 +310,12 @@
     "reusedAssets": 1,
     "completeBatch": false,
     "next": "下排八项及左侧动态字段、待机/运行/结算；上板逐灯与隐藏机构证据仍待"
+  },
+  "machineControlsDelivery": {
+    "document": "p02-controls-r5.md",
+    "newAssets": 30,
+    "reusedAssets": 18,
+    "completeBatch": false,
+    "next": "未中奖/尾数/拒绝/长内容回退，顶部字段、热区与消费者；LUCK映射单独等待"
   }
 }
