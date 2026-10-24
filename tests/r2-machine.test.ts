@@ -47,7 +47,7 @@ describe('R2 机台近景布局', () => {
     expect(h.root.querySelector('[data-testid=spin]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=bets-clear]')).not.toBeNull();
     expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
-    expect(h.text('[data-testid=bet-bar]')).toContain('火龙果');
+    expect(h.text('[data-testid=bet-bar]')).toContain('四果篮');
   });
 
   it('固定投注策略：均注/水果/高倍/上次押分只改押分，不启动开奖', async () => {

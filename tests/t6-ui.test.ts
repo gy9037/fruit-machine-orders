@@ -52,8 +52,10 @@ describe('场景壳与导航', () => {
     openMachine(h);
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);
     expect(h.root.querySelectorAll('.bet-card')).toHaveLength(8);
-    expect(h.text('[data-testid=bet-bell]')).toContain('梨');
-    expect(h.text('[data-testid=bet-bar]')).toContain('火龙果');
+    // #103：铃／星／7／BAR 奖励四果篮，不再显示梨／火龙果。
+    expect(h.text('[data-testid=bet-bell]')).toContain('四果篮');
+    expect(h.text('[data-testid=bet-bar]')).toContain('四果篮');
+    expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
     expect(h.root.querySelectorAll('img').length).toBeGreaterThan(30);
   });
 });

@@ -1,10 +1,11 @@
 // 库存与普通回收（03-ui-ux.md §6）。报价来自对 SellFruit／SellRemainder／SellItem 的试算事件金额，UI 不另算回收价。
 
-import type { GameState, ItemInstance, Order } from '../../domain';
+import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
 import { fruitIcon, icon, img, assetUrl } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { effectText, esc, fruitName, itemDef, itemName, money, qualityBadge, SLOT_NAMES } from '../format';
+import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits';
 import { orderTitle } from './shell';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -29,15 +30,30 @@ export function junkGroups(s: GameState): Array<{ defId: string; ids: string[]; 
 }
 
 function fruitsTab(ctx: Ctx, s: GameState): string {
-  const sc = ctx.scale;
   const any = ctx.config.fruits.some((f) => (s.inventory.fruits[f.id] ?? 0) > 0 || (s.inventory.remainders[f.id] ?? 0) > 0);
-  const rows = ctx.config.fruits.map((f) => {
-    const qty = s.inventory.fruits[f.id] ?? 0;
-    const rem = s.inventory.remainders[f.id] ?? 0;
-    const sell = trial(ctx, { type: 'SellFruit', fruitId: f.id, qty: 1 });
-    const sellRem = trial(ctx, { type: 'SellRemainder', fruitId: f.id });
-    const name = fruitName(f.id);
-    return `<article class="inv-card fruit-crate" data-key="fruit-${f.id}" data-testid="fruit-${f.id}">
+  const rows = mainFruits(ctx.config).map((f) => fruitCard(ctx, s, f));
+  // 历史水果（#103）：开奖不再产出，旧库存与尾数照常散卖／结算；持有时才列卡片，其余一行说明保持可发现。
+  const held = heldLegacyFruits(ctx.config, s);
+  const retired = legacyFruits(ctx.config);
+  const history =
+    retired.length === 0
+      ? ''
+      : `<section class="inv-legacy" data-testid="inv-legacy-fruits" aria-labelledby="inv-legacy-h">
+      <h2 id="inv-legacy-h">历史水果</h2>
+      <p class="muted">${esc(fruitList(retired.map((f) => f.id)))}已不再由开奖产出；旧库存与尾数保留原价，可散卖或结算尾数。</p>
+      ${held.length === 0 ? '<p class="empty" data-testid="inv-legacy-empty">目前没有历史水果库存或尾数。</p>' : `<div class="card-grid three">${held.map((f) => fruitCard(ctx, s, f)).join('')}</div>`}
+    </section>`;
+  return `${any ? '' : '<p class="empty">目前没有可散卖的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>${history}`;
+}
+
+function fruitCard(ctx: Ctx, s: GameState, f: FruitDef): string {
+  const sc = ctx.scale;
+  const qty = s.inventory.fruits[f.id] ?? 0;
+  const rem = s.inventory.remainders[f.id] ?? 0;
+  const sell = trial(ctx, { type: 'SellFruit', fruitId: f.id, qty: 1 });
+  const sellRem = trial(ctx, { type: 'SellRemainder', fruitId: f.id });
+  const name = fruitName(f.id);
+  return `<article class="inv-card fruit-crate" data-key="fruit-${f.id}" data-testid="fruit-${f.id}">
       <header>${fruitIcon(f.id, name)}<h3>${esc(name)}</h3><span class="num big">${qty}</span><span class="unit">个</span></header>
       <p>奖励尾数 <b class="num">${money(rem, sc)}</b> 币 · 单价 <span class="num">${money(f.priceMinor, sc)}</span> 币</p>
       ${needHints(s, (d) => d.kind === 'fruit' && d.fruitId === f.id)}
@@ -46,8 +62,6 @@ function fruitsTab(ctx: Ctx, s: GameState): string {
         <button type="button" data-action="sell-remainder" data-arg="${f.id}"${sellRem.ok ? '' : ' disabled'}>结算尾数</button>
         ${qty === 0 ? '<span class="reason">数量 0</span>' : !sell.ok ? `<span class="reason">${esc(sell.reason)}</span>` : ''}
       </div></article>`;
-  });
-  return `${any ? '' : '<p class="empty">目前没有可散卖的水果；下方为可收集品种。</p>'}<div class="card-grid three">${rows.join('')}</div>`;
 }
 
 function junkTab(ctx: Ctx, s: GameState): string {

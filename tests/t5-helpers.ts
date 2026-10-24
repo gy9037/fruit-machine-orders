@@ -5,7 +5,7 @@ import type { GameConfig, GameState } from '../src/domain';
 import type { WriterIdentity } from '../src/persistence/envelope';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
-import { sampleConfig } from './helpers';
+import { legacyConfig, sampleConfig } from './helpers';
 
 /** 与 Web Locks exclusive + ifAvailable 语义一致：已被持有时回调收到 null；回调返回的 Promise 结束才释放。 */
 export class MockLockManager implements LockManagerLike {
@@ -81,8 +81,9 @@ export function fakeRandom(seed: string): Pick<Crypto, 'getRandomValues'> {
 
 export const wall = (): number => 1_760_000_000_000;
 
-export function saveManager(storage: MemoryStorage, config: GameConfig = sampleConfig()): SaveManager {
-  return new SaveManager({ storage, config, gameVersion: 'test', now: wall });
+/** 与浏览器接线一致：随包旧配置可用于四果规则迁移（#103）。 */
+export function saveManager(storage: MemoryStorage, config: GameConfig = sampleConfig(), now: () => number = wall): SaveManager {
+  return new SaveManager({ storage, config, legacyConfigs: [legacyConfig()], gameVersion: 'test', now });
 }
 
 /** 直接把状态写入双槽（模拟此前已保存的进度）。 */
@@ -100,12 +101,14 @@ export interface TabOptions {
   /** 注入的单调时钟（命令前结清帧间时间）。 */
   now?: () => number;
   today?: () => string;
+  /** 存档墙钟（备份键名与 savedAt）；默认固定值。 */
+  wallClock?: () => number;
 }
 
-export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today }: TabOptions): Game {
+export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today, wallClock }: TabOptions): Game {
   return new Game({
     config,
-    saves: saveManager(storage, config),
+    saves: saveManager(storage, config, wallClock),
     locks,
     channel: hub?.factory() ?? null,
     random: fakeRandom(tabId),

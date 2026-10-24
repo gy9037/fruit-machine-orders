@@ -1,11 +1,12 @@
 // 手机社群：复用订单板，新增群聊／客户／价目。所有内容只读当前 GameState；
 // 群聊只记录已发生的入群、来访和预定动态，不生成聊天记录，也不新增关系或好感数值。
 
-import type { GameState, Order } from '../../domain';
+import type { Customer, GameState, Order } from '../../domain';
 import { fruitIcon, icon } from '../assets';
 import { available } from '../ctx';
 import type { Ctx, PhoneTab } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
+import { preferenceUpdateNote, visibleFruits } from '../fruits';
 import { isRegular, regularProgress, regularProgressText } from '../regular-progress';
 import { orderTitle } from './shell';
 import { orderBoard } from './orders';
@@ -122,7 +123,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
           <div><h3>${esc(c.name)}</h3><p>${esc(status)}${onSite ? ' · 正在门口' : ''}</p></div>
           ${onSite ? '<span class="phone-tag">在店</span>' : ''}</header>
         <dl class="phone-facts">
-          <dt>偏好</dt><dd>${esc(preferenceValue(c))}</dd>
+          <dt>偏好</dt><dd>${esc(preferenceValue(c))}${prefNote(s, c)}</dd>
           <dt>履约</dt><dd>${c.fulfillment.deliveredOrders} 单${regular ? ' · 已是回头客' : ''}</dd>
           <dt>社群</dt><dd>${esc(joinedText)}</dd>
         </dl>
@@ -139,8 +140,13 @@ function customersTab(ctx: Ctx, s: GameState): string {
   </section>`;
 }
 
+function prefNote(s: GameState, c: Customer): string {
+  const note = preferenceUpdateNote(s, c);
+  return note === null ? '' : `<small class="phone-pref-note" data-testid="pref-update-${esc(c.id)}">${esc(note)}</small>`;
+}
+
 function pricesTab(ctx: Ctx, s: GameState): string {
-  const rows = ctx.config.fruits
+  const rows = visibleFruits(ctx.config, s)
     .map((f) => {
       const name = fruitName(f.id);
       const qty = s.inventory.fruits[f.id] ?? 0;
@@ -175,7 +181,7 @@ function stockNote(ctx: Ctx, s: GameState): string {
   return `<aside class="phone-stock" data-testid="phone-stock" aria-labelledby="phone-stock-title">
     <h2 id="phone-stock-title">当前库存</h2><p class="phone-stock-summary">${total} 枚整果 · 库存未预留</p>
     <button type="button" class="phone-stock-toggle" data-action="phone-stock" aria-expanded="${ctx.ui.phoneStockExpanded}" aria-controls="phone-stock-list">${ctx.ui.phoneStockExpanded ? '收起' : '查看'}水果与尾数</button>
-    <div id="phone-stock-list" class="phone-stock-body${ctx.ui.phoneStockExpanded ? ' is-expanded' : ''}"><ul>${ctx.config.fruits.map(f => `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${fruitIcon(f.id, fruitName(f.id), 24)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 枚</span><small>尾数 ${money(s.inventory.remainders[f.id] ?? 0, ctx.scale)} 币</small></li>`).join('')}</ul>
+    <div id="phone-stock-list" class="phone-stock-body${ctx.ui.phoneStockExpanded ? ' is-expanded' : ''}"><ul>${visibleFruits(ctx.config, s).map(f => `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${fruitIcon(f.id, fruitName(f.id), 24)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 枚</span><small>尾数 ${money(s.inventory.remainders[f.id] ?? 0, ctx.scale)} 币</small></li>`).join('')}</ul>
     <p>尾数不能品尝或交单；同种奖励继续累计为整果。</p></div>
   </aside>`;
 }

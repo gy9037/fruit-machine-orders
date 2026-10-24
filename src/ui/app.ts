@@ -23,7 +23,7 @@ import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
-import { importSummary, isHelpTopic, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
+import { importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWorkshop } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
 import { renderPrologue } from './views/prologue';
@@ -44,6 +44,8 @@ export type GameLike = Pick<
   | 'exportSave'
   | 'exportRaw'
   | 'exportCorruptBackup'
+  | 'exportLegacyBackup'
+  | 'retryMigrationBackup'
   | 'epoch'
   | 'importSave'
   | 'previewImport'
@@ -129,6 +131,7 @@ export class App {
     betNote: null,
     offline: null,
     replaceBackup: null,
+    fruitNoticeDismissed: false,
     qty: 1,
     helpTopic: 'machine',
     importPanel: { open: false, error: null, reading: false },
@@ -1368,6 +1371,9 @@ export class App {
       case 'backup-dismiss':
         this.ui.replaceBackup = null;
         return this.render();
+      case 'fruit-notice-dismiss':
+        this.ui.fruitNoticeDismissed = true;
+        return this.render();
       case 'dialog-cancel':
       case 'dialog-backdrop':
         return this.closeDialog();
@@ -1665,6 +1671,17 @@ export class App {
       case 'export-raw':
         this.download('fruit-machine-raw-slots.json', this.game.exportRaw());
         return this.toast('ok', '已导出两槽原文');
+      case 'export-legacy-backup': {
+        const text = this.game.exportLegacyBackup(arg);
+        if (text === null) return this.toast('error', '本机已找不到这份迁移前原档备份');
+        this.download(`fruit-machine-before-four-fruit-${stamp()}.json`, text);
+        return this.toast('ok', '已导出迁移前原档（可在“设置”中导入恢复）');
+      }
+      case 'migration-backup-retry': {
+        const outcome = migrationRetryOutcome(this.game.retryMigrationBackup());
+        this.toast(outcome.kind, outcome.text);
+        return this.render();
+      }
       case 'export-corrupt': {
         const text = this.game.exportCorruptBackup();
         if (text === null) return this.toast('error', '找不到损坏槽原文备份');

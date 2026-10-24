@@ -39,12 +39,12 @@ function openStorage(): StorageAdapter {
   }
 }
 
-export async function startBrowserGame(config: GameConfig): Promise<Game> {
+export async function startBrowserGame(config: GameConfig, legacyConfigs: readonly GameConfig[] = []): Promise<Game> {
   const storage = openStorage();
   const locks: LockManagerLike | null = typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : null;
   const game = new Game({
     config,
-    saves: new SaveManager({ storage, config, gameVersion: GAME_VERSION, now: () => Date.now() }),
+    saves: new SaveManager({ storage, config, legacyConfigs, gameVersion: GAME_VERSION, now: () => Date.now() }),
     locks,
     channel: browserChannel(),
     random: crypto,

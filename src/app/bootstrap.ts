@@ -2,16 +2,18 @@
 
 import { createInitialState } from '../domain';
 import type { GameConfig } from '../domain';
-import { loadBundledConfig } from './config';
+import { loadBundledConfig, loadBundledLegacyConfigs } from './config';
 import { createStore } from './store';
 import { localDate } from './local-date';
 import type { Store } from './store';
 
-export type BootResult = { ok: true; store: Store; config: GameConfig } | { ok: false; errors: string[] };
+export type BootResult = { ok: true; store: Store; config: GameConfig; legacyConfigs: GameConfig[] } | { ok: false; errors: string[] };
 
 export function boot(random: Pick<Crypto, 'getRandomValues'> = globalThis.crypto): BootResult {
   const loaded = loadBundledConfig();
   if (!loaded.ok) return loaded;
+  const legacy = loadBundledLegacyConfigs(loaded.config);
+  if (!legacy.ok) return legacy;
   const seed = random.getRandomValues(new Uint32Array(4));
   const sessionWords = random.getRandomValues(new Uint32Array(2));
   const sessionId = `s${[...sessionWords].map((w) => w.toString(16).padStart(8, '0')).join('')}`;
@@ -21,5 +23,5 @@ export function boot(random: Pick<Crypto, 'getRandomValues'> = globalThis.crypto
     config: loaded.config,
     createdOn: localDate(),
   });
-  return { ok: true, store: createStore({ initial, config: loaded.config }), config: loaded.config };
+  return { ok: true, store: createStore({ initial, config: loaded.config }), config: loaded.config, legacyConfigs: legacy.configs };
 }

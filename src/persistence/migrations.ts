@@ -4,6 +4,7 @@
 // v2→v3 只补客户空板、客户／来访计数器与订单来源 public/null；不追认客户或熟客、不补发资源、不重抽 RNG。
 // v3→v4 补客户流程启动标记、派生访客流 RNG、来访调度计时与候选身份；旧待接待来访结束为 dismissed，不追认。
 // v4→v5 只补客户转化流 RNG（由主 RNG 稳定派生）；资产、订单、主 RNG 与既有随机序列均保持原值。
+// v5→v6 只补 flags.fruitRuleMigration = null。跨配置的四果规则迁移（#103）不在此表：见 envelope 与 domain/fruit-migration。
 
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -119,6 +120,13 @@ export const MIGRATIONS: MigrationTable = {
         rng: { ...raw.customers.rng, conversion: deriveRng(raw.rng, CONVERSION_RNG_LABEL) },
       },
     };
+  },
+  5: (raw) => {
+    if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v5 flags 缺失或无效');
+    // v5 不可能带有迁移记录；已有非空记录说明存档被改写，拒绝而不是覆盖。
+    if (Object.hasOwn(raw.flags, 'fruitRuleMigration') && raw.flags.fruitRuleMigration !== null) throw new Error('v5 不应已有 fruitRuleMigration');
+    // 只补空记录；四果规则迁移依赖配置，由 envelope 在结构迁移后按旧／新配置执行。
+    return { ...raw, schemaVersion: 6, flags: { ...raw.flags, fruitRuleMigration: null } };
   },
 };
 
