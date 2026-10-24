@@ -1,0 +1,95 @@
+// 37 项目录与纯材料升级配方的数据类型（#111）。只描述数据，不含运行时规则。
+
+import type { Ratio } from '../math';
+
+export type CatalogQualityId = 'gray' | 'green' | 'blue' | 'purple' | 'gold' | 'red';
+export type CatalogCategoryId = 'tool' | 'material' | 'electronics' | 'mechanical' | 'storage' | 'stationery';
+export type CatalogBoxId = 'scrap' | 'workshop' | 'premium';
+/** real_item：真实物品；enhancement：保留稳定 ID 的 8 种游戏改装物（升级路径本体）。 */
+export type CatalogOrigin = 'real_item' | 'enhancement';
+/** 首修三件的角色：供电／运转／出果。 */
+export type FirstRepairRole = 'power' | 'drive' | 'dispense';
+
+export interface CatalogQualityDef {
+  id: CatalogQualityId;
+  label: string;
+}
+
+export interface CatalogCategoryDef {
+  id: CatalogCategoryId;
+  label: string;
+}
+
+/** 宽×高（格），固定朝向，不随品质改变。 */
+export interface Footprint {
+  w: number;
+  h: number;
+}
+
+export interface CatalogItemDef {
+  id: string;
+  label: string;
+  categoryId: CatalogCategoryId;
+  qualityId: CatalogQualityId;
+  origin: CatalogOrigin;
+  footprint: Footprint;
+  /** 周期收购报价基准（最小单位，100 = 1 币）；不是随时可成交的固定价。 */
+  basePriceMinor: number;
+  /** 周期收购上榜时该品种的每轮额度。 */
+  purchaseQuota: number;
+  /** 普通箱每抽一件恰为该品种的精确概率。 */
+  drop: Readonly<Record<CatalogBoxId, Ratio>>;
+  firstRepairRole: FirstRepairRole | null;
+}
+
+/** 旧四杂物：仅为旧档兼容保留定义，不进入新掉落。 */
+export interface LegacyJunkDef {
+  id: string;
+  label: string;
+  qualityId: CatalogQualityId;
+  basePriceMinor: number;
+  purchaseQuota: number;
+}
+
+export interface RecipeMaterial {
+  itemId: string;
+  qty: number;
+}
+
+/** 一条相邻升级边：pathId 为增强件稳定 ID。缺边即不可升级。 */
+export interface UpgradeRecipe {
+  pathId: string;
+  fromLevel: number;
+  toLevel: number;
+  recipe: readonly RecipeMaterial[];
+}
+
+/**
+ * 已接受 R4 等级效果表的合同记录。credit_cost 是“每分成本”（机台分账口径），
+ * 与现行 ComponentEffect 的每局 cost 折扣不同；接入时须移除旧折扣，不得两者叠算。
+ */
+export type ContractEffect =
+  | { kind: 'credit_cost'; ratio: Ratio }
+  | { kind: 'yield'; ratio: Ratio }
+  | { kind: 'recycle'; ratio: Ratio }
+  | { kind: 'order_reward'; ratio: Ratio }
+  | { kind: 'reveal'; ratio: Ratio }
+  | { kind: 'weight'; symbolId: string; ratio: Ratio };
+
+export interface PathLevelEffect {
+  pathId: string;
+  level: number;
+  effects: readonly ContractEffect[];
+}
+
+export interface CatalogData {
+  qualities: readonly CatalogQualityDef[];
+  categories: readonly CatalogCategoryDef[];
+  boxes: readonly CatalogBoxId[];
+  items: readonly CatalogItemDef[];
+  legacyJunk: readonly LegacyJunkDef[];
+  /** 额度规则：按 origin（或 legacy_junk）+ 品质追溯每品种额度。 */
+  quotaRules: Readonly<Record<CatalogOrigin | 'legacy_junk', Readonly<Partial<Record<CatalogQualityId, number>>>>>;
+  recipes: readonly UpgradeRecipe[];
+  levelEffects: readonly PathLevelEffect[];
+}
