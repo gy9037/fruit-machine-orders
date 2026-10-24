@@ -415,18 +415,18 @@ export function adaptConfig(raw: unknown): AdaptResult {
   let shop: ShopBuybackConfig | null = null;
   if (catalogMode) {
     const path = 'params.SHOP_BUYBACK';
-    const raw = r.obj(path, p('SHOP_BUYBACK'));
-    for (const key of Object.keys(raw)) if (!['refresh_seconds', 'rows', 'factors', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知收购参数');
-    provenance['shop.buyback'] = r.str(`${path}.source`, raw.source);
-    const factors: BuybackFactor[] = r.objects(`${path}.factors`, raw.factors).map(([fpath, f]) => {
+    const buyback = r.obj(path, p('SHOP_BUYBACK'));
+    for (const key of Object.keys(buyback)) if (!['refresh_seconds', 'rows', 'factors', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知收购参数');
+    provenance['shop.buyback'] = r.str(`${path}.source`, buyback.source);
+    const factors: BuybackFactor[] = r.objects(`${path}.factors`, buyback.factors).map(([fpath, f]) => {
       for (const key of Object.keys(f)) if (!['num', 'den', 'weight'].includes(key)) r.fail(`${fpath}.${key}`, '未知系数字段');
       const ratio = { num: r.int(`${fpath}.num`, f.num), den: r.int(`${fpath}.den`, f.den) };
       if (!isRatio(ratio)) r.fail(fpath, '系数分母必须为正');
       return { ratio: isRatio(ratio) ? reduceRatio(ratio) : { num: 0, den: 1 }, weight: r.int(`${fpath}.weight`, f.weight) };
     });
     shop = {
-      refreshMs: r.int(`${path}.refresh_seconds`, raw.refresh_seconds) * 1000,
-      rows: r.int(`${path}.rows`, raw.rows),
+      refreshMs: r.int(`${path}.refresh_seconds`, buyback.refresh_seconds) * 1000,
+      rows: r.int(`${path}.rows`, buyback.rows),
       factors,
       activePool: [...purchasePoolIds(false)],
       compatPool: [...purchasePoolIds(true)],

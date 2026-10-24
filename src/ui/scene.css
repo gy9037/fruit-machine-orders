@@ -1425,6 +1425,11 @@
 
 .buyback-row .bb-facts dd {
   margin: 0;
+  white-space: nowrap;
+}
+
+.buyback-row .card-actions button {
+  min-height: 44px;
 }
 
 .buyback-row .reason {

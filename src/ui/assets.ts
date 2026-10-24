@@ -72,6 +72,14 @@ export function icon(id: string, cls = 'icon'): string {
   return img(assetUrl(`icon-${id}`), cls, 20);
 }
 
+/**
+ * 物品原生图标（#115 库存与收购清单）：增强件用扳手、材料与旧杂物用库存图标。defId／quality 暂不参与，
+ * 是 #116 物品本体图接入的合流点——届时在此改为 itemVisual，调用方不变。
+ */
+export function itemThumb(_defId: string, _quality: string, kind: 'junk' | 'component' | 'material', size = 32): string {
+  return img(assetUrl(kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', size);
+}
+
 /** 水果图标：有资源用图片，否则以名称首字色块回退（不当作品质色）。 */
 export function fruitIcon(fruitId: string, name: string, size = 32): string {
   const url = fruitAsset(fruitId);

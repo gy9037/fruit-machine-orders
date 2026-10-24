@@ -3,7 +3,7 @@
 
 import type { BuybackRow, GameState, ItemInstance } from '../../domain';
 import { buybackRemainingMs } from '../../domain';
-import { assetUrl, icon, img } from '../assets';
+import { icon, itemThumb } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, itemName, kindName, money, qualityBadge, ratioText } from '../format';
@@ -42,7 +42,7 @@ function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow): string {
   const t = held > 0 && row.remaining > 0 ? trial(ctx, { type: 'SellBuyback', round: s.shop?.round ?? 0, itemIds: sellableIds(s, row.defId).slice(0, 1) }) : null;
   const reason = row.remaining === 0 ? '本轮额度已收满' : held === 0 ? '仓库里没有' : t !== null && !t.ok ? t.reason : '';
   return `<li class="buyback-row" data-key="bb-${esc(row.defId)}" data-testid="buyback-${esc(row.defId)}">
-      <div class="bb-name">${img(assetUrl(def?.kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', 28)}<b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="muted">${esc(def ? kindName(def.kind) : '')}</span></div>
+      <div class="bb-name">${def ? itemThumb(def.id, def.qualityId, def.kind, 28) : ''}<b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="muted">${esc(def ? kindName(def.kind) : '')}</span></div>
       <dl class="bb-facts">
         <div><dt>系数</dt><dd class="num" data-testid="bb-factor">${esc(ratioText(row.factor))}</dd></div>
         <div><dt>单价</dt><dd><b class="num" data-testid="bb-price">${money(row.unitPrice, ctx.scale)}</b> 币</dd></div>

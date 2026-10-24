@@ -1,4 +1,4 @@
-// 箱子、搜箱、普通出售与组件三槽（docs/plan/01-system.md §6—§7；02-economy.md §5—§6；06-tech.md §5.3、§5.6）。
+// 箱子、搜箱、旧常驻出售（目录版关闭）与组件三槽（docs/plan/01-system.md §6—§7；02-economy.md §5—§6；06-tech.md §5.3、§5.6）。
 // 纯函数；序号消耗与命令表由 reducer 统一包裹。购买时一次定全部内容，揭晓只推进 revealIndex，整箱完成即原子入库。
 // #115：新购买按目录精确概率逐件抽 37 活跃品种，按固定尺寸 layoutBoxV2（4 列按需加高）排布；
 // 已购旧箱按存档快照（layout／cells／revealMs）揭晓，不重新布局、不重抽。

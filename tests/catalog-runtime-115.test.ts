@@ -638,10 +638,10 @@ describe('#115 迁移：先备份原文、可重入、每个旧版本都实测 [
     expect(checkInvariants(d.state, config)).toEqual([]);
   });
 
-  it('m1-economy-1 v5／v3／v1 档：逐跳四果 → 目录收购，结果等于先四果迁移再目录迁移', () => {
+  it('m1-economy-1 v6／v5／v3／v1 档：逐跳四果 → 目录收购，结果等于先四果迁移再目录迁移', () => {
     // 未了解偏好的梁叔：v3 降格成无候选“街坊”后也不触发暂缓（受影响档的暂缓另见 #103 测试）。
     const built = buildLegacy({ liangDiscovered: false, pending: true });
-    for (const text of [asV5Text(built.state), asV3Text(built.state)]) {
+    for (const text of [asV6Text(built.state), asV5Text(built.state), asV3Text(built.state)]) {
       const chain = decode(text);
       expect(chain).toMatchObject({ configMigratedFrom: 'm1@m1-economy-1', configSteps: ['fruit', 'catalog'] });
       expect(chain.state.flags.fruitRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-1', toConfigId: e2.key });

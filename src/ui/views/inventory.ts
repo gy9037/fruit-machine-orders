@@ -2,7 +2,7 @@
 // #115：页签为水果／材料（含旧杂物）／增强件；物品不设常驻回收，只显示本轮收购清单提示并引导去旧货铺。
 
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
-import { fruitIcon, icon, img, assetUrl } from '../assets';
+import { fruitIcon, icon, itemThumb } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { effectText, esc, fruitName, itemDef, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
@@ -30,11 +30,6 @@ export function materialGroups(s: GameState): Array<{ defId: string; ids: string
     groups.set(it.defId, g);
   }
   return [...groups.values()];
-}
-
-/** 物品原生图标（#116 物品图接入的合流点：此处换成 itemVisual 即可，调用方不变）。 */
-function itemThumb(kind: ItemInstance['kind']): string {
-  return img(assetUrl(kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', 32);
 }
 
 /** 物品不设常驻回收（#115）：只提示本轮收购清单，出售去旧货铺“杂货收购”。 */
@@ -89,7 +84,7 @@ function materialsTab(ctx: Ctx, s: GameState): string {
   if (groups.length === 0) return '<p class="empty">尚无材料。材料来自箱子，只能在旧货铺按本轮收购清单出售；旧杂物也可交已有回收单。</p>';
   return `<div class="card-grid three">${groups
     .map((g) => `<article class="inv-card junk-box" data-key="mat-${g.defId}" data-testid="mat-${g.defId}">
-        <header>${itemThumb(g.kind)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
+        <header>${itemThumb(g.defId, g.quality, g.kind)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
         <p>${qualityBadge(g.quality)} · ${esc(kindName(g.kind))}</p>
         ${needHints(s, (d) => d.kind === 'item' && d.defId === g.defId)}
         ${buybackHint(ctx, s, g.defId)}
@@ -106,7 +101,7 @@ function componentsTab(ctx: Ctx, s: GameState): string {
       const def = itemDef(ctx.config, it.defId);
       const where = it.location === 'installed' ? `已安装于${slots[it.slot ?? ''] ?? it.slot}` : '在仓库';
       return `<article class="inv-card component-shelf" data-key="${it.id}" data-testid="comp-${it.id}">
-        <header>${itemThumb(it.kind)}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
+        <header>${itemThumb(it.defId, it.quality, it.kind)}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
         <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
         ${it.location === 'installed' ? '' : buybackHint(ctx, s, it.defId)}
