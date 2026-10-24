@@ -204,6 +204,8 @@ const levels = (pathId: string, perLevel: readonly (readonly ContractEffect[])[]
   perLevel.map((effects, i) => ({ pathId, level: i + 1, effects }));
 
 /** 已接受 R4 三级效果表（合同记录，未接运行时；四果全组合核验待完成，越界不暗改）。 */
+// efficiency 复用旧 defId 表示新版节能：旧档节能实例必须先按旧版身份识别／迁移并保留原效果权益，
+// 再查本表；不能按 defId 直接套用新版效果。迁移不在本包实现。
 export const LEVEL_EFFECTS: readonly PathLevelEffect[] = [
   ...levels('efficiency', [[creditCost(9900)], [creditCost(9700)], [creditCost(9500)]]),
   ...levels('bulk', [

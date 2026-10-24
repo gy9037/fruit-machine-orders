@@ -18,7 +18,7 @@ export const APPROVED_FOOTPRINT_COUNTS: Readonly<Record<string, number>> = {
   '2x3': 3,
   '3x3': 2,
 };
-/** 首版每条路径的等级数；扩展时追加，不改写已有行。 */
+/** 首版每条路径至少须完整的等级（下限，不是上限）；扩展时同时追加效果行与升级边，不改写已有行。 */
 export const FIRST_RELEASE_MAX_LEVEL = 3;
 
 const isPositiveInt = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
@@ -124,7 +124,7 @@ export function checkCatalog(data: CatalogData): string[] {
   for (const [index, edge] of data.recipes.entries()) {
     const path = `recipes[${index}]`;
     if (!pathSet.has(edge.pathId)) err(`${path}.pathId`, `不是增强件 ${edge.pathId}`);
-    if (!isPositiveInt(edge.fromLevel) || edge.toLevel !== edge.fromLevel + 1) {
+    if (!isPositiveInt(edge.fromLevel) || !isPositiveInt(edge.toLevel) || edge.toLevel !== edge.fromLevel + 1) {
       err(path, `必须是相邻正整数等级，实为 ${edge.fromLevel}→${edge.toLevel}`);
     }
     const key = `${edge.pathId}@${edge.fromLevel}`;
@@ -161,6 +161,30 @@ export function checkCatalog(data: CatalogData): string[] {
   for (const pathId of pathIds) {
     for (let level = 1; level <= FIRST_RELEASE_MAX_LEVEL; level++) {
       if (!levelKeys.has(`${pathId}@${level}`)) err(`levelEffects.${pathId}`, `缺 Lv${level}`);
+    }
+  }
+
+  // 边与效果双向关联：边两端都有效果行；每路径等级从 Lv1 连续；Lv>1 必有来自前一级的边。
+  // 只按实际条目遍历，不按等级数值循环，超大等级也有界。
+  for (const [index, edge] of data.recipes.entries()) {
+    for (const level of [edge.fromLevel, edge.toLevel]) {
+      if (!levelKeys.has(`${edge.pathId}@${level}`)) err(`recipes[${index}]`, `${edge.pathId} 缺 Lv${level} 等级效果`);
+    }
+  }
+  const levelsByPath = new Map<string, number[]>();
+  for (const row of data.levelEffects) {
+    if (!isPositiveInt(row.level)) continue;
+    levelsByPath.set(row.pathId, [...(levelsByPath.get(row.pathId) ?? []), row.level]);
+  }
+  for (const [pathId, levels] of levelsByPath) {
+    const sorted = [...new Set(levels)].sort((a, b) => a - b);
+    const gap = sorted.findIndex((level, i) => level !== i + 1);
+    if (gap >= 0) err(`levelEffects.${pathId}`, `等级须从 Lv1 连续，Lv${sorted[gap]} 前缺 Lv${gap + 1}`);
+  }
+  for (const [index, row] of data.levelEffects.entries()) {
+    if (!isPositiveInt(row.level) || row.level === 1) continue;
+    if (!edgeKeys.has(`${row.pathId}@${row.level - 1}`)) {
+      err(`levelEffects[${index}]`, `${row.pathId} Lv${row.level} 缺来自 Lv${row.level - 1} 的升级边`);
     }
   }
 

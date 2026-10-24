@@ -498,6 +498,122 @@ describe('#111 只读与一致性检查反例', () => {
   });
 });
 
+describe('#111 修复1：升级边与等级效果双向关联', () => {
+  type Edge = CatalogData['recipes'][number];
+  type Row = CatalogData['levelEffects'][number];
+  const edge = (pathId: string, fromLevel: number, toLevel = fromLevel + 1): Edge => ({
+    pathId,
+    fromLevel,
+    toLevel,
+    recipe: [{ itemId: 'cable_tie', qty: 1 }],
+  });
+  const row = (pathId: string, level: number): Row => ({
+    pathId,
+    level,
+    effects: [{ kind: 'order_reward', ratio: { num: 10600, den: 10000 } }],
+  });
+  /** 以类型化输入追加，不改正式数据。 */
+  const extend = (edges: Edge[], rows: Row[]): string[] =>
+    checkCatalog({ ...CATALOG, recipes: [...CATALOG.recipes, ...edges], levelEffects: [...CATALOG.levelEffects, ...rows] });
+
+  it('合法虚构扩展：Lv4 效果 + 3→4 边可通过；正式数据仍无 Lv4', () => {
+    expect(extend([edge('ledger', 3)], [row('ledger', 4)])).toEqual([]);
+    expect(extend([edge('ledger', 3), edge('ledger', 4)], [row('ledger', 4), row('ledger', 5)])).toEqual([]);
+    expect(pathLevelEffect('ledger', 4)).toBeNull();
+    expect(upgradeRecipe('ledger', 3)).toBeNull();
+  });
+
+  it.each<[string, Edge[], Row[], string[]]>([
+    ['只有边、无目标效果', [edge('ledger', 3)], [], ['recipes[16]: ledger 缺 Lv4 等级效果']],
+    ['只有效果、无来源边', [], [row('ledger', 4)], ['levelEffects[24]: ledger Lv4 缺来自 Lv3 的升级边']],
+    [
+      '缺中间等级',
+      [edge('ledger', 4)],
+      [row('ledger', 5)],
+      ['recipes[16]: ledger 缺 Lv4 等级效果', 'levelEffects.ledger: 等级须从 Lv1 连续，Lv5 前缺 Lv4'],
+    ],
+    [
+      '超大等级',
+      [edge('scanner', 1e15)],
+      [row('scanner', 1e15 + 1)],
+      [
+        'recipes[16]: scanner 缺 Lv1000000000000000 等级效果',
+        'levelEffects.scanner: 等级须从 Lv1 连续，Lv1000000000000001 前缺 Lv4',
+      ],
+    ],
+  ])('%s：结构化拒绝', (_name, edges, rows, want) => {
+    expect(extend(edges, rows)).toEqual(want);
+  });
+
+  it('安全整数上界的等级被有界拒绝，不按等级数值循环', () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const start = performance.now();
+    const errors = extend([edge('bulk', max, max + 1)], [row('bulk', max)]);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.length).toBeLessThan(10);
+    expect(errors.join('\n')).toMatch(/相邻正整数等级/);
+    expect(errors.join('\n')).toMatch(/levelEffects\.bulk: 等级须从 Lv1 连续/);
+  });
+
+  it('正式数据每条边两端都有效果行，每个 Lv>1 都有来自前一级的边', () => {
+    for (const e of CATALOG.recipes) {
+      expect(pathLevelEffect(e.pathId, e.fromLevel), `${e.pathId}@${e.fromLevel}`).not.toBeNull();
+      expect(pathLevelEffect(e.pathId, e.toLevel), `${e.pathId}@${e.toLevel}`).not.toBeNull();
+    }
+    for (const r of CATALOG.levelEffects) {
+      if (r.level > 1) expect(upgradeRecipe(r.pathId, r.level - 1)?.toLevel, `${r.pathId} Lv${r.level}`).toBe(r.level);
+    }
+  });
+});
+
+describe('#111 修复2：公开查询静态深只读', () => {
+  it('嵌套字段写入在编译期被拒绝，运行时冻结仍生效', () => {
+    const item = catalogItem('cable_tie')!;
+    const ratio = dropProbability('scrap', 'cable_tie')!;
+    const edge = upgradeRecipe('ledger', 1)!;
+    const effect = pathLevelEffect('ledger', 1)!;
+    // 每条 @ts-expect-error 若类型不再只读，tsc 会因“未使用的指令”失败。
+    expect(() => {
+      // @ts-expect-error 品种字段只读
+      item.purchaseQuota = 99;
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 嵌套占格只读
+      item.footprint.w = 2;
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 嵌套概率只读
+      item.drop.scrap.num = 1;
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 查询返回的分数只读
+      ratio.den = 1;
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 配方数组只读
+      edge.recipe.pop();
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 配方材料只读
+      edge.recipe[0]!.qty = 0;
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 效果系数只读
+      effect.effects[0]!.ratio.num = 1;
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 顶层目录只读
+      CATALOG.items = [];
+    }).toThrow();
+    expect(() => {
+      // @ts-expect-error 额度规则只读
+      CATALOG.quotaRules.real_item.gray = 1;
+    }).toThrow();
+    expect(catalogItem('cable_tie')!.footprint).toEqual({ w: 1, h: 2 });
+  });
+});
+
 describe('#111 未接入生产且不含内部来源', () => {
   const catalogFiles = Object.entries(sources).filter(([p]) => p.includes('/domain/catalog/'));
 

@@ -1,13 +1,13 @@
 // 37 项目录与纯材料配方的只读查询（#111）。数据在模块加载时深冻结并自检，调用方拿不到可修改的内部引用。
 // 尚未接入生产配置、存档、收购清单或升级命令；旧档是否适用 41 池由接入包检测并持久化。
 
-import type { Ratio } from '../math';
 import { checkCatalog } from './check';
 import { CATALOG_DATA } from './data';
 import type {
   CatalogBoxId,
   CatalogData,
   CatalogItemDef,
+  CatalogRatio,
   LegacyJunkDef,
   PathLevelEffect,
   UpgradeRecipe,
@@ -50,7 +50,7 @@ export function dropPoolIds(): readonly string[] {
   return ACTIVE_POOL;
 }
 
-export function dropProbability(boxId: CatalogBoxId, itemId: string): Ratio | null {
+export function dropProbability(boxId: CatalogBoxId, itemId: string): CatalogRatio | null {
   return itemById.get(itemId)?.drop[boxId] ?? null;
 }
 

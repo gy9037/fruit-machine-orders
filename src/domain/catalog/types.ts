@@ -1,4 +1,5 @@
 // 37 项目录与纯材料升级配方的数据类型（#111）。只描述数据，不含运行时规则。
+// 全部字段深只读，与 index.ts 加载时的深冻结一致；构造字面量可直接赋给这些类型。
 
 import type { Ratio } from '../math';
 
@@ -9,59 +10,60 @@ export type CatalogBoxId = 'scrap' | 'workshop' | 'premium';
 export type CatalogOrigin = 'real_item' | 'enhancement';
 /** 首修三件的角色：供电／运转／出果。 */
 export type FirstRepairRole = 'power' | 'drive' | 'dispense';
+export type CatalogRatio = Readonly<Ratio>;
 
 export interface CatalogQualityDef {
-  id: CatalogQualityId;
-  label: string;
+  readonly id: CatalogQualityId;
+  readonly label: string;
 }
 
 export interface CatalogCategoryDef {
-  id: CatalogCategoryId;
-  label: string;
+  readonly id: CatalogCategoryId;
+  readonly label: string;
 }
 
 /** 宽×高（格），固定朝向，不随品质改变。 */
 export interface Footprint {
-  w: number;
-  h: number;
+  readonly w: number;
+  readonly h: number;
 }
 
 export interface CatalogItemDef {
-  id: string;
-  label: string;
-  categoryId: CatalogCategoryId;
-  qualityId: CatalogQualityId;
-  origin: CatalogOrigin;
-  footprint: Footprint;
+  readonly id: string;
+  readonly label: string;
+  readonly categoryId: CatalogCategoryId;
+  readonly qualityId: CatalogQualityId;
+  readonly origin: CatalogOrigin;
+  readonly footprint: Footprint;
   /** 周期收购报价基准（最小单位，100 = 1 币）；不是随时可成交的固定价。 */
-  basePriceMinor: number;
+  readonly basePriceMinor: number;
   /** 周期收购上榜时该品种的每轮额度。 */
-  purchaseQuota: number;
+  readonly purchaseQuota: number;
   /** 普通箱每抽一件恰为该品种的精确概率。 */
-  drop: Readonly<Record<CatalogBoxId, Ratio>>;
-  firstRepairRole: FirstRepairRole | null;
+  readonly drop: Readonly<Record<CatalogBoxId, CatalogRatio>>;
+  readonly firstRepairRole: FirstRepairRole | null;
 }
 
 /** 旧四杂物：仅为旧档兼容保留定义，不进入新掉落。 */
 export interface LegacyJunkDef {
-  id: string;
-  label: string;
-  qualityId: CatalogQualityId;
-  basePriceMinor: number;
-  purchaseQuota: number;
+  readonly id: string;
+  readonly label: string;
+  readonly qualityId: CatalogQualityId;
+  readonly basePriceMinor: number;
+  readonly purchaseQuota: number;
 }
 
 export interface RecipeMaterial {
-  itemId: string;
-  qty: number;
+  readonly itemId: string;
+  readonly qty: number;
 }
 
 /** 一条相邻升级边：pathId 为增强件稳定 ID。缺边即不可升级。 */
 export interface UpgradeRecipe {
-  pathId: string;
-  fromLevel: number;
-  toLevel: number;
-  recipe: readonly RecipeMaterial[];
+  readonly pathId: string;
+  readonly fromLevel: number;
+  readonly toLevel: number;
+  readonly recipe: readonly RecipeMaterial[];
 }
 
 /**
@@ -69,27 +71,27 @@ export interface UpgradeRecipe {
  * 与现行 ComponentEffect 的每局 cost 折扣不同；接入时须移除旧折扣，不得两者叠算。
  */
 export type ContractEffect =
-  | { kind: 'credit_cost'; ratio: Ratio }
-  | { kind: 'yield'; ratio: Ratio }
-  | { kind: 'recycle'; ratio: Ratio }
-  | { kind: 'order_reward'; ratio: Ratio }
-  | { kind: 'reveal'; ratio: Ratio }
-  | { kind: 'weight'; symbolId: string; ratio: Ratio };
+  | { readonly kind: 'credit_cost'; readonly ratio: CatalogRatio }
+  | { readonly kind: 'yield'; readonly ratio: CatalogRatio }
+  | { readonly kind: 'recycle'; readonly ratio: CatalogRatio }
+  | { readonly kind: 'order_reward'; readonly ratio: CatalogRatio }
+  | { readonly kind: 'reveal'; readonly ratio: CatalogRatio }
+  | { readonly kind: 'weight'; readonly symbolId: string; readonly ratio: CatalogRatio };
 
 export interface PathLevelEffect {
-  pathId: string;
-  level: number;
-  effects: readonly ContractEffect[];
+  readonly pathId: string;
+  readonly level: number;
+  readonly effects: readonly ContractEffect[];
 }
 
 export interface CatalogData {
-  qualities: readonly CatalogQualityDef[];
-  categories: readonly CatalogCategoryDef[];
-  boxes: readonly CatalogBoxId[];
-  items: readonly CatalogItemDef[];
-  legacyJunk: readonly LegacyJunkDef[];
+  readonly qualities: readonly CatalogQualityDef[];
+  readonly categories: readonly CatalogCategoryDef[];
+  readonly boxes: readonly CatalogBoxId[];
+  readonly items: readonly CatalogItemDef[];
+  readonly legacyJunk: readonly LegacyJunkDef[];
   /** 额度规则：按 origin（或 legacy_junk）+ 品质追溯每品种额度。 */
-  quotaRules: Readonly<Record<CatalogOrigin | 'legacy_junk', Readonly<Partial<Record<CatalogQualityId, number>>>>>;
-  recipes: readonly UpgradeRecipe[];
-  levelEffects: readonly PathLevelEffect[];
+  readonly quotaRules: Readonly<Record<CatalogOrigin | 'legacy_junk', Readonly<Partial<Record<CatalogQualityId, number>>>>>;
+  readonly recipes: readonly UpgradeRecipe[];
+  readonly levelEffects: readonly PathLevelEffect[];
 }
