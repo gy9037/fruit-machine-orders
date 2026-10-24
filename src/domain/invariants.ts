@@ -39,6 +39,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkOrders(state, config, v, nonNeg);
   checkCustomers(state, config, v, nonNeg);
   checkBox(state, config, v, nonNeg);
+  checkFruitMigration(state, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
 
@@ -149,7 +150,10 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   if (pending !== null) {
     if (state.boxes !== null) v.push('pendingSpin 与搜箱会话不能同时存在');
     checkSpin('machine.pendingSpin', pending, config, v, nonNeg);
-    if (pending.configId !== state.configId) v.push('machine.pendingSpin.configId 与存档配置不一致');
+    // 迁移前已定的待开奖保留原配置快照完成（#103），其余必须与存档配置一致。
+    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId) {
+      v.push('machine.pendingSpin.configId 与存档配置不一致');
+    }
   }
   if (machine.lastSpin !== null) {
     checkSpin('machine.lastSpin', machine.lastSpin, config, v, nonNeg);
@@ -550,6 +554,40 @@ function checkBox(state: GameState, config: GameConfig | undefined, v: string[],
         used.add(cell);
       }
     }
+  }
+}
+
+/** 四果迁移记录自洽（#103）：指向当前配置；撤销单已离开订单板且只来自待接／履约；释放额等于撤销履约单冻结之和。 */
+function checkFruitMigration(state: GameState, v: string[], nonNeg: NonNeg): void {
+  const record = state.flags.fruitRuleMigration;
+  if (record === null) return;
+  const path = 'flags.fruitRuleMigration';
+  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
+  nonNeg(`${path}.atSeq`, record.atSeq);
+  if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
+  nonNeg(`${path}.releasedFrozen`, record.releasedFrozen);
+  let released = 0;
+  const ids = new Set<string>();
+  for (const order of record.withdrawnOrders) {
+    if (ids.has(order.id)) v.push(`${path}.withdrawnOrders 重复 ${order.id}`);
+    ids.add(order.id);
+    if (order.status !== 'offered' && order.status !== 'active') v.push(`${path}.withdrawnOrders.${order.id} 不是待接或履约单`);
+    if (order.status === 'active') released += order.frozenAmount;
+    else if (order.frozenAmount !== 0) v.push(`${path}.withdrawnOrders.${order.id} 待接单不应有冻结`);
+    if (Object.hasOwn(state.orders.byId, order.id)) v.push(`${path}.withdrawnOrders.${order.id} 仍在订单板`);
+    const serial = /^or_(\d+)$/.exec(order.id);
+    if (serial !== null && Number(serial[1]) > state.counters.order) v.push(`${path}.withdrawnOrders.${order.id} 的序号超过 counters.order`);
+  }
+  if (released !== record.releasedFrozen) v.push(`${path}.releasedFrozen=${record.releasedFrozen} 与撤销履约单冻结之和 ${released} 不一致`);
+  const updated = new Set<string>();
+  for (const update of record.preferenceUpdates) {
+    if (updated.has(update.customerId)) v.push(`${path}.preferenceUpdates 重复客户 ${update.customerId}`);
+    updated.add(update.customerId);
+    const customer = state.customers.byId[update.customerId];
+    if (customer === undefined) v.push(`${path}.preferenceUpdates 引用了不存在的客户 ${update.customerId}`);
+    else if (customer.candidateKey !== update.candidateKey) v.push(`${path}.preferenceUpdates.${update.customerId} 候选不一致`);
+    if (update.from === update.to) v.push(`${path}.preferenceUpdates.${update.customerId} 偏好未变化`);
   }
 }
 

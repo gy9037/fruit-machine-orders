@@ -37,6 +37,8 @@ const MODE_TEXT: Record<GameStatus['mode'], string> = {
   verify: '存档：保存结果待核对',
   recovery: '存档：两个槽都无法加载，原文已保留',
   'too-new': '存档：版本高于当前游戏，未加载',
+  'migration-paused': '存档：旧规则存档迁移暂缓，未加载、未改动',
+  'migration-backup-failed': '存档：迁移前原档备份失败，原存档未改动',
 };
 
 /** T5 占位：只显示存档／写者状态；完整界面在 T6。 */

@@ -134,6 +134,8 @@ export interface UiState {
    * 备份文本只在此处（及已下载文件），保留下载入口直到玩家关闭，核对完成后仍在。
    */
   replaceBackup: { text: string; fileName: string; label: '导入' | '新开'; reason: 'no-key' | 'unknown' } | null;
+  /** 本页已关闭四果规则迁移横幅（#103）；记录本身常驻“存档”卡，不写存档。 */
+  fruitNoticeDismissed: boolean;
   /** 数量选择（回收确认层）。 */
   qty: number;
   helpTopic: HelpTopic;
@@ -167,6 +169,8 @@ export function modeBlock(status: GameStatus, hasState: boolean): string | null 
       return rejectText('E_SAVE_FAILED');
     case 'verify':
       return rejectText('E_VERIFYING');
+    case 'migration-backup-failed':
+      return rejectText('E_MIGRATION_HELD');
     case 'starting':
       return '正在加载进度…';
     default:

@@ -29,7 +29,9 @@ export type LoadNotice =
   /** head 指针与实际最新槽不一致（只作提示，不影响选择）。 */
   | 'head-stale'
   /** 存档经迁移升级到当前版本。 */
-  | 'migrated';
+  | 'migrated'
+  /** 旧配置存档已按四果规则迁移（#103）；迁移前两槽原文已尽力备份。 */
+  | 'fruit-rules-migrated';
 
 export type LoadResult =
   | { kind: 'empty' }
@@ -44,17 +46,23 @@ export type LoadResult =
       notices: LoadNotice[];
       slots: SlotDiagnosis[];
       corruptBackupKey: string | null;
+      /** 四果规则迁移前的两槽原文备份键；未迁移、只读加载或写入失败为 null。 */
+      legacyBackupKey: string | null;
     }
   /** 两槽均无法加载：原文已备份（尽力），存档未改动。 */
   | { kind: 'corrupt'; slots: SlotDiagnosis[]; corruptBackupKey: string | null }
   /** 存档版本高于当前：拒绝加载，不覆盖。 */
   | { kind: 'too-new'; slots: SlotDiagnosis[] }
+  /** 任一槽是暂缓四果迁移的合法旧档（#103）：不加载、不写、不回落到另一槽，原文保持。 */
+  | { kind: 'paused'; slots: SlotDiagnosis[]; detail: string }
   /** 读取存储本身抛错：结果不确定。 */
   | { kind: 'unreadable'; detail: string };
 
 export interface SaveManagerOptions {
   storage: StorageAdapter;
   config: GameConfig;
+  /** 随包旧配置（#103 四果规则迁移来源）；省略时旧配置存档按配置不一致处理。 */
+  legacyConfigs?: readonly GameConfig[];
   gameVersion: string;
   /** 墙钟，仅用于 savedAt 展示与备份键。 */
   now: () => number;
@@ -64,9 +72,13 @@ export interface SaveManagerOptions {
 
 const SLOTS: readonly SlotName[] = ['A', 'B'];
 
+/** 四果迁移前原档备份包的 reason 标记。 */
+export const LEGACY_BACKUP_REASON = 'fruit-rules-migration';
+
 export class SaveManager {
   private readonly storage: StorageAdapter;
   private readonly config: GameConfig;
+  private readonly legacyConfigs: readonly GameConfig[] | undefined;
   private readonly gameVersion: string;
   private readonly now: () => number;
   private readonly migrations: MigrationTable | undefined;
@@ -78,6 +90,7 @@ export class SaveManager {
   constructor(options: SaveManagerOptions) {
     this.storage = options.storage;
     this.config = options.config;
+    this.legacyConfigs = options.legacyConfigs;
     this.gameVersion = options.gameVersion;
     this.now = options.now;
     this.migrations = options.migrations;
@@ -85,7 +98,7 @@ export class SaveManager {
   }
 
   private decode(text: string | null): Decoded {
-    const ctx = { config: this.config, ...(this.migrations ? { migrations: this.migrations } : {}), ...(this.currentVersion ? { currentVersion: this.currentVersion } : {}) };
+    const ctx = { config: this.config, ...(this.legacyConfigs ? { legacyConfigs: this.legacyConfigs } : {}), ...(this.migrations ? { migrations: this.migrations } : {}), ...(this.currentVersion ? { currentVersion: this.currentVersion } : {}) };
     return decodeEnvelope(text, ctx);
   }
 
@@ -96,19 +109,26 @@ export class SaveManager {
 
   /**
    * 校验导入文本：存档信封直接校验；替换前备份包（fmo-backup）、两槽原文包（fmo-raw）与损坏槽备份（fmo-corrupt）
-   * 取其中有效且保存序号最大的槽，玩家无需手工拆包。包内没有可加载的槽时返回首个槽的失败原因。
+   * 取其中有效且保存序号最大的槽，玩家无需手工拆包。包内没有可加载的槽时返回首个槽的失败原因；
+   * 任一槽是暂缓迁移的旧规则档时整包拒绝（不回落）。
    */
   validateImport(text: string): Decoded {
     const raws = packedSlots(text);
     if (raws === null) return this.decode(text);
     let best: Extract<Decoded, { ok: true }> | null = null;
     let firstFailure: Extract<Decoded, { ok: false }> | null = null;
+    let paused: Extract<Decoded, { ok: false }> | null = null;
     for (const raw of raws) {
       const d = this.decode(raw);
       if (d.ok) {
         if (best === null || d.env.seq > best.env.seq) best = d;
-      } else if (firstFailure === null) firstFailure = d;
+      } else {
+        if (firstFailure === null) firstFailure = d;
+        if (paused === null && d.failure === 'paused') paused = d;
+      }
     }
+    // 与 load 同一语义（#103）：包内任一槽暂缓迁移即整包拒绝，不回落到另一个可加载槽。
+    if (paused !== null) return { ...paused, detail: `备份包中有暂缓迁移的旧规则存档，整包不导入：${paused.detail}` };
     if (best !== null) return best;
     return firstFailure === null
       ? { ok: false, failure: 'empty', detail: '备份包中没有存档槽', env: null }
@@ -140,6 +160,8 @@ export class SaveManager {
       seq: result.env?.seq ?? null,
     }));
     if (decoded.some((d) => !d.result.ok && d.result.failure === 'too-new')) return { kind: 'too-new', slots };
+    const paused = decoded.find((d) => !d.result.ok && d.result.failure === 'paused');
+    if (paused !== undefined && !paused.result.ok) return { kind: 'paused', slots, detail: paused.result.detail };
 
     const valid = decoded.flatMap((d) => (d.result.ok ? [{ slot: d.slot, ...d.result }] : []));
     const seen = decoded.flatMap((d) => (d.result.env ? [d.result.env] : []));
@@ -155,6 +177,12 @@ export class SaveManager {
     const notices: LoadNotice[] = [];
     if (broken.length > 0) notices.push('backup-slot-used');
     if (best.migratedFrom !== null) notices.push('migrated');
+    // 四果规则迁移：写者认领写入前先保存两槽原文，迁移档覆盖另一槽后原规则档仍可导入恢复。
+    let legacyBackupKey: string | null = null;
+    if (best.configMigratedFrom !== null) {
+      notices.push('fruit-rules-migrated');
+      if (writeBackups) legacyBackupKey = this.backupLegacy(raws, headRaw);
+    }
     const head = readHead(headRaw);
     // head 指向坏槽时已由 backup-slot-used 说明，不重复提示。
     if (broken.length === 0 && head !== null && (head.slot !== best.slot || head.seq !== best.env.seq)) notices.push('head-stale');
@@ -170,6 +198,7 @@ export class SaveManager {
       notices,
       slots,
       corruptBackupKey,
+      legacyBackupKey,
     };
   }
 
@@ -258,8 +287,8 @@ export class SaveManager {
       const raw = this.storage.read(key);
       if (raw === null) return false;
       const decoded = this.decode(raw);
-      // 高版本存档不是损坏，绝不删除。
-      if (decoded.ok || decoded.failure === 'too-new') return false;
+      // 高版本存档与暂缓迁移的旧档不是损坏，绝不删除。
+      if (decoded.ok || decoded.failure === 'too-new' || decoded.failure === 'paused') return false;
       this.storage.remove(key);
       return true;
     } catch {
@@ -291,6 +320,93 @@ export class SaveManager {
   backupCurrent(): { text: string; key: string | null } {
     const text = JSON.stringify({ kind: 'fmo-backup', at: this.now(), ...this.rawSlots() });
     return { text, key: this.writeCapped(SAVE_KEYS.backupPrefix, text) };
+  }
+
+  /**
+   * 本机现存的四果迁移前原档备份（与导入前备份共用 backupPrefix 与 CORRUPT_BACKUP_CAP 份轮换），按时间先后。
+   * 只列出能解析且标记 reason 的条目；读取失败返回空表，不假称存在。
+   */
+  legacyBackups(): Array<{ key: string; at: number }> {
+    const out: Array<{ key: string; at: number }> = [];
+    try {
+      for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.backupPrefix))) {
+        try {
+          const parsed = JSON.parse(this.storage.read(key) ?? 'null') as { reason?: unknown; at?: unknown } | null;
+          if (parsed !== null && parsed.reason === LEGACY_BACKUP_REASON) out.push({ key, at: typeof parsed.at === 'number' ? parsed.at : 0 });
+        } catch {
+          // 无法解析的备份不列出。
+        }
+      }
+    } catch {
+      return [];
+    }
+    return out.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
+  }
+
+  /**
+   * 迁移前两槽原文（fmo-backup 包，可直接导入）。只复用已带迁移标记、且两槽原文逐字相同的备份——与
+   * legacyBackups 的识别条件一致，复用的备份刷新后仍能列出与导出。普通导入前备份即使原文相同也不复用：
+   * 另写一份带标记的备份；该写入失败时返回 null（保护未完成，调用方不得认领写入）。
+   */
+  private backupLegacy(raws: Record<SlotName, string | null>, head: string | null): string | null {
+    const prefix = SAVE_KEYS.backupPrefix;
+    const same = (key: string): boolean => {
+      try {
+        const prev = JSON.parse(this.storage.read(key) ?? 'null') as { reason?: unknown; slotA?: unknown; slotB?: unknown } | null;
+        return prev !== null && prev.reason === LEGACY_BACKUP_REASON && prev.slotA === raws.A && prev.slotB === raws.B;
+      } catch {
+        // 读不出或无法解析：不能确认，也不删除。
+        return false;
+      }
+    };
+    let existing: string[];
+    try {
+      existing = this.sortedKeys(prefix);
+    } catch {
+      return null;
+    }
+    // 复用：已带标记且两槽原文逐字相同（能读出即已确认）。
+    let confirmed = existing.find(same) ?? null;
+    if (confirmed === null) {
+      // 写新键 → 精确回读确认；确认前不删除任何旧备份（失败重试不淘汰已确认的旧恢复点），
+      // 也不删除结果未知的新键。
+      const text = JSON.stringify({ kind: 'fmo-backup', reason: LEGACY_BACKUP_REASON, at: this.now(), slotA: raws.A, slotB: raws.B, head });
+      let key = `${prefix}${this.now()}`;
+      for (let n = 1; existing.includes(key); n++) key = `${prefix}${this.now()}-${n}`;
+      try {
+        if (!this.storage.write(key, text).ok) return null;
+        if (this.storage.read(key) !== text) return null;
+      } catch {
+        return null;
+      }
+      confirmed = key;
+    }
+    this.convergeLegacyBackups(prefix, confirmed, same);
+    return confirmed;
+  }
+
+  /**
+   * 确认之后收敛（新写与复用同一策略）：删除与已确认备份同一恢复点、可读出的重复带标记副本（多为故障期间
+   * 重试留下的），再按既有三份上限从最旧淘汰；已确认的键本身不删。读不出的键不当重复删除，只参与正常轮换。
+   * 尽力而为：删除失败不影响已确认的保护。
+   */
+  private convergeLegacyBackups(prefix: string, confirmed: string, same: (key: string) => boolean): void {
+    try {
+      for (const key of this.sortedKeys(prefix)) if (key !== confirmed && same(key)) this.storage.remove(key);
+      const rest = this.sortedKeys(prefix);
+      const excess = Math.max(0, rest.length - CORRUPT_BACKUP_CAP);
+      for (const old of rest.filter((k) => k !== confirmed).slice(0, excess)) this.storage.remove(old);
+    } catch {
+      // 收敛失败只会多留备份，不影响原档保护。
+    }
+  }
+
+  /** 前缀下的键按写入时间（键名时间戳、同时间后缀）从旧到新排序。 */
+  private sortedKeys(prefix: string): string[] {
+    return this.storage
+      .keys()
+      .filter((k) => k.startsWith(prefix))
+      .sort((a, b) => Number(a.slice(prefix.length).split('-')[0]) - Number(b.slice(prefix.length).split('-')[0]) || (a < b ? -1 : 1));
   }
 
   private backupCorrupt(slots: SlotDiagnosis[], head: string | null): string | null {

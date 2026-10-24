@@ -9,7 +9,7 @@ import { MIGRATIONS, migratePayload } from '../src/persistence/migrations';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
-import { newState, sampleConfig } from './helpers';
+import { legacyConfig, newState, sampleConfig } from './helpers';
 import { driver } from './t4-helpers';
 import { saveManager, wall } from './t5-helpers';
 
@@ -259,12 +259,15 @@ describe('AC-046 双槽／版本异常', () => {
 });
 
 describe('迁移框架与 v1 样本', () => {
+  // v1 样本属于旧配置 m1@m1-economy-1：这里只验证结构迁移链，按旧配置解码；跨配置四果迁移见 fruit-basket-103.test.ts。
   it('v1 样本存档可加载并通过不变量', () => {
-    const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config });
+    const legacy = legacyConfig();
+    const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
     expect(decoded.migratedFrom).toBe(1);
-    expect(checkInvariants(decoded.state, config)).toEqual([]);
+    expect(decoded.configMigratedFrom).toBeNull();
+    expect(checkInvariants(decoded.state, legacy)).toEqual([]);
     expect(decoded.state.machine.pendingSpin).not.toBeNull();
     expect(decoded.state.boxes).toBeNull();
   });
@@ -278,14 +281,16 @@ describe('迁移框架与 v1 样本', () => {
     const step2 = vi.fn(MIGRATIONS[2]!);
     const step3 = vi.fn(MIGRATIONS[3]!);
     const step4 = vi.fn(MIGRATIONS[4]!);
-    const sm = new SaveManager({ storage, config, gameVersion: 'test', now: wall, currentVersion: 5, migrations: { 1: step1, 2: step2, 3: step3, 4: step4 } });
+    const step5 = vi.fn(MIGRATIONS[5]!);
+    const sm = new SaveManager({ storage, config: legacyConfig(), gameVersion: 'test', now: wall, currentVersion: 6, migrations: { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5 } });
     const loaded = sm.load();
     expect(step1).toHaveBeenCalledTimes(1);
     expect(step2).toHaveBeenCalledTimes(1);
     expect(step3).toHaveBeenCalledTimes(1);
     expect(step4).toHaveBeenCalledTimes(1);
+    expect(step5).toHaveBeenCalledTimes(1);
     expect(loaded).toMatchObject({ kind: 'ok', notices: ['migrated'] });
-    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(5);
+    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(6);
   });
 
   it('缺少迁移步骤或迁移抛错：失败并保留原档', () => {
