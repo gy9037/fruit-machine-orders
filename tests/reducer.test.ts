@@ -19,7 +19,7 @@ describe('apply', () => {
     const s = newState();
     expect(checkInvariants(s)).toEqual([]);
     expect(s.wallet.cash).toBe(config.startingState.cash);
-    expect(s.configId).toBe('m1@m1-economy-1');
+    expect(s.configId).toBe('m1@m1-economy-2');
   });
 
   it('Noop 被接受：推进序号、记录命令表，不改原状态', () => {

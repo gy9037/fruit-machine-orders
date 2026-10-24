@@ -1,7 +1,7 @@
 // 存档信封：格式、校验和、版本、配置标识、保存序号与写者身份（docs/plan/06-tech.md §8.1—§8.2、§8.6）。
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
-import { checkInvariants, createInitialState } from '../domain';
+import { checkInvariants, createInitialState, fruitMigrationHolds, migrateFruitRules } from '../domain';
 import { isCalendarDate } from '../domain/daily-income';
 import type {
   BoxSession,
@@ -64,16 +64,20 @@ export interface SaveEnvelope extends WriterIdentity {
   payload: string;
 }
 
-export type DecodeFailure = 'empty' | 'parse' | 'format' | 'too-new' | 'checksum' | 'migration' | 'config' | 'shape' | 'invariants';
+/** paused：合法旧档因规则缺口暂缓迁移（#103），不是损坏，不得删除或越过。 */
+export type DecodeFailure = 'empty' | 'parse' | 'format' | 'too-new' | 'checksum' | 'migration' | 'config' | 'shape' | 'invariants' | 'paused';
 
 export type HeaderResult = { ok: true; env: SaveEnvelope } | { ok: false; failure: DecodeFailure; detail: string };
 
 export type Decoded =
-  | { ok: true; env: SaveEnvelope; state: GameState; migratedFrom: number | null }
+  /** configMigratedFrom：经四果规则迁移时为原配置 key（#103），否则 null。 */
+  | { ok: true; env: SaveEnvelope; state: GameState; migratedFrom: number | null; configMigratedFrom: string | null }
   | { ok: false; failure: DecodeFailure; detail: string; env: SaveEnvelope | null };
 
 export interface DecodeContext {
   config: GameConfig;
+  /** 随包旧配置；只有 config.migratesFrom 列出的才会用于迁移。 */
+  legacyConfigs?: readonly GameConfig[];
   migrations?: MigrationTable;
   currentVersion?: number;
 }
@@ -158,21 +162,50 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
   const value = migrated.value;
   if (!isObj(value) || value.schemaVersion !== current) return bad('migration', '迁移后 schemaVersion 不是当前版本');
 
-  // 配置变化不重算旧结果；M1 未批准跨配置迁移，按不可加载处理并保留原档。
-  if (env.configId !== ctx.config.key || value.configId !== ctx.config.key) {
-    return bad('config', `存档配置 ${env.configId} 与当前配置 ${ctx.config.key} 不一致`);
+  if (env.configId === ctx.config.key && value.configId === ctx.config.key) {
+    const checked = checkState(value, ctx.config);
+    if (!checked.ok) return bad(checked.failure, checked.detail);
+    return { ok: true, env, state: checked.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: null };
   }
-  const shape = stateShapeErrors(value, ctx.config);
-  if (shape.length > 0) return bad('shape', shape.slice(0, 5).join('；'));
+
+  // 配置变化不重算旧结果。只有当前配置声明可迁移、且随包带有该旧配置时，才走四果规则迁移（#103）：
+  // 先按旧配置证明原档自洽，再迁移并按当前配置复核；其余跨配置按不可加载处理并保留原档。
+  const legacy = ctx.legacyConfigs?.find((c) => c.key === env.configId && c.key === value.configId && ctx.config.migratesFrom.includes(c.key));
+  if (legacy === undefined) return bad('config', `存档配置 ${env.configId} 与当前配置 ${ctx.config.key} 不一致`);
+  const before = checkState(value, legacy);
+  if (!before.ok) return bad(before.failure, `旧配置 ${legacy.key} 下原档无效：${before.detail}`);
+  // 合法但受影响的旧客户档：整档暂缓迁移，原文不动（#103 修复 P1-1）。偏好已由玩家了解，可在说明中写出。
+  const holds = fruitMigrationHolds(before.state, ctx.config);
+  if (holds.length > 0) {
+    const who = holds.map((h) => `${h.name}（${h.customerId}，已知偏好 ${h.fruitId}）`).join('、');
+    return bad('paused', `四果规则迁移暂缓：已入群客户 ${who} 的偏好水果不再产出，续接方案未定；原存档未改动，可导出原文`);
+  }
+  let moved: ReturnType<typeof migrateFruitRules>;
+  try {
+    moved = migrateFruitRules(before.state, legacy, ctx.config);
+  } catch (e) {
+    return bad('migration', `四果规则迁移异常：${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (!moved.ok) return bad('migration', `四果规则迁移失败：${moved.detail}`);
+  const after = checkState(moved.state as unknown as Record<string, unknown>, ctx.config);
+  if (!after.ok) return bad(after.failure, `四果规则迁移后无效：${after.detail}`);
+  return { ok: true, env, state: after.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: legacy.key };
+}
+
+type StateCheck = { ok: true; state: GameState } | { ok: false; failure: 'shape' | 'invariants'; detail: string };
+
+function checkState(value: Record<string, unknown>, config: GameConfig): StateCheck {
+  const shape = stateShapeErrors(value, config);
+  if (shape.length > 0) return { ok: false, failure: 'shape', detail: shape.slice(0, 5).join('；') };
   const state = value as unknown as GameState;
   let violations: string[];
   try {
-    violations = checkInvariants(state, ctx.config);
+    violations = checkInvariants(state, config);
   } catch (e) {
     violations = [`不变量检查异常：${e instanceof Error ? e.message : String(e)}`];
   }
-  if (violations.length > 0) return bad('invariants', violations.slice(0, 5).join('；'));
-  return { ok: true, env, state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null };
+  if (violations.length > 0) return { ok: false, failure: 'invariants', detail: violations.slice(0, 5).join('；') };
+  return { ok: true, state };
 }
 
 /** 固定字段的对象路径；动态键对象（水果、物品、订单表等）只检查类型，由不变量检查引用。 */
@@ -330,6 +363,20 @@ const SPIN_FIELDS: Record<string, Check> = {
   weights: nullable(obj({ base: arrayOf(num), effective: arrayOf(num) })),
 };
 
+const ORDER: Check = obj({
+  id: str,
+  templateId: str,
+  status: oneOf(ORDER_STATUS),
+  sourceKind: oneOf(ORDER_SOURCE_KIND),
+  customerId: nullable(str),
+  demands: arrayOf(union('kind', { fruit: { fruitId: str, qty: num }, item: { defId: str, qty: num } })),
+  reward: num,
+  penalty: num,
+  durationMs: num,
+  remainingMs: nullable(num),
+  frozenAmount: num,
+});
+
 const NESTED: Check = fields({
   inventory: fields({
     fruits: recordOf(num),
@@ -356,21 +403,7 @@ const NESTED: Check = fields({
     offered: arrayOf(str),
     active: arrayOf(str),
     history: arrayOf(str),
-    byId: recordOf(
-      obj({
-        id: str,
-        templateId: str,
-        status: oneOf(ORDER_STATUS),
-        sourceKind: oneOf(ORDER_SOURCE_KIND),
-        customerId: nullable(str),
-        demands: arrayOf(union('kind', { fruit: { fruitId: str, qty: num }, item: { defId: str, qty: num } })),
-        reward: num,
-        penalty: num,
-        durationMs: num,
-        remainingMs: nullable(num),
-        frozenAmount: num,
-      }),
-    ),
+    byId: recordOf(ORDER),
   }),
   customers: fields({
     started: bool,
@@ -440,5 +473,15 @@ const NESTED: Check = fields({
     dailyIncomeDate: nullable((x, p, o) => { if (!isCalendarDate(x)) o.push(`${p} 不是有效日期 YYYY-MM-DD`); }),
     tutorialItemId: nullable(str),
     firstUpgradeCompleted: bool,
+    fruitRuleMigration: nullable(
+      obj({
+        fromConfigId: str,
+        toConfigId: str,
+        atSeq: num,
+        releasedFrozen: num,
+        withdrawnOrders: arrayOf(ORDER),
+        preferenceUpdates: arrayOf(obj({ customerId: str, candidateKey: str, from: str, to: str, discovered: bool })),
+      }),
+    ),
   }),
 });

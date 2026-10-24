@@ -21,7 +21,7 @@ if (root) {
     render(root, result);
   } else {
     root.innerHTML = '<p class="boot">正在加载进度…</p>';
-    void startBrowserGame(result.config).then((game) => {
+    void startBrowserGame(result.config, result.legacyConfigs).then((game) => {
       new App({ root, game, config: result.config, prefs: browserPrefs() });
     });
   }

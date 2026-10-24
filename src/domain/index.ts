@@ -15,4 +15,5 @@ export * from './components';
 export * from './recovery';
 export * from './reducer';
 export * from './invariants';
+export * from './fruit-migration';
 export * from './config';

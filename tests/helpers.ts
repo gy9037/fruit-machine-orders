@@ -1,4 +1,5 @@
 import rawConfig from '../config/m1.config.json';
+import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
 import { createInitialState, validateConfig } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
@@ -11,6 +12,13 @@ export function sampleConfig(): GameConfig {
 
 export function rawSampleConfig(): Record<string, unknown> {
   return structuredClone(rawConfig) as Record<string, unknown>;
+}
+
+/** 随包旧配置 m1@m1-economy-1（#103 前八果映射），只用于旧档结构迁移与四果规则迁移测试。 */
+export function legacyConfig(): GameConfig {
+  const result = validateConfig(rawLegacyConfig);
+  if (!result.ok) throw new Error(result.errors.join('\n'));
+  return result.config;
 }
 
 export const SEED = [20261019, 1, 2, 3] as const;

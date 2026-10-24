@@ -5,7 +5,7 @@ import { apply, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriv
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { fnv1a32 } from '../src/persistence/checksum';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
-import { sampleConfig, SEED } from './helpers';
+import { legacyConfig, sampleConfig, SEED } from './helpers';
 import { driver } from './t4-helpers';
 
 const config = sampleConfig();
@@ -99,18 +99,20 @@ describe('R5 教程件与旧档迁移', () => {
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 
-  it('真实 v1 样本迁移到 v5：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
-    const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config });
-    expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
+  it('真实 v1 样本结构迁移到 v6：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
+    // 结构迁移链按样本自身的旧配置解码；跨配置的四果规则迁移另见 fruit-basket-103.test.ts。
+    const legacy = legacyConfig();
+    const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
+    expect(decoded).toMatchObject({ ok: true, migratedFrom: 1, configMigratedFrom: null });
     if (!decoded.ok) throw new Error(decoded.detail);
     const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
     const after = decoded.state as Record<string, any>;
-    expect(after.schemaVersion).toBe(5);
+    expect(after.schemaVersion).toBe(6);
     for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'inventory', 'machine', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
       expect(after[key]).toEqual(before[key]);
     }
     expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0 });
-    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false });
+    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null });
     expect(after.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(after.customers.rng.visitor).toEqual(deriveRng(before.rng, VISITOR_RNG_LABEL));
     expect(after.customers.rng.conversion).toEqual(deriveRng(before.rng, CONVERSION_RNG_LABEL));
@@ -122,8 +124,8 @@ describe('R5 教程件与旧档迁移', () => {
     for (const [id, order] of Object.entries(before.orders.byId as Record<string, object>)) {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
-    expect(checkInvariants(decoded.state, config)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(checkInvariants(decoded.state, legacy)).toEqual([]);
+    expect(SCHEMA_VERSION).toBe(6);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

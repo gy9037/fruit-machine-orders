@@ -3,12 +3,15 @@
 // 导入／新开的可用性只是与 Game 拒绝条件同向的提示，最终以 Game.importSave／startNewGame 的结果为准。
 
 import { liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
-import type { GameState } from '../../domain';
+import { BACKUP_KEEP_CAP } from '../../app/game';
+import type { GameStatus } from '../../app/game';
+import type { FruitRuleMigration, GameState } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { icon } from '../assets';
 import { available, SYSTEM_PAGES } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
 import { clock, duration, esc, fruitName, itemName, money, rejectText, seconds, symbolName } from '../format';
+import { BASKET_NAME, fruitList, symbolRewardName } from '../fruits';
 
 const MODE_TEXT: Record<string, string> = {
   starting: '加载中',
@@ -18,6 +21,8 @@ const MODE_TEXT: Record<string, string> = {
   verify: '保存结果待核对',
   recovery: '两个存档槽都无法加载，原文已保留',
   'too-new': '存档版本高于当前游戏，未加载',
+  'migration-paused': '旧规则存档迁移暂缓，未加载、未改动',
+  'migration-backup-failed': '迁移前原档备份失败，原存档未改动',
 };
 
 const READONLY_WHY: Record<string, string> = {
@@ -45,6 +50,10 @@ export function replaceBlock(ctx: Ctx): string | null {
         : '此浏览器不支持页面锁，本页只读：不能导入或新开，只能导出原文';
     case 'too-new':
       return '存档版本高于当前游戏：为避免覆盖新版存档，本页不导入、不新开、不写入，只能导出原文';
+    case 'migration-paused':
+      return '旧规则存档迁移暂缓：为保护原档，本页不导入、不新开、不写入，只能导出原文';
+    case 'migration-backup-failed':
+      return '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请重试备份或导出两槽原文';
     case 'readonly':
       return st.readonlyReason === 'no-web-locks'
         ? '此浏览器不支持页面锁，本页只读：不能导入或新开，也没有接管入口'
@@ -115,6 +124,16 @@ function modeStrip(ctx: Ctx): string {
       head = '存档版本高于当前游戏，未加载';
       sub = '为避免覆盖新版存档，本页不写入、不导入、不新开；只能导出两槽原文。';
       break;
+    case 'migration-paused':
+      tone = 'error';
+      head = '旧规则存档迁移暂缓，未加载';
+      sub = '存档中有已入群客户的已知偏好是不再产出的水果，续接方案尚未确定。原存档未改动，本页不写入、不导入、不新开；可导出两槽原文。';
+      break;
+    case 'migration-backup-failed':
+      tone = 'error';
+      head = '迁移前原档备份失败，原存档未改动';
+      sub = '显示的是按四果规则的内存预览，尚未写入；备份成功后才会写入新规则存档。可重试备份，或先导出两槽原文。';
+      break;
   }
   return `<div class="sys-strip ${tone}" role="status" data-testid="recovery-mode" data-mode="${st.mode}" data-loaded="${loaded}">
     <b class="sys-strip-head">${tone === 'error' || tone === 'warn' ? '<span class="sys-strip-mark" aria-hidden="true">!</span>' : ''}${esc(head)}</b>
@@ -135,10 +154,79 @@ function situation(ctx: Ctx): string {
     case 'recovery':
       return '没有已加载的进度；原文未改动';
     case 'too-new':
+    case 'migration-paused':
       return '没有已加载的进度；不写入任何存档';
+    case 'migration-backup-failed':
+      return '只显示内存预览，不计时、不保存；两槽仍是迁移前原档';
     case 'starting':
       return '正在读取存档';
   }
+}
+
+/**
+ * 四果规则迁移对账摘要（#103）：只转述存档记录，不另算。内存迁移尚未写入（只读预览、备份或写入失败）时
+ * 用“预览／将”的说法，写入成功后才说“已更新／已释放”。不写出未了解客户的具体偏好。
+ */
+export function fruitMigrationText(ctx: Ctx, record: FruitRuleMigration): string {
+  const unsaved = ctx.status.fruitMigrationUnsaved;
+  const withdrawn = record.withdrawnOrders;
+  const active = withdrawn.filter((o) => o.status === 'active').length;
+  const will = unsaved ? '将' : '';
+  const orders =
+    withdrawn.length === 0
+      ? '没有需要撤销的订单'
+      : `${will}免罚撤销含旧水果需求的订单 ${withdrawn.length} 份（待接 ${withdrawn.length - active}、履约 ${active}），${will}释放冻结 ${money(record.releasedFrozen, ctx.scale)} 币，现金不变、不发报酬`;
+  const known = record.preferenceUpdates.filter((u) => u.discovered).length;
+  const prefs = record.preferenceUpdates.length === 0 ? '' : `；${record.preferenceUpdates.length} 位客户偏好${will}按新规则同步${known > 0 ? `（${known} 位已了解的在客户卡说明）` : ''}`;
+  const head = unsaved ? `四果规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已按四果规则更新（${record.fromConfigId} → ${record.toConfigId}）`;
+  return `${head}：${orders}${prefs}；旧水果库存与尾数保留`;
+}
+
+/**
+ * “重试备份并迁移”的结果说明（#103）：只按重试后的 GameStatus 事实表述——是否已有迁移前备份、
+ * 内存迁移是否已写入（fruitMigrationUnsaved）与当前模式；不从“不是写者”推断原存档未改动。
+ */
+export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn' | 'error'; text: string } {
+  const backup = status.legacyBackups.length > 0 ? '迁移前原档已备份' : '本机未找到迁移前原档备份';
+  const why = status.lastError ? `（${status.lastError}）` : '';
+  switch (status.mode) {
+    case 'writer':
+      // 写者模式不等于已落盘：只有迁移已提交（fruitMigrationUnsaved=false）才说已写入；不猜具体原因。
+      return status.fruitMigrationUnsaved
+        ? { kind: 'warn', text: `${backup}；四果规则迁移目前只在本页内存中，尚未写入存档${why}` }
+        : { kind: 'ok', text: '迁移前原档已备份，已按四果规则写入存档' };
+    case 'migration-backup-failed':
+      return { kind: 'error', text: `迁移前原档备份仍未成功，两个存档槽未改动${why}` };
+    case 'migration-paused':
+      return { kind: 'error', text: `旧规则存档迁移暂缓，存档未改动${why}` };
+    case 'save-failed':
+      return status.fruitMigrationUnsaved
+        ? { kind: 'error', text: `${backup}；新规则存档写入失败，尚未写入，可在“存档”页重试保存${why}` }
+        : { kind: 'error', text: `${backup}；新规则存档已写入，但后续保存（如补发开奖）失败，可在“存档”页重试保存${why}` };
+    case 'verify':
+      return { kind: 'warn', text: `${backup}；存档写入结果未知，正在核对，完成前不能操作${why}` };
+    case 'readonly':
+      return { kind: 'warn', text: `${backup}；本页已不持有写入权，请刷新查看最新进度${why}` };
+    default:
+      return { kind: 'error', text: `${backup}；当前：${MODE_TEXT[status.mode] ?? status.mode}${why}` };
+  }
+}
+
+/**
+ * 迁移前原档备份：刷新后仍按本机现存键列出并可导出。沿用与导入前备份共用的三份轮换，不另设永久保留。
+ */
+function legacyBackupRows(ctx: Ctx): string {
+  const st = ctx.status;
+  const hasRecord = ctx.state?.flags.fruitRuleMigration != null;
+  if (st.legacyBackups.length === 0) {
+    return hasRecord || st.mode === 'migration-backup-failed'
+      ? '<dt>迁移前原档</dt><dd class="sys-long" data-testid="legacy-backup-none">本机未找到迁移前原档备份（未写入成功，或已被后续备份轮换挤掉）；可导出当前两槽原文。</dd>'
+      : '';
+  }
+  const items = st.legacyBackups
+    .map((b) => `<li>${esc(clock(b.at))} <button type="button" data-action="export-legacy-backup" data-arg="${esc(b.key)}" data-testid="export-legacy-${esc(b.key)}">导出迁移前原档</button></li>`)
+    .join('');
+  return `<dt>迁移前原档</dt><dd class="sys-long" data-testid="legacy-backups"><ul>${items}</ul><small>与导入前备份共用本机最多 ${BACKUP_KEEP_CAP} 份备份，之后的导入或迁移可能挤掉最旧一份；需要长期保留请导出文件。导出文件可在“设置”中导入恢复。</small></dd>`;
 }
 
 function saveCard(ctx: Ctx): string {
@@ -146,14 +234,16 @@ function saveCard(ctx: Ctx): string {
   const last = st.lastSave ? `${clock(st.lastSave.savedAt)} · 槽 ${st.lastSave.slot} · 保存序号 ${st.lastSave.seq}` : '尚无成功保存';
   const actions: string[] = [];
   if (st.mode === 'save-failed') actions.push('<button type="button" class="primary" data-action="save-retry">重试保存</button>');
+  if (st.mode === 'migration-backup-failed') actions.push('<button type="button" class="primary" data-action="migration-backup-retry" data-testid="migration-backup-retry">重试备份并迁移</button>');
   if (st.mode === 'verify') actions.push('<button type="button" class="primary" data-action="save-reconcile">核对存档</button>');
   if (st.mode === 'readonly') {
     if (st.readonlyReason !== 'no-web-locks') actions.push('<button type="button" class="primary" data-action="takeover">在本页继续经营</button>');
     actions.push('<button type="button" data-action="refresh">刷新查看</button>');
   }
-  if (ctx.state !== null) actions.push('<button type="button" data-action="export-save">导出存档</button>');
-  const rawOnly = st.mode === 'recovery' || st.mode === 'too-new';
-  if (rawOnly) actions.push(`<button type="button"${st.mode === 'too-new' ? ' class="primary"' : ''} data-action="export-raw">导出两槽原文</button>`);
+  // 备份失败时内存是未写入的预览：只导出两槽原文，不导出预览档，避免误当成已保存进度。
+  if (ctx.state !== null && st.mode !== 'migration-backup-failed') actions.push('<button type="button" data-action="export-save">导出存档</button>');
+  const rawOnly = st.mode === 'recovery' || st.mode === 'too-new' || st.mode === 'migration-paused' || st.mode === 'migration-backup-failed';
+  if (rawOnly) actions.push(`<button type="button"${st.mode === 'too-new' || st.mode === 'migration-paused' ? ' class="primary"' : ''} data-action="export-raw" data-testid="export-raw">导出两槽原文</button>`);
   if (st.corruptBackupKey !== null) actions.push('<button type="button" data-action="export-corrupt" data-testid="export-corrupt">导出损坏槽原文</button>');
   else if (!rawOnly && st.notices.includes('backup-slot-used')) actions.push('<button type="button" data-action="export-raw">导出两槽原文</button>');
   const block = st.mode === 'recovery' ? replaceBlock(ctx) : null;
@@ -169,7 +259,9 @@ function saveCard(ctx: Ctx): string {
     <dt>当前情况</dt><dd data-testid="save-situation">${esc(situation(ctx))}</dd>
     ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(st.lastError)}</dd>` : ''}
     ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
-    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}</dl>
+    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}
+    ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
+    ${legacyBackupRows(ctx)}</dl>
     ${st.mode === 'readonly' && st.readonlyReason !== 'no-web-locks' ? '<p class="muted">关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
     ${st.mode === 'readonly' && st.readonlyReason === 'no-web-locks' ? '<p class="reason" data-testid="no-locks-reason">此浏览器不支持页面锁，无法安全判断其他页面是否在写入，因此没有接管入口；可点“刷新查看”读取最新进度。</p>' : ''}
     <div class="sys-actions">${actions.join('')}</div>${empty}
@@ -279,9 +371,11 @@ export function renderSettings(ctx: Ctx): string {
   const block = replaceBlock(ctx);
   const open = ctx.ui.importPanel.open && block === null;
   const exportBtn =
-    ctx.state !== null
+    ctx.state !== null && st.mode !== 'migration-backup-failed'
       ? '<button type="button" data-action="export-save">导出存档</button>'
-      : st.mode === 'recovery' || st.mode === 'too-new'
+      : st.mode === 'migration-backup-failed'
+        ? '<button type="button" data-action="export-raw">导出两槽原文</button>'
+      : st.mode === 'recovery' || st.mode === 'too-new' || st.mode === 'migration-paused'
         ? '<button type="button" data-action="export-raw">导出两槽原文</button>'
         : '<button type="button" data-action="export-save" disabled>导出存档</button>';
   const lead = st.mode === 'writer' ? '进度会自动保存。' : `当前：${MODE_TEXT[st.mode] ?? st.mode}。`;
@@ -339,11 +433,13 @@ function helpTopic(ctx: Ctx, topic: HelpTopic): string {
   const sc = ctx.scale;
   switch (topic) {
     case 'machine': {
-      const map = c.machine.symbols.map((s) => `<li>${esc(symbolName(s.id))} → ${esc(fruitName(s.fruitId))}</li>`).join('');
+      const map = c.machine.symbols
+        .map((s) => `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}${s.fruits.length > 1 ? `（${esc(fruitList(s.fruits))}等分）` : ''}</li>`)
+        .join('');
       return `<h2>从机台到水果</h2>
         <ol class="sys-steps">
           ${step(1, '选择图案并押分', `为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），启动后先扣款，灯停在哪一格由系统决定。押中对应图案才会计算奖励。`)}
-          ${step(2, '结算水果', '得分 = 押分 × 该格倍率，按每分价值换算为对应水果，不足一个的部分记为尾数。')}
+          ${step(2, '结算水果', `得分 = 押分 × 该格倍率，按每分价值换算为对应水果，不足一个的部分记为尾数。${esc(BASKET_NAME)}把本局价值等分给四种水果，不能整除时余数按列出顺序分配。`)}
           ${step(3, '查看库存', '整果可以出售或用于完成订单。不足一个的价值按同种水果留作尾数，之后同种水果的奖励会与它累计，凑够即成整果；不同水果的尾数不混算。尾数不能直接交订单，也可以单独结算成币。')}
         </ol>
         <p class="sys-note"><b>倍率不是命中概率，${c.machine.cells.length} 格不代表等概率。</b>格位排列与权重是项目设定，不是原厂参数。</p>
@@ -412,6 +508,12 @@ export function renderSessionPage(ctx: Ctx): string {
     return `<div class="session-page" role="alert" data-testid="session-too-new"><h1 tabindex="-1">存档版本高于当前游戏，未加载</h1><ul>${slots}</ul>
       <p>为避免覆盖新版存档，本页不会写入。请使用更新的游戏版本打开。</p>
       <div class="card-actions"><button type="button" data-action="export-raw">导出两槽原文</button></div></div>`;
+  }
+  if (st.mode === 'migration-paused') {
+    return `<div class="session-page" role="alert" data-testid="session-migration-paused"><h1 tabindex="-1">旧规则存档迁移暂缓，未加载、未改动</h1><ul>${slots}</ul>
+      <p>存档中有已入群客户的已知偏好是不再产出的水果；为不中断其后续预定，续接方案确定前本版本不迁移这份存档，也不改其偏好。</p>
+      <p>本页不写入、不导入、不新开，也不会改用另一个较旧的槽位。请导出两槽原文保存，并联系测试负责人。</p>
+      <div class="card-actions"><button type="button" class="primary" data-action="export-raw" data-testid="paused-export-raw">导出两槽原文</button></div></div>`;
   }
   if (st.mode === 'verify') {
     return `<div class="session-page" role="alert"><h1 tabindex="-1">正在核对进度…</h1><p>${esc(st.lastError ?? '')}</p>

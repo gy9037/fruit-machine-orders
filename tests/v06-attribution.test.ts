@@ -128,7 +128,9 @@ describe('模板兼容与来源', () => {
   it.each([
     ['small', 'apple', 'lao_chen'],
     ['medium', 'watermelon', 'wan_li'],
-    ['large', 'grape', undefined],
+    // #103：大单改为四果，梁叔偏好改为木瓜后可归属中单与大单。
+    ['large', 'papaya', 'liang_shu'],
+    ['medium', 'papaya', 'liang_shu'],
   ] as const)('%s 模板只归属需求包含偏好的已入群客户', (templateId, fruitId, candidateKey) => {
     const config = configFor({ template: templateId, poolCap: 100 });
     const state = blankState(config, [{ candidateKey, fruitId, joined: true }]);
@@ -157,9 +159,11 @@ describe('模板兼容与来源', () => {
   });
 
   it.each([
-    ['small', 'pear', 'liang_shu'],
+    ['small', 'papaya', 'liang_shu'],
     ['medium', 'apple', 'lao_chen'],
-    ['large', 'apple', 'lao_chen'],
+    ['medium', 'orange', 'xiao_man'],
+    // 无候选身份的 v3 旧客户若偏好历史水果（梨），新订单都不含梨，保持公开（#103 未授权改写这类客户）。
+    ['large', 'pear', undefined],
   ] as const)('%s 模板需求不含偏好时全部公开，不硬塞客户', (templateId, fruitId, candidateKey) => {
     const config = configFor({ template: templateId, poolCap: 30 });
     const state = blankState(config, [{ candidateKey, fruitId, joined: true }]);

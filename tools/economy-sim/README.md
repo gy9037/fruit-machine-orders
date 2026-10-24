@@ -1,5 +1,7 @@
 # M1 经济模拟器
 
+> **历史规则模型**：本目录的 `config.json` 与 `results/` 对应 `m1-economy-1` 八果映射（铃铛→梨等）。现行游戏配置是 `config/m1.config.json` 的 `m1-economy-2`（#83 第 1 项／#103 四果单果与果篮），规则见 `docs/plan/02-economy.md` §2.4；新旧对比的固定种子断言在 `tests/fruit-basket-sim-103.test.ts`。本模型未按四果规则重跑。
+
 这是 [02-economy.md](../../docs/plan/02-economy.md) 的配套模型，不是游戏实现。它用同一组参数计算奖励换算、24 格 RTP、订单账本、箱子期望和资金周转，并跑固定种子的经营轨迹。
 
 ## 运行

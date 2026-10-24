@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INTEGER_PARAM_KEYS, STRUCTURED_PARAM_KEYS, validateConfig } from '../src/domain';
-import { loadBundledConfig } from '../src/app/config';
+import { loadBundledConfig, loadBundledLegacyConfigs } from '../src/app/config';
 import { rawSampleConfig } from './helpers';
 
 function params(raw: Record<string, unknown>): Record<string, unknown> {
@@ -13,7 +13,17 @@ describe('配置校验骨架', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.config.isSample).toBe(true);
-    expect(r.config.key).toBe('m1@m1-economy-1');
+    expect(r.config.key).toBe('m1@m1-economy-2');
+  });
+
+  it('随包旧配置与当前配置的 migrates_from 一致；缺失时拒绝启动', () => {
+    const r = loadBundledConfig();
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+    const legacy = loadBundledLegacyConfigs(r.config);
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) expect(legacy.configs.map((c) => c.key)).toEqual(['m1@m1-economy-1']);
+    const missing = loadBundledLegacyConfigs({ ...r.config, migratesFrom: ['m1@m1-economy-0'] });
+    expect(missing.ok).toBe(false);
   });
 
   it.each([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS])('缺少 %s 时拒绝启动', (key) => {

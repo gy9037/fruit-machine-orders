@@ -520,7 +520,7 @@ describe('刷新与迁移', () => {
   });
 
   it('SCHEMA_VERSION 与新档均包含 conversion 流，且不推进主 RNG', () => {
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     const config = flowConfig();
     const state = createInitialState({ sessionId: 'schema', seed: SEED, config, createdOn: '2026-10-21' });
     expect(state.customers.rng.conversion).toEqual(deriveRng(state.rng, CONVERSION_RNG_LABEL));

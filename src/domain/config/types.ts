@@ -29,10 +29,12 @@ export const INTEGER_PARAM_KEYS = [
   'RECOVERY_WITHHOLD_BP',
 ] as const;
 
+/** 图案奖励映射：旧配置为 SYMBOL_FRUIT_MAP（单果），m1-economy-2 起为 SYMBOL_REWARD_MAP（有序水果列表），二者恰好其一。 */
+export const SYMBOL_MAP_KEYS = ['SYMBOL_FRUIT_MAP', 'SYMBOL_REWARD_MAP'] as const;
+
 /** 必须存在的结构化参数。 */
 export const STRUCTURED_PARAM_KEYS = [
   'FRUIT_PRICES',
-  'SYMBOL_FRUIT_MAP',
   'REWARD_REMAINDER_POLICY',
   'SLOT_TABLE',
   'PROFILE_TABLE',
@@ -61,7 +63,11 @@ export type StructuredParamKey = (typeof STRUCTURED_PARAM_KEYS)[number];
 
 export interface SymbolDef {
   id: string;
-  fruitId: string;
+  /**
+   * 奖励水果，按余数分配顺序排列。单果图案为一项；果篮把本局新增价值等分给各项，
+   * 不能整除时余数按此顺序各补 1 个最小单位（#103）。
+   */
+  fruits: string[];
 }
 
 export interface CellDef {
@@ -183,6 +189,8 @@ export interface GameConfig {
   /** `${id}@${version}`，写入 GameState.configId 与 PendingSpin.configId。 */
   key: string;
   schemaVersion: string;
+  /** 可迁移到本配置的旧配置 key（如 "m1@m1-economy-1"）；旧档加载时按 fruit-migration 规则迁移。 */
+  migratesFrom: string[];
   /** 样例配置（非正式 M1 配置）时为 true。 */
   isSample: boolean;
   currency: { moneyScale: number };
