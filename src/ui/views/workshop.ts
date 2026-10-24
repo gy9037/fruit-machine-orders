@@ -7,6 +7,7 @@ import { assetUrl, icon, img } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { effectText, esc, itemDef, itemName, money, qualityBadge, ratioText, SLOT_NAMES, symbolName } from '../format';
+import { itemVisual } from '../item-visual';
 
 function share(ctx: Ctx, mods: Modifiers, symbolId: string): number {
   const total = mods.weights.reduce((a, w) => a + w, 0);
@@ -49,7 +50,7 @@ function slotCard(ctx: Ctx, s: GameState, slotId: string, name: string, selected
   const fx = ctx.ui.installed?.slotId === slotId ? ' installed-fx' : '';
   return `<article class="slot-card${item ? '' : ' empty'}${selected ? ' selected' : ''}${fx}" data-key="slot-${slotId}" data-testid="slot-${slotId}">
     <button type="button" class="slot-pick" data-action="ws-slot" data-arg="${slotId}" aria-pressed="${selected}" aria-label="选择${esc(name)}，${item ? esc(itemName(ctx.config, item.defId)) : '空槽'}">
-      ${img(assetUrl(item ? 'icon-wrench' : 'slot-empty'), 'slot-img', 40)}
+      ${item ? itemVisual({ kind: 'item', defId: item.defId, quality: item.quality, size: 56, fallback: img(assetUrl('icon-wrench'), 'slot-img', 40) }) : img(assetUrl('slot-empty'), 'slot-img', 40)}
       <b>${esc(name)} · 通用槽</b><span>${item ? esc(itemName(ctx.config, item.defId)) : '空槽'}</span>
       ${item ? qualityBadge(item.quality) : '<span class="muted">可装任意组件</span>'}
     </button></article>`;
@@ -60,7 +61,7 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
   const replaced = replacedId === null ? undefined : s.inventory.items[replacedId];
   const un = trial(ctx, { type: 'UninstallComponent', slotId });
   const installedDef = replaced ? itemDef(ctx.config, replaced.defId) : undefined;
-  const installed = replaced ? `<div class="installed-detail"><p>当前${esc(name)}：<b>${esc(itemName(ctx.config, replaced.defId))}</b> ${qualityBadge(replaced.quality)}</p>
+  const installed = replaced ? `<div class="installed-detail"><p>${itemVisual({ kind: 'item', defId: replaced.defId, quality: replaced.quality, size: 32, fallback: '' })}当前${esc(name)}：<b>${esc(itemName(ctx.config, replaced.defId))}</b> ${qualityBadge(replaced.quality)}</p>
     <ul class="effects">${installedDef ? effectText(ctx.config, installedDef).map(t => `<li>${esc(t)}</li>`).join('') : ''}</ul>
     <button type="button" data-action="ws-uninstall" data-arg="${slotId}"${un.ok ? '' : ' disabled'}>卸下回仓</button>
     ${un.ok ? '' : `<p class="reason">${esc(un.reason)}</p>`}</div>` : `<p class="muted">${esc(name)}为空槽。</p>`;
@@ -72,7 +73,7 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
   try {
     after = computeModifiers(installedComponents({ ...s.machine.slots, [slotId]: selected.id }, s.inventory.items, ctx.config), ctx.config);
   } catch { /* 无法组合时仍显示领域试算的真实拒绝原因。 */ }
-  return `<h2>${esc(itemName(ctx.config, selected.defId))} ${qualityBadge(selected.quality)}</h2>
+  return `${itemVisual({ kind: 'item', defId: selected.defId, quality: selected.quality, size: 72, fallback: '' })}<h2>${esc(itemName(ctx.config, selected.defId))} ${qualityBadge(selected.quality)}</h2>
     <ul class="effects">${def ? effectText(ctx.config, def).map(t => `<li>${esc(t)}</li>`).join('') : ''}</ul>
     <section class="slot-preview" data-key="pv-${slotId}" data-testid="preview-${slotId}"><h3>装入${esc(name)}</h3>
       <p>${replaced ? `替换后，${esc(itemName(ctx.config, replaced.defId))} 回到仓库` : '空槽安装，无旧件'}</p>
@@ -101,7 +102,7 @@ export function renderWorkshop(ctx: Ctx): string {
   const list = candidates.length === 0
     ? '<p class="empty">尚无可安装组件，箱子随机产出。</p>'
     : `<ul class="cand-list">${candidates.map(c => `<li data-key="${c.id}"><button type="button" class="cand" data-action="ws-select" data-arg="${c.id}" aria-pressed="${c.id === selected?.id}">
-      ${img(assetUrl('icon-wrench'), 'thumb', 24)}<b>${esc(itemName(ctx.config, c.defId))}</b> ${qualityBadge(c.quality)}</button></li>`).join('')}</ul>`;
+      ${itemVisual({ kind: 'item', defId: c.defId, quality: c.quality, size: 36, fallback: img(assetUrl('icon-wrench'), 'thumb', 24) })}<b>${esc(itemName(ctx.config, c.defId))}</b> ${qualityBadge(c.quality)}</button></li>`).join('')}</ul>`;
   return `<div class="workshop-bench" data-testid="workshop-bench">
     <div class="page-head"><h1 tabindex="-1">改装</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
     <div class="ws-layout">

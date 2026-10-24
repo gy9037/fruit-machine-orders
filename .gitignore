@@ -5,6 +5,9 @@ private/
 !.env.example
 .DS_Store
 
+# 私有物品本体图验收素材（#113）：仅本地暂存，不提交像素
+assets/plan-art/local-items/
+
 # Python
 __pycache__/
 *.py[cod]

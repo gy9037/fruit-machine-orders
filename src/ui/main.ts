@@ -13,6 +13,7 @@ import './visit.css';
 import './phone.css';
 import './prologue.css';
 import './system.css';
+import './item-visual.css';
 
 const root = document.getElementById('app');
 if (root) {

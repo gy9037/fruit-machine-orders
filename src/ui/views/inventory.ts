@@ -6,6 +6,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { effectText, esc, fruitName, itemDef, itemName, money, qualityBadge, SLOT_NAMES } from '../format';
 import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits';
+import { itemVisual } from '../item-visual';
 import { orderTitle } from './shell';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -72,7 +73,7 @@ function junkTab(ctx: Ctx, s: GameState): string {
       const can = trial(ctx, { type: 'SellItem', itemIds: [g.ids[0] ?? ''] });
       const unit = can.ok ? (can.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : 0;
       return `<article class="inv-card junk-box" data-key="junk-${g.defId}" data-testid="junk-${g.defId}">
-        <header>${img(assetUrl('icon-inventory'), 'thumb', 32)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
+        <header>${itemVisual({ kind: 'item', defId: g.defId, quality: g.quality, size: 48, fallback: img(assetUrl('icon-inventory'), 'thumb', 32) })}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
         <p>${qualityBadge(g.quality)} · 出售单价 <span class="num">${money(unit, ctx.scale)}</span> 币</p>
         ${needHints(s, (d) => d.kind === 'item' && d.defId === g.defId)}
         <div class="card-actions"><button type="button" data-action="sell-junk" data-arg="${g.defId}"${can.ok ? '' : ' disabled'}>${icon('recycle')}出售</button>
@@ -92,7 +93,7 @@ function componentsTab(ctx: Ctx, s: GameState): string {
       const price = sell.ok ? (sell.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : null;
       const where = it.location === 'installed' ? `已安装于${slots[it.slot ?? ''] ?? it.slot}` : '在仓库';
       return `<article class="inv-card component-shelf" data-key="${it.id}" data-testid="comp-${it.id}">
-        <header>${img(assetUrl('icon-wrench'), 'thumb', 32)}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
+        <header>${itemVisual({ kind: 'item', defId: it.defId, quality: it.quality, size: 48, fallback: img(assetUrl('icon-wrench'), 'thumb', 32) })}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
         <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
         <div class="card-actions">

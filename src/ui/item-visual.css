@@ -1,0 +1,60 @@
+/* #113 物品图示：品质底框 → 本体图 → 等级字层。本体位置由 item-visual.ts 按外接框算出，此处只给显示框。
+   底框颜色只是辅助，品质仍以旁边的品质徽记文字为准；无图时不输出本结构，沿用原生图标。 */
+.item-visual {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--iv-size);
+  height: var(--iv-size);
+  vertical-align: middle;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.item-visual .item-frame {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #8d8574;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 42%, #fbf6ea 0, #ddd5c2 72%);
+}
+
+.item-visual[data-quality='gray'] .item-frame { border-color: #9a968c; background: radial-gradient(circle at 50% 42%, #f4f2ec 0, #c9c5ba 72%); }
+.item-visual[data-quality='green'] .item-frame { border-color: #448044; background: radial-gradient(circle at 50% 42%, #eef6e6 0, #b7d3a3 72%); }
+.item-visual[data-quality='blue'] .item-frame { border-color: #426d9c; background: radial-gradient(circle at 50% 42%, #e8f1f8 0, #a9c9df 72%); }
+.item-visual[data-quality='purple'] .item-frame { border-color: #79558f; background: radial-gradient(circle at 50% 42%, #f3ecf7 0, #c9b1d5 72%); }
+.item-visual[data-quality='gold'] .item-frame { border-color: #a87b1e; background: radial-gradient(circle at 50% 42%, #fbf3dc 0, #e3c77d 72%); }
+.item-visual[data-quality='red'] .item-frame { border-color: #a1423a; background: radial-gradient(circle at 50% 42%, #f9e9e5 0, #dca79f 72%); }
+
+.item-visual .item-body {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+}
+
+.item-visual .item-level {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #2a2230d9;
+  color: #fff8e6;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.item-visual.unknown .item-frame {
+  border-style: dashed;
+  border-color: #b1afa3;
+  background: #6d706d;
+}
+
+/* 改装详情：选中组件的大图独占一行，放在名称上方。 */
+.workshop-bench .preview-col > .item-visual { display: block; margin: 0 0 6px; }
+.installed-detail .item-visual,
+.done-list .item-visual { margin-right: 6px; }
+.search-bench .box-item.revealed .item-visual { width: min(var(--iv-size), 100%); height: auto; aspect-ratio: 1; }
+@media (max-width: 760px) { .search-bench .box-item .item-visual { display: none; } }

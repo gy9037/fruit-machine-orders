@@ -7,6 +7,7 @@ import { assetUrl, crateAsset, icon, img } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { effectText, esc, itemDef, itemName, money, qualityBadge, qualityText } from '../format';
+import { itemVisual } from '../item-visual';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
   return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
@@ -125,8 +126,11 @@ function entryCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): stri
     const item = s.inventory.items[entry.itemId];
     const fresh = ctx.ui.revealed?.boxId === box.boxId && ctx.ui.revealed.index === index;
     const name = item ? itemName(ctx.config, item.defId) : '已揭晓';
+    const fallback = img(assetUrl(item?.kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', 28);
+    // 只在已揭晓且实例仍在时显示本体图；占格仍取 entry.cells，与品质无关。
+    const visual = item ? itemVisual({ kind: 'item', defId: item.defId, quality: item.quality, size: 32, fallback }) : fallback;
     return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
-      <span class="ordinal">#${n}</span>${img(assetUrl(item?.kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', 28)}
+      <span class="ordinal">#${n}</span>${visual}
       <b>${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item?.kind === 'component' ? '组件' : '杂物'} · 占 ${w * h} 格</span></div>`;
   }
   const current = index === box.revealIndex && box.status === 'revealing';
@@ -159,7 +163,7 @@ export function renderSearch(ctx: Ctx): string {
           const it = s.inventory.items[id];
           if (it === undefined) return `<li>#${i + 1} 已出售或已交付</li>`;
           const def = itemDef(ctx.config, it.defId);
-          return `<li>#${i + 1} <b>${esc(itemName(ctx.config, it.defId))}</b> ${qualityBadge(it.quality)} ${def && def.kind === 'component' ? `<span class="muted">${esc(effectText(ctx.config, def).join('；'))}</span>` : ''}</li>`;
+          return `<li>#${i + 1} ${itemVisual({ kind: 'item', defId: it.defId, quality: it.quality, size: 28, fallback: '' })}<b>${esc(itemName(ctx.config, it.defId))}</b> ${qualityBadge(it.quality)} ${def && def.kind === 'component' ? `<span class="muted">${esc(effectText(ctx.config, def).join('；'))}</span>` : ''}</li>`;
         })
         .join('')}</ul>
       <div class="card-actions">${hasComp ? '<button type="button" class="primary" data-action="nav" data-arg="workshop">去改装</button>' : ''}
