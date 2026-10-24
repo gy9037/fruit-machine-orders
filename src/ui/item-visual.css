@@ -53,7 +53,7 @@
 }
 
 /* 改装详情：选中组件的大图独占一行，放在名称上方。 */
-.workshop-bench .preview-col > .item-visual { display: block; margin: 0 0 6px; }
+.workshop-bench .ws-detail-art > .item-visual { display: block; margin: 0 0 6px; }
 .installed-detail .item-visual,
 .done-list .item-visual { margin-right: 6px; }
 .search-bench .box-item.revealed .item-visual { width: min(var(--iv-size), 100%); height: auto; aspect-ratio: 1; }

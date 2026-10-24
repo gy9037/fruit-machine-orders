@@ -143,7 +143,8 @@ describe('#113 改装', () => {
     h.click(`[data-action=ws-select][data-arg=${scanner.id}]`);
     h.click('[data-action=ws-slot][data-arg=slot_2]');
     const preview = h.root.querySelector('.preview-col')!;
-    expect(preview.firstElementChild?.classList.contains('item-visual')).toBe(true);
+    expect(preview.firstElementChild?.classList.contains('ws-detail-art')).toBe(true);
+    expect(preview.firstElementChild?.firstElementChild?.classList.contains('item-visual')).toBe(true);
     expect(bodySrc(preview.firstElementChild)).toBe('/mock-art/item-body-scanner.png');
     expect(preview.querySelector('h2')?.textContent).toContain('搜箱扫描器');
     expect(h.root.querySelector('.workshop-bench')?.textContent).not.toContain('Lv');
@@ -155,5 +156,46 @@ describe('#113 改装', () => {
     expect(document.activeElement?.getAttribute('data-arg')).toBe('slot_2');
     expect(bodySrc(h.root.querySelector('[data-testid=slot-slot_2]'))).toBe('/mock-art/item-body-scanner.png');
     expect(art.lookups).not.toContain('item-body-recycler');
+  });
+
+  it('选中组件大图异步坏图：已聚焦的卸下按钮保持同一节点与焦点，卸下只动当前槽', async () => {
+    const config = sampleConfig();
+    // apple_focus 只在本用例使用，坏图标记不影响其他用例。
+    const seeded = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'apple_focus' }]);
+    const h = await mount({ config, state: seeded });
+    const cash = h.state().wallet.cash;
+    const items = Object.values(h.state().inventory.items);
+    const installed = items.find((i) => i.defId === 'efficiency')!;
+    const chosen = items.find((i) => i.defId === 'apple_focus')!;
+    h.app.navigate('workshop');
+    h.click('[data-action=ws-slot][data-arg=slot_1]');
+    h.click(`[data-action=ws-select][data-arg=${chosen.id}]`);
+
+    const preview = h.root.querySelector('.preview-col')!;
+    const bigImg = preview.querySelector<HTMLImageElement>('.ws-detail-art img.item-body')!;
+    expect(bigImg.getAttribute('src')).toBe('/mock-art/item-body-apple_focus.png');
+    const uninstall = preview.querySelector<HTMLButtonElement>('.installed-detail [data-action=ws-uninstall][data-arg=slot_1]')!;
+    expect(uninstall.disabled).toBe(false);
+    uninstall.focus();
+    expect(document.activeElement).toBe(uninstall);
+
+    bigImg.dispatchEvent(new Event('error'));
+    await Promise.resolve();
+    expect(art.failed.has('/mock-art/item-body-apple_focus.png')).toBe(true);
+    // 已重渲染：大图外壳仍在但为空，名称与已装说明保留。
+    expect(preview.querySelector('.ws-detail-art')).not.toBeNull();
+    expect(preview.querySelector('.ws-detail-art')?.childElementCount).toBe(0);
+    expect(preview.querySelector('h2')?.textContent).toContain('苹果导向片');
+    expect(bodySrc(preview.querySelector('.installed-detail'))).toBe('/mock-art/item-body-efficiency.png');
+    expect(uninstall.isConnected).toBe(true);
+    expect(h.root.querySelector('[data-action=ws-uninstall][data-arg=slot_1]')).toBe(uninstall);
+    expect(document.activeElement).toBe(uninstall);
+
+    uninstall.click();
+    expect(h.state().machine.slots.slot_1).toBeNull();
+    expect(h.state().inventory.items[installed.id]!.location).toBe('warehouse');
+    expect(h.state().inventory.items[chosen.id]).toEqual(chosen);
+    expect(Object.values(h.state().machine.slots)).not.toContain(chosen.id);
+    expect(h.state().wallet.cash).toBe(cash);
   });
 });

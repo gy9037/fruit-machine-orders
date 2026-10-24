@@ -73,7 +73,8 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
   try {
     after = computeModifiers(installedComponents({ ...s.machine.slots, [slotId]: selected.id }, s.inventory.items, ctx.config), ctx.config);
   } catch { /* 无法组合时仍显示领域试算的真实拒绝原因。 */ }
-  return `${itemVisual({ kind: 'item', defId: selected.defId, quality: selected.quality, size: 72, fallback: '' })}<h2>${esc(itemName(ctx.config, selected.defId))} ${qualityBadge(selected.quality)}</h2>
+  // 大图外壳恒定存在：坏图回退为空时只清空外壳内容，后续兄弟节点（卸下按钮）不被重排或重建，焦点保留。
+  return `<div class="ws-detail-art">${itemVisual({ kind: 'item', defId: selected.defId, quality: selected.quality, size: 72, fallback: '' })}</div><h2>${esc(itemName(ctx.config, selected.defId))} ${qualityBadge(selected.quality)}</h2>
     <ul class="effects">${def ? effectText(ctx.config, def).map(t => `<li>${esc(t)}</li>`).join('') : ''}</ul>
     <section class="slot-preview" data-key="pv-${slotId}" data-testid="preview-${slotId}"><h3>装入${esc(name)}</h3>
       <p>${replaced ? `替换后，${esc(itemName(ctx.config, replaced.defId))} 回到仓库` : '空槽安装，无旧件'}</p>
