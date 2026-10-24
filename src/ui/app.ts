@@ -1530,8 +1530,12 @@ export class App {
         );
       }
       case 'go-buyback':
+        // 先进入旧货铺（从场景进入会重置为老板页），再切到收购清单。
+        this.navigate('shop');
+        if (this.ui.page !== 'shop') return;
         this.ui.shopView = 'buyback';
-        return this.navigate('shop');
+        this.focusHeading = true;
+        return this.render();
       case 'buyback-sell': {
         const round = s?.shop?.round;
         if (s === null || round === undefined) return;

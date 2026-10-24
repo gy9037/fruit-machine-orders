@@ -25,6 +25,7 @@ const bodyArb: fc.Arbitrary<Body> = fc.oneof(
   fc.record({ type: fc.constant('AcceptOrder' as const), orderId: fc.constant('__offered__') }),
   fc.record({ type: fc.constant('DeliverOrder' as const), orderId: fc.constant('__active__') }),
   fc.record({ type: fc.constant('BuyBox' as const), boxTypeId: fc.constantFrom('scrap', 'workshop') }),
+  fc.record({ type: fc.constant('SellBuyback' as const), round: fc.constant(-1), itemIds: fc.constant<string[]>(['__listed__']) }),
   fc.constant({ type: 'ClaimRecovery' as const }),
   fc.record({ type: fc.constant('Tick' as const), deltaMs: fc.integer({ min: 0, max: 3000 }), online: fc.boolean() }),
 );
@@ -33,6 +34,12 @@ function concretize(body: Body, s: GameState): Body {
   if (body.type === 'CompleteSpin') return { ...body, spinId: s.machine.pendingSpin?.spinId ?? 'none' };
   if (body.type === 'AcceptOrder') return { ...body, orderId: s.orders.offered[0] ?? 'none' };
   if (body.type === 'DeliverOrder') return { ...body, orderId: s.orders.active[0] ?? 'none' };
+  if (body.type === 'SellBuyback') {
+    // 仓库中第一件本轮上榜的物品；没有时给出不存在的实例（规则拒绝同样被记录）。
+    const listed = new Set(s.shop?.rows.map((r) => r.defId));
+    const item = Object.values(s.inventory.items).find((i) => i.location === 'warehouse' && listed.has(i.defId));
+    return { ...body, round: s.shop?.round ?? 0, itemIds: [item?.id ?? 'it_none'] };
+  }
   return body;
 }
 
