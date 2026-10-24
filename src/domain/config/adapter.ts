@@ -4,7 +4,7 @@
 
 import { bpRatio } from '../math';
 import type { Ratio } from '../math';
-import { INTEGER_PARAM_KEYS, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS } from './types';
+import { INTEGER_PARAM_KEYS, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
 import type {
   BoxTypeDef,
   CellDef,
@@ -155,9 +155,12 @@ export function adaptConfig(raw: unknown): AdaptResult {
   if (!isObject(raw.params)) return { ok: false, errors: [...r.errors, 'params: 缺失或不是对象'] };
   const params = raw.params;
 
-  const known = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
-  for (const key of known) if (!(key in params)) r.fail(`params.${key}`, '缺失');
+  const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
+  for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS]);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
+  const symbolMaps = SYMBOL_MAP_KEYS.filter((key) => key in params);
+  if (symbolMaps.length !== 1) r.fail('params.SYMBOL_REWARD_MAP', `必须恰好提供 ${SYMBOL_MAP_KEYS.join(' 或 ')} 之一`);
   const ints = Object.fromEntries(INTEGER_PARAM_KEYS.map((k) => [k, k in params ? r.int(`params.${k}`, params[k]) : 0]));
   const n = (key: (typeof INTEGER_PARAM_KEYS)[number]): number => ints[key] ?? 0;
   const p = (key: string): unknown => params[key];
@@ -175,10 +178,22 @@ export function adaptConfig(raw: unknown): AdaptResult {
   }));
   const fruitIds = new Set(fruits.map((f) => f.id));
 
-  const symbols: SymbolDef[] = r.entries('params.SYMBOL_FRUIT_MAP', p('SYMBOL_FRUIT_MAP')).map(([sid, fid]) => ({
-    id: sid,
-    fruitId: r.str(`params.SYMBOL_FRUIT_MAP.${sid}`, fid),
-  }));
+  // 旧单果映射读成一项列表；新映射保留配置中的顺序（余数分配顺序）。
+  const symbols: SymbolDef[] =
+    symbolMaps[0] === 'SYMBOL_FRUIT_MAP'
+      ? r.entries('params.SYMBOL_FRUIT_MAP', p('SYMBOL_FRUIT_MAP')).map(([sid, fid]) => ({
+          id: sid,
+          fruits: [r.str(`params.SYMBOL_FRUIT_MAP.${sid}`, fid)],
+        }))
+      : r.entries('params.SYMBOL_REWARD_MAP', p('SYMBOL_REWARD_MAP')).map(([sid, list]) => ({
+          id: sid,
+          fruits: r.arr(`params.SYMBOL_REWARD_MAP.${sid}`, list).map((fid, i) => r.str(`params.SYMBOL_REWARD_MAP.${sid}[${i}]`, fid)),
+        }));
+
+  const migratesFrom =
+    raw.migrates_from === undefined
+      ? []
+      : r.arr('migrates_from', raw.migrates_from).map((key, i) => r.str(`migrates_from[${i}]`, key));
 
   const cells: CellDef[] = r.objects('params.SLOT_TABLE', p('SLOT_TABLE')).map(([path, cell], index) => {
     const cellId = r.str(`${path}.id`, cell.id);
@@ -351,6 +366,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
     version,
     key: `${id}@${version}`,
     schemaVersion,
+    migratesFrom,
     isSample: typeof raw.sample_notice === 'string',
     currency: { moneyScale: n('MONEY_SCALE') },
     machine: {

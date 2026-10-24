@@ -5,6 +5,7 @@ import { demandAvailable } from '../../domain';
 import type { Customer, GameState, Order, OrderDemand } from '../../domain';
 import type { Ctx } from '../ctx';
 import { clock, duration, esc, fruitName, itemName } from '../format';
+import { fruitMigrationText } from './system';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
 
@@ -64,6 +65,10 @@ export function saveStatus(ctx: Ctx): { text: string; cls: string } {
       return { text: '存档无法加载', cls: 'error' };
     case 'too-new':
       return { text: '存档版本过新', cls: 'error' };
+    case 'migration-paused':
+      return { text: '旧存档迁移暂缓 · 未改动', cls: 'error' };
+    case 'migration-backup-failed':
+      return { text: '原档备份失败 · 未写入', cls: 'error' };
   }
 }
 
@@ -112,6 +117,20 @@ export function renderBanner(ctx: Ctx): string {
         ? '损坏的槽原文已另行备份，可在“恢复”页导出。<span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">去恢复页</button></span>'
         : '损坏的槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文。<span class="banner-actions"><button type="button" data-action="export-raw">导出两槽原文</button></span>'
     }</div>`);
+  }
+  const migration = ctx.state?.flags.fruitRuleMigration ?? null;
+  if (status.mode === 'migration-backup-failed') {
+    parts.push(`<div class="banner error" role="alert" data-testid="banner-migration-backup-failed">
+      <b>迁移前原档备份失败，原存档未改动。</b> 当前只是四果规则预览，不计时、不保存；备份成功后才会写入新规则存档。${detail}
+      <span class="banner-actions"><button type="button" class="primary" data-action="migration-backup-retry">重试备份并迁移</button>
+      <button type="button" data-action="export-raw">导出两槽原文</button></span></div>`);
+  } else if (status.notices.includes('fruit-rules-migrated') && migration !== null && !ctx.ui.fruitNoticeDismissed) {
+    // 只读预览／写入失败时说“预览、尚未写入”；写入成功后才说“已更新”。
+    const saved = !status.fruitMigrationUnsaved;
+    const backup = saved && status.legacyBackups.length > 0 ? '迁移前原存档已在本机另存备份，可在“存档”页导出。' : '';
+    parts.push(`<div class="banner info" role="status" data-testid="banner-fruit-rules" data-saved="${saved}">
+      <b>${saved ? '水果规则已更新为四果。' : '四果规则预览，尚未写入存档。'}</b> ${esc(fruitMigrationText(ctx, migration))}。${backup}
+      <span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">查看存档记录</button><button type="button" data-action="fruit-notice-dismiss">知道了</button></span></div>`);
   }
   if (ctx.ui.offline !== null) {
     parts.push(`<div class="banner info" role="status" data-testid="banner-offline">

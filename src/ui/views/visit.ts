@@ -7,6 +7,7 @@ import { fruitIcon, icon } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
+import { preferenceUpdateNote, visibleFruits } from '../fruits';
 
 export interface VisitView {
   visit: Visit;
@@ -46,7 +47,8 @@ function giftRows(ctx: Ctx, view: VisitView): string {
   const state = ctx.state;
   if (state === null) return '';
   const { visit, customer } = view;
-  return ctx.config.fruits
+  // 四果常列；历史水果持有整果或尾数时才列出（#103）。
+  return visibleFruits(ctx.config, state)
     .map((fruit) => {
       const qty = state.inventory.fruits[fruit.id] ?? 0;
       const remainder = state.inventory.remainders[fruit.id] ?? 0;
@@ -83,6 +85,7 @@ export function renderVisit(ctx: Ctx): string {
 
   const { visit, customer } = view;
   const discovered = customer.preference.discovered;
+  const prefUpdate = preferenceUpdateNote(state, customer);
   const discover = trial(ctx, { type: 'DiscoverPreference', visitId: visit.id });
   const recommend = trial(ctx, { type: 'Recommend', visitId: visit.id });
   const dismiss = trial(ctx, { type: 'DismissVisit', visitId: visit.id });
@@ -102,7 +105,7 @@ export function renderVisit(ctx: Ctx): string {
     <header><span class="visit-avatar" aria-hidden="true">${esc(customer.name.slice(0, 1))}</span>
       <div><h2>${esc(customer.name)}</h2><p>${customer.joined === null ? '还没加入街坊群' : '已经是街坊群成员'}</p></div><span class="status-tag">在店等候</span></header>
     <dl class="visit-facts"><dt>剩余等候</dt><dd><b class="num" data-testid="visit-wait">${duration(remaining)}</b>${state.boxes !== null ? ' · 搜箱暂停' : ''}</dd>
-      <dt>偏好</dt><dd data-testid="visit-pref">${discovered ? `已了解：${esc(preferenceValue(customer))}` : '还没了解'}</dd>
+      <dt>偏好</dt><dd data-testid="visit-pref">${discovered ? `已了解：${esc(preferenceValue(customer))}` : '还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</dd>
       <dt>社群</dt><dd data-testid="visit-joined">${customer.joined === null ? '未入群' : '已入群'}</dd>
       <dt>已入群</dt><dd><b class="num" data-testid="visit-cap">${joined}/${capacity}</b></dd></dl>
     ${reasonLine(ctx.block, 'visit-block')}${capReached ? reasonLine('社群客户已满，暂时不能再邀请入群', 'visit-cap-reason') : ''}

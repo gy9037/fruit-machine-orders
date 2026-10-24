@@ -102,7 +102,8 @@ describe('UI-05 经营手册：目录、键盘与配置来源', () => {
     expect(panel().getAttribute('data-topic')).toBe('machine');
     expect(h.text('[data-testid=help-panel]')).toContain(`${h.config.machine.cells.length} 格不代表等概率`);
     expect(panel().querySelectorAll('.sys-map li').length).toBe(h.config.machine.symbols.length);
-    expect(h.text('[data-testid=help-panel]')).toContain('BAR → 火龙果');
+    expect(h.text('[data-testid=help-panel]')).toContain('BAR → 四果篮（苹果、橘子、木瓜、西瓜等分）');
+    expect(h.text('[data-testid=help-panel]')).toContain('西瓜 → 西瓜');
 
     const first = btn(h, '#help-tab-machine')!;
     first.focus();
@@ -120,7 +121,8 @@ describe('UI-05 经营手册：目录、键盘与配置来源', () => {
 
     for (const t of ['machine', 'orders', 'boxes', 'keys'] as const) {
       h.app.handle('help-topic', t);
-      expect(h.text('[data-testid=help-panel]')).not.toMatch(/LUCK|果篮|指定收购|G1/);
+      // 四果篮已由 #83/#103 第 1 项批准并实现；LUCK／指定收购／G1 仍未批准，不得出现。
+      expect(h.text('[data-testid=help-panel]')).not.toMatch(/LUCK|指定收购|G1/);
     }
     h.click('[data-testid=prologue-replay]');
     h.click('[data-action=prologue-skip]');

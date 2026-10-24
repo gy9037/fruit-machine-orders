@@ -44,8 +44,8 @@ describe('分层依赖方向', () => {
       }
       const target = layerOf(resolve(path, spec));
       if (target === null) {
-        // 仅 app 层可以读取仓库根的 config/ 目录。
-        expect(from === 'app' && spec.includes('config/m1.config.json')).toBe(true);
+        // 仅 app 层可以读取仓库根的 config/ 目录（当前配置与 #103 迁移用的旧配置）。
+        expect(from === 'app' && /config\/(m1\.config\.json|legacy\/[\w.-]+\.config\.json)$/.test(spec)).toBe(true);
         continue;
       }
       expect(ALLOWED[from!], `${path} → ${spec}`).toContain(target);

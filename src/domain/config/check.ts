@@ -3,7 +3,7 @@
 
 import { ratioLe } from '../math';
 import type { Ratio } from '../math';
-import type { GameConfig } from './types';
+import type { ComponentEffect, GameConfig } from './types';
 
 export const MACHINE_CELL_COUNT = 24;
 export const MACHINE_SYMBOL_COUNT = 8;
@@ -64,15 +64,22 @@ export function checkGameConfig(config: GameConfig): string[] {
 
   const symbolIds = new Set(machine.symbols.map((s) => s.id));
   if (machine.symbols.length !== MACHINE_SYMBOL_COUNT) {
-    err('params.SYMBOL_FRUIT_MAP', `必须恰好 ${MACHINE_SYMBOL_COUNT} 个图案，实际 ${machine.symbols.length}`);
+    err('params.SYMBOL_REWARD_MAP', `必须恰好 ${MACHINE_SYMBOL_COUNT} 个图案，实际 ${machine.symbols.length}`);
   }
   for (const s of machine.symbols) {
-    if (!fruitIds.has(s.fruitId)) err(`params.SYMBOL_FRUIT_MAP.${s.id}`, `引用了不存在的水果 ${s.fruitId}`);
-    if (!(s.id in S1_MULTIPLIERS)) err(`params.SYMBOL_FRUIT_MAP.${s.id}`, '不是 S1 图案');
+    const path = `params.SYMBOL_REWARD_MAP.${s.id}`;
+    if (s.fruits.length === 0) err(path, '至少需要一种奖励水果');
+    for (const fid of s.fruits) if (!fruitIds.has(fid)) err(path, `引用了不存在的水果 ${fid}`);
+    for (const fid of duplicates(s.fruits)) err(path, `水果 ${fid} 在同一图案中重复`);
+    if (!(s.id in S1_MULTIPLIERS)) err(path, '不是 S1 图案');
   }
-  for (const fid of duplicates(machine.symbols.map((s) => s.fruitId))) {
-    err('params.SYMBOL_FRUIT_MAP', `水果 ${fid} 被多个图案映射`);
+  // 单果图案之间不得共用水果；果篮可与单果图案共享水果（#103 等价值果篮）。
+  for (const fid of duplicates(machine.symbols.filter((s) => s.fruits.length === 1).map((s) => s.fruits[0] ?? ''))) {
+    err('params.SYMBOL_REWARD_MAP', `水果 ${fid} 被多个单果图案映射`);
   }
+  const produced = producedFruitIds(config);
+  for (const key of config.migratesFrom) if (key === config.key) err('migrates_from', '不得包含当前配置自身');
+  for (const key of duplicates(config.migratesFrom)) err('migrates_from', `重复 ${key}`);
 
   // 24 格
   if (machine.cells.length !== MACHINE_CELL_COUNT) {
@@ -131,13 +138,7 @@ export function checkGameConfig(config: GameConfig): string[] {
     if (item.kind === 'component' && !isPositiveInt(item.sellPriceMinor)) {
       err(`items.${item.id}`, `品质 ${item.qualityId} 的组件回收价必须 > 0`);
     }
-    for (const effect of item.effects) {
-      const path = `items.${item.id}.${effect.kind}`;
-      if (effect.ratio.num === 0) err(path, '系数必须 > 0');
-      if (effect.kind === 'weight' && !symbolIds.has(effect.symbolId)) err(path, `引用了不存在的图案 ${effect.symbolId}`);
-      if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) err(path, '超出 COMPONENT_COST_BP_BOUNDS');
-      if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) err(path, '超出 COMPONENT_YIELD_BP_BOUNDS');
-    }
+    for (const effect of item.effects) errors.push(...checkComponentEffect(config, effect, `items.${item.id}.${effect.kind}`));
   }
 
   // 组件槽
@@ -168,6 +169,8 @@ export function checkGameConfig(config: GameConfig): string[] {
     for (const d of t.demands) {
       const key = d.kind === 'fruit' ? d.fruitId : d.defId;
       if (!isPositiveInt(d.qty)) err(`${path}.needs.${key}`, '数量必须为正');
+      // 新订单只要求开奖仍会产出的水果；只保留兼容定义的历史水果不能再成为需求。
+      if (d.kind === 'fruit' && !produced.has(d.fruitId)) err(`${path}.needs.${key}`, '不是任何图案产出的水果');
       if (d.kind === 'item') {
         const def = itemById.get(d.defId);
         if (def === undefined) err(`${path}.needs.${key}`, '引用了不存在的水果或物品');
@@ -241,6 +244,8 @@ export function checkGameConfig(config: GameConfig): string[] {
     candidateNames.add(candidate.name);
     if (!config.fruits.some((fruit) => fruit.id === candidate.preferenceFruitId)) {
       err(`${path}.preference_fruit_id`, `不是配置中的水果：${candidate.preferenceFruitId}`);
+    } else if (!produced.has(candidate.preferenceFruitId)) {
+      err(`${path}.preference_fruit_id`, `不是任何图案产出的水果：${candidate.preferenceFruitId}`);
     }
   }
   for (const [name, range] of [
@@ -272,6 +277,30 @@ export function checkGameConfig(config: GameConfig): string[] {
 
   errors.push(...checkProvenance(config));
   return errors;
+}
+
+/**
+ * 单条组件效果的系数、引用与 cost/yield 边界规则；组件定义与强化等级效果共用。
+ * 只做语义检查，假定效果已是合法形状（adapter 或强化编译边界负责形状与未知字段）。
+ */
+export function checkComponentEffect(config: GameConfig, effect: ComponentEffect, path: string): string[] {
+  const errors: string[] = [];
+  const { components } = config;
+  if (effect.ratio.num === 0) errors.push(`${path}: 系数必须 > 0`);
+  if (effect.kind === 'weight' && !config.machine.symbols.some((s) => s.id === effect.symbolId)) {
+    errors.push(`${path}: 引用了不存在的图案 ${effect.symbolId}`);
+  }
+  if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) errors.push(`${path}: 超出 COMPONENT_COST_BP_BOUNDS`);
+  if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) errors.push(`${path}: 超出 COMPONENT_YIELD_BP_BOUNDS`);
+  return errors;
+}
+
+/**
+ * 开奖会产出的水果（任一图案奖励列表中出现），按配置水果顺序。其余配置水果只为旧库存、尾数与历史记录保留定义与价格。
+ */
+export function producedFruitIds(config: GameConfig): Set<string> {
+  const produced = new Set(config.machine.symbols.flatMap((s) => s.fruits));
+  return new Set(config.fruits.map((f) => f.id).filter((id) => produced.has(id)));
 }
 
 /** 概率与倍率字段必须带来源标签；缺失即拒绝启动，防止把项目设定当作原厂参数。 */

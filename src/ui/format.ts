@@ -190,6 +190,7 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
   E_SAVE_FAILED: '进度尚未保存，重试保存后再操作',
   E_VERIFYING: '正在核对存档，完成前不能操作',
   E_NO_GAME: '没有已加载的进度',
+  E_MIGRATION_HELD: '迁移前原档备份尚未成功，原存档未改动；请重试备份或导出两槽原文',
   E_PERSIST_REJECTED: '保存失败，本次操作未生效',
   E_PERSIST_UNKNOWN: '保存结果未知，正在核对',
   E_RESULT_UNKNOWN: '上次结果未知，正在核对',

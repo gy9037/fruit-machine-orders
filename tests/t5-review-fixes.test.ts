@@ -251,14 +251,16 @@ describe('P1-02 pendingSpin 补发保存失败后，重试恢复写者再补发'
 
   it('首次认领失败：save-failed 不补发；重试失败仍不补发；重试成功后补发一次', async () => {
     const { storage, saved } = fixtureStorage();
-    storage.failWrites = true;
+    // v1 样本是旧规则档：迁移前原档备份须先成功（#103），这里只让槽位写入失败，保持“认领写入失败”的原意。
+    // 全部写入失败（备份也失败）的分支见 fruit-basket-103-fixes.test.ts。
+    storage.onWrite = (key) => (SLOTS.includes(key) ? 'fail' : 'ok');
     const game = makeTab({ storage, locks: new MockLockManager(), tabId: 'g' });
     await game.start();
     expect(game.status().mode).toBe('save-failed');
     expect(game.getState()!.machine.pendingSpin).not.toBeNull();
     expect(game.retrySave().mode).toBe('save-failed');
     expect(game.getState()!.machine.pendingSpin).not.toBeNull();
-    storage.failWrites = false;
+    storage.onWrite = null;
     expect(game.retrySave().mode).toBe('writer');
     expectCompletedOnce(game, saved, storage);
     expect(game.retrySave().mode).toBe('writer');

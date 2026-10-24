@@ -1,13 +1,16 @@
 {
   "id": "m1",
-  "version": "m1-economy-1",
-  "sample_notice": "[样例] 从 tools/economy-sim/config.json 复制的 params，加上 id／version；由 src/domain/config/adapter.ts 转为 GameConfig 并校验。首轮基线已按 DR-002 确认；经济事实源仍为 tools/economy-sim/config.json 与 docs/plan/02-economy.md。R4 按已选 A 读取，B 恢复参数保留但不读取。",
-  "schema_version": "m1-economy-1",
+  "version": "m1-economy-2",
+  "sample_notice": "[样例] 现行配置 m1-economy-2：在 DR-002 首轮基线上，按 #83 已批准第 1 项（#103 合同）改为四果单果/果篮、新订单配方与梁叔偏好；现行经济来源为本文件与 docs/plan/02-economy.md §2.4。tools/economy-sim/config.json 与其模拟结果是 m1-economy-1 八果映射的历史规则模型，不代表现行配置。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 迁移，旧配置原样保存在 config/legacy/。",
+  "schema_version": "m1-economy-2",
+  "migrates_from": ["m1@m1-economy-1"],
   "status": "[已确认首轮基线，见 docs/decisions/DR-002-M1规则包与经济基线.md] 样例配置，正式冻结在 T2；B 恢复参数保留但不读取",
   "source_policy": {
     "default_numeric": "[项目设定]",
     "SLOT_TABLE.multiplier": "[资料] S1；重复格与权重是项目设定",
     "MAX_BET_PER_SYMBOL": "[资料] S1 每项 1—50 分",
+    "SYMBOL_REWARD_MAP": "[已确认] #83/#103 第 1 项：水果符号给对应单果，铃／星／7／BAR 给苹果／橘子／木瓜／西瓜等价值果篮；列表顺序即余数分配顺序",
+    "ORDER_TIERS": "[已确认] #83/#103 第 1 项：中单西瓜 8＋木瓜 24、大单苹果 48＋橘子 30＋木瓜 28＋西瓜 12，基础值与系数／期限／权重沿用",
     "simulation_results": "[推导] 固定种子模型输出；非试玩证据"
   },
   "params": {
@@ -27,15 +30,15 @@
       "peach": 160,
       "dragonfruit": 200
     },
-    "SYMBOL_FRUIT_MAP": {
-      "apple": "apple",
-      "orange": "orange",
-      "papaya": "papaya",
-      "bell": "pear",
-      "watermelon": "watermelon",
-      "star": "grape",
-      "seven": "peach",
-      "bar": "dragonfruit"
+    "SYMBOL_REWARD_MAP": {
+      "apple": ["apple"],
+      "orange": ["orange"],
+      "papaya": ["papaya"],
+      "bell": ["apple", "orange", "papaya", "watermelon"],
+      "watermelon": ["watermelon"],
+      "star": ["apple", "orange", "papaya", "watermelon"],
+      "seven": ["apple", "orange", "papaya", "watermelon"],
+      "bar": ["apple", "orange", "papaya", "watermelon"]
     },
     "REWARD_REMAINDER_POLICY": "per_fruit_minor_carry_redeemable",
     "SLOT_TABLE": [
@@ -306,7 +309,7 @@
         "weight": 25,
         "needs": {
           "watermelon": 8,
-          "pear": 15
+          "papaya": 24
         },
         "reward_bp": 15000,
         "bond_bp": 2000,
@@ -316,9 +319,10 @@
         "id": "large",
         "weight": 10,
         "needs": {
-          "grape": 16,
-          "peach": 10,
-          "dragonfruit": 7
+          "apple": 48,
+          "orange": 30,
+          "papaya": 28,
+          "watermelon": 12
         },
         "reward_bp": 16000,
         "bond_bp": 2000,
@@ -534,7 +538,7 @@
       "candidates": [
         { "key": "lao_chen", "name": "老陈", "preference_fruit_id": "apple" },
         { "key": "xiao_man", "name": "小满", "preference_fruit_id": "orange" },
-        { "key": "liang_shu", "name": "梁叔", "preference_fruit_id": "pear" },
+        { "key": "liang_shu", "name": "梁叔", "preference_fruit_id": "papaya" },
         { "key": "wan_li", "name": "万利", "preference_fruit_id": "watermelon" },
         { "key": "a_fen", "name": "阿芬", "preference_fruit_id": "apple" },
         { "key": "a_qin", "name": "阿琴", "preference_fruit_id": "orange" },

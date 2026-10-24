@@ -62,13 +62,32 @@ describe('拒绝启动', () => {
       },
       'params.SLOT_TABLE: 图案 apple 没有任何格位',
     ],
-    ['只有 7 个图案', (_r, p) => delete map(p, 'SYMBOL_FRUIT_MAP').bar, 'params.SYMBOL_FRUIT_MAP: 必须恰好 8 个图案'],
+    ['只有 7 个图案', (_r, p) => delete map(p, 'SYMBOL_REWARD_MAP').bar, 'params.SYMBOL_REWARD_MAP: 必须恰好 8 个图案'],
     [
       '图案映射到不存在的水果',
-      (_r, p) => ((p.SYMBOL_FRUIT_MAP as Raw).bell = 'durian'),
-      'params.SYMBOL_FRUIT_MAP.bell',
+      (_r, p) => ((p.SYMBOL_REWARD_MAP as Raw).bell = ['apple', 'durian']),
+      'params.SYMBOL_REWARD_MAP.bell: 引用了不存在的水果 durian',
     ],
-    ['两个图案映射同一水果', (_r, p) => ((p.SYMBOL_FRUIT_MAP as Raw).bell = 'apple'), '被多个图案映射'],
+    ['两个单果图案映射同一水果', (_r, p) => ((p.SYMBOL_REWARD_MAP as Raw).orange = ['apple']), '被多个单果图案映射'],
+    ['图案奖励列表为空', (_r, p) => ((p.SYMBOL_REWARD_MAP as Raw).bell = []), 'params.SYMBOL_REWARD_MAP.bell: 至少需要一种奖励水果'],
+    ['果篮内水果重复', (_r, p) => ((p.SYMBOL_REWARD_MAP as Raw).bell = ['apple', 'apple']), '在同一图案中重复'],
+    [
+      '同时提供新旧两种图案映射',
+      (_r, p) => (p.SYMBOL_FRUIT_MAP = { apple: 'apple' }),
+      '必须恰好提供 SYMBOL_FRUIT_MAP 或 SYMBOL_REWARD_MAP 之一',
+    ],
+    ['缺少图案映射', (_r, p) => delete p.SYMBOL_REWARD_MAP, '必须恰好提供 SYMBOL_FRUIT_MAP 或 SYMBOL_REWARD_MAP 之一'],
+    [
+      '订单要求不再产出的历史水果',
+      (_r, p) => ((list(p, 'ORDER_TIERS')[1]!.needs as Raw).pear = 15),
+      'params.ORDER_TIERS[1].needs.pear: 不是任何图案产出的水果',
+    ],
+    [
+      '候选偏好是不再产出的历史水果',
+      (_r, p) => (((p.CUSTOMERS as Raw).candidates as Raw[])[2]!.preference_fruit_id = 'pear'),
+      'params.CUSTOMERS.candidates[2].preference_fruit_id: 不是任何图案产出的水果',
+    ],
+    ['migrates_from 包含自身', (raw) => (raw.migrates_from = ['m1@m1-economy-2']), 'migrates_from: 不得包含当前配置自身'],
     ['水果价格为 0', (_r, p) => ((p.FRUIT_PRICES as Raw).apple = 0), 'params.FRUIT_PRICES.apple'],
     [
       '权重全为 0',
@@ -181,5 +200,53 @@ describe('provenance 覆盖概率与倍率', () => {
   ])('%s → 拒绝', (_name, mutate, expected) => {
     const errors = errorsAfter(mutate);
     expect(errors.some((e) => e.includes(expected)), errors.join('\n')).toBe(true);
+  });
+});
+
+// #108 抽出 checkComponentEffect 后，checkGameConfig 原有直接调用与 adapter 路径行为、错误文本与顺序不变。
+describe('组件效果校验抽取回归', () => {
+  const itemErrors = (errors: string[]): string[] => errors.filter((e) => e.startsWith('items.'));
+
+  it('直接调用：效果对象带附加 label 仍接受（新严格形状检查只在强化编译边界）', () => {
+    const c = sampleConfig();
+    const def = c.items.find((i) => i.id === 'recycler')!;
+    const e = { kind: 'recycle' as const, ratio: { num: 1, den: 1 }, label: 'annotation' };
+    def.effects = [e];
+    expect(checkGameConfig(c)).toEqual([]);
+  });
+
+  it('直接调用：非 adapter 形状的负分子保持原接受行为', () => {
+    const c = sampleConfig();
+    c.items.find((i) => i.id === 'recycler')!.effects = [{ kind: 'reveal', ratio: { num: -1, den: 1 } }];
+    expect(checkGameConfig(c)).toEqual([]);
+  });
+
+  it('直接调用：零系数、越界与引用错误按原文本与顺序报告', () => {
+    const c = sampleConfig();
+    c.items.find((i) => i.id === 'efficiency')!.effects = [
+      { kind: 'cost', ratio: { num: 0, den: 10000 } },
+      { kind: 'yield', ratio: { num: 20000, den: 10000 } },
+      { kind: 'weight', symbolId: 'cherry', ratio: { num: 0, den: 10000 } },
+    ];
+    expect(itemErrors(checkGameConfig(c))).toEqual([
+      'items.efficiency.cost: 系数必须 > 0',
+      'items.efficiency.cost: 超出 COMPONENT_COST_BP_BOUNDS',
+      'items.efficiency.yield: 超出 COMPONENT_YIELD_BP_BOUNDS',
+      'items.efficiency.weight: 系数必须 > 0',
+      'items.efficiency.weight: 引用了不存在的图案 cherry',
+    ]);
+  });
+
+  it.each<[string, Mutation, string[]]>([
+    ['零系数', (_r, p) => (list(p, 'COMPONENTS')[2]!.recycle_bp = 0), ['items.recycler.recycle: 系数必须 > 0']],
+    ['产出越界', (_r, p) => (list(p, 'COMPONENTS')[1]!.yield_bp = 11501), ['items.bulk.yield: 超出 COMPONENT_YIELD_BP_BOUNDS']],
+    ['费用越界', (_r, p) => (list(p, 'COMPONENTS')[0]!.cost_bp = 8999), ['items.efficiency.cost: 超出 COMPONENT_COST_BP_BOUNDS']],
+    [
+      '导向引用不存在',
+      (_r, p) => (list(p, 'COMPONENTS')[3]!.weight_symbol = 'cherry'),
+      ['items.apple_focus.weight: 引用了不存在的图案 cherry'],
+    ],
+  ])('adapter 路径：%s', (_name, mutate, expected) => {
+    expect(itemErrors(errorsAfter(mutate))).toEqual(expected);
   });
 });
