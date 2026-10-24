@@ -3,7 +3,7 @@
 
 import { ratioLe } from '../math';
 import type { Ratio } from '../math';
-import type { GameConfig } from './types';
+import type { ComponentEffect, GameConfig } from './types';
 
 export const MACHINE_CELL_COUNT = 24;
 export const MACHINE_SYMBOL_COUNT = 8;
@@ -138,13 +138,7 @@ export function checkGameConfig(config: GameConfig): string[] {
     if (item.kind === 'component' && !isPositiveInt(item.sellPriceMinor)) {
       err(`items.${item.id}`, `品质 ${item.qualityId} 的组件回收价必须 > 0`);
     }
-    for (const effect of item.effects) {
-      const path = `items.${item.id}.${effect.kind}`;
-      if (effect.ratio.num === 0) err(path, '系数必须 > 0');
-      if (effect.kind === 'weight' && !symbolIds.has(effect.symbolId)) err(path, `引用了不存在的图案 ${effect.symbolId}`);
-      if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) err(path, '超出 COMPONENT_COST_BP_BOUNDS');
-      if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) err(path, '超出 COMPONENT_YIELD_BP_BOUNDS');
-    }
+    for (const effect of item.effects) errors.push(...checkComponentEffect(config, effect, `items.${item.id}.${effect.kind}`));
   }
 
   // 组件槽
@@ -282,6 +276,22 @@ export function checkGameConfig(config: GameConfig): string[] {
   }
 
   errors.push(...checkProvenance(config));
+  return errors;
+}
+
+/**
+ * 单条组件效果的系数、引用与 cost/yield 边界规则；组件定义与强化等级效果共用。
+ * 只做语义检查，假定效果已是合法形状（adapter 或强化编译边界负责形状与未知字段）。
+ */
+export function checkComponentEffect(config: GameConfig, effect: ComponentEffect, path: string): string[] {
+  const errors: string[] = [];
+  const { components } = config;
+  if (effect.ratio.num === 0) errors.push(`${path}: 系数必须 > 0`);
+  if (effect.kind === 'weight' && !config.machine.symbols.some((s) => s.id === effect.symbolId)) {
+    errors.push(`${path}: 引用了不存在的图案 ${effect.symbolId}`);
+  }
+  if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) errors.push(`${path}: 超出 COMPONENT_COST_BP_BOUNDS`);
+  if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) errors.push(`${path}: 超出 COMPONENT_YIELD_BP_BOUNDS`);
   return errors;
 }
 

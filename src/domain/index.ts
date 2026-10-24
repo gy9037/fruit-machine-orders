@@ -12,6 +12,7 @@ export * from './orders';
 export * from './customers';
 export * from './boxes';
 export * from './components';
+export * from './upgrades';
 export * from './recovery';
 export * from './reducer';
 export * from './invariants';

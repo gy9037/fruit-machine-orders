@@ -202,3 +202,51 @@ describe('provenance 覆盖概率与倍率', () => {
     expect(errors.some((e) => e.includes(expected)), errors.join('\n')).toBe(true);
   });
 });
+
+// #108 抽出 checkComponentEffect 后，checkGameConfig 原有直接调用与 adapter 路径行为、错误文本与顺序不变。
+describe('组件效果校验抽取回归', () => {
+  const itemErrors = (errors: string[]): string[] => errors.filter((e) => e.startsWith('items.'));
+
+  it('直接调用：效果对象带附加 label 仍接受（新严格形状检查只在强化编译边界）', () => {
+    const c = sampleConfig();
+    const def = c.items.find((i) => i.id === 'recycler')!;
+    const e = { kind: 'recycle' as const, ratio: { num: 1, den: 1 }, label: 'annotation' };
+    def.effects = [e];
+    expect(checkGameConfig(c)).toEqual([]);
+  });
+
+  it('直接调用：非 adapter 形状的负分子保持原接受行为', () => {
+    const c = sampleConfig();
+    c.items.find((i) => i.id === 'recycler')!.effects = [{ kind: 'reveal', ratio: { num: -1, den: 1 } }];
+    expect(checkGameConfig(c)).toEqual([]);
+  });
+
+  it('直接调用：零系数、越界与引用错误按原文本与顺序报告', () => {
+    const c = sampleConfig();
+    c.items.find((i) => i.id === 'efficiency')!.effects = [
+      { kind: 'cost', ratio: { num: 0, den: 10000 } },
+      { kind: 'yield', ratio: { num: 20000, den: 10000 } },
+      { kind: 'weight', symbolId: 'cherry', ratio: { num: 0, den: 10000 } },
+    ];
+    expect(itemErrors(checkGameConfig(c))).toEqual([
+      'items.efficiency.cost: 系数必须 > 0',
+      'items.efficiency.cost: 超出 COMPONENT_COST_BP_BOUNDS',
+      'items.efficiency.yield: 超出 COMPONENT_YIELD_BP_BOUNDS',
+      'items.efficiency.weight: 系数必须 > 0',
+      'items.efficiency.weight: 引用了不存在的图案 cherry',
+    ]);
+  });
+
+  it.each<[string, Mutation, string[]]>([
+    ['零系数', (_r, p) => (list(p, 'COMPONENTS')[2]!.recycle_bp = 0), ['items.recycler.recycle: 系数必须 > 0']],
+    ['产出越界', (_r, p) => (list(p, 'COMPONENTS')[1]!.yield_bp = 11501), ['items.bulk.yield: 超出 COMPONENT_YIELD_BP_BOUNDS']],
+    ['费用越界', (_r, p) => (list(p, 'COMPONENTS')[0]!.cost_bp = 8999), ['items.efficiency.cost: 超出 COMPONENT_COST_BP_BOUNDS']],
+    [
+      '导向引用不存在',
+      (_r, p) => (list(p, 'COMPONENTS')[3]!.weight_symbol = 'cherry'),
+      ['items.apple_focus.weight: 引用了不存在的图案 cherry'],
+    ],
+  ])('adapter 路径：%s', (_name, mutate, expected) => {
+    expect(itemErrors(errorsAfter(mutate))).toEqual(expected);
+  });
+});
