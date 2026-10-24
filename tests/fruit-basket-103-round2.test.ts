@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SCHEMA_VERSION } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -86,7 +87,7 @@ describe('#103 第二轮 R2-1：备份／原文／损坏包内任一槽暂缓即
     expect(game.getState()!.sessionId).toBe('newer-valid');
     // 正常旧规则档包也照常迁移导入。
     expect(game.importSave(pack('fmo-backup', buildLegacy({ pending: false }).text, validText(1)))).toMatchObject({ ok: true });
-    expect(game.getState()!.configId).toBe('m1@m1-economy-2');
+    expect(game.getState()!.configId).toBe(config.key);
   });
 });
 
@@ -208,7 +209,7 @@ describe('#103 第二轮 R2-3：migration-backup-retry 提示按实际 GameStatu
     expect(st.legacyBackups).toHaveLength(1);
     expect(toastText(h)).toContain('新规则存档已写入，但后续保存（如补发开奖）失败');
     expect(toastText(h)).not.toContain('未改动');
-    expect(JSON.parse(storage.peek(SAVE_KEYS.slotB)!).schemaVersion).toBe(6);
+    expect(JSON.parse(storage.peek(SAVE_KEYS.slotB)!).schemaVersion).toBe(SCHEMA_VERSION);
     expect(storage.peek(SAVE_KEYS.slotA)).toBe(b.text);
     // 原档在备份中；资产：现金不变、pending 尚未补发。
     expect(JSON.parse(storage.peek(st.legacyBackups[0]!.key)!).slotA).toBe(b.text);
@@ -225,7 +226,7 @@ describe('#103 第二轮 R2-3：migration-backup-retry 提示按实际 GameStatu
     storage.onWrite = null;
     h.app.handle('migration-backup-retry', '');
     expect(h.game.status().mode).toBe('writer');
-    expect(toastText(h)).toBe('迁移前原档已备份，已按四果规则写入存档');
+    expect(toastText(h)).toBe('迁移前原档已备份，已按四果与目录收购规则写入存档');
   });
 });
 

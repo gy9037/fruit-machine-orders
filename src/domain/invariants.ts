@@ -39,7 +39,9 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkOrders(state, config, v, nonNeg);
   checkCustomers(state, config, v, nonNeg);
   checkBox(state, config, v, nonNeg);
+  checkShop(state, config, v, nonNeg);
   checkFruitMigration(state, v, nonNeg);
+  checkCatalogMigration(state, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
 
@@ -562,7 +564,9 @@ function checkFruitMigration(state: GameState, v: string[], nonNeg: NonNeg): voi
   const record = state.flags.fruitRuleMigration;
   if (record === null) return;
   const path = 'flags.fruitRuleMigration';
-  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  // 四果迁移后又经目录迁移（#115）时，四果记录指向目录迁移的来源配置，形成连续链。
+  const expectedTarget = state.flags.catalogMigration?.fromConfigId ?? state.configId;
+  if (record.toConfigId !== expectedTarget) v.push(`${path}.toConfigId 与存档配置不一致`);
   if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
   nonNeg(`${path}.atSeq`, record.atSeq);
   if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
@@ -589,6 +593,66 @@ function checkFruitMigration(state: GameState, v: string[], nonNeg: NonNeg): voi
     else if (customer.candidateKey !== update.candidateKey) v.push(`${path}.preferenceUpdates.${update.customerId} 候选不一致`);
     if (update.from === update.to) v.push(`${path}.preferenceUpdates.${update.customerId} 偏好未变化`);
   }
+}
+
+/**
+ * 周期收购（#115）：目录版配置必须有收购状态，旧品质表配置必须没有；本轮行数、品种唯一且属于持久池，
+ * 系数取自配置、成交单价 = 基础价 × 系数、额度 = 品种额度且剩余在 [0, 额度]；牌堆是池的无重复子集；计时未到点。
+ */
+function checkShop(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  const shop = state.shop;
+  if (config && (config.shop === null) !== (shop === null)) {
+    v.push(config.shop === null ? 'shop 旧品质表配置下不应有收购状态' : 'shop 目录版配置缺少收购状态');
+  }
+  if (shop === null) return;
+  if (shop.pool !== 'active' && shop.pool !== 'compat') v.push(`shop.pool 非法 ${String(shop.pool)}`);
+  if (!isRngState(shop.rng)) v.push('shop.rng 状态无效');
+  nonNeg('shop.elapsedMs', shop.elapsedMs);
+  if (!isSafeNonNegative(shop.round) || shop.round < 1) v.push('shop.round 必须是正整数');
+  const rowIds = new Set<string>();
+  for (const row of shop.rows) {
+    if (rowIds.has(row.defId)) v.push(`shop.rows 同轮重复品种 ${row.defId}`);
+    rowIds.add(row.defId);
+    for (const k of ['unitPrice', 'quota', 'remaining'] as const) nonNeg(`shop.rows.${row.defId}.${k}`, row[k]);
+    if (row.remaining > row.quota) v.push(`shop.rows.${row.defId}.remaining 超过额度`);
+  }
+  const deckIds = new Set(shop.deck);
+  if (deckIds.size !== shop.deck.length) v.push('shop.deck 有重复牌');
+  if (!config?.shop) return;
+  const buyback = config.shop;
+  const pool = new Set(shop.pool === 'compat' ? buyback.compatPool : buyback.activePool);
+  if (shop.elapsedMs >= buyback.refreshMs) v.push('shop.elapsedMs 已到刷新点却未刷新');
+  if (shop.rows.length !== buyback.rows) v.push(`shop.rows 应为 ${buyback.rows} 行，实为 ${shop.rows.length}`);
+  for (const id of shop.deck) if (!pool.has(id)) v.push(`shop.deck 含池外品种 ${id}`);
+  for (const row of shop.rows) {
+    const path = `shop.rows.${row.defId}`;
+    if (!pool.has(row.defId)) v.push(`${path} 不在收购池`);
+    const def = config.items.find((d) => d.id === row.defId);
+    if (def === undefined || def.purchaseQuota === null) {
+      v.push(`${path} 引用了不存在的收购品种`);
+      continue;
+    }
+    if (!buyback.factors.some((f) => f.ratio.num === row.factor.num && f.ratio.den === row.factor.den)) v.push(`${path}.factor 不是配置系数`);
+    else if (row.unitPrice * row.factor.den !== def.basePriceMinor * row.factor.num) v.push(`${path}.unitPrice 不等于基础价 × 系数`);
+    if (row.quota !== def.purchaseQuota) v.push(`${path}.quota 与品种额度不一致`);
+  }
+}
+
+/** 目录迁移记录自洽（#115）：指向当前配置、池与收购状态一致、序号不超前。 */
+function checkCatalogMigration(state: GameState, v: string[], nonNeg: NonNeg): void {
+  const record = state.flags.catalogMigration;
+  if (record === null) return;
+  const path = 'flags.catalogMigration';
+  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
+  nonNeg(`${path}.atSeq`, record.atSeq);
+  if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
+  nonNeg(`${path}.legacyJunkItems`, record.legacyJunkItems);
+  nonNeg(`${path}.legacyJunkOrders`, record.legacyJunkOrders);
+  const expected = record.legacyJunkItems > 0 || record.legacyJunkOrders > 0 ? 'compat' : 'active';
+  if (record.pool !== expected) v.push(`${path}.pool 与判定依据不一致`);
+  if (state.shop === null) v.push(`${path} 存在但没有收购状态`);
+  else if (state.shop.pool !== record.pool) v.push(`${path}.pool 与收购状态不一致`);
 }
 
 function checkLedger(state: GameState, v: string[]): void {

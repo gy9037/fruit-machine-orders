@@ -14,6 +14,7 @@ import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_AL
 import type { HandlerResult } from './machine';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { claimRecovery } from './recovery';
+import { sellBuyback } from './shop';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
 
@@ -143,6 +144,8 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
       return wrap(cmd, collectBox(state, cmd));
     case 'SellItem':
       return wrap(cmd, sellItem(state, cmd, config, `sell:${commandId(cmd.meta)}`));
+    case 'SellBuyback':
+      return wrap(cmd, sellBuyback(state, cmd, config, `buyback:${commandId(cmd.meta)}`));
     case 'InstallComponent':
       return wrap(cmd, installComponent(state, cmd, config));
     case 'UninstallComponent':

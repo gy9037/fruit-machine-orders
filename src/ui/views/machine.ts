@@ -262,7 +262,7 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
   const fruits = visibleFruits(ctx.config, s);
   const totalFruits = ctx.config.fruits.reduce((sum, f) => sum + (s.inventory.fruits[f.id] ?? 0), 0);
   const warehouse = Object.values(s.inventory.items).filter((it) => it.location === 'warehouse');
-  const junk = warehouse.filter((it) => it.kind === 'junk').length;
+  const materials = warehouse.filter((it) => it.kind === 'junk' || it.kind === 'material').length;
   const comps = warehouse.filter((it) => it.kind === 'component').length;
   const slots = ctx.config.components.slots
     .map((slot) => {
@@ -283,7 +283,7 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
     <div class="mc-inv-head"><h2 id="mc-inv-h">存货</h2><span>入库后更新</span></div>
     ${fruitRows}
     ${totalFruits === 0 ? '<p class="muted">押中后水果会入库。</p>' : ''}
-    <p class="mc-inv-line" data-testid="mc-inventory-counts">水果 <b class="num">${totalFruits}</b> 个 · 杂物 <b class="num">${junk}</b> 件 · 未装组件 <b class="num">${comps}</b> 件</p>
+    <p class="mc-inv-line" data-testid="mc-inventory-counts">水果 <b class="num">${totalFruits}</b> 个 · 材料 <b class="num">${materials}</b> 件 · 未装增强件 <b class="num">${comps}</b> 件</p>
     <ul class="mc-slots" aria-label="机台组件槽">${slots}</ul>
     <div class="mc-inv-actions">
       <button type="button" data-action="nav" data-arg="inventory">${icon('inventory')}去库存</button>

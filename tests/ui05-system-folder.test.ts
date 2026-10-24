@@ -117,7 +117,7 @@ describe('UI-05 经营手册：目录、键盘与配置来源', () => {
     press('ArrowDown');
     expect(panel().getAttribute('data-topic')).toBe('machine');
     h.click('#help-tab-boxes');
-    expect(h.text('[data-testid=help-panel]')).toContain(`组件有 ${h.config.components.slots.length} 个槽`);
+    expect(h.text('[data-testid=help-panel]')).toContain(`增强件有 ${h.config.components.slots.length} 个槽`);
 
     for (const t of ['machine', 'orders', 'boxes', 'keys'] as const) {
       h.app.handle('help-topic', t);

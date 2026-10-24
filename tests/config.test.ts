@@ -13,7 +13,7 @@ describe('配置校验骨架', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.config.isSample).toBe(true);
-    expect(r.config.key).toBe('m1@m1-economy-2');
+    expect(r.config.key).toBe('m1@m1-economy-3');
   });
 
   it('随包旧配置与当前配置的 migrates_from 一致；缺失时拒绝启动', () => {
@@ -21,9 +21,12 @@ describe('配置校验骨架', () => {
     if (!r.ok) throw new Error(r.errors.join('\n'));
     const legacy = loadBundledLegacyConfigs(r.config);
     expect(legacy.ok).toBe(true);
-    if (legacy.ok) expect(legacy.configs.map((c) => c.key)).toEqual(['m1@m1-economy-1']);
+    if (legacy.ok) expect(legacy.configs.map((c) => c.key)).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2']);
     const missing = loadBundledLegacyConfigs({ ...r.config, migratesFrom: ['m1@m1-economy-0'] });
     expect(missing.ok).toBe(false);
+    // 逐跳链：只声明 m1-economy-2 时，它的来源 m1-economy-1 未被当前配置列出，同样拒绝启动。
+    const gap = loadBundledLegacyConfigs({ ...r.config, migratesFrom: ['m1@m1-economy-2'] });
+    expect(gap).toMatchObject({ ok: false, errors: ['旧配置 m1@m1-economy-2 的迁移来源未随包：m1@m1-economy-1'] });
   });
 
   it.each([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS])('缺少 %s 时拒绝启动', (key) => {
@@ -62,10 +65,14 @@ describe('配置校验骨架', () => {
       'params.BOX_TYPES[0].price',
     ],
     [
-      '品质权重为小数',
-      (p: Record<string, unknown>) =>
-        (((p.BOX_TYPES as Array<Record<string, unknown>>)[0]!.quality_weights as Record<string, unknown>).gray = 1.1),
-      'params.BOX_TYPES[0].quality_weights.gray',
+      '最少行数为小数',
+      (p: Record<string, unknown>) => ((p.BOX_TYPES as Array<Record<string, unknown>>)[0]!.min_rows = 3.5),
+      'params.BOX_TYPES[0].min_rows',
+    ],
+    [
+      '揭晓秒数为小数',
+      (p: Record<string, unknown>) => (((p.QUALITY_TABLE as Record<string, Record<string, unknown>>).gold!.reveal_seconds = 4.5)),
+      'params.QUALITY_TABLE.gold.reveal_seconds',
     ],
   ])('拒绝：%s', (_name, mutate, path) => {
     const raw = rawSampleConfig();

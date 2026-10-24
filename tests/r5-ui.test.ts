@@ -15,6 +15,8 @@ const noCustomerFlow = () => {
   return config;
 };
 import { MockLockManager, settle } from './t5-helpers';
+import { withBuybackRows } from './shop-115-helpers';
+import { localDate } from '../src/app/local-date';
 
 describe('R5 开场与临时修理铺', () => {
   it('九镜前五镜与键盘焦点；翻镜到停点、回到店里不改变资产；重进不弹，帮助可重看/结束回看', async () => {
@@ -111,7 +113,10 @@ describe('R5 开场与临时修理铺', () => {
   });
 
   it('教程件未安装→已安装→卸下→已出售，首次升级保留且不会补发', async () => {
-    const h = await mount();
+    // 合法前置：新档本轮清单含回收分拣器（×1）；物品只经周期收购出售（#115）。
+    const config = sampleConfig();
+    const fresh = createInitialState({ sessionId: 'r5-spare', seed: SEED, config, createdOn: localDate() });
+    const h = await mount({ state: withBuybackRows(fresh, config, ['recycler']) });
     h.click('[data-action=nav][data-arg=workshop]');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('教程备件：回收分拣器（0 币安装）');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('未安装');
@@ -122,7 +127,8 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.text('[data-testid=upgrade-progress]')).toBe('已完成一次升级');
     expect(h.state().wallet.cash).toBe(8000);
     h.click('[data-action=ws-uninstall][data-arg=slot_1]');
-    h.game.dispatch({ type: 'SellItem', itemIds: ['it_000001'] });
+    expect(h.game.dispatch({ type: 'SellItem', itemIds: ['it_000001'] })).toMatchObject({ ok: false, reason: 'E_ITEM_CHANNEL_CLOSED' });
+    h.game.dispatch({ type: 'SellBuyback', round: h.state().shop!.round, itemIds: ['it_000001'] });
     expect(h.text('[data-testid=tutorial-spare]')).toContain('已出售');
     expect(h.state().inventory.items).toEqual({});
     expect(h.state().flags.firstUpgradeCompleted).toBe(true);

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import rawConfig from '../config/m1.config.json';
 import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
 import { adaptConfig, bpRatio, validateConfig } from '../src/domain';
+import { CATALOG } from '../src/domain/catalog';
 import type { GameConfig } from '../src/domain';
-import { rawSampleConfig, sampleConfig } from './helpers';
+import { economy2Config, rawEconomy2Config, rawSampleConfig, sampleConfig } from './helpers';
 
 const params = rawConfig.params;
 const config: GameConfig = sampleConfig();
@@ -21,9 +22,10 @@ describe('配置适配器：身份与样例标记', () => {
   it('id／version 来自配置文件，key 写入状态', () => {
     expect(config.id).toBe(rawConfig.id);
     expect(config.version).toBe(rawConfig.version);
-    expect(config.key).toBe('m1@m1-economy-2');
+    expect(config.key).toBe('m1@m1-economy-3');
     expect(config.schemaVersion).toBe(rawConfig.schema_version);
-    expect(config.migratesFrom).toEqual(['m1@m1-economy-1']);
+    expect(config.migratesFrom).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2']);
+    expect(config.catalogId).toBe('catalog-111');
     expect(config.isSample).toBe(true);
   });
 
@@ -118,8 +120,10 @@ describe('配置适配器：订单', () => {
       { kind: 'item', defId: 'junk_gray', qty: 3 },
       { kind: 'item', defId: 'junk_green', qty: 1 },
     ]);
+    // 旧四杂物只作兼容定义：基础价与旧品质表杂物价相同，不定新占格。
+    const legacyQualities = rawEconomy2Config().params as { QUALITY_TABLE: Record<string, { junk_price: number }> };
     const gray = config.items.find((i) => i.id === 'junk_gray');
-    expect(gray).toMatchObject({ kind: 'junk', qualityId: 'gray', sellPriceMinor: params.QUALITY_TABLE.gray.junk_price });
+    expect(gray).toMatchObject({ kind: 'junk', qualityId: 'gray', basePriceMinor: legacyQualities.QUALITY_TABLE.gray!.junk_price, footprint: null, purchaseQuota: 12 });
   });
 
   it('暂停上下文进入 timerPolicy', () => {
@@ -131,41 +135,60 @@ describe('配置适配器：订单', () => {
 });
 
 describe('配置适配器：箱子、品质、组件', () => {
-  it('QUALITY_TABLE → qualities；reveal_seconds×1000', () => {
+  it('QUALITY_TABLE → qualities；目录版只读 reveal_seconds×1000（六品质）', () => {
     expect(config.qualities).toEqual(
-      Object.entries(params.QUALITY_TABLE).map(([id, q]) => ({
-        id,
-        cells: q.cells,
-        revealMs: q.reveal_seconds * 1000,
-        junkPriceMinor: q.junk_price,
-        componentPriceMinor: q.component_price,
-      })),
+      Object.entries(params.QUALITY_TABLE).map(([id, q]) => ({ id, revealMs: q.reveal_seconds * 1000, legacy: null })),
     );
+    expect(config.qualities.map((q) => [q.id, q.revealMs])).toEqual([
+      ['gray', 3000],
+      ['green', 2000],
+      ['blue', 4000],
+      ['purple', 3000],
+      ['gold', 5000],
+      ['red', 6000],
+    ]);
   });
 
-  it('BOX_TYPES → boxes.types；BOX_OPEN_SECONDS×1000', () => {
+  it('旧品质表配置（m1-economy-2）仍按旧字段读取占格与回收价', () => {
+    const legacyRaw = rawEconomy2Config().params as { QUALITY_TABLE: Record<string, { cells: number; reveal_seconds: number; junk_price: number; component_price: number }> };
+    expect(economy2Config().qualities).toEqual(
+      Object.entries(legacyRaw.QUALITY_TABLE).map(([id, q]) => ({
+        id,
+        revealMs: q.reveal_seconds * 1000,
+        legacy: { cells: q.cells, junkPriceMinor: q.junk_price, componentPriceMinor: q.component_price },
+      })),
+    );
+    expect(economy2Config().shop).toBeNull();
+    expect(economy2Config().boxes.types.every((b) => b.drop.kind === 'quality')).toBe(true);
+  });
+
+  it('BOX_TYPES → boxes.types：价格、件数、最少行数；掉落为 37 活跃品种目录权重；BOX_OPEN_SECONDS×1000', () => {
     expect(config.boxes.openMs).toBe(params.BOX_OPEN_SECONDS * 1000);
     params.BOX_TYPES.forEach((box, i) => {
-      expect(config.boxes.types[i]).toEqual({
+      const def = config.boxes.types[i]!;
+      expect({ id: def.id, label: def.label, priceMinor: def.priceMinor, countWeights: def.countWeights }).toEqual({
         id: box.id,
         label: box.label,
         priceMinor: box.price,
-        gridCells: box.grid_cells,
         countWeights: Object.entries(box.counts).map(([count, weight]) => ({ count: Number(count), weight })),
-        qualityWeights: Object.entries(box.quality_weights).map(([qualityId, weight]) => ({ qualityId, weight })),
-        componentChance: Object.fromEntries(Object.entries(box.component_bp).map(([q, bp]) => [q, bpRatio(bp)])),
       });
+      expect(def.drop.kind).toBe('catalog');
+      if (def.drop.kind !== 'catalog') return;
+      expect(def.drop.minRows).toBe(box.min_rows);
+      expect(def.drop.weights.map((w) => w.defId)).toEqual(CATALOG.items.map((item) => item.id));
     });
+    expect(config.boxes.types.map((b) => (b.drop.kind === 'catalog' ? b.drop.minRows : 0))).toEqual([3, 4, 5]);
   });
 
-  it('COMPONENTS → items(kind:component)，效果字段逐项转换，售价取品质表', () => {
+  it('COMPONENTS → items(kind:component)，效果字段逐项转换，基础价取目录（与旧品质表组件价相同）', () => {
+    const legacy = economy2Config();
     for (const c of params.COMPONENTS) {
       const def = config.items.find((i) => i.id === c.id);
       expect(def?.kind).toBe('component');
       expect(def?.label).toBe(c.label);
       expect(def?.qualityId).toBe(c.quality);
-      const quality = c.quality as keyof typeof params.QUALITY_TABLE;
-      expect(def?.sellPriceMinor).toBe(params.QUALITY_TABLE[quality].component_price);
+      expect(def?.basePriceMinor).toBe(CATALOG.items.find((item) => item.id === c.id)?.basePriceMinor);
+      expect(def?.basePriceMinor).toBe(legacy.items.find((i) => i.id === c.id)?.basePriceMinor);
       expect(config.provenance[`items.${c.id}`]).toBe(c.source);
     }
     expect(config.items.find((i) => i.id === 'efficiency')?.effects).toEqual([
@@ -190,9 +213,11 @@ describe('配置适配器：箱子、品质、组件', () => {
   });
 
   it('NORMAL_RECYCLE_ENABLED／WAREHOUSE_CAP／CUSTOMER_FLOW_ENABLED → features；null 表示无上限', () => {
-    expect(config.features).toEqual({ sellItemChannel: true, warehouseCap: null, customerFlow: true });
+    // 目录版：水果普通回收开启，物品常驻出售关闭（#115）。
+    expect(config.features).toEqual({ normalRecycle: true, sellItemChannel: false, warehouseCap: null, customerFlow: true });
+    expect(economy2Config().features).toMatchObject({ normalRecycle: true, sellItemChannel: true });
     expect(adapted((_r, p) => (p.WAREHOUSE_CAP = 40)).features.warehouseCap).toBe(40);
-    expect(adapted((_r, p) => (p.NORMAL_RECYCLE_ENABLED = false)).features.sellItemChannel).toBe(false);
+    expect(adapted((_r, p) => (p.NORMAL_RECYCLE_ENABLED = false)).features.normalRecycle).toBe(false);
     expect(adapted((_r, p) => (p.CUSTOMER_FLOW_ENABLED = true)).features.customerFlow).toBe(true);
   });
 });
@@ -239,7 +264,8 @@ describe('配置适配器：快照锁定单位换算', () => {
       startCash: config.startingState.cash,
       recovery: [config.recovery.threshold, config.recovery.target, config.recovery.cooldownMs],
       cells: config.machine.cells.length,
-      items: config.items.map((i) => i.id),
+      items: config.items.length,
+      shop: config.shop && [config.shop.refreshMs, config.shop.rows, config.shop.factors, config.shop.activePool.length, config.shop.compatPool.length],
     }).toMatchInlineSnapshot(`
       {
         "cells": 24,
@@ -249,21 +275,8 @@ describe('配置适配器：快照锁定单位换算', () => {
           480000,
           240000,
         ],
-        "items": [
-          "junk_gray",
-          "junk_green",
-          "junk_blue",
-          "junk_purple",
-          "efficiency",
-          "bulk",
-          "recycler",
-          "apple_focus",
-          "watermelon_focus",
-          "ledger",
-          "bar_focus",
-          "scanner",
-        ],
-        "key": "m1@m1-economy-2",
+        "items": 41,
+        "key": "m1@m1-economy-3",
         "openMs": 2000,
         "recovery": [
           100,
@@ -276,6 +289,37 @@ describe('配置适配器：快照锁定单位换算', () => {
           2000,
           4000,
           3000,
+          5000,
+          6000,
+        ],
+        "shop": [
+          600000,
+          12,
+          [
+            {
+              "ratio": {
+                "den": 1,
+                "num": 1,
+              },
+              "weight": 5,
+            },
+            {
+              "ratio": {
+                "den": 10,
+                "num": 11,
+              },
+              "weight": 3,
+            },
+            {
+              "ratio": {
+                "den": 4,
+                "num": 5,
+              },
+              "weight": 2,
+            },
+          ],
+          37,
+          41,
         ],
         "startCash": 8000,
       }

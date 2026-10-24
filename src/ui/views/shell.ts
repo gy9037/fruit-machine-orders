@@ -5,7 +5,7 @@ import { demandAvailable } from '../../domain';
 import type { Customer, GameState, Order, OrderDemand } from '../../domain';
 import type { Ctx } from '../ctx';
 import { clock, duration, esc, fruitName, itemName } from '../format';
-import { fruitMigrationText } from './system';
+import { catalogMigrationText, fruitMigrationText, migrationLabel } from './system';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
 
@@ -121,7 +121,7 @@ export function renderBanner(ctx: Ctx): string {
   const migration = ctx.state?.flags.fruitRuleMigration ?? null;
   if (status.mode === 'migration-backup-failed') {
     parts.push(`<div class="banner error" role="alert" data-testid="banner-migration-backup-failed">
-      <b>迁移前原档备份失败，原存档未改动。</b> 当前只是四果规则预览，不计时、不保存；备份成功后才会写入新规则存档。${detail}
+      <b>迁移前原档备份失败，原存档未改动。</b> 当前只是${migrationLabel(status)}预览，不计时、不保存；备份成功后才会写入新规则存档。${detail}
       <span class="banner-actions"><button type="button" class="primary" data-action="migration-backup-retry">重试备份并迁移</button>
       <button type="button" data-action="export-raw">导出两槽原文</button></span></div>`);
   } else if (status.notices.includes('fruit-rules-migrated') && migration !== null && !ctx.ui.fruitNoticeDismissed) {
@@ -131,6 +131,13 @@ export function renderBanner(ctx: Ctx): string {
     parts.push(`<div class="banner info" role="status" data-testid="banner-fruit-rules" data-saved="${saved}">
       <b>${saved ? '水果规则已更新为四果。' : '四果规则预览，尚未写入存档。'}</b> ${esc(fruitMigrationText(ctx, migration))}。${backup}
       <span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">查看存档记录</button><button type="button" data-action="fruit-notice-dismiss">知道了</button></span></div>`);
+  }
+  const catalog = ctx.state?.flags.catalogMigration ?? null;
+  if (status.mode !== 'migration-backup-failed' && status.notices.includes('catalog-rules-migrated') && catalog !== null && !ctx.ui.fruitNoticeDismissed) {
+    const saved = !status.fruitMigrationUnsaved;
+    parts.push(`<div class="banner info" role="status" data-testid="banner-catalog-rules" data-saved="${saved}">
+      <b>${saved ? '旧货铺改为周期收购。' : '目录收购规则预览，尚未写入存档。'}</b> ${esc(catalogMigrationText(ctx, catalog))}。
+      <span class="banner-actions"><button type="button" data-action="go-buyback">看收购清单</button><button type="button" data-action="fruit-notice-dismiss">知道了</button></span></div>`);
   }
   if (ctx.ui.offline !== null) {
     parts.push(`<div class="banner info" role="status" data-testid="banner-offline">

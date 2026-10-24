@@ -2,11 +2,13 @@
 // 只做类型读取与单位换算：秒→毫秒、万分比→Ratio、金额保持最小单位。任一字段类型错误都记录路径并
 // 让整份配置失败；读取失败时返回的占位值只用于继续收集错误，绝不进入结果。语义与引用检查在 check.ts。
 
-import { bpRatio } from '../math';
+import { CATALOG, purchasePoolIds } from '../catalog';
+import { bpRatio, exactWeights, isRatio, reduceRatio } from '../math';
 import type { Ratio } from '../math';
-import { INTEGER_PARAM_KEYS, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
+import { CATALOG_PARAM_KEYS, INTEGER_PARAM_KEYS, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
 import type {
   BoxTypeDef,
+  BuybackFactor,
   CellDef,
   ComponentEffect,
   CustomerCandidate,
@@ -18,6 +20,7 @@ import type {
   OrderTemplate,
   PauseContext,
   QualityDef,
+  ShopBuybackConfig,
   StopProfile,
   SymbolDef,
 } from './types';
@@ -35,6 +38,9 @@ export const RECOVERY_A = {
 } as const;
 
 const RECOVERY_A_SOURCE = '[已确认] R4 选 A 简单校准（01-system §8.3）；60 秒冷却为系统建议值，B 参数不读取';
+
+/** 随包目录（#111）的标识；ITEM_CATALOG.id 只接受此值，物品与概率不从 JSON 复制。 */
+export const BUNDLED_CATALOG_ID = 'catalog-111';
 
 const COMPONENT_KEYS = new Set([
   'id',
@@ -157,8 +163,12 @@ export function adaptConfig(raw: unknown): AdaptResult {
 
   const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
   for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
-  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS]);
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS]);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
+  // 目录版：ITEM_CATALOG 与 SHOP_BUYBACK 同时出现；同时缺省为旧品质表配置。
+  const catalogKeys = CATALOG_PARAM_KEYS.filter((key) => key in params);
+  if (catalogKeys.length === 1) r.fail(`params.${CATALOG_PARAM_KEYS.find((k) => !(k in params))}`, `与 ${catalogKeys[0]} 必须同时出现`);
+  const catalogMode = catalogKeys.length === CATALOG_PARAM_KEYS.length;
   const symbolMaps = SYMBOL_MAP_KEYS.filter((key) => key in params);
   if (symbolMaps.length !== 1) r.fail('params.SYMBOL_REWARD_MAP', `必须恰好提供 ${SYMBOL_MAP_KEYS.join(' 或 ')} 之一`);
   const ints = Object.fromEntries(INTEGER_PARAM_KEYS.map((k) => [k, k in params ? r.int(`params.${k}`, params[k]) : 0]));
@@ -227,34 +237,31 @@ export function adaptConfig(raw: unknown): AdaptResult {
     r.fail('params.REWARD_REMAINDER_POLICY', `不支持的尾数策略 ${JSON.stringify(remainderPolicy)}`);
   }
 
+  // 品质表：旧配置读占格与杂物／组件回收价；目录版只读揭晓秒数，价格与占格按目录物品，多余字段拒绝。
   const qualities: QualityDef[] = r.entries('params.QUALITY_TABLE', p('QUALITY_TABLE')).map(([qid, value]) => {
     const path = `params.QUALITY_TABLE.${qid}`;
     const q = r.obj(path, value);
+    const revealMs = r.int(`${path}.reveal_seconds`, q.reveal_seconds) * 1000;
+    if (catalogMode) {
+      for (const key of Object.keys(q)) if (key !== 'reveal_seconds') r.fail(`${path}.${key}`, '目录版品质表只含 reveal_seconds');
+      return { id: qid, revealMs, legacy: null };
+    }
     return {
       id: qid,
-      cells: r.int(`${path}.cells`, q.cells),
-      revealMs: r.int(`${path}.reveal_seconds`, q.reveal_seconds) * 1000,
-      junkPriceMinor: r.int(`${path}.junk_price`, q.junk_price),
-      componentPriceMinor: r.int(`${path}.component_price`, q.component_price),
+      revealMs,
+      legacy: {
+        cells: r.int(`${path}.cells`, q.cells),
+        junkPriceMinor: r.int(`${path}.junk_price`, q.junk_price),
+        componentPriceMinor: r.int(`${path}.component_price`, q.component_price),
+      },
     };
   });
   const qualityById = new Map(qualities.map((q) => [q.id, q]));
 
-  // 订单中的 junk_<quality> 映射为 kind:'junk' 物品定义，不另造货币（§5.7）。
-  const junkItems: ItemDef[] = qualities.map((q) => ({
-    id: `junk_${q.id}`,
-    kind: 'junk',
-    label: `杂物（${q.id}）`,
-    qualityId: q.id,
-    sellPriceMinor: q.junkPriceMinor,
-    effects: [],
-  }));
-  for (const item of junkItems) provenance[`items.${item.id}`] = defaultSource;
-
-  const componentItems: ItemDef[] = r.objects('params.COMPONENTS', p('COMPONENTS')).map(([path, c]) => {
+  // 组件效果沿现行 COMPONENTS（#115：目录三级效果与 credit_cost 不接线）。
+  const components = r.objects('params.COMPONENTS', p('COMPONENTS')).map(([path, c]) => {
     for (const key of Object.keys(c)) if (!COMPONENT_KEYS.has(key)) r.fail(`${path}.${key}`, '未知组件字段');
     const cid = r.str(`${path}.id`, c.id);
-    const qualityId = r.str(`${path}.quality`, c.quality);
     const effects: ComponentEffect[] = [];
     if ('cost_bp' in c) effects.push({ kind: 'cost', ratio: r.bp(`${path}.cost_bp`, c.cost_bp) });
     if ('yield_bp' in c) effects.push({ kind: 'yield', ratio: r.bp(`${path}.yield_bp`, c.yield_bp) });
@@ -272,16 +279,81 @@ export function adaptConfig(raw: unknown): AdaptResult {
     }
     if (effects.length === 0) r.fail(path, '组件没有任何效果字段');
     provenance[`items.${cid}`] = r.str(`${path}.source`, c.source);
-    return {
-      id: cid,
-      kind: 'component',
-      label: r.str(`${path}.label`, c.label),
-      qualityId,
-      sellPriceMinor: qualityById.get(qualityId)?.componentPriceMinor ?? 0,
-      effects,
-    };
+    return { path, id: cid, label: r.str(`${path}.label`, c.label), qualityId: r.str(`${path}.quality`, c.quality), effects };
   });
-  const items = [...junkItems, ...componentItems];
+
+  let items: ItemDef[];
+  let catalogId: string | null = null;
+  if (catalogMode) {
+    const catalogRaw = r.obj('params.ITEM_CATALOG', p('ITEM_CATALOG'));
+    catalogId = r.str('params.ITEM_CATALOG.id', catalogRaw.id);
+    if (catalogId !== '' && catalogId !== BUNDLED_CATALOG_ID) r.fail('params.ITEM_CATALOG.id', `只支持随包目录 ${BUNDLED_CATALOG_ID}`);
+    const catalogSource = r.str('params.ITEM_CATALOG.source', catalogRaw.source);
+    // 目录物品：29 项真实物品为材料，8 种增强件沿用现行组件 ID 与效果，旧四杂物只作兼容定义（不进掉落）。
+    const byComponentId = new Map(components.map((c) => [c.id, c]));
+    items = CATALOG.items.map((entry): ItemDef => {
+      const base = {
+        id: entry.id,
+        label: entry.label,
+        qualityId: entry.qualityId,
+        basePriceMinor: entry.basePriceMinor,
+        footprint: { w: entry.footprint.w, h: entry.footprint.h },
+        purchaseQuota: entry.purchaseQuota,
+      };
+      if (entry.origin === 'real_item') {
+        provenance[`items.${entry.id}`] = catalogSource;
+        return { ...base, kind: 'material', effects: [] };
+      }
+      const component = byComponentId.get(entry.id);
+      if (component === undefined) {
+        r.fail('params.COMPONENTS', `缺目录增强件 ${entry.id} 的现行效果`);
+        return { ...base, kind: 'component', effects: [] };
+      }
+      if (component.qualityId !== entry.qualityId) r.fail(`${component.path}.quality`, `与目录品质 ${entry.qualityId} 不一致`);
+      if (component.label !== entry.label) r.fail(`${component.path}.label`, `与目录名称 ${entry.label} 不一致`);
+      return { ...base, kind: 'component', effects: component.effects };
+    });
+    for (const c of components) {
+      if (!CATALOG.items.some((entry) => entry.id === c.id && entry.origin === 'enhancement')) r.fail(`${c.path}.id`, `不是目录增强件 ${c.id}`);
+    }
+    for (const junk of CATALOG.legacyJunk) {
+      provenance[`items.${junk.id}`] = catalogSource;
+      items.push({
+        id: junk.id,
+        kind: 'junk',
+        label: junk.label,
+        qualityId: junk.qualityId,
+        basePriceMinor: junk.basePriceMinor,
+        effects: [],
+        footprint: null,
+        purchaseQuota: junk.purchaseQuota,
+      });
+    }
+  } else {
+    // 订单中的 junk_<quality> 映射为 kind:'junk' 物品定义，不另造货币（§5.7）。
+    const junkItems: ItemDef[] = qualities.map((q) => ({
+      id: `junk_${q.id}`,
+      kind: 'junk',
+      label: `杂物（${q.id}）`,
+      qualityId: q.id,
+      basePriceMinor: q.legacy?.junkPriceMinor ?? 0,
+      effects: [],
+      footprint: null,
+      purchaseQuota: null,
+    }));
+    for (const item of junkItems) provenance[`items.${item.id}`] = defaultSource;
+    const componentItems: ItemDef[] = components.map((c) => ({
+      id: c.id,
+      kind: 'component',
+      label: c.label,
+      qualityId: c.qualityId,
+      basePriceMinor: qualityById.get(c.qualityId)?.legacy?.componentPriceMinor ?? 0,
+      effects: c.effects,
+      footprint: null,
+      purchaseQuota: null,
+    }));
+    items = [...junkItems, ...componentItems];
+  }
 
   const templates: OrderTemplate[] = r.objects('params.ORDER_TIERS', p('ORDER_TIERS')).map(([path, tier]) => {
     const tid = r.str(`${path}.id`, tier.id);
@@ -307,21 +379,59 @@ export function adaptConfig(raw: unknown): AdaptResult {
       if (!Number.isSafeInteger(parsed) || String(parsed) !== count) r.fail(`${path}.counts.${count}`, '件数键必须是整数');
       return { count: parsed, weight };
     });
+    const head = { id: bid, label: r.str(`${path}.label`, box.label), priceMinor: r.int(`${path}.price`, box.price), countWeights };
+    if (catalogMode) {
+      for (const key of ['grid_cells', 'quality_weights', 'component_bp']) if (key in box) r.fail(`${path}.${key}`, '目录版箱子按目录概率掉落，不读旧品质表字段');
+      const catalogBox = CATALOG.boxes.find((b) => b === bid);
+      if (catalogBox === undefined) r.fail(`${path}.id`, `不是目录箱型 ${bid}`);
+      // 目录逐品种精确分数通分为整数权重（不经显示百分比）；37 活跃品种按目录顺序。
+      const weights = catalogBox === undefined ? [] : exactWeights(CATALOG.items.map((entry) => entry.drop[catalogBox]));
+      return {
+        ...head,
+        drop: {
+          kind: 'catalog',
+          minRows: r.int(`${path}.min_rows`, box.min_rows),
+          weights: CATALOG.items.map((entry, i) => ({ defId: entry.id, weight: weights[i] ?? 0 })),
+        },
+      };
+    }
     const componentChance: Record<string, Ratio> = {};
     for (const [qid, bp] of r.intMap(`${path}.component_bp`, box.component_bp)) componentChance[qid] = bpRatio(bp);
     return {
-      id: bid,
-      label: r.str(`${path}.label`, box.label),
-      priceMinor: r.int(`${path}.price`, box.price),
-      countWeights,
-      gridCells: r.int(`${path}.grid_cells`, box.grid_cells),
-      qualityWeights: r.intMap(`${path}.quality_weights`, box.quality_weights).map(([qualityId, weight]) => ({
-        qualityId,
-        weight,
-      })),
-      componentChance,
+      ...head,
+      drop: {
+        kind: 'quality',
+        gridCells: r.int(`${path}.grid_cells`, box.grid_cells),
+        qualityWeights: r.intMap(`${path}.quality_weights`, box.quality_weights).map(([qualityId, weight]) => ({
+          qualityId,
+          weight,
+        })),
+        componentChance,
+      },
     };
   });
+
+  // 周期收购（#115）：系数为精确分数并约分，不假设万分比分母；品种池来自目录。
+  let shop: ShopBuybackConfig | null = null;
+  if (catalogMode) {
+    const path = 'params.SHOP_BUYBACK';
+    const raw = r.obj(path, p('SHOP_BUYBACK'));
+    for (const key of Object.keys(raw)) if (!['refresh_seconds', 'rows', 'factors', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知收购参数');
+    provenance['shop.buyback'] = r.str(`${path}.source`, raw.source);
+    const factors: BuybackFactor[] = r.objects(`${path}.factors`, raw.factors).map(([fpath, f]) => {
+      for (const key of Object.keys(f)) if (!['num', 'den', 'weight'].includes(key)) r.fail(`${fpath}.${key}`, '未知系数字段');
+      const ratio = { num: r.int(`${fpath}.num`, f.num), den: r.int(`${fpath}.den`, f.den) };
+      if (!isRatio(ratio)) r.fail(fpath, '系数分母必须为正');
+      return { ratio: isRatio(ratio) ? reduceRatio(ratio) : { num: 0, den: 1 }, weight: r.int(`${fpath}.weight`, f.weight) };
+    });
+    shop = {
+      refreshMs: r.int(`${path}.refresh_seconds`, raw.refresh_seconds) * 1000,
+      rows: r.int(`${path}.rows`, raw.rows),
+      factors,
+      activePool: [...purchasePoolIds(false)],
+      compatPool: [...purchasePoolIds(true)],
+    };
+  }
 
   // 客户域参数：NS §2.5 的项目默认候选；2a 读取来访调度、等候、冷却与候选偏好。
   const customerFlow = r.bool('params.CUSTOMER_FLOW_ENABLED', p('CUSTOMER_FLOW_ENABLED'));
@@ -353,6 +463,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
   provenance['customers.params'] = r.str('params.CUSTOMERS.source', customerRaw.source);
 
   const slotCount = n('COMPONENT_SLOTS');
+  const normalRecycle = r.bool('params.NORMAL_RECYCLE_ENABLED', p('NORMAL_RECYCLE_ENABLED'));
   const warehouseCap = p('WAREHOUSE_CAP') === null ? null : r.int('params.WAREHOUSE_CAP', p('WAREHOUSE_CAP'));
 
   // B 方案参数：只检查存在与类型（保持与经济模拟同一份契约），A 不读取其值。
@@ -393,6 +504,8 @@ export function adaptConfig(raw: unknown): AdaptResult {
     boxes: { openMs: n('BOX_OPEN_SECONDS') * 1000, types: boxTypes },
     qualities,
     items,
+    catalogId,
+    shop,
     components: {
       slots: Array.from({ length: slotCount }, (_, i) => `slot_${i + 1}`),
       stacking: r.bool('params.COMPONENT_DUPLICATE_STACK', p('COMPONENT_DUPLICATE_STACK')) ? 'stack' : 'unique_by_def',
@@ -407,7 +520,9 @@ export function adaptConfig(raw: unknown): AdaptResult {
       refillPausedIn: r.pauseContexts('params.REFILL_TIMER_PAUSE_CONTEXTS', p('REFILL_TIMER_PAUSE_CONTEXTS')),
     },
     features: {
-      sellItemChannel: r.bool('params.NORMAL_RECYCLE_ENABLED', p('NORMAL_RECYCLE_ENABLED')),
+      normalRecycle,
+      // 目录版不设常驻道具收购：物品只经周期收购出售（#115）。
+      sellItemChannel: normalRecycle && !catalogMode,
       warehouseCap,
       customerFlow,
     },

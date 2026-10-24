@@ -1,11 +1,13 @@
-// 库存与普通回收（03-ui-ux.md §6）。报价来自对 SellFruit／SellRemainder／SellItem 的试算事件金额，UI 不另算回收价。
+// 库存与普通回收（03-ui-ux.md §6）。水果报价来自对 SellFruit／SellRemainder 的试算事件金额，UI 不另算回收价。
+// #115：页签为水果／材料（含旧杂物）／增强件；物品不设常驻回收，只显示本轮收购清单提示并引导去旧货铺。
 
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
 import { fruitIcon, icon, img, assetUrl } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { effectText, esc, fruitName, itemDef, itemName, money, qualityBadge, SLOT_NAMES } from '../format';
+import { effectText, esc, fruitName, itemDef, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
 import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits';
+import { buybackRow, refreshText } from './buyback';
 import { orderTitle } from './shell';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -19,15 +21,33 @@ function needHints(s: GameState, match: (d: Order['demands'][number]) => boolean
   return hints.length === 0 ? '' : `<p class="need">${icon('order')}${hints.map(esc).join('；')}</p>`;
 }
 
-export function junkGroups(s: GameState): Array<{ defId: string; ids: string[]; quality: string }> {
-  const groups = new Map<string, { defId: string; ids: string[]; quality: string }>();
-  for (const it of Object.values(s.inventory.items).filter((i) => i.kind === 'junk' && i.location === 'warehouse').sort(byId)) {
-    const g = groups.get(it.defId) ?? { defId: it.defId, ids: [], quality: it.quality };
+/** 仓库中的旧杂物与材料，按品种分组（获得顺序）；箱内与已安装不计。 */
+export function materialGroups(s: GameState): Array<{ defId: string; ids: string[]; quality: string; kind: ItemInstance['kind'] }> {
+  const groups = new Map<string, { defId: string; ids: string[]; quality: string; kind: ItemInstance['kind'] }>();
+  for (const it of Object.values(s.inventory.items).filter((i) => (i.kind === 'junk' || i.kind === 'material') && i.location === 'warehouse').sort(byId)) {
+    const g = groups.get(it.defId) ?? { defId: it.defId, ids: [], quality: it.quality, kind: it.kind };
     g.ids.push(it.id);
     groups.set(it.defId, g);
   }
   return [...groups.values()];
 }
+
+/** 物品原生图标（#116 物品图接入的合流点：此处换成 itemVisual 即可，调用方不变）。 */
+function itemThumb(kind: ItemInstance['kind']): string {
+  return img(assetUrl(kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', 32);
+}
+
+/** 物品不设常驻回收（#115）：只提示本轮收购清单，出售去旧货铺“杂货收购”。 */
+function buybackHint(ctx: Ctx, s: GameState, defId: string): string {
+  const row = buybackRow(s, defId);
+  if (s.shop === null) return '';
+  if (row === null) {
+    return `<p class="muted" data-testid="inv-buyback-${esc(defId)}">本轮收购清单没有；${esc(refreshText(ctx, s))}</p>`;
+  }
+  return `<p class="buyback-hint" data-testid="inv-buyback-${esc(defId)}">${icon('recycle')}老板本轮收：<b class="num">${money(row.unitPrice, ctx.scale)}</b> 币／件（${esc(ratioText(row.factor))}），还收 <b class="num">${row.remaining}</b> 件</p>`;
+}
+
+const GO_BUYBACK = '<button type="button" data-action="go-buyback">去旧货铺收购</button>';
 
 function fruitsTab(ctx: Ctx, s: GameState): string {
   const any = ctx.config.fruits.some((f) => (s.inventory.fruits[f.id] ?? 0) > 0 || (s.inventory.remainders[f.id] ?? 0) > 0);
@@ -64,40 +84,34 @@ function fruitCard(ctx: Ctx, s: GameState, f: FruitDef): string {
       </div></article>`;
 }
 
-function junkTab(ctx: Ctx, s: GameState): string {
-  const groups = junkGroups(s);
-  if (groups.length === 0) return '<p class="empty">尚无杂物。杂物来自箱子，可普通出售或交回收单。</p>';
+function materialsTab(ctx: Ctx, s: GameState): string {
+  const groups = materialGroups(s);
+  if (groups.length === 0) return '<p class="empty">尚无材料。材料来自箱子，只能在旧货铺按本轮收购清单出售；旧杂物也可交已有回收单。</p>';
   return `<div class="card-grid three">${groups
-    .map((g) => {
-      const can = trial(ctx, { type: 'SellItem', itemIds: [g.ids[0] ?? ''] });
-      const unit = can.ok ? (can.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : 0;
-      return `<article class="inv-card junk-box" data-key="junk-${g.defId}" data-testid="junk-${g.defId}">
-        <header>${img(assetUrl('icon-inventory'), 'thumb', 32)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
-        <p>${qualityBadge(g.quality)} · 出售单价 <span class="num">${money(unit, ctx.scale)}</span> 币</p>
+    .map((g) => `<article class="inv-card junk-box" data-key="mat-${g.defId}" data-testid="mat-${g.defId}">
+        <header>${itemThumb(g.kind)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
+        <p>${qualityBadge(g.quality)} · ${esc(kindName(g.kind))}</p>
         ${needHints(s, (d) => d.kind === 'item' && d.defId === g.defId)}
-        <div class="card-actions"><button type="button" data-action="sell-junk" data-arg="${g.defId}"${can.ok ? '' : ' disabled'}>${icon('recycle')}出售</button>
-        ${can.ok ? '' : `<span class="reason">${esc(can.reason)}</span>`}</div></article>`;
-    })
+        ${buybackHint(ctx, s, g.defId)}
+        <div class="card-actions">${GO_BUYBACK}</div></article>`)
     .join('')}</div>`;
 }
 
 function componentsTab(ctx: Ctx, s: GameState): string {
   const comps = Object.values(s.inventory.items).filter((i) => i.kind === 'component' && i.location !== 'box').sort(byId);
-  if (comps.length === 0) return '<p class="empty">尚无组件，可从箱子随机获得。</p>';
+  if (comps.length === 0) return '<p class="empty">尚无增强件，可从箱子随机获得。</p>';
   const slots = SLOT_NAMES(ctx.config);
   return `<div class="card-grid three">${comps
     .map((it) => {
       const def = itemDef(ctx.config, it.defId);
-      const sell = trial(ctx, { type: 'SellItem', itemIds: [it.id] });
-      const price = sell.ok ? (sell.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : null;
       const where = it.location === 'installed' ? `已安装于${slots[it.slot ?? ''] ?? it.slot}` : '在仓库';
       return `<article class="inv-card component-shelf" data-key="${it.id}" data-testid="comp-${it.id}">
-        <header>${img(assetUrl('icon-wrench'), 'thumb', 32)}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
+        <header>${itemThumb(it.kind)}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
         <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
+        ${it.location === 'installed' ? '' : buybackHint(ctx, s, it.defId)}
         <div class="card-actions">
-          ${it.location === 'installed' ? '<span class="reason">已安装组件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去改装卸下</button>' : `<button type="button" data-action="sell-component" data-arg="${it.id}"${sell.ok ? '' : ' disabled'}>${icon('recycle')}出售 ${price === null ? '' : `${money(price, ctx.scale)} 币`}</button>
-          <button type="button" data-action="ws-pick" data-arg="${it.id}">去安装</button>${sell.ok ? '' : `<span class="reason">${esc(sell.reason)}</span>`}`}
+          ${it.location === 'installed' ? '<span class="reason">已安装增强件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去改装卸下</button>' : `<button type="button" data-action="ws-pick" data-arg="${it.id}">去安装</button>${GO_BUYBACK}`}
         </div></article>`;
     })
     .join('')}</div>`;
@@ -110,11 +124,11 @@ export function renderInventory(ctx: Ctx): string {
   const inBox = Object.values(s.inventory.items).filter((i) => i.location === 'box').length;
   const tabBtn = (id: Ctx['ui']['invTab'], label: string): string =>
     `<button type="button" role="tab" data-action="inv-tab" data-arg="${id}" aria-selected="${tab === id}">${label}</button>`;
-  const body = tab === 'fruits' ? fruitsTab(ctx, s) : tab === 'junk' ? junkTab(ctx, s) : componentsTab(ctx, s);
+  const body = tab === 'fruits' ? fruitsTab(ctx, s) : tab === 'materials' ? materialsTab(ctx, s) : componentsTab(ctx, s);
   return `<div class="ledger inventory-ledger" data-testid="inventory-ledger">
     <div class="page-head"><h1 tabindex="-1">库存</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
-    <p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。</p>
-    <div class="tabs" role="tablist" aria-label="库存分类">${tabBtn('fruits', '水果')}${tabBtn('junk', '杂物')}${tabBtn('components', '组件')}</div>
+    <p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件只能按旧货铺本轮收购清单出售。</p>
+    <div class="tabs" role="tablist" aria-label="库存分类">${tabBtn('fruits', '水果')}${tabBtn('materials', '材料（含旧杂物）')}${tabBtn('components', '增强件')}</div>
     <div role="tabpanel">${body}</div>
   </div>`;
 }
@@ -134,25 +148,6 @@ export function sellFruitBody(ctx: Ctx, fruitId: string): string {
     <output class="num big" data-testid="sell-qty">${qty}</output>
     <button type="button" class="step" data-action="qty-inc" aria-label="增加数量"${qty >= owned ? ' disabled' : ''}>+</button><span>／拥有 ${owned} 个</span></div>
     <p>减少 ${esc(fruitName(fruitId))} <b class="num">${qty}</b> 个 → 获得 <b class="num" data-testid="sell-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
-    ${warn.map((w) => `<p class="reason">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
-    ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
-}
-
-export function sellJunkBody(ctx: Ctx, defId: string): string {
-  const s = ctx.state;
-  if (s === null) return '';
-  const group = junkGroups(s).find((g) => g.defId === defId);
-  const owned = group?.ids.length ?? 0;
-  const qty = Math.min(Math.max(1, ctx.ui.qty), Math.max(1, owned));
-  const t = trial(ctx, { type: 'SellItem', itemIds: (group?.ids ?? []).slice(0, qty) });
-  const amount = t.ok ? (t.events.find((e) => e.type === 'ItemsSold')?.amount ?? 0) : null;
-  const warn = activeOrders(s).flatMap((o) =>
-    o.demands.flatMap((d) => (d.kind === 'item' && d.defId === defId && owned - qty < d.qty ? [`出售后，${orderTitle(o, s)} 将缺 ${d.qty - (owned - qty)} 件`] : [])),
-  );
-  return `<div class="qty-row"><button type="button" class="step" data-action="qty-dec" aria-label="减少数量"${qty <= 1 ? ' disabled' : ''}>−</button>
-    <output class="num big">${qty}</output>
-    <button type="button" class="step" data-action="qty-inc" aria-label="增加数量"${qty >= owned ? ' disabled' : ''}>+</button><span>／拥有 ${owned} 件</span></div>
-    <p>出售 ${esc(itemName(ctx.config, defId))} <b class="num">${qty}</b> 件 → 获得 <b class="num">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
     ${warn.map((w) => `<p class="reason">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
 }

@@ -13,7 +13,7 @@ import {
   upgradeRecipe,
 } from '../src/domain/catalog';
 import type { CatalogBoxId, CatalogData } from '../src/domain/catalog';
-import { sampleConfig } from './helpers';
+import { economy2Config } from './helpers';
 
 const sources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<
   string,
@@ -229,8 +229,8 @@ describe('#111 目录身份与计数', () => {
     expect(counts).toEqual({ gray: 7, green: 12, blue: 9, purple: 5, gold: 2, red: 2 });
   });
 
-  it('八增强件 ID 与品质对应现行组件定义，旧四杂物对应现行 junk_<品质> 及原价', () => {
-    const config = sampleConfig();
+  it('八增强件 ID 与品质对应目录前的组件定义（m1-economy-2），旧四杂物对应原 junk_<品质> 及原价', () => {
+    const config = economy2Config();
     const components = config.items.filter((d) => d.kind === 'component');
     expect(components.map((c) => c.id).sort()).toEqual([...ENHANCEMENT_IDS].sort());
     for (const c of components) {
@@ -242,7 +242,7 @@ describe('#111 目录身份与计数', () => {
       const def = legacyJunkDef(junk.id);
       expect(def, junk.id).not.toBeNull();
       expect(def!.qualityId).toBe(junk.qualityId);
-      expect(def!.basePriceMinor).toBe(junk.sellPriceMinor);
+      expect(def!.basePriceMinor).toBe(junk.basePriceMinor);
     }
   });
 
@@ -614,14 +614,15 @@ describe('#111 修复2：公开查询静态深只读', () => {
   });
 });
 
-describe('#111 未接入生产且不含内部来源', () => {
+describe('#111 接入边界与不含内部来源', () => {
   const catalogFiles = Object.entries(sources).filter(([p]) => p.includes('/domain/catalog/'));
 
-  it('目录模块只在自身目录内被引用，尚未接入运行时', () => {
-    for (const [path, text] of Object.entries(sources)) {
-      if (path.includes('/domain/catalog/')) continue;
-      expect(text, path).not.toMatch(/from\s+['"][^'"]*catalog['"/]/);
-    }
+  it('目录模块只经配置适配器接入运行时（#115）；其他模块只读 GameConfig，不直接引用目录', () => {
+    const consumers = Object.entries(sources)
+      .filter(([path]) => !path.includes('/domain/catalog/'))
+      .filter(([, text]) => /from\s+['"][^'"]*\/catalog['"/]/.test(text))
+      .map(([path]) => path.replace(/^.*\/src\//, 'src/'));
+    expect(consumers).toEqual(['src/domain/config/adapter.ts']);
   });
 
   it('公共源码不含本地路径、外部链接或内部原稿名', () => {

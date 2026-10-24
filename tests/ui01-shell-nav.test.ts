@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Issue #76 / UI-01 共用壳与导航：仓库直达库存、无仓库中转页；大门目的地遮罩→旧货铺；
-// Esc/关闭/焦点返回；旧货铺→搜箱的会话级返回目标；收购只接占位。
+// Esc/关闭/焦点返回；旧货铺→搜箱的会话级返回目标；收购页为本轮周期清单（#115）。
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
@@ -85,14 +85,15 @@ describe('UI-01 大门与旧货铺', () => {
     expect(document.activeElement).toBe(door);
   });
 
-  it('旧货铺老板两入口都接返回；收购页只说明待定，不出现出售动作', async () => {
+  it('旧货铺老板两入口都接返回；收购页列本轮清单，只有“卖给老板”，不出现常驻出售动作', async () => {
     const h = await mount();
     openShop(h);
     expect(h.text('[data-testid=shop-owner]')).toContain('旧货铺老板');
     h.click('[data-testid=shop-buyback]');
     const page = h.root.querySelector('[data-testid=shop-buyback-page]')!;
-    expect(h.text('[data-testid=shop-buyback-page]')).toContain('待产品确认');
+    expect(page.querySelectorAll('.buyback-row')).toHaveLength(12);
     expect(page.querySelector('[data-action^=sell-]')).toBeNull();
+    expect(page.querySelectorAll('[data-action=buyback-sell]')).toHaveLength(12);
     h.click('[data-testid=back-shop-home]');
     expect(h.root.querySelector('[data-testid=shop-home]')).not.toBeNull();
 

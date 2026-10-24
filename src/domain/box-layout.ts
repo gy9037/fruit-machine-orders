@@ -1,7 +1,7 @@
-// 箱子布局 v2（#105，预备模块，尚未接入购买流程）：#101 R3 第 2 组已批六种实物矩形、固定朝向不旋转、4 列按需加高。
-// a×b 表示宽 a 列、高 b 行。纯函数；不改现行 layoutBox，接入另立 Issue。
+// 箱子布局 v2（#105；#115 接入目录箱购买）：#101 R3 第 2 组已批六种实物矩形、固定朝向不旋转、4 列按需加高。
+// a×b 表示宽 a 列、高 b 行。纯函数；网格宽度取自叶子模块 box-grid，不反向引用 boxes。
 
-import { BOX_GRID_WIDTH } from './boxes';
+import { BOX_GRID_WIDTH } from './box-grid';
 import type { RejectReason } from './errors';
 import type { BoxEntry, BoxSession } from './types';
 

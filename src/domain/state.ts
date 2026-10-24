@@ -5,7 +5,8 @@ import type { GameConfig } from './config';
 import { createCustomerBoard } from './customers';
 import { isCalendarDate } from './daily-income';
 import { offerOrders } from './orders';
-import { createRng } from './rng';
+import { createRng, deriveRng } from './rng';
+import { createShop, SHOP_RNG_LABEL } from './shop';
 import { SCHEMA_VERSION } from './types';
 import type { GameState } from './types';
 
@@ -46,6 +47,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
     // v0.6 2a：客户流程由 StartCustomerFlow 启动；新档不预置客户或来访。
     customers: createCustomerBoard(rng),
     boxes: null,
+    shop: null,
     timers: { refillElapsedMs: 0, visitElapsedMs: 0, boxOpenElapsedMs: 0, recoveryCooldownMs: 0, activePlayMs: 0 },
     ledgerOpeningCash: config.startingState.cash,
     ledger: [],
@@ -64,9 +66,11 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       recoveryClaims: 0,
       recoveryGranted: 0,
     },
-    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null },
+    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null },
   };
   const offered = offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
   // visitor 流从最终保存的主 RNG 派生（与 v3→v4 迁移同一约定），但之后不共享推进。
-  return { ...offered, customers: createCustomerBoard(offered.rng) };
+  // 收购流同样只派生不推进；新档一律 37 池（#115），旧品质表配置不建收购状态。
+  const shop = config.shop === null ? null : createShop(deriveRng(offered.rng, SHOP_RNG_LABEL), 'active', config);
+  return { ...offered, customers: createCustomerBoard(offered.rng), shop };
 }

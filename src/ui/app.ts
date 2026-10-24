@@ -17,7 +17,8 @@ import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
 import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } from './format';
 import { renderSearch, renderShop } from './views/boxes';
-import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
+import { renderInventory, sellFruitBody } from './views/inventory';
+import { buybackQty, buybackSellBody, sellableIds } from './views/buyback';
 import { betRuleBody, renderMachine, settlementDetail } from './views/machine';
 import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
@@ -1528,32 +1529,26 @@ export class App {
           trigger,
         );
       }
-      case 'sell-junk':
+      case 'go-buyback':
+        this.ui.shopView = 'buyback';
+        return this.navigate('shop');
+      case 'buyback-sell': {
+        const round = s?.shop?.round;
+        if (s === null || round === undefined) return;
         this.ui.qty = 1;
+        // 以打开时的轮次确认；期间清单刷新则试算拒绝，须按新报价重新确认。
+        const ids = (): string[] => {
+          const cur = this.game.getState();
+          return cur === null ? [] : sellableIds(cur, arg).slice(0, buybackQty(cur, arg, this.ui.qty));
+        };
         return this.openDialog(
           {
-            id: `junk-${arg}`,
-            title: `出售${itemName(this.config, arg)}`,
-            body: () => sellJunkBody(this.ctx(), arg),
-            confirmLabel: '确认出售',
-            blocked: () => this.reason({ type: 'SellItem', itemIds: this.junkIds(arg) }),
-            onConfirm: () => this.act({ type: 'SellItem', itemIds: this.junkIds(arg) }),
-          },
-          trigger,
-        );
-      case 'sell-component': {
-        const it = s?.inventory.items[arg];
-        if (!it) return;
-        const t = trial(this.ctx(), { type: 'SellItem', itemIds: [arg] });
-        const amount = t.ok ? (t.events.find((ev) => ev.type === 'ItemsSold')?.amount ?? 0) : 0;
-        return this.openDialog(
-          {
-            id: `comp-${arg}`,
-            title: `出售${itemName(this.config, it.defId)}`,
-            body: () => `<p>出售这件未安装组件，获得 <b class="num">${money(amount, sc)}</b> 币。出售后不可找回。</p>`,
-            confirmLabel: '确认出售',
-            blocked: () => this.reason({ type: 'SellItem', itemIds: [arg] }),
-            onConfirm: () => this.act({ type: 'SellItem', itemIds: [arg] }),
+            id: `buyback-${arg}`,
+            title: `卖给老板：${itemName(this.config, arg)}`,
+            body: () => buybackSellBody(this.ctx(), arg, round),
+            confirmLabel: '确认卖出',
+            blocked: () => this.reason({ type: 'SellBuyback', round, itemIds: ids() }),
+            onConfirm: () => this.act({ type: 'SellBuyback', round, itemIds: ids() }),
           },
           trigger,
         );
@@ -1571,7 +1566,7 @@ export class App {
               const cur = this.game.getState();
               const avail = cur ? cur.wallet.cash - cur.wallet.frozen : 0;
               return `<p>价格 <b class="num">${money(box.priceMinor, sc)}</b> 币；可用资金 ${money(avail, sc)} → <b class="num">${money(avail - box.priceMinor, sc)}</b> 币。</p>
-                <p>购买时即确定全部内容。可能获得组件或杂物，不保证获得升级物品或有用物品。搜箱期间履约计时与补单暂停，整箱揭晓后自动入库。</p>`;
+                <p>购买时即确定全部内容。可能获得工具、材料、零件或增强件，不保证获得升级物品或有用物品；大件会让箱子加高。搜箱期间履约计时、补单与收购清单刷新暂停，整箱揭晓后自动入库。</p>`;
             },
             confirmLabel: '确认购买并搜箱',
             blocked: () => this.reason({ type: 'BuyBox', boxTypeId: arg }),
@@ -1847,12 +1842,5 @@ export class App {
   private fruitQty(fruitId: string): number {
     const owned = this.game.getState()?.inventory.fruits[fruitId] ?? 0;
     return Math.min(Math.max(1, this.ui.qty), Math.max(1, owned));
-  }
-
-  private junkIds(defId: string): string[] {
-    const s = this.game.getState();
-    if (s === null) return [];
-    const ids = junkGroups(s).find((g) => g.defId === defId)?.ids ?? [];
-    return ids.slice(0, Math.min(Math.max(1, this.ui.qty), Math.max(1, ids.length)));
   }
 }

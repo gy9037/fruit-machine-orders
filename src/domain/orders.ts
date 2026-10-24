@@ -7,6 +7,7 @@ import { advanceBox } from './boxes';
 import { currentModifiers } from './components';
 import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
+import { advanceShop } from './shop';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
@@ -29,14 +30,14 @@ function fail(reason: Extract<HandlerResult, { ok: false }>['reason'], detail?: 
 
 // ── 生成 ──────────────────────────────────────────────
 
-/** 需求基础价值 V：水果按单价，杂物按物品定义回收价（经济 §4.2）。 */
+/** 需求基础价值 V：水果按单价，杂物按物品定义基础价（经济 §4.2；旧杂物基础价与旧回收价相同）。 */
 export function demandValue(demands: readonly OrderDemand[], config: GameConfig): Money {
   let total = 0;
   for (const d of demands) {
     const unit =
       d.kind === 'fruit'
         ? config.fruits.find((f) => f.id === d.fruitId)?.priceMinor
-        : config.items.find((i) => i.id === d.defId)?.sellPriceMinor;
+        : config.items.find((i) => i.id === d.defId)?.basePriceMinor;
     if (unit === undefined) throw new Error(`demandValue: 需求 ${d.kind === 'fruit' ? d.fruitId : d.defId} 无基础价值`);
     total += unit * d.qty;
   }
@@ -391,6 +392,12 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): Ha
       const visitors = advanceVisitors(next, segment.ms, config, seq);
       next = visitors.state;
       events.push(...visitors.events);
+    }
+    // 周期收购刷新同样只计正常经营时间（#115）；跨多轮时逐轮刷新。
+    if (segment.context === null && segment.ms > 0) {
+      const shop = advanceShop(next, segment.ms, config, seq);
+      next = shop.state;
+      events.push(...shop.events);
     }
     // R4 A 冷却只计有效经营时间：离线、搜箱入场、逐件揭晓不计；开奖动画计入（经济 §7.1）。
     if (segment.context === null && segment.ms > 0 && next.timers.recoveryCooldownMs > 0) {

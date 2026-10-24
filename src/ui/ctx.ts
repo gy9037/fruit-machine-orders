@@ -14,7 +14,7 @@ export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'se
 export const HOME_PAGE: PageId = 'scene';
 export const isMachineView = (page: PageId): boolean => page === 'scene' || page === 'machine';
 
-/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为尚未接入的收购占位。 */
+/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115）。 */
 export type ShopView = 'home' | 'boxes' | 'buyback';
 /** 搜箱页的会话级返回目标：从旧货铺进入才显示“返回旧货铺”，其余入口只回场景。 */
 export type SearchReturn = 'scene' | 'shop';
@@ -103,12 +103,12 @@ export interface UiState {
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
-  invTab: 'fruits' | 'junk' | 'components';
+  invTab: 'fruits' | 'materials' | 'components';
   /** 场景表现输入：阿荣坐姿／机台姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */
   customerPreview: boolean;
-  /** 旧货铺子态：老板／淘货／收购占位；只在本会话有效，不写存档。 */
+  /** 旧货铺子态：老板／淘货／周期收购；只在本会话有效，不写存档。 */
   shopView: ShopView;
   /** 搜箱返回目标；从旧货铺进入时显示“返回旧货铺”，关闭抽屉仍回场景。 */
   searchReturn: SearchReturn;

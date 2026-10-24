@@ -1,7 +1,7 @@
 // 展示格式与中文文案（docs/plan/03-ui-ux.md §11—§12）。只做显示映射，不承载规则：
 // 金额以最小单位存储，按 MONEY_SCALE 显示为“币”，最多两位小数；时长按秒向上取整；品质用文字＋形状＋序号。
 
-import type { GameConfig, ItemDef, ItemInstance, RejectReason } from '../domain';
+import type { GameConfig, ItemDef, ItemInstance, ItemKind, RejectReason } from '../domain';
 import type { GameRejection } from '../app/game';
 
 export function esc(value: unknown): string {
@@ -85,6 +85,8 @@ export const QUALITY_LABELS: Record<string, { order: number; name: string; shape
   green: { order: 2, name: '绿', shape: '△' },
   blue: { order: 3, name: '蓝', shape: '◇' },
   purple: { order: 4, name: '紫', shape: '☆' },
+  gold: { order: 5, name: '金', shape: '◆' },
+  red: { order: 6, name: '红', shape: '★' },
 };
 
 export function qualityText(id: string): string {
@@ -102,15 +104,20 @@ export function itemDef(config: GameConfig, defId: string): ItemDef | undefined 
   return config.items.find((d) => d.id === defId);
 }
 
-/** 物品名：组件用配置 label；杂物按品质命名（配置 label 内含英文 ID，不直接显示）。 */
+/** 物品名：材料与组件用配置 label；旧杂物按品质命名（旧配置 label 内含英文 ID，不直接显示）。 */
 export function itemName(config: GameConfig, defId: string): string {
   const def = itemDef(config, defId);
   if (def === undefined) return defId;
   if (def.kind === 'junk') {
     const q = QUALITY_LABELS[def.qualityId];
-    return `${q ? q.name : def.qualityId}色杂物`;
+    return `旧杂物（${q ? q.name : def.qualityId}）`;
   }
   return def.label;
+}
+
+/** 物品种类显示名（#115 库存页签：水果／材料（含旧杂物）／增强件）。 */
+export function kindName(kind: ItemKind): string {
+  return kind === 'component' ? '增强件' : kind === 'material' ? '材料' : '旧杂物';
 }
 
 export function instanceName(config: GameConfig, item: ItemInstance): string {
@@ -178,6 +185,10 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
   E_COMPONENT_DUPLICATE: '已安装同名组件，只能替换原槽',
   E_COMPONENT_BOUNDS: '组合后的费用／奖励系数超出允许范围',
   E_RTP_CAP: '组合后回收率超过上限，不能安装',
+  E_ITEM_CHANNEL_CLOSED: '物品不设常驻回收，请到旧货铺看本轮收购清单',
+  E_BUYBACK_ROUND_CHANGED: '收购清单已换新一轮，请按新报价重新确认',
+  E_BUYBACK_NOT_LISTED: '本轮收购清单没有这种物品',
+  E_BUYBACK_QUOTA: '超过本轮剩余收购额度',
   E_RECOVERY_BLOCKED: '有履约中订单或冻结资金，先交付、取消或等待结束',
   E_RECOVERY_COOLDOWN: '校准冷却中',
   E_RECOVERY_NOT_NEEDED: '可用资金与可回收资产已足够，先回收或继续经营',

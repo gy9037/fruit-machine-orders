@@ -282,15 +282,17 @@ describe('迁移框架与 v1 样本', () => {
     const step3 = vi.fn(MIGRATIONS[3]!);
     const step4 = vi.fn(MIGRATIONS[4]!);
     const step5 = vi.fn(MIGRATIONS[5]!);
-    const sm = new SaveManager({ storage, config: legacyConfig(), gameVersion: 'test', now: wall, currentVersion: 6, migrations: { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5 } });
+    const step6 = vi.fn(MIGRATIONS[6]!);
+    const sm = new SaveManager({ storage, config: legacyConfig(), gameVersion: 'test', now: wall, currentVersion: 7, migrations: { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6 } });
     const loaded = sm.load();
     expect(step1).toHaveBeenCalledTimes(1);
     expect(step2).toHaveBeenCalledTimes(1);
     expect(step3).toHaveBeenCalledTimes(1);
     expect(step4).toHaveBeenCalledTimes(1);
     expect(step5).toHaveBeenCalledTimes(1);
+    expect(step6).toHaveBeenCalledTimes(1);
     expect(loaded).toMatchObject({ kind: 'ok', notices: ['migrated'] });
-    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(6);
+    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(7);
   });
 
   it('缺少迁移步骤或迁移抛错：失败并保留原档', () => {

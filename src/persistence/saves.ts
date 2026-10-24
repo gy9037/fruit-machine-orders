@@ -31,7 +31,9 @@ export type LoadNotice =
   /** 存档经迁移升级到当前版本。 */
   | 'migrated'
   /** 旧配置存档已按四果规则迁移（#103）；迁移前两槽原文已尽力备份。 */
-  | 'fruit-rules-migrated';
+  | 'fruit-rules-migrated'
+  /** 旧品质表配置存档已迁到目录与周期收购（#115）；与四果迁移共用迁移前原文备份。 */
+  | 'catalog-rules-migrated';
 
 export type LoadResult =
   | { kind: 'empty' }
@@ -46,7 +48,7 @@ export type LoadResult =
       notices: LoadNotice[];
       slots: SlotDiagnosis[];
       corruptBackupKey: string | null;
-      /** 四果规则迁移前的两槽原文备份键；未迁移、只读加载或写入失败为 null。 */
+      /** 规则迁移（四果 #103／目录 #115）前的两槽原文备份键；未迁移、只读加载或写入失败为 null。 */
       legacyBackupKey: string | null;
     }
   /** 两槽均无法加载：原文已备份（尽力），存档未改动。 */
@@ -72,7 +74,7 @@ export interface SaveManagerOptions {
 
 const SLOTS: readonly SlotName[] = ['A', 'B'];
 
-/** 四果迁移前原档备份包的 reason 标记。 */
+/** 规则迁移前原档备份包的 reason 标记；值沿用 #103 首次写入的标记，保证既有备份仍被列出。 */
 export const LEGACY_BACKUP_REASON = 'fruit-rules-migration';
 
 export class SaveManager {
@@ -177,10 +179,11 @@ export class SaveManager {
     const notices: LoadNotice[] = [];
     if (broken.length > 0) notices.push('backup-slot-used');
     if (best.migratedFrom !== null) notices.push('migrated');
-    // 四果规则迁移：写者认领写入前先保存两槽原文，迁移档覆盖另一槽后原规则档仍可导入恢复。
+    // 规则迁移（四果／目录）：写者认领写入前先保存两槽原文，迁移档覆盖另一槽后原规则档仍可导入恢复。
     let legacyBackupKey: string | null = null;
     if (best.configMigratedFrom !== null) {
-      notices.push('fruit-rules-migrated');
+      if (best.configSteps.includes('fruit')) notices.push('fruit-rules-migrated');
+      if (best.configSteps.includes('catalog')) notices.push('catalog-rules-migrated');
       if (writeBackups) legacyBackupKey = this.backupLegacy(raws, headRaw);
     }
     const head = readHead(headRaw);

@@ -1,21 +1,21 @@
 // 箱子、搜箱、普通出售与组件三槽（docs/plan/01-system.md §6—§7；02-economy.md §5—§6；06-tech.md §5.3、§5.6）。
 // 纯函数；序号消耗与命令表由 reducer 统一包裹。购买时一次定全部内容，揭晓只推进 revealIndex，整箱完成即原子入库。
+// #115：新购买按目录精确概率逐件抽 37 活跃品种，按固定尺寸 layoutBoxV2（4 列按需加高）排布；
+// 已购旧箱按存档快照（layout／cells／revealMs）揭晓，不重新布局、不重抽。
 
+import { layoutBoxV2 } from './box-layout';
 import type { Command } from './commands';
 import { checkLoadout, currentModifiers, installedComponents } from './components';
-import type { GameConfig, ItemDef } from './config';
+import type { CatalogDrop, GameConfig, ItemDef } from './config';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
 import { addLedger, boxBusy } from './machine';
 import { scaleFloor } from './math';
-import { nextInt, pickWeighted } from './rng';
+import { pickWeighted } from './rng';
 import type { RngState } from './rng';
 import type { BoxEntry, BoxSession, GameState, ItemId, ItemInstance, Money, SlotId } from './types';
 
 type Cmd<T extends Command['type']> = Extract<Command, { type: T }>;
-
-/** 箱内展示网格宽度（技术设定）；高度 = ceil(gridCells / 宽度)，只用于展示，不影响掉落。 */
-export const BOX_GRID_WIDTH = 4;
 
 function fail(reason: Extract<HandlerResult, { ok: false }>['reason'], detail?: string): HandlerResult {
   return detail === undefined ? { ok: false, reason } : { ok: false, reason, detail };
@@ -30,72 +30,27 @@ function lookupItem(state: GameState, itemId: unknown): ItemInstance | null {
 
 // ── 购买 ──────────────────────────────────────────────
 
-interface DrawnItem {
-  def: ItemDef;
-  cells: number;
-}
-
-/** 按 #5 两表抽内容：件数 → 每件品质 → 组件／杂物 → 同品质组件等概率（允许重复）。 */
-function drawContents(rng: RngState, box: GameConfig['boxes']['types'][number], config: GameConfig): { rng: RngState; drawn: DrawnItem[] } {
+/** 先按件数等权抽件数，再逐件按目录整数权重抽品种（允许重复）。旧杂物不在掉落表中。 */
+function drawContents(rng: RngState, box: GameConfig['boxes']['types'][number], drop: CatalogDrop, config: GameConfig): { rng: RngState; drawn: ItemDef[] } {
   const countDraw = pickWeighted(
     rng,
     box.countWeights.map((c) => c.weight),
   );
   let current = countDraw.rng;
   const count = box.countWeights[countDraw.value]?.count ?? 0;
-  const drawn: DrawnItem[] = [];
+  const drawn: ItemDef[] = [];
   for (let k = 0; k < count; k++) {
-    const qDraw = pickWeighted(
+    const pick = pickWeighted(
       current,
-      box.qualityWeights.map((q) => q.weight),
+      drop.weights.map((w) => w.weight),
     );
-    current = qDraw.rng;
-    const qualityId = box.qualityWeights[qDraw.value]?.qualityId;
-    const quality = config.qualities.find((q) => q.id === qualityId);
-    if (quality === undefined) throw new Error(`drawContents: 品质 ${String(qualityId)} 不存在`);
-    const chance = box.componentChance[quality.id] ?? { num: 0, den: 1 };
-    const roll = nextInt(current, chance.den);
-    current = roll.rng;
-    let def: ItemDef | undefined;
-    if (roll.value < chance.num) {
-      const pool = config.items.filter((d) => d.kind === 'component' && d.qualityId === quality.id);
-      const pick = nextInt(current, pool.length);
-      current = pick.rng;
-      def = pool[pick.value];
-    } else {
-      def = config.items.find((d) => d.id === `junk_${quality.id}` && d.kind === 'junk');
-    }
-    if (def === undefined) throw new Error(`drawContents: 品质 ${quality.id} 没有可用物品定义`);
-    drawn.push({ def, cells: quality.cells });
+    current = pick.rng;
+    const defId = drop.weights[pick.value]?.defId;
+    const def = config.items.find((d) => d.id === defId);
+    if (def === undefined || def.footprint === null) throw new Error(`drawContents: 掉落品种 ${String(defId)} 没有可用定义或占格`);
+    drawn.push(def);
   }
   return { rng: current, drawn };
-}
-
-/**
- * 确定排列：每件为 min(占格, 宽)×ceil(占格/宽) 的矩形，按生成顺序 row-major 首个可放位置放入；
- * 不重叠、不越界、不超出 gridCells。放不下返回 null（配置错误，不重抽）。
- */
-export function layoutBox(cellsPerItem: readonly number[], gridCells: number): { layout: BoxSession['layout']; cells: Array<BoxEntry['cells']> } | null {
-  const W = BOX_GRID_WIDTH;
-  const H = Math.ceil(gridCells / W);
-  const used = Array.from({ length: W * H }, (_, i) => i >= gridCells);
-  const placed: Array<BoxEntry['cells']> = [];
-  for (const n of cellsPerItem) {
-    const w = Math.min(n, W);
-    const h = Math.ceil(n / W);
-    let spot: BoxEntry['cells'] | null = null;
-    for (let y = 0; y + h <= H && spot === null; y++) {
-      for (let x = 0; x + w <= W && spot === null; x++) {
-        let free = true;
-        for (let dy = 0; dy < h && free; dy++) for (let dx = 0; dx < w && free; dx++) free = !used[(y + dy) * W + x + dx];
-        if (free) spot = { x, y, w, h };
-      }
-    }
-    if (spot === null) return null;
-    for (let dy = 0; dy < spot.h; dy++) for (let dx = 0; dx < spot.w; dx++) used[(spot.y + dy) * W + spot.x + dx] = true;
-    placed.push(spot);
-  }
-  return { layout: { w: W, h: H }, cells: placed };
 }
 
 export function buyBox(state: GameState, cmd: Cmd<'BuyBox'>, config: GameConfig): HandlerResult {
@@ -104,27 +59,29 @@ export function buyBox(state: GameState, cmd: Cmd<'BuyBox'>, config: GameConfig)
   if (state.configId !== config.key) return fail('E_CONFIG_MISMATCH', `${state.configId} ≠ ${config.key}`);
   const box = typeof cmd.boxTypeId === 'string' ? config.boxes.types.find((b) => b.id === cmd.boxTypeId) : undefined;
   if (box === undefined) return fail('E_INVALID_PARAMS', `boxTypeId ${String(cmd.boxTypeId)}`);
+  // 旧品质表掉落只用于校验旧配置与旧档，不再用于新购买。
+  if (box.drop.kind !== 'catalog') return fail('E_CONFIG_MISMATCH', `${box.id} 不是目录掉落`);
   const available = state.wallet.cash - state.wallet.frozen;
   if (available < box.priceMinor) return fail('E_INSUFFICIENT_FUNDS', `available ${available} < price ${box.priceMinor}`);
 
-  const { rng, drawn } = drawContents(state.rng, box, config);
-  const placed = layoutBox(
-    drawn.map((d) => d.cells),
-    box.gridCells,
+  const { rng, drawn } = drawContents(state.rng, box, box.drop, config);
+  const placed = layoutBoxV2(
+    drawn.map((d) => d.footprint ?? { w: 0, h: 0 }),
+    box.drop.minRows,
   );
-  if (placed === null) return fail('E_BOX_LAYOUT', box.id);
+  if (!placed.ok) return fail('E_BOX_LAYOUT', `${box.id}: ${placed.detail}`);
 
-  // 揭晓耗时购买时锁定（含扫描器），之后换装不追溯。
+  // 揭晓耗时按品质、购买时锁定（含扫描器），之后换装不追溯。
   const reveal = currentModifiers(state, config).reveal;
   const boxCounter = state.counters.box + 1;
   const boxId = `bx_${pad(boxCounter)}`;
   let itemCounter = state.counters.item;
   const items = { ...state.inventory.items };
-  const entries: BoxEntry[] = drawn.map((d, i) => {
+  const entries: BoxEntry[] = drawn.map((def, i) => {
     itemCounter += 1;
     const id = `it_${pad(itemCounter)}`;
-    items[id] = { id, defId: d.def.id, kind: d.def.kind, quality: d.def.qualityId, location: 'box', slot: null, source: { kind: 'box', boxId } };
-    const qualityMs = config.qualities.find((q) => q.id === d.def.qualityId)?.revealMs ?? 0;
+    items[id] = { id, defId: def.id, kind: def.kind, quality: def.qualityId, location: 'box', slot: null, source: { kind: 'box', boxId } };
+    const qualityMs = config.qualities.find((q) => q.id === def.qualityId)?.revealMs ?? 0;
     const cells = placed.cells[i];
     if (cells === undefined) throw new Error('buyBox: 布局与内容数量不一致');
     return { itemId: id, cells, revealMs: scaleFloor(qualityMs, reveal) };
@@ -255,18 +212,24 @@ export function collectBox(state: GameState, cmd: Cmd<'CollectBox'>): HandlerRes
   return fail('E_BOX_ACTIVE', state.boxes.boxId);
 }
 
-// ── 普通出售 ──────────────────────────────────────────
+// ── 物品计价与旧常驻出售 ──────────────────────────────
 
-/** 杂物／未装组件按品质表定价（不受回收组件修正）；无有效售价返回 null。R4 清算与普通出售共用。 */
-export function itemSellPrice(item: ItemInstance, config: GameConfig): Money | null {
-  const quality = config.qualities.find((q) => q.id === item.quality);
-  const price = item.kind === 'junk' ? quality?.junkPriceMinor : quality?.componentPriceMinor;
+/**
+ * 物品基础价（不受回收组件修正）：订单需求价值与 R4 清算共用；无有效价格返回 null。
+ * 旧品质表配置下即品质表杂物／组件回收价；目录版为目录基础价，旧四杂物与增强件与旧价相同（#115 清算范围不变）。
+ */
+export function itemBasePrice(item: ItemInstance, config: GameConfig): Money | null {
+  const price = config.items.find((d) => d.id === item.defId)?.basePriceMinor;
   return price === undefined || price <= 0 ? null : price;
 }
 
-/** 仓库中的杂物或未安装组件按品质表定价；全部校验后一次删除并入账，不部分成交。 */
+/**
+ * 旧常驻出售：仓库中的杂物或未安装组件按基础价，全部校验后一次删除并入账，不部分成交。
+ * 目录版配置关闭此通道（不设常驻道具收购），物品只经周期收购（SellBuyback）出售。
+ */
 export function sellItem(state: GameState, cmd: Cmd<'SellItem'>, config: GameConfig, ref: string): HandlerResult {
   if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
+  if (config.catalogId !== null) return fail('E_ITEM_CHANNEL_CLOSED');
   if (!config.features.sellItemChannel) return fail('E_RECYCLE_DISABLED');
   if (!Array.isArray(cmd.itemIds) || cmd.itemIds.length === 0) return fail('E_INVALID_PARAMS', 'itemIds');
   if (new Set(cmd.itemIds).size !== cmd.itemIds.length) return fail('E_INVALID_PARAMS', 'itemIds 重复');
@@ -277,7 +240,7 @@ export function sellItem(state: GameState, cmd: Cmd<'SellItem'>, config: GameCon
     if (item === null) return fail('E_ITEM_NOT_FOUND', String(id));
     if (item.location === 'box') return fail('E_ITEM_IN_BOX', item.id);
     if (item.location === 'installed') return fail('E_ITEM_INSTALLED', item.id);
-    const price = itemSellPrice(item, config);
+    const price = itemBasePrice(item, config);
     if (price === null) return fail('E_CONFIG_MISMATCH', `${item.id} 无售价`);
     amount += price;
   }

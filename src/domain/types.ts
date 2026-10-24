@@ -38,7 +38,8 @@ export interface ItemInstance {
   /** 由 counters.item 单调生成，如 "it_000123"；不复用。 */
   id: ItemId;
   defId: ItemDefId;
-  kind: 'junk' | 'component';
+  /** junk：旧四杂物（只存在于旧档，不新增掉落）；component：增强件；material：目录真实物品（#115）。 */
+  kind: 'junk' | 'component' | 'material';
   quality: QualityId;
   location: ItemLocation;
   /** location === 'installed' 时为所在槽，否则为 null。 */
@@ -252,6 +253,35 @@ export interface BoxSession {
   status: 'opening' | 'revealing' | 'done';
 }
 
+// ── 店铺周期收购（#115） ─────────────────────────────
+
+/** 收购清单一行：上榜时锁定系数、成交单价与额度；本轮内只减少剩余额度。 */
+export interface BuybackRow {
+  defId: ItemDefId;
+  /** 本轮系数（约分后的精确分数）。 */
+  factor: Ratio;
+  /** 成交单价 = 基础价 × 系数，整数最小单位。 */
+  unitPrice: Money;
+  /** 上榜时的额度（每品种每轮）。 */
+  quota: number;
+  /** 本轮剩余额度；下一轮按新行重设，不结转、不累加。 */
+  remaining: number;
+}
+
+export interface ShopState {
+  /** active：37 活跃品种；compat：活跃 37 + 旧四杂物（41 池）。迁移或开档时一次判定，之后不变。 */
+  pool: 'active' | 'compat';
+  /** 收购独立随机流（牌堆洗牌与系数）；与开奖／箱子／补单的主 RNG 隔离。 */
+  rng: RngState;
+  /** 当前牌堆余牌，按抽取顺序；用完或不足一轮时补洗完整新牌。 */
+  deck: ItemDefId[];
+  /** 当前轮次，从 1 开始；重载、导入、接管都不重抽。 */
+  round: number;
+  rows: BuybackRow[];
+  /** 本轮已累计的有效经营毫秒；离线、搜箱入场与逐件揭晓暂停。 */
+  elapsedMs: number;
+}
+
 // ── 计时、账本、命令表 ─────────────────────────────────
 
 export interface TimerState {
@@ -272,6 +302,8 @@ export type LedgerReason =
   | 'sell_fruit'
   | 'sell_remainder'
   | 'sell_item'
+  /** 店铺周期收购成交（#115）。 */
+  | 'shop_buyback'
   | 'order_reward'
   | 'order_penalty'
   | 'freeze'
@@ -324,6 +356,24 @@ export interface GameFlags {
   firstUpgradeCompleted: boolean;
   /** 四果规则迁移记录（#103）；新档与未迁移旧档为 null。只由加载迁移写入一次。 */
   fruitRuleMigration: FruitRuleMigration | null;
+  /** 目录与周期收购迁移记录（#115）；新档与未迁移旧档为 null。只由加载迁移写入一次。 */
+  catalogMigration: CatalogMigration | null;
+}
+
+/**
+ * 旧品质表配置存档迁到目录版时的对账记录（#115）：只补店铺收购状态与配置标识，资产、订单、箱快照、
+ * 组件与 RNG 原样。pool 依据迁移时存档中的旧杂物实例（任意位置）与引用旧杂物的已存订单（含终态历史与四果撤销快照）。
+ */
+export interface CatalogMigration {
+  fromConfigId: string;
+  toConfigId: string;
+  /** 迁移时的 GameState.seq；迁移不消耗序号。 */
+  atSeq: number;
+  pool: ShopState['pool'];
+  /** 迁移时存档中的旧杂物实例数（仓库＋箱内）。 */
+  legacyJunkItems: number;
+  /** 迁移时需要旧杂物的已存订单数（含终态历史与四果撤销快照）。 */
+  legacyJunkOrders: number;
 }
 
 /** 已有客户的偏好按新候选同步；discovered 为迁移时是否已发现，决定能否向玩家说明具体水果。 */
@@ -377,6 +427,8 @@ export interface GameState {
   customers: CustomerBoard;
   /** 当前搜箱会话；同时最多一个。 */
   boxes: BoxSession | null;
+  /** 店铺周期收购（#115）；旧品质表配置下的旧档为 null，由目录迁移一次建立。 */
+  shop: ShopState | null;
   timers: TimerState;
   /** 账本截断后保留首条之前的 cash 快照；ledgerOpeningCash + Σdelta = wallet.cash。 */
   ledgerOpeningCash: Money;
@@ -387,7 +439,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

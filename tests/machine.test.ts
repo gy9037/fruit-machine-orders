@@ -433,15 +433,16 @@ describe('AC-012 回收不足', () => {
 });
 
 describe('AC-013 普通出售（T2 部分）', () => {
-  it('回收渠道关闭时水果、尾数与杂物／组件出售均被拒', () => {
+  it('回收渠道关闭时水果与尾数出售被拒；目录版物品常驻出售始终关闭（#115）', () => {
     const closed = structuredClone(config);
-    closed.features.sellItemChannel = false;
+    closed.features.normalRecycle = false;
     const base = newState();
     const s: GameState = { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, apple: 4 } } };
     const meta = { sessionId: s.sessionId, seq: 1 };
     expect(apply(s, { type: 'SellFruit', meta, fruitId: 'apple', qty: 1 }, { config: closed })).toMatchObject({ reason: 'E_RECYCLE_DISABLED' });
     expect(apply(s, { type: 'SellRemainder', meta, fruitId: 'apple' }, { config: closed })).toMatchObject({ reason: 'E_RECYCLE_DISABLED' });
-    expect(apply(s, { type: 'SellItem', meta, itemIds: ['it_000001'] }, { config: closed })).toMatchObject({ reason: 'E_RECYCLE_DISABLED' });
+    expect(apply(s, { type: 'SellItem', meta, itemIds: ['it_000001'] }, { config: closed })).toMatchObject({ reason: 'E_ITEM_CHANNEL_CLOSED' });
+    expect(apply(s, { type: 'SellItem', meta, itemIds: ['it_000001'] }, { config })).toMatchObject({ reason: 'E_ITEM_CHANNEL_CLOSED' });
   });
 });
 

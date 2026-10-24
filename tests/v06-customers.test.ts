@@ -50,7 +50,7 @@ const PRESERVED_KEYS = [
 describe('新档客户空板', () => {
   it('客户板为空、计数器归零、现有补单全部是公开单', () => {
     const s = fresh();
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(7);
     expect(s.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(s.customers.rng.visitor).toEqual(deriveRng(s.rng, VISITOR_RNG_LABEL));
     expect(s.customers.rng.conversion).toEqual(deriveRng(s.rng, CONVERSION_RNG_LABEL));
@@ -90,12 +90,12 @@ describe('v2→v3 迁移', () => {
     expect('customers' in v2).toBe(false);
   });
 
-  it('v1 样本经 v1→…→v6 链可加载（按样本旧配置），并保持原资产与 RNG', () => {
+  it('v1 样本经 v1→…→v7 链可加载（按样本旧配置），并保持原资产与 RNG', () => {
     const legacy = legacyConfig();
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(6);
+    expect(decoded.state.schemaVersion).toBe(7);
     expect(decoded.state.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(decoded.state.customers.rng.visitor).toEqual(deriveRng(decoded.state.rng, VISITOR_RNG_LABEL));
     expect(decoded.state.customers.rng.conversion).toEqual(deriveRng(decoded.state.rng, CONVERSION_RNG_LABEL));

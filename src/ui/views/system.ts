@@ -5,7 +5,7 @@
 import { liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
 import { BACKUP_KEEP_CAP } from '../../app/game';
 import type { GameStatus } from '../../app/game';
-import type { FruitRuleMigration, GameState } from '../../domain';
+import type { CatalogMigration, FruitRuleMigration, GameState } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { icon } from '../assets';
 import { available, SYSTEM_PAGES } from '../ctx';
@@ -132,7 +132,7 @@ function modeStrip(ctx: Ctx): string {
     case 'migration-backup-failed':
       tone = 'error';
       head = '迁移前原档备份失败，原存档未改动';
-      sub = '显示的是按四果规则的内存预览，尚未写入；备份成功后才会写入新规则存档。可重试备份，或先导出两槽原文。';
+      sub = `显示的是按${migrationLabel(st)}的内存预览，尚未写入；备份成功后才会写入新规则存档。可重试备份，或先导出两槽原文。`;
       break;
   }
   return `<div class="sys-strip ${tone}" role="status" data-testid="recovery-mode" data-mode="${st.mode}" data-loaded="${loaded}">
@@ -182,6 +182,27 @@ export function fruitMigrationText(ctx: Ctx, record: FruitRuleMigration): string
   return `${head}：${orders}${prefs}；旧水果库存与尾数保留`;
 }
 
+/** 本次加载触发的规则迁移名称：四果（#103）与目录收购（#115）可在同一次加载中逐跳发生。 */
+export function migrationLabel(status: Pick<GameStatus, 'notices'>): string {
+  const fruit = status.notices.includes('fruit-rules-migrated');
+  const catalog = status.notices.includes('catalog-rules-migrated');
+  return fruit && catalog ? '四果与目录收购规则' : catalog ? '目录收购规则' : '四果规则';
+}
+
+/**
+ * 目录收购迁移对账摘要（#115）：只转述存档记录。未写入时说“预览／将”，写入后说“已”。
+ */
+export function catalogMigrationText(ctx: Ctx, record: CatalogMigration): string {
+  const unsaved = ctx.status.fruitMigrationUnsaved;
+  const pool = ctx.config.shop === null ? null : (record.pool === 'compat' ? ctx.config.shop.compatPool : ctx.config.shop.activePool).length;
+  const why =
+    record.pool === 'compat'
+      ? `存档有旧杂物 ${record.legacyJunkItems} 件、需要旧杂物的订单 ${record.legacyJunkOrders} 份，收购池固定含旧杂物`
+      : '存档没有旧杂物或旧杂物订单，收购池为目录品种';
+  const head = unsaved ? `目录收购规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入目录与周期收购（${record.fromConfigId} → ${record.toConfigId}）`;
+  return `${head}：${why}${pool === null ? '' : `（${pool} 种）`}；资产、订单、已购箱子与已装增强件保持原样，物品改为只按本轮收购清单出售`;
+}
+
 /**
  * “重试备份并迁移”的结果说明（#103）：只按重试后的 GameStatus 事实表述——是否已有迁移前备份、
  * 内存迁移是否已写入（fruitMigrationUnsaved）与当前模式；不从“不是写者”推断原存档未改动。
@@ -193,8 +214,8 @@ export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn'
     case 'writer':
       // 写者模式不等于已落盘：只有迁移已提交（fruitMigrationUnsaved=false）才说已写入；不猜具体原因。
       return status.fruitMigrationUnsaved
-        ? { kind: 'warn', text: `${backup}；四果规则迁移目前只在本页内存中，尚未写入存档${why}` }
-        : { kind: 'ok', text: '迁移前原档已备份，已按四果规则写入存档' };
+        ? { kind: 'warn', text: `${backup}；${migrationLabel(status)}迁移目前只在本页内存中，尚未写入存档${why}` }
+        : { kind: 'ok', text: `迁移前原档已备份，已按${migrationLabel(status)}写入存档` };
     case 'migration-backup-failed':
       return { kind: 'error', text: `迁移前原档备份仍未成功，两个存档槽未改动${why}` };
     case 'migration-paused':
@@ -261,6 +282,7 @@ function saveCard(ctx: Ctx): string {
     ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
     ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}
     ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
+    ${ctx.state?.flags.catalogMigration ? `<dt>收购迁移</dt><dd class="sys-long" data-testid="save-catalog-migration">${esc(catalogMigrationText(ctx, ctx.state.flags.catalogMigration))}</dd>` : ''}
     ${legacyBackupRows(ctx)}</dl>
     ${st.mode === 'readonly' && st.readonlyReason !== 'no-web-locks' ? '<p class="muted">关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
     ${st.mode === 'readonly' && st.readonlyReason === 'no-web-locks' ? '<p class="reason" data-testid="no-locks-reason">此浏览器不支持页面锁，无法安全判断其他页面是否在写入，因此没有接管入口；可点“刷新查看”读取最新进度。</p>' : ''}
@@ -326,7 +348,7 @@ export function recoveryBody(ctx: Ctx): string {
   const check = recoveryCheck(s, ctx.config);
   if (!check.eligible) return `<p class="reason">${esc(rejectText(check.reason))}</p>`;
   const sc = ctx.scale;
-  return `<p>将一次清算全部可售水果、尾数、杂物与未装组件，获得 <b class="num">${money(check.quote.total, sc)}</b> 币；再补助 <b class="num">${money(check.grant, sc)}</b> 币。</p>
+  return `<p>将一次清算全部水果、尾数、仓库材料（含旧杂物）与未装增强件（物品按基础价，不占收购额度），获得 <b class="num">${money(check.quote.total, sc)}</b> 币；再补助 <b class="num">${money(check.grant, sc)}</b> 币。</p>
     <p>完成后可用资金为 <b class="num">${money(check.available + check.quote.total + check.grant, sc)}</b> 币，进入 ${seconds(ctx.config.recovery.cooldownMs)}冷却。此操作不可撤销。</p>`;
 }
 
@@ -450,11 +472,12 @@ function helpTopic(ctx: Ctx, topic: HelpTopic): string {
       return `<h2>订单与低资金</h2>
         <p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。</p>
         <p>离线、搜箱与逐件揭晓时履约计时暂停；开奖不推进经营轮次。</p>
-        <h3>低资金</h3><p>资金不足时先到库存散卖；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
+        <h3>低资金</h3><p>资金不足时先到库存散卖水果，或按旧货铺本轮收购清单出售物品；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
     case 'boxes':
       return `<h2>搜箱与改装</h2>
-        <p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。</p>
-        <p>组件有 ${c.components.slots.length} 个槽，同名只装一件，替换的旧件回仓库。</p>
+        <p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。每件物品占格固定，大件会让箱子按需加高。</p>
+        <p>材料与增强件没有常驻回收：只能在旧货铺“杂货收购”按本轮清单出售，单价 = 基础价 × 本轮系数，每种收满额度即止；${c.shop === null ? '' : `清单每 ${c.shop.refreshMs / 60000} 分钟正常经营时间换一轮，离线与搜箱时暂停。`}</p>
+        <p>增强件有 ${c.components.slots.length} 个槽，同名只装一件，替换的旧件回仓库。</p>
         <h3>修理铺收入</h3><p>每个本地自然日首次进入，修理铺收入 +${DAILY_INCOME_COINS} 币；新档创建当天不发，不补过去日。新档仓库有一件绿色回收分拣器，可免费安装完成首次升级；出售后不补发，旧档不补教程件。</p>`;
     case 'keys':
       return `<h2>快捷键</h2><table class="keys"><tbody>

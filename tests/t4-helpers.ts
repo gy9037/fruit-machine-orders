@@ -13,16 +13,28 @@ export type Body = Command extends infer C ? (C extends Command ? Omit<C, 'meta'
 const KEY = 'fmo:t4';
 
 /**
- * 只保留一种件数、一种品质与指定组件概率的箱型副本。
- * componentBp：该品质抽到组件的万分比（0 全杂物，10000 全组件）。
+ * 只保留一种件数与一种品质的目录箱型副本（#115 目录掉落）。
+ * componentBp：抽到该品质增强件的万分比（0 全为材料，10000 全为增强件），在同品质同类品种间等分；
+ * defId：直接只掉指定品种（覆盖 quality／componentBp）。只改配置副本中的权重，不改 RNG 实现；configId 不变。
  */
-export function fixedBox(base: GameConfig, boxId: string, opts: { count: number; quality: string; componentBp?: number }): GameConfig {
+export function fixedBox(base: GameConfig, boxId: string, opts: { count: number; quality?: string; componentBp?: number; defId?: string }): GameConfig {
   const cfg = structuredClone(base);
   const box = cfg.boxes.types.find((b) => b.id === boxId);
   if (box === undefined) throw new Error(`未知箱型 ${boxId}`);
+  if (box.drop.kind !== 'catalog') throw new Error(`${boxId} 不是目录掉落`);
   box.countWeights = [{ count: opts.count, weight: 1 }];
-  box.qualityWeights = box.qualityWeights.map((q) => ({ ...q, weight: q.qualityId === opts.quality ? 1 : 0 }));
-  box.componentChance = { ...box.componentChance, [opts.quality]: { num: opts.componentBp ?? 0, den: 10000 } };
+  const bp = opts.componentBp ?? 0;
+  const kindOf = (defId: string): string | undefined => cfg.items.find((d) => d.id === defId)?.kind;
+  const qualityOf = (defId: string): string | undefined => cfg.items.find((d) => d.id === defId)?.qualityId;
+  const pool = box.drop.weights.filter((w) => opts.defId === undefined && qualityOf(w.defId) === opts.quality);
+  const comps = pool.filter((w) => kindOf(w.defId) === 'component').length;
+  const mats = pool.length - comps;
+  box.drop.weights = box.drop.weights.map((w) => {
+    if (opts.defId !== undefined) return { ...w, weight: w.defId === opts.defId ? 1 : 0 };
+    if (qualityOf(w.defId) !== opts.quality) return { ...w, weight: 0 };
+    return { ...w, weight: kindOf(w.defId) === 'component' ? bp * Math.max(1, mats) : (10000 - bp) * Math.max(1, comps) };
+  });
+  if (box.drop.weights.every((w) => w.weight === 0)) throw new Error(`fixedBox: ${JSON.stringify(opts)} 没有可掉落品种`);
   return cfg;
 }
 

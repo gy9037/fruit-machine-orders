@@ -53,6 +53,16 @@ export type DomainEvent =
   /** 整箱原子入库；每个 boxId 只发生一次。 */
   | { type: 'BoxCompleted'; seq: number; boxId: BoxId; itemIds: ItemId[] }
   | { type: 'ItemsSold'; seq: number; itemIds: ItemId[]; amount: Money }
+  // 店铺周期收购（#115）
+  | { type: 'BuybackRefreshed'; seq: number; round: number }
+  | {
+      type: 'BuybackSold';
+      seq: number;
+      round: number;
+      itemIds: ItemId[];
+      lines: Array<{ defId: ItemDefId; qty: number; unitPrice: Money }>;
+      amount: Money;
+    }
   /** replaced：被替换回仓的旧件，空槽安装为 null。 */
   | { type: 'ComponentInstalled'; seq: number; slotId: SlotId; itemId: ItemId; replaced: ItemId | null }
   | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId }

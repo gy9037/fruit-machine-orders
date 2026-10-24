@@ -251,7 +251,7 @@ function fruitPrice(config: GameConfig, fruitId: unknown): Money | null {
 
 function sellLocked(state: GameState, config: GameConfig): HandlerResult | null {
   if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
-  if (!config.features.sellItemChannel) return fail('E_RECYCLE_DISABLED');
+  if (!config.features.normalRecycle) return fail('E_RECYCLE_DISABLED');
   return null;
 }
 

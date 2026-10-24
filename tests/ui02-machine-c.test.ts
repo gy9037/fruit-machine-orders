@@ -34,8 +34,8 @@ describe('UI-02 机台 C 布局', () => {
     ]);
     expect(inventory.querySelectorAll('.mc-slots li')).toHaveLength(3);
     expect(inventory.querySelectorAll('.mc-inv-actions button')).toHaveLength(3);
-    expect(h.text('[data-testid=mc-inventory-counts]')).toContain('杂物');
-    expect(h.text('[data-testid=mc-inventory-counts]')).toContain('未装组件');
+    expect(h.text('[data-testid=mc-inventory-counts]')).toContain('材料');
+    expect(h.text('[data-testid=mc-inventory-counts]')).toContain('未装增强件');
     expect(h.text('[data-testid=mc-inventory-counts]')).toContain('水果');
     // 没有多局历史：只有一张最近一局短卡。
     expect(h.root.querySelectorAll('[data-testid=mc-record]')).toHaveLength(1);

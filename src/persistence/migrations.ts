@@ -5,6 +5,8 @@
 // v3→v4 补客户流程启动标记、派生访客流 RNG、来访调度计时与候选身份；旧待接待来访结束为 dismissed，不追认。
 // v4→v5 只补客户转化流 RNG（由主 RNG 稳定派生）；资产、订单、主 RNG 与既有随机序列均保持原值。
 // v5→v6 只补 flags.fruitRuleMigration = null。跨配置的四果规则迁移（#103）不在此表：见 envelope 与 domain/fruit-migration。
+// v6→v7 只补 shop = null 与 flags.catalogMigration = null。收购状态依赖目录配置，由 envelope 在结构迁移后按配置链执行
+// 目录迁移（#115，domain/catalog-migration）建立；资产、箱快照、订单与 RNG 不动。
 
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -127,6 +129,13 @@ export const MIGRATIONS: MigrationTable = {
     if (Object.hasOwn(raw.flags, 'fruitRuleMigration') && raw.flags.fruitRuleMigration !== null) throw new Error('v5 不应已有 fruitRuleMigration');
     // 只补空记录；四果规则迁移依赖配置，由 envelope 在结构迁移后按旧／新配置执行。
     return { ...raw, schemaVersion: 6, flags: { ...raw.flags, fruitRuleMigration: null } };
+  },
+  6: (raw) => {
+    if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v6 flags 缺失或无效');
+    // v6 不可能带有收购状态或目录迁移记录；已有非空值说明存档被改写，拒绝而不是覆盖。
+    if (Object.hasOwn(raw, 'shop') && raw.shop !== null) throw new Error('v6 不应已有 shop');
+    if (Object.hasOwn(raw.flags, 'catalogMigration') && raw.flags.catalogMigration !== null) throw new Error('v6 不应已有 catalogMigration');
+    return { ...raw, schemaVersion: 7, shop: null, flags: { ...raw.flags, catalogMigration: null } };
   },
 };
 

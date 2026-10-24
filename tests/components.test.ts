@@ -17,6 +17,7 @@ import {
 import type { GameConfig, GameState } from '../src/domain';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { driver, itemId, types, withItems } from './t4-helpers';
+import { withBuybackRows } from './shop-115-helpers';
 
 const config = sampleConfig();
 const SLOTS = config.components.slots;
@@ -103,11 +104,14 @@ describe('AC-037 三槽安装、替换与卸下（系统 §7.1）', () => {
 
 describe('AC-038 同名与已装出售（系统 §7.4 例 N）', () => {
   it('同 defId 装另一槽被拒；已装件不能卖；明确替换同槽可换实例；卸下后才能卖一次', () => {
-    const start = withItems(newState(), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'efficiency' }]);
+    // #115：出售走本轮收购清单（合法前置：节能电路在清单内，系数 ×1）；常驻 SellItem 已关闭。
+    const start = withBuybackRows(withItems(newState(), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'efficiency' }]), config, ['efficiency']);
     const d = driver(config, start);
     const before = d.s();
+    const round = before.shop!.round;
     expect(d.send({ type: 'InstallComponent', itemId: itemId(2), slotId: 'slot_2' })).toMatchObject({ ok: false, reason: 'E_COMPONENT_DUPLICATE' });
-    expect(d.send({ type: 'SellItem', itemIds: [itemId(1)] })).toMatchObject({ ok: false, reason: 'E_ITEM_INSTALLED' });
+    expect(d.send({ type: 'SellBuyback', round, itemIds: [itemId(1)] })).toMatchObject({ ok: false, reason: 'E_ITEM_INSTALLED' });
+    expect(d.send({ type: 'SellItem', itemIds: [itemId(2)] })).toMatchObject({ ok: false, reason: 'E_ITEM_CHANNEL_CLOSED' });
     expect(d.s().inventory).toEqual(before.inventory);
     expect(d.s().wallet).toEqual(before.wallet);
 
@@ -118,9 +122,9 @@ describe('AC-038 同名与已装出售（系统 §7.4 例 N）', () => {
 
     d.ok({ type: 'UninstallComponent', slotId: 'slot_1' });
     const cash = d.s().wallet.cash;
-    d.ok({ type: 'SellItem', itemIds: [itemId(2)] });
+    d.ok({ type: 'SellBuyback', round, itemIds: [itemId(2)] });
     expect(d.s().wallet.cash).toBe(cash + 300);
-    expect(d.send({ type: 'SellItem', itemIds: [itemId(2)] })).toMatchObject({ ok: false, reason: 'E_ITEM_NOT_FOUND' });
+    expect(d.send({ type: 'SellBuyback', round, itemIds: [itemId(2)] })).toMatchObject({ ok: false, reason: 'E_ITEM_NOT_FOUND' });
   });
 
   it('COMPONENT_DUPLICATE_STACK=true 的配置副本允许同 defId 多槽', () => {
@@ -279,8 +283,9 @@ describe('AC-040 导向与回收（经济 §6；系统 §7.3／§7.4 A）', () =
     expect(nextIntWide(createRng([1, 2, 3, 4]), 6)).toEqual(nextInt(createRng([1, 2, 3, 4]), 6));
   });
 
-  it('回收分拣器：水果整枚与尾数分别 ×1.03 取整；杂物、组件售价与订单报酬不变', () => {
-    const start = withItems(newState(), config, [{ defId: 'recycler', slot: 'slot_1' }, { defId: 'junk_green' }]);
+  it('回收分拣器：水果整枚与尾数分别 ×1.03 取整；周期收购报价与订单报酬不变', () => {
+    // 合法前置：含旧杂物的旧档为 41 池，绿杂物在本轮清单（×1）。
+    const start = withBuybackRows(withItems(newState(), config, [{ defId: 'recycler', slot: 'slot_1' }, { defId: 'junk_green' }]), config, ['junk_green'], { pool: 'compat' });
     start.inventory.fruits.apple = 40;
     start.inventory.remainders.grape = 117;
     const d = driver(config, start);
@@ -289,7 +294,7 @@ describe('AC-040 导向与回收（经济 §6；系统 §7.3／§7.4 A）', () =
     expect(d.s().wallet.cash).toBe(c0 + 1030);
     d.ok({ type: 'SellRemainder', fruitId: 'grape' }); // floor(117 × 1.03) = 120
     expect(d.s().wallet.cash).toBe(c0 + 1030 + 120);
-    d.ok({ type: 'SellItem', itemIds: [itemId(2)] });
+    d.ok({ type: 'SellBuyback', round: d.s().shop!.round, itemIds: [itemId(2)] });
     expect(d.s().wallet.cash).toBe(c0 + 1030 + 120 + 400);
     const offered = d.s().orders.byId[d.s().orders.offered[0]!]!;
     d.ok({ type: 'AcceptOrder', orderId: offered.id });

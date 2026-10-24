@@ -24,7 +24,10 @@ export type Command =
   // 箱子与组件（T4）
   | { type: 'BuyBox'; meta: CommandMeta; boxTypeId: string }
   | { type: 'CollectBox'; meta: CommandMeta; boxId: string }
+  /** 旧常驻物品出售：目录版配置拒绝（E_ITEM_CHANNEL_CLOSED），保留类型供旧命令重放与旧配置。 */
   | { type: 'SellItem'; meta: CommandMeta; itemIds: string[] }
+  /** 店铺周期收购（#115）：round 为玩家确认时的轮次，清单已刷新则拒绝。 */
+  | { type: 'SellBuyback'; meta: CommandMeta; round: number; itemIds: string[] }
   | { type: 'InstallComponent'; meta: CommandMeta; itemId: string; slotId: string }
   | { type: 'UninstallComponent'; meta: CommandMeta; slotId: string }
   // 客户来访（v0.6 2a）
@@ -57,6 +60,7 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'BuyBox',
   'CollectBox',
   'SellItem',
+  'SellBuyback',
   'InstallComponent',
   'UninstallComponent',
   'StartCustomerFlow',

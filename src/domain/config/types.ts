@@ -58,6 +58,12 @@ export const STRUCTURED_PARAM_KEYS = [
   'CUSTOMERS',
 ] as const;
 
+/**
+ * 目录版参数（m1-economy-3 起，#115）：两者同时出现即按 #111 目录生成物品、新箱掉落与周期收购；
+ * 同时缺省为旧品质表配置（只用于旧档校验与迁移）。只出现其一视为配置错误。
+ */
+export const CATALOG_PARAM_KEYS = ['ITEM_CATALOG', 'SHOP_BUYBACK'] as const;
+
 export type IntegerParamKey = (typeof INTEGER_PARAM_KEYS)[number];
 export type StructuredParamKey = (typeof STRUCTURED_PARAM_KEYS)[number];
 
@@ -107,10 +113,30 @@ export interface OrderTemplate {
 
 export interface QualityDef {
   id: string;
-  cells: number;
+  /** 该品质每件的揭晓耗时（购买时再乘扫描器修正并锁定到快照）。 */
   revealMs: number;
-  junkPriceMinor: number;
-  componentPriceMinor: number;
+  /** 旧品质表字段（m1-economy-1/2）：每件占格与杂物／组件回收价；目录版为 null，价格与占格按物品定义。 */
+  legacy: { cells: number; junkPriceMinor: number; componentPriceMinor: number } | null;
+}
+
+/** 旧品质表掉落（m1-economy-1/2）：只用于校验旧配置与旧档，不再用于新购买。 */
+export interface QualityDrop {
+  kind: 'quality';
+  gridCells: number;
+  qualityWeights: Array<{ qualityId: string; weight: number }>;
+  /** 该品质抽到组件（而非杂物）的概率。 */
+  componentChance: Record<string, Ratio>;
+}
+
+/**
+ * 目录掉落（#115）：每抽一件按 37 活跃品种的整数权重抽取。权重由目录精确分数通分并约去公因子得到，
+ * weight/Σweight 与目录分数逐项相等；不经显示百分比或万分比。
+ */
+export interface CatalogDrop {
+  kind: 'catalog';
+  /** 新箱最少行数；实际行数 = max(最少行数, 布局用到的最低行)。 */
+  minRows: number;
+  weights: Array<{ defId: string; weight: number }>;
 }
 
 export interface BoxTypeDef {
@@ -118,10 +144,7 @@ export interface BoxTypeDef {
   label: string;
   priceMinor: number;
   countWeights: Array<{ count: number; weight: number }>;
-  gridCells: number;
-  qualityWeights: Array<{ qualityId: string; weight: number }>;
-  /** 该品质抽到组件（而非杂物）的概率。 */
-  componentChance: Record<string, Ratio>;
+  drop: QualityDrop | CatalogDrop;
 }
 
 export type ComponentEffect =
@@ -132,14 +155,42 @@ export type ComponentEffect =
   | { kind: 'reveal'; ratio: Ratio }
   | { kind: 'weight'; symbolId: string; ratio: Ratio };
 
+/** junk：旧四杂物（目录版只作兼容定义，不新增掉落）；component：增强件；material：目录真实物品（#115）。 */
+export type ItemKind = 'junk' | 'component' | 'material';
+
 export interface ItemDef {
   id: string;
-  kind: 'junk' | 'component';
+  kind: ItemKind;
   label: string;
   qualityId: string;
-  sellPriceMinor: number;
-  /** 组件效果；杂物为空数组。 */
+  /**
+   * 基础价（最小单位）：订单需求价值与校准清算按此计价，周期收购报价 = 基础价 × 本轮系数。
+   * 旧品质表配置为该品质的杂物／组件回收价；目录版为目录基础价（旧四杂物、增强件与旧价相同）。
+   */
+  basePriceMinor: number;
+  /** 组件效果；杂物与材料为空数组。目录中的三级效果与 credit_cost 不在此接线。 */
   effects: ComponentEffect[];
+  /** 新箱占格（宽×高，固定朝向）；旧品质表配置与旧杂物兼容定义为 null（旧实例占格沿箱快照）。 */
+  footprint: { w: number; h: number } | null;
+  /** 周期收购上榜时的每轮额度；旧品质表配置为 null。 */
+  purchaseQuota: number | null;
+}
+
+/** 周期收购系数及抽取权重。 */
+export interface BuybackFactor {
+  ratio: Ratio;
+  weight: number;
+}
+
+/** 店铺周期收购（#115）：每轮从持久牌堆取 rows 个不同品种，逐行抽系数；只在正常经营时间计时。 */
+export interface ShopBuybackConfig {
+  refreshMs: number;
+  rows: number;
+  factors: BuybackFactor[];
+  /** 新档与无旧杂物数据的旧档：37 活跃品种，按目录顺序。 */
+  activePool: string[];
+  /** 有旧杂物库存／订单／箱快照的旧档：37 活跃品种 + 旧四杂物（41 池）。 */
+  compatPool: string[];
 }
 
 export type PauseContext = 'offline' | 'search' | 'reveal';
@@ -219,6 +270,10 @@ export interface GameConfig {
   boxes: { openMs: number; types: BoxTypeDef[] };
   qualities: QualityDef[];
   items: ItemDef[];
+  /** 目录版（m1-economy-3 起）为目录标识；旧品质表配置为 null。 */
+  catalogId: string | null;
+  /** 店铺周期收购；旧品质表配置为 null（旧档在旧配置下不校验收购状态）。 */
+  shop: ShopBuybackConfig | null;
   components: {
     slots: string[];
     stacking: 'unique_by_def' | 'stack';
@@ -229,7 +284,11 @@ export interface GameConfig {
   };
   customers: CustomerConfig;
   timerPolicy: { activeOrdersPausedIn: PauseContext[]; refillPausedIn: PauseContext[] };
-  features: { sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean };
+  /**
+   * normalRecycle：水果与尾数普通回收（NORMAL_RECYCLE_ENABLED）。sellItemChannel：物品常驻出售（SellItem）；
+   * 目录版关闭（不设常驻道具收购，物品只经周期收购出售），旧配置随 normalRecycle。
+   */
+  features: { normalRecycle: boolean; sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean };
   recovery: {
     mode: 'A';
     threshold: number;

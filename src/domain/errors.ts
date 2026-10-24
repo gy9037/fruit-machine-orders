@@ -61,6 +61,15 @@ export type RejectReason =
   | 'E_COMPONENT_BOUNDS'
   /** 最终组合下某图案某档单押 RTP 超过 COMPONENT_RTP_CAP。 */
   | 'E_RTP_CAP'
+  // 店铺周期收购（#115）
+  /** 目录版不设常驻道具收购；物品只能经本轮收购清单出售。 */
+  | 'E_ITEM_CHANNEL_CLOSED'
+  /** 确认时的收购轮次已刷新；报价与额度以新清单为准，须重新确认。 */
+  | 'E_BUYBACK_ROUND_CHANGED'
+  /** 该品种不在本轮收购清单。 */
+  | 'E_BUYBACK_NOT_LISTED'
+  /** 超过本轮该品种剩余额度。 */
+  | 'E_BUYBACK_QUOTA'
   // R4 A 简单校准（T5）
   /** 有履约中订单或冻结未结，须先交付／取消／到期。 */
   | 'E_RECOVERY_BLOCKED'

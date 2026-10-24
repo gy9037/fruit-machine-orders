@@ -1,8 +1,10 @@
 import rawConfig from '../config/m1.config.json';
 import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
+import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
 import { createInitialState, validateConfig } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
+import { loadBundledLegacyConfigs } from '../src/app/config';
 
 export function sampleConfig(): GameConfig {
   const result = validateConfig(rawConfig);
@@ -14,11 +16,32 @@ export function rawSampleConfig(): Record<string, unknown> {
   return structuredClone(rawConfig) as Record<string, unknown>;
 }
 
+/** 随包旧品质表配置 m1@m1-economy-2 原文（#103 四果、#115 前）：旧档校验与旧格式校验规则的测试对象。 */
+export function rawEconomy2Config(): Record<string, unknown> {
+  return structuredClone(rawLegacyEconomy2) as Record<string, unknown>;
+}
+
+export function economy2Config(): GameConfig {
+  const result = validateConfig(rawLegacyEconomy2);
+  if (!result.ok) throw new Error(result.errors.join('\n'));
+  return result.config;
+}
+
 /** 随包旧配置 m1@m1-economy-1（#103 前八果映射），只用于旧档结构迁移与四果规则迁移测试。 */
 export function legacyConfig(): GameConfig {
   const result = validateConfig(rawLegacyConfig);
   if (!result.ok) throw new Error(result.errors.join('\n'));
   return result.config;
+}
+
+/**
+ * 与浏览器接线一致的随包旧配置链（m1-economy-1 → m1-economy-2 → 当前）：旧档按 migrates_from 逐跳迁移，
+ * 四果迁移（#103）后接目录收购迁移（#115）。
+ */
+export function bundledLegacyConfigs(config = sampleConfig()): GameConfig[] {
+  const loaded = loadBundledLegacyConfigs(config);
+  if (!loaded.ok) throw new Error(loaded.errors.join('\n'));
+  return loaded.configs;
 }
 
 export const SEED = [20261019, 1, 2, 3] as const;

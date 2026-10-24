@@ -50,7 +50,10 @@ export interface GameStatus {
   corruptBackupKey: string | null;
   /** 本次加载触发四果规则迁移时，迁移前两槽原文的备份键（#103）；未迁移或备份失败为 null。 */
   legacyBackupKey: string | null;
-  /** 内存中的状态已按四果规则迁移、但尚未写入存档（只读预览、备份失败或认领写入失败）。 */
+  /**
+   * 内存中的状态已按规则迁移（四果 #103／目录收购 #115）、但尚未写入存档（只读预览、备份失败或认领写入失败）。
+   * 字段名沿用 #103，覆盖两类迁移。
+   */
   fruitMigrationUnsaved: boolean;
   /** 本机现存的迁移前原档备份（共用三份轮换）；刷新后仍可列出与导出。 */
   legacyBackups: Array<{ key: string; at: number }>;
@@ -274,7 +277,7 @@ export class Game {
       this.st.slots = loaded.slots;
       this.st.corruptBackupKey = loaded.corruptBackupKey;
       this.st.legacyBackupKey = loaded.legacyBackupKey;
-      this.st.fruitMigrationUnsaved = loaded.notices.includes('fruit-rules-migrated');
+      this.st.fruitMigrationUnsaved = loaded.notices.includes('fruit-rules-migrated') || loaded.notices.includes('catalog-rules-migrated');
       this.st.lastSave = { slot: loaded.slot, seq: loaded.seq, savedAt: loaded.savedAt };
     } else {
       if (!createIfEmpty) return;

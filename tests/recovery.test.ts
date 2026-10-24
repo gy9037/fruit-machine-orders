@@ -7,6 +7,7 @@ import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { driver, fixedBox, withItems } from './t4-helpers';
+import { withBuybackRows } from './shop-115-helpers';
 import { wall } from './t5-helpers';
 
 const config = sampleConfig();
@@ -84,9 +85,9 @@ describe('AC-049 资格、清算与补足', () => {
     expect(d.s().inventory.fruits).toMatchObject({ apple: 0, orange: 0 });
   });
 
-  it('仓库杂物按品质售价清算入账（M1 最低杂物价已达 1 币，此处用 gray 杂物 0.30 币的配置副本）', () => {
+  it('仓库物品按基础价清算入账（M1 最低基础价已达 1 币，此处用 gray 杂物 0.30 币的配置副本）', () => {
     const cheap = structuredClone(config);
-    cheap.qualities.find((q) => q.id === 'gray')!.junkPriceMinor = 30;
+    cheap.items.find((d) => d.id === 'junk_gray')!.basePriceMinor = 30;
     const d = driver(cheap, poor(10, { cfg: cheap, items: [{ defId: 'junk_gray' }] }));
     const events = d.ok({ type: 'ClaimRecovery' });
     expect(events[0]).toMatchObject({ liquidated: 30, grant: 60, itemIds: ['it_000001'] });
@@ -100,15 +101,16 @@ describe('AC-049 资格、清算与补足', () => {
 
   it('M1 配置下任一仓库物品都使资产达阈值', () => {
     for (const def of config.items) {
-      const price = def.kind === 'junk' ? config.qualities.find((q) => q.id === def.qualityId)!.junkPriceMinor : config.qualities.find((q) => q.id === def.qualityId)!.componentPriceMinor;
-      if (price > 0) expect(recoveryCheck(poor(0, { items: [{ defId: def.id }] }), config)).toMatchObject({ eligible: false, reason: 'E_RECOVERY_NOT_NEEDED' });
+      expect(def.basePriceMinor).toBeGreaterThanOrEqual(100);
+      expect(recoveryCheck(poor(0, { items: [{ defId: def.id }] }), config)).toMatchObject({ eligible: false, reason: 'E_RECOVERY_NOT_NEEDED' });
     }
   });
 
   it('例 Q：green 杂物使资产达阈值 → 拒绝；先卖掉后重新校验仍拒绝（不按出售前现金判贫困）', () => {
-    const d = driver(config, poor(10, { items: [{ defId: 'junk_green' }] }));
+    // 合法前置：含旧杂物的旧档为 41 池，绿杂物在本轮清单（×1）；物品只经周期收购出售（#115）。
+    const d = driver(config, withBuybackRows(poor(10, { items: [{ defId: 'junk_green' }] }), config, ['junk_green'], { pool: 'compat' }));
     expect(d.send({ type: 'ClaimRecovery' })).toMatchObject({ ok: false, reason: 'E_RECOVERY_NOT_NEEDED' });
-    d.ok({ type: 'SellItem', itemIds: [Object.keys(d.s().inventory.items)[0]!] });
+    d.ok({ type: 'SellBuyback', round: d.s().shop!.round, itemIds: [Object.keys(d.s().inventory.items)[0]!] });
     expect(d.s().wallet.cash).toBe(410);
     expect(d.send({ type: 'ClaimRecovery' })).toMatchObject({ ok: false, reason: 'E_RECOVERY_NOT_NEEDED' });
     expect(d.s().stats.recoveryClaims).toBe(0);

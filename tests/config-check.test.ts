@@ -1,7 +1,7 @@
 // L6：配置语义校验——任何缺参数、缺来源、非法引用都拒绝启动，不默认兜底（docs/plan/06-tech.md §5.7）。
 import { describe, expect, it } from 'vitest';
 import { checkGameConfig, singleBetRtpWithin, validateConfig } from '../src/domain';
-import { rawSampleConfig, sampleConfig } from './helpers';
+import { rawEconomy2Config, rawSampleConfig, sampleConfig } from './helpers';
 
 type Raw = Record<string, unknown>;
 type Mutation = (raw: Raw, p: Raw) => void;
@@ -9,8 +9,8 @@ type Mutation = (raw: Raw, p: Raw) => void;
 const list = (p: Raw, key: string): Raw[] => p[key] as Raw[];
 const map = (p: Raw, key: string): Record<string, Raw> => p[key] as Record<string, Raw>;
 
-function errorsAfter(mutate: Mutation): string[] {
-  const raw = rawSampleConfig();
+function errorsAfter(mutate: Mutation, base: () => Raw = rawSampleConfig): string[] {
+  const raw = base();
   mutate(raw, raw.params as Raw);
   const r = validateConfig(raw);
   return r.ok ? [] : r.errors;
@@ -87,7 +87,7 @@ describe('拒绝启动', () => {
       (_r, p) => (((p.CUSTOMERS as Raw).candidates as Raw[])[2]!.preference_fruit_id = 'pear'),
       'params.CUSTOMERS.candidates[2].preference_fruit_id: 不是任何图案产出的水果',
     ],
-    ['migrates_from 包含自身', (raw) => (raw.migrates_from = ['m1@m1-economy-2']), 'migrates_from: 不得包含当前配置自身'],
+    ['migrates_from 包含自身', (raw) => (raw.migrates_from = ['m1@m1-economy-3']), 'migrates_from: 不得包含当前配置自身'],
     ['水果价格为 0', (_r, p) => ((p.FRUIT_PRICES as Raw).apple = 0), 'params.FRUIT_PRICES.apple'],
     [
       '权重全为 0',
@@ -133,6 +133,47 @@ describe('拒绝启动', () => {
       (_r, p) => (p.ORDER_TIMER_PAUSE_CONTEXTS = ['offline', 'spinning']),
       'params.ORDER_TIMER_PAUSE_CONTEXTS[1]',
     ],
+    ['箱子件数权重和为 0', (_r, p) => (list(p, 'BOX_TYPES')[0]!.counts = { '2': 0, '3': 0 }), 'params.BOX_TYPES[0].counts'],
+    // #115 目录版：物品、品质与掉率来自目录；JSON 只给揭晓秒数、最少行数与收购参数。
+    ['目录版箱子最少行数为 0', (_r, p) => (list(p, 'BOX_TYPES')[0]!.min_rows = 0), 'params.BOX_TYPES[0].min_rows: 必须为正'],
+    ['目录版箱子带旧品质表字段', (_r, p) => (list(p, 'BOX_TYPES')[0]!.grid_cells = 12), 'params.BOX_TYPES[0].grid_cells: 目录版箱子按目录概率掉落'],
+    ['目录版箱型不在目录', (_r, p) => (list(p, 'BOX_TYPES')[0]!.id = 'mystery'), 'params.BOX_TYPES[0].id: 不是目录箱型 mystery'],
+    ['目录版品质表带占格', (_r, p) => (map(p, 'QUALITY_TABLE').gray!.cells = 1), 'params.QUALITY_TABLE.gray.cells: 目录版品质表只含 reveal_seconds'],
+    ['目录版缺金品质', (_r, p) => delete map(p, 'QUALITY_TABLE').gold, 'items.slotted_optical_sensor.quality: 引用了不存在的品质 gold'],
+    ['只有 ITEM_CATALOG 没有 SHOP_BUYBACK', (_r, p) => delete p.SHOP_BUYBACK, 'params.SHOP_BUYBACK: 与 ITEM_CATALOG 必须同时出现'],
+    ['目录标识不是随包目录', (_r, p) => ((p.ITEM_CATALOG as Raw).id = 'catalog-999'), 'params.ITEM_CATALOG.id: 只支持随包目录 catalog-111'],
+    ['组件品质与目录不一致', (_r, p) => (list(p, 'COMPONENTS')[0]!.quality = 'blue'), 'params.COMPONENTS[0].quality: 与目录品质 green 不一致'],
+    ['组件名称与目录不一致', (_r, p) => (list(p, 'COMPONENTS')[0]!.label = '省电板'), 'params.COMPONENTS[0].label: 与目录名称 节能电路 不一致'],
+    ['组件不是目录增强件', (_r, p) => (list(p, 'COMPONENTS')[0]!.id = 'turbo'), 'params.COMPONENTS[0].id: 不是目录增强件 turbo'],
+    ['缺目录增强件的现行效果', (_r, p) => list(p, 'COMPONENTS').splice(7, 1), 'params.COMPONENTS: 缺目录增强件 scanner 的现行效果'],
+    [
+      '收购报价不是整数最小单位',
+      (_r, p) => ((p.SHOP_BUYBACK as Raw).factors = [{ num: 1, den: 3, weight: 1 }]),
+      '不是整数最小单位',
+    ],
+    ['每轮行数超过池大小', (_r, p) => ((p.SHOP_BUYBACK as Raw).rows = 38), 'shop.activePool: 每轮 38 行超过池大小 37'],
+    ['收购刷新为 0', (_r, p) => ((p.SHOP_BUYBACK as Raw).refresh_seconds = 0), 'params.SHOP_BUYBACK.refresh_seconds: 必须为正'],
+    ['收购系数分母为 0', (_r, p) => ((p.SHOP_BUYBACK as Raw).factors = [{ num: 1, den: 0, weight: 1 }]), 'params.SHOP_BUYBACK.factors[0]: 系数分母必须为正'],
+    ['收购系数权重和为 0', (_r, p) => ((p.SHOP_BUYBACK as Raw).factors = [{ num: 1, den: 1, weight: 0 }]), 'params.SHOP_BUYBACK.factors: 权重和必须 > 0'],
+    ['收购缺 source', (_r, p) => delete (p.SHOP_BUYBACK as Raw).source, 'params.SHOP_BUYBACK.source'],
+    [
+      '导向组件引用不存在的图案',
+      (_r, p) => (list(p, 'COMPONENTS')[3]!.weight_symbol = 'cherry'),
+      'items.apple_focus.weight',
+    ],
+    ['组件费用系数越界', (_r, p) => (list(p, 'COMPONENTS')[1]!.cost_bp = 13000), 'items.bulk.cost'],
+    ['组件未知字段', (_r, p) => (list(p, 'COMPONENTS')[0]!.yeild_bp = 1), 'params.COMPONENTS[0].yeild_bp: 未知组件字段'],
+    ['组件没有效果', (_r, p) => delete list(p, 'COMPONENTS')[2]!.recycle_bp, 'params.COMPONENTS[2]: 组件没有任何效果字段'],
+    ['仓库容量为 0', (_r, p) => (p.WAREHOUSE_CAP = 0), 'params.WAREHOUSE_CAP'],
+    ['尾数策略未知', (_r, p) => (p.REWARD_REMAINDER_POLICY = 'round'), 'params.REWARD_REMAINDER_POLICY'],
+  ])('%s', (_name, mutate, expected) => {
+    const errors = errorsAfter(mutate);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.some((e) => e.includes(expected)), errors.join('\n')).toBe(true);
+  });
+
+  // 旧品质表格式（m1-economy-1/2）仍须完整校验：旧档迁移前按旧配置证明原档自洽。
+  it.each<[string, Mutation, string]>([
     [
       '箱子品质引用不存在',
       (_r, p) => ((list(p, 'BOX_TYPES')[0]!.quality_weights as Raw).gold = 5),
@@ -153,25 +194,12 @@ describe('拒绝启动', () => {
       (_r, p) => ((list(p, 'BOX_TYPES')[0]!.component_bp as Raw).gray = 100),
       '该品质没有任何组件定义',
     ],
-    ['箱子件数权重和为 0', (_r, p) => (list(p, 'BOX_TYPES')[0]!.counts = { '2': 0, '3': 0 }), 'params.BOX_TYPES[0].counts'],
     ['箱格放不下最大件数×最大占格', (_r, p) => (list(p, 'BOX_TYPES')[0]!.grid_cells = 11), 'params.BOX_TYPES[0].grid_cells'],
-    [
-      '组件引用不存在的品质',
-      (_r, p) => (list(p, 'COMPONENTS')[0]!.quality = 'gold'),
-      'items.efficiency.quality',
-    ],
-    [
-      '导向组件引用不存在的图案',
-      (_r, p) => (list(p, 'COMPONENTS')[3]!.weight_symbol = 'cherry'),
-      'items.apple_focus.weight',
-    ],
-    ['组件费用系数越界', (_r, p) => (list(p, 'COMPONENTS')[1]!.cost_bp = 13000), 'items.bulk.cost'],
-    ['组件未知字段', (_r, p) => (list(p, 'COMPONENTS')[0]!.yeild_bp = 1), 'params.COMPONENTS[0].yeild_bp: 未知组件字段'],
-    ['组件没有效果', (_r, p) => delete list(p, 'COMPONENTS')[2]!.recycle_bp, 'params.COMPONENTS[2]: 组件没有任何效果字段'],
-    ['仓库容量为 0', (_r, p) => (p.WAREHOUSE_CAP = 0), 'params.WAREHOUSE_CAP'],
-    ['尾数策略未知', (_r, p) => (p.REWARD_REMAINDER_POLICY = 'round'), 'params.REWARD_REMAINDER_POLICY'],
-  ])('%s', (_name, mutate, expected) => {
-    const errors = errorsAfter(mutate);
+    ['组件引用不存在的品质', (_r, p) => (list(p, 'COMPONENTS')[0]!.quality = 'gold'), 'items.efficiency.quality'],
+    ['旧品质表缺杂物价', (_r, p) => delete map(p, 'QUALITY_TABLE').gray!.junk_price, 'params.QUALITY_TABLE.gray.junk_price'],
+    ['只有 SHOP_BUYBACK 没有 ITEM_CATALOG', (_r, p) => (p.SHOP_BUYBACK = {}), 'params.ITEM_CATALOG: 与 SHOP_BUYBACK 必须同时出现'],
+  ])('旧品质表配置：%s', (_name, mutate, expected) => {
+    const errors = errorsAfter(mutate, rawEconomy2Config);
     expect(errors.length).toBeGreaterThan(0);
     expect(errors.some((e) => e.includes(expected)), errors.join('\n')).toBe(true);
   });
