@@ -1,9 +1,9 @@
 // GameConfig 语义校验：范围、引用完整性、权重、S1 倍率、RTP 上限、provenance 覆盖（docs/plan/06-tech.md §5.7）。
 // 返回错误列表；非空时游戏不启动，不用等概率、零价格或默认值兜底。
 
-import { ratioLe } from '../math';
+import { isRatio, ratioLe } from '../math';
 import type { Ratio } from '../math';
-import type { GameConfig } from './types';
+import type { ComponentEffect, GameConfig } from './types';
 
 export const MACHINE_CELL_COUNT = 24;
 export const MACHINE_SYMBOL_COUNT = 8;
@@ -131,13 +131,7 @@ export function checkGameConfig(config: GameConfig): string[] {
     if (item.kind === 'component' && !isPositiveInt(item.sellPriceMinor)) {
       err(`items.${item.id}`, `品质 ${item.qualityId} 的组件回收价必须 > 0`);
     }
-    for (const effect of item.effects) {
-      const path = `items.${item.id}.${effect.kind}`;
-      if (effect.ratio.num === 0) err(path, '系数必须 > 0');
-      if (effect.kind === 'weight' && !symbolIds.has(effect.symbolId)) err(path, `引用了不存在的图案 ${effect.symbolId}`);
-      if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) err(path, '超出 COMPONENT_COST_BP_BOUNDS');
-      if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) err(path, '超出 COMPONENT_YIELD_BP_BOUNDS');
-    }
+    for (const effect of item.effects) errors.push(...checkComponentEffect(config, effect, `items.${item.id}.${effect.kind}`));
   }
 
   // 组件槽
@@ -271,6 +265,38 @@ export function checkGameConfig(config: GameConfig): string[] {
   }
 
   errors.push(...checkProvenance(config));
+  return errors;
+}
+
+const EFFECT_FIELDS: Record<ComponentEffect['kind'], readonly string[]> = {
+  cost: ['kind', 'ratio'],
+  yield: ['kind', 'ratio'],
+  recycle: ['kind', 'ratio'],
+  order_reward: ['kind', 'ratio'],
+  reveal: ['kind', 'ratio'],
+  weight: ['kind', 'ratio', 'symbolId'],
+};
+
+/**
+ * 单条组件效果的形状、系数与引用校验；组件定义与强化等级效果共用同一规则。
+ * 未知效果类型或多余字段直接拒绝：新效果类型需要程序支持，不能只加配置。
+ */
+export function checkComponentEffect(config: GameConfig, effect: ComponentEffect, path: string): string[] {
+  const errors: string[] = [];
+  const raw: unknown = effect;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return [`${path}: 效果必须是对象`];
+  const kind = (raw as { kind?: unknown }).kind;
+  const fields = typeof kind === 'string' && Object.hasOwn(EFFECT_FIELDS, kind) ? EFFECT_FIELDS[kind as ComponentEffect['kind']] : undefined;
+  if (fields === undefined) return [`${path}: 未知效果类型 ${JSON.stringify(kind)}`];
+  for (const key of Object.keys(raw)) if (!fields.includes(key)) errors.push(`${path}.${key}: 未知效果字段`);
+  if (!isRatio(effect.ratio)) return [...errors, `${path}.ratio: 必须是分母为正的非负整数分数`];
+  const { components } = config;
+  if (effect.ratio.num === 0) errors.push(`${path}: 系数必须 > 0`);
+  if (effect.kind === 'weight' && !config.machine.symbols.some((s) => s.id === effect.symbolId)) {
+    errors.push(`${path}: 引用了不存在的图案 ${effect.symbolId}`);
+  }
+  if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) errors.push(`${path}: 超出 COMPONENT_COST_BP_BOUNDS`);
+  if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) errors.push(`${path}: 超出 COMPONENT_YIELD_BP_BOUNDS`);
   return errors;
 }
 
