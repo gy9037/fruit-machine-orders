@@ -1,7 +1,7 @@
 // #108 强化升级底座：路径／等级／升级边编译校验、查询、同族互斥与追加扩展差异。
 // 全部为虚构测试输入：材料 ID、路径与等级系数都不是候选生产数据，不代表已批准配方。
 import { describe, expect, it } from 'vitest';
-import { checkGameConfig, compileUpgradeCatalog, diffUpgradeCatalogs } from '../src/domain';
+import { BP_DEN, checkGameConfig, compileUpgradeCatalog, diffUpgradeCatalogs, scaleFloor } from '../src/domain';
 import type { ComponentEffect, UpgradeCatalog, UpgradeConfig } from '../src/domain';
 import { sampleConfig } from './helpers';
 
@@ -73,7 +73,14 @@ const loose = (value: unknown): never => value as never;
 describe('合法三级路径查询', () => {
   it('按路径与等级查效果表和下一级配方', () => {
     const cat = compile();
-    expect(cat.levelEffects({ pathId: 'efficiency_mk2', level: 2 })).toEqual({ ok: true, effects: [cost(9400), yld(9200)] });
+    // 系数编译时约分：9400/10000 → 47/50，9200/10000 → 23/25。
+    expect(cat.levelEffects({ pathId: 'efficiency_mk2', level: 2 })).toEqual({
+      ok: true,
+      effects: [
+        { kind: 'cost', ratio: { num: 47, den: 50 } },
+        { kind: 'yield', ratio: { num: 23, den: 25 } },
+      ],
+    });
     expect(cat.nextUpgrade({ pathId: 'efficiency_mk2', level: 2 })).toEqual({
       ok: true,
       next: {
@@ -114,7 +121,13 @@ describe('合法三级路径查询', () => {
     // 编译后改输入不影响索引。
     input.paths[1]!.levels[0]!.effects[0] = cost(12000);
     input.edges[0]!.recipe[0]!.qty = 99;
-    expect(cat.levelEffects({ pathId: 'efficiency_mk2', level: 1 })).toEqual({ ok: true, effects: [cost(9600), yld(9400)] });
+    expect(cat.levelEffects({ pathId: 'efficiency_mk2', level: 1 })).toEqual({
+      ok: true,
+      effects: [
+        { kind: 'cost', ratio: { num: 24, den: 25 } },
+        { kind: 'yield', ratio: { num: 47, den: 50 } },
+      ],
+    });
 
     const fx = cat.levelEffects({ pathId: 'efficiency_mk2', level: 1 });
     const next = cat.nextUpgrade({ pathId: 'efficiency_mk2', level: 1 });
@@ -314,7 +327,7 @@ describe('非法配置拒绝', () => {
     [
       '效果多余字段',
       (c) => (c.paths[0]!.levels[0]!.effects = [loose({ kind: 'cost', ratio: { num: 9000, den: 10000 }, symbolId: 'apple' })]),
-      'upgrades.paths[0].levels[0].effects[0].symbolId: 未知效果字段',
+      'upgrades.paths[0].levels[0].effects[0].symbolId: 未知字段',
     ],
     [
       '导向引用不存在的图案',
@@ -325,7 +338,7 @@ describe('非法配置拒绝', () => {
     [
       '系数分母为 0',
       (c) => (c.paths[0]!.levels[0]!.effects = [{ kind: 'recycle', ratio: { num: 1, den: 0 } }]),
-      'upgrades.paths[0].levels[0].effects[0].ratio: 必须是分母为正的非负整数分数',
+      'upgrades.paths[0].levels[0].effects[0].ratio: 必须是分母为正的非负安全整数分数',
     ],
     ['费用越界', (c) => (c.paths[2]!.levels[2]!.effects = [cost(12001)]), 'upgrades.paths[2].levels[2].effects[0]: 超出 COMPONENT_COST_BP_BOUNDS'],
     ['产出越界', (c) => (c.paths[1]!.levels[2]!.effects = [yld(8499)]), 'upgrades.paths[1].levels[2].effects[0]: 超出 COMPONENT_YIELD_BP_BOUNDS'],
@@ -411,3 +424,200 @@ interface UpgradePathShape {
   id: string;
   familyId: string;
 }
+
+// ── 首轮双审回归（FIX-108-ROUND1）────────────────────────
+
+describe('审查回归：缺级检查有界', () => {
+  const single = (level: number): UpgradeConfig => ({
+    paths: [{ id: 'x', familyId: 'x', levels: [{ level, effects: [cost(10000)] }] }],
+    edges: [],
+  });
+
+  it('中等等级号只报一条缺口区间', () => {
+    const r = compileUpgradeCatalog(single(1_000_000), ctx);
+    expect(r).toEqual({ ok: false, errors: ['upgrades.paths[0].levels: 缺少等级 1—999999'] });
+  });
+
+  it('MAX_SAFE_INTEGER 单条等级快速结构化拒绝', () => {
+    const started = performance.now();
+    const r = compileUpgradeCatalog(single(Number.MAX_SAFE_INTEGER), ctx);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(r).toEqual({ ok: false, errors: [`upgrades.paths[0].levels: 缺少等级 1—${Number.MAX_SAFE_INTEGER - 1}`] });
+  });
+
+  it('多个缺口逐段报告', () => {
+    const input = base();
+    input.paths[1]!.levels = [
+      { level: 2, effects: [cost(9600)] },
+      { level: 5, effects: [cost(9600)] },
+    ];
+    input.edges = input.edges.filter((e) => e.pathId !== 'efficiency_mk2');
+    const r = compileUpgradeCatalog(input, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.errors).toContain('upgrades.paths[1].levels: 缺少等级 1');
+      expect(r.errors).toContain('upgrades.paths[1].levels: 缺少等级 3—4');
+    }
+  });
+
+  it('追加新等级但没有对应升级边被拒绝', () => {
+    const input = base();
+    input.paths[1]!.levels.push({ level: 4, effects: [cost(9000)] });
+    const r = compileUpgradeCatalog(input, ctx);
+    expect(r).toEqual({ ok: false, errors: ['upgrades.edges: 路径 efficiency_mk2 缺少升级边 3→4'] });
+  });
+});
+
+describe('审查回归：规范数据重建', () => {
+  it('ratio 内未知字段拒绝', () => {
+    const errors = errorsOf((c) => {
+      c.paths[0]!.levels[0]!.effects = [loose({ kind: 'cost', ratio: { num: 9000, den: 10000, bp: 9500 } })];
+    });
+    expect(errors).toContain('upgrades.paths[0].levels[0].effects[0].ratio.bp: 未知字段');
+  });
+
+  it.each<[string, (c: UpgradeConfig) => void, string]>([
+    ['稀疏 effects 只有空洞', (c) => (c.paths[0]!.levels[0]!.effects = loose(new Array(1))), 'upgrades.paths[0].levels[0].effects[0]: 效果必须是对象'],
+    ['稀疏 recipe 只有空洞', (c) => (c.edges[0]!.recipe = loose(new Array(1))), 'upgrades.edges[0].recipe[0]: 必须是对象'],
+    ['稀疏 levels 只有空洞', (c) => (c.paths[0]!.levels = loose(new Array(1))), 'upgrades.paths[0].levels[0]: 必须是对象'],
+    ['稀疏 edges 空洞', (c) => (c.edges = loose([c.edges[0], , c.edges[1], c.edges[2], c.edges[3]])), 'upgrades.edges[1]: 必须是对象'],
+  ])('%s → 不跳过', (_name, mutate, expected) => {
+    expect(errorsOf(mutate)).toContain(expected);
+  });
+
+  it('非 JSON 值返回错误而不是抛异常', () => {
+    const fnRatio = (): unknown =>
+      compileUpgradeCatalog(
+        (() => {
+          const c = base();
+          c.paths[0]!.levels[0]!.effects = [loose({ kind: 'cost', ratio: { num: 9000, den: 10000, f: () => 0 } })];
+          return c;
+        })(),
+        ctx,
+      );
+    expect(fnRatio).not.toThrow();
+    expect(fnRatio()).toMatchObject({ ok: false, errors: ['upgrades.paths[0].levels[0].effects[0].ratio.f: 未知字段'] });
+
+    const fnLevel = base();
+    Object.assign(fnLevel.paths[0]!.levels[0]!, { hook: () => 0 });
+    expect(compileUpgradeCatalog(fnLevel, ctx)).toEqual({ ok: false, errors: ['upgrades.paths[0].levels[0].hook: 未知字段'] });
+  });
+
+  it('数组上的附加属性不进入编译结果，也不导致 clone 异常', () => {
+    const input = base();
+    Object.assign(input.paths[1]!.levels[0]!.effects, { note: () => 0 });
+    Object.assign(input.edges[0]!.recipe, { note: () => 0 });
+    const cat = compile(input);
+    const fx = cat.levelEffects({ pathId: 'efficiency_mk2', level: 1 });
+    const next = cat.nextUpgrade({ pathId: 'efficiency_mk2', level: 1 });
+    if (!fx.ok || !next.ok || next.next === null) throw new Error('unexpected');
+    expect(Object.keys(fx.effects)).toEqual(['0', '1']);
+    expect(Object.keys(next.next.recipe)).toEqual(['0']);
+  });
+
+  it('非法 to 值单独拒绝', () => {
+    for (const to of [0, 1.5, '2', null]) {
+      expect(errorsOf((c) => (c.edges[0]!.to = loose(to)))).toContain(`upgrades.edges[0].to: 必须是正整数，实际为 ${JSON.stringify(to)}`);
+    }
+  });
+});
+
+describe('审查回归：findConflict 不冻结调用方数据', () => {
+  it('类型合法的附加 metadata 仍可修改，结果只含自身字段', () => {
+    const cat = compile();
+    const metadata = { selected: false };
+    const a = { pathId: 'bulk', level: 1, metadata };
+    const b = { pathId: 'bulk', level: 2 };
+    const r = cat.findConflict([a, b]);
+    expect(r).toEqual({ ok: true, conflict: [{ pathId: 'bulk', level: 1 }, { pathId: 'bulk', level: 2 }] });
+    if (r.ok && r.conflict !== null) expect(Object.keys(r.conflict[0])).toEqual(['pathId', 'level']);
+    expect(Object.isFrozen(metadata)).toBe(false);
+    expect(Object.isFrozen(a)).toBe(false);
+    metadata.selected = true;
+    a.level = 3;
+    expect(metadata.selected).toBe(true);
+  });
+});
+
+describe('审查回归：系数执行与兼容比较同一契约', () => {
+  const singleCost = (ratio: { num: number; den: number }): UpgradeConfig => ({
+    paths: [{ id: 'p', familyId: 'p', levels: [{ level: 1, effects: [{ kind: 'cost', ratio }] }] }],
+    edges: [],
+  });
+  const executeCost = (cat: UpgradeCatalog): number => {
+    const fx = cat.levelEffects({ pathId: 'p', level: 1 });
+    if (!fx.ok) throw new Error('unexpected');
+    return scaleFloor(BP_DEN, fx.effects[0]!.ratio);
+  };
+
+  it('1/1 与 1e12/1e12 兼容且都能真实执行', () => {
+    const small = compile(singleCost({ num: 1, den: 1 }));
+    const big = compile(singleCost({ num: 1e12, den: 1e12 }));
+    expect(diffUpgradeCatalogs(small, big)).toEqual([]);
+    expect(executeCost(small)).toBe(10000);
+    expect(executeCost(big)).toBe(10000);
+  });
+
+  it('9000/10000 与 9/10 编译为同一表示与同一执行结果', () => {
+    const a = compile(singleCost({ num: 9000, den: 10000 }));
+    const b = compile(singleCost({ num: 9, den: 10 }));
+    expect(a.levelEffects({ pathId: 'p', level: 1 })).toEqual(b.levelEffects({ pathId: 'p', level: 1 }));
+    expect(diffUpgradeCatalogs(a, b)).toEqual([]);
+    expect(executeCost(a)).toBe(9000);
+    expect(executeCost(b)).toBe(9000);
+  });
+
+  it('约分后仍无法安全执行的系数在编译时拒绝，而不是 diff 兼容后执行抛错', () => {
+    const ratio = { num: 1e12 + 1, den: 1e12 };
+    expect(() => scaleFloor(BP_DEN, ratio)).toThrow(RangeError);
+    expect(compileUpgradeCatalog(singleCost(ratio), ctx)).toEqual({
+      ok: false,
+      errors: [`upgrades.paths[0].levels[0].effects[0].ratio: 约分后 ${ratio.num}/${ratio.den} 超出现有结算的安全整数范围`],
+    });
+  });
+
+  it('合法夹具全部标量效果都可被 scaleFloor 执行', () => {
+    const cat = compile();
+    for (const path of cat.config.paths) {
+      for (const level of path.levels) {
+        for (const e of level.effects) if (e.kind !== 'weight') expect(() => scaleFloor(BP_DEN, e.ratio)).not.toThrow();
+      }
+    }
+  });
+});
+
+describe('审查回归：签名无拼接碰撞', () => {
+  const ids = ['a', 'b', 'a\u00001|b'];
+  const withRecipe = (recipe: UpgradeConfig['edges'][number]['recipe']): UpgradeCatalog => {
+    const r = compileUpgradeCatalog(
+      {
+        paths: [{ id: 'p', familyId: 'p', levels: [{ level: 1, effects: [cost(10000)] }, { level: 2, effects: [cost(9500)] }] }],
+        edges: [{ pathId: 'p', from: 1, to: 2, recipe }],
+      },
+      { config, itemIds: ids },
+    );
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+    return r.catalog;
+  };
+
+  it('NUL／竖线 ID 构成的不同配方报告改动', () => {
+    const prev = withRecipe([
+      { itemId: 'a', qty: 1 },
+      { itemId: 'b', qty: 2 },
+    ]);
+    const next = withRecipe([{ itemId: 'a\u00001|b', qty: 2 }]);
+    expect(diffUpgradeCatalogs(prev, next)).toEqual([{ kind: 'recipe_changed', pathId: 'p', from: 1 }]);
+  });
+
+  it('普通重排仍等价', () => {
+    const prev = withRecipe([
+      { itemId: 'a', qty: 1 },
+      { itemId: 'a\u00001|b', qty: 2 },
+    ]);
+    const next = withRecipe([
+      { itemId: 'a\u00001|b', qty: 2 },
+      { itemId: 'a', qty: 1 },
+    ]);
+    expect(diffUpgradeCatalogs(prev, next)).toEqual([]);
+  });
+});
