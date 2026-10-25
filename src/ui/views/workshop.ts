@@ -2,8 +2,8 @@
 // 可否安装（同名、同族、RTP 上限、搜箱中等）以 InstallComponent 试算结果为准；UI 不复写规则。
 // #120：材料升级与旧件转换。配方、持有、默认材料实例读领域 upgradePlan；可否升级／转换与换装结清金额读命令试算。
 
-import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, upgradePlan } from '../../domain';
-import type { DomainEvent, GameState, ItemInstance, Modifiers } from '../../domain';
+import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, upgradePlan } from '../../domain';
+import type { GameState, ItemInstance, Modifiers } from '../../domain';
 import { assetUrl, icon, img } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx, Trial } from '../ctx';
@@ -60,12 +60,12 @@ function slotCard(ctx: Ctx, s: GameState, slotId: string, name: string, selected
     </button></article>`;
 }
 
-/** 换装结清（#120）：试算事件里的结清退币；没有结清为空串。 */
+/** 换装结清（#120）：共享读模型也覆盖只有尾数、没有退币事件的比例变化。 */
 export function settleNote(ctx: Ctx, t: Trial): string {
-  if (!t.ok) return '';
-  const settled = t.events.find((e): e is Extract<DomainEvent, { type: 'CoinsWithdrawn' }> => e.type === 'CoinsWithdrawn' && e.cause === 'settle');
-  if (settled === undefined) return '';
-  return `<p class="settle-note" data-testid="settle-note">${icon('info')}每分成本会变：机台余额先按原成本结清，退回 <b class="num">${money(settled.amount, ctx.scale)}</b> 币到钱包${settled.residue.num === 0 ? '' : `，不足 0.01 币的尾数 ${exactMoney(settled.residue, ctx.scale)} 币留在机台`}；不按新成本重估。</p>`;
+  if (!t.ok || ctx.state === null) return '';
+  const settled = settlementPreview(ctx.state, t.state, ctx.config);
+  if (settled === null) return '';
+  return `<p class="settle-note" data-testid="settle-note">${icon('info')}每分成本会变：机台余额先按原成本结清，退回 <b class="num">${money(settled.refund, ctx.scale)}</b> 币到钱包${settled.residue.num === 0 ? '' : `，不足 0.01 币的尾数 ${exactMoney(settled.residue, ctx.scale)} 币留在机台`}；不按新成本重估。</p>`;
 }
 
 /** 升级／转换区（#120）：仓库与已装件都可；顶级、旧版与缺料如实说明，可否以命令试算为准。 */

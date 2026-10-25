@@ -8,7 +8,7 @@ import { checkInvariants, createInitialState, creditBalance, currentModifiers, l
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
-import { asV5Text, buildLegacy } from './fruit-103-helpers';
+import { affectedLegacyState, asV3Text, asV5Text, buildLegacy } from './fruit-103-helpers';
 import { bundledLegacyConfigs, economy2Config, economy3Config, forceStop, newState, sampleConfig, SEED, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager } from './t5-helpers';
 import { driver, fixedBox, itemId, withItems } from './t4-helpers';
@@ -156,6 +156,22 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     expect(b).toEqual(a);
     const resaved = decodeEnvelope(JSON.stringify(buildEnvelope(a, { seq: 20, savedAt: 2, gameVersion: 'test', writer: { writerId: 'w', writerGeneration: 5 } })), { config, legacyConfigs });
     expect(resaved).toMatchObject({ ok: true, configMigratedFrom: null, configSteps: [] });
+  });
+
+  it('e1/v3 合法无受影响偏好档逐跳至 e4；已发现退役偏好但无候选的旧档仍暂停且两槽原文保持', () => {
+    const safe = decode(asV3Text(buildLegacy({ liangDiscovered: false }).state));
+    expect(safe).toMatchObject({ migratedFrom: 3, configSteps: ['fruit', 'catalog', 'machine'] });
+    expect(checkInvariants(safe.state, config)).toEqual([]);
+    const text = asV5Text(affectedLegacyState());
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, text);
+    const loaded = saveManager(storage).load({ writeBackups: true });
+    expect(loaded.kind).toBe('paused');
+    expect(storage.peek(SAVE_KEYS.slotA)).toBe(text);
+    expect(storage.peek(SAVE_KEYS.slotB)).toBeNull();
+    const result = decodeEnvelope(text, { config, legacyConfigs });
+    expect(result).toMatchObject({ ok: false, failure: 'paused' });
+    if (!result.ok) expect(result.detail).toContain('续接方案未定；原存档未改动，可导出原文');
   });
 
   it('旧组件效果在新配置中找不到一级效果相同的路径：迁移失败、原档不动（不按新效果重估）', () => {

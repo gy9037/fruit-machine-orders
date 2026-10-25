@@ -111,7 +111,7 @@ describe('#120 25 变体 × 1—3 件组合枚举 [单元：确定性全枚举]'
     expect(VARIANTS.filter((v) => !passes(byKey.get(v.key)!)).map((v) => v.key)).toEqual([]);
   });
 
-  it('可卸性：通过组合的每个非空真子集也通过；冲突如实列出', () => {
+  it('真子集冲突回归快照：现行配置有 97 条关系，不表示任意卸件合法或产品验收通过', () => {
     const conflicts: string[] = [];
     for (const r of passing) {
       if (r.vs.length === 1) continue;

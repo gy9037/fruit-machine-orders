@@ -8,6 +8,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import type { GameState } from '../src/domain';
 import { economy3Config, forceStop, newState, sampleConfig } from './helpers';
 import { withItems } from './t4-helpers';
+import { dryRun } from '../src/ui/ctx';
 import { mount, openMachine } from './t6-helpers';
 
 const config = sampleConfig();
@@ -106,6 +107,10 @@ describe('#120 改装：材料升级与旧件转换 [happy-dom＋合法前置档
     h.click(`[data-testid=ws-upgrade-${ledger}]`);
     expect(h.text('[data-testid=dialog]')).toContain('不扣金币');
     const cash = h.state().wallet.cash;
+    const beforeCancel = structuredClone(h.state());
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.state()).toEqual(beforeCancel);
+    h.click(`[data-testid=ws-upgrade-${ledger}]`);
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().inventory.items[ledger]!.upgrade).toEqual({ pathId: 'ledger', level: 2 });
     expect(Object.keys(h.state().inventory.items)).toEqual([ledger]);
@@ -133,6 +138,10 @@ describe('#120 改装：材料升级与旧件转换 [happy-dom＋合法前置档
     expect(h.text('[data-testid=convert-cost]')).toContain('每分成本变高');
     expect(h.text('[data-testid=settle-note]')).toContain('退回 9.05 币');
     const cash = h.state().wallet.cash;
+    const beforeCancel = structuredClone(h.state());
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.state()).toEqual(beforeCancel);
+    h.click(`[data-testid=ws-convert-${id}]`);
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().inventory.items[id]!.upgrade).toEqual({ pathId: 'efficiency', level: 1 });
     expect(h.state().wallet.cash).toBe(cash + 905);
@@ -147,6 +156,67 @@ describe('#120 改装：材料升级与旧件转换 [happy-dom＋合法前置档
     h.click(`[data-action=ws-select][data-arg=${fresh}]`);
     h.click('[data-action=ws-slot][data-arg=slot_2]');
     expect(h.text('[data-testid=install-reason-slot_2]')).toContain('同族');
+  });
+});
+
+describe('#120 收尾提示与取消 [happy-dom；非浏览器]', () => {
+  it('卸件拒绝显示当前操作、中文图案、押分及实际配置 cap，资产保持', async () => {
+    const seeded = withItems(newState(config), config, [
+      { defId: 'bulk', slot: 'slot_1' },
+      { defId: 'efficiency', upgrade: EFF2, slot: 'slot_2' },
+      { defId: 'apple_focus', upgrade: { pathId: 'apple_focus', level: 3 }, slot: 'slot_3' },
+    ]);
+    const h = await mount({ config, state: seeded });
+    h.app.navigate('workshop');
+    const before = structuredClone(h.state());
+    expect(h.text('.installed-detail')).toContain('不能卸下：最终组合回收率超过配置上限 0.99（触发：苹果押 1 分）');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-action=ws-uninstall]')!.disabled).toBe(true);
+    expect(h.state()).toEqual(before);
+    const cfg = structuredClone(config);
+    cfg.components.rtpCap = { num: 98, den: 100 }; // 仅提示绑定测试，不改生产上限。
+    const t = dryRun(seeded, cfg, { type: 'UninstallComponent', slotId: 'slot_1' });
+    expect(t).toMatchObject({ ok: false, reason: expect.stringContaining('配置上限 0.98') });
+  });
+
+  it('转换拒绝显示转换与西瓜，不误称安装', async () => {
+    const seeded = withItems(newState(config), config, [
+      { defId: 'bulk', upgrade: { pathId: 'bulk', level: 3 }, slot: 'slot_1' },
+      { defId: 'efficiency', upgrade: LEGACY, slot: 'slot_2' },
+      { defId: 'watermelon_focus', upgrade: { pathId: 'watermelon_focus', level: 3 }, slot: 'slot_3' },
+    ]);
+    const h = await mount({ config, state: seeded });
+    h.app.navigate('workshop');
+    h.click('[data-action=ws-slot][data-arg=slot_2]');
+    expect(h.text('[data-testid=upgrade-it_000002]')).toContain('不能转换：最终组合回收率超过配置上限 0.99（触发：西瓜押 1 分）');
+  });
+
+  it('升级拒绝显示升级与图案押分，不误称安装', () => {
+    const seeded = withItems(newState(config), config, [
+      { defId: 'bulk', upgrade: { pathId: 'bulk', level: 3 }, slot: 'slot_1' },
+      { defId: 'recycler', upgrade: { pathId: 'recycler', level: 2 }, slot: 'slot_2' },
+      { defId: 'efficiency', upgrade: EFF2, slot: 'slot_3' },
+      ...['aluminium_electrolytic_capacitor', 'aluminium_electrolytic_capacitor', 'lead_free_solder_wire', 'lead_free_solder_wire', 'no_clean_flux', 'glass_cartridge_fuse', 'glass_cartridge_fuse'].map(defId => ({ defId })),
+    ]);
+    const t = dryRun(seeded, config, { type: 'UpgradeComponent', itemId: 'it_000003', materialIds: Object.keys(seeded.inventory.items).slice(3) });
+    expect(t).toMatchObject({ ok: false, reason: '不能升级：最终组合回收率超过配置上限 0.99（触发：苹果押 1 分）；原装配与资产保留。' });
+  });
+
+  it('只有 0.002 币尾数时换成本也显示预览；替换取消和投币取消均不提交', async () => {
+    const seeded = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'bulk' }]);
+    seeded.machine.credit = { value: { num: 1, den: 5 } };
+    const h = await mount({ config, state: seeded });
+    openMachine(h);
+    h.click('[data-testid=credit-insert]');
+    setAmount(h, '1');
+    const before = structuredClone(h.state());
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.state()).toEqual(before);
+    h.app.navigate('workshop');
+    h.click('[data-action=ws-select][data-arg=it_000002]');
+    expect(h.text('[data-testid=preview-slot_1]')).toContain('尾数 0.002 币留在机台');
+    h.click('[data-action=ws-install][data-arg=slot_1]');
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.state()).toEqual(before);
   });
 });
 

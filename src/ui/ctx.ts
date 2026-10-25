@@ -5,7 +5,7 @@ import { apply } from '../domain';
 import type { ApplyResult, Command, DomainEvent, GameConfig, GameState, ItemId } from '../domain';
 import type { CommandBody, GameStatus } from '../app/game';
 import type { UiPrefs } from '../app/prefs';
-import { rejectText } from './format';
+import { ratioText, rejectText, symbolName } from './format';
 
 /** UI-01：仓库不再是导航中转页；场景仓库门直达 inventory。 */
 export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'search' | 'workshop' | 'visit' | 'recovery' | 'settings' | 'help';
@@ -202,6 +202,16 @@ export function dryRun(state: GameState, config: GameConfig, body: CommandBody):
     return { ok: false, reason: `无法试算：${e instanceof Error ? e.message : String(e)}`, code: 'E_THROW' };
   }
   if (result.ok) return { ok: true, state: result.state, events: result.events };
+  if (result.reason === 'E_RTP_CAP') {
+    const operation = body.type === 'UninstallComponent' ? '卸下'
+      : body.type === 'UpgradeComponent' ? '升级'
+      : body.type === 'ConvertLegacyComponent' ? '转换'
+      : body.type === 'InstallComponent' && state.machine.slots[body.slotId] ? '替换' : '安装';
+    const hit = result.detail?.match(/^(\S+) × (\d+)$/);
+    const detail = hit ? `${symbolName(hit[1]!)}押 ${hit[2]} 分` : result.detail;
+    const reason = `不能${operation}：最终组合回收率超过配置上限 ${ratioText(config.components.rtpCap).replace(/^×/, '')}${detail ? `（触发：${detail}）` : ''}；原装配与资产保留。`;
+    return { ok: false, reason, code: result.reason, ...(result.detail === undefined ? {} : { detail: result.detail }) };
+  }
   return result.detail === undefined
     ? { ok: false, reason: rejectText(result.reason), code: result.reason }
     : { ok: false, reason: rejectText(result.reason), code: result.reason, detail: result.detail };
