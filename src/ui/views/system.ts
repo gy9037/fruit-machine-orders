@@ -200,7 +200,7 @@ export function catalogMigrationText(ctx: Ctx, record: CatalogMigration): string
       ? `存档有旧杂物 ${record.legacyJunkItems} 件、需要旧杂物的订单 ${record.legacyJunkOrders} 份，收购池固定含旧杂物`
       : '存档没有旧杂物或旧杂物订单，收购池为目录品种';
   const head = unsaved ? `目录收购规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入目录与周期收购（${record.fromConfigId} → ${record.toConfigId}）`;
-  return `${head}：${why}${pool === null ? '' : `（${pool} 种）`}；资产、订单、已购箱子与已装增强件保持原样，物品改为只按本轮收购清单出售`;
+  return `${head}：${why}${pool === null ? '' : `（${pool} 种）`}；资产、订单、已购箱子与已装增强件保持原样，物品改为按本轮收购清单出售${ctx.config.lowPriceSale === null ? '' : '或低价兜售'}`;
 }
 
 /**
@@ -472,11 +472,11 @@ function helpTopic(ctx: Ctx, topic: HelpTopic): string {
       return `<h2>订单与低资金</h2>
         <p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。</p>
         <p>离线、搜箱与逐件揭晓时履约计时暂停；开奖不推进经营轮次。</p>
-        <h3>低资金</h3><p>资金不足时先到库存散卖水果，或按旧货铺本轮收购清单出售物品；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
+        <h3>低资金</h3><p>资金不足时先到库存散卖水果，或按旧货铺本轮收购清单出售物品${c.lowPriceSale === null ? '' : '、按基础价 60% 低价兜售'}；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
     case 'boxes':
       return `<h2>搜箱与改装</h2>
         <p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。每件物品占格固定，大件会让箱子按需加高。</p>
-        <p>材料与增强件没有常驻回收：只能在旧货铺“杂货收购”按本轮清单出售，单价 = 基础价 × 本轮系数，每种收满额度即止；${c.shop === null ? '' : `清单每 ${c.shop.refreshMs / 60000} 分钟正常经营时间换一轮，离线与搜箱时暂停。`}</p>
+        <p>材料、旧杂物与未安装增强件有两种卖法：旧货铺“杂货收购”按本轮清单出售，单价 = 基础价 × 本轮系数，每种收满额度即止；${c.shop === null ? '' : `清单每 ${c.shop.refreshMs / 60000} 分钟正常经营时间换一轮，离线与搜箱时暂停。`}${c.lowPriceSale === null ? '' : '“低价兜售”随时按基础价 60% 成交，不看清单、不占额度，也不受回收分拣器加成。'}已安装的增强件先卸下，箱内物品整箱入库后才能卖。</p>
         <p>增强件有 ${c.components.slots.length} 个槽，同名只装一件，替换的旧件回仓库。</p>
         <h3>修理铺收入</h3><p>每个本地自然日首次进入，修理铺收入 +${DAILY_INCOME_COINS} 币；新档创建当天不发，不补过去日。新档仓库有一件绿色回收分拣器，可免费安装完成首次升级；出售后不补发，旧档不补教程件。</p>`;
     case 'keys':

@@ -8,6 +8,7 @@ import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { effectText, esc, itemDef, itemName, kindName, money, qualityBadge, qualityText } from '../format';
 import { renderShopBuyback } from './buyback';
+import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
   return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
@@ -75,7 +76,7 @@ function renderShopHome(ctx: Ctx): string {
     <p class="pool-line">街口旧货铺 · 可用资金 <b class="num">${money(available(state), ctx.scale)}</b> 币</p>
     <section class="shop-owner" data-testid="shop-owner" aria-label="旧货铺老板柜台">
       <div class="shop-owner-figure" aria-hidden="true"><span></span></div>
-      <div class="shop-owner-say"><b>旧货铺老板</b><p>“箱子都是收来的，买定离手。东西我按自己的单子收，单子每过一阵换一轮。”</p></div>
+      <div class="shop-owner-say"><b>旧货铺老板</b><p>“箱子都是收来的，买定离手。东西我按自己的单子收，单子每过一阵换一轮；不在单子上的，六成价我也收。”</p></div>
     </section>
     <div class="shop-doors">
       <button type="button" class="shop-door" data-action="shop-view" data-arg="boxes" data-testid="shop-browse">
@@ -84,6 +85,9 @@ function renderShopHome(ctx: Ctx): string {
       <button type="button" class="shop-door" data-action="shop-view" data-arg="buyback" data-testid="shop-buyback">
         <span class="shop-door-index">02</span><b>杂货收购</b><span class="shop-door-desc">${esc(buybackDoor(state))}</span><span class="shop-door-go">看收购清单 →</span>
       </button>
+      ${ctx.config.lowPriceSale === null ? '' : `<button type="button" class="shop-door" data-action="shop-view" data-arg="lowprice" data-testid="shop-lowprice">
+        <span class="shop-door-index">03</span><b>低价兜售</b><span class="shop-door-desc">${esc(lowPriceDoor(state))}</span><span class="shop-door-go">按基础价 60% 卖 →</span>
+      </button>`}
     </div>
     ${searchBar(ctx)}
   </div>`;
@@ -103,6 +107,12 @@ function renderShopBoxes(ctx: Ctx): string {
   </div>`;
 }
 
+/** 低价兜售门牌：仓库可兜售的品种与件数（只读状态）。 */
+function lowPriceDoor(state: GameState): string {
+  const groups = lowPriceGroups(state);
+  return groups.length === 0 ? '仓库里没有可兜售的物品' : `仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 不看清单、不占额度`;
+}
+
 /** 老板门牌：本轮轮次与还能卖的品种数（只读状态）。 */
 function buybackDoor(state: GameState): string {
   const shop = state.shop;
@@ -113,6 +123,7 @@ function buybackDoor(state: GameState): string {
 export function renderShop(ctx: Ctx): string {
   if (ctx.ui.shopView === 'boxes') return renderShopBoxes(ctx);
   if (ctx.ui.shopView === 'buyback') return renderShopBuyback(ctx);
+  if (ctx.ui.shopView === 'lowprice') return renderShopLowPrice(ctx);
   return renderShopHome(ctx);
 }
 

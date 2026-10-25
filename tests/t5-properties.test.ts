@@ -1,4 +1,4 @@
-// L3 属性测试（T5）：存档往返与故障下的提交语义、R4 A 资产守恒与幂等、冷却不被刷新清零、
+// L3 属性测试（T5；#117 加入低价兜售动作）：存档往返与故障下的提交语义、R4 A 资产守恒与幂等、冷却不被刷新清零、
 // pendingSpin 恢复幂等、无 Web Locks 全只读。
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -26,6 +26,7 @@ const bodyArb: fc.Arbitrary<Body> = fc.oneof(
   fc.record({ type: fc.constant('DeliverOrder' as const), orderId: fc.constant('__active__') }),
   fc.record({ type: fc.constant('BuyBox' as const), boxTypeId: fc.constantFrom('scrap', 'workshop') }),
   fc.record({ type: fc.constant('SellBuyback' as const), round: fc.constant(-1), itemIds: fc.constant<string[]>(['__listed__']) }),
+  fc.record({ type: fc.constant('SellLowPrice' as const), itemIds: fc.constant<string[]>(['__warehouse__']) }),
   fc.constant({ type: 'ClaimRecovery' as const }),
   fc.record({ type: fc.constant('Tick' as const), deltaMs: fc.integer({ min: 0, max: 3000 }), online: fc.boolean() }),
 );
@@ -39,6 +40,11 @@ function concretize(body: Body, s: GameState): Body {
     const listed = new Set(s.shop?.rows.map((r) => r.defId));
     const item = Object.values(s.inventory.items).find((i) => i.location === 'warehouse' && listed.has(i.defId));
     return { ...body, round: s.shop?.round ?? 0, itemIds: [item?.id ?? 'it_none'] };
+  }
+  if (body.type === 'SellLowPrice') {
+    // #117：仓库中第一件物品（不看收购清单）；没有时给出不存在的实例。
+    const item = Object.values(s.inventory.items).find((i) => i.location === 'warehouse');
+    return { ...body, itemIds: [item?.id ?? 'it_none'] };
   }
   return body;
 }

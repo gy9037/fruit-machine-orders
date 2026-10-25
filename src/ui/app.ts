@@ -19,6 +19,7 @@ import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } 
 import { renderSearch, renderShop } from './views/boxes';
 import { renderInventory, sellFruitBody } from './views/inventory';
 import { buybackQty, buybackSellBody, sellableIds } from './views/buyback';
+import { lowPriceQty, lowPriceSellBody } from './views/lowprice';
 import { betRuleBody, renderMachine, settlementDetail } from './views/machine';
 import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
@@ -574,6 +575,9 @@ export class App {
         break;
       case 'ItemsSold':
         this.toast('ok', `出售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
+        break;
+      case 'LowPriceSold':
+        this.toast('ok', `低价兜售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
         break;
       case 'RecoveryClaimed':
         this.toast('ok', `校准完成：清算 ${money(e.liquidated, sc)} 币 + 补助 ${money(e.grant, sc)} 币`);
@@ -1257,7 +1261,7 @@ export class App {
       }
       case 'shop-view': {
         if (this.ui.page !== 'shop') return;
-        this.ui.shopView = arg === 'boxes' || arg === 'buyback' ? arg : 'home';
+        this.ui.shopView = arg === 'boxes' || arg === 'buyback' || arg === 'lowprice' ? arg : 'home';
         this.focusHeading = true;
         this.render();
         return;
@@ -1553,6 +1557,27 @@ export class App {
             confirmLabel: '确认卖出',
             blocked: () => this.reason({ type: 'SellBuyback', round, itemIds: ids() }),
             onConfirm: () => this.act({ type: 'SellBuyback', round, itemIds: ids() }),
+          },
+          trigger,
+        );
+      }
+
+      case 'lowprice-sell': {
+        if (s === null) return;
+        this.ui.qty = 1;
+        // 确认时按当前仓库重新取实例：不看收购轮次，期间实例被别处消耗则试算给出拒绝原因。
+        const ids = (): string[] => {
+          const cur = this.game.getState();
+          return cur === null ? [] : sellableIds(cur, arg).slice(0, lowPriceQty(cur, arg, this.ui.qty));
+        };
+        return this.openDialog(
+          {
+            id: `lowprice-${arg}`,
+            title: `低价兜售：${itemName(this.config, arg)}`,
+            body: () => lowPriceSellBody(this.ctx(), arg),
+            confirmLabel: '确认兜售',
+            blocked: () => this.reason({ type: 'SellLowPrice', itemIds: ids() }),
+            onConfirm: () => this.act({ type: 'SellLowPrice', itemIds: ids() }),
           },
           trigger,
         );

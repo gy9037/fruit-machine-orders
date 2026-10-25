@@ -1,7 +1,7 @@
 {
   "id": "m1",
   "version": "m1-economy-3",
-  "sample_notice": "[样例] 现行配置 m1-economy-3：在 m1-economy-2（#103 四果）基础上按 #115 接入 #111 已批 37 项目录、六品质揭晓时长、固定尺寸 4 列按需加高的新箱与店铺周期收购，并停止新生成 salvage 订单（已有订单快照保留）。物品、品质、逐品种掉率、基础价、额度与占格来自 src/domain/catalog，不在本文件复制。现行经济来源为本文件、目录模块与 docs/plan/02-economy.md；tools/economy-sim 为 m1-economy-1 历史规则模型。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 逐跳迁移，旧配置原样保存在 config/legacy/。",
+  "sample_notice": "[样例] 现行配置 m1-economy-3：在 m1-economy-2（#103 四果）基础上按 #115 接入 #111 已批 37 项目录、六品质揭晓时长、固定尺寸 4 列按需加高的新箱与店铺周期收购，并停止新生成 salvage 订单（已有订单快照保留）；#117 另加基础价 60% 常设低价兜售（DR-012）。物品、品质、逐品种掉率、基础价、额度与占格来自 src/domain/catalog，不在本文件复制。现行经济来源为本文件、目录模块与 docs/plan/02-economy.md；tools/economy-sim 为 m1-economy-1 历史规则模型。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 逐跳迁移，旧配置原样保存在 config/legacy/。",
   "schema_version": "m1-economy-3",
   "migrates_from": ["m1@m1-economy-1", "m1@m1-economy-2"],
   "status": "[已确认首轮基线，见 docs/decisions/DR-002-M1规则包与经济基线.md] 样例配置，正式冻结在 T2；B 恢复参数保留但不读取",
@@ -469,6 +469,11 @@
         { "num": 11, "den": 10, "weight": 3 },
         { "num": 5, "den": 4, "weight": 2 }
       ]
+    },
+    "LOW_PRICE_SALE": {
+      "source": "[已确认] 2026-10-25 用户新增常设低价兜售：仓库材料、旧杂物与未安装增强件按目录基础价 × 60% 即时成交，不看本轮清单、不占也不补周期额度、不叠加回收修正；取代旧“物品不设任何常驻出售”的排他限制（DR-012），不恢复 100% 常驻出售",
+      "num": 3,
+      "den": 5
     },
     "COMPONENT_SLOTS": 3,
     "COMPONENT_INSTALL_FEE": 0,

@@ -28,6 +28,8 @@ export type Command =
   | { type: 'SellItem'; meta: CommandMeta; itemIds: string[] }
   /** 店铺周期收购（#115）：round 为玩家确认时的轮次，清单已刷新则拒绝。 */
   | { type: 'SellBuyback'; meta: CommandMeta; round: number; itemIds: string[] }
+  /** 低价兜售（#117）：仓库物品按基础价 60% 即时成交，不看收购清单与额度。 */
+  | { type: 'SellLowPrice'; meta: CommandMeta; itemIds: string[] }
   | { type: 'InstallComponent'; meta: CommandMeta; itemId: string; slotId: string }
   | { type: 'UninstallComponent'; meta: CommandMeta; slotId: string }
   // 客户来访（v0.6 2a）
@@ -61,6 +63,7 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'CollectBox',
   'SellItem',
   'SellBuyback',
+  'SellLowPrice',
   'InstallComponent',
   'UninstallComponent',
   'StartCustomerFlow',

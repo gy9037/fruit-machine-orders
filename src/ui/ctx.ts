@@ -14,8 +14,8 @@ export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'se
 export const HOME_PAGE: PageId = 'scene';
 export const isMachineView = (page: PageId): boolean => page === 'scene' || page === 'machine';
 
-/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115）。 */
-export type ShopView = 'home' | 'boxes' | 'buyback';
+/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115），lowprice 为低价兜售（#117）。 */
+export type ShopView = 'home' | 'boxes' | 'buyback' | 'lowprice';
 /** 搜箱页的会话级返回目标：从旧货铺进入才显示“返回旧货铺”，其余入口只回场景。 */
 export type SearchReturn = 'scene' | 'shop';
 

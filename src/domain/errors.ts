@@ -62,7 +62,7 @@ export type RejectReason =
   /** 最终组合下某图案某档单押 RTP 超过 COMPONENT_RTP_CAP。 */
   | 'E_RTP_CAP'
   // 店铺周期收购（#115）
-  /** 目录版不设常驻道具收购；物品只能经本轮收购清单出售。 */
+  /** 目录版关闭旧 100% 常驻出售（SellItem）；物品经本轮收购清单或低价兜售（#117）出售。 */
   | 'E_ITEM_CHANNEL_CLOSED'
   /** 确认时的收购轮次已刷新；报价与额度以新清单为准，须重新确认。 */
   | 'E_BUYBACK_ROUND_CHANGED'

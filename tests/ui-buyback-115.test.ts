@@ -71,7 +71,7 @@ describe('#115 杂货收购页 [happy-dom]', () => {
 });
 
 describe('#115 库存三页签与引导 [happy-dom]', () => {
-  it('水果／材料（含旧杂物）／增强件；物品卡没有出售按钮，只显示本轮报价或未上榜并引导去收购', async () => {
+  it('水果／材料（含旧杂物）／增强件；物品卡没有旧原价常驻出售按钮，显示本轮报价或未上榜并引导去收购（#117 低价兜售入口另测）', async () => {
     const h = await mount({ state: listed(['cable_tie'], ['cable_tie', 'toolbox']) });
     h.click('[data-action=nav][data-arg=inventory]');
     const tabs = [...h.root.querySelectorAll('[data-action=inv-tab]')].map((b) => b.textContent);

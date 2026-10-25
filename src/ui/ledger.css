@@ -246,6 +246,12 @@
     linear-gradient(160deg, #e9e2d0 0%, #d6cbb2 70%, #c3b697 100%);
 }
 
+/* #117：物品卡出售入口（收购／低价兜售／安装）与收购行一致，触控高度 ≥ 44。 */
+.ledger .junk-box .card-actions button,
+.ledger .component-shelf .card-actions button {
+  min-height: 44px;
+}
+
 .ledger .effects li {
   color: #4e3b22;
 }

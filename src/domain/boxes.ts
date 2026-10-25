@@ -225,7 +225,7 @@ export function itemBasePrice(item: ItemInstance, config: GameConfig): Money | n
 
 /**
  * 旧常驻出售：仓库中的杂物或未安装组件按基础价，全部校验后一次删除并入账，不部分成交。
- * 目录版配置关闭此通道（不设常驻道具收购），物品只经周期收购（SellBuyback）出售。
+ * 目录版配置关闭此通道（不恢复 100% 常驻出售），物品经周期收购（SellBuyback）或低价兜售（SellLowPrice，#117）出售。
  */
 export function sellItem(state: GameState, cmd: Cmd<'SellItem'>, config: GameConfig, ref: string): HandlerResult {
   if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');

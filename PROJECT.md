@@ -13,6 +13,7 @@
 3. [UI-04 #87](https://github.com/gy9037/fruit-machine-orders/issues/87)已随PR #88合并；[UI-05 #89](https://github.com/gy9037/fruit-machine-orders/issues/89)由Claude完成系统资料夹、设置/手册/恢复和导入保护，统筹组织双模型复核；UI-06a [#91](https://github.com/gy9037/fruit-machine-orders/issues/91)已交九镜播放器、字幕和第5镜停点，完整教学继续分包；熟客去重进度[#92](https://github.com/gy9037/fruit-machine-orders/issues/92)已完成真实0→1与失败对照验收，手机宽屏及接待滚动焦点问题[#95](https://github.com/gy9037/fruit-machine-orders/issues/95)已修复并通过双审；[#96](https://github.com/gy9037/fruit-machine-orders/issues/96)资源加载PNG/同ID回退由Claude实现，正式包不含临时测试资源或私有美术。按用户最新指定，开发实现及修复由Claude推进，统筹负责范围、验收、审查与同步。
 4. [产品细则 #83](https://github.com/gy9037/fruit-machine-orders/issues/83)与[客户成功链路验收 #84](https://github.com/gy9037/fruit-machine-orders/issues/84)：#84成功/失败对照及刷新验收通过；#83目录、占格、37/41池与收购参数已于2026-10-25批准并由#115接入（未合并），LUCK与首修/门控仍按原边界。
 5. [运行时纵向包 #115](https://github.com/gy9037/fruit-machine-orders/issues/115)：配置m1-economy-3、schema 7、新箱目录精确概率＋固定尺寸4列加高、旧箱快照揭晓、持久周期收购（12行/10分钟有效经营/系数1.00·1.10·1.25）、停新salvage与原生库存/收购UI一次启用；PR合并另行确认，美术#116合流由统筹串行。
+6. [低价兜售 #117](https://github.com/gy9037/fruit-machine-orders/issues/117)：2026-10-25 用户新增，仓库物品按基础价60%常设出售，周期收购独立保留，救济规则不变（[DR-012](docs/decisions/DR-012-低价兜售常设渠道.md)）；分支`feat/low-price-sale-117`基于未合并#115，作者验证见`.local/RESULT-117.md`，待双模型审查，未经批准不进main。
 
 ## 任务进度
 
@@ -40,7 +41,7 @@
 - 一级机LUCK不可押分、左右中间各一灯、吃灯/1/2/3灯方向已确认；概率、普通格重排、重复/再落LUCK仍待收口。猜大小/火车等后置。未核实概率不称原厂还原，BAR当前25/50/100。
 - LUCK美术合同已在#83回复：保持24格，可先做两侧同款默认/点亮灯牌及局部合成；其余22普通格顺序、BAR25迁位与运行参数未批准，不从画稿改生产配置。无LUCK旧盘面不算最终符号交付。
 - 订单独立计时，离线及搜箱暂停边界沿现有规则；开奖不推进经营轮次。持续存档、不重置资产；保质期/腐坏与多机型后置。
-- L04c“杂货收购”在#115分支按已批规则显示本轮12行、系数、单价、剩余额度、持有数与有效经营倒计时，物品不设常驻回收；水果与尾数回收不变。G1成长与首升未收口；当前三槽不等于完整成长批准，目录三级效果/credit_cost未接线。
+- L04c“杂货收购”在#115分支按已批规则显示本轮12行、系数、单价、剩余额度、持有数与有效经营倒计时；#117另设常驻“低价兜售”（基础价60%，不占额度、不叠加回收加成，DR-012取代原“物品不设常驻回收”排他限制），不恢复100%常驻出售；水果与尾数回收不变。G1成长与首升未收口；当前三槽不等于完整成长批准，目录三级效果/credit_cost未接线。
 - **系统视觉基准仍为第六批三张已确认图。** `art-ui-parts-r1`已撤回，不作接入候选。P01 R3沿用已确认基准补齐帮助/恢复代表样本，P02 R1只含八件机台部件；均为固定坐标位图切片，限制按其交接；不因技术样板通过重新设计已确认页面。
 - 图片、原始讨论和用户声音仅留本地排除目录。代码合并、方向认可、成品交付、实机验收和最终听审分别记录。
 
@@ -59,4 +60,4 @@
 - 需求与来源：[requirements.md](docs/requirements.md)、[原机调研](docs/research/fruit-machine.md)；[first-stage.md](docs/first-stage.md)保留立项历史缺项，不可覆盖后续已确认决定。
 - 规划：[总览](docs/plan/00-overview.md)、[实现拆分](docs/plan/08-implementation.md)、[美术交接](docs/plan/rpg/art-handoff.md)。最新美术任务见#65/#69；旧源码快照687a038保留为历史证据。
 - 本地恢复：`.local/SESSION.md`最新追加段、`.local/system-gameplay-delta-register.md`；美术`.local/art-next-session-20261022/START-HERE.md`；录音本地接收清单。私有素材不随Git克隆。
-- 决策：[DR-003合并授权](docs/decisions/DR-003-T5-T7实现PR合并授权.md)、[DR-004独立审查](docs/decisions/DR-004-代码审查分派与多模型比对.md)、[DR-006通知边界](docs/decisions/DR-006-项目通知与确认边界.md)、[DR-010 UI与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)。
+- 决策：[DR-003合并授权](docs/decisions/DR-003-T5-T7实现PR合并授权.md)、[DR-004独立审查](docs/decisions/DR-004-代码审查分派与多模型比对.md)、[DR-006通知边界](docs/decisions/DR-006-项目通知与确认边界.md)、[DR-010 UI与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)、[DR-012低价兜售](docs/decisions/DR-012-低价兜售常设渠道.md)。

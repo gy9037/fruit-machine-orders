@@ -64,6 +64,9 @@ export const STRUCTURED_PARAM_KEYS = [
  */
 export const CATALOG_PARAM_KEYS = ['ITEM_CATALOG', 'SHOP_BUYBACK'] as const;
 
+/** 低价兜售参数（#117，DR-012）：只在目录版出现且必须出现，由 check 校验。 */
+export const LOW_PRICE_SALE_KEY = 'LOW_PRICE_SALE';
+
 export type IntegerParamKey = (typeof INTEGER_PARAM_KEYS)[number];
 export type StructuredParamKey = (typeof STRUCTURED_PARAM_KEYS)[number];
 
@@ -274,6 +277,11 @@ export interface GameConfig {
   catalogId: string | null;
   /** 店铺周期收购；旧品质表配置为 null（旧档在旧配置下不校验收购状态）。 */
   shop: ShopBuybackConfig | null;
+  /**
+   * 低价兜售（#117，DR-012）：仓库物品按基础价 × ratio 即时成交，固定 3/5，不看收购清单与额度、不叠加回收修正。
+   * 目录版必有；旧品质表配置为 null。
+   */
+  lowPriceSale: { ratio: Ratio } | null;
   components: {
     slots: string[];
     stacking: 'unique_by_def' | 'stack';

@@ -1,5 +1,6 @@
 // 库存与普通回收（03-ui-ux.md §6）。水果报价来自对 SellFruit／SellRemainder 的试算事件金额，UI 不另算回收价。
-// #115：页签为水果／材料（含旧杂物）／增强件；物品不设常驻回收，只显示本轮收购清单提示并引导去旧货铺。
+// #115：页签为水果／材料（含旧杂物）／增强件；物品卡显示本轮收购清单提示并引导去旧货铺。
+// #117：仓库物品另可低价兜售（基础价 60%，确认层同旧货铺），已装与箱内不可卖。
 
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
 import { fruitIcon, icon, itemThumb } from '../assets';
@@ -32,7 +33,7 @@ export function materialGroups(s: GameState): Array<{ defId: string; ids: string
   return [...groups.values()];
 }
 
-/** 物品不设常驻回收（#115）：只提示本轮收购清单，出售去旧货铺“杂货收购”。 */
+/** 本轮收购清单提示（#115）：上榜时报价更高，出售去旧货铺“杂货收购”。 */
 function buybackHint(ctx: Ctx, s: GameState, defId: string): string {
   const row = buybackRow(s, defId);
   if (s.shop === null) return '';
@@ -43,6 +44,8 @@ function buybackHint(ctx: Ctx, s: GameState, defId: string): string {
 }
 
 const GO_BUYBACK = '<button type="button" data-action="go-buyback">去旧货铺收购</button>';
+const lowPriceButton = (ctx: Ctx, defId: string): string =>
+  ctx.config.lowPriceSale === null ? '' : `<button type="button" data-action="lowprice-sell" data-arg="${esc(defId)}">低价兜售</button>`;
 
 function fruitsTab(ctx: Ctx, s: GameState): string {
   const any = ctx.config.fruits.some((f) => (s.inventory.fruits[f.id] ?? 0) > 0 || (s.inventory.remainders[f.id] ?? 0) > 0);
@@ -81,14 +84,14 @@ function fruitCard(ctx: Ctx, s: GameState, f: FruitDef): string {
 
 function materialsTab(ctx: Ctx, s: GameState): string {
   const groups = materialGroups(s);
-  if (groups.length === 0) return '<p class="empty">尚无材料。材料来自箱子，只能在旧货铺按本轮收购清单出售；旧杂物也可交已有回收单。</p>';
+  if (groups.length === 0) return '<p class="empty">尚无材料。材料来自箱子，可按旧货铺本轮收购清单出售或低价兜售；旧杂物也可交已有回收单。</p>';
   return `<div class="card-grid three">${groups
     .map((g) => `<article class="inv-card junk-box" data-key="mat-${g.defId}" data-testid="mat-${g.defId}">
         <header>${itemThumb(g.defId, g.quality, g.kind)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
         <p>${qualityBadge(g.quality)} · ${esc(kindName(g.kind))}</p>
         ${needHints(s, (d) => d.kind === 'item' && d.defId === g.defId)}
         ${buybackHint(ctx, s, g.defId)}
-        <div class="card-actions">${GO_BUYBACK}</div></article>`)
+        <div class="card-actions">${GO_BUYBACK}${lowPriceButton(ctx, g.defId)}</div></article>`)
     .join('')}</div>`;
 }
 
@@ -106,7 +109,7 @@ function componentsTab(ctx: Ctx, s: GameState): string {
         <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
         ${it.location === 'installed' ? '' : buybackHint(ctx, s, it.defId)}
         <div class="card-actions">
-          ${it.location === 'installed' ? '<span class="reason">已安装增强件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去改装卸下</button>' : `<button type="button" data-action="ws-pick" data-arg="${it.id}">去安装</button>${GO_BUYBACK}`}
+          ${it.location === 'installed' ? '<span class="reason">已安装增强件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去改装卸下</button>' : `<button type="button" data-action="ws-pick" data-arg="${it.id}">去安装</button>${GO_BUYBACK}${lowPriceButton(ctx, it.defId)}`}
         </div></article>`;
     })
     .join('')}</div>`;
@@ -122,7 +125,7 @@ export function renderInventory(ctx: Ctx): string {
   const body = tab === 'fruits' ? fruitsTab(ctx, s) : tab === 'materials' ? materialsTab(ctx, s) : componentsTab(ctx, s);
   return `<div class="ledger inventory-ledger" data-testid="inventory-ledger">
     <div class="page-head"><h1 tabindex="-1">库存</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
-    <p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件只能按旧货铺本轮收购清单出售。</p>
+    <p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件可按旧货铺本轮收购清单出售，或随时按基础价 60% 低价兜售。</p>
     <div class="tabs" role="tablist" aria-label="库存分类">${tabBtn('fruits', '水果')}${tabBtn('materials', '材料（含旧杂物）')}${tabBtn('components', '增强件')}</div>
     <div role="tabpanel">${body}</div>
   </div>`;

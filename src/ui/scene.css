@@ -1244,7 +1244,8 @@
 
 .shop-doors {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* #117 起三扇门（淘货／收购／兜售）；旧配置两扇时同样均分。 */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
   margin: 0 0 14px;
 }

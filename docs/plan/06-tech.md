@@ -184,7 +184,8 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 | `StartSpin` | — | 校验可用资金 ≥ 本局费用 → 扣款 → 用 RNG 确定跑灯结果与结算 → 写入 `pendingSpin` | [已确认] 先付费再开奖；费用口径含组件修正，依赖 #4／#5 |
 | `CompleteSpin` | `spinId` | 动画结束后发放 `pendingSpin` 中已定的水果，清空 `pendingSpin` | [已确认] 动画播放完成后发放 |
 | `SellFruit` | `fruit, qty` | 按回收价换资金 | [已确认] 有基础回收价；价格依赖 #5 |
-| `SellItem` | `itemId` | 出售杂物／组件 | 普通出售渠道 **[未知]**，依赖 #4；未定前命令存在但由配置开关禁用 |
+| `SellItem` | `itemId` | 出售杂物／组件 | 普通出售渠道 **[未知]**，依赖 #4；未定前命令存在但由配置开关禁用。目录版（m1-economy-3）拒绝 |
+| `SellLowPrice` | `itemIds` | 仓库物品按基础价 × 3/5 成交，整笔校验 | [已确认] 2026-10-25 低价兜售，[DR-012](../decisions/DR-012-低价兜售常设渠道.md)；账本 `sell_item`，refId `lowprice:` |
 | `AcceptOrder` | `orderId` | 待接 → 履约中；冻结赔偿 | 接取 [已确认]；R3 已确认冻结 |
 | `RejectOrder` | `orderId` | 从待接池移除，无惩罚 | [已确认] |
 | `CancelOrder` | `orderId` | 已接取消 | **[未知]**，依赖 #4；未定前不开放 |

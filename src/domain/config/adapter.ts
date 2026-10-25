@@ -5,7 +5,7 @@
 import { CATALOG, purchasePoolIds } from '../catalog';
 import { bpRatio, exactWeights, isRatio, reduceRatio } from '../math';
 import type { Ratio } from '../math';
-import { CATALOG_PARAM_KEYS, INTEGER_PARAM_KEYS, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
+import { CATALOG_PARAM_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
 import type {
   BoxTypeDef,
   BuybackFactor,
@@ -163,7 +163,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
 
   const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
   for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
-  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS]);
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, LOW_PRICE_SALE_KEY]);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
   // 目录版：ITEM_CATALOG 与 SHOP_BUYBACK 同时出现；同时缺省为旧品质表配置。
   const catalogKeys = CATALOG_PARAM_KEYS.filter((key) => key in params);
@@ -433,6 +433,18 @@ export function adaptConfig(raw: unknown): AdaptResult {
     };
   }
 
+  // 低价兜售（#117）：精确分数并约分；是否必须出现、是否等于 3/5 与整除由 check 校验。
+  let lowPriceSale: GameConfig['lowPriceSale'] = null;
+  if (LOW_PRICE_SALE_KEY in params) {
+    const path = `params.${LOW_PRICE_SALE_KEY}`;
+    const sale = r.obj(path, p(LOW_PRICE_SALE_KEY));
+    for (const key of Object.keys(sale)) if (!['num', 'den', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知兜售参数');
+    provenance['shop.lowPriceSale'] = r.str(`${path}.source`, sale.source);
+    const ratio = { num: r.int(`${path}.num`, sale.num), den: r.int(`${path}.den`, sale.den) };
+    if (!isRatio(ratio)) r.fail(path, '比例分母必须为正');
+    lowPriceSale = { ratio: isRatio(ratio) ? reduceRatio(ratio) : { num: 0, den: 1 } };
+  }
+
   // 客户域参数：NS §2.5 的项目默认候选；2a 读取来访调度、等候、冷却与候选偏好。
   const customerFlow = r.bool('params.CUSTOMER_FLOW_ENABLED', p('CUSTOMER_FLOW_ENABLED'));
   const customerRaw = r.obj('params.CUSTOMERS', p('CUSTOMERS'));
@@ -506,6 +518,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
     items,
     catalogId,
     shop,
+    lowPriceSale,
     components: {
       slots: Array.from({ length: slotCount }, (_, i) => `slot_${i + 1}`),
       stacking: r.bool('params.COMPONENT_DUPLICATE_STACK', p('COMPONENT_DUPLICATE_STACK')) ? 'stack' : 'unique_by_def',

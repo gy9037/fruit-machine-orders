@@ -5,11 +5,13 @@
 // - 每行抽系数，成交单价 = 基础价 × 系数（整数最小单位，配置校验保证整除）；额度取物品每轮额度，上一轮剩余不结转。
 // - 只在正常经营时间计时（离线、搜箱入场、逐件揭晓暂停，由 tick 分段调用）；一次推进跨多轮时逐轮刷新。
 // - 出售只收仓库中、本轮上榜且额度足够的实例；整笔校验后一次扣额度、删除实例并入账。不受回收分拣器影响。
+// 低价兜售（#117，DR-012）：常设第二渠道，仓库物品按基础价 × 3/5 成交，不看清单、不动额度／牌堆／计时，不受回收分拣器影响。
 
 import type { Command } from './commands';
 import type { GameConfig, ShopBuybackConfig } from './config';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
+import { itemBasePrice } from './boxes';
 import { addLedger } from './machine';
 import { nextInt, pickWeighted } from './rng';
 import type { RngState } from './rng';
@@ -162,6 +164,68 @@ export function sellBuyback(state: GameState, cmd: Cmd<'SellBuyback'>, config: G
         amount,
       },
     ],
+    ref,
+  };
+}
+
+/** 低价兜售单价：目录基础价与其 60%；无兜售配置、未知品种或缺价时为 null。UI 与 sellLowPrice 共用，不另算。 */
+export function lowPriceQuote(config: GameConfig, defId: ItemDefId): { basePrice: Money; unitPrice: Money } | null {
+  const sale = config.lowPriceSale;
+  const basePrice = config.items.find((d) => d.id === defId)?.basePriceMinor;
+  if (sale === null || basePrice === undefined || basePrice <= 0) return null;
+  const gross = basePrice * sale.ratio.num;
+  // 配置校验保证整除；这里仍拒绝而不是取整，避免隐性增减。
+  if (!Number.isSafeInteger(gross) || gross % sale.ratio.den !== 0) return null;
+  return { basePrice, unitPrice: gross / sale.ratio.den };
+}
+
+/**
+ * 低价兜售：仓库中的材料、旧杂物与未安装增强件，整笔校验后一次删除实例并入账，不部分成交。
+ * 账本沿用物品出售口径 sell_item（refId 前缀 lowprice: 区分），不新增持久化枚举。
+ * 将来接入点：首修误售取回按本事件 unitPrice 实际到账回购；增强件已投入的升级材料不返还——两者由各自后续包实现，此处不读写。
+ */
+export function sellLowPrice(state: GameState, cmd: Cmd<'SellLowPrice'>, config: GameConfig, ref: string): HandlerResult {
+  if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
+  if (state.configId !== config.key) return fail('E_CONFIG_MISMATCH', `${state.configId} ≠ ${config.key}`);
+  if (config.lowPriceSale === null) return fail('E_CONFIG_MISMATCH', '没有低价兜售');
+  if (!Array.isArray(cmd.itemIds) || cmd.itemIds.length === 0) return fail('E_INVALID_PARAMS', 'itemIds');
+  if (new Set(cmd.itemIds).size !== cmd.itemIds.length) return fail('E_INVALID_PARAMS', 'itemIds 重复');
+
+  const lines = new Map<ItemDefId, { qty: number; basePrice: Money; unitPrice: Money }>();
+  let amount: Money = 0;
+  for (const id of cmd.itemIds) {
+    const item = typeof id === 'string' && Object.hasOwn(state.inventory.items, id) ? state.inventory.items[id] : undefined;
+    if (item === undefined) return fail('E_ITEM_NOT_FOUND', String(id));
+    if (item.location === 'box') return fail('E_ITEM_IN_BOX', item.id);
+    if (item.location === 'installed') return fail('E_ITEM_INSTALLED', item.id);
+    if (itemBasePrice(item, config) === null) return fail('E_CONFIG_MISMATCH', `${item.id} 无售价`);
+    const quote = lowPriceQuote(config, item.defId);
+    if (quote === null) return fail('E_CONFIG_MISMATCH', `${item.defId} 兜售价不是整数最小单位`);
+    const line = lines.get(item.defId) ?? { qty: 0, ...quote };
+    lines.set(item.defId, { ...line, qty: line.qty + 1 });
+    amount += quote.unitPrice;
+  }
+  if (!Number.isSafeInteger(amount)) return fail('E_INVALID_PARAMS', 'amount overflow');
+
+  const items = { ...state.inventory.items };
+  for (const id of cmd.itemIds) delete items[id];
+  const seq = state.seq + 1;
+  const next = addLedger(
+    {
+      ...state,
+      wallet: { ...state.wallet, cash: state.wallet.cash + amount },
+      inventory: { ...state.inventory, items },
+      stats: { ...state.stats, itemsSold: state.stats.itemsSold + cmd.itemIds.length },
+    },
+    seq,
+    amount,
+    'sell_item',
+    ref,
+  );
+  return {
+    ok: true,
+    state: next,
+    events: [{ type: 'LowPriceSold', seq, itemIds: [...cmd.itemIds], lines: [...lines].map(([defId, l]) => ({ defId, ...l })), amount }],
     ref,
   };
 }

@@ -63,6 +63,14 @@ export type DomainEvent =
       lines: Array<{ defId: ItemDefId; qty: number; unitPrice: Money }>;
       amount: Money;
     }
+  /** 低价兜售（#117）：basePrice 为目录基础价，unitPrice 为其 60%。 */
+  | {
+      type: 'LowPriceSold';
+      seq: number;
+      itemIds: ItemId[];
+      lines: Array<{ defId: ItemDefId; qty: number; basePrice: Money; unitPrice: Money }>;
+      amount: Money;
+    }
   /** replaced：被替换回仓的旧件，空槽安装为 null。 */
   | { type: 'ComponentInstalled'; seq: number; slotId: SlotId; itemId: ItemId; replaced: ItemId | null }
   | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId }

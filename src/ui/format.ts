@@ -185,7 +185,7 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
   E_COMPONENT_DUPLICATE: '已安装同名组件，只能替换原槽',
   E_COMPONENT_BOUNDS: '组合后的费用／奖励系数超出允许范围',
   E_RTP_CAP: '组合后回收率超过上限，不能安装',
-  E_ITEM_CHANNEL_CLOSED: '物品不设常驻回收，请到旧货铺看本轮收购清单',
+  E_ITEM_CHANNEL_CLOSED: '旧的原价常驻出售已关闭，请用旧货铺本轮收购清单或低价兜售',
   E_BUYBACK_ROUND_CHANGED: '收购清单已换新一轮，请按新报价重新确认',
   E_BUYBACK_NOT_LISTED: '本轮收购清单没有这种物品',
   E_BUYBACK_QUOTA: '超过本轮剩余收购额度',
