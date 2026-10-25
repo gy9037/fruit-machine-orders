@@ -226,7 +226,7 @@ describe('#103 第二轮 R2-3：migration-backup-retry 提示按实际 GameStatu
     storage.onWrite = null;
     h.app.handle('migration-backup-retry', '');
     expect(h.game.status().mode).toBe('writer');
-    expect(toastText(h)).toBe('迁移前原档已备份，已按四果与目录收购规则写入存档');
+    expect(toastText(h)).toBe('迁移前原档已备份，已按四果、目录收购与机台分账规则写入存档');
   });
 });
 

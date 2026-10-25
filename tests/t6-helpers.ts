@@ -135,3 +135,11 @@ export function setHidden(hidden: boolean): void {
 }
 
 export { newState };
+
+/**
+ * #120 机台分账：开奖前按真实界面“投 X 币补够本次押分”按钮把机台补到够押（真实 InsertCoins 命令）；
+ * 已够或旧配置时没有该按钮，不操作。只用于“需要一局开奖”的既有界面用例；投退币界面另测。
+ */
+export function fillCredits(h: Pick<Harness, 'root' | 'click'>): void {
+  if (h.root.querySelector('[data-testid=credit-fill]') !== null) h.click('[data-testid=credit-fill]');
+}

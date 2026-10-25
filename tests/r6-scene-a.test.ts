@@ -8,7 +8,7 @@ import { isMachineView } from '../src/ui/ctx';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
 import { MockLockManager } from './t5-helpers';
-import { key, mount, openMachine, openShop, openShopBoxes } from './t6-helpers';
+import { fillCredits, key, mount, openMachine, openShop, openShopBoxes } from './t6-helpers';
 
 const completes = (s: GameState): number => s.processedCommands.filter((p) => p.type === 'CompleteSpin').length;
 
@@ -231,6 +231,7 @@ describe('库存与开奖语义', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     const pending = h.state().machine.pendingSpin!;
     expect(pending).not.toBeNull();
@@ -257,6 +258,7 @@ describe('库存与开奖语义', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     h.click('[data-testid=drawer-close]');
     const pending = h.state().machine.pendingSpin!;

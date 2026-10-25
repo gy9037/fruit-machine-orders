@@ -9,7 +9,7 @@ import { patch } from '../src/ui/dom';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { MockLockManager, settle } from './t5-helpers';
-import { key, mount, openMachine, openShopBoxes } from './t6-helpers';
+import { fillCredits, key, mount, openMachine, openShopBoxes } from './t6-helpers';
 
 describe('场景壳与导航', () => {
   it('主画面是荣记场景；资金／保存状态可读；场景热点与 Alt+数字可到达全部页面', async () => {
@@ -72,11 +72,19 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     for (let i = 0; i < 3; i++) h.click('[data-action=bet-inc][data-arg=apple]');
     expect(h.state().machine.bets.apple).toBe(3);
     expect(h.text('[data-testid=spin-cost]')).toBe('3');
+    // #120：先按界面“补够本次押分”投 3 币换 3 分；开奖只扣机台分，钱包在投币时已扣。
+    expect(spin().disabled).toBe(true);
+    const before = h.state().wallet.cash;
+    fillCredits(h);
+    expect(h.state().wallet.cash).toBe(before - 300);
+    expect(h.text('[data-testid=credit-whole]')).toBe('3');
     const cash = h.state().wallet.cash;
     spin().click();
     const pending = h.state().machine.pendingSpin;
     expect(pending).not.toBeNull();
-    expect(h.state().wallet.cash).toBe(cash - pending!.cost);
+    expect(pending).toMatchObject({ cost: 0, credit: { bet: 3, rate: { num: 100, den: 1 } } });
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.state().machine.credit?.value).toEqual({ num: 0, den: 1 });
     expect(h.state().inventory.fruits.apple).toBe(0);
     expect(h.root.querySelector('.lamp.running')).not.toBeNull();
     expect(spin().disabled).toBe(true);
@@ -103,6 +111,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     h.runTimers();
     expect(h.text('[data-testid=mc-record]')).toContain('未中已押项');
@@ -116,6 +125,7 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     expect(h.root.querySelector('.app')?.classList.contains('reduce-motion')).toBe(true);
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     expect(h.root.querySelector('.lamp.running')).toBeNull();
     expect(h.state().machine.pendingSpin).not.toBeNull();
@@ -135,7 +145,10 @@ describe('机台：下注 → 跑灯 → CompleteSpin', () => {
     input.value = '5';
     input.dispatchEvent(new Event('change', { bubbles: true }));
     expect(h.state().machine.bets.apple).toBe(5);
-    expect(h.text('[data-testid=spin-reason]')).toContain('还差 3 资金');
+    // #120：机台分不足时写明还需投的金额；钱包只有 2 币、投不够时引导散卖／恢复，而不是给“补够”按钮。
+    expect(h.text('[data-testid=spin-reason]')).toContain('还需投 5 币');
+    expect(h.root.querySelector('[data-testid=credit-fill-reason]')).toBeNull();
+    expect(h.text('[data-testid=spin-reason]')).toContain('去库存散卖');
   });
 
   it('跑灯路径终点为领域落点，总时长固定', () => {
@@ -271,8 +284,9 @@ describe('改装', () => {
     const [a, b, c] = Object.keys(h.state().inventory.items).sort();
     h.click('[data-action=nav][data-arg=workshop]');
     h.click(`[data-action=ws-select][data-arg=${a}]`);
-    expect(h.text('[data-testid=preview-slot_1]')).toContain('下注费用');
-    expect(h.text('[data-testid=preview-slot_1]')).toContain('×0.9');
+    // #120：新掉落节能为新版一级，按每分成本 ×0.99 显示（旧每局“下注费用”只在旧配置）。
+    expect(h.text('[data-testid=preview-slot_1]')).toContain('每分成本');
+    expect(h.text('[data-testid=preview-slot_1]')).toContain('×0.99');
     h.click('[data-action=ws-install][data-arg=slot_1]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().machine.slots.slot_1).toBe(a);

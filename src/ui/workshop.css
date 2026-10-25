@@ -428,6 +428,13 @@
 .workshop-bench .compare td:last-child { min-width: 115px; }
 .workshop-bench .preview-col .effects, .workshop-bench .installed-detail .effects { font-size: 13px; }
 .ws-rule { color: #624d31; font-size: 12px; margin: 10px; }
+/* #120 材料升级／旧件转换区与换装结清说明。 */
+.workshop-bench .upgrade-box { margin-top: 8px; padding: 8px; border: 1px dashed #b49b71; background: #fffbef88; }
+.workshop-bench .upgrade-box h3 { margin: 0 0 4px; font-size: 14px; }
+.workshop-bench .upgrade-box .recipe { margin: 4px 0; padding-left: 1.2em; font-size: 13px; }
+.workshop-bench .upgrade-box .recipe li.short { color: #8a3b1f; }
+.workshop-bench .upgrade-box button { min-height: 44px; }
+.workshop-bench .settle-note { font-size: 12px; color: #624d31; }
 .reduce-motion .search-ring, .reduce-motion .physical-box.is-opening .box-lid { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .search-ring, .physical-box.is-opening .box-lid { animation: none; }

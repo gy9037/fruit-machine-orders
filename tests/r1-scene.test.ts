@@ -6,7 +6,7 @@ import { apply } from '../src/domain';
 import type { Command, GameState } from '../src/domain';
 import { money } from '../src/ui/format';
 import { forceStop, newState, sampleConfig } from './helpers';
-import { key, mount, openMachine } from './t6-helpers';
+import { fillCredits, key, mount, openMachine } from './t6-helpers';
 
 const acceptFirst = (base: GameState): { state: GameState; id: string } => {
   const id = base.orders.offered[0]!;
@@ -98,6 +98,7 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);
     expect(h.root.querySelectorAll('.bet-card')).toHaveLength(8);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     expect(h.root.querySelector('.sc-coin-fx.loss')?.textContent).toContain('−');
     expect(h.root.querySelector('.drawer-coin.loss')?.textContent).toContain('−');

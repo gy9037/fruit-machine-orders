@@ -6,7 +6,7 @@ import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
 import { fruitIcon, icon, itemThumb } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { effectText, esc, fruitName, itemDef, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
+import { esc, fruitName, instanceEffectText, instanceLabel, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
 import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits';
 import { buybackRow, refreshText } from './buyback';
 import { orderTitle } from './shell';
@@ -101,12 +101,13 @@ function componentsTab(ctx: Ctx, s: GameState): string {
   const slots = SLOT_NAMES(ctx.config);
   return `<div class="card-grid three">${comps
     .map((it) => {
-      const def = itemDef(ctx.config, it.defId);
       const where = it.location === 'installed' ? `已安装于${slots[it.slot ?? ''] ?? it.slot}` : '在仓库';
+      const upgraded = (it.upgrade?.level ?? 1) > 1;
       return `<article class="inv-card component-shelf" data-key="${it.id}" data-testid="comp-${it.id}">
-        <header>${itemThumb(it.defId, it.quality, it.kind)}<h3>${esc(itemName(ctx.config, it.defId))}</h3></header>
+        <header>${itemThumb(it.defId, it.quality, it.kind)}<h3>${esc(instanceLabel(ctx.config, it))}</h3></header>
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
-        <ul class="effects">${def ? effectText(ctx.config, def).map((t) => `<li>${esc(t)}</li>`).join('') : ''}</ul>
+        <ul class="effects">${instanceEffectText(ctx.config, it).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+        ${upgraded ? '<p class="muted" data-testid="comp-loss">已升级：售出时升级材料不返还，等级随物品消失。</p>' : ''}
         ${it.location === 'installed' ? '' : buybackHint(ctx, s, it.defId)}
         <div class="card-actions">
           ${it.location === 'installed' ? '<span class="reason">已安装增强件需先卸下才能出售</span><button type="button" data-action="nav" data-arg="workshop">去改装卸下</button>' : `<button type="button" data-action="ws-pick" data-arg="${it.id}">去安装</button>${GO_BUYBACK}${lowPriceButton(ctx, it.defId)}`}

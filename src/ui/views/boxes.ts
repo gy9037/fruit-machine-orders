@@ -6,7 +6,7 @@ import type { BoxSession, GameState } from '../../domain';
 import { assetUrl, crateAsset, icon, img } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { effectText, esc, itemDef, itemName, kindName, money, qualityBadge, qualityText } from '../format';
+import { esc, instanceEffectText, instanceLabel, itemName, kindName, money, qualityBadge, qualityText } from '../format';
 import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 
@@ -170,8 +170,8 @@ export function renderSearch(ctx: Ctx): string {
         .map((id, i) => {
           const it = s.inventory.items[id];
           if (it === undefined) return `<li>#${i + 1} 已出售或已交付</li>`;
-          const def = itemDef(ctx.config, it.defId);
-          return `<li>#${i + 1} <b>${esc(itemName(ctx.config, it.defId))}</b> ${qualityBadge(it.quality)} ${def && def.kind === 'component' ? `<span class="muted">${esc(effectText(ctx.config, def).join('；'))}</span>` : ''}</li>`;
+          // #120：增强件效果按实例路径／等级显示（升级模式定义上不挂效果）。
+          return `<li>#${i + 1} <b>${esc(instanceLabel(ctx.config, it))}</b> ${qualityBadge(it.quality)} ${it.kind === 'component' ? `<span class="muted">${esc(instanceEffectText(ctx.config, it).join('；'))}</span>` : ''}</li>`;
         })
         .join('')}</ul>
       <div class="card-actions">${hasComp ? '<button type="button" class="primary" data-action="nav" data-arg="workshop">去改装</button>' : ''}

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
-import { mount, key, openMachine } from './t6-helpers';
+import { fillCredits, key, mount, openMachine } from './t6-helpers';
 
 describe('R2 机台近景布局', () => {
   it('右侧机台 24 灯/中央屏/8 押分列与六功能键；左侧短结果卡与存货，不重复下注控件', async () => {
@@ -85,6 +85,7 @@ describe('R2 机台近景布局', () => {
     h.click('[data-testid=bets-clear]');
     h.click('[data-action=bet-inc][data-arg=apple]');
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     h.runTimers();
     expect(lastSpin()).not.toBeNull();
@@ -107,6 +108,7 @@ describe('R2 机台近景布局', () => {
     const spin = await mount();
     openMachine(spin);
     spin.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(spin);
     spin.click('[data-testid=spin]');
     expect(spin.root.querySelector<HTMLButtonElement>('[data-testid=preset-uniform]')!.disabled).toBe(true);
     expect(spin.text('[data-testid=preset-hint]')).toContain('正在开奖');

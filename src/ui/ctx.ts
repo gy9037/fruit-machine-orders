@@ -127,6 +127,8 @@ export interface UiState {
   selectedSlot: string | null;
   workshopDetails: boolean;
   betNote: string | null;
+  /** 投币确认层的金额（最小单位，#120）；0 表示未填或无效。只属本页，不写存档。 */
+  creditAmount: number;
   /** 离线（页面隐藏）返回摘要。 */
   offline: { hiddenMs: number; lines: string[] } | null;
   /**
@@ -138,6 +140,8 @@ export interface UiState {
   fruitNoticeDismissed: boolean;
   /** 本页已关闭目录收购迁移横幅（#115）；与四果横幅各自关闭，记录常驻“存档”卡。 */
   catalogNoticeDismissed: boolean;
+  /** 本页已关闭机台分账迁移横幅（#120）；记录常驻“存档”卡。 */
+  machineNoticeDismissed: boolean;
   /** 数量选择（回收确认层）。 */
   qty: number;
   helpTopic: HelpTopic;

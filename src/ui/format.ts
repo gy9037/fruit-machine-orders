@@ -1,7 +1,8 @@
 // 展示格式与中文文案（docs/plan/03-ui-ux.md §11—§12）。只做显示映射，不承载规则：
 // 金额以最小单位存储，按 MONEY_SCALE 显示为“币”，最多两位小数；时长按秒向上取整；品质用文字＋形状＋序号。
 
-import type { GameConfig, ItemDef, ItemInstance, ItemKind, RejectReason } from '../domain';
+import { componentEffects, pathRule } from '../domain';
+import type { ComponentEffect, GameConfig, ItemDef, ItemInstance, ItemKind, Ratio, RejectReason } from '../domain';
 import type { GameRejection } from '../app/game';
 
 export function esc(value: unknown): string {
@@ -41,6 +42,44 @@ export function clock(epochMs: number): string {
   const d = new Date(epochMs);
   const p = (n: number): string => String(n).padStart(2, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/**
+ * 精确金币价值（#120 机台分账）：value 为最小单位的有理数，显示为币的十进制；有限小数原样写出（如 0.582、0.002），
+ * 无限小数截到 6 位并标“≈”。BigInt 长除，不经浮点。
+ */
+export function exactMoney(value: Ratio, scale = 100): string {
+  const den = BigInt(value.den) * BigInt(scale);
+  let num = BigInt(value.num);
+  const sign = num < 0n ? '−' : '';
+  if (num < 0n) num = -num;
+  const whole = num / den;
+  let rem = num % den;
+  const wholeText = whole >= 10000n ? Number(whole).toLocaleString('en-US') : String(whole);
+  let digits = '';
+  while (rem !== 0n && digits.length < 6) {
+    rem *= 10n;
+    digits += String(rem / den);
+    rem %= den;
+  }
+  if (digits === '') return `${sign}${wholeText}`;
+  // 两位以内补足到分位，与 money() 一致。
+  const shown = digits.length < 2 ? digits.padEnd(2, '0') : digits;
+  return `${rem === 0n ? '' : '≈'}${sign}${wholeText}.${shown}`;
+}
+
+/** 玩家输入的币金额（如 “11.64”）→ 最小单位；只接受非负十进制且小数位不超过 MONEY_SCALE 精度，否则 null。不经浮点乘法。 */
+export function parseMoney(text: string, scale = 100): number | null {
+  const digits = String(scale - 1).length;
+  const m = new RegExp(`^(\\d+)(?:\\.(\\d{1,${digits}}))?$`).exec(text.trim());
+  if (m === null) return null;
+  const value = Number(m[1]) * scale + Number((m[2] ?? '').padEnd(digits, '0') || '0');
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/** 分数文字（如 290/291）；整数省略分母。 */
+export function fractionText(r: Ratio): string {
+  return r.den === 1 ? String(r.num) : `${r.num}/${r.den}`;
 }
 
 export function ratioText(r: { num: number; den: number }): string {
@@ -124,11 +163,35 @@ export function instanceName(config: GameConfig, item: ItemInstance): string {
   return itemName(config, item.defId);
 }
 
+/** 强化等级标签（#120）：新版为“Lv2”等，旧版路径为“旧版”；非组件或旧配置为空串。 */
+export function upgradeLabel(config: GameConfig, item: ItemInstance): string {
+  if (item.upgrade === null) return '';
+  return pathRule(config, item.upgrade.pathId)?.legacy === true ? '旧版' : `Lv${item.upgrade.level}`;
+}
+
+/** 名称＋等级，如“节能电路 Lv2”“节能电路（旧版）”。 */
+export function instanceLabel(config: GameConfig, item: ItemInstance): string {
+  const tag = upgradeLabel(config, item);
+  const name = itemName(config, item.defId);
+  return tag === '' ? name : tag === '旧版' ? `${name}（旧版）` : `${name} ${tag}`;
+}
+
+/** 实例当前生效效果文字：升级模式按路径／等级，旧配置按定义。 */
+export function instanceEffectText(config: GameConfig, item: ItemInstance): string[] {
+  return effectsText(componentEffects(config, item));
+}
+
 export function effectText(config: GameConfig, def: ItemDef): string[] {
-  return def.effects.map((e) => {
+  return effectsText(def.effects);
+}
+
+export function effectsText(effects: readonly ComponentEffect[]): string[] {
+  return effects.map((e) => {
     switch (e.kind) {
       case 'cost':
         return `下注费用 ${ratioText(e.ratio)}`;
+      case 'credit_cost':
+        return `每分成本 ${ratioText(e.ratio)}（投币换分时生效）`;
       case 'yield':
         return `奖励价值 ${ratioText(e.ratio)}`;
       case 'recycle':
@@ -186,6 +249,12 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
   E_COMPONENT_DUPLICATE: '已安装同名组件，只能替换原槽',
   E_COMPONENT_BOUNDS: '组合后的费用／奖励系数超出允许范围',
   E_RTP_CAP: '组合后回收率超过上限，不能安装',
+  E_INSUFFICIENT_CREDITS: '机台分不足本次押分，请先投币',
+  E_CREDIT_EMPTY: '机台没有可退的整分币（不足 0.01 币的尾数留在机台）',
+  E_COMPONENT_FAMILY: '同族组件只能装一件（旧版与新版节能电路互斥）',
+  E_UPGRADE_UNAVAILABLE: '没有下一级可升（已到最高级，或旧版只能转换）',
+  E_UPGRADE_MATERIALS: '材料与配方不符（种类、数量须恰好一致，且在仓库中）',
+  E_NOT_LEGACY: '这件不是可转换的旧版组件',
   E_ITEM_CHANNEL_CLOSED: '旧的原价常驻出售已关闭，请用旧货铺本轮收购清单或低价兜售',
   E_BUYBACK_ROUND_CHANGED: '收购清单已换新一轮，请按新报价重新确认',
   E_BUYBACK_NOT_LISTED: '本轮收购清单没有这种物品',

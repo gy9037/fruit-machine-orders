@@ -7,7 +7,7 @@ import { icon, itemThumb } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, kindName, money, qualityBadge } from '../format';
-import { buybackRow, sellableIds } from './buyback';
+import { buybackRow, saleLossNote, sellableIds } from './buyback';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -81,5 +81,6 @@ export function lowPriceSellBody(ctx: Ctx, defId: string): string {
     <p>卖出 ${esc(itemName(ctx.config, defId))} <b class="num">${qty}</b> 件 → 获得 <b class="num" data-testid="lowprice-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币。成交后物品离开仓库。</p>
     ${buybackCompare(ctx, s, defId)}
     ${orderUse ? `<p class="reason">${icon('info')}履约中订单需要这种物品，卖出后可能交不齐（仍可继续）</p>` : ''}
+    ${saleLossNote(ctx, s, sellableIds(s, defId).slice(0, qty))}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
 }

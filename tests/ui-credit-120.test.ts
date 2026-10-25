@@ -1,0 +1,188 @@
+// @vitest-environment happy-dom
+// #120 界面：机台投币／押分／退币、改装升级与旧件转换、出售等级损失提示、迁移横幅与存档记录。
+// 证据分类：[happy-dom 渲染＋真实 Game 与内存双槽]，物品为 withItems 预置的合法前置档（非自然掉落）；
+// 不等于浏览器验收（三宽实点由统筹另行 Orca 验证）。显示数字只读领域读模型，期望值按规则手算写出。
+import { describe, expect, it } from 'vitest';
+import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
+import { MemoryStorage } from '../src/persistence/storage';
+import type { GameState } from '../src/domain';
+import { economy3Config, forceStop, newState, sampleConfig } from './helpers';
+import { withItems } from './t4-helpers';
+import { mount, openMachine } from './t6-helpers';
+
+const config = sampleConfig();
+const EFF2 = { pathId: 'efficiency', level: 2 };
+const LEGACY = { pathId: 'efficiency_legacy', level: 1 };
+
+function setAmount(h: Awaited<ReturnType<typeof mount>>, text: string): void {
+  const input = h.root.querySelector<HTMLInputElement>('[data-testid=credit-amount]')!;
+  input.value = text;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+describe('#120 机台投币、整数押分与退币 [happy-dom＋合法前置档]', () => {
+  it('节能 Lv2＋增产：每分 1.164 币；投 11.64 币得 10 分整，可押 10；改押 11 分时提示还需投 1.17 币', async () => {
+    const cfg = forceStop(config, 'apple_1');
+    const seeded = withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
+    const h = await mount({ config: cfg, state: seeded });
+    openMachine(h);
+    expect(h.text('[data-testid=credit-rate]')).toBe('1.164');
+    expect(h.text('[data-testid=credit-whole]')).toBe('0');
+    h.click('[data-testid=credit-insert]');
+    setAmount(h, '11.64');
+    expect(h.text('[data-testid=credit-after]')).toContain('可押 10 分');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().wallet.cash).toBe(8000 - 1164);
+    expect(h.text('[data-testid=credit-whole]')).toBe('10');
+    expect(h.root.querySelector('[data-testid=credit-fraction]')).toBeNull();
+    for (let i = 0; i < 11; i++) h.click('[data-action=bet-inc][data-arg=apple]');
+    // 11 × 1.164 = 12.804 币；已有 11.64 → 还差 1.164，整分币向上取到 1.17。
+    expect(h.text('[data-testid=spin-reason]')).toContain('还需投 1.17 币');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=spin]')!.disabled).toBe(true);
+    h.click('[data-action=bet-dec][data-arg=apple]');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=spin]')!.disabled).toBe(false);
+    h.click('[data-testid=spin]');
+    h.runTimers();
+    expect(h.state().machine.lastSpin).toMatchObject({ cost: 0, credit: { bet: 10 } });
+    expect(h.text('[data-testid=mc-result-meta]')).toContain('扣 10 分（每分 1.164 币）');
+    expect(h.text('[data-testid=credit-whole]')).toBe('0');
+  });
+
+  it('1.16 币 = 290/291 分：显示余分、启动禁用并与领域拒绝一致；非法金额不提交', async () => {
+    const seeded = withItems(newState(config), config, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
+    const h = await mount({ config, state: seeded });
+    openMachine(h);
+    h.click('[data-testid=credit-insert]');
+    for (const bad of ['1.161', '-1', 'abc', '0']) {
+      setAmount(h, bad);
+      expect(h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!.disabled).toBe(true);
+    }
+    setAmount(h, '1.16');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.text('[data-testid=credit-whole]')).toBe('0');
+    expect(h.text('[data-testid=credit-fraction]')).toBe('290/291');
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=spin]')!.disabled).toBe(true);
+    expect(h.text('[data-testid=spin-reason]')).toContain('可押 0 分，还需投 0.01 币');
+  });
+
+  it('0.5 分 × 1.164：退币退 0.58 币，0.002 币尾数留机台并如实显示；再退按钮禁用', async () => {
+    const cfg = forceStop(config, 'bar_1');
+    const seeded = withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
+    const h = await mount({ config: cfg, state: seeded });
+    openMachine(h);
+    h.click('[data-testid=credit-insert]');
+    setAmount(h, '2.91');
+    h.click('[data-testid=dialog-confirm]');
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-testid=spin]');
+    h.runTimers();
+    expect(h.text('[data-testid=credit-fraction]')).toBe('1/2');
+    expect(h.text('[data-testid=credit-value]')).toBe('0.582');
+    expect(h.text('[data-testid=credit-refundable]')).toBe('0.58');
+    const cash = h.state().wallet.cash;
+    h.click('[data-testid=credit-withdraw]');
+    expect(h.state().wallet.cash).toBe(cash + 58);
+    expect(h.text('[data-testid=credit-residue]')).toBe('0.002');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=credit-withdraw]')!.disabled).toBe(true);
+    // 刷新（重新挂载同一存储）后余额与尾数保持。
+    const again = await mount({ config: cfg, storage: h.storage });
+    openMachine(again);
+    expect(again.text('[data-testid=credit-residue]')).toBe('0.002');
+    expect(again.state().machine.credit?.value).toEqual({ num: 1, den: 5 });
+  });
+});
+
+describe('#120 改装：材料升级与旧件转换 [happy-dom＋合法前置档]', () => {
+  it('账本 Lv1→2：配方逐项显示持有，确认后扣扎带 3＋胶带 1、钱包不变，名称显示 Lv2', async () => {
+    const seeded = withItems(newState(config), config, [{ defId: 'ledger' }, { defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'pvc_insulating_tape' }]);
+    const h = await mount({ config, state: seeded });
+    const ledger = Object.values(h.state().inventory.items).find((it) => it.defId === 'ledger')!.id;
+    h.app.navigate('workshop');
+    h.click(`[data-action=ws-select][data-arg=${ledger}]`);
+    expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('自锁扎带 × 3（仓库 3）');
+    expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('不扣金币');
+    h.click(`[data-testid=ws-upgrade-${ledger}]`);
+    expect(h.text('[data-testid=dialog]')).toContain('不扣金币');
+    const cash = h.state().wallet.cash;
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().inventory.items[ledger]!.upgrade).toEqual({ pathId: 'ledger', level: 2 });
+    expect(Object.keys(h.state().inventory.items)).toEqual([ledger]);
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.text('.cand-list')).toContain('履约账本 Lv2');
+    expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('自锁扎带 × 4（仓库 0）');
+    expect(h.root.querySelector<HTMLButtonElement>(`[data-testid=ws-upgrade-${ledger}]`)!.disabled).toBe(true);
+  });
+
+  it('已装旧节能：只能转换；确认层写明前后效果与按 0.90 结清退回的金额；转换后为新版 Lv1', async () => {
+    const seeded = withItems(newState(config), config, [{ defId: 'efficiency', upgrade: LEGACY, slot: 'slot_1' }]);
+    const h = await mount({ config, state: seeded });
+    openMachine(h);
+    h.click('[data-testid=credit-insert]');
+    setAmount(h, '9.05');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.text('[data-testid=credit-whole]')).toBe('10');
+    const id = h.state().machine.slots.slot_1!;
+    h.app.navigate('workshop');
+    expect(h.text('[data-testid=slot-slot_1]')).toContain('节能电路（旧版）');
+    h.click(`[data-testid=ws-convert-${id}]`);
+    expect(h.text('[data-testid=convert-from]')).toContain('每分成本 ×0.9');
+    expect(h.text('[data-testid=convert-from]')).toContain('奖励价值 ×0.85');
+    expect(h.text('[data-testid=convert-to]')).toContain('每分成本 ×0.99');
+    expect(h.text('[data-testid=convert-cost]')).toContain('每分成本变高');
+    expect(h.text('[data-testid=settle-note]')).toContain('退回 9.05 币');
+    const cash = h.state().wallet.cash;
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().inventory.items[id]!.upgrade).toEqual({ pathId: 'efficiency', level: 1 });
+    expect(h.state().wallet.cash).toBe(cash + 905);
+    expect(h.text('[data-testid=slot-slot_1]')).toContain('节能电路 Lv1');
+  });
+
+  it('同族拒绝原因可读：旧版已装时新版节能装另一槽被拒', async () => {
+    const seeded = withItems(newState(config), config, [{ defId: 'efficiency', upgrade: LEGACY, slot: 'slot_1' }, { defId: 'efficiency' }]);
+    const h = await mount({ config, state: seeded });
+    const fresh = Object.values(h.state().inventory.items).find((it) => it.location === 'warehouse')!.id;
+    h.app.navigate('workshop');
+    h.click(`[data-action=ws-select][data-arg=${fresh}]`);
+    h.click('[data-action=ws-slot][data-arg=slot_2]');
+    expect(h.text('[data-testid=install-reason-slot_2]')).toContain('同族');
+  });
+});
+
+describe('#120 两个售卖渠道的等级损失提示 [happy-dom＋合法前置档]', () => {
+  it('同品种先卖未升级的；选到 Lv3 时提示升级材料不返还、售出失级；库存卡写明', async () => {
+    const seeded = withItems(newState(config), config, [{ defId: 'recycler', upgrade: { pathId: 'recycler', level: 3 } }, { defId: 'recycler' }]);
+    const h = await mount({ config, state: seeded });
+    h.click('[data-action=nav][data-arg=inventory]');
+    h.click('[data-action=inv-tab][data-arg=components]');
+    expect(h.text()).toContain('回收分拣器 Lv3');
+    expect(h.text('[data-testid=comp-loss]')).toContain('升级材料不返还');
+    h.click('[data-action=lowprice-sell][data-arg=recycler]');
+    expect(h.root.querySelector('[data-testid=sale-loss]')).toBeNull();
+    h.click('[data-action=qty-inc]');
+    expect(h.text('[data-testid=sale-loss]')).toContain('回收分拣器 Lv3 × 1');
+    expect(h.text('[data-testid=sale-loss]')).toContain('等级随物品消失');
+  });
+});
+
+describe('#120 迁移横幅与存档记录 [happy-dom＋合法前置档]', () => {
+  it('m1-economy-3 旧档：横幅说明旧节能保留且可自愿转换、机台从 0 开始；存档页常驻记录', async () => {
+    const e3 = economy3Config();
+    const before = withItems(newState(e3), e3, [{ defId: 'efficiency', slot: 'slot_1' }]);
+    const raw = structuredClone(before) as unknown as Record<string, any>;
+    raw.schemaVersion = 7;
+    delete raw.machine.credit;
+    delete raw.flags.machineMigration;
+    for (const it of Object.values(raw.inventory.items) as Array<Record<string, unknown>>) delete it.upgrade;
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 5, savedAt: 1, gameVersion: 'legacy-v7', writer: { writerId: 'old', writerGeneration: 2 } })));
+    const h = await mount({ config, storage });
+    expect(h.text('[data-testid=banner-machine-rules]')).toContain('旧版节能电路 1 件保留原效果');
+    expect(h.text('[data-testid=banner-machine-rules]')).toContain('机台余额从 0 开始');
+    h.click('[data-action=machine-notice-dismiss]');
+    expect(h.root.querySelector('[data-testid=banner-machine-rules]')).toBeNull();
+    h.app.navigate('recovery');
+    expect(h.text('[data-testid=save-machine-migration]')).toContain('m1@m1-economy-3 → m1@m1-economy-4');
+  });
+});

@@ -7,7 +7,7 @@
 import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
 import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { localDate } from '../app/local-date';
-import { ORDER_WARNING_MS } from '../domain';
+import { coinsNeeded, creditBalance, ORDER_WARNING_MS, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
 import { betPresetTarget } from './bets';
@@ -15,18 +15,18 @@ import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
-import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } from './format';
+import { esc, fruitName, instanceLabel, itemName, money, parseMoney, rejectText, signedMoney, symbolName } from './format';
 import { renderSearch, renderShop } from './views/boxes';
 import { renderInventory, sellFruitBody } from './views/inventory';
 import { buybackQty, buybackSellBody, sellableIds } from './views/buyback';
 import { lowPriceQty, lowPriceSellBody } from './views/lowprice';
-import { betRuleBody, renderMachine, settlementDetail } from './views/machine';
+import { betRuleBody, insertCoinsBody, renderMachine, settlementDetail } from './views/machine';
 import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
 import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
-import { renderWorkshop } from './views/workshop';
+import { convertBody, renderWorkshop, upgradeBody } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
 import { renderPrologue } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
@@ -131,10 +131,12 @@ export class App {
     selectedSlot: null,
     workshopDetails: false,
     betNote: null,
+    creditAmount: 0,
     offline: null,
     replaceBackup: null,
     fruitNoticeDismissed: false,
     catalogNoticeDismissed: false,
+    machineNoticeDismissed: false,
     qty: 1,
     helpTopic: 'machine',
     importPanel: { open: false, error: null, reading: false },
@@ -1123,6 +1125,12 @@ export class App {
       if (amount !== prevBet) this.act({ type: 'SetBet', symbolId: arg, amount });
       return;
     }
+    if (action === 'credit-amount' && el instanceof HTMLInputElement) {
+      // 投币金额（#120）：按币输入，最多两位小数；无效时记 0，确认层给出原因，不猜测、不四舍五入。
+      this.ui.creditAmount = parseMoney(el.value, this.config.currency.moneyScale) ?? 0;
+      this.invalidate();
+      return;
+    }
     if (action === 'pref-reduced' && el instanceof HTMLInputElement) {
       this.setPref({ reducedMotion: el.checked }, el.checked ? '减少动态已开启' : '减少动态已关闭');
       if (el.checked && this.ui.spin !== null) this.completePendingNow();
@@ -1383,6 +1391,9 @@ export class App {
       case 'catalog-notice-dismiss':
         this.ui.catalogNoticeDismissed = true;
         return this.render();
+      case 'machine-notice-dismiss':
+        this.ui.machineNoticeDismissed = true;
+        return this.render();
       case 'dialog-cancel':
       case 'dialog-backdrop':
         return this.closeDialog();
@@ -1417,6 +1428,42 @@ export class App {
         return;
       case 'bet-rule':
         return this.openDialog({ id: `rule-${arg}`, title: '下注规则', body: () => betRuleBody(this.ctx(), arg), confirmLabel: null, cancelLabel: '关闭' }, trigger);
+      // 机台分账（#120）：投币确认层预填“补够本次押分”的整分币；补够与退币直接提交（可随时互逆，钱包与机台价值守恒）。
+      case 'credit-insert': {
+        if (s === null) return;
+        const bal = creditBalance(s, this.config);
+        const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+        const need = bal === null ? 0 : coinsNeeded(bal.value, bal.rate, units);
+        this.ui.creditAmount = need > 0 ? need : this.config.machine.bet.coinMinor;
+        return this.openDialog(
+          {
+            id: 'credit-insert',
+            title: '投币换机台分',
+            body: () => insertCoinsBody(this.ctx(), this.ui.creditAmount),
+            confirmLabel: '确认投币',
+            blocked: () => (this.ui.creditAmount > 0 ? this.reason({ type: 'InsertCoins', amountMinor: this.ui.creditAmount }) : '请输入大于 0 的金额'),
+            onConfirm: () => {
+              if (this.act({ type: 'InsertCoins', amountMinor: this.ui.creditAmount })) this.toast('ok', `已投入 ${money(this.ui.creditAmount, sc)} 币`);
+            },
+          },
+          trigger,
+        );
+      }
+      case 'credit-fill': {
+        if (s === null) return;
+        const bal = creditBalance(s, this.config);
+        const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+        const need = bal === null ? 0 : coinsNeeded(bal.value, bal.rate, units);
+        if (need <= 0) return;
+        if (this.act({ type: 'InsertCoins', amountMinor: need })) this.toast('ok', `已投入 ${money(need, sc)} 币，够押 ${units} 分`);
+        return;
+      }
+      case 'credit-withdraw': {
+        const bal = s === null ? null : creditBalance(s, this.config);
+        if (bal === null) return;
+        if (this.act({ type: 'WithdrawCoins' })) this.toast('ok', `已退回 ${money(bal.refundable, sc)} 币`);
+        return;
+      }
       case 'machine-detail': {
         // L01-C：短卡“查看明细”复用既有确认层与 settlementDetail；只读最近一局，不新增历史。
         const last = s?.machine.lastSpin ?? null;
@@ -1655,6 +1702,50 @@ export class App {
           this.regions.drawer.querySelector<HTMLElement>(`[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
         }
         return;
+      // 材料升级与旧件转换（#120）：确认层写明消耗、效果变化与结清；材料实例在确认时按当前仓库重取。
+      case 'ws-upgrade': {
+        const it = s?.inventory.items[arg];
+        if (s === null || it === undefined) return;
+        const ids = (): string[] => {
+          const cur = this.game.getState();
+          return cur === null ? [] : (upgradePlan(cur, this.config, arg)?.materialIds ?? []);
+        };
+        return this.openDialog(
+          {
+            id: `upgrade-${arg}`,
+            title: `升级 ${instanceLabel(this.config, it)}`,
+            body: () => upgradeBody(this.ctx(), arg),
+            confirmLabel: '确认升级',
+            blocked: () => this.reason({ type: 'UpgradeComponent', itemId: arg, materialIds: ids() }),
+            onConfirm: () => {
+              const cur = this.game.getState()?.inventory.items[arg];
+              if (this.act({ type: 'UpgradeComponent', itemId: arg, materialIds: ids() }) && cur !== undefined) {
+                const now = this.game.getState()?.inventory.items[arg];
+                if (now !== undefined) this.toast('ok', `已升级为 ${instanceLabel(this.config, now)}`);
+              }
+            },
+          },
+          trigger,
+        );
+      }
+      case 'ws-convert': {
+        const it = s?.inventory.items[arg];
+        if (s === null || it === undefined) return;
+        return this.openDialog(
+          {
+            id: `convert-${arg}`,
+            title: `转换 ${instanceLabel(this.config, it)}`,
+            body: () => convertBody(this.ctx(), arg),
+            confirmLabel: '确认单向转换',
+            danger: true,
+            blocked: () => this.reason({ type: 'ConvertLegacyComponent', itemId: arg }),
+            onConfirm: () => {
+              if (this.act({ type: 'ConvertLegacyComponent', itemId: arg })) this.toast('ok', '已转为新版一级');
+            },
+          },
+          trigger,
+        );
+      }
 
       // 恢复与存档
       case 'recovery-claim':

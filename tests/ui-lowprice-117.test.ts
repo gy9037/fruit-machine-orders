@@ -205,7 +205,7 @@ describe('#117 校准连续链 [happy-dom＋合法前置档]', () => {
     const bare = { ...fresh, inventory: { ...fresh.inventory, items: {} }, counters: { ...fresh.counters, item: 0 }, flags: { ...fresh.flags, tutorialItemId: null } };
     const h = await mount({ state: withItems(bare, config, [{ defId: 'cable_tie' }], { cash: 0 }) });
     h.click('[data-action=nav][data-arg=recovery]');
-    expect(h.text('[data-testid=recovery-reason]')).toContain('可用资金 + 可回收资产 1 币，已达 1 币');
+    expect(h.text('[data-testid=recovery-reason]')).toContain('可用资金 + 可回收资产 + 机台可退金币 1 币，已达 1 币');
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=recovery-claim]')!.disabled).toBe(true);
 
     h.click('[data-action=nav][data-arg=inventory]');

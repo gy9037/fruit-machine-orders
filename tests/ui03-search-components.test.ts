@@ -126,7 +126,7 @@ describe('UI-03 正面开门三通用槽', () => {
     expect(h.state().machine.slots.slot_3).toBeNull();
     h.click('[data-action=ws-details]'); h.advance(250);
     expect(h.root.querySelector('[data-action=ws-details]')?.getAttribute('aria-expanded')).toBe('true');
-    expect(h.text('.all-effects')).toContain('下注费用');
+    expect(h.text('.all-effects')).toContain('每分成本');
     h.click('[data-action=ws-install][data-arg=slot_3]');
     const confirm = h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
     confirm.click(); confirm.click();

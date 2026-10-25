@@ -14,7 +14,7 @@ import { demandOwned } from '../src/ui/views/shell';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { saveManager } from './t5-helpers';
-import { mount, key, openMachine, openShopBoxes, setHidden } from './t6-helpers';
+import { fillCredits, key, mount, openMachine, openShopBoxes, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 afterEach(() => {
@@ -123,6 +123,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
       const exported = h.game.exportSave()!;
       openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
+      fillCredits(h);
       h.click('[data-testid=spin]');
       const oldId = h.state().machine.pendingSpin!.spinId;
       // 走到停灯：下一个排队回调就是“提交 CompleteSpin”的保持回调。
@@ -137,6 +138,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
       expect(h.app.ui.spin).toBeNull();
       h.queue.splice(0);
       h.click('[data-action=bet-inc][data-arg=apple]');
+      fillCredits(h);
       h.click('[data-testid=spin]');
       const pending = h.state().machine.pendingSpin!;
       expect(pending.spinId).toBe(oldId);
@@ -177,6 +179,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
       const h = await mount({ config });
       openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
+      fillCredits(h);
       h.click('[data-testid=spin]');
       const pending = h.state().machine.pendingSpin!;
       expect(h.app.ui.spin?.phase).toBe('run');
@@ -199,6 +202,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     const pending = h.state().machine.pendingSpin!;
     h.storage.failWrites = true;
@@ -402,6 +406,7 @@ describe('P1 结算明细列出全部命中格', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     h.runTimers();
     const last = h.state().machine.lastSpin!;

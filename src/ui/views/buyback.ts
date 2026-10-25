@@ -6,17 +6,38 @@ import { buybackRemainingMs } from '../../domain';
 import { icon, itemThumb } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { duration, esc, itemName, kindName, money, qualityBadge, ratioText } from '../format';
+import { duration, esc, instanceLabel, itemName, kindName, money, qualityBadge, ratioText, upgradeLabel } from '../format';
 import { orderTitle } from './shell';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** 仓库中某品种的实例（按获得顺序）；箱内与已安装的不计，它们不能出售。 */
+/** 强化等级（#120）：未升级与旧版为 1；非组件为 0。只用于出售顺序。 */
+const levelOf = (it: ItemInstance): number => it.upgrade?.level ?? 0;
+
+/**
+ * 仓库中某品种的实例；箱内与已安装的不计，它们不能出售。按等级从低到高、同级按获得顺序：
+ * 按数量卖同一品种时先卖未升级的，避免误卖已投入材料的高等级件（#120）；确认层逐件写明将卖出的等级。
+ */
 export function sellableIds(s: GameState, defId: string): string[] {
   return Object.values(s.inventory.items)
     .filter((it) => it.defId === defId && it.location === 'warehouse')
-    .sort(byId)
+    .sort((a, b) => levelOf(a) - levelOf(b) || byId(a, b))
     .map((it) => it.id);
+}
+
+/**
+ * 售出等级损失提示（#120）：本次将卖出的实例中有已升级或旧版组件时，逐项写出并说明升级材料不返还、等级随物品消失、
+ * 旧版卖出后不能再获得。两个售卖渠道（收购／兜售）共用；只提示，不拦截。
+ */
+export function saleLossNote(ctx: Ctx, s: GameState, ids: readonly string[]): string {
+  const items = ids.map((id) => s.inventory.items[id]).filter((it): it is ItemInstance => it !== undefined && it.upgrade !== null);
+  const upgraded = items.filter((it) => (it.upgrade?.level ?? 1) > 1);
+  const legacy = items.filter((it) => upgradeLabel(ctx.config, it) === '旧版');
+  if (upgraded.length === 0 && legacy.length === 0) return '';
+  const counts = new Map<string, number>();
+  for (const it of [...upgraded, ...legacy]) counts.set(instanceLabel(ctx.config, it), (counts.get(instanceLabel(ctx.config, it)) ?? 0) + 1);
+  const list = [...counts].map(([label, n]) => `${label} × ${n}`).join('、');
+  return `<p class="reason" data-testid="sale-loss">${icon('info')}将卖出 ${esc(list)}：${upgraded.length > 0 ? '升级投入的材料不返还，售出后等级随物品消失，也没有首修式回购；' : ''}${legacy.length > 0 ? '旧版售出后不会再获得旧版效果；' : ''}售价只按物品基础价计（仍可继续）。</p>`;
 }
 
 /** 本轮该品种的收购行；不在清单为 null。 */
@@ -102,5 +123,6 @@ export function buybackSellBody(ctx: Ctx, defId: string, round: number): string 
     <button type="button" class="step" data-action="qty-inc" aria-label="增加数量"${qty >= cap ? ' disabled' : ''}>+</button><span>／持有 ${held} 件，本轮还收 ${row?.remaining ?? 0} 件</span></div>
     <p>卖出 ${esc(itemName(ctx.config, defId))} <b class="num">${qty}</b> 件 × ${row ? money(row.unitPrice, ctx.scale) : '—'} 币 → 获得 <b class="num" data-testid="buyback-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
     ${warn.map((w) => `<p class="reason" data-testid="buyback-shortfall">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
+    ${saleLossNote(ctx, s, sellableIds(s, defId).slice(0, qty))}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
 }

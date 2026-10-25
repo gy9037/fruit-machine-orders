@@ -10,7 +10,7 @@ import type { StoryMode } from '../src/ui/prologue-player';
 import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
 import { SEED, forceStop, sampleConfig } from './helpers';
 import { MockLockManager, settle } from './t5-helpers';
-import { key, mount, setHidden } from './t6-helpers';
+import { fillCredits, key, mount, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 const LATER = PROLOGUE_SHOTS.slice(GATE_SHOT + 1);
@@ -327,6 +327,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(h.state().machine.pendingSpin).toBeNull();
 
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     expect(h.state().machine.pendingSpin).not.toBeNull();
     expect(h.state().wallet.cash).toBeLessThan(before.wallet.cash);
@@ -499,6 +500,7 @@ describe('UI-06a 演出与经营计时分离', () => {
     const a = await mount({ config, storage });
     a.click('[data-action=nav][data-arg=machine]');
     a.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(a);
     a.click('[data-testid=spin]');
     const spinId = a.state().machine.pendingSpin!.spinId;
     const charged = a.state().wallet.cash;

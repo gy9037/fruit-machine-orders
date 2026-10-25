@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '../src/persistence/storage';
 import { forceStop, sampleConfig } from './helpers';
 import { MockLockManager, settle } from './t5-helpers';
-import { key, mount, openMachine } from './t6-helpers';
+import { fillCredits, key, mount, openMachine } from './t6-helpers';
 
 describe('UI-02 机台 C 布局', () => {
   it('机台在右、左侧依次为短结果卡／反馈／存货；存货含四果主面板（新档无历史水果）、3 槽与三个入口', async () => {
@@ -53,6 +53,7 @@ describe('UI-02 机台 C 布局', () => {
     expect(disabled.getAttribute('title')).toContain('尚无开奖记录');
 
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     const pending = h.state().machine.pendingSpin!;
     expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
@@ -61,9 +62,9 @@ describe('UI-02 机台 C 布局', () => {
     const pendingDetail = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
     expect(pendingDetail.disabled).toBe(true);
     expect(pendingDetail.getAttribute('title')).toContain('停灯后');
-    // StartSpin 已扣款，待开奖时不能把同一费用再减一次来预测余额。
-    expect(h.text('.mc-avail-line')).toContain('本局已扣');
-    expect(h.text('.mc-avail-line')).not.toContain('扣款后');
+    // StartSpin 已从机台扣分（#120），待开奖时写明本局已扣分，不再预测扣后余额。
+    expect(h.text('.mc-avail-line')).toContain('扣 1 分');
+    expect(h.text('.mc-avail-line')).not.toContain('开奖后');
   });
 
   it('停灯后短卡显示最近一局；查看明细复用 settlementDetail，Esc 关闭并回到入口', async () => {
@@ -71,6 +72,7 @@ describe('UI-02 机台 C 布局', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     h.runTimers();
     expect(h.state().machine.pendingSpin).toBeNull();
