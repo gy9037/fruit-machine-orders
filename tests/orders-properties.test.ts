@@ -58,7 +58,7 @@ function initialState(seed: readonly [number, number, number, number], cash: num
   defs.slice(0, stock % (defs.length + 1)).forEach((defId, i) => {
     const id = `it_${String(i + 1).padStart(6, '0')}`;
     const quality = defId === 'junk_gray' ? 'gray' : 'green';
-    items[id] = { id, defId, kind: 'junk', quality, location: 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_p' } };
+    items[id] = { id, defId, kind: 'junk', quality, location: 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_p' }, upgrade: null };
   });
   return {
     ...base,

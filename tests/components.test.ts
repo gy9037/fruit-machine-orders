@@ -1,5 +1,7 @@
 // L2：T4 组件三槽与效果接入（docs/plan/05-acceptance-playtest.md AC-037—AC-042；01-system.md §7；02-economy.md §6）。
 // 金额均为最小单位：100 = 1 币。“固定停 X”用 forceStop 只保留该格权重。
+// #120 起生产配置改为三级路径＋机台分账（见 upgrades-120／credit-120 测试）；本文件以随包旧配置 m1-economy-3
+// 回归旧组件（每局 cost 折扣、旧节能 0.90／0.85、按 defId 去重）路径，迁移前语义与旧档校验仍依赖它。
 import { describe, expect, it } from 'vitest';
 import {
   apply,
@@ -15,11 +17,11 @@ import {
   singleBetRtpOk,
 } from '../src/domain';
 import type { GameConfig, GameState } from '../src/domain';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { economy3Config, forceStop, newState } from './helpers';
 import { driver, itemId, types, withItems } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 
-const config = sampleConfig();
+const config = economy3Config();
 const SLOTS = config.components.slots;
 
 /** 已装组合的修正（按当前槽位）。 */
@@ -35,7 +37,7 @@ function withProfile(base: GameConfig, profileId: string): GameConfig {
 
 describe('AC-037 三槽安装、替换与卸下（系统 §7.1）', () => {
   it('装满三槽，第四件替换，卸下一件：实例唯一位置、旧件回仓、无费', () => {
-    const start = withItems(newState(), config, [{ defId: 'efficiency' }, { defId: 'recycler' }, { defId: 'ledger' }, { defId: 'scanner' }]);
+    const start = withItems(newState(config), config, [{ defId: 'efficiency' }, { defId: 'recycler' }, { defId: 'ledger' }, { defId: 'scanner' }]);
     const d = driver(config, start);
     const cash = d.s().wallet.cash;
     for (const [i, slot] of SLOTS.entries()) {
@@ -59,7 +61,7 @@ describe('AC-037 三槽安装、替换与卸下（系统 §7.1）', () => {
   });
 
   it('安装预览（computeModifiers 候选组合）等于提交后实际使用的修正', () => {
-    const start = withItems(newState(), config, [{ defId: 'efficiency' }, { defId: 'bulk' }]);
+    const start = withItems(newState(config), config, [{ defId: 'efficiency' }, { defId: 'bulk' }]);
     const d = driver(config, start);
     const candidate = structuredClone(d.s());
     candidate.machine.slots.slot_1 = itemId(1);
@@ -80,7 +82,7 @@ describe('AC-037 三槽安装、替换与卸下（系统 §7.1）', () => {
     ['卸下空槽', { type: 'UninstallComponent', slotId: 'slot_2' }, 'E_SLOT_EMPTY'],
     ['卸下非法槽', { type: 'UninstallComponent', slotId: 'x' }, 'E_INVALID_SLOT'],
   ])('%s → 拒绝，资产不变', (_n, body, reason) => {
-    const start = withItems(newState(), config, [{ defId: 'efficiency' }, { defId: 'junk_gray' }, { defId: 'ledger', slot: 'slot_3' }]);
+    const start = withItems(newState(config), config, [{ defId: 'efficiency' }, { defId: 'junk_gray' }, { defId: 'ledger', slot: 'slot_3' }]);
     const d = driver(config, start);
     const before = d.s();
     expect(d.send(body as never)).toMatchObject({ ok: false, reason });
@@ -89,7 +91,7 @@ describe('AC-037 三槽安装、替换与卸下（系统 §7.1）', () => {
   });
 
   it('pendingSpin 或未完成箱期间改装被拒；箱内组件须等入库', () => {
-    const start = withItems(newState(), config, [{ defId: 'efficiency' }, { defId: 'bulk', slot: 'slot_1' }]);
+    const start = withItems(newState(config), config, [{ defId: 'efficiency' }, { defId: 'bulk', slot: 'slot_1' }]);
     const d = driver(config, start);
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
     d.ok({ type: 'StartSpin' });
@@ -105,7 +107,7 @@ describe('AC-037 三槽安装、替换与卸下（系统 §7.1）', () => {
 describe('AC-038 同名与已装出售（系统 §7.4 例 N）', () => {
   it('同 defId 装另一槽被拒；已装件不能卖；明确替换同槽可换实例；卸下后才能卖一次', () => {
     // #115：出售走本轮收购清单（合法前置：节能电路在清单内，系数 ×1）；常驻 SellItem 已关闭。
-    const start = withBuybackRows(withItems(newState(), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'efficiency' }]), config, ['efficiency']);
+    const start = withBuybackRows(withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'efficiency' }]), config, ['efficiency']);
     const d = driver(config, start);
     const before = d.s();
     const round = before.shop!.round;
@@ -138,7 +140,7 @@ describe('AC-038 同名与已装出售（系统 §7.4 例 N）', () => {
 
 describe('AC-039 费用与增产（经济 §6；技术 §7.3）', () => {
   it('合成系数按 defId 字典序逐件取整：节能＋增产 = 费用 1.08、奖励 0.9775', () => {
-    const s = withItems(newState(), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
+    const s = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
     const mods = modsOf(s);
     expect(mods.cost).toEqual({ num: 10800, den: 10000 });
     expect(mods.yield).toEqual({ num: 9775, den: 10000 });
@@ -241,7 +243,7 @@ describe('AC-040 导向与回收（经济 §6；系统 §7.3／§7.4 A）', () =
   });
 
   it('三件导向同时装：精确整数权重（约分后）可抽样，频率接近理论值', () => {
-    const s = withItems(newState(), config, [
+    const s = withItems(newState(config), config, [
       { defId: 'apple_focus', slot: 'slot_1' },
       { defId: 'watermelon_focus', slot: 'slot_2' },
       { defId: 'bar_focus', slot: 'slot_3' },
@@ -285,7 +287,7 @@ describe('AC-040 导向与回收（经济 §6；系统 §7.3／§7.4 A）', () =
 
   it('回收分拣器：水果整枚与尾数分别 ×1.03 取整；周期收购报价与订单报酬不变', () => {
     // 合法前置：含旧杂物的旧档为 41 池，绿杂物在本轮清单（×1）。
-    const start = withBuybackRows(withItems(newState(), config, [{ defId: 'recycler', slot: 'slot_1' }, { defId: 'junk_green' }]), config, ['junk_green'], { pool: 'compat' });
+    const start = withBuybackRows(withItems(newState(config), config, [{ defId: 'recycler', slot: 'slot_1' }, { defId: 'junk_green' }]), config, ['junk_green'], { pool: 'compat' });
     start.inventory.fruits.apple = 40;
     start.inventory.remainders.grape = 117;
     const d = driver(config, start);
@@ -332,7 +334,7 @@ describe('AC-041 履约账本快照（系统 §7.2）', () => {
 
 describe('AC-042 RTP 99% 拒装（经济 §6；系统 §7.3）', () => {
   it('基准权重：苹果导向＋回收可安装', () => {
-    const d = driver(config, withItems(newState(), config, [{ defId: 'apple_focus' }, { defId: 'recycler' }]));
+    const d = driver(config, withItems(newState(config), config, [{ defId: 'apple_focus' }, { defId: 'recycler' }]));
     d.ok({ type: 'InstallComponent', itemId: itemId(1), slotId: 'slot_1' });
     d.ok({ type: 'InstallComponent', itemId: itemId(2), slotId: 'slot_2' });
   });
@@ -407,7 +409,7 @@ describe('AC-042 RTP 99% 拒装（经济 §6；系统 §7.3）', () => {
     const { cells, symbols, scoreToFruit, bet } = config.machine;
     const cap = config.components.rtpCap;
     for (const defs of loadouts) {
-      const s = withItems(newState(), config, defs.map((defId, i) => ({ defId, slot: SLOTS[i]! })));
+      const s = withItems(newState(config), config, defs.map((defId, i) => ({ defId, slot: SLOTS[i]! })));
       const installed = installedComponents(s.machine.slots, s.inventory.items, config);
       expect(checkLoadout(installed, config)).toBeNull();
       const mods = computeModifiers(installed, config);

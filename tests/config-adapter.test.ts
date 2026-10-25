@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import rawConfig from '../config/m1.config.json';
 import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
+import rawEconomy3 from '../config/legacy/m1-economy-3.config.json';
 import { adaptConfig, bpRatio, validateConfig } from '../src/domain';
 import { CATALOG } from '../src/domain/catalog';
 import type { GameConfig } from '../src/domain';
-import { economy2Config, rawEconomy2Config, rawSampleConfig, sampleConfig } from './helpers';
+import { economy2Config, economy3Config, rawEconomy2Config, rawSampleConfig, sampleConfig } from './helpers';
 
 const params = rawConfig.params;
 const config: GameConfig = sampleConfig();
@@ -22,9 +23,9 @@ describe('配置适配器：身份与样例标记', () => {
   it('id／version 来自配置文件，key 写入状态', () => {
     expect(config.id).toBe(rawConfig.id);
     expect(config.version).toBe(rawConfig.version);
-    expect(config.key).toBe('m1@m1-economy-3');
+    expect(config.key).toBe('m1@m1-economy-4');
     expect(config.schemaVersion).toBe(rawConfig.schema_version);
-    expect(config.migratesFrom).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2']);
+    expect(config.migratesFrom).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2', 'm1@m1-economy-3']);
     expect(config.catalogId).toBe('catalog-111');
     expect(config.isSample).toBe(true);
   });
@@ -180,9 +181,10 @@ describe('配置适配器：箱子、品质、组件', () => {
     expect(config.boxes.types.map((b) => (b.drop.kind === 'catalog' ? b.drop.minRows : 0))).toEqual([3, 4, 5]);
   });
 
-  it('COMPONENTS → items(kind:component)，效果字段逐项转换，基础价取目录（与旧品质表组件价相同）', () => {
+  it('旧组件配置（m1-economy-3）COMPONENTS → items(kind:component)，效果字段逐项转换，基础价取目录（与旧品质表组件价相同）', () => {
     const legacy = economy2Config();
-    for (const c of params.COMPONENTS) {
+    const config = economy3Config();
+    for (const c of rawEconomy3.params.COMPONENTS) {
       const def = config.items.find((i) => i.id === c.id);
       expect(def?.kind).toBe('component');
       expect(def?.label).toBe(c.label);
@@ -199,6 +201,43 @@ describe('配置适配器：箱子、品质、组件', () => {
       { kind: 'weight', symbolId: 'bar', ratio: bpRatio(10400) },
     ]);
     expect(config.items.find((i) => i.id === 'scanner')?.effects).toEqual([{ kind: 'reveal', ratio: bpRatio(7500) }]);
+    expect(config.upgrades).toBeNull();
+  });
+
+  it('COMPONENT_UPGRADES（#120）→ 组件定义无逐件效果；路径／边从目录显式适配，旧节能为旧版路径', () => {
+    for (const id of ['efficiency', 'bulk', 'recycler', 'apple_focus', 'watermelon_focus', 'ledger', 'bar_focus', 'scanner']) {
+      const def = config.items.find((i) => i.id === id);
+      expect(def).toMatchObject({ kind: 'component', effects: [] });
+      expect(def?.basePriceMinor).toBe(CATALOG.items.find((item) => item.id === id)?.basePriceMinor);
+      expect(config.provenance[`items.${id}`]).toBe(params.COMPONENT_UPGRADES.source);
+    }
+    const rules = config.upgrades!;
+    expect(rules.catalogId).toBe('catalog-111');
+    expect(rules.paths.map((p) => [p.id, p.familyId, p.itemDefId, p.legacy, p.levels.length])).toEqual([
+      ['efficiency', 'efficiency', 'efficiency', false, 3],
+      ['bulk', 'bulk', 'bulk', false, 3],
+      ['recycler', 'recycler', 'recycler', false, 3],
+      ['apple_focus', 'apple_focus', 'apple_focus', false, 3],
+      ['watermelon_focus', 'watermelon_focus', 'watermelon_focus', false, 3],
+      ['bar_focus', 'bar_focus', 'bar_focus', false, 3],
+      ['ledger', 'ledger', 'ledger', false, 3],
+      ['scanner', 'scanner', 'scanner', false, 3],
+      ['efficiency_legacy', 'efficiency', 'efficiency', true, 1],
+    ]);
+    // 目录 fromLevel/toLevel → from/to：16 条边，逐条对应。
+    expect(rules.edges.map((e) => [e.pathId, e.from, e.to])).toEqual(CATALOG.recipes.map((r) => [r.pathId, r.fromLevel, r.toLevel]));
+    expect(rules.edges).toHaveLength(16);
+    // credit_cost 保持每分成本语义，不改名为旧 cost。
+    expect(rules.paths.find((p) => p.id === 'efficiency')!.levels.map((l) => l.effects)).toEqual([
+      [{ kind: 'credit_cost', ratio: { num: 9900, den: 10000 } }],
+      [{ kind: 'credit_cost', ratio: { num: 9700, den: 10000 } }],
+      [{ kind: 'credit_cost', ratio: { num: 9500, den: 10000 } }],
+    ]);
+    expect(rules.paths.find((p) => p.id === 'efficiency_legacy')).toMatchObject({
+      convertTo: { pathId: 'efficiency', level: 1 },
+      levels: [{ level: 1, effects: [{ kind: 'credit_cost', ratio: bpRatio(9000) }, { kind: 'yield', ratio: bpRatio(8500) }] }],
+    });
+    expect(rules.dropPath).toEqual(Object.fromEntries(['efficiency', 'bulk', 'recycler', 'apple_focus', 'watermelon_focus', 'ledger', 'bar_focus', 'scanner'].map((id) => [id, id])));
   });
 
   it('COMPONENT_* → components', () => {
@@ -208,8 +247,10 @@ describe('配置适配器：箱子、品质、组件', () => {
       installFeeMinor: params.COMPONENT_INSTALL_FEE,
       rtpCap: bpRatio(9900),
       costBounds: { min: bpRatio(9000), max: bpRatio(12000) },
-      yieldBounds: { min: bpRatio(8500), max: bpRatio(11500) },
+      yieldBounds: { min: bpRatio(8500), max: bpRatio(12200) },
     });
+    // 旧组件配置保持原上界 1.15（旧档按原配置校验）。
+    expect(economy3Config().components.yieldBounds).toEqual({ min: bpRatio(8500), max: bpRatio(11500) });
   });
 
   it('NORMAL_RECYCLE_ENABLED／WAREHOUSE_CAP／CUSTOMER_FLOW_ENABLED → features；null 表示无上限', () => {
@@ -276,7 +317,7 @@ describe('配置适配器：快照锁定单位换算', () => {
           240000,
         ],
         "items": 41,
-        "key": "m1@m1-economy-3",
+        "key": "m1@m1-economy-4",
         "openMs": 2000,
         "recovery": [
           100,

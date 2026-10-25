@@ -45,7 +45,6 @@ export const STRUCTURED_PARAM_KEYS = [
   'REFILL_TIMER_PAUSE_CONTEXTS',
   'BOX_TYPES',
   'QUALITY_TABLE',
-  'COMPONENTS',
   'COMPONENT_DUPLICATE_STACK',
   'COMPONENT_RTP_CAP',
   'COMPONENT_COST_BP_BOUNDS',
@@ -66,6 +65,12 @@ export const CATALOG_PARAM_KEYS = ['ITEM_CATALOG', 'SHOP_BUYBACK'] as const;
 
 /** 低价兜售参数（#117，DR-012）：只在目录版出现且必须出现，由 check 校验。 */
 export const LOW_PRICE_SALE_KEY = 'LOW_PRICE_SALE';
+
+/**
+ * 组件效果来源，恰好其一（#120）：COMPONENTS 为旧逐件效果（m1-economy-1—3，每局 cost 折扣）；
+ * COMPONENT_UPGRADES 为目录三级路径与机台分账（m1-economy-4 起，只在目录版出现）。
+ */
+export const COMPONENT_SOURCE_KEYS = ['COMPONENTS', 'COMPONENT_UPGRADES'] as const;
 
 export type IntegerParamKey = (typeof INTEGER_PARAM_KEYS)[number];
 export type StructuredParamKey = (typeof STRUCTURED_PARAM_KEYS)[number];
@@ -150,8 +155,13 @@ export interface BoxTypeDef {
   drop: QualityDrop | CatalogDrop;
 }
 
+/**
+ * cost：旧配置的每局总注费折扣（逐件万分比 floor）。credit_cost：#120 每分成本乘数（机台分账，精确有理合成），
+ * 只在升级模式出现；两者不会同时存在于同一配置。
+ */
 export type ComponentEffect =
   | { kind: 'cost'; ratio: Ratio }
+  | { kind: 'credit_cost'; ratio: Ratio }
   | { kind: 'yield'; ratio: Ratio }
   | { kind: 'recycle'; ratio: Ratio }
   | { kind: 'order_reward'; ratio: Ratio }
@@ -171,7 +181,7 @@ export interface ItemDef {
    * 旧品质表配置为该品质的杂物／组件回收价；目录版为目录基础价（旧四杂物、增强件与旧价相同）。
    */
   basePriceMinor: number;
-  /** 组件效果；杂物与材料为空数组。目录中的三级效果与 credit_cost 不在此接线。 */
+  /** 旧配置的组件效果；杂物与材料为空数组。升级模式（#120）组件效果按实例路径／等级取自 GameConfig.upgrades，此处为空。 */
   effects: ComponentEffect[];
   /** 新箱占格（宽×高，固定朝向）；旧品质表配置与旧杂物兼容定义为 null（旧实例占格沿箱快照）。 */
   footprint: { w: number; h: number } | null;
@@ -194,6 +204,41 @@ export interface ShopBuybackConfig {
   activePool: string[];
   /** 有旧杂物库存／订单／箱快照的旧档：37 活跃品种 + 旧四杂物（41 池）。 */
   compatPool: string[];
+}
+
+/** 一级效果表（完整效果，不是相对上一级的增量）。 */
+export interface UpgradeLevelRule {
+  level: number;
+  effects: ComponentEffect[];
+}
+
+/**
+ * 一条强化路径（#120）：稳定路径 ID 写入实例 upgrade.pathId，发布后不改义。itemDefId 为本体物品；
+ * familyId 为互斥族（同族不同时安装）；legacy 路径只有一级、无升级边，convertTo 为单向转换目标。
+ */
+export interface UpgradePathRule {
+  id: string;
+  familyId: string;
+  itemDefId: string;
+  legacy: boolean;
+  convertTo: { pathId: string; level: number } | null;
+  levels: UpgradeLevelRule[];
+}
+
+export interface UpgradeEdgeRule {
+  pathId: string;
+  from: number;
+  to: number;
+  recipe: Array<{ itemId: string; qty: number }>;
+}
+
+/** 升级模式（#120）：路径、相邻升级边与新实例默认路径。由 adapter 从目录显式适配，check 交升级底座编译校验。 */
+export interface UpgradeRules {
+  catalogId: string;
+  paths: UpgradePathRule[];
+  edges: UpgradeEdgeRule[];
+  /** 新掉落／教程组件实例的路径（一级）：defId → pathId；旧版路径不在此。 */
+  dropPath: Record<string, string>;
 }
 
 export type PauseContext = 'offline' | 'search' | 'reveal';
@@ -282,6 +327,11 @@ export interface GameConfig {
    * 目录版必有；旧品质表配置为 null。
    */
   lowPriceSale: { ratio: Ratio } | null;
+  /**
+   * 升级模式（#120，m1-economy-4 起）：组件效果按实例路径／等级、机台按每分成本分账、材料升级与旧件转换。
+   * 旧配置为 null（每局 cost 折扣与钱包扣注，只用于旧档校验与迁移）。
+   */
+  upgrades: UpgradeRules | null;
   components: {
     slots: string[];
     stacking: 'unique_by_def' | 'stack';

@@ -13,12 +13,13 @@ import type { Command, DomainEvent, GameConfig, GameState } from '../src/domain'
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { asV5Text, buildLegacy, seededStorage } from './fruit-103-helpers';
-import { bundledLegacyConfigs, economy2Config, forceStop, sampleConfig, SEED } from './helpers';
+import { bundledLegacyConfigs, economy2Config, economy3Config, forceStop, SEED } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { ChannelHub, makeTab, MockLockManager, saveManager, seedStorage } from './t5-helpers';
 import { withItems } from './t4-helpers';
 
-const config = sampleConfig();
+// #115 迁移以其目标配置 m1-economy-3 为当前配置回归（#120 起它是迁往 m1-economy-4 的中间一跳，续跳见 machine-migration-120）。
+const config = economy3Config();
 const e2 = economy2Config();
 const legacyConfigs = bundledLegacyConfigs(config);
 type Body = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;

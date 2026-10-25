@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INTEGER_PARAM_KEYS, STRUCTURED_PARAM_KEYS, validateConfig } from '../src/domain';
+import { INTEGER_PARAM_KEYS, nextConfigHops, STRUCTURED_PARAM_KEYS, validateConfig } from '../src/domain';
 import { loadBundledConfig, loadBundledLegacyConfigs } from '../src/app/config';
 import { rawSampleConfig } from './helpers';
 
@@ -13,7 +13,7 @@ describe('配置校验骨架', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.config.isSample).toBe(true);
-    expect(r.config.key).toBe('m1@m1-economy-3');
+    expect(r.config.key).toBe('m1@m1-economy-4');
   });
 
   it('随包旧配置与当前配置的 migrates_from 一致；缺失时拒绝启动', () => {
@@ -21,7 +21,16 @@ describe('配置校验骨架', () => {
     if (!r.ok) throw new Error(r.errors.join('\n'));
     const legacy = loadBundledLegacyConfigs(r.config);
     expect(legacy.ok).toBe(true);
-    if (legacy.ok) expect(legacy.configs.map((c) => c.key)).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2']);
+    if (legacy.ok) expect(legacy.configs.map((c) => c.key)).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2', 'm1@m1-economy-3']);
+    // m1-economy-3 原文声明可从 1、2 迁入；从 1 出发的最近下一跳仍唯一（2），链为 1→2→3→4（#120）。
+    if (legacy.ok) expect(nextConfigHops(legacy.configs, 'm1@m1-economy-1').map((c) => c.key)).toEqual(['m1@m1-economy-2']);
+    // 组件效果来源恰好其一：两者都缺或同时出现都拒绝启动。
+    const both = rawSampleConfig();
+    params(both).COMPONENTS = [];
+    expect(validateConfig(both)).toMatchObject({ ok: false });
+    const none = rawSampleConfig();
+    delete params(none).COMPONENT_UPGRADES;
+    expect(validateConfig(none)).toMatchObject({ ok: false, errors: expect.arrayContaining(['params.COMPONENTS: 必须恰好提供 COMPONENTS 或 COMPONENT_UPGRADES 之一']) });
     const missing = loadBundledLegacyConfigs({ ...r.config, migratesFrom: ['m1@m1-economy-0'] });
     expect(missing.ok).toBe(false);
     // 逐跳链：只声明 m1-economy-2 时，它的来源 m1-economy-1 未被当前配置列出，同样拒绝启动。

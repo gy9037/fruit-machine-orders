@@ -11,7 +11,7 @@ import type { GameState, Order } from '../src/domain';
 import { decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { asV3Text, asV5Text, buildLegacy, legacy, legacyDriver, legacySeed, needsRetired, seededStorage, snapshot, withCustomers } from './fruit-103-helpers';
-import { bundledLegacyConfigs, newState, sampleConfig } from './helpers';
+import { bundledLegacyConfigs, newState, sampleConfig, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager, seedStorage, settle as flush } from './t5-helpers';
 import { mount } from './t6-helpers';
 
@@ -371,7 +371,7 @@ describe('#103 修复：真实已完成订单／客户履约历史在迁移中�
     expect(after.customers.visits).toEqual(before.customers.visits);
     expect(after.stats).toEqual(before.stats);
     expect(after.wallet.cash).toBe(before.wallet.cash);
-    expect(after.inventory).toEqual(before.inventory);
+    expect(withoutMachineMigration(after).inventory).toEqual(withoutMachineMigration(before).inventory);
     expect(after.ledger.slice(0, before.ledger.length)).toEqual(before.ledger);
     const withdrawn = after.flags.fruitRuleMigration!.withdrawnOrders.map((o) => o.id);
     for (const id of withdrawn) expect(needsRetired(before.orders.byId[id]!)).toBe(true);

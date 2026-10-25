@@ -520,7 +520,7 @@ describe('刷新与迁移', () => {
   });
 
   it('SCHEMA_VERSION 与新档均包含 conversion 流，且不推进主 RNG', () => {
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
     const config = flowConfig();
     const state = createInitialState({ sessionId: 'schema', seed: SEED, config, createdOn: '2026-10-21' });
     expect(state.customers.rng.conversion).toEqual(deriveRng(state.rng, CONVERSION_RNG_LABEL));
@@ -534,7 +534,7 @@ describe('flag 关闭时不回归 R5', () => {
     const run = (config: GameConfig): GameState => {
       const d = driver(config);
       d.ok({ type: 'SetBet', symbolId: 'apple', amount: 2 });
-      d.ok({ type: 'StartSpin' });
+      d.fundAndSpin();
       d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
       d.ok({ type: 'AcceptOrder', orderId: d.s().orders.offered[0]! });
       d.advance(1_000);

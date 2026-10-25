@@ -188,7 +188,7 @@ describe('#117 拒绝与幂等 [单元]', () => {
     // 开奖中（无箱子的另一档）：白名单外命令拒绝。
     const spin = driver(config, withItems(newState(), config, [{ defId: 'cable_tie' }], { cash: 500 }));
     spin.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    spin.ok({ type: 'StartSpin' });
+    spin.fundAndSpin();
     expect(spin.send({ type: 'SellLowPrice', itemIds: [itemId(1)] })).toMatchObject({ ok: false, reason: 'E_PENDING_SPIN' });
 
     const e2 = economy2Config();

@@ -19,13 +19,14 @@ import { CATALOG } from '../src/domain/catalog';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { asV3Text, asV5Text, buildLegacy } from './fruit-103-helpers';
-import { bundledLegacyConfigs, economy2Config, sampleConfig, SEED } from './helpers';
+import { bundledLegacyConfigs, economy2Config, economy3Config, SEED } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { makeTab, MockLockManager, saveManager, seedStorage } from './t5-helpers';
 import { driver, withItems } from './t4-helpers';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
 
-const config = sampleConfig();
+// #115 迁移以其目标配置 m1-economy-3 为当前配置回归（#120 起它是迁往 m1-economy-4 的中间一跳，续跳见 machine-migration-120）。
+const config = economy3Config();
 const e2 = economy2Config();
 const legacyConfigs = bundledLegacyConfigs(config);
 const ACTIVE = CATALOG.items.map((i) => i.id);
@@ -84,7 +85,7 @@ function withLegacyBox(state: GameState, opts: { status: 'opening' | 'revealing'
     }
     counter += 1;
     const id = `it_${String(counter).padStart(6, '0')}`;
-    items[id] = { id, defId, kind: def.kind, quality: def.qualityId, location: 'box', slot: null, source: { kind: 'box', boxId: 'bx_000001' } };
+    items[id] = { id, defId, kind: def.kind, quality: def.qualityId, location: 'box', slot: null, source: { kind: 'box', boxId: 'bx_000001' }, upgrade: null };
     const cells = { x, y, w: n, h: 1 };
     x += n;
     return { itemId: id, cells, revealMs: e2.qualities.find((q) => q.id === def.qualityId)!.revealMs };

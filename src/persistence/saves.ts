@@ -33,7 +33,9 @@ export type LoadNotice =
   /** 旧配置存档已按四果规则迁移（#103）；迁移前两槽原文已尽力备份。 */
   | 'fruit-rules-migrated'
   /** 旧品质表配置存档已迁到目录与周期收购（#115）；与四果迁移共用迁移前原文备份。 */
-  | 'catalog-rules-migrated';
+  | 'catalog-rules-migrated'
+  /** 旧组件配置存档已迁到机台分账与三级升级（#120）；与前两种规则迁移共用迁移前原文备份。 */
+  | 'machine-rules-migrated';
 
 export type LoadResult =
   | { kind: 'empty' }
@@ -184,6 +186,7 @@ export class SaveManager {
     if (best.configMigratedFrom !== null) {
       if (best.configSteps.includes('fruit')) notices.push('fruit-rules-migrated');
       if (best.configSteps.includes('catalog')) notices.push('catalog-rules-migrated');
+      if (best.configSteps.includes('machine')) notices.push('machine-rules-migrated');
       if (writeBackups) legacyBackupKey = this.backupLegacy(raws, headRaw);
     }
     const head = readHead(headRaw);

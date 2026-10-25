@@ -67,7 +67,7 @@ describe('R5 自然日修理收入', () => {
 describe('R5 教程件与旧档迁移', () => {
   it('新档只有一件绿色 recycler，来自 tutorial；新箱 ID 不覆盖它', () => {
     const d = driver(config, fresh());
-    expect(Object.values(d.s().inventory.items)).toEqual([{ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' } }]);
+    expect(Object.values(d.s().inventory.items)).toEqual([{ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } }]);
     expect(d.s().counters.item).toBe(1);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
     expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001')).toBe(true);
@@ -101,7 +101,7 @@ describe('R5 教程件与旧档迁移', () => {
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 
-  it('真实 v1 样本结构迁移到 v7：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
+  it('真实 v1 样本结构迁移到 v8：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
     // 结构迁移链按样本自身的旧配置解码；跨配置的四果规则迁移另见 fruit-basket-103.test.ts。
     const legacy = legacyConfig();
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
@@ -109,15 +109,22 @@ describe('R5 教程件与旧档迁移', () => {
     if (!decoded.ok) throw new Error(decoded.detail);
     const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
     const after = decoded.state as Record<string, any>;
-    expect(after.schemaVersion).toBe(7);
+    expect(after.schemaVersion).toBe(8);
     // v6→v7（#115）只补空收购状态与空目录迁移记录；按样本自身旧配置解码不建收购状态。
     expect(after.shop).toBeNull();
     expect(after.flags.catalogMigration).toBeNull();
-    for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'inventory', 'machine', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
+    for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
       expect(after[key]).toEqual(before[key]);
     }
+    // v7→v8（#120）只补空机台账、物品与开奖快照的空路径／空机台扣分；旧配置下不建机台账。
+    expect(after.inventory).toEqual({
+      ...before.inventory,
+      items: Object.fromEntries(Object.entries(before.inventory.items as Record<string, object>).map(([id, it]) => [id, { ...it, upgrade: null }])),
+    });
+    const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null });
+    expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), credit: null });
     expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0 });
-    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null });
+    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null });
     expect(after.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(after.customers.rng.visitor).toEqual(deriveRng(before.rng, VISITOR_RNG_LABEL));
     expect(after.customers.rng.conversion).toEqual(deriveRng(before.rng, CONVERSION_RNG_LABEL));
@@ -130,7 +137,7 @@ describe('R5 教程件与旧档迁移', () => {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

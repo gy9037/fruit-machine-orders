@@ -4,10 +4,13 @@
 // 可清算资产：水果整批 × 单价后应用回收修正取整，逐水果尾数同规则；仓库物品（旧杂物／材料／未装组件）按基础价，
 // 不看周期收购清单、额度与系数，也不消耗额度（#115：清算范围不变，旧档清算金额与迁移前一致）。
 // 已装组件与箱内物品不计入、不清算。B 方案的目标、扣还与限制不读取。纯函数；序号与命令表由 reducer 包裹。
+// #120 机台分账：机台可退整分币计入资格资产（不能把钱包金币投进机台再套领救济），但不清算、不改阈值／目标／冷却／清算范围；
+// 不足 0.01 币的机台尾数不可退，不计入。
 
 import { itemBasePrice } from './boxes';
 import { currentModifiers } from './components';
 import type { GameConfig } from './config';
+import { creditBalance } from './credit';
 import type { RejectReason } from './errors';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
@@ -27,7 +30,8 @@ export interface LiquidationQuote {
 }
 
 export type RecoveryCheck =
-  | { eligible: true; quote: LiquidationQuote; available: Money; grant: Money }
+  /** machine：机台可退整分币（#120，计入资格、不清算）；旧配置为 0。 */
+  | { eligible: true; quote: LiquidationQuote; available: Money; machine: Money; grant: Money }
   | { eligible: false; reason: RejectReason; detail: string };
 
 /** 可清算资产报价；水果与尾数与 SellFruit／SellRemainder 的取整一致，物品按基础价。 */
@@ -77,9 +81,10 @@ export function recoveryCheck(state: GameState, config: GameConfig): RecoveryChe
   const quote = liquidationQuote(state, config);
   if (quote.unpriced.length > 0) return no('E_CONFIG_MISMATCH', `无售价：${quote.unpriced.join(',')}`);
   const available = state.wallet.cash - state.wallet.frozen;
-  const assets = available + quote.total;
+  const machine = creditBalance(state, config)?.refundable ?? 0;
+  const assets = available + quote.total + machine;
   if (assets >= config.recovery.threshold) return no('E_RECOVERY_NOT_NEEDED', `${assets} ≥ ${config.recovery.threshold}`);
-  return { eligible: true, quote, available, grant: config.recovery.target - assets };
+  return { eligible: true, quote, available, machine, grant: config.recovery.target - assets };
 }
 
 /** 原子清算 + 补足；冷却按有效经营时间重置为 RECOVERY_A 冷却。 */

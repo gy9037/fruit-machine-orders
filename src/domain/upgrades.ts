@@ -1,10 +1,10 @@
 // 组件强化底座：稳定路径／互斥族、等级效果表、相邻升级边与纯材料配方（Issue #108，关联 #101）。
-// 纯函数：把外部升级配置编译为只读索引，供后续配置／命令接线使用；本模块未接入运行时装配，不改变玩家行为。
+// 纯函数：把外部升级配置编译为只读索引。运行时规则（#120）经 upgrade-rules.ts 把配置中的路径／边交本模块编译校验。
 // 等级数、路径与配方数量都来自注入配置，不按公式推算，也不内置待定配方或新品目录。
 // 编译边界只读取已校验字段并重建规范数据，不透传输入对象；系数统一约分，查询、执行与兼容比较用同一表示。
 
-import { checkComponentEffect } from './config';
-import type { ComponentEffect, GameConfig } from './config';
+import { checkComponentEffect } from './config/check';
+import type { ComponentEffect, GameConfig } from './config/types';
 import { BP_DEN, isRatio } from './math';
 import type { Ratio } from './math';
 
@@ -83,6 +83,7 @@ const RATIO_KEYS = ['num', 'den'];
 /** 每种效果允许的字段；类型为 Record 以随 ComponentEffect 同步，新效果类型需要程序支持才可编译。 */
 const EFFECT_KEYS: Record<ComponentEffect['kind'], readonly string[]> = {
   cost: ['kind', 'ratio'],
+  credit_cost: ['kind', 'ratio'],
   yield: ['kind', 'ratio'],
   recycle: ['kind', 'ratio'],
   order_reward: ['kind', 'ratio'],

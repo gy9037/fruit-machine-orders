@@ -437,6 +437,7 @@ describe('P1 订单需求可用量来自领域', () => {
       location: 'warehouse',
       slot: null,
       source: { kind: 'box', boxId: 'bx_x' },
+      upgrade: null,
       ...patch,
     });
     const s: GameState = {

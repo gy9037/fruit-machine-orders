@@ -1,5 +1,7 @@
 // L2：T2 机台、下注、结算与回收（docs/plan/05-acceptance-playtest.md AC-001—AC-014；02-economy.md §8 例 1／2）。
 // 金额均为最小单位：100 = 1 币。“固定停 X”用 forceStop 只保留该格权重，不改 RNG 实现。
+// #120 起生产配置改为机台分账（投币→整数分，见 credit-120.test.ts）；本文件以随包旧配置 m1-economy-3 回归
+// 钱包扣注路径（旧档校验与迁移前语义仍依赖它），结算管线与生产共用。
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import type { DispatchResult, Store } from '../src/app/store';
@@ -7,9 +9,9 @@ import { addLedger, apply, checkInvariants, LEDGER_CAP } from '../src/domain';
 import type { Command, DomainEvent, GameConfig, GameState, PendingSpin } from '../src/domain';
 import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
 import { MemoryStorage } from '../src/persistence/storage';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { economy3Config, forceStop, newState } from './helpers';
 
-const config = sampleConfig();
+const config = economy3Config();
 const KEY = 'fmo:t2';
 
 type Body = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
@@ -68,7 +70,7 @@ const START = config.startingState.cash;
 const eventsOf = (r: DispatchResult): DomainEvent[] => (r.ok ? r.events : []);
 
 /** 构造资金状态（同步期初现金，保持账本守恒）。 */
-function withCash(cash: number, base = newState()): GameState {
+function withCash(cash: number, base = newState(config)): GameState {
   return { ...base, wallet: { ...base.wallet, cash }, ledgerOpeningCash: cash };
 }
 
@@ -385,7 +387,7 @@ describe('AC-010 非法押分', () => {
   });
 
   it('存档中的押分越界（导入／篡改）时 StartSpin 拒绝', () => {
-    const base = newState();
+    const base = newState(config);
     const s: GameState = { ...base, machine: { ...base.machine, bets: { ...base.machine.bets, apple: 99 } } };
     expect(apply(s, { type: 'StartSpin', meta: { sessionId: s.sessionId, seq: 1 } }, { config })).toMatchObject({
       ok: false,
@@ -436,7 +438,7 @@ describe('AC-013 普通出售（T2 部分）', () => {
   it('回收渠道关闭时水果与尾数出售被拒；目录版物品常驻出售始终关闭（#115）', () => {
     const closed = structuredClone(config);
     closed.features.normalRecycle = false;
-    const base = newState();
+    const base = newState(config);
     const s: GameState = { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, apple: 4 } } };
     const meta = { sessionId: s.sessionId, seq: 1 };
     expect(apply(s, { type: 'SellFruit', meta, fruitId: 'apple', qty: 1 }, { config: closed })).toMatchObject({ reason: 'E_RECYCLE_DISABLED' });
@@ -589,7 +591,7 @@ describe('固定种子与抽取顺序', () => {
 
 describe('配置与账本边界', () => {
   it('存档配置版本与当前配置不一致时 StartSpin 拒绝', () => {
-    const base = newState();
+    const base = newState(config);
     const s: GameState = { ...base, configId: 'm1@old', machine: { ...base.machine, bets: { ...base.machine.bets, apple: 1 } } };
     expect(apply(s, { type: 'StartSpin', meta: { sessionId: s.sessionId, seq: 1 } }, { config })).toMatchObject({
       reason: 'E_CONFIG_MISMATCH',
@@ -599,7 +601,7 @@ describe('配置与账本边界', () => {
   it('特殊奖被打开的配置拒绝开局，不以普通格代替', () => {
     const special = structuredClone(config);
     special.machine.specialsEnabled = true;
-    const base = newState();
+    const base = newState(config);
     const s: GameState = { ...base, machine: { ...base.machine, bets: { ...base.machine.bets, apple: 1 } } };
     expect(apply(s, { type: 'StartSpin', meta: { sessionId: s.sessionId, seq: 1 } }, { config: special })).toMatchObject({
       reason: 'E_CONFIG_MISMATCH',
@@ -607,7 +609,7 @@ describe('配置与账本边界', () => {
   });
 
   it('账本超过 LEDGER_CAP 时截断最旧条目并并入期初现金，守恒不变', () => {
-    let s = newState();
+    let s = newState(config);
     for (let i = 1; i <= LEDGER_CAP + 7; i++) {
       s = addLedger({ ...s, seq: i, wallet: { ...s.wallet, cash: s.wallet.cash + i } }, i, i, 'debug', `r${i}`);
     }

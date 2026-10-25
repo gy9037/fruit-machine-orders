@@ -486,11 +486,15 @@ describe('AC-048 伪造与重复命令（应用层）', () => {
     seedStorage(storage, stateWithActiveOrder());
     const game = await writerTab(storage);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    game.dispatch({ type: 'InsertCoins', amountMinor: 200 });
     expect(game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
     const before = assets(game.getState()!);
     const orderId = game.getState()!.orders.active[0]!;
     const forged = [
       { type: 'StartSpin' },
+      // #120 投退币与升级同样在开奖逻辑段被白名单拒绝。
+      { type: 'InsertCoins', amountMinor: 100 },
+      { type: 'WithdrawCoins' },
       { type: 'SetBet', symbolId: 'apple', amount: 9 },
       { type: 'SellFruit', fruitId: 'apple', qty: 1 },
       { type: 'BuyBox', boxTypeId: 'scrap' },
@@ -527,6 +531,7 @@ describe('AC-048 伪造与重复命令（应用层）', () => {
     const storage = new MemoryStorage();
     const game = await writerTab(storage);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    game.dispatch({ type: 'InsertCoins', amountMinor: 100 });
     const meta = game.nextMeta()!;
     const spin = { type: 'StartSpin', meta } as const;
     expect(game.dispatchCommand(spin).ok).toBe(true);

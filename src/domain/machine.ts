@@ -1,9 +1,11 @@
 // 机台：下注、开奖结算、完成入库与普通回收（docs/plan/01-system.md §3—§4；02-economy.md §2—§3；06-tech.md §7.3）。
 // 纯函数。处理器只做规则校验与资产变化，序号消耗与命令表由 reducer 统一包裹。
 // T4 起组件修正按 components.ts 在执行点取当前槽位：费用（总注费）、落点权重、奖励价值、回收；无组件时与 T2 一致。特殊奖不启用。
+// #120 升级模式：开奖从机台余额扣 Σ押分 × 每分成本（整数分），不动钱包、不再二次折扣；旧配置仍从钱包扣注。
 
 import type { Command } from './commands';
 import { appliedFor, componentSnapshot, currentModifiers } from './components';
+import { afterBet } from './credit';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
@@ -155,12 +157,25 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   const baseCost = betCost(machine.bets, config);
   if (baseCost === null) return fail('E_INVALID_BET', 'cost overflow');
   if (baseCost <= 0) return fail('E_NO_BET');
-  // 费用层：对整次总注应用合成费用系数后取整（系统 §7.3）。
   const mods = currentModifiers(state, config);
-  const cost = scaleFloor(baseCost, mods.cost);
-  if (cost <= 0) return fail('E_NO_BET', 'cost after modifiers');
-  const available = wallet.cash - wallet.frozen;
-  if (available < cost) return fail('E_INSUFFICIENT_FUNDS', `available ${available} < cost ${cost}`);
+  const units = Object.values(machine.bets).reduce((a, b) => a + b, 0);
+  let cost: Money = 0;
+  let credit: PendingSpin['credit'] = null;
+  let machineCredit = machine.credit;
+  if (mods.creditRate !== null) {
+    // 机台分账（#120）：整数分 × 当局每分成本从机台价值扣除；钱包不变。
+    if (machine.credit === null) return fail('E_CONFIG_MISMATCH', '没有机台分账');
+    const value = afterBet(machine.credit.value, mods.creditRate, units);
+    if (value === null) return fail('E_INSUFFICIENT_CREDITS', `${units} 分`);
+    credit = { bet: units, rate: mods.creditRate };
+    machineCredit = { value };
+  } else {
+    // 旧配置费用层：对整次总注应用合成费用系数后取整（系统 §7.3），从钱包扣。
+    cost = scaleFloor(baseCost, mods.cost);
+    if (cost <= 0) return fail('E_NO_BET', 'cost after modifiers');
+    const available = wallet.cash - wallet.frozen;
+    if (available < cost) return fail('E_INSUFFICIENT_FUNDS', `available ${available} < cost ${cost}`);
+  }
 
   // 校验全部通过后才耗随机数：抽取顺序固定为一次普通停格（无送灯）；导向件时按生效权重抽。
   const draw = pickWeighted(state.rng, mods.weights);
@@ -172,29 +187,26 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   const pending: PendingSpin = {
     spinId,
     cost,
+    credit,
     betSnapshot,
     configId: config.key,
     componentSnapshot: componentSnapshot(state, config),
     stops: [cellIndex],
     ...result,
-    modifiersApplied: appliedFor(mods, ['cost', 'weight', 'yield']),
+    modifiersApplied: appliedFor(mods, ['cost', 'credit_cost', 'weight', 'yield']),
     weights: mods.weightsModified ? { base: [...config.machine.stopWeights.weights], effective: mods.weights } : null,
   };
   const seq = state.seq + 1;
-  const next = addLedger(
-    {
-      ...state,
-      rng: draw.rng,
-      wallet: { ...wallet, cash: wallet.cash - cost },
-      machine: { ...machine, pendingSpin: pending },
-      counters: { ...state.counters, spin: counter },
-      stats: { ...state.stats, spins: state.stats.spins + 1 },
-    },
-    seq,
-    -cost,
-    'bet',
-    spinId,
-  );
+  const spun: GameState = {
+    ...state,
+    rng: draw.rng,
+    wallet: { ...wallet, cash: wallet.cash - cost },
+    machine: { ...machine, pendingSpin: pending, credit: machineCredit },
+    counters: { ...state.counters, spin: counter },
+    stats: { ...state.stats, spins: state.stats.spins + 1 },
+  };
+  // 机台分开奖不动钱包，不记钱包账本；旧钱包扣注照记 bet。
+  const next = credit === null ? addLedger(spun, seq, -cost, 'bet', spinId) : spun;
   return {
     ok: true,
     state: next,
@@ -204,6 +216,7 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
         seq,
         spinId,
         cost,
+        credits: credit?.bet ?? null,
         stops: pending.stops,
         base: pending.base,
         fruitGrant: pending.fruitGrant,

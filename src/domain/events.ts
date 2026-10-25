@@ -1,6 +1,7 @@
 // 领域事件：只用于表现与日志，不参与状态推导（docs/plan/06-tech.md §4.4）。T2 起随玩法扩展。
 
 import type { RejectReason } from './errors';
+import type { Ratio } from './math';
 import type { BasePayout, BoxEntry, BoxId, CustomerId, CustomerJoinEvidence, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId, VisitEndReason, VisitId } from './types';
 
 export type DomainEvent =
@@ -16,6 +17,8 @@ export type DomainEvent =
       seq: number;
       spinId: SpinId;
       cost: Money;
+      /** 机台分开奖（#120）扣的整数分；旧钱包扣注局为 null。 */
+      credits: number | null;
       stops: number[];
       base: BasePayout[];
       fruitGrant: Record<FruitId, number>;
@@ -74,6 +77,12 @@ export type DomainEvent =
   /** replaced：被替换回仓的旧件，空槽安装为 null。 */
   | { type: 'ComponentInstalled'; seq: number; slotId: SlotId; itemId: ItemId; replaced: ItemId | null }
   | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId }
+  // 机台分账与组件升级（#120）。value／residue 为机台金币价值（最小单位，约分有理数）。
+  | { type: 'CoinsInserted'; seq: number; amount: Money; value: Ratio }
+  /** cause：withdraw 为玩家退币；settle 为改变每分成本的装配操作按原成本结清。 */
+  | { type: 'CoinsWithdrawn'; seq: number; amount: Money; residue: Ratio; cause: 'withdraw' | 'settle' }
+  | { type: 'ComponentUpgraded'; seq: number; itemId: ItemId; pathId: string; from: number; to: number; consumed: ItemId[] }
+  | { type: 'ComponentConverted'; seq: number; itemId: ItemId; from: { pathId: string; level: number }; to: { pathId: string; level: number } }
   // 客户来访（v0.6 2a）：到达与离店只记录调度事实，不代表入群或成为熟客。
   | {
       type: 'VisitArrived';

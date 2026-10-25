@@ -374,6 +374,11 @@ export function checkComponentEffect(config: GameConfig, effect: ComponentEffect
     errors.push(`${path}: 引用了不存在的图案 ${effect.symbolId}`);
   }
   if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) errors.push(`${path}: 超出 COMPONENT_COST_BP_BOUNDS`);
+  // 每分成本（#120）与旧每局 cost 共用成本边界：0.90—1.20 约束单件与组合后的成本乘数。
+  if (effect.kind === 'credit_cost' && !inBounds(effect.ratio, components.costBounds)) errors.push(`${path}: 超出 COMPONENT_COST_BP_BOUNDS`);
+  // 两种成本语义不能并存：升级模式只有每分成本，旧配置只有每局折扣。
+  if (effect.kind === 'cost' && config.upgrades !== null) errors.push(`${path}: 升级模式不接受旧每局 cost，须为 credit_cost`);
+  if (effect.kind === 'credit_cost' && config.upgrades === null) errors.push(`${path}: 旧配置不接受 credit_cost`);
   if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) errors.push(`${path}: 超出 COMPONENT_YIELD_BP_BOUNDS`);
   return errors;
 }
@@ -397,6 +402,7 @@ export function requiredProvenanceKeys(config: GameConfig): string[] {
     ...config.boxes.types.map((b) => `boxes.types.${b.id}`),
     'customers.params',
     ...(config.shop === null ? [] : ['shop.buyback']),
+    ...(config.upgrades === null ? [] : ['components.upgrades', ...config.upgrades.paths.filter((p) => p.legacy).map((p) => `components.upgrades.${p.id}`)]),
   ];
 }
 

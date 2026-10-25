@@ -7,12 +7,14 @@ import { layoutBoxV2 } from './box-layout';
 import type { Command } from './commands';
 import { checkLoadout, currentModifiers, installedComponents } from './components';
 import type { CatalogDrop, GameConfig, ItemDef } from './config';
+import { settleOnRateChange } from './credit';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
 import { addLedger, boxBusy } from './machine';
 import { scaleFloor } from './math';
 import { pickWeighted } from './rng';
 import type { RngState } from './rng';
+import { familyOf, newInstanceUpgrade } from './upgrade-rules';
 import type { BoxEntry, BoxSession, GameState, ItemId, ItemInstance, Money, SlotId } from './types';
 
 type Cmd<T extends Command['type']> = Extract<Command, { type: T }>;
@@ -80,7 +82,8 @@ export function buyBox(state: GameState, cmd: Cmd<'BuyBox'>, config: GameConfig)
   const entries: BoxEntry[] = drawn.map((def, i) => {
     itemCounter += 1;
     const id = `it_${pad(itemCounter)}`;
-    items[id] = { id, defId: def.id, kind: def.kind, quality: def.qualityId, location: 'box', slot: null, source: { kind: 'box', boxId } };
+    // 新掉落增强件走同名新版路径一级（#120）；旧版身份只由迁移标记，不由 defId 推断。
+    items[id] = { id, defId: def.id, kind: def.kind, quality: def.qualityId, location: 'box', slot: null, source: { kind: 'box', boxId }, upgrade: newInstanceUpgrade(config, def.id) };
     const qualityMs = config.qualities.find((q) => q.id === def.qualityId)?.revealMs ?? 0;
     const cells = placed.cells[i];
     if (cells === undefined) throw new Error('buyBox: 布局与内容数量不一致');
@@ -271,7 +274,7 @@ export function sellItem(state: GameState, cmd: Cmd<'SellItem'>, config: GameCon
 
 // ── 组件三槽 ──────────────────────────────────────────
 
-function loadoutLocked(state: GameState, config: GameConfig): HandlerResult | null {
+export function loadoutLocked(state: GameState, config: GameConfig): HandlerResult | null {
   if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
   if (boxBusy(state)) return fail('E_BOX_ACTIVE');
   if (state.configId !== config.key) return fail('E_CONFIG_MISMATCH', `${state.configId} ≠ ${config.key}`);
@@ -284,20 +287,30 @@ function validSlot(config: GameConfig, slotId: unknown): slotId is SlotId {
   return typeof slotId === 'string' && config.components.slots.includes(slotId);
 }
 
-/** 最终组合（安装／替换／卸下后）校验；失败不改变任何资产。 */
-function commitLoadout(
+export type LoadoutCommit = { ok: true; state: GameState; settled: Money; events: DomainEvent[] };
+
+/**
+ * 最终组合（安装／替换／卸下／已装升级／旧件转换后）校验并提交；失败不改变任何资产。
+ * 升级模式下每分成本改变时，同一事务按原成本结清机台余额（credit.settleOnRateChange）。
+ */
+export function commitLoadout(
   state: GameState,
   config: GameConfig,
   slots: GameState['machine']['slots'],
   items: Record<ItemId, ItemInstance>,
-): HandlerResult | GameState {
+  ref: string,
+): HandlerResult | LoadoutCommit {
   const violation = checkLoadout(installedComponents(slots, items, config), config);
+  if (violation?.kind === 'family') return fail('E_COMPONENT_FAMILY', `${violation.familyId}: ${violation.itemIds.join(' / ')}`);
   if (violation?.kind === 'bounds') return fail('E_COMPONENT_BOUNDS', `${violation.layer} ${violation.ratio.num}/${violation.ratio.den}`);
   if (violation?.kind === 'rtp') return fail('E_RTP_CAP', `${violation.symbolId} × ${violation.bet}`);
-  return { ...state, inventory: { ...state.inventory, items }, machine: { ...state.machine, slots } };
+  const candidate = { ...state, inventory: { ...state.inventory, items }, machine: { ...state.machine, slots } };
+  const settled = settleOnRateChange(state, candidate, config, ref);
+  if (!settled.ok) return settled.result;
+  return { ok: true, state: settled.state, settled: settled.settled, events: settled.events };
 }
 
-export function installComponent(state: GameState, cmd: Cmd<'InstallComponent'>, config: GameConfig): HandlerResult {
+export function installComponent(state: GameState, cmd: Cmd<'InstallComponent'>, config: GameConfig, ref: string): HandlerResult {
   const locked = loadoutLocked(state, config);
   if (locked !== null) return locked;
   if (!validSlot(config, cmd.slotId)) return fail('E_INVALID_SLOT', String(cmd.slotId));
@@ -308,12 +321,16 @@ export function installComponent(state: GameState, cmd: Cmd<'InstallComponent'>,
   if (item.location === 'installed') return fail('E_ITEM_INSTALLED', item.id);
   const slotId = cmd.slotId;
   // 同名按 defId：目标槽以外已有同 defId 则拒绝；明确替换目标槽中的同 defId 件允许（系统 §7.4 例 N）。
-  if (config.components.stacking === 'unique_by_def') {
-    for (const [other, id] of Object.entries(state.machine.slots)) {
-      if (other !== slotId && id !== null && state.inventory.items[id]?.defId === item.defId) {
-        return fail('E_COMPONENT_DUPLICATE', `${item.defId} @ ${other}`);
-      }
+  // 升级模式另按互斥族（#120）：同族但不同路径（旧版与新版节能）报同族互斥，同路径仍报同名。
+  const family = familyOf(config, item);
+  for (const [other, id] of Object.entries(state.machine.slots)) {
+    if (other === slotId || id === null) continue;
+    const o = state.inventory.items[id];
+    if (o === undefined) continue;
+    if (family !== null && familyOf(config, o) === family && o.upgrade?.pathId !== item.upgrade?.pathId) {
+      return fail('E_COMPONENT_FAMILY', `${family} @ ${other}`);
     }
+    if (config.components.stacking === 'unique_by_def' && o.defId === item.defId) return fail('E_COMPONENT_DUPLICATE', `${item.defId} @ ${other}`);
   }
 
   const replaced = state.machine.slots[slotId] ?? null;
@@ -324,17 +341,17 @@ export function installComponent(state: GameState, cmd: Cmd<'InstallComponent'>,
   }
   items[item.id] = { ...item, location: 'installed', slot: slotId };
   const slots = { ...state.machine.slots, [slotId]: item.id };
-  const result = commitLoadout(state, config, slots, items);
-  if ('ok' in result) return result;
+  const result = commitLoadout(state, config, slots, items, ref);
+  if (!result.ok) return result;
   return {
     ok: true,
-    state: { ...result, flags: { ...result.flags, firstUpgradeCompleted: true } },
-    events: [{ type: 'ComponentInstalled', seq: state.seq + 1, slotId, itemId: item.id, replaced }],
+    state: { ...result.state, flags: { ...result.state.flags, firstUpgradeCompleted: true } },
+    events: [{ type: 'ComponentInstalled', seq: state.seq + 1, slotId, itemId: item.id, replaced }, ...result.events],
     ref: item.id,
   };
 }
 
-export function uninstallComponent(state: GameState, cmd: Cmd<'UninstallComponent'>, config: GameConfig): HandlerResult {
+export function uninstallComponent(state: GameState, cmd: Cmd<'UninstallComponent'>, config: GameConfig, ref: string): HandlerResult {
   const locked = loadoutLocked(state, config);
   if (locked !== null) return locked;
   if (!validSlot(config, cmd.slotId)) return fail('E_INVALID_SLOT', String(cmd.slotId));
@@ -346,12 +363,12 @@ export function uninstallComponent(state: GameState, cmd: Cmd<'UninstallComponen
 
   const items = { ...state.inventory.items, [itemId]: { ...item, location: 'warehouse' as const, slot: null } };
   const slots = { ...state.machine.slots, [slotId]: null };
-  const result = commitLoadout(state, config, slots, items);
-  if ('ok' in result) return result;
+  const result = commitLoadout(state, config, slots, items, ref);
+  if (!result.ok) return result;
   return {
     ok: true,
-    state: result,
-    events: [{ type: 'ComponentUninstalled', seq: state.seq + 1, slotId, itemId }],
+    state: result.state,
+    events: [{ type: 'ComponentUninstalled', seq: state.seq + 1, slotId, itemId }, ...result.events],
     ref: itemId,
   };
 }

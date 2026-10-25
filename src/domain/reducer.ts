@@ -7,6 +7,7 @@ import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } fr
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
 import type { GameConfig } from './config';
+import { insertCoins, withdrawCoins } from './credit';
 import { discoverPreference, dismissVisit, giftTaste, recommend, startCustomerFlow } from './customers';
 import { grantDailyIncome } from './daily-income';
 import type { RejectReason } from './errors';
@@ -18,6 +19,7 @@ import { claimRecovery } from './recovery';
 import { sellBuyback, sellLowPrice } from './shop';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
+import { convertLegacyComponent, upgradeComponent } from './workshop';
 
 export interface ApplyContext {
   config: GameConfig;
@@ -165,10 +167,19 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
       return wrap(cmd, sellBuyback(state, cmd, config, `buyback:${commandId(cmd.meta)}`));
     case 'SellLowPrice':
       return wrap(cmd, sellLowPrice(state, cmd, config, `lowprice:${commandId(cmd.meta)}`));
+    // 装配变化的结清记账 refId 为 settle:<commandId>；投退币为 credit:<commandId>（#120，供首修等后续包引用）。
     case 'InstallComponent':
-      return wrap(cmd, installComponent(state, cmd, config));
+      return wrap(cmd, installComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
     case 'UninstallComponent':
-      return wrap(cmd, uninstallComponent(state, cmd, config));
+      return wrap(cmd, uninstallComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
+    case 'InsertCoins':
+      return wrap(cmd, insertCoins(state, cmd, config, `credit:${commandId(cmd.meta)}`));
+    case 'WithdrawCoins':
+      return wrap(cmd, withdrawCoins(state, config, `credit:${commandId(cmd.meta)}`));
+    case 'UpgradeComponent':
+      return wrap(cmd, upgradeComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
+    case 'ConvertLegacyComponent':
+      return wrap(cmd, convertLegacyComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
     case 'StartCustomerFlow':
       return wrap(cmd, startCustomerFlow(state, config));
     case 'DiscoverPreference':

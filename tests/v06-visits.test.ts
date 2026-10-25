@@ -568,7 +568,7 @@ describe('App 启动接线', () => {
     const run = (cfg: GameConfig): GameState => {
       const d = driver(cfg);
       d.ok({ type: 'SetBet', symbolId: 'apple', amount: 2 });
-      d.ok({ type: 'StartSpin' });
+      d.fundAndSpin();
       d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
       d.ok({ type: 'AcceptOrder', orderId: d.s().orders.offered[0]! });
       d.advance(1_000);

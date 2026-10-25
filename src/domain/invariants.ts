@@ -2,9 +2,11 @@
 // 属性测试与运行时检查共用。传入 config 时追加配置引用检查（水果、图案、槽、物品定义、上限）。
 
 import type { GameConfig } from './config';
+import { isReducedRatio } from './credit';
 import { isCalendarDate } from './daily-income';
 import { isSafeNonNegative } from './math';
 import { isRngState } from './rng';
+import { pathRule } from './upgrade-rules';
 import { LEDGER_CAP, ORDER_HISTORY_CAP, PROCESSED_COMMANDS_CAP, TERMINAL_ORDER_STATUSES } from './types';
 import type { GameState, OrderStatus, PendingSpin } from './types';
 
@@ -42,6 +44,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkShop(state, config, v, nonNeg);
   checkFruitMigration(state, v, nonNeg);
   checkCatalogMigration(state, v, nonNeg);
+  checkMachineMigration(state, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
 
@@ -112,6 +115,29 @@ function checkInventory(state: GameState, config: GameConfig | undefined, v: str
     if (serial !== null && Number(serial[1]) > state.counters.item) v.push(`${path} 的序号超过 counters.item`);
     const boxSerial = item.source.kind === 'box' ? /^bx_(\d+)$/.exec(item.source.boxId) : null;
     if (boxSerial !== null && Number(boxSerial[1]) > state.counters.box) v.push(`${path} 的来源箱序号超过 counters.box`);
+    // 路径／等级（#120）：升级模式下组件必有且指向本体一致的已知路径与等级；其余物品与旧配置为 null。
+    const up = item.upgrade;
+    if (up === undefined) {
+      v.push(`${path}.upgrade 缺失`);
+      continue;
+    }
+    if (up !== null) {
+      if (typeof up.pathId !== 'string' || !isSafeNonNegative(up.level) || up.level < 1) v.push(`${path}.upgrade 路径或等级无效`);
+      if (item.kind !== 'component') v.push(`${path}.upgrade 只有组件可以有路径`);
+    }
+    if (config) {
+      if (config.upgrades === null) {
+        if (up !== null) v.push(`${path}.upgrade 旧配置下不应有路径`);
+      } else if (item.kind === 'component') {
+        const rule = up === null ? null : pathRule(config, up.pathId);
+        if (up === null) v.push(`${path}.upgrade 升级模式下组件必须有路径与等级`);
+        else if (rule === null) v.push(`${path}.upgrade 引用了不存在的路径 ${up.pathId}`);
+        else {
+          if (rule.itemDefId !== item.defId) v.push(`${path}.upgrade 路径 ${up.pathId} 不属于 ${item.defId}`);
+          if (!rule.levels.some((l) => l.level === up.level)) v.push(`${path}.upgrade 路径 ${up.pathId} 没有等级 ${up.level}`);
+        }
+      }
+    }
   }
 }
 
@@ -125,6 +151,12 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
     }
   }
 
+  // 机台分账（#120）：升级模式必有约分的非负安全整数余额，旧配置为 null。
+  if (machine.credit !== null && !isReducedRatio(machine.credit.value)) v.push('machine.credit.value 必须是约分的非负安全整数分数');
+  if (config && (config.upgrades === null) !== (machine.credit === null)) {
+    v.push(config.upgrades === null ? 'machine.credit 旧配置下不应有机台账' : 'machine.credit 升级模式缺少机台账');
+  }
+
   if (config) {
     const expected = [...config.components.slots].sort();
     const actual = Object.keys(machine.slots).sort();
@@ -132,6 +164,7 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   }
   const seenItems = new Set<string>();
   const seenDefs = new Set<string>();
+  const seenFamilies = new Set<string>();
   for (const [slot, itemId] of Object.entries(machine.slots)) {
     if (itemId === null) continue;
     if (seenItems.has(itemId)) v.push(`machine.slots 多个槽引用同一实例 ${itemId}`);
@@ -146,6 +179,11 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
       if (seenDefs.has(item.defId)) v.push(`machine.slots 同一组件定义 ${item.defId} 装了多件`);
       seenDefs.add(item.defId);
     }
+    const family = config && item.upgrade !== null ? pathRule(config, item.upgrade.pathId)?.familyId : undefined;
+    if (family !== undefined) {
+      if (seenFamilies.has(family)) v.push(`machine.slots 同一互斥族 ${family} 装了多件`);
+      seenFamilies.add(family);
+    }
   }
 
   const pending = machine.pendingSpin;
@@ -154,9 +192,11 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
     checkSpin('machine.pendingSpin', pending, config, v, nonNeg);
     // 迁移前已定的待开奖保留原配置快照完成（四果 #103、目录 #115），其余必须与存档配置一致。
     // 目录迁移来源还须是当前配置声明可迁入的配置；记录本身由 checkCatalogMigration 校验指向当前配置。
-    const catalogFrom = state.flags.catalogMigration?.fromConfigId;
-    const fromCatalog = catalogFrom !== undefined && pending.configId === catalogFrom && (config === undefined || config.migratesFrom.includes(catalogFrom));
-    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId && !fromCatalog) {
+    // 机台迁移（#120）同理：迁移前钱包扣款的待开奖按原快照完成，不再扣机台。
+    const declared = (from: string | undefined): boolean => from !== undefined && pending.configId === from && (config === undefined || config.migratesFrom.includes(from));
+    const fromCatalog = declared(state.flags.catalogMigration?.fromConfigId);
+    const fromMachine = declared(state.flags.machineMigration?.fromConfigId);
+    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId && !fromCatalog && !fromMachine) {
       v.push('machine.pendingSpin.configId 与存档配置不一致');
     }
   }
@@ -167,10 +207,21 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   }
 }
 
-/** 开奖快照自洽：费用为正，每种水果 枚数×单价 + 新尾数 = 铸造前价值，且新尾数 < 单价（经济 §2.3）。 */
+/**
+ * 开奖快照自洽：钱包扣注局费用为正；机台分开奖（#120）钱包费用为 0、扣分 = 押分合计且每分成本为正分数；
+ * 每种水果 枚数×单价 + 新尾数 = 铸造前价值，且新尾数 < 单价（经济 §2.3）。
+ */
 function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
   nonNeg(`${path}.cost`, spin.cost);
-  if (spin.cost === 0) v.push(`${path}.cost 必须为正`);
+  if (spin.credit === undefined) v.push(`${path}.credit 缺失`);
+  else if (spin.credit === null) {
+    if (spin.cost === 0) v.push(`${path}.cost 必须为正`);
+  } else {
+    if (spin.cost !== 0) v.push(`${path}.cost 机台分开奖不应从钱包扣款`);
+    const units = Object.values(spin.betSnapshot).reduce((a, b) => a + b, 0);
+    if (!isSafeNonNegative(spin.credit.bet) || spin.credit.bet === 0 || spin.credit.bet !== units) v.push(`${path}.credit.bet 必须等于押分合计`);
+    if (!isReducedRatio(spin.credit.rate) || spin.credit.rate.num === 0) v.push(`${path}.credit.rate 必须是约分的正分数`);
+  }
   if (config && spin.stops.some((i) => config.machine.cells[i] === undefined)) v.push(`${path}.stops 引用了不存在的格位`);
   if (spin.weights !== null) {
     const { base, effective } = spin.weights;
@@ -567,8 +618,8 @@ function checkFruitMigration(state: GameState, v: string[], nonNeg: NonNeg): voi
   const record = state.flags.fruitRuleMigration;
   if (record === null) return;
   const path = 'flags.fruitRuleMigration';
-  // 四果迁移后又经目录迁移（#115）时，四果记录指向目录迁移的来源配置，形成连续链。
-  const expectedTarget = state.flags.catalogMigration?.fromConfigId ?? state.configId;
+  // 四果迁移后又经目录迁移（#115）、机台迁移（#120）时，四果记录指向下一跳的来源配置，形成连续链。
+  const expectedTarget = state.flags.catalogMigration?.fromConfigId ?? state.flags.machineMigration?.fromConfigId ?? state.configId;
   if (record.toConfigId !== expectedTarget) v.push(`${path}.toConfigId 与存档配置不一致`);
   if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
   nonNeg(`${path}.atSeq`, record.atSeq);
@@ -646,7 +697,8 @@ function checkCatalogMigration(state: GameState, v: string[], nonNeg: NonNeg): v
   const record = state.flags.catalogMigration;
   if (record === null) return;
   const path = 'flags.catalogMigration';
-  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  // 之后又经机台迁移（#120）时，目录记录指向机台迁移的来源配置。
+  if (record.toConfigId !== (state.flags.machineMigration?.fromConfigId ?? state.configId)) v.push(`${path}.toConfigId 与存档配置不一致`);
   if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
   nonNeg(`${path}.atSeq`, record.atSeq);
   if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
@@ -656,6 +708,21 @@ function checkCatalogMigration(state: GameState, v: string[], nonNeg: NonNeg): v
   if (record.pool !== expected) v.push(`${path}.pool 与判定依据不一致`);
   if (state.shop === null) v.push(`${path} 存在但没有收购状态`);
   else if (state.shop.pool !== record.pool) v.push(`${path}.pool 与收购状态不一致`);
+}
+
+/** 机台迁移记录自洽（#120）：指向当前配置、来源不同、计数非负且旧版数不超过组件数、序号不超前、机台账存在。 */
+function checkMachineMigration(state: GameState, v: string[], nonNeg: NonNeg): void {
+  const record = state.flags.machineMigration;
+  if (record === null) return;
+  const path = 'flags.machineMigration';
+  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
+  nonNeg(`${path}.atSeq`, record.atSeq);
+  if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
+  nonNeg(`${path}.components`, record.components);
+  nonNeg(`${path}.legacyComponents`, record.legacyComponents);
+  if (record.legacyComponents > record.components) v.push(`${path}.legacyComponents 超过组件数`);
+  if (state.machine.credit === null) v.push(`${path} 存在但没有机台账`);
 }
 
 function checkLedger(state: GameState, v: string[]): void {

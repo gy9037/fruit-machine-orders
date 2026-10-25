@@ -32,6 +32,15 @@ export type Command =
   | { type: 'SellLowPrice'; meta: CommandMeta; itemIds: string[] }
   | { type: 'InstallComponent'; meta: CommandMeta; itemId: string; slotId: string }
   | { type: 'UninstallComponent'; meta: CommandMeta; slotId: string }
+  // 机台分账与组件升级（#120）
+  /** 钱包可用金币投入机台（最小单位，正整数）；冻结部分不可投。 */
+  | { type: 'InsertCoins'; meta: CommandMeta; amountMinor: number }
+  /** 退回机台中的整分币，不足 0.01 币尾数留机台。 */
+  | { type: 'WithdrawCoins'; meta: CommandMeta }
+  /** 纯材料升一级：materialIds 为本次消耗的精确材料实例，必须恰为配方。零币费。 */
+  | { type: 'UpgradeComponent'; meta: CommandMeta; itemId: string; materialIds: string[] }
+  /** 旧版组件（旧节能）自愿单向转为新版一级。 */
+  | { type: 'ConvertLegacyComponent'; meta: CommandMeta; itemId: string }
   // 客户来访（v0.6 2a）
   | { type: 'StartCustomerFlow'; meta: CommandMeta }
   | { type: 'DiscoverPreference'; meta: CommandMeta; visitId: string }
@@ -66,6 +75,10 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'SellLowPrice',
   'InstallComponent',
   'UninstallComponent',
+  'InsertCoins',
+  'WithdrawCoins',
+  'UpgradeComponent',
+  'ConvertLegacyComponent',
   'StartCustomerFlow',
   'DiscoverPreference',
   'GiftTaste',

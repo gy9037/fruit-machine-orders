@@ -7,6 +7,7 @@ import { isCalendarDate } from './daily-income';
 import { offerOrders } from './orders';
 import { createRng, deriveRng } from './rng';
 import { createShop, SHOP_RNG_LABEL } from './shop';
+import { newInstanceUpgrade } from './upgrade-rules';
 import { SCHEMA_VERSION } from './types';
 import type { GameState } from './types';
 
@@ -34,7 +35,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
     lastCommandSeq: 0,
     wallet: { cash: config.startingState.cash, frozen: 0, recoveryOutstanding: 0 },
     inventory: { fruits: zeroBy(fruitIds), remainders: zeroBy(fruitIds), items: {
-      it_000001: { id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' } },
+      it_000001: { id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: newInstanceUpgrade(config, 'recycler') },
     } },
     machine: {
       machineId: BASE_MACHINE_ID,
@@ -42,6 +43,8 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       slots: Object.fromEntries(config.components.slots.map((id) => [id, null])),
       pendingSpin: null,
       lastSpin: null,
+      // 升级模式（#120）新档机台余额为 0；旧配置钱包扣注，无机台账。
+      credit: config.upgrades === null ? null : { value: { num: 0, den: 1 } },
     },
     orders: { offered: [], active: [], byId: {}, history: [] },
     // v0.6 2a：客户流程由 StartCustomerFlow 启动；新档不预置客户或来访。
@@ -66,7 +69,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       recoveryClaims: 0,
       recoveryGranted: 0,
     },
-    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null },
+    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null },
   };
   const offered = offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
   // visitor 流从最终保存的主 RNG 派生（与 v3→v4 迁移同一约定），但之后不共享推进。

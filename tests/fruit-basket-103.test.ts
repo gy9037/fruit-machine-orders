@@ -28,7 +28,7 @@ import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { buildLegacy, FOUR, legacy, needsRetired, RETIRED, seededStorage } from './fruit-103-helpers';
 import type { Body } from './fruit-103-helpers';
-import { bundledLegacyConfigs, forceStop, sampleConfig } from './helpers';
+import { bundledLegacyConfigs, forceStop, sampleConfig, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager, settle as flush, wall } from './t5-helpers';
 import { mount } from './t6-helpers';
 
@@ -196,8 +196,8 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
     expect(after.wallet.frozen).toBe(before.wallet.frozen - released);
     expect(after.wallet.cash - after.wallet.frozen).toBe(before.wallet.cash - before.wallet.frozen + released);
     // 每果整果与尾数、物品、组件槽、押分、开奖快照原样。
-    expect(after.inventory).toEqual(before.inventory);
-    expect(after.machine).toEqual(before.machine);
+    expect(withoutMachineMigration(after)).toEqual(withoutMachineMigration(before));
+    expect(before.machine.credit).toBeNull();
     // 订单：退役需求单（待接与履约）移出；小单与历史不动；计数器不回退。
     const withdrawn = new Set([...before.orders.offered, ...before.orders.active].filter((id) => needsRetired(before.orders.byId[id]!)));
     expect(withdrawn.has(b.retiredActive.id)).toBe(true);
@@ -451,6 +451,7 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
     send({ type: 'ClearBets' });
     send({ type: 'SetBet', symbolId: 'bar', amount: 1 });
+    send({ type: 'InsertCoins', amountMinor: 100 });
     send({ type: 'StartSpin' });
     send({ type: 'CompleteSpin', spinId: store.getState().machine.pendingSpin!.spinId });
     const h2 = await mount({ state: store.getState() });

@@ -199,7 +199,7 @@ describe('恢复与多标签属性', () => {
       fc.asyncProperty(fc.integer({ min: 1, max: 5 }), fc.constantFrom(...symbols), fc.integer({ min: 1, max: 3 }), async (restarts, symbolId, amount) => {
         const d = driver(config);
         d.ok({ type: 'SetBet', symbolId, amount });
-        d.ok({ type: 'StartSpin' });
+        d.fundAndSpin();
         const pending = d.s();
         const storage = new MemoryStorage();
         seedStorage(storage, pending);

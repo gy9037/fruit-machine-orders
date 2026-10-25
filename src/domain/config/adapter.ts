@@ -5,7 +5,9 @@
 import { CATALOG, purchasePoolIds } from '../catalog';
 import { bpRatio, exactWeights, isRatio, reduceRatio } from '../math';
 import type { Ratio } from '../math';
-import { CATALOG_PARAM_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
+import { catalogUpgradeRules } from '../catalog/upgrade-adapter';
+import type { LegacyPathInput } from '../catalog/upgrade-adapter';
+import { CATALOG_PARAM_KEYS, COMPONENT_SOURCE_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
 import type {
   BoxTypeDef,
   BuybackFactor,
@@ -23,6 +25,7 @@ import type {
   ShopBuybackConfig,
   StopProfile,
   SymbolDef,
+  UpgradeRules,
 } from './types';
 
 type Raw = Record<string, unknown>;
@@ -55,6 +58,9 @@ const COMPONENT_KEYS = new Set([
   'weight_symbol',
   'weight_bp',
 ]);
+
+/** 旧版路径（#120 COMPONENT_UPGRADES.legacy_paths）字段；效果按每分成本 credit_cost 等读取，不接受旧每局 cost。 */
+const LEGACY_PATH_KEYS = new Set(['id', 'item', 'family', 'convert_to', 'source', 'credit_cost_bp', 'yield_bp', 'recycle_bp', 'order_reward_bp', 'reveal_bp', 'weight_symbol', 'weight_bp']);
 
 function isObject(value: unknown): value is Raw {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -163,12 +169,17 @@ export function adaptConfig(raw: unknown): AdaptResult {
 
   const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
   for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
-  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, LOW_PRICE_SALE_KEY]);
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY]);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
   // 目录版：ITEM_CATALOG 与 SHOP_BUYBACK 同时出现；同时缺省为旧品质表配置。
   const catalogKeys = CATALOG_PARAM_KEYS.filter((key) => key in params);
   if (catalogKeys.length === 1) r.fail(`params.${CATALOG_PARAM_KEYS.find((k) => !(k in params))}`, `与 ${catalogKeys[0]} 必须同时出现`);
   const catalogMode = catalogKeys.length === CATALOG_PARAM_KEYS.length;
+  // 组件效果来源恰好其一；升级模式只在目录版出现（物品与路径都来自目录）。
+  const componentSources = COMPONENT_SOURCE_KEYS.filter((key) => key in params);
+  if (componentSources.length !== 1) r.fail('params.COMPONENTS', `必须恰好提供 ${COMPONENT_SOURCE_KEYS.join(' 或 ')} 之一`);
+  const upgradeMode = componentSources[0] === 'COMPONENT_UPGRADES';
+  if (upgradeMode && !catalogMode) r.fail('params.COMPONENT_UPGRADES', '升级模式只能与目录版同时启用');
   const symbolMaps = SYMBOL_MAP_KEYS.filter((key) => key in params);
   if (symbolMaps.length !== 1) r.fail('params.SYMBOL_REWARD_MAP', `必须恰好提供 ${SYMBOL_MAP_KEYS.join(' 或 ')} 之一`);
   const ints = Object.fromEntries(INTEGER_PARAM_KEYS.map((k) => [k, k in params ? r.int(`params.${k}`, params[k]) : 0]));
@@ -258,8 +269,9 @@ export function adaptConfig(raw: unknown): AdaptResult {
   });
   const qualityById = new Map(qualities.map((q) => [q.id, q]));
 
-  // 组件效果沿现行 COMPONENTS（#115：目录三级效果与 credit_cost 不接线）。
-  const components = r.objects('params.COMPONENTS', p('COMPONENTS')).map(([path, c]) => {
+  // 旧配置组件效果沿 COMPONENTS（每局 cost 折扣）；升级模式不读此表，效果按实例路径取自目录（#120）。
+  const componentEntries: Array<[string, Raw]> = upgradeMode ? [] : r.objects('params.COMPONENTS', p('COMPONENTS'));
+  const components = componentEntries.map(([path, c]) => {
     for (const key of Object.keys(c)) if (!COMPONENT_KEYS.has(key)) r.fail(`${path}.${key}`, '未知组件字段');
     const cid = r.str(`${path}.id`, c.id);
     const effects: ComponentEffect[] = [];
@@ -282,6 +294,42 @@ export function adaptConfig(raw: unknown): AdaptResult {
     return { path, id: cid, label: r.str(`${path}.label`, c.label), qualityId: r.str(`${path}.quality`, c.quality), effects };
   });
 
+  // 升级模式（#120）：目录三级效果／配方显式适配为路径与边，外加配置声明的旧版路径。
+  let upgrades: UpgradeRules | null = null;
+  let upgradeSource = '';
+  if (upgradeMode) {
+    const path = 'params.COMPONENT_UPGRADES';
+    const raw = r.obj(path, p('COMPONENT_UPGRADES'));
+    for (const key of Object.keys(raw)) if (!['catalog', 'source', 'legacy_paths'].includes(key)) r.fail(`${path}.${key}`, '未知升级参数');
+    const upgradeCatalog = r.str(`${path}.catalog`, raw.catalog);
+    if (upgradeCatalog !== '' && upgradeCatalog !== BUNDLED_CATALOG_ID) r.fail(`${path}.catalog`, `只支持随包目录 ${BUNDLED_CATALOG_ID}`);
+    upgradeSource = r.str(`${path}.source`, raw.source);
+    provenance['components.upgrades'] = upgradeSource;
+    const legacyPaths: LegacyPathInput[] = r.objects(`${path}.legacy_paths`, raw.legacy_paths).map(([lpath, l]) => {
+      for (const key of Object.keys(l)) if (!LEGACY_PATH_KEYS.has(key)) r.fail(`${lpath}.${key}`, '未知旧版路径字段');
+      const effects: ComponentEffect[] = [];
+      if ('credit_cost_bp' in l) effects.push({ kind: 'credit_cost', ratio: r.bp(`${lpath}.credit_cost_bp`, l.credit_cost_bp) });
+      if ('yield_bp' in l) effects.push({ kind: 'yield', ratio: r.bp(`${lpath}.yield_bp`, l.yield_bp) });
+      if ('recycle_bp' in l) effects.push({ kind: 'recycle', ratio: r.bp(`${lpath}.recycle_bp`, l.recycle_bp) });
+      if ('order_reward_bp' in l) effects.push({ kind: 'order_reward', ratio: r.bp(`${lpath}.order_reward_bp`, l.order_reward_bp) });
+      if ('reveal_bp' in l) effects.push({ kind: 'reveal', ratio: r.bp(`${lpath}.reveal_bp`, l.reveal_bp) });
+      if ('weight_symbol' in l || 'weight_bp' in l) {
+        effects.push({ kind: 'weight', symbolId: r.str(`${lpath}.weight_symbol`, l.weight_symbol), ratio: r.bp(`${lpath}.weight_bp`, l.weight_bp) });
+      }
+      if (effects.length === 0) r.fail(lpath, '旧版路径没有任何效果字段');
+      const id = r.str(`${lpath}.id`, l.id);
+      provenance[`components.upgrades.${id}`] = r.str(`${lpath}.source`, l.source);
+      return {
+        id,
+        itemDefId: r.str(`${lpath}.item`, l.item),
+        familyId: r.str(`${lpath}.family`, l.family),
+        convertTo: l.convert_to === null ? null : r.str(`${lpath}.convert_to`, l.convert_to),
+        effects,
+      };
+    });
+    upgrades = catalogUpgradeRules(CATALOG, upgradeCatalog, legacyPaths);
+  }
+
   let items: ItemDef[];
   let catalogId: string | null = null;
   if (catalogMode) {
@@ -303,6 +351,11 @@ export function adaptConfig(raw: unknown): AdaptResult {
       if (entry.origin === 'real_item') {
         provenance[`items.${entry.id}`] = catalogSource;
         return { ...base, kind: 'material', effects: [] };
+      }
+      if (upgradeMode) {
+        // 升级模式：增强件只是本体定义，效果按实例路径／等级查 upgrades，不在定义上挂效果。
+        provenance[`items.${entry.id}`] = upgradeSource;
+        return { ...base, kind: 'component', effects: [] };
       }
       const component = byComponentId.get(entry.id);
       if (component === undefined) {
@@ -519,6 +572,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
     catalogId,
     shop,
     lowPriceSale,
+    upgrades,
     components: {
       slots: Array.from({ length: slotCount }, (_, i) => `slot_${i + 1}`),
       stacking: r.bool('params.COMPONENT_DUPLICATE_STACK', p('COMPONENT_DUPLICATE_STACK')) ? 'stack' : 'unique_by_def',

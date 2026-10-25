@@ -1,6 +1,7 @@
 import rawConfig from '../config/m1.config.json';
 import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
 import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
+import rawLegacyEconomy3 from '../config/legacy/m1-economy-3.config.json';
 import { createInitialState, validateConfig } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
@@ -23,6 +24,20 @@ export function rawEconomy2Config(): Record<string, unknown> {
 
 export function economy2Config(): GameConfig {
   const result = validateConfig(rawLegacyEconomy2);
+  if (!result.ok) throw new Error(result.errors.join('\n'));
+  return result.config;
+}
+
+/**
+ * 随包旧配置 m1@m1-economy-3 原文（#115 目录、#117 兜售，#120 前）：旧组件 COMPONENTS（每局 cost 折扣）与钱包扣注。
+ * 旧档校验、机台迁移与旧格式规则测试用；生产开奖已改为机台分账。
+ */
+export function rawEconomy3Config(): Record<string, unknown> {
+  return structuredClone(rawLegacyEconomy3) as Record<string, unknown>;
+}
+
+export function economy3Config(): GameConfig {
+  const result = validateConfig(rawLegacyEconomy3);
   if (!result.ok) throw new Error(result.errors.join('\n'));
   return result.config;
 }
@@ -65,4 +80,13 @@ export function forceStop(config: GameConfig, cellId: string): GameConfig {
   if (!forced.machine.cells.some((c) => c.id === cellId)) throw new Error(`未知格位 ${cellId}`);
   forced.machine.stopWeights.weights = forced.machine.cells.map((c) => (c.id === cellId ? 1 : 0));
   return forced;
+}
+
+/**
+ * 迁移链终点已含机台迁移（#120）：组件实例补了路径／等级、机台补了零余额账。对比更早一跳的原样保留时，
+ * 去掉这两项再比（路径映射与零余额本身由 machine-migration-120 测试核对）。
+ */
+export function withoutMachineMigration<T extends Pick<GameState, 'inventory' | 'machine'>>(s: T): Pick<GameState, 'inventory' | 'machine'> {
+  const items = Object.fromEntries(Object.entries(s.inventory.items).map(([id, it]) => [id, { ...it, upgrade: null }]));
+  return { inventory: { ...s.inventory, items }, machine: { ...s.machine, credit: null } };
 }

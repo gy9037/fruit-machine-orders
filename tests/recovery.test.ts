@@ -146,7 +146,7 @@ describe('AC-049 资格、清算与补足', () => {
     const d = driver(lose, poor(0, { cfg: lose }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
     expect(d.s().wallet.cash).toBe(0);
     d.advance(20_000);
@@ -183,7 +183,7 @@ describe('AC-049 资格、清算与补足', () => {
   it('pendingSpin 期间拒绝（开奖白名单）', () => {
     const d = driver(config, poor(100));
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     expect(d.send({ type: 'ClaimRecovery' })).toMatchObject({ ok: false, reason: 'E_PENDING_SPIN' });
   });
 
@@ -227,7 +227,7 @@ describe('冷却只计有效经营时间', () => {
   it('开奖动画期间计入（不暂停）', () => {
     const d = driver(config, withCooldown(poor(100), 30_000));
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.advance(1_000);
     expect(d.s().timers.recoveryCooldownMs).toBe(29_000);
   });
@@ -239,7 +239,7 @@ describe('AC-050 领取后收入边界', () => {
     const d = driver(win, poor(0, { cfg: win }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
     const apples = d.s().inventory.fruits.apple!;
     expect(apples).toBe(20);

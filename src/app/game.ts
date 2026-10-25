@@ -137,6 +137,9 @@ export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistT
   return cmd.type === 'Tick' ? advancePersistPolicy(events) : 'now';
 }
 
+/** 规则迁移（四果 #103、目录 #115、机台 #120）：写者认领前须先保存迁移前两槽原文。 */
+const RULE_MIGRATION_NOTICES: readonly LoadNotice[] = ['fruit-rules-migrated', 'catalog-rules-migrated', 'machine-rules-migrated'];
+
 /** 一次 reconcile 内最多核对轮数（防止持续结果未知时无界重试）。 */
 const MAX_RECONCILE_ROUNDS = 3;
 /** 记账容量耗尽的说明：只说本次受影响的操作无法提交（无关路径可能仍可用），可导出原档；不承诺恢复经营。 */
@@ -283,7 +286,7 @@ export class Game {
       this.st.slots = loaded.slots;
       this.st.corruptBackupKey = loaded.corruptBackupKey;
       this.st.legacyBackupKey = loaded.legacyBackupKey;
-      this.st.fruitMigrationUnsaved = loaded.notices.includes('fruit-rules-migrated') || loaded.notices.includes('catalog-rules-migrated');
+      this.st.fruitMigrationUnsaved = RULE_MIGRATION_NOTICES.some((n) => loaded.notices.includes(n));
       this.st.lastSave = { slot: loaded.slot, seq: loaded.seq, savedAt: loaded.savedAt };
     } else {
       if (!createIfEmpty) return;

@@ -102,7 +102,7 @@ describe('AC-030 买箱固定内容（系统 §6.1）', () => {
   it('pendingSpin 期间买箱被拒（开奖与搜箱不重叠）', () => {
     const d = driver(config);
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     const before = d.s();
     expect(d.send({ type: 'BuyBox', boxTypeId: 'scrap' })).toMatchObject({ ok: false, reason: 'E_PENDING_SPIN' });
     expect(d.s().wallet).toEqual(before.wallet);
@@ -312,7 +312,7 @@ describe('跨 Tick 切段与订单暂停（系统 §9.3；技术 §6.2）', () =
     const { d, orderId } = withActiveOrder(config);
     const remaining0 = d.s().orders.byId[orderId]!.remainingMs!;
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.tick(1000);
     expect(d.s().orders.byId[orderId]!.remainingMs).toBe(remaining0 - 1000);
   });
@@ -417,7 +417,8 @@ describe('AC-036 无组件箱与周期收购出售（系统 §6.4；#115）', ()
     expect(d2.s().ledger.at(-1)).toMatchObject({ delta: 200, reason: 'shop_buyback' });
     expect(d2.s().stats.itemsSold).toBe(2);
     expect(Object.keys(d2.s().inventory.items)).toEqual([itemId(2)]);
-    expect(COMMAND_TYPES.filter((t) => /Component/.test(t))).toEqual(['InstallComponent', 'UninstallComponent']);
+    // #120 新增的升级／旧件转换只改已有实例等级，不产出组件；仍没有直接买组件的命令。
+    expect(COMMAND_TYPES.filter((t) => /Component/.test(t))).toEqual(['InstallComponent', 'UninstallComponent', 'UpgradeComponent', 'ConvertLegacyComponent']);
   });
 
   it('旧杂物出货竞争（例 L）：先卖后交单失败，先交后卖失败', () => {
