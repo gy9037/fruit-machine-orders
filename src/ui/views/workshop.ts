@@ -178,7 +178,7 @@ export function renderWorkshop(ctx: Ctx): string {
   const spare = tutorialId === null ? undefined : s.inventory.items[tutorialId];
   const tutorial = tutorialId === null ? '' : `<section class="tutorial-spare" data-testid="tutorial-spare">
     <h2>教程备件：回收分拣器（0 币安装）</h2>
-    <p>${spare === undefined ? '已出售；不会补发，后续可从旧货箱寻找组件。' : spare.location === 'installed' ? '已安装；水果与尾数回收 ×1.03。' : '未安装 · 绿色组件 · 店内存货。选中备件，再装入任一槽位。出售后不会补发。'}</p>
+    <p>${spare === undefined ? '已出售；不会补发，后续可从旧货箱寻找组件。' : spare.location === 'installed' ? `已安装；${instanceEffectText(ctx.config, spare).map(esc).join('；')}。` : '未安装 · 绿色组件 · 店内存货。选中备件，再装入任一槽位。出售后不会补发。'}</p>
     ${spare?.location === 'warehouse' ? `<button type="button" data-action="ws-pick" data-arg="${esc(tutorialId)}">选择教程备件</button>` : ''}
   </section>`;
   const names = SLOT_NAMES(ctx.config);

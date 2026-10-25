@@ -86,6 +86,81 @@ function fixture(kind: string): { state: GameState; body: CommandBody } {
 const KINDS = ['insert', 'withdraw', 'upgrade', 'convert', 'install', 'uninstall'];
 const slots = new Set<string>([SAVE_KEYS.slotA, SAVE_KEYS.slotB]);
 
+describe('#120 Round 1 G1 成本变化同槽替换 [Game技术命令＋MemoryStorage；非Orca]', () => {
+  it.each(['fail', 'unknown-unwritten', 'unknown-written'] as const)('%s：旧节能→新版，同步换位置、退款58并留1/5；重放与刷新无半提交', async mode => {
+    const state = withItems(newState(config), config, [
+      { defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency_legacy', level: 1 } },
+      { defId: 'efficiency', upgrade: { pathId: 'efficiency', level: 1 } },
+    ]);
+    state.machine.credit = { value: { num: 291, den: 5 } };
+    expect(checkInvariants(state, config)).toEqual([]);
+    const storage = new MemoryStorage();
+    seedStorage(storage, state);
+    const locks = new MockLockManager();
+    const a = makeTab({ storage, locks, tabId: `replace-${mode}` });
+    await a.start();
+    const before = a.getState()!;
+    const cmd: Command = { type: 'InstallComponent', itemId: itemId(2), slotId: 'slot_1', meta: a.nextMeta()! };
+    const events: string[] = [];
+    a.subscribe((_s, es) => events.push(...es.map(e => e.type)));
+    const rawBefore = [storage.peek(SAVE_KEYS.slotA), storage.peek(SAVE_KEYS.slotB)];
+    let broken = false;
+    storage.onRead = key => { if (broken && slots.has(key)) throw new Error('replacement readback'); return storage.peek(key); };
+    storage.onWrite = key => {
+      if (!slots.has(key)) return 'ok';
+      if (mode === 'fail') return 'fail';
+      broken = true;
+      return mode === 'unknown-written' ? 'throw-after-write' : 'throw';
+    };
+    expect(a.dispatchCommand(cmd)).toMatchObject({ ok: false, reason: mode === 'fail' ? 'E_PERSIST_REJECTED' : 'E_PERSIST_UNKNOWN' });
+    expect(a.getState()).toEqual(before);
+    expect(events).toEqual([]);
+    if (mode === 'fail') expect([storage.peek(SAVE_KEYS.slotA), storage.peek(SAVE_KEYS.slotB)]).toEqual(rawBefore);
+    else {
+      expect(a.status().mode).toBe('verify');
+      expect(a.dispatchCommand(cmd)).toMatchObject({ ok: false, reason: 'E_VERIFYING' });
+    }
+    storage.onRead = null;
+    storage.onWrite = null;
+    if (mode !== 'fail') {
+      a.reconcile();
+      expect(a.status().mode).toBe('writer');
+    }
+    const landed = mode === 'unknown-written';
+    const expectedItems = structuredClone(before.inventory.items);
+    expectedItems[itemId(1)] = { ...expectedItems[itemId(1)]!, location: 'warehouse', slot: null };
+    expectedItems[itemId(2)] = { ...expectedItems[itemId(2)]!, location: 'installed', slot: 'slot_1' };
+    const assertNew = (s: GameState) => {
+      expect(checkInvariants(s, config)).toEqual([]);
+      expect(s.inventory).toEqual({ ...before.inventory, items: expectedItems });
+      expect(s.machine).toEqual({ ...before.machine, slots: { ...before.machine.slots, slot_1: itemId(2) }, credit: { value: { num: 1, den: 5 } } });
+      expect(s.wallet).toEqual({ ...before.wallet, cash: before.wallet.cash + 58 });
+      expect(s.rng).toEqual(before.rng);
+      expect(s.ledger.slice(0, -1)).toEqual(before.ledger);
+      expect(s.ledger.at(-1)).toMatchObject({ delta: 58, reason: 'machine_withdraw', refId: `settle:${cmd.meta.sessionId}:${cmd.meta.seq}` });
+    };
+    if (landed) assertNew(a.getState()!);
+    else expect(a.getState()).toEqual(before);
+    a.close();
+    await settle();
+    const b = makeTab({ storage, locks, tabId: `replace-reload-${mode}` });
+    await b.start();
+    if (landed) assertNew(b.getState()!);
+    else expect(assets(b.getState()!)).toEqual(assets(before));
+    expect(b.dispatchCommand(cmd)).toMatchObject({ ok: true, replayed: landed });
+    assertNew(b.getState()!);
+    const final = b.getState();
+    expect(b.dispatchCommand(cmd)).toMatchObject({ ok: true, replayed: true });
+    expect(b.getState()).toEqual(final);
+    b.close();
+    await settle();
+    const c = makeTab({ storage, locks, tabId: `replace-final-${mode}` });
+    await c.start();
+    expect(c.getState()).toEqual(final);
+    c.close();
+  });
+});
+
 describe('#120 新事务逐格故障、重放与持锁 [Game＋MemoryStorage 注入]', () => {
   it.each(KINDS)('%s：明确保存失败不发布资产，刷新回旧档；同 ID 成功重放及异参冲突', async (kind) => {
     const { state, body } = fixture(kind);

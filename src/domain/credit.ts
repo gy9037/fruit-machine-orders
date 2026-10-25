@@ -60,6 +60,9 @@ function minusInt(value: Ratio, n: number): Ratio | null {
   return toSafeRatio(BigInt(value.num) - BigInt(n) * BigInt(value.den), BigInt(value.den));
 }
 
+/** 仅派生显示：超出 Ratio 安全整数范围时用十进制整数字符串，绝不写回持久化余额。 */
+export type CreditFraction = Ratio | { num: string; den: string };
+
 /** 机台余额读模型；域与 UI 共用，不另算。 */
 export interface CreditBalance {
   /** 机台金币价值（最小单位）。 */
@@ -69,7 +72,7 @@ export interface CreditBalance {
   /** 可押整数分 = floor(value／rate)。 */
   whole: number;
   /** 不足 1 分的余分 = value／rate − whole（约分）。 */
-  fraction: Ratio;
+  fraction: CreditFraction;
   /** 可退整分币 = floor(value)（最小单位）。 */
   refundable: Money;
   /** 不足 0.01 币的尾数 = value − refundable（最小单位，< 1）。 */
@@ -89,7 +92,10 @@ export function balanceAt(value: Ratio, rate: Ratio): CreditBalance {
   const num = BigInt(value.num) * BigInt(rate.den);
   const den = BigInt(value.den) * BigInt(rate.num);
   const whole = num / den;
-  const fraction = toSafeRatio(num - whole * den, den) ?? ZERO_VALUE;
+  const remainder = num - whole * den;
+  const divisor = gcd(remainder, den);
+  const fraction: CreditFraction = toSafeRatio(remainder, den)
+    ?? { num: String(remainder / divisor), den: String(den / divisor) };
   const refundable = floorOf(value);
   const residue = minusInt(value, refundable) ?? ZERO_VALUE;
   return { value, rate, whole: Number(whole), fraction, refundable, residue };

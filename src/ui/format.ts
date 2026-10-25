@@ -78,8 +78,8 @@ export function parseMoney(text: string, scale = 100): number | null {
 }
 
 /** 分数文字（如 290/291）；整数省略分母。 */
-export function fractionText(r: Ratio): string {
-  return r.den === 1 ? String(r.num) : `${r.num}/${r.den}`;
+export function fractionText(r: { num: number | string; den: number | string }): string {
+  return r.den === 1 || r.den === '1' ? String(r.num) : `${r.num}/${r.den}`;
 }
 
 export function ratioText(r: { num: number; den: number }): string {
