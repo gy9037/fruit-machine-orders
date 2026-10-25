@@ -1,14 +1,15 @@
 // #117 低价兜售（DR-012）：仓库物品按目录基础价 × 3/5 即时成交；周期收购、救济资格与清算口径不变。
 // 期望金额为手算（100 = 1 币）：基础价 1／3／8 币 → 60／180／480，不从实现反推。
-// 证据分类：[单元] Store 驱动＋不变量；[合法前置档] withItems／withBuybackRows 只改测试状态；[注入] MemoryStorage 写入故障。
+// 证据分类：[单元] Store 驱动＋不变量；[合法前置档] withItems／withBuybackRows 只改测试状态；[注入] MemoryStorage 写入故障与结果未知。
 import { describe, expect, it } from 'vitest';
 import { apply, checkInvariants, liquidationQuote, lowPriceQuote, recoveryCheck, RECOVERY_A, validateConfig } from '../src/domain';
-import type { GameState } from '../src/domain';
+import type { Command, GameState } from '../src/domain';
+import { SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { economy2Config, newState, rawSampleConfig, sampleConfig } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { driver, itemId, withItems } from './t4-helpers';
-import { makeTab, MockLockManager, seedStorage } from './t5-helpers';
+import { makeTab, MockLockManager, seedStorage, settle } from './t5-helpers';
 
 const config = sampleConfig();
 
@@ -215,6 +216,152 @@ describe('#117 拒绝与幂等 [单元]', () => {
     await b.start();
     expect(b.getState()!.wallet.cash).toBe(120);
     expect(b.getState()!.inventory.items).toEqual({});
+    b.close();
+  });
+});
+
+describe('#117 资金与计数安全上界 [单元＋合法前置档]（首轮审查 S-1）', () => {
+  // 合法上界档：现金为安全整数、期初与账本守恒（ledger 空、ledgerOpeningCash = cash）、无冻结与欠款、无开奖。
+  const MAX = Number.MAX_SAFE_INTEGER;
+  const edge = (cash: number, defs = ['cable_tie'], itemsSold = 0): GameState => {
+    const s = withItems(newState(), config, defs.map((defId) => ({ defId })), { cash });
+    const legal = { ...s, ledger: [], ledgerOpeningCash: cash, stats: { ...s.stats, itemsSold } };
+    expect(checkInvariants(legal, config)).toEqual([]);
+    return legal;
+  };
+  // 规则拒绝记录只消耗序号并计 commandsRejected；其余资产、库存、账本、清单与计数均不变。
+  const assets = (s: GameState) => {
+    const { commandsRejected: _rejected, ...stats } = s.stats;
+    return { wallet: s.wallet, inventory: s.inventory, ledger: s.ledger, ledgerOpeningCash: s.ledgerOpeningCash, shop: s.shop, stats };
+  };
+
+  it('恰好可成交：现金 MAX−60 卖一件 0.60 币 → 现金正好 MAX，不变量通过', () => {
+    const d = driver(config, edge(MAX - 60));
+    const events = d.ok({ type: 'SellLowPrice', itemIds: [itemId(1)] });
+    expect(events).toEqual([expect.objectContaining({ type: 'LowPriceSold', amount: 60 })]);
+    expect(d.s().wallet.cash).toBe(MAX);
+    expect(checkInvariants(d.s(), config)).toEqual([]);
+  });
+
+  it('越界一个最小单位：现金 MAX−59 卖一件 → 整笔规则拒绝，无成功事件，资产／库存／账本／清单不变', () => {
+    const start = edge(MAX - 59);
+    const d = driver(config, start);
+    const r = d.send({ type: 'SellLowPrice', itemIds: [itemId(1)] });
+    expect(r).toMatchObject({ ok: false, reason: 'E_INVALID_PARAMS', recorded: true });
+    expect(assets(d.s())).toEqual(assets(start));
+    expect(d.s().stats.commandsRejected).toBe(start.stats.commandsRejected + 1);
+    expect(d.s().wallet.cash).toBe(MAX - 59);
+    expect(checkInvariants(d.s(), config)).toEqual([]);
+  });
+
+  it('多件合计越界同样整笔拒绝，不按可容纳件数部分成交', () => {
+    // MAX−119：一件（60）可容纳，两件（120）越界 → 两件一起卖整笔拒绝。
+    const start = edge(MAX - 119, ['cable_tie', 'cable_tie']);
+    const d = driver(config, start);
+    expect(d.send({ type: 'SellLowPrice', itemIds: [itemId(1), itemId(2)] })).toMatchObject({ ok: false, reason: 'E_INVALID_PARAMS' });
+    expect(assets(d.s())).toEqual(assets(start));
+    d.ok({ type: 'SellLowPrice', itemIds: [itemId(1)] });
+    expect(d.s().wallet.cash).toBe(MAX - 59);
+  });
+
+  it('itemsSold 计数：MAX−2 卖两件正好到 MAX；MAX−1 卖两件整笔拒绝', () => {
+    const ok = driver(config, edge(0, ['cable_tie', 'cable_tie'], MAX - 2));
+    ok.ok({ type: 'SellLowPrice', itemIds: [itemId(1), itemId(2)] });
+    expect(ok.s().stats.itemsSold).toBe(MAX);
+    expect(ok.s().wallet.cash).toBe(120);
+
+    const start = edge(0, ['cable_tie', 'cable_tie'], MAX - 1);
+    const d = driver(config, start);
+    expect(d.send({ type: 'SellLowPrice', itemIds: [itemId(1), itemId(2)] })).toMatchObject({ ok: false, reason: 'E_INVALID_PARAMS' });
+    expect(assets(d.s())).toEqual(assets(start));
+  });
+
+  it('生产构建（关闭不变量断言）：越界被拒、不报成功，存档仍可重载且资产不变 [Game＋MemoryStorage]', async () => {
+    const storage = new MemoryStorage();
+    const start = edge(MAX - 59);
+    seedStorage(storage, start);
+    const locks = new MockLockManager();
+    const a = makeTab({ storage, locks, tabId: 'lp-max-a', assertInvariants: false });
+    await a.start();
+    const r = a.dispatch({ type: 'SellLowPrice', itemIds: [itemId(1)] });
+    expect(r).toMatchObject({ ok: false, reason: 'E_INVALID_PARAMS' });
+    expect(a.status().mode).toBe('writer');
+    expect(assets(a.getState()!)).toEqual(assets(start));
+    a.close();
+    await settle();
+    const b = makeTab({ storage, locks, tabId: 'lp-max-b', assertInvariants: false });
+    await b.start();
+    expect(b.status().mode).toBe('writer');
+    expect(assets(b.getState()!)).toEqual(assets(start));
+    expect(checkInvariants(b.getState()!, config)).toEqual([]);
+    b.close();
+  });
+});
+
+describe('#117 保存结果未知 [Game＋MemoryStorage 注入]', () => {
+  // 故障注入契约（真实 unknown，不是把 rejected 改名）：MemoryStorage.onWrite 对存档槽返回
+  // 'throw-after-write'（已落盘后抛错）或 'throw'（未落盘即抛错），同时让随后的槽回读抛错；
+  // SaveManager.save 只有在“写入非明确失败＋回读抛错”时才报 outcome 'unknown'（src/persistence/saves.ts 回读段），
+  // Store 映射为 E_PERSIST_UNKNOWN，不发布候选与事件；Game 进入 verify 并按双槽核对采纳存储中的最新有效档。
+  const SLOTS: ReadonlySet<string> = new Set([SAVE_KEYS.slotA, SAVE_KEYS.slotB]);
+  function inject(storage: MemoryStorage, write: 'throw-after-write' | 'throw') {
+    let broken = false;
+    storage.onRead = (k, stored) => {
+      if (broken && SLOTS.has(k)) throw new Error('slot readback failed');
+      return stored;
+    };
+    storage.onWrite = (k) => {
+      if (!SLOTS.has(k)) return 'ok';
+      broken = true;
+      return write;
+    };
+    return () => {
+      storage.onWrite = null;
+      storage.onRead = null;
+    };
+  }
+
+  it.each([
+    ['已落盘', 'throw-after-write', 60, false],
+    ['未落盘', 'throw', 0, true],
+  ] as const)('%s：命令不报成功、核对前停在 verify；核对按存储恢复，同 commandId 只收款一次', async (_n, write, cashAfterVerify, itemKept) => {
+    const storage = new MemoryStorage();
+    seedStorage(storage, withItems(newState(), config, [{ defId: 'cable_tie' }], { cash: 0 }));
+    const a = makeTab({ storage, locks: new MockLockManager(), tabId: `lp-unknown-${write}` });
+    await a.start();
+    const heard: string[] = [];
+    a.subscribe((_s, events) => heard.push(...events.map((e) => e.type)));
+    const meta = a.nextMeta()!;
+    const cmd: Command = { type: 'SellLowPrice', itemIds: [itemId(1)], meta };
+    const heal = inject(storage, write);
+
+    expect(a.dispatchCommand(cmd)).toMatchObject({ ok: false, reason: 'E_PERSIST_UNKNOWN' });
+    expect(heard).not.toContain('LowPriceSold');
+    // 回读仍坏：核对读不到存储，停在 verify，内存仍是提交前状态，命令被挡。
+    expect(a.status().mode).toBe('verify');
+    expect(a.getState()!.wallet.cash).toBe(0);
+    expect(a.dispatchCommand(cmd)).toMatchObject({ ok: false, reason: 'E_VERIFYING' });
+
+    heal();
+    a.reconcile();
+    expect(a.status().mode).toBe('writer');
+    expect(a.getState()!.wallet.cash).toBe(cashAfterVerify);
+    expect(a.getState()!.inventory.items[itemId(1)] !== undefined).toBe(itemKept);
+    expect(heard).not.toContain('LowPriceSold');
+
+    // 同一 commandId 再提交：已落盘 → 重放不收款；未落盘 → 首次真正成交。两种情况最终都只收一次 60。
+    const again = a.dispatchCommand(cmd);
+    expect(again).toMatchObject({ ok: true, replayed: write === 'throw-after-write' });
+    expect(a.dispatchCommand(cmd)).toMatchObject({ ok: true, replayed: true });
+    expect(a.getState()!.wallet.cash).toBe(60);
+    expect(a.getState()!.ledger.filter((e) => e.refId.startsWith('lowprice:'))).toHaveLength(1);
+    a.close();
+    await settle();
+
+    const b = makeTab({ storage, locks: new MockLockManager(), tabId: `lp-unknown-${write}-b` });
+    await b.start();
+    expect(b.getState()!.wallet.cash).toBe(60);
+    expect(b.getState()!.inventory.items[itemId(1)]).toBeUndefined();
     b.close();
   });
 });

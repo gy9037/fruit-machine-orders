@@ -53,6 +53,14 @@ function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow): string {
       ${reason ? `<span class="reason">${esc(reason)}</span>` : ''}</div></li>`;
 }
 
+/** 收购页的渠道说明：按实际配置写出未上榜／额度收满时还能怎么卖；旧 100% 常驻出售在目录版关闭。 */
+function channelNote(ctx: Ctx): string {
+  const sale = ctx.config.lowPriceSale;
+  if (sale === null) return '物品不设常驻回收；';
+  const pct = (sale.ratio.num * 100) / sale.ratio.den;
+  return `未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 ${pct}% 随时成交、不占额度；没有原价常驻出售。`;
+}
+
 export function renderShopBuyback(ctx: Ctx): string {
   const s = ctx.state;
   const head = `<div class="page-head"><h1 tabindex="-1">杂货收购</h1><div class="page-head-actions">
@@ -66,7 +74,7 @@ export function renderShopBuyback(ctx: Ctx): string {
   const poolSize = (shop.pool === 'compat' ? ctx.config.shop.compatPool : ctx.config.shop.activePool).length;
   return `<div class="shop-buyback" data-testid="shop-buyback-page">${head}
     <p class="pool-line" data-testid="buyback-round">第 <b class="num">${shop.round}</b> 轮 · 本轮 ${shop.rows.length} 种 · <span data-testid="buyback-refresh">${esc(refreshText(ctx, s))}</span></p>
-    <p class="muted">老板只按本轮清单收，单价 = 基础价 × 本轮系数；每种收满额度即止，下一轮重新定额度，剩余不结转。没有的品种也会上榜。物品不设常驻回收；水果与尾数仍在库存页散卖。收购池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''}。</p>
+    <p class="muted">老板只按本轮清单收，单价 = 基础价 × 本轮系数；每种收满额度即止，下一轮重新定额度，剩余不结转。没有的品种也会上榜。${channelNote(ctx)}水果与尾数仍在库存页散卖。收购池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''}。</p>
     <ul class="buyback-list" data-testid="buyback-list">${shop.rows.map((row) => rowHtml(ctx, s, row)).join('')}</ul>
   </div>`;
 }

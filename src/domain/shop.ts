@@ -206,6 +206,11 @@ export function sellLowPrice(state: GameState, cmd: Cmd<'SellLowPrice'>, config:
     amount += quote.unitPrice;
   }
   if (!Number.isSafeInteger(amount)) return fail('E_INVALID_PARAMS', 'amount overflow');
+  // 到账后现金与出售计数也须是安全整数：越界整笔拒绝，不截断、不依赖提交前断言。
+  const cash = state.wallet.cash + amount;
+  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
+  const itemsSold = state.stats.itemsSold + cmd.itemIds.length;
+  if (!Number.isSafeInteger(itemsSold)) return fail('E_INVALID_PARAMS', 'itemsSold overflow');
 
   const items = { ...state.inventory.items };
   for (const id of cmd.itemIds) delete items[id];
@@ -213,9 +218,9 @@ export function sellLowPrice(state: GameState, cmd: Cmd<'SellLowPrice'>, config:
   const next = addLedger(
     {
       ...state,
-      wallet: { ...state.wallet, cash: state.wallet.cash + amount },
+      wallet: { ...state.wallet, cash },
       inventory: { ...state.inventory, items },
-      stats: { ...state.stats, itemsSold: state.stats.itemsSold + cmd.itemIds.length },
+      stats: { ...state.stats, itemsSold },
     },
     seq,
     amount,

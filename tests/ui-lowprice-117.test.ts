@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 // #117 原生 UI：旧货铺第三扇门“低价兜售”、库存物品卡入口、数量确认层、取消与成交、刷新保持、帮助文案与校准链。
-// 证据分类：[happy-dom] 实际 App handler 与渲染；[合法前置档] withItems／withBuybackRows 新档。几何与三宽由浏览器 QA 另验。
+// 证据分类：[happy-dom] 实际 App handler 与渲染；[合法前置档] withItems／withBuybackRows 新档；[注入] MemoryStorage 结果未知。几何与三宽由浏览器 QA 另验。
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
 import { sampleConfig, SEED } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
-import { itemId, withItems } from './t4-helpers';
-import { key, mount, openShop } from './t6-helpers';
+import { SAVE_KEYS } from '../src/persistence/envelope';
+import { renderShopBuyback } from '../src/ui/views/buyback';
+import { fixedBox, itemId, withItems } from './t4-helpers';
+import { key, mount, openShop, openShopBoxes } from './t6-helpers';
 
 const config = sampleConfig();
 
@@ -58,7 +60,7 @@ describe('#117 旧货铺低价兜售页 [happy-dom]', () => {
     expect(h.state().ledger.at(-1)).toMatchObject({ reason: 'sell_item', delta: 180 });
   });
 
-  it('已安装与箱内物品不列出；空仓库给出说明', async () => {
+  it('已安装物品不列出；空仓库给出说明（箱内见下一用例）', async () => {
     const h = await mount({ state: prepared([{ defId: 'bulk', slot: 'slot_1' }]) });
     // 先把教程件卖掉，只剩已装件。
     openShop(h);
@@ -68,6 +70,98 @@ describe('#117 旧货铺低价兜售页 [happy-dom]', () => {
     h.click('[data-testid=dialog-confirm]');
     expect(h.text('[data-testid=lowprice-empty]')).toContain('仓库里没有可兜售的物品');
     expect(h.state().inventory.items[itemId(2)]).toMatchObject({ location: 'installed' });
+  });
+});
+
+describe('#117 箱内快照不列出 [happy-dom＋真实买箱]', () => {
+  it('搜箱中：同品种箱内件不计入持有、数量不越过仓库件、成交不动箱内件；整箱入库后才出现在兜售列表', async () => {
+    // 前置档只放 1 件仓库扎带与现金；箱子经真实 UI 买入，固定掉 2 件同品种扎带（箱内快照）。
+    const boxCfg = fixedBox(config, 'scrap', { count: 2, defId: 'cable_tie' });
+    const h = await mount({ config: boxCfg, state: prepared([{ defId: 'cable_tie' }], 4000) });
+    openShopBoxes(h);
+    h.click('[data-action=buy-box][data-arg=scrap]');
+    h.click('[data-testid=dialog-confirm]');
+    const boxed = h.state().boxes!.entries.map((e) => e.itemId);
+    expect(boxed).toHaveLength(2);
+    for (const id of boxed) expect(h.state().inventory.items[id]).toMatchObject({ defId: 'cable_tie', location: 'box' });
+
+    key({ key: '4', code: 'Digit4', altKey: true });
+    expect(h.text('[data-testid=shop-lowprice]')).toContain('仓库 2 种 2 件'); // 教程件＋1 件扎带，不含箱内 2 件
+    h.click('[data-testid=shop-lowprice]');
+    const tie = '[data-testid=lowprice-cable_tie]';
+    expect(h.text(`${tie} [data-testid=lp-held]`)).toBe('1');
+    const cash = h.state().wallet.cash;
+    h.click(`${tie} [data-action=lowprice-sell]`);
+    h.click('[data-action=qty-inc]');
+    h.click('[data-action=qty-inc]');
+    expect(h.text('[data-testid=lowprice-qty]')).toBe('1');
+    expect(h.text('[data-testid=lowprice-quote]')).toBe('0.60');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().wallet.cash).toBe(cash + 60);
+    expect(h.root.querySelector(tie)).toBeNull();
+    for (const id of boxed) expect(h.state().inventory.items[id]).toMatchObject({ location: 'box' });
+
+    // 库存材料页同样不出现箱内件的兜售入口。
+    h.click('[data-action=nav][data-arg=inventory]');
+    h.click('[data-action=inv-tab][data-arg=materials]');
+    expect(h.root.querySelector('[data-testid=mat-cable_tie] [data-action=lowprice-sell]')).toBeNull();
+
+    h.advance(boxCfg.boxes.openMs + 60_000);
+    expect(h.state().boxes).toBeNull();
+    for (const id of boxed) expect(h.state().inventory.items[id]).toMatchObject({ location: 'warehouse' });
+    key({ key: '4', code: 'Digit4', altKey: true });
+    h.click('[data-testid=shop-lowprice]');
+    expect(h.text(`${tie} [data-testid=lp-held]`)).toBe('2');
+  });
+});
+
+describe('#117 保存结果未知 [happy-dom＋MemoryStorage 注入]', () => {
+  it('确认兜售时写入已落盘但回读失败：不弹成功提示，核对后按存储显示，再兜售不重复收款', async () => {
+    const h = await mount({ state: prepared([{ defId: 'cable_tie' }]) });
+    const slots: ReadonlySet<string> = new Set([SAVE_KEYS.slotA, SAVE_KEYS.slotB]);
+    let broken = false;
+    h.storage.onRead = (k, stored) => {
+      if (broken && slots.has(k)) throw new Error('slot readback failed');
+      return stored;
+    };
+    h.storage.onWrite = (k) => {
+      if (slots.has(k)) broken = true;
+      return slots.has(k) ? 'throw-after-write' : 'ok';
+    };
+    h.click('[data-action=nav][data-arg=inventory]');
+    h.click('[data-action=inv-tab][data-arg=materials]');
+    h.click('[data-testid=mat-cable_tie] [data-action=lowprice-sell]');
+    h.click('[data-testid=dialog-confirm]');
+
+    expect(h.game.status().mode).toBe('verify');
+    expect(h.app.ui.toasts.map((t) => t.text).join('\n')).not.toContain('低价兜售');
+    expect(h.state().wallet.cash).toBe(0);
+    expect(h.root.querySelector('[data-testid=banner-verify]')).not.toBeNull();
+
+    h.storage.onRead = null;
+    h.storage.onWrite = null;
+    h.click('[data-action=save-reconcile]');
+    expect(h.game.status().mode).toBe('writer');
+    expect(h.state().wallet.cash).toBe(60);
+    expect(h.state().inventory.items[itemId(2)]).toBeUndefined();
+    expect(h.app.ui.toasts.map((t) => t.text).join('\n')).not.toContain('低价兜售 1 件');
+    h.click('[data-action=nav][data-arg=inventory]');
+    h.click('[data-action=inv-tab][data-arg=materials]');
+    expect(h.root.querySelector('[data-testid=mat-cable_tie]')).toBeNull();
+    expect(h.state().ledger.filter((e) => e.refId.startsWith('lowprice:'))).toHaveLength(1);
+  });
+});
+
+describe('#117 周期收购页渠道说明 [happy-dom]', () => {
+  it('按实际配置说明未上榜／额度收满时可低价兜售，不再写“物品不设常驻回收”', async () => {
+    const h = await mount({ state: prepared([{ defId: 'cable_tie' }]) });
+    openShop(h);
+    h.click('[data-testid=shop-buyback]');
+    const page = h.text('[data-testid=shop-buyback-page]');
+    expect(page).toContain('未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 60% 随时成交、不占额度；没有原价常驻出售。');
+    expect(page).not.toContain('物品不设常驻回收');
+    // 无兜售配置（旧口径）时才保留原句。
+    expect(renderShopBuyback({ ...h.ctx(), config: { ...h.ctx().config, lowPriceSale: null } })).toContain('物品不设常驻回收');
   });
 });
 

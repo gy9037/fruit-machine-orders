@@ -287,7 +287,7 @@ export function checkGameConfig(config: GameConfig): string[] {
       if (!shop.compatPool.includes(def.id)) err('shop.compatPool', `缺少品种 ${def.id}`);
     }
   }
-  if (catalogMode && config.features.sellItemChannel) err('features.sellItemChannel', '目录版不设常驻道具收购');
+  if (catalogMode && config.features.sellItemChannel) err('features.sellItemChannel', '目录版不设 100% 常驻道具收购');
 
   // 低价兜售（#117，DR-012）：目录版必有且固定基础价 60%；每种物品的成交价必须是整数最小单位，不取整。
   const { lowPriceSale } = config;

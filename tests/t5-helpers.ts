@@ -103,9 +103,11 @@ export interface TabOptions {
   today?: () => string;
   /** 存档墙钟（备份键名与 savedAt）；默认固定值。 */
   wallClock?: () => number;
+  /** 默认 true；false 模拟生产构建（不在提交前跑不变量断言）。 */
+  assertInvariants?: boolean;
 }
 
-export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today, wallClock }: TabOptions): Game {
+export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today, wallClock, assertInvariants = true }: TabOptions): Game {
   return new Game({
     config,
     saves: saveManager(storage, config, wallClock),
@@ -113,7 +115,7 @@ export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, n
     channel: hub?.factory() ?? null,
     random: fakeRandom(tabId),
     tabId,
-    assertInvariants: true,
+    assertInvariants,
     takeoverTimeoutMs: 50,
     sleep: () => new Promise((resolve) => setTimeout(resolve, 0)),
     ...(now ? { now } : {}),

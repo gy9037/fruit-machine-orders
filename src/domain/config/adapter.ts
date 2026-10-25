@@ -534,7 +534,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
     },
     features: {
       normalRecycle,
-      // 目录版不设常驻道具收购：物品只经周期收购出售（#115）。
+      // 目录版不设 100% 常驻道具收购：物品经周期收购（#115）或低价兜售（DR-012）出售。
       sellItemChannel: normalRecycle && !catalogMode,
       warehouseCap,
       customerFlow,
