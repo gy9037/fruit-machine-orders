@@ -295,6 +295,14 @@ export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): Handle
   if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
   const ordersDelivered = state.stats.ordersDelivered + 1;
   if (!Number.isSafeInteger(ordersDelivered)) return fail('E_INVALID_PARAMS', 'ordersDelivered overflow');
+  // 客户履约计数同口径：+1 后须是安全整数且不超过已生成订单总数，否则提交后违反不变量（#121）。
+  if (order.sourceKind === 'customer' && order.customerId !== null) {
+    const fulfilled = state.customers.byId[order.customerId];
+    const deliveredOrders = (fulfilled?.fulfillment.deliveredOrders ?? 0) + 1;
+    if (!Number.isSafeInteger(deliveredOrders) || deliveredOrders > state.counters.order) {
+      return fail('E_INVALID_PARAMS', 'customer deliveredOrders overflow');
+    }
+  }
 
   const seq = state.seq + 1;
   let next: GameState = {

@@ -87,6 +87,13 @@ export function claimRecovery(state: GameState, config: GameConfig, ref: string)
   const check = recoveryCheck(state, config);
   if (!check.eligible) return { ok: false, reason: check.reason, detail: check.detail };
   const { quote, grant } = check;
+  // 关联计数须是安全整数：越界整笔拒绝，不清算、不补助、不进冷却（#121）；资格与额度不变。
+  const itemsSold = state.stats.itemsSold + quote.items.length;
+  if (!Number.isSafeInteger(itemsSold)) return { ok: false, reason: 'E_INVALID_PARAMS', detail: 'itemsSold overflow' };
+  const recoveryClaims = state.stats.recoveryClaims + 1;
+  if (!Number.isSafeInteger(recoveryClaims)) return { ok: false, reason: 'E_INVALID_PARAMS', detail: 'recoveryClaims overflow' };
+  const recoveryGranted = state.stats.recoveryGranted + grant;
+  if (!Number.isSafeInteger(recoveryGranted)) return { ok: false, reason: 'E_INVALID_PARAMS', detail: 'recoveryGranted overflow' };
   const seq = state.seq + 1;
 
   const fruits = { ...state.inventory.fruits };
@@ -101,12 +108,7 @@ export function claimRecovery(state: GameState, config: GameConfig, ref: string)
     wallet: { ...state.wallet, cash: state.wallet.cash + quote.total + grant },
     inventory: { ...state.inventory, fruits, remainders, items },
     timers: { ...state.timers, recoveryCooldownMs: config.recovery.cooldownMs },
-    stats: {
-      ...state.stats,
-      itemsSold: state.stats.itemsSold + quote.items.length,
-      recoveryClaims: state.stats.recoveryClaims + 1,
-      recoveryGranted: state.stats.recoveryGranted + grant,
-    },
+    stats: { ...state.stats, itemsSold, recoveryClaims, recoveryGranted },
   };
   // 清算与补助分列账本：清算算回收收入，补助单列 recovery，不计经营盈利（01-system §8.3）。
   const fruitAmount = quote.fruits.reduce((a, f) => a + f.amount, 0);
