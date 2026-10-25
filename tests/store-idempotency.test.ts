@@ -145,7 +145,7 @@ describe('Store 幂等', () => {
     expect(reloaded.dispatch(bad)).toMatchObject({ ok: false, reason: 'E_INSUFFICIENT_FRUIT', replayed: true });
     expect(reloaded.getState()).toEqual(restored);
 
-    const next = reloaded.nextMeta();
+    const next = reloaded.nextMeta()!;
     expect(next).toEqual({ sessionId: restored.sessionId, seq: 3 });
     expect(reloaded.dispatch({ type: 'Noop', meta: next })).toMatchObject({ ok: true, replayed: false });
   });
