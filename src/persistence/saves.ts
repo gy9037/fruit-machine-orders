@@ -412,23 +412,44 @@ export class SaveManager {
       .sort((a, b) => Number(a.slice(prefix.length).split('-')[0]) - Number(b.slice(prefix.length).split('-')[0]) || (a < b ? -1 : 1));
   }
 
+  /**
+   * 坏槽原文备份；返回已确认（能读出且逐字一致）的键，未确认为 null——调用方据此不得认领写入覆盖坏槽（#121 S3）。
+   * 写入结果未知或回读不一致都不算确认；确认前不淘汰旧备份。
+   */
   private backupCorrupt(slots: SlotDiagnosis[], head: string | null): string | null {
-    const text = JSON.stringify({
-      kind: 'fmo-corrupt',
-      at: this.now(),
-      head,
-      slots: slots.map((s) => ({ slot: s.slot, failure: s.failure, detail: s.detail, raw: s.raw })),
-    });
+    const prefix = SAVE_KEYS.corruptPrefix;
+    const entries = slots.map((s) => ({ slot: s.slot, failure: s.failure, detail: s.detail, raw: s.raw }));
+    const text = JSON.stringify({ kind: 'fmo-corrupt', at: this.now(), head, slots: entries });
+    let existing: string[];
+    try {
+      existing = this.sortedKeys(prefix);
+    } catch {
+      return null;
+    }
     // 同一份原文已有备份时不重复写，避免反复刷新挤掉更早的证据。
-    for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.corruptPrefix))) {
+    for (const key of existing) {
       try {
         const prev = JSON.parse(this.storage.read(key) ?? 'null') as { head?: unknown; slots?: unknown } | null;
-        if (prev !== null && JSON.stringify(prev.slots) === JSON.stringify(JSON.parse(text).slots) && prev.head === head) return key;
+        if (prev !== null && JSON.stringify(prev.slots) === JSON.stringify(entries) && prev.head === head) return key;
       } catch {
         // 无法解析的旧备份保留不动。
       }
     }
-    return this.writeCapped(SAVE_KEYS.corruptPrefix, text);
+    let key = `${prefix}${this.now()}`;
+    for (let n = 1; existing.includes(key); n++) key = `${prefix}${this.now()}-${n}`;
+    try {
+      if (!this.storage.write(key, text).ok) return null;
+      if (this.storage.read(key) !== text) return null;
+    } catch {
+      return null;
+    }
+    try {
+      const all = [...existing, key];
+      for (const old of all.slice(0, Math.max(0, all.length - CORRUPT_BACKUP_CAP))) this.storage.remove(old);
+    } catch {
+      // 收敛失败只会多留备份，不影响原文保护。
+    }
+    return key;
   }
 
   /** 写入带时间戳的备份键，超过 CORRUPT_BACKUP_CAP 份时删除最旧；尽力而为，失败返回 null。 */

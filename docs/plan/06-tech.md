@@ -569,6 +569,8 @@ interface SaveEnvelope {
 4. 选择通过检查且 seq 最大的槽；head 只作提示
 5. 两槽都失败 → 原文写入 corrupt 备份 → 显示恢复界面：导出原文 / 导入存档 / 开始新游戏（需二次确认）
 6. 只有一槽有效 → 使用它，并显示“已从备份槽恢复，可能损失最近一次保存”；不静默当作正常
+   坏槽原文须先写入 corrupt 备份并回读确认；未确认（写失败、结果未知、回读不一致）时写者不认领、不写槽（下一次写入的目标正是坏槽），
+   沿用 migration-backup-failed 保护态：可重试备份或导出两槽原文，刷新或接管时重新尝试（#121 S3）
 ```
 
 `pendingSpin` 存在时加载：直接执行 `CompleteSpin`（发放已定水果）后进入正常界面，不重播动画（或按 #6 规定播放简化结果提示）。`boxes.status === 'revealing'` 时恢复到搜箱界面，从 `revealIndex` 与 `revealElapsedMs` 继续。

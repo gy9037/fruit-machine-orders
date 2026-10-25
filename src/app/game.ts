@@ -22,7 +22,7 @@ import type { ChannelFactory, LockManagerLike, TakeoverResult } from './writer';
 
 /**
  * migration-paused：合法旧档因规则缺口暂缓四果迁移，未加载、不写入（#103）。
- * migration-backup-failed：迁移前原档备份未写入成功；只展示内存预览，不认领、不写入，可重试备份或导出原文。
+ * migration-backup-failed：迁移前原档备份或坏槽原文备份（#121 S3）未确认落盘；只展示内存预览，不认领、不写入，可重试备份或导出原文。
  */
 export type GameMode =
   | 'starting'
@@ -299,6 +299,14 @@ export class Game {
       this.identity = null;
       this.setStore(state);
       this.setMode('migration-backup-failed', null, '迁移前原档备份未能写入本机存储：两个存档槽未改动；可重试备份，或先导出两槽原文');
+      return;
+    }
+    // 坏槽原文未确认另存时同样不认领（#121 S3）：认领写入的目标正是坏槽，会覆盖唯一原文。
+    // 沿用备份失败保护态（不写、可重试、可导出两槽原文）；迁移前备份已含两槽原文时视为已保护。
+    if (loaded.kind === 'ok' && unbackedCorruptSlot(loaded)) {
+      this.identity = null;
+      this.setStore(state);
+      this.setMode('migration-backup-failed', null, '损坏槽原文备份未能写入本机存储：两个存档槽未改动；可重试备份，或先导出两槽原文');
       return;
     }
     if (keepIdentity && this.identity !== null) {
@@ -592,7 +600,7 @@ export class Game {
     return this.status();
   }
 
-  /** 迁移前原档备份失败后重试：重新读取两槽、再次迁移并备份；备份成功才认领写入。 */
+  /** 迁移前原档／坏槽原文备份失败后重试：重新读取两槽、再次迁移并备份；备份确认后才认领写入。 */
   retryMigrationBackup(): GameStatus {
     if (this.st.mode !== 'migration-backup-failed' || !this.lock.held) return this.status();
     this.loadFromStorage(true, { createIfEmpty: false });
@@ -665,7 +673,7 @@ export class Game {
     if (!this.lock.held) return notStarted('只读页不能导入');
     if (this.st.mode === 'verify') return notStarted('正在核对存档，完成前不能导入');
     if (this.st.mode === 'too-new') return notStarted('存档版本高于当前游戏，请先更新，避免覆盖新版存档');
-    const held = migrationHeld(this.st.mode);
+    const held = migrationHeld(this.st.mode, this.st.fruitMigrationUnsaved);
     if (held !== null) return notStarted(held);
     const decoded = this.saves.validateImport(text);
     if (!decoded.ok) return notStarted(`${decoded.failure}：${decoded.detail}`);
@@ -678,7 +686,7 @@ export class Game {
     if (!this.lock.held) return notStarted('只读页不能新开');
     if (this.st.mode === 'verify') return notStarted('正在核对存档，完成前不能新开');
     if (this.st.mode === 'too-new') return notStarted('存档版本高于当前游戏，请先更新，避免覆盖新版存档');
-    const held = migrationHeld(this.st.mode);
+    const held = migrationHeld(this.st.mode, this.st.fruitMigrationUnsaved);
     if (held !== null) return notStarted(held);
     return this.replaceWith(this.newGameState());
   }
@@ -743,10 +751,20 @@ export class Game {
 }
 
 /** 暂缓迁移／备份失败时不导入、不新开，避免覆盖唯一的旧规则原档。 */
-function migrationHeld(mode: GameMode): string | null {
+function migrationHeld(mode: GameMode, migrationUnsaved: boolean): string | null {
   if (mode === 'migration-paused') return '旧存档的四果规则迁移暂缓中：为保护原档，本页不导入、不新开；可先导出两槽原文';
-  if (mode === 'migration-backup-failed') return '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请先重试备份或导出两槽原文';
+  if (mode === 'migration-backup-failed') {
+    return migrationUnsaved
+      ? '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请先重试备份或导出两槽原文'
+      : '损坏槽原文备份尚未成功：为保护原文，本页不导入、不新开；请先重试备份或导出两槽原文';
+  }
   return null;
+}
+
+/** 加载回落有效槽时，另一槽有无法加载的原文却没有已确认的损坏备份（迁移前备份含两槽原文时也算保留）。 */
+function unbackedCorruptSlot(loaded: Extract<LoadResult, { kind: 'ok' }>): boolean {
+  if (loaded.corruptBackupKey !== null || loaded.legacyBackupKey !== null) return false;
+  return loaded.slots.some((s) => s.raw !== null && s.failure !== null);
 }
 
 function notStarted(detail: string): ReplaceResult {
