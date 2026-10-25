@@ -136,6 +136,8 @@ export interface UiState {
   replaceBackup: { text: string; fileName: string; label: '导入' | '新开'; reason: 'no-key' | 'unknown' } | null;
   /** 本页已关闭四果规则迁移横幅（#103）；记录本身常驻“存档”卡，不写存档。 */
   fruitNoticeDismissed: boolean;
+  /** 本页已关闭目录收购迁移横幅（#115）；与四果横幅各自关闭，记录常驻“存档”卡。 */
+  catalogNoticeDismissed: boolean;
   /** 数量选择（回收确认层）。 */
   qty: number;
   helpTopic: HelpTopic;

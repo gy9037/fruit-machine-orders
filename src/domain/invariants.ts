@@ -152,8 +152,11 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   if (pending !== null) {
     if (state.boxes !== null) v.push('pendingSpin 与搜箱会话不能同时存在');
     checkSpin('machine.pendingSpin', pending, config, v, nonNeg);
-    // 迁移前已定的待开奖保留原配置快照完成（#103），其余必须与存档配置一致。
-    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId) {
+    // 迁移前已定的待开奖保留原配置快照完成（四果 #103、目录 #115），其余必须与存档配置一致。
+    // 目录迁移来源还须是当前配置声明可迁入的配置；记录本身由 checkCatalogMigration 校验指向当前配置。
+    const catalogFrom = state.flags.catalogMigration?.fromConfigId;
+    const fromCatalog = catalogFrom !== undefined && pending.configId === catalogFrom && (config === undefined || config.migratesFrom.includes(catalogFrom));
+    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId && !fromCatalog) {
       v.push('machine.pendingSpin.configId 与存档配置不一致');
     }
   }
