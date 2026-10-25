@@ -131,6 +131,11 @@ export function sellBuyback(state: GameState, cmd: Cmd<'SellBuyback'>, config: G
     amount += row.unitPrice;
   }
   if (!Number.isSafeInteger(amount)) return fail('E_INVALID_PARAMS', 'amount overflow');
+  // 成交后资金与计数仍须是安全整数（既有表示合同，不是经济上限）；越界在动资产前整笔拒绝。
+  const cash = state.wallet.cash + amount;
+  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
+  const itemsSold = state.stats.itemsSold + cmd.itemIds.length;
+  if (!Number.isSafeInteger(itemsSold)) return fail('E_INVALID_PARAMS', 'itemsSold overflow');
 
   const items = { ...state.inventory.items };
   for (const id of cmd.itemIds) delete items[id];
@@ -139,10 +144,10 @@ export function sellBuyback(state: GameState, cmd: Cmd<'SellBuyback'>, config: G
   const next = addLedger(
     {
       ...state,
-      wallet: { ...state.wallet, cash: state.wallet.cash + amount },
+      wallet: { ...state.wallet, cash },
       inventory: { ...state.inventory, items },
       shop: { ...shop, rows },
-      stats: { ...state.stats, itemsSold: state.stats.itemsSold + cmd.itemIds.length },
+      stats: { ...state.stats, itemsSold },
     },
     seq,
     amount,
