@@ -267,12 +267,15 @@ export function sellFruit(state: GameState, cmd: Cmd<'SellFruit'>, config: GameC
   const gross = price * cmd.qty;
   if (!Number.isSafeInteger(gross)) return fail('E_INVALID_PARAMS', 'amount overflow');
   const amount = scaleFloor(gross, currentModifiers(state, config).recycle);
+  // 到账后现金须是安全整数：越界整笔拒绝，不截断、不依赖提交前断言（#121）。
+  const cash = state.wallet.cash + amount;
+  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
 
   const seq = state.seq + 1;
   const next = addLedger(
     {
       ...state,
-      wallet: { ...state.wallet, cash: state.wallet.cash + amount },
+      wallet: { ...state.wallet, cash },
       inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [cmd.fruitId]: owned - cmd.qty } },
     },
     seq,
@@ -291,12 +294,14 @@ export function sellRemainder(state: GameState, cmd: Cmd<'SellRemainder'>, confi
   const remainder = state.inventory.remainders[cmd.fruitId] ?? 0;
   if (remainder <= 0) return fail('E_NO_REMAINDER', cmd.fruitId);
   const amount = scaleFloor(remainder, currentModifiers(state, config).recycle);
+  const cash = state.wallet.cash + amount;
+  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
 
   const seq = state.seq + 1;
   const next = addLedger(
     {
       ...state,
-      wallet: { ...state.wallet, cash: state.wallet.cash + amount },
+      wallet: { ...state.wallet, cash },
       inventory: { ...state.inventory, remainders: { ...state.inventory.remainders, [cmd.fruitId]: 0 } },
     },
     seq,

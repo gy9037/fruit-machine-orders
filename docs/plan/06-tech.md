@@ -622,7 +622,7 @@ L1—L6 在 `npm run check` 中运行；PR 必须通过。L8 不能用 L1—L7 �
 4. 每个 `ItemInstance` 的 id 唯一；`location='installed'` 的物品恰好被一个槽引用，槽引用的物品都存在且为组件；`location='box'` 的物品都在当前 `BoxSession.entries` 中。
 5. `orders.offered.length ≤ poolCap`；每个订单 id 恰在一个列表中，且列表与 `status` 一致；终态订单不可再变。
 6. `active` 订单 `0 ≤ remainingMs ≤ durationMs`。
-7. 资金守恒：期初资金＋账本 Σdelta＝当前 `cash`。
+7. 资金守恒：期初资金＋账本 Σdelta＝当前 `cash`；每条之后的余额（期初＋前缀 Σdelta）也是非负安全整数（#121：满账本截断把前缀并入期初，只总和守恒的历史会写出重载被拒的档）。收入命令在到账后现金或关联计数越出安全整数时整笔拒绝。
 8. 物品守恒（可选）：开箱产出数＝现存＋已出售＋已交付＋已消耗的计数（由 `stats` 维护）。
 9. `pendingSpin` 存在时其 `cost` 已计入账本，且水果尚未入库。
 10. 序列化往返：`parse(stringify(state))` 深等于 `state`。

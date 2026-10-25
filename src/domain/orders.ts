@@ -290,14 +290,19 @@ export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): Handle
     }
   }
   if (shortages.length > 0) return fail('E_ORDER_INSUFFICIENT', shortages.join(', '));
+  // 到账后现金与交付计数须是安全整数：越界整笔拒绝，库存、冻结与订单不动（#121）。
+  const cash = state.wallet.cash + order.reward;
+  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
+  const ordersDelivered = state.stats.ordersDelivered + 1;
+  if (!Number.isSafeInteger(ordersDelivered)) return fail('E_INVALID_PARAMS', 'ordersDelivered overflow');
 
   const seq = state.seq + 1;
   let next: GameState = {
     ...state,
-    wallet: { ...state.wallet, cash: state.wallet.cash + order.reward, frozen: state.wallet.frozen - order.frozenAmount },
+    wallet: { ...state.wallet, cash, frozen: state.wallet.frozen - order.frozenAmount },
     inventory: { ...state.inventory, fruits, items },
     orders: finish(state.orders, order, 'delivered'),
-    stats: { ...state.stats, ordersDelivered: state.stats.ordersDelivered + 1 },
+    stats: { ...state.stats, ordersDelivered },
   };
   // 客户单交付时同事务累计履约摘要；只记事实，不做熟客判定（C1 留 v0.7）。
   if (order.sourceKind === 'customer' && order.customerId !== null) {

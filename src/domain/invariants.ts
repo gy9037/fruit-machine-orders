@@ -662,11 +662,18 @@ function checkLedger(state: GameState, v: string[]): void {
   if (state.ledger.length > LEDGER_CAP) v.push(`ledger 超过 ${LEDGER_CAP} 条`);
   let sum = state.ledgerOpeningCash;
   let lastSeq = 0;
+  let unsafeBalance = false;
   for (const entry of state.ledger) {
     if (!Number.isSafeInteger(entry.delta)) v.push(`ledger 条目 ${entry.refId} 的 delta 不是安全整数`);
     if (entry.seq < lastSeq || entry.seq > state.seq) v.push(`ledger 条目 ${entry.refId} 的 seq 不单调或超前`);
     lastSeq = entry.seq;
     sum += entry.delta;
+    // 每条之后的余额即当时现金：真实历史中恒为非负安全整数（#121）。只总和守恒的历史在满账本截断时
+    // 会把越界前缀并入期初、写出重载被拒的档；只报首条，不钳制、不改写。前缀均安全时累加精确。
+    if (!unsafeBalance && !isSafeNonNegative(sum)) {
+      unsafeBalance = true;
+      v.push(`ledger 条目 ${entry.refId} 之后余额 ${sum} 不是非负安全整数`);
+    }
   }
   if (sum !== state.wallet.cash) v.push(`资金不守恒：期初 ${state.ledgerOpeningCash} + 账本 Σdelta ≠ cash ${state.wallet.cash}`);
 }
