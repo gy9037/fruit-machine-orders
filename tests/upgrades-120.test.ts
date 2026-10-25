@@ -154,7 +154,7 @@ describe('升级反例：任何拒绝都不消耗材料、不改等级 [单元]'
     d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
     expect(d.send({ type: 'UpgradeComponent', itemId: itemId(1), materialIds: lv2Ids })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
-    // 箱内实例：直接构造一件箱内增强件／材料，校验先于结构锁之外的原因（搜箱锁优先）。
+    // 箱内实例只存在于搜箱会话中：升级它同样先被搜箱锁拒绝（E_BOX_ACTIVE），不会消耗材料。
     const boxed = d.s().boxes!.entries[0]!.itemId;
     expect(d.send({ type: 'UpgradeComponent', itemId: boxed, materialIds: lv2Ids })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
   });
