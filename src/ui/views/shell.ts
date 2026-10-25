@@ -5,7 +5,7 @@ import { demandAvailable } from '../../domain';
 import type { Customer, GameState, Order, OrderDemand } from '../../domain';
 import type { Ctx } from '../ctx';
 import { clock, duration, esc, fruitName, itemName } from '../format';
-import { catalogMigrationText, fruitMigrationText, migrationLabel } from './system';
+import { catalogMigrationText, corruptHold, fruitMigrationText, migrationLabel, slotBackupText } from './system';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
 
@@ -111,16 +111,22 @@ export function renderBanner(ctx: Ctx): string {
       <button type="button" data-action="backup-dismiss">我已保存备份</button></span></div>`);
   }
   if (status.notices.includes('backup-slot-used')) {
-    const kept = status.corruptBackupKey !== null;
-    parts.push(`<div class="banner info" role="status" data-testid="banner-backup">已从备份槽恢复，可能损失最近一次保存。${
+    // 原文去向（#121 S3）：损坏备份／迁移前原档备份已确认时去恢复页导出，否则导出两槽现存原文。
+    const kept = status.corruptBackupKey !== null || status.legacyBackupKey !== null;
+    parts.push(`<div class="banner info" role="status" data-testid="banner-backup">已从备份槽恢复，可能损失最近一次保存。${esc(slotBackupText(status))}。${
       kept
-        ? '损坏的槽原文已另行备份，可在“恢复”页导出。<span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">去恢复页</button></span>'
-        : '损坏的槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文。<span class="banner-actions"><button type="button" data-action="export-raw">导出两槽原文</button></span>'
+        ? '<span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">去恢复页</button></span>'
+        : '<span class="banner-actions"><button type="button" data-action="export-raw">导出两槽原文</button></span>'
     }</div>`);
   }
   const migration = ctx.state?.flags.fruitRuleMigration ?? null;
-  if (status.mode === 'migration-backup-failed') {
-    parts.push(`<div class="banner error" role="alert" data-testid="banner-migration-backup-failed">
+  if (status.mode === 'migration-backup-failed' && corruptHold(status)) {
+    parts.push(`<div class="banner error" role="alert" data-testid="banner-migration-backup-failed" data-hold="corrupt">
+      <b>损坏槽原文备份失败，两个存档槽未改动。</b> 当前显示的是回落的有效槽进度，不计时、不保存；损坏槽原文另存成功后才会继续写入。${detail}
+      <span class="banner-actions"><button type="button" class="primary" data-action="migration-backup-retry">重试备份</button>
+      <button type="button" data-action="export-raw">导出两槽原文</button></span></div>`);
+  } else if (status.mode === 'migration-backup-failed') {
+    parts.push(`<div class="banner error" role="alert" data-testid="banner-migration-backup-failed" data-hold="migration">
       <b>迁移前原档备份失败，原存档未改动。</b> 当前只是${migrationLabel(status)}预览，不计时、不保存；备份成功后才会写入新规则存档。${detail}
       <span class="banner-actions"><button type="button" class="primary" data-action="migration-backup-retry">重试备份并迁移</button>
       <button type="button" data-action="export-raw">导出两槽原文</button></span></div>`);

@@ -133,8 +133,8 @@ describe('Store 幂等', () => {
 
   it('刷新后（从存储恢复）重试：成功与拒绝都返回原结果，新 ID 从 lastCommandSeq + 1 继续', () => {
     const { store, storage } = setup();
-    const ok = debug(store.nextMeta(), 'saved');
-    const bad = sellFruit(store.nextMeta(), 1);
+    const ok = debug(store.nextMeta()!, 'saved');
+    const bad = sellFruit(store.nextMeta()!, 1);
     store.dispatch(ok);
     store.dispatch(bad);
 
@@ -152,7 +152,7 @@ describe('Store 幂等', () => {
 
   it('nextMeta 连续分配不重复', () => {
     const { store } = setup();
-    expect([store.nextMeta().seq, store.nextMeta().seq]).toEqual([1, 2]);
+    expect([store.nextMeta()!.seq, store.nextMeta()!.seq]).toEqual([1, 2]);
   });
 
   it('sessionId 不匹配拒绝，不消耗序号', () => {

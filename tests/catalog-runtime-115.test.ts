@@ -511,7 +511,7 @@ describe('#115 出售路径 [单元]', () => {
     expect(d.s().inventory).toEqual(before.inventory);
     expect(d.s().shop).toEqual(before.shop);
     // 回收分拣器不影响收购报价；同一出售重放不重复成交。
-    const cmd = { type: 'SellBuyback' as const, round, itemIds: [tie], meta: d.store.nextMeta() };
+    const cmd = { type: 'SellBuyback' as const, round, itemIds: [tie], meta: d.store.nextMeta()! };
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true });
     const after = d.s();
     expect(after.wallet.cash).toBe(before.wallet.cash + 100);

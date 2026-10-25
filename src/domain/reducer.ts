@@ -1,6 +1,7 @@
 // 唯一写入口 apply(state, cmd, ctx)：纯函数，不读时间、随机源或存储（docs/plan/06-tech.md §4）。
 // 命令身份校验在前（stage:'identity'，不消耗序号）；通过后的规则拒绝（stage:'rule'）由 Store 调用
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
+// 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
@@ -22,7 +23,7 @@ export interface ApplyContext {
   config: GameConfig;
 }
 
-export type RejectStage = 'identity' | 'rule';
+export type RejectStage = 'identity' | 'rule' | 'capacity';
 
 export type ApplyResult =
   | { ok: true; state: GameState; events: DomainEvent[] }
@@ -92,15 +93,31 @@ function wrap(cmd: Command, result: HandlerResult): ApplyResult {
  * 不写命令表，也不计入 commandsApplied；只推进状态 seq（事件序号）。玩家预分配的命令身份因此跨帧仍有效。
  */
 export function advanceClock(state: GameState, deltaMs: number, online: boolean, ctx: ApplyContext): ApplyResult {
+  if (!Number.isSafeInteger(state.seq + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'seq');
   const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
   const result = tick(state, cmd, ctx.config);
   if (!result.ok) return reject('rule', result.reason, result.detail);
   return { ok: true, state: { ...result.state, seq: result.state.seq + 1 }, events: result.events };
 }
 
+/**
+ * 身份通过后执行；成功与规则拒绝分别核对各自要增长的共用计数（#121）：成功需 seq 与 commandsApplied +1 安全，
+ * 记录拒绝需 seq 与 commandsRejected +1 安全。只挡实际增长的字段，无关计数到上界不影响另一条路径。
+ */
 export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
   const identity = checkCommandIdentity(state, cmd);
   if (identity !== null) return identity;
+  if (!Number.isSafeInteger(state.seq + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'seq');
+  const result = run(state, cmd, ctx);
+  if (result.ok) {
+    if (!Number.isSafeInteger(state.stats.commandsApplied + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsApplied');
+  } else if (result.stage === 'rule' && !Number.isSafeInteger(state.stats.commandsRejected + 1)) {
+    return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsRejected');
+  }
+  return result;
+}
+
+function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
 
   // 开奖逻辑段命令白名单（系统 §2.3）：优先于各命令自身校验，伪造命令同样被拒。
   if (state.machine.pendingSpin !== null && COMMAND_TYPES.includes(cmd.type) && !SPIN_LOCK_ALLOWED.includes(cmd.type)) {

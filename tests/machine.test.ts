@@ -31,7 +31,7 @@ function table(cellId?: string, initial?: GameState) {
       return store;
     },
     s: (): GameState => store.getState(),
-    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta() } as Command),
+    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta()! } as Command),
     force(id: string | undefined) {
       cfg = id === undefined ? config : forceStop(config, id);
       store = createStore({ initial: store.getState(), config: cfg, persist, assertInvariants: true });
@@ -111,7 +111,7 @@ describe('AC-001 下注扣一次', () => {
   it('同一 StartSpin 命令重发（连点／重复派发）只扣一次', () => {
     const d = table('apple_1');
     d.bet('apple', 1);
-    const cmd: Command = { type: 'StartSpin', meta: d.store.nextMeta() };
+    const cmd: Command = { type: 'StartSpin', meta: d.store.nextMeta()! };
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true, replayed: false });
     const after = d.s();
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true, replayed: true });
@@ -292,7 +292,7 @@ describe('AC-008 尾数隔离', () => {
     expect(d.s().inventory.fruits).toMatchObject({ orange: 6, watermelon: 0 });
 
     const cash = d.s().wallet.cash;
-    const sell: Command = { type: 'SellRemainder', meta: d.store.nextMeta(), fruitId: 'watermelon' };
+    const sell: Command = { type: 'SellRemainder', meta: d.store.nextMeta()!, fruitId: 'watermelon' };
     const r = d.store.dispatch(sell);
     expect(eventsOf(r)).toEqual([{ type: 'RemainderSold', seq: d.s().seq, fruitId: 'watermelon', amount: 50 }]);
     expect(d.s().wallet.cash).toBe(cash + 50);
@@ -451,7 +451,7 @@ describe('AC-014 重复出货（T2 部分：出售与发奖不复制资产）', 
     const d = table('apple_1');
     d.bet('apple', 1);
     d.spin(); // 20 苹果
-    const sell: Command = { type: 'SellFruit', meta: d.store.nextMeta(), fruitId: 'apple', qty: 20 };
+    const sell: Command = { type: 'SellFruit', meta: d.store.nextMeta()!, fruitId: 'apple', qty: 20 };
     d.store.dispatch(sell);
     const after = d.s();
     expect(d.store.dispatch(sell)).toMatchObject({ ok: true, replayed: true });
@@ -465,7 +465,7 @@ describe('AC-014 重复出货（T2 部分：出售与发奖不复制资产）', 
     d.bet('apple', 1);
     d.send({ type: 'StartSpin' });
     const spinId = d.s().machine.pendingSpin?.spinId as string;
-    const complete: Command = { type: 'CompleteSpin', meta: d.store.nextMeta(), spinId };
+    const complete: Command = { type: 'CompleteSpin', meta: d.store.nextMeta()!, spinId };
     d.store.dispatch(complete);
     expect(d.store.dispatch(complete)).toMatchObject({ ok: true, replayed: true });
     expect(d.s().inventory.fruits.apple).toBe(20);
@@ -507,7 +507,7 @@ describe('刷新／重放不重抽（AC-S10）', () => {
     const d = table();
     d.bet('apple', 5);
     d.bet('orange', 5);
-    const start: Command = { type: 'StartSpin', meta: d.store.nextMeta() };
+    const start: Command = { type: 'StartSpin', meta: d.store.nextMeta()! };
     d.store.dispatch(start);
     const saved = d.s();
 
@@ -529,7 +529,7 @@ describe('刷新／重放不重抽（AC-S10）', () => {
     d.send({ type: 'StartSpin' });
     const spinId = d.s().machine.pendingSpin?.spinId as string;
     d.storage.failWrites = true;
-    const complete: Command = { type: 'CompleteSpin', meta: d.store.nextMeta(), spinId };
+    const complete: Command = { type: 'CompleteSpin', meta: d.store.nextMeta()!, spinId };
     expect(d.store.dispatch(complete)).toMatchObject({ ok: false, reason: 'E_PERSIST_REJECTED' });
     expect(d.s().inventory.fruits.apple).toBe(0);
     d.storage.failWrites = false;

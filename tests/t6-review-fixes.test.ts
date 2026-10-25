@@ -301,7 +301,8 @@ describe('P1 备份槽恢复：损坏原文可导出', () => {
     storage.onWrite = (k) => (k.startsWith(SAVE_KEYS.corruptPrefix) ? 'fail' : 'ok');
     const h = await mount({ storage });
     expect(h.game.status().corruptBackupKey).toBeNull();
-    expect(h.text('[data-testid=banner-backup]')).toContain('未能另行备份');
+    expect(h.text('[data-testid=banner-backup]')).toContain('仍在原槽、未被覆盖');
+    expect(h.text('[data-testid=banner-backup]')).not.toContain('可能已被后续保存覆盖');
     expect(h.text('[data-testid=banner-backup]')).not.toContain('可在“恢复”页导出');
     expect(h.root.querySelector('[data-testid=export-corrupt]')).toBeNull();
   });

@@ -78,7 +78,7 @@ describe('AC-030 买箱固定内容（系统 §6.1）', () => {
 
   it('同一 BuyBox 重放不再扣款，返回原结果', () => {
     const d = driver(config);
-    const cmd = { type: 'BuyBox' as const, boxTypeId: 'scrap', meta: d.store.nextMeta() };
+    const cmd = { type: 'BuyBox' as const, boxTypeId: 'scrap', meta: d.store.nextMeta()! };
     d.store.dispatch(cmd);
     const after = d.s();
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true, replayed: true });

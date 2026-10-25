@@ -56,7 +56,7 @@ function board(cfg: GameConfig = config, initial?: GameState) {
   let store: Store = createStore({ initial: start, config: cfg, persist, assertInvariants: true });
   const d = {
     s: (): GameState => store.getState(),
-    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta() } as Command),
+    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta()! } as Command),
     order: (id: string): Order => {
       const o = store.getState().orders.byId[id];
       if (o === undefined) throw new Error(`无订单 ${id}`);

@@ -51,6 +51,7 @@ export function renderSession(root: HTMLElement, status: GameStatus): void {
     (root.querySelector('.stage') ?? root).append(line);
   }
   const notice = status.notices.includes('backup-slot-used') ? '；已从备份槽恢复，可能损失最近一次保存' : '';
-  line.textContent = `${MODE_TEXT[status.mode]}${notice}${status.lastError ? `（${status.lastError}）` : ''}`;
+  const mode = status.mode === 'migration-backup-failed' && !status.fruitMigrationUnsaved ? '存档：损坏槽原文备份失败，两个存档槽未改动' : MODE_TEXT[status.mode];
+  line.textContent = `${mode}${notice}${status.lastError ? `（${status.lastError}）` : ''}`;
   line.classList.toggle('error', status.mode !== 'writer' && status.mode !== 'starting');
 }

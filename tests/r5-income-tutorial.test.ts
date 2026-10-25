@@ -18,7 +18,7 @@ describe('R5 自然日修理收入', () => {
     const d = driver(config, fresh());
     expect(d.send({ type: 'GrantDailyIncome', date: '2026-10-21' })).toMatchObject({ ok: false, reason: 'E_DAILY_INCOME_ALREADY_GRANTED' });
     expect(d.s().wallet.cash).toBe(8000);
-    const cmd = { type: 'GrantDailyIncome' as const, date: '2026-10-22', meta: d.store.nextMeta() };
+    const cmd = { type: 'GrantDailyIncome' as const, date: '2026-10-22', meta: d.store.nextMeta()! };
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true, events: [{ type: 'DailyIncomeGranted', date: '2026-10-22', amount: 2000 }] });
     expect(d.s().wallet.cash).toBe(10000);
     expect(d.s().ledger).toMatchObject([{ reason: 'daily_income', delta: 2000, refId: 'daily:2026-10-22' }]);
@@ -54,7 +54,7 @@ describe('R5 自然日修理收入', () => {
     const huge = { ...s, wallet: { ...s.wallet, cash: Number.MAX_SAFE_INTEGER } };
     expect(apply(huge, { type: 'GrantDailyIncome', date: '2026-10-22', meta: { sessionId: s.sessionId, seq: 1 } }, { config })).toMatchObject({ ok: false });
     const store = createStore({ initial: s, config, persist: () => 'rejected' });
-    expect(store.dispatch({ type: 'GrantDailyIncome', date: '2026-10-22', meta: store.nextMeta() })).toMatchObject({ ok: false, reason: 'E_PERSIST_REJECTED' });
+    expect(store.dispatch({ type: 'GrantDailyIncome', date: '2026-10-22', meta: store.nextMeta()! })).toMatchObject({ ok: false, reason: 'E_PERSIST_REJECTED' });
     expect(store.getState()).toEqual(s);
   });
 

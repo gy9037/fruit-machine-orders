@@ -29,7 +29,7 @@ const freshE2 = (): GameState => createInitialState({ sessionId: 'e2-pending-115
 function startSpin(initial: GameState, cfg: GameConfig): GameState {
   const store = createStore({ initial, config: forceStop(cfg, 'seven_1'), assertInvariants: true });
   const send = (body: Body): void => {
-    const r = store.dispatch({ ...body, meta: store.nextMeta() } as Command);
+    const r = store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
     if (!r.ok) throw new Error(`${body.type} 被拒：${r.reason}`);
   };
   send({ type: 'ClearBets' });

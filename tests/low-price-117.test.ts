@@ -171,7 +171,7 @@ describe('#117 拒绝与幂等 [单元]', () => {
   it('同一命令重放不二次收款；已卖实例再卖为 E_ITEM_NOT_FOUND', () => {
     const { d } = setup();
     const cash = d.s().wallet.cash;
-    const cmd = { type: 'SellLowPrice' as const, itemIds: [itemId(1)], meta: d.store.nextMeta() };
+    const cmd = { type: 'SellLowPrice' as const, itemIds: [itemId(1)], meta: d.store.nextMeta()! };
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true });
     const after = d.s();
     expect(after.wallet.cash).toBe(cash + 60);

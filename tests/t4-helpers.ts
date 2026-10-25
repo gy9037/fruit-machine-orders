@@ -90,7 +90,7 @@ export function driver(cfg: GameConfig, initial?: GameState) {
       return store;
     },
     s: (): GameState => store.getState(),
-    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta() } as Command),
+    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta()! } as Command),
     ok(body: Body): DomainEvent[] {
       const r = d.send(body);
       if (!r.ok) throw new Error(`${body.type} 被拒：${r.reason} ${r.detail ?? ''}`);

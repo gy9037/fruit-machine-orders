@@ -82,7 +82,7 @@ function run(seed: readonly [number, number, number, number], cash: number, acti
   const add = (rec: Record<string, number>, k: string, n: number) => (rec[k] = (rec[k] ?? 0) + n);
 
   const send = (body: Record<string, unknown>): DispatchResult => {
-    const cmd = { ...body, meta: store.nextMeta() } as Command;
+    const cmd = { ...body, meta: store.nextMeta()! } as Command;
     sent.push(cmd);
     return store.dispatch(cmd);
   };

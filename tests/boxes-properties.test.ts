@@ -60,7 +60,7 @@ function run(seed: readonly [number, number, number, number], actions: readonly 
   const bought = new Map<string, string[]>();
 
   const send = (body: Record<string, unknown>): DispatchResult => {
-    const cmd = { ...body, meta: store.nextMeta() } as Command;
+    const cmd = { ...body, meta: store.nextMeta()! } as Command;
     sent.push(cmd);
     return store.dispatch(cmd);
   };

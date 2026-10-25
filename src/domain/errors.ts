@@ -7,6 +7,11 @@ export type RejectReason =
   /** 同一 commandId 换了参数。 */
   | 'E_COMMAND_ID_CONFLICT'
   | 'E_UNKNOWN_COMMAND'
+  /**
+   * 共用记账容量耗尽（#121）：state.seq、commandsApplied／commandsRejected 或命令身份再 +1 将越出安全整数。
+   * 不记录、不消耗身份、不提交任何状态；同 ID 再试仍是一次新的容量检查。
+   */
+  | 'E_COUNTER_EXHAUSTED'
   | 'E_INVALID_PARAMS'
   | 'E_DAILY_INCOME_ALREADY_GRANTED'
   | 'E_DAILY_INCOME_DATE_PASSED'

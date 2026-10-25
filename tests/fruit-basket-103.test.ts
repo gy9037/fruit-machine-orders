@@ -448,7 +448,7 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     expect(s.machine.pendingSpin).toBeNull();
     // 真实命令：押 BAR 1 注并按 bar_1 结算（落点由测试配置固定，RNG 不变）。
     const store = createStore({ initial: s, config: forced, assertInvariants: true });
-    const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta() } as Command);
+    const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
     send({ type: 'ClearBets' });
     send({ type: 'SetBet', symbolId: 'bar', amount: 1 });
     send({ type: 'StartSpin' });

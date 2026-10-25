@@ -25,7 +25,7 @@ import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
-import { importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
+import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { renderWorkshop } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
 import { renderPrologue } from './views/prologue';
@@ -1706,7 +1706,8 @@ export class App {
         return this.toast('ok', '已导出迁移前原档（可在“设置”中导入恢复）');
       }
       case 'migration-backup-retry': {
-        const outcome = migrationRetryOutcome(this.game.retryMigrationBackup());
+        const corrupt = corruptHold(this.game.status());
+        const outcome = migrationRetryOutcome(this.game.retryMigrationBackup(), corrupt);
         this.toast(outcome.kind, outcome.text);
         return this.render();
       }

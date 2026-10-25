@@ -29,7 +29,7 @@ export function legacyDriver(seed: readonly [number, number, number, number], in
   const d = {
     s: (): GameState => store.getState(),
     send(body: Body): void {
-      const r = store.dispatch({ ...body, meta: store.nextMeta() } as Command);
+      const r = store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
       if (!r.ok) throw new Error(`${body.type} 被拒：${r.reason}`);
     },
     /** 换入构造后的合法状态（如补客户记录），继续用真实命令推进。 */

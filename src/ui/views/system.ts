@@ -25,6 +25,27 @@ const MODE_TEXT: Record<string, string> = {
   'migration-backup-failed': '迁移前原档备份失败，原存档未改动',
 };
 
+/** 存档状态文字；备份失败保护态按原因区分迁移与坏槽（#121 S3）。 */
+function modeText(st: Pick<GameStatus, 'mode' | 'fruitMigrationUnsaved'>): string {
+  return corruptHold(st) ? '损坏槽原文备份失败，两个存档槽未改动' : (MODE_TEXT[st.mode] ?? st.mode);
+}
+
+/**
+ * 备份失败保护态的原因（#121 S3）：mode 复用 migration-backup-failed；保护态下只有规则迁移尚未写入时
+ * fruitMigrationUnsaved 为 true，否则是坏槽原文的损坏备份未确认（原文仍在原槽、未被覆盖）。
+ */
+export function corruptHold(st: Pick<GameStatus, 'mode' | 'fruitMigrationUnsaved'>): boolean {
+  return st.mode === 'migration-backup-failed' && !st.fruitMigrationUnsaved;
+}
+
+/** 回落备份槽时坏槽原文的去向：已另存损坏备份、含在已确认的迁移前原档备份中、保护态下仍在原槽，或本页未另存。 */
+export function slotBackupText(st: Pick<GameStatus, 'mode' | 'fruitMigrationUnsaved' | 'corruptBackupKey' | 'legacyBackupKey'>): string {
+  if (st.corruptBackupKey !== null) return '损坏的槽原文已另行备份，可在“恢复”页导出';
+  if (st.legacyBackupKey !== null) return '损坏的槽原文已包含在迁移前原档备份中，可在“恢复”页导出迁移前原档';
+  if (corruptHold(st)) return '损坏的槽原文仍在原槽、未被覆盖，但尚未另行备份；备份成功前本页不写入，可导出两槽原文';
+  return '损坏的槽原文本页未另行备份；可导出两槽现存原文';
+}
+
 const READONLY_WHY: Record<string, string> = {
   'other-tab': '另一个标签页正在经营此存档',
   'handed-over': '经营权已交给另一个标签页',
@@ -53,7 +74,9 @@ export function replaceBlock(ctx: Ctx): string | null {
     case 'migration-paused':
       return '旧规则存档迁移暂缓：为保护原档，本页不导入、不新开、不写入，只能导出原文';
     case 'migration-backup-failed':
-      return '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请重试备份或导出两槽原文';
+      return corruptHold(st)
+        ? '损坏槽原文备份尚未成功：为保护原文，本页不导入、不新开；请重试备份或导出两槽原文'
+        : '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请重试备份或导出两槽原文';
     case 'readonly':
       return st.readonlyReason === 'no-web-locks'
         ? '此浏览器不支持页面锁，本页只读：不能导入或新开，也没有接管入口'
@@ -131,8 +154,13 @@ function modeStrip(ctx: Ctx): string {
       break;
     case 'migration-backup-failed':
       tone = 'error';
-      head = '迁移前原档备份失败，原存档未改动';
-      sub = `显示的是按${migrationLabel(st)}的内存预览，尚未写入；备份成功后才会写入新规则存档。可重试备份，或先导出两槽原文。`;
+      if (corruptHold(st)) {
+        head = '损坏槽原文备份失败，两个存档槽未改动';
+        sub = '显示的是回落的有效槽进度，不计时、不保存；损坏槽原文仍在原槽，另存成功后才继续写入。可重试备份，或先导出两槽原文。';
+      } else {
+        head = '迁移前原档备份失败，原存档未改动';
+        sub = `显示的是按${migrationLabel(st)}的内存预览，尚未写入；备份成功后才会写入新规则存档。可重试备份，或先导出两槽原文。`;
+      }
       break;
   }
   return `<div class="sys-strip ${tone}" role="status" data-testid="recovery-mode" data-mode="${st.mode}" data-loaded="${loaded}">
@@ -157,7 +185,7 @@ function situation(ctx: Ctx): string {
     case 'migration-paused':
       return '没有已加载的进度；不写入任何存档';
     case 'migration-backup-failed':
-      return '只显示内存预览，不计时、不保存；两槽仍是迁移前原档';
+      return corruptHold(st) ? '只显示回落的有效槽进度，不计时、不保存；损坏槽原文仍在原槽' : '只显示内存预览，不计时、不保存；两槽仍是迁移前原档';
     case 'starting':
       return '正在读取存档';
   }
@@ -204,12 +232,24 @@ export function catalogMigrationText(ctx: Ctx, record: CatalogMigration): string
 }
 
 /**
- * “重试备份并迁移”的结果说明（#103）：只按重试后的 GameStatus 事实表述——是否已有迁移前备份、
+ * “重试备份”的结果说明（#103；#121 S3）：只按重试后的 GameStatus 事实表述——是否已有迁移前备份、
  * 内存迁移是否已写入（fruitMigrationUnsaved）与当前模式；不从“不是写者”推断原存档未改动。
+ * corrupt：重试前是坏槽原文备份失败（corruptHold），按损坏备份去向表述，不说迁移。
  */
-export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn' | 'error'; text: string } {
-  const backup = status.legacyBackups.length > 0 ? '迁移前原档已备份' : '本机未找到迁移前原档备份';
+export function migrationRetryOutcome(status: GameStatus, corrupt = false): { kind: 'ok' | 'warn' | 'error'; text: string } {
   const why = status.lastError ? `（${status.lastError}）` : '';
+  if (corrupt) {
+    const kept = slotBackupText(status);
+    switch (status.mode) {
+      case 'writer':
+        return { kind: 'ok', text: `${kept}；本页已恢复写入` };
+      case 'migration-backup-failed':
+        return { kind: 'error', text: `损坏槽原文备份仍未成功，两个存档槽未改动${why}` };
+      default:
+        return { kind: 'error', text: `${kept}；当前：${modeText(status)}${why}` };
+    }
+  }
+  const backup = status.legacyBackups.length > 0 ? '迁移前原档已备份' : '本机未找到迁移前原档备份';
   switch (status.mode) {
     case 'writer':
       // 写者模式不等于已落盘：只有迁移已提交（fruitMigrationUnsaved=false）才说已写入；不猜具体原因。
@@ -229,7 +269,7 @@ export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn'
     case 'readonly':
       return { kind: 'warn', text: `${backup}；本页已不持有写入权，请刷新查看最新进度${why}` };
     default:
-      return { kind: 'error', text: `${backup}；当前：${MODE_TEXT[status.mode] ?? status.mode}${why}` };
+      return { kind: 'error', text: `${backup}；当前：${modeText(status)}${why}` };
   }
 }
 
@@ -240,7 +280,7 @@ function legacyBackupRows(ctx: Ctx): string {
   const st = ctx.status;
   const hasRecord = ctx.state?.flags.fruitRuleMigration != null;
   if (st.legacyBackups.length === 0) {
-    return hasRecord || st.mode === 'migration-backup-failed'
+    return hasRecord || (st.mode === 'migration-backup-failed' && !corruptHold(st))
       ? '<dt>迁移前原档</dt><dd class="sys-long" data-testid="legacy-backup-none">本机未找到迁移前原档备份（未写入成功，或已被后续备份轮换挤掉）；可导出当前两槽原文。</dd>'
       : '';
   }
@@ -255,7 +295,7 @@ function saveCard(ctx: Ctx): string {
   const last = st.lastSave ? `${clock(st.lastSave.savedAt)} · 槽 ${st.lastSave.slot} · 保存序号 ${st.lastSave.seq}` : '尚无成功保存';
   const actions: string[] = [];
   if (st.mode === 'save-failed') actions.push('<button type="button" class="primary" data-action="save-retry">重试保存</button>');
-  if (st.mode === 'migration-backup-failed') actions.push('<button type="button" class="primary" data-action="migration-backup-retry" data-testid="migration-backup-retry">重试备份并迁移</button>');
+  if (st.mode === 'migration-backup-failed') actions.push(`<button type="button" class="primary" data-action="migration-backup-retry" data-testid="migration-backup-retry">${corruptHold(st) ? '重试备份' : '重试备份并迁移'}</button>`);
   if (st.mode === 'verify') actions.push('<button type="button" class="primary" data-action="save-reconcile">核对存档</button>');
   if (st.mode === 'readonly') {
     if (st.readonlyReason !== 'no-web-locks') actions.push('<button type="button" class="primary" data-action="takeover">在本页继续经营</button>');
@@ -275,12 +315,12 @@ function saveCard(ctx: Ctx): string {
   }
   const empty = actions.length === 0 ? `<p class="muted" data-testid="save-actions-empty">${st.mode === 'starting' ? '加载完成前暂无可用操作。' : '当前没有可用的存档操作。'}</p>` : '';
   return `<section class="sys-card" aria-labelledby="save-h"><h2 id="save-h">存档状态</h2>
-    <dl class="sys-facts"><dt>状态</dt><dd data-testid="save-mode">${esc(MODE_TEXT[st.mode] ?? st.mode)}</dd>
+    <dl class="sys-facts"><dt>状态</dt><dd data-testid="save-mode">${esc(modeText(st))}</dd>
     <dt>最近成功保存</dt><dd class="num">${esc(last)}</dd>
     <dt>当前情况</dt><dd data-testid="save-situation">${esc(situation(ctx))}</dd>
     ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(st.lastError)}</dd>` : ''}
     ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
-    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}
+    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd data-testid="save-slot-backup">已从备份槽恢复，可能损失最近一次保存；${esc(slotBackupText(st))}</dd>` : ''}
     ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
     ${ctx.state?.flags.catalogMigration ? `<dt>收购迁移</dt><dd class="sys-long" data-testid="save-catalog-migration">${esc(catalogMigrationText(ctx, ctx.state.flags.catalogMigration))}</dd>` : ''}
     ${legacyBackupRows(ctx)}</dl>
@@ -400,7 +440,7 @@ export function renderSettings(ctx: Ctx): string {
       : st.mode === 'recovery' || st.mode === 'too-new' || st.mode === 'migration-paused'
         ? '<button type="button" data-action="export-raw">导出两槽原文</button>'
         : '<button type="button" data-action="export-save" disabled>导出存档</button>';
-  const lead = st.mode === 'writer' ? '进度会自动保存。' : `当前：${MODE_TEXT[st.mode] ?? st.mode}。`;
+  const lead = st.mode === 'writer' ? '进度会自动保存。' : `当前：${modeText(st)}。`;
   return folder(
     'settings',
     '设置',

@@ -158,7 +158,7 @@ describe('R4 A 属性', () => {
     fc.assert(
       fc.property(poorArb, fc.integer({ min: 1, max: 5 }), (p, repeats) => {
         const d = driver(config, build(p));
-        const meta = d.store.nextMeta();
+        const meta = d.store.nextMeta()!;
         const cmd: Command = { type: 'ClaimRecovery', meta };
         d.store.dispatch(cmd);
         const after = d.s();

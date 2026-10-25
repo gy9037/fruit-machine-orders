@@ -139,6 +139,8 @@ export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistT
 
 /** 一次 reconcile 内最多核对轮数（防止持续结果未知时无界重试）。 */
 const MAX_RECONCILE_ROUNDS = 3;
+/** 记账容量耗尽的说明：不再提交新操作，可导出原档（不承诺恢复经营）。 */
+const EXHAUSTED_TEXT = '存档计数已达上限：不再提交新操作，可导出原档';
 
 const hex = (words: Uint32Array): string => [...words].map((w) => w.toString(16).padStart(8, '0')).join('');
 
@@ -423,11 +425,14 @@ export class Game {
   /**
    * 分配命令身份（命令时点）：先结清帧间有效时间，再分配下一个玩家命令序号。
    * 内部计时推进不占用玩家序号，预分配的身份跨一帧／多帧提交仍有效。
+   * 结清失败或身份耗尽（#121）时不给身份，返回 null。
    */
   nextMeta(): CommandMeta | null {
-    if (this.blocked() === null) this.settle(null);
+    if (this.blocked() === null && this.settle(null) !== null) return null;
     if (this.store === null) return null;
-    return this.store.nextMeta();
+    const meta = this.store.nextMeta();
+    if (meta === null) this.noteExhausted();
+    return meta;
   }
 
   private blocked(): GameDispatchResult | null {
@@ -458,7 +463,12 @@ export class Game {
       const settled = this.settle(null);
       if (settled !== null) return settled;
     }
-    return this.execute({ ...body, meta: this.store!.nextMeta() } as Command);
+    const meta = this.store!.nextMeta();
+    if (meta === null) {
+      this.noteExhausted();
+      return { ok: false, reason: 'E_COUNTER_EXHAUSTED', replayed: false, recorded: false };
+    }
+    return this.execute({ ...body, meta } as Command);
   }
 
   private execute(cmd: Command): GameDispatchResult {
@@ -471,7 +481,15 @@ export class Game {
     if (!result.ok && (result.reason === 'E_PERSIST_REJECTED' || result.reason === 'E_PERSIST_UNKNOWN')) {
       this.onPersistFailure(result.reason === 'E_PERSIST_REJECTED' ? 'rejected' : 'unknown');
     }
+    if (!result.ok && result.reason === 'E_COUNTER_EXHAUSTED') this.noteExhausted();
     return result;
+  }
+
+  /** 记账容量耗尽（#121）：未提交任何状态；记入 lastError 供存档页显示，不切换模式、不承诺可继续经营。 */
+  private noteExhausted(): void {
+    if (this.st.lastError === EXHAUSTED_TEXT) return;
+    this.st = { ...this.st, lastError: EXHAUSTED_TEXT };
+    this.emit(this.getState(), []);
   }
 
   /**

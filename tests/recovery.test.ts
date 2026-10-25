@@ -132,7 +132,7 @@ describe('AC-049 资格、清算与补足', () => {
 
   it('重复请求（同 commandId）不再发钱；同 ID 换命令拒绝', () => {
     const d = driver(config, poor(0));
-    const meta = d.store.nextMeta();
+    const meta = d.store.nextMeta()!;
     expect(d.store.dispatch({ type: 'ClaimRecovery', meta })).toMatchObject({ ok: true, replayed: false });
     const after = d.s();
     expect(d.store.dispatch({ type: 'ClaimRecovery', meta })).toMatchObject({ ok: true, replayed: true });
