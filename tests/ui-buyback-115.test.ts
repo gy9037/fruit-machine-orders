@@ -3,11 +3,12 @@
 // 证据分类：[happy-dom] 实际 App handler 与渲染；[合法前置档] 本轮清单含指定品种的新档、m1-economy-2 旧档；
 // [注入] 短刷新周期配置副本。几何与三宽滚动由浏览器 QA 另验。
 import { describe, expect, it } from 'vitest';
-import { createInitialState } from '../src/domain';
+import { apply, checkInvariants, createInitialState } from '../src/domain';
 import type { GameState } from '../src/domain';
-import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
+import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
-import { economy2Config, sampleConfig, SEED } from './helpers';
+import { buildLegacy } from './fruit-103-helpers';
+import { bundledLegacyConfigs, economy2Config, sampleConfig, SEED } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { withItems } from './t4-helpers';
 import { mount, openShop, openShopBoxes } from './t6-helpers';
@@ -129,5 +130,78 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
     expect(h.text('[data-testid=buyback-round]')).toContain('第 1 轮');
     h.click('[data-action=nav][data-arg=recovery]');
     expect(h.text('[data-testid=save-catalog-migration]')).toContain('已接入目录与周期收购（m1@m1-economy-2 → m1@m1-economy-3）');
+  });
+});
+
+// ── 首轮审查修复（Claude P2-1／P2-2） ──────────────────
+
+function v6Text(state: GameState): string {
+  const raw = structuredClone(state) as unknown as Record<string, any>;
+  raw.schemaVersion = 6;
+  delete raw.shop;
+  delete raw.flags.catalogMigration;
+  return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 3, savedAt: 1, gameVersion: 'old', writer: { writerId: 'old', writerGeneration: 1 } }));
+}
+
+describe('#115 修复：两条迁移横幅各自关闭 [happy-dom＋合法前置档]', () => {
+  it('m1-economy-1 档逐跳迁移同时显示四果与目录横幅；关闭一条不影响另一条，存档页记录常驻', async () => {
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, v6Text(buildLegacy({ liangDiscovered: false, pending: false }).state));
+    const h = await mount({ storage });
+    const has = (id: string): boolean => h.root.querySelector(`[data-testid=${id}]`) !== null;
+    expect(has('banner-fruit-rules')).toBe(true);
+    expect(has('banner-catalog-rules')).toBe(true);
+    h.click('[data-testid=banner-catalog-rules] [data-action=catalog-notice-dismiss]');
+    expect(has('banner-catalog-rules')).toBe(false);
+    expect(has('banner-fruit-rules')).toBe(true);
+    h.click('[data-testid=banner-fruit-rules] [data-action=fruit-notice-dismiss]');
+    expect(has('banner-fruit-rules')).toBe(false);
+    expect(has('banner-catalog-rules')).toBe(false);
+    h.click('[data-action=nav][data-arg=recovery]');
+    expect(h.text('[data-testid=save-catalog-migration]')).toContain('m1@m1-economy-2 → m1@m1-economy-3');
+  });
+
+  it('反向：先关四果横幅，目录横幅仍在', async () => {
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, v6Text(buildLegacy({ liangDiscovered: false, pending: false }).state));
+    const h = await mount({ storage });
+    h.click('[data-testid=banner-fruit-rules] [data-action=fruit-notice-dismiss]');
+    expect(h.root.querySelector('[data-testid=banner-fruit-rules]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=banner-catalog-rules]')).not.toBeNull();
+  });
+});
+
+describe('#115 修复：卖给老板确认层按卖后剩余写出订单缺口 [happy-dom＋合法前置档]', () => {
+  it('已接旧杂物单：卖后仍够不提示；不够时逐单写“将缺 N 件”；只提示不拦截', async () => {
+    const e2 = economy2Config();
+    const salvageOnly = structuredClone(e2);
+    for (const t of salvageOnly.orders.templates) t.weight = t.id === 'salvage' ? 1 : 0;
+    const old = createInitialState({ sessionId: 'ui-115-short', seed: SEED, config: salvageOnly, createdOn: localDate() });
+    const start = { ...old, configId: e2.key };
+    const orderId = start.orders.offered[0]!;
+    const accepted = apply(start, { type: 'AcceptOrder', orderId, meta: { sessionId: start.sessionId, seq: 1 } }, { config: e2 });
+    if (!accepted.ok) throw new Error(accepted.reason);
+    const order = accepted.state.orders.byId[orderId]!;
+    const demand = order.demands.find((d) => d.kind === 'item')!;
+    if (demand.kind !== 'item') throw new Error('salvage 单应需要旧杂物');
+    // 持有比需求多 1 件：卖 1 件仍够，卖 2 件缺 1 件。
+    const held = demand.qty + 1;
+    const withJunk = withItems(accepted.state, e2, Array.from({ length: held }, () => ({ defId: demand.defId })));
+    expect(checkInvariants(withJunk, e2)).toEqual([]);
+    const migrated = decodeEnvelope(v6Text(withJunk), { config, legacyConfigs: bundledLegacyConfigs(config) });
+    if (!migrated.ok) throw new Error(migrated.detail);
+    expect(migrated.state.shop!.pool).toBe('compat');
+    const h2 = await mount({ state: withBuybackRows(migrated.state, config, [demand.defId]) });
+    openShop(h2);
+    h2.click('[data-testid=shop-buyback]');
+    h2.click(`[data-testid=buyback-${demand.defId}] [data-action=buyback-sell]`);
+    expect(h2.text('[data-testid=buyback-qty]')).toBe('1');
+    expect(h2.root.querySelector('[data-testid=buyback-shortfall]')).toBeNull();
+    h2.click('[data-action=qty-inc]');
+    expect(h2.text('[data-testid=buyback-qty]')).toBe('2');
+    expect(h2.text('[data-testid=buyback-shortfall]')).toContain('将缺 1 件');
+    expect(h2.text('[data-testid=buyback-shortfall]')).toContain('（仍可继续）');
+    const confirm = h2.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
+    expect(confirm.disabled).toBe(false);
   });
 });

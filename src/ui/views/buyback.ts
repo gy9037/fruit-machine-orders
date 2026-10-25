@@ -7,6 +7,7 @@ import { icon, itemThumb } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, itemName, kindName, money, qualityBadge, ratioText } from '../format';
+import { orderTitle } from './shell';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -81,11 +82,17 @@ export function buybackSellBody(ctx: Ctx, defId: string, round: number): string 
   const cap = Math.min(held, row?.remaining ?? 0);
   const t = trial(ctx, { type: 'SellBuyback', round, itemIds: sellableIds(s, defId).slice(0, qty) });
   const amount = t.ok ? (t.events.find((e) => e.type === 'BuybackSold')?.amount ?? 0) : null;
-  const orderUse = s.orders.active.some((id) => s.orders.byId[id]?.demands.some((d) => d.kind === 'item' && d.defId === defId));
+  // 按卖后剩余逐单写出缺口（与原物品出售确认层同口径）；只提示，不拦截。
+  const left = held - qty;
+  const warn = s.orders.active.flatMap((id) => {
+    const o = s.orders.byId[id];
+    if (o === undefined) return [];
+    return o.demands.flatMap((d) => (d.kind === 'item' && d.defId === defId && left < d.qty ? [`出售后，${orderTitle(o, s)} 将缺 ${d.qty - left} 件`] : []));
+  });
   return `<div class="qty-row"><button type="button" class="step" data-action="qty-dec" aria-label="减少数量"${qty <= 1 ? ' disabled' : ''}>−</button>
     <output class="num big" data-testid="buyback-qty">${qty}</output>
     <button type="button" class="step" data-action="qty-inc" aria-label="增加数量"${qty >= cap ? ' disabled' : ''}>+</button><span>／持有 ${held} 件，本轮还收 ${row?.remaining ?? 0} 件</span></div>
     <p>卖出 ${esc(itemName(ctx.config, defId))} <b class="num">${qty}</b> 件 × ${row ? money(row.unitPrice, ctx.scale) : '—'} 币 → 获得 <b class="num" data-testid="buyback-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
-    ${orderUse ? `<p class="reason">${icon('info')}履约中订单需要这种旧杂物，卖出后可能交不齐（仍可继续）</p>` : ''}
+    ${warn.map((w) => `<p class="reason" data-testid="buyback-shortfall">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
 }

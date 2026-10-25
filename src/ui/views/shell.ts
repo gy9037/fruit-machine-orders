@@ -133,11 +133,11 @@ export function renderBanner(ctx: Ctx): string {
       <span class="banner-actions"><button type="button" data-action="nav" data-arg="recovery">查看存档记录</button><button type="button" data-action="fruit-notice-dismiss">知道了</button></span></div>`);
   }
   const catalog = ctx.state?.flags.catalogMigration ?? null;
-  if (status.mode !== 'migration-backup-failed' && status.notices.includes('catalog-rules-migrated') && catalog !== null && !ctx.ui.fruitNoticeDismissed) {
+  if (status.mode !== 'migration-backup-failed' && status.notices.includes('catalog-rules-migrated') && catalog !== null && !ctx.ui.catalogNoticeDismissed) {
     const saved = !status.fruitMigrationUnsaved;
     parts.push(`<div class="banner info" role="status" data-testid="banner-catalog-rules" data-saved="${saved}">
       <b>${saved ? '旧货铺改为周期收购。' : '目录收购规则预览，尚未写入存档。'}</b> ${esc(catalogMigrationText(ctx, catalog))}。
-      <span class="banner-actions"><button type="button" data-action="go-buyback">看收购清单</button><button type="button" data-action="fruit-notice-dismiss">知道了</button></span></div>`);
+      <span class="banner-actions"><button type="button" data-action="go-buyback">看收购清单</button><button type="button" data-action="catalog-notice-dismiss">知道了</button></span></div>`);
   }
   if (ctx.ui.offline !== null) {
     parts.push(`<div class="banner info" role="status" data-testid="banner-offline">

@@ -133,6 +133,7 @@ export class App {
     offline: null,
     replaceBackup: null,
     fruitNoticeDismissed: false,
+    catalogNoticeDismissed: false,
     qty: 1,
     helpTopic: 'machine',
     importPanel: { open: false, error: null, reading: false },
@@ -1374,6 +1375,9 @@ export class App {
         return this.render();
       case 'fruit-notice-dismiss':
         this.ui.fruitNoticeDismissed = true;
+        return this.render();
+      case 'catalog-notice-dismiss':
+        this.ui.catalogNoticeDismissed = true;
         return this.render();
       case 'dialog-cancel':
       case 'dialog-backdrop':
