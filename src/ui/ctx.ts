@@ -188,9 +188,12 @@ export function trial(ctx: Ctx, body: CommandBody): Trial {
 }
 
 export function dryRun(state: GameState, config: GameConfig, body: CommandBody): Trial {
+  // 下一身份已越出安全整数：真实提交也拿不到身份（#121），直接给容量提示，不让合成的非法序号进入领域身份校验。
+  const seq = state.lastCommandSeq + 1;
+  if (!Number.isSafeInteger(seq)) return { ok: false, reason: rejectText('E_COUNTER_EXHAUSTED'), code: 'E_COUNTER_EXHAUSTED' };
   let result: ApplyResult;
   try {
-    result = apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } } as Command, { config });
+    result = apply(state, { ...body, meta: { sessionId: state.sessionId, seq } } as Command, { config });
   } catch (e) {
     return { ok: false, reason: `无法试算：${e instanceof Error ? e.message : String(e)}`, code: 'E_THROW' };
   }

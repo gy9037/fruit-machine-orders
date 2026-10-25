@@ -154,7 +154,7 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
   E_EXPIRED_COMMAND: '命令已过期，请重新操作',
   E_COMMAND_ID_CONFLICT: '同一命令参数已变化，请重新操作',
   E_UNKNOWN_COMMAND: '未知操作',
-  E_COUNTER_EXHAUSTED: '存档计数已达上限：不再提交新操作，可导出原档',
+  E_COUNTER_EXHAUSTED: '存档计数已达上限：当前操作无法提交，可导出原档',
   E_INVALID_PARAMS: '参数无效',
   E_DAILY_INCOME_ALREADY_GRANTED: '当天修理铺收入已处理，不能重复领取',
   E_DAILY_INCOME_DATE_PASSED: '该日期早于已处理日期，不能补领修理铺收入',

@@ -139,8 +139,8 @@ export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistT
 
 /** 一次 reconcile 内最多核对轮数（防止持续结果未知时无界重试）。 */
 const MAX_RECONCILE_ROUNDS = 3;
-/** 记账容量耗尽的说明：不再提交新操作，可导出原档（不承诺恢复经营）。 */
-const EXHAUSTED_TEXT = '存档计数已达上限：不再提交新操作，可导出原档';
+/** 记账容量耗尽的说明：只说本次受影响的操作无法提交（无关路径可能仍可用），可导出原档；不承诺恢复经营。 */
+const EXHAUSTED_TEXT = '存档计数已达上限：当前操作无法提交，可导出原档';
 
 const hex = (words: Uint32Array): string => [...words].map((w) => w.toString(16).padStart(8, '0')).join('');
 

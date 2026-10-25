@@ -205,7 +205,7 @@ describe('#121 共用记账容量 [生产 Game＋MemoryStorage，关闭断言]',
     expect(game.getState()).toEqual(start);
     expect(events).toEqual([]);
     expect(storage.writes).toBe(writes);
-    expect(game.status()).toMatchObject({ mode: 'writer', lastError: expect.stringContaining('不再提交新操作，可导出原档') });
+    expect(game.status()).toMatchObject({ mode: 'writer', lastError: expect.stringContaining('当前操作无法提交，可导出原档') });
     expect(game.exportSave()).not.toBeNull();
     game.close();
     await settle();
@@ -247,7 +247,7 @@ describe('#121 内部时钟与命令前结清 [生产 Game]', () => {
     expect(game.flush()).toBe(true);
     expect(storage.writes).toBe(writes);
     expect(events).toEqual([]);
-    expect(game.status().lastError).toContain('不再提交新操作，可导出原档');
+    expect(game.status().lastError).toContain('当前操作无法提交，可导出原档');
     clock = 2000;
     expect(game.nextMeta()).toBeNull();
     clock = 3000;

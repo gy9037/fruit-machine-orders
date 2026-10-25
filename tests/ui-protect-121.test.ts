@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // #121 保护态与容量耗尽文案（真实渲染）：坏槽原文备份失败不叫迁移、原槽未覆盖不说“可能已覆盖”，
-// 迁移前原档备份已确认保留时说明去向；真实迁移的保护态文案保留。容量耗尽提示“不再提交新操作，可导出原档”。
+// 迁移前原档备份已确认保留时说明去向；真实迁移的保护态文案保留。容量耗尽提示“当前操作无法提交，可导出原档”。
 import { describe, expect, it } from 'vitest';
 import type { GameState, LedgerEntry } from '../src/domain';
 import { SAVE_KEYS } from '../src/persistence/envelope';
@@ -92,14 +92,14 @@ describe('#121 坏槽原文备份失败保护态 [真实渲染]', () => {
 });
 
 describe('#121 容量耗尽提示 [真实渲染]', () => {
-  it('拒绝原因文字与存档页最近错误：不再提交新操作，可导出原档；仍可导出存档', async () => {
-    expect(rejectText('E_COUNTER_EXHAUSTED')).toBe('存档计数已达上限：不再提交新操作，可导出原档');
+  it('拒绝原因文字与存档页最近错误：当前操作无法提交，可导出原档；仍可导出存档', async () => {
+    expect(rejectText('E_COUNTER_EXHAUSTED')).toBe('存档计数已达上限：当前操作无法提交，可导出原档');
     const s = newState();
     const state: GameState = { ...s, lastCommandSeq: M, ledger: [], ledgerOpeningCash: s.wallet.cash };
     const h = await mount({ state });
     expect(h.game.dispatch({ type: 'Noop' })).toMatchObject({ ok: false, reason: 'E_COUNTER_EXHAUSTED', recorded: false });
     h.click('[data-action=nav][data-arg=recovery]');
-    expect(h.text()).toContain('不再提交新操作，可导出原档');
+    expect(h.text()).toContain('当前操作无法提交，可导出原档');
     expect(h.root.querySelector('[data-action=export-save]')).not.toBeNull();
   });
 });
