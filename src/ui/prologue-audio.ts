@@ -121,7 +121,9 @@ const isFacts = (v: unknown): v is readonly AudioFact[] => Array.isArray(v) && v
 export function isLocalAudioUrl(url: unknown): url is string {
   if (typeof url !== 'string' || url === '' || /[\u0000-\u0020\u007f\\]/.test(url)) return false;
   if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(url)) return false;
-  const base = 'http://local.invalid/p/';
+  // 仅URL语法校验的special-scheme基址，从不请求；避免把占位HTTP引用带入零外链构建。
+  // wss与http使用相同authority/路径规范化，且具有可比较origin（不能用opaque/file origin）。
+  const base = 'wss://local.invalid/p/';
   try {
     return new URL(url, base).origin === new URL(base).origin;
   } catch {

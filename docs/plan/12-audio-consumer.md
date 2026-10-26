@@ -4,6 +4,8 @@
 
 ## 实际接线
 
+接入公开构建时仅调整运行模块的URL校验占位基址：`http://local.invalid/p/`→`wss://local.invalid/p/`，仍是special-scheme规范化及同origin校验，绝不发请求；避免纯校验字面量触发既有零HTTP外链检查。原完整两文件恢复点仍可逐blob核对；声床/时钟实现及两fails不改。
+
 - `src/ui/main.ts`挂载真实`App`；`App.newStory`先`validateAudioManifest`，再以`browserAudioDeps`创建`PrologueAudio(manifest,prefs,deps)`。清单失败保留字幕和所有演出/经营操作，并显示原因。
 - `StoryPlayer.audioCursor(): AudioCursor | null`：`{instance,take,shot,t,playing}`，t为此前各句`lineMs`之和＋本句elapsed＋播放中的now差，暂停冻结；gate/end/dispose为null。每次新开/回看新instance；显式prev/next/more/resumeFruit新take，自动换句/镜和暂停恢复保持take。take仅是呈现代次。没有改字幕阅读时钟、timer迟到处理或经营时钟。
 - `App.onClick/onKey`只在序章开声按钮的可信click/Enter/Space处理栈内直接`unlock()`；不先await、不靠`handle()`或合成click绕过手势。初始locked不修改用户muted。重入新Context需重新明确开声。
