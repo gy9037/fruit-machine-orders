@@ -314,7 +314,7 @@ describe('#119 real audio consumer', () => {
     expect(audio.status()).toMatchObject(expected);
     expect(createPrefs(h.storage, false).get()).toMatchObject(expected);
     expect(range.value).toBe(String(expected.volume));
-    expect(mute.textContent).toBe(expected.muted ? '取消静音' : '静音');
+    expect(mute.getAttribute('aria-label')).toBe(expected.muted ? '取消静音' : '静音');
     expect(patches).toHaveBeenCalled();
     h.app.dispose(); h.game.close();
   });
