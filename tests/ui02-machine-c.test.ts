@@ -8,6 +8,22 @@ import { MockLockManager, settle } from './t5-helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine } from './t6-helpers';
 
 describe('UI-02 机台 C 布局', () => {
+  it('经营更新保留玩家展开的结算详情和焦点，关闭后不自动重开', async () => {
+    const h = await mount();
+    openMachine(h);
+    const details = h.root.querySelector<HTMLDetailsElement>('.mc-side-details')!;
+    const summary = details.querySelector('summary')!;
+    details.open = true;
+    summary.focus();
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    expect(h.root.querySelector('.mc-side-details')).toBe(details);
+    expect(details.open).toBe(true);
+    expect(document.activeElement).toBe(summary);
+    details.open = false;
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    expect(details.open).toBe(false);
+  });
+
   it('机台在右、左侧依次为短结果卡／反馈／存货；存货含四果主面板（新档无历史水果）、3 槽与三个入口', async () => {
     const h = await mount();
     openMachine(h);

@@ -70,7 +70,7 @@
 .phone-avatar .customer-avatar, .visit-avatar .customer-avatar { width: 100%; height: 100%; }
 .phone-stock > :not(.page-art) { position: relative; }
 .phone-stock .panel-art { object-fit: cover; object-position: left top; }
-.visit-stage > .page-backdrop { width: 176%; max-width: none; object-fit: fill; }
+.visit-stage > .page-backdrop { width: 100%; object-fit: cover; object-position: left center; }
 .visit-stage { position: relative; top: 0; height: auto; aspect-ratio: 905 / 992; max-height: 100%; isolation: isolate; }
 .visit-person:has(> .page-art) { box-shadow: none; transform: none; }
 .visit-owner:has(> .page-art) { left: 43%; top: 24%; width: 46%; height: 34%; }

@@ -136,7 +136,7 @@ export function renderVisit(ctx: Ctx): string {
   const title = subpage === 'gift' ? '赠送品尝' : subpage === 'recommend' ? '推销介绍' : '接待来访';
   return `<div class="visit-ledger" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
     <div class="visit-stage" role="img" aria-label="阿荣在柜台后看向来访街坊" data-testid="visit-stage" data-pose="greeting">
-      ${pageArt('reception-scene-clean', 'page-backdrop')}
+      ${pageArt('reception-empty-scene', 'page-backdrop')}
       <div class="visit-person visit-owner" aria-hidden="true">${pageArt('arong-reception')}<i></i><span>阿荣</span></div><div class="visit-counter" aria-hidden="true"></div>
       <div class="visit-person visit-guest" aria-hidden="true">${customerArt(customer.candidateKey)}<i></i><span>街坊</span></div>
     </div>
