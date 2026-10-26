@@ -83,7 +83,7 @@ export function renderFirstRepair(ctx: Ctx): string {
   if (v.completed) return `<details class="first-repair repair-history" data-testid="first-repair"><summary>首修已完成 · 校准记录与06</summary><div class="repair-details">${body}</div></details>`;
   const goal = repairGoal(ctx);
   const current = goal?.control ?? '';
-  return `<section class="first-repair repair-current" data-testid="first-repair"><h2>首修 ${v.parts.filter(p => p.status === 'consumed').length}/3</h2><p>${esc(goal?.text ?? '核对首修进度')}</p><div class="repair-current-action">${current}</div><details class="repair-history"><summary>查看部位、原件与校准详情</summary><div class="repair-details">${body}</div></details></section>`;
+  return `<section class="first-repair repair-current" data-testid="first-repair"><h2>首修 ${v.parts.filter(p => p.status === 'consumed').length}/3</h2><p>${esc(goal?.text ?? '核对首修进度')}</p><div class="repair-current-action">${current}</div><details class="repair-history"><summary aria-label="查看部位、原件与校准详情">首修详情</summary><div class="repair-details">${body}</div></details></section>`;
 }
 
 export function repairSaleNote(ctx: Ctx, ids: readonly string[], unitPrice: number | null): string {

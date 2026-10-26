@@ -139,7 +139,7 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'side'; grid-template-rows: minmax(min-content, 1fr) auto; gap: 4px; }
   .mc-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; overflow: visible; position: relative; gap: 4px; }
   .mc-side > * { order: 0; }
-  .mc-record { grid-column: 1; grid-row: 1; padding: 4px; min-height: 0; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+  .mc-record { grid-column: 1; grid-row: 1; padding: 4px; min-height: 54px; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
   .mc-record-head { display: none; }
   .mc-record .mc-result-summary { font-size: 16px; margin: 0; }
   .mc-record .mc-result-foot { margin: 0; padding: 0; display: block; }
@@ -169,6 +169,12 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-credit-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px; }
   .mc-credit-panel .mc-credit-actions { grid-column: 1 / -1; margin: 0; justify-content: space-between; }
   .mc-credit-panel .mc-credit-actions button { padding: 4px; min-width: 44px; }
+  .machine-page > .repair-current { padding: 0; margin: 0; gap: 4px; flex-wrap: nowrap; }
+  .machine-page .repair-current-action { flex: 1; min-width: 0; }
+  .machine-page .repair-current-action button { width: 100%; font-size: 12px; padding: 4px; }
+  .machine-page .repair-current > .repair-history > summary { width: 64px; padding: 4px; font-size: 12px; }
+  .machine-page:has(> .repair-current) .mc-cabinet { grid-template-rows: minmax(238px, 1fr) auto auto; }
+  .machine-page:has(> .repair-current) .mc-housing { height: 238px; }
 }
 @media (max-width: 500px) {
   .mc-deck .bets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -211,6 +217,12 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-credit-panel .mc-credit-line { font-size: 12px; }
   .mc-balance-detail > summary { font-size: 12px; }
   .mc-credit-panel .mc-credit-actions { margin: 0; flex-wrap: nowrap; }
+  .machine-page:has(> .repair-current) .mc-credit-panel { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 20px 44px; gap: 0; }
+  .machine-page:has(> .repair-current) .mc-credit-panel > .mc-credit-line { grid-column: 1 / -1; }
+  .machine-page:has(> .repair-current) .mc-credit-panel .mc-balance-detail { grid-row: 2; grid-column: 1; }
+  .machine-page:has(> .repair-current) .mc-credit-panel .mc-credit-actions { grid-row: 2; grid-column: 2; }
+  .machine-page:has(> .repair-current) .mc-layout { grid-template-rows: minmax(148px, 1fr) 64px auto; }
+  .machine-page:has(> .repair-current) .mc-housing { height: 100%; }
   .mc-deck .bet-card, .mc-deck .bet-card.bet-on { padding: 0; border-width: 1px; }
   .mc-deck .bets { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; }
   .mc-deck .bet-rule-label { min-height: 44px; }
