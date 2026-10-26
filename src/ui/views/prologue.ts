@@ -127,7 +127,7 @@ const OPENING_IMAGE_IDS: Record<string, string> = {
   '08': PROLOGUE_IMAGE_IDS[7], '09': PROLOGUE_IMAGE_IDS[8],
 };
 
-function gate(v: StoryView, hasState: boolean, completed: boolean): string {
+function gate(v: StoryView, hasState: boolean, completed: boolean, availableWhole: number | undefined, block: string | null): string {
   if (v.phase === 'end') {
     if (v.mode === 'first') return `<div class="prologue-gate" data-testid="prologue-end" data-key="end"><h1 id="prologue-title" tabindex="-1">首次校准完成</h1><p>20苹果已入库，可以继续经营。07自食尚未启用。</p></div>`;
     return `<div class="prologue-gate" data-testid="prologue-end" data-key="end">
@@ -140,7 +140,10 @@ function gate(v: StoryView, hasState: boolean, completed: boolean): string {
       <p>旧机器修好后，首次开场会把机台交给你亲手试。</p>
       <p>后面的 06—09 是故事回看：不代表这一局已经转出水果、尝过水果或做成生意。</p></div>`;
   }
-  if (completed) return `<div class="prologue-gate" data-testid="prologue-gate"><h1 id="prologue-title" tabindex="-1">首修已完成</h1><p>当前没有可用于这段演出的整苹果；历史校准仍保留，直接继续经营，无需重新修理或校准。</p></div>`;
+  if (completed) {
+    const stock = availableWhole === undefined ? '当前整苹果数量暂不可用' : availableWhole > 0 ? `当前可用 ${availableWhole} 整苹果` : '当前没有可用于这段演出的整苹果';
+    return `<div class="prologue-gate" data-testid="prologue-gate"><h1 id="prologue-title" tabindex="-1">首修已完成</h1><p>${esc(stock)}。${block ? `暂不能续接06：${esc(block)}。` : ''}历史校准仍保留，可以返回经营界面，无需重新修理或校准。</p></div>`;
+  }
   return `<div class="prologue-gate" data-testid="prologue-gate" data-key="gate">
       <h1 id="prologue-title" tabindex="-1">轮到你亲手修机了</h1>
       <p>接下来${hasState ? '：去机台完成供电、运转、出果三部位修理。运转后真实投1币，三修后另行确认首次校准，20苹果提交入库才续接06' : '可进入机台查看真实进度'}。</p>
@@ -166,7 +169,7 @@ function actions(v: StoryView, hasState: boolean, ready: boolean, completed: boo
  * 序章覆盖层。first：首次开场 01—05，05 后停点交给玩家；replay：手册重看，持续标明“故事回看”。
  * 只渲染演出与控制，不含任何经营动作；“去机台”只是导航。
  */
-export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean, sound?: PrologueSoundView, ready = false, availableWhole?: number, completed = false): string {
+export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean, sound?: PrologueSoundView, ready = false, availableWhole?: number, completed = false, block: string | null = null): string {
   if (v === null) return '';
   const shot = PROLOGUE_SHOTS[v.phase === 'play' || (v.phase === 'end' && v.mode === 'first') ? v.shot : v.phase === 'gate' ? GATE_SHOT : PROLOGUE_SHOTS.length - 1]!;
   const sample = v.mode === 'replay' && (v.phase === 'end' || (v.phase === 'play' && v.shot > GATE_SHOT));
@@ -180,7 +183,7 @@ export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasSta
         ${badge}
       </div>
       <p class="prologue-chapter"><span>${esc(shot.chapter)}</span><span data-testid="prologue-progress">${progress}</span></p>
-      ${v.phase === 'play' ? stage(v) : gate(v, hasState, completed)}
+      ${v.phase === 'play' ? stage(v) : gate(v, hasState, completed, availableWhole, block)}
       ${v.mode === 'first' && shot.id === '06' && availableWhole !== undefined ? `<p data-testid="opening-fruit-result">首次校准已提交 · 当前可用 ${availableWhole} 苹果，接下来继续经营。</p>` : ''}
       ${v.mode === 'first' && shot.id === '06' && sound?.status?.state === 'locked' ? `<p>恢复故事后，点一次开启声音。${button('prologue-audio-unlock', '开启声音')}</p>` : ''}
       <p class="prologue-note" data-testid="prologue-note">${v.mode === 'replay' ? '按自己的节奏回看，可随时结束回看' : '按自己的节奏阅读，可随时跳过或从经营手册重看'}${TIMER_NOTE[timer]}${state === '' ? '' : `<span class="prologue-state" data-testid="prologue-state"> · ${state}</span>`}</p>

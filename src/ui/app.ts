@@ -352,7 +352,7 @@ export class App {
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false));
+    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block));
     this.measureOverlays();
     this.afterRender();
   }
@@ -479,6 +479,8 @@ export class App {
 
   private onGame(state: GameState | null, events: DomainEvent[], _status: GameStatus): void {
     if (this.disposed) return;
+    // 撤层后的意图属于原会话；换档后即失效，即使之后重新导入旧档也不复活。
+    if (this.fruitResume && state?.sessionId !== this.fruitResume.session) this.fruitResume = null;
     if (this.fruitPresentation && state?.sessionId !== this.fruitPresentation.session) {
       this.story?.dispose();
       this.story = null;
@@ -2052,6 +2054,9 @@ export class App {
    * 创建时按当刻可见性初始化：页面已隐藏则以“隐藏暂停”开始，不依赖之后才会到来的 visibilitychange。
    */
   private newStory(mode: StoryMode, reuseAudio = false, waitForStart = false): StoryPlayer {
+    // 新的主动／自动呈现替代旧呈现，不能继承一次已经撤层的恢复意图。
+    this.fruitResume = null;
+    this.fruitPresentation = null;
     this.openingStart = null;
     this.story?.dispose();
     if (!reuseAudio) { this.audio?.dispose(); this.audio = null; }
@@ -2141,6 +2146,7 @@ export class App {
   }
 
   private skipOpening(): void {
+    this.fruitResume = null;
     const state = this.game.getState();
     if (this.story?.view().mode !== 'first' || !state) return;
     this.saveOpening({ session: state.sessionId, skipped: true, fruitRef: this.prefs.opening?.session === state.sessionId ? this.prefs.opening.fruitRef : null });
@@ -2170,8 +2176,8 @@ export class App {
     const key = JSON.stringify([session, ref]);
     this.fruitResume = null;
     this.presentedFruit.add(key);
-    this.fruitPresentation = { session, ref };
     this.story = this.newStory('first', true);
+    this.fruitPresentation = { session, ref };
     this.focusPrologue = true;
     this.story.resumeFruit();
   }
@@ -2204,6 +2210,7 @@ export class App {
    * 首次开场退出回店铺，或经“去机台”打开既有机台（不代押分、不开奖）；手册回看退回手册并回焦“重看序章”，不写偏好。
    */
   private finishPrologue(target: 'exit' | 'machine'): void {
+    this.fruitResume = null;
     this.openingStart = null;
     const story = this.story;
     if (story === null) return;
