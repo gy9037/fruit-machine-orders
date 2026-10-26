@@ -4,7 +4,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import type { DispatchResult } from '../src/app/store';
-import { checkInvariants, createInitialState, MAX_TICK_MS, TERMINAL_ORDER_STATUSES } from '../src/domain';
+import { checkInvariants, MAX_TICK_MS, TERMINAL_ORDER_STATUSES } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import type { Command, DomainEvent, GameConfig, GameState, ItemInstance } from '../src/domain';
 import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -58,7 +59,7 @@ function initialState(seed: readonly [number, number, number, number], cash: num
   defs.slice(0, stock % (defs.length + 1)).forEach((defId, i) => {
     const id = `it_${String(i + 1).padStart(6, '0')}`;
     const quality = defId === 'junk_gray' ? 'gray' : 'green';
-    items[id] = { id, defId, kind: 'junk', quality, location: 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_p' } };
+    items[id] = { id, defId, kind: 'junk', quality, location: 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_p' }, upgrade: null };
   });
   return {
     ...base,
@@ -83,7 +84,7 @@ function run(seed: readonly [number, number, number, number], cash: number, stoc
   let sales = 0;
 
   const send = (body: Record<string, unknown>): DispatchResult => {
-    const cmd = { ...body, meta: store.nextMeta() } as Command;
+    const cmd = { ...body, meta: store.nextMeta()! } as Command;
     sent.push(cmd);
     return store.dispatch(cmd);
   };

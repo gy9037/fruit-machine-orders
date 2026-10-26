@@ -1,8 +1,11 @@
 import rawConfig from '../config/m1.config.json';
 import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
+import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
+import rawLegacyEconomy3 from '../config/legacy/m1-economy-3.config.json';
 import { createInitialState, validateConfig } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
+import { loadBundledLegacyConfigs } from '../src/app/config';
 
 export function sampleConfig(): GameConfig {
   const result = validateConfig(rawConfig);
@@ -14,6 +17,31 @@ export function rawSampleConfig(): Record<string, unknown> {
   return structuredClone(rawConfig) as Record<string, unknown>;
 }
 
+/** 随包旧品质表配置 m1@m1-economy-2 原文（#103 四果、#115 前）：旧档校验与旧格式校验规则的测试对象。 */
+export function rawEconomy2Config(): Record<string, unknown> {
+  return structuredClone(rawLegacyEconomy2) as Record<string, unknown>;
+}
+
+export function economy2Config(): GameConfig {
+  const result = validateConfig(rawLegacyEconomy2);
+  if (!result.ok) throw new Error(result.errors.join('\n'));
+  return result.config;
+}
+
+/**
+ * 随包旧配置 m1@m1-economy-3 原文（#115 目录、#117 兜售，#120 前）：旧组件 COMPONENTS（每局 cost 折扣）与钱包扣注。
+ * 旧档校验、机台迁移与旧格式规则测试用；生产开奖已改为机台分账。
+ */
+export function rawEconomy3Config(): Record<string, unknown> {
+  return structuredClone(rawLegacyEconomy3) as Record<string, unknown>;
+}
+
+export function economy3Config(): GameConfig {
+  const result = validateConfig(rawLegacyEconomy3);
+  if (!result.ok) throw new Error(result.errors.join('\n'));
+  return result.config;
+}
+
 /** 随包旧配置 m1@m1-economy-1（#103 前八果映射），只用于旧档结构迁移与四果规则迁移测试。 */
 export function legacyConfig(): GameConfig {
   const result = validateConfig(rawLegacyConfig);
@@ -21,11 +49,34 @@ export function legacyConfig(): GameConfig {
   return result.config;
 }
 
+/**
+ * 与浏览器接线一致的随包旧配置链（m1-economy-1 → m1-economy-2 → 当前）：旧档按 migrates_from 逐跳迁移，
+ * 四果迁移（#103）后接目录收购迁移（#115）。
+ */
+export function bundledLegacyConfigs(config = sampleConfig()): GameConfig[] {
+  const loaded = loadBundledLegacyConfigs(config);
+  if (!loaded.ok) throw new Error(loaded.errors.join('\n'));
+  return loaded.configs;
+}
+
 export const SEED = [20261019, 1, 2, 3] as const;
+
+/** #118 前的教程档夹具：保留 recycler，明确历史资格；生产 createInitialState 仍是 required。 */
+export function historicalInitialState(options: Parameters<typeof createInitialState>[0]): GameState {
+  const state = createInitialState(options);
+  if (state.firstRepair.mode === 'required') {
+    delete state.inventory.items[state.firstRepair.parts.power.origin!.itemId];
+    state.counters.item--;
+  }
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: options.config.key, atSeq: 0 };
+  return state;
+}
 
 export function newState(config = sampleConfig(), sessionId = 'test-session'): GameState {
   // 既有结算测试的空仓基线，等价于没有教程资源的旧局；新档资源专由 R5 测试使用 createInitialState 验证。
   const state = createInitialState({ sessionId, seed: SEED, config, createdOn: localDate() });
+  // 明确历史资格：旧结算场景不领取新首修资产，也不伪造三修/校准完成。
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
   state.inventory.items = {};
   state.counters.item = 0;
   state.flags.tutorialItemId = null;
@@ -42,4 +93,13 @@ export function forceStop(config: GameConfig, cellId: string): GameConfig {
   if (!forced.machine.cells.some((c) => c.id === cellId)) throw new Error(`未知格位 ${cellId}`);
   forced.machine.stopWeights.weights = forced.machine.cells.map((c) => (c.id === cellId ? 1 : 0));
   return forced;
+}
+
+/**
+ * 迁移链终点已含机台迁移（#120）：组件实例补了路径／等级、机台补了零余额账。对比更早一跳的原样保留时，
+ * 去掉这两项再比（路径映射与零余额本身由 machine-migration-120 测试核对）。
+ */
+export function withoutMachineMigration<T extends Pick<GameState, 'inventory' | 'machine'>>(s: T): Pick<GameState, 'inventory' | 'machine'> {
+  const items = Object.fromEntries(Object.entries(s.inventory.items).map(([id, it]) => [id, { ...it, upgrade: null }]));
+  return { inventory: { ...s.inventory, items }, machine: { ...s.machine, credit: null } };
 }

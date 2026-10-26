@@ -1,4 +1,4 @@
-// L3 属性测试（T5）：存档往返与故障下的提交语义、R4 A 资产守恒与幂等、冷却不被刷新清零、
+// L3 属性测试（T5；#117 加入低价兜售动作）：存档往返与故障下的提交语义、R4 A 资产守恒与幂等、冷却不被刷新清零、
 // pendingSpin 恢复幂等、无 Web Locks 全只读。
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -25,6 +25,8 @@ const bodyArb: fc.Arbitrary<Body> = fc.oneof(
   fc.record({ type: fc.constant('AcceptOrder' as const), orderId: fc.constant('__offered__') }),
   fc.record({ type: fc.constant('DeliverOrder' as const), orderId: fc.constant('__active__') }),
   fc.record({ type: fc.constant('BuyBox' as const), boxTypeId: fc.constantFrom('scrap', 'workshop') }),
+  fc.record({ type: fc.constant('SellBuyback' as const), round: fc.constant(-1), itemIds: fc.constant<string[]>(['__listed__']) }),
+  fc.record({ type: fc.constant('SellLowPrice' as const), itemIds: fc.constant<string[]>(['__warehouse__']) }),
   fc.constant({ type: 'ClaimRecovery' as const }),
   fc.record({ type: fc.constant('Tick' as const), deltaMs: fc.integer({ min: 0, max: 3000 }), online: fc.boolean() }),
 );
@@ -33,6 +35,17 @@ function concretize(body: Body, s: GameState): Body {
   if (body.type === 'CompleteSpin') return { ...body, spinId: s.machine.pendingSpin?.spinId ?? 'none' };
   if (body.type === 'AcceptOrder') return { ...body, orderId: s.orders.offered[0] ?? 'none' };
   if (body.type === 'DeliverOrder') return { ...body, orderId: s.orders.active[0] ?? 'none' };
+  if (body.type === 'SellBuyback') {
+    // 仓库中第一件本轮上榜的物品；没有时给出不存在的实例（规则拒绝同样被记录）。
+    const listed = new Set(s.shop?.rows.map((r) => r.defId));
+    const item = Object.values(s.inventory.items).find((i) => i.location === 'warehouse' && listed.has(i.defId));
+    return { ...body, round: s.shop?.round ?? 0, itemIds: [item?.id ?? 'it_none'] };
+  }
+  if (body.type === 'SellLowPrice') {
+    // #117：仓库中第一件物品（不看收购清单）；没有时给出不存在的实例。
+    const item = Object.values(s.inventory.items).find((i) => i.location === 'warehouse');
+    return { ...body, itemIds: [item?.id ?? 'it_none'] };
+  }
   return body;
 }
 
@@ -145,7 +158,7 @@ describe('R4 A 属性', () => {
     fc.assert(
       fc.property(poorArb, fc.integer({ min: 1, max: 5 }), (p, repeats) => {
         const d = driver(config, build(p));
-        const meta = d.store.nextMeta();
+        const meta = d.store.nextMeta()!;
         const cmd: Command = { type: 'ClaimRecovery', meta };
         d.store.dispatch(cmd);
         const after = d.s();
@@ -186,7 +199,7 @@ describe('恢复与多标签属性', () => {
       fc.asyncProperty(fc.integer({ min: 1, max: 5 }), fc.constantFrom(...symbols), fc.integer({ min: 1, max: 3 }), async (restarts, symbolId, amount) => {
         const d = driver(config);
         d.ok({ type: 'SetBet', symbolId, amount });
-        d.ok({ type: 'StartSpin' });
+        d.fundAndSpin();
         const pending = d.s();
         const storage = new MemoryStorage();
         seedStorage(storage, pending);

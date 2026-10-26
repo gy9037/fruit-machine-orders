@@ -17,6 +17,7 @@ import {
   offerOrders,
   producedFruitIds,
   scaleFloor,
+  SCHEMA_VERSION,
   settle,
   splitRewardValue,
 } from '../src/domain';
@@ -27,7 +28,7 @@ import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { buildLegacy, FOUR, legacy, needsRetired, RETIRED, seededStorage } from './fruit-103-helpers';
 import type { Body } from './fruit-103-helpers';
-import { forceStop, sampleConfig } from './helpers';
+import { bundledLegacyConfigs, forceStop, sampleConfig, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager, settle as flush, wall } from './t5-helpers';
 import { mount } from './t6-helpers';
 
@@ -131,10 +132,11 @@ describe('#103 新订单与梁叔偏好 [单元]', () => {
       expect(scaleFloor(v, t.reward)).toBe(reward);
       expect(scaleFloor(v, t.bond)).toBe(bond);
     }
-    // 权重、系数、期限沿用旧配置。
+    // 系数、期限沿用旧配置；权重除 salvage 外沿用（#115 已批停止新生成 salvage，权重 0）。
     for (const t of config.orders.templates) {
       const old = legacy.orders.templates.find((o) => o.id === t.id)!;
-      expect([t.weight, t.reward, t.bond, t.durationMs]).toEqual([old.weight, old.reward, old.bond, old.durationMs]);
+      expect([t.reward, t.bond, t.durationMs]).toEqual([old.reward, old.bond, old.durationMs]);
+      expect(t.weight).toBe(t.id === 'salvage' ? 0 : old.weight);
     }
     expect(legacy.orders.templates.find((t) => t.id === 'salvage')!.demands).toEqual(tiers.salvage!.demands);
   });
@@ -178,14 +180,15 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
   it('现金、冻结、每果整果／尾数、物品／组件槽、客户证据、历史与开奖快照逐项对账；受影响单无罚无奖', () => {
     const b = buildLegacy();
     const before = b.state;
-    const decoded = decodeEnvelope(b.text, { config, legacyConfigs: [legacy] });
+    const decoded = decodeEnvelope(b.text, { config, legacyConfigs: bundledLegacyConfigs() });
     if (!decoded.ok) throw new Error(`${decoded.failure} ${decoded.detail}`);
     expect(decoded.configMigratedFrom).toBe('m1@m1-economy-1');
     const after = decoded.state;
     expect(checkInvariants(after, config)).toEqual([]);
 
-    expect(after.configId).toBe('m1@m1-economy-2');
-    expect(after.schemaVersion).toBe(6);
+    // 迁移链终点是现行配置：四果迁移（记录指向 m1-economy-2）后再接目录收购迁移（#115）。
+    expect(after.configId).toBe(config.key);
+    expect(after.schemaVersion).toBe(SCHEMA_VERSION);
     // 资金：现金不变；冻结只释放受影响履约单的实际冻结额，可用随之增加。
     const released = b.retiredActive.frozenAmount;
     expect(released).toBeGreaterThan(0);
@@ -193,8 +196,8 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
     expect(after.wallet.frozen).toBe(before.wallet.frozen - released);
     expect(after.wallet.cash - after.wallet.frozen).toBe(before.wallet.cash - before.wallet.frozen + released);
     // 每果整果与尾数、物品、组件槽、押分、开奖快照原样。
-    expect(after.inventory).toEqual(before.inventory);
-    expect(after.machine).toEqual(before.machine);
+    expect(withoutMachineMigration(after)).toEqual(withoutMachineMigration(before));
+    expect(before.machine.credit).toBeNull();
     // 订单：退役需求单（待接与履约）移出；小单与历史不动；计数器不回退。
     const withdrawn = new Set([...before.orders.offered, ...before.orders.active].filter((id) => needsRetired(before.orders.byId[id]!)));
     expect(withdrawn.has(b.retiredActive.id)).toBe(true);
@@ -235,7 +238,7 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
 
   it('未发现偏好的梁叔：只换存档值、记录 discovered=false，不追认发现', () => {
     const b = buildLegacy({ liangDiscovered: false });
-    const decoded = decodeEnvelope(b.text, { config, legacyConfigs: [legacy] });
+    const decoded = decodeEnvelope(b.text, { config, legacyConfigs: bundledLegacyConfigs() });
     if (!decoded.ok) throw new Error(decoded.detail);
     expect(decoded.state.customers.byId.cu_000001!.preference).toEqual({ fruitId: 'papaya', discovered: false, discoveredByVisitId: null });
     expect(decoded.state.flags.fruitRuleMigration!.preferenceUpdates[0]).toMatchObject({ discovered: false });
@@ -244,7 +247,7 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
   it('不随包旧配置、或当前配置未声明迁移来源：保持“配置不一致”拒载，原档不动', () => {
     const b = buildLegacy();
     expect(decodeEnvelope(b.text, { config })).toMatchObject({ ok: false, failure: 'config' });
-    expect(decodeEnvelope(b.text, { config: { ...config, migratesFrom: [] }, legacyConfigs: [legacy] })).toMatchObject({ ok: false, failure: 'config' });
+    expect(decodeEnvelope(b.text, { config: { ...config, migratesFrom: [] }, legacyConfigs: bundledLegacyConfigs() })).toMatchObject({ ok: false, failure: 'config' });
   });
 
   it('旧档在旧配置下本身无效时拒绝迁移（不先迁移再掩盖）', () => {
@@ -253,7 +256,7 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
     const payload = JSON.parse(env.payload);
     payload.wallet.frozen += 1;
     const broken = JSON.stringify(buildEnvelope(payload, { seq: 7, savedAt: 1, gameVersion: 'legacy', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
-    const decoded = decodeEnvelope(broken, { config, legacyConfigs: [legacy] });
+    const decoded = decodeEnvelope(broken, { config, legacyConfigs: bundledLegacyConfigs() });
     expect(decoded).toMatchObject({ ok: false, failure: 'invariants' });
     if (!decoded.ok) expect(decoded.detail).toContain('旧配置 m1@m1-economy-1 下原档无效');
   });
@@ -318,7 +321,7 @@ describe('#103 加载与恢复 [合法虚构前置档＋注入]', () => {
     const reader = makeTab({ storage, locks, tabId: 'reader' });
     await reader.start();
     expect(reader.status().mode).toBe('readonly');
-    expect(reader.getState()!.configId).toBe('m1@m1-economy-2');
+    expect(reader.getState()!.configId).toBe(config.key);
     expect(reader.status().legacyBackupKey).toBeNull();
     expect(storage.writes).toBe(writesBefore);
     expect(storage.peek(SAVE_KEYS.slotA)).toBe(b.text);
@@ -445,9 +448,10 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     expect(s.machine.pendingSpin).toBeNull();
     // 真实命令：押 BAR 1 注并按 bar_1 结算（落点由测试配置固定，RNG 不变）。
     const store = createStore({ initial: s, config: forced, assertInvariants: true });
-    const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta() } as Command);
+    const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
     send({ type: 'ClearBets' });
     send({ type: 'SetBet', symbolId: 'bar', amount: 1 });
+    send({ type: 'InsertCoins', amountMinor: 100 });
     send({ type: 'StartSpin' });
     send({ type: 'CompleteSpin', spinId: store.getState().machine.pendingSpin!.spinId });
     const h2 = await mount({ state: store.getState() });

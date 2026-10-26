@@ -4,6 +4,8 @@
 import type { RejectReason } from './errors';
 import type { Ratio } from './math';
 import type { RngState } from './rng';
+import type { FirstRepair } from './first-repair-types';
+export type { FirstRepair, RepairRole, RepairRef, RepairPart, RepairOrigin, RepairCustody, Calibration } from './first-repair-types';
 
 /** 非负安全整数，单位为资金最小单位（MONEY_SCALE 见配置）。 */
 export type Money = number;
@@ -38,12 +40,18 @@ export interface ItemInstance {
   /** 由 counters.item 单调生成，如 "it_000123"；不复用。 */
   id: ItemId;
   defId: ItemDefId;
-  kind: 'junk' | 'component';
+  /** junk：旧四杂物（只存在于旧档，不新增掉落）；component：增强件；material：目录真实物品（#115）。 */
+  kind: 'junk' | 'component' | 'material';
   quality: QualityId;
   location: ItemLocation;
   /** location === 'installed' 时为所在槽，否则为 null。 */
   slot: SlotId | null;
   source: { kind: 'box'; boxId: BoxId } | { kind: 'tutorial' };
+  /**
+   * 强化路径与等级（#120）：升级模式下组件必填（旧节能为 efficiency_legacy 一级），其余物品与旧配置为 null。
+   * 等级随实例保存，卸下保级；品质 quality 独立，不随升级改变。
+   */
+  upgrade: { pathId: string; level: number } | null;
 }
 
 export interface Inventory {
@@ -56,7 +64,8 @@ export interface Inventory {
 
 // ── 机台 ──────────────────────────────────────────────
 
-export type ModifierLayer = 'cost' | 'weight' | 'yield' | 'recycle' | 'order_reward' | 'reveal';
+/** cost：旧配置每局费用折扣；credit_cost：#120 每分成本（机台分账）。 */
+export type ModifierLayer = 'cost' | 'credit_cost' | 'weight' | 'yield' | 'recycle' | 'order_reward' | 'reveal';
 
 export interface AppliedModifier {
   itemId: ItemId;
@@ -79,8 +88,13 @@ export interface BasePayout {
 
 export interface PendingSpin {
   spinId: SpinId;
-  /** 实际已扣款。 */
+  /** 从钱包实际已扣款（旧钱包扣注局）；机台分开奖（#120）不动钱包，为 0。 */
   cost: Money;
+  /**
+   * 机台分开奖（#120）：本局从机台扣的整数分与当局每分成本（最小单位／分，约分有理数）；
+   * 旧钱包扣注局（含迁移前已定的待开奖）为 null。
+   */
+  credit: { bet: number; rate: Ratio } | null;
   betSnapshot: Record<SymbolId, number>;
   configId: string;
   componentSnapshot: ItemId[];
@@ -101,6 +115,15 @@ export interface SpinRecord extends PendingSpin {
   completedSeq: number;
 }
 
+/**
+ * 机台分账（#120）：机台内的金币价值（最小单位，约分有理数 num/den）。可押整数分 = floor(value／每分成本)，
+ * 可退 = floor(value)，不足 0.01 币（1 最小单位）的尾数以金币价值留在机台。每分成本由当前装配决定，
+ * 改变每分成本的装卸／升级／转换先按原成本结清（整分币退回钱包），不按新比例重估。
+ */
+export interface MachineCredit {
+  value: Ratio;
+}
+
 export interface MachineState {
   machineId: string;
   /** 当前押分，每个图案一项，0 表示未押。 */
@@ -109,6 +132,8 @@ export interface MachineState {
   slots: Record<SlotId, ItemId | null>;
   pendingSpin: PendingSpin | null;
   lastSpin: SpinRecord | null;
+  /** 升级模式（#120）的机台余额；旧配置为 null（钱包扣注），由机台迁移一次建立。 */
+  credit: MachineCredit | null;
 }
 
 // ── 订单 ──────────────────────────────────────────────
@@ -252,6 +277,35 @@ export interface BoxSession {
   status: 'opening' | 'revealing' | 'done';
 }
 
+// ── 店铺周期收购（#115） ─────────────────────────────
+
+/** 收购清单一行：上榜时锁定系数、成交单价与额度；本轮内只减少剩余额度。 */
+export interface BuybackRow {
+  defId: ItemDefId;
+  /** 本轮系数（约分后的精确分数）。 */
+  factor: Ratio;
+  /** 成交单价 = 基础价 × 系数，整数最小单位。 */
+  unitPrice: Money;
+  /** 上榜时的额度（每品种每轮）。 */
+  quota: number;
+  /** 本轮剩余额度；下一轮按新行重设，不结转、不累加。 */
+  remaining: number;
+}
+
+export interface ShopState {
+  /** active：37 活跃品种；compat：活跃 37 + 旧四杂物（41 池）。迁移或开档时一次判定，之后不变。 */
+  pool: 'active' | 'compat';
+  /** 收购独立随机流（牌堆洗牌与系数）；与开奖／箱子／补单的主 RNG 隔离。 */
+  rng: RngState;
+  /** 当前牌堆余牌，按抽取顺序；用完或不足一轮时补洗完整新牌。 */
+  deck: ItemDefId[];
+  /** 当前轮次，从 1 开始；重载、导入、接管都不重抽。 */
+  round: number;
+  rows: BuybackRow[];
+  /** 本轮已累计的有效经营毫秒；离线、搜箱入场与逐件揭晓暂停。 */
+  elapsedMs: number;
+}
+
 // ── 计时、账本、命令表 ─────────────────────────────────
 
 export interface TimerState {
@@ -268,10 +322,13 @@ export interface TimerState {
 }
 
 export type LedgerReason =
+  | 'repair_reclaim'
   | 'bet'
   | 'sell_fruit'
   | 'sell_remainder'
   | 'sell_item'
+  /** 店铺周期收购成交（#115）。 */
+  | 'shop_buyback'
   | 'order_reward'
   | 'order_penalty'
   | 'freeze'
@@ -279,6 +336,10 @@ export type LedgerReason =
   | 'box_purchase'
   | 'recovery'
   | 'daily_income'
+  /** 钱包投币进机台（#120）：delta 为负。 */
+  | 'machine_insert'
+  /** 机台退币或换装按原成本结清退回钱包（#120）：delta 为正，只退整分币。 */
+  | 'machine_withdraw'
   | 'debug';
 
 export interface LedgerEntry {
@@ -324,6 +385,41 @@ export interface GameFlags {
   firstUpgradeCompleted: boolean;
   /** 四果规则迁移记录（#103）；新档与未迁移旧档为 null。只由加载迁移写入一次。 */
   fruitRuleMigration: FruitRuleMigration | null;
+  /** 目录与周期收购迁移记录（#115）；新档与未迁移旧档为 null。只由加载迁移写入一次。 */
+  catalogMigration: CatalogMigration | null;
+  /** 机台分账与组件升级迁移记录（#120）；新档与未迁移旧档为 null。只由加载迁移写入一次。 */
+  machineMigration: MachineMigration | null;
+}
+
+/**
+ * 旧配置存档迁到机台分账与三级升级（#120）的对账记录：只给组件实例定路径／等级（效果与迁移前逐项相同）、
+ * 建立零余额机台账并换配置标识；现金、冻结、库存、已装、订单、箱快照与待开奖原样。
+ */
+export interface MachineMigration {
+  fromConfigId: string;
+  toConfigId: string;
+  /** 迁移时的 GameState.seq；迁移不消耗序号。 */
+  atSeq: number;
+  /** 定路径的组件实例数（仓库、已装、箱内）。 */
+  components: number;
+  /** 其中标为旧版路径（如旧节能 efficiency_legacy）的实例数。 */
+  legacyComponents: number;
+}
+
+/**
+ * 旧品质表配置存档迁到目录版时的对账记录（#115）：只补店铺收购状态与配置标识，资产、订单、箱快照、
+ * 组件与 RNG 原样。pool 依据迁移时存档中的旧杂物实例（任意位置）与引用旧杂物的已存订单（含终态历史与四果撤销快照）。
+ */
+export interface CatalogMigration {
+  fromConfigId: string;
+  toConfigId: string;
+  /** 迁移时的 GameState.seq；迁移不消耗序号。 */
+  atSeq: number;
+  pool: ShopState['pool'];
+  /** 迁移时存档中的旧杂物实例数（仓库＋箱内）。 */
+  legacyJunkItems: number;
+  /** 迁移时需要旧杂物的已存订单数（含终态历史与四果撤销快照）。 */
+  legacyJunkOrders: number;
 }
 
 /** 已有客户的偏好按新候选同步；discovered 为迁移时是否已发现，决定能否向玩家说明具体水果。 */
@@ -361,6 +457,7 @@ export interface IdCounters {
 }
 
 export interface GameState {
+  firstRepair: FirstRepair;
   schemaVersion: number;
   sessionId: string;
   configId: string;
@@ -377,6 +474,8 @@ export interface GameState {
   customers: CustomerBoard;
   /** 当前搜箱会话；同时最多一个。 */
   boxes: BoxSession | null;
+  /** 店铺周期收购（#115）；旧品质表配置下的旧档为 null，由目录迁移一次建立。 */
+  shop: ShopState | null;
   timers: TimerState;
   /** 账本截断后保留首条之前的 cash 快照；ledgerOpeningCash + Σdelta = wallet.cash。 */
   ledgerOpeningCash: Money;
@@ -387,7 +486,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 9;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

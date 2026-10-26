@@ -5,7 +5,7 @@ import { apply } from '../domain';
 import type { ApplyResult, Command, DomainEvent, GameConfig, GameState, ItemId } from '../domain';
 import type { CommandBody, GameStatus } from '../app/game';
 import type { UiPrefs } from '../app/prefs';
-import { rejectText } from './format';
+import { ratioText, rejectText, symbolName } from './format';
 
 /** UI-01：仓库不再是导航中转页；场景仓库门直达 inventory。 */
 export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'search' | 'workshop' | 'visit' | 'recovery' | 'settings' | 'help';
@@ -14,8 +14,8 @@ export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'se
 export const HOME_PAGE: PageId = 'scene';
 export const isMachineView = (page: PageId): boolean => page === 'scene' || page === 'machine';
 
-/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为尚未接入的收购占位。 */
-export type ShopView = 'home' | 'boxes' | 'buyback';
+/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115），lowprice 为低价兜售（#117）。 */
+export type ShopView = 'home' | 'boxes' | 'buyback' | 'lowprice';
 /** 搜箱页的会话级返回目标：从旧货铺进入才显示“返回旧货铺”，其余入口只回场景。 */
 export type SearchReturn = 'scene' | 'shop';
 
@@ -51,6 +51,8 @@ export interface Dialog {
   /** 返回禁用原因时确认按钮不可用。 */
   blocked?: () => string | null;
   onConfirm?: () => void;
+  /** 仅显式接入的原地动作：最终重绘后依次选择可见、可用目标；取消沿原返回逻辑。 */
+  focusAfterConfirm?: readonly string[];
   danger?: boolean;
   cancelLabel?: string;
 }
@@ -103,12 +105,12 @@ export interface UiState {
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
-  invTab: 'fruits' | 'junk' | 'components';
+  invTab: 'fruits' | 'materials' | 'components';
   /** 场景表现输入：阿荣坐姿／机台姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */
   customerPreview: boolean;
-  /** 旧货铺子态：老板／淘货／收购占位；只在本会话有效，不写存档。 */
+  /** 旧货铺子态：老板／淘货／周期收购；只在本会话有效，不写存档。 */
   shopView: ShopView;
   /** 搜箱返回目标；从旧货铺进入时显示“返回旧货铺”，关闭抽屉仍回场景。 */
   searchReturn: SearchReturn;
@@ -127,6 +129,8 @@ export interface UiState {
   selectedSlot: string | null;
   workshopDetails: boolean;
   betNote: string | null;
+  /** 投币确认层的金额（最小单位，#120）；0 表示未填或无效。只属本页，不写存档。 */
+  creditAmount: number;
   /** 离线（页面隐藏）返回摘要。 */
   offline: { hiddenMs: number; lines: string[] } | null;
   /**
@@ -136,6 +140,10 @@ export interface UiState {
   replaceBackup: { text: string; fileName: string; label: '导入' | '新开'; reason: 'no-key' | 'unknown' } | null;
   /** 本页已关闭四果规则迁移横幅（#103）；记录本身常驻“存档”卡，不写存档。 */
   fruitNoticeDismissed: boolean;
+  /** 本页已关闭目录收购迁移横幅（#115）；与四果横幅各自关闭，记录常驻“存档”卡。 */
+  catalogNoticeDismissed: boolean;
+  /** 本页已关闭机台分账迁移横幅（#120）；记录常驻“存档”卡。 */
+  machineNoticeDismissed: boolean;
   /** 数量选择（回收确认层）。 */
   qty: number;
   helpTopic: HelpTopic;
@@ -186,13 +194,26 @@ export function trial(ctx: Ctx, body: CommandBody): Trial {
 }
 
 export function dryRun(state: GameState, config: GameConfig, body: CommandBody): Trial {
+  // 下一身份已越出安全整数：真实提交也拿不到身份（#121），直接给容量提示，不让合成的非法序号进入领域身份校验。
+  const seq = state.lastCommandSeq + 1;
+  if (!Number.isSafeInteger(seq)) return { ok: false, reason: rejectText('E_COUNTER_EXHAUSTED'), code: 'E_COUNTER_EXHAUSTED' };
   let result: ApplyResult;
   try {
-    result = apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } } as Command, { config });
+    result = apply(state, { ...body, meta: { sessionId: state.sessionId, seq } } as Command, { config });
   } catch (e) {
     return { ok: false, reason: `无法试算：${e instanceof Error ? e.message : String(e)}`, code: 'E_THROW' };
   }
   if (result.ok) return { ok: true, state: result.state, events: result.events };
+  if (result.reason === 'E_RTP_CAP') {
+    const operation = body.type === 'UninstallComponent' ? '卸下'
+      : body.type === 'UpgradeComponent' ? '升级'
+      : body.type === 'ConvertLegacyComponent' ? '转换'
+      : body.type === 'InstallComponent' && state.machine.slots[body.slotId] ? '替换' : '安装';
+    const hit = result.detail?.match(/^(\S+) × (\d+)$/);
+    const detail = hit ? `${symbolName(hit[1]!)}押 ${hit[2]} 分` : result.detail;
+    const reason = `不能${operation}：最终组合回收率超过配置上限 ${ratioText(config.components.rtpCap).replace(/^×/, '')}${detail ? `（触发：${detail}）` : ''}；原装配与资产保留。`;
+    return { ok: false, reason, code: result.reason, ...(result.detail === undefined ? {} : { detail: result.detail }) };
+  }
   return result.detail === undefined
     ? { ok: false, reason: rejectText(result.reason), code: result.reason }
     : { ok: false, reason: rejectText(result.reason), code: result.reason, detail: result.detail };

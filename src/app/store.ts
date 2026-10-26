@@ -31,8 +31,11 @@ export type Listener = (state: GameState, events: DomainEvent[]) => void;
 
 export interface Store {
   getState(): Readonly<GameState>;
-  /** 分配下一条命令身份；连续分配不重复，跨刷新从 lastCommandSeq + 1 继续。 */
-  nextMeta(): CommandMeta;
+  /**
+   * 分配下一条命令身份；连续分配不重复，跨刷新从 lastCommandSeq + 1 继续。
+   * 下一序号越出安全整数时返回 null（#121：身份耗尽，不重复、不越界分配）；已分配的合法身份仍可提交。
+   */
+  nextMeta(): CommandMeta | null;
   dispatch(cmd: Command): DispatchResult;
   /** 内部计时推进：不占用玩家命令序号、不写命令表；保存时机由 advancePolicy 决定。 */
   advance(deltaMs: number, online: boolean): DispatchResult;
@@ -106,8 +109,10 @@ export function createStore({
   return {
     getState: () => state,
     nextMeta() {
-      allocated = Math.max(allocated, state.lastCommandSeq) + 1;
-      return { sessionId: state.sessionId, seq: allocated };
+      const seq = Math.max(allocated, state.lastCommandSeq) + 1;
+      if (!Number.isSafeInteger(seq)) return null;
+      allocated = seq;
+      return { sessionId: state.sessionId, seq };
     },
     dispatch(cmd) {
       if (cmd.meta.sessionId !== state.sessionId) return fail('E_WRONG_SESSION');
@@ -124,10 +129,10 @@ export function createStore({
         return fail('E_RESULT_UNKNOWN', { detail: id, replayed: true });
       }
 
-      // 2. 新命令：身份拒绝（含已淘汰的旧 ID → E_EXPIRED_COMMAND）不消耗序号、不持久化。
+      // 2. 新命令：身份拒绝（含已淘汰的旧 ID → E_EXPIRED_COMMAND）与记账容量耗尽（#121）不消耗序号、不持久化、不发布。
       const result = apply(state, cmd, { config });
       if (!result.ok) {
-        if (result.stage === 'identity') return fail(result.reason, { detail: result.detail });
+        if (result.stage !== 'rule') return fail(result.reason, { detail: result.detail });
         // 3. 规则拒绝：消耗序号并把拒绝记录与状态一起提交。
         const rejected = recordRejection(state, cmd, result.reason);
         const failure = commit(rejected.state, rejected.events);

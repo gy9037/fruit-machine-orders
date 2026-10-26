@@ -29,7 +29,7 @@ export function legacyDriver(seed: readonly [number, number, number, number], in
   const d = {
     s: (): GameState => store.getState(),
     send(body: Body): void {
-      const r = store.dispatch({ ...body, meta: store.nextMeta() } as Command);
+      const r = store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
       if (!r.ok) throw new Error(`${body.type} 被拒：${r.reason}`);
     },
     /** 换入构造后的合法状态（如补客户记录），继续用真实命令推进。 */
@@ -62,6 +62,7 @@ export const needsRetired = (o: Order): boolean => o.demands.some((x) => x.kind 
 export function asV5Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 5;
+  delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
 }
@@ -70,6 +71,7 @@ export function asV5Text(state: GameState, seq = 7): string {
 export function asV3Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 3;
+  delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
   delete raw.customers.started;
   delete raw.customers.rng;

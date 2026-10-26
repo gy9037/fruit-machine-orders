@@ -11,7 +11,7 @@ import type { GameState, Order } from '../src/domain';
 import { decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { asV3Text, asV5Text, buildLegacy, legacy, legacyDriver, legacySeed, needsRetired, seededStorage, snapshot, withCustomers } from './fruit-103-helpers';
-import { newState, sampleConfig } from './helpers';
+import { bundledLegacyConfigs, newState, sampleConfig, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager, seedStorage, settle as flush } from './t5-helpers';
 import { mount } from './t6-helpers';
 
@@ -48,14 +48,14 @@ describe('#103 修复 P1-1：已入群／已发现退役果偏好、无候选覆
   ])('%s：旧配置下原档合法；新配置解码为 paused，不迁移、不改偏好', (_name, make) => {
     const text = make();
     expect(decodeEnvelope(text, { config: legacy })).toMatchObject({ ok: true, configMigratedFrom: null });
-    const decoded = decodeEnvelope(text, { config, legacyConfigs: [legacy] });
+    const decoded = decodeEnvelope(text, { config, legacyConfigs: bundledLegacyConfigs() });
     expect(decoded).toMatchObject({ ok: false, failure: 'paused' });
     if (!decoded.ok) expect(decoded.detail).toContain('四果规则迁移暂缓');
   });
 
   it('未覆盖但不受影响的旧客户（未了解偏好）继续迁移，保留原偏好、不写偏好同步', () => {
     const text = asV3Text(buildLegacy({ liangDiscovered: false, pending: false }).state);
-    const decoded = decodeEnvelope(text, { config, legacyConfigs: [legacy] });
+    const decoded = decodeEnvelope(text, { config, legacyConfigs: bundledLegacyConfigs() });
     if (!decoded.ok) throw new Error(`${decoded.failure} ${decoded.detail}`);
     expect(decoded.state.customers.byId.cu_000001!.preference).toEqual({ fruitId: 'pear', discovered: false, discoveredByVisitId: null });
     expect(decoded.state.flags.fruitRuleMigration!.preferenceUpdates).toEqual([]);
@@ -136,7 +136,7 @@ describe('#103 修复 P1-2：迁移前原档备份失败不得认领写入 [合�
     expect(st.legacyBackups).toEqual([]);
     // 预览可见但不能经营、不计时、不保存。
     const preview = game.getState()!;
-    expect(preview.configId).toBe('m1@m1-economy-2');
+    expect(preview.configId).toBe(config.key);
     expect(preview.machine.pendingSpin === null).toBe(!pending);
     expect(game.dispatch({ type: 'Noop' })).toMatchObject({ ok: false, reason: 'E_MIGRATION_HELD' });
     game.frame(1000, true);
@@ -211,7 +211,7 @@ describe('#103 修复 P1-2：迁移前原档备份失败不得认领写入 [合�
     if (r.backup === null) throw new Error('应有备份文本');
     expect(r.backup.key).toBeNull();
     expect(JSON.parse(r.backup.text)).toMatchObject(current);
-    expect(game.getState()!.configId).toBe('m1@m1-economy-2');
+    expect(game.getState()!.configId).toBe(config.key);
   });
 
   it('界面：备份失败横幅为错误提示，可重试与导出原文；不显示“已更新” [happy-dom]', async () => {
@@ -359,7 +359,7 @@ describe('#103 修复：真实已完成订单／客户履约历史在迁移中�
     for (const s of ['delivered', 'rejected', 'cancelled', 'expired']) expect(statuses).toContain(s);
     expect(before.stats.ordersDelivered).toBeGreaterThanOrEqual(1);
 
-    const decoded = decodeEnvelope(asV5Text(before), { config, legacyConfigs: [legacy] });
+    const decoded = decodeEnvelope(asV5Text(before), { config, legacyConfigs: bundledLegacyConfigs() });
     if (!decoded.ok) throw new Error(`${decoded.failure} ${decoded.detail}`);
     const after = decoded.state;
     expect(checkInvariants(after, config)).toEqual([]);
@@ -371,7 +371,7 @@ describe('#103 修复：真实已完成订单／客户履约历史在迁移中�
     expect(after.customers.visits).toEqual(before.customers.visits);
     expect(after.stats).toEqual(before.stats);
     expect(after.wallet.cash).toBe(before.wallet.cash);
-    expect(after.inventory).toEqual(before.inventory);
+    expect(withoutMachineMigration(after).inventory).toEqual(withoutMachineMigration(before).inventory);
     expect(after.ledger.slice(0, before.ledger.length)).toEqual(before.ledger);
     const withdrawn = after.flags.fruitRuleMigration!.withdrawnOrders.map((o) => o.id);
     for (const id of withdrawn) expect(needsRetired(before.orders.byId[id]!)).toBe(true);

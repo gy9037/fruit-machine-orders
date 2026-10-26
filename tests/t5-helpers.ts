@@ -5,7 +5,7 @@ import type { GameConfig, GameState } from '../src/domain';
 import type { WriterIdentity } from '../src/persistence/envelope';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
-import { legacyConfig, sampleConfig } from './helpers';
+import { bundledLegacyConfigs, sampleConfig } from './helpers';
 
 /** 与 Web Locks exclusive + ifAvailable 语义一致：已被持有时回调收到 null；回调返回的 Promise 结束才释放。 */
 export class MockLockManager implements LockManagerLike {
@@ -83,7 +83,7 @@ export const wall = (): number => 1_760_000_000_000;
 
 /** 与浏览器接线一致：随包旧配置可用于四果规则迁移（#103）。 */
 export function saveManager(storage: MemoryStorage, config: GameConfig = sampleConfig(), now: () => number = wall): SaveManager {
-  return new SaveManager({ storage, config, legacyConfigs: [legacyConfig()], gameVersion: 'test', now });
+  return new SaveManager({ storage, config, legacyConfigs: bundledLegacyConfigs(config), gameVersion: 'test', now });
 }
 
 /** 直接把状态写入双槽（模拟此前已保存的进度）。 */
@@ -103,9 +103,11 @@ export interface TabOptions {
   today?: () => string;
   /** 存档墙钟（备份键名与 savedAt）；默认固定值。 */
   wallClock?: () => number;
+  /** 默认 true；false 模拟生产构建（不在提交前跑不变量断言）。 */
+  assertInvariants?: boolean;
 }
 
-export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today, wallClock }: TabOptions): Game {
+export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, now, today, wallClock, assertInvariants = true }: TabOptions): Game {
   return new Game({
     config,
     saves: saveManager(storage, config, wallClock),
@@ -113,7 +115,7 @@ export function makeTab({ storage, locks, hub, config = sampleConfig(), tabId, n
     channel: hub?.factory() ?? null,
     random: fakeRandom(tabId),
     tabId,
-    assertInvariants: true,
+    assertInvariants,
     takeoverTimeoutMs: 50,
     sleep: () => new Promise((resolve) => setTimeout(resolve, 0)),
     ...(now ? { now } : {}),

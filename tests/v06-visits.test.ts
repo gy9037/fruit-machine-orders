@@ -2,11 +2,12 @@
 // v0.6 2a：来访调度、等候／送客／到期、偏好发现、RNG 隔离与容量（系统 §3.2；NS §2.5）。
 // 不测试赠送／推介／转化入群（见 v06-conversion.test.ts）、订单归属或社群 UI；这些属于 2b／2c。
 import { describe, expect, it } from 'vitest';
-import { checkInvariants, CONVERSION_RNG_LABEL, createInitialState, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
+import { checkInvariants, CONVERSION_RNG_LABEL, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import { migratePayload } from '../src/persistence/migrations';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import type { Customer, CustomerConfig, DomainEvent, GameConfig, GameState, Visit } from '../src/domain';
-import { mount } from './t6-helpers';
+import { mountHistorical as mount } from './t6-helpers';
 import { driver } from './t4-helpers';
 import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig, SEED } from './helpers';
@@ -58,6 +59,7 @@ function v3VisitPayload(): Record<string, any> {
   d.advance(s.customers.nextVisitAtMs - s.timers.visitElapsedMs);
   const raw = JSON.parse(JSON.stringify(d.s())) as Record<string, any>;
   raw.schemaVersion = 3;
+  delete raw.firstRepair;
   delete raw.customers.started;
   delete raw.customers.rng;
   delete raw.customers.nextVisitAtMs;
@@ -568,7 +570,7 @@ describe('App 启动接线', () => {
     const run = (cfg: GameConfig): GameState => {
       const d = driver(cfg);
       d.ok({ type: 'SetBet', symbolId: 'apple', amount: 2 });
-      d.ok({ type: 'StartSpin' });
+      d.fundAndSpin();
       d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
       d.ok({ type: 'AcceptOrder', orderId: d.s().orders.offered[0]! });
       d.advance(1_000);

@@ -3,9 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { BP_DEN, checkGameConfig, compileUpgradeCatalog, diffUpgradeCatalogs, scaleFloor } from '../src/domain';
 import type { ComponentEffect, UpgradeCatalog, UpgradeConfig } from '../src/domain';
-import { sampleConfig } from './helpers';
+import { economy3Config } from './helpers';
 
-const config = sampleConfig();
+// #108 底座以旧组件配置（每局 cost）为效果校验上下文；#120 生产升级模式只接受 credit_cost，另见 upgrades-120。
+const config = economy3Config();
 /** 注入的虚构材料目录。 */
 const ITEM_IDS = ['fx_wire', 'fx_gear', 'fx_chip', 'fx_lens'];
 const ctx = { config, itemIds: ITEM_IDS };

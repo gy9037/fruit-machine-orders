@@ -5,9 +5,12 @@ import type { Game } from '../src/app/game';
 import { MAX_TICK_MS } from '../src/domain';
 import type { GameConfig, GameState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
+import { SAVE_KEYS } from '../src/persistence/envelope';
 import { App } from '../src/ui/app';
+import type { AppOptions } from '../src/ui/app';
 import type { Ctx } from '../src/ui/ctx';
-import { newState, sampleConfig } from './helpers';
+import { historicalInitialState, newState, sampleConfig, SEED } from './helpers';
+import { localDate } from '../src/app/local-date';
 import { makeTab, MockLockManager, seedStorage } from './t5-helpers';
 
 export interface Harness {
@@ -42,10 +45,14 @@ export interface MountOptions {
   defaultNow?: boolean;
   prologueSeen?: boolean;
   today?: () => string;
+  audio?: AppOptions['audio'];
 }
 
 let mounted: HTMLElement[] = [];
+let apps: App[] = [];
 afterEach(() => {
+  for (const app of apps) app.dispose();
+  apps = [];
   for (const r of mounted) r.remove();
   mounted = [];
 });
@@ -74,7 +81,9 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
     download: (name, text) => downloads.push({ name, text }),
     ...(opts.defaultNow ? {} : { now: () => clock }),
     ...(opts.today ? { today: opts.today } : {}),
+    ...(opts.audio ? { audio: opts.audio } : {}),
   });
+  apps.push(app);
   return {
     app,
     game,
@@ -107,6 +116,13 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
   };
 }
 
+/** 既有经营界面回归的显式历史教程前态；有storage/state时按原样加载。 */
+export function mountHistorical(opts: MountOptions = {}): Promise<Harness> {
+  if (opts.state || opts.storage?.peek(SAVE_KEYS.slotA) || opts.storage?.peek(SAVE_KEYS.slotB)) return mount(opts);
+  const config = opts.config ?? sampleConfig();
+  return mount({ ...opts, state: historicalInitialState({ config, sessionId: 'ui-history', seed: SEED, createdOn: opts.today?.() ?? localDate() }) });
+}
+
 export const key = (init: KeyboardEventInit): void => {
   document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
 };
@@ -135,3 +151,11 @@ export function setHidden(hidden: boolean): void {
 }
 
 export { newState };
+
+/**
+ * #120 机台分账：开奖前按真实界面“投 X 币补够本次押分”按钮把机台补到够押（真实 InsertCoins 命令）；
+ * 已够或旧配置时没有该按钮，不操作。只用于“需要一局开奖”的既有界面用例；投退币界面另测。
+ */
+export function fillCredits(h: Pick<Harness, 'root' | 'click'>): void {
+  if (h.root.querySelector('[data-testid=credit-fill]') !== null) h.click('[data-testid=credit-fill]');
+}

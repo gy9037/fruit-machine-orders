@@ -14,7 +14,7 @@ import { demandOwned } from '../src/ui/views/shell';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { saveManager } from './t5-helpers';
-import { mount, key, openMachine, openShopBoxes, setHidden } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, openMachine, openShopBoxes, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 afterEach(() => {
@@ -123,6 +123,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
       const exported = h.game.exportSave()!;
       openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
+      fillCredits(h);
       h.click('[data-testid=spin]');
       const oldId = h.state().machine.pendingSpin!.spinId;
       // 走到停灯：下一个排队回调就是“提交 CompleteSpin”的保持回调。
@@ -133,10 +134,29 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
         expect(h.game.importSave(exported).ok).toBe(true);
       } else {
         expect(h.game.startNewGame({ confirmed: true }).ok).toBe(true);
+        // 新档必须真实首修，校准不使用普通spin计数；保留同编号旧回调回归。
+        const repair = (role: 'power' | 'drive' | 'dispense') => {
+          const f = h.state().firstRepair;
+          if (f.mode !== 'required') throw new Error('required');
+          expect(h.game.dispatch({ type: 'RepairPart', role, itemId: f.parts[role].origin!.itemId }).ok).toBe(true);
+        };
+        repair('power');
+        expect(h.game.dispatch({ type: 'BuyFirstRepairBox' }).ok).toBe(true);
+        while (h.state().boxes) h.advance(1000);
+        repair('drive');
+        h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }); repair('dispense');
+        h.game.dispatch({ type: 'StartCalibration' });
+        const f = h.state().firstRepair;
+        if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
+        h.game.dispatch({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
+        // 新首果自动反馈；玩家回经营后继续原跑灯回调隔离验证。
+        h.click('[data-action=prologue-skip]');
+        openMachine(h);
       }
       expect(h.app.ui.spin).toBeNull();
       h.queue.splice(0);
       h.click('[data-action=bet-inc][data-arg=apple]');
+      fillCredits(h);
       h.click('[data-testid=spin]');
       const pending = h.state().machine.pendingSpin!;
       expect(pending.spinId).toBe(oldId);
@@ -177,6 +197,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
       const h = await mount({ config });
       openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
+      fillCredits(h);
       h.click('[data-testid=spin]');
       const pending = h.state().machine.pendingSpin!;
       expect(h.app.ui.spin?.phase).toBe('run');
@@ -199,6 +220,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     const pending = h.state().machine.pendingSpin!;
     h.storage.failWrites = true;
@@ -301,7 +323,8 @@ describe('P1 备份槽恢复：损坏原文可导出', () => {
     storage.onWrite = (k) => (k.startsWith(SAVE_KEYS.corruptPrefix) ? 'fail' : 'ok');
     const h = await mount({ storage });
     expect(h.game.status().corruptBackupKey).toBeNull();
-    expect(h.text('[data-testid=banner-backup]')).toContain('未能另行备份');
+    expect(h.text('[data-testid=banner-backup]')).toContain('仍在原槽、未被覆盖');
+    expect(h.text('[data-testid=banner-backup]')).not.toContain('可能已被后续保存覆盖');
     expect(h.text('[data-testid=banner-backup]')).not.toContain('可在“恢复”页导出');
     expect(h.root.querySelector('[data-testid=export-corrupt]')).toBeNull();
   });
@@ -401,6 +424,7 @@ describe('P1 结算明细列出全部命中格', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     h.runTimers();
     const last = h.state().machine.lastSpin!;
@@ -436,6 +460,7 @@ describe('P1 订单需求可用量来自领域', () => {
       location: 'warehouse',
       slot: null,
       source: { kind: 'box', boxId: 'bx_x' },
+      upgrade: null,
       ...patch,
     });
     const s: GameState = {

@@ -45,7 +45,6 @@ export const STRUCTURED_PARAM_KEYS = [
   'REFILL_TIMER_PAUSE_CONTEXTS',
   'BOX_TYPES',
   'QUALITY_TABLE',
-  'COMPONENTS',
   'COMPONENT_DUPLICATE_STACK',
   'COMPONENT_RTP_CAP',
   'COMPONENT_COST_BP_BOUNDS',
@@ -57,6 +56,21 @@ export const STRUCTURED_PARAM_KEYS = [
   'CUSTOMER_FLOW_ENABLED',
   'CUSTOMERS',
 ] as const;
+
+/**
+ * 目录版参数（m1-economy-3 起，#115）：两者同时出现即按 #111 目录生成物品、新箱掉落与周期收购；
+ * 同时缺省为旧品质表配置（只用于旧档校验与迁移）。只出现其一视为配置错误。
+ */
+export const CATALOG_PARAM_KEYS = ['ITEM_CATALOG', 'SHOP_BUYBACK'] as const;
+
+/** 低价兜售参数（#117，DR-012）：只在目录版出现且必须出现，由 check 校验。 */
+export const LOW_PRICE_SALE_KEY = 'LOW_PRICE_SALE';
+
+/**
+ * 组件效果来源，恰好其一（#120）：COMPONENTS 为旧逐件效果（m1-economy-1—3，每局 cost 折扣）；
+ * COMPONENT_UPGRADES 为目录三级路径与机台分账（m1-economy-4 起，只在目录版出现）。
+ */
+export const COMPONENT_SOURCE_KEYS = ['COMPONENTS', 'COMPONENT_UPGRADES'] as const;
 
 export type IntegerParamKey = (typeof INTEGER_PARAM_KEYS)[number];
 export type StructuredParamKey = (typeof STRUCTURED_PARAM_KEYS)[number];
@@ -107,10 +121,30 @@ export interface OrderTemplate {
 
 export interface QualityDef {
   id: string;
-  cells: number;
+  /** 该品质每件的揭晓耗时（购买时再乘扫描器修正并锁定到快照）。 */
   revealMs: number;
-  junkPriceMinor: number;
-  componentPriceMinor: number;
+  /** 旧品质表字段（m1-economy-1/2）：每件占格与杂物／组件回收价；目录版为 null，价格与占格按物品定义。 */
+  legacy: { cells: number; junkPriceMinor: number; componentPriceMinor: number } | null;
+}
+
+/** 旧品质表掉落（m1-economy-1/2）：只用于校验旧配置与旧档，不再用于新购买。 */
+export interface QualityDrop {
+  kind: 'quality';
+  gridCells: number;
+  qualityWeights: Array<{ qualityId: string; weight: number }>;
+  /** 该品质抽到组件（而非杂物）的概率。 */
+  componentChance: Record<string, Ratio>;
+}
+
+/**
+ * 目录掉落（#115）：每抽一件按 37 活跃品种的整数权重抽取。权重由目录精确分数通分并约去公因子得到，
+ * weight/Σweight 与目录分数逐项相等；不经显示百分比或万分比。
+ */
+export interface CatalogDrop {
+  kind: 'catalog';
+  /** 新箱最少行数；实际行数 = max(最少行数, 布局用到的最低行)。 */
+  minRows: number;
+  weights: Array<{ defId: string; weight: number }>;
 }
 
 export interface BoxTypeDef {
@@ -118,28 +152,93 @@ export interface BoxTypeDef {
   label: string;
   priceMinor: number;
   countWeights: Array<{ count: number; weight: number }>;
-  gridCells: number;
-  qualityWeights: Array<{ qualityId: string; weight: number }>;
-  /** 该品质抽到组件（而非杂物）的概率。 */
-  componentChance: Record<string, Ratio>;
+  drop: QualityDrop | CatalogDrop;
 }
 
+/**
+ * cost：旧配置的每局总注费折扣（逐件万分比 floor）。credit_cost：#120 每分成本乘数（机台分账，精确有理合成），
+ * 只在升级模式出现；两者不会同时存在于同一配置。
+ */
 export type ComponentEffect =
   | { kind: 'cost'; ratio: Ratio }
+  | { kind: 'credit_cost'; ratio: Ratio }
   | { kind: 'yield'; ratio: Ratio }
   | { kind: 'recycle'; ratio: Ratio }
   | { kind: 'order_reward'; ratio: Ratio }
   | { kind: 'reveal'; ratio: Ratio }
   | { kind: 'weight'; symbolId: string; ratio: Ratio };
 
+/** junk：旧四杂物（目录版只作兼容定义，不新增掉落）；component：增强件；material：目录真实物品（#115）。 */
+export type ItemKind = 'junk' | 'component' | 'material';
+
 export interface ItemDef {
   id: string;
-  kind: 'junk' | 'component';
+  kind: ItemKind;
   label: string;
   qualityId: string;
-  sellPriceMinor: number;
-  /** 组件效果；杂物为空数组。 */
+  /**
+   * 基础价（最小单位）：订单需求价值与校准清算按此计价，周期收购报价 = 基础价 × 本轮系数。
+   * 旧品质表配置为该品质的杂物／组件回收价；目录版为目录基础价（旧四杂物、增强件与旧价相同）。
+   */
+  basePriceMinor: number;
+  /** 旧配置的组件效果；杂物与材料为空数组。升级模式（#120）组件效果按实例路径／等级取自 GameConfig.upgrades，此处为空。 */
   effects: ComponentEffect[];
+  /** 新箱占格（宽×高，固定朝向）；旧品质表配置与旧杂物兼容定义为 null（旧实例占格沿箱快照）。 */
+  footprint: { w: number; h: number } | null;
+  /** 周期收购上榜时的每轮额度；旧品质表配置为 null。 */
+  purchaseQuota: number | null;
+}
+
+/** 周期收购系数及抽取权重。 */
+export interface BuybackFactor {
+  ratio: Ratio;
+  weight: number;
+}
+
+/** 店铺周期收购（#115）：每轮从持久牌堆取 rows 个不同品种，逐行抽系数；只在正常经营时间计时。 */
+export interface ShopBuybackConfig {
+  refreshMs: number;
+  rows: number;
+  factors: BuybackFactor[];
+  /** 新档与无旧杂物数据的旧档：37 活跃品种，按目录顺序。 */
+  activePool: string[];
+  /** 有旧杂物库存／订单／箱快照的旧档：37 活跃品种 + 旧四杂物（41 池）。 */
+  compatPool: string[];
+}
+
+/** 一级效果表（完整效果，不是相对上一级的增量）。 */
+export interface UpgradeLevelRule {
+  level: number;
+  effects: ComponentEffect[];
+}
+
+/**
+ * 一条强化路径（#120）：稳定路径 ID 写入实例 upgrade.pathId，发布后不改义。itemDefId 为本体物品；
+ * familyId 为互斥族（同族不同时安装）；legacy 路径只有一级、无升级边，convertTo 为单向转换目标。
+ */
+export interface UpgradePathRule {
+  id: string;
+  familyId: string;
+  itemDefId: string;
+  legacy: boolean;
+  convertTo: { pathId: string; level: number } | null;
+  levels: UpgradeLevelRule[];
+}
+
+export interface UpgradeEdgeRule {
+  pathId: string;
+  from: number;
+  to: number;
+  recipe: Array<{ itemId: string; qty: number }>;
+}
+
+/** 升级模式（#120）：路径、相邻升级边与新实例默认路径。由 adapter 从目录显式适配，check 交升级底座编译校验。 */
+export interface UpgradeRules {
+  catalogId: string;
+  paths: UpgradePathRule[];
+  edges: UpgradeEdgeRule[];
+  /** 新掉落／教程组件实例的路径（一级）：defId → pathId；旧版路径不在此。 */
+  dropPath: Record<string, string>;
 }
 
 export type PauseContext = 'offline' | 'search' | 'reveal';
@@ -219,6 +318,20 @@ export interface GameConfig {
   boxes: { openMs: number; types: BoxTypeDef[] };
   qualities: QualityDef[];
   items: ItemDef[];
+  /** 目录版（m1-economy-3 起）为目录标识；旧品质表配置为 null。 */
+  catalogId: string | null;
+  /** 店铺周期收购；旧品质表配置为 null（旧档在旧配置下不校验收购状态）。 */
+  shop: ShopBuybackConfig | null;
+  /**
+   * 低价兜售（#117，DR-012）：仓库物品按基础价 × ratio 即时成交，固定 3/5，不看收购清单与额度、不叠加回收修正。
+   * 目录版必有；旧品质表配置为 null。
+   */
+  lowPriceSale: { ratio: Ratio } | null;
+  /**
+   * 升级模式（#120，m1-economy-4 起）：组件效果按实例路径／等级、机台按每分成本分账、材料升级与旧件转换。
+   * 旧配置为 null（每局 cost 折扣与钱包扣注，只用于旧档校验与迁移）。
+   */
+  upgrades: UpgradeRules | null;
   components: {
     slots: string[];
     stacking: 'unique_by_def' | 'stack';
@@ -229,7 +342,11 @@ export interface GameConfig {
   };
   customers: CustomerConfig;
   timerPolicy: { activeOrdersPausedIn: PauseContext[]; refillPausedIn: PauseContext[] };
-  features: { sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean };
+  /**
+   * normalRecycle：水果与尾数普通回收（NORMAL_RECYCLE_ENABLED）。sellItemChannel：物品常驻出售（SellItem）；
+   * 目录版关闭（不设 100% 常驻道具收购，物品经周期收购或低价兜售出售），旧配置随 normalRecycle。
+   */
+  features: { normalRecycle: boolean; sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean };
   recovery: {
     mode: 'A';
     threshold: number;

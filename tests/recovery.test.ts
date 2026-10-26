@@ -7,6 +7,7 @@ import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { driver, fixedBox, withItems } from './t4-helpers';
+import { withBuybackRows } from './shop-115-helpers';
 import { wall } from './t5-helpers';
 
 const config = sampleConfig();
@@ -84,9 +85,9 @@ describe('AC-049 资格、清算与补足', () => {
     expect(d.s().inventory.fruits).toMatchObject({ apple: 0, orange: 0 });
   });
 
-  it('仓库杂物按品质售价清算入账（M1 最低杂物价已达 1 币，此处用 gray 杂物 0.30 币的配置副本）', () => {
+  it('仓库物品按基础价清算入账（M1 最低基础价已达 1 币，此处用 gray 杂物 0.30 币的配置副本）', () => {
     const cheap = structuredClone(config);
-    cheap.qualities.find((q) => q.id === 'gray')!.junkPriceMinor = 30;
+    cheap.items.find((d) => d.id === 'junk_gray')!.basePriceMinor = 30;
     const d = driver(cheap, poor(10, { cfg: cheap, items: [{ defId: 'junk_gray' }] }));
     const events = d.ok({ type: 'ClaimRecovery' });
     expect(events[0]).toMatchObject({ liquidated: 30, grant: 60, itemIds: ['it_000001'] });
@@ -100,15 +101,16 @@ describe('AC-049 资格、清算与补足', () => {
 
   it('M1 配置下任一仓库物品都使资产达阈值', () => {
     for (const def of config.items) {
-      const price = def.kind === 'junk' ? config.qualities.find((q) => q.id === def.qualityId)!.junkPriceMinor : config.qualities.find((q) => q.id === def.qualityId)!.componentPriceMinor;
-      if (price > 0) expect(recoveryCheck(poor(0, { items: [{ defId: def.id }] }), config)).toMatchObject({ eligible: false, reason: 'E_RECOVERY_NOT_NEEDED' });
+      expect(def.basePriceMinor).toBeGreaterThanOrEqual(100);
+      expect(recoveryCheck(poor(0, { items: [{ defId: def.id }] }), config)).toMatchObject({ eligible: false, reason: 'E_RECOVERY_NOT_NEEDED' });
     }
   });
 
   it('例 Q：green 杂物使资产达阈值 → 拒绝；先卖掉后重新校验仍拒绝（不按出售前现金判贫困）', () => {
-    const d = driver(config, poor(10, { items: [{ defId: 'junk_green' }] }));
+    // 合法前置：含旧杂物的旧档为 41 池，绿杂物在本轮清单（×1）；物品只经周期收购出售（#115）。
+    const d = driver(config, withBuybackRows(poor(10, { items: [{ defId: 'junk_green' }] }), config, ['junk_green'], { pool: 'compat' }));
     expect(d.send({ type: 'ClaimRecovery' })).toMatchObject({ ok: false, reason: 'E_RECOVERY_NOT_NEEDED' });
-    d.ok({ type: 'SellItem', itemIds: [Object.keys(d.s().inventory.items)[0]!] });
+    d.ok({ type: 'SellBuyback', round: d.s().shop!.round, itemIds: [Object.keys(d.s().inventory.items)[0]!] });
     expect(d.s().wallet.cash).toBe(410);
     expect(d.send({ type: 'ClaimRecovery' })).toMatchObject({ ok: false, reason: 'E_RECOVERY_NOT_NEEDED' });
     expect(d.s().stats.recoveryClaims).toBe(0);
@@ -130,7 +132,7 @@ describe('AC-049 资格、清算与补足', () => {
 
   it('重复请求（同 commandId）不再发钱；同 ID 换命令拒绝', () => {
     const d = driver(config, poor(0));
-    const meta = d.store.nextMeta();
+    const meta = d.store.nextMeta()!;
     expect(d.store.dispatch({ type: 'ClaimRecovery', meta })).toMatchObject({ ok: true, replayed: false });
     const after = d.s();
     expect(d.store.dispatch({ type: 'ClaimRecovery', meta })).toMatchObject({ ok: true, replayed: true });
@@ -144,7 +146,7 @@ describe('AC-049 资格、清算与补足', () => {
     const d = driver(lose, poor(0, { cfg: lose }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
     expect(d.s().wallet.cash).toBe(0);
     d.advance(20_000);
@@ -181,7 +183,7 @@ describe('AC-049 资格、清算与补足', () => {
   it('pendingSpin 期间拒绝（开奖白名单）', () => {
     const d = driver(config, poor(100));
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     expect(d.send({ type: 'ClaimRecovery' })).toMatchObject({ ok: false, reason: 'E_PENDING_SPIN' });
   });
 
@@ -225,7 +227,7 @@ describe('冷却只计有效经营时间', () => {
   it('开奖动画期间计入（不暂停）', () => {
     const d = driver(config, withCooldown(poor(100), 30_000));
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.advance(1_000);
     expect(d.s().timers.recoveryCooldownMs).toBe(29_000);
   });
@@ -237,7 +239,7 @@ describe('AC-050 领取后收入边界', () => {
     const d = driver(win, poor(0, { cfg: win }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
     const apples = d.s().inventory.fruits.apple!;
     expect(apples).toBe(20);

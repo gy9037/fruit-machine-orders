@@ -15,6 +15,8 @@ function item(id: string, patch: Partial<ItemInstance> = {}): ItemInstance {
     location: 'warehouse',
     slot: null,
     source: { kind: 'box', boxId: 'bx_000001' },
+    // 升级模式（#120）：组件带同名新版路径一级，其余物品为 null。
+    upgrade: (patch.kind ?? 'component') === 'component' ? { pathId: patch.defId ?? 'efficiency', level: 1 } : null,
     ...patch,
   };
 }
@@ -181,7 +183,7 @@ describe('不变量：识别违反', () => {
     ['pendingSpin 与搜箱并存', (s) => {
       s.boxes = { boxId: 'b', boxTypeId: 'scrap', pricePaid: 0, layout: { w: 1, h: 1 }, entries: [], revealIndex: 0, revealElapsedMs: 0, status: 'revealing' };
       s.machine.pendingSpin = {
-        spinId: 'sp', cost: 100, betSnapshot: {}, configId: s.configId, componentSnapshot: [], stops: [], base: [],
+        spinId: 'sp', cost: 100, credit: null, betSnapshot: {}, configId: s.configId, componentSnapshot: [], stops: [], base: [],
         valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, modifiersApplied: [], weights: null,
       };
     }, 'pendingSpin 与搜箱会话不能同时存在'],

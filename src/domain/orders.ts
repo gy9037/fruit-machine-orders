@@ -7,6 +7,7 @@ import { advanceBox } from './boxes';
 import { currentModifiers } from './components';
 import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
+import { advanceShop } from './shop';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
@@ -29,14 +30,14 @@ function fail(reason: Extract<HandlerResult, { ok: false }>['reason'], detail?: 
 
 // ── 生成 ──────────────────────────────────────────────
 
-/** 需求基础价值 V：水果按单价，杂物按物品定义回收价（经济 §4.2）。 */
+/** 需求基础价值 V：水果按单价，杂物按物品定义基础价（经济 §4.2；旧杂物基础价与旧回收价相同）。 */
 export function demandValue(demands: readonly OrderDemand[], config: GameConfig): Money {
   let total = 0;
   for (const d of demands) {
     const unit =
       d.kind === 'fruit'
         ? config.fruits.find((f) => f.id === d.fruitId)?.priceMinor
-        : config.items.find((i) => i.id === d.defId)?.sellPriceMinor;
+        : config.items.find((i) => i.id === d.defId)?.basePriceMinor;
     if (unit === undefined) throw new Error(`demandValue: 需求 ${d.kind === 'fruit' ? d.fruitId : d.defId} 无基础价值`);
     total += unit * d.qty;
   }
@@ -289,14 +290,27 @@ export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): Handle
     }
   }
   if (shortages.length > 0) return fail('E_ORDER_INSUFFICIENT', shortages.join(', '));
+  // 到账后现金与交付计数须是安全整数：越界整笔拒绝，库存、冻结与订单不动（#121）。
+  const cash = state.wallet.cash + order.reward;
+  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
+  const ordersDelivered = state.stats.ordersDelivered + 1;
+  if (!Number.isSafeInteger(ordersDelivered)) return fail('E_INVALID_PARAMS', 'ordersDelivered overflow');
+  // 客户履约计数同口径：+1 后须是安全整数且不超过已生成订单总数，否则提交后违反不变量（#121）。
+  if (order.sourceKind === 'customer' && order.customerId !== null) {
+    const fulfilled = state.customers.byId[order.customerId];
+    const deliveredOrders = (fulfilled?.fulfillment.deliveredOrders ?? 0) + 1;
+    if (!Number.isSafeInteger(deliveredOrders) || deliveredOrders > state.counters.order) {
+      return fail('E_INVALID_PARAMS', 'customer deliveredOrders overflow');
+    }
+  }
 
   const seq = state.seq + 1;
   let next: GameState = {
     ...state,
-    wallet: { ...state.wallet, cash: state.wallet.cash + order.reward, frozen: state.wallet.frozen - order.frozenAmount },
+    wallet: { ...state.wallet, cash, frozen: state.wallet.frozen - order.frozenAmount },
     inventory: { ...state.inventory, fruits, items },
     orders: finish(state.orders, order, 'delivered'),
-    stats: { ...state.stats, ordersDelivered: state.stats.ordersDelivered + 1 },
+    stats: { ...state.stats, ordersDelivered },
   };
   // 客户单交付时同事务累计履约摘要；只记事实，不做熟客判定（C1 留 v0.7）。
   if (order.sourceKind === 'customer' && order.customerId !== null) {
@@ -391,6 +405,12 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): Ha
       const visitors = advanceVisitors(next, segment.ms, config, seq);
       next = visitors.state;
       events.push(...visitors.events);
+    }
+    // 周期收购刷新同样只计正常经营时间（#115）；跨多轮时逐轮刷新。
+    if (segment.context === null && segment.ms > 0) {
+      const shop = advanceShop(next, segment.ms, config, seq);
+      next = shop.state;
+      events.push(...shop.events);
     }
     // R4 A 冷却只计有效经营时间：离线、搜箱入场、逐件揭晓不计；开奖动画计入（经济 §7.1）。
     if (segment.context === null && segment.ms > 0 && next.timers.recoveryCooldownMs > 0) {

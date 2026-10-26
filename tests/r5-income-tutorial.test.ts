@@ -7,6 +7,8 @@ import { fnv1a32 } from '../src/persistence/checksum';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
 import { legacyConfig, sampleConfig, SEED } from './helpers';
 import { driver } from './t4-helpers';
+import { withBuybackRows } from './shop-115-helpers';
+import { historicalInitialState } from './helpers';
 
 const config = sampleConfig();
 const fresh = () => createInitialState({ config, seed: SEED, sessionId: 'r5', createdOn: '2026-10-21' });
@@ -17,7 +19,7 @@ describe('R5 自然日修理收入', () => {
     const d = driver(config, fresh());
     expect(d.send({ type: 'GrantDailyIncome', date: '2026-10-21' })).toMatchObject({ ok: false, reason: 'E_DAILY_INCOME_ALREADY_GRANTED' });
     expect(d.s().wallet.cash).toBe(8000);
-    const cmd = { type: 'GrantDailyIncome' as const, date: '2026-10-22', meta: d.store.nextMeta() };
+    const cmd = { type: 'GrantDailyIncome' as const, date: '2026-10-22', meta: d.store.nextMeta()! };
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true, events: [{ type: 'DailyIncomeGranted', date: '2026-10-22', amount: 2000 }] });
     expect(d.s().wallet.cash).toBe(10000);
     expect(d.s().ledger).toMatchObject([{ reason: 'daily_income', delta: 2000, refId: 'daily:2026-10-22' }]);
@@ -53,7 +55,7 @@ describe('R5 自然日修理收入', () => {
     const huge = { ...s, wallet: { ...s.wallet, cash: Number.MAX_SAFE_INTEGER } };
     expect(apply(huge, { type: 'GrantDailyIncome', date: '2026-10-22', meta: { sessionId: s.sessionId, seq: 1 } }, { config })).toMatchObject({ ok: false });
     const store = createStore({ initial: s, config, persist: () => 'rejected' });
-    expect(store.dispatch({ type: 'GrantDailyIncome', date: '2026-10-22', meta: store.nextMeta() })).toMatchObject({ ok: false, reason: 'E_PERSIST_REJECTED' });
+    expect(store.dispatch({ type: 'GrantDailyIncome', date: '2026-10-22', meta: store.nextMeta()! })).toMatchObject({ ok: false, reason: 'E_PERSIST_REJECTED' });
     expect(store.getState()).toEqual(s);
   });
 
@@ -64,17 +66,17 @@ describe('R5 自然日修理收入', () => {
 });
 
 describe('R5 教程件与旧档迁移', () => {
-  it('新档只有一件绿色 recycler，来自 tutorial；新箱 ID 不覆盖它', () => {
+  it('新档保留一件绿色 recycler并增加蓝色首修原件；唯一箱 ID 不覆盖它们', () => {
     const d = driver(config, fresh());
-    expect(Object.values(d.s().inventory.items)).toEqual([{ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' } }]);
-    expect(d.s().counters.item).toBe(1);
-    d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
+    expect(d.s().inventory.items.it_000001).toEqual({ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } });
+    expect(d.s().counters.item).toBe(2);
+    d.ok({ type: 'BuyFirstRepairBox' });
     expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001')).toBe(true);
     expect(d.s().inventory.items.it_000001?.source).toEqual({ kind: 'tutorial' });
   });
 
   it('首次安装免费且有实际回收效果，卸下/重载仍保留完成一次升级', () => {
-    const s = fresh();
+    const s = historicalInitialState({ config, seed: SEED, sessionId: 'r5', createdOn: '2026-10-21' });
     s.inventory.fruits.apple = 20;
     const d = driver(config, s);
     d.ok({ type: 'InstallComponent', itemId: 'it_000001', slotId: 'slot_1' });
@@ -87,19 +89,21 @@ describe('R5 教程件与旧档迁移', () => {
     expect(checkInvariants(d.s(), config)).toEqual([]);
   });
 
-  it('未安装可按原价出售，重载/信封往返后不补发，也不算升级', () => {
-    const d = driver(config, fresh());
-    d.ok({ type: 'SellItem', itemIds: ['it_000001'] });
+  it('未安装时可按本轮收购清单出售（×1 即原价），重载/信封往返后不补发，也不算升级', () => {
+    const d = driver(config, withBuybackRows(fresh(), config, ['recycler']));
+    expect(d.send({ type: 'SellItem', itemIds: ['it_000001'] })).toMatchObject({ ok: false, reason: 'E_ITEM_CHANNEL_CLOSED' });
+    d.ok({ type: 'SellBuyback', round: d.s().shop!.round, itemIds: ['it_000001'] });
     expect(d.s().wallet.cash).toBe(8300);
     d.reload();
     const decoded = decodeEnvelope(JSON.stringify(envelope(d.s())), { config });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.detail);
-    expect(decoded.state.inventory.items).toEqual({});
+    expect(decoded.state.inventory.items.it_000001).toBeUndefined();
+    expect(decoded.state.inventory.items.it_000002?.defId).toBe('enclosed_switching_psu');
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 
-  it('真实 v1 样本结构迁移到 v6：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
+  it('真实 v1 样本结构迁移到 v8：只补 flags、客户空板、订单来源与来访调度默认值，原资产/计数器/RNG 完全保留且不补教程件', () => {
     // 结构迁移链按样本自身的旧配置解码；跨配置的四果规则迁移另见 fruit-basket-103.test.ts。
     const legacy = legacyConfig();
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
@@ -107,12 +111,22 @@ describe('R5 教程件与旧档迁移', () => {
     if (!decoded.ok) throw new Error(decoded.detail);
     const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
     const after = decoded.state as Record<string, any>;
-    expect(after.schemaVersion).toBe(6);
-    for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'inventory', 'machine', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
+    expect(after.schemaVersion).toBe(9);
+    // v6→v7（#115）只补空收购状态与空目录迁移记录；按样本自身旧配置解码不建收购状态。
+    expect(after.shop).toBeNull();
+    expect(after.flags.catalogMigration).toBeNull();
+    for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
       expect(after[key]).toEqual(before[key]);
     }
+    // v7→v8（#120）只补空机台账、物品与开奖快照的空路径／空机台扣分；旧配置下不建机台账。
+    expect(after.inventory).toEqual({
+      ...before.inventory,
+      items: Object.fromEntries(Object.entries(before.inventory.items as Record<string, object>).map(([id, it]) => [id, { ...it, upgrade: null }])),
+    });
+    const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null });
+    expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), credit: null });
     expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0 });
-    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null });
+    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null });
     expect(after.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(after.customers.rng.visitor).toEqual(deriveRng(before.rng, VISITOR_RNG_LABEL));
     expect(after.customers.rng.conversion).toEqual(deriveRng(before.rng, CONVERSION_RNG_LABEL));
@@ -125,7 +139,7 @@ describe('R5 教程件与旧档迁移', () => {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(9);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

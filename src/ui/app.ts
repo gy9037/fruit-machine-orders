@@ -7,7 +7,7 @@
 import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
 import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { localDate } from '../app/local-date';
-import { ORDER_WARNING_MS } from '../domain';
+import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
 import { betPresetTarget } from './bets';
@@ -15,21 +15,26 @@ import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
-import { esc, fruitName, itemName, money, rejectText, signedMoney, symbolName } from './format';
+import { esc, fruitName, instanceLabel, itemName, money, parseMoney, rejectText, signedMoney, symbolName } from './format';
 import { renderSearch, renderShop } from './views/boxes';
-import { junkGroups, renderInventory, sellFruitBody, sellJunkBody } from './views/inventory';
-import { betRuleBody, renderMachine, settlementDetail } from './views/machine';
+import { renderInventory, sellFruitBody } from './views/inventory';
+import { buybackQty, buybackSellBody, sellableIds } from './views/buyback';
+import { lowPriceQty, lowPriceSellBody } from './views/lowprice';
+import { betRuleBody, insertCoinsBody, renderMachine, settlementDetail } from './views/machine';
 import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
-import { importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
-import { renderWorkshop } from './views/workshop';
+import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
+import { convertBody, renderWorkshop, upgradeBody } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
-import { renderPrologue } from './views/prologue';
+import { renderPrologue, renderPrologueSound } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
 import { StoryPlayer } from './prologue-player';
 import type { StoryMode } from './prologue-player';
+import { browserAudioDeps, NO_FACTS, PrologueAudio, validateAudioManifest } from './prologue-audio';
+import type { AudioFacts, PrologueAudioDeps } from './prologue-audio';
+import { repairGoal, renderRepairGoal } from './views/first-repair';
 
 export type GameLike = Pick<
   Game,
@@ -66,6 +71,8 @@ export interface AppOptions {
   /** 单调时钟（离线摘要计时）；默认 performance.now，与 Game 计时同源。 */
   now?: () => number;
   today?: () => string;
+  /** 技术测试可替换加载/节点，游标与事实始终由真实App提供。 */
+  audio?: { manifest: unknown; deps?: Pick<PrologueAudioDeps, 'createContext' | 'load' | 'wait' | 'unlockTimeoutMs'> };
 }
 
 /** 跑灯总时长（04-art.md §5）：快段共 1600ms，末 10 跳 120→300ms 逐跳加 20ms；停灯 180ms 强调后保持 700ms。 */
@@ -129,9 +136,12 @@ export class App {
     selectedSlot: null,
     workshopDetails: false,
     betNote: null,
+    creditAmount: 0,
     offline: null,
     replaceBackup: null,
     fruitNoticeDismissed: false,
+    catalogNoticeDismissed: false,
+    machineNoticeDismissed: false,
     qty: 1,
     helpTopic: 'machine',
     importPanel: { open: false, error: null, reading: false },
@@ -142,6 +152,17 @@ export class App {
   private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session', HTMLElement>;
   /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
   private story: StoryPlayer | null = null;
+  private audio: PrologueAudio | null = null;
+  private audioError: string | null = null;
+  private audioNotice: string | null = null;
+  private storyReady = false;
+  private openingStart: { story: StoryPlayer; asset: string; phase: 'loading' | 'armed'; settled: boolean } | null = null;
+  private fruitResume: { session: string; ref: string } | null = null;
+  private soundExpanded = false;
+  private readonly presentedFruit = new Set<string>();
+  private fruitPresentation: { session: string; ref: string } | null = null;
+  private disposed = false;
+  private readonly cleanup: Array<() => void> = [];
   private focusPrologue = true;
   private incomeAttempt: string | null = null;
   private incomeAttempts = 0;
@@ -211,25 +232,38 @@ export class App {
       quicknav: region('quicknav'),
       session: region('session'),
     };
-    if (!this.prefs.prologueSeen) this.story = this.newStory('first');
-    root.addEventListener('click', (e) => this.onClick(e));
-    root.addEventListener('change', (e) => this.onChange(e));
-    root.addEventListener('error', (e) => this.onAssetError(e), true);
-    root.ownerDocument.addEventListener('keydown', (e) => this.onKey(e));
-    root.ownerDocument.addEventListener('visibilitychange', () => this.onVisibility());
-    root.ownerDocument.defaultView?.addEventListener('pagehide', () => this.completePendingNow());
-    root.ownerDocument.defaultView?.addEventListener('resize', () => {
+    if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
+      this.story = this.newStory('first', false, true);
+      this.storyReady = true;
+    }
+    this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
+    this.listen(root, 'change', (e) => this.onChange(e));
+    this.listen(root, 'error', (e) => this.onAssetError(e), true);
+    this.listen(root.ownerDocument, 'keydown', (e) => this.onKey(e as KeyboardEvent));
+    this.listen(root.ownerDocument, 'visibilitychange', () => this.onVisibility());
+    this.listen(root.ownerDocument.defaultView, 'pagehide', (e) => {
+      this.story?.pause('hidden');
+      this.audio?.sync();
+      this.completePendingNow();
+      // BFCache保留冻结实例供pageshow续播；真正卸载关闭Context并释放UI订阅。
+      if (!(e as PageTransitionEvent).persisted) this.dispose();
+    });
+    this.listen(root.ownerDocument.defaultView, 'pageshow', () => this.onVisibility());
+    this.listen(root.ownerDocument.defaultView, 'resize', () => {
       this.fitScene();
       this.measureOverlays();
     });
     const RO = root.ownerDocument.defaultView?.ResizeObserver;
     if (typeof RO === 'function') {
-      const ro = new RO(() => this.measureOverlays());
+      const ro = new RO(() => { this.measureOverlays(); this.fitScene(); });
       ro.observe(this.regions.banner);
+      const sceneShell = root.querySelector('.scene-shell');
+      if (sceneShell) ro.observe(sceneShell);
       const stack = root.querySelector<HTMLElement>('.toast-stack');
       if (stack !== null) ro.observe(stack);
+      this.cleanup.push(() => ro.disconnect());
     }
-    this.game.subscribe((state, events, status) => this.onGame(state, events, status));
+    this.cleanup.push(this.game.subscribe((state, events, status) => this.onGame(state, events, status)));
     this.applyPrefs();
     this.fitScene();
     this.resumePendingSpin();
@@ -238,13 +272,34 @@ export class App {
     this.queueStartCustomerFlow();
   }
 
-  /** 1280×800 场景按窗口等比缩放；浏览器 200% 缩放时仍无横向滚动。 */
+  private listen(target: EventTarget | null, name: string, fn: EventListener, capture = false): void {
+    target?.addEventListener(name, fn, capture);
+    this.cleanup.push(() => target?.removeEventListener(name, fn, capture));
+  }
+
+  /** 挂载者释放UI；Game的所有权仍在浏览器会话。迟到回调、监听和音频全部失效。 */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.openingStart = null;
+    this.animGen++;
+    this.importReadSeq++;
+    this.story?.dispose();
+    this.story = null;
+    this.audio?.dispose();
+    this.audio = null;
+    for (const fn of this.cleanup.splice(0)) fn();
+  }
+
+  /** 画面与热区共享变换；导航留在未缩放的布局行。 */
   private fitScene(): void {
     const doc = this.opts.root.ownerDocument;
     const el = this.opts.root.querySelector<HTMLElement>('.app');
-    const width = this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
+    const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
+    const width = shell?.clientWidth || this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
+    const height = shell?.clientHeight || doc.defaultView?.innerHeight || 800;
     if (el === null || width <= 0) return;
-    el.style.setProperty('--scene-scale', String(Math.min(1, width / 1280)));
+    el.style.setProperty('--scene-scale', String(Math.min(1, width / 1280, height / 800)));
   }
 
   // ── 渲染 ────────────────────────────────────────────
@@ -266,7 +321,7 @@ export class App {
   }
 
   invalidate(): void {
-    if (this.scheduled) return;
+    if (this.disposed || this.scheduled) return;
     this.scheduled = true;
     const run = (): void => {
       this.scheduled = false;
@@ -278,6 +333,9 @@ export class App {
   }
 
   render(): void {
+    if (this.disposed) return;
+    this.maybePresentFruit();
+    this.audio?.sync();
     const ctx = this.ctx();
     const content = this.opts.root.querySelector<HTMLElement>('.game-content');
     content?.toggleAttribute('inert', this.story !== null);
@@ -293,12 +351,12 @@ export class App {
     // 无进度会话页：窄屏时场景画布按比例缩小，按钮会低于 44px；在画布外以原尺寸再呈现一份（CSS 只显示其一）。
     patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
     this.regions.session.toggleAttribute('inert', drawerOpen);
-    patch(this.regions.banner, renderBanner(ctx));
+    patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null));
+    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block));
     this.measureOverlays();
     this.afterRender();
   }
@@ -329,7 +387,7 @@ export class App {
       <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"${isSystemPage(page) ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
-        <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
 
@@ -415,6 +473,7 @@ export class App {
   }
 
   private applyPrefs(): void {
+    this.audio?.setPrefs(this.prefs);
     const el = this.opts.root.querySelector('.app');
     el?.classList.toggle('reduce-motion', this.prefs.reducedMotion);
     el?.classList.toggle('high-contrast', this.prefs.highContrast);
@@ -423,6 +482,26 @@ export class App {
   // ── 游戏事件 → 表现 ─────────────────────────────────
 
   private onGame(state: GameState | null, events: DomainEvent[], _status: GameStatus): void {
+    if (this.disposed) return;
+    // 撤层后的意图属于原会话；换档后即失效，即使之后重新导入旧档也不复活。
+    if (this.fruitResume && state?.sessionId !== this.fruitResume.session) this.fruitResume = null;
+    if (this.fruitPresentation && state?.sessionId !== this.fruitPresentation.session) {
+      this.story?.dispose();
+      this.story = null;
+      this.audio?.sync();
+    }
+    this.story?.syncFacts();
+    this.audio?.sync();
+    this.audio?.refreshFacts();
+    if (this.fruitPresentation && (state?.sessionId !== this.fruitPresentation.session || _status.mode !== 'writer' || !state || !tutorialFacts(state).fruitLanded)) {
+      this.fruitResume = state?.sessionId === this.fruitPresentation.session ? this.fruitPresentation : null;
+      this.story?.dispose();
+      this.story = null;
+      this.audio?.sync();
+      this.presentedFruit.delete(JSON.stringify([this.fruitPresentation.session, this.fruitPresentation.ref]));
+      this.fruitPresentation = null;
+      this.focusHeading = this.ui.dialog === null;
+    }
     const prev = this.prev;
     this.prev = state;
     if (state !== null && prev !== null && prev.sessionId === state.sessionId && prev.wallet.cash !== state.wallet.cash) {
@@ -458,11 +537,14 @@ export class App {
 
   /** 序章结束／跳过或已看过序章加载时启动客户流程；flag 关闭或仍在序章时不提交，也不显示入口。 */
   private maybeStartCustomerFlow(): void {
+    if (this.disposed) return;
+    this.maybePresentFruit();
     if (this.customerFlowAttempted) return;
     if (this.story !== null) return;
     if (!this.config.features.customerFlow) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.customers.started) return;
+    if (firstRepairCommandBlock(state, { type: 'StartCustomerFlow' }) !== null) return;
     // 一次会话只尝试一次：保存未知时 Game 会核对，但旧档仍可能 started=false；
     // 自动重试会形成微任务循环，改为等待显式恢复或重载后重试。
     this.customerFlowAttempted = true;
@@ -497,6 +579,7 @@ export class App {
   }
 
   private grantDailyIncome(): void {
+    if (this.disposed) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.machine.pendingSpin !== null) return;
     // 安全点：开奖或搜箱事务未完成时不结算日收入（R5 系统规格 §6.1）。
@@ -574,6 +657,9 @@ export class App {
       case 'ItemsSold':
         this.toast('ok', `出售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
         break;
+      case 'LowPriceSold':
+        this.toast('ok', `低价兜售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
+        break;
       case 'RecoveryClaimed':
         this.toast('ok', `校准完成：清算 ${money(e.liquidated, sc)} 币 + 补助 ${money(e.grant, sc)} 币`);
         break;
@@ -628,7 +714,7 @@ export class App {
   }
 
   private timer(fn: () => void, ms: number): void {
-    (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(fn, ms);
+    (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(() => { if (!this.disposed) fn(); }, ms);
   }
 
   toast(kind: UiState['toasts'][number]['kind'], text: string): void {
@@ -854,10 +940,27 @@ export class App {
     const d = this.ui.dialog;
     if (d === null || (d.blocked?.() ?? null) !== null) return;
     const run = d.onConfirm;
+    const page = this.ui.page;
+    const shopView = this.ui.shopView;
+    const epoch = this.game.epoch();
     this.closeDialog();
     run?.();
     // 确认动作可能切换页签／页面；以动作后的界面状态重绘。
     this.render();
+    // 交易/升级可能禁用或删除原按钮；只为显式接入的原地动作在最终DOM上回焦。
+    // 新确认层、剧情、换页/页签、进度替换有自己的焦点，不用旧上下文覆盖。
+    if (d.focusAfterConfirm && this.ui.dialog === null && this.story === null
+      && this.ui.page === page && this.ui.shopView === shopView && this.game.epoch() === epoch) {
+      const mode = this.game.status().mode;
+      const recovery = mode === 'verify' ? '[data-action=save-reconcile]' : mode === 'save-failed' ? '[data-action=save-retry]' : null;
+      const selectors = recovery === null ? d.focusAfterConfirm : [recovery];
+      const region = recovery === null ? this.regions.drawer : this.regions.banner;
+      const target = selectors.flatMap(sel => [...region.querySelectorAll<HTMLElement>(sel)])
+        .find(el => el.closest('[hidden], [aria-hidden="true"]') === null && shown(el));
+      const heading = this.regions.drawer.querySelector<HTMLElement>('h1');
+      if (target) target.focus();
+      else if (heading && shown(heading)) { heading.tabIndex = -1; heading.focus(); }
+    }
     if (this.ui.page === 'orders' && /^(accept|reject|deliver|cancel)-/.test(d.id)) {
       this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
     }
@@ -955,9 +1058,15 @@ export class App {
   }
 
   private onKey(e: KeyboardEvent): void {
+    const audioButton = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-action=prologue-audio-unlock]') : null;
+    if (this.story !== null && audioButton && this.regions.prologue.contains(audioButton) && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      if (e.isTrusted && !e.repeat) void this.audio?.unlock();
+      return;
+    }
     if (this.story !== null) {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.prologue);
-      if (e.key === 'Escape') { e.preventDefault(); this.finishPrologue('exit'); }
+      if (e.key === 'Escape') { e.preventDefault(); this.skipOpening(); this.finishPrologue('exit'); }
       return;
     }
     const target = e.target as HTMLElement | null;
@@ -1072,14 +1181,18 @@ export class App {
     if (doc.visibilityState === 'hidden') {
       this.hiddenAt = now;
       this.story?.pause('hidden');
+      this.audio?.sync();
       this.completePendingNow();
       this.invalidate();
       return;
     }
     if (this.story !== null) {
-      this.story.resumeFromHidden();
+      this.tryStartOpening();
+      this.story?.resumeFromHidden();
+      this.audio?.sync();
       this.invalidate();
     }
+    this.invalidate(); // 后台提交的首果只在可见后呈现。
     this.incomeAttempt = null;
     this.grantDailyIncome();
     if (this.hiddenAt === null) return;
@@ -1101,6 +1214,10 @@ export class App {
     const el = e.target as HTMLElement;
     const action = el.getAttribute('data-action');
     const arg = el.getAttribute('data-arg') ?? '';
+    if (action === 'pref-volume' && el instanceof HTMLInputElement) {
+      return this.setPref({ volume: Number(el.value) }, '音量已更新');
+    }
+    if (action === 'pref-muted' && el instanceof HTMLInputElement) return this.setPref({ muted: el.checked }, el.checked ? '已静音' : '已取消静音');
     if (action === 'bet-set' && el instanceof HTMLInputElement) {
       const s = this.game.getState();
       const prevBet = s?.machine.bets[arg] ?? 0;
@@ -1115,6 +1232,12 @@ export class App {
       }
       this.ui.betNote = null;
       if (amount !== prevBet) this.act({ type: 'SetBet', symbolId: arg, amount });
+      return;
+    }
+    if (action === 'credit-amount' && el instanceof HTMLInputElement) {
+      // 投币金额（#120）：按币输入，最多两位小数；无效时记 0，确认层给出原因，不猜测、不四舍五入。
+      this.ui.creditAmount = parseMoney(el.value, this.config.currency.moneyScale) ?? 0;
+      this.invalidate();
       return;
     }
     if (action === 'pref-reduced' && el instanceof HTMLInputElement) {
@@ -1153,6 +1276,7 @@ export class App {
   private setPref(next: Partial<UiPrefs>, message: string): void {
     const saved = this.opts.prefs.set(next);
     this.prefs = this.opts.prefs.get();
+    this.audioNotice = saved ? null : '声音与显示偏好无法写入本地存储，仅本页有效';
     this.applyPrefs();
     this.toast('info', saved ? message : `${message}（无法写入本地存储，仅本页有效）`);
   }
@@ -1162,28 +1286,54 @@ export class App {
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;
     const action = el.getAttribute('data-action') ?? '';
+    if (action === 'prologue-start' && this.story !== null) {
+      this.startOpening(e.isTrusted);
+      return;
+    }
+    if (action === 'prologue-audio-unlock') {
+      // 在可信输入处理栈内创建/恢复Context，不能先await资源，也不从handle或合成click解锁。
+      if (e.isTrusted && this.story !== null && this.regions.prologue.contains(el)) void this.audio?.unlock();
+      return;
+    }
     const arg = el.getAttribute('data-arg') ?? '';
     this.handle(action, arg, el);
   }
 
   /** 动作分派（点击委托与测试共用）。 */
   handle(action: string, arg: string, trigger: HTMLElement | null = null): void {
+    if (this.disposed) return;
     if (this.story !== null) {
       // 序章显示期间只响应演出控制；任何经营动作都不穿透覆盖层。
       const story = this.story;
       switch (action) {
+        case 'prologue-audio-mute':
+          return this.setPref({ muted: !this.prefs.muted }, this.prefs.muted ? '已取消静音' : '已静音');
+        case 'prologue-sound-settings':
+          this.soundExpanded = !this.soundExpanded;
+          return this.render();
+        case 'prologue-silent-start':
+          this.openingStart = null;
+          this.storyReady = false;
+          story.play();
+          this.audio?.sync();
+          return this.render();
         case 'prologue-skip':
+          this.skipOpening();
+          return this.finishPrologue('exit');
         case 'prologue-exit':
           return this.finishPrologue('exit');
         case 'prologue-to-machine':
           return this.finishPrologue('machine');
         case 'prologue-toggle':
           story.toggle();
+          this.audio?.sync();
           return this.render();
         case 'prologue-next':
+          if (story.view().mode === 'first') return;
           story.next();
           return;
         case 'prologue-prev':
+          if (story.view().mode === 'first') return;
           story.prev();
           return;
         case 'prologue-more':
@@ -1196,12 +1346,60 @@ export class App {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (action) {
+      case 'repair-goal':
+        return this.focusRepairGoal();
+      case 'prologue-experience':
+        this.story = this.newStory('first', false, true);
+        this.storyReady = true;
+        this.focusPrologue = true;
+        return this.render();
       case 'prologue-replay':
         this.completePendingNow();
         this.story = this.newStory('replay');
         this.focusPrologue = true;
         this.render();
         return;
+      case 'repair-part': {
+        const body = s ? firstRepairView(s).parts.find(p => p.role === arg)?.repair : null;
+        const page = this.ui.page;
+        const epoch = this.game.epoch();
+        const active = this.opts.root.ownerDocument.activeElement;
+        if (body) this.act(body);
+        // 原生默认render经rAF排队；在明确动作后的最终DOM回焦，不依赖测试的同步schedule。
+        this.render();
+        if (active === trigger && trigger && (!trigger.isConnected || (trigger as HTMLButtonElement).disabled)
+          && this.ui.page === page && this.game.epoch() === epoch && !this.story && !this.ui.dialog) this.focusRepairTarget();
+        return;
+      }
+      case 'repair-reclaim': {
+        const p = s ? firstRepairView(s).parts.find(p => p.role === arg) : null;
+        const body = p?.reclaim;
+        if (!body) return;
+        return this.openDialog({ id: 'repair-reclaim', title: '按实际实收价取回原件',
+          body: () => `<p>扣钱包 ${money(p!.reclaimMinor!, sc)} 币，取回同一实例 ${esc(body.itemId)}。不补收购额度。</p>`,
+          confirmLabel: '确认取回', blocked: () => this.reason(body), onConfirm: () => this.act(body) }, trigger);
+      }
+      case 'repair-box':
+        return this.openDialog({ id: 'repair-box', title: '唯一首修箱 · 12币',
+          body: () => '<p>固定金色直流有刷减速电机和红色旋转电磁铁各一件。按真实尺寸、品质耗时搜箱；整箱揭晓后入库。只可购买一次。</p>',
+          confirmLabel: '确认扣12币并搜箱', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
+          onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.navigate('search'); } }, trigger);
+      case 'repair-insert': this.act({ type: 'InsertCoins', amountMinor: 100 }); return;
+      case 'repair-withdraw': this.act({ type: 'WithdrawCoins' }); return;
+      case 'repair-calibrate':
+        return this.openDialog({ id: 'repair-calibrate', title: '首次校准 · 1币换20苹果',
+          body: () => '<p>从机台扣1分（基础1:1，价值1币），钱包不再扣款。确认后保存固定20苹果待结算，不受增强件或随机落点影响。取消不扣。</p>',
+          confirmLabel: '确认扣机台1币校准', blocked: () => this.reason({ type: 'StartCalibration' }),
+          onConfirm: () => this.act({ type: 'StartCalibration' }) }, trigger);
+      case 'repair-complete': {
+        const f = s?.firstRepair;
+        if (f?.mode === 'required' && f.calibration.status === 'pending') this.act({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
+        return;
+      }
+      case 'repair-story':
+        if (!s || this.game.status().mode !== 'writer' || !tutorialFacts(s).fruitLanded) return;
+        this.presentFruit(s.sessionId, tutorialFacts(s).calibrationRef!);
+        return this.render();
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
         return;
@@ -1256,7 +1454,7 @@ export class App {
       }
       case 'shop-view': {
         if (this.ui.page !== 'shop') return;
-        this.ui.shopView = arg === 'boxes' || arg === 'buyback' ? arg : 'home';
+        this.ui.shopView = arg === 'boxes' || arg === 'buyback' || arg === 'lowprice' ? arg : 'home';
         this.focusHeading = true;
         this.render();
         return;
@@ -1374,6 +1572,12 @@ export class App {
       case 'fruit-notice-dismiss':
         this.ui.fruitNoticeDismissed = true;
         return this.render();
+      case 'catalog-notice-dismiss':
+        this.ui.catalogNoticeDismissed = true;
+        return this.render();
+      case 'machine-notice-dismiss':
+        this.ui.machineNoticeDismissed = true;
+        return this.render();
       case 'dialog-cancel':
       case 'dialog-backdrop':
         return this.closeDialog();
@@ -1408,6 +1612,42 @@ export class App {
         return;
       case 'bet-rule':
         return this.openDialog({ id: `rule-${arg}`, title: '下注规则', body: () => betRuleBody(this.ctx(), arg), confirmLabel: null, cancelLabel: '关闭' }, trigger);
+      // 机台分账（#120）：投币确认层预填“补够本次押分”的整分币；补够与退币直接提交（可随时互逆，钱包与机台价值守恒）。
+      case 'credit-insert': {
+        if (s === null) return;
+        const bal = creditBalance(s, this.config);
+        const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+        const need = bal === null ? 0 : coinsNeeded(bal.value, bal.rate, units);
+        this.ui.creditAmount = need > 0 ? need : this.config.machine.bet.coinMinor;
+        return this.openDialog(
+          {
+            id: 'credit-insert',
+            title: '投币换机台分',
+            body: () => insertCoinsBody(this.ctx(), this.ui.creditAmount),
+            confirmLabel: '确认投币',
+            blocked: () => (this.ui.creditAmount > 0 ? this.reason({ type: 'InsertCoins', amountMinor: this.ui.creditAmount }) : '请输入大于 0 的金额'),
+            onConfirm: () => {
+              if (this.act({ type: 'InsertCoins', amountMinor: this.ui.creditAmount })) this.toast('ok', `已投入 ${money(this.ui.creditAmount, sc)} 币`);
+            },
+          },
+          trigger,
+        );
+      }
+      case 'credit-fill': {
+        if (s === null) return;
+        const bal = creditBalance(s, this.config);
+        const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+        const need = bal === null ? 0 : coinsNeeded(bal.value, bal.rate, units);
+        if (need <= 0) return;
+        if (this.act({ type: 'InsertCoins', amountMinor: need })) this.toast('ok', `已投入 ${money(need, sc)} 币，够押 ${units} 分`);
+        return;
+      }
+      case 'credit-withdraw': {
+        const bal = s === null ? null : creditBalance(s, this.config);
+        if (bal === null) return;
+        if (this.act({ type: 'WithdrawCoins' })) this.toast('ok', `已退回 ${money(bal.refundable, sc)} 币`);
+        return;
+      }
       case 'machine-detail': {
         // L01-C：短卡“查看明细”复用既有确认层与 settlementDetail；只读最近一局，不新增历史。
         const last = s?.machine.lastSpin ?? null;
@@ -1528,32 +1768,53 @@ export class App {
           trigger,
         );
       }
-      case 'sell-junk':
+      case 'go-buyback':
+        // 先进入旧货铺（从场景进入会重置为老板页），再切到收购清单。
+        this.navigate('shop');
+        if (this.ui.page !== 'shop') return;
+        this.ui.shopView = 'buyback';
+        this.focusHeading = true;
+        return this.render();
+      case 'buyback-sell': {
+        const round = s?.shop?.round;
+        if (s === null || round === undefined) return;
         this.ui.qty = 1;
+        // 以打开时的轮次确认；期间清单刷新则试算拒绝，须按新报价重新确认。
+        const ids = (): string[] => {
+          const cur = this.game.getState();
+          return cur === null ? [] : sellableIds(cur, arg).slice(0, buybackQty(cur, arg, this.ui.qty));
+        };
         return this.openDialog(
           {
-            id: `junk-${arg}`,
-            title: `出售${itemName(this.config, arg)}`,
-            body: () => sellJunkBody(this.ctx(), arg),
-            confirmLabel: '确认出售',
-            blocked: () => this.reason({ type: 'SellItem', itemIds: this.junkIds(arg) }),
-            onConfirm: () => this.act({ type: 'SellItem', itemIds: this.junkIds(arg) }),
+            id: `buyback-${arg}`,
+            focusAfterConfirm: [`[data-action="buyback-sell"][data-arg="${arg}"]`, '[data-testid=back-shop-home]'],
+            title: `卖给老板：${itemName(this.config, arg)}`,
+            body: () => buybackSellBody(this.ctx(), arg, round),
+            confirmLabel: '确认卖出',
+            blocked: () => this.reason({ type: 'SellBuyback', round, itemIds: ids() }),
+            onConfirm: () => this.act({ type: 'SellBuyback', round, itemIds: ids() }),
           },
           trigger,
         );
-      case 'sell-component': {
-        const it = s?.inventory.items[arg];
-        if (!it) return;
-        const t = trial(this.ctx(), { type: 'SellItem', itemIds: [arg] });
-        const amount = t.ok ? (t.events.find((ev) => ev.type === 'ItemsSold')?.amount ?? 0) : 0;
+      }
+
+      case 'lowprice-sell': {
+        if (s === null) return;
+        this.ui.qty = 1;
+        // 确认时按当前仓库重新取实例：不看收购轮次，期间实例被别处消耗则试算给出拒绝原因。
+        const ids = (): string[] => {
+          const cur = this.game.getState();
+          return cur === null ? [] : sellableIds(cur, arg).slice(0, lowPriceQty(cur, arg, this.ui.qty));
+        };
         return this.openDialog(
           {
-            id: `comp-${arg}`,
-            title: `出售${itemName(this.config, it.defId)}`,
-            body: () => `<p>出售这件未安装组件，获得 <b class="num">${money(amount, sc)}</b> 币。出售后不可找回。</p>`,
-            confirmLabel: '确认出售',
-            blocked: () => this.reason({ type: 'SellItem', itemIds: [arg] }),
-            onConfirm: () => this.act({ type: 'SellItem', itemIds: [arg] }),
+            id: `lowprice-${arg}`,
+            focusAfterConfirm: [`[data-action="lowprice-sell"][data-arg="${arg}"]`, '[data-testid=back-shop-home]', '[data-action=inv-tab][aria-selected=true]'],
+            title: `低价兜售：${itemName(this.config, arg)}`,
+            body: () => lowPriceSellBody(this.ctx(), arg),
+            confirmLabel: '确认兜售',
+            blocked: () => this.reason({ type: 'SellLowPrice', itemIds: ids() }),
+            onConfirm: () => this.act({ type: 'SellLowPrice', itemIds: ids() }),
           },
           trigger,
         );
@@ -1571,7 +1832,7 @@ export class App {
               const cur = this.game.getState();
               const avail = cur ? cur.wallet.cash - cur.wallet.frozen : 0;
               return `<p>价格 <b class="num">${money(box.priceMinor, sc)}</b> 币；可用资金 ${money(avail, sc)} → <b class="num">${money(avail - box.priceMinor, sc)}</b> 币。</p>
-                <p>购买时即确定全部内容。可能获得组件或杂物，不保证获得升级物品或有用物品。搜箱期间履约计时与补单暂停，整箱揭晓后自动入库。</p>`;
+                <p>购买时即确定全部内容。可能获得工具、材料、零件或增强件，不保证获得升级物品或有用物品；大件会让箱子加高。搜箱期间履约计时、补单与收购清单刷新暂停，整箱揭晓后自动入库。</p>`;
             },
             confirmLabel: '确认购买并搜箱',
             blocked: () => this.reason({ type: 'BuyBox', boxTypeId: arg }),
@@ -1615,7 +1876,7 @@ export class App {
               if (this.act({ type: 'InstallComponent', itemId, slotId: arg })) {
                 this.ui.selectedComponent = null;
                 this.render();
-                this.regions.drawer.querySelector<HTMLElement>(`[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
+                this.regions.drawer.querySelector<HTMLElement>(`.slot-pick[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
               }
             },
           },
@@ -1624,9 +1885,54 @@ export class App {
       }
       case 'ws-uninstall':
         if (this.act({ type: 'UninstallComponent', slotId: arg })) {
-          this.regions.drawer.querySelector<HTMLElement>(`[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
+          this.regions.drawer.querySelector<HTMLElement>(`.slot-pick[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
         }
         return;
+      // 材料升级与旧件转换（#120）：确认层写明消耗、效果变化与结清；材料实例在确认时按当前仓库重取。
+      case 'ws-upgrade': {
+        const it = s?.inventory.items[arg];
+        if (s === null || it === undefined) return;
+        const ids = (): string[] => {
+          const cur = this.game.getState();
+          return cur === null ? [] : (upgradePlan(cur, this.config, arg)?.materialIds ?? []);
+        };
+        return this.openDialog(
+          {
+            id: `upgrade-${arg}`,
+            focusAfterConfirm: [`[data-testid="ws-upgrade-${arg}"]`, `[data-action="ws-select"][data-arg="${arg}"]`, `.slot-pick[data-arg="${it.slot ?? this.ui.selectedSlot}"]`],
+            title: `升级 ${instanceLabel(this.config, it)}`,
+            body: () => upgradeBody(this.ctx(), arg),
+            confirmLabel: '确认升级',
+            blocked: () => this.reason({ type: 'UpgradeComponent', itemId: arg, materialIds: ids() }),
+            onConfirm: () => {
+              const cur = this.game.getState()?.inventory.items[arg];
+              if (this.act({ type: 'UpgradeComponent', itemId: arg, materialIds: ids() }) && cur !== undefined) {
+                const now = this.game.getState()?.inventory.items[arg];
+                if (now !== undefined) this.toast('ok', `已升级为 ${instanceLabel(this.config, now)}`);
+              }
+            },
+          },
+          trigger,
+        );
+      }
+      case 'ws-convert': {
+        const it = s?.inventory.items[arg];
+        if (s === null || it === undefined) return;
+        return this.openDialog(
+          {
+            id: `convert-${arg}`,
+            title: `转换 ${instanceLabel(this.config, it)}`,
+            body: () => convertBody(this.ctx(), arg),
+            confirmLabel: '确认单向转换',
+            danger: true,
+            blocked: () => this.reason({ type: 'ConvertLegacyComponent', itemId: arg }),
+            onConfirm: () => {
+              if (this.act({ type: 'ConvertLegacyComponent', itemId: arg })) this.toast('ok', '已转为新版一级');
+            },
+          },
+          trigger,
+        );
+      }
 
       // 恢复与存档
       case 'recovery-claim':
@@ -1678,7 +1984,8 @@ export class App {
         return this.toast('ok', '已导出迁移前原档（可在“设置”中导入恢复）');
       }
       case 'migration-backup-retry': {
-        const outcome = migrationRetryOutcome(this.game.retryMigrationBackup());
+        const corrupt = corruptHold(this.game.status());
+        const outcome = migrationRetryOutcome(this.game.retryMigrationBackup(), corrupt);
         this.toast(outcome.kind, outcome.text);
         return this.render();
       }
@@ -1750,13 +2057,162 @@ export class App {
    * 演出时钟走 App 注入的定时器与单调时钟；每次进入都是新的播放器，旧播放器的迟到回调随 dispose 失效。
    * 创建时按当刻可见性初始化：页面已隐藏则以“隐藏暂停”开始，不依赖之后才会到来的 visibilitychange。
    */
-  private newStory(mode: StoryMode): StoryPlayer {
+  private newStory(mode: StoryMode, reuseAudio = false, waitForStart = false): StoryPlayer {
+    // 新的主动／自动呈现替代旧呈现，不能继承一次已经撤层的恢复意图。
+    this.fruitResume = null;
+    this.fruitPresentation = null;
+    this.openingStart = null;
+    this.story?.dispose();
+    if (!reuseAudio) { this.audio?.dispose(); this.audio = null; }
+    this.audioError = null;
+    this.storyReady = false;
+    const checked = this.opts.audio ? validateAudioManifest(this.opts.audio.manifest) : null;
+    if (checked?.ok && this.audio === null) {
+      const deps = browserAudioDeps(() => {
+        const cursor = this.story?.audioCursor() ?? null;
+        return cursor && this.openingStart?.phase === 'armed' ? { ...cursor, t: 0, playing: true } : cursor;
+      }, () => this.audioFacts(), () => { this.tryStartOpening(); this.updateSound(); });
+      this.audio = new PrologueAudio(checked.manifest, this.prefs, { ...deps, ...this.opts.audio?.deps });
+    } else if (checked && !checked.ok) this.audioError = '声音清单不可用，字幕照常';
     const hidden = this.opts.root.ownerDocument.visibilityState === 'hidden';
     return new StoryPlayer(mode, {
       now: () => this.opts.now?.() ?? performance.now(),
       timer: (fn, ms) => this.timer(fn, ms),
-      onChange: () => this.invalidate(),
-    }, hidden);
+      onChange: () => {
+        const view = this.story?.view();
+        const state = this.game.getState();
+        if (view?.mode === 'first' && view.shot === 5 && !this.fruitPresentation && state && this.game.status().mode === 'writer') {
+          const facts = tutorialFacts(state);
+          if (facts.fruitLanded && facts.calibrationRef) this.fruitPresentation = { session: state.sessionId, ref: facts.calibrationRef };
+        }
+        this.audio?.sync();
+        if (this.story?.view().mode === 'first' && this.story.view().phase === 'end') {
+          this.finishPrologue('exit');
+        } else this.invalidate();
+      },
+      facts: () => { const s = this.game.getState(); return s === null || this.game.status().mode !== 'writer' ? null : tutorialFacts(s); },
+    }, hidden, waitForStart);
+  }
+
+  private audioFacts(): AudioFacts {
+    const state = this.game.getState();
+    if (state === null || this.game.status().mode !== 'writer') return { ...NO_FACTS };
+    const facts = tutorialFacts(state);
+    return { fruitLanded: facts.fruitLanded, fruit: facts.fruit, selfTasted: false, visitOpen: facts.visitOpen };
+  }
+
+  private soundView() {
+    // 显示分类也必须走校验，不能在无声回退时重新解引用原始unknown结构。
+    const checked = validateAudioManifest(this.opts.audio?.manifest);
+    const manifest = checked.ok ? checked.manifest : undefined;
+    const musicOnly = !!manifest?.cues?.length && manifest.cues.every(c => c.layer === 'mus');
+    return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice,
+      candidate: manifest?.status === 'candidate', musicOnly, diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded, preparing: this.openingStart !== null };
+  }
+
+  private startOpening(trusted: boolean): void {
+    if (!this.storyReady || !this.story || this.openingStart) return;
+    const checked = validateAudioManifest(this.opts.audio?.manifest);
+    const cue = checked.ok ? checked.manifest.cues.find(c => c.shot === '01' && c.line === 'V01a') : undefined;
+    if (trusted && this.audio && cue && !this.prefs.muted) {
+      const pending = { story: this.story, asset: cue.asset, phase: 'loading' as const, settled: false };
+      this.openingStart = pending;
+      void this.audio.unlock().then(() => this.tryStartOpening());
+      this.timer(() => {
+        if (this.openingStart !== pending) return;
+        pending.settled = true;
+        this.audioNotice = '声音准备较慢，字幕继续；可在声音设置重试';
+        this.tryStartOpening();
+      }, 4000);
+      this.render();
+      return;
+    }
+    if (trusted) void this.audio?.unlock();
+    this.storyReady = false;
+    this.story.play();
+    this.audio?.sync();
+    this.render();
+    this.regions.prologue.querySelector<HTMLElement>('[data-action=prologue-toggle]')?.focus();
+  }
+
+  private tryStartOpening(): void {
+    const pending = this.openingStart;
+    if (!pending || pending.phase === 'armed' || this.disposed || this.story !== pending.story) return;
+    const status = this.audio?.status();
+    if (!pending.settled && !this.audio?.prepared(pending.asset) && status?.state !== 'blocked' && status?.state !== 'unavailable') return;
+    pending.settled = true;
+    if (this.opts.root.ownerDocument.visibilityState === 'hidden') return;
+    // 在冻结的首句边界排程，再启动演出；不改变通用游标或补半句语义。
+    pending.phase = 'armed';
+    this.audio?.sync();
+    pending.story.play();
+    this.openingStart = null;
+    this.storyReady = false;
+    this.render();
+    this.regions.prologue.querySelector<HTMLElement>('[data-action=prologue-toggle]')?.focus();
+  }
+
+  private skipOpening(): void {
+    this.fruitResume = null;
+    const state = this.game.getState();
+    if (this.story?.view().mode !== 'first' || !state) return;
+    this.saveOpening({ session: state.sessionId, skipped: true, fruitRef: this.prefs.opening?.session === state.sessionId ? this.prefs.opening.fruitRef : null });
+  }
+
+  private saveOpening(opening: NonNullable<UiPrefs['opening']>): void {
+    const saved = this.opts.prefs.set({ opening });
+    this.prefs = this.opts.prefs.get();
+    if (!saved) this.audioNotice = '显示进度仅本页有效；游戏进度仍按存档状态保存';
+  }
+
+  /** 仅消费已发布事实；render/帧/恢复均可触发，不依赖校准按钮。 */
+  private maybePresentFruit(): void {
+    if (this.disposed || this.story || this.ui.dialog || this.opts.root.ownerDocument.visibilityState === 'hidden') return;
+    const state = this.game.getState();
+    if (!state || this.game.status().mode !== 'writer' || this.game.hasUnsavedProgress()) return;
+    const facts = tutorialFacts(state);
+    if (!facts.fruitLanded || !facts.calibrationRef) return;
+    const pref = this.prefs.opening?.session === state.sessionId ? this.prefs.opening : undefined;
+    const key = JSON.stringify([state.sessionId, facts.calibrationRef]);
+    const resume = this.fruitResume?.session === state.sessionId && this.fruitResume.ref === facts.calibrationRef;
+    if (!resume && (pref?.skipped || pref?.fruitRef === facts.calibrationRef || this.presentedFruit.has(key))) return;
+    this.presentFruit(state.sessionId, facts.calibrationRef);
+  }
+
+  private presentFruit(session: string, ref: string): void {
+    const key = JSON.stringify([session, ref]);
+    this.fruitResume = null;
+    this.presentedFruit.add(key);
+    this.story = this.newStory('first', true);
+    this.fruitPresentation = { session, ref };
+    this.focusPrologue = true;
+    this.story.resumeFruit();
+  }
+
+  private focusRepairGoal(): void {
+    const goal = repairGoal(this.ctx());
+    if (!goal) return;
+    this.navigate(goal.page, true);
+    this.render();
+    this.focusRepairTarget();
+  }
+
+  private focusRepairTarget(): void {
+    const goal = repairGoal(this.ctx());
+    const candidate = goal ? this.regions.drawer.querySelector<HTMLElement>(goal.selector) : null;
+    for (let parent = candidate?.parentElement; parent; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    }
+    const target = candidate && !(candidate as HTMLButtonElement).disabled && candidate.closest('[hidden], [inert]') === null && shown(candidate)
+      ? candidate : this.regions.drawer.querySelector<HTMLElement>('.first-repair h2, h1');
+    if (target) { if (!target.matches('button,input')) target.tabIndex = -1; target.focus(); target.scrollIntoView?.({ block: 'nearest' }); }
+  }
+
+  private updateSound(): void {
+    if (this.disposed || this.story === null) return;
+    const region = this.regions.prologue.querySelector<HTMLElement>('[data-prologue-audio]');
+    // 音频sync会发状态；只局部更新，不能递归render → sync。
+    if (region) patch(region, renderPrologueSound(this.soundView()));
   }
 
   /**
@@ -1764,11 +2220,23 @@ export class App {
    * 首次开场退出回店铺，或经“去机台”打开既有机台（不代押分、不开奖）；手册回看退回手册并回焦“重看序章”，不写偏好。
    */
   private finishPrologue(target: 'exit' | 'machine'): void {
+    this.fruitResume = null;
+    this.openingStart = null;
     const story = this.story;
     if (story === null) return;
     const mode = story.view().mode;
+    if (mode === 'first' && this.fruitPresentation) {
+      const p = this.fruitPresentation;
+      if (this.game.getState()?.sessionId === p.session && this.game.status().mode === 'writer' && tutorialFacts(this.game.getState()!).fruitLanded) {
+        this.saveOpening({ session: p.session, skipped: this.prefs.opening?.session === p.session && this.prefs.opening.skipped, fruitRef: p.ref });
+      }
+      this.fruitPresentation = null;
+    }
     story.dispose();
     this.story = null;
+    this.audio?.sync();
+    // 05操作期间保留已解锁Context；游标为null时撤声。06不用第二次解锁。
+    if (target !== 'machine') { this.audio?.dispose(); this.audio = null; }
     let saved = true;
     if (mode === 'first') {
       saved = this.opts.prefs.set({ prologueSeen: true });
@@ -1789,6 +2257,7 @@ export class App {
       // 关闭机台后回到当前可见的机台入口（场景热点或窄屏快捷导航）。
       const entry = [...this.opts.root.querySelectorAll<HTMLElement>('[data-action=nav][data-arg=machine]')].find(shown) ?? null;
       this.navigate('machine', true, entry);
+      this.focusRepairGoal();
     }
     if (this.pendingIncomeNotice !== null) {
       this.toast('ok', this.pendingIncomeNotice);
@@ -1847,12 +2316,5 @@ export class App {
   private fruitQty(fruitId: string): number {
     const owned = this.game.getState()?.inventory.fruits[fruitId] ?? 0;
     return Math.min(Math.max(1, this.ui.qty), Math.max(1, owned));
-  }
-
-  private junkIds(defId: string): string[] {
-    const s = this.game.getState();
-    if (s === null) return [];
-    const ids = junkGroups(s).find((g) => g.defId === defId)?.ids ?? [];
-    return ids.slice(0, Math.min(Math.max(1, this.ui.qty), Math.max(1, ids.length)));
   }
 }

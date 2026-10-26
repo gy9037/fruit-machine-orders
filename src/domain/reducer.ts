@@ -1,11 +1,13 @@
 // 唯一写入口 apply(state, cmd, ctx)：纯函数，不读时间、随机源或存储（docs/plan/06-tech.md §4）。
 // 命令身份校验在前（stage:'identity'，不消耗序号）；通过后的规则拒绝（stage:'rule'）由 Store 调用
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
+// 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
 import type { GameConfig } from './config';
+import { insertCoins, withdrawCoins } from './credit';
 import { discoverPreference, dismissVisit, giftTaste, recommend, startCustomerFlow } from './customers';
 import { grantDailyIncome } from './daily-income';
 import type { RejectReason } from './errors';
@@ -14,14 +16,17 @@ import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_AL
 import type { HandlerResult } from './machine';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { claimRecovery } from './recovery';
+import { lowPriceQuote, sellBuyback, sellLowPrice } from './shop';
+import { buyFirstRepairBox, completeCalibration, firstRepairCommandBlock, protectRepairSale, reclaimRepairItem, recordTeachingInsert, repairPart, startCalibration } from './first-repair';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
+import { convertLegacyComponent, upgradeComponent } from './workshop';
 
 export interface ApplyContext {
   config: GameConfig;
 }
 
-export type RejectStage = 'identity' | 'rule';
+export type RejectStage = 'identity' | 'rule' | 'capacity';
 
 export type ApplyResult =
   | { ok: true; state: GameState; events: DomainEvent[] }
@@ -91,15 +96,33 @@ function wrap(cmd: Command, result: HandlerResult): ApplyResult {
  * 不写命令表，也不计入 commandsApplied；只推进状态 seq（事件序号）。玩家预分配的命令身份因此跨帧仍有效。
  */
 export function advanceClock(state: GameState, deltaMs: number, online: boolean, ctx: ApplyContext): ApplyResult {
+  if (!Number.isSafeInteger(state.seq + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'seq');
   const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
   const result = tick(state, cmd, ctx.config);
   if (!result.ok) return reject('rule', result.reason, result.detail);
   return { ok: true, state: { ...result.state, seq: result.state.seq + 1 }, events: result.events };
 }
 
+/**
+ * 身份通过后执行；成功与规则拒绝分别核对各自要增长的共用计数（#121）：成功需 seq 与 commandsApplied +1 安全，
+ * 记录拒绝需 seq 与 commandsRejected +1 安全。只挡实际增长的字段，无关计数到上界不影响另一条路径。
+ */
 export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
   const identity = checkCommandIdentity(state, cmd);
   if (identity !== null) return identity;
+  if (!Number.isSafeInteger(state.seq + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'seq');
+  const result = run(state, cmd, ctx);
+  if (result.ok) {
+    if (!Number.isSafeInteger(state.stats.commandsApplied + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsApplied');
+  } else if (result.stage === 'rule' && !Number.isSafeInteger(state.stats.commandsRejected + 1)) {
+    return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsRejected');
+  }
+  return result;
+}
+
+function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
+  const repairBlock = firstRepairCommandBlock(state, cmd);
+  if (repairBlock !== null) return reject('rule', repairBlock);
 
   // 开奖逻辑段命令白名单（系统 §2.3）：优先于各命令自身校验，伪造命令同样被拒。
   if (state.machine.pendingSpin !== null && COMMAND_TYPES.includes(cmd.type) && !SPIN_LOCK_ALLOWED.includes(cmd.type)) {
@@ -108,6 +131,11 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
 
   const { config } = ctx;
   switch (cmd.type) {
+    case 'BuyFirstRepairBox': return wrap(cmd, buyFirstRepairBox(state, cmd, config));
+    case 'RepairPart': return wrap(cmd, repairPart(state, cmd, config));
+    case 'ReclaimRepairItem': return wrap(cmd, reclaimRepairItem(state, cmd, config));
+    case 'StartCalibration': return wrap(cmd, startCalibration(state, cmd, config));
+    case 'CompleteCalibration': return wrap(cmd, completeCalibration(state, cmd));
     case 'Noop': {
       const next = accept(state, cmd);
       return { ok: true, state: next, events: [{ type: 'NoopApplied', seq: next.seq }] };
@@ -143,10 +171,23 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
       return wrap(cmd, collectBox(state, cmd));
     case 'SellItem':
       return wrap(cmd, sellItem(state, cmd, config, `sell:${commandId(cmd.meta)}`));
+    case 'SellBuyback':
+      return wrap(cmd, protectRepairSale(state, sellBuyback(state, cmd, config, `buyback:${commandId(cmd.meta)}`), cmd, new Map(state.shop?.rows.map(r => [r.defId, r.unitPrice]) ?? [])));
+    case 'SellLowPrice':
+      return wrap(cmd, protectRepairSale(state, sellLowPrice(state, cmd, config, `lowprice:${commandId(cmd.meta)}`), cmd, new Map(config.items.map(d => [d.id, lowPriceQuote(config, d.id)?.unitPrice ?? 0]))));
+    // 装配变化的结清记账 refId 为 settle:<commandId>；投退币为 credit:<commandId>（#120，供首修等后续包引用）。
     case 'InstallComponent':
-      return wrap(cmd, installComponent(state, cmd, config));
+      return wrap(cmd, installComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
     case 'UninstallComponent':
-      return wrap(cmd, uninstallComponent(state, cmd, config));
+      return wrap(cmd, uninstallComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
+    case 'InsertCoins':
+      return wrap(cmd, recordTeachingInsert(state, insertCoins(state, cmd, config, `credit:${commandId(cmd.meta)}`), cmd));
+    case 'WithdrawCoins':
+      return wrap(cmd, withdrawCoins(state, config, `credit:${commandId(cmd.meta)}`));
+    case 'UpgradeComponent':
+      return wrap(cmd, upgradeComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
+    case 'ConvertLegacyComponent':
+      return wrap(cmd, convertLegacyComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
     case 'StartCustomerFlow':
       return wrap(cmd, startCustomerFlow(state, config));
     case 'DiscoverPreference':

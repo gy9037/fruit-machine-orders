@@ -1,15 +1,20 @@
-// L2：T4 箱子、搜箱与普通出售（docs/plan/05-acceptance-playtest.md AC-030—AC-036；01-system.md §6；02-economy.md §5、§8 例 4）。
+// L2：T4 箱子、搜箱与出售（docs/plan/05-acceptance-playtest.md AC-030—AC-036；01-system.md §6）。
+// #115 起新箱按 #111 目录精确概率逐件抽 37 活跃品种、固定尺寸 4 列按需加高；物品只经周期收购出售（SellBuyback）。
 // 金额均为最小单位：100 = 1 币。时长为毫秒；假时钟即 Tick 的 deltaMs。
 import { describe, expect, it } from 'vitest';
-import { apply, BOX_GRID_WIDTH, checkInvariants, COMMAND_TYPES, layoutBox, MAX_TICK_MS } from '../src/domain';
+import { apply, BOX_GRID_WIDTH, checkInvariants, COMMAND_TYPES, layoutBoxV2, MAX_TICK_MS } from '../src/domain';
 import type { BoxSession, GameConfig, GameState } from '../src/domain';
+import { CATALOG } from '../src/domain/catalog';
 import { newState, sampleConfig } from './helpers';
+import { withBuybackRows } from './shop-115-helpers';
 import { available, driver, fixedBox, itemId, types, withItems } from './t4-helpers';
 
 const config = sampleConfig();
 const { openMs } = config.boxes;
 const SCRAP = config.boxes.types.find((b) => b.id === 'scrap')!;
+const minRows = (b: (typeof config.boxes.types)[number]): number => (b.drop.kind === 'catalog' ? b.drop.minRows : 0);
 const revealOf = (q: string): number => config.qualities.find((x) => x.id === q)!.revealMs;
+const footprintOf = (defId: string): { w: number; h: number } => config.items.find((d) => d.id === defId)!.footprint!;
 
 function box(s: GameState): BoxSession {
   if (s.boxes === null) throw new Error('无搜箱会话');
@@ -26,7 +31,8 @@ describe('AC-030 买箱固定内容（系统 §6.1）', () => {
     expect(s.wallet.cash).toBe(before.wallet.cash - SCRAP.priceMinor);
     expect(s.ledger.at(-1)).toMatchObject({ delta: -SCRAP.priceMinor, reason: 'box_purchase', refId: 'bx_000001' });
     expect(b).toMatchObject({ boxId: 'bx_000001', boxTypeId: 'scrap', pricePaid: SCRAP.priceMinor, status: 'opening', revealIndex: 0, revealElapsedMs: 0 });
-    expect(b.layout).toEqual({ w: BOX_GRID_WIDTH, h: Math.ceil(SCRAP.gridCells / BOX_GRID_WIDTH) });
+    expect(b.layout.w).toBe(BOX_GRID_WIDTH);
+    expect(b.layout.h).toBeGreaterThanOrEqual(minRows(SCRAP));
     expect([2, 3]).toContain(b.entries.length);
     expect(s.counters).toMatchObject({ box: 1, item: b.entries.length });
     expect(s.stats.boxesOpened).toBe(1);
@@ -35,7 +41,8 @@ describe('AC-030 买箱固定内容（系统 §6.1）', () => {
       const item = s.inventory.items[e.itemId]!;
       expect(item).toMatchObject({ location: 'box', slot: null, source: { kind: 'box', boxId: 'bx_000001' } });
       expect(e.revealMs).toBe(revealOf(item.quality));
-      expect(e.cells.w * e.cells.h).toBe(config.qualities.find((q) => q.id === item.quality)!.cells);
+      // 固定朝向的目录占格，不随品质改变。
+      expect({ w: e.cells.w, h: e.cells.h }).toEqual(footprintOf(item.defId));
     }
     expect(types(events)).toEqual(['BoxBought']);
     const bought = events[0]!;
@@ -71,7 +78,7 @@ describe('AC-030 买箱固定内容（系统 §6.1）', () => {
 
   it('同一 BuyBox 重放不再扣款，返回原结果', () => {
     const d = driver(config);
-    const cmd = { type: 'BuyBox' as const, boxTypeId: 'scrap', meta: d.store.nextMeta() };
+    const cmd = { type: 'BuyBox' as const, boxTypeId: 'scrap', meta: d.store.nextMeta()! };
     d.store.dispatch(cmd);
     const after = d.s();
     expect(d.store.dispatch(cmd)).toMatchObject({ ok: true, replayed: true });
@@ -95,15 +102,16 @@ describe('AC-030 买箱固定内容（系统 §6.1）', () => {
   it('pendingSpin 期间买箱被拒（开奖与搜箱不重叠）', () => {
     const d = driver(config);
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     const before = d.s();
     expect(d.send({ type: 'BuyBox', boxTypeId: 'scrap' })).toMatchObject({ ok: false, reason: 'E_PENDING_SPIN' });
     expect(d.s().wallet).toEqual(before.wallet);
     expect(d.s().boxes).toBeNull();
   });
 
-  it('搜箱期间禁止下注／开奖／改装，允许订单与普通出售；买第二箱被拒且 A 不变（例 J）', () => {
-    const d = driver(config, withItems(newState(), config, [{ defId: 'junk_gray' }, { defId: 'efficiency' }]));
+  it('搜箱期间禁止下注／开奖／改装，允许订单与周期收购出售；买第二箱被拒且 A 不变（例 J）', () => {
+    // 合法前置：持旧杂物的旧档为 41 池，灰杂物在本轮清单（×1）。
+    const d = driver(config, withBuybackRows(withItems(newState(), config, [{ defId: 'junk_gray' }, { defId: 'efficiency' }]), config, ['junk_gray'], { pool: 'compat' }));
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
     const a = available(d.s());
     expect(d.send({ type: 'BuyBox', boxTypeId: 'workshop' })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
@@ -111,30 +119,30 @@ describe('AC-030 买箱固定内容（系统 §6.1）', () => {
     expect(d.send({ type: 'StartSpin' })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
     expect(d.send({ type: 'InstallComponent', itemId: itemId(2), slotId: 'slot_1' })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
     expect(available(d.s())).toBe(a);
-    d.ok({ type: 'SellItem', itemIds: [itemId(1)] });
+    d.ok({ type: 'SellBuyback', round: d.s().shop!.round, itemIds: [itemId(1)] });
     expect(available(d.s())).toBe(a + 100);
   });
 });
 
 describe('AC-031 箱格与顺序（系统 §6.2）', () => {
-  it('row-major 首个可放位置：手算排列', () => {
-    // 宽 4、高 3：2 格放 (0,0)；3 格放不进首行余 2 格，放 (0,1)；1 格回填首行 (2,0)；4 格放 (0,2)。
-    expect(layoutBox([2, 3, 1, 4], 12)).toEqual({
-      layout: { w: 4, h: 3 },
+  it('固定尺寸 first-fit、4 列按需加高：手算排列', () => {
+    // 3×3 放 (0,0)；1×2 放 (3,0)；2×2 首行剩余放不下，放到 (0,3)；1×1 回填 (3,2)。
+    expect(layoutBoxV2([{ w: 3, h: 3 }, { w: 1, h: 2 }, { w: 2, h: 2 }, { w: 1, h: 1 }], 3)).toEqual({
+      ok: true,
+      layout: { w: 4, h: 5 },
       cells: [
-        { x: 0, y: 0, w: 2, h: 1 },
-        { x: 0, y: 1, w: 3, h: 1 },
-        { x: 2, y: 0, w: 1, h: 1 },
-        { x: 0, y: 2, w: 4, h: 1 },
+        { x: 0, y: 0, w: 3, h: 3 },
+        { x: 3, y: 0, w: 1, h: 2 },
+        { x: 0, y: 3, w: 2, h: 2 },
+        { x: 3, y: 2, w: 1, h: 1 },
       ],
     });
-    // gridCells 非 4 的倍数：最后一行只有 2 格可用。
-    expect(layoutBox([4, 4, 2], 10)?.cells.at(-1)).toEqual({ x: 0, y: 2, w: 2, h: 1 });
-    expect(layoutBox([4, 4, 3], 10)).toBeNull();
-    expect(layoutBox([3, 3, 3, 3], 12)).toBeNull();
+    // 小件放得下时不加高，按最少行数显示。
+    expect(layoutBoxV2([{ w: 1, h: 1 }], 4)).toMatchObject({ ok: true, layout: { w: 4, h: 4 } });
   });
 
-  it('三种箱型 × 多个种子：先知数量与占格，无重叠、越界、漏件，顺序即生成顺序', () => {
+  it('三种箱型 × 多个种子：先知数量与占格，按目录尺寸 first-fit，无重叠、越界、漏件，只出现 37 活跃品种', () => {
+    const active = new Set(CATALOG.items.map((i) => i.id));
     for (const type of config.boxes.types) {
       for (let k = 0; k < 40; k++) {
         const base = newState(config, `layout-${type.id}-${k}`);
@@ -143,11 +151,15 @@ describe('AC-031 箱格与顺序（系统 §6.2）', () => {
         if (!r.ok) throw new Error(r.reason);
         const b = box(r.state);
         expect(checkInvariants(r.state, config)).toEqual([]);
-        const cells = b.entries.map((e) => config.qualities.find((q) => q.id === r.state.inventory.items[e.itemId]!.quality)!.cells);
-        expect(layoutBox(cells, type.gridCells)?.cells).toEqual(b.entries.map((e) => e.cells));
+        const defs = b.entries.map((e) => r.state.inventory.items[e.itemId]!.defId);
+        for (const defId of defs) {
+          expect(active.has(defId), defId).toBe(true);
+          expect(defId.startsWith('junk_')).toBe(false);
+        }
+        const laid = layoutBoxV2(defs.map(footprintOf), minRows(type));
+        expect(laid).toMatchObject({ ok: true, layout: b.layout });
+        if (laid.ok) expect(laid.cells).toEqual(b.entries.map((e) => e.cells));
         expect(b.entries.map((e) => e.itemId)).toEqual(b.entries.map((_, i) => itemId(i + 1)));
-        const used = b.entries.reduce((a, e) => a + e.cells.w * e.cells.h, 0);
-        expect(used).toBeLessThanOrEqual(type.gridCells);
       }
     }
   });
@@ -167,11 +179,25 @@ describe('AC-031 箱格与顺序（系统 §6.2）', () => {
     expect(rest.filter((e) => e.type === 'BoxItemRevealed').map((e) => (e as { index: number }).index)).toEqual([1, 2, 3, 4]);
   });
 
-  it('内容无法排列（配置错误）时购买被拒：不扣钱、不改 RNG', () => {
-    const cfg = fixedBox(config, 'scrap', { count: 4, quality: 'purple' });
+  it('内容无法排列（配置错误：非六种已批尺寸）时购买被拒：不扣钱、不改 RNG', () => {
+    const cfg = fixedBox(config, 'scrap', { count: 2, defId: 'toolbox' });
+    cfg.items.find((d) => d.id === 'toolbox')!.footprint = { w: 3, h: 2 };
     const s = newState(cfg);
     const r = apply(s, { type: 'BuyBox', boxTypeId: 'scrap', meta: { sessionId: s.sessionId, seq: 1 } }, { config: cfg });
     expect(r).toMatchObject({ ok: false, reason: 'E_BOX_LAYOUT' });
+  });
+
+  it('大件按需加高：两件 3×3 工具柜在最少 3 行的旧货箱里排成 6 行', () => {
+    const cfg = fixedBox(config, 'scrap', { count: 2, defId: 'drawer_parts_cabinet' });
+    const d = driver(cfg);
+    d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
+    const b = box(d.s());
+    expect(b.layout).toEqual({ w: 4, h: 6 });
+    expect(b.entries.map((e) => e.cells)).toEqual([
+      { x: 0, y: 0, w: 3, h: 3 },
+      { x: 0, y: 3, w: 3, h: 3 },
+    ]);
+    expect(checkInvariants(d.s(), cfg)).toEqual([]);
   });
 });
 
@@ -182,6 +208,8 @@ describe('AC-032 品质耗时与扫描器（经济 §5.1、§6）', () => {
     ['green', 2000, 1500],
     ['blue', 4000, 3000],
     ['purple', 3000, 2250],
+    ['gold', 5000, 3750],
+    ['red', 6000, 4500],
   ])('%s：入场与揭晓在阈值前 1ms 未完成、到阈值完成（%i／%i ms）', (quality, plain, scanned) => {
     for (const [withScanner, ms] of [
       [false, plain],
@@ -284,7 +312,7 @@ describe('跨 Tick 切段与订单暂停（系统 §9.3；技术 §6.2）', () =
     const { d, orderId } = withActiveOrder(config);
     const remaining0 = d.s().orders.byId[orderId]!.remainingMs!;
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
-    d.ok({ type: 'StartSpin' });
+    d.fundAndSpin();
     d.tick(1000);
     expect(d.s().orders.byId[orderId]!.remainingMs).toBe(remaining0 - 1000);
   });
@@ -308,7 +336,7 @@ describe('AC-033 离开搜箱与隐藏暂停（系统 §6.3）', () => {
     d.reload();
     expect(box(d.s())).toEqual(mid);
     expect(d.s().inventory.items[mid.entries[0]!.itemId]!.location).toBe('box');
-    expect(d.send({ type: 'SellItem', itemIds: [mid.entries[0]!.itemId] })).toMatchObject({ ok: false, reason: 'E_ITEM_IN_BOX' });
+    expect(d.send({ type: 'SellBuyback', round: d.s().shop!.round, itemIds: [mid.entries[0]!.itemId] })).toMatchObject({ ok: false, reason: 'E_ITEM_IN_BOX' });
     expect(d.send({ type: 'BuyBox', boxTypeId: 'scrap' })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
     expect(types(d.advance(1700))).toEqual(['BoxItemRevealed', 'BoxCompleted']);
   });
@@ -369,43 +397,52 @@ describe('AC-035 买箱不足（异常）', () => {
   });
 });
 
-describe('AC-036 无组件箱与普通出售（系统 §6.4；经济 §5.1）', () => {
-  it('全灰杂物箱正常入库，可交杂物单或按品质价出售；不补送组件，无直接买组件入口', () => {
+describe('AC-036 无组件箱与周期收购出售（系统 §6.4；#115）', () => {
+  it('全灰材料箱正常入库，常驻出售关闭，只按本轮清单出售；不补送组件，无直接买组件入口', () => {
     const cfg = fixedBox(config, 'scrap', { count: 3, quality: 'gray' });
     const d = driver(cfg);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
     d.advance(openMs + 3 * 3000);
     const items = Object.values(d.s().inventory.items);
-    expect(items.map((i) => [i.defId, i.location])).toEqual([
-      ['junk_gray', 'warehouse'],
-      ['junk_gray', 'warehouse'],
-      ['junk_gray', 'warehouse'],
-    ]);
-    const cash = d.s().wallet.cash;
-    const events = d.ok({ type: 'SellItem', itemIds: [itemId(1), itemId(3)] });
-    expect(events).toEqual([{ type: 'ItemsSold', seq: d.s().seq, itemIds: [itemId(1), itemId(3)], amount: 200 }]);
-    expect(d.s().wallet.cash).toBe(cash + 200);
-    expect(d.s().ledger.at(-1)).toMatchObject({ delta: 200, reason: 'sell_item' });
-    expect(d.s().stats.itemsSold).toBe(2);
-    expect(Object.keys(d.s().inventory.items)).toEqual([itemId(2)]);
-    expect(COMMAND_TYPES.filter((t) => /Component/.test(t))).toEqual(['InstallComponent', 'UninstallComponent']);
+    expect(items).toHaveLength(3);
+    for (const it of items) expect(it).toMatchObject({ kind: 'material', quality: 'gray', location: 'warehouse' });
+    expect(d.send({ type: 'SellItem', itemIds: [itemId(1)] })).toMatchObject({ ok: false, reason: 'E_ITEM_CHANNEL_CLOSED' });
+    // 合法前置：把第 1、3 件的品种排进本轮清单（×1，灰材料基础价 1 币）。
+    const listed = [...new Set([items[0]!.defId, items[2]!.defId])];
+    const d2 = driver(cfg, withBuybackRows(d.s(), cfg, listed));
+    const cash = d2.s().wallet.cash;
+    const events = d2.ok({ type: 'SellBuyback', round: d2.s().shop!.round, itemIds: [itemId(1), itemId(3)] });
+    expect(events).toMatchObject([{ type: 'BuybackSold', itemIds: [itemId(1), itemId(3)], amount: 200 }]);
+    expect(d2.s().wallet.cash).toBe(cash + 200);
+    expect(d2.s().ledger.at(-1)).toMatchObject({ delta: 200, reason: 'shop_buyback' });
+    expect(d2.s().stats.itemsSold).toBe(2);
+    expect(Object.keys(d2.s().inventory.items)).toEqual([itemId(2)]);
+    // #120 新增的升级／旧件转换只改已有实例等级，不产出组件；仍没有直接买组件的命令。
+    expect(COMMAND_TYPES.filter((t) => /Component/.test(t))).toEqual(['InstallComponent', 'UninstallComponent', 'UpgradeComponent', 'ConvertLegacyComponent']);
   });
 
-  it('杂物出货竞争（例 L）：先卖后交单失败，先交后卖失败', () => {
+  it('旧杂物出货竞争（例 L）：先卖后交单失败，先交后卖失败', () => {
     const cfg = structuredClone(config);
+    // 已有旧杂物单的旧档：模板定义保留，测试副本恢复其权重以生成同类旧单（现行配置权重 0，不再新发）。
     for (const t of cfg.orders.templates) t.weight = t.id === 'salvage' ? 1 : 0;
-    const start = withItems(newState(cfg), cfg, [{ defId: 'junk_gray' }, { defId: 'junk_gray' }, { defId: 'junk_gray' }, { defId: 'junk_green' }]);
+    const start = withBuybackRows(
+      withItems(newState(cfg), cfg, [{ defId: 'junk_gray' }, { defId: 'junk_gray' }, { defId: 'junk_gray' }, { defId: 'junk_green' }]),
+      cfg,
+      ['junk_green'],
+      { pool: 'compat' },
+    );
     const d = driver(cfg, start);
+    const round = start.shop!.round;
     const [o1, o2] = d.s().orders.offered as [string, string];
     d.ok({ type: 'AcceptOrder', orderId: o1 });
-    d.ok({ type: 'SellItem', itemIds: [itemId(4)] });
+    d.ok({ type: 'SellBuyback', round, itemIds: [itemId(4)] });
     expect(d.send({ type: 'DeliverOrder', orderId: o1 })).toMatchObject({ ok: false, reason: 'E_ORDER_INSUFFICIENT' });
-    expect(d.send({ type: 'SellItem', itemIds: [itemId(4)] })).toMatchObject({ ok: false, reason: 'E_ITEM_NOT_FOUND' });
+    expect(d.send({ type: 'SellBuyback', round, itemIds: [itemId(4)] })).toMatchObject({ ok: false, reason: 'E_ITEM_NOT_FOUND' });
 
     const d2 = driver(cfg, start);
     d2.ok({ type: 'AcceptOrder', orderId: o2 });
     d2.ok({ type: 'DeliverOrder', orderId: o2 });
-    expect(d2.send({ type: 'SellItem', itemIds: [itemId(4)] })).toMatchObject({ ok: false, reason: 'E_ITEM_NOT_FOUND' });
+    expect(d2.send({ type: 'SellBuyback', round, itemIds: [itemId(4)] })).toMatchObject({ ok: false, reason: 'E_ITEM_NOT_FOUND' });
   });
 
   it.each<[string, string[], string]>([
@@ -414,69 +451,65 @@ describe('AC-036 无组件箱与普通出售（系统 §6.4；经济 §5.1）', 
     ['未知实例', [itemId(1), 'it_999999'], 'E_ITEM_NOT_FOUND'],
     ['已安装组件', [itemId(1), itemId(2)], 'E_ITEM_INSTALLED'],
     ['箱内物品', [itemId(1), itemId(4)], 'E_ITEM_IN_BOX'],
-  ])('SellItem %s → 拒绝，不部分成交', (_n, ids, reason) => {
-    const start = withItems(newState(), config, [{ defId: 'junk_blue' }, { defId: 'bulk', slot: 'slot_1' }, { defId: 'ledger' }]);
+  ])('SellBuyback %s → 拒绝，不部分成交', (_n, ids, reason) => {
+    const start = withBuybackRows(withItems(newState(), config, [{ defId: 'junk_blue' }, { defId: 'bulk', slot: 'slot_1' }, { defId: 'ledger' }]), config, ['junk_blue', 'bulk', 'ledger'], { pool: 'compat' });
     const d = driver(config, start);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' }); // 箱内实例从 it_000004 起
     const before = d.s();
-    expect(d.send({ type: 'SellItem', itemIds: ids })).toMatchObject({ ok: false, reason });
+    expect(d.send({ type: 'SellBuyback', round: before.shop!.round, itemIds: ids })).toMatchObject({ ok: false, reason });
     expect(d.s().inventory).toEqual(before.inventory);
     expect(d.s().wallet).toEqual(before.wallet);
+    expect(d.s().shop).toEqual(before.shop);
   });
 
-  it('未安装组件按品质组件价出售，不受回收分拣器加价', () => {
-    const start = withItems(newState(), config, [{ defId: 'recycler', slot: 'slot_1' }, { defId: 'bulk' }, { defId: 'scanner' }, { defId: 'junk_purple' }]);
+  it('未安装增强件与旧杂物按本轮报价出售，不受回收分拣器加价', () => {
+    const start = withBuybackRows(
+      withItems(newState(), config, [{ defId: 'recycler', slot: 'slot_1' }, { defId: 'bulk' }, { defId: 'scanner' }, { defId: 'junk_purple' }]),
+      config,
+      ['bulk', 'scanner', 'junk_purple'],
+      { pool: 'compat' },
+    );
     const d = driver(config, start);
     const cash = d.s().wallet.cash;
-    d.ok({ type: 'SellItem', itemIds: [itemId(2), itemId(3), itemId(4)] });
+    d.ok({ type: 'SellBuyback', round: start.shop!.round, itemIds: [itemId(2), itemId(3), itemId(4)] });
     expect(d.s().wallet.cash).toBe(cash + 300 + 2000 + 3000);
   });
 });
 
-describe('经济 §8 例 4：旧货箱期望（解析＋抽样）', () => {
-  /** 每件回收期望（最小单位）的精确分数：Σq×[(1−c)×杂物价+c×组件价] / Σq。 */
-  function perItemEv(type: (typeof config.boxes.types)[number]): { num: number; den: number } {
-    let num = 0;
-    let qTotal = 0;
-    for (const { qualityId, weight } of type.qualityWeights) {
-      const q = config.qualities.find((x) => x.id === qualityId)!;
-      const c = type.componentChance[qualityId]!;
-      num += weight * ((c.den - c.num) * q.junkPriceMinor + c.num * q.componentPriceMinor);
-      qTotal += weight * c.den;
+describe('#115 目录掉落期望（解析＋抽样）', () => {
+  /** 每件基础价期望的精确分数：Σ p_i × 基础价_i（BigInt 通分，不经浮点）。 */
+  function perItemBase(boxId: 'scrap' | 'workshop' | 'premium'): { num: bigint; den: bigint } {
+    let num = 0n;
+    let den = 1n;
+    for (const item of CATALOG.items) {
+      const p = item.drop[boxId];
+      num = num * BigInt(p.den) + BigInt(p.num * item.basePriceMinor) * den;
+      den *= BigInt(p.den);
     }
-    return { num, den: qTotal };
+    return { num, den };
   }
 
-  it('解析：平均件数 2.5、每件 2.5696 币、整箱 6.424 币，低于 12 币箱价', () => {
-    const counts = SCRAP.countWeights;
-    const meanCount = counts.reduce((a, c) => a + c.count * c.weight, 0) / counts.reduce((a, c) => a + c.weight, 0);
-    expect(meanCount).toBe(2.5);
-    const ev = perItemEv(SCRAP);
-    expect(ev.num * 100).toBe(25696 * ev.den); // 256.96 最小单位 = 2.5696 币
-    expect((ev.num * 2.5) / ev.den).toBeCloseTo(642.4, 9);
-    expect((ev.num * 2.5) / ev.den).toBeLessThan(SCRAP.priceMinor);
-  });
-
-  it('抽样：20000 箱的平均件数、回收价值与至少一件组件概率接近解析值', () => {
+  it('抽样：20000 只旧货箱的平均件数为 2.5、每件基础价均值接近解析值，从不出现旧杂物', () => {
     const N = 20_000;
-    let state = newState();
+    const base = newState();
+    let rng = base.rng;
     let items = 0;
     let value = 0;
-    let withComponent = 0;
-    const base = newState();
     for (let i = 0; i < N; i++) {
-      const s0: GameState = { ...base, rng: state.rng };
+      const s0: GameState = { ...base, rng };
       const r = apply(s0, { type: 'BuyBox', boxTypeId: 'scrap', meta: { sessionId: s0.sessionId, seq: 1 } }, { config });
       if (!r.ok) throw new Error(r.reason);
-      state = r.state;
+      rng = r.state.rng;
       const entries = box(r.state).entries.map((e) => r.state.inventory.items[e.itemId]!);
       items += entries.length;
-      value += entries.reduce((a, it) => a + config.items.find((d) => d.id === it.defId)!.sellPriceMinor, 0);
-      if (entries.some((it) => it.kind === 'component')) withComponent += 1;
+      for (const it of entries) {
+        expect(it.kind).not.toBe('junk');
+        value += config.items.find((d) => d.id === it.defId)!.basePriceMinor;
+      }
     }
     expect(items / N).toBeCloseTo(2.5, 1);
-    expect(Math.abs(value / N - 642.4) / 642.4).toBeLessThan(0.03);
-    // 至少一件组件：1 − E[(1 − Σq×c)^N] = 10.8%（经济 §5.2）
-    expect(Math.abs(withComponent / N - 0.108)).toBeLessThan(0.01);
+    const ev = perItemBase('scrap');
+    const expected = Number(ev.num) / Number(ev.den);
+    expect(Math.abs(value / items - expected) / expected).toBeLessThan(0.03);
   });
 });

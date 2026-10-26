@@ -5,9 +5,12 @@ import type { GameConfig } from './config';
 import { createCustomerBoard } from './customers';
 import { isCalendarDate } from './daily-income';
 import { offerOrders } from './orders';
-import { createRng } from './rng';
+import { createRng, deriveRng } from './rng';
+import { createShop, SHOP_RNG_LABEL } from './shop';
+import { newInstanceUpgrade } from './upgrade-rules';
+import { initialFirstRepair } from './first-repair';
 import { SCHEMA_VERSION } from './types';
-import type { GameState } from './types';
+import type { GameState, ItemInstance } from './types';
 
 export interface NewGameInput {
   sessionId: string;
@@ -24,7 +27,11 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
   const zeroBy = (ids: readonly string[]): Record<string, number> => Object.fromEntries(ids.map((id) => [id, 0]));
   const fruitIds = config.fruits.map((f) => f.id);
   const rng = createRng(seed);
+  const power: ItemInstance = { id: 'it_000002', defId: 'enclosed_switching_psu', kind: 'material', quality: 'blue', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: null };
+  // 旧配置仅用于历史校验/迁移；当前机台分账配置的新档必须走真实首修。
+  const required = config.upgrades !== null;
   const blank: GameState = {
+    firstRepair: required ? initialFirstRepair(power) : { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 },
     schemaVersion: SCHEMA_VERSION,
     sessionId,
     configId: config.key,
@@ -33,7 +40,8 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
     lastCommandSeq: 0,
     wallet: { cash: config.startingState.cash, frozen: 0, recoveryOutstanding: 0 },
     inventory: { fruits: zeroBy(fruitIds), remainders: zeroBy(fruitIds), items: {
-      it_000001: { id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' } },
+      it_000001: { id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: newInstanceUpgrade(config, 'recycler') },
+      ...(required ? { [power.id]: power } : {}),
     } },
     machine: {
       machineId: BASE_MACHINE_ID,
@@ -41,16 +49,19 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       slots: Object.fromEntries(config.components.slots.map((id) => [id, null])),
       pendingSpin: null,
       lastSpin: null,
+      // 升级模式（#120）新档机台余额为 0；旧配置钱包扣注，无机台账。
+      credit: config.upgrades === null ? null : { value: { num: 0, den: 1 } },
     },
     orders: { offered: [], active: [], byId: {}, history: [] },
     // v0.6 2a：客户流程由 StartCustomerFlow 启动；新档不预置客户或来访。
     customers: createCustomerBoard(rng),
     boxes: null,
+    shop: null,
     timers: { refillElapsedMs: 0, visitElapsedMs: 0, boxOpenElapsedMs: 0, recoveryCooldownMs: 0, activePlayMs: 0 },
     ledgerOpeningCash: config.startingState.cash,
     ledger: [],
     processedCommands: [],
-    counters: { item: 1, spin: 0, box: 0, order: 0, customer: 0, visit: 0 },
+    counters: { item: required ? 2 : 1, spin: 0, box: 0, order: 0, customer: 0, visit: 0 },
     stats: {
       commandsApplied: 0,
       commandsRejected: 0,
@@ -64,9 +75,11 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       recoveryClaims: 0,
       recoveryGranted: 0,
     },
-    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null },
+    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null },
   };
   const offered = offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
   // visitor 流从最终保存的主 RNG 派生（与 v3→v4 迁移同一约定），但之后不共享推进。
-  return { ...offered, customers: createCustomerBoard(offered.rng) };
+  // 收购流同样只派生不推进；新档一律 37 池（#115），旧品质表配置不建收购状态。
+  const shop = config.shop === null ? null : createShop(deriveRng(offered.rng, SHOP_RNG_LABEL), 'active', config);
+  return { ...offered, customers: createCustomerBoard(offered.rng), shop };
 }

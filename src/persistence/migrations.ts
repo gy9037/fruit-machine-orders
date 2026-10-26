@@ -5,6 +5,11 @@
 // v3→v4 补客户流程启动标记、派生访客流 RNG、来访调度计时与候选身份；旧待接待来访结束为 dismissed，不追认。
 // v4→v5 只补客户转化流 RNG（由主 RNG 稳定派生）；资产、订单、主 RNG 与既有随机序列均保持原值。
 // v5→v6 只补 flags.fruitRuleMigration = null。跨配置的四果规则迁移（#103）不在此表：见 envelope 与 domain/fruit-migration。
+// v6→v7 只补 shop = null 与 flags.catalogMigration = null。收购状态依赖目录配置，由 envelope 在结构迁移后按配置链执行
+// 目录迁移（#115，domain/catalog-migration）建立；资产、箱快照、订单与 RNG 不动。
+// v7→v8 只补 machine.credit = null、每个物品 upgrade = null、待开奖／最近一局 credit = null 与 flags.machineMigration = null。
+// 机台账与组件路径依赖升级配置，由 envelope 按配置链执行机台迁移（#120，domain/machine-migration）建立。
+// v8→v9只登记legacy首修资格，不发原件/箱/20苹果，不由旧升级flag推断真实三修。
 
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -14,6 +19,11 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  8: (raw) => {
+    if (!isObject(raw) || typeof raw.configId !== 'string' || !Number.isSafeInteger(raw.seq)) throw new Error('v8 首修迁移前态无效');
+    if (Object.hasOwn(raw, 'firstRepair')) throw new Error('v8 不应已有 firstRepair');
+    return { ...raw, schemaVersion: 9, firstRepair: { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: raw.configId, atSeq: raw.seq } };
+  },
   1: (raw) => {
     if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v1 flags 缺失或无效');
     const slots = isObject(raw.machine) && isObject(raw.machine.slots) ? raw.machine.slots : {};
@@ -127,6 +137,41 @@ export const MIGRATIONS: MigrationTable = {
     if (Object.hasOwn(raw.flags, 'fruitRuleMigration') && raw.flags.fruitRuleMigration !== null) throw new Error('v5 不应已有 fruitRuleMigration');
     // 只补空记录；四果规则迁移依赖配置，由 envelope 在结构迁移后按旧／新配置执行。
     return { ...raw, schemaVersion: 6, flags: { ...raw.flags, fruitRuleMigration: null } };
+  },
+  6: (raw) => {
+    if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v6 flags 缺失或无效');
+    // v6 不可能带有收购状态或目录迁移记录；已有非空值说明存档被改写，拒绝而不是覆盖。
+    if (Object.hasOwn(raw, 'shop') && raw.shop !== null) throw new Error('v6 不应已有 shop');
+    if (Object.hasOwn(raw.flags, 'catalogMigration') && raw.flags.catalogMigration !== null) throw new Error('v6 不应已有 catalogMigration');
+    return { ...raw, schemaVersion: 7, shop: null, flags: { ...raw.flags, catalogMigration: null } };
+  },
+  7: (raw) => {
+    if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v7 flags 缺失或无效');
+    if (!isObject(raw.machine)) throw new Error('v7 machine 缺失或无效');
+    if (!isObject(raw.inventory) || !isObject(raw.inventory.items)) throw new Error('v7 inventory.items 缺失或无效');
+    // v7 不可能带有机台账、路径或机台迁移记录；已有非空值说明存档被改写，拒绝而不是覆盖（与 v6→v7 同口径）。
+    const present = (o: Record<string, unknown>, k: string): boolean => Object.hasOwn(o, k) && o[k] !== null;
+    if (present(raw.machine, 'credit')) throw new Error('v7 不应已有 machine.credit');
+    if (present(raw.flags, 'machineMigration')) throw new Error('v7 不应已有 machineMigration');
+    const items: Record<string, unknown> = {};
+    for (const [id, item] of Object.entries(raw.inventory.items)) {
+      if (!isObject(item)) throw new Error(`v7 物品 ${id} 缺失或无效`);
+      if (present(item, 'upgrade')) throw new Error(`v7 物品 ${id} 不应已有 upgrade`);
+      items[id] = { ...item, upgrade: null };
+    }
+    const spin = (value: unknown, label: string): unknown => {
+      if (value === null || value === undefined) return value;
+      if (!isObject(value)) throw new Error(`v7 ${label} 无效`);
+      if (present(value, 'credit')) throw new Error(`v7 ${label} 不应已有 credit`);
+      return { ...value, credit: null };
+    };
+    return {
+      ...raw,
+      schemaVersion: 8,
+      inventory: { ...raw.inventory, items },
+      machine: { ...raw.machine, pendingSpin: spin(raw.machine.pendingSpin, 'pendingSpin'), lastSpin: spin(raw.machine.lastSpin, 'lastSpin'), credit: null },
+      flags: { ...raw.flags, machineMigration: null },
+    };
   },
 };
 

@@ -3,7 +3,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import type { DispatchResult } from '../src/app/store';
-import { checkInvariants, createInitialState } from '../src/domain';
+import { checkInvariants } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import type { Command, DomainEvent, GameState } from '../src/domain';
 import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -82,7 +83,7 @@ function run(seed: readonly [number, number, number, number], cash: number, acti
   const add = (rec: Record<string, number>, k: string, n: number) => (rec[k] = (rec[k] ?? 0) + n);
 
   const send = (body: Record<string, unknown>): DispatchResult => {
-    const cmd = { ...body, meta: store.nextMeta() } as Command;
+    const cmd = { ...body, meta: store.nextMeta()! } as Command;
     sent.push(cmd);
     return store.dispatch(cmd);
   };

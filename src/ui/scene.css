@@ -1183,7 +1183,7 @@
   color: #fff0d0;
 }
 
-/* UI-01：旧货铺独立页（老板／淘货／收购占位）。灰盒布局，不是最终美术。 */
+/* UI-01：旧货铺独立页（老板／淘货／收购）。灰盒布局，不是最终美术。 */
 
 .shop-home,
 .shop-buyback {
@@ -1244,7 +1244,8 @@
 
 .shop-doors {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* #117 起三扇门（淘货／收购／兜售）；旧配置两扇时同样均分。 */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
   margin: 0 0 14px;
 }
@@ -1384,3 +1385,56 @@
 .high-contrast .scene .sc-screen-big,
 .high-contrast .scene .sc-screen-small,
 .high-contrast .scene .sc-hint { color: #fff; }
+
+/* #115 杂货收购：本轮 12 行原生列表；不是最终美术。 */
+.buyback-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.buyback-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #6a5838;
+  border-radius: 4px;
+  background: rgba(20, 16, 11, 0.72);
+}
+
+.buyback-row .bb-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.buyback-row .bb-facts {
+  display: grid;
+  /* 数值不折行；行宽不足四列时自动换成两三列，避免相邻数值重叠。 */
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 4px 8px;
+  margin: 0;
+}
+
+.buyback-row .bb-facts dt {
+  font-size: 12px;
+  color: #b9a37e;
+}
+
+.buyback-row .bb-facts dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.buyback-row .card-actions button {
+  min-height: 44px;
+}
+
+.buyback-row .reason {
+  color: #ffcf99;
+}
+

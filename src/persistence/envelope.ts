@@ -1,7 +1,7 @@
 // 存档信封：格式、校验和、版本、配置标识、保存序号与写者身份（docs/plan/06-tech.md §8.1—§8.2、§8.6）。
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
-import { checkInvariants, createInitialState, fruitMigrationHolds, migrateFruitRules } from '../domain';
+import { checkInvariants, createInitialState, fruitMigrationHolds, migrateCatalogRules, migrateFruitRules, migrateMachineRules, nextConfigHops } from '../domain';
 import { isCalendarDate } from '../domain/daily-income';
 import type {
   BoxSession,
@@ -14,6 +14,7 @@ import type {
   OrderSourceKind,
   OrderStatus,
   ProcessedCommand,
+  ShopState,
   VisitEndReason,
   VisitStatus,
 } from '../domain';
@@ -69,9 +70,22 @@ export type DecodeFailure = 'empty' | 'parse' | 'format' | 'too-new' | 'checksum
 
 export type HeaderResult = { ok: true; env: SaveEnvelope } | { ok: false; failure: DecodeFailure; detail: string };
 
+/** 一次配置迁移步骤：fruit 为四果规则（#103），catalog 为目录与周期收购（#115），machine 为机台分账与组件升级（#120）。 */
+export type ConfigMigrationStep = 'fruit' | 'catalog' | 'machine';
+
 export type Decoded =
-  /** configMigratedFrom：经四果规则迁移时为原配置 key（#103），否则 null。 */
-  | { ok: true; env: SaveEnvelope; state: GameState; migratedFrom: number | null; configMigratedFrom: string | null }
+  /**
+   * configMigratedFrom：经配置迁移时为原配置 key，否则 null。configSteps：本次按顺序执行的配置迁移步骤，
+   * 如 m1-economy-1 档为 ['fruit', 'catalog']，m1-economy-2 档为 ['catalog']。
+   */
+  | {
+      ok: true;
+      env: SaveEnvelope;
+      state: GameState;
+      migratedFrom: number | null;
+      configMigratedFrom: string | null;
+      configSteps: ConfigMigrationStep[];
+    }
   | { ok: false; failure: DecodeFailure; detail: string; env: SaveEnvelope | null };
 
 export interface DecodeContext {
@@ -165,31 +179,69 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
   if (env.configId === ctx.config.key && value.configId === ctx.config.key) {
     const checked = checkState(value, ctx.config);
     if (!checked.ok) return bad(checked.failure, checked.detail);
-    return { ok: true, env, state: checked.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: null };
+    return { ok: true, env, state: checked.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: null, configSteps: [] };
   }
 
-  // 配置变化不重算旧结果。只有当前配置声明可迁移、且随包带有该旧配置时，才走四果规则迁移（#103）：
-  // 先按旧配置证明原档自洽，再迁移并按当前配置复核；其余跨配置按不可加载处理并保留原档。
-  const legacy = ctx.legacyConfigs?.find((c) => c.key === env.configId && c.key === value.configId && ctx.config.migratesFrom.includes(c.key));
-  if (legacy === undefined) return bad('config', `存档配置 ${env.configId} 与当前配置 ${ctx.config.key} 不一致`);
-  const before = checkState(value, legacy);
-  if (!before.ok) return bad(before.failure, `旧配置 ${legacy.key} 下原档无效：${before.detail}`);
-  // 合法但受影响的旧客户档：整档暂缓迁移，原文不动（#103 修复 P1-1）。偏好已由玩家了解，可在说明中写出。
-  const holds = fruitMigrationHolds(before.state, ctx.config);
-  if (holds.length > 0) {
-    const who = holds.map((h) => `${h.name}（${h.customerId}，已知偏好 ${h.fruitId}）`).join('、');
-    return bad('paused', `四果规则迁移暂缓：已入群客户 ${who} 的偏好水果不再产出，续接方案未定；原存档未改动，可导出原文`);
+  // 配置变化不重算旧结果。只有当前配置声明可迁移、且随包带有沿途旧配置时，才按配置链逐跳迁移：
+  // 先按起点旧配置证明原档自洽，每跳迁移后按该跳目标配置复核；其余跨配置按不可加载处理并保留原档。
+  const chain = configChain(env.configId, value.configId, ctx);
+  if (chain === null) return bad('config', `存档配置 ${env.configId} 与当前配置 ${ctx.config.key} 不一致`);
+  const start = chain[0]!;
+  const before = checkState(value, start);
+  if (!before.ok) return bad(before.failure, `旧配置 ${start.key} 下原档无效：${before.detail}`);
+  let state = before.state;
+  const steps: ConfigMigrationStep[] = [];
+  for (let i = 1; i < chain.length; i++) {
+    const from = chain[i - 1]!;
+    const to = chain[i]!;
+    const step: ConfigMigrationStep = from.shop === null && to.shop !== null ? 'catalog' : from.upgrades === null && to.upgrades !== null ? 'machine' : 'fruit';
+    const label = step === 'catalog' ? '目录收购规则迁移' : step === 'machine' ? '机台分账与组件升级迁移' : '四果规则迁移';
+    if (step === 'fruit') {
+      // 合法但受影响的旧客户档：整档暂缓迁移，原文不动（#103 修复 P1-1）。偏好已由玩家了解，可在说明中写出。
+      const holds = fruitMigrationHolds(state, to);
+      if (holds.length > 0) {
+        const who = holds.map((h) => `${h.name}（${h.customerId}，已知偏好 ${h.fruitId}）`).join('、');
+        return bad('paused', `四果规则迁移暂缓：已入群客户 ${who} 的偏好水果不再产出，续接方案未定；原存档未改动，可导出原文`);
+      }
+    }
+    let moved: { ok: true; state: GameState } | { ok: false; detail: string };
+    try {
+      moved = step === 'catalog' ? migrateCatalogRules(state, from, to) : step === 'machine' ? migrateMachineRules(state, from, to) : migrateFruitRules(state, from, to);
+    } catch (e) {
+      return bad('migration', `${label}异常：${e instanceof Error ? e.message : String(e)}`);
+    }
+    if (!moved.ok) return bad('migration', `${label}失败：${moved.detail}`);
+    const after = checkState(moved.state as unknown as Record<string, unknown>, to);
+    if (!after.ok) return bad(after.failure, `${label}后无效：${after.detail}`);
+    state = after.state;
+    steps.push(step);
   }
-  let moved: ReturnType<typeof migrateFruitRules>;
-  try {
-    moved = migrateFruitRules(before.state, legacy, ctx.config);
-  } catch (e) {
-    return bad('migration', `四果规则迁移异常：${e instanceof Error ? e.message : String(e)}`);
+  return { ok: true, env, state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: start.key, configSteps: steps };
+}
+
+/**
+ * 从存档配置到当前配置的迁移链 [起点旧配置, …, 当前配置]。只用当前配置 migrates_from 列出且随包的旧配置：
+ * 下一跳是声明可从当前节点迁入的随包旧配置中的最近一跳（nextConfigHops，必须唯一），没有时直接到当前配置。找不到起点、歧义或成环返回 null。
+ */
+function configChain(envConfigId: string, payloadConfigId: unknown, ctx: DecodeContext): GameConfig[] | null {
+  if (envConfigId !== payloadConfigId || !ctx.config.migratesFrom.includes(envConfigId)) return null;
+  const bundled = (ctx.legacyConfigs ?? []).filter((c) => ctx.config.migratesFrom.includes(c.key));
+  let cursor = bundled.find((c) => c.key === envConfigId);
+  if (cursor === undefined) return null;
+  const chain: GameConfig[] = [cursor];
+  for (;;) {
+    const from: GameConfig = cursor;
+    const hops = nextConfigHops(bundled, from.key);
+    if (hops.length > 1) return null;
+    const hop = hops[0];
+    if (hop === undefined) {
+      chain.push(ctx.config);
+      return chain;
+    }
+    if (chain.includes(hop)) return null;
+    chain.push(hop);
+    cursor = hop;
   }
-  if (!moved.ok) return bad('migration', `四果规则迁移失败：${moved.detail}`);
-  const after = checkState(moved.state as unknown as Record<string, unknown>, ctx.config);
-  if (!after.ok) return bad(after.failure, `四果规则迁移后无效：${after.detail}`);
-  return { ok: true, env, state: after.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: legacy.key };
 }
 
 type StateCheck = { ok: true; state: GameState } | { ok: false; failure: 'shape' | 'invariants'; detail: string };
@@ -329,15 +381,18 @@ const VISIT_STATUS: Record<VisitStatus, true> = { waiting: true, ended: true };
 const VISIT_END_REASON: Record<VisitEndReason, true> = { converted: true, declined: true, dismissed: true, expired: true };
 const JOIN_METHOD: Record<CustomerJoinEvidence['method'], true> = { gift: true, recommend: true };
 const BOX_STATUS: Record<BoxSession['status'], true> = { opening: true, revealing: true, done: true };
-const ITEM_KIND: Record<ItemInstance['kind'], true> = { junk: true, component: true };
+const ITEM_KIND: Record<ItemInstance['kind'], true> = { junk: true, component: true, material: true };
+const SHOP_POOL: Record<ShopState['pool'], true> = { active: true, compat: true };
 const ITEM_LOCATION: Record<ItemInstance['location'], true> = { warehouse: true, installed: true, box: true };
 const RESULT_CODE: Record<ProcessedCommand['resultCode'], true> = { ok: true, rejected: true, unknown: true };
-const MODIFIER_LAYER: Record<ModifierLayer, true> = { cost: true, weight: true, yield: true, recycle: true, order_reward: true, reveal: true };
+const MODIFIER_LAYER: Record<ModifierLayer, true> = { cost: true, credit_cost: true, weight: true, yield: true, recycle: true, order_reward: true, reveal: true };
 const LEDGER_REASON: Record<LedgerReason, true> = {
+  repair_reclaim: true,
   bet: true,
   sell_fruit: true,
   sell_remainder: true,
   sell_item: true,
+  shop_buyback: true,
   order_reward: true,
   order_penalty: true,
   freeze: true,
@@ -345,12 +400,15 @@ const LEDGER_REASON: Record<LedgerReason, true> = {
   box_purchase: true,
   recovery: true,
   daily_income: true,
+  machine_insert: true,
+  machine_withdraw: true,
   debug: true,
 };
 
 const SPIN_FIELDS: Record<string, Check> = {
   spinId: str,
   cost: num,
+  credit: nullable(obj({ bet: num, rate: obj({ num: num, den: num }) })),
   betSnapshot: recordOf(num),
   configId: str,
   componentSnapshot: arrayOf(str),
@@ -377,7 +435,25 @@ const ORDER: Check = obj({
   frozenAmount: num,
 });
 
+const REPAIR_REF = obj({ commandId: str, ref: str, seq: num });
+const ITEM_SOURCE = union('kind', { box: { boxId: str }, tutorial: {} });
+const REPAIR_ITEM = obj({ id: str, defId: str, kind: oneOf(ITEM_KIND), quality: str, location: oneOf(ITEM_LOCATION), slot: nullable(str), source: ITEM_SOURCE, upgrade: nullable(obj({ pathId: str, level: num })) });
+const REPAIR_PART = obj({
+  origin: nullable(obj({ itemId: str, defId: str, quality: str, source: ITEM_SOURCE })),
+  holding: union('status', { unissued: {}, owned: {}, consumed: { repair: REPAIR_REF }, custody: { receipt: obj({ item: REPAIR_ITEM, sale: REPAIR_REF, channel: oneOf({ lowprice: true, buyback: true }), round: nullable(num), receivedMinor: num, cycle: num }) } }),
+  sales: num, reclaims: num, soldMinor: num, reclaimedMinor: num, lastReclaim: nullable(REPAIR_REF),
+});
+const CALIBRATION_SNAPSHOT = obj({ id: str, start: REPAIR_REF, paidValue: obj({ num, den: num }), bet: num, rate: obj({ num, den: num }), grant: obj({ fruitId: str, qty: num }) });
 const NESTED: Check = fields({
+  firstRepair: union('mode', {
+    legacy: { version: num, fromSchema: num, fromConfigId: str, atSeq: num },
+    required: { version: num, parts: obj({ power: REPAIR_PART, drive: REPAIR_PART, dispense: REPAIR_PART }),
+      box: nullable(obj({ boxId: str, purchase: REPAIR_REF, paidMinor: num, itemIds: arrayOf(str), completedSeq: nullable(num) })),
+      teachingInsert: nullable(obj({ transaction: REPAIR_REF, amountMinor: num })),
+      calibration: union('status', { 'not-started': {}, pending: { snapshot: CALIBRATION_SNAPSHOT }, completed: { snapshot: CALIBRATION_SNAPSHOT, complete: REPAIR_REF } }),
+      selfTaste: oneOf({ 'not-enabled': true }),
+    },
+  }),
   inventory: fields({
     fruits: recordOf(num),
     remainders: recordOf(num),
@@ -390,6 +466,7 @@ const NESTED: Check = fields({
         location: oneOf(ITEM_LOCATION),
         slot: nullable(str),
         source: union('kind', { box: { boxId: str }, tutorial: {} }),
+        upgrade: nullable(obj({ pathId: str, level: num })),
       }),
     ),
   }),
@@ -398,6 +475,7 @@ const NESTED: Check = fields({
     slots: recordOf(nullable(str)),
     pendingSpin: nullable(obj(SPIN_FIELDS)),
     lastSpin: nullable(obj({ ...SPIN_FIELDS, completedSeq: num })),
+    credit: nullable(obj({ value: obj({ num: num, den: num }) })),
   }),
   orders: fields({
     offered: arrayOf(str),
@@ -456,6 +534,16 @@ const NESTED: Check = fields({
       status: oneOf(BOX_STATUS),
     }),
   ),
+  shop: nullable(
+    obj({
+      pool: oneOf(SHOP_POOL),
+      rng: obj({ algo: str, s: arrayOf(num) }),
+      deck: arrayOf(str),
+      round: num,
+      rows: arrayOf(obj({ defId: str, factor: obj({ num: num, den: num }), unitPrice: num, quota: num, remaining: num })),
+      elapsedMs: num,
+    }),
+  ),
   ledger: arrayOf(obj({ seq: num, delta: num, reason: oneOf(LEDGER_REASON), refId: str })),
   processedCommands: arrayOf(
     obj({
@@ -481,6 +569,25 @@ const NESTED: Check = fields({
         releasedFrozen: num,
         withdrawnOrders: arrayOf(ORDER),
         preferenceUpdates: arrayOf(obj({ customerId: str, candidateKey: str, from: str, to: str, discovered: bool })),
+      }),
+    ),
+    catalogMigration: nullable(
+      obj({
+        fromConfigId: str,
+        toConfigId: str,
+        atSeq: num,
+        pool: oneOf(SHOP_POOL),
+        legacyJunkItems: num,
+        legacyJunkOrders: num,
+      }),
+    ),
+    machineMigration: nullable(
+      obj({
+        fromConfigId: str,
+        toConfigId: str,
+        atSeq: num,
+        components: num,
+        legacyComponents: num,
       }),
     ),
   }),

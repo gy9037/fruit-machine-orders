@@ -20,6 +20,8 @@ const W1 = { writerId: 'tab-1', writerGeneration: 1 };
 function richState(): GameState {
   const d = driver(config);
   d.ok({ type: 'SetBet', symbolId: 'apple', amount: 2 });
+  // #120 机台分账：先投 2 币（基础每分 1 币）换 2 分，开奖从机台扣分。
+  d.ok({ type: 'InsertCoins', amountMinor: 200 });
   d.ok({ type: 'StartSpin' });
   d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
   d.ok({ type: 'AcceptOrder', orderId: d.s().orders.offered[0]! });
@@ -232,7 +234,7 @@ describe('AC-046 双槽／版本异常', () => {
     ['A 模式出现欠款', (p) => ((p.wallet as Record<string, unknown>).recoveryOutstanding = 100), 'invariants'],
     ['失效 defId', (p) => {
       const inv = p.inventory as { items: Record<string, unknown> };
-      inv.items.it_000001 = { id: 'it_000001', defId: 'mystery', kind: 'junk', quality: 'gray', location: 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_000000' } };
+      inv.items.it_000001 = { id: 'it_000001', defId: 'mystery', kind: 'junk', quality: 'gray', location: 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_000000' }, upgrade: null };
       (p.counters as Record<string, number>).item = 1;
     }, 'invariants'],
     ['配置不一致', (p, env) => {
@@ -282,15 +284,21 @@ describe('迁移框架与 v1 样本', () => {
     const step3 = vi.fn(MIGRATIONS[3]!);
     const step4 = vi.fn(MIGRATIONS[4]!);
     const step5 = vi.fn(MIGRATIONS[5]!);
-    const sm = new SaveManager({ storage, config: legacyConfig(), gameVersion: 'test', now: wall, currentVersion: 6, migrations: { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5 } });
+    const step6 = vi.fn(MIGRATIONS[6]!);
+    const step7 = vi.fn(MIGRATIONS[7]!);
+    const step8 = vi.fn(MIGRATIONS[8]!);
+    const sm = new SaveManager({ storage, config: legacyConfig(), gameVersion: 'test', now: wall, currentVersion: 9, migrations: { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8 } });
     const loaded = sm.load();
     expect(step1).toHaveBeenCalledTimes(1);
     expect(step2).toHaveBeenCalledTimes(1);
     expect(step3).toHaveBeenCalledTimes(1);
     expect(step4).toHaveBeenCalledTimes(1);
     expect(step5).toHaveBeenCalledTimes(1);
+    expect(step6).toHaveBeenCalledTimes(1);
     expect(loaded).toMatchObject({ kind: 'ok', notices: ['migrated'] });
-    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(6);
+    expect(step7).toHaveBeenCalledTimes(1);
+    expect(step8).toHaveBeenCalledTimes(1);
+    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(9);
   });
 
   it('缺少迁移步骤或迁移抛错：失败并保留原档', () => {
@@ -315,7 +323,7 @@ describe('迁移框架与 v1 样本', () => {
   });
 
   it('readHeader 先于校验和识别高版本', () => {
-    expect(readHeader(JSON.stringify({ format: 'fmo-save', schemaVersion: 9 }))).toMatchObject({ ok: false, failure: 'too-new' });
+    expect(readHeader(JSON.stringify({ format: 'fmo-save', schemaVersion: 10 }))).toMatchObject({ ok: false, failure: 'too-new' });
   });
 });
 

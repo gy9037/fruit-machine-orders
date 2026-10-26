@@ -3,6 +3,7 @@
 // 证据分类：[合法虚构前置档] 旧配置 v5 档；[注入] MemoryStorage 按键读写故障与递增墙钟、MockLockManager；
 // [happy-dom] 实际 App.handle。均不代表真实浏览器配额或锁行为。
 import { describe, expect, it } from 'vitest';
+import { SCHEMA_VERSION } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -89,7 +90,7 @@ describe('#103 第三轮 R3-A：迁移备份写入→精确回读确认→再轮
     expect(JSON.parse(storage.peek(listed[0]!.key)!)).toMatchObject({ reason: 'fruit-rules-migration', slotA: b.text, slotB: null });
     // 认领写入另一槽；原旧档槽仍在。
     expect(storage.peek(SAVE_KEYS.slotA)).toBe(b.text);
-    expect(JSON.parse(storage.peek(SAVE_KEYS.slotB)!).schemaVersion).toBe(6);
+    expect(JSON.parse(storage.peek(SAVE_KEYS.slotB)!).schemaVersion).toBe(SCHEMA_VERSION);
   });
 
   it('无故障时（已有三份）：新备份确认后才轮换，结果与故障恢复后一致——最旧一份被替换，共三份', async () => {
@@ -191,11 +192,11 @@ describe('#103 第三轮 R3-C：瞬时 unknown 后核对回到写者，必须真
     expect(st).toMatchObject({ mode: 'writer', fruitMigrationUnsaved: false });
     expect(fault.slotWrites()).toBe(2);
     const slotB = JSON.parse(storage.peek(SAVE_KEYS.slotB)!);
-    expect(slotB).toMatchObject({ schemaVersion: 6, configId: 'm1@m1-economy-2' });
+    expect(slotB).toMatchObject({ schemaVersion: SCHEMA_VERSION, configId: config.key });
     expect(slotB.writerGeneration).toBe(h.game.writer!.writerGeneration);
     expect(storage.peek(SAVE_KEYS.slotA)).toBe(textA);
     expect(st.lastSave).toMatchObject({ slot: 'B', seq: 10 });
-    expect(toast(h)).toEqual({ kind: 'ok', text: '迁移前原档已备份，已按四果规则写入存档' });
+    expect(toast(h)).toEqual({ kind: 'ok', text: '迁移前原档已备份，已按四果、目录收购与机台分账规则写入存档' });
     // 刷新：已是新规则档，不再迁移；资产与迁移记录一致。
     storage.onWrite = null;
     storage.onRead = null;
@@ -234,7 +235,7 @@ describe('#103 第三轮 R3-C：瞬时 unknown 后核对回到写者，必须真
     storage.onWrite = null;
     expect(h.game.retrySave().mode).toBe('writer');
     expect(h.game.status().fruitMigrationUnsaved).toBe(false);
-    expect(JSON.parse(storage.peek(SAVE_KEYS.slotB)!).schemaVersion).toBe(6);
+    expect(JSON.parse(storage.peek(SAVE_KEYS.slotB)!).schemaVersion).toBe(SCHEMA_VERSION);
   });
 
   it('提示函数：writer 但迁移未写入时不说已写入，也不编造失败原因', () => {

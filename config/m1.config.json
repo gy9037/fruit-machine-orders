@@ -1,17 +1,21 @@
 {
   "id": "m1",
-  "version": "m1-economy-2",
-  "sample_notice": "[样例] 现行配置 m1-economy-2：在 DR-002 首轮基线上，按 #83 已批准第 1 项（#103 合同）改为四果单果/果篮、新订单配方与梁叔偏好；现行经济来源为本文件与 docs/plan/02-economy.md §2.4。tools/economy-sim/config.json 与其模拟结果是 m1-economy-1 八果映射的历史规则模型，不代表现行配置。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 迁移，旧配置原样保存在 config/legacy/。",
-  "schema_version": "m1-economy-2",
-  "migrates_from": ["m1@m1-economy-1"],
+  "version": "m1-economy-4",
+  "sample_notice": "[样例] 现行配置 m1-economy-4：#120 在 m1-economy-3 基础上把机台改为钱包投币→精确机台分账（每分成本 credit_cost，下注只扣整数分、退币留不足 0.01 币尾数），组件改为目录已批三级路径与 16 条纯材料升级配方，旧节能电路保留 0.90／0.85 并可自愿单向转新版一级；奖励上界同步到已批 1.22，RTP 上限仍 0.99。m1-economy-3 在 m1-economy-2（#103 四果）基础上按 #115 接入 #111 已批 37 项目录、六品质揭晓时长、固定尺寸 4 列按需加高的新箱与店铺周期收购，并停止新生成 salvage 订单（已有订单快照保留）；#117 另加基础价 60% 常设低价兜售（DR-012）。物品、品质、逐品种掉率、基础价、额度与占格来自 src/domain/catalog，不在本文件复制。现行经济来源为本文件、目录模块与 docs/plan/02-economy.md；tools/economy-sim 为 m1-economy-1 历史规则模型。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 逐跳迁移，旧配置原样保存在 config/legacy/。",
+  "schema_version": "m1-economy-4",
+  "migrates_from": ["m1@m1-economy-1", "m1@m1-economy-2", "m1@m1-economy-3"],
   "status": "[已确认首轮基线，见 docs/decisions/DR-002-M1规则包与经济基线.md] 样例配置，正式冻结在 T2；B 恢复参数保留但不读取",
   "source_policy": {
     "default_numeric": "[项目设定]",
     "SLOT_TABLE.multiplier": "[资料] S1；重复格与权重是项目设定",
     "MAX_BET_PER_SYMBOL": "[资料] S1 每项 1—50 分",
     "SYMBOL_REWARD_MAP": "[已确认] #83/#103 第 1 项：水果符号给对应单果，铃／星／7／BAR 给苹果／橘子／木瓜／西瓜等价值果篮；列表顺序即余数分配顺序",
-    "ORDER_TIERS": "[已确认] #83/#103 第 1 项：中单西瓜 8＋木瓜 24、大单苹果 48＋橘子 30＋木瓜 28＋西瓜 12，基础值与系数／期限／权重沿用",
-    "simulation_results": "[推导] 固定种子模型输出；非试玩证据"
+    "ORDER_TIERS": "[已确认] #83/#103 第 1 项：中单西瓜 8＋木瓜 24、大单苹果 48＋橘子 30＋木瓜 28＋西瓜 12，基础值与系数／期限沿用；[已确认] 2026-10-25 #115 停止新生成 salvage（权重 0，模板只供已有订单快照引用），水果模板 45/25/10 在剩余模板内归一",
+    "QUALITY_TABLE": "[已确认] 揭晓仍按品质（R2 页面、R3 第 2 组）：灰 3、绿 2、蓝 4、紫 3、金 5、红 6 秒；扫描器 ×0.75 沿用",
+    "BOX_TYPES": "[已确认] 三箱价格与 2–3／3–4／4–5 件等权件数沿用；最少 3／4／5 行、4 列按需加高（R3 第 2 组）；逐品种掉率见 ITEM_CATALOG",
+    "simulation_results": "[推导] 固定种子模型输出；非试玩证据",
+    "COMPONENT_YIELD_BP_BOUNDS": "[已确认] #120：技术上界 1.15→1.22 同步到 R4 已批增产三级奖励 1.15／1.18／1.22（comment6384999971），只为能表达与校验已批等级；下界 0.85 保留给旧节能；不据此放宽 RTP 上限",
+    "COMPONENT_RTP_CAP": "[已确认] 02-economy §6 单押 RTP ≤ 0.99 保持为生产上限；1.08 仅为未冻结检验目标（R4 第 19 行、APPROVED 引用），超限组合按装配拒绝并列 #83"
   },
   "params": {
     "MIN_BET": 1,
@@ -330,7 +334,7 @@
       },
       {
         "id": "salvage",
-        "weight": 20,
+        "weight": 0,
         "needs": {
           "junk_gray": 3,
           "junk_green": 1
@@ -359,19 +363,7 @@
           "2": 1,
           "3": 1
         },
-        "grid_cells": 12,
-        "quality_weights": {
-          "gray": 650,
-          "green": 280,
-          "blue": 65,
-          "purple": 5
-        },
-        "component_bp": {
-          "gray": 0,
-          "green": 800,
-          "blue": 3000,
-          "purple": 6000
-        }
+        "min_rows": 3
       },
       {
         "id": "workshop",
@@ -381,19 +373,7 @@
           "3": 1,
           "4": 1
         },
-        "grid_cells": 16,
-        "quality_weights": {
-          "gray": 400,
-          "green": 400,
-          "blue": 180,
-          "purple": 20
-        },
-        "component_bp": {
-          "gray": 0,
-          "green": 1200,
-          "blue": 3500,
-          "purple": 6500
-        }
+        "min_rows": 4
       },
       {
         "id": "premium",
@@ -403,111 +383,52 @@
           "4": 1,
           "5": 1
         },
-        "grid_cells": 20,
-        "quality_weights": {
-          "gray": 200,
-          "green": 400,
-          "blue": 330,
-          "purple": 70
-        },
-        "component_bp": {
-          "gray": 0,
-          "green": 1500,
-          "blue": 4500,
-          "purple": 7500
-        }
+        "min_rows": 5
       }
     ],
     "QUALITY_TABLE": {
-      "gray": {
-        "cells": 1,
-        "reveal_seconds": 3,
-        "junk_price": 100,
-        "component_price": 0
-      },
-      "green": {
-        "cells": 2,
-        "reveal_seconds": 2,
-        "junk_price": 400,
-        "component_price": 300
-      },
-      "blue": {
-        "cells": 3,
-        "reveal_seconds": 4,
-        "junk_price": 1200,
-        "component_price": 800
-      },
-      "purple": {
-        "cells": 4,
-        "reveal_seconds": 3,
-        "junk_price": 3000,
-        "component_price": 2000
-      }
+      "gray": { "reveal_seconds": 3 },
+      "green": { "reveal_seconds": 2 },
+      "blue": { "reveal_seconds": 4 },
+      "purple": { "reveal_seconds": 3 },
+      "gold": { "reveal_seconds": 5 },
+      "red": { "reveal_seconds": 6 }
     },
     "BOX_OPEN_SECONDS": 2,
-    "COMPONENTS": [
-      {
-        "id": "efficiency",
-        "label": "节能电路",
-        "quality": "green",
-        "cost_bp": 9000,
-        "yield_bp": 8500,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      },
-      {
-        "id": "bulk",
-        "label": "增产转鼓",
-        "quality": "green",
-        "cost_bp": 12000,
-        "yield_bp": 11500,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      },
-      {
-        "id": "recycler",
-        "label": "回收分拣器",
-        "quality": "green",
-        "recycle_bp": 10300,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      },
-      {
-        "id": "apple_focus",
-        "label": "苹果导向片",
-        "quality": "blue",
-        "weight_symbol": "apple",
-        "weight_bp": 10600,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      },
-      {
-        "id": "watermelon_focus",
-        "label": "西瓜导向片",
-        "quality": "blue",
-        "weight_symbol": "watermelon",
-        "weight_bp": 10600,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      },
-      {
-        "id": "ledger",
-        "label": "履约账本",
-        "quality": "blue",
-        "order_reward_bp": 10300,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      },
-      {
-        "id": "bar_focus",
-        "label": "BAR 导向片",
-        "quality": "purple",
-        "weight_symbol": "bar",
-        "weight_bp": 10400,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      },
-      {
-        "id": "scanner",
-        "label": "搜箱扫描器",
-        "quality": "purple",
-        "reveal_bp": 7500,
-        "source": "[项目设定] 效果与品质；[待验证] 体验"
-      }
-    ],
+    "COMPONENT_UPGRADES": {
+      "catalog": "catalog-111",
+      "source": "[已确认] #101 comment6384999971（R4 用户决定：三级效果表、纯材料零币费、初装只需本体、等级随物品、精确余分与旧节能自愿转换）；comment6385816165（APPROVED 第 1 项：16 条配方作首轮实现与验证基准）。效果与配方数据在 src/domain/catalog，不在本文件复制；[项目设定] 经济平衡未验收，不是原厂参数",
+      "legacy_paths": [
+        {
+          "id": "efficiency_legacy",
+          "item": "efficiency",
+          "family": "efficiency",
+          "credit_cost_bp": 9000,
+          "yield_bp": 8500,
+          "convert_to": "efficiency",
+          "source": "[已确认] R4 用户决定：旧节能电路保留原效果（m1-economy-3 cost_bp 9000／yield_bp 8500 按每分成本 0.90、奖励 0.85 解释），只有一级、无升级边，可自愿单向转新版一级，与新版同族互斥（扩展合同 v2 §1）"
+        }
+      ]
+    },
+    "ITEM_CATALOG": {
+      "id": "catalog-111",
+      "source": "[已确认] #111 已批 37 项目录（APPROVED 第 1—3 项）：品种、品质、逐品种精确掉率、基础价、每轮额度与固定占格；[项目设定] 经济平衡未验收，不是原厂参数"
+    },
+    "SHOP_BUYBACK": {
+      "source": "[已确认] 店铺周期收购：每 10 分钟有效经营刷新一轮、每轮 12 行，系数 1.00／1.10／1.25 权重 5／3／2；额度按品种每轮、不结转（R3 第 3 组、APPROVED 第 3 项）；跨牌补满与同轮去重为 2026-10-25 统筹落地细则",
+      "refresh_seconds": 600,
+      "rows": 12,
+      "factors": [
+        { "num": 1, "den": 1, "weight": 5 },
+        { "num": 11, "den": 10, "weight": 3 },
+        { "num": 5, "den": 4, "weight": 2 }
+      ]
+    },
+    "LOW_PRICE_SALE": {
+      "source": "[已确认] 2026-10-25 用户新增常设低价兜售：仓库材料、旧杂物与未安装增强件按目录基础价 × 60% 即时成交，不看本轮清单、不占也不补周期额度、不叠加回收修正；取代旧“物品不设任何常驻出售”的排他限制（DR-012），不恢复 100% 常驻出售",
+      "num": 3,
+      "den": 5
+    },
     "COMPONENT_SLOTS": 3,
     "COMPONENT_INSTALL_FEE": 0,
     "COMPONENT_DUPLICATE_STACK": false,
@@ -518,7 +439,7 @@
     ],
     "COMPONENT_YIELD_BP_BOUNDS": [
       8500,
-      11500
+      12200
     ],
     "RECOVERY_THRESHOLD": 100,
     "RECOVERY_TARGET": 1200,

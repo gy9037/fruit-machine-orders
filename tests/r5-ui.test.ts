@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { createPrefs } from '../src/app/prefs';
-import { apply, createInitialState } from '../src/domain';
+import { apply } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { orderTitle } from '../src/ui/views/shell';
 import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
 import { SEED, sampleConfig } from './helpers';
-import { key, mount, newState } from './t6-helpers';
+import { key, mountHistorical as mount, newState } from './t6-helpers';
 
 const noCustomerFlow = () => {
   const config = sampleConfig();
@@ -15,9 +16,11 @@ const noCustomerFlow = () => {
   return config;
 };
 import { MockLockManager, settle } from './t5-helpers';
+import { withBuybackRows } from './shop-115-helpers';
+import { localDate } from '../src/app/local-date';
 
 describe('R5 开场与临时修理铺', () => {
-  it('九镜前五镜与键盘焦点；翻镜到停点、回到店里不改变资产；重进不弹，帮助可重看/结束回看', async () => {
+  it('九镜前五镜与键盘焦点；连续到停点、回到店里不改变资产；重进不弹，帮助可重看/结束回看', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noCustomerFlow(), storage, prologueSeen: false });
     const state = structuredClone(h.state());
@@ -26,9 +29,10 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.app.ui.page).toBe('scene');
     key({ key: 'Tab' });
     expect(h.root.querySelector('[data-testid=prologue]')?.contains(document.activeElement)).toBe(true);
+    h.click('[data-action=prologue-start]');
     for (const shot of PROLOGUE_SHOTS.slice(0, GATE_SHOT + 1)) {
       expect(h.text('#prologue-title')).toBe(shot.title);
-      h.click('[data-action=prologue-next]');
+      while (h.text('#prologue-title') === shot.title && h.queue.length) h.queue.pop()!();
     }
     expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
     expect(h.state()).toEqual(state);
@@ -111,7 +115,10 @@ describe('R5 开场与临时修理铺', () => {
   });
 
   it('教程件未安装→已安装→卸下→已出售，首次升级保留且不会补发', async () => {
-    const h = await mount();
+    // 合法前置：新档本轮清单含回收分拣器（×1）；物品只经周期收购出售（#115）。
+    const config = sampleConfig();
+    const fresh = createInitialState({ sessionId: 'r5-spare', seed: SEED, config, createdOn: localDate() });
+    const h = await mount({ state: withBuybackRows(fresh, config, ['recycler']) });
     h.click('[data-action=nav][data-arg=workshop]');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('教程备件：回收分拣器（0 币安装）');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('未安装');
@@ -119,10 +126,11 @@ describe('R5 开场与临时修理铺', () => {
     h.click('[data-action=ws-install][data-arg=slot_1]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('已安装');
-    expect(h.text('[data-testid=upgrade-progress]')).toBe('已完成一次升级');
+    expect(h.text('[data-testid=upgrade-progress]')).toBe('历史首次升级权益保留');
     expect(h.state().wallet.cash).toBe(8000);
     h.click('[data-action=ws-uninstall][data-arg=slot_1]');
-    h.game.dispatch({ type: 'SellItem', itemIds: ['it_000001'] });
+    expect(h.game.dispatch({ type: 'SellItem', itemIds: ['it_000001'] })).toMatchObject({ ok: false, reason: 'E_ITEM_CHANNEL_CLOSED' });
+    h.game.dispatch({ type: 'SellBuyback', round: h.state().shop!.round, itemIds: ['it_000001'] });
     expect(h.text('[data-testid=tutorial-spare]')).toContain('已出售');
     expect(h.state().inventory.items).toEqual({});
     expect(h.state().flags.firstUpgradeCompleted).toBe(true);
@@ -154,6 +162,7 @@ describe('R5 开场与临时修理铺', () => {
     const state = newState();
     state.flags.dailyIncomeDate = null;
     const h = await mount({ state, prologueSeen: false });
+    h.click('[data-action=prologue-start]');
     h.runTimers();
     // 计时器跑完只播到 05 后停点，不会自行结束序章。
     expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();

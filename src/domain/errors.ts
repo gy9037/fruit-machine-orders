@@ -1,12 +1,21 @@
 // 命令拒绝原因。拒绝不修改状态（docs/plan/06-tech.md §4.1 第 5 条）。
 
 export type RejectReason =
+  | 'E_FIRST_REPAIR_REQUIRED'
+  | 'E_REPAIR_UNAVAILABLE'
+  | 'E_REPAIR_RECEIPT_CHANGED'
+  | 'E_PENDING_CALIBRATION'
   | 'E_WRONG_SESSION'
   | 'E_INVALID_SEQ'
   | 'E_EXPIRED_COMMAND'
   /** 同一 commandId 换了参数。 */
   | 'E_COMMAND_ID_CONFLICT'
   | 'E_UNKNOWN_COMMAND'
+  /**
+   * 共用记账容量耗尽（#121）：state.seq、commandsApplied／commandsRejected 或命令身份再 +1 将越出安全整数。
+   * 不记录、不消耗身份、不提交任何状态；同 ID 再试仍是一次新的容量检查。
+   */
+  | 'E_COUNTER_EXHAUSTED'
   | 'E_INVALID_PARAMS'
   | 'E_DAILY_INCOME_ALREADY_GRANTED'
   | 'E_DAILY_INCOME_DATE_PASSED'
@@ -61,6 +70,28 @@ export type RejectReason =
   | 'E_COMPONENT_BOUNDS'
   /** 最终组合下某图案某档单押 RTP 超过 COMPONENT_RTP_CAP。 */
   | 'E_RTP_CAP'
+  // 机台分账与组件升级（#120）
+  /** 机台可押整数分不足本局押分合计；先投币。 */
+  | 'E_INSUFFICIENT_CREDITS'
+  /** 机台没有可退的整分币（只剩不足 0.01 币尾数或为空）。 */
+  | 'E_CREDIT_EMPTY'
+  /** 同一互斥族已装一件（如旧版与新版节能）。 */
+  | 'E_COMPONENT_FAMILY'
+  /** 该组件没有下一条升级边（已到最高级，或旧版组件只能转换）。 */
+  | 'E_UPGRADE_UNAVAILABLE'
+  /** 选中的材料实例与配方不符（种类、数量、重复、不在仓库）。 */
+  | 'E_UPGRADE_MATERIALS'
+  /** 该组件不是可转换的旧版组件。 */
+  | 'E_NOT_LEGACY'
+  // 店铺周期收购（#115）
+  /** 目录版关闭旧 100% 常驻出售（SellItem）；物品经本轮收购清单或低价兜售（#117）出售。 */
+  | 'E_ITEM_CHANNEL_CLOSED'
+  /** 确认时的收购轮次已刷新；报价与额度以新清单为准，须重新确认。 */
+  | 'E_BUYBACK_ROUND_CHANGED'
+  /** 该品种不在本轮收购清单。 */
+  | 'E_BUYBACK_NOT_LISTED'
+  /** 超过本轮该品种剩余额度。 */
+  | 'E_BUYBACK_QUOTA'
   // R4 A 简单校准（T5）
   /** 有履约中订单或冻结未结，须先交付／取消／到期。 */
   | 'E_RECOVERY_BLOCKED'

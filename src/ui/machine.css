@@ -636,6 +636,52 @@
   font-size: 12px;
 }
 
+/* #120 机台余额：可押整数分、余分、机台金币与投币／补够／退币。触控目标不低于 44px。 */
+.mc-credit-panel {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border: 1px solid #6d7a5f;
+  border-radius: 6px;
+  background: #1f2a1c99;
+}
+
+.mc-credit-line {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mc-credit-line b {
+  color: #ffd9a4;
+  font-size: 14px;
+}
+
+.mc-credit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 4px;
+}
+
+.mc-credit-actions button {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.coin-input {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.coin-input input {
+  min-height: 44px;
+  max-width: 12em;
+  font-size: 16px;
+}
+
 .mc-preset-hint {
   margin: 4px 0 0;
   font-size: 12px;

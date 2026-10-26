@@ -57,9 +57,9 @@ const CRATE_ASSET: Record<string, string> = {
   premium: 'crate-tool',
 };
 
-export const symbolAsset = (symbolId: string): string | null => assetUrl(SYMBOL_ASSET[symbolId] ?? '');
-export const fruitAsset = (fruitId: string): string | null => assetUrl(FRUIT_ASSET[fruitId] ?? '');
-export const crateAsset = (boxTypeId: string): string | null => assetUrl(CRATE_ASSET[boxTypeId] ?? 'crate-wood');
+export const symbolAsset = (symbolId: string): string | null => assetUrl(`symbol-tile-${symbolId}`) ?? assetUrl(SYMBOL_ASSET[symbolId] ?? '');
+export const fruitAsset = (fruitId: string): string | null => assetUrl(`fruit-${fruitId}`) ?? assetUrl(FRUIT_ASSET[fruitId] ?? '');
+export const crateAsset = (boxTypeId: string): string | null => assetUrl(`box-${boxTypeId}`) ?? assetUrl(CRATE_ASSET[boxTypeId] ?? 'crate-wood');
 
 /** 装饰图（旁边已有文字），alt 为空；资源缺失返回空串。 */
 export function img(url: string | null, cls: string, size?: number): string {
@@ -70,6 +70,14 @@ export function img(url: string | null, cls: string, size?: number): string {
 
 export function icon(id: string, cls = 'icon'): string {
   return img(assetUrl(`icon-${id}`), cls, 20);
+}
+
+/**
+ * 物品原生图标（#115 库存与收购清单）：增强件用扳手、材料与旧杂物用库存图标。defId／quality 暂不参与，
+ * #113 的本体消费者改用上层 item-visual.knownItemVisual；本函数只提供缺图回退，避免反向依赖循环。
+ */
+export function itemThumb(_defId: string, _quality: string, kind: 'junk' | 'component' | 'material', size = 32): string {
+  return img(assetUrl(kind === 'component' ? 'icon-wrench' : 'icon-inventory'), 'thumb', size);
 }
 
 /** 水果图标：有资源用图片，否则以名称首字色块回退（不当作品质色）。 */

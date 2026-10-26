@@ -31,7 +31,11 @@ export type LoadNotice =
   /** 存档经迁移升级到当前版本。 */
   | 'migrated'
   /** 旧配置存档已按四果规则迁移（#103）；迁移前两槽原文已尽力备份。 */
-  | 'fruit-rules-migrated';
+  | 'fruit-rules-migrated'
+  /** 旧品质表配置存档已迁到目录与周期收购（#115）；与四果迁移共用迁移前原文备份。 */
+  | 'catalog-rules-migrated'
+  /** 旧组件配置存档已迁到机台分账与三级升级（#120）；与前两种规则迁移共用迁移前原文备份。 */
+  | 'machine-rules-migrated';
 
 export type LoadResult =
   | { kind: 'empty' }
@@ -46,7 +50,7 @@ export type LoadResult =
       notices: LoadNotice[];
       slots: SlotDiagnosis[];
       corruptBackupKey: string | null;
-      /** 四果规则迁移前的两槽原文备份键；未迁移、只读加载或写入失败为 null。 */
+      /** 规则迁移（四果 #103／目录 #115）前的两槽原文备份键；未迁移、只读加载或写入失败为 null。 */
       legacyBackupKey: string | null;
     }
   /** 两槽均无法加载：原文已备份（尽力），存档未改动。 */
@@ -72,7 +76,7 @@ export interface SaveManagerOptions {
 
 const SLOTS: readonly SlotName[] = ['A', 'B'];
 
-/** 四果迁移前原档备份包的 reason 标记。 */
+/** 规则迁移前原档备份包的 reason 标记；值沿用 #103 首次写入的标记，保证既有备份仍被列出。 */
 export const LEGACY_BACKUP_REASON = 'fruit-rules-migration';
 
 export class SaveManager {
@@ -177,12 +181,15 @@ export class SaveManager {
     const notices: LoadNotice[] = [];
     if (broken.length > 0) notices.push('backup-slot-used');
     if (best.migratedFrom !== null) notices.push('migrated');
-    // 四果规则迁移：写者认领写入前先保存两槽原文，迁移档覆盖另一槽后原规则档仍可导入恢复。
+    // 规则迁移（四果／目录）：写者认领写入前先保存两槽原文，迁移档覆盖另一槽后原规则档仍可导入恢复。
     let legacyBackupKey: string | null = null;
     if (best.configMigratedFrom !== null) {
-      notices.push('fruit-rules-migrated');
-      if (writeBackups) legacyBackupKey = this.backupLegacy(raws, headRaw);
+      if (best.configSteps.includes('fruit')) notices.push('fruit-rules-migrated');
+      if (best.configSteps.includes('catalog')) notices.push('catalog-rules-migrated');
+      if (best.configSteps.includes('machine')) notices.push('machine-rules-migrated');
     }
+    // #118 结构迁移同样需要原文备份，不能仅保护跨配置迁移。
+    if (writeBackups && (best.configMigratedFrom !== null || best.migratedFrom !== null)) legacyBackupKey = this.backupLegacy(raws, headRaw);
     const head = readHead(headRaw);
     // head 指向坏槽时已由 backup-slot-used 说明，不重复提示。
     if (broken.length === 0 && head !== null && (head.slot !== best.slot || head.seq !== best.env.seq)) notices.push('head-stale');
@@ -409,23 +416,44 @@ export class SaveManager {
       .sort((a, b) => Number(a.slice(prefix.length).split('-')[0]) - Number(b.slice(prefix.length).split('-')[0]) || (a < b ? -1 : 1));
   }
 
+  /**
+   * 坏槽原文备份；返回已确认（能读出且逐字一致）的键，未确认为 null——调用方据此不得认领写入覆盖坏槽（#121 S3）。
+   * 写入结果未知或回读不一致都不算确认；确认前不淘汰旧备份。
+   */
   private backupCorrupt(slots: SlotDiagnosis[], head: string | null): string | null {
-    const text = JSON.stringify({
-      kind: 'fmo-corrupt',
-      at: this.now(),
-      head,
-      slots: slots.map((s) => ({ slot: s.slot, failure: s.failure, detail: s.detail, raw: s.raw })),
-    });
+    const prefix = SAVE_KEYS.corruptPrefix;
+    const entries = slots.map((s) => ({ slot: s.slot, failure: s.failure, detail: s.detail, raw: s.raw }));
+    const text = JSON.stringify({ kind: 'fmo-corrupt', at: this.now(), head, slots: entries });
+    let existing: string[];
+    try {
+      existing = this.sortedKeys(prefix);
+    } catch {
+      return null;
+    }
     // 同一份原文已有备份时不重复写，避免反复刷新挤掉更早的证据。
-    for (const key of this.storage.keys().filter((k) => k.startsWith(SAVE_KEYS.corruptPrefix))) {
+    for (const key of existing) {
       try {
         const prev = JSON.parse(this.storage.read(key) ?? 'null') as { head?: unknown; slots?: unknown } | null;
-        if (prev !== null && JSON.stringify(prev.slots) === JSON.stringify(JSON.parse(text).slots) && prev.head === head) return key;
+        if (prev !== null && JSON.stringify(prev.slots) === JSON.stringify(entries) && prev.head === head) return key;
       } catch {
         // 无法解析的旧备份保留不动。
       }
     }
-    return this.writeCapped(SAVE_KEYS.corruptPrefix, text);
+    let key = `${prefix}${this.now()}`;
+    for (let n = 1; existing.includes(key); n++) key = `${prefix}${this.now()}-${n}`;
+    try {
+      if (!this.storage.write(key, text).ok) return null;
+      if (this.storage.read(key) !== text) return null;
+    } catch {
+      return null;
+    }
+    try {
+      const all = [...existing, key];
+      for (const old of all.slice(0, Math.max(0, all.length - CORRUPT_BACKUP_CAP))) this.storage.remove(old);
+    } catch {
+      // 收敛失败只会多留备份，不影响原文保护。
+    }
+    return key;
   }
 
   /** 写入带时间戳的备份键，超过 CORRUPT_BACKUP_CAP 份时删除最旧；尽力而为，失败返回 null。 */

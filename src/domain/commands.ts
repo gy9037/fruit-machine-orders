@@ -7,6 +7,11 @@ export interface CommandMeta {
 }
 
 export type Command =
+  | { type: 'BuyFirstRepairBox'; meta: CommandMeta }
+  | { type: 'RepairPart'; meta: CommandMeta; role: import('./first-repair-types').RepairRole; itemId: string }
+  | { type: 'ReclaimRepairItem'; meta: CommandMeta; itemId: string; saleRef: string }
+  | { type: 'StartCalibration'; meta: CommandMeta }
+  | { type: 'CompleteCalibration'; meta: CommandMeta; calibrationId: string }
   | { type: 'Noop'; meta: CommandMeta }
   | { type: 'Debug'; meta: CommandMeta; note: string }
   // 机台（T2）
@@ -24,9 +29,23 @@ export type Command =
   // 箱子与组件（T4）
   | { type: 'BuyBox'; meta: CommandMeta; boxTypeId: string }
   | { type: 'CollectBox'; meta: CommandMeta; boxId: string }
+  /** 旧常驻物品出售：目录版配置拒绝（E_ITEM_CHANNEL_CLOSED），保留类型供旧命令重放与旧配置。 */
   | { type: 'SellItem'; meta: CommandMeta; itemIds: string[] }
+  /** 店铺周期收购（#115）：round 为玩家确认时的轮次，清单已刷新则拒绝。 */
+  | { type: 'SellBuyback'; meta: CommandMeta; round: number; itemIds: string[] }
+  /** 低价兜售（#117）：仓库物品按基础价 60% 即时成交，不看收购清单与额度。 */
+  | { type: 'SellLowPrice'; meta: CommandMeta; itemIds: string[] }
   | { type: 'InstallComponent'; meta: CommandMeta; itemId: string; slotId: string }
   | { type: 'UninstallComponent'; meta: CommandMeta; slotId: string }
+  // 机台分账与组件升级（#120）
+  /** 钱包可用金币投入机台（最小单位，正整数）；冻结部分不可投。 */
+  | { type: 'InsertCoins'; meta: CommandMeta; amountMinor: number }
+  /** 退回机台中的整分币，不足 0.01 币尾数留机台。 */
+  | { type: 'WithdrawCoins'; meta: CommandMeta }
+  /** 纯材料升一级：materialIds 为本次消耗的精确材料实例，必须恰为配方。零币费。 */
+  | { type: 'UpgradeComponent'; meta: CommandMeta; itemId: string; materialIds: string[] }
+  /** 旧版组件（旧节能）自愿单向转为新版一级。 */
+  | { type: 'ConvertLegacyComponent'; meta: CommandMeta; itemId: string }
   // 客户来访（v0.6 2a）
   | { type: 'StartCustomerFlow'; meta: CommandMeta }
   | { type: 'DiscoverPreference'; meta: CommandMeta; visitId: string }
@@ -42,6 +61,7 @@ export type Command =
 export type CommandType = Command['type'];
 
 export const COMMAND_TYPES: readonly CommandType[] = [
+  'BuyFirstRepairBox', 'RepairPart', 'ReclaimRepairItem', 'StartCalibration', 'CompleteCalibration',
   'Noop',
   'Debug',
   'SetBet',
@@ -57,8 +77,14 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'BuyBox',
   'CollectBox',
   'SellItem',
+  'SellBuyback',
+  'SellLowPrice',
   'InstallComponent',
   'UninstallComponent',
+  'InsertCoins',
+  'WithdrawCoins',
+  'UpgradeComponent',
+  'ConvertLegacyComponent',
   'StartCustomerFlow',
   'DiscoverPreference',
   'GiftTaste',

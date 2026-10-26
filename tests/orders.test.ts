@@ -34,7 +34,7 @@ function prepared(cfg: GameConfig, opts: { cash?: number; fruits?: Record<string
     const id = `it_${String(counter).padStart(6, '0')}`;
     const def = cfg.items.find((d) => d.id === defId);
     if (def === undefined) throw new Error(defId);
-    items[id] = { id, defId, kind: 'junk', quality: def.qualityId, location: location as 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_test' } };
+    items[id] = { id, defId, kind: 'junk', quality: def.qualityId, location: location as 'warehouse', slot: null, source: { kind: 'box', boxId: 'bx_test' }, upgrade: null };
   }
   return {
     ...base,
@@ -56,7 +56,7 @@ function board(cfg: GameConfig = config, initial?: GameState) {
   let store: Store = createStore({ initial: start, config: cfg, persist, assertInvariants: true });
   const d = {
     s: (): GameState => store.getState(),
-    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta() } as Command),
+    send: (body: Body): DispatchResult => store.dispatch({ ...body, meta: store.nextMeta()! } as Command),
     order: (id: string): Order => {
       const o = store.getState().orders.byId[id];
       if (o === undefined) throw new Error(`无订单 ${id}`);
@@ -535,6 +535,7 @@ describe('计时上下文（AC-026—AC-029；系统 §9.3；技术 §6）', () 
     expect(progress(idle, step(idle, true))).toEqual([1000, 1000]);
     // spinning：开奖逻辑段允许 Tick，且不暂停
     d.send({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    d.send({ type: 'InsertCoins', amountMinor: 100 });
     d.send({ type: 'StartSpin' });
     const spinning = d.s();
     expect(spinning.machine.pendingSpin).not.toBeNull();
@@ -544,7 +545,7 @@ describe('计时上下文（AC-026—AC-029；系统 §9.3；技术 §6）', () 
     for (const status of ['opening', 'revealing'] as const) {
       const entries = [{ itemId: 'it_t', cells: { x: 0, y: 0, w: 1, h: 1 }, revealMs: 60_000 }];
       const box: BoxSession = { boxId: 'bx_t', boxTypeId: 'scrap', pricePaid: 0, layout: { w: 4, h: 3 }, entries, revealIndex: 0, revealElapsedMs: 0, status };
-      const boxed: ItemInstance = { id: 'it_t', defId: 'junk_gray', kind: 'junk', quality: 'gray', location: 'box', slot: null, source: { kind: 'box', boxId: 'bx_t' } };
+      const boxed: ItemInstance = { id: 'it_t', defId: 'junk_gray', kind: 'junk', quality: 'gray', location: 'box', slot: null, source: { kind: 'box', boxId: 'bx_t' }, upgrade: null };
       const searching = { ...idle, boxes: box, inventory: { ...idle.inventory, items: { ...idle.inventory.items, it_t: boxed } } };
       expect(progress(searching, step(searching, true))).toEqual([0, 0]);
     }
@@ -577,6 +578,7 @@ describe('记录与上限', () => {
     const id = d.offered();
     d.accept(id);
     d.send({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    d.send({ type: 'InsertCoins', amountMinor: 100 });
     d.send({ type: 'StartSpin' });
     for (const body of [
       { type: 'DeliverOrder', orderId: id },

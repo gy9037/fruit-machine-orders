@@ -172,6 +172,7 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 5. 领域拒绝也消耗序号并写入 `resultCode:'rejected'`；重试同 ID 返回同一拒绝，不重新校验成新交易。
 6. 请求的 `sessionId` 必须等于当前 `GameState.sessionId`；否则拒绝 `E_WRONG_SESSION`。`seq` 必须是非负安全整数；`paramsHash` 覆盖命令类型与规范化参数。
 7. 表与状态在同一存档中原子提交；刷新后继续用同一 `sessionId` 和 `lastCommandSeq + 1`。`unknown` 只进入核对，不当作成功或终态拒绝。
+8. 共用记账容量（#121）：先按 2—3 查表重放（不递增任何计数）；新命令成功需 `state.seq`、`stats.commandsApplied` 各 +1 后仍为安全整数，记录领域拒绝需 `state.seq`、`stats.commandsRejected` 各 +1 后仍为安全整数，只核对该路径实际增长的字段。不足时返回 `E_COUNTER_EXHAUSTED`（`recorded:false`、`replayed:false`）：不消耗序号、不写命令表、不改状态、不发布事件、不保存，也不再记一次拒绝；同 ID 再试仍是新的容量检查。内部计时推进同样要求 `state.seq + 1` 安全，否则整次不采纳、失败上传，命令前结清失败时不执行该命令、不分配新身份。身份分配器的下一序号越出安全整数时不给身份（已分配未提交的合法身份仍可提交）。不钳制、不归零、不清历史、不自动新开；耗尽后提示“当前操作无法提交，可导出原档”（无关路径可能仍可提交），不承诺可继续经营；UI 试算在下一身份不安全时直接给同一容量提示，领域对外来非法序号仍拒 `E_INVALID_SEQ`。
 
 `spinId`／`boxId` 继续作为领域操作 ID，不能替代 `commandId`。测试至少覆盖：同 ID 重放、同 ID 异参、跨 500 条淘汰后重放、刷新后重放、新 ID 合法再交易。
 
@@ -184,7 +185,8 @@ UI 渲染只依赖 `getState()` 与派生选择器（`selectors.ts`，纯函数�
 | `StartSpin` | — | 校验可用资金 ≥ 本局费用 → 扣款 → 用 RNG 确定跑灯结果与结算 → 写入 `pendingSpin` | [已确认] 先付费再开奖；费用口径含组件修正，依赖 #4／#5 |
 | `CompleteSpin` | `spinId` | 动画结束后发放 `pendingSpin` 中已定的水果，清空 `pendingSpin` | [已确认] 动画播放完成后发放 |
 | `SellFruit` | `fruit, qty` | 按回收价换资金 | [已确认] 有基础回收价；价格依赖 #5 |
-| `SellItem` | `itemId` | 出售杂物／组件 | 普通出售渠道 **[未知]**，依赖 #4；未定前命令存在但由配置开关禁用 |
+| `SellItem` | `itemId` | 旧版按品质表 100% 出售杂物／组件 | 旧品质表配置由开关控制；目录版（m1-economy-3）关闭，拒绝 `E_ITEM_CHANNEL_CLOSED`。物品改经 `SellBuyback`（#115 周期收购）或 `SellLowPrice`（DR-012）出售 [已确认] |
+| `SellLowPrice` | `itemIds` | 仓库物品按基础价 × 3/5 成交，整笔校验 | [已确认] 2026-10-25 低价兜售，[DR-012](../decisions/DR-012-低价兜售常设渠道.md)；账本 `sell_item`，refId `lowprice:` |
 | `AcceptOrder` | `orderId` | 待接 → 履约中；冻结赔偿 | 接取 [已确认]；R3 已确认冻结 |
 | `RejectOrder` | `orderId` | 从待接池移除，无惩罚 | [已确认] |
 | `CancelOrder` | `orderId` | 已接取消 | **[未知]**，依赖 #4；未定前不开放 |
@@ -568,6 +570,10 @@ interface SaveEnvelope {
 4. 选择通过检查且 seq 最大的槽；head 只作提示
 5. 两槽都失败 → 原文写入 corrupt 备份 → 显示恢复界面：导出原文 / 导入存档 / 开始新游戏（需二次确认）
 6. 只有一槽有效 → 使用它，并显示“已从备份槽恢复，可能损失最近一次保存”；不静默当作正常
+   坏槽原文须先写入 corrupt 备份并回读确认，或已由本次加载经回读确认的迁移前原档备份（含两槽原文）替代；两者都未确认
+   （写失败、结果未知、回读不一致）时写者不认领、不写槽（下一次写入的目标正是坏槽），沿用 migration-backup-failed 保护态：
+   可重试备份或导出两槽原文，刷新或接管时重新尝试（#121 S3）。迁移前原档备份与导入前备份共用三份轮换，长期保留请导出。
+   持续配额不足时页内重试不一定成功，只能先导出原文再另行排障
 ```
 
 `pendingSpin` 存在时加载：直接执行 `CompleteSpin`（发放已定水果）后进入正常界面，不重播动画（或按 #6 规定播放简化结果提示）。`boxes.status === 'revealing'` 时恢复到搜箱界面，从 `revealIndex` 与 `revealElapsedMs` 继续。
@@ -621,7 +627,7 @@ L1—L6 在 `npm run check` 中运行；PR 必须通过。L8 不能用 L1—L7 �
 4. 每个 `ItemInstance` 的 id 唯一；`location='installed'` 的物品恰好被一个槽引用，槽引用的物品都存在且为组件；`location='box'` 的物品都在当前 `BoxSession.entries` 中。
 5. `orders.offered.length ≤ poolCap`；每个订单 id 恰在一个列表中，且列表与 `status` 一致；终态订单不可再变。
 6. `active` 订单 `0 ≤ remainingMs ≤ durationMs`。
-7. 资金守恒：期初资金＋账本 Σdelta＝当前 `cash`。
+7. 资金守恒：期初资金＋账本 Σdelta＝当前 `cash`；每条之后的余额（期初＋前缀 Σdelta）也是非负安全整数（#121：满账本截断把首条前缀并入期初；首条被截前缀之后余额越界时，下一笔记账会写出重载被拒的期初。其他越界位置未必立即写坏，一律按“不对应逐步合法余额”拒载）。收入命令在到账后现金或关联计数越出安全整数时整笔拒绝；救济领取的 `itemsSold`／`recoveryClaims`／`recoveryGranted` 同口径，客户单交付后客户 `fulfillment.deliveredOrders` 还不得超过 `counters.order`（加载约束不变，只在命令侧拒绝）。
 8. 物品守恒（可选）：开箱产出数＝现存＋已出售＋已交付＋已消耗的计数（由 `stats` 维护）。
 9. `pendingSpin` 存在时其 `cost` 已计入账本，且水果尚未入库。
 10. 序列化往返：`parse(stringify(state))` 深等于 `state`。
@@ -736,7 +742,7 @@ T5 与 T2—T4 可并行；T6 可在 T2 后以占位资源先行。规则未定�
 7. 计时策略表（§6.2）中所有 [未知] 单元格，以及“离线＝页面不可见”是否接受（§6.3）。
 8. 箱子：是否同时只能有一个搜箱会话、能否跳过／加速揭晓、能否指定搜索顺序、离开搜箱界面时揭晓是否继续、揭晓完成后是否手动收取。
 9. R2 组件槽位与叠加；组件允许修正结算管线的哪几层（§7.3）。
-10. R3 冻结赔偿或欠款；R4 恢复机制；普通出售渠道是否存在及出售对象。
+10. R3 冻结赔偿或欠款；R4 恢复机制；普通出售渠道是否存在及出售对象。（出售渠道已定：目录版为周期收购＋低价兜售，见 §4.3 命令清单与 [DR-012](../decisions/DR-012-低价兜售常设渠道.md)。）
 11. 仓库容量与是否拼格。
 12. 每条规则的验收用例（含前后资金／库存／订单状态），技术直接转为 L2 表驱动测试。
 

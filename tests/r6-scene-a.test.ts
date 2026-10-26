@@ -8,7 +8,7 @@ import { isMachineView } from '../src/ui/ctx';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
 import { MockLockManager } from './t5-helpers';
-import { key, mount, openMachine, openShop, openShopBoxes } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, openMachine, openShop, openShopBoxes } from './t6-helpers';
 
 const completes = (s: GameState): number => s.processedCommands.filter((p) => p.type === 'CompleteSpin').length;
 
@@ -152,12 +152,14 @@ describe('UI-01 仓库直达与旧货铺', () => {
     expect(document.activeElement).toBe(door);
   });
 
-  it('旧货铺老板两入口：淘货可返回老板；收购只接占位，不使用普通出售冒充', async () => {
+  it('旧货铺老板两入口：淘货可返回老板；收购页是真实本轮清单，不使用普通出售冒充', async () => {
     const h = await mount();
     openShop(h);
     h.click('[data-testid=shop-buyback]');
     expect(h.root.querySelector('[data-testid=shop-buyback-page]')).not.toBeNull();
-    expect(h.text('[data-testid=shop-buyback-page]')).toContain('待产品确认');
+    // #115：12 行均来自 state.shop 本轮清单；新档仓库无可卖材料，卖出按钮禁用。
+    expect(h.root.querySelectorAll('[data-testid=buyback-list] .buyback-row')).toHaveLength(12);
+    expect(h.text('[data-testid=buyback-round]')).toContain(`第 ${h.state().shop!.round} 轮`);
     expect(h.root.querySelector('[data-testid=shop-buyback-page] [data-action=sell-junk]')).toBeNull();
     expect(h.root.querySelector('[data-testid=shop-buyback-page] [data-action=sell-component]')).toBeNull();
     h.click('[data-testid=back-shop-home]');
@@ -229,6 +231,7 @@ describe('库存与开奖语义', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     const pending = h.state().machine.pendingSpin!;
     expect(pending).not.toBeNull();
@@ -255,6 +258,7 @@ describe('库存与开奖语义', () => {
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    fillCredits(h);
     h.click('[data-testid=spin]');
     h.click('[data-testid=drawer-close]');
     const pending = h.state().machine.pendingSpin!;

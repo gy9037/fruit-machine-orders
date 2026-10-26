@@ -107,3 +107,50 @@
 }
 
 .scene .sc-screen::after { content: "1987"; }
+
+/* 首次故事由实际画面与当前字幕主导；原生回退仍可读。 */
+.prologue-card { width: min(100%, 1100px); }
+.prologue-art { width: min(100%, calc(46vh * 1.6)); }
+.prologue-picture { width: 100%; height: 100%; object-fit: contain; animation: prologue-drift 12s ease-in-out both; }
+.prologue-apple { width: 55%; height: 80%; object-fit: contain; }
+.prologue[data-playing="false"] .prologue-picture { animation-play-state: paused; }
+.reduce-motion .prologue-picture { animation: none !important; }
+.prologue[data-mode="first"] .prologue-chapter { font-size: 12px; margin: 8px 0; }
+.prologue[data-mode="first"] .prologue-chapter [data-testid="prologue-progress"] { display: none; }
+.prologue[data-mode="first"] h1 { font-size: 21px; }
+.prologue[data-mode="first"] .prologue-captions { min-height: 2.8em; }
+.prologue-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.prologue-sound { margin-top: 12px; font-size: 14px; }
+.prologue-sound summary { cursor: pointer; padding: 8px; }
+.prologue-sound button { margin: 6px; }
+.prologue[data-shot="06"] .prologue-art { width: min(100%, calc(38vh * 1.6)); }
+.repair-goal { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px; background: #30271d; color: #ffe4b2; border-bottom: 1px solid #947342; }
+.repair-goal strong { flex: 1; }
+.repair-goal button { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .prologue-picture { animation: none; } }
+@media (max-height: 620px) { .prologue-art { width: min(100%, calc(38vh * 1.6)); } }
+
+/* 视口画面完整等比展示，字幕与控制占底部黑区；不改变播放器时钟。 */
+.prologue { padding: 0; overflow: visible; background: #080706; }
+.prologue-card { position: relative; width: 100%; height: 100vh; height: 100dvh; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto; }
+.prologue-head, .prologue-chapter { position: absolute; top: 8px; left: 16px; z-index: 1; margin: 0; padding: 4px 8px; background: #080706bd; }
+.prologue-chapter { top: 48px; font-size: 12px; }
+.prologue-head { right: 16px; }
+.prologue-brand { font-size: 15px; }
+.prologue-stage { min-height: 0; display: grid; }
+.prologue .prologue-art { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: #080706; }
+.prologue-picture { position: absolute; inset: 0; animation: none; object-fit: contain; }
+.prologue-card > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.prologue-captions { min-height: 3em !important; padding: 8px 20px; font-size: 20px; line-height: 1.5; text-align: center; background: #080706; }
+.prologue-note { margin: 0 !important; padding: 0 16px; text-align: center; }
+.prologue-actions { margin: 0; padding: 8px 68px 8px 16px; border: 0; gap: 8px; justify-content: center; }
+.prologue button { min-width: 44px; width: 44px; height: 44px; min-height: 44px; padding: 9px; display: inline-grid; place-items: center; }
+.prologue-actions button { flex: none; }
+.prologue-sound { margin: 0; }
+.prologue-sound > button { position: absolute; right: 12px; bottom: 8px; margin: 0; }
+.prologue-sound-panel { position: absolute; z-index: 2; right: 8px; bottom: 116px; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 180px); overflow: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid #a78960; background: #1e1913; box-shadow: 0 4px 24px #000; }
+.prologue [data-prologue-audio] > p:not([hidden]) { position: absolute; left: 12px; bottom: 64px; max-width: calc(100% - 24px); padding: 8px; background: #1e1913; }
+.prologue-gate { min-height: 0; overflow: auto; align-self: center; width: min(720px, calc(100% - 32px)); max-height: calc(100% - 96px); margin: 80px auto 8px; }
+.prologue [data-testid="opening-fruit-result"] { margin: 0; text-align: center; }
+@media (max-width: 640px) { .prologue-captions { font-size: 18px; padding: 8px 14px; } .prologue-head { gap: 4px; } .prologue-badge { font-size: 12px; } }
+@media (max-height: 500px) { .prologue-note { font-size: 12px !important; } .prologue-captions { font-size: 18px; min-height: 2em !important; padding: 4px 14px; } }

@@ -11,7 +11,11 @@ function sameNode(a: Node, b: Node): boolean {
 }
 
 function syncAttributes(from: Element, to: Element): void {
-  for (const attr of [...from.attributes]) if (!to.hasAttribute(attr.name)) from.removeAttribute(attr.name);
+  // details 的展开是浏览器持有的局部阅读状态，经营计时重绘不能把它合上。
+  for (const attr of [...from.attributes]) {
+    if (from.tagName === 'DETAILS' && attr.name === 'open') continue;
+    if (!to.hasAttribute(attr.name)) from.removeAttribute(attr.name);
+  }
   for (const attr of [...to.attributes]) if (from.getAttribute(attr.name) !== attr.value) from.setAttribute(attr.name, attr.value);
 }
 
@@ -81,4 +85,4 @@ export function patch(el: Element, html: string): void {
   morphChildren(el, holder);
 }
 
-export const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+export const FOCUSABLE = 'button:not([disabled]), summary, [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';

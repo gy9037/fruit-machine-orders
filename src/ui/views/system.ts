@@ -2,12 +2,13 @@
 // 校准资格与清算报价只读领域 recoveryCheck／liquidationQuote；不自动卖货、不自动补钱。state=null 时不产生校准区域。
 // 导入／新开的可用性只是与 Game 拒绝条件同向的提示，最终以 Game.importSave／startNewGame 的结果为准。
 
-import { liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
+import { creditBalance, liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
 import { BACKUP_KEEP_CAP } from '../../app/game';
 import type { GameStatus } from '../../app/game';
-import type { FruitRuleMigration, GameState } from '../../domain';
+import type { CatalogMigration, FruitRuleMigration, GameState, MachineMigration } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { icon } from '../assets';
+import { pageArt } from '../page-art';
 import { available, SYSTEM_PAGES } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
 import { clock, duration, esc, fruitName, itemName, money, rejectText, seconds, symbolName } from '../format';
@@ -24,6 +25,27 @@ const MODE_TEXT: Record<string, string> = {
   'migration-paused': '旧规则存档迁移暂缓，未加载、未改动',
   'migration-backup-failed': '迁移前原档备份失败，原存档未改动',
 };
+
+/** 存档状态文字；备份失败保护态按原因区分迁移与坏槽（#121 S3）。 */
+function modeText(st: Pick<GameStatus, 'mode' | 'fruitMigrationUnsaved'>): string {
+  return corruptHold(st) ? '损坏槽原文备份失败，两个存档槽未改动' : (MODE_TEXT[st.mode] ?? st.mode);
+}
+
+/**
+ * 备份失败保护态的原因（#121 S3）：mode 复用 migration-backup-failed；保护态下只有规则迁移尚未写入时
+ * fruitMigrationUnsaved 为 true，否则是坏槽原文的损坏备份未确认（原文仍在原槽、未被覆盖）。
+ */
+export function corruptHold(st: Pick<GameStatus, 'mode' | 'fruitMigrationUnsaved'>): boolean {
+  return st.mode === 'migration-backup-failed' && !st.fruitMigrationUnsaved;
+}
+
+/** 回落备份槽时坏槽原文的去向：已另存损坏备份、含在已确认的迁移前原档备份中、保护态下仍在原槽，或本页未另存。 */
+export function slotBackupText(st: Pick<GameStatus, 'mode' | 'fruitMigrationUnsaved' | 'corruptBackupKey' | 'legacyBackupKey'>): string {
+  if (st.corruptBackupKey !== null) return '损坏的槽原文已另行备份，可在“恢复”页导出';
+  if (st.legacyBackupKey !== null) return '损坏的槽原文已包含在迁移前原档备份中，可在“恢复”页导出迁移前原档';
+  if (corruptHold(st)) return '损坏的槽原文仍在原槽、未被覆盖，但尚未另行备份；备份成功前本页不写入，可导出两槽原文';
+  return '损坏的槽原文本页未另行备份；可导出两槽现存原文';
+}
 
 const READONLY_WHY: Record<string, string> = {
   'other-tab': '另一个标签页正在经营此存档',
@@ -53,7 +75,9 @@ export function replaceBlock(ctx: Ctx): string | null {
     case 'migration-paused':
       return '旧规则存档迁移暂缓：为保护原档，本页不导入、不新开、不写入，只能导出原文';
     case 'migration-backup-failed':
-      return '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请重试备份或导出两槽原文';
+      return corruptHold(st)
+        ? '损坏槽原文备份尚未成功：为保护原文，本页不导入、不新开；请重试备份或导出两槽原文'
+        : '迁移前原档备份尚未成功：为保护原档，本页不导入、不新开；请重试备份或导出两槽原文';
     case 'readonly':
       return st.readonlyReason === 'no-web-locks'
         ? '此浏览器不支持页面锁，本页只读：不能导入或新开，也没有接管入口'
@@ -72,6 +96,7 @@ function folder(page: PageId, title: string, body: string): string {
       `<button type="button" class="sys-tab" data-action="nav" data-arg="${t.id}" data-testid="sys-tab-${t.id}"${t.id === page ? ' aria-current="page"' : ''}>${esc(t.tab)}</button>`,
   ).join('');
   return `<div class="sys-folder" data-testid="sys-folder" data-page="${page}">
+    ${pageArt(`C02-L11-${page}-paper-cloth`, 'system-folder-art')}
     <nav class="sys-tabs" aria-label="资料夹分页">${tabs}</nav>
     <div class="sys-paper">
       <div class="page-head sys-head"><h1 tabindex="-1">${esc(title)}</h1>
@@ -131,8 +156,13 @@ function modeStrip(ctx: Ctx): string {
       break;
     case 'migration-backup-failed':
       tone = 'error';
-      head = '迁移前原档备份失败，原存档未改动';
-      sub = '显示的是按四果规则的内存预览，尚未写入；备份成功后才会写入新规则存档。可重试备份，或先导出两槽原文。';
+      if (corruptHold(st)) {
+        head = '损坏槽原文备份失败，两个存档槽未改动';
+        sub = '显示的是回落的有效槽进度，不计时、不保存；损坏槽原文仍在原槽，另存成功后才继续写入。可重试备份，或先导出两槽原文。';
+      } else {
+        head = '迁移前原档备份失败，原存档未改动';
+        sub = `显示的是按${migrationLabel(st)}的内存预览，尚未写入；备份成功后才会写入新规则存档。可重试备份，或先导出两槽原文。`;
+      }
       break;
   }
   return `<div class="sys-strip ${tone}" role="status" data-testid="recovery-mode" data-mode="${st.mode}" data-loaded="${loaded}">
@@ -157,7 +187,7 @@ function situation(ctx: Ctx): string {
     case 'migration-paused':
       return '没有已加载的进度；不写入任何存档';
     case 'migration-backup-failed':
-      return '只显示内存预览，不计时、不保存；两槽仍是迁移前原档';
+      return corruptHold(st) ? '只显示回落的有效槽进度，不计时、不保存；损坏槽原文仍在原槽' : '只显示内存预览，不计时、不保存；两槽仍是迁移前原档';
     case 'starting':
       return '正在读取存档';
   }
@@ -182,19 +212,67 @@ export function fruitMigrationText(ctx: Ctx, record: FruitRuleMigration): string
   return `${head}：${orders}${prefs}；旧水果库存与尾数保留`;
 }
 
+/** 本次加载触发的规则迁移名称：四果（#103）、目录收购（#115）与机台分账（#120）可在同一次加载中逐跳发生。 */
+export function migrationLabel(status: Pick<GameStatus, 'notices'>): string {
+  const names = [
+    status.notices.includes('fruit-rules-migrated') ? '四果' : null,
+    status.notices.includes('catalog-rules-migrated') ? '目录收购' : null,
+    status.notices.includes('machine-rules-migrated') ? '机台分账' : null,
+  ].filter((n): n is string => n !== null);
+  if (names.length === 0) return '四果规则';
+  const last = names.pop()!;
+  return `${names.length === 0 ? '' : `${names.join('、')}与`}${last}规则`;
+}
+
 /**
- * “重试备份并迁移”的结果说明（#103）：只按重试后的 GameStatus 事实表述——是否已有迁移前备份、
- * 内存迁移是否已写入（fruitMigrationUnsaved）与当前模式；不从“不是写者”推断原存档未改动。
+ * 机台分账与升级迁移对账摘要（#120）：只转述存档记录。旧节能保留旧版效果、不自动转换；机台余额从 0 开始。
  */
-export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn' | 'error'; text: string } {
-  const backup = status.legacyBackups.length > 0 ? '迁移前原档已备份' : '本机未找到迁移前原档备份';
+export function machineMigrationText(ctx: Ctx, record: MachineMigration): string {
+  const unsaved = ctx.status.fruitMigrationUnsaved;
+  const head = unsaved ? `机台分账与升级规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入机台分账与三级升级（${record.fromConfigId} → ${record.toConfigId}）`;
+  const legacy = record.legacyComponents === 0 ? '' : `；其中旧版节能电路 ${record.legacyComponents} 件保留原效果（每分成本 ×0.9、奖励 ×0.85），可在改装页自愿单向转为新版一级`;
+  return `${head}：${record.components} 件增强件按原效果定为一级${legacy}；现金、冻结、库存、订单与已购箱子保持原样，已扣款的待开奖按原快照完成；之后开奖先投币换机台分，机台余额从 0 开始`;
+}
+
+/**
+ * 目录收购迁移对账摘要（#115）：只转述存档记录。未写入时说“预览／将”，写入后说“已”。
+ */
+export function catalogMigrationText(ctx: Ctx, record: CatalogMigration): string {
+  const unsaved = ctx.status.fruitMigrationUnsaved;
+  const pool = ctx.config.shop === null ? null : (record.pool === 'compat' ? ctx.config.shop.compatPool : ctx.config.shop.activePool).length;
+  const why =
+    record.pool === 'compat'
+      ? `存档有旧杂物 ${record.legacyJunkItems} 件、需要旧杂物的订单 ${record.legacyJunkOrders} 份，收购池固定含旧杂物`
+      : '存档没有旧杂物或旧杂物订单，收购池为目录品种';
+  const head = unsaved ? `目录收购规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入目录与周期收购（${record.fromConfigId} → ${record.toConfigId}）`;
+  return `${head}：${why}${pool === null ? '' : `（${pool} 种）`}；资产、订单、已购箱子与已装增强件保持原样，物品改为按本轮收购清单出售${ctx.config.lowPriceSale === null ? '' : '或低价兜售'}`;
+}
+
+/**
+ * “重试备份”的结果说明（#103；#121 S3）：只按重试后的 GameStatus 事实表述——是否已有迁移前备份、
+ * 内存迁移是否已写入（fruitMigrationUnsaved）与当前模式；不从“不是写者”推断原存档未改动。
+ * corrupt：重试前是坏槽原文备份失败（corruptHold），按损坏备份去向表述，不说迁移。
+ */
+export function migrationRetryOutcome(status: GameStatus, corrupt = false): { kind: 'ok' | 'warn' | 'error'; text: string } {
   const why = status.lastError ? `（${status.lastError}）` : '';
+  if (corrupt) {
+    const kept = slotBackupText(status);
+    switch (status.mode) {
+      case 'writer':
+        return { kind: 'ok', text: `${kept}；本页已恢复写入` };
+      case 'migration-backup-failed':
+        return { kind: 'error', text: `损坏槽原文备份仍未成功，两个存档槽未改动${why}` };
+      default:
+        return { kind: 'error', text: `${kept}；当前：${modeText(status)}${why}` };
+    }
+  }
+  const backup = status.legacyBackups.length > 0 ? '迁移前原档已备份' : '本机未找到迁移前原档备份';
   switch (status.mode) {
     case 'writer':
       // 写者模式不等于已落盘：只有迁移已提交（fruitMigrationUnsaved=false）才说已写入；不猜具体原因。
       return status.fruitMigrationUnsaved
-        ? { kind: 'warn', text: `${backup}；四果规则迁移目前只在本页内存中，尚未写入存档${why}` }
-        : { kind: 'ok', text: '迁移前原档已备份，已按四果规则写入存档' };
+        ? { kind: 'warn', text: `${backup}；${migrationLabel(status)}迁移目前只在本页内存中，尚未写入存档${why}` }
+        : { kind: 'ok', text: `迁移前原档已备份，已按${migrationLabel(status)}写入存档` };
     case 'migration-backup-failed':
       return { kind: 'error', text: `迁移前原档备份仍未成功，两个存档槽未改动${why}` };
     case 'migration-paused':
@@ -208,7 +286,7 @@ export function migrationRetryOutcome(status: GameStatus): { kind: 'ok' | 'warn'
     case 'readonly':
       return { kind: 'warn', text: `${backup}；本页已不持有写入权，请刷新查看最新进度${why}` };
     default:
-      return { kind: 'error', text: `${backup}；当前：${MODE_TEXT[status.mode] ?? status.mode}${why}` };
+      return { kind: 'error', text: `${backup}；当前：${modeText(status)}${why}` };
   }
 }
 
@@ -219,7 +297,7 @@ function legacyBackupRows(ctx: Ctx): string {
   const st = ctx.status;
   const hasRecord = ctx.state?.flags.fruitRuleMigration != null;
   if (st.legacyBackups.length === 0) {
-    return hasRecord || st.mode === 'migration-backup-failed'
+    return hasRecord || (st.mode === 'migration-backup-failed' && !corruptHold(st))
       ? '<dt>迁移前原档</dt><dd class="sys-long" data-testid="legacy-backup-none">本机未找到迁移前原档备份（未写入成功，或已被后续备份轮换挤掉）；可导出当前两槽原文。</dd>'
       : '';
   }
@@ -234,7 +312,7 @@ function saveCard(ctx: Ctx): string {
   const last = st.lastSave ? `${clock(st.lastSave.savedAt)} · 槽 ${st.lastSave.slot} · 保存序号 ${st.lastSave.seq}` : '尚无成功保存';
   const actions: string[] = [];
   if (st.mode === 'save-failed') actions.push('<button type="button" class="primary" data-action="save-retry">重试保存</button>');
-  if (st.mode === 'migration-backup-failed') actions.push('<button type="button" class="primary" data-action="migration-backup-retry" data-testid="migration-backup-retry">重试备份并迁移</button>');
+  if (st.mode === 'migration-backup-failed') actions.push(`<button type="button" class="primary" data-action="migration-backup-retry" data-testid="migration-backup-retry">${corruptHold(st) ? '重试备份' : '重试备份并迁移'}</button>`);
   if (st.mode === 'verify') actions.push('<button type="button" class="primary" data-action="save-reconcile">核对存档</button>');
   if (st.mode === 'readonly') {
     if (st.readonlyReason !== 'no-web-locks') actions.push('<button type="button" class="primary" data-action="takeover">在本页继续经营</button>');
@@ -254,13 +332,15 @@ function saveCard(ctx: Ctx): string {
   }
   const empty = actions.length === 0 ? `<p class="muted" data-testid="save-actions-empty">${st.mode === 'starting' ? '加载完成前暂无可用操作。' : '当前没有可用的存档操作。'}</p>` : '';
   return `<section class="sys-card" aria-labelledby="save-h"><h2 id="save-h">存档状态</h2>
-    <dl class="sys-facts"><dt>状态</dt><dd data-testid="save-mode">${esc(MODE_TEXT[st.mode] ?? st.mode)}</dd>
+    <dl class="sys-facts"><dt>状态</dt><dd data-testid="save-mode">${esc(modeText(st))}</dd>
     <dt>最近成功保存</dt><dd class="num">${esc(last)}</dd>
     <dt>当前情况</dt><dd data-testid="save-situation">${esc(situation(ctx))}</dd>
     ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(st.lastError)}</dd>` : ''}
     ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
-    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd>已从备份槽恢复，可能损失最近一次保存；${st.corruptBackupKey !== null ? '损坏槽原文已备份，可点“导出损坏槽原文”' : '损坏槽原文未能另行备份，可能已被后续保存覆盖；可尝试导出两槽现存原文'}</dd>` : ''}
+    ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd data-testid="save-slot-backup">已从备份槽恢复，可能损失最近一次保存；${esc(slotBackupText(st))}</dd>` : ''}
     ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
+    ${ctx.state?.flags.catalogMigration ? `<dt>收购迁移</dt><dd class="sys-long" data-testid="save-catalog-migration">${esc(catalogMigrationText(ctx, ctx.state.flags.catalogMigration))}</dd>` : ''}
+    ${ctx.state?.flags.machineMigration ? `<dt>机台迁移</dt><dd class="sys-long" data-testid="save-machine-migration">${esc(machineMigrationText(ctx, ctx.state.flags.machineMigration))}</dd>` : ''}
     ${legacyBackupRows(ctx)}</dl>
     ${st.mode === 'readonly' && st.readonlyReason !== 'no-web-locks' ? '<p class="muted">关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
     ${st.mode === 'readonly' && st.readonlyReason === 'no-web-locks' ? '<p class="reason" data-testid="no-locks-reason">此浏览器不支持页面锁，无法安全判断其他页面是否在写入，因此没有接管入口；可点“刷新查看”读取最新进度。</p>' : ''}
@@ -285,7 +365,9 @@ function calibrationCard(ctx: Ctx, s: GameState): string {
   const rc = ctx.config.recovery;
   const check = recoveryCheck(s, ctx.config);
   const quote = check.eligible ? check.quote : liquidationQuote(s, ctx.config);
-  const assets = available(s) + quote.total;
+  // #120：机台可退整分币计入资格（不清算）；与 recoveryCheck 同口径。
+  const machine = creditBalance(s, ctx.config)?.refundable ?? null;
+  const assets = available(s) + quote.total + (machine ?? 0);
   const lines = [
     ...quote.fruits.map((f) => `${fruitName(f.fruitId)} ${f.qty} 个 → ${money(f.amount, sc)} 币`),
     ...quote.remainders.map((r) => `${fruitName(r.fruitId)}尾数 → ${money(r.amount, sc)} 币`),
@@ -302,7 +384,7 @@ function calibrationCard(ctx: Ctx, s: GameState): string {
   } else {
     let why = rejectText(check.reason);
     if (check.reason === 'E_RECOVERY_COOLDOWN') why = `校准冷却中，还需有效经营 ${duration(s.timers.recoveryCooldownMs)}`;
-    if (check.reason === 'E_RECOVERY_NOT_NEEDED') why = `可用资金 + 可回收资产 ${money(assets, sc)} 币，已达 ${money(rc.threshold, sc)} 币，先回收或继续经营`;
+    if (check.reason === 'E_RECOVERY_NOT_NEEDED') why = `可用资金 + 可回收资产${machine === null ? '' : ' + 机台可退金币'} ${money(assets, sc)} 币，已达 ${money(rc.threshold, sc)} 币，先${machine !== null && machine > 0 ? '退币、' : ''}回收或继续经营`;
     state = `<p class="reason" data-testid="recovery-reason">${icon('info')}${esc(why)}</p>`;
   }
   // 会话不可写时仍显示真实资格原因，便于玩家判断异常处理后能否领取。
@@ -311,13 +393,14 @@ function calibrationCard(ctx: Ctx, s: GameState): string {
     <p class="sys-lead">低资金时的恢复途径</p>
     ${state}${ruleWhy}
     <dl class="sys-facts"><dt>可用资金</dt><dd class="num">${money(available(s), sc)} 币</dd>
+    ${machine === null ? '' : `<dt>机台可退</dt><dd class="num" data-testid="recovery-machine">${money(machine, sc)} 币（计入资格，不清算）</dd>`}
     <dt>清算物</dt><dd>${lines.length === 0 ? '无' : `<ul class="sys-long">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`}</dd>
     <dt>清算毛收入</dt><dd class="num" data-testid="recovery-gross">${money(quote.total, sc)} 币</dd>
     <dt>补助</dt><dd class="num" data-testid="recovery-grant">${check.eligible ? `${money(check.grant, sc)} 币` : '—'}</dd>
     <dt>冷却</dt><dd class="num">${s.timers.recoveryCooldownMs > 0 ? `剩余 ${duration(s.timers.recoveryCooldownMs)}` : '无'}</dd></dl>
     <div class="sys-actions"><button type="button" class="primary" data-action="recovery-claim"${check.eligible && ctx.block === null ? '' : ' disabled'}>申请校准</button>
     <button type="button" data-action="nav" data-arg="inventory">去库存散卖</button></div>
-    <p class="muted sys-small">条件：无履约中订单、无未入库箱子、不在开奖中、冷却结束，且可用资金 + 可回收资产低于 ${money(rc.threshold, sc)} 币。领取时一次清算上列可售物（已装组件不清算），再补足到 ${money(rc.target, sc)} 币（最低一注）。不记欠款；之后 ${seconds(rc.cooldownMs)}有效经营时间内不能再次领取。只有点击并确认后才清算。</p></section>`;
+    <p class="muted sys-small">条件：无履约中订单、无未入库箱子、不在开奖中、冷却结束，且可用资金 + 可回收资产${ctx.config.upgrades === null ? '' : ' + 机台可退金币'}低于 ${money(rc.threshold, sc)} 币。领取时一次清算上列可售物（已装组件${ctx.config.upgrades === null ? '' : '与机台余额'}不清算），再补足到 ${money(rc.target, sc)} 币（最低一注）。不记欠款；之后 ${seconds(rc.cooldownMs)}有效经营时间内不能再次领取。只有点击并确认后才清算。</p></section>`;
 }
 
 export function recoveryBody(ctx: Ctx): string {
@@ -326,8 +409,8 @@ export function recoveryBody(ctx: Ctx): string {
   const check = recoveryCheck(s, ctx.config);
   if (!check.eligible) return `<p class="reason">${esc(rejectText(check.reason))}</p>`;
   const sc = ctx.scale;
-  return `<p>将一次清算全部可售水果、尾数、杂物与未装组件，获得 <b class="num">${money(check.quote.total, sc)}</b> 币；再补助 <b class="num">${money(check.grant, sc)}</b> 币。</p>
-    <p>完成后可用资金为 <b class="num">${money(check.available + check.quote.total + check.grant, sc)}</b> 币，进入 ${seconds(ctx.config.recovery.cooldownMs)}冷却。此操作不可撤销。</p>`;
+  return `<p>将一次清算全部水果、尾数、仓库材料（含旧杂物）与未装增强件（物品按基础价，不占收购额度），获得 <b class="num">${money(check.quote.total, sc)}</b> 币；再补助 <b class="num">${money(check.grant, sc)}</b> 币。</p>
+    <p>完成后可用资金为 <b class="num">${money(check.available + check.quote.total + check.grant, sc)}</b> 币${check.machine > 0 ? `（机台另有可退 ${money(check.machine, sc)} 币，已计入、不清算）` : ''}，进入 ${seconds(ctx.config.recovery.cooldownMs)}冷却。此操作不可撤销。</p>`;
 }
 
 export function renderRecovery(ctx: Ctx): string {
@@ -378,14 +461,18 @@ export function renderSettings(ctx: Ctx): string {
       : st.mode === 'recovery' || st.mode === 'too-new' || st.mode === 'migration-paused'
         ? '<button type="button" data-action="export-raw">导出两槽原文</button>'
         : '<button type="button" data-action="export-save" disabled>导出存档</button>';
-  const lead = st.mode === 'writer' ? '进度会自动保存。' : `当前：${MODE_TEXT[st.mode] ?? st.mode}。`;
+  const lead = st.mode === 'writer' ? '进度会自动保存。' : `当前：${modeText(st)}。`;
   return folder(
     'settings',
     '设置',
     `<section class="sys-card" aria-labelledby="disp-h"><h2 id="disp-h">显示与阅读</h2>
       ${prefSwitch('pref-reduced', 'pref-reduced', '减少动态', '关闭跑灯、弹出与位移动画，直接显示结果；仅调整显示，不改变结算、搜箱等待或订单计时。默认跟随系统设置。', p.reducedMotion)}
       ${prefSwitch('pref-contrast', 'pref-contrast', '高对比文字', '提高文字与边框对比度；仅调整显示，不改变游戏计时。', p.highContrast)}
-      <p class="muted sys-small">本版本没有声音，因此不提供音量开关。显示偏好保存在本机浏览器，与存档分开。</p></section>
+      <p class="muted sys-small">显示与声音偏好保存在本机浏览器，与存档分开。</p></section>
+    <section class="sys-card" aria-labelledby="audio-h"><h2 id="audio-h">序章声音</h2>
+      ${prefSwitch('pref-muted', 'pref-muted', '静音', '字幕与无声玩法始终可用；提供声音时，在序章内点击开始故事或开启声音。', p.muted)}
+      <label for="pref-volume">音量 ${p.volume}</label><input id="pref-volume" type="range" min="0" max="100" step="1" value="${p.volume}" data-action="pref-volume" data-testid="pref-volume">
+      <p class="sys-small">此处只保存声音偏好，不会开始播放。是否提供音乐或配音，以序章内的声音说明为准；可从经营手册进入序章。</p></section>
     <section class="sys-card" aria-labelledby="data-h"><h2 id="data-h">存档管理</h2>
       <p class="sys-lead" data-testid="settings-save-lead">${esc(lead)}</p>
       <div class="sys-actions">${exportBtn}
@@ -438,7 +525,7 @@ function helpTopic(ctx: Ctx, topic: HelpTopic): string {
         .join('');
       return `<h2>从机台到水果</h2>
         <ol class="sys-steps">
-          ${step(1, '选择图案并押分', `为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），启动后先扣款，灯停在哪一格由系统决定。押中对应图案才会计算奖励。`)}
+          ${step(1, '选择图案并押分', `为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），${c.upgrades === null ? '启动后先扣款' : '先投币换机台分（每分成本随已装组件变化），启动时只扣整数分'}，灯停在哪一格由系统决定。押中对应图案才会计算奖励。`)}
           ${step(2, '结算水果', `得分 = 押分 × 该格倍率，按每分价值换算为对应水果，不足一个的部分记为尾数。${esc(BASKET_NAME)}把本局价值等分给四种水果，不能整除时余数按列出顺序分配。`)}
           ${step(3, '查看库存', '整果可以出售或用于完成订单。不足一个的价值按同种水果留作尾数，之后同种水果的奖励会与它累计，凑够即成整果；不同水果的尾数不混算。尾数不能直接交订单，也可以单独结算成币。')}
         </ol>
@@ -450,11 +537,12 @@ function helpTopic(ctx: Ctx, topic: HelpTopic): string {
       return `<h2>订单与低资金</h2>
         <p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。</p>
         <p>离线、搜箱与逐件揭晓时履约计时暂停；开奖不推进经营轮次。</p>
-        <h3>低资金</h3><p>资金不足时先到库存散卖；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
+        <h3>低资金</h3><p>资金不足时先到库存散卖水果，或按旧货铺本轮收购清单出售物品${c.lowPriceSale === null ? '' : '、按基础价 60% 低价兜售'}；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
     case 'boxes':
       return `<h2>搜箱与改装</h2>
-        <p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。</p>
-        <p>组件有 ${c.components.slots.length} 个槽，同名只装一件，替换的旧件回仓库。</p>
+        <p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。每件物品占格固定，大件会让箱子按需加高。</p>
+        <p>材料、旧杂物与未安装增强件有两种卖法：旧货铺“杂货收购”按本轮清单出售，单价 = 基础价 × 本轮系数，每种收满额度即止；${c.shop === null ? '' : `清单每 ${c.shop.refreshMs / 60000} 分钟正常经营时间换一轮，离线与搜箱时暂停。`}${c.lowPriceSale === null ? '' : '“低价兜售”随时按基础价 60% 成交，不看清单、不占额度，也不受回收分拣器加成。'}已安装的增强件先卸下，箱内物品整箱入库后才能卖。</p>
+        <p>增强件有 ${c.components.slots.length} 个槽，同名只装一件，替换的旧件回仓库。</p>
         <h3>修理铺收入</h3><p>每个本地自然日首次进入，修理铺收入 +${DAILY_INCOME_COINS} 币；新档创建当天不发，不补过去日。新档仓库有一件绿色回收分拣器，可免费安装完成首次升级；出售后不补发，旧档不补教程件。</p>`;
     case 'keys':
       return `<h2>快捷键</h2><table class="keys"><tbody>
@@ -481,7 +569,8 @@ export function renderHelp(ctx: Ctx): string {
       <div class="sys-toc" role="tablist" aria-orientation="vertical" aria-label="手册目录">${toc}</div>
       <div class="sys-help-main">
         <section class="sys-help-body" role="tabpanel" id="help-panel" aria-labelledby="help-tab-${topic}" tabindex="0" data-testid="help-panel" data-topic="${topic}">${helpTopic(ctx, topic)}</section>
-        <div class="sys-help-foot"><p class="muted sys-small">重看序章只重播文字演出，不发奖、不扣款。</p>
+         <div class="sys-help-foot"><p class="muted sys-small">在当前进度体验开场，不清档、不发奖、不扣款；已完成首修按真实结果衔接。</p>
+           <button type="button" class="sys-replay" data-action="prologue-experience" data-testid="prologue-experience">体验新版开场</button>
           <button type="button" class="sys-replay" data-action="prologue-replay" data-testid="prologue-replay">重看序章</button></div>
       </div></div>`,
   );

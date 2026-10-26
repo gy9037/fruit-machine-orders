@@ -1,6 +1,7 @@
 // GameConfig 语义校验：范围、引用完整性、权重、S1 倍率、RTP 上限、provenance 覆盖（docs/plan/06-tech.md §5.7）。
 // 返回错误列表；非空时游戏不启动，不用等概率、零价格或默认值兜底。
 
+import { BOX_ITEM_SIZES } from '../box-layout';
 import { ratioLe } from '../math';
 import type { Ratio } from '../math';
 import type { ComponentEffect, GameConfig } from './types';
@@ -123,22 +124,43 @@ export function checkGameConfig(config: GameConfig): string[] {
   }
 
   // 品质与物品
+  const catalogMode = config.catalogId !== null;
   const qualityIds = new Set(config.qualities.map((q) => q.id));
   uniq('params.QUALITY_TABLE', config.qualities.map((q) => q.id));
   for (const q of config.qualities) {
     const path = `params.QUALITY_TABLE.${q.id}`;
-    if (!isPositiveInt(q.cells)) err(`${path}.cells`, '必须为正');
     if (!isPositiveInt(q.revealMs)) err(`${path}.reveal_seconds`, '必须为正');
-    if (!isPositiveInt(q.junkPriceMinor)) err(`${path}.junk_price`, '杂物回收价必须 > 0');
+    if (q.legacy === null) {
+      if (!catalogMode) err(path, '旧品质表必须含占格与回收价');
+      continue;
+    }
+    if (catalogMode) err(path, '目录版品质表不含占格与回收价');
+    if (!isPositiveInt(q.legacy.cells)) err(`${path}.cells`, '必须为正');
+    if (!isPositiveInt(q.legacy.junkPriceMinor)) err(`${path}.junk_price`, '杂物回收价必须 > 0');
   }
   uniq('items', config.items.map((i) => i.id));
   const itemById = new Map(config.items.map((i) => [i.id, i]));
   for (const item of config.items) {
-    if (!qualityIds.has(item.qualityId)) err(`items.${item.id}.quality`, `引用了不存在的品质 ${item.qualityId}`);
-    if (item.kind === 'component' && !isPositiveInt(item.sellPriceMinor)) {
-      err(`items.${item.id}`, `品质 ${item.qualityId} 的组件回收价必须 > 0`);
+    const path = `items.${item.id}`;
+    if (!qualityIds.has(item.qualityId)) err(`${path}.quality`, `引用了不存在的品质 ${item.qualityId}`);
+    if (item.kind === 'component' && !isPositiveInt(item.basePriceMinor)) {
+      err(path, `品质 ${item.qualityId} 的组件回收价必须 > 0`);
     }
-    for (const effect of item.effects) errors.push(...checkComponentEffect(config, effect, `items.${item.id}.${effect.kind}`));
+    if (item.kind !== 'component' && item.effects.length > 0) err(path, '只有组件可以带效果');
+    if (item.kind === 'material' && !catalogMode) err(path, '材料只存在于目录版配置');
+    if (catalogMode) {
+      if (!isPositiveInt(item.basePriceMinor)) err(`${path}.basePriceMinor`, '目录基础价必须 > 0');
+      if (item.purchaseQuota === null || !isPositiveInt(item.purchaseQuota)) err(`${path}.purchaseQuota`, '必须为正整数');
+      // 旧四杂物只作兼容定义，占格沿旧实例快照；可掉落的材料与组件必须是六种已批尺寸之一。
+      if (item.kind === 'junk') {
+        if (item.footprint !== null) err(`${path}.footprint`, '旧杂物兼容定义不定新占格');
+      } else if (item.footprint === null || !BOX_ITEM_SIZES.some((s) => s.w === item.footprint?.w && s.h === item.footprint.h)) {
+        err(`${path}.footprint`, '必须是六种已批尺寸之一');
+      }
+    } else if (item.footprint !== null || item.purchaseQuota !== null) {
+      err(path, '旧品质表配置不含目录占格或收购额度');
+    }
+    for (const effect of item.effects) errors.push(...checkComponentEffect(config, effect, `${path}.${effect.kind}`));
   }
 
   // 组件槽
@@ -189,10 +211,27 @@ export function checkGameConfig(config: GameConfig): string[] {
       err(`${path}.counts`, '权重和必须 > 0');
     }
     for (const c of box.countWeights) if (!isPositiveInt(c.count)) err(`${path}.counts.${c.count}`, '件数必须为正');
-    if (box.qualityWeights.reduce((a, q) => a + q.weight, 0) <= 0) err(`${path}.quality_weights`, '权重和必须 > 0');
-    for (const q of box.qualityWeights) {
+    const { drop } = box;
+    if (drop.kind === 'catalog') {
+      if (!catalogMode) err(path, '旧品质表配置不能使用目录掉落');
+      if (!isPositiveInt(drop.minRows)) err(`${path}.min_rows`, '必须为正');
+      if (drop.weights.length === 0) err(path, '目录掉落没有品种');
+      uniq(`${path}.drop`, drop.weights.map((w) => w.defId));
+      for (const w of drop.weights) {
+        const def = itemById.get(w.defId);
+        if (def === undefined) err(`${path}.drop.${w.defId}`, '引用了不存在的物品');
+        else if (def.kind === 'junk') err(`${path}.drop.${w.defId}`, '旧杂物不新增掉落');
+        if (!isPositiveInt(w.weight)) err(`${path}.drop.${w.defId}`, '权重必须为正整数');
+      }
+      const total = drop.weights.reduce((a, w) => a + w.weight, 0);
+      if (!Number.isSafeInteger(total) || total <= 0) err(`${path}.drop`, `权重和必须是正安全整数，实际 ${total}`);
+      return;
+    }
+    if (catalogMode) err(path, '目录版配置不能使用旧品质表掉落');
+    if (drop.qualityWeights.reduce((a, q) => a + q.weight, 0) <= 0) err(`${path}.quality_weights`, '权重和必须 > 0');
+    for (const q of drop.qualityWeights) {
       if (!qualityIds.has(q.qualityId)) err(`${path}.quality_weights.${q.qualityId}`, '引用了不存在的品质');
-      const chance = box.componentChance[q.qualityId];
+      const chance = drop.componentChance[q.qualityId];
       if (chance === undefined) {
         err(`${path}.component_bp.${q.qualityId}`, '缺少该品质的组件概率');
       } else if (chance.num > 0 && q.weight > 0) {
@@ -201,21 +240,65 @@ export function checkGameConfig(config: GameConfig): string[] {
         }
       }
     }
-    for (const [qid, chance] of Object.entries(box.componentChance)) {
+    for (const [qid, chance] of Object.entries(drop.componentChance)) {
       if (!qualityIds.has(qid)) err(`${path}.component_bp.${qid}`, '引用了不存在的品质');
       if (!ratioLe(chance, ONE)) err(`${path}.component_bp.${qid}`, '不得超过 10000');
     }
     const maxCount = Math.max(0, ...box.countWeights.filter((c) => c.weight > 0).map((c) => c.count));
     const maxCells = Math.max(
       0,
-      ...box.qualityWeights
+      ...drop.qualityWeights
         .filter((q) => q.weight > 0)
-        .map((q) => config.qualities.find((d) => d.id === q.qualityId)?.cells ?? 0),
+        .map((q) => config.qualities.find((d) => d.id === q.qualityId)?.legacy?.cells ?? 0),
     );
-    if (maxCount * maxCells > box.gridCells) {
-      err(`${path}.grid_cells`, `最大件数 ${maxCount} × 最大占格 ${maxCells} 超过展示格上限 ${box.gridCells}`);
+    if (maxCount * maxCells > drop.gridCells) {
+      err(`${path}.grid_cells`, `最大件数 ${maxCount} × 最大占格 ${maxCells} 超过展示格上限 ${drop.gridCells}`);
     }
   });
+
+  // 周期收购（#115）：每轮行数不超过池大小（同轮品种唯一），报价必须是整数最小单位，不取整。
+  const { shop } = config;
+  if (catalogMode !== (shop !== null)) err('params.SHOP_BUYBACK', '目录版必须且只能与周期收购同时启用');
+  if (shop !== null) {
+    if (!isPositiveInt(shop.refreshMs)) err('params.SHOP_BUYBACK.refresh_seconds', '必须为正');
+    if (!isPositiveInt(shop.rows)) err('params.SHOP_BUYBACK.rows', '必须为正');
+    if (shop.factors.length === 0) err('params.SHOP_BUYBACK.factors', '至少需要一个系数');
+    if (shop.factors.reduce((a, f) => a + f.weight, 0) <= 0) err('params.SHOP_BUYBACK.factors', '权重和必须 > 0');
+    for (const [poolName, pool] of [['activePool', shop.activePool], ['compatPool', shop.compatPool]] as const) {
+      const path = `shop.${poolName}`;
+      uniq(path, pool);
+      if (shop.rows > pool.length) err(path, `每轮 ${shop.rows} 行超过池大小 ${pool.length}，同轮不能唯一`);
+      for (const id of pool) {
+        const def = itemById.get(id);
+        if (def === undefined) {
+          err(path, `引用了不存在的物品 ${id}`);
+          continue;
+        }
+        for (const f of shop.factors) {
+          if (f.ratio.num === 0) err('params.SHOP_BUYBACK.factors', '系数必须 > 0');
+          else if ((def.basePriceMinor * f.ratio.num) % f.ratio.den !== 0) {
+            err(`${path}.${id}`, `基础价 ${def.basePriceMinor} × ${f.ratio.num}/${f.ratio.den} 不是整数最小单位`);
+          }
+        }
+      }
+    }
+    for (const def of config.items) {
+      if (def.kind !== 'junk' && !shop.activePool.includes(def.id)) err('shop.activePool', `缺少可掉落品种 ${def.id}`);
+      if (!shop.compatPool.includes(def.id)) err('shop.compatPool', `缺少品种 ${def.id}`);
+    }
+  }
+  if (catalogMode && config.features.sellItemChannel) err('features.sellItemChannel', '目录版不设 100% 常驻道具收购');
+
+  // 低价兜售（#117，DR-012）：目录版必有且固定基础价 60%；每种物品的成交价必须是整数最小单位，不取整。
+  const { lowPriceSale } = config;
+  if (catalogMode !== (lowPriceSale !== null)) err('params.LOW_PRICE_SALE', '目录版必须且只能与低价兜售同时启用');
+  if (lowPriceSale !== null) {
+    const { num, den } = lowPriceSale.ratio;
+    if (num !== 3 || den !== 5) err('params.LOW_PRICE_SALE', `已批准固定 60%（3/5），配置为 ${num}/${den}`);
+    for (const def of config.items) {
+      if ((def.basePriceMinor * num) % den !== 0) err(`params.LOW_PRICE_SALE.${def.id}`, `基础价 ${def.basePriceMinor} × ${num}/${den} 不是整数最小单位`);
+    }
+  }
 
   // 恢复：A 模式
   if (recovery.mode !== 'A') err('recovery.mode', 'M1 只支持 A');
@@ -291,6 +374,11 @@ export function checkComponentEffect(config: GameConfig, effect: ComponentEffect
     errors.push(`${path}: 引用了不存在的图案 ${effect.symbolId}`);
   }
   if (effect.kind === 'cost' && !inBounds(effect.ratio, components.costBounds)) errors.push(`${path}: 超出 COMPONENT_COST_BP_BOUNDS`);
+  // 每分成本（#120）与旧每局 cost 共用成本边界：0.90—1.20 约束单件与组合后的成本乘数。
+  if (effect.kind === 'credit_cost' && !inBounds(effect.ratio, components.costBounds)) errors.push(`${path}: 超出 COMPONENT_COST_BP_BOUNDS`);
+  // 两种成本语义不能并存：升级模式只有每分成本，旧配置只有每局折扣。
+  if (effect.kind === 'cost' && config.upgrades !== null) errors.push(`${path}: 升级模式不接受旧每局 cost，须为 credit_cost`);
+  if (effect.kind === 'credit_cost' && config.upgrades === null) errors.push(`${path}: 旧配置不接受 credit_cost`);
   if (effect.kind === 'yield' && !inBounds(effect.ratio, components.yieldBounds)) errors.push(`${path}: 超出 COMPONENT_YIELD_BP_BOUNDS`);
   return errors;
 }
@@ -313,6 +401,8 @@ export function requiredProvenanceKeys(config: GameConfig): string[] {
     ...config.orders.templates.map((t) => `orders.templates.${t.id}`),
     ...config.boxes.types.map((b) => `boxes.types.${b.id}`),
     'customers.params',
+    ...(config.shop === null ? [] : ['shop.buyback']),
+    ...(config.upgrades === null ? [] : ['components.upgrades', ...config.upgrades.paths.filter((p) => p.legacy).map((p) => `components.upgrades.${p.id}`)]),
   ];
 }
 

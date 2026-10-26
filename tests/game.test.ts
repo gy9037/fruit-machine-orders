@@ -341,6 +341,7 @@ describe('AC-026—AC-029 离线、隐藏与多上下文计时', () => {
     const game = await writerTab(storage);
     const r0 = remainingOf(game.getState());
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    game.dispatch({ type: 'InsertCoins', amountMinor: 100 });
     game.dispatch({ type: 'StartSpin' });
     expect(game.getState()?.machine.pendingSpin).not.toBeNull();
     const t = run(game, 0, 2000);
@@ -411,9 +412,13 @@ describe('保存时机', () => {
 describe('AC-047 保存失败与结果未知（应用层）', () => {
   it('目标槽写入失败：保留旧状态、报保存失败、禁止经济操作与计时；重试成功后继续，不重复扣款', async () => {
     const storage = new MemoryStorage();
+    seedStorage(storage, newState()); // 显式历史经营资格
     const game = await writerTab(storage);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 2 });
+    // #120：先投 2 币换 2 分；开奖只从机台扣分，钱包在投币时已扣。
+    game.dispatch({ type: 'InsertCoins', amountMinor: 200 });
     const before = game.getState()!;
+    expect(before.machine.credit?.value).toEqual({ num: 200, den: 1 });
     storage.failWrites = true;
     expect(game.dispatch({ type: 'StartSpin' })).toMatchObject({ ok: false, reason: 'E_PERSIST_REJECTED' });
     expect(game.getState()).toBe(before);
@@ -426,8 +431,10 @@ describe('AC-047 保存失败与结果未知（应用层）', () => {
     storage.failWrites = false;
     expect(game.retrySave().mode).toBe('writer');
     expect(game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
-    expect(game.getState()!.wallet.cash).toBe(before.wallet.cash - 200);
-    expect(stored(storage).wallet.cash).toBe(before.wallet.cash - 200);
+    expect(game.getState()!.wallet.cash).toBe(before.wallet.cash);
+    expect(game.getState()!.machine.credit?.value).toEqual({ num: 0, den: 1 });
+    expect(stored(storage).machine.credit?.value).toEqual({ num: 0, den: 1 });
+    expect(stored(storage).wallet.cash).toBe(before.wallet.cash);
   });
 
   it('head 写入失败不回滚：命令成功并给出警告', async () => {
@@ -442,12 +449,15 @@ describe('AC-047 保存失败与结果未知（应用层）', () => {
 
   it('结果未知：进入只读核对；读双槽后采纳已提交结果，同 ID 重试返回原结果不重复执行', async () => {
     const storage = new MemoryStorage();
+    seedStorage(storage, newState()); // 显式历史经营资格
     const game = await writerTab(storage);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    game.dispatch({ type: 'InsertCoins', amountMinor: 100 });
     const cash0 = game.getState()!.wallet.cash;
+    const nextSaveSeq = latestEnv(storage).seq + 1;
     let blocked = true;
     storage.onRead = (key, value) => {
-      if (blocked && value !== null && key !== SAVE_KEYS.head && JSON.parse(value).seq >= 3) throw new Error('read blocked');
+      if (blocked && value !== null && key !== SAVE_KEYS.head && JSON.parse(value).seq >= nextSaveSeq) throw new Error('read blocked');
       return value;
     };
     const meta = game.nextMeta()!;
@@ -456,12 +466,14 @@ describe('AC-047 保存失败与结果未知（应用层）', () => {
     expect(game.dispatch({ type: 'SellFruit', fruitId: 'apple', qty: 1 })).toMatchObject({ reason: 'E_VERIFYING' });
     blocked = false;
     expect(game.reconcile().mode).toBe('writer');
-    // 写入实际已落盘：采纳扣款与 pendingSpin，并按快照完成开奖。
+    // 写入实际已落盘：采纳机台扣分与 pendingSpin，并按快照完成开奖。
     const s = game.getState()!;
-    expect(s.wallet.cash).toBe(cash0 - 100);
+    expect(s.wallet.cash).toBe(cash0);
+    expect(s.machine.credit?.value).toEqual({ num: 0, den: 1 });
     expect(s.machine.pendingSpin).toBeNull();
     expect(game.dispatchCommand({ type: 'StartSpin', meta })).toMatchObject({ ok: true, replayed: true });
-    expect(game.getState()!.wallet.cash).toBe(cash0 - 100);
+    expect(game.getState()!.machine.credit?.value).toEqual({ num: 0, den: 1 });
+    expect(game.getState()!.wallet.cash).toBe(cash0);
   });
 
   it('隐藏时保存失败：不阻塞，下次显示时状态里有失败', async () => {

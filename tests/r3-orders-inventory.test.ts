@@ -49,7 +49,7 @@ describe('R3 订单与库存场景化', () => {
     expect(h.root.querySelector(`[data-testid=order-${id}]`)).not.toBeNull();
   });
 
-  it('库存账本按水果/杂物/组件分栏，保留回收/出售/数量确认入口', async () => {
+  it('库存账本按水果/材料（含旧杂物）/增强件分栏，保留水果回收与数量确认入口', async () => {
     const base = newState();
     const h = await mount({
       state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 } } },
@@ -58,10 +58,10 @@ describe('R3 订单与库存场景化', () => {
     expect(h.root.querySelector('[data-testid=inventory-ledger]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=inventory-ledger] [role=tab]')).toHaveLength(3);
     expect(h.root.querySelectorAll('.inv-card.fruit-crate').length).toBeGreaterThan(0);
-    h.click('[data-action=inv-tab][data-arg=junk]');
-    expect(h.root.querySelector('[data-testid=inventory-ledger]')?.textContent).toContain('杂物');
+    h.click('[data-action=inv-tab][data-arg=materials]');
+    expect(h.root.querySelector('[data-testid=inventory-ledger]')?.textContent).toContain('尚无材料');
     h.click('[data-action=inv-tab][data-arg=components]');
-    expect(h.root.querySelector('[data-testid=inventory-ledger]')?.textContent).toContain('组件');
+    expect(h.root.querySelector('[data-testid=inventory-ledger]')?.textContent).toContain('增强件');
 
     h.click('[data-action=inv-tab][data-arg=fruits]');
     h.click('[data-action=sell-fruit][data-arg=orange]');

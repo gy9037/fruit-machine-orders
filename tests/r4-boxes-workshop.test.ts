@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
-import { mount, openMachine, openShopBoxes } from './t6-helpers';
+import { mountHistorical as mount, openMachine, openShopBoxes } from './t6-helpers';
 
 describe('R4 箱子、搜箱与改装场景化（临时资源）', () => {
   it('旧货铺以木箱货架呈现，购买后进入搜箱工作台', async () => {

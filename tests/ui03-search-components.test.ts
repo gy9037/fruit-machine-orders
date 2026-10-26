@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { itemName } from '../src/ui/format';
 import { newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
-import { key, mount, openShopBoxes } from './t6-helpers';
+import { key, mountHistorical as mount, openShopBoxes } from './t6-helpers';
 import { MockLockManager } from './t5-helpers';
 
 const boxConfig = () => fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
@@ -120,13 +120,13 @@ describe('UI-03 正面开门三通用槽', () => {
     const h = await mount({ config, state: seeded });
     const [a, b] = Object.keys(h.state().inventory.items).sort();
     h.app.navigate('workshop');
-    expect(h.root.querySelectorAll('.machine-door')).toHaveLength(1);
-    expect(h.root.querySelectorAll('.machine-interior .slot-card')).toHaveLength(3);
+    expect(h.root.querySelectorAll('.l06-machine .ws-art')).toHaveLength(1);
+    expect(h.root.querySelectorAll('.ws-slot-controls .slot-card')).toHaveLength(3);
     h.click(`[data-action=ws-select][data-arg=${a}]`); h.click('[data-action=ws-slot][data-arg=slot_3]');
     expect(h.state().machine.slots.slot_3).toBeNull();
     h.click('[data-action=ws-details]'); h.advance(250);
     expect(h.root.querySelector('[data-action=ws-details]')?.getAttribute('aria-expanded')).toBe('true');
-    expect(h.text('.all-effects')).toContain('下注费用');
+    expect(h.text('.all-effects')).toContain('每分成本');
     h.click('[data-action=ws-install][data-arg=slot_3]');
     const confirm = h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
     confirm.click(); confirm.click();

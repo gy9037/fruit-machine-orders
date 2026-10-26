@@ -1,7 +1,8 @@
 // v0.6 客户域：数据模型、配置、v2→v3／v3→v5 迁移与不变量（系统 §3、§8；NS §2.5）。
 // 2a 的来访调度与偏好发现测试见 v06-visits.test.ts；本文件验证状态契约与配置边界。
 import { describe, expect, it } from 'vitest';
-import { bpRatio, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriveRng, SCHEMA_VERSION, validateConfig, VISITOR_RNG_LABEL } from '../src/domain';
+import { bpRatio, checkInvariants, CONVERSION_RNG_LABEL, deriveRng, SCHEMA_VERSION, validateConfig, VISITOR_RNG_LABEL } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import type { Customer, GameState, Order, Visit } from '../src/domain';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { fnv1a32 } from '../src/persistence/checksum';
@@ -24,6 +25,7 @@ function v2Payload(): Record<string, any> {
   delete payload.counters.visit;
   delete payload.timers.visitElapsedMs;
   payload.schemaVersion = 2;
+  delete payload.firstRepair;
   for (const order of Object.values(payload.orders.byId) as Array<Record<string, unknown>>) {
     delete order.sourceKind;
     delete order.customerId;
@@ -50,7 +52,7 @@ const PRESERVED_KEYS = [
 describe('新档客户空板', () => {
   it('客户板为空、计数器归零、现有补单全部是公开单', () => {
     const s = fresh();
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(9);
     expect(s.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(s.customers.rng.visitor).toEqual(deriveRng(s.rng, VISITOR_RNG_LABEL));
     expect(s.customers.rng.conversion).toEqual(deriveRng(s.rng, CONVERSION_RNG_LABEL));
@@ -90,12 +92,12 @@ describe('v2→v3 迁移', () => {
     expect('customers' in v2).toBe(false);
   });
 
-  it('v1 样本经 v1→…→v6 链可加载（按样本旧配置），并保持原资产与 RNG', () => {
+  it('v1 样本经 v1→…→v8 链可加载（按样本旧配置），并保持原资产与 RNG', () => {
     const legacy = legacyConfig();
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(6);
+    expect(decoded.state.schemaVersion).toBe(9);
     expect(decoded.state.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(decoded.state.customers.rng.visitor).toEqual(deriveRng(decoded.state.rng, VISITOR_RNG_LABEL));
     expect(decoded.state.customers.rng.conversion).toEqual(deriveRng(decoded.state.rng, CONVERSION_RNG_LABEL));
@@ -124,6 +126,7 @@ describe('v2→v3 迁移', () => {
 function v3Payload(): Record<string, any> {
   const payload = JSON.parse(JSON.stringify(fresh())) as Record<string, any>;
   payload.schemaVersion = 3;
+  delete payload.firstRepair;
   delete payload.customers.started;
   delete payload.customers.rng;
   delete payload.customers.nextVisitAtMs;
@@ -176,7 +179,7 @@ describe('v3→v5 迁移（经 v4）', () => {
       endReason: 'dismissed',
     });
     expect(after.customers.visits.vs_000002).toEqual(v3.customers.visits.vs_000002);
-    expect(checkInvariants(after as GameState, config)).toEqual([]);
+    expect(checkInvariants({ ...after, firstRepair: { mode: 'legacy', version: 1, fromSchema: 3, fromConfigId: config.key, atSeq: 0 } } as GameState, config)).toEqual([]);
     // 迁移不改输入，也不消耗主 RNG。
     expect(v3.schemaVersion).toBe(3);
     expect('visitElapsedMs' in v3.timers).toBe(false);
@@ -536,7 +539,7 @@ describe('R5 不回归', () => {
     const run = (cfg: typeof config): GameState => {
       const d = driver(cfg);
       d.ok({ type: 'SetBet', symbolId: 'apple', amount: 2 });
-      d.ok({ type: 'StartSpin' });
+      d.fundAndSpin();
       d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
       d.ok({ type: 'AcceptOrder', orderId: d.s().orders.offered[0]! });
       d.advance(1_000);

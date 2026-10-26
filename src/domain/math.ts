@@ -34,3 +34,34 @@ export function scaleFloor(value: number, ratio: Ratio): number {
 export function ratioLe(a: Ratio, b: Ratio): boolean {
   return a.num * b.den <= b.num * a.den;
 }
+
+function gcdBig(a: bigint, b: bigint): bigint {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a;
+}
+
+/**
+ * 一组精确分数 → 整数权重：按全部分母的最小公倍数通分，再约去权重的最大公因子。
+ * weight[i]/Σweight 与 ratios[i]/Σratios 逐项相等；不经浮点或万分比。结果超出安全整数时抛错，不近似。
+ */
+export function exactWeights(ratios: readonly Ratio[]): number[] {
+  let lcm = 1n;
+  for (const r of ratios) {
+    if (!isRatio(r)) throw new RangeError('exactWeights: 分数无效');
+    const den = BigInt(r.den);
+    lcm = (lcm / gcdBig(lcm, den)) * den;
+  }
+  const raw = ratios.map((r) => BigInt(r.num) * (lcm / BigInt(r.den)));
+  const g = raw.reduce((acc, w) => gcdBig(acc, w), 0n);
+  const reduced = g === 0n ? raw : raw.map((w) => w / g);
+  const total = reduced.reduce((a, w) => a + w, 0n);
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError(`exactWeights: 权重和 ${total} 超出安全整数`);
+  return reduced.map((w) => Number(w));
+}
+
+/** 约分：num/den 同除最大公因子；0/den 规范为 0/1。 */
+export function reduceRatio(r: Ratio): Ratio {
+  if (r.num === 0) return { num: 0, den: 1 };
+  const g = Number(gcdBig(BigInt(r.num), BigInt(r.den)));
+  return { num: r.num / g, den: r.den / g };
+}

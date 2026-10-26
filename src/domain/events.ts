@@ -1,9 +1,14 @@
 // 领域事件：只用于表现与日志，不参与状态推导（docs/plan/06-tech.md §4.4）。T2 起随玩法扩展。
 
 import type { RejectReason } from './errors';
+import type { Ratio } from './math';
 import type { BasePayout, BoxEntry, BoxId, CustomerId, CustomerJoinEvidence, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId, VisitEndReason, VisitId } from './types';
 
 export type DomainEvent =
+  | { type: 'RepairCompleted'; seq: number; role: import('./types').RepairRole; itemId: string }
+  | { type: 'RepairItemReclaimed'; seq: number; itemId: string; amount: Money }
+  | { type: 'CalibrationStarted'; seq: number; calibrationId: string }
+  | { type: 'CalibrationCompleted'; seq: number; calibrationId: string; fruitId: 'apple'; qty: 20 }
   | { type: 'NoopApplied'; seq: number }
   | { type: 'DebugNoted'; seq: number; note: string }
   | { type: 'DailyIncomeGranted'; seq: number; date: string; amount: Money }
@@ -16,6 +21,8 @@ export type DomainEvent =
       seq: number;
       spinId: SpinId;
       cost: Money;
+      /** 机台分开奖（#120）扣的整数分；旧钱包扣注局为 null。 */
+      credits: number | null;
       stops: number[];
       base: BasePayout[];
       fruitGrant: Record<FruitId, number>;
@@ -53,9 +60,33 @@ export type DomainEvent =
   /** 整箱原子入库；每个 boxId 只发生一次。 */
   | { type: 'BoxCompleted'; seq: number; boxId: BoxId; itemIds: ItemId[] }
   | { type: 'ItemsSold'; seq: number; itemIds: ItemId[]; amount: Money }
+  // 店铺周期收购（#115）
+  | { type: 'BuybackRefreshed'; seq: number; round: number }
+  | {
+      type: 'BuybackSold';
+      seq: number;
+      round: number;
+      itemIds: ItemId[];
+      lines: Array<{ defId: ItemDefId; qty: number; unitPrice: Money }>;
+      amount: Money;
+    }
+  /** 低价兜售（#117）：basePrice 为目录基础价，unitPrice 为其 60%。 */
+  | {
+      type: 'LowPriceSold';
+      seq: number;
+      itemIds: ItemId[];
+      lines: Array<{ defId: ItemDefId; qty: number; basePrice: Money; unitPrice: Money }>;
+      amount: Money;
+    }
   /** replaced：被替换回仓的旧件，空槽安装为 null。 */
   | { type: 'ComponentInstalled'; seq: number; slotId: SlotId; itemId: ItemId; replaced: ItemId | null }
   | { type: 'ComponentUninstalled'; seq: number; slotId: SlotId; itemId: ItemId }
+  // 机台分账与组件升级（#120）。value／residue 为机台金币价值（最小单位，约分有理数）。
+  | { type: 'CoinsInserted'; seq: number; amount: Money; value: Ratio }
+  /** cause：withdraw 为玩家退币；settle 为改变每分成本的装配操作按原成本结清。 */
+  | { type: 'CoinsWithdrawn'; seq: number; amount: Money; residue: Ratio; cause: 'withdraw' | 'settle' }
+  | { type: 'ComponentUpgraded'; seq: number; itemId: ItemId; pathId: string; from: number; to: number; consumed: ItemId[] }
+  | { type: 'ComponentConverted'; seq: number; itemId: ItemId; from: { pathId: string; level: number }; to: { pathId: string; level: number } }
   // 客户来访（v0.6 2a）：到达与离店只记录调度事实，不代表入群或成为熟客。
   | {
       type: 'VisitArrived';
