@@ -2098,7 +2098,9 @@ export class App {
   }
 
   private soundView() {
-    const manifest = this.opts.audio?.manifest as { status?: string; cues?: readonly { layer?: string }[] } | undefined;
+    // 显示分类也必须走校验，不能在无声回退时重新解引用原始unknown结构。
+    const checked = validateAudioManifest(this.opts.audio?.manifest);
+    const manifest = checked.ok ? checked.manifest : undefined;
     const musicOnly = !!manifest?.cues?.length && manifest.cues.every(c => c.layer === 'mus');
     return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice,
       candidate: manifest?.status === 'candidate', musicOnly, diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded, preparing: this.openingStart !== null };
