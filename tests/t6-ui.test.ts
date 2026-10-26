@@ -231,6 +231,7 @@ describe('库存、商店与搜箱', () => {
       state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 }, remainders: { ...base.inventory.remainders, orange: 15 } } },
     });
     key({ key: '3', code: 'Digit3', altKey: true });
+    h.click('[data-action=inv-select][data-arg=orange]');
     h.click('[data-action=sell-fruit][data-arg=orange]');
     h.click('[data-action=qty-inc]');
     expect(h.text('[data-testid=sell-qty]')).toBe('2');

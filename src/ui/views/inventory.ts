@@ -131,12 +131,13 @@ export function renderInventory(ctx: Ctx): string {
   const selected = choices.find(c => c.id === ctx.ui.invSelected)?.id ?? choices[0]?.id;
   const fruit = ctx.config.fruits.find(f => f.id === selected);
   const body = tab === 'fruits' ? (fruit ? fruitCard(ctx, s, fruit) : fruitsTab(ctx, s)) : tab === 'materials' ? materialsTab(ctx, s, selected) : componentsTab(ctx, s, selected);
+  const historyNote = tab === 'fruits' && legacyFruits(ctx.config).length > 0 ? `<p class="inv-legacy" data-testid="inv-legacy-fruits">${esc(fruitList(legacyFruits(ctx.config).map(f => f.id)))}已不再由开奖产出；旧库存与尾数保留原价，可散卖或结算尾数。</p>` : '';
   return `<div class="ledger inventory-ledger" data-testid="inventory-ledger">
     ${pageArt('inventory-frame-clean', 'page-backdrop inventory-frame-art')}
     <div class="page-head"><h1 tabindex="-1">库存</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
     <details class="inventory-notes"><summary>${pageArt('inventory-taskbar', 'inventory-task-art')}<span>库存说明${inBox > 0 ? ` · 箱内 ${inBox} 件待入库` : ''}</span></summary><p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件可按旧货铺本轮收购清单出售，或随时按基础价 60% 低价兜售。</p></details>
     <div class="tabs" role="tablist" aria-label="库存分类">${tabBtn('fruits', '水果')}${tabBtn('materials', '材料（含旧杂物）')}${tabBtn('components', '增强件')}</div>
-    <div role="tabpanel" class="inventory-workspace"><div class="inventory-list">${pageArt('inventory-paper', 'panel-art')}<div class="inventory-choices">${choices.map(c => `<button type="button" data-action="inv-select" data-arg="${esc(c.id)}" aria-pressed="${c.id === selected}">${c.art}<b>${esc(c.label)}</b><span>${c.count}</span></button>`).join('') || '<p>当前分类暂无物品</p>'}</div></div><section class="inventory-detail" aria-label="选中物品详情">${pageArt('inventory-detail', 'panel-art')}${body}</section></div>
+    <div role="tabpanel" class="inventory-workspace"><div class="inventory-list">${pageArt('inventory-paper', 'panel-art')}<div class="inventory-choices">${choices.map(c => `<button type="button" data-action="inv-select" data-arg="${esc(c.id)}" aria-pressed="${c.id === selected}">${c.art}<b>${esc(c.label)}</b><span>${c.count}</span></button>`).join('') || '<p>当前分类暂无物品</p>'}</div></div><section class="inventory-detail" aria-label="选中物品详情">${pageArt('inventory-detail', 'panel-art')}${body}${historyNote}</section></div>
   </div>`;
 }
 

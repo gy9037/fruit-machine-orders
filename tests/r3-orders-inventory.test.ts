@@ -64,6 +64,7 @@ describe('R3 订单与库存场景化', () => {
     expect(h.root.querySelector('[data-testid=inventory-ledger]')?.textContent).toContain('增强件');
 
     h.click('[data-action=inv-tab][data-arg=fruits]');
+    h.click('[data-action=inv-select][data-arg=orange]');
     h.click('[data-action=sell-fruit][data-arg=orange]');
     expect(h.text('[data-testid=dialog]')).toContain('减少 橘子');
     h.click('[data-testid=dialog-confirm]');
