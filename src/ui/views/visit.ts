@@ -140,6 +140,6 @@ export function renderVisit(ctx: Ctx): string {
       <div class="visit-person visit-owner" aria-hidden="true">${pageArt('arong-reception')}<i></i><span>阿荣</span></div><div class="visit-counter" aria-hidden="true"></div>
       <div class="visit-person visit-guest" aria-hidden="true">${customerArt(customer.candidateKey)}<i></i><span>街坊</span></div>
     </div>
-    <div class="visit-panel">${pageArt('reception-panel', 'panel-art')}<div class="page-head"><h1 tabindex="-1">${title}</h1>${subpage === 'home' ? '' : back.replace('visit-back', 'visit-back-top')}</div>${identity}${actions}</div>
+    <div class="visit-panel">${pageArt('reception-paper', 'panel-art')}<div class="page-head">${pageArt('reception-header', 'visit-heading-art')}<h1 tabindex="-1">${title}</h1>${subpage === 'home' ? '' : back.replace('visit-back', 'visit-back-top')}</div>${identity}${actions}</div>
   </div>`;
 }

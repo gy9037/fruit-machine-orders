@@ -64,8 +64,8 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
   }
   return `<article class="order-card status-${order.status}" data-key="${order.id}" data-testid="order-${order.id}">
     <header><h3>${icon('order')}${esc(orderTitle(order, s))}</h3><span class="status-tag">${STATUS_TEXT[order.status]}</span></header>
-    <p class="order-source" data-testid="order-source-${order.id}" data-source="${order.sourceKind}">${esc(orderSource(order, s))}</p>
-    ${order.status === 'offered' || order.status === 'active' ? demands : ''}${meta}<div class="card-actions">${actions}</div></article>`;
+    <div class="order-facts"><p class="order-source" data-testid="order-source-${order.id}" data-source="${order.sourceKind}">${esc(orderSource(order, s))}</p>
+    ${order.status === 'offered' || order.status === 'active' ? demands : ''}${meta}</div><div class="card-actions">${actions}</div></article>`;
 }
 
 /** 订单板正文：手机“预定”页使用；不含页面标题，便于嵌入手机容器。 */

@@ -95,6 +95,6 @@ export function renderRepairCustody(ctx: Ctx): string {
   if (!ctx.state) return '';
   const v = firstRepairView(ctx.state);
   const held = v.parts.filter(p => p.reclaim !== null);
-  if (v.mode === 'legacy') return '';
+  if (v.mode === 'legacy' || held.length === 0) return '';
   return `<section data-testid="repair-custody"><h2>首修原件保管处</h2><p>不受本轮清单影响；取回不补额度、不重置轮次。</p>${held.length ? held.map(p => `<div data-key="custody-${esc(p.role)}"><div class="repair-art">${knownItemVisual(p.origin!.defId, p.origin!.quality, 'material', 48)}</div><p>${esc(itemName(ctx.config, p.origin!.defId))} · ${esc(p.origin!.itemId)} · 原实收 ${money(p.reclaimMinor!, ctx.scale)} 币</p>${action(ctx, p.reclaim!, 'repair-reclaim', '按原实收取回同一件', p.role)}</div>`).join('') : '<p>当前没有在店保管的首修原件。</p>'}</section>`;
 }

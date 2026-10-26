@@ -84,8 +84,8 @@ function fruitCard(ctx: Ctx, s: GameState, f: FruitDef): string {
       </div></article>`;
 }
 
-function materialsTab(ctx: Ctx, s: GameState): string {
-  const groups = materialGroups(s);
+function materialsTab(ctx: Ctx, s: GameState, selected?: string): string {
+  const groups = materialGroups(s).filter(g => selected === undefined || g.defId === selected);
   if (groups.length === 0) return '<p class="empty">尚无材料。材料来自箱子，可按旧货铺本轮收购清单出售或低价兜售；旧杂物也可交已有回收单。</p>';
   return `<div class="card-grid three">${groups
     .map((g) => `<article class="inv-card junk-box" data-key="mat-${g.defId}" data-testid="mat-${g.defId}">
@@ -97,8 +97,8 @@ function materialsTab(ctx: Ctx, s: GameState): string {
     .join('')}</div>`;
 }
 
-function componentsTab(ctx: Ctx, s: GameState): string {
-  const comps = Object.values(s.inventory.items).filter((i) => i.kind === 'component' && i.location !== 'box').sort(byId);
+function componentsTab(ctx: Ctx, s: GameState, selected?: string): string {
+  const comps = Object.values(s.inventory.items).filter((i) => i.kind === 'component' && i.location !== 'box' && (selected === undefined || i.id === selected)).sort(byId);
   if (comps.length === 0) return '<p class="empty">尚无增强件，可从箱子随机获得。</p>';
   const slots = SLOT_NAMES(ctx.config);
   return `<div class="card-grid three">${comps
@@ -124,14 +124,19 @@ export function renderInventory(ctx: Ctx): string {
   const tab = ctx.ui.invTab;
   const inBox = Object.values(s.inventory.items).filter((i) => i.location === 'box').length;
   const tabBtn = (id: Ctx['ui']['invTab'], label: string): string =>
-    `<button type="button" role="tab" data-action="inv-tab" data-arg="${id}" aria-selected="${tab === id}">${label}</button>`;
-  const body = tab === 'fruits' ? fruitsTab(ctx, s) : tab === 'materials' ? materialsTab(ctx, s) : componentsTab(ctx, s);
+    `<button type="button" role="tab" data-action="inv-tab" data-arg="${id}" aria-selected="${tab === id}">${pageArt(`inventory-tab-${id === 'fruits' ? 'fruit' : id === 'materials' ? 'junk' : 'component'}`, 'inventory-tab-art')}<span>${label}</span></button>`;
+  const choices = tab === 'fruits' ? [...mainFruits(ctx.config), ...heldLegacyFruits(ctx.config, s)].map(f => ({ id: f.id, label: fruitName(f.id), count: s.inventory.fruits[f.id] ?? 0, art: fruitIcon(f.id, fruitName(f.id)) }))
+    : tab === 'materials' ? materialGroups(s).map(g => ({ id: g.defId, label: itemName(ctx.config, g.defId), count: g.ids.length, art: knownItemVisual(g.defId, g.quality, g.kind) }))
+    : Object.values(s.inventory.items).filter(i => i.kind === 'component' && i.location !== 'box').sort(byId).map(i => ({ id: i.id, label: instanceLabel(ctx.config, i), count: 1, art: instanceVisual(i) }));
+  const selected = choices.find(c => c.id === ctx.ui.invSelected)?.id ?? choices[0]?.id;
+  const fruit = ctx.config.fruits.find(f => f.id === selected);
+  const body = tab === 'fruits' ? (fruit ? fruitCard(ctx, s, fruit) : fruitsTab(ctx, s)) : tab === 'materials' ? materialsTab(ctx, s, selected) : componentsTab(ctx, s, selected);
   return `<div class="ledger inventory-ledger" data-testid="inventory-ledger">
-    ${pageArt('inventory-paper', 'page-backdrop inventory-paper-art')}
+    ${pageArt('inventory-frame-clean', 'page-backdrop inventory-frame-art')}
     <div class="page-head"><h1 tabindex="-1">库存</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
-    <details class="inventory-notes"><summary>库存说明${inBox > 0 ? ` · 箱内 ${inBox} 件待入库` : ''}</summary><p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件可按旧货铺本轮收购清单出售，或随时按基础价 60% 低价兜售。</p></details>
+    <details class="inventory-notes"><summary>${pageArt('inventory-taskbar', 'inventory-task-art')}<span>库存说明${inBox > 0 ? ` · 箱内 ${inBox} 件待入库` : ''}</span></summary><p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件可按旧货铺本轮收购清单出售，或随时按基础价 60% 低价兜售。</p></details>
     <div class="tabs" role="tablist" aria-label="库存分类">${tabBtn('fruits', '水果')}${tabBtn('materials', '材料（含旧杂物）')}${tabBtn('components', '增强件')}</div>
-    <div role="tabpanel">${body}</div>
+    <div role="tabpanel" class="inventory-workspace"><div class="inventory-list">${pageArt('inventory-paper', 'panel-art')}<div class="inventory-choices">${choices.map(c => `<button type="button" data-action="inv-select" data-arg="${esc(c.id)}" aria-pressed="${c.id === selected}">${c.art}<b>${esc(c.label)}</b><span>${c.count}</span></button>`).join('') || '<p>当前分类暂无物品</p>'}</div></div><section class="inventory-detail" aria-label="选中物品详情">${pageArt('inventory-detail', 'panel-art')}${body}</section></div>
   </div>`;
 }
 

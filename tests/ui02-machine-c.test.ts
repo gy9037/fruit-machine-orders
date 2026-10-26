@@ -38,7 +38,9 @@ describe('UI-02 机台 C 布局', () => {
     const children = [...side.children].map((el) => el.className);
     expect(children[0]).toContain('mc-record');
     expect(children[1]).toContain('mc-feedback');
-    expect(children[2]).toContain('mc-inventory');
+    expect(children[2]).toContain('mc-side-details');
+    expect(side.querySelector('.mc-side-details .mc-inventory')).not.toBeNull();
+    expect(side.querySelector('.mc-record')!.closest('details')).toBeNull();
     expect(side.querySelector('.bet-card')).toBeNull();
 
     const inventory = side.querySelector<HTMLElement>('[data-testid=mc-inventory]')!;

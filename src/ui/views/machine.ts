@@ -114,6 +114,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
     }
   }
   return `<section class="mc-record" data-testid="mc-record" aria-labelledby="result-h">
+    ${pageArt('machine-result-paper', 'panel-art')}
     <div class="mc-record-head"><h2 id="result-h">本局结算</h2><span class="mc-tag">${esc(tag)}</span></div>
     <p class="mc-result-summary" data-testid="mc-result-summary">${esc(summary)}</p>
     <div class="mc-result-foot">
@@ -436,11 +437,11 @@ export function renderMachine(ctx: Ctx): string {
           <div class="mc-base"></div>
         </div>
       </section>
-      <details class="mc-side-details"><summary>本局结算、扣款说明与存货</summary><aside class="mc-side">
+      <aside class="mc-side">
         ${resultCard(ctx, s)}
         ${feedbackPanel(ctx, s, ui, presets.hint)}
-        ${inventoryPanel(ctx, s)}
-      </aside></details>
+        <details class="mc-side-details"><summary>存货与组件详情</summary><div class="mc-stock-detail">${inventoryPanel(ctx, s)}</div></details>
+      </aside>
     </div>
   </div>`;
 }

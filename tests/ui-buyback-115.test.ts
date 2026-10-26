@@ -81,7 +81,9 @@ describe('#115 库存三页签与引导 [happy-dom]', () => {
     h.click('[data-action=inv-tab][data-arg=materials]');
     expect(h.text('[data-testid=mat-cable_tie]')).toContain('自锁扎带');
     expect(h.text('[data-testid=inv-buyback-cable_tie]')).toContain('老板本轮收');
+    h.click('[data-action=inv-select][data-arg=toolbox]');
     expect(h.text('[data-testid=inv-buyback-toolbox]')).toContain('本轮收购清单没有');
+    h.click('[data-action=inv-select][data-arg=cable_tie]');
     expect(h.root.querySelector('[data-action^=sell-junk], [data-action^=sell-component]')).toBeNull();
     h.click('[data-testid=mat-cable_tie] [data-action=go-buyback]');
     expect(h.app.ui.page).toBe('shop');

@@ -1554,7 +1554,11 @@ export class App {
         this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
         return;
       case 'inv-tab':
+        delete this.ui.invSelected;
         this.ui.invTab = arg as UiState['invTab'];
+        return this.render();
+      case 'inv-select':
+        this.ui.invSelected = arg;
         return this.render();
       case 'toast-dismiss':
         this.ui.toasts = this.ui.toasts.filter((t) => String(t.id) !== arg);

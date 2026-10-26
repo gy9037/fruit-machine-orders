@@ -19,6 +19,7 @@ html, body, #app { height: 100%; min-height: 0; }
 .repair-current { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .repair-current > h2, .repair-current > p { margin: 0; font-size: 14px; }
 .repair-current > p { flex: 1; }
+.repair-current:has(.repair-current-action button) > p { display: none; }
 .repair-current-action { display: flex; align-items: center; gap: 8px; }
 .repair-current-action button, .repair-history summary { min-height: 44px; }
 .repair-history summary { cursor: pointer; padding: 10px; }
@@ -27,11 +28,10 @@ html, body, #app { height: 100%; min-height: 0; }
 .drawer-body-machine > .repair-goal { display: none; }
 .drawer-body-machine .page-machine { flex: 1; width: 100%; min-height: 0; padding: 0; }
 .machine-page { height: 100%; display: flex; flex-direction: column; gap: 4px; }
-.mc-layout { flex: 1; min-height: 0; gap: 12px; align-items: stretch; grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); }
-.mc-side { overflow: auto; overscroll-behavior: contain; min-height: 0; }
-.mc-side-details { grid-area: side; min-height: 0; overflow: auto; position: relative; }
+.mc-layout { flex: 1; min-height: 0; gap: 24px; align-items: stretch; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.mc-side { overflow: auto; overscroll-behavior: contain; min-height: 0; justify-content: space-evenly; }
+.mc-side-details { min-height: 0; overflow: auto; position: relative; }
 .mc-side-details > summary { min-height: 44px; padding: 10px; cursor: pointer; }
-.mc-side-details[open] > .mc-side { height: calc(100% - 44px); }
 .mc-stage { min-height: 0; align-items: stretch; }
 .mc-cabinet { width: 100%; min-height: 0; padding: 4px 6px; display: grid; grid-template-rows: 48px minmax(90px, 1fr) auto auto; gap: 4px; }
 .mc-marquee { height: 48px; }
@@ -49,6 +49,7 @@ html, body, #app { height: 100%; min-height: 0; }
 .mc-deck .bet-card { gap: 0; }
 .mc-deck .bet-symbol { width: 22px; height: 22px; }
 .mc-deck .bet-name { font-size: 13px; }
+.mc-housing .cell .cell-mult { font-size: 10px; }
 .mc-deck .bet-flag, .mc-deck .bet-info { display: none; }
 .mc-deck .bet-ctl { display: grid; grid-template-columns: 44px minmax(30px, 1fr) 44px; gap: 0; }
 .mc-deck .bet-ctl .step, .mc-deck .bet-input { min-width: 0; width: 100%; min-height: 44px; height: 44px; padding: 2px; font-size: 16px; }
@@ -78,6 +79,21 @@ html, body, #app { height: 100%; min-height: 0; }
 .phone-stock { align-self: end; max-height: 100%; overflow: auto; }
 .phone-screen { overscroll-behavior: contain; }
 .shop-home, .shop-yard, .shop-buyback, .search-bench { height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px; }
+.search-bench:has(.search-layout) { display: flex; flex-direction: column; overflow: visible; }
+.search-bench .search-layout { flex: 1; grid-template-columns: minmax(0, 1fr) minmax(250px, .8fr); grid-template-rows: minmax(0, 1fr); gap: 12px; }
+.search-layout .physical-box { height: 100%; max-height: 100%; min-height: 0; overflow: auto; }
+.search-bench .search-info { align-self: stretch; min-height: 0; margin-top: 0; }
+.search-info p { margin: 8px 0; }
+.search-notes { position: relative; }
+.search-notes summary, .trade-notes summary { cursor: pointer; min-height: 44px; padding: 10px 4px; }
+.search-notes[open] > p, .trade-notes[open] > p { position: absolute; z-index: 10; padding: 12px; background: #241d15; color: #fff0d2; border: 1px solid #9d7c4b; max-width: 400px; }
+.shop-buyback { display: flex; flex-direction: column; overflow: visible; }
+.shop-buyback > .buyback-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.trade-notes { position: relative; }
+.shop-home { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
+.shop-home > .shop-owner { min-height: 0; align-self: stretch; background: none; }
+.shop-home .shop-owner-figure { height: 100%; max-height: 340px; width: 40%; }
+.shop-home > .repair-history { position: relative; }
 .shop-home .page-head, .shop-yard .page-head, .shop-buyback .page-head, .search-bench .page-head { position: sticky; top: -12px; z-index: 5; background: #261e16f5; padding: 8px 0; }
 .shop-doors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .shop-door { min-height: 88px; padding: 10px; }
@@ -96,22 +112,35 @@ html, body, #app { height: 100%; min-height: 0; }
   .phone-stock h2, .phone-stock-summary { display: none; }
   .shop-owner-figure { width: 100px; height: 120px; }
   .shop-owner-say p { font-size: 14px; }
-  .shop-doors { grid-template-columns: 1fr; }
+  .shop-doors { grid-template-columns: 1fr; gap: 4px; }
   .shop-door { min-height: 62px; }
-  .visit-ledger { display: grid; grid-template-rows: minmax(80px, 22%) minmax(0, 1fr); }
-  .visit-stage { display: block; height: 100%; min-height: 0; width: 100%; aspect-ratio: auto; }
-  .visit-stage > .page-backdrop { width: 100%; object-fit: cover; object-position: left 40%; }
+  .visit-ledger { display: grid; grid-template-rows: minmax(150px, 32%) minmax(0, 1fr); }
+  .visit-stage { display: block; height: auto; min-height: 0; width: min(100%, calc((100dvh - 70px) * .32)); max-width: 100%; aspect-ratio: 905 / 902; justify-self: center; }
+  .visit-stage > .page-backdrop { width: 100%; object-fit: contain; }
   .visit-panel { max-width: none; height: 100%; }
   .visit-panel:has(.panel-art) { padding: 12px; }
-  .visit-panel:has(.panel-art) > .panel-art { display: none; }
+  .visit-panel:has(.panel-art) > .panel-art { display: block; }
+  .visit-panel .visit-choices button { min-height: 60px; padding: 8px; }
+  .visit-panel .visit-card { padding: 4px 0; }
+  .visit-panel .visit-facts { padding: 8px; margin: 8px 0; }
   .inventory-ledger .card-grid.three { grid-template-columns: 1fr; }
 }
 @media (max-width: 1000px) {
-  .mc-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'side'; grid-template-rows: minmax(0, 1fr) 44px; }
-  .mc-side { display: block; }
+  .mc-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'side'; grid-template-rows: minmax(0, 1fr) auto; gap: 4px; }
+  .mc-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; overflow: visible; position: relative; gap: 4px; }
+  .mc-side > * { order: 0; }
+  .mc-record { grid-column: 1; grid-row: 1; padding: 4px; min-height: 0; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+  .mc-record-head { display: none; }
+  .mc-record .mc-result-summary { font-size: 16px; margin: 0; }
+  .mc-record .mc-result-foot { margin: 0; padding: 0; display: block; }
+  .mc-record .mc-result-meta { display: none; }
+  .mc-record .mc-detail-btn { padding: 4px 8px; min-height: 44px; }
+  .mc-side-details { grid-column: 2; grid-row: 1; }
+  .mc-side-details summary { font-size: 12px; }
+  .mc-side .mc-feedback { grid-column: 1 / -1; font-size: 12px; }
+  .mc-side .mc-feedback p { margin: 0; }
   .mc-side-details { overflow: visible; }
-  .mc-side-details:not([open]) > .mc-side { display: none; }
-  .mc-side-details[open] > .mc-side { display: block; position: absolute; bottom: 44px; left: 0; right: 0; height: min(400px, 60dvh); overflow: auto; z-index: 20; background: #13201e; border: 1px solid #bb9763; padding: 10px; }
+  .mc-side-details[open] > .mc-stock-detail { display: block; position: absolute; bottom: 44px; right: 0; width: min(400px, 90vw); max-height: 60dvh; overflow: auto; z-index: 20; background: #13201e; border: 1px solid #bb9763; padding: 10px; }
   .mc-side > * { margin: 0; }
   .mc-cabinet { max-width: none; }
   .mc-deck .bet-ctl { grid-template-columns: 44px minmax(32px, 1fr) 44px; }
@@ -124,17 +153,26 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-funcs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mc-credit { flex-basis: 90px; }
   .mc-credit-panel .mc-credit-line:nth-of-type(2) { font-size: 12px; }
+  .mc-credit-panel { gap: 2px 8px; }
+  .mc-credit-panel > .mc-credit-line { flex-basis: 100%; }
+  .mc-credit-panel .reason { display: none; }
+  .mc-side .mc-feedback .mc-avail-line { display: none; }
 }
 @media (max-height: 500px) and (min-width: 600px) {
-  .mc-layout { grid-template-rows: minmax(0, 1fr); grid-template-areas: 'stage'; }
-  .mc-side-details { position: absolute; top: 62px; right: 16px; z-index: 12; width: 210px; }
+  .machine-page > .first-repair { padding: 0; margin: 0; }
+  .machine-page .repair-current { flex-wrap: nowrap; }
+  .machine-page .repair-current > p { display: none; }
+  .mc-side .mc-feedback .mc-avail-line { display: none; }
+  .mc-side { grid-template-columns: minmax(0, 1fr) 110px; }
+  .mc-cabinet { min-height: 190px; }
+  .mc-layout { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: 'stage' 'side'; }
+  .mc-side { grid-template-columns: minmax(0, 1fr) auto; }
   .mc-side-details > summary { font-size: 12px; padding: 10px 4px; }
-  .mc-side-details[open] > .mc-side { top: 44px; bottom: auto; width: min(400px, 90vw); left: auto; }
   .mc-cabinet { grid-template-columns: minmax(100px, .4fr) minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr) auto; }
   .mc-marquee { grid-column: 1; grid-row: 1; height: 44px; }
   .mc-marquee .mc-mq-text { display: none; }
   .mc-marquee .mc-credit { flex: 1; }
-  .mc-housing { grid-column: 1; grid-row: 2; width: 100%; height: auto; align-self: center; }
+  .mc-housing { grid-column: 1; grid-row: 2; width: auto; max-height: 98px; height: 100%; align-self: center; justify-self: center; }
   .mc-deck { grid-column: 2; grid-row: 1 / 3; }
   .mc-credit-panel { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; gap: 8px; padding: 0; }
   .mc-credit-panel .mc-credit-line { font-size: 12px; }
@@ -161,6 +199,36 @@ html, body, #app { height: 100%; min-height: 0; }
   .repair-goal button { grid-column: 1 / -1; }
 }
 @media (max-height: 500px) and (min-width: 600px) {
+  .shop-home { grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 4px 12px; }
+  .shop-home > .page-head, .shop-home > .pool-line { grid-column: 1 / -1; margin: 0; }
+  .shop-home > .shop-owner { grid-column: 1; grid-row: 3; display: block; }
+  .shop-home .shop-owner-figure { width: 100%; height: 100%; }
+  .shop-home .shop-owner-say { display: none; }
+  .shop-home > .shop-doors { grid-column: 2; grid-row: 3; grid-template-columns: 1fr; }
+  .shop-home .shop-door { min-height: 44px; padding: 4px 10px; display: flex; gap: 12px; align-items: center; }
+  .shop-home .shop-door-desc, .shop-home .shop-door-go { display: none; }
+  .shop-home > .first-repair { display: none; }
+  .shop-home > .shop-status { grid-column: 1 / -1; grid-row: 4; padding: 4px; }
+  .search-info { padding: 8px; }
+  .search-info h2 { font-size: 16px; margin: 0; }
+  .search-info .crate-mini { display: none; }
+  .search-info p { font-size: 14px; margin: 4px 0; }
+  .phone-order-sheet > .pool-line, .phone-order-sheet > .rule-note { display: none; }
+  .phone-order-sheet .order-card { display: grid; grid-template-columns: minmax(0, 1fr) 112px; padding: 8px; gap: 4px 8px; }
+  .phone-order-sheet .order-card > header { grid-column: 1 / -1; }
+  .phone-order-sheet .order-facts { min-width: 0; }
+  .phone-order-sheet .order-facts p, .phone-order-sheet .demands { margin: 2px 0; font-size: 14px; }
+  .phone-order-sheet .order-source { display: none; }
+  .phone-order-sheet .order-card > .card-actions { align-self: start; display: grid; margin: 0; }
+  .shop-buyback .buyback-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px; }
+  .shop-buyback .buyback-row .card-actions { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+  .shop-buyback .bb-facts { display: flex; gap: 10px; margin: 2px 0; }
+  .shop-buyback .buyback-row > header { margin: 0; }
   .scene-quicknav { grid-template-columns: repeat(9, minmax(0, 1fr)); }
   .repair-goal { display: flex; }
+}
+@media (max-width: 500px) {
+  .search-bench .search-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+  .search-info { padding: 10px; }
+  .search-info h2 { font-size: 16px; margin: 0; }
 }

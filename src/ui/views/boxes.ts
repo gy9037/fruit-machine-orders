@@ -199,6 +199,6 @@ export function renderSearch(ctx: Ctx): string {
       <p class="muted" data-testid="search-size">箱内 ${box.layout.w} 列 × ${box.layout.h} 行</p>
       <p data-testid="search-status">${status}</p>
       <p>${icon('clock')}履约计时、补单与收购清单刷新：<b>暂停</b>（整箱入库后恢复）</p>
-      <p class="muted">已知件数与占格；未揭晓物品不显示名称或品质。离开本页搜索继续；切到其他标签页或最小化时暂停。整箱揭晓后自动入库，无需领取。</p>
+      <details class="search-notes"><summary>搜箱与暂停说明</summary><p class="muted">已知件数与占格；未揭晓物品不显示名称或品质。离开本页搜索继续；切到其他标签页或最小化时暂停。整箱揭晓后自动入库，无需领取。</p></details>
       <div class="card-actions"><button type="button" data-action="nav" data-arg="scene">离开，稍后查看</button></div></section></div>`);
 }
