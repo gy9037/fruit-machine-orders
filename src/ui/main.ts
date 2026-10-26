@@ -16,6 +16,7 @@ import './phone.css';
 import './prologue.css';
 import './system.css';
 import './viewport.css';
+import './page-art.css';
 
 const root = document.getElementById('app');
 if (root) {

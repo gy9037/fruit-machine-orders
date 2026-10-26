@@ -2,13 +2,16 @@
 html, body, #app { height: 100%; min-height: 0; }
 .app, .game-content { height: 100vh; height: 100dvh; min-height: 0; }
 .game-content { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.banners { position: relative; inset: auto; transform: none; width: 100%; max-width: none; }
-.scene-viewport { min-height: 0; padding: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: visible; }
+.banners { grid-row: 1; position: relative; inset: auto; transform: none; width: 100%; max-width: none; }
+.scene-viewport { grid-row: 2; min-height: 0; padding: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: visible; }
+.game-content > [data-region="drawer"], .game-content > [data-region="dialog"], .session-region { position: absolute; }
 .scene-shell { width: 100%; height: 100%; min-height: 0; overflow: visible; }
 .scene-scale { top: 50%; transform: translate(-50%, -50%) scale(var(--scene-scale, 1)); transform-origin: center; }
 .scene-quicknav { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; padding: 6px; margin: 0; }
 .scene-quicknav button { min-width: 0; min-height: 44px; font-size: 14px; padding: 6px; }
 .drawer-close { min-height: 44px; }
+.drawer-bar { padding: 2px 12px; }
+.drawer-wide .drawer-body .page-machine { padding-top: 0; }
 .repair-goal { padding: 4px 10px; gap: 4px 10px; font-size: 14px; }
 .repair-goal strong { min-width: 0; }
 .repair-goal button { padding: 4px 8px; }
@@ -20,6 +23,126 @@ html, body, #app { height: 100%; min-height: 0; }
 .repair-current-action button, .repair-history summary { min-height: 44px; }
 .repair-history summary { cursor: pointer; padding: 10px; }
 .repair-details { position: absolute; top: 100%; left: 0; z-index: 15; width: min(720px, calc(100vw - 32px)); max-height: min(420px, 55dvh); overflow: auto; overscroll-behavior: contain; padding: 16px; background: #24201a; border: 1px solid #c6a06a; box-shadow: 0 8px 32px #000; }
+.drawer-body-machine { display: flex; flex-direction: column; overflow: visible; padding: 4px 12px !important; }
+.drawer-body-machine > .repair-goal { display: none; }
+.drawer-body-machine .page-machine { flex: 1; width: 100%; min-height: 0; padding: 0; }
+.machine-page { height: 100%; display: flex; flex-direction: column; gap: 4px; }
+.mc-layout { flex: 1; min-height: 0; gap: 12px; align-items: stretch; grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); }
+.mc-side { overflow: auto; overscroll-behavior: contain; min-height: 0; }
+.mc-side-details { grid-area: side; min-height: 0; overflow: auto; position: relative; }
+.mc-side-details > summary { min-height: 44px; padding: 10px; cursor: pointer; }
+.mc-side-details:not([open]) > .mc-side { display: flex; }
+.mc-side-details > .mc-side { height: calc(100% - 44px); }
+.mc-stage { min-height: 0; align-items: stretch; }
+.mc-cabinet { width: 100%; min-height: 0; padding: 4px 6px; display: grid; grid-template-rows: 48px minmax(90px, 1fr) auto auto; gap: 4px; }
+.mc-marquee { height: 48px; }
+.mc-housing { width: auto; height: 100%; max-height: 290px; aspect-ratio: 1; }
+.mc-deck { padding: 4px; }
+.mc-deck-head, .mc-tray, .mc-base { display: none; }
+.mc-funcs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0 0 4px; }
+.mc-func { min-height: 44px; padding: 4px; font-size: 14px; }
+.mc-deck .bets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.mc-deck .bets { margin: 0; }
+.mc-deck .bet-card { padding: 3px; min-width: 0; }
+.mc-deck .bet-head { min-height: 22px; gap: 3px; }
+.mc-deck .bet-rule-label { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; padding: 0; color: #3b2a15; background: transparent; border: 0; }
+.mc-deck .bet-head { margin: 0; }
+.mc-deck .bet-card { gap: 0; }
+.mc-deck .bet-symbol { width: 22px; height: 22px; }
+.mc-deck .bet-name { font-size: 13px; }
+.mc-deck .bet-flag, .mc-deck .bet-info { display: none; }
+.mc-deck .bet-ctl { display: grid; grid-template-columns: 44px minmax(30px, 1fr) 44px; gap: 0; }
+.mc-deck .bet-ctl .step, .mc-deck .bet-input { min-width: 0; width: 100%; min-height: 44px; height: 44px; padding: 2px; font-size: 16px; }
+.mc-deck .bet-ctl .link { grid-column: 1 / -1; min-height: 44px; padding: 2px; }
+.mc-credit-panel { margin: 0; padding: 4px; }
+.mc-credit-panel p { margin: 0; font-size: 13px; }
+.mc-credit-panel .mc-credit-actions { display: flex; flex-wrap: wrap; }
+.mc-credit-panel .mc-credit-actions button { flex: none; }
+.mc-credit-panel { border: 0; }
+.mc-balance-detail { position: relative; }
+.mc-balance-detail > summary { cursor: pointer; min-height: 44px; padding: 10px 4px; font-size: 13px; }
+.mc-balance-detail > p { position: absolute; bottom: 100%; left: 0; z-index: 15; width: min(360px, 75vw); padding: 12px !important; background: #172321; border: 1px solid #bb9763; }
+.mc-credit-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.mc-credit-panel > .mc-credit-line { flex: 1; }
+.mc-credit-panel .mc-credit-actions { margin-left: auto; }
+.machine-page > .repair-history { padding: 0 4px; margin: 0; }
+.machine-page > .repair-history summary { padding: 8px; }
+.mc-credit-actions { margin: 3px 0 0; gap: 4px; }
+.mc-credit-actions button { min-height: 44px; padding: 4px 8px; }
+.drawer-body-inventory, .drawer-body-orders, .drawer-body-shop, .drawer-body-search, .drawer-body-visit { display: flex; flex-direction: column; overflow: visible; padding: 8px !important; }
+.drawer-body-inventory > .page, .drawer-body-orders > .page, .drawer-body-shop > .page, .drawer-body-search > .page, .drawer-body-visit > .page { flex: 1; min-height: 0; width: 100%; padding: 0 !important; }
+.inventory-ledger { height: 100%; min-height: 0; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); }
+.inventory-ledger > [role=tabpanel] { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.inventory-ledger .card-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone-desk { height: 100%; min-height: 0; align-items: stretch; }
+.phone-shell { height: 100%; min-height: 0; }
+.phone-stock { align-self: end; max-height: 100%; overflow: auto; }
+.phone-screen { overscroll-behavior: contain; }
+.shop-home, .shop-yard, .shop-buyback, .search-bench { height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px; }
+.shop-home .page-head, .shop-yard .page-head, .shop-buyback .page-head, .search-bench .page-head { position: sticky; top: -12px; z-index: 5; background: #261e16f5; padding: 8px 0; }
+.shop-doors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shop-door { min-height: 88px; padding: 10px; }
+.shop-owner { min-height: 0; }
+.shop-owner-figure { height: 160px; width: 180px; flex: none; }
+.search-layout { min-height: 0; }
+.physical-box { max-height: 65dvh; overflow: auto; overscroll-behavior: contain; }
+.visit-ledger { height: 100%; min-height: 0; }
+.visit-panel { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.visit-panel .page-head { position: sticky; top: 0; background: #eee0c8; z-index: 2; }
+.sys-folder { min-height: 0; }
+@media (max-width: 760px) {
+  .phone-desk { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
+  .phone-shell { grid-column: 1; grid-row: 1; max-width: none; }
+  .phone-stock { grid-column: 1; grid-row: 2; max-height: 170px; padding: 4px 10px; }
+  .phone-stock h2, .phone-stock-summary { display: none; }
+  .shop-owner-figure { width: 100px; height: 120px; }
+  .shop-owner-say p { font-size: 14px; }
+  .shop-doors { grid-template-columns: 1fr; }
+  .shop-door { min-height: 62px; }
+  .visit-ledger { display: grid; grid-template-rows: minmax(80px, 22%) minmax(0, 1fr); }
+  .visit-stage { height: 100%; min-height: 0; }
+  .inventory-ledger .card-grid.three { grid-template-columns: 1fr; }
+}
+@media (max-width: 1000px) {
+  .mc-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'side'; grid-template-rows: minmax(0, 1fr) 44px; }
+  .mc-side { display: block; }
+  .mc-side-details { overflow: visible; }
+  .mc-side-details:not([open]) > .mc-side { display: none; }
+  .mc-side-details[open] > .mc-side { display: block; position: absolute; bottom: 44px; left: 0; right: 0; height: min(400px, 60dvh); overflow: auto; z-index: 20; background: #13201e; border: 1px solid #bb9763; padding: 10px; }
+  .mc-side > * { margin: 0; }
+  .mc-cabinet { max-width: none; }
+  .mc-deck .bet-ctl { grid-template-columns: 44px minmax(32px, 1fr) 44px; }
+}
+@media (max-width: 500px) {
+  .mc-deck .bets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mc-deck .bet-ctl { grid-template-columns: 1fr; }
+  .mc-deck .bet-ctl .step { display: none; }
+  .mc-deck .bet-ctl .link { min-height: 44px; }
+  .mc-funcs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mc-credit { flex-basis: 90px; }
+  .mc-credit-panel .mc-credit-line:nth-of-type(2) { font-size: 12px; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .mc-layout { grid-template-rows: minmax(0, 1fr); grid-template-areas: 'stage'; }
+  .mc-side-details { position: absolute; top: 62px; right: 16px; z-index: 12; width: 210px; }
+  .mc-side-details > summary { font-size: 12px; padding: 10px 4px; }
+  .mc-side-details[open] > .mc-side { top: 44px; bottom: auto; width: min(400px, 90vw); left: auto; }
+  .mc-cabinet { grid-template-columns: minmax(100px, .4fr) minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr) auto; }
+  .mc-marquee { grid-column: 1; grid-row: 1; }
+  .mc-marquee .mc-mq-text { display: none; }
+  .mc-marquee .mc-credit { flex: 1; }
+  .mc-housing { grid-column: 1; grid-row: 2; width: 100%; height: auto; align-self: center; }
+  .mc-deck { grid-column: 2; grid-row: 1 / 3; }
+  .mc-credit-panel { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; gap: 8px; padding: 0; }
+  .mc-credit-panel .mc-credit-line { font-size: 12px; }
+  .mc-balance-detail > summary { font-size: 12px; }
+  .mc-credit-panel .mc-credit-actions { margin: 0 0 0 auto; flex-wrap: nowrap; }
+  .mc-deck .bet-card { padding: 0; border-width: 1px; }
+  .mc-deck .bets { gap: 2px; }
+  .mc-deck { padding: 0; border: 0; }
+  .mc-deck .bet-ctl { grid-template-columns: 1fr; }
+  .mc-deck .bet-ctl .step { display: none; }
+}
 @media (max-width: 700px) {
   .scene-quicknav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .repair-goal { display: grid; grid-template-columns: auto minmax(0, 1fr); }

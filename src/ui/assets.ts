@@ -57,9 +57,9 @@ const CRATE_ASSET: Record<string, string> = {
   premium: 'crate-tool',
 };
 
-export const symbolAsset = (symbolId: string): string | null => assetUrl(SYMBOL_ASSET[symbolId] ?? '');
-export const fruitAsset = (fruitId: string): string | null => assetUrl(FRUIT_ASSET[fruitId] ?? '');
-export const crateAsset = (boxTypeId: string): string | null => assetUrl(CRATE_ASSET[boxTypeId] ?? 'crate-wood');
+export const symbolAsset = (symbolId: string): string | null => assetUrl(`symbol-tile-${symbolId}`) ?? assetUrl(SYMBOL_ASSET[symbolId] ?? '');
+export const fruitAsset = (fruitId: string): string | null => assetUrl(`fruit-${fruitId}`) ?? assetUrl(FRUIT_ASSET[fruitId] ?? '');
+export const crateAsset = (boxTypeId: string): string | null => assetUrl(`box-${boxTypeId}`) ?? assetUrl(CRATE_ASSET[boxTypeId] ?? 'crate-wood');
 
 /** 装饰图（旁边已有文字），alt 为空；资源缺失返回空串。 */
 export function img(url: string | null, cls: string, size?: number): string {

@@ -12,6 +12,7 @@ import type { Ctx } from '../ctx';
 import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioText, SLOT_NAMES, symbolName } from '../format';
 import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolRewardName, visibleFruits } from '../fruits';
 import { renderFirstRepair } from './first-repair';
+import { artDigits, pageArt } from '../page-art';
 
 /** 格位序号 → 7×7 外环坐标（顺时针：上 7、右 5、下 7、左 5）。格位排列是项目配置顺序，不代表原机布局。 */
 export function ringPosition(i: number): { row: number; col: number } {
@@ -69,7 +70,7 @@ function centerDisplay(ctx: Ctx, s: GameState): string {
         : '待启动';
   const small = pending !== null ? '结果自动入库 · 明细见左侧' : last !== null ? '最近一局见左侧短卡' : '押中对应图案才计奖';
   return `<div class="display" data-testid="machine-display">
-    <span class="display-art" aria-hidden="true">${fruitIcon('apple', fruitName('apple'), 30)}${fruitIcon('orange', fruitName('orange'), 30)}${fruitIcon('watermelon', fruitName('watermelon'), 30)}</span>
+    <span class="display-art" aria-hidden="true">${pageArt('C03-L01-fruit-painting') || fruitIcon('apple', fruitName('apple'), 30) + fruitIcon('orange', fruitName('orange'), 30) + fruitIcon('watermelon', fruitName('watermelon'), 30)}</span>
     <span class="display-big">${esc(big)}</span>
     <span class="display-small">${esc(small)}</span>
   </div>`;
@@ -193,14 +194,14 @@ function betCards(ctx: Ctx, s: GameState): string {
       const name = symbolName(sym.id);
       const fruit = symbolRewardName(ctx.config, sym.id);
       return `<div class="bet-card${bet > 0 ? ' bet-on' : ''}" data-key="bet-${sym.id}" data-testid="bet-${sym.id}">
-        <div class="bet-head">${img(symbolAsset(sym.id), 'bet-symbol', 36)}<span class="bet-name">${esc(name)}</span>
+        ${pageArt(`F02-L01-bet-module-${sym.id}`, 'bet-module-art')}
+        <div class="bet-head"><button type="button" class="bet-rule-label" data-action="bet-rule" data-arg="${sym.id}" aria-label="${esc(name)}奖励与倍率规则">${img(symbolAsset(sym.id), 'bet-symbol', 36)}<span class="bet-name">${esc(name)}</span></button>
           <span class="bet-flag">${bet > 0 ? '✓ 已押' : '未押'}</span></div>
         <div class="bet-info">奖励 <b>${esc(fruit)}</b> · 倍率 <span class="num">${multipliersOf(ctx, sym.id).map((m) => `×${m}`).join(' ')}</span></div>
         <div class="bet-ctl">
           <button type="button" class="step" data-action="bet-dec" data-arg="${sym.id}" aria-label="${esc(name)}减少押分"${disabled || bet === 0 ? ' disabled' : ''}>−</button>
           <input class="bet-input num" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${bet}" data-action="bet-set" data-arg="${sym.id}" aria-label="${esc(name)}押分（0 或 ${min}—${max}）"${disabled}>
           <button type="button" class="step" data-action="bet-inc" data-arg="${sym.id}" aria-label="${esc(name)}增加押分"${disabled || bet >= max ? ' disabled' : ''}>+</button>
-          <button type="button" class="link" data-action="bet-rule" data-arg="${sym.id}">规则</button>
         </div>
       </div>`;
     })
@@ -272,7 +273,7 @@ function creditPanel(ctx: Ctx, s: GameState, ui: SpinUi, credit: CreditBalance):
   return `<section class="mc-credit-panel" data-testid="credit-panel" aria-labelledby="credit-h">
     <h2 id="credit-h" class="sr-only">机台余额</h2>
     <p class="mc-credit-line">可押 <b class="num" data-testid="credit-whole">${credit.whole}</b> 分${frac} · 每分 <b class="num" data-testid="credit-rate">${exactMoney(credit.rate, sc)}</b> 币</p>
-    <p class="mc-credit-line">机台金币 <span class="num" data-testid="credit-value">${exactMoney(credit.value, sc)}</span> 币：可退 <span class="num" data-testid="credit-refundable">${money(credit.refundable, sc)}</span> 币${residue}</p>
+    <details class="mc-balance-detail"><summary>机台金币与可退余额</summary><p class="mc-credit-line">机台金币 <span class="num" data-testid="credit-value">${exactMoney(credit.value, sc)}</span> 币：可退 <span class="num" data-testid="credit-refundable">${money(credit.refundable, sc)}</span> 币${residue}</p></details>
     <div class="mc-credit-actions">
       <button type="button" data-action="credit-insert" data-testid="credit-insert"${insert.ok && !ui.spinning ? '' : ' disabled'}${insert.ok ? '' : ` title="${esc(insert.reason)}"`}>投币</button>
       ${fill === null ? '' : `<button type="button" data-action="credit-fill" data-testid="credit-fill"${fill.ok && !ui.spinning ? '' : ' disabled'}>投 ${money(ui.need, sc)} 币补够本次押分</button>`}
@@ -309,8 +310,7 @@ function feedbackPanel(ctx: Ctx, s: GameState, ui: SpinUi, presetHint: string | 
       ? `<p class="mc-cost-line" data-testid="cost-row">押分合计 <b class="num">${ui.units}</b> 注 · 基础扣款 <b class="num">${money(ui.base, sc)}</b> 币${esc(ui.modText)} → 本次扣款 <b class="num" data-testid="spin-cost">${money(ui.cost, sc)}</b> 币</p>
     <p class="mc-avail-line">可用 ${money(available(s), sc)} 币 · ${pending === null ? `扣款后 ${money(after, sc)} 币` : `本局已扣 ${money(pending.cost, sc)} 币`}</p>`
       : `<p class="mc-cost-line" data-testid="cost-row">押分合计 <b class="num">${ui.units}</b> 注${esc(ui.modText)} → 本次从机台扣 <b class="num" data-testid="spin-cost">${ui.units}</b> 分（约 ${exactMoney({ num: ui.units * ui.credit.rate.num, den: ui.credit.rate.den }, sc)} 币机台金币），钱包不扣</p>
-    <p class="mc-avail-line">钱包可用 ${money(available(s), sc)} 币 · ${pending === null ? (ui.credit.whole >= ui.units ? `开奖后机台可押 ${ui.credit.whole - ui.units} 分` : '机台分不足本次押分') : esc(spinCharge(pending, sc))}</p>
-    ${creditPanel(ctx, s, ui, ui.credit)}`;
+    <p class="mc-avail-line">钱包可用 ${money(available(s), sc)} 币 · ${pending === null ? (ui.credit.whole >= ui.units ? `开奖后机台可押 ${ui.credit.whole - ui.units} 分` : '机台分不足本次押分') : esc(spinCharge(pending, sc))}</p>`;
   return `<section class="mc-feedback" data-testid="mc-feedback" aria-live="polite">
     ${costLine}
     ${ui.reason === '' ? '' : `<p class="reason" id="spin-reason" data-testid="spin-reason">${icon('info')}${esc(ui.reason)} ${ui.extra}</p>`}
@@ -323,8 +323,8 @@ function feedbackPanel(ctx: Ctx, s: GameState, ui: SpinUi, presetHint: string | 
 /** 机台六功能键中的清空与启动；保留既有 data-action／data-testid 与禁用原因关联。 */
 function machineActions(ui: SpinUi, ctx: Ctx): string {
   const clearDesc = ui.clearReason === null ? '' : ui.clearShared ? 'spin-reason' : ui.units > 0 ? 'clear-reason' : '';
-  return `<button type="button" class="mc-func" data-action="bets-clear" data-testid="bets-clear" aria-label="清空押分"${ui.clearReason === null ? '' : ` disabled title="${esc(ui.clearReason)}"${clearDesc === '' ? '' : ` aria-describedby="${clearDesc}"`}`}>清空</button>
-    <button type="button" class="primary spin-btn mc-func" data-action="spin" data-testid="spin" aria-label="${ui.credit === null ? `启动，扣款 ${money(ui.cost, ctx.scale)} 币` : `启动，扣机台 ${ui.units} 分`}"${ui.ok ? '' : ' disabled'}${ui.reason === '' ? '' : ' aria-describedby="spin-reason"'}>启动</button>`;
+  return `<button type="button" class="mc-func" data-action="bets-clear" data-testid="bets-clear" aria-label="清空押分"${ui.clearReason === null ? '' : ` disabled title="${esc(ui.clearReason)}"${clearDesc === '' ? '' : ` aria-describedby="${clearDesc}"`}`}>${pageArt('C03-L01-clear', 'control-art')}<span>清空</span></button>
+    <button type="button" class="primary spin-btn mc-func" data-action="spin" data-testid="spin" aria-label="${ui.credit === null ? `启动，扣款 ${money(ui.cost, ctx.scale)} 币` : `启动，扣机台 ${ui.units} 分`}"${ui.ok ? '' : ' disabled'}${ui.reason === '' ? '' : ' aria-describedby="spin-reason"'}>${pageArt('C03-L01-spin', 'control-art')}<span>启动</span></button>`;
 }
 
 /** 左下存货栏：只读库存与已装组件；操作仍走库存/改装页。 */
@@ -395,7 +395,7 @@ function presetButtons(ctx: Ctx, s: GameState): { buttons: string; hint: string 
     const reason = shared ?? (target === null ? '还没有可重复的开奖记录' : presetReason(ctx, s, target));
     if (def.kind !== 'last' && reason !== null && hint === null) hint = reason;
     const aria = reason === null ? def.title : `${def.label}：${reason}`;
-    return `<button type="button" class="mc-func" data-action="bets-preset" data-arg="${def.kind}" data-testid="${def.testid}" title="${esc(aria)}" aria-label="${esc(aria)}"${reason === null ? '' : ' disabled'}>${esc(def.label)}</button>`;
+    return `<button type="button" class="mc-func" data-action="bets-preset" data-arg="${def.kind}" data-testid="${def.testid}" title="${esc(aria)}" aria-label="${esc(aria)}"${reason === null ? '' : ' disabled'}>${pageArt(`C03-L01-preset-${def.kind}`, 'control-art')}<span>${esc(def.label)}</span></button>`;
   });
   return { buttons: buttons.join(''), hint };
 }
@@ -412,13 +412,15 @@ export function renderMachine(ctx: Ctx): string {
     ${renderFirstRepair(ctx)}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
-        <div class="mc-cabinet${tuned ? ' is-tuned' : ''}" data-testid="machine" data-art-placeholder="cabinet"><span class="mc-tuned-led" aria-hidden="true"></span>
+         <div class="mc-cabinet${tuned ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
           <div class="mc-marquee">
-            <div class="mc-credit"><b class="num">${String(units).padStart(2, '0')}</b><small>押分</small></div>
-            <div class="mc-mq-text"><span class="mc-mq-title">金果乐园</span><span class="mc-mq-sub">1987</span></div>
-            <div class="mc-credit"><b class="num">${esc(money(available(s), ctx.scale))}</b><small>可用</small></div>
+            <div class="mc-credit">${pageArt('C03-L01-readout-left', 'readout-art')}<b class="num">${artDigits(String(units).padStart(2, '0'))}</b><small>押分</small></div>
+            <div class="mc-mq-text">${pageArt('C03-L01-marquee')}<span class="mc-mq-title">金果乐园</span></div>
+            <div class="mc-credit">${pageArt('C03-L01-readout-right', 'readout-art')}<b class="num">${esc(money(available(s), ctx.scale))}</b><small>可用</small></div>
           </div>
           <div class="mc-housing">
+            ${pageArt('C03-L01-lamp-outer-rim', 'housing-rim')}
+            ${pageArt('C03-L01-blue-rail-left', 'housing-rail rail-left')}${pageArt('C03-L01-blue-rail-right', 'housing-rail rail-right')}
             <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
           </div>
           <div class="mc-deck" aria-label="操作区">
@@ -429,15 +431,16 @@ export function renderMachine(ctx: Ctx): string {
             </div>
             <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
           </div>
+          ${ui.credit ? creditPanel(ctx, s, ui, ui.credit) : ''}
           <div class="mc-tray"><span>取果口</span><span>${ui.credit === null ? '投币 1 币' : `投币口 · 机台 ${ui.credit.whole} 分`}</span></div>
           <div class="mc-base"></div>
         </div>
       </section>
-      <aside class="mc-side">
+      <details class="mc-side-details"><summary>本局结算、扣款说明与存货</summary><aside class="mc-side">
         ${resultCard(ctx, s)}
         ${feedbackPanel(ctx, s, ui, presets.hint)}
         ${inventoryPanel(ctx, s)}
-      </aside>
+      </aside></details>
     </div>
   </div>`;
 }
