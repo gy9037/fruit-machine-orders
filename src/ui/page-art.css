@@ -113,6 +113,8 @@
   .visit-panel .page-head h1 { font-size: 18px; }
   .visit-panel .visit-card header { gap: 4px; }
   .visit-panel .visit-facts { margin: 4px 0; padding: 4px; font-size: 13px; }
+  .visit-panel .visit-card { padding: 0; }
+  .visit-panel .visit-facts { display: grid; grid-template-columns: auto 1fr auto 1fr; }
   .visit-panel .visit-facts dt, .visit-panel .visit-facts dd { font-size: 13px; }
   .visit-home-actions { gap: 4px; }
   .visit-panel .visit-choices button { min-height: 44px; padding: 4px; gap: 0; }
