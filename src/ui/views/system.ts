@@ -8,6 +8,7 @@ import type { GameStatus } from '../../app/game';
 import type { CatalogMigration, FruitRuleMigration, GameState, MachineMigration } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { icon } from '../assets';
+import { pageArt } from '../page-art';
 import { available, SYSTEM_PAGES } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
 import { clock, duration, esc, fruitName, itemName, money, rejectText, seconds, symbolName } from '../format';
@@ -95,6 +96,7 @@ function folder(page: PageId, title: string, body: string): string {
       `<button type="button" class="sys-tab" data-action="nav" data-arg="${t.id}" data-testid="sys-tab-${t.id}"${t.id === page ? ' aria-current="page"' : ''}>${esc(t.tab)}</button>`,
   ).join('');
   return `<div class="sys-folder" data-testid="sys-folder" data-page="${page}">
+    ${pageArt(`C02-L11-${page}-paper-cloth`, 'system-folder-art')}
     <nav class="sys-tabs" aria-label="资料夹分页">${tabs}</nav>
     <div class="sys-paper">
       <div class="page-head sys-head"><h1 tabindex="-1">${esc(title)}</h1>

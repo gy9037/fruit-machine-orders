@@ -11,6 +11,7 @@ import { esc, instanceEffectText, instanceLabel, itemName, kindName, money, qual
 import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 import { renderFirstRepair, renderRepairCustody } from './first-repair';
+import { pageArt } from '../page-art';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
   if (boxTypeId === 'first-repair') return '唯一首修箱';
@@ -74,11 +75,11 @@ function shopCards(ctx: Ctx, state: GameState): string {
 function renderShopHome(ctx: Ctx): string {
   const state = ctx.state;
   if (state === null) return '<p>进度未加载</p>';
-  return `<div class="shop-home" data-testid="shop-home">
+  return `<div class="shop-home" data-testid="shop-home">${pageArt('shop-clean', 'page-backdrop')}
     <div class="page-head"><h1 tabindex="-1">旧货铺</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回修理铺</button></div></div>
     <p class="pool-line">街口旧货铺 · 可用资金 <b class="num">${money(available(state), ctx.scale)}</b> 币</p>
     <section class="shop-owner" data-testid="shop-owner" aria-label="旧货铺老板柜台">
-      <div class="shop-owner-figure" aria-hidden="true"><span></span></div>
+      <div class="shop-owner-figure" aria-hidden="true">${pageArt('shop-owner-person')}<span></span></div>
       <div class="shop-owner-say"><b>旧货铺老板</b><p>“箱子都是收来的，买定离手。东西我按自己的单子收，单子每过一阵换一轮；不在单子上的，六成价我也收。”</p></div>
     </section>
     <div class="shop-doors">
@@ -101,7 +102,7 @@ function renderShopBoxes(ctx: Ctx): string {
   const state = ctx.state;
   if (state === null) return '<p>进度未加载</p>';
   if (ctx.config.boxes.types.length === 0) return '<p class="empty">箱子暂不可购买</p>';
-  return `<div class="shop-yard" data-testid="shop-yard">
+  return `<div class="shop-yard" data-testid="shop-yard">${pageArt('shop-clean', 'page-backdrop')}
     <div class="page-head"><h1 tabindex="-1">淘货 · 旧货箱</h1><div class="page-head-actions">
       <button type="button" data-action="shop-view" data-arg="home" data-testid="back-shop-home">返回老板</button>
       <button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
@@ -160,7 +161,7 @@ export function renderSearch(ctx: Ctx): string {
       ? '<button type="button" data-action="nav" data-arg="shop" data-testid="back-shop">返回旧货铺</button>'
       : '';
   const head = `<div class="page-head"><h1 tabindex="-1">搜箱</h1><div class="page-head-actions">${backShop}<button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>`;
-  const bench = (body: string): string => `<div class="search-bench" data-testid="search-bench">${body}</div>`;
+  const bench = (body: string): string => `<div class="search-bench" data-testid="search-bench">${pageArt('search-clean', 'page-backdrop')}${body}</div>`;
   const box = s.boxes;
   if (box === null) {
     const last = ctx.ui.lastBox;

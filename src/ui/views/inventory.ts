@@ -11,6 +11,7 @@ import { esc, fruitName, instanceEffectText, instanceLabel, itemName, kindName, 
 import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits';
 import { buybackRow, refreshText } from './buyback';
 import { orderTitle } from './shell';
+import { pageArt } from '../page-art';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -126,8 +127,9 @@ export function renderInventory(ctx: Ctx): string {
     `<button type="button" role="tab" data-action="inv-tab" data-arg="${id}" aria-selected="${tab === id}">${label}</button>`;
   const body = tab === 'fruits' ? fruitsTab(ctx, s) : tab === 'materials' ? materialsTab(ctx, s) : componentsTab(ctx, s);
   return `<div class="ledger inventory-ledger" data-testid="inventory-ledger">
+    ${pageArt('inventory-paper', 'page-backdrop inventory-paper-art')}
     <div class="page-head"><h1 tabindex="-1">库存</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
-    <p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件可按旧货铺本轮收购清单出售，或随时按基础价 60% 低价兜售。</p>
+    <details class="inventory-notes"><summary>库存说明${inBox > 0 ? ` · 箱内 ${inBox} 件待入库` : ''}</summary><p class="pool-line">首阶段无仓库容量上限${inBox > 0 ? ` · 箱内 ${inBox} 件待整箱入库` : ''}。订单需求只是提示，不锁定库存。材料与增强件可按旧货铺本轮收购清单出售，或随时按基础价 60% 低价兜售。</p></details>
     <div class="tabs" role="tablist" aria-label="库存分类">${tabBtn('fruits', '水果')}${tabBtn('materials', '材料（含旧杂物）')}${tabBtn('components', '增强件')}</div>
     <div role="tabpanel">${body}</div>
   </div>`;

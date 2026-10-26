@@ -8,6 +8,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
+import { customerArt, pageArt } from '../page-art';
 
 export interface VisitView {
   visit: Visit;
@@ -102,7 +103,7 @@ export function renderVisit(ctx: Ctx): string {
   const giftReason = gift === null ? '先选择一枚存库整果' : gift.ok ? null : gift.reason;
   const back = '<button type="button" data-action="visit-view" data-arg="home" data-testid="visit-back">返回接待</button>';
   const identity = `<section class="visit-card" data-testid="visit-identity">
-    <header><span class="visit-avatar" aria-hidden="true">${esc(customer.name.slice(0, 1))}</span>
+    <header><span class="visit-avatar" aria-hidden="true">${customerArt(customer.candidateKey, true) || esc(customer.name.slice(0, 1))}</span>
       <div><h2>${esc(customer.name)}</h2><p>${customer.joined === null ? '还没加入街坊群' : '已经是街坊群成员'}</p></div><span class="status-tag">在店等候</span></header>
     <dl class="visit-facts"><dt>剩余等候</dt><dd><b class="num" data-testid="visit-wait">${duration(remaining)}</b>${state.boxes !== null ? ' · 搜箱暂停' : ''}</dd>
       <dt>偏好</dt><dd data-testid="visit-pref">${discovered ? `已了解：${esc(preferenceValue(customer))}` : '还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</dd>
@@ -135,9 +136,10 @@ export function renderVisit(ctx: Ctx): string {
   const title = subpage === 'gift' ? '赠送品尝' : subpage === 'recommend' ? '推销介绍' : '接待来访';
   return `<div class="visit-ledger" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
     <div class="visit-stage" role="img" aria-label="阿荣在柜台后看向来访街坊" data-testid="visit-stage" data-pose="greeting">
-      <div class="visit-person visit-owner" aria-hidden="true"><i></i><span>阿荣</span></div><div class="visit-counter" aria-hidden="true"></div>
-      <div class="visit-person visit-guest" aria-hidden="true"><i></i><span>街坊</span></div>
+      ${pageArt('reception-scene-clean', 'page-backdrop')}
+      <div class="visit-person visit-owner" aria-hidden="true">${pageArt('arong-reception')}<i></i><span>阿荣</span></div><div class="visit-counter" aria-hidden="true"></div>
+      <div class="visit-person visit-guest" aria-hidden="true">${customerArt(customer.candidateKey)}<i></i><span>街坊</span></div>
     </div>
-    <div class="visit-panel"><div class="page-head"><h1 tabindex="-1">${title}</h1>${subpage === 'home' ? '' : back.replace('visit-back', 'visit-back-top')}</div>${identity}${actions}</div>
+    <div class="visit-panel">${pageArt('reception-panel', 'panel-art')}<div class="page-head"><h1 tabindex="-1">${title}</h1>${subpage === 'home' ? '' : back.replace('visit-back', 'visit-back-top')}</div>${identity}${actions}</div>
   </div>`;
 }

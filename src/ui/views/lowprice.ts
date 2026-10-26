@@ -4,6 +4,7 @@
 import type { GameState, ItemInstance } from '../../domain';
 import { lowPriceQuote } from '../../domain';
 import { icon } from '../assets';
+import { pageArt } from '../page-art';
 import { knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
@@ -60,7 +61,7 @@ export function renderShopLowPrice(ctx: Ctx): string {
     return `<div class="shop-buyback" data-testid="shop-lowprice-page">${head}<p class="empty">当前配置没有低价兜售。</p></div>`;
   }
   const groups = lowPriceGroups(s);
-  return `<div class="shop-buyback" data-testid="shop-lowprice-page">${head}
+  return `<div class="shop-buyback" data-testid="shop-lowprice-page">${pageArt('shop-clean', 'page-backdrop')}${head}
     ${renderRepairCustody(ctx)}
     <p class="muted">老板随时收仓库里的材料、旧杂物和未安装的增强件，按基础价的 60% 当场付钱；不看本轮收购清单，也不占收购额度。上榜时“杂货收购”出价更高。已安装的增强件先卸下，箱内物品整箱入库后才能卖；水果与尾数仍在库存页散卖。</p>
     ${groups.length === 0 ? '<p class="empty" data-testid="lowprice-empty">仓库里没有可兜售的物品。</p>' : `<ul class="buyback-list" data-testid="lowprice-list">${groups.map((g) => rowHtml(ctx, s, g)).join('')}</ul>`}

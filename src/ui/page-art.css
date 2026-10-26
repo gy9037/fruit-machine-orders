@@ -51,10 +51,13 @@
 .page-backdrop, .panel-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .page-backdrop { object-fit: contain; background: #292017; }
 .inventory-ledger:has(> .page-backdrop) { background: #30271b; padding: 12px 18px; }
+.inventory-ledger .inventory-paper-art { object-fit: cover; }
 .inventory-ledger .page-head, .inventory-ledger .tabs, .inventory-notes { background: #ede0c7; color: #392817; padding: 6px 12px; margin: 0; }
 .inventory-notes summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 .inventory-notes p { margin: 0; }
-.inventory-ledger [role=tabpanel] { padding: 12px; background: #eddfc5ed; }
+.inventory-ledger [role=tabpanel] { padding: 12px; background: transparent; }
+.inventory-ledger:has(.inventory-paper-art) .page-head, .inventory-ledger:has(.inventory-paper-art) .tabs, .inventory-ledger:has(.inventory-paper-art) .inventory-notes { background: transparent; }
+.inventory-ledger:has(.inventory-paper-art) .fruit-card { background: #fff7e533; box-shadow: none; }
 .shop-home:has(> .page-backdrop), .shop-yard:has(> .page-backdrop), .shop-buyback:has(> .page-backdrop) { background: #31251a; }
 .shop-owner-figure > .page-art { width: 100%; height: 100%; }
 .shop-owner-figure:has(> .page-art) { background: none; border: 0; }
@@ -62,15 +65,44 @@
 .shop-owner, .shop-card, .shop-buyback > p, .shop-buyback > section { background: #2b2118e8; }
 .phone-shell { position: relative; isolation: isolate; }
 .phone-frame-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.phone-shell:has(.phone-frame-art) { border: 0; box-shadow: none; background: transparent; padding: 8% 5% 9%; border-radius: 0; width: auto; aspect-ratio: 543 / 955; justify-self: center; max-width: 100%; }
+.phone-shell:has(.phone-frame-art) .phone-earpiece, .phone-shell:has(.phone-frame-art) .phone-home-key { display: none; }
 .phone-avatar .customer-avatar, .visit-avatar .customer-avatar { width: 100%; height: 100%; }
 .phone-stock > :not(.page-art) { position: relative; }
 .phone-stock .panel-art { object-fit: cover; object-position: left top; }
-.visit-stage > .page-backdrop { object-fit: contain; }
+.visit-stage > .page-backdrop { width: 176%; max-width: none; object-fit: fill; }
+.visit-stage { position: relative; top: 0; height: auto; aspect-ratio: 905 / 992; max-height: 100%; isolation: isolate; }
+.visit-person:has(> .page-art) { box-shadow: none; transform: none; }
+.visit-owner:has(> .page-art) { left: 43%; top: 24%; width: 46%; height: 34%; }
+.visit-guest:has(> .page-art) { left: 12%; top: 36%; width: 44%; height: 60%; }
+.visit-stage:has(> .page-backdrop) .visit-counter { display: none; }
+.visit-person:has(> .page-art) > span { display: none; }
+.visit-panel:has(.panel-art) { background: #f1e4c9; border: 0; padding: 12% 5% 5%; }
+.visit-panel:has(.panel-art) > .panel-art { object-fit: fill; }
 .visit-person > .page-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .visit-person:has(> .page-art) { background: transparent; border: 0; }
 .visit-person:has(> .page-art)::before, .visit-person:has(> .page-art)::after, .visit-person:has(> .page-art) > i { display: none; }
 .visit-panel .panel-art { object-fit: contain; }
 .system-folder-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 0; }
 .sys-folder > nav, .sys-folder > .sys-paper { position: relative; z-index: 1; }
-.sys-folder:has(.system-folder-art) { background: #183c40; }
-.sys-folder:has(.system-folder-art) .sys-paper { background: #efe3c9e8; margin: 12px; }
+.sys-folder:has(.system-folder-art) { background: transparent; border: 0; box-shadow: none; width: min(100%, calc((100dvh - 48px) * 1175 / 830)); margin: auto; grid-template-columns: 11.3% minmax(0, 1fr); padding: 2% 2% 2% 0; }
+.sys-folder:has(.system-folder-art)::before, .sys-folder:has(.system-folder-art)::after { display: none; }
+.sys-folder:has(.system-folder-art) .sys-paper { background: transparent; box-shadow: none; margin: 0; }
+.sys-folder:has(.system-folder-art) .sys-tabs { padding: 100% 0 0 8%; }
+.sys-folder:has(.system-folder-art) .sys-card { background: #fff7e51a; border: 0; border-bottom: 1px solid #8a725359; border-radius: 0; }
+@media (max-width: 760px) {
+  .phone-shell:has(.phone-frame-art) { width: min(100%, calc((100dvh - 142px) * 543 / 955)); padding: 42px 16px 45px; }
+  .sys-folder:has(.system-folder-art) { width: 100%; grid-template-columns: 64px minmax(0, 1fr); padding: 10px 8px 10px 0; }
+  .sys-folder:has(.system-folder-art) .sys-paper { background: #f2e6cc; border: 5px ridge #a99570; }
+  .sys-folder:has(.system-folder-art) .sys-tabs { padding: 20px 0 0; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .phone-desk { grid-template-columns: 160px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+  .phone-shell:has(.phone-frame-art) { grid-column: 2; grid-row: 1; width: 100%; aspect-ratio: auto; padding: 8px; border: 3px solid #8d7959; border-radius: 12px; background: #18211f; }
+  .phone-frame-art { display: none; }
+  .phone-status { display: none; }
+  .phone-head { padding: 4px 8px; }
+  .phone-head h1 { font-size: 18px; }
+  .phone-head p { margin: 0; }
+  .phone-stock { grid-column: 1; grid-row: 1; width: 100%; max-height: 100%; }
+}

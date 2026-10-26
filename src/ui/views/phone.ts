@@ -11,6 +11,7 @@ import { isRegular, regularProgress, regularProgressText } from '../regular-prog
 import { orderTitle } from './shell';
 import { orderBoard } from './orders';
 import { currentVisit, joinedCount, preferenceText, preferenceValue } from './visit';
+import { customerArt, pageArt } from '../page-art';
 
 const TABS: ReadonlyArray<{ id: PhoneTab; label: string }> = [
   { id: 'chat', label: '群聊' },
@@ -119,7 +120,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
       const cooldown = Math.max(0, c.cooldownUntilMs - s.timers.visitElapsedMs);
       const joinedText = c.joined === null ? '未入群' : `${JOIN_METHOD[c.joined.method]}入群`;
       return `<article class="phone-customer" data-key="customer-${esc(c.id)}" data-testid="phone-customer-${esc(c.id)}">
-        <header><span class="phone-avatar" aria-hidden="true">${esc(c.name.slice(0, 1))}</span>
+        <header><span class="phone-avatar" aria-hidden="true">${customerArt(c.candidateKey, true) || esc(c.name.slice(0, 1))}</span>
           <div><h3>${esc(c.name)}</h3><p>${esc(status)}${onSite ? ' · 正在门口' : ''}</p></div>
           ${onSite ? '<span class="phone-tag">在店</span>' : ''}</header>
         <dl class="phone-facts">
@@ -179,6 +180,7 @@ function pricesTab(ctx: Ctx, s: GameState): string {
 function stockNote(ctx: Ctx, s: GameState): string {
   const total = Object.values(s.inventory.fruits).reduce((sum, qty) => sum + qty, 0);
   return `<aside class="phone-stock" data-testid="phone-stock" aria-labelledby="phone-stock-title">
+    ${pageArt('phone-board-paper', 'panel-art')}
     <h2 id="phone-stock-title">当前库存</h2><p class="phone-stock-summary">${total} 枚整果 · 库存未预留</p>
     <button type="button" class="phone-stock-toggle" data-action="phone-stock" aria-expanded="${ctx.ui.phoneStockExpanded}" aria-controls="phone-stock-list">${ctx.ui.phoneStockExpanded ? '收起' : '查看'}水果与尾数</button>
     <div id="phone-stock-list" class="phone-stock-body${ctx.ui.phoneStockExpanded ? ' is-expanded' : ''}"><ul>${visibleFruits(ctx.config, s).map(f => `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${fruitIcon(f.id, fruitName(f.id), 24)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 枚</span><small>尾数 ${money(s.inventory.remainders[f.id] ?? 0, ctx.scale)} 币</small></li>`).join('')}</ul>
@@ -220,6 +222,7 @@ export function renderPhone(ctx: Ctx): string {
       `<div class="phone-content" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
   ).join('');
   return `<div class="phone-desk" data-testid="phone-desk"><div class="phone-shell" data-testid="phone-shell">
+    ${pageArt('phone-frame', 'phone-frame-art')}
     <div class="phone-earpiece" aria-hidden="true"></div>
     <div class="phone-status"><span>荣记修理铺</span><span>街坊手机 · 4G</span></div>
     <div class="phone-head"><h1 tabindex="-1">${esc(TITLES[active])}</h1><p>${esc(meta)}</p></div>

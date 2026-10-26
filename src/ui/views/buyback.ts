@@ -4,6 +4,7 @@
 import type { BuybackRow, GameState, ItemInstance } from '../../domain';
 import { buybackRemainingMs } from '../../domain';
 import { icon } from '../assets';
+import { pageArt } from '../page-art';
 import { instanceVisual, knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
@@ -96,7 +97,7 @@ export function renderShopBuyback(ctx: Ctx): string {
     return `<div class="shop-buyback" data-testid="shop-buyback-page">${head}<p class="empty">当前存档没有收购清单。</p></div>`;
   }
   const poolSize = (shop.pool === 'compat' ? ctx.config.shop.compatPool : ctx.config.shop.activePool).length;
-  return `<div class="shop-buyback" data-testid="shop-buyback-page">${head}
+  return `<div class="shop-buyback" data-testid="shop-buyback-page">${pageArt('shop-clean', 'page-backdrop')}${head}
     ${renderRepairCustody(ctx)}
     <p class="pool-line" data-testid="buyback-round">第 <b class="num">${shop.round}</b> 轮 · 本轮 ${shop.rows.length} 种 · <span data-testid="buyback-refresh">${esc(refreshText(ctx, s))}</span></p>
     <p class="muted">老板只按本轮清单收，单价 = 基础价 × 本轮系数；每种收满额度即止，下一轮重新定额度，剩余不结转。没有的品种也会上榜。${channelNote(ctx)}水果与尾数仍在库存页散卖。收购池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''}。</p>

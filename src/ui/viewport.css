@@ -10,7 +10,7 @@ html, body, #app { height: 100%; min-height: 0; }
 .scene-quicknav { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; padding: 6px; margin: 0; }
 .scene-quicknav button { min-width: 0; min-height: 44px; font-size: 14px; padding: 6px; }
 .drawer-close { min-height: 44px; }
-.drawer-bar { padding: 2px 12px; }
+.drawer-bar { padding: 2px 12px; min-height: 49px; }
 .drawer-wide .drawer-body .page-machine { padding-top: 0; }
 .repair-goal { padding: 4px 10px; gap: 4px 10px; font-size: 14px; }
 .repair-goal strong { min-width: 0; }
@@ -86,7 +86,7 @@ html, body, #app { height: 100%; min-height: 0; }
 .shop-owner-figure { height: 160px; width: 180px; flex: none; }
 .search-layout { min-height: 0; }
 .physical-box { max-height: 65dvh; overflow: auto; overscroll-behavior: contain; }
-.visit-ledger { height: 100%; min-height: 0; }
+.visit-ledger { height: 100%; min-height: 0; align-items: stretch; }
 .visit-panel { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .visit-panel .page-head { position: sticky; top: 0; background: #eee0c8; z-index: 2; }
 .sys-folder { min-height: 0; }
@@ -100,7 +100,11 @@ html, body, #app { height: 100%; min-height: 0; }
   .shop-doors { grid-template-columns: 1fr; }
   .shop-door { min-height: 62px; }
   .visit-ledger { display: grid; grid-template-rows: minmax(80px, 22%) minmax(0, 1fr); }
-  .visit-stage { height: 100%; min-height: 0; }
+  .visit-stage { display: block; height: 100%; min-height: 0; width: 100%; aspect-ratio: auto; }
+  .visit-stage > .page-backdrop { width: 100%; object-fit: cover; object-position: left 40%; }
+  .visit-panel { max-width: none; height: 100%; }
+  .visit-panel:has(.panel-art) { padding: 12px; }
+  .visit-panel:has(.panel-art) > .panel-art { display: none; }
   .inventory-ledger .card-grid.three { grid-template-columns: 1fr; }
 }
 @media (max-width: 1000px) {
@@ -128,7 +132,7 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-side-details > summary { font-size: 12px; padding: 10px 4px; }
   .mc-side-details[open] > .mc-side { top: 44px; bottom: auto; width: min(400px, 90vw); left: auto; }
   .mc-cabinet { grid-template-columns: minmax(100px, .4fr) minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr) auto; }
-  .mc-marquee { grid-column: 1; grid-row: 1; }
+  .mc-marquee { grid-column: 1; grid-row: 1; height: 44px; }
   .mc-marquee .mc-mq-text { display: none; }
   .mc-marquee .mc-credit { flex: 1; }
   .mc-housing { grid-column: 1; grid-row: 2; width: 100%; height: auto; align-self: center; }
@@ -139,6 +143,10 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-credit-panel .mc-credit-actions { margin: 0 0 0 auto; flex-wrap: nowrap; }
   .mc-deck .bet-card { padding: 0; border-width: 1px; }
   .mc-deck .bets { gap: 2px; }
+  .mc-deck .bet-rule-label { min-height: 44px; }
+  .mc-deck .bet-card { min-height: 0; }
+  .machine-page > .repair-history > summary { min-height: 44px; padding: 4px; }
+  .mc-credit-panel { flex-wrap: nowrap; }
   .mc-deck { padding: 0; border: 0; }
   .mc-deck .bet-ctl { grid-template-columns: 1fr; }
   .mc-deck .bet-ctl .step { display: none; }
