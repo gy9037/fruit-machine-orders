@@ -7,6 +7,21 @@ import { fresh118, bought118, ready118 } from './first-repair-helpers';
 import { mount, openMachine } from './t6-helpers';
 
 describe('#118 native first repair UI', () => {
+  it('refunded teaching coin exposes reinsertion in the current card and preserves calibration cancellation', async () => {
+    const d = ready118(); d.ok({ type: 'WithdrawCoins' });
+    const h = await mount({ state: d.s() }); openMachine(h);
+    const current = '.repair-current-action ';
+    expect(h.root.querySelector<HTMLButtonElement>(current + '[data-testid=repair-insert]')?.disabled).toBe(false);
+    h.click(current + '[data-testid=repair-insert]');
+    expect(h.state().machine.credit!.value).toEqual({ num: 100, den: 1 });
+    h.click(current + '[data-testid=repair-calibrate]'); h.click('[data-testid=dialog-cancel]');
+    expect(tutorialFacts(h.state()).paid).toBe(false);
+    expect(h.state().machine.credit!.value).toEqual({ num: 100, den: 1 });
+    h.click(current + '[data-testid=repair-calibrate]'); h.click('[data-testid=dialog-confirm]');
+    expect(tutorialFacts(h.state())).toMatchObject({ paid: true, completed: false });
+    h.game.close();
+  });
+
   it('natural new game → three repairs → real coin → cancelled/confirmed calibration → 06, no07', async () => {
     const h = await mount({ prologueSeen: false });
     expect(h.state().firstRepair.mode).toBe('required');

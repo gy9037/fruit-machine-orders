@@ -7,34 +7,35 @@ import { esc, itemName, money, qualityBadge } from '../format';
 import { itemVisual, knownItemVisual } from '../item-visual';
 
 /** 一条可操作目标；原动作准入与失败原因仍由trial和领域负责。 */
-export function repairGoal(ctx: Ctx): { text: string; progress: number; page: PageId; selector: string } | null {
+export function repairGoal(ctx: Ctx): { text: string; progress: number; page: PageId; selector: string; control: string } | null {
   const s = ctx.state;
   if (!s || s.firstRepair.mode !== 'required') return null;
   const v = firstRepairView(s);
   if (v.completed) return null;
   const progress = v.parts.filter(p => p.status === 'consumed').length;
-  const goal = (text: string, selector: string, page: PageId = 'machine') => ({ text, selector, page, progress });
+  const goal = (text: string, selector: string, page: PageId = 'machine', control = '') => ({ text, selector, page, progress, control });
   const blocked = (text: string) => goal(text, '.first-repair h2');
   if (ctx.block) return blocked(ctx.block);
-  const commandGoal = (body: CommandBody, text: string, selector: string) => {
+  const commandGoal = (body: CommandBody, text: string, name: string, arg = '') => {
+    const selector = `[data-testid=${name}${arg ? `-${arg}` : ''}]`;
     const result = trial(ctx, body);
-    if (result.ok) return goal(text, selector);
+    if (result.ok) return goal(text, selector, 'machine', action(ctx, body, name, text, arg));
     if (result.code === 'E_INSUFFICIENT_FUNDS' && trial(ctx, { type: 'WithdrawCoins' }).ok) {
-      return goal('钱包不足，先退回机台可退余额，再继续当前首修操作', '[data-testid=repair-withdraw]');
+      return goal('钱包不足，先退回机台可退余额，再继续当前首修操作', '[data-testid=repair-withdraw]', 'machine', action(ctx, { type: 'WithdrawCoins' }, 'repair-withdraw', '先退回机台可退余额'));
     }
     return blocked(result.reason);
   };
-  if (s.boxes) return goal('继续搜箱，整箱揭晓后材料才入库', 'h1', 'search');
-  if (v.calibrationStatus === 'pending') return goal('校准已付款，等待已保存结果入库', '[data-action=repair-complete]');
+  if (s.boxes) return goal('继续搜箱，整箱揭晓后材料才入库', 'h1', 'search', '<button type="button" data-action="nav" data-arg="search">继续搜箱</button>');
+  if (s.firstRepair.calibration.status === 'pending') return commandGoal({ type: 'CompleteCalibration', calibrationId: s.firstRepair.calibration.snapshot.id }, '完成已保存校准', 'repair-complete');
   const part = v.parts.find(p => p.status !== 'consumed');
-  if (part?.reclaim) return commandGoal(part.reclaim, `按原实收取回${part.label}原件`, `[data-testid=repair-reclaim-${part.role}]`);
-  if (part?.repair) return commandGoal(part.repair, `用仓库原件修好${part.label}`, `[data-testid=repair-part-${part.role}]`);
-  if (!v.boxBought) return commandGoal({ type: 'BuyFirstRepairBox' }, '购买唯一首修箱 · 12币', '[data-testid=repair-box]');
+  if (part?.reclaim) return commandGoal(part.reclaim, `按原实收取回${part.label}原件`, 'repair-reclaim', part.role);
+  if (part?.repair) return commandGoal(part.repair, `用仓库原件修好${part.label}`, 'repair-part', part.role);
+  if (!v.boxBought) return commandGoal({ type: 'BuyFirstRepairBox' }, '购买唯一首修箱 · 12币', 'repair-box');
   if (!v.complete) return goal('核对首修原件位置，继续完成修理', '.first-repair h2');
   const calibration = trial(ctx, { type: 'StartCalibration' });
-  if (!s.firstRepair.teachingInsert || (!calibration.ok && calibration.code === 'E_INSUFFICIENT_CREDITS')) return commandGoal({ type: 'InsertCoins', amountMinor: 100 }, '向机台投入1币，可退回；满足条件后确认校准', '[data-testid=repair-insert]');
+  if (!s.firstRepair.teachingInsert || (!calibration.ok && calibration.code === 'E_INSUFFICIENT_CREDITS')) return commandGoal({ type: 'InsertCoins', amountMinor: 100 }, '向机台投入1币，可退回；满足条件后确认校准', 'repair-insert');
   if (!calibration.ok) return blocked(calibration.reason);
-  return goal('确认首次校准 · 消耗机台1币', '[data-testid=repair-calibrate]');
+  return commandGoal({ type: 'StartCalibration' }, '确认首次校准 · 消耗机台1币', 'repair-calibrate');
 }
 
 export function renderRepairGoal(ctx: Ctx): string {
@@ -81,13 +82,7 @@ export function renderFirstRepair(ctx: Ctx): string {
   const body = `<h2>05 · 三部位首修</h2><p>供电 → 运转 → 出果。原件可卖；按实际实收价取回同一件。首次校准入库后开放普通箱、增强安装与经营支出。</p><ul>${rows}</ul>${box}${calibration}<p data-testid="self-taste-disabled">07 自食尚未启用，不消耗苹果；可以继续经营。</p>`;
   if (v.completed) return `<details class="first-repair repair-history" data-testid="first-repair"><summary>首修已完成 · 校准记录与06</summary><div class="repair-details">${body}</div></details>`;
   const goal = repairGoal(ctx);
-  const next = v.parts.find(p => p.status !== 'consumed');
-  const current = next?.reclaim ? action(ctx, next.reclaim, 'repair-reclaim', `按原实收取回${next.label}`, next.role)
-    : next?.repair ? action(ctx, next.repair, 'repair-part', `免费修理${next.label}（消耗原件）`, next.role)
-    : !v.boxBought ? box : !v.boxCompleted ? '<button type="button" data-action="nav" data-arg="search">继续搜箱</button>'
-    : c.status === 'pending' ? action(ctx, { type: 'CompleteCalibration', calibrationId: c.snapshot.id }, 'repair-complete', '完成已保存校准')
-    : needInsert ? action(ctx, { type: 'InsertCoins', amountMinor: 100 }, 'repair-insert', '真实投1币（可退）')
-    : action(ctx, { type: 'StartCalibration' }, 'repair-calibrate', '确认首次校准 · 消耗机台1币');
+  const current = goal?.control ?? '';
   return `<section class="first-repair repair-current" data-testid="first-repair"><h2>首修 ${v.parts.filter(p => p.status === 'consumed').length}/3</h2><p>${esc(goal?.text ?? '核对首修进度')}</p><div class="repair-current-action">${current}</div><details class="repair-history"><summary>查看部位、原件与校准详情</summary><div class="repair-details">${body}</div></details></section>`;
 }
 
