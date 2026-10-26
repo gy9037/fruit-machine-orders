@@ -145,6 +145,10 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-deck .bets { gap: 2px; }
   .mc-deck .bet-rule-label { min-height: 44px; }
   .mc-deck .bet-card { min-height: 0; }
+  .mc-deck .bet-card { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: stretch; }
+  .mc-deck .bet-rule-label { flex-direction: column; gap: 0; }
+  .mc-deck .bet-head { min-width: 0; }
+  .mc-deck .bet-ctl { align-self: center; }
   .machine-page > .repair-history > summary { min-height: 44px; padding: 4px; }
   .mc-credit-panel { flex-wrap: nowrap; }
   .mc-deck { padding: 0; border: 0; }
