@@ -864,10 +864,27 @@ export class App {
     const d = this.ui.dialog;
     if (d === null || (d.blocked?.() ?? null) !== null) return;
     const run = d.onConfirm;
+    const page = this.ui.page;
+    const shopView = this.ui.shopView;
+    const epoch = this.game.epoch();
     this.closeDialog();
     run?.();
     // 确认动作可能切换页签／页面；以动作后的界面状态重绘。
     this.render();
+    // 交易/升级可能禁用或删除原按钮；只为显式接入的原地动作在最终DOM上回焦。
+    // 新确认层、剧情、换页/页签、进度替换有自己的焦点，不用旧上下文覆盖。
+    if (d.focusAfterConfirm && this.ui.dialog === null && this.story === null
+      && this.ui.page === page && this.ui.shopView === shopView && this.game.epoch() === epoch) {
+      const mode = this.game.status().mode;
+      const recovery = mode === 'verify' ? '[data-action=save-reconcile]' : mode === 'save-failed' ? '[data-action=save-retry]' : null;
+      const selectors = recovery === null ? d.focusAfterConfirm : [recovery];
+      const region = recovery === null ? this.regions.drawer : this.regions.banner;
+      const target = selectors.flatMap(sel => [...region.querySelectorAll<HTMLElement>(sel)])
+        .find(el => el.closest('[hidden], [aria-hidden="true"]') === null && shown(el));
+      const heading = this.regions.drawer.querySelector<HTMLElement>('h1');
+      if (target) target.focus();
+      else if (heading && shown(heading)) { heading.tabIndex = -1; heading.focus(); }
+    }
     if (this.ui.page === 'orders' && /^(accept|reject|deliver|cancel)-/.test(d.id)) {
       this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
     }
@@ -1641,6 +1658,7 @@ export class App {
         return this.openDialog(
           {
             id: `buyback-${arg}`,
+            focusAfterConfirm: [`[data-action="buyback-sell"][data-arg="${arg}"]`, '[data-testid=back-shop-home]'],
             title: `卖给老板：${itemName(this.config, arg)}`,
             body: () => buybackSellBody(this.ctx(), arg, round),
             confirmLabel: '确认卖出',
@@ -1662,6 +1680,7 @@ export class App {
         return this.openDialog(
           {
             id: `lowprice-${arg}`,
+            focusAfterConfirm: [`[data-action="lowprice-sell"][data-arg="${arg}"]`, '[data-testid=back-shop-home]', '[data-action=inv-tab][aria-selected=true]'],
             title: `低价兜售：${itemName(this.config, arg)}`,
             body: () => lowPriceSellBody(this.ctx(), arg),
             confirmLabel: '确认兜售',
@@ -1751,6 +1770,7 @@ export class App {
         return this.openDialog(
           {
             id: `upgrade-${arg}`,
+            focusAfterConfirm: [`[data-testid="ws-upgrade-${arg}"]`, `[data-action="ws-select"][data-arg="${arg}"]`, `.slot-pick[data-arg="${it.slot ?? this.ui.selectedSlot}"]`],
             title: `升级 ${instanceLabel(this.config, it)}`,
             body: () => upgradeBody(this.ctx(), arg),
             confirmLabel: '确认升级',

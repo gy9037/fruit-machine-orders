@@ -51,6 +51,8 @@ export interface Dialog {
   /** 返回禁用原因时确认按钮不可用。 */
   blocked?: () => string | null;
   onConfirm?: () => void;
+  /** 仅显式接入的原地动作：最终重绘后依次选择可见、可用目标；取消沿原返回逻辑。 */
+  focusAfterConfirm?: readonly string[];
   danger?: boolean;
   cancelLabel?: string;
 }
