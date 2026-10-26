@@ -148,7 +148,7 @@
 .prologue-actions button { flex: none; }
 .prologue-sound { margin: 0; }
 .prologue-sound > button { position: absolute; right: 12px; bottom: 8px; margin: 0; }
-.prologue-sound-panel { position: absolute; z-index: 2; right: 8px; bottom: 62px; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 130px); overflow: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid #a78960; background: #1e1913; box-shadow: 0 4px 24px #000; }
+.prologue-sound-panel { position: absolute; z-index: 2; right: 8px; bottom: 116px; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 180px); overflow: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid #a78960; background: #1e1913; box-shadow: 0 4px 24px #000; }
 .prologue [data-prologue-audio] > p:not([hidden]) { position: absolute; left: 12px; bottom: 64px; max-width: calc(100% - 24px); padding: 8px; background: #1e1913; }
 .prologue-gate { min-height: 0; overflow: auto; align-self: center; width: min(720px, calc(100% - 32px)); max-height: calc(100% - 96px); margin: 80px auto 8px; }
 .prologue [data-testid="opening-fruit-result"] { margin: 0; text-align: center; }

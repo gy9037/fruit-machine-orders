@@ -21,7 +21,7 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
   const candidateText = sound.musicOnly
     ? '背景音乐候选 · 无配音 · 未最终听审。Vaporware — The Cynic Project · CC0 1.0；增益为保守试听值。仅01—05配乐，教学与06静默。'
     : '本地原声候选 · 未最终听审；部分句段仍待对时。';
-  if (!sound.diagnostics) {
+  {
     const failure = sound.error || (s && (s.state === 'blocked' || s.state === 'unavailable' || Object.keys(s.failed).length > 0));
     return `${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
       <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
@@ -32,11 +32,6 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
       ${button('prologue-audio-unlock', '开启声音 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
       <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-testid="prologue-volume" data-action="pref-volume" aria-label="音量"></label>` : sound.error ? '<p data-testid="prologue-audio-status">声音清单无效，字幕照常</p>' : ''}</div></div>`;
   }
-  return `<p class="prologue-small">${sound.candidate ? candidateText : s?.manifest.status === 'fixture' ? '公开合成技术试听 · 非正式配音；提示音不表达字幕内容。' : '此版本暂无背景音乐或配音，字幕照常。'}</p>
-    <p data-testid="prologue-audio-status" role="status">${esc(sound.error ?? (s ? audioStatusText(s) : '声音不可用，字幕照常'))}${s && s.held.length > 0 ? `；${s.held.length} 段因事实、果种或减少动态门控未播` : ''}</p>
-    <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
-    ${s ? `<div class="prologue-actions">${button('prologue-audio-unlock', sound.candidate ? '开启候选声音 / 重试' : '开启技术试听 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
-      <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-action="pref-volume" data-testid="prologue-volume" aria-label="序章音量"> <output>${s.volume}</output></label></div>` : ''}`;
 }
 
 // 开篇九镜：镜头结构、时长与字幕时刻沿开篇动态漫画交接（样片排布，秒），不是游戏已验时长；字幕展示另有阅读下限（prologue-player）。
