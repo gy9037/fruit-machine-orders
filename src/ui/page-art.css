@@ -97,6 +97,12 @@
 .sys-folder:has(.system-folder-art) .sys-paper { background: transparent; box-shadow: none; margin: 0; }
 .sys-folder:has(.system-folder-art) .sys-tabs { padding: 100% 0 0 8%; }
 .sys-folder:has(.system-folder-art) .sys-card { background: #fff7e51a; border: 0; border-bottom: 1px solid #8a725359; border-radius: 0; }
+@media (max-width: 900px) {
+  .sys-folder:has(.system-folder-art) { grid-template-rows: minmax(0, 1fr); }
+  .sys-folder:has(.system-folder-art) .sys-tabs { flex-direction: column; gap: 8px; padding: 20px 0 0 8%; }
+  .sys-folder:has(.system-folder-art) .sys-tab { flex: none; min-height: 44px; padding: 8px 6px; border-right: 0; border-bottom: 1px solid rgba(0, 0, 0, 0.35); border-radius: 8px 0 0 8px; font-size: 16px; letter-spacing: 0; }
+  .sys-folder:has(.system-folder-art) .sys-tab[aria-current='page'] { margin: 0; border-top: 1px solid rgba(0, 0, 0, 0.35); border-left: 4px solid var(--sys-brass); }
+}
 @media (max-width: 760px) {
   .visit-panel:has(.panel-art) { padding: 12px; }
   .phone-shell:has(.phone-frame-art) { width: min(100%, calc((100dvh - 142px) * 543 / 955)); padding: 42px 16px 45px; }
