@@ -50,6 +50,12 @@
 .inventory-ledger, .shop-home, .shop-yard, .shop-buyback, .search-bench, .phone-stock, .visit-panel { position: relative; isolation: isolate; }
 .page-backdrop, .panel-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .page-backdrop { object-fit: contain; background: #292017; }
+.search-info { position: relative; isolation: isolate; }
+.search-info > .panel-art { object-fit: cover; }
+.physical-box:has(.search-shell-art) { position: relative; isolation: isolate; background: transparent; border: 0; box-shadow: none; padding: 22% 11% 13%; }
+.search-shell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: -1; }
+.physical-box:has(.search-shell-art) .box-lid, .physical-box:has(.search-shell-art) .box-front { display: none; }
+.physical-box:has(.search-shell-art) .box-board { border: 0; }
 .inventory-ledger:has(> .page-backdrop) { background: #30271b; padding: 12px 18px; }
 .inventory-ledger .inventory-paper-art { object-fit: cover; }
 .inventory-ledger .page-head, .inventory-ledger .tabs, .inventory-notes { background: #ede0c7; color: #392817; padding: 6px 12px; margin: 0; }
@@ -91,12 +97,26 @@
 .sys-folder:has(.system-folder-art) .sys-tabs { padding: 100% 0 0 8%; }
 .sys-folder:has(.system-folder-art) .sys-card { background: #fff7e51a; border: 0; border-bottom: 1px solid #8a725359; border-radius: 0; }
 @media (max-width: 760px) {
+  .visit-panel:has(.panel-art) { padding: 12px; }
   .phone-shell:has(.phone-frame-art) { width: min(100%, calc((100dvh - 142px) * 543 / 955)); padding: 42px 16px 45px; }
   .sys-folder:has(.system-folder-art) { width: 100%; grid-template-columns: 64px minmax(0, 1fr); padding: 10px 8px 10px 0; }
   .sys-folder:has(.system-folder-art) .sys-paper { background: #f2e6cc; border: 5px ridge #a99570; }
   .sys-folder:has(.system-folder-art) .sys-tabs { padding: 20px 0 0; }
 }
 @media (max-height: 500px) and (min-width: 600px) {
+  .visit-ledger { grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; }
+  .visit-stage { height: 100%; }
+  .visit-stage > .page-backdrop { object-fit: cover; }
+  .visit-panel:has(.panel-art) { padding: 8px; }
+  .visit-panel .page-head { margin: 0; padding: 0; }
+  .visit-panel .page-head h1 { font-size: 18px; }
+  .visit-panel .visit-card header { gap: 4px; }
+  .visit-panel .visit-facts { margin: 4px 0; padding: 4px; font-size: 13px; }
+  .visit-panel .visit-facts dt, .visit-panel .visit-facts dd { font-size: 13px; }
+  .visit-home-actions { gap: 4px; }
+  .visit-panel .visit-choices button { min-height: 44px; padding: 4px; gap: 0; }
+  .visit-choices b { font-size: 15px; }
+  .visit-choices span { font-size: 12px; }
   .phone-desk { grid-template-columns: 160px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
   .phone-shell:has(.phone-frame-art) { grid-column: 2; grid-row: 1; width: 100%; aspect-ratio: auto; padding: 8px; border: 3px solid #8d7959; border-radius: 12px; background: #18211f; }
   .phone-frame-art { display: none; }

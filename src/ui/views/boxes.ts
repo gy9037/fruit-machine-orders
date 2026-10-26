@@ -161,7 +161,7 @@ export function renderSearch(ctx: Ctx): string {
       ? '<button type="button" data-action="nav" data-arg="shop" data-testid="back-shop">返回旧货铺</button>'
       : '';
   const head = `<div class="page-head"><h1 tabindex="-1">搜箱</h1><div class="page-head-actions">${backShop}<button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>`;
-  const bench = (body: string): string => `<div class="search-bench" data-testid="search-bench">${pageArt('search-clean', 'page-backdrop')}${body}</div>`;
+  const bench = (body: string): string => `<div class="search-bench" data-testid="search-bench">${body}</div>`;
   const box = s.boxes;
   if (box === null) {
     const last = ctx.ui.lastBox;
@@ -191,10 +191,11 @@ export function renderSearch(ctx: Ctx): string {
     `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${i % box.layout.w + 1};grid-row:${Math.floor(i / box.layout.w) + 1}"></span>`).join('');
   return bench(`${head}<div class="search-layout">
     <div class="physical-box${opening ? ' is-opening' : ''}" data-testid="physical-box">
+      ${pageArt('search-shell', 'search-shell-art')}
       <div class="box-lid" aria-hidden="true"><span></span></div>
       <div class="box-board" style="--box-cols:${box.layout.w};--box-rows:${box.layout.h}" data-testid="box-board">${grid}${cells}</div>
       <div class="box-front" aria-hidden="true"><i></i><i></i></div></div>
-    <section class="search-info"><h2>${img(crateAsset(box.boxTypeId), 'crate-mini', 48)}${esc(boxLabel(ctx, box.boxTypeId))} · 发现 ${box.entries.length} 件物品</h2>
+    <section class="search-info">${pageArt('search-panel-material', 'panel-art')}<h2>${img(crateAsset(box.boxTypeId), 'crate-mini', 48)}${esc(boxLabel(ctx, box.boxTypeId))} · 发现 ${box.entries.length} 件物品</h2>
       <p class="muted" data-testid="search-size">箱内 ${box.layout.w} 列 × ${box.layout.h} 行</p>
       <p data-testid="search-status">${status}</p>
       <p>${icon('clock')}履约计时、补单与收购清单刷新：<b>暂停</b>（整箱入库后恢复）</p>
