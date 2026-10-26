@@ -1,28 +1,29 @@
 // 本地构建显式装入候选；公开构建此目录为空，绝不退回合成技术音。
 import { PROLOGUE_SHOTS } from './views/prologue';
-import { voWindow } from './prologue-audio';
+import { lineMs } from './prologue-player';
 import type { AudioManifest } from './prologue-audio';
 import { localAudioAssetUrl } from './audio-asset-url';
 
-const files = import.meta.glob('../../assets/opening-candidate/*.wav', {
+const files = import.meta.glob('../../assets/opening-music/003_Vaporware_2.mp3', {
   query: '?url', import: 'default', eager: true,
 }) as Record<string, string>;
 
-// 仅既有主候选中可入当前窗口的句段。其余仍须对时评审，不能删校验强播。
-const included = new Set(['V01a', 'V02b', 'V03a', 'V04a', 'V04b', 'V05a', 'V05b', 'V06a', 'V08a', 'V08b', 'V08c', 'V09a', 'V09b']);
+/** 本地试听：原曲不处理；连续选段由现有声床衔接，响度尚未听审。 */
+export function openingMusicManifest(url: string): AudioManifest {
+  return {
+    version: 'opening-music-39-v1', status: 'candidate',
+    assets: [{ id: 'music-vaporware', url: localAudioAssetUrl(url) }],
+    cues: PROLOGUE_SHOTS.slice(0, 5).map((shot, index) => ({
+      id: `music-${shot.id}`, asset: 'music-vaporware', layer: 'mus', shot: shot.id,
+      start: 0, end: shot.captions.reduce((ms, _, line) => ms + lineMs(index, line), 0) / 1000 - (index === 4 ? 0.5 : 0),
+      offset: 0, loop: false, gain: 0.18,
+      ...(index === 0 ? { fadeIn: 0.5 } : {}),
+      ...(index === 4 ? { fadeOut: 0.7 } : {}),
+    })),
+  };
+}
+
 export function openingCandidate(): AudioManifest | null {
-  const assets: AudioManifest['assets'][number][] = [];
-  const cues: AudioManifest['cues'][number][] = [];
-  for (const shot of PROLOGUE_SHOTS) for (const line of shot.captions) {
-    if (!line.id || !included.has(line.id)) continue;
-    const url = files[`../../assets/opening-candidate/${line.id}.wav`];
-    const win = voWindow(shot.id, line.id);
-    if (!url || !win) continue;
-    const asset = `voice-${line.id.toLowerCase()}`;
-    assets.push({ id: asset, url: localAudioAssetUrl(url) });
-    cues.push({ id: asset, asset, layer: 'vo', shot: shot.id,
-      line: line.id, ...(line.speaker ? { speaker: line.speaker } : {}), start: win.start, end: win.end,
-      requires: shot.id === '06' ? ['fruitLanded'] : shot.id === '08' ? ['selfTasted', 'visitOpen'] : [] });
-  }
-  return assets.length ? { version: 'opening-candidate-39', status: 'candidate', assets, cues } : null;
+  const url = files['../../assets/opening-music/003_Vaporware_2.mp3'];
+  return url ? openingMusicManifest(url) : null;
 }

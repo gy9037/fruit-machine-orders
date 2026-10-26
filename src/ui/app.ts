@@ -2098,9 +2098,10 @@ export class App {
   }
 
   private soundView() {
-    const manifest = this.opts.audio?.manifest as { status?: string } | undefined;
+    const manifest = this.opts.audio?.manifest as { status?: string; cues?: readonly { layer?: string }[] } | undefined;
+    const musicOnly = !!manifest?.cues?.length && manifest.cues.every(c => c.layer === 'mus');
     return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice,
-      candidate: manifest?.status === 'candidate', diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded, preparing: this.openingStart !== null };
+      candidate: manifest?.status === 'candidate', musicOnly, diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded, preparing: this.openingStart !== null };
   }
 
   private startOpening(trusted: boolean): void {

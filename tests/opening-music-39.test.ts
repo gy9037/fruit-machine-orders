@@ -1,0 +1,130 @@
+// @vitest-environment happy-dom
+// Real manifest/StoryPlayer/PrologueAudio and App; fake Web Audio only, not a browser/listening verdict.
+import { describe, expect, it } from 'vitest';
+import { openingCandidate, openingMusicManifest } from '../src/ui/opening-candidate';
+import { PrologueAudio, NO_FACTS, validateAudioManifest } from '../src/ui/prologue-audio';
+import type { BufferLike, ContextLike } from '../src/ui/prologue-audio';
+import { StoryPlayer } from '../src/ui/prologue-player';
+import { createPrefs } from '../src/app/prefs';
+import { MemoryStorage } from '../src/persistence/storage';
+import { mount, openMachine } from './t6-helpers';
+import { completed118 } from './first-repair-helpers';
+import { settle } from './t5-helpers';
+import { sampleConfig } from './helpers';
+import { renderPrologueSound } from '../src/ui/views/prologue';
+
+class Param {
+  value = 1;
+  events: Array<[string, number, number]> = [];
+  setValueAtTime(v: number, t: number) { this.value = v; this.events.push(['set', v, t]); }
+  linearRampToValueAtTime(v: number, t: number) { this.value = v; this.events.push(['ramp', v, t]); }
+  cancelScheduledValues(t: number) { this.events.push(['cancel', 0, t]); }
+}
+class Gain { gain = new Param(); connect() {} disconnect() {} }
+class Source {
+  buffer: BufferLike | null = null; loop = false; loopStart = 0; loopEnd = 0;
+  onended: ((ev: Event) => unknown) | null = null;
+  starts: number[][] = []; stops: number[] = []; gain: Gain | null = null;
+  connect(g: Gain) { this.gain = g; } disconnect() {}
+  start(at: number, offset = 0) { this.starts.push([at, offset]); }
+  stop(at = 0) { this.stops.push(at); }
+}
+class Context implements ContextLike {
+  state = 'suspended'; currentTime = 0; destination = {}; resumes = 0; decodes = 0;
+  onstatechange: ((ev: Event) => unknown) | null = null; sources: Source[] = [];
+  async resume() { this.resumes++; this.state = 'running'; }
+  async close() { this.state = 'closed'; }
+  createGain() { return new Gain(); }
+  createBufferSource() { const s = new Source(); this.sources.push(s); return s; }
+  async decodeAudioData() { this.decodes++; return { duration: 164.989388 }; }
+}
+// Candidate build uses the real Vite consumer URL, public tests use the exact same factory.
+const manifest = () => openingCandidate() ?? openingMusicManifest('./003_Vaporware_2.mp3');
+const config = () => { const c = sampleConfig(); c.features.customerFlow = false; return c; };
+
+describe('#39 music-only candidate', () => {
+  it('uses the real cue windows and one carried music node to 47.58, then gate and06 are silent', async () => {
+    const m = manifest(); expect(validateAudioManifest(m).ok).toBe(true);
+    expect(m.cues.map(c => c.end)).toEqual([9, 8.08, 9, 12, 9.5]);
+    expect(m.assets).toHaveLength(1);
+    expect(m.cues.every(c => c.layer === 'mus' && c.offset === 0 && c.loop === false && !c.line)).toBe(true);
+    if (import.meta.env.VITE_OPENING_CANDIDATE === '1') expect(openingCandidate()).not.toBeNull();
+    const ctx = new Context(); let now = 0; let landed = false;
+    const queue: Array<{ at: number; fn: () => void }> = [];
+    const requests: string[] = [];
+    const story = new StoryPlayer('first', {
+      now: () => now, timer: (fn, ms) => queue.push({ at: now + ms, fn }),
+      onChange: () => audio.sync(), facts: () => ({ fruitLanded: landed, selfTasted: false }),
+    }, false, true);
+    const audio = new PrologueAudio(m, createPrefs(new MemoryStorage(), false).get(), {
+      cursor: () => story.audioCursor(), facts: () => NO_FACTS,
+      createContext: () => ctx, load: async url => { requests.push(url); return new ArrayBuffer(1); },
+    });
+    story.play(); await audio.unlock(); await settle();
+    expect(requests).toEqual([m.assets[0]!.url]); expect(ctx.sources).toHaveLength(1);
+    const source = ctx.sources[0]!;
+    expect(source.starts).toEqual([[0, 0]]);
+    expect(source.gain!.gain.events).toContainEqual(['ramp', 0.18, 0.5]);
+    const step = () => { const event = queue.shift()!; now = event.at; ctx.currentTime = now / 1000; event.fn(); };
+    while (story.view().shot < 4) step();
+    expect(now).toBe(38080); expect(ctx.sources).toHaveLength(1);
+    expect(source.stops.at(-1)).toBeCloseTo(47.58);
+    expect(source.gain!.gain.events.filter(e => e[0] === 'set' && e[1] === 0.18).at(-1)?.[2]).toBeCloseTo(46.88);
+    expect(source.gain!.gain.events.filter(e => e[0] === 'ramp' && e[1] === 0)).toHaveLength(1);
+    expect(source.gain!.gain.events.at(-1)?.[2]).toBeCloseTo(47.58);
+    step(); // 05第二句在43.08秒，先推进字幕，再触发音乐结束。
+    now = 47580; ctx.currentTime = 47.58; source.onended?.(new Event('ended'));
+    expect(story.view().shot).toBe(4); expect(story.view().phase).toBe('play'); // ended never advances story.
+    while (story.view().phase === 'play') step();
+    expect(now).toBe(48080); expect(audio.status().active).toBe(0);
+    landed = true; story.resumeFruit(); audio.sync();
+    expect(story.audioCursor()?.shot).toBe('06'); expect(ctx.sources).toHaveLength(1);
+    audio.dispose(); story.dispose();
+  });
+
+  it.each([false, true])('trusted App start never waits for music; failure=%s stays readable with no VO requests', async failure => {
+    const ctx = new Context(); const m = manifest(); const requests: string[] = [];
+    let resolve!: (data: ArrayBuffer) => void; let reject!: (e: Error) => void;
+    const pending = new Promise<ArrayBuffer>((a, b) => { resolve = a; reject = b; });
+    const h = await mount({ config: config(), prologueSeen: false, audio: { manifest: m, deps: {
+      createContext: () => ctx, load: url => { requests.push(url); return pending; },
+    } } });
+    const before = h.game.exportSave();
+    const target = h.root.querySelector('[data-action=prologue-start]')!;
+    (h.app as unknown as { onClick(e: MouseEvent): void }).onClick({ target, isTrusted: true } as unknown as MouseEvent);
+    expect(ctx.resumes).toBe(1);
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    expect(h.root.querySelector('[data-action=prologue-silent-start]')).toBeNull();
+    await settle(); h.tick(600); ctx.currentTime = 0.6;
+    if (failure) reject(new Error('music unavailable')); else resolve(new ArrayBuffer(1));
+    await settle();
+    expect(requests).toEqual([m.assets[0]!.url]);
+    expect(h.text()).toContain('背景音乐候选 · 无配音');
+    expect(h.text()).not.toContain('本地原声候选'); expect(h.text()).not.toContain('待对时');
+    if (failure) {
+      expect(ctx.sources).toHaveLength(0); expect(h.text()).toContain('背景音乐暂不可用，字幕照常');
+    } else {
+      expect(ctx.sources[0]!.starts).toEqual([[0.6, 0.6]]);
+      h.click('[data-action=prologue-toggle]'); h.tick(1000); ctx.currentTime = 1.6;
+      h.click('[data-action=prologue-toggle]'); expect(ctx.sources.at(-1)!.starts[0]![1]).toBeCloseTo(0.6);
+      h.click('[data-action=prologue-sound-settings]'); h.click('[data-action=prologue-audio-mute]');
+      h.tick(300); ctx.currentTime = 1.9; h.click('[data-action=prologue-audio-mute]');
+      expect(ctx.sources.at(-1)!.starts[0]![1]).toBeCloseTo(0.9);
+    }
+    h.click('[data-action=prologue-skip]'); expect(ctx.state).toBe('closed');
+    expect(h.game.exportSave()).toEqual(before); h.game.close();
+  });
+
+  it('manual real06 has no music source or misleading unlock invitation; VO copy still applies to VO mode', async () => {
+    const ctx = new Context(); const requests: string[] = [];
+    const h = await mount({ config: config(), state: completed118().s(), audio: { manifest: manifest(), deps: {
+      createContext: () => ctx, load: async url => { requests.push(url); return new ArrayBuffer(1); },
+    } } });
+    h.runTimers(); openMachine(h); h.click('[data-action=repair-story]');
+    expect(h.text('#prologue-title')).toBe('真水果');
+    expect(h.text()).not.toContain('恢复故事后，点一次开启声音');
+    expect(requests).toEqual([]); expect(ctx.sources).toHaveLength(0);
+    expect(renderPrologueSound({ status: null, error: null, notice: null, candidate: true })).toContain('本地原声候选');
+    h.game.close();
+  });
+});
