@@ -120,8 +120,8 @@ describe('UI-03 正面开门三通用槽', () => {
     const h = await mount({ config, state: seeded });
     const [a, b] = Object.keys(h.state().inventory.items).sort();
     h.app.navigate('workshop');
-    expect(h.root.querySelectorAll('.machine-door')).toHaveLength(1);
-    expect(h.root.querySelectorAll('.machine-interior .slot-card')).toHaveLength(3);
+    expect(h.root.querySelectorAll('.l06-machine .ws-art')).toHaveLength(1);
+    expect(h.root.querySelectorAll('.ws-slot-controls .slot-card')).toHaveLength(3);
     h.click(`[data-action=ws-select][data-arg=${a}]`); h.click('[data-action=ws-slot][data-arg=slot_3]');
     expect(h.state().machine.slots.slot_3).toBeNull();
     h.click('[data-action=ws-details]'); h.advance(250);
