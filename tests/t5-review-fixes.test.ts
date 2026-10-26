@@ -514,6 +514,7 @@ describe('AC-048 伪造与重复命令（应用层）', () => {
   it('搜箱期伪造命令被拒：E_BOX_ACTIVE，资产不变；伪造入库不重复入库', async () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'gray' });
     const storage = new MemoryStorage();
+    seedStorage(storage, newState(cfg)); // 显式历史经营资格；新档首修另验。
     const game = makeTab({ storage, locks: new MockLockManager(), config: cfg, tabId: 'g' });
     await game.start();
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
@@ -529,6 +530,7 @@ describe('AC-048 伪造与重复命令（应用层）', () => {
 
   it('同 ID 同参重放、同 ID 异参、旧序号：均不重新执行；刷新后重放仍返回原结果', async () => {
     const storage = new MemoryStorage();
+    seedStorage(storage, newState()); // 显式历史经营资格
     const game = await writerTab(storage);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
     game.dispatch({ type: 'InsertCoins', amountMinor: 100 });
