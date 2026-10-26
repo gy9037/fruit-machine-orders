@@ -9,6 +9,8 @@ import { trial } from '../ctx';
 import type { Ctx, Trial } from '../ctx';
 import { effectsText, esc, exactMoney, instanceEffectText, instanceLabel, itemName, money, qualityBadge, ratioText, SLOT_NAMES, symbolName } from '../format';
 import { renderFirstRepair } from './first-repair';
+import { instanceVisual } from '../item-visual';
+import { workshopArt, workshopRect, WORKSHOP_SLOTS } from '../workshop-art';
 
 function share(ctx: Ctx, mods: Modifiers, symbolId: string): number {
   const total = mods.weights.reduce((a, w) => a + w, 0);
@@ -55,7 +57,7 @@ function slotCard(ctx: Ctx, s: GameState, slotId: string, name: string, selected
   const fx = ctx.ui.installed?.slotId === slotId ? ' installed-fx' : '';
   return `<article class="slot-card${item ? '' : ' empty'}${selected ? ' selected' : ''}${fx}" data-key="slot-${slotId}" data-testid="slot-${slotId}">
     <button type="button" class="slot-pick" data-action="ws-slot" data-arg="${slotId}" aria-pressed="${selected}" aria-label="选择${esc(name)}，${item ? esc(instanceLabel(ctx.config, item)) : '空槽'}">
-      ${img(assetUrl(item ? 'icon-wrench' : 'slot-empty'), 'slot-img', 40)}
+      <span class="slot-art">${item ? instanceVisual(item, 48) : img(assetUrl('slot-empty'), 'slot-img', 40)}</span>
       <b>${esc(name)} · 通用槽</b><span>${item ? esc(instanceLabel(ctx.config, item)) : '空槽'}</span>
       ${item ? qualityBadge(item.quality) : '<span class="muted">可装任意组件</span>'}
     </button></article>`;
@@ -104,7 +106,7 @@ export function upgradeBody(ctx: Ctx, itemId: string): string {
   if (plan === null || plan.next === null || plan.materialIds === null) return `<p class="reason">${esc(plan?.next === null ? '没有下一级' : '材料不足')}</p>`;
   const t = trial(ctx, { type: 'UpgradeComponent', itemId, materialIds: plan.materialIds });
   const nextEffects = pathRule(ctx.config, plan.pathId)?.levels.find((l) => l.level === plan.next)?.effects ?? [];
-  return `<p><b>${esc(instanceLabel(ctx.config, item))}</b> → Lv${plan.next}</p>
+  return `<div class="ws-detail-art">${instanceVisual(item, 64)}</div><p><b>${esc(instanceLabel(ctx.config, item))}</b> → Lv${plan.next}</p>
     <p>当前：${esc(instanceEffectText(ctx.config, item).join('；'))}</p>
     <p>升级后：${esc(effectsText(nextEffects).join('；'))}</p>
     <p>消耗：${plan.lines.map((l) => `${esc(itemName(ctx.config, l.itemId))} × ${l.qty}`).join('、')}（仓库中编号最早的实例），不扣金币。材料不返还；以后卖出这件时等级随物品消失。</p>
@@ -136,7 +138,7 @@ export function convertBody(ctx: Ctx, itemId: string): string {
   if (conv === null) return '<p class="reason">这件不是可转换的旧版组件。</p>';
   const t = trial(ctx, { type: 'ConvertLegacyComponent', itemId });
   const toEffects = pathRule(ctx.config, conv.to.pathId)?.levels.find((l) => l.level === conv.to.level)?.effects ?? [];
-  return `<p><b>${esc(instanceLabel(ctx.config, item))}</b> → ${esc(itemName(ctx.config, item.defId))} Lv${conv.to.level}</p>
+  return `<div class="ws-detail-art">${instanceVisual(item, 64)}</div><p><b>${esc(instanceLabel(ctx.config, item))}</b> → ${esc(itemName(ctx.config, item.defId))} Lv${conv.to.level}</p>
     <p data-testid="convert-from">转换前：${esc(instanceEffectText(ctx.config, item).join('；'))}</p>
     <p data-testid="convert-to">转换后：${esc(effectsText(toEffects).join('；'))}</p>
     <p data-testid="convert-cost">${esc(costLine(componentFactor(ctx, item), factorOf(toEffects)))}转换只能单向，不能转回旧版；不消耗材料、不扣金币。</p>
@@ -148,7 +150,7 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
   const replacedId = s.machine.slots[slotId] ?? null;
   const replaced = replacedId === null ? undefined : s.inventory.items[replacedId];
   const un = trial(ctx, { type: 'UninstallComponent', slotId });
-  const installed = replaced ? `<div class="installed-detail"><p>当前${esc(name)}：<b>${esc(instanceLabel(ctx.config, replaced))}</b> ${qualityBadge(replaced.quality)}</p>
+  const installed = replaced ? `<div class="installed-detail"><div class="ws-detail-art">${instanceVisual(replaced, 48)}</div><p>当前${esc(name)}：<b>${esc(instanceLabel(ctx.config, replaced))}</b> ${qualityBadge(replaced.quality)}</p>
     <ul class="effects">${instanceEffectText(ctx.config, replaced).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <button type="button" data-action="ws-uninstall" data-arg="${slotId}"${un.ok ? '' : ' disabled'}>卸下回仓</button>
     ${un.ok ? '' : `<p class="reason">${esc(un.reason)}</p>`}${settleNote(ctx, un)}
@@ -160,7 +162,7 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
   try {
     after = computeModifiers(installedComponents({ ...s.machine.slots, [slotId]: selected.id }, s.inventory.items, ctx.config), ctx.config);
   } catch { /* 无法组合时仍显示领域试算的真实拒绝原因。 */ }
-  return `<h2>${esc(instanceLabel(ctx.config, selected))} ${qualityBadge(selected.quality)}</h2>
+  return `<div class="ws-detail-art">${instanceVisual(selected, 80)}</div><h2>${esc(instanceLabel(ctx.config, selected))} ${qualityBadge(selected.quality)}</h2>
     <ul class="effects">${instanceEffectText(ctx.config, selected).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     ${upgradeSection(ctx, s, selected)}
     <section class="slot-preview" data-key="pv-${slotId}" data-testid="preview-${slotId}"><h3>装入${esc(name)}</h3>
@@ -191,22 +193,28 @@ export function renderWorkshop(ctx: Ctx): string {
   const list = candidates.length === 0
     ? '<p class="empty">尚无可安装组件，箱子随机产出。</p>'
     : `<ul class="cand-list">${candidates.map(c => `<li data-key="${c.id}"><button type="button" class="cand" data-action="ws-select" data-arg="${c.id}" aria-pressed="${c.id === selected?.id}">
-      ${img(assetUrl('icon-wrench'), 'thumb', 24)}<b>${esc(instanceLabel(ctx.config, c))}</b> ${qualityBadge(c.quality)}</button></li>`).join('')}</ul>`;
+      <span class="cand-art">${instanceVisual(c, 36)}</span><b>${esc(instanceLabel(ctx.config, c))}</b> ${qualityBadge(c.quality)}</button></li>`).join('')}</ul>`;
   return `<div class="workshop-bench" data-testid="workshop-bench">
     <div class="page-head"><h1 tabindex="-1">改装</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
     ${renderFirstRepair(ctx)}
     <div class="ws-layout">
-      <section class="open-machine" aria-label="正面机台，整扇前门向左打开，三个通用槽" data-testid="open-machine">
-        <div class="machine-door" aria-hidden="true"><div class="door-lamp-board"></div><div class="door-wires"></div><div class="door-button-board"></div></div>
-        <div class="machine-interior"><div class="machine-marquee" aria-hidden="true">荣记 · 修理中</div>
-          <div class="slots-row">${ctx.config.components.slots.map(id => slotCard(ctx, s, id, names[id] ?? id, id === slotId)).join('')}</div>
-        </div>
+      <section class="open-machine l06-machine" aria-label="正面机台，整扇前门向左打开，三个通用槽" data-testid="open-machine">
+        <div class="ws-art" aria-hidden="true">${workshopArt()}</div>
+        <div class="ws-mounted">${ctx.config.components.slots.map(id => {
+          const geometry = WORKSHOP_SLOTS[id];
+          if (!geometry) return '';
+          const item = s.inventory.items[s.machine.slots[id] ?? ''];
+          return `<div class="ws-mounted-body" style="${workshopRect(geometry.body)}" aria-hidden="true"><span>${item ? instanceVisual(item, Math.min(geometry.body[2], geometry.body[3])) : ''}</span></div>
+            <button type="button" class="ws-slot-hit${id === slotId ? ' selected' : ''}" style="${workshopRect(geometry.hit)}" data-key="hit-${esc(id)}" data-action="ws-slot" data-arg="${esc(id)}" aria-pressed="${id === slotId}" aria-label="选择${esc(names[id] ?? id)}，${item ? esc(instanceLabel(ctx.config, item)) : '空槽'}"></button>`;
+        }).join('')}</div>
+        <div class="ws-art-nav"><button type="button" data-action="nav" data-arg="scene">返回店铺</button><button type="button" data-action="nav" data-arg="scene" aria-label="关闭改装返回场景">×</button></div>
       </section>
       <div class="ws-clipboard"><section class="cand-col" aria-labelledby="cand-h"><h2 id="cand-h">待装组件</h2>${list}</section>
         <section class="preview-col" aria-label="安装对比">${slotId ? installPreview(ctx, s, selected, slotId, names[slotId] ?? slotId) : '<p class="empty">当前没有可用槽位。</p>'}</section>
         <p class="ws-rule">${ctx.config.upgrades === null ? '安装／卸下免费；三个槽均通用。同名组件只能装一件，不能超过回收率上限。' : '安装／卸下免费；三个槽均通用。同名或同族组件只能装一件（旧版与新版节能电路互斥），不能超过回收率上限。升级只用材料、不扣金币，等级随物品保留；改变每分成本的装卸、升级或转换会先按原成本结清机台余额。'}</p>
       </div>
     </div>
+    <div class="slots-row ws-slot-controls" aria-label="三个通用增强槽">${ctx.config.components.slots.map(id => slotCard(ctx, s, id, names[id] ?? id, id === slotId)).join('')}</div>
     ${tutorial}
     <p class="upgrade-progress" data-testid="upgrade-progress">${s.firstRepair.mode === 'required' ? '三部位首修与三个通用增强槽分别记录' : s.flags.firstUpgradeCompleted ? '历史首次升级权益保留' : '历史机台可运行，增强槽可继续安装'}</p>
   </div>`;

@@ -3,7 +3,8 @@
 
 import type { BuybackRow, GameState, ItemInstance } from '../../domain';
 import { buybackRemainingMs } from '../../domain';
-import { icon, itemThumb } from '../assets';
+import { icon } from '../assets';
+import { instanceVisual, knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, instanceLabel, itemName, kindName, money, qualityBadge, ratioText, upgradeLabel } from '../format';
@@ -65,7 +66,7 @@ function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow): string {
   const t = held > 0 && row.remaining > 0 ? trial(ctx, { type: 'SellBuyback', round: s.shop?.round ?? 0, itemIds: sellableIds(s, row.defId).slice(0, 1) }) : null;
   const reason = row.remaining === 0 ? '本轮额度已收满' : held === 0 ? '仓库里没有' : t !== null && !t.ok ? t.reason : '';
   return `<li class="buyback-row" data-key="bb-${esc(row.defId)}" data-testid="buyback-${esc(row.defId)}">
-      <div class="bb-name">${def ? itemThumb(def.id, def.qualityId, def.kind, 28) : ''}<b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="muted">${esc(def ? kindName(def.kind) : '')}</span></div>
+      <div class="bb-name">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 36) : ''}<b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="muted">${esc(def ? kindName(def.kind) : '')}</span></div>
       <dl class="bb-facts">
         <div><dt>系数</dt><dd class="num" data-testid="bb-factor">${esc(ratioText(row.factor))}</dd></div>
         <div><dt>单价</dt><dd><b class="num" data-testid="bb-price">${money(row.unitPrice, ctx.scale)}</b> 币</dd></div>
@@ -125,7 +126,16 @@ export function buybackSellBody(ctx: Ctx, defId: string, round: number): string 
     <button type="button" class="step" data-action="qty-inc" aria-label="增加数量"${qty >= cap ? ' disabled' : ''}>+</button><span>／持有 ${held} 件，本轮还收 ${row?.remaining ?? 0} 件</span></div>
     <p>卖出 ${esc(itemName(ctx.config, defId))} <b class="num">${qty}</b> 件 × ${row ? money(row.unitPrice, ctx.scale) : '—'} 币 → 获得 <b class="num" data-testid="buyback-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
     ${warn.map((w) => `<p class="reason" data-testid="buyback-shortfall">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
+    ${saleItemVisuals(ctx, s, sellableIds(s, defId).slice(0, qty))}
     ${saleLossNote(ctx, s, sellableIds(s, defId).slice(0, qty))}
     ${repairSaleNote(ctx, sellableIds(s, defId).slice(0, qty), row?.unitPrice ?? null)}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
+}
+
+/** 与出售顺序共用同一组真实实例；目录行不猜等级，确认层逐件显示。 */
+export function saleItemVisuals(ctx: Ctx, s: GameState, ids: readonly string[]): string {
+  return `<ul class="sale-items">${ids.map(id => {
+    const item = s.inventory.items[id];
+    return item ? `<li data-key="sale-${esc(id)}">${instanceVisual(item, 36)}<span>${esc(instanceLabel(ctx.config, item))} · ${esc(id)}</span></li>` : '';
+  }).join('')}</ul>`;
 }

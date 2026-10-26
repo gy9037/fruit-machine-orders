@@ -3,7 +3,8 @@
 // #117：仓库物品另可低价兜售（基础价 60%，确认层同旧货铺），已装与箱内不可卖。
 
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
-import { fruitIcon, icon, itemThumb } from '../assets';
+import { fruitIcon, icon } from '../assets';
+import { instanceVisual, knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, fruitName, instanceEffectText, instanceLabel, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
@@ -87,7 +88,7 @@ function materialsTab(ctx: Ctx, s: GameState): string {
   if (groups.length === 0) return '<p class="empty">尚无材料。材料来自箱子，可按旧货铺本轮收购清单出售或低价兜售；旧杂物也可交已有回收单。</p>';
   return `<div class="card-grid three">${groups
     .map((g) => `<article class="inv-card junk-box" data-key="mat-${g.defId}" data-testid="mat-${g.defId}">
-        <header>${itemThumb(g.defId, g.quality, g.kind)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
+        <header>${knownItemVisual(g.defId, g.quality, g.kind)}<h3>${esc(itemName(ctx.config, g.defId))}</h3><span class="num big">${g.ids.length}</span><span class="unit">件</span></header>
         <p>${qualityBadge(g.quality)} · ${esc(kindName(g.kind))}</p>
         ${needHints(s, (d) => d.kind === 'item' && d.defId === g.defId)}
         ${buybackHint(ctx, s, g.defId)}
@@ -104,7 +105,7 @@ function componentsTab(ctx: Ctx, s: GameState): string {
       const where = it.location === 'installed' ? `已安装于${slots[it.slot ?? ''] ?? it.slot}` : '在仓库';
       const upgraded = (it.upgrade?.level ?? 1) > 1;
       return `<article class="inv-card component-shelf" data-key="${it.id}" data-testid="comp-${it.id}">
-        <header>${itemThumb(it.defId, it.quality, it.kind)}<h3>${esc(instanceLabel(ctx.config, it))}</h3></header>
+        <header>${instanceVisual(it)}<h3>${esc(instanceLabel(ctx.config, it))}</h3></header>
         <p>${qualityBadge(it.quality)} · ${esc(where)}</p>
         <ul class="effects">${instanceEffectText(ctx.config, it).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
         ${upgraded ? '<p class="muted" data-testid="comp-loss">已升级：售出时升级材料不返还，等级随物品消失。</p>' : ''}

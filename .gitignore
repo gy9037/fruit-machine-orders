@@ -5,6 +5,10 @@ private/
 !.env.example
 .DS_Store
 
+# #113 本地候选素材：不随源码/公开构建交付。
+assets/plan-art/local-items/
+assets/plan-art/local-workshop/
+
 # Python
 __pycache__/
 *.py[cod]

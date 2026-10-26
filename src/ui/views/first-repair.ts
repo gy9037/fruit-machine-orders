@@ -3,6 +3,7 @@ import type { CommandBody } from '../../app/game';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, money, qualityBadge } from '../format';
+import { itemVisual, knownItemVisual } from '../item-visual';
 
 function action(ctx: Ctx, body: CommandBody, name: string, label: string, arg = ''): string {
   const t = trial(ctx, body);
@@ -17,7 +18,9 @@ export function renderFirstRepair(ctx: Ctx): string {
   if (v.mode === 'legacy') return '<p data-testid="repair-legacy">历史机台可继续经营；未领取本次三部位首修与20苹果校准。</p>';
   const rows = v.parts.map(p => {
     const detail = p.hidden ? '箱内尚未揭晓' : p.status === 'unissued' ? '首修箱尚未购买' : p.status === 'consumed' ? '原件已消耗，维修完成' : p.location === 'custody' ? '原件在旧货铺保管' : p.location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
-    return `<li data-testid="repair-row-${p.role}"><h3>${esc(p.label)}</h3><p>所需：${esc(itemName(ctx.config, REPAIR_PARTS[p.role].defId))}（${qualityBadge(REPAIR_PARTS[p.role].quality)}）</p><p>${detail}${p.origin ? ` · ${esc(p.origin.itemId)}` : ''}</p>
+    const art = p.origin === null ? itemVisual({ kind: 'unknown', size: 48 }) : knownItemVisual(p.origin.defId, p.origin.quality, 'material', 48);
+    const requirement = p.hidden ? '箱内尚未揭晓' : `${esc(itemName(ctx.config, REPAIR_PARTS[p.role].defId))}（${qualityBadge(REPAIR_PARTS[p.role].quality)}）`;
+    return `<li data-testid="repair-row-${p.role}"><h3>${esc(p.label)}</h3><div class="repair-art">${art}</div><p>所需：${requirement}</p><p>${detail}${p.origin ? ` · ${esc(p.origin.itemId)}` : ''}</p>
       ${p.repair ? action(ctx, p.repair, 'repair-part', `免费修理${p.label}（消耗原件）`, p.role) : ''}
       ${p.reclaim ? action(ctx, p.reclaim, 'repair-reclaim', `原物取回 ${money(p.reclaimMinor!, ctx.scale)} 币`, p.role) : ''}</li>`;
   }).join('');
@@ -47,5 +50,5 @@ export function renderRepairCustody(ctx: Ctx): string {
   const v = firstRepairView(ctx.state);
   const held = v.parts.filter(p => p.reclaim !== null);
   if (v.mode === 'legacy') return '';
-  return `<section data-testid="repair-custody"><h2>首修原件保管处</h2><p>不受本轮清单影响；取回不补额度、不重置轮次。</p>${held.length ? held.map(p => `<p>${esc(itemName(ctx.config, p.origin!.defId))} · ${esc(p.origin!.itemId)} · 原实收 ${money(p.reclaimMinor!, ctx.scale)} 币</p>${action(ctx, p.reclaim!, 'repair-reclaim', '按原实收取回同一件', p.role)}`).join('') : '<p>当前没有在店保管的首修原件。</p>'}</section>`;
+  return `<section data-testid="repair-custody"><h2>首修原件保管处</h2><p>不受本轮清单影响；取回不补额度、不重置轮次。</p>${held.length ? held.map(p => `<div data-key="custody-${esc(p.role)}"><div class="repair-art">${knownItemVisual(p.origin!.defId, p.origin!.quality, 'material', 48)}</div><p>${esc(itemName(ctx.config, p.origin!.defId))} · ${esc(p.origin!.itemId)} · 原实收 ${money(p.reclaimMinor!, ctx.scale)} 币</p>${action(ctx, p.reclaim!, 'repair-reclaim', '按原实收取回同一件', p.role)}</div>`).join('') : '<p>当前没有在店保管的首修原件。</p>'}</section>`;
 }

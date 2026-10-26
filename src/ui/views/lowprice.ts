@@ -3,11 +3,12 @@
 
 import type { GameState, ItemInstance } from '../../domain';
 import { lowPriceQuote } from '../../domain';
-import { icon, itemThumb } from '../assets';
+import { icon } from '../assets';
+import { knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, kindName, money, qualityBadge } from '../format';
-import { buybackRow, saleLossNote, sellableIds } from './buyback';
+import { buybackRow, saleItemVisuals, saleLossNote, sellableIds } from './buyback';
 import { repairSaleNote, renderRepairCustody } from './first-repair';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -38,7 +39,7 @@ function rowHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>[nu
   const quote = lowPriceQuote(ctx.config, g.defId);
   const t = trial(ctx, { type: 'SellLowPrice', itemIds: sellableIds(s, g.defId).slice(0, 1) });
   return `<li class="buyback-row lowprice-row" data-key="lp-${esc(g.defId)}" data-testid="lowprice-${esc(g.defId)}">
-      <div class="bb-name">${itemThumb(g.defId, g.quality, g.kind, 28)}<b>${esc(itemName(ctx.config, g.defId))}</b>${qualityBadge(g.quality)}<span class="muted">${esc(kindName(g.kind))}</span></div>
+      <div class="bb-name">${knownItemVisual(g.defId, g.quality, g.kind, 36)}<b>${esc(itemName(ctx.config, g.defId))}</b>${qualityBadge(g.quality)}<span class="muted">${esc(kindName(g.kind))}</span></div>
       <dl class="bb-facts">
         <div><dt>基础价</dt><dd><span class="num" data-testid="lp-base">${quote ? money(quote.basePrice, ctx.scale) : '—'}</span> 币</dd></div>
         <div><dt>兜售价</dt><dd><b class="num" data-testid="lp-price">${quote ? money(quote.unitPrice, ctx.scale) : '—'}</b> 币</dd></div>
@@ -83,6 +84,7 @@ export function lowPriceSellBody(ctx: Ctx, defId: string): string {
     <p>卖出 ${esc(itemName(ctx.config, defId))} <b class="num">${qty}</b> 件 → 获得 <b class="num" data-testid="lowprice-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币。成交后物品离开仓库。</p>
     ${buybackCompare(ctx, s, defId)}
     ${orderUse ? `<p class="reason">${icon('info')}履约中订单需要这种物品，卖出后可能交不齐（仍可继续）</p>` : ''}
+    ${saleItemVisuals(ctx, s, sellableIds(s, defId).slice(0, qty))}
     ${saleLossNote(ctx, s, sellableIds(s, defId).slice(0, qty))}
     ${repairSaleNote(ctx, sellableIds(s, defId).slice(0, qty), quote?.unitPrice ?? null)}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;

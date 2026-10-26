@@ -1728,7 +1728,7 @@ export class App {
               if (this.act({ type: 'InstallComponent', itemId, slotId: arg })) {
                 this.ui.selectedComponent = null;
                 this.render();
-                this.regions.drawer.querySelector<HTMLElement>(`[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
+                this.regions.drawer.querySelector<HTMLElement>(`.slot-pick[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
               }
             },
           },
@@ -1737,7 +1737,7 @@ export class App {
       }
       case 'ws-uninstall':
         if (this.act({ type: 'UninstallComponent', slotId: arg })) {
-          this.regions.drawer.querySelector<HTMLElement>(`[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
+          this.regions.drawer.querySelector<HTMLElement>(`.slot-pick[data-action="ws-slot"][data-arg="${arg}"]`)?.focus();
         }
         return;
       // 材料升级与旧件转换（#120）：确认层写明消耗、效果变化与结清；材料实例在确认时按当前仓库重取。
