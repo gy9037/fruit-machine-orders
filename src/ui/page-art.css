@@ -183,12 +183,15 @@
 @media (max-width: 760px) {
   .visit-panel:has(.panel-art) { padding: 12px; }
   .phone-shell:has(.phone-frame-art) { width: min(100%, calc((100dvh - 142px) * 543 / 955)); padding: 50px 28px 52px; }
-  .sys-folder:has(.system-folder-art) { width: 100%; grid-template-columns: 64px minmax(0, 1fr); padding: 10px 8px 10px 0; }
-  .sys-folder:has(.system-folder-art) { height: 100%; aspect-ratio: auto; background: #193b3e; border: 3px ridge #a99570; }
-  .sys-folder:has(.system-folder-art) .sys-paper { background: #f2e6cc; border: 0; }
+}
+/* 插画资料夹沿用侧签；同时覆盖旧的 ≤900 顶部横排模板。 */
+@media (max-width: 900px) {
+  .sys-folder:has(.system-folder-art) { width: 100%; height: 100%; aspect-ratio: auto; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 10px 8px 10px 0; background: #193b3e; border: 3px ridge #a99570; }
+  .sys-folder:has(.system-folder-art) .sys-paper { grid-column: 2; grid-row: 1; background: #f2e6cc; border: 0; }
   .sys-folder:has(.system-folder-art) .system-folder-art { object-fit: cover; object-position: right; }
-  .sys-folder:has(.system-folder-art) .sys-tabs { padding: 20px 0 0; }
-  .sys-folder:has(.system-folder-art) .sys-tab { flex: 0 0 auto; height: 76px; align-self: stretch; }
+  .sys-folder:has(.system-folder-art) .sys-tabs { grid-column: 1; grid-row: 1; flex-direction: column; padding: 20px 0 0; }
+  .sys-folder:has(.system-folder-art) .sys-tab { flex: 0 0 auto; height: 76px; align-self: stretch; margin: 0; border: 1px solid #102b2e; border-right: 0; border-radius: 8px 0 0 8px; }
+  .sys-folder:has(.system-folder-art) .sys-tab[aria-current='page'] { border-left: 4px solid var(--sys-brass); }
 }
 .high-contrast .sys-folder:has(.system-folder-art) .sys-paper { background: #fffaf0; }
 .high-contrast .sys-folder:has(.system-folder-art) .sys-card { background: #fff; border-bottom-color: #3a2a18; }

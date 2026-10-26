@@ -77,8 +77,9 @@ describe('#115 库存三页签与引导 [happy-dom]', () => {
     const h = await mount({ state: listed(['cable_tie'], ['cable_tie', 'toolbox']) });
     h.click('[data-action=nav][data-arg=inventory]');
     const tabs = [...h.root.querySelectorAll('[data-action=inv-tab]')].map((b) => b.textContent);
-    expect(tabs).toEqual(['水果', '材料（含旧杂物）', '增强件']);
+    expect(tabs).toEqual(['水果', '材料', '增强件']);
     h.click('[data-action=inv-tab][data-arg=materials]');
+    expect(h.text('[data-testid=inv-legacy-materials]')).toContain('材料分类包含旧杂物');
     expect(h.text('[data-testid=mat-cable_tie]')).toContain('自锁扎带');
     expect(h.text('[data-testid=inv-buyback-cable_tie]')).toContain('老板本轮收');
     h.click('[data-action=inv-select][data-arg=toolbox]');

@@ -442,7 +442,7 @@ export function renderMachine(ctx: Ctx): string {
         ${resultCard(ctx, s)}
         ${feedbackPanel(ctx, s, ui, presets.hint)}
         <section class="mc-stock-overview" aria-label="当前四果存货">${pageArt('machine-stock-surface', 'panel-art')}<h2>存货</h2><ul>${mainFruits(ctx.config).map(f => `<li>${fruitIcon(f.id, fruitName(f.id), 36)}<span>${esc(fruitName(f.id))}</span><b class="num">${s.inventory.fruits[f.id] ?? 0}</b></li>`).join('')}</ul><div><button type="button" data-action="nav" data-arg="inventory">库存</button><button type="button" data-action="nav" data-arg="workshop">改装</button></div></section>
-        <details class="mc-side-details"><summary>存货与组件详情</summary><div class="mc-stock-detail">${inventoryPanel(ctx, s)}</div></details>
+        <details class="mc-side-details"><summary aria-label="存货与组件详情">存货详情</summary><div class="mc-stock-detail">${s.firstRepair.mode === 'legacy' ? `<div class="mc-legacy-detail">${renderFirstRepair(ctx)}</div>` : ''}${inventoryPanel(ctx, s)}</div></details>
       </aside>
     </div>
   </div>`;
