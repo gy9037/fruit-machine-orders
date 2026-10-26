@@ -176,7 +176,7 @@ describe('#119 real audio consumer', () => {
     h.game.dispatch({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
     expect(refresh).toHaveBeenCalled();
     expect(internals(h).audioFacts()).toMatchObject({ fruitLanded: false, fruit: 'apple', selfTasted: false });
-    expect(internals(h).story?.view().phase).toBe('gate');
+    expect(internals(h).story).toBeNull(); // #39自动06失去资格即撤层，便于保存恢复后重新呈现。
     expect(internals(h).audio?.status().active).toBe(0);
     h.app.dispose(); h.game.close();
   });
@@ -242,7 +242,7 @@ describe('#119 real audio consumer', () => {
     expect(h.state().inventory.fruits.apple).toBe(20);
     expect(h.game.status().mode).toBe('save-failed');
     expect(internals(h).audioFacts()).toEqual(NO_FACTS);
-    expect(internals(h).story?.view().phase).toBe('gate');
+    expect(internals(h).story).toBeNull();
     expect(internals(h).audio?.status().active).toBe(0);
     h.storage.onWrite = null; h.game.retrySave();
     expect(internals(h).audioFacts().fruitLanded).toBe(true);
