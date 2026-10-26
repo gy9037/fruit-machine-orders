@@ -51,6 +51,7 @@
 .page-backdrop, .panel-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .page-backdrop { object-fit: contain; background: #292017; }
 .search-info { position: relative; isolation: isolate; }
+.search-info:has(.panel-art), .search-info:has(.panel-art) h2, .search-info:has(.panel-art) .muted { color: #fff0d2; }
 .search-info > .panel-art { object-fit: cover; }
 .physical-box:has(.search-shell-art) { position: relative; isolation: isolate; background: transparent; border: 0; box-shadow: none; padding: 22% 11% 13%; }
 .search-shell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: -1; }
