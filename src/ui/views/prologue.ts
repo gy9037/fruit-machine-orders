@@ -1,4 +1,5 @@
 import { esc } from '../format';
+import { assetUrl, img } from '../assets';
 import type { StoryView } from '../prologue-player';
 import { audioStatusText } from '../prologue-audio';
 import type { AudioStatus } from '../prologue-audio';
@@ -7,20 +8,33 @@ export interface PrologueSoundView {
   status: AudioStatus | null;
   error: string | null;
   notice: string | null;
+  candidate?: boolean;
+  diagnostics?: boolean;
+  expanded?: boolean;
 }
 
 export function renderPrologueSound(sound: PrologueSoundView): string {
   const s = sound.status;
-  return `<p class="prologue-small">公开合成技术试听 · 非正式配音；提示音不表达字幕内容。</p>
+  if (!sound.diagnostics) {
+    const failure = sound.error || (s && (s.state === 'blocked' || s.state === 'unavailable' || Object.keys(s.failed).length > 0));
+    return `${failure ? `<p role="status">声音暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
+      <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
+      <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-expanded="${sound.expanded === true}">声音设置</button><div${sound.expanded ? '' : ' hidden'}>
+      <p>${sound.candidate ? '本地原声候选 · 未最终听审；部分句段仍待对时。' : s?.manifest.status === 'fixture' ? '开发测试音 · 非正式配音' : '此版本暂无配音，安静阅读。'}</p>
+      ${s ? `<p data-testid="prologue-audio-status" role="status">${esc(audioStatusText(s))}</p>
+      ${button('prologue-audio-unlock', '开启声音 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
+      <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-testid="prologue-volume" data-action="pref-volume" aria-label="音量"></label>` : sound.error ? '<p data-testid="prologue-audio-status">声音清单无效，字幕照常</p>' : ''}</div></div>`;
+  }
+  return `<p class="prologue-small">${sound.candidate ? '本地原声候选 · 未最终听审；部分句段仍待对时。' : s?.manifest.status === 'fixture' ? '公开合成技术试听 · 非正式配音；提示音不表达字幕内容。' : '此版本暂无配音，字幕照常。'}</p>
     <p data-testid="prologue-audio-status" role="status">${esc(sound.error ?? (s ? audioStatusText(s) : '声音不可用，字幕照常'))}${s && s.held.length > 0 ? `；${s.held.length} 段因事实、果种或减少动态门控未播` : ''}</p>
     <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
-    ${s ? `<div class="prologue-actions">${button('prologue-audio-unlock', '开启技术试听 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
+    ${s ? `<div class="prologue-actions">${button('prologue-audio-unlock', sound.candidate ? '开启候选声音 / 重试' : '开启技术试听 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
       <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-action="pref-volume" data-testid="prologue-volume" aria-label="序章音量"> <output>${s.volume}</output></label></div>` : ''}`;
 }
 
 // 开篇九镜：镜头结构、时长与字幕时刻沿开篇动态漫画交接（样片排布，秒），不是游戏已验时长；字幕展示另有阅读下限（prologue-player）。
-// 字幕文本为阿荣第一人称录音目标稿（18 句，ID V01a—V09b）原文，说话人另行显示、不写进字幕；本包仅接合成技术音，
-// 也未与最终录音逐字或逐时长核对。原生画面框 + 画面描述 + 独立字幕，不含私有位图与录音。
+// 字幕文本为阿荣第一人称录音目标稿（18 句，ID V01a—V09b），说话人另行显示；
+// 本地候选未与最终录音逐字核准。公开源码不含私有位图与录音，缺素材时安静／文字回退。
 // 06—09 中的水果只是故事样例，不锁定首转果种；画面描述不点名具体果种。
 export type PrologueSpeaker = '旁白' | '阿荣' | '旧货铺老板' | '老陈';
 
@@ -85,20 +99,31 @@ function button(testid: string, label: string, primary = false): string {
 function stage(v: StoryView): string {
   const shot = PROLOGUE_SHOTS[v.shot]!;
   const lines = shot.captions
-    .slice(0, v.line + 1)
+    .slice(v.mode === 'first' ? v.line : 0, v.line + 1)
     .map((c, i) => {
       if (c.text === '') return '';
       const who = c.speaker === null || c.speaker === '旁白' ? '' : `<span class="prologue-speaker">${esc(c.speaker)}：</span>`;
-      return `<p class="prologue-line${i === v.line ? ' current' : ''}" data-key="line-${shot.id}-${i}" data-line="${c.id ?? ''}">${who}<span class="prologue-text">${esc(c.text)}</span></p>`;
+      return `<p class="prologue-line${v.mode === 'first' || i === v.line ? ' current' : ''}" data-key="line-${shot.id}-${c.id ?? i}" data-line="${c.id ?? ''}">${who}<span class="prologue-text">${esc(c.text)}</span></p>`;
     })
     .join('');
+  const imageId = OPENING_IMAGE_IDS[shot.id];
+  const url = imageId ? assetUrl(imageId) : null;
+  const desc = shot.id === '06' ? (v.mode === 'first' ? '首次校准的真实苹果已入库' : '苹果出果口样例，不代表本局进度') : shot.alt;
   return `<figure class="prologue-stage" data-testid="prologue-stage" data-key="stage-${shot.id}">
-      <div class="prologue-art" aria-hidden="true"><span class="prologue-art-glyph">${esc(shot.glyph)}</span><span class="prologue-art-no">${shot.id}</span></div>
-      <figcaption class="prologue-desc" data-testid="prologue-desc">画面：${esc(shot.alt)}</figcaption>
+      <div class="prologue-art" data-resource-id="${imageId ?? ''}" aria-hidden="true">${url ? img(url, shot.id === '06' ? 'prologue-apple' : 'prologue-picture') : `<span class="prologue-art-glyph">${esc(shot.id === '06' ? '苹果' : shot.glyph)}</span>`}</div>
+      <figcaption class="prologue-desc${url ? ' prologue-sr' : ''}" data-testid="prologue-desc">画面：${esc(desc)}</figcaption>
     </figure>
     <h1 id="prologue-title" tabindex="-1" data-key="title-${shot.id}">${esc(shot.title)}</h1>
     <div class="prologue-captions" data-testid="prologue-captions" aria-live="${v.playing ? 'polite' : 'off'}">${lines}</div>`;
 }
+
+/** 九镜来源ID显式登记；06/07原图不可冒充本局苹果／已试吃。 */
+export const PROLOGUE_IMAGE_IDS = ['prologue-shot-01', 'prologue-shot-02', 'prologue-shot-03', 'prologue-shot-04', 'prologue-shot-05', 'prologue-shot-06', 'prologue-shot-07', 'prologue-shot-08', 'prologue-shot-09'] as const;
+const OPENING_IMAGE_IDS: Record<string, string> = {
+  '01': PROLOGUE_IMAGE_IDS[0], '02': PROLOGUE_IMAGE_IDS[1], '03': PROLOGUE_IMAGE_IDS[2],
+  '04': PROLOGUE_IMAGE_IDS[3], '05': PROLOGUE_IMAGE_IDS[4], '06': 'outlet-fruit-apple',
+  '08': PROLOGUE_IMAGE_IDS[7], '09': PROLOGUE_IMAGE_IDS[8],
+};
 
 function gate(v: StoryView, hasState: boolean): string {
   if (v.phase === 'end') {
@@ -119,12 +144,17 @@ function gate(v: StoryView, hasState: boolean): string {
       <p class="prologue-small">后面的故事可以随时在“经营手册”里点“重看序章”回看。</p></div>`;
 }
 
-function actions(v: StoryView, hasState: boolean): string {
+function actions(v: StoryView, hasState: boolean, ready: boolean): string {
+  if (v.mode === 'first') {
+    if (v.phase === 'play') return `${ready ? button('prologue-start', '开始故事', true) : button('prologue-toggle', v.playing ? '暂停' : '继续播放')}${button('prologue-skip', '跳过')}`;
+    if (v.phase === 'end') return button('prologue-exit', '继续经营', true);
+    return `${button('prologue-exit', '回到店里')}${hasState ? button('prologue-to-machine', '动手修机', true) : ''}`;
+  }
   const prev = button('prologue-prev', '上一镜');
   if (v.phase === 'play') {
     return `${prev}${button('prologue-toggle', v.playing ? '暂停' : '继续播放')}${button('prologue-next', '下一镜', true)}${button('prologue-skip', v.mode === 'replay' ? '结束回看' : '跳过')}`;
   }
-  if (v.phase === 'end') return `${prev}${button('prologue-exit', v.mode === 'first' ? '回到店里' : '返回手册', true)}`;
+  if (v.phase === 'end') return `${prev}${button('prologue-exit', '返回手册', true)}`;
   if (v.mode === 'replay') return `${prev}${button('prologue-exit', '返回手册')}${button('prologue-more', '继续回看后续故事', true)}`;
   return `${prev}${button('prologue-exit', '回到店里', !hasState)}${hasState ? button('prologue-to-machine', '去机台', true) : ''}`;
 }
@@ -133,7 +163,7 @@ function actions(v: StoryView, hasState: boolean): string {
  * 序章覆盖层。first：首次开场 01—05，05 后停点交给玩家；replay：手册重看，持续标明“故事回看”。
  * 只渲染演出与控制，不含任何经营动作；“去机台”只是导航。
  */
-export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean, sound?: PrologueSoundView): string {
+export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean, sound?: PrologueSoundView, ready = false, availableWhole?: number): string {
   if (v === null) return '';
   const shot = PROLOGUE_SHOTS[v.phase === 'play' || (v.phase === 'end' && v.mode === 'first') ? v.shot : v.phase === 'gate' ? GATE_SHOT : PROLOGUE_SHOTS.length - 1]!;
   const sample = v.mode === 'replay' && (v.phase === 'end' || (v.phase === 'play' && v.shot > GATE_SHOT));
@@ -148,8 +178,10 @@ export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasSta
       </div>
       <p class="prologue-chapter"><span>${esc(shot.chapter)}</span><span data-testid="prologue-progress">${progress}</span></p>
       ${v.phase === 'play' ? stage(v) : gate(v, hasState)}
+      ${v.mode === 'first' && shot.id === '06' && availableWhole !== undefined ? `<p data-testid="opening-fruit-result">首次校准已提交 · 当前可用 ${availableWhole} 苹果，接下来继续经营。</p>` : ''}
+      ${v.mode === 'first' && shot.id === '06' && sound?.status?.state === 'locked' ? `<p>恢复故事后，点一次开启声音。${button('prologue-audio-unlock', '开启声音')}</p>` : ''}
       <p class="prologue-note" data-testid="prologue-note">${v.mode === 'replay' ? '按自己的节奏回看，可随时结束回看' : '按自己的节奏阅读，可随时跳过或从经营手册重看'}${TIMER_NOTE[timer]}${state === '' ? '' : `<span class="prologue-state" data-testid="prologue-state"> · ${state}</span>`}</p>
-      <div class="prologue-actions">${actions(v, hasState)}</div>
+      <div class="prologue-actions">${actions(v, hasState, ready)}</div>
       ${sound ? `<div data-prologue-audio>${renderPrologueSound(sound)}</div>` : ''}
     </div>
   </section>`;

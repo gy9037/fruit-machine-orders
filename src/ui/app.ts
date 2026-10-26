@@ -34,7 +34,7 @@ import { StoryPlayer } from './prologue-player';
 import type { StoryMode } from './prologue-player';
 import { browserAudioDeps, NO_FACTS, PrologueAudio, validateAudioManifest } from './prologue-audio';
 import type { AudioFacts, PrologueAudioDeps } from './prologue-audio';
-import { TECHNICAL_AUDIO } from './prologue-audio-fixture';
+import { repairGoal, renderRepairGoal } from './views/first-repair';
 
 export type GameLike = Pick<
   Game,
@@ -155,6 +155,10 @@ export class App {
   private audio: PrologueAudio | null = null;
   private audioError: string | null = null;
   private audioNotice: string | null = null;
+  private storyReady = false;
+  private soundExpanded = false;
+  private readonly presentedFruit = new Set<string>();
+  private fruitPresentation: { session: string; ref: string } | null = null;
   private disposed = false;
   private readonly cleanup: Array<() => void> = [];
   private focusPrologue = true;
@@ -226,7 +230,10 @@ export class App {
       quicknav: region('quicknav'),
       session: region('session'),
     };
-    if (!this.prefs.prologueSeen) this.story = this.newStory('first');
+    if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
+      this.story = this.newStory('first', false, true);
+      this.storyReady = true;
+    }
     this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
     this.listen(root, 'change', (e) => this.onChange(e));
     this.listen(root, 'error', (e) => this.onAssetError(e), true);
@@ -320,6 +327,7 @@ export class App {
 
   render(): void {
     if (this.disposed) return;
+    this.maybePresentFruit();
     this.audio?.sync();
     const ctx = this.ctx();
     const content = this.opts.root.querySelector<HTMLElement>('.game-content');
@@ -336,12 +344,12 @@ export class App {
     // 无进度会话页：窄屏时场景画布按比例缩小，按钮会低于 44px；在画布外以原尺寸再呈现一份（CSS 只显示其一）。
     patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
     this.regions.session.toggleAttribute('inert', drawerOpen);
-    patch(this.regions.banner, renderBanner(ctx));
+    patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView()));
+    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined));
     this.measureOverlays();
     this.afterRender();
   }
@@ -372,7 +380,7 @@ export class App {
       <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"${isSystemPage(page) ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
-        <div class="drawer-body drawer-body-${page}"><div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+        <div class="drawer-body drawer-body-${page}">${renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
 
@@ -468,9 +476,18 @@ export class App {
 
   private onGame(state: GameState | null, events: DomainEvent[], _status: GameStatus): void {
     if (this.disposed) return;
+    if (this.fruitPresentation && state?.sessionId !== this.fruitPresentation.session) {
+      this.story?.dispose();
+      this.story = null;
+      this.audio?.sync();
+    }
     this.story?.syncFacts();
     this.audio?.sync();
     this.audio?.refreshFacts();
+    if (this.fruitPresentation && (state?.sessionId !== this.fruitPresentation.session || _status.mode !== 'writer' || !state || !tutorialFacts(state).fruitLanded)) {
+      this.presentedFruit.delete(JSON.stringify([this.fruitPresentation.session, this.fruitPresentation.ref]));
+      this.fruitPresentation = null;
+    }
     const prev = this.prev;
     this.prev = state;
     if (state !== null && prev !== null && prev.sessionId === state.sessionId && prev.wallet.cash !== state.wallet.cash) {
@@ -507,6 +524,7 @@ export class App {
   /** 序章结束／跳过或已看过序章加载时启动客户流程；flag 关闭或仍在序章时不提交，也不显示入口。 */
   private maybeStartCustomerFlow(): void {
     if (this.disposed) return;
+    this.maybePresentFruit();
     if (this.customerFlowAttempted) return;
     if (this.story !== null) return;
     if (!this.config.features.customerFlow) return;
@@ -1034,7 +1052,7 @@ export class App {
     }
     if (this.story !== null) {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.prologue);
-      if (e.key === 'Escape') { e.preventDefault(); this.finishPrologue('exit'); }
+      if (e.key === 'Escape') { e.preventDefault(); this.skipOpening(); this.finishPrologue('exit'); }
       return;
     }
     const target = e.target as HTMLElement | null;
@@ -1159,6 +1177,7 @@ export class App {
       this.audio?.sync();
       this.invalidate();
     }
+    this.invalidate(); // 后台提交的首果只在可见后呈现。
     this.incomeAttempt = null;
     this.grantDailyIncome();
     if (this.hiddenAt === null) return;
@@ -1252,6 +1271,16 @@ export class App {
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;
     const action = el.getAttribute('data-action') ?? '';
+    if (action === 'prologue-start' && this.story !== null) {
+      // unlock必须留在原生点击栈；合成点击只推进无声呈现。
+      if (e.isTrusted) void this.audio?.unlock();
+      this.storyReady = false;
+      this.story.play();
+      this.audio?.sync();
+      this.render();
+      this.regions.prologue.querySelector<HTMLElement>('[data-action=prologue-toggle]')?.focus();
+      return;
+    }
     if (action === 'prologue-audio-unlock') {
       // 在可信输入处理栈内创建/恢复Context，不能先await资源，也不从handle或合成click解锁。
       if (e.isTrusted && this.story !== null && this.regions.prologue.contains(el)) void this.audio?.unlock();
@@ -1270,7 +1299,12 @@ export class App {
       switch (action) {
         case 'prologue-audio-mute':
           return this.setPref({ muted: !this.prefs.muted }, this.prefs.muted ? '已取消静音' : '已静音');
+        case 'prologue-sound-settings':
+          this.soundExpanded = !this.soundExpanded;
+          return this.render();
         case 'prologue-skip':
+          this.skipOpening();
+          return this.finishPrologue('exit');
         case 'prologue-exit':
           return this.finishPrologue('exit');
         case 'prologue-to-machine':
@@ -1280,9 +1314,11 @@ export class App {
           this.audio?.sync();
           return this.render();
         case 'prologue-next':
+          if (story.view().mode === 'first') return;
           story.next();
           return;
         case 'prologue-prev':
+          if (story.view().mode === 'first') return;
           story.prev();
           return;
         case 'prologue-more':
@@ -1295,6 +1331,8 @@ export class App {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (action) {
+      case 'repair-goal':
+        return this.focusRepairGoal();
       case 'prologue-replay':
         this.completePendingNow();
         this.story = this.newStory('replay');
@@ -1333,7 +1371,8 @@ export class App {
       }
       case 'repair-story':
         if (!s || this.game.status().mode !== 'writer' || !tutorialFacts(s).fruitLanded) return;
-        this.story = this.newStory('first');
+        this.storyReady = false;
+        this.story = this.newStory('first', true);
         this.story.resumeFruit();
         this.focusPrologue = true;
         return this.render();
@@ -1994,23 +2033,28 @@ export class App {
    * 演出时钟走 App 注入的定时器与单调时钟；每次进入都是新的播放器，旧播放器的迟到回调随 dispose 失效。
    * 创建时按当刻可见性初始化：页面已隐藏则以“隐藏暂停”开始，不依赖之后才会到来的 visibilitychange。
    */
-  private newStory(mode: StoryMode): StoryPlayer {
+  private newStory(mode: StoryMode, reuseAudio = false, waitForStart = false): StoryPlayer {
     this.story?.dispose();
-    this.audio?.dispose();
-    this.audio = null;
+    if (!reuseAudio) { this.audio?.dispose(); this.audio = null; }
     this.audioError = null;
-    const checked = validateAudioManifest(this.opts.audio?.manifest ?? TECHNICAL_AUDIO);
-    if (checked.ok) {
+    this.storyReady = false;
+    const checked = this.opts.audio ? validateAudioManifest(this.opts.audio.manifest) : null;
+    if (checked?.ok && this.audio === null) {
       const deps = browserAudioDeps(() => this.story?.audioCursor() ?? null, () => this.audioFacts(), () => this.updateSound());
       this.audio = new PrologueAudio(checked.manifest, this.prefs, { ...deps, ...this.opts.audio?.deps });
-    } else this.audioError = `声音清单无效，字幕照常：${checked.errors.join('；')}`;
+    } else if (checked && !checked.ok) this.audioError = '声音清单不可用，字幕照常';
     const hidden = this.opts.root.ownerDocument.visibilityState === 'hidden';
     return new StoryPlayer(mode, {
       now: () => this.opts.now?.() ?? performance.now(),
       timer: (fn, ms) => this.timer(fn, ms),
-      onChange: () => { this.audio?.sync(); this.invalidate(); },
+      onChange: () => {
+        this.audio?.sync();
+        if (this.story?.view().mode === 'first' && this.story.view().phase === 'end') {
+          this.finishPrologue('exit');
+        } else this.invalidate();
+      },
       facts: () => { const s = this.game.getState(); return s === null || this.game.status().mode !== 'writer' ? null : tutorialFacts(s); },
-    }, hidden);
+    }, hidden, waitForStart);
   }
 
   private audioFacts(): AudioFacts {
@@ -2021,7 +2065,48 @@ export class App {
   }
 
   private soundView() {
-    return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice };
+    const manifest = this.opts.audio?.manifest as { status?: string } | undefined;
+    return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice,
+      candidate: manifest?.status === 'candidate', diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded };
+  }
+
+  private skipOpening(): void {
+    const state = this.game.getState();
+    if (this.story?.view().mode !== 'first' || !state) return;
+    this.saveOpening({ session: state.sessionId, skipped: true, fruitRef: this.prefs.opening?.session === state.sessionId ? this.prefs.opening.fruitRef : null });
+  }
+
+  private saveOpening(opening: NonNullable<UiPrefs['opening']>): void {
+    const saved = this.opts.prefs.set({ opening });
+    this.prefs = this.opts.prefs.get();
+    if (!saved) this.audioNotice = '显示进度仅本页有效；游戏进度仍按存档状态保存';
+  }
+
+  /** 仅消费已发布事实；render/帧/恢复均可触发，不依赖校准按钮。 */
+  private maybePresentFruit(): void {
+    if (this.disposed || this.story || this.ui.dialog || this.opts.root.ownerDocument.visibilityState === 'hidden') return;
+    const state = this.game.getState();
+    if (!state || this.game.status().mode !== 'writer' || this.game.hasUnsavedProgress()) return;
+    const facts = tutorialFacts(state);
+    if (!facts.fruitLanded || !facts.calibrationRef) return;
+    const pref = this.prefs.opening?.session === state.sessionId ? this.prefs.opening : undefined;
+    const key = JSON.stringify([state.sessionId, facts.calibrationRef]);
+    if (pref?.skipped || pref?.fruitRef === facts.calibrationRef || this.presentedFruit.has(key)) return;
+    this.presentedFruit.add(key);
+    this.fruitPresentation = { session: state.sessionId, ref: facts.calibrationRef };
+    this.story = this.newStory('first', true);
+    this.focusPrologue = true;
+    this.story.resumeFruit();
+  }
+
+  private focusRepairGoal(): void {
+    const goal = repairGoal(this.ctx());
+    if (!goal) return;
+    this.navigate(goal.page, true);
+    this.render();
+    const target = this.regions.drawer.querySelector<HTMLElement>(goal.selector)
+      ?? this.regions.drawer.querySelector<HTMLElement>('.first-repair h2, h1');
+    if (target) { if (!target.matches('button,input')) target.tabIndex = -1; target.focus(); target.scrollIntoView?.({ block: 'nearest' }); }
   }
 
   private updateSound(): void {
@@ -2039,11 +2124,18 @@ export class App {
     const story = this.story;
     if (story === null) return;
     const mode = story.view().mode;
+    if (mode === 'first' && this.fruitPresentation) {
+      const p = this.fruitPresentation;
+      if (this.game.getState()?.sessionId === p.session && this.game.status().mode === 'writer' && tutorialFacts(this.game.getState()!).fruitLanded) {
+        this.saveOpening({ session: p.session, skipped: this.prefs.opening?.session === p.session && this.prefs.opening.skipped, fruitRef: p.ref });
+      }
+      this.fruitPresentation = null;
+    }
     story.dispose();
     this.story = null;
     this.audio?.sync();
-    this.audio?.dispose();
-    this.audio = null;
+    // 05操作期间保留已解锁Context；游标为null时撤声。06不用第二次解锁。
+    if (target !== 'machine') { this.audio?.dispose(); this.audio = null; }
     let saved = true;
     if (mode === 'first') {
       saved = this.opts.prefs.set({ prologueSeen: true });
@@ -2064,6 +2156,7 @@ export class App {
       // 关闭机台后回到当前可见的机台入口（场景热点或窄屏快捷导航）。
       const entry = [...this.opts.root.querySelectorAll<HTMLElement>('[data-action=nav][data-arg=machine]')].find(shown) ?? null;
       this.navigate('machine', true, entry);
+      this.focusRepairGoal();
     }
     if (this.pendingIncomeNotice !== null) {
       this.toast('ok', this.pendingIncomeNotice);

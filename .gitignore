@@ -8,6 +8,8 @@ private/
 # #113 本地候选素材：不随源码/公开构建交付。
 assets/plan-art/local-items/
 assets/plan-art/local-workshop/
+assets/plan-art/local-opening/
+assets/opening-candidate/
 
 # Python
 __pycache__/
@@ -15,6 +17,7 @@ __pycache__/
 
 # Node / Vite
 node_modules/
+node_modules
 dist/
 coverage/
 *.log

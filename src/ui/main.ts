@@ -3,6 +3,7 @@ import { startBrowserGame } from '../app/browser';
 import { boot } from '../app/bootstrap';
 import { browserPrefs } from '../app/prefs';
 import { App } from './app';
+import { openingCandidate } from './opening-candidate';
 import { render } from './render';
 import './style.css';
 import './scene.css';
@@ -23,7 +24,8 @@ if (root) {
   } else {
     root.innerHTML = '<p class="boot">正在加载进度…</p>';
     void startBrowserGame(result.config, result.legacyConfigs).then((game) => {
-      const app = new App({ root, game, config: result.config, prefs: browserPrefs() });
+      const manifest = import.meta.env.VITE_OPENING_CANDIDATE === '1' ? openingCandidate() : null;
+      const app = new App({ root, game, config: result.config, prefs: browserPrefs(), ...(manifest ? { audio: { manifest } } : {}) });
       import.meta.hot?.dispose(() => { app.dispose(); game.close(); });
     });
   }

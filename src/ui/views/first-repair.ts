@@ -2,8 +2,35 @@ import { firstRepairView, repairSalePreview, REPAIR_PARTS } from '../../domain';
 import type { CommandBody } from '../../app/game';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
+import type { PageId } from '../ctx';
 import { esc, itemName, money, qualityBadge } from '../format';
 import { itemVisual, knownItemVisual } from '../item-visual';
+
+/** 一条可操作目标；原动作准入与失败原因仍由trial和领域负责。 */
+export function repairGoal(ctx: Ctx): { text: string; progress: number; page: PageId; selector: string } | null {
+  const s = ctx.state;
+  if (!s || s.firstRepair.mode !== 'required') return null;
+  const v = firstRepairView(s);
+  if (v.completed) return null;
+  const progress = v.parts.filter(p => p.status === 'consumed').length;
+  const goal = (text: string, selector: string, page: PageId = 'machine') => ({ text, selector, page, progress });
+  if (s.boxes) return goal('继续搜箱，整箱揭晓后材料才入库', 'h1', 'search');
+  if (v.calibrationStatus === 'pending') return goal('校准已付款，等待已保存结果入库', '[data-action=repair-complete]');
+  const part = v.parts.find(p => p.status !== 'consumed');
+  if (part?.status === 'custody') return goal(`按原实收取回${part.label}原件`, `[data-testid=repair-reclaim-${part.role}]`);
+  if (part?.repair) return goal(`用仓库原件修好${part.label}`, `[data-testid=repair-part-${part.role}]`);
+  if (!v.boxBought) return goal('购买唯一首修箱 · 12币', '[data-testid=repair-box]');
+  if (!v.complete) return goal('核对首修原件位置，继续完成修理', '.first-repair h2');
+  if (!s.firstRepair.teachingInsert || !trial(ctx, { type: 'StartCalibration' }).ok) return goal('向机台投入1币，可退回；满足条件后确认校准', '[data-testid=repair-insert]');
+  return goal('确认首次校准 · 消耗机台1币', '[data-testid=repair-calibrate]');
+}
+
+export function renderRepairGoal(ctx: Ctx): string {
+  const goal = repairGoal(ctx);
+  if (!goal) return '';
+  return `<aside class="repair-goal" data-testid="repair-goal" aria-label="当前首修目标"><span>首修 ${goal.progress}/3</span>
+    <strong>${esc(goal.text)}</strong><button type="button" data-action="repair-goal">前往当前操作</button></aside>`;
+}
 
 function action(ctx: Ctx, body: CommandBody, name: string, label: string, arg = ''): string {
   const t = trial(ctx, body);

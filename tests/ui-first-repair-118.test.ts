@@ -10,6 +10,7 @@ describe('#118 native first repair UI', () => {
   it('natural new game → three repairs → real coin → cancelled/confirmed calibration → 06, no07', async () => {
     const h = await mount({ prologueSeen: false });
     expect(h.state().firstRepair.mode).toBe('required');
+    h.click('[data-testid=prologue-start]');
     h.runTimers(); h.click('[data-testid=prologue-to-machine]');
     expect(h.state().customers.started).toBe(false);
     h.click('button[data-testid=repair-part-power]');
@@ -29,14 +30,10 @@ describe('#118 native first repair UI', () => {
     expect(tutorialFacts(h.state())).toMatchObject({ paid: true, completed: false });
     h.click('[data-testid=repair-complete]');
     expect(h.state().inventory.fruits.apple).toBe(20);
-    expect(h.text()).toContain('07 自食尚未启用');
-    h.click('[data-action=repair-story]');
     expect(h.text('#prologue-title')).toBe('真水果');
-    h.click('[data-testid=prologue-next]');
-    expect(h.text('#prologue-title')).not.toBe('先尝尝');
-    h.click('[data-testid=prologue-prev]');
-    h.click('[data-testid=prologue-prev]');
-    expect(h.text('#prologue-title')).not.toBe('先尝尝');
+    expect(h.root.querySelector('[data-testid=prologue-next]')).toBeNull();
+    h.runTimers();
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.state().inventory.fruits.apple).toBe(20);
     h.game.close();
   });
@@ -63,7 +60,7 @@ describe('#118 native first repair UI', () => {
     h.storage.onWrite = null; h.game.retrySave();
     h.click('[data-testid=repair-calibrate]'); h.click('[data-testid=dialog-confirm]');
     const storage = h.storage; h.game.close();
-    const b = await mount({ storage }); openMachine(b);
+    const b = await mount({ storage }); b.runTimers(); openMachine(b);
     expect(b.state().inventory.fruits.apple).toBe(20); expect(b.text()).toContain('首次校准已提交'); b.game.close();
   });
 

@@ -9,7 +9,8 @@ import type { AudioFacts, BufferLike, ContextLike } from '../src/ui/prologue-aud
 import { TECHNICAL_AUDIO } from '../src/ui/prologue-audio-fixture';
 import { StoryPlayer, lineMs } from '../src/ui/prologue-player';
 import { completed118, ready118 } from './first-repair-helpers';
-import { mount, setHidden } from './t6-helpers';
+import { mount as mountApp, setHidden } from './t6-helpers';
+import type { MountOptions } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 import { settle } from './t5-helpers';
 import { historicalInitialState, sampleConfig, SEED } from './helpers';
@@ -83,6 +84,14 @@ function value(h: Harness, selector: string, next: string) {
 }
 afterEach(() => { setHidden(false); vi.restoreAllMocks(); });
 
+// 技术夹具只由本测试显式注入；首次需先开始。翻镜生命周期在回看入口验证。
+async function mount(opts: MountOptions = {}) {
+  const h = await mountApp({ ...opts, audio: opts.audio ?? sound().audio });
+  h.root.querySelector<HTMLElement>('[data-action=prologue-start]')?.click();
+  h.root.querySelector<HTMLElement>('[data-action=prologue-sound-settings]')?.click();
+  return h;
+}
+
 describe('#119 real audio consumer', () => {
   it('validates the public manifest; supplied trusted click creates Context before any await/load; synthetic input does not unlock', async () => {
     expect(validateAudioManifest(TECHNICAL_AUDIO).ok).toBe(true);
@@ -129,7 +138,7 @@ describe('#119 real audio consumer', () => {
     expect(story.audioCursor()).toMatchObject({ t: 500, playing: true, take: first.take });
     h.click('[data-action=prologue-toggle]'); setHidden(true); setHidden(false);
     expect(story.audioCursor()?.playing).toBe(false);
-    h.click('[data-action=prologue-prev]');
+    story.prev(); // 控制器游标代次；首次界面不暴露翻镜。
     expect(story.audioCursor()).toMatchObject({ shot: '01', t: 0, take: first.take + 1 });
     const audio = internals(h).audio!;
     h.click('[data-action=prologue-skip]');
@@ -245,11 +254,11 @@ describe('#119 real audio consumer', () => {
     s.audio.deps.load = url => new Promise(resolve => { pending.push(() => resolve(Uint8Array.of(url.includes('bed') ? 2 : 1).buffer)); });
     const h = await mount({ prologueSeen: false, audio: s.audio });
     input(h); await settle();
-    h.click('[data-action=prologue-next]'); h.tick(600); s.ctx.currentTime = 0.6;
+    internals(h).story!.next(); h.tick(600); s.ctx.currentTime = 0.6;
     pending.forEach(f => f()); await settle();
     expect(internals(h).story?.audioCursor()).toMatchObject({ shot: '02', t: 600 });
     expect(s.ctx.sources.filter(x => x.loop).at(-1)?.offset).toBeCloseTo(0.6);
-    h.click('[data-action=prologue-audio-mute]'); h.click('[data-action=prologue-next]');
+    h.click('[data-action=prologue-audio-mute]'); internals(h).story!.next();
     expect(internals(h).audio?.status().active).toBe(0);
     h.tick(200); s.ctx.currentTime = 0.8;
     h.click('[data-action=prologue-audio-mute]');
@@ -342,7 +351,7 @@ describe('#119 real audio consumer', () => {
     const status = h.text('[data-testid=prologue-audio-status]');
     expect(status).toContain('字幕照常');
     expect(status).toMatch(/失败|未允许|清单无效/);
-    h.click('[data-action=prologue-next]'); expect(internals(h).story?.audioCursor()?.shot).toBe('02');
+    internals(h).story!.next(); expect(internals(h).story?.audioCursor()?.shot).toBe('02');
     h.click('[data-action=prologue-skip]'); expect(internals(h).story).toBeNull();
     h.app.dispose(); h.game.close();
   });

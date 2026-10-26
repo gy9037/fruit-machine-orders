@@ -55,10 +55,10 @@ export class StoryPlayer {
   private disposed = false;
 
   /** startHidden：创建时页面已不可见（后台打开、启动中切走），先按隐藏暂停，可见后从首镜首句开始。 */
-  constructor(mode: StoryMode, deps: StoryDeps, startHidden = false) {
+  constructor(mode: StoryMode, deps: StoryDeps, startHidden = false, waitForStart = false) {
     this.deps = deps;
-    this.v = { mode, phase: 'play', shot: 0, line: 0, playing: false, pause: startHidden ? 'hidden' : null };
-    if (!startHidden) this.play();
+    this.v = { mode, phase: 'play', shot: 0, line: 0, playing: false, pause: waitForStart ? 'user' : startHidden ? 'hidden' : null };
+    if (!startHidden && !waitForStart) this.play();
   }
 
   view(): StoryView {

@@ -12,6 +12,8 @@ export interface UiPrefs {
   reducedMotion: boolean;
   highContrast: boolean;
   prologueSeen: boolean;
+  /** 仅呈现；不作为首修/校准资格，也不写业务存档。 */
+  opening?: { session: string; skipped: boolean; fruitRef: string | null } | undefined;
 }
 
 export const UI_PREFS_KEY = 'fmo:v1:ui';
@@ -31,6 +33,16 @@ function readUiFlag(storage: StorageAdapter, key: 'highContrast' | 'prologueSeen
   }
 }
 
+function readOpening(storage: StorageAdapter): UiPrefs['opening'] {
+  try {
+    const v = JSON.parse(storage.read(UI_PREFS_KEY) ?? 'null')?.opening;
+    if (v && typeof v.session === 'string' && typeof v.skipped === 'boolean' && (v.fruitRef === null || typeof v.fruitRef === 'string')) {
+      return { session: v.session, skipped: v.skipped, fruitRef: v.fruitRef };
+    }
+  } catch { /* 损坏偏好不影响业务存档。 */ }
+  return undefined;
+}
+
 export function createPrefs(storage: StorageAdapter | null, systemReducedMotion: boolean): PrefsStore {
   let hasSetting = false;
   let current: UiPrefs = { ...DEFAULT_SETTINGS, reducedMotion: systemReducedMotion, highContrast: false, prologueSeen: false };
@@ -45,6 +57,7 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
       reducedMotion: hasSetting ? loadSettings(storage).reducedMotion : systemReducedMotion,
       highContrast: readUiFlag(storage, 'highContrast'),
       prologueSeen: readUiFlag(storage, 'prologueSeen'),
+      opening: readOpening(storage),
     };
   }
   return {
@@ -58,11 +71,13 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
         // 使用本页的完整设置快照：失败后再改另一项，也保留本页未落盘的音量/静音。
         ok = saveSettings(storage, { reducedMotion: current.reducedMotion, volume: current.volume, muted: current.muted }) && ok;
       }
-      if (next.highContrast !== undefined || next.prologueSeen !== undefined) {
+      if (next.highContrast !== undefined || next.prologueSeen !== undefined || next.opening !== undefined) {
         try {
           // 另一个标签页看过序章后，修改高对比也不能擦掉全局已看标记。
           current.prologueSeen ||= readUiFlag(storage, 'prologueSeen');
-          ok = storage.write(UI_PREFS_KEY, JSON.stringify({ highContrast: current.highContrast, prologueSeen: current.prologueSeen })).ok && ok;
+          // 改其他偏好时不抹去另一标签记录的呈现进度。
+          if (next.opening === undefined) current.opening = readOpening(storage) ?? current.opening;
+          ok = storage.write(UI_PREFS_KEY, JSON.stringify({ highContrast: current.highContrast, prologueSeen: current.prologueSeen, opening: current.opening })).ok && ok;
         } catch {
           ok = false;
         }
