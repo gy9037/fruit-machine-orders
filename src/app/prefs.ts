@@ -2,11 +2,13 @@
 // 未保存过减少动态时读取系统 prefers-reduced-motion；用户设置优先（03-ui-ux.md §11）。不影响存档、结算与计时。
 
 import { SAVE_KEYS } from '../persistence/envelope';
-import { loadSettings, saveSettings } from '../persistence/settings';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../persistence/settings';
 import { webStorageAdapter } from '../persistence/storage';
 import type { StorageAdapter } from '../persistence/storage';
 
 export interface UiPrefs {
+  volume: number;
+  muted: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
   prologueSeen: boolean;
@@ -31,7 +33,7 @@ function readUiFlag(storage: StorageAdapter, key: 'highContrast' | 'prologueSeen
 
 export function createPrefs(storage: StorageAdapter | null, systemReducedMotion: boolean): PrefsStore {
   let hasSetting = false;
-  let current: UiPrefs = { reducedMotion: systemReducedMotion, highContrast: false, prologueSeen: false };
+  let current: UiPrefs = { ...DEFAULT_SETTINGS, reducedMotion: systemReducedMotion, highContrast: false, prologueSeen: false };
   if (storage !== null) {
     try {
       hasSetting = storage.read(SAVE_KEYS.settings) !== null;
@@ -39,6 +41,7 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
       hasSetting = false;
     }
     current = {
+      ...loadSettings(storage),
       reducedMotion: hasSetting ? loadSettings(storage).reducedMotion : systemReducedMotion,
       highContrast: readUiFlag(storage, 'highContrast'),
       prologueSeen: readUiFlag(storage, 'prologueSeen'),
@@ -48,9 +51,13 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
     get: () => ({ ...current }),
     set(next) {
       current = { ...current, ...next };
+      current.volume = Number.isFinite(current.volume) ? Math.min(100, Math.max(0, Math.round(current.volume))) : DEFAULT_SETTINGS.volume;
       if (storage === null) return false;
       let ok = true;
-      if (next.reducedMotion !== undefined) ok = saveSettings(storage, { ...loadSettings(storage), reducedMotion: current.reducedMotion }) && ok;
+      if (next.reducedMotion !== undefined || next.volume !== undefined || next.muted !== undefined) {
+        // 使用本页的完整设置快照：失败后再改另一项，也保留本页未落盘的音量/静音。
+        ok = saveSettings(storage, { reducedMotion: current.reducedMotion, volume: current.volume, muted: current.muted }) && ok;
+      }
       if (next.highContrast !== undefined || next.prologueSeen !== undefined) {
         try {
           // 另一个标签页看过序章后，修改高对比也不能擦掉全局已看标记。

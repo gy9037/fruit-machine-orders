@@ -273,8 +273,8 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
   it('Tab/Shift+Tab 在覆盖层内闭环；经营快捷键不穿透；Esc 退出回场景标题', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noFlow(), storage, prologueSeen: false });
-    const buttons = [...h.root.querySelectorAll<HTMLElement>('[data-testid=prologue] button')];
-    expect(buttons.map((b) => b.dataset.testid)).toEqual(['prologue-prev', 'prologue-toggle', 'prologue-next', 'prologue-skip']);
+    const buttons = [...h.root.querySelectorAll<HTMLElement>('[data-testid=prologue] button, [data-testid=prologue] input')];
+    expect(buttons.map((b) => b.dataset.testid)).toEqual(['prologue-prev', 'prologue-toggle', 'prologue-next', 'prologue-skip', 'prologue-audio-unlock', 'prologue-audio-mute', 'prologue-volume']);
     key({ key: 'Tab' });
     expect(active()).toBe(buttons[0]);
     buttons.at(-1)!.focus();

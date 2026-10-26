@@ -28,10 +28,13 @@ import { renderScene, renderSceneQuickNav } from './views/scene';
 import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { convertBody, renderWorkshop, upgradeBody } from './views/workshop';
 import { currentVisit, renderVisit } from './views/visit';
-import { renderPrologue } from './views/prologue';
+import { renderPrologue, renderPrologueSound } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
 import { StoryPlayer } from './prologue-player';
 import type { StoryMode } from './prologue-player';
+import { browserAudioDeps, NO_FACTS, PrologueAudio, validateAudioManifest } from './prologue-audio';
+import type { AudioFacts, PrologueAudioDeps } from './prologue-audio';
+import { TECHNICAL_AUDIO } from './prologue-audio-fixture';
 
 export type GameLike = Pick<
   Game,
@@ -68,6 +71,8 @@ export interface AppOptions {
   /** 单调时钟（离线摘要计时）；默认 performance.now，与 Game 计时同源。 */
   now?: () => number;
   today?: () => string;
+  /** 技术测试可替换加载/节点，游标与事实始终由真实App提供。 */
+  audio?: { manifest: unknown; deps?: Pick<PrologueAudioDeps, 'createContext' | 'load' | 'wait' | 'unlockTimeoutMs'> };
 }
 
 /** 跑灯总时长（04-art.md §5）：快段共 1600ms，末 10 跳 120→300ms 逐跳加 20ms；停灯 180ms 强调后保持 700ms。 */
@@ -147,6 +152,11 @@ export class App {
   private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session', HTMLElement>;
   /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
   private story: StoryPlayer | null = null;
+  private audio: PrologueAudio | null = null;
+  private audioError: string | null = null;
+  private audioNotice: string | null = null;
+  private disposed = false;
+  private readonly cleanup: Array<() => void> = [];
   private focusPrologue = true;
   private incomeAttempt: string | null = null;
   private incomeAttempts = 0;
@@ -217,13 +227,20 @@ export class App {
       session: region('session'),
     };
     if (!this.prefs.prologueSeen) this.story = this.newStory('first');
-    root.addEventListener('click', (e) => this.onClick(e));
-    root.addEventListener('change', (e) => this.onChange(e));
-    root.addEventListener('error', (e) => this.onAssetError(e), true);
-    root.ownerDocument.addEventListener('keydown', (e) => this.onKey(e));
-    root.ownerDocument.addEventListener('visibilitychange', () => this.onVisibility());
-    root.ownerDocument.defaultView?.addEventListener('pagehide', () => this.completePendingNow());
-    root.ownerDocument.defaultView?.addEventListener('resize', () => {
+    this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
+    this.listen(root, 'change', (e) => this.onChange(e));
+    this.listen(root, 'error', (e) => this.onAssetError(e), true);
+    this.listen(root.ownerDocument, 'keydown', (e) => this.onKey(e as KeyboardEvent));
+    this.listen(root.ownerDocument, 'visibilitychange', () => this.onVisibility());
+    this.listen(root.ownerDocument.defaultView, 'pagehide', (e) => {
+      this.story?.pause('hidden');
+      this.audio?.sync();
+      this.completePendingNow();
+      // BFCache保留冻结实例供pageshow续播；真正卸载关闭Context并释放UI订阅。
+      if (!(e as PageTransitionEvent).persisted) this.dispose();
+    });
+    this.listen(root.ownerDocument.defaultView, 'pageshow', () => this.onVisibility());
+    this.listen(root.ownerDocument.defaultView, 'resize', () => {
       this.fitScene();
       this.measureOverlays();
     });
@@ -233,14 +250,33 @@ export class App {
       ro.observe(this.regions.banner);
       const stack = root.querySelector<HTMLElement>('.toast-stack');
       if (stack !== null) ro.observe(stack);
+      this.cleanup.push(() => ro.disconnect());
     }
-    this.game.subscribe((state, events, status) => this.onGame(state, events, status));
+    this.cleanup.push(this.game.subscribe((state, events, status) => this.onGame(state, events, status)));
     this.applyPrefs();
     this.fitScene();
     this.resumePendingSpin();
     this.grantDailyIncome();
     this.render();
     this.queueStartCustomerFlow();
+  }
+
+  private listen(target: EventTarget | null, name: string, fn: EventListener, capture = false): void {
+    target?.addEventListener(name, fn, capture);
+    this.cleanup.push(() => target?.removeEventListener(name, fn, capture));
+  }
+
+  /** 挂载者释放UI；Game的所有权仍在浏览器会话。迟到回调、监听和音频全部失效。 */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.animGen++;
+    this.importReadSeq++;
+    this.story?.dispose();
+    this.story = null;
+    this.audio?.dispose();
+    this.audio = null;
+    for (const fn of this.cleanup.splice(0)) fn();
   }
 
   /** 1280×800 场景按窗口等比缩放；浏览器 200% 缩放时仍无横向滚动。 */
@@ -271,7 +307,7 @@ export class App {
   }
 
   invalidate(): void {
-    if (this.scheduled) return;
+    if (this.disposed || this.scheduled) return;
     this.scheduled = true;
     const run = (): void => {
       this.scheduled = false;
@@ -283,6 +319,8 @@ export class App {
   }
 
   render(): void {
+    if (this.disposed) return;
+    this.audio?.sync();
     const ctx = this.ctx();
     const content = this.opts.root.querySelector<HTMLElement>('.game-content');
     content?.toggleAttribute('inert', this.story !== null);
@@ -303,7 +341,7 @@ export class App {
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null));
+    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView()));
     this.measureOverlays();
     this.afterRender();
   }
@@ -420,6 +458,7 @@ export class App {
   }
 
   private applyPrefs(): void {
+    this.audio?.setPrefs(this.prefs);
     const el = this.opts.root.querySelector('.app');
     el?.classList.toggle('reduce-motion', this.prefs.reducedMotion);
     el?.classList.toggle('high-contrast', this.prefs.highContrast);
@@ -428,7 +467,10 @@ export class App {
   // ── 游戏事件 → 表现 ─────────────────────────────────
 
   private onGame(state: GameState | null, events: DomainEvent[], _status: GameStatus): void {
+    if (this.disposed) return;
     this.story?.syncFacts();
+    this.audio?.sync();
+    this.audio?.refreshFacts();
     const prev = this.prev;
     this.prev = state;
     if (state !== null && prev !== null && prev.sessionId === state.sessionId && prev.wallet.cash !== state.wallet.cash) {
@@ -464,6 +506,7 @@ export class App {
 
   /** 序章结束／跳过或已看过序章加载时启动客户流程；flag 关闭或仍在序章时不提交，也不显示入口。 */
   private maybeStartCustomerFlow(): void {
+    if (this.disposed) return;
     if (this.customerFlowAttempted) return;
     if (this.story !== null) return;
     if (!this.config.features.customerFlow) return;
@@ -504,6 +547,7 @@ export class App {
   }
 
   private grantDailyIncome(): void {
+    if (this.disposed) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.machine.pendingSpin !== null) return;
     // 安全点：开奖或搜箱事务未完成时不结算日收入（R5 系统规格 §6.1）。
@@ -638,7 +682,7 @@ export class App {
   }
 
   private timer(fn: () => void, ms: number): void {
-    (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(fn, ms);
+    (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(() => { if (!this.disposed) fn(); }, ms);
   }
 
   toast(kind: UiState['toasts'][number]['kind'], text: string): void {
@@ -982,6 +1026,12 @@ export class App {
   }
 
   private onKey(e: KeyboardEvent): void {
+    const audioButton = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-action=prologue-audio-unlock]') : null;
+    if (this.story !== null && audioButton && this.regions.prologue.contains(audioButton) && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      if (e.isTrusted && !e.repeat) void this.audio?.unlock();
+      return;
+    }
     if (this.story !== null) {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.prologue);
       if (e.key === 'Escape') { e.preventDefault(); this.finishPrologue('exit'); }
@@ -1099,12 +1149,14 @@ export class App {
     if (doc.visibilityState === 'hidden') {
       this.hiddenAt = now;
       this.story?.pause('hidden');
+      this.audio?.sync();
       this.completePendingNow();
       this.invalidate();
       return;
     }
     if (this.story !== null) {
       this.story.resumeFromHidden();
+      this.audio?.sync();
       this.invalidate();
     }
     this.incomeAttempt = null;
@@ -1128,6 +1180,10 @@ export class App {
     const el = e.target as HTMLElement;
     const action = el.getAttribute('data-action');
     const arg = el.getAttribute('data-arg') ?? '';
+    if (action === 'pref-volume' && el instanceof HTMLInputElement) {
+      return this.setPref({ volume: Number(el.value) }, '音量已更新');
+    }
+    if (action === 'pref-muted' && el instanceof HTMLInputElement) return this.setPref({ muted: el.checked }, el.checked ? '已静音' : '已取消静音');
     if (action === 'bet-set' && el instanceof HTMLInputElement) {
       const s = this.game.getState();
       const prevBet = s?.machine.bets[arg] ?? 0;
@@ -1186,6 +1242,7 @@ export class App {
   private setPref(next: Partial<UiPrefs>, message: string): void {
     const saved = this.opts.prefs.set(next);
     this.prefs = this.opts.prefs.get();
+    this.audioNotice = saved ? null : '声音与显示偏好无法写入本地存储，仅本页有效';
     this.applyPrefs();
     this.toast('info', saved ? message : `${message}（无法写入本地存储，仅本页有效）`);
   }
@@ -1195,16 +1252,24 @@ export class App {
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;
     const action = el.getAttribute('data-action') ?? '';
+    if (action === 'prologue-audio-unlock') {
+      // 在可信输入处理栈内创建/恢复Context，不能先await资源，也不从handle或合成click解锁。
+      if (e.isTrusted && this.story !== null && this.regions.prologue.contains(el)) void this.audio?.unlock();
+      return;
+    }
     const arg = el.getAttribute('data-arg') ?? '';
     this.handle(action, arg, el);
   }
 
   /** 动作分派（点击委托与测试共用）。 */
   handle(action: string, arg: string, trigger: HTMLElement | null = null): void {
+    if (this.disposed) return;
     if (this.story !== null) {
       // 序章显示期间只响应演出控制；任何经营动作都不穿透覆盖层。
       const story = this.story;
       switch (action) {
+        case 'prologue-audio-mute':
+          return this.setPref({ muted: !this.prefs.muted }, this.prefs.muted ? '已取消静音' : '已静音');
         case 'prologue-skip':
         case 'prologue-exit':
           return this.finishPrologue('exit');
@@ -1212,6 +1277,7 @@ export class App {
           return this.finishPrologue('machine');
         case 'prologue-toggle':
           story.toggle();
+          this.audio?.sync();
           return this.render();
         case 'prologue-next':
           story.next();
@@ -1929,13 +1995,40 @@ export class App {
    * 创建时按当刻可见性初始化：页面已隐藏则以“隐藏暂停”开始，不依赖之后才会到来的 visibilitychange。
    */
   private newStory(mode: StoryMode): StoryPlayer {
+    this.story?.dispose();
+    this.audio?.dispose();
+    this.audio = null;
+    this.audioError = null;
+    const checked = validateAudioManifest(this.opts.audio?.manifest ?? TECHNICAL_AUDIO);
+    if (checked.ok) {
+      const deps = browserAudioDeps(() => this.story?.audioCursor() ?? null, () => this.audioFacts(), () => this.updateSound());
+      this.audio = new PrologueAudio(checked.manifest, this.prefs, { ...deps, ...this.opts.audio?.deps });
+    } else this.audioError = `声音清单无效，字幕照常：${checked.errors.join('；')}`;
     const hidden = this.opts.root.ownerDocument.visibilityState === 'hidden';
     return new StoryPlayer(mode, {
       now: () => this.opts.now?.() ?? performance.now(),
       timer: (fn, ms) => this.timer(fn, ms),
-      onChange: () => this.invalidate(),
+      onChange: () => { this.audio?.sync(); this.invalidate(); },
       facts: () => { const s = this.game.getState(); return s === null || this.game.status().mode !== 'writer' ? null : tutorialFacts(s); },
     }, hidden);
+  }
+
+  private audioFacts(): AudioFacts {
+    const state = this.game.getState();
+    if (state === null || this.game.status().mode !== 'writer') return { ...NO_FACTS };
+    const facts = tutorialFacts(state);
+    return { fruitLanded: facts.fruitLanded, fruit: facts.fruit, selfTasted: false, visitOpen: facts.visitOpen };
+  }
+
+  private soundView() {
+    return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice };
+  }
+
+  private updateSound(): void {
+    if (this.disposed || this.story === null) return;
+    const region = this.regions.prologue.querySelector<HTMLElement>('[data-prologue-audio]');
+    // 音频sync会发状态；只局部更新，不能递归render → sync。
+    if (region) patch(region, renderPrologueSound(this.soundView()));
   }
 
   /**
@@ -1948,6 +2041,9 @@ export class App {
     const mode = story.view().mode;
     story.dispose();
     this.story = null;
+    this.audio?.sync();
+    this.audio?.dispose();
+    this.audio = null;
     let saved = true;
     if (mode === 'first') {
       saved = this.opts.prefs.set({ prologueSeen: true });

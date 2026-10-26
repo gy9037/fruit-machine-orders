@@ -5,6 +5,9 @@
 // 手册回看是故事样例；生产facts回调会过滤尚未启用的07，翻镜不写业务。
 
 import { GATE_SHOT, PROLOGUE_SHOTS } from './views/prologue';
+import type { AudioCursor } from './prologue-audio';
+
+let nextInstance = 0;
 
 export type StoryMode = 'first' | 'replay';
 /** play：播放镜头；gate：05 后停点；end：回看全部结束。 */
@@ -41,6 +44,8 @@ export function lineMs(shot: number, line: number): number {
 }
 
 export class StoryPlayer {
+  private readonly instance = ++nextInstance;
+  private take = 0;
   private readonly deps: StoryDeps;
   private v: StoryView;
   private gen = 0;
@@ -59,6 +64,15 @@ export class StoryPlayer {
   view(): StoryView {
     this.syncFacts();
     return { ...this.v };
+  }
+
+  /** 只读镜内实时位置；不推进字幕、经营或教学。take 是呈现代次，不是录音版本。 */
+  audioCursor(): AudioCursor | null {
+    this.syncFacts();
+    if (this.disposed || this.v.phase !== 'play') return null;
+    let t = this.elapsed + (this.v.playing ? Math.max(0, this.deps.now() - this.startedAt) : 0);
+    for (let i = 0; i < this.v.line; i++) t += lineMs(this.v.shot, i);
+    return { instance: this.instance, take: this.take, shot: PROLOGUE_SHOTS[this.v.shot]!.id, t, playing: this.v.playing };
   }
 
   /** 真实06及结束页持续持有资格；失效撤回05停点并废弃旧回调。回看不声称本局事实。 */
@@ -102,6 +116,7 @@ export class StoryPlayer {
   next(): void {
     if (!this.syncFacts()) { this.deps.onChange(); return; }
     if (this.disposed) return;
+    this.take++;
     if (this.v.phase === 'play') this.advanceShot();
     this.deps.onChange();
   }
@@ -109,6 +124,7 @@ export class StoryPlayer {
   prev(): void {
     if (!this.syncFacts()) { this.deps.onChange(); return; }
     if (this.disposed) return;
+    this.take++;
     if (this.v.phase === 'gate') this.goto(GATE_SHOT);
     else if (this.v.phase === 'end') this.goto(this.v.mode === 'first' ? this.v.shot : PROLOGUE_SHOTS.length - 1);
     else if (this.v.shot > 0) this.goto(this.v.shot - 1);
@@ -119,6 +135,7 @@ export class StoryPlayer {
   /** 回看模式在停点处显式继续：进入 06—09 故事样例。首次模式没有这一步。 */
   more(): void {
     if (this.disposed || this.v.mode !== 'replay' || this.v.phase !== 'gate') return;
+    this.take++;
     this.goto(GATE_SHOT + 1);
     this.deps.onChange();
   }
@@ -126,6 +143,7 @@ export class StoryPlayer {
   /** 恢复06只读永久发放及当前整果事实；翻镜不产生业务。 */
   resumeFruit(): void {
     if (this.disposed || !this.deps.facts?.()?.fruitLanded) return;
+    this.take++;
     this.goto(GATE_SHOT + 1);
     this.deps.onChange();
   }

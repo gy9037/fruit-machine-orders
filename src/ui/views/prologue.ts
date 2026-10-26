@@ -1,8 +1,25 @@
 import { esc } from '../format';
 import type { StoryView } from '../prologue-player';
+import { audioStatusText } from '../prologue-audio';
+import type { AudioStatus } from '../prologue-audio';
+
+export interface PrologueSoundView {
+  status: AudioStatus | null;
+  error: string | null;
+  notice: string | null;
+}
+
+export function renderPrologueSound(sound: PrologueSoundView): string {
+  const s = sound.status;
+  return `<p class="prologue-small">公开合成技术试听 · 非正式配音；提示音不表达字幕内容。</p>
+    <p data-testid="prologue-audio-status" role="status">${esc(sound.error ?? (s ? audioStatusText(s) : '声音不可用，字幕照常'))}${s && s.held.length > 0 ? `；${s.held.length} 段因事实、果种或减少动态门控未播` : ''}</p>
+    ${sound.notice ? `<p role="status" data-testid="prologue-audio-notice">${esc(sound.notice)}</p>` : ''}
+    ${s ? `<div class="prologue-actions">${button('prologue-audio-unlock', '开启技术试听 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
+      <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-action="pref-volume" data-testid="prologue-volume" aria-label="序章音量"> <output>${s.volume}</output></label></div>` : ''}`;
+}
 
 // 开篇九镜：镜头结构、时长与字幕时刻沿开篇动态漫画交接（样片排布，秒），不是游戏已验时长；字幕展示另有阅读下限（prologue-player）。
-// 字幕文本为阿荣第一人称录音目标稿（18 句，ID V01a—V09b）原文，说话人另行显示、不写进字幕；本包未接配音，
+// 字幕文本为阿荣第一人称录音目标稿（18 句，ID V01a—V09b）原文，说话人另行显示、不写进字幕；本包仅接合成技术音，
 // 也未与最终录音逐字或逐时长核对。原生画面框 + 画面描述 + 独立字幕，不含私有位图与录音。
 // 06—09 中的水果只是故事样例，不锁定首转果种；画面描述不点名具体果种。
 export type PrologueSpeaker = '旁白' | '阿荣' | '旧货铺老板' | '老陈';
@@ -116,7 +133,7 @@ function actions(v: StoryView, hasState: boolean): string {
  * 序章覆盖层。first：首次开场 01—05，05 后停点交给玩家；replay：手册重看，持续标明“故事回看”。
  * 只渲染演出与控制，不含任何经营动作；“去机台”只是导航。
  */
-export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean): string {
+export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean, sound?: PrologueSoundView): string {
   if (v === null) return '';
   const shot = PROLOGUE_SHOTS[v.phase === 'play' || (v.phase === 'end' && v.mode === 'first') ? v.shot : v.phase === 'gate' ? GATE_SHOT : PROLOGUE_SHOTS.length - 1]!;
   const sample = v.mode === 'replay' && (v.phase === 'end' || (v.phase === 'play' && v.shot > GATE_SHOT));
@@ -133,6 +150,7 @@ export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasSta
       ${v.phase === 'play' ? stage(v) : gate(v, hasState)}
       <p class="prologue-note" data-testid="prologue-note">${v.mode === 'replay' ? '按自己的节奏回看，可随时结束回看' : '按自己的节奏阅读，可随时跳过或从经营手册重看'}${TIMER_NOTE[timer]}${state === '' ? '' : `<span class="prologue-state" data-testid="prologue-state"> · ${state}</span>`}</p>
       <div class="prologue-actions">${actions(v, hasState)}</div>
+      ${sound ? `<div data-prologue-audio>${renderPrologueSound(sound)}</div>` : ''}
     </div>
   </section>`;
 }

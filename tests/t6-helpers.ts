@@ -7,6 +7,7 @@ import type { GameConfig, GameState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { App } from '../src/ui/app';
+import type { AppOptions } from '../src/ui/app';
 import type { Ctx } from '../src/ui/ctx';
 import { historicalInitialState, newState, sampleConfig, SEED } from './helpers';
 import { localDate } from '../src/app/local-date';
@@ -44,10 +45,14 @@ export interface MountOptions {
   defaultNow?: boolean;
   prologueSeen?: boolean;
   today?: () => string;
+  audio?: AppOptions['audio'];
 }
 
 let mounted: HTMLElement[] = [];
+let apps: App[] = [];
 afterEach(() => {
+  for (const app of apps) app.dispose();
+  apps = [];
   for (const r of mounted) r.remove();
   mounted = [];
 });
@@ -76,7 +81,9 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
     download: (name, text) => downloads.push({ name, text }),
     ...(opts.defaultNow ? {} : { now: () => clock }),
     ...(opts.today ? { today: opts.today } : {}),
+    ...(opts.audio ? { audio: opts.audio } : {}),
   });
+  apps.push(app);
   return {
     app,
     game,

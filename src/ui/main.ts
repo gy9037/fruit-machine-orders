@@ -23,7 +23,8 @@ if (root) {
   } else {
     root.innerHTML = '<p class="boot">正在加载进度…</p>';
     void startBrowserGame(result.config, result.legacyConfigs).then((game) => {
-      new App({ root, game, config: result.config, prefs: browserPrefs() });
+      const app = new App({ root, game, config: result.config, prefs: browserPrefs() });
+      import.meta.hot?.dispose(() => { app.dispose(); game.close(); });
     });
   }
 }

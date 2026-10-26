@@ -466,7 +466,11 @@ export function renderSettings(ctx: Ctx): string {
     `<section class="sys-card" aria-labelledby="disp-h"><h2 id="disp-h">显示与阅读</h2>
       ${prefSwitch('pref-reduced', 'pref-reduced', '减少动态', '关闭跑灯、弹出与位移动画，直接显示结果；仅调整显示，不改变结算、搜箱等待或订单计时。默认跟随系统设置。', p.reducedMotion)}
       ${prefSwitch('pref-contrast', 'pref-contrast', '高对比文字', '提高文字与边框对比度；仅调整显示，不改变游戏计时。', p.highContrast)}
-      <p class="muted sys-small">本版本没有声音，因此不提供音量开关。显示偏好保存在本机浏览器，与存档分开。</p></section>
+      <p class="muted sys-small">显示与声音偏好保存在本机浏览器，与存档分开。</p></section>
+    <section class="sys-card" aria-labelledby="audio-h"><h2 id="audio-h">序章声音</h2>
+      ${prefSwitch('pref-muted', 'pref-muted', '静音', '字幕与无声玩法始终可用；开声还需在序章内明确点击技术试听。', p.muted)}
+      <label for="pref-volume">音量 ${p.volume}</label><input id="pref-volume" type="range" min="0" max="100" step="1" value="${p.volume}" data-action="pref-volume" data-testid="pref-volume">
+      <p class="sys-small">当前仅有公开合成技术音，非正式配音。可从经营手册重看序章试听。</p></section>
     <section class="sys-card" aria-labelledby="data-h"><h2 id="data-h">存档管理</h2>
       <p class="sys-lead" data-testid="settings-save-lead">${esc(lead)}</p>
       <div class="sys-actions">${exportBtn}
