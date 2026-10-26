@@ -255,8 +255,10 @@ export class App {
     });
     const RO = root.ownerDocument.defaultView?.ResizeObserver;
     if (typeof RO === 'function') {
-      const ro = new RO(() => this.measureOverlays());
+      const ro = new RO(() => { this.measureOverlays(); this.fitScene(); });
       ro.observe(this.regions.banner);
+      const sceneShell = root.querySelector('.scene-shell');
+      if (sceneShell) ro.observe(sceneShell);
       const stack = root.querySelector<HTMLElement>('.toast-stack');
       if (stack !== null) ro.observe(stack);
       this.cleanup.push(() => ro.disconnect());
@@ -289,13 +291,15 @@ export class App {
     for (const fn of this.cleanup.splice(0)) fn();
   }
 
-  /** 1280×800 场景按窗口等比缩放；浏览器 200% 缩放时仍无横向滚动。 */
+  /** 画面与热区共享变换；导航留在未缩放的布局行。 */
   private fitScene(): void {
     const doc = this.opts.root.ownerDocument;
     const el = this.opts.root.querySelector<HTMLElement>('.app');
-    const width = this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
+    const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
+    const width = shell?.clientWidth || this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
+    const height = shell?.clientHeight || doc.defaultView?.innerHeight || 800;
     if (el === null || width <= 0) return;
-    el.style.setProperty('--scene-scale', String(Math.min(1, width / 1280)));
+    el.style.setProperty('--scene-scale', String(Math.min(1, width / 1280, height / 800)));
   }
 
   // ── 渲染 ────────────────────────────────────────────
@@ -2196,6 +2200,9 @@ export class App {
   private focusRepairTarget(): void {
     const goal = repairGoal(this.ctx());
     const candidate = goal ? this.regions.drawer.querySelector<HTMLElement>(goal.selector) : null;
+    for (let parent = candidate?.parentElement; parent; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    }
     const target = candidate && !(candidate as HTMLButtonElement).disabled && candidate.closest('[hidden], [inert]') === null && shown(candidate)
       ? candidate : this.regions.drawer.querySelector<HTMLElement>('.first-repair h2, h1');
     if (target) { if (!target.matches('button,input')) target.tabIndex = -1; target.focus(); target.scrollIntoView?.({ block: 'nearest' }); }

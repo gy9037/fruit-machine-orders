@@ -1,4 +1,5 @@
 import { esc } from '../format';
+import { prologueIcon } from '../prologue-icons';
 import { assetUrl, img } from '../assets';
 import type { StoryView } from '../prologue-player';
 import { audioStatusText } from '../prologue-audio';
@@ -25,7 +26,7 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
     return `${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
       <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
       ${sound.preparing ? `<p role="status">正在准备首句声音…${button('prologue-silent-start', '先看字幕')}</p>` : ''}
-      <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-expanded="${sound.expanded === true}">声音设置</button><div${sound.expanded ? '' : ' hidden'}>
+      <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-label="声音设置" title="声音设置" aria-expanded="${sound.expanded === true}">${prologueIcon('prologue-sound-settings', '声音设置')}</button><div class="prologue-sound-panel"${sound.expanded ? '' : ' hidden'}>
       <p>${sound.candidate ? candidateText : s?.manifest.status === 'fixture' ? '开发测试音 · 非正式配音' : '此版本暂无背景音乐或配音，安静阅读。'}</p>
       ${s ? `<p data-testid="prologue-audio-status" role="status">${esc(audioStatusText(s))}</p>
       ${button('prologue-audio-unlock', '开启声音 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
@@ -99,7 +100,7 @@ const TIMER_NOTE: Record<PrologueTimer, string> = {
 const pad = (n: number): string => String(n + 1).padStart(2, '0');
 
 function button(testid: string, label: string, primary = false): string {
-  return `<button type="button"${primary ? ' class="primary"' : ''} data-action="${testid}" data-testid="${testid}" data-key="${testid}">${esc(label)}</button>`;
+  return `<button type="button"${primary ? ' class="primary"' : ''} data-action="${testid}" data-testid="${testid}" data-key="${testid}" aria-label="${esc(label)}" title="${esc(label)}">${prologueIcon(testid, label)}</button>`;
 }
 
 function stage(v: StoryView): string {

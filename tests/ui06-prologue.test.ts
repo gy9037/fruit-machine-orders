@@ -539,7 +539,7 @@ describe('UI-06a 手册回看', () => {
     h.click('[data-testid=prologue-replay]');
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-mode')).toBe('replay');
     expect(h.text('[data-testid=prologue-badge]')).toBe('故事回看 · 不代表本局进度');
-    expect(h.text('[data-testid=prologue-skip]')).toBe('结束回看');
+    expect(h.root.querySelector('[data-testid=prologue-skip]')?.getAttribute('aria-label')).toBe('结束回看');
     h.runTimers();
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
     expect(h.text('[data-testid=prologue-gate]')).toContain('不代表这一局已经转出水果');

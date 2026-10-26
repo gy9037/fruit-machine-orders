@@ -59,7 +59,7 @@ export function renderFirstRepair(ctx: Ctx): string {
     const detail = p.hidden ? '箱内尚未揭晓' : p.status === 'unissued' ? '首修箱尚未购买' : p.status === 'consumed' ? '原件已消耗，维修完成' : p.location === 'custody' ? '原件在旧货铺保管' : p.location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
     const art = p.origin === null ? itemVisual({ kind: 'unknown', size: 48 }) : knownItemVisual(p.origin.defId, p.origin.quality, 'material', 48);
     const requirement = p.hidden ? '箱内尚未揭晓' : `${esc(itemName(ctx.config, REPAIR_PARTS[p.role].defId))}（${qualityBadge(REPAIR_PARTS[p.role].quality)}）`;
-    return `<li data-testid="repair-row-${p.role}"><h3>${esc(p.label)}</h3><div class="repair-art">${art}</div><p>所需：${requirement}</p><p>${detail}${p.origin ? ` · ${esc(p.origin.itemId)}` : ''}</p>
+    return `<li data-testid="repair-row-${p.role}" data-repair-status="${p.status}"><h3>${esc(p.label)}</h3><div class="repair-art">${art}</div><p>所需：${requirement}</p><p>${detail}${p.origin ? ` · ${esc(p.origin.itemId)}` : ''}</p>
       ${p.repair ? action(ctx, p.repair, 'repair-part', `免费修理${p.label}（消耗原件）`, p.role) : ''}
       ${p.reclaim ? action(ctx, p.reclaim, 'repair-reclaim', `原物取回 ${money(p.reclaimMinor!, ctx.scale)} 币`, p.role) : ''}</li>`;
   }).join('');
@@ -76,7 +76,17 @@ export function renderFirstRepair(ctx: Ctx): string {
         ${action(ctx, { type: 'InsertCoins', amountMinor: 100 }, 'repair-insert', '真实投1币（可退）')}
         ${action(ctx, { type: 'WithdrawCoins' }, 'repair-withdraw', '退回机台可退余额')}
         ${action(ctx, { type: 'StartCalibration' }, 'repair-calibrate', '确认首次校准 · 消耗机台1币')}`;
-  return `<section class="first-repair" data-testid="first-repair"><h2>05 · 三部位首修</h2><p>供电 → 运转 → 出果。原件可卖；按实际实收价取回同一件。首次校准入库后开放普通箱、增强安装与经营支出。</p><ul>${rows}</ul>${box}${calibration}<p data-testid="self-taste-disabled">07 自食尚未启用，不消耗苹果；可以继续经营。</p></section>`;
+  const body = `<h2>05 · 三部位首修</h2><p>供电 → 运转 → 出果。原件可卖；按实际实收价取回同一件。首次校准入库后开放普通箱、增强安装与经营支出。</p><ul>${rows}</ul>${box}${calibration}<p data-testid="self-taste-disabled">07 自食尚未启用，不消耗苹果；可以继续经营。</p>`;
+  if (v.completed) return `<details class="first-repair repair-history" data-testid="first-repair"><summary>首修已完成 · 校准记录与06</summary><div class="repair-details">${body}</div></details>`;
+  const goal = repairGoal(ctx);
+  const next = v.parts.find(p => p.status !== 'consumed');
+  const current = next?.reclaim ? action(ctx, next.reclaim, 'repair-reclaim', `按原实收取回${next.label}`, next.role)
+    : next?.repair ? action(ctx, next.repair, 'repair-part', `免费修理${next.label}（消耗原件）`, next.role)
+    : !v.boxBought ? box : !v.boxCompleted ? '<button type="button" data-action="nav" data-arg="search">继续搜箱</button>'
+    : c.status === 'pending' ? action(ctx, { type: 'CompleteCalibration', calibrationId: c.snapshot.id }, 'repair-complete', '完成已保存校准')
+    : !f.teachingInsert ? action(ctx, { type: 'InsertCoins', amountMinor: 100 }, 'repair-insert', '真实投1币（可退）')
+    : action(ctx, { type: 'StartCalibration' }, 'repair-calibrate', '确认首次校准 · 消耗机台1币');
+  return `<section class="first-repair repair-current" data-testid="first-repair"><h2>首修 ${v.parts.filter(p => p.status === 'consumed').length}/3</h2><p>${esc(goal?.text ?? '核对首修进度')}</p><div class="repair-current-action">${current}</div><details class="repair-history"><summary>查看部位、原件与校准详情</summary><div class="repair-details">${body}</div></details></section>`;
 }
 
 export function repairSaleNote(ctx: Ctx, ids: readonly string[], unitPrice: number | null): string {
