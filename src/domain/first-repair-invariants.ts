@@ -1,6 +1,6 @@
 import { REPAIR_BOX_ID, REPAIR_PARTS, REPAIR_ROLES } from './first-repair';
 import type { GameConfig } from './config';
-import type { GameState, RepairRef } from './types';
+import type { GameState, LedgerReason, RepairRef } from './types';
 import { layoutBoxV2 } from './box-layout';
 
 /** 形状由 envelope 严格检查；这里核永久事实与所有权跨引用，不从裁剪窗口补造历史。 */
@@ -17,6 +17,7 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
   }
   if (f.mode !== 'required') return ['firstRepair.mode 无效'];
   const refs = new Map<string, string>();
+  const types: Record<string, string> = { 'repair-box': 'BuyFirstRepairBox', repair: 'RepairPart', 'repair-reclaim': 'ReclaimRepairItem', lowprice: 'SellLowPrice', buyback: 'SellBuyback', credit: 'InsertCoins', calibration: 'StartCalibration', 'calibration-grant': 'CompleteCalibration' };
   const ref = (r: RepairRef, prefix: string) => {
     const commandSeq = Number(r.commandId.slice(r.commandId.lastIndexOf(':') + 1));
     if (!safe(r.seq) || r.seq < 1 || r.seq > state.seq || !Number.isSafeInteger(commandSeq) || r.ref !== `${prefix}:${r.commandId}` || !/^.+:[1-9]\d*$/.test(r.commandId)) bad(`${prefix} 提交引用无效`);
@@ -25,6 +26,13 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
     const prior = refs.get(r.commandId);
     if (prior && (prior !== prefix || !['lowprice', 'buyback'].includes(prefix))) bad('永久事务引用重复');
     refs.set(r.commandId, prefix);
+    const command = state.processedCommands.find(c => c.commandId === r.commandId);
+    if (command && (command.type !== types[prefix] || command.resultCode !== 'ok' || command.rejectReason !== null || command.resultRef !== r.ref)) bad('永久引用与保留命令矛盾');
+  };
+  // 只核仍存在的证据，不要求已经裁剪的账本/命令重新出现。
+  const ledger = (r: RepairRef, reason: LedgerReason | null, amount: (delta: number) => boolean) => {
+    const entries = state.ledger.filter(e => e.refId === r.ref || e.seq === r.seq);
+    if (entries.length > 1 || entries.some(e => e.refId !== r.ref || e.seq !== r.seq || e.reason !== reason || !amount(e.delta))) bad('永久引用与保留账本矛盾');
   };
   const ids = new Set<string>();
   let lastRepairSeq = 0;
@@ -35,7 +43,7 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
     const o = p.origin;
     if (![p.sales, p.reclaims, p.soldMinor, p.reclaimedMinor].every(safe)) bad(`${role} 累计金额/计数越界`);
     if ((p.reclaims === 0) !== (p.lastReclaim === null)) bad(`${role} 最近取回缺失`);
-    if (p.lastReclaim) ref(p.lastReclaim, 'repair-reclaim');
+    if (p.lastReclaim) { ref(p.lastReclaim, 'repair-reclaim'); ledger(p.lastReclaim, 'repair_reclaim', n => n < 0 && -n <= p.reclaimedMinor); }
     if (o === null) {
       if (role === 'power' || f.box !== null || p.holding.status !== 'unissued' || p.sales !== 0 || p.reclaims !== 0 || p.soldMinor !== 0 || p.reclaimedMinor !== 0) bad(`${role} 未生成状态矛盾`);
       allRepaired = false;
@@ -59,6 +67,8 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
     if (held.status === 'custody') {
       const c = held.receipt;
       ref(c.sale, c.channel);
+      const retainedTotal = REPAIR_ROLES.reduce((sum, r) => { const h = f.parts[r].holding; return sum + (h.status === 'custody' && h.receipt.sale.ref === c.sale.ref ? h.receipt.receivedMinor : 0); }, 0);
+      ledger(c.sale, c.channel === 'lowprice' ? 'sell_item' : 'shop_buyback', n => n >= retainedTotal);
       if (p.lastReclaim && c.sale.seq <= p.lastReclaim.seq) bad('当前出售早于最近取回');
       if (role !== 'power' && (!f.box?.completedSeq || c.sale.seq <= f.box.completedSeq)) bad('出售早于整箱入库');
       if (!safe(c.receivedMinor) || c.receivedMinor === 0 || c.item.location !== 'warehouse' || c.cycle !== p.sales || p.sales !== p.reclaims + 1 || p.soldMinor - p.reclaimedMinor !== c.receivedMinor) bad(`${role} 实收/售回周期矛盾`);
@@ -71,6 +81,7 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
     } else if (p.sales !== p.reclaims || p.soldMinor !== p.reclaimedMinor) bad(`${role} 已关闭售回摘要不守恒`);
     if (held.status === 'consumed') {
       ref(held.repair, 'repair');
+      ledger(held.repair, null, () => false);
       if (!allRepaired || held.repair.seq <= lastRepairSeq) bad('三修顺序错误');
       if (role !== 'power' && (!f.box?.completedSeq || held.repair.seq <= f.box.completedSeq)) bad('修理早于整箱入库');
       if (p.lastReclaim && held.repair.seq <= p.lastReclaim.seq) bad('修理早于取回');
@@ -81,6 +92,7 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
   const box = f.box;
   if (box) {
     ref(box.purchase, 'repair-box');
+    ledger(box.purchase, 'box_purchase', n => n === -box.paidMinor);
     const serial = /^bx_(\d+)$/.exec(box.boxId);
     if (!serial || !safe(Number(serial[1])) || Number(serial[1]) < 1 || Number(serial[1]) > state.counters.box || box.boxId !== `bx_${String(Number(serial[1])).padStart(6, '0')}`) bad('箱ID越界');
     if (box.paidMinor !== 1200 || box.itemIds.length !== 2 || box.itemIds[0] === box.itemIds[1]) bad('唯一箱内容/付款错误');
@@ -104,6 +116,7 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
   } else if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('无凭据首修箱');
   if (f.teachingInsert) {
     ref(f.teachingInsert.transaction, 'credit');
+    ledger(f.teachingInsert.transaction, 'machine_insert', n => n === -f.teachingInsert!.amountMinor);
     const drive = f.parts.drive.holding;
     if (!safe(f.teachingInsert.amountMinor) || f.teachingInsert.amountMinor < 1 || drive.status !== 'consumed' || f.teachingInsert.transaction.seq <= drive.repair.seq) bad('真实投币引用错误');
   }
@@ -111,10 +124,12 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
   if (c.status !== 'not-started') {
     const s = c.snapshot;
     ref(s.start, 'calibration');
+    ledger(s.start, null, () => false);
     if (!allRepaired || !f.teachingInsert || s.start.seq <= Math.max(lastRepairSeq, f.teachingInsert?.transaction.seq ?? 0) || s.id !== s.start.ref || s.bet !== 1 || s.rate.num !== 100 || s.rate.den !== 1 || s.paidValue.num !== 100 || s.paidValue.den !== 1 || s.grant.fruitId !== 'apple' || s.grant.qty !== 20) bad('校准快照/资格错误');
     if (c.status === 'pending' && (state.machine.pendingSpin !== null || state.boxes !== null || !Number.isSafeInteger((state.inventory.fruits.apple ?? 0) + 20))) bad('校准pending互斥/容量错误');
     if (c.status === 'completed') {
       ref(c.complete, 'calibration-grant');
+      ledger(c.complete, null, () => false);
       if (c.complete.seq <= s.start.seq) bad('校准结算顺序错误');
     }
   }

@@ -57,11 +57,22 @@ export class StoryPlayer {
   }
 
   view(): StoryView {
+    this.syncFacts();
     return { ...this.v };
+  }
+
+  /** 真实06及结束页持续持有资格；失效撤回05停点并废弃旧回调。回看不声称本局事实。 */
+  syncFacts(): boolean {
+    if (this.v.mode !== 'first' || this.v.shot <= GATE_SHOT || this.deps.facts?.()?.fruitLanded) return true;
+    this.gen++;
+    this.elapsed = 0;
+    this.v = { ...this.v, phase: 'gate', shot: GATE_SHOT, line: 0, playing: false, pause: null };
+    return false;
   }
 
   /** 停点或回看结束时没有可播内容；其余情况从当前句的剩余时长继续。 */
   play(): void {
+    if (!this.syncFacts()) return;
     if (this.disposed || this.v.phase !== 'play' || this.v.playing) return;
     this.v.playing = true;
     this.v.pause = null;
@@ -83,17 +94,20 @@ export class StoryPlayer {
 
   /** 页面重新可见：只恢复由隐藏造成的暂停；玩家自己按的暂停保持。 */
   resumeFromHidden(): void {
+    if (!this.syncFacts()) return;
     if (this.v.pause === 'hidden') this.play();
   }
 
   /** 下一镜：05 及停点前只到停点；回看样例段到 09 后结束。 */
   next(): void {
+    if (!this.syncFacts()) { this.deps.onChange(); return; }
     if (this.disposed) return;
     if (this.v.phase === 'play') this.advanceShot();
     this.deps.onChange();
   }
 
   prev(): void {
+    if (!this.syncFacts()) { this.deps.onChange(); return; }
     if (this.disposed) return;
     if (this.v.phase === 'gate') this.goto(GATE_SHOT);
     else if (this.v.phase === 'end') this.goto(this.v.mode === 'first' ? this.v.shot : PROLOGUE_SHOTS.length - 1);
@@ -159,6 +173,7 @@ export class StoryPlayer {
     const left = Math.max(0, lineMs(this.v.shot, this.v.line) - this.elapsed);
     this.deps.timer(() => {
       if (this.disposed || gen !== this.gen || !this.v.playing) return;
+      if (!this.syncFacts()) { this.deps.onChange(); return; }
       this.elapsed = 0;
       if (this.v.line + 1 < PROLOGUE_SHOTS[this.v.shot]!.captions.length) {
         this.v.line++;

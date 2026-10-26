@@ -41,7 +41,25 @@ function fixture(kind: Kind): { state: GameState; body: CommandBody; cashDelta: 
   }
   return { state: d.s(), body, cashDelta };
 }
-const assets = (s: GameState) => ({ wallet: s.wallet, machine: s.machine, inventory: s.inventory, firstRepair: s.firstRepair, boxes: s.boxes, shop: s.shop, ledger: s.ledger, stats: s.stats, rng: s.rng });
+const assets = (s: GameState) => {
+  const { seq, lastCommandSeq, processedCommands, ...gameplay } = s;
+  return gameplay;
+};
+
+/** 独立恢复oracle：不调用Complete处理器，仅将已保存pending兑现一次；其余完整玩法字段必须相等。 */
+function completedOnce(pending: GameState, actual: GameState): GameState {
+  const f = pending.firstRepair, a = actual.firstRepair;
+  if (f.mode !== 'required' || f.calibration.status !== 'pending' || a.mode !== 'required' || a.calibration.status !== 'completed') throw new Error('expected recovery');
+  const expected = structuredClone(pending);
+  expected.inventory.fruits.apple = (pending.inventory.fruits.apple ?? 0) + 20;
+  expected.stats.commandsApplied++;
+  expected.firstRepair = { ...f, calibration: { ...f.calibration, status: 'completed', complete: a.calibration.complete } };
+  expect(a.calibration.complete.seq).toBe(pending.seq + 1);
+  expect(a.calibration.complete.commandId).toBe(`${actual.sessionId}:${actual.lastCommandSeq}`);
+  expect(a.calibration.complete.ref).toBe(`calibration-grant:${a.calibration.complete.commandId}`);
+  expect(actual.processedCommands.filter(c => c.type === 'CompleteCalibration' && c.resultCode === 'ok')).toHaveLength(1);
+  return expected;
+}
 
 describe('#118 every asset transaction, all-old/all-new', () => {
   it.each(kinds.flatMap(kind => ['fail', 'unknown-unwritten', 'unknown-written'].map(mode => ({ kind, mode }))))('$kind $mode', async ({ kind, mode }) => {
@@ -84,8 +102,8 @@ describe('#118 every asset transaction, all-old/all-new', () => {
     const autoCompleted = kind === 'complete' || (kind === 'start' && mode === 'unknown-written');
     if (!autoCompleted) expect(assets(a.getState()!)).toEqual(assets(mode === 'unknown-written' ? expected.state : before));
     else {
-      expect(a.getState()!.inventory.fruits.apple).toBe(20);
-      expect(a.getState()!.machine.credit!.value).toEqual({ num: 0, den: 1 });
+      const pending = kind === 'start' ? expected.state : before;
+      expect(assets(a.getState()!)).toEqual(assets(completedOnce(pending, a.getState()!)));
     }
     const expiredAfterRecovery = kind === 'complete' && mode === 'fail';
     expect(a.dispatchCommand(cmd)).toMatchObject(expiredAfterRecovery ? { ok: false, reason: 'E_EXPIRED_COMMAND' } : { ok: true, replayed: mode === 'unknown-written' || kind === 'complete' });
@@ -100,19 +118,20 @@ describe('#118 every asset transaction, all-old/all-new', () => {
     a.close(); await settle();
     const b = makeTab({ storage, locks, tabId: `reload-${kind}-${mode}` }); await b.start();
     if (kind === 'start') {
-      expect(b.getState()!.inventory.fruits.apple).toBe(20);
-      expect(b.getState()!.wallet.cash).toBe(6700);
+      const f = persisted.firstRepair;
+      expect(assets(b.getState()!)).toEqual(assets(f.mode === 'required' && f.calibration.status === 'pending' ? completedOnce(persisted, b.getState()!) : persisted));
     } else expect(assets(b.getState()!)).toEqual(assets(persisted));
     b.close();
   });
 
   it.each(kinds)('%s no lock, stale writer and takeover', async kind => {
-    const { state, body: initialBody } = fixture(kind);
+    const { state, body: initialBody, cashDelta } = fixture(kind);
     const storage = new MemoryStorage(); seedStorage(storage, state);
     const locks = new MockLockManager();
     const a = makeTab({ storage, locks, tabId: `owner-${kind}` }); await a.start();
     let body = initialBody;
     if (kind === 'complete') { a.dispatch({ type: 'StartCalibration' }); body = { type: 'CompleteCalibration', calibrationId: tutorialFacts(a.getState()!).calibrationRef! }; }
+    const beforeTakeover = structuredClone(a.getState()!);
     const b = makeTab({ storage, locks, tabId: `reader-${kind}` }); await b.start();
     const raw = [storage.peek(SAVE_KEYS.slotA), storage.peek(SAVE_KEYS.slotB)];
     expect(b.dispatch(body)).toMatchObject({ ok: false, reason: 'E_READ_ONLY' });
@@ -122,6 +141,29 @@ describe('#118 every asset transaction, all-old/all-new', () => {
     expect(a.dispatch(body).ok).toBe(false);
     expect([storage.peek(SAVE_KEYS.slotA), storage.peek(SAVE_KEYS.slotB)]).toEqual(taken);
     expect(checkInvariants(b.getState()!, config)).toEqual([]);
-    a.close(); b.close();
+    if (kind === 'complete') {
+      expect(assets(b.getState()!)).toEqual(assets(completedOnce(beforeTakeover, b.getState()!)));
+      expect(b.dispatch(body).ok).toBe(false);
+    } else {
+      expect(assets(b.getState()!)).toEqual(assets(beforeTakeover));
+      const cmd = { ...body, meta: b.nextMeta()! } as Command;
+      // apply仅作持久化原子性oracle；金额另按fixture独立核对。
+      const expected = apply(b.getState()!, cmd, { config });
+      if (!expected.ok) throw new Error(expected.reason);
+      expect(b.dispatchCommand(cmd).ok).toBe(true);
+      expect(assets(b.getState()!)).toEqual(assets(expected.state));
+      expect(b.getState()!.wallet.cash - beforeTakeover.wallet.cash).toBe(cashDelta);
+    }
+    const committed = structuredClone(b.getState()!);
+    const c = makeTab({ storage, locks, tabId: `second-takeover-${kind}` }); await c.start();
+    expect(c.status().mode).toBe('readonly');
+    a.close(); b.close(); await settle();
+    expect(await c.requestTakeover()).toBe('acquired');
+    const f = committed.firstRepair;
+    const recovered = f.mode === 'required' && f.calibration.status === 'pending' ? completedOnce(committed, c.getState()!) : committed;
+    expect(assets(c.getState()!)).toEqual(assets(recovered));
+    c.close(); await settle();
+    const d = makeTab({ storage, locks, tabId: `last-reload-${kind}` }); await d.start();
+    expect(assets(d.getState()!)).toEqual(assets(recovered)); d.close();
   });
 });

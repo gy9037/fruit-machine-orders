@@ -428,6 +428,7 @@ export class App {
   // ── 游戏事件 → 表现 ─────────────────────────────────
 
   private onGame(state: GameState | null, events: DomainEvent[], _status: GameStatus): void {
+    this.story?.syncFacts();
     const prev = this.prev;
     this.prev = state;
     if (state !== null && prev !== null && prev.sessionId === state.sessionId && prev.wallet.cash !== state.wallet.cash) {

@@ -62,6 +62,8 @@ required保存三原件origin、holding联合（unissued/owned/custody/consumed�
 
 ## 验证交接
 
+Round 1补充：永久引用对应命令仍在窗口时，须与预期命令type、成功结果和resultRef一致；同快照保留的相关账本还核引用、领域seq、reason及可证明金额（混售允许包含普通物，不能以单件R等同整批总额）。已裁剪证据不要求补回，合法售空不撤销completed。首次06及成功结束页持续核writer/当前首果事实，失效即撤回05停点并作废旧计时回调；恢复后重新核资格再续06，演出不改变资产。手册replay仍为显式故事样例。新增`StoryPlayer.syncFacts()`供Game状态通知同步，view、手动翻镜、隐藏恢复及定时回调使用相同资格规则。
+
 `first-repair-118`自然账与混售/旧凭据；`first-repair-boundaries-118`价格/跨轮/窗口/上界；`first-repair-saves-118`严格解码/迁移原文/备份失败/恢复及合法导出；`first-repair-transactions-118`11类事务×fail/unknown未写/已写/失权接管；`ui-first-repair-118`原生App可信handler与确认取消。既有经营回归显式使用历史夹具或完成真实首修，生产默认仍required。
 
 合法required与legacy完整导出示例由上述保存测试验证，并随作者本地交付保存在`.local/exports-118/{required,legacy}.json`；包含校验和及完整payload，不是手写片段。固定SHA/tree、检查exit、原日志和源码/dist散列见`.local/RESULT-118.md`。故障为MemoryStorage，UI为happy-dom；1280/640/390、真实Web Locks/后台/焦点/长金额、最终美术/音频和双模型审查由统筹后置，不能用技术测试替代。
