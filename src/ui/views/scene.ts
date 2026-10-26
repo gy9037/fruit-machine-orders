@@ -234,7 +234,7 @@ export function renderScene(ctx: Ctx): string {
 
   if (assetUrl('scene-clean') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
     ${pageArt('scene-clean', 'scene-backdrop')}
-    <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" aria-label="${esc(poseLabel)}">${pageArt(activity === 'machine' ? 'arong-standing' : activity === 'greeting' ? 'arong-reception' : 'arong-repair')}</div>
+    <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}">${pageArt(activity === 'machine' ? 'arong-standing' : activity === 'greeting' ? 'arong-reception' : 'arong-repair')}</div>
     ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
     ${pageArt('scene-counter-front', 'scene-counter-art')}
     <div class="scene-live-readout"><span>押分 ${units}</span><span>可用 ${esc(funds.available)}</span></div>
@@ -245,7 +245,7 @@ export function renderScene(ctx: Ctx): string {
     <button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-phone" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-workshop" data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop"><span class="sc-hit-tag">改装工作台</span></button>
-    <div class="scene-live-summary"><b data-testid="available">可用 ${esc(funds.available)}</b><span>冻结 <i data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i data-testid="cash">${esc(funds.cash)}</i></span><span>${esc(save.text)}</span></div>
+    <div class="scene-live-summary"><b data-testid="available">可用 ${esc(funds.available)}</b><span>冻结 <i data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i data-testid="cash">${esc(funds.cash)}</i></span><span data-testid="save-state">${esc(save.text)}</span></div>
     ${session}
   </div>`;
 

@@ -31,8 +31,7 @@ html, body, #app { height: 100%; min-height: 0; }
 .mc-side { overflow: auto; overscroll-behavior: contain; min-height: 0; }
 .mc-side-details { grid-area: side; min-height: 0; overflow: auto; position: relative; }
 .mc-side-details > summary { min-height: 44px; padding: 10px; cursor: pointer; }
-.mc-side-details:not([open]) > .mc-side { display: flex; }
-.mc-side-details > .mc-side { height: calc(100% - 44px); }
+.mc-side-details[open] > .mc-side { height: calc(100% - 44px); }
 .mc-stage { min-height: 0; align-items: stretch; }
 .mc-cabinet { width: 100%; min-height: 0; padding: 4px 6px; display: grid; grid-template-rows: 48px minmax(90px, 1fr) auto auto; gap: 4px; }
 .mc-marquee { height: 48px; }

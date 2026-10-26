@@ -70,4 +70,13 @@ describe('#118 native first repair UI', () => {
     expect(h.game.dispatch({ type: 'BuyBox', boxTypeId: 'scrap' })).toMatchObject({ ok: false, reason: 'E_FIRST_REPAIR_REQUIRED' });
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=repair-insert]')!.disabled).toBe(true); h.game.close();
   });
+
+  it('after withdrawing the teaching coin, the quick action asks to insert again', async () => {
+    const h = await mount({ state: ready118().s() }); openMachine(h);
+    h.click('[data-testid=repair-withdraw]');
+    const quick = h.root.querySelector('[data-testid=first-repair] .repair-current-action');
+    expect(quick?.querySelector('[data-testid=repair-insert]')).not.toBeNull();
+    expect(quick?.querySelector('[data-testid=repair-calibrate]')).toBeNull();
+    h.game.close();
+  });
 });
