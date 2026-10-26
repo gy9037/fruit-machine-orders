@@ -1,0 +1,4 @@
+interface:
+  display_name: "游戏落地策划"
+  short_description: "承接游戏框架与试玩反馈，细化系统数值和表现要求，分批交付可执行策划"
+  default_prompt: "使用 $game-design，承接这份游戏框架和体验反馈，先对齐系统关系，再细化下一批可玩的设计与验收。"

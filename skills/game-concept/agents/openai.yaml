@@ -1,0 +1,4 @@
+interface:
+  display_name: "游戏构想"
+  short_description: "从模糊游戏概念共同探索玩法与画面，形成整体框架和可体验的Demo方案"
+  default_prompt: "使用 $game-concept，和我一起把游戏想法展开为有差异的玩法与画面方案，再形成核心玩法 Demo 方案。"
