@@ -10,8 +10,7 @@ import { makeTab, MockLockManager, settle } from './t5-helpers';
 describe('#118 R2 ongoing first-fruit presentation', () => {
   it.each(['readonly', 'verify', 'save-failed'] as const)('revokes entered06 on %s before manual/timed/hidden continuation', async mode => {
     const locks = new MockLockManager();
-    const h = await mount({ state: completed118().s(), locks }); openMachine(h);
-    h.click('[data-action=repair-story]');
+    const h = await mount({ state: completed118().s(), locks });
     expect(h.text('#prologue-title')).toBe('真水果');
     const before = structuredClone(h.state());
     let broken = false;
@@ -32,7 +31,7 @@ describe('#118 R2 ongoing first-fruit presentation', () => {
     }
     expect(h.game.status().mode).toBe(mode);
     expect(h.text('#prologue-title')).not.toBe('真水果');
-    h.click('[data-testid=prologue-prev]'); h.click('[data-testid=prologue-next]');
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     setHidden(true); setHidden(false); h.runTimers();
     expect(h.text()).not.toContain('首次校准完成');
     expect(h.state().inventory).toEqual(before.inventory);
@@ -42,9 +41,8 @@ describe('#118 R2 ongoing first-fruit presentation', () => {
     else if (mode === 'verify') h.game.reconcile();
     else h.game.retrySave();
     expect(h.game.status().mode).toBe('writer');
-    h.click('[data-testid=prologue-prev]'); h.click('[data-testid=prologue-next]');
     expect(h.text('#prologue-title')).toBe('真水果'); h.runTimers();
-    expect(h.text('#prologue-title')).toBe('首次校准完成');
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.state().inventory).toEqual(before.inventory);
     expect(h.state().firstRepair).toEqual(before.firstRepair);
     h.game.close();

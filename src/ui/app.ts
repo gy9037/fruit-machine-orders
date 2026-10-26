@@ -380,7 +380,7 @@ export class App {
       <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"${isSystemPage(page) ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
-        <div class="drawer-body drawer-body-${page}">${renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
 
@@ -485,6 +485,9 @@ export class App {
     this.audio?.sync();
     this.audio?.refreshFacts();
     if (this.fruitPresentation && (state?.sessionId !== this.fruitPresentation.session || _status.mode !== 'writer' || !state || !tutorialFacts(state).fruitLanded)) {
+      this.story?.dispose();
+      this.story = null;
+      this.audio?.sync();
       this.presentedFruit.delete(JSON.stringify([this.fruitPresentation.session, this.fruitPresentation.ref]));
       this.fruitPresentation = null;
     }

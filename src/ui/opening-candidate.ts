@@ -18,8 +18,9 @@ export function openingCandidate(): AudioManifest | null {
     const url = files[`../../assets/opening-candidate/${line.id}.wav`];
     const win = voWindow(shot.id, line.id);
     if (!url || !win) continue;
-    assets.push({ id: line.id, url: localAudioAssetUrl(url) });
-    cues.push({ id: `voice-${line.id}`, asset: line.id, layer: 'vo', shot: shot.id,
+    const asset = `voice-${line.id.toLowerCase()}`;
+    assets.push({ id: asset, url: localAudioAssetUrl(url) });
+    cues.push({ id: asset, asset, layer: 'vo', shot: shot.id,
       line: line.id, ...(line.speaker ? { speaker: line.speaker } : {}), start: win.start, end: win.end,
       requires: shot.id === '06' ? ['fruitLanded'] : shot.id === '08' ? ['selfTasted', 'visitOpen'] : [] });
   }

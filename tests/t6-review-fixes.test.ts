@@ -149,6 +149,9 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
         const f = h.state().firstRepair;
         if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
         h.game.dispatch({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
+        // 新首果自动反馈；玩家回经营后继续原跑灯回调隔离验证。
+        h.click('[data-action=prologue-skip]');
+        openMachine(h);
       }
       expect(h.app.ui.spin).toBeNull();
       h.queue.splice(0);

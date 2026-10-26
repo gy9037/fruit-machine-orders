@@ -20,7 +20,7 @@ import { withBuybackRows } from './shop-115-helpers';
 import { localDate } from '../src/app/local-date';
 
 describe('R5 开场与临时修理铺', () => {
-  it('九镜前五镜与键盘焦点；翻镜到停点、回到店里不改变资产；重进不弹，帮助可重看/结束回看', async () => {
+  it('九镜前五镜与键盘焦点；连续到停点、回到店里不改变资产；重进不弹，帮助可重看/结束回看', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noCustomerFlow(), storage, prologueSeen: false });
     const state = structuredClone(h.state());
@@ -29,9 +29,10 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.app.ui.page).toBe('scene');
     key({ key: 'Tab' });
     expect(h.root.querySelector('[data-testid=prologue]')?.contains(document.activeElement)).toBe(true);
+    h.click('[data-action=prologue-start]');
     for (const shot of PROLOGUE_SHOTS.slice(0, GATE_SHOT + 1)) {
       expect(h.text('#prologue-title')).toBe(shot.title);
-      h.click('[data-action=prologue-next]');
+      while (h.text('#prologue-title') === shot.title && h.queue.length) h.queue.pop()!();
     }
     expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
     expect(h.state()).toEqual(state);
@@ -161,6 +162,7 @@ describe('R5 开场与临时修理铺', () => {
     const state = newState();
     state.flags.dailyIncomeDate = null;
     const h = await mount({ state, prologueSeen: false });
+    h.click('[data-action=prologue-start]');
     h.runTimers();
     // 计时器跑完只播到 05 后停点，不会自行结束序章。
     expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
