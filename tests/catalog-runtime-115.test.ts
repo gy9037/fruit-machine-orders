@@ -4,10 +4,10 @@
 // - [合法前置档] m1-economy-2（四果、目录前）下构造的旧档须先过旧配置不变量，再降为 v6 存档文本；
 // - [注入] MemoryStorage 写入故障、短刷新周期或小品种池的配置副本（只改测试副本，不改现行配置）。
 import { describe, expect, it } from 'vitest';
+import { historicalInitialState as createInitialState } from './helpers';
 import {
   apply,
   checkInvariants,
-  createInitialState,
   drawRound,
   liquidationQuote,
   migrateCatalogRules,
@@ -52,6 +52,7 @@ function described(state: GameState): Array<[string, BoxSession['entries'][numbe
 function asV6Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old-tab', writerGeneration: 3 } }));

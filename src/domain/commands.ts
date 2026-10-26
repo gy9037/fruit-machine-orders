@@ -7,6 +7,11 @@ export interface CommandMeta {
 }
 
 export type Command =
+  | { type: 'BuyFirstRepairBox'; meta: CommandMeta }
+  | { type: 'RepairPart'; meta: CommandMeta; role: import('./first-repair-types').RepairRole; itemId: string }
+  | { type: 'ReclaimRepairItem'; meta: CommandMeta; itemId: string; saleRef: string }
+  | { type: 'StartCalibration'; meta: CommandMeta }
+  | { type: 'CompleteCalibration'; meta: CommandMeta; calibrationId: string }
   | { type: 'Noop'; meta: CommandMeta }
   | { type: 'Debug'; meta: CommandMeta; note: string }
   // 机台（T2）
@@ -56,6 +61,7 @@ export type Command =
 export type CommandType = Command['type'];
 
 export const COMMAND_TYPES: readonly CommandType[] = [
+  'BuyFirstRepairBox', 'RepairPart', 'ReclaimRepairItem', 'StartCalibration', 'CompleteCalibration',
   'Noop',
   'Debug',
   'SetBet',

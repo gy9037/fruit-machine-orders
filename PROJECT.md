@@ -8,6 +8,8 @@
 
 ## 当前重点
 
+本分支#118新增[首修与消费者合同](docs/plan/10-first-repair.md)：schema9三部位、唯一箱、原件保管与校准20苹果已接原生UI；作者技术交付不代表独立审查、三宽浏览器或最终验收。#120分账合同继续适用。
+
 本分支最新入口：[机台分账与升级 #120](docs/plan/09-machine-credit-upgrades.md)。配置e4/schema8的主体由Claude完成，2026-10-25经用户授权由GPT-6 Astra唯一接手收尾；具体贡献与证据见本地`.local/RESULT-120.md`。以下历史进度中的“未接线/仅Claude”不覆盖本次已批范围及作者接替。未合并、未发布，97条真子集关系的具体成长限制仍交#83；1.08不是生产上限。
 
 1. [统筹同步 #80](https://github.com/gy9037/fruit-machine-orders/issues/80)：已完成并合并PR #85；按原统筹最后消息、实际文件和Issue/PR对齐。旧压缩摘要及交接顶部不代表最新进度；任务状态以[主任务 #2](https://github.com/gy9037/fruit-machine-orders/issues/2)最新记录和子任务为准。

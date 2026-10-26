@@ -1,0 +1,124 @@
+import { REPAIR_BOX_ID, REPAIR_PARTS, REPAIR_ROLES } from './first-repair';
+import type { GameConfig } from './config';
+import type { GameState, RepairRef } from './types';
+import { layoutBoxV2 } from './box-layout';
+
+/** 形状由 envelope 严格检查；这里核永久事实与所有权跨引用，不从裁剪窗口补造历史。 */
+export function checkFirstRepair(state: GameState, config?: GameConfig): string[] {
+  const errors: string[] = [];
+  const bad = (text: string) => errors.push(`firstRepair: ${text}`);
+  const safe = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  const f = state.firstRepair;
+  if (!f || f.version !== 1) return ['firstRepair 缺失或版本无效'];
+  if (f.mode === 'legacy') {
+    if (!safe(f.fromSchema) || f.fromSchema < 1 || f.fromSchema > 8 || !safe(f.atSeq) || f.atSeq > state.seq || !f.fromConfigId) bad('历史来源无效');
+    if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('历史档不得领取首修箱');
+    return errors;
+  }
+  if (f.mode !== 'required') return ['firstRepair.mode 无效'];
+  const refs = new Map<string, string>();
+  const ref = (r: RepairRef, prefix: string) => {
+    const commandSeq = Number(r.commandId.slice(r.commandId.lastIndexOf(':') + 1));
+    if (!safe(r.seq) || r.seq < 1 || r.seq > state.seq || !Number.isSafeInteger(commandSeq) || r.ref !== `${prefix}:${r.commandId}` || !/^.+:[1-9]\d*$/.test(r.commandId)) bad(`${prefix} 提交引用无效`);
+    if (r.commandId !== `${state.sessionId}:${commandSeq}` || commandSeq > state.lastCommandSeq) bad('永久引用不属于本局已提交命令');
+    // 一笔混售可以涉及多个原件；其他业务不得共用同一永久事务身份。
+    const prior = refs.get(r.commandId);
+    if (prior && (prior !== prefix || !['lowprice', 'buyback'].includes(prefix))) bad('永久事务引用重复');
+    refs.set(r.commandId, prefix);
+  };
+  const ids = new Set<string>();
+  let lastRepairSeq = 0;
+  let allRepaired = true;
+  for (const role of REPAIR_ROLES) {
+    const p = f.parts[role];
+    const spec = REPAIR_PARTS[role];
+    const o = p.origin;
+    if (![p.sales, p.reclaims, p.soldMinor, p.reclaimedMinor].every(safe)) bad(`${role} 累计金额/计数越界`);
+    if ((p.reclaims === 0) !== (p.lastReclaim === null)) bad(`${role} 最近取回缺失`);
+    if (p.lastReclaim) ref(p.lastReclaim, 'repair-reclaim');
+    if (o === null) {
+      if (role === 'power' || f.box !== null || p.holding.status !== 'unissued' || p.sales !== 0 || p.reclaims !== 0 || p.soldMinor !== 0 || p.reclaimedMinor !== 0) bad(`${role} 未生成状态矛盾`);
+      allRepaired = false;
+      continue;
+    }
+    if (ids.has(o.itemId)) bad('原件ID重复');
+    ids.add(o.itemId);
+    const serial = /^it_(\d+)$/.exec(o.itemId);
+    if (!serial || !safe(Number(serial[1])) || Number(serial[1]) < 1 || Number(serial[1]) > state.counters.item || o.itemId !== `it_${String(Number(serial[1])).padStart(6, '0')}`) bad(`${role} ID越界`);
+    if (o.itemId === state.flags.tutorialItemId || o.defId !== spec.defId || o.quality !== spec.quality) bad(`${role} 原件身份矛盾`);
+    if (role === 'power') { if (o.source.kind !== 'tutorial') bad('供电来源错误'); }
+    else if (!f.box || o.source.kind !== 'box' || o.source.boxId !== f.box.boxId || o.itemId !== f.box.itemIds[role === 'drive' ? 0 : 1]) bad(`${role} 非唯一箱原件`);
+    const held = p.holding;
+    const inventory = state.inventory.items[o.itemId];
+    const item = held.status === 'custody' ? held.receipt.item : held.status === 'owned' ? inventory : null;
+    if (held.status === 'unissued') bad(`${role} 有身份却未生成`);
+    if (held.status !== 'owned' && inventory) bad(`${role} 重复持有/已耗还在库存`);
+    if (held.status === 'owned' && !item) bad(`${role} 缺失原件`);
+    if (item && (item.id !== o.itemId || item.defId !== o.defId || item.quality !== o.quality || item.kind !== 'material' || item.upgrade !== null || item.slot !== null || item.location === 'installed' || item.source.kind !== o.source.kind || (item.source.kind === 'box' && (o.source.kind !== 'box' || item.source.boxId !== o.source.boxId)))) bad(`${role} 原件快照漂移`);
+    if (item?.location === 'box' && (f.box?.completedSeq !== null || state.boxes?.boxId !== f.box?.boxId)) bad(`${role} 箱位置矛盾`);
+    if (held.status === 'custody') {
+      const c = held.receipt;
+      ref(c.sale, c.channel);
+      if (p.lastReclaim && c.sale.seq <= p.lastReclaim.seq) bad('当前出售早于最近取回');
+      if (role !== 'power' && (!f.box?.completedSeq || c.sale.seq <= f.box.completedSeq)) bad('出售早于整箱入库');
+      if (!safe(c.receivedMinor) || c.receivedMinor === 0 || c.item.location !== 'warehouse' || c.cycle !== p.sales || p.sales !== p.reclaims + 1 || p.soldMinor - p.reclaimedMinor !== c.receivedMinor) bad(`${role} 实收/售回周期矛盾`);
+      if ((c.channel === 'lowprice' && c.round !== null) || (c.channel === 'buyback' && (c.round === null || !safe(c.round) || c.round < 1 || c.round > (state.shop?.round ?? 0)))) bad(`${role} 出售轮次错误`);
+      if (config && safe(c.receivedMinor)) {
+        const def = config.items.find(d => d.id === o.defId);
+        const ratios = c.channel === 'lowprice' ? (config.lowPriceSale ? [config.lowPriceSale.ratio] : []) : config.shop?.factors.map(x => x.ratio) ?? [];
+        if (!def || !ratios.some(r => BigInt(def.basePriceMinor) * BigInt(r.num) === BigInt(c.receivedMinor) * BigInt(r.den))) bad(`${role} 实收不属于对应成交渠道`);
+      }
+    } else if (p.sales !== p.reclaims || p.soldMinor !== p.reclaimedMinor) bad(`${role} 已关闭售回摘要不守恒`);
+    if (held.status === 'consumed') {
+      ref(held.repair, 'repair');
+      if (!allRepaired || held.repair.seq <= lastRepairSeq) bad('三修顺序错误');
+      if (role !== 'power' && (!f.box?.completedSeq || held.repair.seq <= f.box.completedSeq)) bad('修理早于整箱入库');
+      if (p.lastReclaim && held.repair.seq <= p.lastReclaim.seq) bad('修理早于取回');
+      lastRepairSeq = held.repair.seq;
+    } else allRepaired = false;
+  }
+  if (state.flags.firstUpgradeCompleted !== allRepaired) bad('三修标记与原件消耗不符');
+  const box = f.box;
+  if (box) {
+    ref(box.purchase, 'repair-box');
+    const serial = /^bx_(\d+)$/.exec(box.boxId);
+    if (!serial || !safe(Number(serial[1])) || Number(serial[1]) < 1 || Number(serial[1]) > state.counters.box || box.boxId !== `bx_${String(Number(serial[1])).padStart(6, '0')}`) bad('箱ID越界');
+    if (box.paidMinor !== 1200 || box.itemIds.length !== 2 || box.itemIds[0] === box.itemIds[1]) bad('唯一箱内容/付款错误');
+    if (box.completedSeq === null) {
+      const active = state.boxes;
+      if (!active || active.boxId !== box.boxId || active.boxTypeId !== REPAIR_BOX_ID || active.pricePaid !== 1200 || active.entries.map(e => e.itemId).join() !== box.itemIds.join()) bad('唯一箱会话缺失/漂移');
+      if (REPAIR_ROLES.slice(1).some(role => f.parts[role].holding.status !== 'owned' || state.inventory.items[f.parts[role].origin?.itemId ?? '']?.location !== 'box')) bad('未入库原件不在唯一箱');
+      if (active && config) for (const entry of active.entries) {
+        const item = state.inventory.items[entry.itemId];
+        const def = config.items.find(d => d.id === item?.defId);
+        if (!def || entry.cells.w !== def.footprint?.w || entry.cells.h !== def.footprint?.h || entry.revealMs !== config.qualities.find(q => q.id === def.qualityId)?.revealMs) bad('固定箱尺寸/品质耗时漂移');
+      }
+      if (active && config) {
+        const defs = [REPAIR_PARTS.drive, REPAIR_PARTS.dispense].map(p => config.items.find(d => d.id === p.defId));
+        if (defs.every(d => d?.footprint)) {
+          const layout = layoutBoxV2(defs.map(d => d!.footprint!), 3);
+          if (!layout.ok || JSON.stringify(layout.layout) !== JSON.stringify(active.layout) || JSON.stringify(layout.cells) !== JSON.stringify(active.entries.map(e => e.cells))) bad('固定箱布局漂移');
+        }
+      }
+    } else if (!safe(box.completedSeq) || box.completedSeq <= box.purchase.seq || box.completedSeq > state.seq || state.boxes?.boxId === box.boxId) bad('唯一箱完成引用错误');
+  } else if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('无凭据首修箱');
+  if (f.teachingInsert) {
+    ref(f.teachingInsert.transaction, 'credit');
+    const drive = f.parts.drive.holding;
+    if (!safe(f.teachingInsert.amountMinor) || f.teachingInsert.amountMinor < 1 || drive.status !== 'consumed' || f.teachingInsert.transaction.seq <= drive.repair.seq) bad('真实投币引用错误');
+  }
+  const c = f.calibration;
+  if (c.status !== 'not-started') {
+    const s = c.snapshot;
+    ref(s.start, 'calibration');
+    if (!allRepaired || !f.teachingInsert || s.start.seq <= Math.max(lastRepairSeq, f.teachingInsert?.transaction.seq ?? 0) || s.id !== s.start.ref || s.bet !== 1 || s.rate.num !== 100 || s.rate.den !== 1 || s.paidValue.num !== 100 || s.paidValue.den !== 1 || s.grant.fruitId !== 'apple' || s.grant.qty !== 20) bad('校准快照/资格错误');
+    if (c.status === 'pending' && (state.machine.pendingSpin !== null || state.boxes !== null || !Number.isSafeInteger((state.inventory.fruits.apple ?? 0) + 20))) bad('校准pending互斥/容量错误');
+    if (c.status === 'completed') {
+      ref(c.complete, 'calibration-grant');
+      if (c.complete.seq <= s.start.seq) bad('校准结算顺序错误');
+    }
+  }
+  if (c.status !== 'completed' && (Object.values(state.machine.slots).some(id => id !== null) || state.machine.pendingSpin !== null || state.orders.active.length > 0)) bad('首果前可选支出旁路');
+  if (f.selfTaste !== 'not-enabled') bad('未批准自食');
+  return errors;
+}

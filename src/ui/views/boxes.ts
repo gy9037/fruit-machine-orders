@@ -9,8 +9,10 @@ import type { Ctx } from '../ctx';
 import { esc, instanceEffectText, instanceLabel, itemName, kindName, money, qualityBadge, qualityText } from '../format';
 import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
+import { renderFirstRepair, renderRepairCustody } from './first-repair';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
+  if (boxTypeId === 'first-repair') return '唯一首修箱';
   return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
 }
 
@@ -90,6 +92,7 @@ function renderShopHome(ctx: Ctx): string {
       </button>`}
     </div>
     ${searchBar(ctx)}
+    ${renderFirstRepair(ctx)}${renderRepairCustody(ctx)}
   </div>`;
 }
 

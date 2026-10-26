@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { itemName } from '../src/ui/format';
 import { newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
-import { key, mount, openShopBoxes } from './t6-helpers';
+import { key, mountHistorical as mount, openShopBoxes } from './t6-helpers';
 import { MockLockManager } from './t5-helpers';
 
 const boxConfig = () => fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });

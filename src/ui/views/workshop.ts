@@ -8,6 +8,7 @@ import { assetUrl, icon, img } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx, Trial } from '../ctx';
 import { effectsText, esc, exactMoney, instanceEffectText, instanceLabel, itemName, money, qualityBadge, ratioText, SLOT_NAMES, symbolName } from '../format';
+import { renderFirstRepair } from './first-repair';
 
 function share(ctx: Ctx, mods: Modifiers, symbolId: string): number {
   const total = mods.weights.reduce((a, w) => a + w, 0);
@@ -193,6 +194,7 @@ export function renderWorkshop(ctx: Ctx): string {
       ${img(assetUrl('icon-wrench'), 'thumb', 24)}<b>${esc(instanceLabel(ctx.config, c))}</b> ${qualityBadge(c.quality)}</button></li>`).join('')}</ul>`;
   return `<div class="workshop-bench" data-testid="workshop-bench">
     <div class="page-head"><h1 tabindex="-1">改装</h1><div class="page-head-actions"><button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>
+    ${renderFirstRepair(ctx)}
     <div class="ws-layout">
       <section class="open-machine" aria-label="正面机台，整扇前门向左打开，三个通用槽" data-testid="open-machine">
         <div class="machine-door" aria-hidden="true"><div class="door-lamp-board"></div><div class="door-wires"></div><div class="door-button-board"></div></div>
@@ -206,6 +208,6 @@ export function renderWorkshop(ctx: Ctx): string {
       </div>
     </div>
     ${tutorial}
-    <p class="upgrade-progress" data-testid="upgrade-progress">${s.flags.firstUpgradeCompleted ? '已完成一次升级' : '首次安装任意组件，即完成一次升级'}</p>
+    <p class="upgrade-progress" data-testid="upgrade-progress">${s.firstRepair.mode === 'required' ? '三部位首修与三个通用增强槽分别记录' : s.flags.firstUpgradeCompleted ? '历史首次升级权益保留' : '历史机台可运行，增强槽可继续安装'}</p>
   </div>`;
 }

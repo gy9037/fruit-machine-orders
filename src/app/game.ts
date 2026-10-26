@@ -286,7 +286,7 @@ export class Game {
       this.st.slots = loaded.slots;
       this.st.corruptBackupKey = loaded.corruptBackupKey;
       this.st.legacyBackupKey = loaded.legacyBackupKey;
-      this.st.fruitMigrationUnsaved = RULE_MIGRATION_NOTICES.some((n) => loaded.notices.includes(n));
+      this.st.fruitMigrationUnsaved = loaded.notices.includes('migrated') || RULE_MIGRATION_NOTICES.some((n) => loaded.notices.includes(n));
       this.st.lastSave = { slot: loaded.slot, seq: loaded.seq, savedAt: loaded.savedAt };
     } else {
       if (!createIfEmpty) return;
@@ -529,6 +529,11 @@ export class Game {
 
   /** 加载／接管／导入后：按已保存快照完成开奖（不重抽、不再扣款），与命令表、序号一致。 */
   private completePendingSpin(): void {
+    const repair = this.getState()?.firstRepair;
+    if (repair?.mode === 'required' && repair.calibration.status === 'pending' && this.st.mode === 'writer') {
+      this.dispatch({ type: 'CompleteCalibration', calibrationId: repair.calibration.snapshot.id });
+      return;
+    }
     const pending = this.getState()?.machine.pendingSpin ?? null;
     if (pending === null || this.st.mode !== 'writer') return;
     this.dispatch({ type: 'CompleteSpin', spinId: pending.spinId });

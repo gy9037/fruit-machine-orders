@@ -6,7 +6,7 @@ import { apply } from '../src/domain';
 import type { Command, GameState } from '../src/domain';
 import { money } from '../src/ui/format';
 import { forceStop, newState, sampleConfig } from './helpers';
-import { fillCredits, key, mount, openMachine } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, openMachine } from './t6-helpers';
 
 const acceptFirst = (base: GameState): { state: GameState; id: string } => {
   const id = base.orders.offered[0]!;

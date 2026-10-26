@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // Round 1 作者回归：完整合法合成档 → 正式 decode/load → Game/UI；不是自然生成或 Orca。
 import { describe, expect, it } from 'vitest';
-import { checkInvariants, createInitialState, creditBalance, currentModifiers, upgradePlan } from '../src/domain';
+import { checkInvariants, creditBalance, currentModifiers, upgradePlan } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { fractionText } from '../src/ui/format';

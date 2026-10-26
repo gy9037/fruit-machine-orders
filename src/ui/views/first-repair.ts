@@ -1,0 +1,51 @@
+import { firstRepairView, repairSalePreview, REPAIR_PARTS } from '../../domain';
+import type { CommandBody } from '../../app/game';
+import { trial } from '../ctx';
+import type { Ctx } from '../ctx';
+import { esc, itemName, money, qualityBadge } from '../format';
+
+function action(ctx: Ctx, body: CommandBody, name: string, label: string, arg = ''): string {
+  const t = trial(ctx, body);
+  return `<button type="button" data-action="${name}" data-arg="${esc(arg)}" data-testid="${name}${arg ? `-${esc(arg)}` : ''}"${t.ok ? '' : ' disabled'}>${esc(label)}</button>${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
+}
+
+/** 单一原生消费者：改装与机台共享真实进度、命令试算和所有权。 */
+export function renderFirstRepair(ctx: Ctx): string {
+  const s = ctx.state;
+  if (!s) return '';
+  const v = firstRepairView(s);
+  if (v.mode === 'legacy') return '<p data-testid="repair-legacy">历史机台可继续经营；未领取本次三部位首修与20苹果校准。</p>';
+  const rows = v.parts.map(p => {
+    const detail = p.hidden ? '箱内尚未揭晓' : p.status === 'unissued' ? '首修箱尚未购买' : p.status === 'consumed' ? '原件已消耗，维修完成' : p.location === 'custody' ? '原件在旧货铺保管' : p.location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
+    return `<li data-testid="repair-row-${p.role}"><h3>${esc(p.label)}</h3><p>所需：${esc(itemName(ctx.config, REPAIR_PARTS[p.role].defId))}（${qualityBadge(REPAIR_PARTS[p.role].quality)}）</p><p>${detail}${p.origin ? ` · ${esc(p.origin.itemId)}` : ''}</p>
+      ${p.repair ? action(ctx, p.repair, 'repair-part', `免费修理${p.label}（消耗原件）`, p.role) : ''}
+      ${p.reclaim ? action(ctx, p.reclaim, 'repair-reclaim', `原物取回 ${money(p.reclaimMinor!, ctx.scale)} 币`, p.role) : ''}</li>`;
+  }).join('');
+  const box = v.boxBought ? `<p>唯一首修箱已购${v.boxCompleted ? '，两件已入库' : '，搜箱进行中'}。</p>${!v.boxCompleted ? '<button type="button" data-action="nav" data-arg="search">继续搜箱</button>' : ''}`
+    : action(ctx, { type: 'BuyFirstRepairBox' }, 'repair-box', '购买唯一首修箱 · 12 币');
+  const f = s.firstRepair;
+  if (f.mode !== 'required') return '';
+  const c = f.calibration;
+  const calibration = c.status === 'completed'
+    ? `<p data-testid="calibration-completed">首次校准已提交：1币 → 20苹果（只发一次）；当前可用 ${v.availableWhole} 苹果。经营已开放。</p><button type="button" data-action="repair-story"${v.fruitLanded ? '' : ' disabled'}>查看06 · 真苹果</button>${v.fruitLanded ? '' : '<p>苹果已用完；历史发放记录仍保留。</p>'}`
+    : c.status === 'pending'
+      ? `<p data-testid="calibration-pending">1币已从机台扣除，20苹果尚待结算；不会再次扣款。</p>${action(ctx, { type: 'CompleteCalibration', calibrationId: c.snapshot.id }, 'repair-complete', '完成已保存校准')}`
+      : `<p>三修 ${v.complete ? '3/3完成' : '尚未完成'}；教学投币${f.teachingInsert ? '已提交（退款不抹去此记录）' : '尚未提交'}。</p>
+        ${action(ctx, { type: 'InsertCoins', amountMinor: 100 }, 'repair-insert', '真实投1币（可退）')}
+        ${action(ctx, { type: 'WithdrawCoins' }, 'repair-withdraw', '退回机台可退余额')}
+        ${action(ctx, { type: 'StartCalibration' }, 'repair-calibrate', '确认首次校准 · 消耗机台1币')}`;
+  return `<section class="first-repair" data-testid="first-repair"><h2>05 · 三部位首修</h2><p>供电 → 运转 → 出果。原件可卖；按实际实收价取回同一件。首次校准入库后开放普通箱、增强安装与经营支出。</p><ul>${rows}</ul>${box}${calibration}<p data-testid="self-taste-disabled">07 自食尚未启用，不消耗苹果；可以继续经营。</p></section>`;
+}
+
+export function repairSaleNote(ctx: Ctx, ids: readonly string[], unitPrice: number | null): string {
+  if (!ctx.state) return '';
+  return repairSalePreview(ctx.state, ids, unitPrice).map(p => `<p data-testid="repair-sale-note">此原件用于${p.label}维修，本次实际到账 ${money(p.receivedMinor, ctx.scale)} 币；店内保留同一原物，随时按本次实收 ${money(p.receivedMinor, ctx.scale)} 币取回。售款不冻结，仍可继续卖出。</p>`).join('');
+}
+
+export function renderRepairCustody(ctx: Ctx): string {
+  if (!ctx.state) return '';
+  const v = firstRepairView(ctx.state);
+  const held = v.parts.filter(p => p.reclaim !== null);
+  if (v.mode === 'legacy') return '';
+  return `<section data-testid="repair-custody"><h2>首修原件保管处</h2><p>不受本轮清单影响；取回不补额度、不重置轮次。</p>${held.length ? held.map(p => `<p>${esc(itemName(ctx.config, p.origin!.defId))} · ${esc(p.origin!.itemId)} · 原实收 ${money(p.reclaimMinor!, ctx.scale)} 币</p>${action(ctx, p.reclaim!, 'repair-reclaim', '按原实收取回同一件', p.role)}`).join('') : '<p>当前没有在店保管的首修原件。</p>'}</section>`;
+}

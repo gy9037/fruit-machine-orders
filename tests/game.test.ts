@@ -412,6 +412,7 @@ describe('保存时机', () => {
 describe('AC-047 保存失败与结果未知（应用层）', () => {
   it('目标槽写入失败：保留旧状态、报保存失败、禁止经济操作与计时；重试成功后继续，不重复扣款', async () => {
     const storage = new MemoryStorage();
+    seedStorage(storage, newState()); // 显式历史经营资格
     const game = await writerTab(storage);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 2 });
     // #120：先投 2 币换 2 分；开奖只从机台扣分，钱包在投币时已扣。
@@ -448,13 +449,15 @@ describe('AC-047 保存失败与结果未知（应用层）', () => {
 
   it('结果未知：进入只读核对；读双槽后采纳已提交结果，同 ID 重试返回原结果不重复执行', async () => {
     const storage = new MemoryStorage();
+    seedStorage(storage, newState()); // 显式历史经营资格
     const game = await writerTab(storage);
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });
     game.dispatch({ type: 'InsertCoins', amountMinor: 100 });
     const cash0 = game.getState()!.wallet.cash;
+    const nextSaveSeq = latestEnv(storage).seq + 1;
     let blocked = true;
     storage.onRead = (key, value) => {
-      if (blocked && value !== null && key !== SAVE_KEYS.head && JSON.parse(value).seq >= 4) throw new Error('read blocked');
+      if (blocked && value !== null && key !== SAVE_KEYS.head && JSON.parse(value).seq >= nextSaveSeq) throw new Error('read blocked');
       return value;
     };
     const meta = game.nextMeta()!;

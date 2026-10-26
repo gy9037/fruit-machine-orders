@@ -61,9 +61,22 @@ export function bundledLegacyConfigs(config = sampleConfig()): GameConfig[] {
 
 export const SEED = [20261019, 1, 2, 3] as const;
 
+/** #118 前的教程档夹具：保留 recycler，明确历史资格；生产 createInitialState 仍是 required。 */
+export function historicalInitialState(options: Parameters<typeof createInitialState>[0]): GameState {
+  const state = createInitialState(options);
+  if (state.firstRepair.mode === 'required') {
+    delete state.inventory.items[state.firstRepair.parts.power.origin!.itemId];
+    state.counters.item--;
+  }
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: options.config.key, atSeq: 0 };
+  return state;
+}
+
 export function newState(config = sampleConfig(), sessionId = 'test-session'): GameState {
   // 既有结算测试的空仓基线，等价于没有教程资源的旧局；新档资源专由 R5 测试使用 createInitialState 验证。
   const state = createInitialState({ sessionId, seed: SEED, config, createdOn: localDate() });
+  // 明确历史资格：旧结算场景不领取新首修资产，也不伪造三修/校准完成。
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
   state.inventory.items = {};
   state.counters.item = 0;
   state.flags.tutorialItemId = null;

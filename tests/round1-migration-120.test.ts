@@ -18,6 +18,7 @@ function historicalText(version: 1 | 2 | 4): string {
   if (version === 1) return JSON.stringify(fixtureV1);
   const raw = structuredClone(buildLegacy({ liangDiscovered: false }).state) as unknown as Record<string, any>;
   raw.schemaVersion = version;
+  delete raw.firstRepair; // v9
   delete raw.flags.fruitRuleMigration; // v6
   delete raw.flags.catalogMigration; // v7
   delete raw.shop;

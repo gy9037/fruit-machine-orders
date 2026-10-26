@@ -212,6 +212,10 @@ export const SLOT_NAMES = (config: GameConfig): Record<string, string> =>
 // ── 拒绝原因 ─────────────────────────────────────────
 
 const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 'E_PERSIST_UNKNOWN' | 'E_RESULT_UNKNOWN', string> = {
+  E_FIRST_REPAIR_REQUIRED: '请先完成三部位首修、真实投币与首次校准出果',
+  E_REPAIR_UNAVAILABLE: '首修条件不符或这一步已完成，请查看原件位置与修理顺序',
+  E_REPAIR_RECEIPT_CHANGED: '原件取回凭据已变化，请按当前实收价重新确认',
+  E_PENDING_CALIBRATION: '首次校准已扣费，等待20苹果结算；请完成结算或核对保存',
   E_WRONG_SESSION: '命令属于其他存档会话',
   E_INVALID_SEQ: '命令序号无效',
   E_EXPIRED_COMMAND: '命令已过期，请重新操作',

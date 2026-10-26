@@ -2,7 +2,8 @@
 // UI-06a 九镜序章容器：演出时钟独立、05 后停点、回看模式分离、去机台真实交接，且演出全程不提交经营事务。
 import { describe, expect, it } from 'vitest';
 import { createPrefs, UI_PREFS_KEY } from '../src/app/prefs';
-import { apply, createInitialState } from '../src/domain';
+import { apply } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { StoryPlayer, lineMs, readingMs } from '../src/ui/prologue-player';
@@ -10,7 +11,7 @@ import type { StoryMode } from '../src/ui/prologue-player';
 import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
 import { SEED, forceStop, sampleConfig } from './helpers';
 import { MockLockManager, settle } from './t5-helpers';
-import { fillCredits, key, mount, setHidden } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 const LATER = PROLOGUE_SHOTS.slice(GATE_SHOT + 1);
@@ -258,7 +259,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
     // 停点保留真实代价说明，不写开发进度。
     // 押分（SetBet）本身不扣款，开始（StartSpin）才扣。
-    expect(h.text('[data-testid=prologue-gate]')).toContain('开始后按押分扣币，转出什么由机台决定');
+    expect(h.text('[data-testid=prologue-gate]')).toContain('三部位修理');
     expect(h.text('[data-testid=prologue-gate]')).not.toContain('押分照常扣币');
     expect(h.text('[data-testid=prologue]')).not.toMatch(/暂时没有|引导|教学|不改变资金或库存/);
     expect(h.text('[data-testid=prologue-note]')).toContain('按自己的节奏阅读，可随时跳过或从经营手册重看');
@@ -303,7 +304,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     next.click();
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
     expect(active()?.id).toBe('prologue-title');
-    expect(h.text('#prologue-title')).toBe('机器修好了');
+    expect(h.text('#prologue-title')).toBe('轮到你亲手修机了');
     h.click('[data-testid=prologue-prev]');
     expect(h.text('#prologue-title')).toBe('夜里修');
   });
@@ -541,7 +542,7 @@ describe('UI-06a 手册回看', () => {
     expect(h.text('#prologue-title')).toBe('真水果');
     expect(h.text('[data-testid=prologue-badge]')).toBe('故事样例 · 不代表本局进度');
     expect(h.text('[data-testid=prologue-desc]')).not.toContain('橘子');
-    for (const s of LATER) {
+    for (const s of LATER.filter(s => s !== PROLOGUE_SHOTS[GATE_SHOT + 2])) {
       expect(h.text('#prologue-title')).toBe(s.title);
       h.click('[data-testid=prologue-next]');
     }

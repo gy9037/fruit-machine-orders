@@ -2,7 +2,7 @@
 // #117 原生 UI：旧货铺第三扇门“低价兜售”、库存物品卡入口、数量确认层、取消与成交、刷新保持、帮助文案与校准链。
 // 证据分类：[happy-dom] 实际 App handler 与渲染；[合法前置档] withItems／withBuybackRows 新档；[注入] MemoryStorage 结果未知。几何与三宽由浏览器 QA 另验。
 import { describe, expect, it } from 'vitest';
-import { createInitialState } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import type { GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
 import { sampleConfig, SEED } from './helpers';

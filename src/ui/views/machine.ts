@@ -11,6 +11,7 @@ import { available, dryRun, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioText, SLOT_NAMES, symbolName } from '../format';
 import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolRewardName, visibleFruits } from '../fruits';
+import { renderFirstRepair } from './first-repair';
 
 /** 格位序号 → 7×7 外环坐标（顺时针：上 7、右 5、下 7、左 5）。格位排列是项目配置顺序，不代表原机布局。 */
 export function ringPosition(i: number): { row: number; col: number } {
@@ -408,6 +409,7 @@ export function renderMachine(ctx: Ctx): string {
   const presets = presetButtons(ctx, s);
   return `<div class="machine-page">
     <h1 class="sr-only" tabindex="-1">机台</h1>
+    ${renderFirstRepair(ctx)}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
         <div class="mc-cabinet${tuned ? ' is-tuned' : ''}" data-testid="machine" data-art-placeholder="cabinet"><span class="mc-tuned-led" aria-hidden="true"></span>

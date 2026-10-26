@@ -16,7 +16,8 @@ import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_AL
 import type { HandlerResult } from './machine';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { claimRecovery } from './recovery';
-import { sellBuyback, sellLowPrice } from './shop';
+import { lowPriceQuote, sellBuyback, sellLowPrice } from './shop';
+import { buyFirstRepairBox, completeCalibration, firstRepairCommandBlock, protectRepairSale, reclaimRepairItem, recordTeachingInsert, repairPart, startCalibration } from './first-repair';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
 import { convertLegacyComponent, upgradeComponent } from './workshop';
@@ -120,6 +121,8 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
 }
 
 function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
+  const repairBlock = firstRepairCommandBlock(state, cmd);
+  if (repairBlock !== null) return reject('rule', repairBlock);
 
   // 开奖逻辑段命令白名单（系统 §2.3）：优先于各命令自身校验，伪造命令同样被拒。
   if (state.machine.pendingSpin !== null && COMMAND_TYPES.includes(cmd.type) && !SPIN_LOCK_ALLOWED.includes(cmd.type)) {
@@ -128,6 +131,11 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
 
   const { config } = ctx;
   switch (cmd.type) {
+    case 'BuyFirstRepairBox': return wrap(cmd, buyFirstRepairBox(state, cmd, config));
+    case 'RepairPart': return wrap(cmd, repairPart(state, cmd, config));
+    case 'ReclaimRepairItem': return wrap(cmd, reclaimRepairItem(state, cmd, config));
+    case 'StartCalibration': return wrap(cmd, startCalibration(state, cmd, config));
+    case 'CompleteCalibration': return wrap(cmd, completeCalibration(state, cmd));
     case 'Noop': {
       const next = accept(state, cmd);
       return { ok: true, state: next, events: [{ type: 'NoopApplied', seq: next.seq }] };
@@ -164,16 +172,16 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
     case 'SellItem':
       return wrap(cmd, sellItem(state, cmd, config, `sell:${commandId(cmd.meta)}`));
     case 'SellBuyback':
-      return wrap(cmd, sellBuyback(state, cmd, config, `buyback:${commandId(cmd.meta)}`));
+      return wrap(cmd, protectRepairSale(state, sellBuyback(state, cmd, config, `buyback:${commandId(cmd.meta)}`), cmd, new Map(state.shop?.rows.map(r => [r.defId, r.unitPrice]) ?? [])));
     case 'SellLowPrice':
-      return wrap(cmd, sellLowPrice(state, cmd, config, `lowprice:${commandId(cmd.meta)}`));
+      return wrap(cmd, protectRepairSale(state, sellLowPrice(state, cmd, config, `lowprice:${commandId(cmd.meta)}`), cmd, new Map(config.items.map(d => [d.id, lowPriceQuote(config, d.id)?.unitPrice ?? 0]))));
     // 装配变化的结清记账 refId 为 settle:<commandId>；投退币为 credit:<commandId>（#120，供首修等后续包引用）。
     case 'InstallComponent':
       return wrap(cmd, installComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
     case 'UninstallComponent':
       return wrap(cmd, uninstallComponent(state, cmd, config, `settle:${commandId(cmd.meta)}`));
     case 'InsertCoins':
-      return wrap(cmd, insertCoins(state, cmd, config, `credit:${commandId(cmd.meta)}`));
+      return wrap(cmd, recordTeachingInsert(state, insertCoins(state, cmd, config, `credit:${commandId(cmd.meta)}`), cmd));
     case 'WithdrawCoins':
       return wrap(cmd, withdrawCoins(state, config, `credit:${commandId(cmd.meta)}`));
     case 'UpgradeComponent':

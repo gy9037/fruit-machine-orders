@@ -1,8 +1,8 @@
 // 序章演出时钟：只管镜头与字幕的呈现位置，与 Game 计时、订单计时和存档完全无关。
 // 每句字幕为一段，单个定时器按“剩余毫秒”排下一段；暂停时记下本段已播时长，恢复只排剩余部分。
 // 定时回调绑定代次：暂停、翻镜、退出后旧回调全部失效，迟到也不会推进。
-// 第 05 镜之后是教学停点：自动播放和“下一镜”都只能到停点，不能越过它进入 06；
-// 06—09 只在手册回看模式下由玩家显式选择“继续回看”后呈现，属故事样例，不代表本局进度。
+// 第05镜以已提交首果事实续接06，否则停点；真实首次演出在06结束。
+// 手册回看是故事样例；生产facts回调会过滤尚未启用的07，翻镜不写业务。
 
 import { GATE_SHOT, PROLOGUE_SHOTS } from './views/prologue';
 
@@ -21,6 +21,7 @@ export interface StoryView {
 }
 
 export interface StoryDeps {
+  facts?: () => { fruitLanded: boolean; selfTasted: boolean } | null;
   now: () => number;
   timer: (fn: () => void, ms: number) => void;
   onChange: () => void;
@@ -95,7 +96,7 @@ export class StoryPlayer {
   prev(): void {
     if (this.disposed) return;
     if (this.v.phase === 'gate') this.goto(GATE_SHOT);
-    else if (this.v.phase === 'end') this.goto(PROLOGUE_SHOTS.length - 1);
+    else if (this.v.phase === 'end') this.goto(this.v.mode === 'first' ? this.v.shot : PROLOGUE_SHOTS.length - 1);
     else if (this.v.shot > 0) this.goto(this.v.shot - 1);
     else this.goto(0);
     this.deps.onChange();
@@ -108,6 +109,13 @@ export class StoryPlayer {
     this.deps.onChange();
   }
 
+  /** 恢复06只读永久发放及当前整果事实；翻镜不产生业务。 */
+  resumeFruit(): void {
+    if (this.disposed || !this.deps.facts?.()?.fruitLanded) return;
+    this.goto(GATE_SHOT + 1);
+    this.deps.onChange();
+  }
+
   dispose(): void {
     this.disposed = true;
     this.gen++;
@@ -116,6 +124,8 @@ export class StoryPlayer {
 
   /** 跳到某镜开头，并保持“正在播放”或“已暂停”的原状态。 */
   private goto(shot: number): void {
+    // 前后翻镜、回看也不能绕过07未启用条件。
+    if (shot === GATE_SHOT + 2 && this.deps.facts && !this.deps.facts()?.selfTasted) shot = shot < this.v.shot ? GATE_SHOT + 1 : GATE_SHOT + 3;
     const wasPlaying = this.v.playing || this.v.phase !== 'play';
     this.gen++;
     this.elapsed = 0;
@@ -128,6 +138,14 @@ export class StoryPlayer {
   }
 
   private advanceShot(): void {
+    if (this.v.shot === GATE_SHOT && this.deps.facts?.()?.fruitLanded) return this.goto(GATE_SHOT + 1);
+    // 07消费未批准，真实接线不呈现已吃；独立旧回看样例保持兼容。
+    if (this.v.shot === GATE_SHOT + 1 && this.deps.facts && !this.deps.facts()?.selfTasted) {
+      if (this.v.mode === 'replay') return this.goto(GATE_SHOT + 3);
+      this.gen++;
+      this.v = { ...this.v, phase: 'end', line: 0, playing: false, pause: null };
+      return;
+    }
     const last = this.v.shot === GATE_SHOT || this.v.shot === PROLOGUE_SHOTS.length - 1;
     if (!last) return this.goto(this.v.shot + 1);
     this.gen++;

@@ -2,9 +2,9 @@
 // 只测试“模板已抽出后决定公开／已入群客户”：权重、兼容、锁定、供给不变量、flag 与刷新；
 // 不测试熟客权重 1／5 熟客阶段、专属订单池、手机社群 UI、好感／口碑／议价。
 import { describe, expect, it } from 'vitest';
+import { historicalInitialState as createInitialState } from './helpers';
 import {
   checkInvariants,
-  createInitialState,
   offerOrders,
 } from '../src/domain';
 import type { Customer, DomainEvent, GameConfig, GameState, Order, Visit } from '../src/domain';

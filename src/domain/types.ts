@@ -4,6 +4,8 @@
 import type { RejectReason } from './errors';
 import type { Ratio } from './math';
 import type { RngState } from './rng';
+import type { FirstRepair } from './first-repair-types';
+export type { FirstRepair, RepairRole, RepairRef, RepairPart, RepairOrigin, RepairCustody, Calibration } from './first-repair-types';
 
 /** 非负安全整数，单位为资金最小单位（MONEY_SCALE 见配置）。 */
 export type Money = number;
@@ -320,6 +322,7 @@ export interface TimerState {
 }
 
 export type LedgerReason =
+  | 'repair_reclaim'
   | 'bet'
   | 'sell_fruit'
   | 'sell_remainder'
@@ -454,6 +457,7 @@ export interface IdCounters {
 }
 
 export interface GameState {
+  firstRepair: FirstRepair;
   schemaVersion: number;
   sessionId: string;
   configId: string;
@@ -482,7 +486,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

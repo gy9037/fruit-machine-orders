@@ -4,6 +4,8 @@
 import type { GameConfig } from './config';
 import { isReducedRatio } from './credit';
 import { isCalendarDate } from './daily-income';
+import { checkFirstRepair } from './first-repair-invariants';
+import { REPAIR_BOX_ID } from './first-repair';
 import { isSafeNonNegative } from './math';
 import { isRngState } from './rng';
 import { pathRule } from './upgrade-rules';
@@ -47,6 +49,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkMachineMigration(state, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
+  v.push(...checkFirstRepair(state, config));
 
   if (!isJsonRoundTrip(state)) v.push('GameState 不能无损 JSON 往返');
   return v;
@@ -586,7 +589,7 @@ function checkBox(state: GameState, config: GameConfig | undefined, v: string[],
   }
   const serial = /^bx_(\d+)$/.exec(box.boxId);
   if (serial !== null && Number(serial[1]) > state.counters.box) v.push('boxes.boxId 的序号超过 counters.box');
-  if (config && !config.boxes.types.some((t) => t.id === box.boxTypeId)) v.push(`boxes.boxTypeId ${box.boxTypeId} 不是配置中的箱型`);
+  if (config && box.boxTypeId !== REPAIR_BOX_ID && !config.boxes.types.some((t) => t.id === box.boxTypeId)) v.push(`boxes.boxTypeId ${box.boxTypeId} 不是配置中的箱型`);
 
   const used = new Set<number>();
   const ids = new Set<string>();

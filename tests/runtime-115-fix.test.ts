@@ -8,7 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import { advancePersistPolicy } from '../src/app/game';
 import { createStore } from '../src/app/store';
-import { advanceClock, checkInvariants, createInitialState, migrateCatalogRules } from '../src/domain';
+import { advanceClock, checkInvariants, migrateCatalogRules } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import type { Command, DomainEvent, GameConfig, GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -47,6 +48,7 @@ function startSpin(initial: GameState, cfg: GameConfig): GameState {
 function asV6Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
@@ -306,6 +308,7 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
   function asV4Text(state: GameState): string {
     const raw = structuredClone(state) as unknown as Record<string, any>;
     raw.schemaVersion = 4;
+    delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
     delete raw.customers.rng.conversion;
     return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 7, savedAt: 1, gameVersion: 'legacy-v4', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
@@ -315,6 +318,7 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
   function asV2Text(state: GameState): string {
     const raw = structuredClone(state) as unknown as Record<string, any>;
     raw.schemaVersion = 2;
+    delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
     delete raw.customers;
     delete raw.counters.customer;

@@ -387,6 +387,7 @@ const ITEM_LOCATION: Record<ItemInstance['location'], true> = { warehouse: true,
 const RESULT_CODE: Record<ProcessedCommand['resultCode'], true> = { ok: true, rejected: true, unknown: true };
 const MODIFIER_LAYER: Record<ModifierLayer, true> = { cost: true, credit_cost: true, weight: true, yield: true, recycle: true, order_reward: true, reveal: true };
 const LEDGER_REASON: Record<LedgerReason, true> = {
+  repair_reclaim: true,
   bet: true,
   sell_fruit: true,
   sell_remainder: true,
@@ -434,7 +435,25 @@ const ORDER: Check = obj({
   frozenAmount: num,
 });
 
+const REPAIR_REF = obj({ commandId: str, ref: str, seq: num });
+const ITEM_SOURCE = union('kind', { box: { boxId: str }, tutorial: {} });
+const REPAIR_ITEM = obj({ id: str, defId: str, kind: oneOf(ITEM_KIND), quality: str, location: oneOf(ITEM_LOCATION), slot: nullable(str), source: ITEM_SOURCE, upgrade: nullable(obj({ pathId: str, level: num })) });
+const REPAIR_PART = obj({
+  origin: nullable(obj({ itemId: str, defId: str, quality: str, source: ITEM_SOURCE })),
+  holding: union('status', { unissued: {}, owned: {}, consumed: { repair: REPAIR_REF }, custody: { receipt: obj({ item: REPAIR_ITEM, sale: REPAIR_REF, channel: oneOf({ lowprice: true, buyback: true }), round: nullable(num), receivedMinor: num, cycle: num }) } }),
+  sales: num, reclaims: num, soldMinor: num, reclaimedMinor: num, lastReclaim: nullable(REPAIR_REF),
+});
+const CALIBRATION_SNAPSHOT = obj({ id: str, start: REPAIR_REF, paidValue: obj({ num, den: num }), bet: num, rate: obj({ num, den: num }), grant: obj({ fruitId: str, qty: num }) });
 const NESTED: Check = fields({
+  firstRepair: union('mode', {
+    legacy: { version: num, fromSchema: num, fromConfigId: str, atSeq: num },
+    required: { version: num, parts: obj({ power: REPAIR_PART, drive: REPAIR_PART, dispense: REPAIR_PART }),
+      box: nullable(obj({ boxId: str, purchase: REPAIR_REF, paidMinor: num, itemIds: arrayOf(str), completedSeq: nullable(num) })),
+      teachingInsert: nullable(obj({ transaction: REPAIR_REF, amountMinor: num })),
+      calibration: union('status', { 'not-started': {}, pending: { snapshot: CALIBRATION_SNAPSHOT }, completed: { snapshot: CALIBRATION_SNAPSHOT, complete: REPAIR_REF } }),
+      selfTaste: oneOf({ 'not-enabled': true }),
+    },
+  }),
   inventory: fields({
     fruits: recordOf(num),
     remainders: recordOf(num),

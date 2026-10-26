@@ -8,6 +8,7 @@ import fixtureV1 from './fixtures/saves/v1-basic.json';
 import { legacyConfig, sampleConfig, SEED } from './helpers';
 import { driver } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
+import { historicalInitialState } from './helpers';
 
 const config = sampleConfig();
 const fresh = () => createInitialState({ config, seed: SEED, sessionId: 'r5', createdOn: '2026-10-21' });
@@ -65,17 +66,17 @@ describe('R5 自然日修理收入', () => {
 });
 
 describe('R5 教程件与旧档迁移', () => {
-  it('新档只有一件绿色 recycler，来自 tutorial；新箱 ID 不覆盖它', () => {
+  it('新档保留一件绿色 recycler并增加蓝色首修原件；唯一箱 ID 不覆盖它们', () => {
     const d = driver(config, fresh());
-    expect(Object.values(d.s().inventory.items)).toEqual([{ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } }]);
-    expect(d.s().counters.item).toBe(1);
-    d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
+    expect(d.s().inventory.items.it_000001).toEqual({ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } });
+    expect(d.s().counters.item).toBe(2);
+    d.ok({ type: 'BuyFirstRepairBox' });
     expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001')).toBe(true);
     expect(d.s().inventory.items.it_000001?.source).toEqual({ kind: 'tutorial' });
   });
 
   it('首次安装免费且有实际回收效果，卸下/重载仍保留完成一次升级', () => {
-    const s = fresh();
+    const s = historicalInitialState({ config, seed: SEED, sessionId: 'r5', createdOn: '2026-10-21' });
     s.inventory.fruits.apple = 20;
     const d = driver(config, s);
     d.ok({ type: 'InstallComponent', itemId: 'it_000001', slotId: 'slot_1' });
@@ -97,7 +98,8 @@ describe('R5 教程件与旧档迁移', () => {
     const decoded = decodeEnvelope(JSON.stringify(envelope(d.s())), { config });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.detail);
-    expect(decoded.state.inventory.items).toEqual({});
+    expect(decoded.state.inventory.items.it_000001).toBeUndefined();
+    expect(decoded.state.inventory.items.it_000002?.defId).toBe('enclosed_switching_psu');
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 
@@ -109,7 +111,7 @@ describe('R5 教程件与旧档迁移', () => {
     if (!decoded.ok) throw new Error(decoded.detail);
     const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
     const after = decoded.state as Record<string, any>;
-    expect(after.schemaVersion).toBe(8);
+    expect(after.schemaVersion).toBe(9);
     // v6→v7（#115）只补空收购状态与空目录迁移记录；按样本自身旧配置解码不建收购状态。
     expect(after.shop).toBeNull();
     expect(after.flags.catalogMigration).toBeNull();
@@ -137,7 +139,7 @@ describe('R5 教程件与旧档迁移', () => {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

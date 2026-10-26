@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { Game } from '../src/app/game';
-import { checkInvariants, createInitialState } from '../src/domain';
+import { checkInvariants } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import type { Command, GameState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig, SEED } from './helpers';

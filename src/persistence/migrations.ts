@@ -9,6 +9,7 @@
 // 目录迁移（#115，domain/catalog-migration）建立；资产、箱快照、订单与 RNG 不动。
 // v7→v8 只补 machine.credit = null、每个物品 upgrade = null、待开奖／最近一局 credit = null 与 flags.machineMigration = null。
 // 机台账与组件路径依赖升级配置，由 envelope 按配置链执行机台迁移（#120，domain/machine-migration）建立。
+// v8→v9只登记legacy首修资格，不发原件/箱/20苹果，不由旧升级flag推断真实三修。
 
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -18,6 +19,11 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  8: (raw) => {
+    if (!isObject(raw) || typeof raw.configId !== 'string' || !Number.isSafeInteger(raw.seq)) throw new Error('v8 首修迁移前态无效');
+    if (Object.hasOwn(raw, 'firstRepair')) throw new Error('v8 不应已有 firstRepair');
+    return { ...raw, schemaVersion: 9, firstRepair: { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: raw.configId, atSeq: raw.seq } };
+  },
   1: (raw) => {
     if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v1 flags 缺失或无效');
     const slots = isObject(raw.machine) && isObject(raw.machine.slots) ? raw.machine.slots : {};

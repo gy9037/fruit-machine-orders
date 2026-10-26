@@ -192,7 +192,9 @@ export function advanceBox(state: GameState, ms: number, config: GameConfig, seq
     }
     events.push({ type: 'BoxCompleted', seq, boxId: box.boxId, itemIds });
     return {
-      state: { ...state, inventory: { ...state.inventory, items }, boxes: null, timers: { ...state.timers, boxOpenElapsedMs: 0 } },
+      state: { ...state, inventory: { ...state.inventory, items }, boxes: null, timers: { ...state.timers, boxOpenElapsedMs: 0 },
+        firstRepair: state.firstRepair.mode === 'required' && state.firstRepair.box?.boxId === box.boxId
+          ? { ...state.firstRepair, box: { ...state.firstRepair.box, completedSeq: seq } } : state.firstRepair },
       events,
       searchMs,
       revealMs,
@@ -345,7 +347,7 @@ export function installComponent(state: GameState, cmd: Cmd<'InstallComponent'>,
   if (!result.ok) return result;
   return {
     ok: true,
-    state: { ...result.state, flags: { ...result.state.flags, firstUpgradeCompleted: true } },
+    state: state.firstRepair.mode === 'legacy' ? { ...result.state, flags: { ...result.state.flags, firstUpgradeCompleted: true } } : result.state,
     events: [{ type: 'ComponentInstalled', seq: state.seq + 1, slotId, itemId: item.id, replaced }, ...result.events],
     ref: item.id,
   };

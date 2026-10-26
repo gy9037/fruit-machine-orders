@@ -14,7 +14,7 @@ import { demandOwned } from '../src/ui/views/shell';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { saveManager } from './t5-helpers';
-import { fillCredits, key, mount, openMachine, openShopBoxes, setHidden } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, openMachine, openShopBoxes, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 afterEach(() => {
@@ -134,6 +134,21 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
         expect(h.game.importSave(exported).ok).toBe(true);
       } else {
         expect(h.game.startNewGame({ confirmed: true }).ok).toBe(true);
+        // 新档必须真实首修，校准不使用普通spin计数；保留同编号旧回调回归。
+        const repair = (role: 'power' | 'drive' | 'dispense') => {
+          const f = h.state().firstRepair;
+          if (f.mode !== 'required') throw new Error('required');
+          expect(h.game.dispatch({ type: 'RepairPart', role, itemId: f.parts[role].origin!.itemId }).ok).toBe(true);
+        };
+        repair('power');
+        expect(h.game.dispatch({ type: 'BuyFirstRepairBox' }).ok).toBe(true);
+        while (h.state().boxes) h.advance(1000);
+        repair('drive');
+        h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }); repair('dispense');
+        h.game.dispatch({ type: 'StartCalibration' });
+        const f = h.state().firstRepair;
+        if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
+        h.game.dispatch({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
       }
       expect(h.app.ui.spin).toBeNull();
       h.queue.splice(0);

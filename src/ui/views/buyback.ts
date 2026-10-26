@@ -8,6 +8,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, instanceLabel, itemName, kindName, money, qualityBadge, ratioText, upgradeLabel } from '../format';
 import { orderTitle } from './shell';
+import { repairSaleNote, renderRepairCustody } from './first-repair';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -95,6 +96,7 @@ export function renderShopBuyback(ctx: Ctx): string {
   }
   const poolSize = (shop.pool === 'compat' ? ctx.config.shop.compatPool : ctx.config.shop.activePool).length;
   return `<div class="shop-buyback" data-testid="shop-buyback-page">${head}
+    ${renderRepairCustody(ctx)}
     <p class="pool-line" data-testid="buyback-round">第 <b class="num">${shop.round}</b> 轮 · 本轮 ${shop.rows.length} 种 · <span data-testid="buyback-refresh">${esc(refreshText(ctx, s))}</span></p>
     <p class="muted">老板只按本轮清单收，单价 = 基础价 × 本轮系数；每种收满额度即止，下一轮重新定额度，剩余不结转。没有的品种也会上榜。${channelNote(ctx)}水果与尾数仍在库存页散卖。收购池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''}。</p>
     <ul class="buyback-list" data-testid="buyback-list">${shop.rows.map((row) => rowHtml(ctx, s, row)).join('')}</ul>
@@ -124,5 +126,6 @@ export function buybackSellBody(ctx: Ctx, defId: string, round: number): string 
     <p>卖出 ${esc(itemName(ctx.config, defId))} <b class="num">${qty}</b> 件 × ${row ? money(row.unitPrice, ctx.scale) : '—'} 币 → 获得 <b class="num" data-testid="buyback-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
     ${warn.map((w) => `<p class="reason" data-testid="buyback-shortfall">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
     ${saleLossNote(ctx, s, sellableIds(s, defId).slice(0, qty))}
+    ${repairSaleNote(ctx, sellableIds(s, defId).slice(0, qty), row?.unitPrice ?? null)}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
 }

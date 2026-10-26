@@ -5,9 +5,11 @@ import type { Game } from '../src/app/game';
 import { MAX_TICK_MS } from '../src/domain';
 import type { GameConfig, GameState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
+import { SAVE_KEYS } from '../src/persistence/envelope';
 import { App } from '../src/ui/app';
 import type { Ctx } from '../src/ui/ctx';
-import { newState, sampleConfig } from './helpers';
+import { historicalInitialState, newState, sampleConfig, SEED } from './helpers';
+import { localDate } from '../src/app/local-date';
 import { makeTab, MockLockManager, seedStorage } from './t5-helpers';
 
 export interface Harness {
@@ -105,6 +107,13 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
     text: (sel) => (sel ? (root.querySelector(sel)?.textContent ?? '') : (root.textContent ?? '')).replace(/\s+/g, ' '),
     ctx: () => (app as unknown as { ctx(): Ctx }).ctx(),
   };
+}
+
+/** 既有经营界面回归的显式历史教程前态；有storage/state时按原样加载。 */
+export function mountHistorical(opts: MountOptions = {}): Promise<Harness> {
+  if (opts.state || opts.storage?.peek(SAVE_KEYS.slotA) || opts.storage?.peek(SAVE_KEYS.slotB)) return mount(opts);
+  const config = opts.config ?? sampleConfig();
+  return mount({ ...opts, state: historicalInitialState({ config, sessionId: 'ui-history', seed: SEED, createdOn: opts.today?.() ?? localDate() }) });
 }
 
 export const key = (init: KeyboardEventInit): void => {

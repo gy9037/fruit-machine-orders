@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
-import { fillCredits, key, mount, openMachine } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, openMachine } from './t6-helpers';
 
 describe('R2 机台近景布局', () => {
   it('右侧机台 24 灯/中央屏/8 押分列与六功能键；左侧短结果卡与存货，不重复下注控件', async () => {

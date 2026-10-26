@@ -9,7 +9,7 @@ import { patch } from '../src/ui/dom';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { MockLockManager, settle } from './t5-helpers';
-import { fillCredits, key, mount, openMachine, openShopBoxes } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, openMachine, openShopBoxes } from './t6-helpers';
 
 describe('场景壳与导航', () => {
   it('主画面是荣记场景；资金／保存状态可读；场景热点与 Alt+数字可到达全部页面', async () => {

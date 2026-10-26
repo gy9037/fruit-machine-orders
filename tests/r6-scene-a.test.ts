@@ -8,7 +8,7 @@ import { isMachineView } from '../src/ui/ctx';
 import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
 import { MockLockManager } from './t5-helpers';
-import { fillCredits, key, mount, openMachine, openShop, openShopBoxes } from './t6-helpers';
+import { fillCredits, key, mountHistorical as mount, openMachine, openShop, openShopBoxes } from './t6-helpers';
 
 const completes = (s: GameState): number => s.processedCommands.filter((p) => p.type === 'CompleteSpin').length;
 

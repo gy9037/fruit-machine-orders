@@ -10,6 +10,10 @@
 
 ## 接手入口
 
+本分支#118首修的schema9、命令、#113/#119接口、迁移与回退见[三部位首修合同](docs/plan/10-first-repair.md)。新档通过唯一箱、三修和独立校准取得20苹果；历史档保留可运行资格。
+
+本分支#118的首修、原物取回、schema9迁移及#113/#119接口见[首修合同](docs/plan/10-first-repair.md)。新档真实完成三修与1币20苹果校准后开放经营；历史档沿旧资格继续。
+
 1. 读取 [PROJECT.md](PROJECT.md)、[AGENTS.md](AGENTS.md) 及 [接手说明](docs/handoff.md)。
 2. 读取 [已确认需求](docs/requirements.md)、[首阶段与待定项](docs/first-stage.md)、[原玩法资料](docs/research/fruit-machine.md)。
 3. 规划入口：[docs/plan/00-overview.md](docs/plan/00-overview.md)；任务 [#2](https://github.com/gy9037/fruit-machine-orders/issues/2)，规划子任务 #4—#9。

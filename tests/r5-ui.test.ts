@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { createPrefs } from '../src/app/prefs';
-import { apply, createInitialState } from '../src/domain';
+import { apply } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { orderTitle } from '../src/ui/views/shell';
 import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
 import { SEED, sampleConfig } from './helpers';
-import { key, mount, newState } from './t6-helpers';
+import { key, mountHistorical as mount, newState } from './t6-helpers';
 
 const noCustomerFlow = () => {
   const config = sampleConfig();
@@ -124,7 +125,7 @@ describe('R5 开场与临时修理铺', () => {
     h.click('[data-action=ws-install][data-arg=slot_1]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('已安装');
-    expect(h.text('[data-testid=upgrade-progress]')).toBe('已完成一次升级');
+    expect(h.text('[data-testid=upgrade-progress]')).toBe('历史首次升级权益保留');
     expect(h.state().wallet.cash).toBe(8000);
     h.click('[data-action=ws-uninstall][data-arg=slot_1]');
     expect(h.game.dispatch({ type: 'SellItem', itemIds: ['it_000001'] })).toMatchObject({ ok: false, reason: 'E_ITEM_CHANNEL_CLOSED' });

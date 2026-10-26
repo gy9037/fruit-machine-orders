@@ -8,6 +8,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, kindName, money, qualityBadge } from '../format';
 import { buybackRow, saleLossNote, sellableIds } from './buyback';
+import { repairSaleNote, renderRepairCustody } from './first-repair';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -59,6 +60,7 @@ export function renderShopLowPrice(ctx: Ctx): string {
   }
   const groups = lowPriceGroups(s);
   return `<div class="shop-buyback" data-testid="shop-lowprice-page">${head}
+    ${renderRepairCustody(ctx)}
     <p class="muted">老板随时收仓库里的材料、旧杂物和未安装的增强件，按基础价的 60% 当场付钱；不看本轮收购清单，也不占收购额度。上榜时“杂货收购”出价更高。已安装的增强件先卸下，箱内物品整箱入库后才能卖；水果与尾数仍在库存页散卖。</p>
     ${groups.length === 0 ? '<p class="empty" data-testid="lowprice-empty">仓库里没有可兜售的物品。</p>' : `<ul class="buyback-list" data-testid="lowprice-list">${groups.map((g) => rowHtml(ctx, s, g)).join('')}</ul>`}
   </div>`;
@@ -82,5 +84,6 @@ export function lowPriceSellBody(ctx: Ctx, defId: string): string {
     ${buybackCompare(ctx, s, defId)}
     ${orderUse ? `<p class="reason">${icon('info')}履约中订单需要这种物品，卖出后可能交不齐（仍可继续）</p>` : ''}
     ${saleLossNote(ctx, s, sellableIds(s, defId).slice(0, qty))}
+    ${repairSaleNote(ctx, sellableIds(s, defId).slice(0, qty), quote?.unitPrice ?? null)}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
 }

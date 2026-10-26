@@ -8,7 +8,7 @@ import { SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { newState } from './helpers';
 import { saveManager } from './t5-helpers';
-import { mount, openMachine, setHidden } from './t6-helpers';
+import { mountHistorical as mount, openMachine, setHidden } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
 afterEach(() => setHidden(false));

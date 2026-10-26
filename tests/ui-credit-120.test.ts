@@ -242,6 +242,7 @@ describe('#120 迁移横幅与存档记录 [happy-dom＋合法前置档]', () =>
     const before = withItems(newState(e3), e3, [{ defId: 'efficiency', slot: 'slot_1' }]);
     const raw = structuredClone(before) as unknown as Record<string, any>;
     raw.schemaVersion = 7;
+    delete raw.firstRepair; // v9
     delete raw.machine.credit;
     delete raw.flags.machineMigration;
     for (const it of Object.values(raw.inventory.items) as Array<Record<string, unknown>>) delete it.upgrade;

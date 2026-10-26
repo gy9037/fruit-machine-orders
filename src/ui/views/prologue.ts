@@ -85,6 +85,7 @@ function stage(v: StoryView): string {
 
 function gate(v: StoryView, hasState: boolean): string {
   if (v.phase === 'end') {
+    if (v.mode === 'first') return `<div class="prologue-gate" data-testid="prologue-end" data-key="end"><h1 id="prologue-title" tabindex="-1">首次校准完成</h1><p>20苹果已入库，可以继续经营。07自食尚未启用。</p></div>`;
     return `<div class="prologue-gate" data-testid="prologue-end" data-key="end">
       <h1 id="prologue-title" tabindex="-1">故事回看结束</h1>
       <p>回到经营手册，继续打理修理铺。</p></div>`;
@@ -96,8 +97,8 @@ function gate(v: StoryView, hasState: boolean): string {
       <p>后面的 06—09 是故事回看：不代表这一局已经转出水果、尝过水果或做成生意。</p></div>`;
   }
   return `<div class="prologue-gate" data-testid="prologue-gate" data-key="gate">
-      <h1 id="prologue-title" tabindex="-1">机器修好了</h1>
-      <p>接下来得你亲手试试${hasState ? '：去机台押分、开始。开始后按押分扣币，转出什么由机台决定' : ''}。</p>
+      <h1 id="prologue-title" tabindex="-1">轮到你亲手修机了</h1>
+      <p>接下来${hasState ? '：去机台完成供电、运转、出果三部位修理。运转后真实投1币，三修后另行确认首次校准，20苹果提交入库才续接06' : '可进入机台查看真实进度'}。</p>
       <p class="prologue-small">后面的故事可以随时在“经营手册”里点“重看序章”回看。</p></div>`;
 }
 
@@ -106,7 +107,7 @@ function actions(v: StoryView, hasState: boolean): string {
   if (v.phase === 'play') {
     return `${prev}${button('prologue-toggle', v.playing ? '暂停' : '继续播放')}${button('prologue-next', '下一镜', true)}${button('prologue-skip', v.mode === 'replay' ? '结束回看' : '跳过')}`;
   }
-  if (v.phase === 'end') return `${prev}${button('prologue-exit', '返回手册', true)}`;
+  if (v.phase === 'end') return `${prev}${button('prologue-exit', v.mode === 'first' ? '回到店里' : '返回手册', true)}`;
   if (v.mode === 'replay') return `${prev}${button('prologue-exit', '返回手册')}${button('prologue-more', '继续回看后续故事', true)}`;
   return `${prev}${button('prologue-exit', '回到店里', !hasState)}${hasState ? button('prologue-to-machine', '去机台', true) : ''}`;
 }
@@ -117,10 +118,10 @@ function actions(v: StoryView, hasState: boolean): string {
  */
 export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean): string {
   if (v === null) return '';
-  const shot = PROLOGUE_SHOTS[v.phase === 'play' ? v.shot : v.phase === 'gate' ? GATE_SHOT : PROLOGUE_SHOTS.length - 1]!;
+  const shot = PROLOGUE_SHOTS[v.phase === 'play' || (v.phase === 'end' && v.mode === 'first') ? v.shot : v.phase === 'gate' ? GATE_SHOT : PROLOGUE_SHOTS.length - 1]!;
   const sample = v.mode === 'replay' && (v.phase === 'end' || (v.phase === 'play' && v.shot > GATE_SHOT));
   const badge = v.mode === 'replay' ? `<p class="prologue-badge" data-testid="prologue-badge">${sample ? '故事样例' : '故事回看'} · 不代表本局进度</p>` : '';
-  const progress = v.phase === 'gate' ? `05 / 09 · ${v.mode === 'replay' ? '回看暂停' : '轮到你了'}` : v.phase === 'end' ? '09 / 09 · 完' : `${pad(v.shot)} / ${pad(PROLOGUE_SHOTS.length - 1)}`;
+  const progress = v.phase === 'gate' ? `05 / 09 · ${v.mode === 'replay' ? '回看暂停' : '轮到你了'}` : v.phase === 'end' ? (v.mode === 'first' ? '06 / 09 · 首果已入库' : '09 / 09 · 完') : `${pad(v.shot)} / ${pad(PROLOGUE_SHOTS.length - 1)}`;
   const state = v.phase !== 'play' ? '' : v.playing ? '播放中' : v.pause === 'hidden' ? '页面离开，已暂停' : '已暂停';
   return `<section class="prologue" role="dialog" aria-modal="true" aria-labelledby="prologue-title" data-testid="prologue" data-mode="${v.mode}" data-phase="${v.phase}" data-shot="${shot.id}" data-playing="${v.playing}">
     <div class="prologue-card">

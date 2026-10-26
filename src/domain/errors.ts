@@ -1,6 +1,10 @@
 // 命令拒绝原因。拒绝不修改状态（docs/plan/06-tech.md §4.1 第 5 条）。
 
 export type RejectReason =
+  | 'E_FIRST_REPAIR_REQUIRED'
+  | 'E_REPAIR_UNAVAILABLE'
+  | 'E_REPAIR_RECEIPT_CHANGED'
+  | 'E_PENDING_CALIBRATION'
   | 'E_WRONG_SESSION'
   | 'E_INVALID_SEQ'
   | 'E_EXPIRED_COMMAND'

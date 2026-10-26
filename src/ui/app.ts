@@ -7,7 +7,7 @@
 import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
 import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { localDate } from '../app/local-date';
-import { coinsNeeded, creditBalance, ORDER_WARNING_MS, upgradePlan } from '../domain';
+import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { markAssetFailed } from './assets';
 import { betPresetTarget } from './bets';
@@ -468,6 +468,7 @@ export class App {
     if (!this.config.features.customerFlow) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.customers.started) return;
+    if (firstRepairCommandBlock(state, { type: 'StartCustomerFlow' }) !== null) return;
     // 一次会话只尝试一次：保存未知时 Game 会核对，但旧档仍可能 started=false；
     // 自动重试会形成微任务循环，改为等待显式恢复或重载后重试。
     this.customerFlowAttempted = true;
@@ -1216,6 +1217,42 @@ export class App {
         this.focusPrologue = true;
         this.render();
         return;
+      case 'repair-part': {
+        const body = s ? firstRepairView(s).parts.find(p => p.role === arg)?.repair : null;
+        if (body) this.act(body);
+        return;
+      }
+      case 'repair-reclaim': {
+        const p = s ? firstRepairView(s).parts.find(p => p.role === arg) : null;
+        const body = p?.reclaim;
+        if (!body) return;
+        return this.openDialog({ id: 'repair-reclaim', title: '按实际实收价取回原件',
+          body: () => `<p>扣钱包 ${money(p!.reclaimMinor!, sc)} 币，取回同一实例 ${esc(body.itemId)}。不补收购额度。</p>`,
+          confirmLabel: '确认取回', blocked: () => this.reason(body), onConfirm: () => this.act(body) }, trigger);
+      }
+      case 'repair-box':
+        return this.openDialog({ id: 'repair-box', title: '唯一首修箱 · 12币',
+          body: () => '<p>固定金色直流有刷减速电机和红色旋转电磁铁各一件。按真实尺寸、品质耗时搜箱；整箱揭晓后入库。只可购买一次。</p>',
+          confirmLabel: '确认扣12币并搜箱', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
+          onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.navigate('search'); } }, trigger);
+      case 'repair-insert': this.act({ type: 'InsertCoins', amountMinor: 100 }); return;
+      case 'repair-withdraw': this.act({ type: 'WithdrawCoins' }); return;
+      case 'repair-calibrate':
+        return this.openDialog({ id: 'repair-calibrate', title: '首次校准 · 1币换20苹果',
+          body: () => '<p>从机台扣1分（基础1:1，价值1币），钱包不再扣款。确认后保存固定20苹果待结算，不受增强件或随机落点影响。取消不扣。</p>',
+          confirmLabel: '确认扣机台1币校准', blocked: () => this.reason({ type: 'StartCalibration' }),
+          onConfirm: () => this.act({ type: 'StartCalibration' }) }, trigger);
+      case 'repair-complete': {
+        const f = s?.firstRepair;
+        if (f?.mode === 'required' && f.calibration.status === 'pending') this.act({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
+        return;
+      }
+      case 'repair-story':
+        if (!s || this.game.status().mode !== 'writer' || !tutorialFacts(s).fruitLanded) return;
+        this.story = this.newStory('first');
+        this.story.resumeFruit();
+        this.focusPrologue = true;
+        return this.render();
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
         return;
@@ -1876,6 +1913,7 @@ export class App {
       now: () => this.opts.now?.() ?? performance.now(),
       timer: (fn, ms) => this.timer(fn, ms),
       onChange: () => this.invalidate(),
+      facts: () => { const s = this.game.getState(); return s === null || this.game.status().mode !== 'writer' ? null : tutorialFacts(s); },
     }, hidden);
   }
 

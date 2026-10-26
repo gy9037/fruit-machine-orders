@@ -3,7 +3,8 @@
 // 证据分类：[happy-dom] 实际 App handler 与渲染；[合法前置档] 本轮清单含指定品种的新档、m1-economy-2 旧档；
 // [注入] 短刷新周期配置副本。几何与三宽滚动由浏览器 QA 另验。
 import { describe, expect, it } from 'vitest';
-import { apply, checkInvariants, createInitialState } from '../src/domain';
+import { apply, checkInvariants } from '../src/domain';
+import { historicalInitialState as createInitialState } from './helpers';
 import type { GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -11,7 +12,7 @@ import { buildLegacy } from './fruit-103-helpers';
 import { bundledLegacyConfigs, economy2Config, sampleConfig, SEED } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { withItems } from './t4-helpers';
-import { mount, openShop, openShopBoxes } from './t6-helpers';
+import { mountHistorical as mount, openShop, openShopBoxes } from './t6-helpers';
 import { localDate } from '../src/app/local-date';
 
 const config = sampleConfig();
@@ -116,6 +117,7 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
     const old = withItems(createInitialState({ sessionId: 'ui-115-old', seed: SEED, config: e2, createdOn: localDate() }), e2, [{ defId: 'junk_gray' }]);
     const raw = structuredClone(old) as unknown as Record<string, any>;
     raw.schemaVersion = 6;
+    delete raw.firstRepair;
     delete raw.shop;
     delete raw.flags.catalogMigration;
     const storage = new MemoryStorage();
@@ -138,6 +140,7 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
 function v6Text(state: GameState): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 3, savedAt: 1, gameVersion: 'old', writer: { writerId: 'old', writerGeneration: 1 } }));

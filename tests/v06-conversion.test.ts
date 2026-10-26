@@ -2,11 +2,11 @@
 // 覆盖转化事务、整果库存竞争、匹配加成、容量、RNG 隔离、刷新不重抽与 v4→v5 迁移；
 // 不测试订单归属、手机社群 UI、熟客或好感／口碑／议价。
 import { describe, expect, it } from 'vitest';
+import { historicalInitialState as createInitialState } from './helpers';
 import {
   bpRatio,
   checkInvariants,
   CONVERSION_RNG_LABEL,
-  createInitialState,
   deriveRng,
   SCHEMA_VERSION,
   VISITOR_RNG_LABEL,
@@ -475,6 +475,7 @@ describe('刷新与迁移', () => {
     const raw = JSON.parse(JSON.stringify(fresh)) as Record<string, any>;
     delete raw.customers.rng.conversion;
     raw.schemaVersion = 4;
+    delete raw.firstRepair;
     const before = structuredClone(raw);
 
     const result = migratePayload(raw, 4, 5);
@@ -491,7 +492,8 @@ describe('刷新与迁移', () => {
     const { rng: _rawRng, ...rawCustomers } = before.customers;
     const { rng: _migratedRng, ...migratedCustomers } = after.customers;
     expect(migratedCustomers).toEqual(rawCustomers);
-    expect(checkInvariants(after as GameState, config)).toEqual([]);
+    // 单步v5投影尚无v9资格；补历史资格后使用当前不变量检查其余保留字段。
+    expect(checkInvariants({ ...after, firstRepair: fresh.firstRepair } as GameState, config)).toEqual([]);
   });
 
   it('v4 客户板或 RNG 损坏时迁移失败', () => {
@@ -501,6 +503,7 @@ describe('刷新与迁移', () => {
     ) as Record<string, any>;
     delete raw.customers.rng.conversion;
     raw.schemaVersion = 4;
+    delete raw.firstRepair;
 
     const noCustomers = structuredClone(raw);
     delete noCustomers.customers;
@@ -520,7 +523,7 @@ describe('刷新与迁移', () => {
   });
 
   it('SCHEMA_VERSION 与新档均包含 conversion 流，且不推进主 RNG', () => {
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     const config = flowConfig();
     const state = createInitialState({ sessionId: 'schema', seed: SEED, config, createdOn: '2026-10-21' });
     expect(state.customers.rng.conversion).toEqual(deriveRng(state.rng, CONVERSION_RNG_LABEL));

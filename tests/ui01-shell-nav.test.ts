@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
-import { key, mount, openShop, openShopBoxes } from './t6-helpers';
+import { key, mountHistorical as mount, openShop, openShopBoxes } from './t6-helpers';
 
 describe('UI-01 仓库直达库存', () => {
   it('场景仓库门直接打开库存；任何页面都没有仓库 hub 或“返回仓库”', async () => {

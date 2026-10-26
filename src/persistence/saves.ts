@@ -187,8 +187,9 @@ export class SaveManager {
       if (best.configSteps.includes('fruit')) notices.push('fruit-rules-migrated');
       if (best.configSteps.includes('catalog')) notices.push('catalog-rules-migrated');
       if (best.configSteps.includes('machine')) notices.push('machine-rules-migrated');
-      if (writeBackups) legacyBackupKey = this.backupLegacy(raws, headRaw);
     }
+    // #118 结构迁移同样需要原文备份，不能仅保护跨配置迁移。
+    if (writeBackups && (best.configMigratedFrom !== null || best.migratedFrom !== null)) legacyBackupKey = this.backupLegacy(raws, headRaw);
     const head = readHead(headRaw);
     // head 指向坏槽时已由 backup-slot-used 说明，不重复提示。
     if (broken.length === 0 && head !== null && (head.slot !== best.slot || head.seq !== best.env.seq)) notices.push('head-stale');

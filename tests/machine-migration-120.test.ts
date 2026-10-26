@@ -22,6 +22,7 @@ type Body = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : nev
 function asV7Text(state: GameState, seq = 9): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 7;
+  delete raw.firstRepair;
   delete raw.machine.credit;
   delete raw.flags.machineMigration;
   for (const it of Object.values(raw.inventory.items) as Array<Record<string, unknown>>) delete it.upgrade;
@@ -131,6 +132,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     const e2State = withItems(createInitialState({ sessionId: 'e2-120', seed: SEED, config: e2, createdOn: '2026-10-25' }), e2, [{ defId: 'efficiency', slot: 'slot_1' }]);
     const raw = structuredClone(e2State) as unknown as Record<string, any>;
     raw.schemaVersion = 6;
+    delete raw.firstRepair;
     delete raw.shop;
     delete raw.flags.catalogMigration;
     delete raw.machine.credit;
