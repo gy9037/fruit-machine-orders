@@ -49,7 +49,8 @@ describe('#39 first opening experience', () => {
     const target = h.root.querySelector<HTMLElement>('[data-action=prologue-start]')!;
     privateApp(h.app).onClick({ target, isTrusted: true } as unknown as MouseEvent);
     expect(unlock).toHaveBeenCalledTimes(1);
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    // 该stub没有实际decode；首句等待由正耗时解码入口回归覆盖。
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
     h.game.close();
     const other = await mount({ prologueSeen: false, audio: { manifest: TECHNICAL_AUDIO } });
     const synthetic = vi.spyOn(privateApp(other.app).audio!, 'unlock');

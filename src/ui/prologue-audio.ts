@@ -539,6 +539,11 @@ export class PrologueAudio {
     return this.prefs.muted ? 0 : this.prefs.volume / 100;
   }
 
+  /** 启动协调只查询指定资源已解码或失败；不改变晚到不补半句规则。 */
+  prepared(asset: string): boolean {
+    return this.buffers.has(asset) || this.failed[asset] !== undefined;
+  }
+
   private setState(s: AudioState): void {
     this.state = s;
     this.emit();

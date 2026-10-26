@@ -14,14 +14,26 @@ export function repairGoal(ctx: Ctx): { text: string; progress: number; page: Pa
   if (v.completed) return null;
   const progress = v.parts.filter(p => p.status === 'consumed').length;
   const goal = (text: string, selector: string, page: PageId = 'machine') => ({ text, selector, page, progress });
+  const blocked = (text: string) => goal(text, '.first-repair h2');
+  if (ctx.block) return blocked(ctx.block);
+  const commandGoal = (body: CommandBody, text: string, selector: string) => {
+    const result = trial(ctx, body);
+    if (result.ok) return goal(text, selector);
+    if (result.code === 'E_INSUFFICIENT_FUNDS' && trial(ctx, { type: 'WithdrawCoins' }).ok) {
+      return goal('钱包不足，先退回机台可退余额，再继续当前首修操作', '[data-testid=repair-withdraw]');
+    }
+    return blocked(result.reason);
+  };
   if (s.boxes) return goal('继续搜箱，整箱揭晓后材料才入库', 'h1', 'search');
   if (v.calibrationStatus === 'pending') return goal('校准已付款，等待已保存结果入库', '[data-action=repair-complete]');
   const part = v.parts.find(p => p.status !== 'consumed');
-  if (part?.status === 'custody') return goal(`按原实收取回${part.label}原件`, `[data-testid=repair-reclaim-${part.role}]`);
-  if (part?.repair) return goal(`用仓库原件修好${part.label}`, `[data-testid=repair-part-${part.role}]`);
-  if (!v.boxBought) return goal('购买唯一首修箱 · 12币', '[data-testid=repair-box]');
+  if (part?.reclaim) return commandGoal(part.reclaim, `按原实收取回${part.label}原件`, `[data-testid=repair-reclaim-${part.role}]`);
+  if (part?.repair) return commandGoal(part.repair, `用仓库原件修好${part.label}`, `[data-testid=repair-part-${part.role}]`);
+  if (!v.boxBought) return commandGoal({ type: 'BuyFirstRepairBox' }, '购买唯一首修箱 · 12币', '[data-testid=repair-box]');
   if (!v.complete) return goal('核对首修原件位置，继续完成修理', '.first-repair h2');
-  if (!s.firstRepair.teachingInsert || !trial(ctx, { type: 'StartCalibration' }).ok) return goal('向机台投入1币，可退回；满足条件后确认校准', '[data-testid=repair-insert]');
+  const calibration = trial(ctx, { type: 'StartCalibration' });
+  if (!s.firstRepair.teachingInsert || (!calibration.ok && calibration.code === 'E_INSUFFICIENT_CREDITS')) return commandGoal({ type: 'InsertCoins', amountMinor: 100 }, '向机台投入1币，可退回；满足条件后确认校准', '[data-testid=repair-insert]');
+  if (!calibration.ok) return blocked(calibration.reason);
   return goal('确认首次校准 · 消耗机台1币', '[data-testid=repair-calibrate]');
 }
 

@@ -567,7 +567,8 @@ export function renderHelp(ctx: Ctx): string {
       <div class="sys-toc" role="tablist" aria-orientation="vertical" aria-label="手册目录">${toc}</div>
       <div class="sys-help-main">
         <section class="sys-help-body" role="tabpanel" id="help-panel" aria-labelledby="help-tab-${topic}" tabindex="0" data-testid="help-panel" data-topic="${topic}">${helpTopic(ctx, topic)}</section>
-        <div class="sys-help-foot"><p class="muted sys-small">重看序章只重播文字演出，不发奖、不扣款。</p>
+         <div class="sys-help-foot"><p class="muted sys-small">在当前进度体验开场，不清档、不发奖、不扣款；已完成首修按真实结果衔接。</p>
+           <button type="button" class="sys-replay" data-action="prologue-experience" data-testid="prologue-experience">体验新版开场</button>
           <button type="button" class="sys-replay" data-action="prologue-replay" data-testid="prologue-replay">重看序章</button></div>
       </div></div>`,
   );
