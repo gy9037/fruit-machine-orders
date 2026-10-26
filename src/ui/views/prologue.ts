@@ -13,7 +13,7 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
   const s = sound.status;
   return `<p class="prologue-small">公开合成技术试听 · 非正式配音；提示音不表达字幕内容。</p>
     <p data-testid="prologue-audio-status" role="status">${esc(sound.error ?? (s ? audioStatusText(s) : '声音不可用，字幕照常'))}${s && s.held.length > 0 ? `；${s.held.length} 段因事实、果种或减少动态门控未播` : ''}</p>
-    ${sound.notice ? `<p role="status" data-testid="prologue-audio-notice">${esc(sound.notice)}</p>` : ''}
+    <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
     ${s ? `<div class="prologue-actions">${button('prologue-audio-unlock', '开启技术试听 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
       <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-action="pref-volume" data-testid="prologue-volume" aria-label="序章音量"> <output>${s.volume}</output></label></div>` : ''}`;
 }

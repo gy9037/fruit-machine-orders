@@ -3,6 +3,7 @@ import { voWindow } from './prologue-audio';
 import type { AudioFact, AudioManifest } from './prologue-audio';
 import { PROLOGUE_SHOTS } from './views/prologue';
 import { lineMs } from './prologue-player';
+import { localAudioAssetUrl } from './audio-asset-url';
 
 // 沿现有assets.ts的Vite URL索引，只列公开两文件，不扫描本地候选。
 const files = import.meta.glob(['../../assets/audio-fixtures/technical-bed.wav', '../../assets/audio-fixtures/technical-cue.wav'], {
@@ -12,7 +13,7 @@ const files = import.meta.glob(['../../assets/audio-fixtures/technical-bed.wav',
 export const TECHNICAL_AUDIO: AudioManifest = {
   version: 'public-synthetic-119-v1',
   status: 'fixture',
-  assets: [{ id: 'technical-bed', url: files['../../assets/audio-fixtures/technical-bed.wav']! }, { id: 'technical-cue', url: files['../../assets/audio-fixtures/technical-cue.wav']! }],
+  assets: [{ id: 'technical-bed', url: localAudioAssetUrl(files['../../assets/audio-fixtures/technical-bed.wav']!) }, { id: 'technical-cue', url: localAudioAssetUrl(files['../../assets/audio-fixtures/technical-cue.wav']!) }],
   cues: PROLOGUE_SHOTS.flatMap((shot, n) => {
     const requires: AudioFact[] = shot.id === '06' ? ['fruitLanded'] : shot.id === '07' ? ['selfTasted'] : shot.id === '08' ? ['selfTasted', 'visitOpen'] : [];
     const fruit = shot.id === '06' ? 'apple' : shot.id === '07' ? 'orange' : undefined;

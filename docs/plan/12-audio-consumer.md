@@ -24,6 +24,10 @@
 
 同源公开资源在`assets/audio-fixtures/`；`generate.mjs`只从数学正弦生成2秒180Hz床与1秒540Hz提示音，48k mono PCM。无真人音源、TTS、私声路径或逐字稿。`prologue-audio-fixture.ts`声明`status:'fixture'`和明确ID；VO技术提示窗由真实`voWindow/lineMs`得出。06技术cue标apple并受首果门，07/08保留原门，06—08没有无门声床。
 
+首审 QA-119-01 修复：Vite 相对 base 的 URL 导入在正式产物中生成同源绝对 HTTP(S) URL，不能直接传给严格本地地址清单。仅在 fixture 的受信资源索引接点调用 `localAudioAssetUrl`：先按原合同接受本地相对／根路径；绝对地址须与实际页面协议、origin 一致且无凭据、空白／控制字符／反斜杠，再转为根路径并验证解析回原 URL。外源、协议相对、其他 scheme 及转出 `//` 的 pathname 拒绝为空，由正式清单校验显示无声降级。根路径保留部署子目录，不受页面目录二次拼接影响；通用 validator 未放宽。
+
+首审 R1 修复：声音 notice 使用常驻隐藏空占位，保存 fail→ok 仅改变文本与 hidden，不删除前置兄弟节点、移动或重建声音控件。保留局部 patch 和现有 DOM 算法；同序章 range/mute 在同步音频状态回调及后续完整 render 保持节点、连接、焦点和连续偏好值。
+
 **入口：首次序章或“经营手册→重看序章”→“开启技术试听 / 重试”。** 先开声再上一镜可听到当前镜开头技术提示音；中句首次开声按既有播放器规则不补半句。声音控件始终标公开合成技术试听、非正式配音。提示音不表达字幕，不表示18句真实配音或最终音乐已交。
 
 公开构建从固定提交tracked导出；本地美术候选从同提交另一目录导出，只stage既有49文件显式子集并核manifest散列。两产物隔离、分别散列；含候选私图的产物仅留本地。正式源码及公开产物不包含私图/私声。不会为构建移删用户素材。
@@ -31,6 +35,8 @@
 ## 验证与未完成边界
 
 新增`tests/audio-integration-119.test.ts`验证真实App/Game/StoryPlayer＋假节点：同步手势handler、游标/呈现身份、偏好、暂停/隐藏/重入/卸载、迟到资源、成功与fail/unknown-before/unknown-after、legacy/readonly/售空撤事实、07/08门、无声失败继续、清理。handler中的isTrusted仅为测试输入，**不是可信原生输入或真PCM证据**。旧焦点测试仅按增加的声音控件扩展Tab末项，#113策略与五消费者保留。
+
+首审反例及修复证据单独存放 `.local/119-integration-round1/`，交接为 `.local/ROUND1-FIX-RESULT-119-INTEGRATION.md`。`node scripts/check-audio-build.mjs <dist目录>` 无浏览器／服务执行真实 bundle 的资源初始化，并从 App 实际调用提取正式清单及 validator，验证 HTTP/HTTPS 根／子路径、两 WAV 地址链及源码散列；测试不能替代原生开声、解码或 PCM。旧 e834afc QA 的无声业务八场景不构成音频事实门通过；新固定产物仍须首次跑通原生音频主链。
 
 两条R2-3 `it.fails`完整保留：超前漂移VO叠声及暂停偏移仍未修。check退出0须分列正常pass和2 expected-fail；不表示全音频准入。C音频主钟/字幕等待、A延后跳句、新中句截断和1秒/300ms规则均未批准、未实施。具体路径为`PrologueAudio.reconcile`的漂移分支与`StoryPlayer`原字幕timer边界；影响长任务/超前通知时VO连续性和恢复位置，正常接线不代替此产品取舍。
 

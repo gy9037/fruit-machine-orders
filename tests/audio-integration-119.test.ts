@@ -267,6 +267,49 @@ describe('#119 real audio consumer', () => {
     h.game.close();
   });
 
+  it.each(['range', 'mute'])('same-story prefs fail→ok preserves %s focus through synchronous patch and subsequent render', async control => {
+    const s = sound(); const h = await mount({ prologueSeen: false, audio: s.audio });
+    const story = internals(h).story;
+    const range = h.root.querySelector<HTMLInputElement>('[data-testid=prologue-volume]')!;
+    const mute = h.root.querySelector<HTMLButtonElement>('[data-action=prologue-audio-mute]')!;
+    const focused = control === 'range' ? range : mute;
+    focused.focus();
+    const checkNodes = () => {
+      expect(h.root.querySelector('[data-testid=prologue-volume]')).toBe(range);
+      expect(h.root.querySelector('[data-action=prologue-audio-mute]')).toBe(mute);
+      expect(range.isConnected).toBe(true); expect(mute.isConnected).toBe(true);
+      expect(document.activeElement).toBe(focused);
+      expect(internals(h).story).toBe(story);
+    };
+    // Observe immediately after synchronous onStatus→updateSound, before full render can refocus.
+    const audio = internals(h).audio!;
+    const original = audio.setPrefs.bind(audio);
+    const patches = vi.spyOn(audio, 'setPrefs').mockImplementation(prefs => { original(prefs); checkNodes(); });
+    const change = (n: number) => {
+      if (control === 'range') value(h, '[data-testid=prologue-volume]', String(n));
+      else mute.click();
+      checkNodes(); h.app.render(); checkNodes();
+    };
+    h.storage.onWrite = k => k === SAVE_KEYS.settings ? 'fail' : 'ok';
+    change(24);
+    expect(h.text('[data-testid=prologue-audio-notice]')).toContain('仅本页有效');
+    expect(audio.status()).toMatchObject(control === 'range' ? { volume: 24, muted: false } : { volume: 70, muted: true });
+    expect(createPrefs(h.storage, false).get()).toMatchObject({ volume: 70, muted: false });
+    h.storage.onWrite = null;
+    change(25);
+    expect(h.root.querySelector('[data-testid=prologue-audio-notice]')?.textContent ?? '').toBe('');
+    expect(h.root.querySelector<HTMLElement>('[data-testid=prologue-audio-notice]')?.hidden).toBe(true);
+    expect(createPrefs(h.storage, false).get()).toMatchObject(control === 'range' ? { volume: 25, muted: false } : { volume: 70, muted: false });
+    change(26);
+    const expected = control === 'range' ? { volume: 26, muted: false } : { volume: 70, muted: true };
+    expect(audio.status()).toMatchObject(expected);
+    expect(createPrefs(h.storage, false).get()).toMatchObject(expected);
+    expect(range.value).toBe(String(expected.volume));
+    expect(mute.textContent).toBe(expected.muted ? '取消静音' : '静音');
+    expect(patches).toHaveBeenCalled();
+    h.app.dispose(); h.game.close();
+  });
+
   it('preference bridge retains defaults, persists separate keys, failure stays local and later write retains muted/volume', async () => {
     const s = sound(); const h = await mount({ prologueSeen: false, audio: s.audio });
     input(h); await settle();
