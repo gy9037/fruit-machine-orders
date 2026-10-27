@@ -164,6 +164,7 @@ export class App {
     selectedComponent: null,
     selectedSlot: null,
     workshopDetails: false,
+    workshopTab: 'parts',
     betNote: null,
     creditAmount: 0,
     offline: null,
@@ -368,6 +369,9 @@ export class App {
     // #139 接待 L08：三视图共用同一 1586×992 舞台，切视图不重排左景/人物/右板。
     const visit = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--visit-scale', String(visit));
+    // #139 改装 L06：整页 1586×992 舞台等比 contain，夹板留原坐标，不重排。
+    const ws = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    el.style.setProperty('--ws-scale', String(ws));
     // HUD/账单等实时面复用原画木料与纸面（353 库 material-wood / material-paper）。
     for (const [name, id] of [['--mat-wood', 'material-wood'], ['--mat-paper', 'material-paper']] as const) {
       const url = assetUrl(id);
@@ -512,10 +516,10 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
-        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' || page === 'workshop' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
 
@@ -1228,10 +1232,10 @@ export class App {
       this.handle('help-topic', tabs[nextIndex]?.getAttribute('data-arg') ?? '');
       return;
     }
-    if (this.ui.page === 'orders' && target instanceof HTMLElement) {
+    if ((this.ui.page === 'orders' || this.ui.page === 'workshop') && target instanceof HTMLElement) {
       const tab = target.closest<HTMLElement>('[role=tab]');
       const list = tab?.closest<HTMLElement>('[role=tablist]');
-      if (tab && list && (list.classList.contains('phone-tabs') || list.classList.contains('order-tabs')) &&
+      if (tab && list && (list.classList.contains('phone-tabs') || list.classList.contains('order-tabs') || list.classList.contains('ws-clip-tabs')) &&
           ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
         const tabs = [...list.querySelectorAll<HTMLElement>('[role=tab]')];
         const index = tabs.indexOf(tab);
@@ -1239,7 +1243,8 @@ export class App {
         const next = tabs[nextIndex];
         if (next) {
           e.preventDefault();
-          this.handle(list.classList.contains('phone-tabs') ? 'phone-tab' : 'order-tab', next.getAttribute('data-arg') ?? '', next);
+          const action = list.classList.contains('phone-tabs') ? 'phone-tab' : list.classList.contains('ws-clip-tabs') ? 'ws-tab' : 'order-tab';
+          this.handle(action, next.getAttribute('data-arg') ?? '', next);
         }
         return;
       }
@@ -2050,7 +2055,9 @@ export class App {
 
       // 工作台
       case 'ws-pick':
+        // 教程备件选中后回到“待装零件”栏，主按钮直接是安装，不用再切栏。
         this.ui.selectedComponent = arg;
+        this.ui.workshopTab = 'parts';
         return this.navigate('workshop');
       case 'ws-details':
         this.ui.workshopDetails = !this.ui.workshopDetails;
@@ -2059,6 +2066,12 @@ export class App {
         if (!this.config.components.slots.includes(arg)) return;
         this.ui.selectedSlot = arg;
         return this.render();
+      case 'ws-tab':
+        if (arg !== 'parts' && arg !== 'repair' && arg !== 'tutorial') return;
+        this.ui.workshopTab = arg;
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>(`[data-action=ws-tab][data-arg="${arg}"]`)?.focus();
+        return;
       case 'ws-select':
         this.ui.selectedComponent = this.ui.selectedComponent === arg ? null : arg;
         return this.render();

@@ -189,177 +189,420 @@
   color: #fff3dd;
 }
 
-/* ── 改装：修机台 ───────────────────────────────── */
+/* ── 改装 L06：固定 1586×992 设计舞台（#139 Page2） ──
+   workshop-clean.png 已是整页净底：招牌、门背灯板与电路、三槽与槽铭牌、空白夹板、绿色主按钮
+   都在源坐标上。舞台内 1px = 1 设计像素，整组按 --ws-scale 等比 contain，页面本身不滚动。
+   右夹板三栏（待装零件／首修／教程）同纸切换；候选、预览、升级配方各自固定内部滚动，
+   主按钮 [1203,731,321,73] 与三槽卡 [1192,834] 固定在源坐标，底部不再追加第二套内容。 */
 
-.workshop-bench {
-  position: relative;
-  padding: 14px 16px 18px;
-  border: 1px solid #6b7f8a;
-  border-radius: 3px;
+.drawer.drawer-workshop {
+  /* 异常横幅仍可见：抽屉从其下沿开始，舞台按剩余高度等比 contain。 */
+  top: var(--banner-h, 0px);
+  bottom: 0;
+  left: 0;
+  width: 100vw;
+  display: block;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
   background:
-    radial-gradient(520px 240px at 20% 0%, rgba(95, 224, 214, 0.12), transparent 70%),
-    linear-gradient(160deg, #26383a 0%, #162628 58%, #0c1719 100%);
-  color: #e9dcc2;
-  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.45), 0 14px 30px rgba(0, 0, 0, 0.34);
+    radial-gradient(ellipse 74% 84% at 50% 48%, rgba(0, 0, 0, 0) 34%, rgba(8, 5, 3, 0.82) 100%),
+    rgba(10, 7, 4, 0.24);
+  --ws-ink: #2f2318;
+  --ws-muted: #6b573a;
+  --ws-reason: #8a281b;
+  --ws-brass: #e7c95c;
 }
 
-.workshop-bench .page-head h1 {
-  color: #ffcf99;
+.drawer-workshop .drawer-bar { display: none; }
+
+.drawer-workshop .drawer-body {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  padding: 0 !important;
+  overflow: hidden;
+  display: block;
 }
 
-.workshop-bench .muted {
-  color: #b9c5ba;
+.drawer-workshop .drawer-body > .repair-goal { display: none; }
+
+.drawer-workshop .drawer-body > .page {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0 !important;
 }
 
-.workshop-bench .slot-card {
-  background:
-    linear-gradient(120deg, rgba(255, 255, 255, 0.08), transparent 40%),
-    linear-gradient(160deg, #3a4c4d 0%, #253638 62%, #172628 100%);
-  border: 2px solid #6b7f8a;
-  color: #e9dcc2;
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.4), 0 6px 12px rgba(0, 0, 0, 0.3);
+.workshop-bench { position: absolute; inset: 0; }
+
+.ws-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1586px;
+  height: 992px;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translate(-50%, -50%) scale(var(--ws-scale, 1));
+  transform-origin: center;
+  background: #1c1511;
+  color: #3a2c1d;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
+  font-size: 20px;
+  line-height: 1.35;
 }
 
-.workshop-bench .slot-card.empty {
-  border-style: dashed;
-  border-color: #8fb8b2;
+.ws-stage .num { font-variant-numeric: tabular-nums; }
+.ws-stage button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.workshop-bench .ws-stage button { min-height: 0; min-width: 0; }
+.ws-stage button:active:not(:disabled) { transform: none; }
+.ws-stage button:focus-visible { outline: 3px solid var(--ws-brass); outline-offset: 2px; }
+
+/* 净底（整页，不裁切、不重采样）。 */
+.ws-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.ws-art-base { display: block; width: 100%; height: 100%; object-fit: fill; }
+.ws-art-missing { position: absolute; left: 24px; top: 18px; width: 760px; margin: 0; padding: 0; z-index: 1; color: #f2dcb4; font-size: 20px; line-height: 1.4; }
+
+/* 公开构建缺整页净底时的同坐标回退：只给夹板纸面与深色台面，不重画木料/纸张。 */
+.ws-stage:not(:has(.ws-art-base)) { background: linear-gradient(160deg, #241a13, #0e0a07); }
+.ws-stage:not(:has(.ws-art-base))::before {
+  content: '';
+  position: absolute;
+  left: 1153px;
+  top: 105px;
+  width: 422px;
+  height: 845px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f6ecd7, #e7d7b6);
+  border: 3px solid #7a5a34;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+  z-index: 0;
 }
 
-.workshop-bench .slot-card h3 {
-  color: #ffcf99;
-}
+/* 返回店铺 / 关闭：原画牌面在底，透明命中区严格同框。 */
+.ws-stage .ws-nav { position: absolute; z-index: 4; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; }
+.ws-nav-label { color: transparent; font: 700 28px/1 'Songti SC', serif; letter-spacing: 0.04em; }
+.ws-nav-close .ws-nav-label { font-size: 44px; }
+.ws-stage:not(:has(.ws-art-base)) .ws-nav { background: #3d2a19; border-color: #8a6a43; }
+.ws-stage:not(:has(.ws-art-base)) .ws-nav-label { color: #f6e6c6; }
+.ws-nav:hover, .ws-nav:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px rgba(255, 208, 138, 0.4); outline: none; }
 
-.workshop-bench .slot-card .muted {
-  color: #b9c5ba;
-}
+/* 机腔：三槽本体与命中区（源坐标）。 */
+.ws-mounted { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ws-mounted-body { position: absolute; display: grid; place-items: center; container-type: size; }
+.ws-mounted-body > span { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); display: grid; place-items: center; }
+.ws-mounted-body .item-visual { width: 100%; height: 100%; }
+.ws-mounted-body .thumb { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ws-clipboard .ws-slot-hit, .ws-mounted .ws-slot-hit { position: absolute; pointer-events: auto; min-height: 0; min-width: 0; border: 2px solid transparent; border-radius: 6px; padding: 0; background: transparent; }
+.ws-slot-hit.selected { border-color: #e7d080; box-shadow: inset 0 0 18px rgba(231, 208, 128, 0.33), 0 0 12px rgba(231, 208, 128, 0.4); }
+.ws-slot-hit:hover { border-color: #ffd08a; }
 
-.workshop-bench .cand-col {
-  background:
-    repeating-linear-gradient(0deg, transparent 0 32px, rgba(180, 230, 220, 0.07) 32px 33px),
-    linear-gradient(180deg, #314648, #1c2e30);
-  border: 1px solid #6b7f8a;
-}
+/* 夹板：整页覆盖层只负责定位，子件按设计像素落位。 */
+.ws-clipboard { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.ws-clipboard > * { pointer-events: auto; }
+.ws-clipboard .muted { color: var(--ws-muted); }
+/* 全局抽屉给 .cand-col/.preview-col/.slot-card/.slot-preview 铺过深色底；改装的纸面由原画提供。 */
+.ws-clipboard .cand-col,
+.ws-clipboard .preview-col,
+.ws-clipboard .slot-card { background: transparent; border: 0; }
+.ws-clipboard .preview-col, .ws-clipboard .cand-col { padding: 0 5px 8px 0; }
 
-.workshop-bench .cand-col h2,
-.workshop-bench .preview-col h2 {
-  color: #ffcf99;
+/* 三栏切换：同纸标题行，选中栏墨色＋黄铜下划线。 */
+.ws-clip-tabs { position: absolute; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.ws-clipboard .ws-tab {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #8c7558;
+  font: 600 26px/1 'Songti SC', serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
 }
+.ws-clipboard .ws-tab:hover { color: #4a3622; }
+.ws-clipboard .ws-tab[aria-selected='true'] { color: #2b2117; border-bottom-color: #8a6a43; font-weight: 800; font-size: 28px; }
 
-.workshop-bench .cand {
-  background: rgba(12, 24, 25, 0.8);
-  border-color: #6b7f8a;
-  color: #e9dcc2;
+.ws-panel { position: absolute; inset: 0; pointer-events: none; }
+.ws-panel[hidden] { display: none; }
+.ws-clipboard > .ws-panel { pointer-events: none; }
+.ws-panel > * { pointer-events: auto; }
+
+/* 候选：固定 182 高，两行可见，长候选在纸内滚动。 */
+.cand-col { position: absolute; }
+.cand-list {
+  height: 100%;
+  margin: 0;
+  padding: 0 5px 0 0;
+  list-style: none;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(176, 138, 74, 0.55) transparent;
 }
-
-.workshop-bench .cand[aria-pressed='true'] {
-  border-color: #5fe0d6;
-  box-shadow: inset 0 0 0 2px #5fe0d6;
+/* 只有超过两行（真的要滚）时才在底沿渐隐，避免恰好两行时把第二行边框洗掉。 */
+.cand-col:has(.cand-list li:nth-child(3)) .cand-list { -webkit-mask-image: linear-gradient(#000 calc(100% - 6px), transparent); mask-image: linear-gradient(#000 calc(100% - 6px), transparent); }
+.cand-list::-webkit-scrollbar { width: 9px; }
+.cand-list::-webkit-scrollbar-thumb { background: rgba(176, 138, 74, 0.55); border-radius: 5px; }
+.cand-list li { height: 86px; }
+.ws-clipboard .cand {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 86px;
+  padding: 4px 10px 4px 6px;
+  border: 2px solid #cbb68e;
+  border-radius: 10px;
+  background: rgba(246, 234, 211, 0.82);
+  color: #33261a;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
 }
+.ws-clipboard .cand:hover { border-color: #8a6a43; }
+.ws-clipboard .cand[aria-pressed='true'] { border-color: #3f9d4a; box-shadow: inset 0 0 0 2px #3f9d4a; background: linear-gradient(180deg, #d9f3d2, #c6ebbe); }
+.cand-art { display: grid; place-items: center; width: 96px; height: 78px; }
+.cand-art .item-visual { width: 76px; height: 76px; }
+.cand-text { display: grid; gap: 2px; min-width: 0; font: 700 26px/1.15 'Songti SC', serif; }
+.cand-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cand-text .quality { justify-self: start; font-size: 16px; color: #493b27; border-color: #9a7a4a; }
+.cand-go { color: #4a3622; font-size: 30px; text-align: center; }
+.ws-empty { margin: 0; padding: 26px 8px; font-size: 20px; line-height: 1.5; color: var(--ws-muted); }
 
-.workshop-bench .preview-col {
-  background:
-    repeating-linear-gradient(180deg, transparent 0 24px, rgba(120, 86, 45, 0.07) 24px 25px),
-    linear-gradient(160deg, #f3e4c4 0%, #e8d3aa 58%, #d8c08f 100%);
-  border: 1px solid #b99a68;
-  color: #2b2117;
+/* 预览：固定 298 高内部滚动；标题、本体、效果、已装件、对比、升级配方。 */
+.ws-clipboard .preview-col {
+  display: block;
+  position: absolute;
+  padding: 0 5px 8px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(176, 138, 74, 0.55) transparent;
 }
+.preview-col { -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent); mask-image: linear-gradient(#000 calc(100% - 14px), transparent); }
+.preview-col::-webkit-scrollbar { width: 9px; }
+.preview-col::-webkit-scrollbar-thumb { background: rgba(176, 138, 74, 0.55); border-radius: 5px; }
+.ws-clipboard .preview-col h2 { margin: 0 0 2px; font: 800 28px/1.15 'Songti SC', serif; color: #2b2117; text-align: center; }
+.ws-clipboard .preview-col h2 .quality { font-size: 15px; }
+.ws-clipboard .preview-col h3 { margin: 4px 0 2px; font: 700 22px/1.2 'Songti SC', serif; color: #4a3622; }
+.ws-clipboard .preview-col p { margin: 2px 0; font-size: 17px; line-height: 1.3; color: #4a3622; }
+.ws-clipboard .preview-col .muted { color: var(--ws-muted); }
+.ws-detail-art { display: grid; place-items: center; height: 132px; margin: 0 0 2px; }
+.ws-detail-art > .item-visual { width: 124px; height: 124px; margin: 0; }
+.ws-clipboard .quality { color: #493b27; border-color: #9a7a4a; font-size: 16px; }
+.ws-clipboard .effects { margin: 0 0 3px; padding-left: 18px; font-size: 17px; line-height: 1.3; color: #4a3622; }
+.ws-clipboard .ws-installed { margin: 6px 0; padding: 4px 8px; border: 1px solid #d2bd96; border-radius: 8px; background: rgba(255, 251, 239, 0.45); }
+.ws-clipboard .ws-installed > summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 0; padding: 2px 0; font-size: 18px; color: #4a3622; cursor: pointer; list-style: none; }
+.ws-clipboard .ws-installed > summary::-webkit-details-marker { display: none; }
+.ws-clipboard .ws-installed > summary::before { content: '▸'; margin-right: 4px; color: #8a6a43; }
+.ws-clipboard .ws-installed[open] > summary::before { content: '▾'; }
+.ws-clipboard .ws-installed > summary b { color: #6a2a16; }
+.ws-clipboard .installed-detail { margin: 4px 0 0; padding: 0; border: 0; background: none; }
+.ws-clipboard .installed-detail p { margin: 2px 0; }
+.ws-clipboard .installed-detail button { height: 42px; padding: 0 12px; border: 2px solid #8a6a43; border-radius: 6px; background: #efe0bf; color: #4a3622; font-size: 19px; }
+.ws-clipboard .installed-detail button[disabled] { color: #8a7a64; border-color: #bba98a; background: #ece0c9; }
 
-.workshop-bench .preview-col h2,
-.workshop-bench .preview-col h3 {
-  color: #7a2a12;
+/* 对比：真实试算表，纸内横向滚动，不裁字段。 */
+.ws-clipboard .slot-preview { margin: 4px 0; padding: 4px 7px 6px; border: 1px solid #c4ac82; border-radius: 8px; background: rgba(255, 251, 239, 0.55); }
+.ws-clipboard .slot-preview h3 { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 0 0 2px; text-align: center; }
+.ws-swap-note { font: 400 16px/1.2 'Songti SC', serif; color: #6b573a; font-style: normal; white-space: nowrap; }
+.ws-clipboard .slot-preview .muted { font-size: 16px; }
+.ws-delta { margin: 2px 0 4px; padding: 0; list-style: none; display: grid; gap: 2px; }
+.ws-delta li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: baseline; gap: 5px; font-size: 17px; line-height: 1.25; color: #4a3622; }
+.ws-delta li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-delta li b { font-size: 18px; color: #6a2a16; }
+.ws-delta li b:last-child { color: #1f6b36; }
+.ws-delta li i { font-style: normal; color: #1f6b36; font-weight: 700; }
+.ws-same { margin: 2px 0; font-size: 17px; color: #4a3622; }
+.compare-scroll { overflow-x: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(176, 138, 74, 0.55) transparent; }
+.ws-clipboard .compare { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ws-clipboard .compare th:first-child { width: 84px; min-width: 84px; white-space: nowrap; }
+.ws-clipboard .compare td:nth-child(2), .ws-clipboard .compare td:nth-child(3) { white-space: nowrap; }
+.ws-clipboard .compare th, .ws-clipboard .compare td { padding: 3px 4px; border-bottom: 1px solid #d8c6a4; text-align: left; color: #3b2a19; }
+.ws-clipboard .compare thead th { color: #6b5030; font-weight: 700; }
+.ws-clipboard .compare tr.changed th::before { content: '●'; margin-right: 3px; color: #8d2c22; }
+.ws-clipboard .compare td:last-child { min-width: 128px; }
+.ws-compare-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0 0; }
+.ws-compare-foot p { margin: 0; font-size: 16px; color: #5a4430; }
+.ws-clipboard .all-effects-toggle { margin: 0; padding: 0; border: 0; background: none; color: #6a2a16; font: 700 16px/1.3 'Songti SC', serif; text-decoration: underline; cursor: pointer; }
+.all-effects { margin: 4px 0; font-size: 15px; }
+
+/* 升级／转换配方：自身固定滚动区，长配方不把预览撑高。 */
+.ws-clipboard .upgrade-box {
+  max-height: 168px;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px dashed #c0a67c;
+  border-radius: 8px;
+  background: rgba(255, 251, 239, 0.55);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(176, 138, 74, 0.55) transparent;
 }
+.ws-clipboard .upgrade-box h3 { margin: 0 0 3px; font-size: 20px; }
+.ws-clipboard .upgrade-box p, .ws-clipboard .upgrade-box li { font-size: 17px; line-height: 1.35; }
+.ws-clipboard .upgrade-box .recipe { margin: 3px 0; padding-left: 1.2em; }
+.ws-clipboard .upgrade-box .recipe li.short { color: #8a3b1f; }
+.ws-clipboard .upgrade-box button { height: 42px; padding: 0 12px; border: 2px solid #8a6a43; border-radius: 6px; background: #efe0bf; color: #4a3622; font-size: 19px; }
+.ws-clipboard .upgrade-box button[disabled] { color: #8a7a64; border-color: #bba98a; }
+.ws-clipboard .settle-note { font-size: 17px; color: #5a4430; }
+.ws-clipboard .settle-note .icon { width: 18px; height: 18px; }
+.ws-clipboard .reason { color: var(--ws-reason); font-size: 18px; }
 
-.workshop-bench .preview-col p,
-.workshop-bench .preview-col .muted {
-  color: #4e3b22;
+/* 主按钮上方一行：免费事实或领域试算的真实拒绝原因。 */
+.ws-cost {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  overflow: hidden;
+  text-align: center;
+  font: 600 21px/1.2 'Songti SC', serif;
+  color: #4a3622;
 }
+.ws-cost.reason { color: var(--ws-reason); font-size: 17px; }
 
-.workshop-bench .compare th,
-.workshop-bench .compare td {
-  color: #3b2a15;
-  border-bottom-color: rgba(110, 80, 46, 0.25);
+/* 主按钮：绿色面来自原画净底，DOM 只放实时文字与命中区。 */
+.ws-clipboard .ws-confirm {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff7e6;
+  font: 800 36px/1 'Songti SC', serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 3px #08340f;
+  cursor: pointer;
 }
-
-.workshop-bench .compare tr.changed th::before {
-  color: #8d2c22;
+.ws-clipboard .ws-confirm:disabled { color: #ece5d4; text-shadow: none; cursor: not-allowed; }
+.ws-clipboard .ws-confirm:disabled::after { content: ''; position: absolute; inset: 0; border-radius: 9px; background: rgba(9, 26, 12, 0.5); }
+.ws-clipboard .ws-confirm:not(:disabled):hover, .ws-clipboard .ws-confirm:not(:disabled):focus-visible { border-color: #ffe6a6; box-shadow: 0 0 0 3px rgba(255, 230, 166, 0.4); outline: none; }
+.ws-stage:not(:has(.ws-art-base)) .ws-confirm:not(:disabled) { background: #1f7a3c; border-color: #0d3d1d; }
+.ws-confirm-hold { position: absolute; display: block; }
+.ws-confirm-hold > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff7e6;
+  font: 800 28px/1.15 'Songti SC', serif;
+  text-shadow: 0 2px 3px #08340f;
+  cursor: pointer;
 }
+.ws-confirm-hold > button[disabled] { color: #ece5d4; text-shadow: none; cursor: not-allowed; }
+.ws-confirm-hold > button[disabled]::after { content: ''; position: absolute; inset: 0; border-radius: 9px; background: rgba(9, 26, 12, 0.5); }
+.ws-confirm-hold > button:not([disabled]):hover, .ws-confirm-hold > button:not([disabled]):focus-visible { border-color: #ffe6a6; box-shadow: 0 0 0 3px rgba(255, 230, 166, 0.4); outline: none; }
+.ws-confirm-hold > p.reason { display: none; }
 
-.workshop-bench .effects li {
-  color: #4e3b22;
+/* 底部三槽卡：设计原坐标，选中=预览，占用显示真实组件名；不再追加第二套槽卡。 */
+.ws-slot-controls { display: contents; }
+.ws-clipboard .slot-card { position: absolute; margin: 0; padding: 0; border: 0; background: none; min-width: 0; }
+.ws-clipboard .slot-card .slot-pick {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 5px 8px;
+  border: 2px solid #7a5a34;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(43, 33, 24, 0.96), rgba(26, 18, 12, 0.9));
+  color: #f3e6c9;
+  font-family: inherit;
+  cursor: pointer;
 }
+.ws-clipboard .slot-card.selected .slot-pick { border-color: #e7c95c; box-shadow: inset 0 0 0 1px #e7c95c, 0 0 10px rgba(231, 201, 92, 0.45); }
+.slot-chip-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 20px/1 'Songti SC', serif; color: #f7ead0; }
+.slot-chip-top b { white-space: nowrap; }
+.slot-dot { position: relative; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #b9b3a6; background: #8f8a7e; }
+.slot-card:not(.empty) .slot-dot { border: 0; background: none; }
+.slot-dot .item-visual { width: 22px; height: 22px; border-radius: 50%; }
+.slot-dot .item-level { right: -6px; bottom: -6px; font-size: 9px; padding: 0 2px; }
+.slot-chip-state { display: block; font: 400 15px/1.15 'Songti SC', serif; color: #e8d9bb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.slot-card.empty .slot-chip-state { color: #cfc2a8; }
 
-.workshop-bench .preview-col button {
-  border-color: #a8895c;
-  background: linear-gradient(180deg, #f3e6c9, #ddc79d);
-  color: #3b2a15;
+/* 首修／教程：同一张纸内的固定滚动栏目。 */
+.ws-paper-scroll {
+  position: absolute;
+  padding: 0 6px 10px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #3a2c1d;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(176, 138, 74, 0.55) transparent;
 }
+.ws-paper-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.ws-paper-scroll::-webkit-scrollbar { width: 9px; }
+.ws-paper-scroll::-webkit-scrollbar-thumb { background: rgba(176, 138, 74, 0.55); border-radius: 5px; }
 
-.workshop-bench .preview-col button.primary {
-  background: linear-gradient(180deg, #b9473a, #8d2c22);
-  border-color: #6d1c14;
-  color: #fff3dd;
-}
+.ws-repair-panel .first-repair { display: block; margin: 0; padding: 0; border: 0; background: none; color: #3a2c1d; }
+.ws-repair-panel .repair-current > h2 { margin: 0 0 4px; font: 800 30px/1.2 'Songti SC', serif; color: #6a2a16; }
+.ws-repair-panel .repair-current > p { margin: 0 0 6px; font-size: 19px; line-height: 1.35; color: #4a3622; }
+.ws-repair-panel .repair-history { position: static; margin: 6px 0 0; background: none; }
+.ws-repair-panel .repair-history > summary { display: inline-block; min-height: 0; padding: 4px 8px; font-size: 18px; color: #4a3622; background: #efe0bf; border: 1px solid #b79868; border-radius: 4px; cursor: pointer; }
+.ws-repair-panel .repair-details { position: static; width: auto; max-height: none; margin: 6px 0 0; padding: 0; overflow: visible; background: none; border: 0; box-shadow: none; font-size: 18px; color: #4a3622; }
+.ws-repair-panel .first-repair h2 { margin: 10px 0 4px; font: 800 28px/1.2 'Songti SC', serif; color: #6a2a16; }
+.ws-repair-panel .first-repair h3 { margin: 8px 0 2px; font: 700 22px/1.2 'Songti SC', serif; color: #3a2c1d; }
+.ws-repair-panel .first-repair p { margin: 3px 0; font-size: 18px; line-height: 1.35; color: #4a3622; }
+.ws-repair-panel .first-repair ul { margin: 4px 0; padding: 0; list-style: none; }
+.ws-repair-panel .first-repair li { padding: 6px 0; border-bottom: 1px dashed #cbb68e; }
+.ws-repair-panel .repair-art { float: right; margin: 0 0 4px 6px; }
+.ws-repair-panel .first-repair button { width: 100%; min-height: 44px; height: auto; margin: 3px 0; padding: 6px 10px; font-family: inherit; font-size: 19px; color: #fff7e3; background: #8e2f26; border: 2px solid #5a1a12; border-radius: 6px; }
+.ws-repair-panel .first-repair button[disabled] { color: #8a7a64; background: #e9dcc2; border-color: #b8a789; }
+.ws-repair-panel .reason { margin: 2px 0; color: var(--ws-reason); font-size: 17px; }
+.ws-repair-panel [data-testid='repair-legacy'] { margin: 0; font-size: 19px; color: #4a3622; }
 
-.workshop-bench .preview-col .reason {
-  color: #8d2f22;
-}
+.ws-tutorial-panel .tutorial-spare { margin: 0; padding: 0; border: 0; background: none; }
+.ws-tutorial-panel h2 { margin: 0 0 6px; font: 800 26px/1.25 'Songti SC', serif; color: #6a2a16; }
+.ws-tutorial-panel h3 { margin: 10px 0 4px; font: 700 22px/1.2 'Songti SC', serif; color: #3a2c1d; }
+.ws-tutorial-panel p { margin: 4px 0; font-size: 19px; line-height: 1.4; color: #4a3622; }
+.ws-tutorial-panel .ws-rule { font-size: 18px; color: #5a4430; }
+.ws-tutorial-panel .upgrade-progress { font-size: 18px; color: var(--ws-muted); }
 
-.workshop-bench .preview-col .quality {
-  color: #4e3b22;
-  border-color: #9a7a4a;
-}
+/* 高对比：纸面与槽卡都不依赖原画对比度。 */
+.high-contrast .ws-stage { background: #000; }
+.high-contrast .ws-cost, .high-contrast .ws-cost.reason, .high-contrast .ws-clipboard .reason { color: #000; }
+.high-contrast .ws-clipboard .cand { background: #fff; color: #000; border-color: #000; }
+.high-contrast .ws-clipboard .cand[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #000; }
+.high-contrast .slot-pick { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .slot-chip-top, .high-contrast .slot-chip-state { color: #fff; }
+.high-contrast .ws-tab { color: #333; }
+.high-contrast .ws-clipboard .ws-tab[aria-selected='true'] { color: #000; border-bottom-color: #000; }
 
-.workshop-bench .preview-col button:disabled {
-  background: #e2d6bc;
-  border-color: #b8a789;
-  color: #4e3b22;
-}
-
-/* 高对比：R4 浅色纸张/木箱上的品质与禁用态也保持可读。 */
-.high-contrast .search-bench .box-item.revealed .quality,
-.high-contrast .search-bench .box-done .quality,
-.high-contrast .workshop-bench .preview-col .quality,
-.high-contrast .ledger .quality {
-  color: #000;
-  border-color: #000;
-}
-
-.high-contrast .shop-yard button:disabled,
-.high-contrast .ledger button:disabled,
-.high-contrast .workshop-bench .preview-col button:disabled {
-  background: #fff;
-  border-color: #000;
-  color: #000;
-}
-
-.high-contrast .search-bench .search-info,
-.high-contrast .search-bench .box-done,
-.high-contrast .workshop-bench .preview-col,
-.high-contrast .ledger {
-  background: #fff;
-  color: #000;
-  border-color: #000;
-}
-
-.workshop-bench .slot-card button {
-  border-color: #8fb8b2;
-  background: rgba(12, 24, 25, 0.8);
-  color: #e9dcc2;
-}
-
-.workshop-bench .quality {
-  border-color: #9a7a4a;
-  color: #e9dcc2;
-}
-
-@media (max-width: 760px) {
-  .shop-yard,
-  .search-bench,
-  .workshop-bench {
-    padding: 12px;
-  }
-}
-
+/* 减少动态：舞台本身无动画；保留兼容选择器，避免旧规则残留。 */
+.reduce-motion .ws-stage, .ws-stage { transition: none; }
 /* UI-03：已确认 L04b/L05/L06 布局的原生占位；成品美术另行替换。 */
 .shop-yard .card-grid.three { align-items: stretch; gap: 20px; }
 .shop-yard .shop-card { display: flex; flex-direction: column; padding: 16px; }
@@ -399,52 +642,9 @@
 .search-bench .box-item .quality { font-size: 10px; padding: 1px 3px; }
 .search-bench .box-item .thumb { width: 24px; height: 24px; }
 
-/* 整扇前门和本体成对出现；可交互槽位只在右侧机腔里。 */
-.workshop-bench .ws-layout { grid-template-columns: minmax(0, 1.45fr) minmax(310px, 1fr); gap: 24px; align-items: start; }
-.open-machine { display: grid; grid-template-columns: .7fr 1fr; gap: 5px; min-width: 0; padding: 12px 0 22px; perspective: 1200px; align-items: stretch; }
-.machine-door { position: relative; min-width: 0; border: 10px ridge #69847f; border-radius: 6px 2px 2px 6px; background: #202c2b; transform-origin: right center; transform: rotateY(18deg); box-shadow: inset 0 0 30px #000, -8px 8px 14px #0005; display: flex; flex-direction: column; gap: 18px; padding: 18px 9px; }
-.machine-door::after { content: ''; position: absolute; right: -15px; top: 14%; bottom: 14%; width: 12px; border-top: 24px solid #bba16d; border-bottom: 24px solid #bba16d; }
-.door-lamp-board { height: 42%; min-height: 150px; border: 5px ridge #8e9278; background: radial-gradient(circle at 15% 15%, #e7c973 0 5px, transparent 6px), radial-gradient(circle at 85% 15%, #e7c973 0 5px, transparent 6px), repeating-linear-gradient(90deg, transparent 0 20px, #95a27a40 20px 22px), #365243; box-shadow: inset 0 0 20px #0007; }
-.door-wires { flex: 1; min-height: 50px; border: 5px double #a7904d; border-left-color: #ac513d; border-radius: 30% 10% 40% 10%; }
-.door-button-board { height: 20%; min-height: 85px; border: 5px ridge #8e9278; background: repeating-linear-gradient(90deg, #a7a592 0 8px, transparent 8px 22px), #233c31; background-size: 100% 20px; background-repeat: no-repeat; background-position: center; }
-.machine-interior { min-width: 0; padding: 12px 14px 18px; border: 12px ridge #668079; background: repeating-linear-gradient(90deg, #1c2927 0 20px, #a87c3e 20px 22px, #1c2927 22px 29px, #6b3026 29px 32px); border-radius: 6px; box-shadow: 10px 10px 0 #122826, inset 0 0 24px #000; }
-.machine-marquee { background: #713e2e; border: 3px ridge #aa8861; color: #f8d990; text-align: center; font-weight: 700; padding: 8px 3px; margin-bottom: 18px; }
-.workshop-bench .slots-row { grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; }
-.workshop-bench .slot-card { padding: 0; border: 3px ridge #969b8a; min-width: 0; border-radius: 3px; }
-.workshop-bench .slot-card.selected { border-color: #e7d080; box-shadow: 0 0 12px #e7d08055; }
-.workshop-bench .slot-pick { min-height: 120px; width: 100%; display: grid; gap: 3px; justify-items: center; align-content: center; padding: 10px 5px; border: 0; border-radius: 0; overflow-wrap: anywhere; }
-.workshop-bench .slot-pick b { color: #e5cfa8; }
-.workshop-bench .slot-pick .slot-img { width: 32px; height: 32px; }
-.ws-clipboard { min-width: 0; padding: 12px; border: 8px ridge #94744e; border-radius: 8px; background: #e7d2aa; color: #342718; box-shadow: 0 10px 20px #0006; }
-.workshop-bench .cand-col, .workshop-bench .preview-col { padding: 10px; border: 0; background: transparent; border-radius: 0; min-width: 0; }
-.workshop-bench .cand-col { border-bottom: 1px solid #aa916a; }
-.workshop-bench .cand-col h2 { color: #503d25; }
-.workshop-bench .cand-list { max-height: 180px; overflow: auto; padding: 2px; }
-.workshop-bench .cand { background: #f1e4c8; color: #382d20; border-color: #ad9065; }
-.workshop-bench .cand[aria-pressed='true'] { background: #c6d6ad; border-color: #4c703d; box-shadow: inset 0 0 0 1px #4c703d; }
-.workshop-bench .cand .quality { color: #493b27; }
-.workshop-bench .slot-preview { padding: 8px; background: #fffbef66; border: 1px solid #b49b71; }
-.workshop-bench .compare-scroll { overflow-x: auto; }
-.workshop-bench .compare { font-size: 12px; }
-.workshop-bench .compare th, .workshop-bench .compare td { padding: 4px; }
-.workshop-bench .compare td:last-child { min-width: 115px; }
-.workshop-bench .preview-col .effects, .workshop-bench .installed-detail .effects { font-size: 13px; }
-.ws-rule { color: #624d31; font-size: 12px; margin: 10px; }
-/* #120 材料升级／旧件转换区与换装结清说明。 */
-.workshop-bench .upgrade-box { margin-top: 8px; padding: 8px; border: 1px dashed #b49b71; background: #fffbef88; }
-.workshop-bench .upgrade-box h3 { margin: 0 0 4px; font-size: 14px; }
-.workshop-bench .upgrade-box .recipe { margin: 4px 0; padding-left: 1.2em; font-size: 13px; }
-.workshop-bench .upgrade-box .recipe li.short { color: #8a3b1f; }
-.workshop-bench .upgrade-box button { min-height: 44px; }
-.workshop-bench .settle-note { font-size: 12px; color: #624d31; }
 .reduce-motion .search-ring, .reduce-motion .physical-box.is-opening .box-lid { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .search-ring, .physical-box.is-opening .box-lid { animation: none; }
-}
-@media (max-width: 900px) {
-  .workshop-bench .ws-layout { grid-template-columns: minmax(0, 1fr); }
-  .open-machine { max-width: 620px; width: 100%; margin: auto; }
-  .ws-clipboard { width: 100%; }
 }
 @media (max-width: 760px) {
   .search-bench .search-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -452,21 +652,11 @@
   .physical-box { padding: 0; }
   .search-bench .box-board { border-width: 8px; padding: 5px; gap: 3px; }
   .search-bench .box-item { font-size: 11px; }
-}
-@media (max-width: 440px) {
-  .machine-door { border-width: 6px; padding: 10px 4px; }
-  .machine-interior { border-width: 7px; padding: 8px; }
-  .open-machine { grid-template-columns: .55fr 1fr; }
-  .workshop-bench .slot-pick { min-height: 108px; font-size: 12px; }
-  .workshop-bench .ws-layout { gap: 12px; }
-  .ws-clipboard { padding: 4px; border-width: 5px; }
+  .search-bench .box-item .thumb { display: none; }
 }
 
-.workshop-bench .all-effects { margin: 6px 0; font-size: 12px; }
-.workshop-bench .all-effects-toggle { font-size: 12px; margin: 4px 0; }
-@media (max-width: 760px) { .search-bench .box-item .thumb { display: none; } }
-
-/* UI-03 触控目标：仅限淘货/搜箱/改装及购买、安装确认，不改变全局按钮。 */
+/* UI-03 触控目标：仅限淘货/搜箱/改装及购买、安装确认，不改变全局按钮。
+   改装页舞台内按钮按 L06 设计像素定位，故 .ws-stage 内改用各自尺寸。 */
 .shop-yard button,
 .search-bench button,
 .shop-status button,
@@ -475,36 +665,4 @@
 .dialog[data-key^='dlg-install-'] .dialog-actions button {
   min-height: 44px;
   min-width: 44px;
-}
-
-/* #113：L06源坐标整组缩放。实际文本/动作在独立层，坏图不会替换动作节点。 */
-.workshop-bench .ws-layout { display: block; position: relative; }
-.workshop-bench .l06-machine { display: block; position: relative; aspect-ratio: 1586 / 992; padding: 0; width: 100%; max-width: none; perspective: none; }
-.ws-art, .ws-mounted { position: absolute; inset: 0; pointer-events: none; }
-.ws-art { overflow: hidden; background: #172628; }
-.ws-art-base { display: block; width: 100%; height: 100%; }
-.ws-art-layer, .ws-mounted-body, .ws-slot-hit { position: absolute; }
-.ws-art-layer img { display: block; width: 100%; height: 100%; }
-.ws-art-missing { width: 65%; padding: 12px; }
-.ws-mounted-body { display: grid; place-items: center; container-type: size; }
-.ws-mounted-body > span { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); display: grid; place-items: center; }
-.ws-mounted-body .item-visual { width: 100%; height: 100%; }
-.ws-mounted-body .thumb { max-width: 100%; max-height: 100%; object-fit: contain; }
-.workshop-bench .ws-slot-hit { pointer-events: auto; min-height: 0; min-width: 0; background: transparent; border: 2px solid transparent; padding: 0; }
-.workshop-bench .ws-slot-hit.selected { border-color: #e7d080; box-shadow: 0 0 8px #e7d080; }
-.workshop-bench .ws-slot-hit:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.ws-art-nav { position: absolute; top: 2%; right: 1.5%; display: flex; gap: 8px; }
-.workshop-bench .ws-art-nav button { background: #49301b; color: #fff3dd; }
-.workshop-bench .ws-clipboard { position: absolute; left: 73%; top: 15%; width: 25%; height: 76%; overflow: auto; padding: 6px; border: 0; border-radius: 0; box-shadow: none; background: #f3e4c4; }
-.workshop-bench .ws-slot-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.ws-slot-controls .slot-art { display: block; }
-@media (max-width: 1100px) {
-  .workshop-bench .ws-clipboard { position: relative; left: auto; top: auto; width: 100%; height: auto; overflow: visible; border: 5px ridge #94744e; }
-}
-@media (max-width: 760px) {
-  .workshop-bench .ws-slot-hit { display: none; }
-  .ws-art-nav { display: none; }
-  .workshop-bench .ws-slot-controls { grid-template-columns: minmax(0, 1fr); }
-  .workshop-bench .ws-slot-controls .slot-pick { min-height: 72px; grid-template-columns: auto 1fr; text-align: left; justify-items: start; padding: 8px; }
-  .ws-slot-controls .slot-art { grid-row: span 3; }
 }

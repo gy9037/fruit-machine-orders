@@ -89,6 +89,9 @@ export const isSystemPage = (page: PageId): boolean => page === 'settings' || pa
 /** 经营手册目录；只属本页阅读位置，不写存档。 */
 export type HelpTopic = 'machine' | 'orders' | 'boxes' | 'keys';
 
+/** 改装夹板三栏（#139 L06）：待装零件／首修／教程；只属本页 UI 选择，不写存档。 */
+export type WorkshopTab = 'parts' | 'repair' | 'tutorial';
+
 /** 导入面板：只在本页有效；error 为导入前只读校验的失败原因（失败时不打开确认层、不触碰存储）。 */
 export interface ImportPanel {
   open: boolean;
@@ -129,6 +132,8 @@ export interface UiState {
   /** 改装面板当前预览的通用槽，仅属 UI 选择，不写存档。 */
   selectedSlot: string | null;
   workshopDetails: boolean;
+  /** 改装夹板当前栏目；切栏不重排舞台、不改领域状态。 */
+  workshopTab: WorkshopTab;
   betNote: string | null;
   /** 投币确认层的金额（最小单位，#120）；0 表示未填或无效。只属本页，不写存档。 */
   creditAmount: number;

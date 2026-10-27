@@ -153,7 +153,9 @@ describe('#113 B geometry and disclosure contract', () => {
     const s = withItems(newState(cfg), cfg, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'apple_focus' }]);
     const h = await mount({ config: cfg, state: s }); h.app.navigate('workshop');
     expect(h.root.querySelector('.ws-art-base')).not.toBeNull();
-    expect(h.root.querySelectorAll('.ws-art-layer')).toHaveLength(4);
+    // #139 Page2：L06 净底本身已含门背灯板/电路、三槽与夹板纸面；四件覆盖层来自机台页 C 的另一套
+    // 门背构图（[277,126] 起会换成错位黑框），只在 WORKSHOP_LAYERS 保留源坐标，不再合成到整页。
+    expect(h.root.querySelectorAll('.ws-art-layer')).toHaveLength(0);
     expect(h.root.querySelectorAll('.ws-slot-hit')).toHaveLength(3);
     expect(Object.keys(WORKSHOP_SLOTS)).toEqual(cfg.components.slots);
     expect(WORKSHOP_LAYERS).toHaveLength(4);
