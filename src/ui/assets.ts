@@ -1,16 +1,20 @@
 // 首批美术资源（assets/plan-art，04-art.md §4.2）。构建时由 Vite 产出本地文件 URL，无外部请求。
 // 缺资源（第二批：梨／葡萄／桃／火龙果、品质徽记、物品缩略图）返回 null，由调用方以文字／色块回退；
 // 图片加载失败由 App 统一隐藏图片，旁边的文字标签与按钮保持可用。
-// 收集 SVG 与 PNG；同 ID 对应不同资源时该 ID 返回 null（见 asset-index.ts），不按枚举顺序或扩展名择一。
+// 收集 SVG、PNG 与 WebP；同 ID 对应不同资源时该 ID 返回 null（见 asset-index.ts），不按枚举顺序或扩展名择一。
+// 扩展名列表必须与 asset-index.ts 的正则同步：只改一处会让该格式被静默丢弃（整页回退文字／色块）。
 
 import { buildAssetIndex } from './asset-index';
 import { esc } from './format';
 
-const files = import.meta.glob(['../../assets/plan-art/**/*.svg', '../../assets/plan-art/**/*.png'], {
-  query: '?url',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+const files = import.meta.glob(
+  ['../../assets/plan-art/**/*.svg', '../../assets/plan-art/**/*.png', '../../assets/plan-art/**/*.webp'],
+  {
+    query: '?url',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>;
 
 const index = buildAssetIndex(files);
 const byId = index.urls;

@@ -131,7 +131,8 @@ function stageButton(b: BtnSpec): string {
   const idAttr = b.testid === undefined ? '' : ` data-testid="${b.testid}"`;
   const aria = b.expanded === undefined ? '' : ` aria-expanded="${b.expanded.value}" aria-controls="${esc(b.expanded.controls)}"`;
   const desc = b.describedby === undefined ? '' : ` aria-describedby="${esc(b.describedby)}"`;
-  return `<button type="button" class="${cls}" style="${at(x, y, w, h)}" data-action="${b.action}"${idAttr}${aria}${desc}${b.disabled === true ? ' disabled' : ''}>${faceHtml}<span>${esc(b.label)}</span></button>`;
+  const skinAttr = b.skin === undefined ? '' : ` data-skin-id="${esc(b.skin.id)}" data-skin-rect="${b.skin.rect.join(',')}"`;
+  return `<button type="button" class="${cls}" style="${at(x, y, w, h)}" data-action="${b.action}"${idAttr}${aria}${desc}${skinAttr}${b.disabled === true ? ' disabled' : ''}>${faceHtml}<span>${esc(b.label)}</span></button>`;
 }
 
 /** 左卡动作条内的按钮：宽度按设计 M 框，超出时横向滚动，按钮尺寸不缩。 */
@@ -139,7 +140,8 @@ function actionButton(b: Omit<BtnSpec, 'hit'> & { width: number }): string {
   const faceHtml = b.skin === undefined ? '' : face(b.skin.id, b.skin.rect, b.skin.rect, b.skin.width);
   const cls = `sysp-btn${b.danger === true ? ' danger' : ''}${b.primary === true ? ' primary' : ''}${b.dark === true ? ' on-dark' : ''}`;
   const idAttr = b.testid === undefined ? '' : ` data-testid="${b.testid}"`;
-  return `<button type="button" class="${cls}" style="flex:0 0 ${b.width}px;height:87px" data-action="${b.action}"${idAttr}${b.disabled === true ? ' disabled' : ''}>${faceHtml}<span>${esc(b.label)}</span></button>`;
+  const skinAttr = b.skin === undefined ? '' : ` data-skin-id="${esc(b.skin.id)}" data-skin-rect="${b.skin.rect.join(',')}"`;
+  return `<button type="button" class="${cls}" style="flex:0 0 ${b.width}px;height:87px" data-action="${b.action}"${idAttr}${skinAttr}${b.disabled === true ? ' disabled' : ''}>${faceHtml}<span>${esc(b.label)}</span></button>`;
 }
 
 interface TabSpec {
@@ -513,8 +515,10 @@ function calibrationCard(ctx: Ctx, s: GameState): string {
     action: 'recovery-claim',
     label: '申请校准',
     hit: [1014, 747, 282, 87],
+    // 可申请态用右卡命中区的专用 enabled 底片（offset 0）；不再把 retry 切片跨位回贴（P1）。
+    // 正式同图件 L11-recovery-eligible-button.png 尚未交付，派生底片见 assemble.py 的 private map。
     skin: claimable
-      ? { id: 'C01-L11-recovery-button-retry', rect: [403, 747, 278, 87], width: 282 }
+      ? { id: 'C01-L11-recovery-button-claim-enabled', rect: [1014, 747, 282, 87] }
       : { id: 'C01-L11-recovery-button-disabled', rect: [1014, 747, 282, 87] },
     disabled: !claimable,
     primary: claimable,
@@ -569,6 +573,7 @@ function stageSwitch(action: 'pref-reduced' | 'pref-contrast', id: string, label
     <small id="${id}-desc" class="sysp-pref-desc">${esc(desc)}</small>
     <input type="checkbox" role="switch" class="sys-switch-input" data-action="${action}" aria-labelledby="${id}-label" aria-describedby="${describedBy}"${on ? ' checked' : ''}>
     ${pageArt(skin, 'sysp-switch-face')}
+    <span class="sysp-switch-fallback" aria-hidden="true"><span class="sysp-switch-knob"></span><span class="sysp-switch-word">${on ? '开' : '关'}</span></span>
     <span class="sys-switch-state" aria-hidden="true">${on ? '开' : '关'}</span></label>`;
 }
 

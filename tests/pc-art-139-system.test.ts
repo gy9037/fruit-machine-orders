@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { mount } from './t6-helpers';
 import type { Harness } from './t6-helpers';
+import { newState } from './helpers';
 
 const style = (h: Harness, sel: string): string => h.root.querySelector<HTMLElement>(sel)?.getAttribute('style') ?? '';
 const hidden = (h: Harness, sel: string): boolean => h.root.querySelector<HTMLElement>(sel)?.hasAttribute('hidden') ?? false;
@@ -121,7 +122,41 @@ describe('#139 经营手册：四目录、三步骤、注记、重看坐标', ()
   });
 });
 
+/** 与 ui05 同口径的低资金档：现金 0.10 + 苹果尾数 0.20，低于 1 币阈值；首修 legacy、无仓库物品。 */
+function poorState() {
+  const base = newState();
+  return {
+    ...base,
+    wallet: { cash: 10, frozen: 0, recoveryOutstanding: 0 },
+    ledgerOpeningCash: 10,
+    inventory: { ...base.inventory, remainders: { ...base.inventory.remainders, apple: 20 } },
+  };
+}
+
 describe('#139 恢复与存档：警告条换真实状态，按钮固定、事实滚动', () => {
+  it('可申请校准：右卡命中区使用专用 enabled 底片（offset 0），不再跨位复用 retry', async () => {
+    const h = await mount({ state: poorState() });
+    h.click('[data-action=nav][data-arg=recovery]');
+    expect(h.text('[data-testid=recovery-eligible]')).toContain('可申请校准');
+    const claim = h.root.querySelector<HTMLButtonElement>('[data-testid=page-recovery] [data-action=recovery-claim]')!;
+    expect(claim.disabled).toBe(false);
+    expect(claim.getAttribute('data-skin-id')).toBe('C01-L11-recovery-button-claim-enabled');
+    expect(claim.getAttribute('data-skin-rect')).toBe('1014,747,282,87');
+    expect(claim.getAttribute('data-skin-id')).not.toBe('C01-L11-recovery-button-retry');
+    expect(h.state().stats.recoveryClaims).toBe(0);
+  });
+
+  it('公开构建缺开关键皮肤时仍有可见轨道与开/关状态兜底', async () => {
+    const h = await mount();
+    h.click('[data-action=nav][data-arg=settings]');
+    const fallbacks = [...h.root.querySelectorAll<HTMLElement>('.sysp-switch-fallback')];
+    expect(fallbacks).toHaveLength(2);
+    expect(fallbacks.map((f) => f.textContent)).toEqual(['关', '关']);
+    for (const f of fallbacks) expect(f.getAttribute('aria-hidden')).toBe('true');
+    h.root.querySelector<HTMLInputElement>('[data-action=pref-reduced]')!.click();
+    expect(h.root.querySelectorAll<HTMLElement>('.sysp-switch-fallback')[0]!.textContent).toBe('开');
+  });
+
   it('可写时用中性状态条，不出现警告皮肤或“保存失败”假值', async () => {
     const h = await mount();
     h.click('[data-action=nav][data-arg=recovery]');
