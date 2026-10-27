@@ -358,6 +358,9 @@ export class App {
     // #139 库存 L03：整页 1586×992 舞台按视口等比 contain，左右余量由原画木料填满（不裁主要纸面/按钮）。
     const inv = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--inv-scale', String(inv));
+    // #139 手机 L07/L09：四页签共用同一 1586×992 舞台，切签不跳框。
+    const phone = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    el.style.setProperty('--phone-scale', String(phone));
     // HUD/账单等实时面复用原画木料与纸面（353 库 material-wood / material-paper）。
     for (const [name, id] of [['--mat-wood', 'material-wood'], ['--mat-paper', 'material-paper']] as const) {
       const url = assetUrl(id);

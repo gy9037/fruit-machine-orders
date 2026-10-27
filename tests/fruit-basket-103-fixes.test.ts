@@ -296,12 +296,17 @@ describe('#103 修复：迁移备份刷新后可发现、可导出，沿三份�
 
 // ── P2 横幅避让 ─────────────────────────────────────────
 
-describe('#103 修复 P2：抽屉从横幅下沿开始 [CSS 规则检查，几何由浏览器 QA 复验]', () => {
-  it('所有抽屉 top 取 --banner-h；手机外壳高度扣除横幅；App 实测横幅高度写入变量', async () => {
+describe('#103 修复 P2 → #139：抽屉从横幅下沿开始，手机舞台按横幅以下视口等比缩放 [源码/规则检查，几何由 1280/1440 截图复验]', () => {
+  it('所有抽屉 top 取 --banner-h；手机舞台缩放读取扣横幅后的视口；App 实测横幅高度写入变量', async () => {
     const style = readFileSync(join(process.cwd(), 'src/ui/style.css'), 'utf8');
     expect(style).toMatch(/\.drawer \{\s*position: fixed;\s*top: var\(--banner-h, 0px\);/);
+    // #139：手机改为固定 1586×992 舞台，外壳高度不再由 CSS 100dvh 计算；
+    // 横幅避让由 app.ts 的 --phone-scale 读取「innerHeight − 横幅高度」保证。
+    const app = readFileSync(join(process.cwd(), 'src/ui/app.ts'), 'utf8');
+    expect(app).toContain('- this.regions.banner.offsetHeight');
+    expect(app).toContain("el.style.setProperty('--phone-scale'");
     const phone = readFileSync(join(process.cwd(), 'src/ui/phone.css'), 'utf8');
-    expect(phone).toContain('calc(100dvh - 100px - var(--banner-h, 0px))');
+    expect(phone).toContain('scale(var(--phone-scale, 1))');
     const h = await mount({ storage: seededStorage(buildLegacy().text) });
     h.click('[data-testid=scene-order-note]');
     expect(h.root.querySelector('[data-testid=banner-fruit-rules]')).not.toBeNull();

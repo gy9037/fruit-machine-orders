@@ -1,5 +1,8 @@
 // 手机社群：复用订单板，新增群聊／客户／价目。所有内容只读当前 GameState；
 // 群聊只记录已发生的入群、来访和预定动态，不生成聊天记录，也不新增关系或好感数值。
+// #139 Page2 L07/L09：手机四页签共用同一 1586×992 舞台与同一部手机（框/屏/左库存板），
+// 只切换屏内 tabpanel；返回/关闭、状态栏、页头、四签、滚动内容与底部动作回到设计坐标。
+// 设计里的 9:41／72 币／8 果／成员与好感示例不使用，未知偏好不猜。
 
 import type { Customer, GameState, Order } from '../../domain';
 import { fruitIcon, icon } from '../assets';
@@ -13,11 +16,11 @@ import { orderBoard } from './orders';
 import { currentVisit, joinedCount, preferenceText, preferenceValue } from './visit';
 import { customerArt, pageArt } from '../page-art';
 
-const TABS: ReadonlyArray<{ id: PhoneTab; label: string }> = [
-  { id: 'chat', label: '群聊' },
-  { id: 'orders', label: '预定' },
-  { id: 'customers', label: '客户' },
-  { id: 'prices', label: '价目' },
+const TABS: ReadonlyArray<{ id: PhoneTab; label: string; art: string }> = [
+  { id: 'chat', label: '群聊', art: 'phone-tab-icon-chat' },
+  { id: 'orders', label: '预定', art: 'phone-tab-icon-orders' },
+  { id: 'customers', label: '客户', art: 'phone-tab-icon-customers' },
+  { id: 'prices', label: '价目', art: 'phone-tab-icon-prices' },
 ];
 
 const TITLES: Record<PhoneTab, string> = {
@@ -32,9 +35,11 @@ const JOIN_METHOD: Record<'gift' | 'recommend', string> = {
   recommend: '免费推介',
 };
 
-function tabButton(id: PhoneTab, label: string, count: number, active: PhoneTab): string {
+const at = (x: number, y: number, w: number, h: number): string => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+
+function tabButton(id: PhoneTab, label: string, art: string, count: number, active: PhoneTab): string {
   const selected = active === id;
-  return `<button type="button" role="tab" id="phone-tab-${id}" aria-controls="phone-panel-${id}" aria-selected="${selected}" tabindex="${selected ? '0' : '-1'}" data-action="phone-tab" data-arg="${id}">${esc(label)}${count > 0 ? `<b class="num">${count}</b>` : ''}</button>`;
+  return `<button type="button" role="tab" id="phone-tab-${id}" aria-controls="phone-panel-${id}" aria-selected="${selected}" tabindex="${selected ? '0' : '-1'}" class="phone-tab" data-action="phone-tab" data-arg="${id}">${pageArt(art, 'phone-tab-icon')}<span class="phone-tab-label">${esc(label)}</span>${count > 0 ? `<b class="num phone-tab-count">${count}</b>` : ''}</button>`;
 }
 
 /** 群聊与客户页共用的只读熟客进度行；与成员数分开，不加焦点或播报。 */
@@ -54,24 +59,24 @@ function chatTab(ctx: Ctx, s: GameState): string {
   const notices: string[] = [];
   for (const customer of joined) {
     const method = customer.joined === null ? '' : JOIN_METHOD[customer.joined.method];
-    notices.push(`<li data-key="join-${esc(customer.id)}"><b>${esc(customer.name)}</b> 加入了街坊群${method === '' ? '' : ` · ${method}`}</li>`);
+    notices.push(`<li data-key="join-${esc(customer.id)}">${pageArt('phone-tab-icon-customers', 'phone-feed-icon')}<span><b>${esc(customer.name)}</b> 加入了街坊群${method === '' ? '' : `<small>${method}</small>`}</span></li>`);
   }
   if (active !== null) {
-    notices.push(`<li data-key="visit-${esc(active.visit.id)}"><b>${esc(active.customer.name)}</b> 正在门口等候 · ${esc(preferenceText(active.customer))}</li>`);
+    notices.push(`<li data-key="visit-${esc(active.visit.id)}">${pageArt('phone-tab-icon-chat', 'phone-feed-icon')}<span><b>${esc(active.customer.name)}</b> 正在门口等候<small>${esc(preferenceText(active.customer))}</small></span></li>`);
   }
   if (s.orders.offered.length > 0) {
-    notices.push(`<li data-key="offered">柜台有 <b>${s.orders.offered.length}</b> 份待接预定</li>`);
+    notices.push(`<li data-key="offered">${pageArt('phone-tab-icon-orders', 'phone-feed-icon')}<span>柜台有 <b>${s.orders.offered.length}</b> 份待接预定</span></li>`);
   }
   const activeOrders = s.orders.active.length;
   if (activeOrders > 0) {
-    notices.push(`<li data-key="active">有 <b>${activeOrders}</b> 份预定正在履约，计时会随离线／搜箱暂停</li>`);
+    notices.push(`<li data-key="active">${pageArt('phone-tab-icon-orders', 'phone-feed-icon')}<span>有 <b>${activeOrders}</b> 份预定正在履约<small>计时会随离线／搜箱暂停</small></span></li>`);
   }
   const recent = [...s.orders.history]
     .reverse()
     .map((id) => s.orders.byId[id])
     .find((o): o is Order => o !== undefined && o.status === 'delivered' && o.customerId !== null);
   if (recent !== undefined) {
-    notices.push(`<li data-key="delivered-${esc(recent.id)}">最近客户交付：${esc(orderTitle(recent, s))}</li>`);
+    notices.push(`<li data-key="delivered-${esc(recent.id)}">${pageArt('phone-tab-icon-orders', 'phone-feed-icon')}<span>最近客户交付：${esc(orderTitle(recent, s))}</span></li>`);
   }
   const members =
     joined.length === 0
@@ -79,17 +84,18 @@ function chatTab(ctx: Ctx, s: GameState): string {
       : `<div class="phone-members" data-testid="phone-chat-members">${joined
           .map(
             (c) =>
-              `<span class="phone-member"><i aria-hidden="true">${esc(c.name.slice(0, 1))}</i>${esc(c.name)}${isRegular(c) ? '<small>熟客</small>' : ''}</span>`,
+              `<span class="phone-member"><i aria-hidden="true">${customerArt(c.candidateKey, true) || esc(c.name.slice(0, 1))}</i><span class="phone-member-name">${esc(c.name)}</span>${isRegular(c) ? '<small>熟客</small>' : ''}</span>`,
           )
           .join('')}</div>`;
   return `<section class="phone-card phone-chat" data-testid="phone-chat">
-    <header class="phone-section-head"><h2>街坊群</h2><span>${joined.length} 位成员 · 上限 ${ctx.config.customers.capacity}</span></header>
+    <header class="phone-section-head"><h2>群成员 <b class="num">${joined.length}</b>/${ctx.config.customers.capacity}<span class="sr">${joined.length} 位成员</span></h2></header>
     ${progressLine(s, 'chat')}
     ${members}
-    <h3>群里的动静</h3>
-    <ul class="phone-feed" data-testid="phone-chat-feed">${notices.length === 0 ? '<li>群里还没有新动静。街坊入群、来访和预定会记录在这里。</li>' : notices.join('')}</ul>
+    <div class="phone-feed-wrap">
+      <h3>群里的动静</h3>
+      <ul class="phone-feed" data-testid="phone-chat-feed">${notices.length === 0 ? '<li>群里还没有新动静。街坊入群、来访和预定会记录在这里。</li>' : notices.join('')}</ul>
+    </div>
     <p class="phone-note">只显示已经发生的入群、来访和预定动态；这里没有可发送的聊天，也没有好感分。</p>
-    ${active === null ? '' : '<button type="button" class="phone-cta" data-action="nav" data-arg="visit">去门口接待</button>'}
   </section>`;
 }
 
@@ -132,10 +138,9 @@ function customersTab(ctx: Ctx, s: GameState): string {
       </article>`;
     })
     .join('');
-  return `<section class="phone-card" data-testid="phone-customers">
-    <header class="phone-section-head"><h2>街坊客户</h2><span>${all.length} 位 · ${joined} 已入群</span></header>
+  return `<section class="phone-card phone-customers-card" data-testid="phone-customers">
+    <header class="phone-section-head"><h2>${all.length} 位 · ${joined} 已入群</h2></header>
     ${progressLine(s, 'customers')}
-    ${active === null ? '' : '<button type="button" class="phone-cta" data-action="nav" data-arg="visit">去门口接待</button>'}
     <div class="phone-customer-list">${cards}</div>
     <p class="phone-note">熟客 = 已入群，且完成过归属于本人的预定；这里不显示好感分或关系等级。</p>
   </section>`;
@@ -153,39 +158,62 @@ function pricesTab(ctx: Ctx, s: GameState): string {
       const qty = s.inventory.fruits[f.id] ?? 0;
       const rem = s.inventory.remainders[f.id] ?? 0;
       return `<li data-key="fruit-${esc(f.id)}" data-testid="phone-price-${esc(f.id)}">
-        <span class="phone-price-name">${fruitIcon(f.id, name, 24)}${esc(name)}</span>
+        <span class="phone-price-name">${fruitIcon(f.id, name, 30)}${esc(name)}</span>
         <b class="num">${money(f.priceMinor, ctx.scale)}</b><span class="phone-price-unit">币/个</span>
-        <span class="phone-price-stock">存 <b class="num">${qty}</b> · 尾数 <b class="num">${money(rem, ctx.scale)}</b> 币</span>
+        <span class="phone-price-stock">存 <b class="num">${qty}</b><br>尾数 <b class="num">${money(rem, ctx.scale)}</b> 币</span>
       </li>`;
     })
     .join('');
   const boxes = ctx.config.boxes.types
     .map(
       (b) =>
-        `<li data-key="box-${esc(b.id)}" data-testid="phone-price-box-${esc(b.id)}"><span>${icon('plus')}${esc(b.label)}</span><b class="num">${money(b.priceMinor, ctx.scale)}</b><span class="phone-price-unit">币/箱</span></li>`,
+        `<li data-key="box-${esc(b.id)}" data-testid="phone-price-box-${esc(b.id)}"><span>${pageArt(`box-${b.id}`, 'phone-box-art') || icon('plus')}${esc(b.label)}</span><b class="num">${money(b.priceMinor, ctx.scale)}</b><span class="phone-price-unit">币/箱</span></li>`,
     )
     .join('');
   return `<section class="phone-card phone-prices" data-testid="phone-prices">
-    <header class="phone-section-head"><h2>水果价目</h2><span>配置单价 · 可用 ${money(available(s), ctx.scale)} 币</span></header>
-    <h3>散卖回收</h3>
-    <ul class="phone-price-list">${rows}</ul>
-    <h3>箱子</h3>
-    <ul class="phone-price-list">${boxes}</ul>
-    <p class="phone-note">这里列的是当前配置单价；散卖、买箱仍按对应页面试算，并在提交时校验库存与资金。</p>
-    <div class="phone-actions"><button type="button" data-action="nav" data-arg="inventory">去库存散卖</button><button type="button" data-action="nav" data-arg="shop">去箱子商店</button></div>
+    <header class="phone-section-head"><h2>散卖参考价</h2><span>可用 ${money(available(s), ctx.scale)} 币</span></header>
+    <ul class="phone-price-list phone-price-table">
+      <li class="phone-price-head" aria-hidden="true"><span>水果</span><span>币每个</span><span>库存</span></li>
+      ${rows}
+    </ul>
+    <h3>箱子参考价</h3>
+    <ul class="phone-price-list phone-price-boxes">${boxes}</ul>
+    <p class="phone-note">这里列的是当前配置单价；散卖、买箱仍按对应页面试算，成交金额以确认页为准。</p>
   </section>`;
 }
 
-/** 辅助库存与订单板共享本次 ctx.state，不预留库存，也不复制计数。 */
+/** 左库存板：纸面来自共用手机净景，文字/数量/尾数实时；库存不预留。 */
 function stockNote(ctx: Ctx, s: GameState): string {
-  const total = Object.values(s.inventory.fruits).reduce((sum, qty) => sum + qty, 0);
+  const fruits = visibleFruits(ctx.config, s);
+  const total = fruits.reduce((sum, f) => sum + (s.inventory.fruits[f.id] ?? 0), 0);
+  const rows = fruits
+    .map(
+      (f) =>
+        `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${fruitIcon(f.id, fruitName(f.id), 30)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 枚</span><small>尾数 ${money(s.inventory.remainders[f.id] ?? 0, ctx.scale)} 币</small></li>`,
+    )
+    .join('');
   return `<aside class="phone-stock" data-testid="phone-stock" aria-labelledby="phone-stock-title">
-    ${pageArt('phone-board-paper', 'panel-art')}
-    <h2 id="phone-stock-title">当前库存</h2><p class="phone-stock-summary">${total} 枚整果 · 库存未预留</p>
+    <h2 id="phone-stock-title">当前库存</h2>
     <button type="button" class="phone-stock-toggle" data-action="phone-stock" aria-expanded="${ctx.ui.phoneStockExpanded}" aria-controls="phone-stock-list">${ctx.ui.phoneStockExpanded ? '收起' : '查看'}水果与尾数</button>
-    <div id="phone-stock-list" class="phone-stock-body${ctx.ui.phoneStockExpanded ? ' is-expanded' : ''}"><ul>${visibleFruits(ctx.config, s).map(f => `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${fruitIcon(f.id, fruitName(f.id), 24)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 枚</span><small>尾数 ${money(s.inventory.remainders[f.id] ?? 0, ctx.scale)} 币</small></li>`).join('')}</ul>
-    <p>尾数不能品尝或交单；同种奖励继续累计为整果。</p></div>
+    <div id="phone-stock-list" class="phone-stock-body${ctx.ui.phoneStockExpanded ? ' is-expanded' : ''}">
+      <ul class="phone-stock-list">${rows}</ul>
+      <p class="phone-stock-foot">共 <b class="num">${total}</b> 枚整果 · 库存未预留</p>
+    </div>
   </aside>`;
+}
+
+/** 底部动作区：群聊/客户仅有真实来访时出现接待入口；价目给两个真实导航；订单说明计时规则。 */
+function foot(ctx: Ctx, tab: PhoneTab): string {
+  if (tab === 'prices') {
+    return `<div class="phone-cta"><button type="button" data-action="nav" data-arg="inventory">去库存</button><button type="button" data-action="nav" data-arg="shop">去旧货铺</button></div>`;
+  }
+  if ((tab === 'chat' || tab === 'customers') && currentVisit(ctx) !== null) {
+    return `<div class="phone-cta"><button type="button" data-action="nav" data-arg="visit">去门口接待</button></div>`;
+  }
+  if (tab === 'orders') {
+    return `<p class="phone-foot-note" data-testid="phone-order-note">拒绝未接订单不受惩罚 · 一次交齐才算完成<br>接单后计时，搜箱／离线暂停。</p>`;
+  }
+  return '';
 }
 
 export function renderPhone(ctx: Ctx): string {
@@ -201,14 +229,6 @@ export function renderPhone(ctx: Ctx): string {
     customers,
     prices: 0,
   };
-  const meta =
-    active === 'chat'
-      ? `${joined} 位群成员 · 上限 ${ctx.config.customers.capacity}`
-      : active === 'orders'
-        ? `待接 ${s.orders.offered.length} · 履约 ${s.orders.active.length} · 可用 ${money(available(s), ctx.scale)} 币`
-        : active === 'customers'
-          ? `${customers} 位街坊 · ${joined} 已入群`
-          : '配置单价 · 实际成交以提交校验为准';
   const bodyFor = (tab: PhoneTab): string =>
     tab === 'chat'
       ? chatTab(ctx, s)
@@ -219,15 +239,25 @@ export function renderPhone(ctx: Ctx): string {
           : pricesTab(ctx, s);
   const panels = TABS.map(
     (t) =>
-      `<div class="phone-content" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
+      `<div class="phone-panel phone-panel-${t.id}" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
   ).join('');
-  return `<div class="phone-desk" data-testid="phone-desk"><div class="phone-shell" data-testid="phone-shell">
-    ${pageArt('phone-frame', 'phone-frame-art')}
-    <div class="phone-earpiece" aria-hidden="true"></div>
-    <div class="phone-status"><span>荣记修理铺</span><span>街坊手机 · 4G</span></div>
-    <div class="phone-head"><h1 tabindex="-1">${esc(TITLES[active])}</h1><p>${esc(meta)}</p></div>
-    <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, counts[t.id], active)).join('')}</div>
-    <div class="phone-screen">${panels}</div>
-    <div class="phone-home-key" aria-hidden="true"></div>
-  </div>${stockNote(ctx, s)}</div>`;
+  const backArt = pageArt('phone-back', 'phone-hit-art');
+  const closeArt = pageArt('phone-close', 'phone-hit-art');
+  return `<div class="phone-stage" data-testid="phone-desk">
+    ${pageArt('phone-clean', 'phone-stage-art')}
+    <button type="button" class="phone-hit phone-back" style="${at(15, 12, 210, 72)}" data-action="nav" data-arg="scene" aria-label="返回店铺" data-testid="phone-back">${backArt}<span class="phone-hit-label">返回店铺</span></button>
+    <button type="button" class="phone-hit phone-close" style="${at(1504, 13, 68, 68)}" data-action="drawer-close" aria-label="关闭手机" data-testid="phone-close">${closeArt}<span class="phone-hit-label">×</span></button>
+    <div class="phone-shell" data-testid="phone-shell">
+      <div class="phone-status"><span>荣记修理铺</span><span>街坊手机</span></div>
+      <div class="phone-head">
+        <button type="button" class="phone-head-back" data-action="nav" data-arg="scene" aria-label="返回店铺">←</button>
+        <h1 tabindex="-1">${esc(TITLES[active])}</h1>
+        <p class="phone-funds">${icon('coin')}可用 <b class="num">${money(available(s), ctx.scale)}</b> 币</p>
+      </div>
+      <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, counts[t.id], active)).join('')}</div>
+      <div class="phone-content">${panels}</div>
+      ${foot(ctx, active)}
+    </div>
+    ${stockNote(ctx, s)}
+  </div>`;
 }
