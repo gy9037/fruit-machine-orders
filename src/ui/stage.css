@@ -269,12 +269,17 @@
    (992.5,165)(1192.5,163.75)(1186,358)(988,356.25)），格间露出原画暗框；押分数码用 bet-glass 干净玻璃 + 数字件。亮度压到场景光照。 */
 .scene-illustrated .scene-machine-face { position: absolute; inset: 0; width: auto; height: auto; padding: 0; display: block; background: none; border: 0; transform: none; pointer-events: none; }
 .scene-illustrated .scene-live-readout { display: flex; align-items: center; justify-content: flex-end; padding: 0 5px; overflow: hidden; background: #160806; border-radius: 1px; color: #ff3b22; font: 700 15px/1 monospace; transform: rotate(-.35deg); filter: brightness(.88); }
-.scene-illustrated .scene-glass { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+/* #139 Round4C：场景页同一批 PNG 的容器比件固有比更窄 —— 读数玻璃 85×24/87×24 对 237×54（窄 19–21%）、
+   bet-glass 单格约 16.6×13 对 60×40（窄 15%）。fill 会把玻璃横向压缩成非等比；contain 才等于原 SVG 根
+   preserveAspectRatio 默认 meet 的等比留白（件内 <image preserveAspectRatio="none"> 只负责在 viewBox 里裁切，不受影响）。 */
+.scene-illustrated .scene-glass { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .scene-illustrated .scene-live-readout > b { position: relative; display: flex; height: 17px; }
 .scene-illustrated .scene-live-readout .art-digits { height: 17px; gap: 1px; }
 .scene-illustrated .scene-live-lamps { position: absolute; left: 0; top: 0; width: 200px; height: 193px; min-height: 0; background: none; display: grid; grid-template: repeat(7, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: 1.4px; transform-origin: 0 0; transform: matrix3d(0.90739986,-0.01896553,0,-0.00007765,0.02578279,1.00863656,0,0.0000497,0,0,1,0,992.5,165,0,1); }
 .scene-illustrated .scene-live-lamps .sc-lamp { position: relative; min-width: 0; min-height: 0; border-radius: 1px; background: #e9dcbb; box-shadow: none; filter: brightness(.9) saturate(.92) sepia(.06); }
-.scene-illustrated .scene-live-lamps .sc-lamp-img { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: fill; }
+/* 场景 24 灯：格子约 27.4×26.4（设计像素）对 symbol-tile 73–76×69，fill 会横向拉宽 1–4.4%；
+   与机台页 .lamp-tile 同口径改 contain，恢复原 SVG 等比留白。 */
+.scene-illustrated .scene-live-lamps .sc-lamp-img { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
 .scene-illustrated .scene-live-lamps .sc-lamp.on { box-shadow: inset 0 0 0 1.5px #2e9f5a; filter: brightness(1.02) saturate(1); }
 .scene-illustrated .scene-live-lamps .sc-lamp.hot, .scene-illustrated .scene-live-lamps .sc-lamp.run { box-shadow: 0 0 0 1.5px #ff3b22, 0 0 8px 2px #ff6a3dcc; filter: brightness(1.15); z-index: 1; }
 .scene-illustrated .scene-live-lamps .sc-lamp-dot { display: none; }
