@@ -159,33 +159,9 @@
 .bounded-person { display: block; position: relative; height: 100%; width: auto; max-width: 100%; overflow: hidden; }
 .bounded-person img { position: absolute; max-width: none; object-fit: fill; }
 .scene-customer-art > .bounded-person { height: 100%; }
-.system-folder-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 0; }
-.sys-folder > nav, .sys-folder > .sys-paper { position: relative; z-index: 1; }
-.sys-folder:has(.system-folder-art) { background: transparent; border: 0; box-shadow: none; width: min(100%, calc((100dvh - 48px) * 1175 / 830)); height: auto; aspect-ratio: 1175 / 830; max-height: 100%; margin: auto; grid-template-columns: 11.3% minmax(0, 1fr); padding: 4% 4% 4% 0; }
-.sys-folder:has(.system-folder-art)::before, .sys-folder:has(.system-folder-art)::after { display: none; }
-.sys-folder:has(.system-folder-art) .sys-paper { background: transparent; box-shadow: none; margin: 0; }
-.sys-folder:has(.system-folder-art) .sys-tabs { padding: 100% 0 0 8%; }
-.sys-folder:has(.system-folder-art) .sys-card { background: #fff7e51a; border: 0; border-bottom: 1px solid #8a725359; border-radius: 0; }
-@media (max-width: 900px) {
-  .sys-folder:has(.system-folder-art) { grid-template-rows: minmax(0, 1fr); }
-  .sys-folder:has(.system-folder-art) .sys-tabs { flex-direction: column; gap: 8px; padding: 20px 0 0 8%; }
-  .sys-folder:has(.system-folder-art) .sys-tab { flex: none; min-height: 44px; padding: 8px 6px; border-right: 0; border-bottom: 1px solid rgba(0, 0, 0, 0.35); border-radius: 8px 0 0 8px; font-size: 16px; letter-spacing: 0; }
-  .sys-folder:has(.system-folder-art) .sys-tab[aria-current='page'] { margin: 0; border-top: 1px solid rgba(0, 0, 0, 0.35); border-left: 4px solid var(--sys-brass); }
-}
 @media (max-width: 760px) {
   .phone-shell:has(.phone-frame-art) { width: min(100%, calc((100dvh - 142px) * 543 / 955)); padding: 50px 28px 52px; }
 }
-/* 插画资料夹沿用侧签；同时覆盖旧的 ≤900 顶部横排模板。 */
-@media (max-width: 900px) {
-  .sys-folder:has(.system-folder-art) { width: 100%; height: 100%; aspect-ratio: auto; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 10px 8px 10px 0; background: #193b3e; border: 3px ridge #a99570; }
-  .sys-folder:has(.system-folder-art) .sys-paper { grid-column: 2; grid-row: 1; background: #f2e6cc; border: 0; }
-  .sys-folder:has(.system-folder-art) .system-folder-art { object-fit: cover; object-position: right; }
-  .sys-folder:has(.system-folder-art) .sys-tabs { grid-column: 1; grid-row: 1; flex-direction: column; padding: 20px 0 0; }
-  .sys-folder:has(.system-folder-art) .sys-tab { flex: 0 0 auto; height: 76px; align-self: stretch; margin: 0; border: 1px solid #102b2e; border-right: 0; border-radius: 8px 0 0 8px; }
-  .sys-folder:has(.system-folder-art) .sys-tab[aria-current='page'] { border-left: 4px solid var(--sys-brass); }
-}
-.high-contrast .sys-folder:has(.system-folder-art) .sys-paper { background: #fffaf0; }
-.high-contrast .sys-folder:has(.system-folder-art) .sys-card { background: #fff; border-bottom-color: #3a2a18; }
 @media (max-height: 500px) and (min-width: 600px) {
   .phone-desk { grid-template-columns: 160px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
   .phone-shell:has(.phone-frame-art) { grid-column: 2; grid-row: 1; width: 100%; aspect-ratio: auto; padding: 8px; border: 3px solid #8d7959; border-radius: 12px; background: #18211f; }

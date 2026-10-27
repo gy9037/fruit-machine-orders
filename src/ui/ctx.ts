@@ -149,6 +149,8 @@ export interface UiState {
   qty: number;
   helpTopic: HelpTopic;
   importPanel: ImportPanel;
+  /** 显示页“声音设置”次级面板；设计原图没有声音整区，打开时盖住显示卡，收起恢复原设计。 */
+  audioPanel: boolean;
 }
 
 export interface Ctx {

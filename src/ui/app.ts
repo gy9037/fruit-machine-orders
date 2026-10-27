@@ -174,6 +174,7 @@ export class App {
     qty: 1,
     helpTopic: 'machine',
     importPanel: { open: false, error: null, reading: false },
+    audioPanel: false,
   };
   private readonly opts: AppOptions;
   private readonly game: GameLike;
@@ -361,6 +362,9 @@ export class App {
     // #139 手机 L07/L09：四页签共用同一 1586×992 舞台，切签不跳框。
     const phone = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--phone-scale', String(phone));
+    // #139 系统 L11：三页共用同一 1586×992 舞台，切页不跳框。
+    const sys = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    el.style.setProperty('--sys-scale', String(sys));
     // #139 接待 L08：三视图共用同一 1586×992 舞台，切视图不重排左景/人物/右板。
     const visit = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--visit-scale', String(visit));
@@ -1121,8 +1125,11 @@ export class App {
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
-    // 导入面板只属于“显示”页本次打开；离开即收起。
-    if (page !== 'settings') this.resetImportPanel();
+    // 导入面板与声音面板只属于“显示”页本次打开；离开即收起。
+    if (page !== 'settings') {
+      this.resetImportPanel();
+      this.ui.audioPanel = false;
+    }
     this.ui.page = page;
     this.ui.betNote = null;
     this.focusHeading = focus;
@@ -1140,6 +1147,7 @@ export class App {
     if (this.ui.page === 'scene') return;
     this.ui.page = 'scene';
     this.resetImportPanel();
+    this.ui.audioPanel = false;
     this.ui.visitView = 'home';
     this.ui.selectedGift = null;
     this.ui.searchReturn = 'scene';
@@ -1573,6 +1581,7 @@ export class App {
         const toggle = this.ui.page === 'settings' && this.ui.importPanel.open;
         if (this.ui.page !== 'settings') this.navigate('settings', false, trigger);
         this.importReadSeq++;
+        this.ui.audioPanel = false;
         this.ui.importPanel = { open: !toggle, error: null, reading: false };
         this.render();
         if (toggle) this.regions.drawer.querySelector<HTMLElement>('[data-testid=import-open]')?.focus();
@@ -1583,6 +1592,23 @@ export class App {
         this.resetImportPanel();
         this.render();
         this.regions.drawer.querySelector<HTMLElement>('[data-testid=import-open]')?.focus();
+        return;
+      case 'audio-open': {
+        // 声音设置是显示区的次级面板：与导入面板互斥，收起后回到原位入口。
+        if (this.ui.page !== 'settings') return;
+        const toggle = this.ui.audioPanel;
+        this.resetImportPanel();
+        this.ui.audioPanel = !toggle;
+        this.render();
+        (this.ui.audioPanel
+          ? this.regions.drawer.querySelector<HTMLElement>('#audio-h')
+          : this.regions.drawer.querySelector<HTMLElement>('[data-testid=audio-open]'))?.focus();
+        return;
+      }
+      case 'audio-close':
+        this.ui.audioPanel = false;
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>('[data-testid=audio-open]')?.focus();
         return;
       case 'door-open':
         return this.openDialog(
