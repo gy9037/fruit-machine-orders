@@ -35,6 +35,8 @@ describe('#120 机台投币、整数押分与退币 [happy-dom＋合法前置档
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet.cash).toBe(8000 - 1164);
     expect(h.text('[data-testid=credit-whole]')).toBe('10');
+    // 钱包 68.36 币与机台 10 分不可混用（每分 1.164 币）。
+    expect(h.root.querySelector('[data-testid=machine-credit-readout]')!.getAttribute('aria-label')).toBe('可用资金 68.36 币');
     expect(h.root.querySelector('[data-testid=credit-fraction]')).toBeNull();
     for (let i = 0; i < 11; i++) h.click('[data-action=bet-inc][data-arg=apple]');
     // 11 × 1.164 = 12.804 币；已有 11.64 → 还差 1.164，整分币向上取到 1.17。

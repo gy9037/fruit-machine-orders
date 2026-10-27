@@ -9,7 +9,7 @@
 import { creditBalance, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order } from '../../domain';
 import { assetUrl, icon, img, symbolAsset } from '../assets';
-import { available } from '../ctx';
+import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money, signedMoney, symbolName } from '../format';
 import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
@@ -235,8 +235,10 @@ export function renderScene(ctx: Ctx): string {
        : `接待${visitorView.customer.name}：还剩 ${duration(visitorView.visit.remainingMs ?? 0)}；${preferenceText(visitorView.customer)}`;
 
   const credit = s === null ? null : creditBalance(s, ctx.config);
-  // 原画读数标签“本局收获/可用资金”：与机台近景同一语义（本局入库水果数；机台可押分）。
-  const harvest = s === null || s.machine.pendingSpin !== null || s.machine.lastSpin === null ? 0 : Object.values(s.machine.lastSpin.fruitGrant).reduce((a, b) => a + b, 0);
+  // 与近景一致：最近已入库水果 / 钱包可用现金；机台分只在操作账单中展示。
+  const harvest = s === null || s.machine.lastSpin === null ? 0 : Object.values(s.machine.lastSpin.fruitGrant).reduce((a, b) => a + b, 0);
+  const insert = s === null ? null : trial(ctx, { type: 'InsertCoins', amountMinor: 1 });
+  const coinOk = credit !== null && insert?.ok && ctx.ui.spin === null && pending === null;
   const sceneStatus = display.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (assetUrl('scene-clean') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
     ${pageArt('scene-clean', 'scene-backdrop')}
@@ -244,14 +246,15 @@ export function renderScene(ctx: Ctx): string {
     ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
     ${pageArt('scene-counter-front', 'scene-counter-art')}
     ${pageArt('scene-clean', 'scene-edge scene-edge-l')}${pageArt('scene-clean', 'scene-edge scene-edge-r')}
-    <div class="scene-machine-face" role="img" aria-label="${esc(`机台：本局收获 ${harvest}，可用资金${credit === null ? ` ${funds.available} 币` : `（机台可押分）${credit.whole}`}；${sceneStatus}`)}">
+    <div class="scene-machine-face" role="img" aria-label="${esc(`机台：本局收获 ${harvest} 个水果，可用资金 ${funds.available} 币；${sceneStatus}`)}">
       <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
-      <span class="scene-live-readout sc-at" style="--x:1099;--y:134;--w:87;--h:24">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${credit === null ? esc(funds.available) : artDigits(String(credit.whole).padStart(4, '0'))}</b></span>
+      <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1099;--y:134;--w:87;--h:24">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${artDigits(funds.available.padStart(4, '0'))}</b></span>
       <div class="scene-live-lamps" data-testid="scene-lamps">${lamps}</div>
       <div class="scene-live-bets sc-at" style="--x:968;--y:399;--w:206;--h:16">${betOrder(ctx).map(id => `<b class="num">${pageArt(`F02-L01-bet-glass-${id}`, 'scene-glass')}${artDigits(String(s?.machine.bets[id] ?? 0))}</b>`).join('')}</div>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
     <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开机台操作"><span class="sc-hit-tag">机台 · ${pending ? '开奖中' : '投币开台'}</span></button>
+    ${credit === null ? '' : `<button type="button" class="scene-coin-slot sc-at" style="--x:1108;--y:470;--w:51;--h:84" data-action="credit-insert" data-testid="scene-coin-slot" aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(insert?.ok ? '投币口' : insert?.reason ?? '进度未加载')}"${coinOk ? '' : ' disabled'}></button>`}
     <button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去旧货铺"><span class="sc-hit-tag">大门 · 旧货铺</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>

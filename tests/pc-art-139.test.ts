@@ -44,9 +44,9 @@ describe('#139 机台整页舞台', () => {
     expect([...board.querySelectorAll('.mc-stock-overview [data-action=nav]')].map((b) => b.getAttribute('data-arg'))).toEqual(['inventory', 'workshop']);
     // 第三入口“校准”不再落到恢复与存档。
     expect(board.querySelector('.mc-stock-overview [data-testid=machine-calibration]')!.getAttribute('data-action')).toBe('machine-calibration');
-    // 投币口是柜体右侧独立部件（提议坐标 1398,700），不再是右读数整块。
+    // 投币口在柜体正面控制台右下，与启动键、押分区分开。
     const slot = board.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
-    expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([1398, 700]);
+    expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([1340, 718]);
     expect(slot.closest('.mc-credit')).toBeNull();
     expect(slot.querySelector('[data-testid=machine-credit-readout]')).toBeNull();
     // 24 灯与 8 押分仍是真实控件；每张押分卡都有 −／输入／+。
@@ -74,6 +74,8 @@ describe('#139 机台整页舞台', () => {
     skipStory(h);
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
+    expect(h.root.querySelector('[data-testid=credit-fill]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=credit-panel] [data-action=credit-insert]')).toBeNull();
     if (h.root.querySelector('[data-testid=credit-fill]')) h.click('[data-testid=credit-fill]');
     h.click('[data-testid=machine-start] [data-testid=spin]');
     expect(h.state().machine.pendingSpin ?? h.state().machine.lastSpin).not.toBeNull();

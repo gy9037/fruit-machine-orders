@@ -1,5 +1,5 @@
 /* #139 PC 整页构图：机台页固定 1586×992 设计像素舞台（C-open-space），整体按 --board-scale 等比缩放、居中，不滚动。
-   16:9 时只允许裁掉上下无内容的 4/30 设计像素（--board-shift 让安全区 y 4–962 居中）；左右剩余边带由原画边缘镜像延伸填满（.mc-edge），不留纯色黑边。
+   16:9 时只允许裁掉上下无内容的 4/30 设计像素（--board-shift 让安全区 y 4–962 居中）；左右剩余边带由原画模糊压暗填满（.mc-edge）。
    舞台内 1px = 1 设计像素；`.at` 元素读内联 --x/--y/--w/--h（manifest source_rect），柜体内部件减去柜体原点 --ox。
    美术缺失（公开构建）时同坐标保留原生底色，文字与控件不变。 */
 
@@ -33,12 +33,13 @@
 .mc-board.has-backdrop .mc-cabinet { background: transparent; }
 .mc-board .mc-cabinet::before, .mc-board .mc-cabinet::after { content: none; }
 .mc-board .mc-backdrop { z-index: 0; }
-/* 边带：同一张 machine-clean 在舞台左右沿边镜像（接缝处像素连续），向外压暗，读作房间延伸进暗处。 */
+/* 边带：原画同侧边缘放大模糊并压暗；不镜像灯具/工具罐，也不改变安全区。 */
 .mc-board .mc-edge { position: absolute; top: 0; width: 480px; height: 992px; overflow: hidden; pointer-events: none; z-index: 0; }
 .mc-board .mc-edge-l { left: -480px; }
 .mc-board .mc-edge-r { left: 1586px; }
-.mc-board .mc-edge > img { position: absolute; top: 0; left: 0; width: 1586px; height: 992px; max-width: none; object-fit: fill; transform: scaleX(-1); }
-.mc-board .mc-edge-l > img { left: -1106px; }
+.mc-board .mc-edge > img { position: absolute; top: 0; left: 0; width: 1586px; height: 992px; max-width: none; object-fit: fill; filter: blur(28px) brightness(.45); transform: scale(1.08); }
+.mc-board .mc-edge-l > img { left: 350px; transform-origin: left center; }
+.mc-board .mc-edge-r > img { left: -1456px; transform-origin: right center; }
 .mc-board .mc-edge::after { content: ''; position: absolute; inset: 0; }
 .mc-board .mc-edge-l::after { background: linear-gradient(#0b0806 0 66px, #0b080600 96px), linear-gradient(to left, #0b080600, #0b080699 40%, #0b0806f2); }
 .mc-board .mc-edge-r::after { background: linear-gradient(#0b0806 0 66px, #0b080600 96px), linear-gradient(to right, #0b080600, #0b080699 40%, #0b0806f2); }
@@ -99,7 +100,9 @@
 .mc-board .lamp .lamp-tile, .mc-board .lamp .lamp-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .mc-board .lamp .lamp-symbol { position: absolute; inset: 10%; width: 80%; height: 80%; object-fit: contain; }
 .mc-board .lamp-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.mc-board .lamp-mult { position: absolute; right: 2px; bottom: 1px; padding: 0 4px; font: 700 19px/21px monospace; color: #fff6e0; background: #2b1d12cc; border-radius: 3px; }
+.mc-board .lamp-mult { position: absolute; right: 2px; bottom: 1px; padding: 0 4px; font: 700 19px/21px monospace; color: #fff6e0; background: #2b1d12ee; border-radius: 3px; opacity: 0; pointer-events: none; }
+.mc-board .lamp:hover .lamp-mult, .mc-board .lamp:focus-visible .lamp-mult { opacity: 1; }
+.mc-board .lamp:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
 .mc-board .lamp-mult::after { content: none !important; }
 .mc-board .lamp-selected { box-shadow: inset 0 0 0 3px #2e9f5a; }
 .mc-board .lamp-disabled { filter: grayscale(.6) brightness(.8); }
@@ -176,7 +179,9 @@
 .mc-board .mc-detail-btn[disabled] { color: #8b7b66; border-color: #a99a83; cursor: not-allowed; }
 
 /* ── 左中：账单纸（复用结果纸同一纸面 machine-result-paper）：左栏可押分/扣分/原因，虚线右栏投币·补够·退币；墨色字、红墨描边键，与结果纸“查看明细”同款。 ── */
-.mc-board .mc-ledger-art { z-index: 3; }
+.mc-board .mc-ledger-art { z-index: 3; overflow: hidden; background: #ecddbb; border: 1px solid #ae9167; box-shadow: 0 3px 7px #0006; }
+.mc-board .mc-ledger-art > img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 70%; opacity: .65; }
+.mc-board .mc-ledger-art::after { content: ''; position: absolute; top: 12px; bottom: 12px; left: 364px; border-left: 1px dashed #957954; }
 .mc-board:not(.has-backdrop) .mc-feedback { background: #f0e1bf; }
 .mc-board .mc-feedback { z-index: 4; margin: 0; padding: 0; color: var(--ink); background: transparent; border: 0; box-shadow: none; overflow: hidden auto; scrollbar-width: none; }
 .mc-board .mc-feedback p { margin: 0; font-size: 20px; line-height: 1.3; }
@@ -184,6 +189,7 @@
 .mc-board .mc-feedback b { font-size: inherit; color: #8e2f26; }
 .mc-board .mc-feedback .mc-avail-line { color: #4a3622; }
 .mc-board .mc-feedback .reason { display: block; color: #8e2f26; }
+.mc-board .mc-quantity { white-space: nowrap; }
 .mc-board .mc-feedback .reason .icon { width: 20px; height: 20px; vertical-align: -3px; margin-right: 4px; }
 .mc-board .mc-feedback .reason button, .mc-board .mc-ink-btn { min-height: 0; height: 44px; padding: 0 10px; font: 700 20px/1 sans-serif; color: #8e2f26; background: transparent; border: 2px solid #8e2f26; border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .mc-board .mc-feedback .reason button { height: 36px; margin: 2px 6px 0 0; }
@@ -195,6 +201,7 @@
 .mc-board .mc-credit-panel > .mc-credit-line b { font-size: 24px; color: #8e2f26; }
 .mc-board .mc-credit-actions { z-index: 4; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8px 6px; margin: 0; }
 .mc-board .mc-credit-actions > [data-action=credit-fill] { grid-column: 1 / -1; }
+.mc-board .mc-credit-actions:has(> [data-action=credit-fill]) > [data-action=credit-withdraw] { grid-column: 1 / -1; }
 .mc-board .mc-balance-detail { z-index: 6; }
 .mc-board .mc-balance-detail > summary { display: grid; place-items: center; height: 100%; padding: 0; font-size: 19px; color: #6b4a2a; text-decoration: underline; cursor: pointer; list-style: none; }
 .mc-board .mc-balance-detail > summary::-webkit-details-marker { display: none; }
@@ -205,7 +212,7 @@
 .mc-board .mc-stock-heading { z-index: 3; display: grid; place-items: center; font: 800 32px/1 serif; letter-spacing: .3em; color: #f6e8c8; background: #2c4a44; border: 3px solid #8a6a43; border-radius: 6px; }
 .mc-board.has-backdrop .mc-stock-heading { color: transparent; background: transparent; border-color: transparent; }
 .mc-board img[data-asset-id='machine-stock-heading'], .mc-board img[data-asset-id='machine-stock-surface'], .mc-board img[data-asset-id='F02-L01-inventory-info'] { z-index: 2; }
-.mc-board .mc-stock-fruits > li { z-index: 3; display: grid; grid-template-columns: 104px 1fr; grid-template-rows: 1fr 1fr; align-items: center; justify-items: start; column-gap: 14px; list-style: none; padding: 0; }
+.mc-board .mc-stock-fruits > li { z-index: 3; display: grid; grid-template-columns: 104px 1fr; grid-template-rows: 1fr 1fr; align-items: center; justify-items: center; column-gap: 14px; list-style: none; padding: 0 22px; }
 .mc-board .mc-stock-fruits > li { background: none; border: 0; box-shadow: none; }
 .mc-board .mc-field { grid-row: 1 / 3; position: relative; display: grid; place-items: center; width: 104px; height: 84px; }
 .mc-board .mc-field > .fruit-img, .mc-board .mc-field > .fruit-chip { position: relative; width: 100px; height: 100px; object-fit: contain; filter: drop-shadow(0 3px 3px #0008); }
@@ -251,6 +258,9 @@
 .scene-illustrated .art-reception { left: 175px; top: 250px; width: 410px; height: 330px; }
 .scene-illustrated .art-phone { left: 588px; top: 450px; width: 70px; height: 78px; }
 .scene-illustrated .art-workshop { left: 1272px; top: 150px; width: 314px; height: 630px; }
+.scene-illustrated .scene-coin-slot { z-index: 61; min-width: 0; min-height: 0; padding: 0; border: 2px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; }
+.scene-illustrated .scene-coin-slot:hover:not([disabled]), .scene-illustrated .scene-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+.scene-illustrated .scene-coin-slot[disabled] { cursor: not-allowed; }
 /* 机台面：不画 CSS 框。读数用 C 构图干净读数玻璃 + 七段数字件；24 灯用 symbol-tile 原画格，整块按原画台面四角做透视（matrix3d：
    (992.5,165)(1192.5,163.75)(1186,358)(988,356.25)），格间露出原画暗框；押分数码用 bet-glass 干净玻璃 + 数字件。亮度压到场景光照。 */
 .scene-illustrated .scene-machine-face { position: absolute; inset: 0; width: auto; height: auto; padding: 0; display: block; background: none; border: 0; transform: none; pointer-events: none; }
