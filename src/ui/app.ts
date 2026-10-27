@@ -355,6 +355,9 @@ export class App {
     const board = stageFit(vw, vh, BOARD_SAFE, false);
     el.style.setProperty('--board-scale', String(board.scale));
     el.style.setProperty('--board-shift', `${board.shift}px`);
+    // #139 库存 L03：整页 1586×992 舞台按视口等比 contain，左右余量由原画木料填满（不裁主要纸面/按钮）。
+    const inv = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    el.style.setProperty('--inv-scale', String(inv));
     // HUD/账单等实时面复用原画木料与纸面（353 库 material-wood / material-paper）。
     for (const [name, id] of [['--mat-wood', 'material-wood'], ['--mat-paper', 'material-paper']] as const) {
       const url = assetUrl(id);
@@ -499,10 +502,10 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
-        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
 
@@ -1702,11 +1705,28 @@ export class App {
         return;
       case 'inv-tab':
         delete this.ui.invSelected;
+        this.ui.qty = 1;
         this.ui.invTab = arg as UiState['invTab'];
-        return this.render();
+        this.render();
+        const list = this.regions.drawer.querySelector<HTMLElement>('.inv-list');
+        if (list !== null) list.scrollTop = 0;
+        this.regions.drawer.querySelector<HTMLElement>('[data-action=inv-tab][aria-selected=true]')?.focus();
+        return;
       case 'inv-select':
         this.ui.invSelected = arg;
-        return this.render();
+        this.ui.qty = 1;
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>('[data-action=inv-select][aria-pressed=true]')?.focus();
+        return;
+      case 'inv-qty-inc':
+      case 'inv-qty-dec': {
+        const owned = s === null || this.ui.invTab !== 'fruits' || this.ui.invSelected === undefined ? 0 : (s.inventory.fruits[this.ui.invSelected] ?? 0);
+        this.ui.qty = action === 'inv-qty-inc' ? Math.min(Math.max(1, owned), this.ui.qty + 1) : Math.max(1, this.ui.qty - 1);
+        this.render();
+        const same = this.regions.drawer.querySelector<HTMLElement>(`[data-action=${action}]:not([disabled])`);
+        (same ?? this.regions.drawer.querySelector<HTMLElement>('[data-action=sell-fruit]:not([disabled])') ?? this.regions.drawer.querySelector<HTMLElement>('[data-action=inv-qty-dec]:not([disabled])'))?.focus();
+        return;
+      }
       case 'toast-dismiss':
         this.ui.toasts = this.ui.toasts.filter((t) => String(t.id) !== arg);
         return this.render();
@@ -1891,7 +1911,8 @@ export class App {
 
       // 库存
       case 'sell-fruit':
-        this.ui.qty = 1;
+        // 保留详情内已选数量；仍走既有确认/试算层，确认时再按当时的库存钳制。
+        this.ui.qty = this.fruitQty(arg);
         return this.openDialog(
           {
             id: `sell-${arg}`,
