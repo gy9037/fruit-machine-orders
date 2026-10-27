@@ -204,7 +204,7 @@
 .search-side-size { position: absolute; margin: 0; font: 400 20px/1.2 'Songti SC', serif; color: #b9a888; }
 .search-side-notes {
   position: absolute; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b08a4a88 transparent;
-  color: #e8d8bb;
+  color: #e8d8bb; pointer-events: auto;
 }
 .search-side-notes::-webkit-scrollbar { width: 9px; }
 .search-side-notes::-webkit-scrollbar-thumb { background: #b08a4a88; border-radius: 5px; }
