@@ -19,6 +19,7 @@ import './viewport.css';
 import './page-art.css';
 import './stage.css';
 import './guide.css';
+import './shop.css';
 
 const root = document.getElementById('app');
 if (root) {

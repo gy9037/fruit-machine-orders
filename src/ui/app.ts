@@ -152,6 +152,8 @@ export class App {
     rongPose: 'reception',
     customerPreview: false,
     shopView: 'home',
+    shopSelected: null,
+    shopQty: 1,
     searchReturn: 'scene',
     dialog: null,
     toasts: [],
@@ -375,6 +377,9 @@ export class App {
     // #139 搜箱 L05：活动/完成/无任务共用同一 1586×992 桌面与箱壳，等比 contain。
     const search = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--search-scale', String(search));
+    // #139 商店 L04a/b/c：四页共用同一 1586×992 舞台，切页不跳框。
+    const shop = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    el.style.setProperty('--shop-scale', String(shop));
     // HUD/账单等实时面复用原画木料与纸面（353 库 material-wood / material-paper）。
     for (const [name, id] of [['--mat-wood', 'material-wood'], ['--mat-paper', 'material-paper']] as const) {
       const url = assetUrl(id);
@@ -519,10 +524,10 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : page === 'search' ? ' drawer-search' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' || page === 'search' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : page === 'search' ? ' drawer-search' : page === 'shop' ? ' drawer-shop' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' || page === 'search' || page === 'shop' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
-        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' || page === 'workshop' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
+        <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' || page === 'workshop' || page === 'shop' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
 
@@ -1645,8 +1650,29 @@ export class App {
       case 'shop-view': {
         if (this.ui.page !== 'shop') return;
         this.ui.shopView = arg === 'boxes' || arg === 'buyback' || arg === 'lowprice' ? arg : 'home';
+        this.ui.shopSelected = null;
+        this.ui.shopQty = 1;
         this.focusHeading = true;
         this.render();
+        return;
+      }
+      case 'shop-select': {
+        if (this.ui.page !== 'shop' || arg === '') return;
+        this.ui.shopSelected = arg;
+        this.ui.shopQty = 1;
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>(`[data-action=shop-select][data-arg="${arg}"]`)?.focus();
+        return;
+      }
+      case 'shop-qty': {
+        if (this.ui.page !== 'shop' || s === null) return;
+        const defId = trigger?.getAttribute('data-def') ?? '';
+        if (defId === '') return;
+        const want = this.ui.shopQty + (arg === 'inc' ? 1 : -1);
+        const next = this.ui.shopView === 'buyback' ? buybackQty(s, defId, want) : lowPriceQty(s, defId, want);
+        this.ui.shopQty = next;
+        this.render();
+        this.regions.drawer.querySelector<HTMLElement>(`[data-testid=shop-qty-${arg === 'inc' ? 'inc' : 'dec'}]`)?.focus();
         return;
       }
       case 'scene-reception': {
@@ -1987,10 +2013,12 @@ export class App {
         this.ui.shopView = 'buyback';
         this.focusHeading = true;
         return this.render();
+      case 'shop-detail-sell':
+        return this.handle(this.ui.shopView === 'lowprice' ? 'lowprice-sell' : 'buyback-sell', arg, trigger);
       case 'buyback-sell': {
         const round = s?.shop?.round;
         if (s === null || round === undefined) return;
-        this.ui.qty = 1;
+        this.ui.qty = buybackQty(s, arg, trigger?.getAttribute('data-action') === 'shop-detail-sell' ? this.ui.shopQty : 1);
         // 以打开时的轮次确认；期间清单刷新则试算拒绝，须按新报价重新确认。
         const ids = (): string[] => {
           const cur = this.game.getState();
@@ -2012,7 +2040,7 @@ export class App {
 
       case 'lowprice-sell': {
         if (s === null) return;
-        this.ui.qty = 1;
+        this.ui.qty = lowPriceQty(s, arg, trigger?.getAttribute('data-action') === 'shop-detail-sell' ? this.ui.shopQty : 1);
         // 确认时按当前仓库重新取实例：不看收购轮次，期间实例被别处消耗则试算给出拒绝原因。
         const ids = (): string[] => {
           const cur = this.game.getState();

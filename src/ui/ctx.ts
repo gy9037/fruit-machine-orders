@@ -114,8 +114,12 @@ export interface UiState {
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */
   customerPreview: boolean;
-  /** 旧货铺子态：老板／淘货／周期收购；只在本会话有效，不写存档。 */
+  /** 旧货铺子态：老板／淘货／周期收购／低价兜售；只在本会话有效，不写存档。 */
   shopView: ShopView;
+  /** 收购/低价右详情当前品种；只属 UI 选择，不写存档。 */
+  shopSelected: string | null;
+  /** 右详情数量步进器初值；打开确认层时作为初始数量，成交后由领域再校验。 */
+  shopQty: number;
   /** 搜箱返回目标；从旧货铺进入时显示“返回旧货铺”，关闭抽屉仍回场景。 */
   searchReturn: SearchReturn;
   dialog: Dialog | null;

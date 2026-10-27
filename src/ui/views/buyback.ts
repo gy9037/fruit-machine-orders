@@ -1,16 +1,19 @@
-// 旧货铺“杂货收购”（#115，L04c 原生呈现）：只读真实 state.shop 本轮 12 行，报价、额度与成交均来自 SellBuyback 试算，
-// UI 不另算价格。刷新倒计时按有效经营时间，离线、搜箱入场与逐件揭晓时暂停。最终美术另行接入。
+// 旧货铺“杂货收购”（#115，L04c）与“低价兜售”（#117，DR-012）的原生呈现。
+// #139 Page2：L04c 确认设计图作整页底；右账本里的烘焙示例行/单价/数量/成交按钮由不透明实时纸面覆盖。
+// 只读真实 state.shop 本轮 12 行；报价、额度与成交均来自 SellBuyback 试算，UI 不另算价格。
+// 刷新倒计时按有效经营时间，离线、搜箱入场与逐件揭晓时暂停。干净层未交，仍列 MISSING-ART-SHOP-REQUEST.md。
 
 import type { BuybackRow, GameState, ItemInstance } from '../../domain';
 import { buybackRemainingMs } from '../../domain';
 import { icon } from '../assets';
 import { pageArt } from '../page-art';
 import { instanceVisual, knownItemVisual } from '../item-visual';
-import { trial } from '../ctx';
+import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, instanceLabel, itemName, kindName, money, qualityBadge, ratioText, upgradeLabel } from '../format';
 import { orderTitle } from './shell';
 import { repairSaleNote, renderRepairCustody } from './first-repair';
+import { SHOP_LAYOUT, shopPx } from '../shop-art';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -60,49 +63,154 @@ export function refreshText(ctx: Ctx, s: GameState): string {
   return left === null ? '' : `${duration(left)} 后换下一轮（只计正常经营时间，离线与搜箱时暂停）`;
 }
 
-function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow): string {
+function reasonOf(ctx: Ctx, s: GameState, row: BuybackRow): string {
+  const held = sellableIds(s, row.defId).length;
+  if (row.remaining === 0) return '本轮额度已收满';
+  if (held === 0) return '仓库里没有';
+  const t = trial(ctx, { type: 'SellBuyback', round: s.shop?.round ?? 0, itemIds: sellableIds(s, row.defId).slice(0, 1) });
+  return t.ok ? '' : t.reason;
+}
+
+function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow, selected: boolean): string {
   const def = ctx.config.items.find((d) => d.id === row.defId);
   const held = sellableIds(s, row.defId).length;
-  const name = itemName(ctx.config, row.defId);
   const t = held > 0 && row.remaining > 0 ? trial(ctx, { type: 'SellBuyback', round: s.shop?.round ?? 0, itemIds: sellableIds(s, row.defId).slice(0, 1) }) : null;
-  const reason = row.remaining === 0 ? '本轮额度已收满' : held === 0 ? '仓库里没有' : t !== null && !t.ok ? t.reason : '';
-  return `<li class="buyback-row" data-key="bb-${esc(row.defId)}" data-testid="buyback-${esc(row.defId)}">
-      <div class="bb-name">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 36) : ''}<b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="muted">${esc(def ? kindName(def.kind) : '')}</span></div>
-      <dl class="bb-facts">
-        <div><dt>系数</dt><dd class="num" data-testid="bb-factor">${esc(ratioText(row.factor))}</dd></div>
-        <div><dt>单价</dt><dd><b class="num" data-testid="bb-price">${money(row.unitPrice, ctx.scale)}</b> 币</dd></div>
-        <div><dt>还收</dt><dd><b class="num" data-testid="bb-remaining">${row.remaining}</b>／${row.quota} 件</dd></div>
-        <div><dt>持有</dt><dd><b class="num" data-testid="bb-held">${held}</b> 件</dd></div>
-      </dl>
-      <div class="card-actions"><button type="button" data-action="buyback-sell" data-arg="${esc(row.defId)}"${t?.ok ? '' : ' disabled'}>${icon('recycle')}卖给老板</button>
-      ${reason ? `<span class="reason">${esc(reason)}</span>` : ''}</div></li>`;
+  const reason = reasonOf(ctx, s, row);
+  const name = itemName(ctx.config, row.defId);
+  return `<li class="buyback-row${selected ? ' is-selected' : ''}" data-key="bb-${esc(row.defId)}" data-testid="buyback-${esc(row.defId)}">
+      <div class="bb-action"><button type="button" class="shop-sell-mini" data-action="buyback-sell" data-arg="${esc(row.defId)}"${t?.ok ? '' : ' disabled'}>${icon('recycle')}卖给老板</button>
+      ${reason ? `<span class="bb-reason">${esc(reason)}</span>` : ''}</div>
+      <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(row.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(name)} 的收购详情">
+        <span class="bb-thumb">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 62) : ''}</span>
+        <span class="bb-main">
+          <span class="bb-name"><b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="bb-kind">${esc(def ? kindName(def.kind) : '')}</span></span>
+          <span class="bb-facts">
+            <span><i>系数</i><b class="num" data-testid="bb-factor">${esc(ratioText(row.factor))}</b></span>
+            <span><i>单价</i><b class="num" data-testid="bb-price">${money(row.unitPrice, ctx.scale)}</b> 币</span>
+            <span><i>还收</i><b class="num" data-testid="bb-remaining">${row.remaining}</b>／${row.quota} 件</span>
+            <span><i>持有</i><b class="num" data-testid="bb-held">${held}</b> 件</span>
+          </span>
+        </span>
+      </button></li>`;
+}
+
+/** 选中行：优先 UI 选择，否则第一行有货的，再否则首行。 */
+function selectedRow(ctx: Ctx, s: GameState): BuybackRow | null {
+  const rows = s.shop?.rows ?? [];
+  if (ctx.ui.shopSelected !== null) {
+    const chosen = rows.find((r) => r.defId === ctx.ui.shopSelected);
+    if (chosen !== undefined) return chosen;
+  }
+  return rows.find((r) => sellableIds(s, r.defId).length > 0) ?? rows[0] ?? null;
+}
+
+function orderShortfall(ctx: Ctx, s: GameState, defId: string, qty: number): string[] {
+  const left = sellableIds(s, defId).length - qty;
+  return s.orders.active.flatMap((id) => {
+    const o = s.orders.byId[id];
+    if (o === undefined) return [];
+    return o.demands.flatMap((d) => (d.kind === 'item' && d.defId === defId && left < d.qty ? [`出售后，${orderTitle(o, s)} 将缺 ${d.qty - left} 件`] : []));
+  });
+}
+
+function qtyStepper(ctx: Ctx, defId: string, qty: number, cap: number): string {
+  return `<div class="shop-qty">
+    <button type="button" class="shop-step" data-action="shop-qty" data-arg="dec" data-def="${esc(defId)}" data-testid="shop-qty-dec" aria-label="减少数量"${qty <= 1 ? ' disabled' : ''}>−</button>
+    <output class="num" data-testid="shop-buyback-qty">${qty}</output>
+    <button type="button" class="shop-step" data-action="shop-qty" data-arg="inc" data-def="${esc(defId)}" data-testid="shop-qty-inc" aria-label="增加数量"${qty >= cap ? ' disabled' : ''}>+</button>
+  </div>`;
+}
+
+/** 右详情纸：选中品种的可售数、单价、本轮剩余、数量、预计到账与成交。 */
+function detailHtml(ctx: Ctx, s: GameState, row: BuybackRow | null): string {
+  if (row === null) {
+    return `<p class="shop-detail-empty" data-testid="shop-detail-empty">本轮清单为空。</p>`;
+  }
+  const def = ctx.config.items.find((d) => d.id === row.defId);
+  const held = sellableIds(s, row.defId).length;
+  const qty = buybackQty(s, row.defId, ctx.ui.shopQty);
+  const cap = Math.min(held, row.remaining);
+  const t = trial(ctx, { type: 'SellBuyback', round: s.shop?.round ?? 0, itemIds: sellableIds(s, row.defId).slice(0, qty) });
+  const amount = t.ok ? (t.events.find((e) => e.type === 'BuybackSold')?.amount ?? 0) : null;
+  const short = orderShortfall(ctx, s, row.defId, qty);
+  const loss = saleLossNote(ctx, s, sellableIds(s, row.defId).slice(0, qty));
+  const repair = repairSaleNote(ctx, sellableIds(s, row.defId).slice(0, qty), row.unitPrice);
+  const reason = held === 0 ? '仓库里没有这件，不能卖' : row.remaining === 0 ? '本轮额度已收满，下一轮重新定额度' : !t.ok ? t.reason : '';
+  return `<div class="shop-detail-inner" data-testid="shop-detail" data-def="${esc(row.defId)}">
+    <h2 class="shop-detail-title" style="${shopPx(SHOP_LAYOUT.detailTitle)}">${esc(itemName(ctx.config, row.defId))}${def ? qualityBadge(def.qualityId) : ''}</h2>
+    <div class="shop-detail-art" style="${shopPx(SHOP_LAYOUT.detailArt)}">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 118) : ''}</div>
+    <dl class="shop-detail-facts" style="${shopPx(SHOP_LAYOUT.detailFacts)}">
+      <div><dt>可售</dt><dd><b class="num">${held}</b> 件</dd></div>
+      <div><dt>收购单价</dt><dd><b class="num">${money(row.unitPrice, ctx.scale)}</b> 币</dd></div>
+      <div><dt>本轮还收</dt><dd><b class="num">${row.remaining}</b>／${row.quota} 件</dd></div>
+    </dl>
+    <p class="shop-qty-label" style="${shopPx(SHOP_LAYOUT.detailQtyLabel)}">出售数量</p>
+    <div class="shop-qty-hold" style="${shopPx([SHOP_LAYOUT.detailQtyMinus[0], SHOP_LAYOUT.detailQtyMinus[1], SHOP_LAYOUT.detailQtyPlus[0] + SHOP_LAYOUT.detailQtyPlus[2] - SHOP_LAYOUT.detailQtyMinus[0], SHOP_LAYOUT.detailQtyMinus[3]])}">${qtyStepper(ctx, row.defId, qty, cap)}</div>
+    <p class="shop-estimate" style="${shopPx(SHOP_LAYOUT.detailEstimate)}">预计获得 <b class="num" data-testid="shop-buyback-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
+    <div class="shop-detail-notes" style="${shopPx(SHOP_LAYOUT.detailNotes)}">
+      ${short.map((w) => `<p class="shop-warn">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
+      ${repair}${loss}
+    </div>
+    ${reason === '' ? '' : `<p class="shop-detail-reason" style="${shopPx(SHOP_LAYOUT.detailReason)}" data-testid="shop-detail-reason">${esc(reason)}</p>`}
+    <button type="button" class="shop-sell" style="${shopPx(SHOP_LAYOUT.detailSell)}" data-action="shop-detail-sell" data-arg="${esc(row.defId)}"${t.ok ? '' : ' disabled'}>
+      ${pageArt('L04c-sell-button', 'shop-sell-art')}<span>出售给老板</span></button>
+  </div>`;
 }
 
 /** 收购页的渠道说明：按实际配置写出未上榜／额度收满时还能怎么卖；旧 100% 常驻出售在目录版关闭。 */
-function channelNote(ctx: Ctx): string {
+export function channelNote(ctx: Ctx): string {
   const sale = ctx.config.lowPriceSale;
   if (sale === null) return '物品不设常驻回收；';
   const pct = (sale.ratio.num * 100) / sale.ratio.den;
   return `未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 ${pct}% 随时成交、不占额度；没有原价常驻出售。`;
 }
 
+/** 收购/低价共用 L04c 舞台：标题、清单、详情、底部纸面由各页传入。 */
+export function ledgerShell(ctx: Ctx, s: GameState | null, opts: { view: 'buyback' | 'lowprice'; title: string; inner: string; bottom: string; pageTestId: string }): string {
+  const custody = renderRepairCustody(ctx);
+  const funds = s === null ? '—' : money(available(s), ctx.scale);
+  return `<div class="shop-ledger" data-testid="${opts.pageTestId}">
+    <section class="shop-stage" data-testid="shop-stage" data-view="${opts.view}" aria-label="${esc(opts.title)}">
+      ${pageArt('L04c-page', 'shop-page-art')}
+      <button type="button" class="shop-hit shop-hit-back" style="${shopPx(SHOP_LAYOUT.back)}" data-action="shop-view" data-arg="home" data-testid="back-shop-home" aria-label="返回老板"><span class="shop-hit-label">← 返回老板</span></button>
+      <button type="button" class="shop-hit shop-hit-close" style="${shopPx(SHOP_LAYOUT.close)}" data-action="nav" data-arg="scene" aria-label="关闭旧货铺"><span class="shop-hit-label" aria-hidden="true">×</span></button>
+      <span class="shop-title-art" style="${shopPx(SHOP_LAYOUT.ledgerTitle)}" aria-hidden="true">${pageArt('L04c-title-cover', 'shop-title-cover')}</span>
+      <h1 class="shop-title-live" style="${shopPx(SHOP_LAYOUT.ledgerTitleText)}" tabindex="-1">${esc(opts.title)}</h1>
+      ${opts.inner}
+      <div class="shop-bottom" style="${shopPx(SHOP_LAYOUT.ledgerBottom)}" data-testid="shop-bottom">
+        ${pageArt('L04c-board-strip', 'shop-bottom-art')}
+        <span class="shop-bottom-text"><b>可用 <span class="num">${funds}</span> 币</b>${s === null ? '' : ` · ${opts.bottom}`}</span>
+        ${custody === '' ? '' : `<details class="shop-more shop-more-bottom"><summary>首修保管</summary><div class="shop-more-body">${custody}</div></details>`}
+      </div>
+    </section>
+  </div>`;
+}
+
 export function renderShopBuyback(ctx: Ctx): string {
   const s = ctx.state;
-  const head = `<div class="page-head"><h1 tabindex="-1">杂货收购</h1><div class="page-head-actions">
-      <button type="button" data-action="shop-view" data-arg="home" data-testid="back-shop-home">返回老板</button>
-      <button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>`;
-  if (s === null) return `<div class="shop-buyback" data-testid="shop-buyback-page">${head}<p>进度未加载</p></div>`;
+  const title = '杂货收购';
+  const bottom = '仅收购清单内物品 · 已安装组件需先卸下 · 首修原件保管可随时取回';
+  if (s === null) return ledgerShell(ctx, null, { view: 'buyback', title, inner: `<p class="shop-list-empty">进度未加载</p>`, bottom, pageTestId: 'shop-buyback-page' });
   const shop = s.shop;
   if (shop === null || ctx.config.shop === null) {
-    return `<div class="shop-buyback" data-testid="shop-buyback-page">${head}<p class="empty">当前存档没有收购清单。</p></div>`;
+    return ledgerShell(ctx, s, { view: 'buyback', title, inner: `<p class="shop-list-empty" style="${shopPx(SHOP_LAYOUT.ledgerList)}">当前存档没有收购清单。</p>`, bottom, pageTestId: 'shop-buyback-page' });
   }
   const poolSize = (shop.pool === 'compat' ? ctx.config.shop.compatPool : ctx.config.shop.activePool).length;
-  return `<div class="shop-buyback" data-testid="shop-buyback-page">${pageArt('shop-clean', 'page-backdrop')}${head}
-    ${renderRepairCustody(ctx)}
-    <p class="pool-line" data-testid="buyback-round">第 <b class="num">${shop.round}</b> 轮 · 本轮 ${shop.rows.length} 种 · <span data-testid="buyback-refresh">${esc(refreshText(ctx, s))}</span></p>
-    <details class="trade-notes"><summary>本轮收购说明</summary><p class="muted">老板只按本轮清单收，单价 = 基础价 × 本轮系数；每种收满额度即止，下一轮重新定额度，剩余不结转。没有的品种也会上榜。${channelNote(ctx)}水果与尾数仍在库存页散卖。收购池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''}。</p></details>
-    <ul class="buyback-list" data-testid="buyback-list">${shop.rows.map((row) => rowHtml(ctx, s, row)).join('')}</ul>
-  </div>`;
+  const selected = selectedRow(ctx, s);
+  const inner = `<div class="shop-round" style="${shopPx(SHOP_LAYOUT.ledgerRound)}" data-testid="buyback-round">
+      <b>第 <span class="num">${shop.round}</span> 轮 · 本轮 ${shop.rows.length} 种</b>
+      <span data-testid="buyback-refresh">${esc(refreshText(ctx, s))}</span>
+    </div>
+    <div class="shop-list" data-testid="shop-list">
+      <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerList)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>
+      <ul class="buyback-list shop-list-scroll" data-testid="buyback-list">${shop.rows.map((row) => rowHtml(ctx, s, row, selected?.defId === row.defId)).join('')}</ul>
+    </div>
+    <div class="shop-detail" data-testid="shop-buyback-detail">
+      <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>
+      ${detailHtml(ctx, s, selected)}
+    </div>
+    <p class="shop-fine sr">本轮池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''} · 单价 = 基础价 × 本轮系数 · 额度不结转。${channelNote(ctx)}</p>`;
+  return ledgerShell(ctx, s, { view: 'buyback', title, inner, bottom, pageTestId: 'shop-buyback-page' });
 }
 
 /** 卖给老板确认层：数量选择＋试算成交额；round 为打开时的轮次，刷新后试算会给出拒绝原因。 */

@@ -1,0 +1,281 @@
+/* #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 收购 / 低价兜售变体）
+   固定 1586×992 设计舞台：舞台内 1px = 1 设计像素，整组按 --shop-scale 等比 contain，根页不滚动。
+   已确认设计图作整页底；所有烘焙动态样例由不透明实时面板覆盖。干净层未交，属“设计底 + 实时控件”
+   中间版；缺图（公开构建）时同坐标回退原生材质色与文字。 */
+
+.drawer.drawer-shop {
+  top: var(--banner-h, 0px); bottom: 0; left: 0; width: 100vw; display: block; padding: 0; border: 0; box-shadow: none;
+  background: #17100b var(--mat-wood, none) center / cover no-repeat;
+}
+.drawer-shop .drawer-bar { display: none; }
+.drawer-shop .drawer-body { position: absolute; inset: 0; height: auto; padding: 0 !important; overflow: hidden; display: block; }
+.drawer-shop .drawer-body > .repair-goal { display: none; }
+.drawer-shop .drawer-body > .page { position: absolute; inset: 0; width: auto; max-width: none; height: auto; margin: 0; padding: 0 !important; }
+
+.shop-bench, .shop-ledger { position: absolute; inset: 0; }
+.shop-stage {
+  position: absolute; left: 50%; top: 50%; width: 1586px; height: 992px; overflow: hidden; isolation: isolate;
+  transform: translate(-50%, -50%) scale(var(--shop-scale, 1)); transform-origin: center;
+  background: #241a12; color: #f3e4c4;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif; font-size: 22px; line-height: 1.35;
+}
+.shop-stage .num { font-variant-numeric: tabular-nums; }
+.shop-stage button { font-family: inherit; cursor: pointer; }
+.shop-stage button:active:not(:disabled) { transform: none; }
+.shop-stage button:focus-visible, .shop-stage summary:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
+.shop-stage button[disabled] { cursor: not-allowed; }
+.shop-stage:not(:has(.shop-page-art)) { background: radial-gradient(1000px 640px at 50% 36%, #4a3320, #17100b 78%); }
+
+.shop-page-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; object-fit: fill; pointer-events: none; }
+
+/* ── 标题 / 返回 / 关闭 ─────────────────────────────── */
+.shop-sr-title {
+  margin: 0; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.shop-stage:not(:has(.shop-page-art)) .shop-sr-title {
+  left: 443px; top: 12px; width: 700px; height: 86px; clip: auto; overflow: visible; display: grid; place-items: center;
+  font: 700 50px/1 'Songti SC', serif; letter-spacing: .06em; color: #f5e5c6; text-shadow: 0 2px 5px #000a; z-index: 4; outline: none;
+}
+.shop-title-art { position: absolute; z-index: 2; display: block; pointer-events: none; }
+.shop-title-cover { width: 100%; height: 100%; object-fit: fill; display: block; }
+.shop-title-live {
+  position: absolute; z-index: 3; margin: 0; display: grid; place-items: center;
+  font: 700 54px/1 'Songti SC', serif; letter-spacing: .12em; color: #f6e7c6; text-shadow: 0 2px 5px #000c;
+  white-space: nowrap; pointer-events: none;
+}
+.shop-hit {
+  position: absolute; z-index: 8; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 9px;
+  background: transparent; color: #f3e4c4;
+}
+.shop-hit-label { position: relative; z-index: 1; font: 700 24px/1 'Songti SC', serif; letter-spacing: .03em; color: #f6e7c6; }
+.shop-stage:has(.shop-page-art) .shop-hit-label { color: transparent; text-shadow: none; }
+.shop-stage:not(:has(.shop-page-art)) .shop-hit { background: linear-gradient(180deg, #2b211a, #1a1310); border-color: #a8794a; box-shadow: inset 0 1px 0 #ffffff1a; }
+.shop-hit-close .shop-hit-label { font-size: 40px; }
+.shop-hit:hover, .shop-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+
+/* ── 资金牌：原画铆钉牌/金币保留，文字区实时 ───────────── */
+.shop-funds {
+  position: absolute; z-index: 5; margin: 0; display: flex; align-items: center; justify-content: center; padding: 0 0 0 54px;
+  color: #f3e4c4; font: 600 22px/1 'Songti SC', serif; white-space: nowrap;
+}
+.shop-funds-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-funds-text { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; }
+.shop-funds-text b { font: 700 26px/1 'Songti SC', serif; color: #ffe9b8; }
+.shop-stage:not(:has(.shop-page-art)) .shop-funds { background: linear-gradient(#2c241b, #1b1611); border: 2px solid #6b5536; border-radius: 6px; padding: 0 10px; }
+
+/* ── L04a 首页：三入口 / 木纹带 / 底部纸面 ───────────── */
+.shop-entry-band { position: absolute; z-index: 1; display: block; pointer-events: none; }
+.shop-entry-band-art { width: 100%; height: 100%; object-fit: fill; display: block; }
+.shop-stage:not(:has(.shop-entry-band-art)) .shop-entry-band { background: linear-gradient(180deg, #3a2414, #24160c); }
+.shop-entry {
+  position: absolute; z-index: 4; display: block; padding: 0; border: 2px solid transparent; border-radius: 10px;
+  background: transparent; color: #f6e7c6; text-align: center;
+}
+.shop-entry-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-entry-text { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; height: 100%; gap: 6px; }
+.shop-entry-text b { font: 700 44px/1 'Songti SC', serif; letter-spacing: .12em; color: #f8e9c6; text-shadow: 0 2px 4px #000b; }
+.shop-entry-desc { font-size: 20px; line-height: 1.2; color: #ead7b0; text-shadow: 0 1px 2px #0009; }
+.shop-entry-go { font-size: 18px; line-height: 1.2; color: #f2c884; text-shadow: 0 1px 2px #0009; }
+.shop-stage:not(:has(.shop-entry-art)) .shop-entry { background: linear-gradient(180deg, #244a3b, #163127); border-color: #b08a4a; box-shadow: inset 0 0 0 3px #0d2018; }
+.shop-entry:hover, .shop-entry:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 22px #ffcf8a44; outline: none; }
+
+.shop-rail {
+  position: absolute; z-index: 6; display: grid; align-content: start; gap: 4px; box-sizing: border-box; max-height: 148px;
+  padding: 6px 12px; color: #3b2a19;
+  background: #e9d7b0 var(--mat-paper, none) center / 340px auto; border: 1px solid #6b4a2a; border-radius: 5px;
+  box-shadow: inset 0 0 12px #6b4a2a44, 0 4px 12px #0008;
+}
+.shop-owner-line { margin: 0; font-size: 19px; line-height: 1.25; color: #4a3622; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shop-owner-line b { color: #6a2a16; }
+.shop-rail-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.shop-search { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.shop-search > b { flex: none; font: 700 22px/1 'Songti SC', serif; color: #6a2a16; letter-spacing: .1em; }
+.shop-search > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 18px; color: #3b2a19; }
+.shop-small {
+  flex: none; min-height: 34px; padding: 0 10px; font: 700 16px/1 'Songti SC', serif; color: #fff3dd;
+  background: #8e2f26; border: 2px solid #5a1a12; border-radius: 4px;
+}
+.shop-small:not(.primary) { color: #8e2f26; background: #f4e5c7; border-color: #b08a4a; }
+.shop-small:hover, .shop-small:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 2px #ffd08a66; outline: none; }
+.shop-more { position: relative; flex: none; }
+.shop-more > summary { min-height: 34px; display: grid; place-items: center; padding: 0 10px; font: 700 17px/1 'Songti SC', serif; color: #4a3622; background: #eedcba; border: 1px solid #a88a5c; border-radius: 4px; cursor: pointer; list-style: none; }
+.shop-more > summary::-webkit-details-marker { display: none; }
+.shop-more > summary:hover, .shop-more > summary:focus-visible { border-color: #8e2f26; }
+.shop-more-body {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20; width: 760px; max-height: 560px; overflow: auto;
+  padding: 14px 16px; color: #3b2a19; background: #f3e4c3; border: 2px solid #b79868; border-radius: 4px; box-shadow: 0 10px 34px #000b;
+}
+.shop-more-body .first-repair { margin: 0; padding: 0; }
+.shop-more-body .repair-details { position: static; width: auto; max-height: none; padding: 8px 0 0; background: none; border: 0; box-shadow: none; }
+.shop-more-body .repair-current { display: block; }
+.shop-more-body .repair-current > h2, .shop-more-body .repair-current > p { display: block; margin: 0 0 6px; font-size: 20px; }
+.shop-more-body button { min-height: 40px; margin: 2px 6px 2px 0; padding: 0 12px; font-size: 18px; }
+.shop-rail-custody { min-width: 0; overflow-x: auto; }
+.shop-rail-custody [data-testid='repair-custody'] { display: flex; align-items: center; gap: 8px; }
+.shop-rail-custody [data-testid='repair-custody'] > h2,
+.shop-rail-custody [data-testid='repair-custody'] > p { display: none; }
+.shop-rail-custody [data-testid='repair-custody'] > div { display: flex; align-items: center; gap: 6px; flex: none; }
+.shop-rail-custody [data-testid='repair-custody'] .repair-art { width: 30px; height: 30px; }
+.shop-rail-custody [data-testid='repair-custody'] p { margin: 0; max-width: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.shop-rail-custody [data-testid='repair-custody'] button { min-height: 32px; padding: 0 8px; font-size: 14px; }
+
+/* ── L04b 购箱：三箱、三价签、三购买键 ──────────────── */
+.shop-cards { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.shop-stage .shop-card { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
+.shop-tag { position: absolute; pointer-events: auto; }
+.shop-tag-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-tag-text { position: absolute; inset: 7px 8px 5px; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 3px; text-align: center; color: #3b2a19; }
+.shop-price { font: 700 34px/1 'Songti SC', serif; color: #3b2a19; }
+.shop-tag-line { font-size: 14px; line-height: 1.2; color: #5a4430; }
+.shop-tag-qual { font-size: 13px; line-height: 1.15; color: #6a5138; }
+.shop-stage:not(:has(.shop-tag-art)) .shop-tag { background: #f2e2c4; border: 2px solid #a88a5c; border-radius: 3px; box-shadow: 0 4px 10px #0008; }
+.shop-buy {
+  position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0; border: 0; background: none;
+  color: #f8e9c6; font: 700 28px/1 'Songti SC', serif; letter-spacing: .08em; text-shadow: 0 2px 3px #06231a;
+}
+.shop-buy-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-buy > span { position: relative; z-index: 1; }
+.shop-stage:not(:has(.shop-buy-art)) .shop-buy { background: linear-gradient(180deg, #2f5b40, #1b3b2b); border: 2px solid #b08a4a; border-radius: 8px; }
+.shop-buy[disabled] { filter: grayscale(.55) brightness(.8); }
+.shop-buy[disabled]::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 8px; background: #1b120b66; }
+.shop-buy:not([disabled]):hover, .shop-buy:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
+.shop-box-reason {
+  position: absolute; pointer-events: auto; z-index: 2; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  padding: 3px 6px; font-size: 14px; line-height: 1.2; color: #ffe3b8; background: #1b120be0; border: 1px solid #8a6a43; border-radius: 4px;
+}
+.shop-box-reason:empty { display: none; }
+.shop-box-reason b { color: #ffd08a; }
+.shop-rail-boxes { grid-template-rows: auto auto auto; }
+.shop-rail-note { margin: 0; font-size: 15px; line-height: 1.25; color: #5a4430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── L04c 收购 / 低价：清单、详情、数量、成交 ─────────── */
+.shop-round {
+  position: absolute; z-index: 5; display: grid; align-content: center; gap: 3px; padding: 4px 12px; color: #3b2a19;
+  background: #ead7b3 var(--mat-paper, none) center / 300px auto; border: 1px solid #b99b6e; border-radius: 3px;
+}
+.shop-round > b { font: 700 22px/1.1 'Songti SC', serif; color: #4a2f1c; }
+.shop-round > span { font-size: 15px; line-height: 1.2; color: #5a4430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-stage:not(:has(.shop-page-art)) .shop-round { background: #ead7b3; }
+
+.shop-list, .shop-detail { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.shop-paper-hold { position: absolute; z-index: 0; overflow: hidden; display: block; pointer-events: none; }
+.shop-paper-tile { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shop-stage:not(:has(.shop-paper-tile)) .shop-paper-hold { background: #efe0c2; border: 1px solid #b99b6e; }
+.shop-list-empty {
+  position: absolute; z-index: 4; left: 609px; top: 430px; width: 570px; margin: 0; padding: 18px;
+  text-align: center; font-size: 22px; color: #4a3622; background: #f3e4c3cc; border: 1px dashed #a88a5c; border-radius: 6px;
+}
+.shop-stage .buyback-list {
+  position: absolute; z-index: 2; left: 609px; top: 282px; width: 570px; height: 605px; box-sizing: border-box;
+  margin: 0; padding: 9px 10px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 98px; gap: 8px;
+  overflow-y: auto; overscroll-behavior: contain; pointer-events: auto;
+  scrollbar-width: thin; scrollbar-color: #b08a4a99 transparent;
+}
+.shop-stage .buyback-list::-webkit-scrollbar { width: 10px; }
+.shop-stage .buyback-list::-webkit-scrollbar-thumb { background: #b08a4a99; border-radius: 5px; }
+.shop-stage .buyback-row {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 8px;
+  height: 98px; box-sizing: border-box; margin: 0; padding: 5px 8px; border: 1px solid #c3a578; border-radius: 6px;
+  background: #f8ebd4f2; color: #3b2a19;
+}
+.shop-stage .buyback-row.is-selected { background: #fff2d4; border: 2px solid #b58a44; box-shadow: inset 0 0 0 1px #e6c98d; }
+.shop-stage .bb-action { grid-column: 2; grid-row: 1; }
+.shop-stage .bb-select { grid-column: 1; grid-row: 1; }
+.shop-stage .bb-select {
+  display: grid; grid-template-columns: 66px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; height: 100%;
+  padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.shop-stage .bb-thumb { display: grid; place-items: center; width: 66px; height: 66px; }
+.shop-stage .bb-thumb .item-visual { width: 62px; height: 62px; }
+.shop-stage .bb-main { display: grid; gap: 3px; min-width: 0; }
+.shop-stage .bb-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 21px; line-height: 1.1; }
+.shop-stage .bb-name b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 23px/1.1 'Songti SC', serif; }
+.shop-stage .bb-kind { font-size: 14px; color: #6b573a; }
+.shop-stage .quality { flex: none; font-size: 13px; padding: 0 4px; border: 1px solid #9a7a4a; border-radius: 3px; background: #f8ecd4; color: #4e3b22; }
+.shop-stage .bb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; font-size: 14px; line-height: 1.35; color: #5a4430; }
+.shop-stage .bb-facts > span { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-stage .bb-facts i { font-style: normal; color: #7a6446; }
+.shop-stage .bb-facts b { font-size: 17px; color: #8a2f1f; }
+.shop-stage .bb-action { display: grid; justify-items: stretch; gap: 3px; }
+.shop-stage .shop-sell-mini {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 6px;
+  font: 700 17px/1 'Songti SC', serif; color: #fff3dd; background: #2f5b3f; border: 2px solid #1f3d2a; border-radius: 5px;
+}
+.shop-stage .shop-sell-mini .icon { width: 18px; height: 18px; }
+.shop-stage .shop-sell-mini[disabled] { background: #d8c8a8; border-color: #b8a789; color: #6b5b47; }
+.shop-stage .shop-sell-mini:not([disabled]):hover, .shop-stage .shop-sell-mini:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 2px #ffd08a66; outline: none; }
+.shop-stage .bb-reason { font-size: 11px; line-height: 1.15; color: #8a2f1f; text-align: center; }
+
+.shop-detail-title {
+  position: absolute; z-index: 2; margin: 0; display: flex; align-items: center; gap: 8px; overflow: hidden;
+  font: 700 32px/1.1 'Songti SC', serif; color: #3b2a19; white-space: nowrap;
+}
+.shop-detail-title .quality { font-size: 14px; }
+.shop-detail-art { position: absolute; z-index: 1; display: grid; place-items: center; }
+.shop-detail-art .item-visual { width: 118px; height: 118px; }
+.shop-detail-facts {
+  position: absolute; z-index: 2; margin: 0; display: grid; grid-template-rows: repeat(3, 30px); width: 320px;
+  border-top: 1px solid #cdb58b; border-bottom: 1px solid #cdb58b; padding: 0;
+}
+.shop-detail-facts > div { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dotted #cdb58b88; }
+.shop-detail-facts > div:last-child { border-bottom: 0; }
+.shop-detail-facts dt { font-size: 18px; color: #5a4430; }
+.shop-detail-facts dd { margin: 0; font-size: 18px; color: #5a4430; }
+.shop-detail-facts dd b { font-size: 24px; color: #8a2f1f; }
+.shop-qty-label { position: absolute; z-index: 2; margin: 0; font: 600 18px/26px 'Songti SC', serif; color: #5a4430; }
+.shop-qty-hold { position: absolute; z-index: 2; }
+.shop-qty { display: grid; grid-template-columns: 64px 140px 64px; align-items: center; gap: 4px; height: 56px; }
+.shop-step {
+  pointer-events: auto; height: 56px; padding: 0; display: grid; place-items: center; font: 700 32px/1 'Songti SC', serif;
+  color: #f6e7c6; background: linear-gradient(180deg, #8a5a33, #5d3a21); border: 2px solid #3f2717; border-radius: 6px;
+}
+.shop-step[disabled] { filter: grayscale(.6) brightness(.75); }
+.shop-qty output { display: grid; place-items: center; height: 56px; font: 700 30px/1 'Songti SC', serif; color: #3b2a19; background: #f8ecd4; border: 1px solid #b99b6e; border-radius: 4px; }
+.shop-estimate { position: absolute; z-index: 2; margin: 0; font-size: 19px; color: #5a4430; }
+.shop-estimate b { font-size: 24px; color: #8a2f1f; }
+.shop-detail-notes { position: absolute; pointer-events: auto; z-index: 2; overflow: auto; overscroll-behavior: contain; font-size: 13px; line-height: 1.3; color: #6b573a; }
+.shop-detail-notes p { margin: 0 0 3px; }
+.shop-detail-notes .reason, .shop-warn { color: #8a2f1f; }
+.shop-detail-notes .icon { width: 14px; height: 14px; vertical-align: -2px; }
+.shop-detail-reason { position: absolute; z-index: 3; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 24px; color: #8a2f1f; }
+.shop-detail-empty { position: absolute; left: 1215px; top: 430px; width: 320px; margin: 0; text-align: center; font-size: 20px; color: #6b573a; }
+.shop-sell {
+  position: absolute; pointer-events: auto; z-index: 4; display: grid; place-items: center; padding: 0; border: 0; background: none;
+  color: #fff3dd; font: 700 34px/1 'Songti SC', serif; letter-spacing: .1em; text-shadow: 0 2px 3px #06231a;
+}
+.shop-sell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-sell > span { position: relative; z-index: 1; }
+.shop-stage:not(:has(.shop-sell-art)) .shop-sell { background: linear-gradient(180deg, #2f5b40, #1b3b2b); border: 2px solid #b08a4a; border-radius: 10px; }
+.shop-sell[disabled] { filter: grayscale(.6) brightness(.8); }
+.shop-sell[disabled]::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 10px; background: #1b120b66; }
+.shop-sell:not([disabled]):hover, .shop-sell:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
+
+.shop-fine { position: absolute; z-index: 2; margin: 0; }
+.shop-bottom {
+  position: absolute; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 0 14px; overflow: visible;
+  color: #e9d8b8;
+}
+.shop-bottom-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-bottom-text { position: relative; z-index: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
+.shop-bottom-text b { color: #ffe2ae; font-weight: 700; }
+.shop-more-bottom { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 2; }
+.shop-more-bottom > summary { min-height: 30px; font-size: 15px; }
+.shop-more-bottom .shop-more-body { right: 0; }
+.shop-bottom:not(:has(.shop-bottom-art)) { background: #2a1c11; border-top: 1px solid #6b4a2a; }
+
+/* 详情缺纸底的公开构建回退：同坐标不透明纸面。 */
+.shop-stage:not(:has(.shop-page-art)) .shop-list::before,
+.shop-stage:not(:has(.shop-page-art)) .shop-detail::before { content: ''; position: absolute; background: #efe0c2; border: 1px solid #b99b6e; }
+.shop-stage:not(:has(.shop-page-art)) .shop-list::before { left: 609px; top: 282px; width: 570px; height: 605px; }
+.shop-stage:not(:has(.shop-page-art)) .shop-detail::before { left: 1187px; top: 258px; width: 369px; height: 636px; }
+
+/* ── 高对比 / 减少动态 ─────────────────────────────── */
+.high-contrast .shop-stage { background: #000; color: #fff; }
+.high-contrast .shop-rail, .high-contrast .shop-round, .high-contrast .shop-more-body { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-owner-line, .high-contrast .shop-search > span, .high-contrast .shop-rail-note { color: #fff; }
+.high-contrast .shop-tag-text, .high-contrast .shop-price, .high-contrast .shop-tag-line, .high-contrast .shop-tag-qual { color: #fff; }
+.high-contrast .shop-stage .buyback-row { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-detail-title, .high-contrast .shop-detail-facts dt, .high-contrast .shop-detail-facts dd,
+.high-contrast .shop-qty-label, .high-contrast .shop-estimate, .high-contrast .shop-detail-notes { color: #fff; }
+.high-contrast .shop-qty output { background: #000; color: #fff; border-color: #fff; }
+.reduce-motion .shop-entry, .reduce-motion .shop-buy, .reduce-motion .shop-sell { transition: none; }
