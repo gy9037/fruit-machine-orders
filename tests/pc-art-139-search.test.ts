@@ -35,6 +35,26 @@ describe('#139 搜箱 L05 舞台', () => {
     expect(css).toContain('.reduce-motion .search-ring');
   });
 
+  it('右信息面说明区可交互：只读侧栏回启 notes 的 pointer-events，details 元素在位', async () => {
+    const config = fixedBox(sampleConfig(), 'workshop', { count: 2, quality: 'green' });
+    const h = await mount({ config });
+    openShopBoxes(h);
+    h.click('[data-action=buy-box][data-arg=workshop]');
+    h.click('[data-testid=dialog-confirm]');
+    const notes = h.root.querySelector<HTMLElement>('.search-side-notes')!;
+    expect(notes).not.toBeNull();
+    expect(notes.querySelector('details.search-notes > summary')).not.toBeNull();
+    // .search-side 整体只读穿透，但 notes 与动作区必须回启；说明可滚动、可展开。
+    const css = readFileSync('src/ui/workshop.css', 'utf8');
+    const notesRule = /\.search-side-notes \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(notesRule).toContain('pointer-events: auto');
+    expect(notesRule).toContain('overflow: auto');
+    const sideRule = /\.search-side \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(sideRule).toContain('pointer-events: none');
+    h.click('.search-side-notes summary');
+    expect(h.root.querySelector('.search-side-notes details')?.hasAttribute('open')).toBe(true);
+  });
+
   it('长箱：4 列按 layout.h，超过 4 行只让格盘视窗内部滚动，箱壳不拉长', async () => {
     const config = fixedBox(sampleConfig(), 'premium', { count: 4, quality: 'green' });
     const h = await mount({ config });
