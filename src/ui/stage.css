@@ -97,7 +97,10 @@
 
 /* ── 24 灯：symbol-tile 不透明象牙格按设计坐标覆盖原画样例格 ── */
 .mc-board .lamp { z-index: 2; display: block; padding: 0; border: 0; border-radius: 4px; background: #f3e7c9; overflow: hidden; }
-.mc-board .lamp .lamp-tile, .mc-board .lamp .lamp-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+/* #139 Round4B：symbol-tile 换成同尺寸候选 PNG 后，格框 76×69 与件固有 73×69 不同比；
+   fill 会把图案横向拉宽约 4%，contain 才等于原 SVG 根 preserveAspectRatio 的等比留白
+   （对 SVG 只差抗锯齿，实测同区域 mean 0.34/255）。 */
+.mc-board .lamp .lamp-tile, .mc-board .lamp .lamp-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .mc-board .lamp .lamp-symbol { position: absolute; inset: 10%; width: 80%; height: 80%; object-fit: contain; }
 .mc-board .lamp-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .mc-board .lamp-mult { position: absolute; right: 2px; bottom: 1px; padding: 0 4px; font: 700 19px/21px monospace; color: #fff6e0; background: #2b1d12ee; border-radius: 3px; opacity: 0; pointer-events: none; }
@@ -135,7 +138,7 @@
 /* ── 押分模块：模块图即卡片面；−条/数码窗/圆键是实时控件 ── */
 .mc-board .bet-card { z-index: 3; display: block; padding: 0; gap: 0; border: 0; border-radius: 6px; background: #1d3248; box-shadow: none; isolation: isolate; overflow: visible; }
 .mc-board .bet-card.has-module { background: transparent; }
-.mc-board .bet-card .bet-module-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: 1; object-fit: fill; }
+.mc-board .bet-card .bet-module-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: 1; object-fit: contain; }
 .mc-board .bet-card .bet-glass-art { position: absolute; left: 6px; top: 34px; width: 60px; height: 40px; z-index: 0; object-fit: fill; }
 .mc-board .bet-card.bet-on { box-shadow: 0 0 0 3px #ffd08a, 0 0 18px #ffc24a99; }
 .mc-board .bet-head { position: absolute; inset: auto; width: 0; height: 0; margin: 0; overflow: visible; }
@@ -226,7 +229,7 @@
 .mc-board .mc-info-slot { z-index: 3; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; font-size: 20px; line-height: 1; color: #d8c8a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-board .mc-info-slot > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #ffe0a8; font-weight: 700; }
 .mc-board .mc-nav { z-index: 3; display: grid; place-items: center; padding: 0; min-height: 0; color: var(--ink); background: #e9d6ab; border: 3px solid #8a6a43; border-radius: 6px; font: 800 26px/1 sans-serif; isolation: isolate; cursor: pointer; }
-.mc-board .mc-nav > .mc-nav-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; object-fit: fill; }
+.mc-board .mc-nav > .mc-nav-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; object-fit: contain; }
 .mc-board .mc-nav:has(.mc-nav-art) { background: transparent; border-color: transparent; }
 .mc-board .mc-nav:has(.mc-nav-art) > span { opacity: 0; }
 .mc-board .mc-nav > span { display: flex; align-items: center; gap: 10px; }
