@@ -112,7 +112,6 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     const sel = goal.selector;
     if (sel.includes('repair-box')) return mk('buy-box', 2, sel, '买下唯一首修箱', '机台缺原件。点这个按钮花 12 币买箱；箱子里有两件首修原件，只此一次。');
-    if (sel.includes('repair-search')) return mk('go-search', 2, sel, '去搜箱', '箱子已经买好。点“继续搜箱”，把原件找出来。');
     if (sel.includes('repair-part')) return mk('repair-part', 2, sel, goal.text, '原件已经入库。点这个按钮免费修好当前部位；不会额外扣钱。');
     if (sel.includes('repair-reclaim')) return mk('reclaim', 2, sel, goal.text, '原件在旧货铺保管。按原实收取回同一件，再继续修。');
     if (sel.includes('repair-insert')) return mk('insert', 3, sel, '投入 1 币', '点这个按钮把 1 币投进机台；这枚币可退。');
@@ -128,7 +127,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   }
   if (s.machine.lastSpin === null) {
     if (page !== 'machine') {
-      const target = page === 'scene' ? '.scene-quicknav [data-arg=machine]' : '[data-testid=drawer-close]';
+      const target = page === 'scene' ? '.scene-quicknav [data-arg=machine]' : backTarget(page);
       return mk('go-machine', 4, target, page === 'scene' ? '去机台，自己开一局' : '先回场景，再去机台', '这次不是校准，是你自己押分、按启动。');
     }
     const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);

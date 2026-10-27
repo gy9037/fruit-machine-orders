@@ -1411,10 +1411,14 @@ export class App {
     switch (action) {
       case 'guide-skip':
         skipGuide();
-        return this.render();
+        this.render();
+        (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+        return;
       case 'guide-done':
         finishGuide();
-        return this.render();
+        this.render();
+        (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+        return;
       case 'guide-go':
         finishGuide();
         return this.navigate(arg as PageId, true, trigger);
