@@ -2,14 +2,14 @@
 
 项目类型：code
 项目目标：保留经典跑灯水果机玩法，以水果回收、限时订单、随机搜箱和组件改装增加经营选择。
-当前阶段：**M1 剩余实现已串联合并到 main `37ae0b1`，本地上线候选 `m1-rc-20261026-37ae0b1` 已交付**。候选覆盖目录/箱体/周期收购、低价兜售、资金边界、机台分账/三级升级、三部位首修/20 苹果、五消费者美术、序章音频、开场体验和 #133 视口/整页美术。**正式 v1.0 仍未发布**：R7/T7、最终视觉/人耳听审、LUCK/1.08/G1/C1/07、旧无候选客户续接和公网部署仍按原边界保留。
-最近核对：2026-10-26；PR #134 已 Squash Merge 为 `37ae0b12ffc8dddad5d26bc27fa4ea64e67590c3`（tree `bf07a23225072597ce9f5bd322ca0fc4988018f6`），43 提交/189 文件/+17,937−1,127。最终 `npm run check` 99 文件/2002 tests + 2 expected-fail，exit 0；32 张四尺寸浏览器截图根页无滚动；GPT-6 Astra 与 DeepSeek V4 Pro 对 `08689e7` 均建议合并。候选入口与证据见 `.local/m1-rc-20261026/` 和 `.local/reviews/viewport-art-133/`。
+当前阶段：**M1 上线候选 2 已合并 main `001c9dd`，本地候选 `m1-rc-20261027-001c9dd` 已交付**。在 #134 的 M1 实现之上加入剧情后 5 步聚光引导、顶部 HUD/快捷入口、热点贴合线框、机台 art/compact readout、角色独立站位、搜箱单 spinner/完成列表和首果真实押分启动。**正式 v1.0 仍未发布**：R7/T7、最终视觉/人耳听审、LUCK/1.08/G1/C1/07、旧无候选客户续接和公网部署仍按原边界保留。
+最近核对：2026-10-27；PR #137 Squash Merge 为 `001c9ddc1c34f84577821cfb91fd02a3d4db6d39`（tree `b49d2779887b0a9f571f054a1cb39fd8d0d7403a`），净差异仅 `src/ui/**` 与 `tests/**`。最终 `npm run check` 100 文件/2009 passed + 2 expected-fail，exit 0；32 张四尺寸浏览器截图根页无滚动；新手引导完整实走；GPT-6 Astra 与 DeepSeek V4 Pro 各三轮最终均建议合并。候选入口与证据见 `.local/m1-rc-20261027/`、`.local/reviews/onboarding-136/`。
 来源：IDEA-0007，https://github.com/gy9037/idea-lab
 
 ## 当前重点
 
-1. **本地上线候选**：`.local/m1-rc-20261026/`，固定 `http://127.0.0.1:18765/`。README/SAVE-AND-ROLLBACK/VERSION/RESULT 说明启动、存档、限制与回退；`verify.py` 校验 278 文件/387,929,816 bytes。候选 369MB，含私有美术，仅本地使用，不外发、不发布。
-2. **#133 已合并**：开场满屏/底部字幕/图标控制、场景/机台一屏、库存/商店/手机/接待/系统整页美术与局部滚动。两轮独立审查后修复系统 390/640/800 窄屏页签、高对比、首修退款快捷动作和插画态 save-state。最终视觉仍待用户逐页确认。
+1. **本地上线候选 2**：`.local/m1-rc-20261027/`，固定 `http://127.0.0.1:18765/`。README/SAVE-AND-ROLLBACK/VERSION/RESULT/QA-SUMMARY 说明启动、存档、限制与回退；`verify.py` 校验 290 文件/426,543,204 bytes，app 195 文件/418,645,925 bytes。候选约 400MB，含私有美术，仅本地使用，不外发、不发布。
+2. **#136 已合并**：剧情后 5 步聚光引导（打开机台→修部位/买首修箱/搜箱→投币/校准→真实押分/补机台分/启动→下一步），热点去文字标签+贴合线框，顶部 HUD/快捷入口与场景模糊填边，机台 art/compact readout、角色独立站位、搜箱单 spinner/完成列表。首果不再由校准直接给，必须真实押分、补币、启动、等结算。最终视觉仍待用户逐页确认。
 3. **R7/T7 保留**：#41 真实 200%/读屏/真实后台/非 Chromium/真机未通过；#18 5 人×50 元外部试玩、费用与结论未授权。正式 v1.0 tag/发布未做。
 4. **产品未决**：#83 LUCK 主停/送灯权重、22 格/BAR25 迁位、新 RTP；1.08 仅检验目标，现行 cap 0.99；G1 完整成长、C1 五熟客自然可达性、阶段阈值、07 自食消费、旧无候选客户续接。实现已按已批部分落地，未批参数不猜。
 5. **美术/音频**：#112 recycler 线尾仍原生回退；活动搜箱态和接待完整赠尝/推介链未在本轮 32 页矩阵重跑；#75 最终 take/混音/听审继续，无 VO 音乐开场按用户方向保留。
@@ -26,7 +26,7 @@
 | 首修 | #118 三部位、唯一 12 币箱、投 1 币、20 苹果校准、原件保管/取回；PR #134 | 07 自食未激活；旧无候选客户保护 |
 | 美术消费者 | #113 B 五消费者、L06 柜体/增强件、36 本体；PR #134 | #112 recycler 回退；最终视觉/遮挡逐页确认 |
 | 音频 | #119 真实运行时、字幕对时、偏好/事实/生命周期；#39 无 VO 音乐开场；PR #134 | R2-3 两 expected-fail、最终 take/混音/人耳听审在 #75 |
-| 视口/整页 | #133 开场满屏/图标控制、场景/机台一屏、页面纸面/局部滚动；PR #134 | 搜箱活动态/接待完整链、真实 Tab/200%/读屏未全验 |
+| 新手引导/全屏 | #136 五步聚光引导、顶部 HUD/快捷入口、热点线框、机台 art/compact readout、角色站位、搜箱单 spinner/完成列表、首果押分启动；#133 Round2 页面美术组合；PR #137 | 搜箱长状态、接待完整链、真实 200%/读屏/真机未全验；最终视觉待用户确认 |
 | R7/T7 | #41/#18 保留 | 200%/读屏/后台/真机、5×50 外部试玩、费用、结论 |
 | 版本/迁移 | #51 目标完整 M1+P0/P1 美术+T7；#100 本地候选验收部分通过 | 正式 v1.0 tag/发布、公网压缩/托管、Workspace V1 迁移继续暂停 |
 
@@ -41,8 +41,8 @@
 
 ## 验证与关键区域
 
-- 验证入口：`npm ci && npm run check`。最终 99 文件/2002 tests + 2 个既有 expected-fail，typecheck/build/check-dist 通过；日志 SHA256 `a9a858003d0fe8db06d1747d34c7d1c8712ad991acdb466195b9d4b554b343dd`。
-- Orca 真实浏览器：1280×720、1440×900、390×844、640×400 × scene/machine/inventory/shop/orders/settings/help/recovery = 32 张截图，根页 `scrollHeight == innerHeight`；390/640 设置三页签纵排可见；800×600 三页签 75×44、命中率 1。未覆盖活动搜箱态、接待完整赠尝/推介链、真实 200%/读屏/非 Chromium/真机。
+- 验证入口：`npm ci && npm run check`。最终 100 文件/2009 passed + 2 个既有 expected-fail，typecheck/build/check-dist 通过；日志在 `.local/m1-rc-20261027/provenance/final-check.log`。
+- Orca 真实浏览器：1280×720、1440×900、390×844、640×400 × scene/machine/inventory/shop/orders/settings/help/recovery = 32 张截图，根页 `scrollHeight == innerHeight`；390/640/800 设置三页签可见；新手引导 open-machine→repair→buy→search→return→repair→insert→calibrate→bet→fill-credit→spin→next 完整实走。未覆盖活动搜箱长状态、接待完整赠尝/推介链、真实 200%/读屏/非 Chromium/真机；1920 agent-browser 截图有平铺伪影，不作视觉通过证据。
 - 前序各段证据：#115/#117/#121/#120/#118/#113/#119/#39 的 Issue、PR 与 `.local/reviews/` 报告；#133 两轮 Astra/DeepSeek 审查 + 最终确认。技术测试不等于最终视觉、声音或试玩通过。
 - 资金/库存/存档/订单计时/迁移为关键区域；旧档保护沿用 #103/#121，坏槽原文不静默覆盖，无候选旧客户整档暂缓/整包拒绝。
 - 私有人声、原录音、未发布美术和真实参数只保存在 `.local/`、`private/` 或本地环境；公共文档、测试和分享包使用公开规则或虚构案例。
@@ -52,5 +52,5 @@
 - 执行规则：[AGENTS.md](AGENTS.md)、[锁定规范 v1.0](.standards/v1.0/STANDARD.md)。
 - 需求与来源：[requirements.md](docs/requirements.md)、[原机调研](docs/research/fruit-machine.md)；[first-stage.md](docs/first-stage.md) 保留立项历史，不覆盖后续已确认决定。
 - 规划：[总览](docs/plan/00-overview.md)、[实现拆分](docs/plan/08-implementation.md)、[机台分账](docs/plan/09-machine-credit-upgrades.md)、[首修](docs/plan/10-first-repair.md)、[美术消费者](docs/plan/11-art-consumers.md)、[音频](docs/plan/12-audio-consumer.md)、[开场](docs/plan/13-opening-experience.md)。
-- 本地恢复：`.local/m1-rc-20261026/`、`.local/reviews/viewport-art-133/`、`.local/merge-readiness/HANDOFF.md` 顶部、`.local/SESSION.md` 最新段；私有素材不随 Git 克隆。
+- 本地恢复：`.local/m1-rc-20261027/`、`.local/reviews/onboarding-136/`、`.local/merge-readiness/HANDOFF.md` 顶部、`.local/SESSION.md` 最新段；私有素材不随 Git 克隆。
 - 决策：[DR-003 合并授权](docs/decisions/DR-003-T5-T7实现PR合并授权.md)、[DR-004 独立审查](docs/decisions/DR-004-代码审查分派与多模型比对.md)、[DR-006 通知边界](docs/decisions/DR-006-项目通知与确认边界.md)、[DR-010 UI 与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)、[DR-012 低价兜售](docs/decisions/DR-012-低价兜售常设渠道.md)。
