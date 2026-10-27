@@ -25,7 +25,7 @@ export function repairGoal(ctx: Ctx): { text: string; progress: number; page: Pa
     }
     return blocked(result.reason);
   };
-  if (s.boxes) return goal('继续搜箱，整箱揭晓后材料才入库', 'h1', 'search', '<button type="button" data-action="nav" data-arg="search">继续搜箱</button>');
+  if (s.boxes) return goal('继续搜箱，整箱揭晓后材料才入库', 'h1', 'search', '<button type="button" data-action="nav" data-arg="search" data-testid="repair-search">继续搜箱</button>');
   if (s.firstRepair.calibration.status === 'pending') return commandGoal({ type: 'CompleteCalibration', calibrationId: s.firstRepair.calibration.snapshot.id }, '完成已保存校准', 'repair-complete');
   const part = v.parts.find(p => p.status !== 'consumed');
   if (part?.reclaim) return commandGoal(part.reclaim, `按原实收取回${part.label}原件`, 'repair-reclaim', part.role);
@@ -64,7 +64,7 @@ export function renderFirstRepair(ctx: Ctx): string {
       ${p.repair ? action(ctx, p.repair, 'repair-part', `免费修理${p.label}（消耗原件）`, p.role) : ''}
       ${p.reclaim ? action(ctx, p.reclaim, 'repair-reclaim', `原物取回 ${money(p.reclaimMinor!, ctx.scale)} 币`, p.role) : ''}</li>`;
   }).join('');
-  const box = v.boxBought ? `<p>唯一首修箱已购${v.boxCompleted ? '，两件已入库' : '，搜箱进行中'}。</p>${!v.boxCompleted ? '<button type="button" data-action="nav" data-arg="search">继续搜箱</button>' : ''}`
+  const box = v.boxBought ? `<p>唯一首修箱已购${v.boxCompleted ? '，两件已入库' : '，搜箱进行中'}。</p>${!v.boxCompleted ? '<button type="button" data-action="nav" data-arg="search" data-testid="repair-search">继续搜箱</button>' : ''}`
     : action(ctx, { type: 'BuyFirstRepairBox' }, 'repair-box', '购买唯一首修箱 · 12 币');
   const f = s.firstRepair;
   if (f.mode !== 'required') return '';
@@ -72,7 +72,7 @@ export function renderFirstRepair(ctx: Ctx): string {
   const calibrationTrial = trial(ctx, { type: 'StartCalibration' });
   const needInsert = !f.teachingInsert || (!calibrationTrial.ok && calibrationTrial.code === 'E_INSUFFICIENT_CREDITS');
   const calibration = c.status === 'completed'
-    ? `<p data-testid="calibration-completed">首次校准已提交：1币 → 20苹果（只发一次）；当前可用 ${v.availableWhole} 苹果。经营已开放。</p><button type="button" data-action="repair-story"${v.fruitLanded ? '' : ' disabled'}>查看06 · 真苹果</button>${v.fruitLanded ? '' : '<p>苹果已用完；历史发放记录仍保留。</p>'}`
+    ? `<p data-testid="calibration-completed">首次校准已提交：1币 → 20苹果（只发一次）。这是教学校准，不是正式开奖；接下来去机台自己押分、按启动。当前可用 ${v.availableWhole} 苹果，经营已开放。</p><button type="button" data-action="repair-story"${v.fruitLanded ? '' : ' disabled'}>查看06 · 真苹果</button>${v.fruitLanded ? '' : '<p>苹果已用完；历史发放记录仍保留。</p>'}`
     : c.status === 'pending'
       ? `<p data-testid="calibration-pending">1币已从机台扣除，20苹果尚待结算；不会再次扣款。</p>${action(ctx, { type: 'CompleteCalibration', calibrationId: c.snapshot.id }, 'repair-complete', '完成已保存校准')}`
       : `<p>三修 ${v.complete ? '3/3完成' : '尚未完成'}；教学投币${f.teachingInsert ? '已提交（退款不抹去此记录）' : '尚未提交'}。</p>

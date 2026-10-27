@@ -195,7 +195,7 @@ export function renderSceneQuickNav(ctx: Ctx): string {
   return (assetUrl('scene-clean') === null ? '' : summary) + items
     .map(
       (it) =>
-        `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}">${esc(it.label)}</button>`,
+        `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${esc(it.label)}</button>`,
     )
     .join('');
 }
@@ -246,11 +246,11 @@ export function renderScene(ctx: Ctx): string {
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
     <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开机台操作"><span class="sc-hit-tag">机台 · ${pending ? '开奖中' : '投币开台'}</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door"><span class="sc-hit-tag">大门 · 旧货铺</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>
+    <button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去旧货铺"><span class="sc-hit-tag">大门 · 旧货铺</span></button>
+    <button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-phone" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-workshop" data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop"><span class="sc-hit-tag">改装工作台</span></button>
+    <button type="button" class="sc-hotspot art-hotspot art-workshop" data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop" aria-label="打开改装工作台"><span class="sc-hit-tag">改装工作台</span></button>
     ${session}
   </div>`;
 

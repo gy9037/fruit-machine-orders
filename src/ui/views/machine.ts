@@ -410,6 +410,7 @@ export function renderMachine(ctx: Ctx): string {
   const presets = presetButtons(ctx, s);
   return `<div class="machine-page">
     <h1 class="sr-only" tabindex="-1">机台</h1>
+    <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(units).padStart(2, '0'))}</b></span><span>可用 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     ${renderFirstRepair(ctx)}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">

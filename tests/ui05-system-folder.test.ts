@@ -381,7 +381,7 @@ describe('UI-05 恢复与存档：各会话模式保留对应动作', () => {
     const prefs = createPrefs(storage, false);
     prefs.set({ prologueSeen: true });
     // 未调用 game.start()：会话停在 starting，state=null。
-    const app = new App({ root, game, config: sampleConfig(), prefs, schedule: (fn) => fn(), setTimer: () => undefined, download: () => undefined });
+    const app = new App({ root, game, config: sampleConfig(), prefs, schedule: (fn) => fn(), setTimer: () => undefined, download: () => undefined, guide: false });
     expect(game.status().mode).toBe('starting');
     app.navigate('recovery');
     expect(root.querySelector('[data-testid=recovery-mode]')?.getAttribute('data-mode')).toBe('starting');

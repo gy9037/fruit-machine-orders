@@ -376,10 +376,12 @@
 /* #115 按需加高：单格边长封顶，行数多时箱子变高而不是变宽；窄屏仍按可用宽度缩放、页面纵向滚动。 */
 .search-bench .physical-box { max-width: calc(var(--box-cols, 4) * 104px + 48px); }
 .box-grid-cell { min-width: 0; min-height: 0; border: 1px solid #3c3933; background: #292c2b; border-radius: 3px; }
-.search-bench .box-item { min-width: 0; min-height: 0; z-index: 1; border-radius: 4px; padding: 4px; overflow: auto; font-size: clamp(10px, 1.1vw, 14px); overflow-wrap: anywhere; }
+.search-bench .box-item { position: relative; min-width: 0; min-height: 0; z-index: 1; border-radius: 4px; padding: 4px; overflow: auto; font-size: clamp(10px, 1.1vw, 14px); overflow-wrap: anywhere; }
+.search-bench .box-item.revealed { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; align-items: center; gap: 2px; }
+.search-bench .box-item.revealed .ordinal { justify-self: start; }
 .search-bench .box-item.masked { background: repeating-linear-gradient(135deg, transparent 0 10px, #ffffff08 10px 11px), #6d706d; border: 2px solid #b1afa3; box-shadow: inset 0 0 0 3px #383d3c; }
 .search-bench .box-item.masked.searching { border-color: #ede3c8; box-shadow: inset 0 0 0 3px #555b57, 0 0 8px #eee0bf33; }
-.search-ring { display: block; width: clamp(26px, 4.5vw, 52px); aspect-ratio: 1; border: 5px solid #f5efdc; border-right-color: transparent; border-radius: 50%; animation: search-orbit 1.2s linear infinite; }
+.search-ring { position: absolute; top: 8px; right: 8px; display: block; width: 24px; height: 24px; border: 3px solid #f5efdc; border-right-color: transparent; border-radius: 50%; animation: search-orbit 1.2s linear infinite; }
 @keyframes search-orbit { to { transform: rotate(360deg); } }
 .box-front { height: 30px; border: 5px ridge #8c5a33; border-top: 0; display: flex; justify-content: space-around; background: #593b24; }
 .box-front i { width: 20px; height: 26px; border: 4px ridge #8f8c76; background: #4c4b3f; }
