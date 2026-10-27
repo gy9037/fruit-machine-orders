@@ -110,9 +110,6 @@ html, body, #app { height: 100%; min-height: 0; }
 .shop-owner-figure { height: 160px; width: 180px; flex: none; }
 .search-layout { min-height: 0; }
 .physical-box { max-height: 65dvh; overflow: auto; overscroll-behavior: contain; }
-.visit-ledger { height: 100%; min-height: 0; align-items: stretch; }
-.visit-panel { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.visit-panel .page-head { position: sticky; top: 0; background: #eee0c8; z-index: 2; }
 .sys-folder { min-height: 0; }
 @media (max-width: 760px) {
   .phone-desk { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
@@ -126,15 +123,6 @@ html, body, #app { height: 100%; min-height: 0; }
   .shop-door-desc { grid-column: 2 / -1; grid-row: 2; }
   .shop-door-go { grid-column: 3; grid-row: 1; border: 0; padding: 0; margin: 0; font-size: 12px; }
   .shop-door b { font-size: 18px; }
-  .visit-ledger { display: grid; grid-template-rows: minmax(150px, 32%) minmax(0, 1fr); }
-  .visit-stage { display: block; height: auto; min-height: 0; width: min(100%, calc((100dvh - 70px) * .32)); max-width: 100%; aspect-ratio: 905 / 902; justify-self: center; }
-  .visit-stage > .page-backdrop { width: 100%; object-fit: contain; }
-  .visit-panel { max-width: none; height: 100%; }
-  .visit-panel:has(.panel-art) { padding: 12px; }
-  .visit-panel:has(.panel-art) > .panel-art { display: block; }
-  .visit-panel .visit-choices button { min-height: 60px; padding: 8px; }
-  .visit-panel .visit-card { padding: 4px 0; }
-  .visit-panel .visit-facts { padding: 8px; margin: 8px 0; }
   .inventory-ledger .card-grid.three { grid-template-columns: 1fr; }
 }
 @media (max-width: 1000px) {

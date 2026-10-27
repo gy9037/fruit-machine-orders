@@ -1,240 +1,549 @@
-/* 接待来访抽屉：开发版纸张布局。身份/等候/偏好只读真实状态；赠送按钮只来自整果库存。 */
+/* #139 Page2 L08：接待三视图共用 1586×992 设计舞台。
+   左净景（无人物）＋阿荣回贴＋真实候选客人回贴走 [0,90,905,902]/[325,236,325,269]/[140,312,287,665]；
+   右整板 [905,123,599,814] 是空白整板（含空白绿漆标题条与空白纸），标题、身份、赠尝/推介牌、
+   了解偏好与关闭都落在设计坐标。三视图只换纸内内容，舞台、人物与右板不重排。
+   设计图的 8 果、02:18、尚未入群与示例库存不上屏；缺 L08 的无字选择卡/推介插画，
+   纸内用实时文本与四果原图承载，不画假纸假人。 */
 
-.visit-layout {
+.drawer.drawer-visit {
+  width: 100vw;
+  border: 0;
+  box-shadow: none;
+  display: block;
+  background: #1b120b var(--mat-wood, none) center / cover no-repeat;
+}
+.drawer-visit::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 72% 82% at 50% 50%, #0000 42%, #0c0703c4 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+.drawer-visit .drawer-bar { display: none; }
+.drawer-visit .drawer-body {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0 !important;
+  overflow: hidden;
+  display: block;
+}
+.drawer-visit .drawer-body > .repair-goal { display: none; }
+.drawer-visit > .drawer-body > .page-visit {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0 !important;
+}
+
+.visit-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1586px;
+  height: 992px;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translate(-50%, -50%) scale(var(--visit-scale, 1));
+  transform-origin: center;
+  background: #241a12;
+  color: #3b2a19;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.visit-stage .num { font-variant-numeric: tabular-nums; }
+.visit-stage button:active:not(:disabled) { transform: none; }
+
+/* 设计像素定位：舞台内 1px = 1 设计像素。 */
+.visit-stage .at {
+  position: absolute;
+  box-sizing: border-box;
+  left: calc(var(--x) * 1px);
+  top: calc(var(--y) * 1px);
+  width: calc(var(--w) * 1px);
+  height: calc(var(--h) * 1px);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  z-index: 1;
+}
+.visit-scene-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 0;
+  pointer-events: none;
+}
+.visit-panel-wrap { pointer-events: none; }
+.visit-panel-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+
+/* 缺美术（公开构建）时的同坐标原生回退：左场景暗面 + 右纸面，不画人物。 */
+.visit-stage:not(:has(.visit-scene-art))::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1586px;
+  height: 992px;
+  background: linear-gradient(150deg, #2f3f38, #1b2521 70%);
+  z-index: 0;
+}
+.visit-stage:not(:has(.visit-panel-art))::after {
+  content: '';
+  position: absolute;
+  left: 905px;
+  top: 123px;
+  width: 599px;
+  height: 814px;
+  box-sizing: border-box;
+  border: 8px ridge #84683d;
+  border-radius: 10px;
+  background: linear-gradient(#2c574c 0 90px, #f1e4c9 90px);
+  z-index: 0;
+}
+
+/* 人物：阿荣半身回贴按可见比 contain 贴底；客人用候选键的透明 bounds，未知键不出人物。 */
+.visit-owner { pointer-events: none; }
+.visit-person-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  pointer-events: none;
+}
+.visit-guest {
   display: grid;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.25fr);
-  gap: 14px;
-  align-items: start;
+  align-items: end;
+  justify-items: center;
+  pointer-events: none;
 }
+.visit-guest .bounded-person { height: 100%; max-width: none; }
 
-.visit-card,
-.visit-gift-card {
-  padding: 14px;
-  border: 1px solid #c9ab78;
-  border-radius: 2px;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 23px, rgba(120, 86, 45, 0.05) 23px 24px),
-    rgba(255, 248, 226, 0.62);
-  color: #2b2117;
-}
-
-.visit-card header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.visit-avatar {
+/* 抬头：空白绿漆条上的实时标题；关闭严格覆盖原画 × 牌。 */
+.visit-title {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border: 1px solid #a8895c;
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 32%, #fff5d9, #d8c08f 72%);
-  color: #7a2a12;
-  font: 700 20px/1 var(--font);
-  box-shadow: inset 0 0 12px rgba(110, 70, 30, 0.18);
+  color: #f2e0b6;
+  font: 700 62px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 3px #000000a6, 0 0 14px #00000059;
+  outline: none;
+  pointer-events: none;
 }
-
-.visit-card h2,
-.visit-gift-card h2 {
-  margin: 0;
-  color: #7a2a12;
-  font-size: 19px;
-}
-
-.visit-card header p {
-  margin: 2px 0 0;
-  color: #6b573a;
-  font-size: 13px;
-}
-
-.visit-card .status-tag {
-  margin-left: auto;
-  flex: none;
-  padding: 2px 7px;
-  border: 1px solid #a53a2f;
-  border-radius: 3px;
-  color: #a53a2f;
-  font-size: 12px;
-  font-weight: 700;
-  transform: rotate(-3deg);
-}
-
-.visit-facts {
+.visit-hit {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 10px;
-  margin: 12px 0;
-  padding: 10px 12px;
-  border: 1px dashed #b99a68;
-  background: rgba(255, 248, 226, 0.55);
-  font-size: 14px;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #f2e0b6;
+  cursor: pointer;
 }
-
-.visit-facts dt {
-  color: #7a6747;
-}
-
-.visit-facts dd {
-  margin: 0;
-  color: #3b2a15;
-}
-
-.visit-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.visit-actions button,
-.visit-fruit button {
-  min-height: 44px;
-}
-
-.visit-actions button {
-  padding: 6px 8px;
-  font-size: 14px;
+.visit-hit:hover,
+.visit-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+.visit-hit-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.visit-back-head span { font: 700 58px/1 'Songti SC', serif; text-shadow: 0 2px 3px #0008; }
+.visit-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 
-.visit-gift-card > p {
-  margin: 4px 0 10px;
+/* 身份区：姓名/在店等候/等候与社群/偏好。 */
+.visit-identity-wrap,
+.visit-promo-wrap,
+.visit-gift-wrap,
+.visit-choices { display: contents; }
+
+.visit-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #2b2117;
+  font: 800 56px/1.12 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.02em;
+}
+.visit-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: #8fae82;
+  color: #21301f;
+  font: 700 22px/1 'Songti SC', serif;
+  box-shadow: inset 0 0 0 1px #5d7b5266;
+  white-space: nowrap;
+}
+.visit-status i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2f4529;
+}
+.visit-facts {
+  display: grid;
+  grid-template-columns: 226px minmax(0, 1fr);
+  border-top: 1px solid #bda57e;
+  border-bottom: 1px solid #bda57e;
+}
+.visit-facts > div { min-width: 0; padding: 8px 8px 6px 7px; }
+.visit-facts > div + div { border-left: 1px solid #cbb794; }
+.visit-facts dt { color: #4a3a26; font: 400 22px/1.2 'Songti SC', serif; }
+.visit-facts dd {
+  margin: 2px 0 0;
+  color: #2b2117;
+  font: 700 40px/1.1 'Songti SC', serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.visit-facts dd small { display: block; font: 400 16px/1.4 'Songti SC', serif; color: #6b573a; }
+.visit-facts .visit-cap { display: block; margin-top: 2px; font: 400 17px/1.3 'Songti SC', serif; color: #6b573a; }
+.visit-facts .visit-cap b { font-size: 19px; color: #4a3a26; }
+.visit-facts.is-split {
+  grid-template-columns: 172px minmax(0, 1fr);
+  border: 0;
+}
+.visit-facts.is-split > div { padding: 0 6px; }
+.visit-facts.is-split > div + div { border-left: 1px solid #c6b18c; }
+.visit-facts.is-split dd { font-size: 32px; }
+.visit-name.is-compact { font-size: 46px; }
+
+.visit-pref {
+  overflow: hidden;
+  color: #3b2a15;
+  font: 400 26px/1.3 'Songti SC', serif;
+}
+.visit-pref small { display: block; font-size: 15px; color: #6b573a; }
+.visit-pref-plate {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.visit-plate-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.visit-pref-plate:hover:not([disabled]),
+.visit-pref-plate:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+.visit-pref-plate[disabled] { cursor: not-allowed; }
+.visit-plate-label {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #b6a281;
+  border-radius: 8px;
+  background: #efe2c6;
+  color: #6f6049;
+  font: 400 22px/1 'Songti SC', serif;
+}
+.visit-plate-label.is-action { border-color: #92744b; background: #f2e5c8; color: #463421; }
+.visit-pref-plate[disabled] .visit-plate-label.is-action { border-color: #b6a281; background: #efe2c6; color: #6f6049; }
+
+/* 纸内提示：只读/保存失败/容量/已入群说明；不压到赠尝牌。 */
+.visit-notes {
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.visit-notes .visit-reason { margin: 0 0 2px; }
+.visit-notes .visit-returning { margin: 0; color: #6b573a; font-size: 15px; line-height: 1.35; }
+.visit-reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  color: #8a2f1f;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.visit-reason .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.visit-reason span { min-width: 0; }
+
+/* 赠尝/推介两块原画牌：整块可操作，文字为原画标签，读屏另有完整说明。 */
+.visit-choice {
+  display: block;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.visit-choice-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.visit-choice-label {
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  color: #fff4dc;
+  font: 800 34px/1.1 'Songti SC', serif;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px #00000044;
+}
+.visit-choice-label small { font: 400 17px/1.3 'Songti SC', serif; opacity: 0.9; }
+.visit-choice-label.is-gift { background: #b67c3f; }
+.visit-choice-label.is-promo { background: #2f5a63; }
+.visit-fallback-glyph { font: 400 40px/1 'Songti SC', serif; }
+.visit-choice:hover,
+.visit-choice:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+.visit-choice-note {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
   color: #6b573a;
+  font-size: 15px;
+}
+.visit-dismiss {
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #3b2a15;
+  font: 400 26px/1 'Songti SC', serif;
+  cursor: pointer;
+}
+.visit-dismiss:hover:not([disabled]),
+.visit-dismiss:focus-visible { border-color: #b08a4a; text-decoration: underline; outline: none; }
+.visit-dismiss[disabled] { cursor: not-allowed; color: #7a6a53; }
+.visit-dismiss-reason {
+  left: calc(1070 * 1px);
+  top: calc(858 * 1px);
+  width: calc(260 * 1px);
+  height: calc(18 * 1px);
   font-size: 13px;
+  overflow: hidden;
+}
+.visit-auto-leave {
+  text-align: center;
+  color: #6b573a;
+  font: 400 17px/1.3 'Songti SC', serif;
 }
 
+/* ── 赠送品尝 ── */
+.visit-gift-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #2b2117;
+  font: 400 22px/1.2 'Songti SC', serif;
+  white-space: nowrap;
+}
+.visit-gift-line b { font-size: 26px; font-weight: 800; }
+.visit-gift-wait { margin-left: auto; color: #3b2a15; }
+.visit-gift-wait b { font-size: 26px; font-family: 'Songti SC', serif; }
+.visit-gift-pref {
+  overflow: hidden;
+  color: #33502c;
+  font: 400 24px/1.25 'Songti SC', serif;
+}
+.visit-gift-pref small { font-size: 15px; color: #6b573a; }
 .visit-fruit-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(140px, 1fr);
   gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #b08a4a88 transparent;
 }
-
+.visit-fruit-grid::-webkit-scrollbar { width: 8px; }
+.visit-fruit-grid::-webkit-scrollbar-thumb { background: #b08a4a88; border-radius: 4px; }
 .visit-fruit {
-  padding: 9px 10px;
-  border: 1px dashed #c2a574;
-  border-radius: 3px;
-  background: rgba(255, 252, 240, 0.62);
+  position: relative;
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #cbb391;
+  border-radius: 5px;
+  background: #f8eed7d9;
+  color: #3b2a15;
 }
-
-.visit-fruit.is-preferred {
-  border-color: #8d2c22;
-  box-shadow: inset 0 0 0 1px rgba(141, 44, 34, 0.18);
+.visit-fruit.is-preferred { border: 2px solid #4b7a3f; box-shadow: inset 0 0 0 1px #4b7a3f33; }
+.visit-fruit.is-selected { border: 2px solid #b08a4a; background: #fff4d6f2; }
+.visit-fruit-art { display: grid; place-items: center; width: 82px; height: 82px; }
+.visit-fruit-art .fruit-img { width: 74px; height: 74px; object-fit: contain; filter: drop-shadow(0 3px 3px #0002); }
+.visit-fruit-art .fruit-chip {
+  display: grid;
+  place-items: center;
+  width: 74px !important;
+  height: 74px !important;
+  border: 1px solid #b08a4a;
+  border-radius: 50%;
+  background: #f7ecd2;
+  color: #6b4a2a;
+  font-size: 30px;
 }
-
-.visit-fruit header {
+.visit-fruit-main { display: grid; gap: 1px; min-width: 0; }
+.visit-fruit h3 {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.visit-fruit h3 {
   margin: 0;
-  color: #3b2a15;
-  font-size: 15px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #2b2117;
+  font: 700 26px/1.15 'Songti SC', serif;
 }
-
-.visit-fruit p {
-  margin: 3px 0 6px;
-  color: #5f4a2e;
-  font-size: 12px;
-}
-
+.visit-fruit-qty { margin: 0; color: #4a3a26; font-size: 19px; }
+.visit-fruit-qty b { font-size: 26px; color: #8a2f1f; }
+.visit-fruit-tail { margin: 0; color: #6b573a; font-size: 17px; }
 .visit-fruit button {
-  width: 100%;
+  justify-self: start;
+  min-height: 30px;
+  margin-top: 3px;
+  padding: 0 14px;
+  border: 1px solid #92744b;
+  border-radius: 4px;
+  background: #f2e5c8;
+  color: #463421;
+  font: 400 17px/1 'Songti SC', serif;
+  cursor: pointer;
 }
-
-.visit-pref-tag {
-  margin-left: auto;
-  padding: 1px 5px;
-  border: 1px solid #8d2c22;
-  border-radius: 2px;
-  color: #8d2c22;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.visit-ledger .reason {
-  color: #8d2c22;
+.visit-fruit button[aria-pressed='true'] { border-color: #315b36; background: #d9e4bd; color: #26381f; }
+.visit-fruit button:disabled { cursor: not-allowed; color: #8a7a64; background: #e4d8bd; }
+.visit-fruit button:not([disabled]):hover,
+.visit-fruit button:focus-visible { border-color: #b08a4a; box-shadow: 0 0 0 2px #b08a4a55; outline: none; }
+.visit-fruit .visit-reason {
+  grid-column: 1 / -1;
+  margin-top: 2px;
   font-size: 13px;
+  overflow: hidden;
 }
-
-.visit-ledger .rule-note {
-  margin-bottom: 0;
+.visit-pref-tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid #3f6a35;
+  border-radius: 3px;
+  background: #4b7a3f;
+  color: #f7f1dd;
+  font: 700 14px/1.3 'Songti SC', serif;
 }
-
-@media (max-width: 1000px) {
-  .visit-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .visit-fruit-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.visit-foot-note { color: #5f4d35; font-size: 17px; line-height: 1.3; }
+.visit-at-reason {
+  position: absolute;
+  box-sizing: border-box;
+  z-index: 1;
+  overflow: hidden;
 }
+.visit-gift-empty { left: 955px; top: 754px; width: 501px; height: 26px; font-size: 16px; }
 
-@media (max-width: 760px) {
-  .visit-actions,
-  .visit-fruit-grid {
-    grid-template-columns: 1fr;
-  }
+/* 纸底固定动作：赠尝确认 / 推介开始。 */
+.visit-submit { z-index: 2; display: grid; }
+.visit-submit > button {
+  width: 100%;
+  height: 100%;
+  border: 2px solid #b08a4a;
+  border-radius: 7px;
+  background: #1f4238;
+  color: #f2e2bb;
+  font: 700 32px/1 'Songti SC', serif;
+  letter-spacing: 0.06em;
+  box-shadow: inset 0 0 0 1px #0d2a22, inset 0 0 22px #00000059;
+  cursor: pointer;
 }
+.visit-submit > button:hover:not([disabled]),
+.visit-submit > button:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, inset 0 0 22px #00000059; outline: none; }
+.visit-submit > button[disabled] { cursor: not-allowed; color: #c9bda3; background: #3a443c; border-color: #8a7959; }
+.visit-submit-reason {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  color: #8a2f1f;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.visit-submit-reason .icon { flex: none; width: 16px; height: 16px; }
+.visit-submit-reason span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.visit-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #4a3a26;
+  font: 400 20px/1 'Songti SC', serif;
+  cursor: pointer;
+}
+.visit-back:hover,
+.visit-back:focus-visible { border-color: #b08a4a; text-decoration: underline; outline: none; }
 
-/* UI-04 L08：人物/柜台区域先用原生形状占位，交互面板沿已确认主次。 */
-.visit-ledger { display: grid; grid-template-columns: minmax(180px, .9fr) minmax(0, 1.1fr); gap: 24px; align-items: start; min-width: 0; }
-.visit-stage { position: sticky; top: 20px; height: 570px; max-height: 75vh; overflow: hidden; background: radial-gradient(ellipse at 35% 15%, #d5b47a44, transparent 70%), linear-gradient(135deg, #34443f, #152522); border: 1px solid #816c4b; border-radius: 8px; }
-.visit-person { position: absolute; width: 38%; height: 42%; border-radius: 35% 35% 12% 12%; background: #426960; box-shadow: inset -18px -10px 25px #0004; }
-.visit-person i { position: absolute; width: 52%; aspect-ratio: .8; border-radius: 45%; background: #b58b64; top: -30%; left: 23%; border-top: 20px solid #292b25; }
-.visit-person span { display: block; text-align: center; padding-top: 24px; color: #efdbb6; font-weight: 700; }
-.visit-owner { top: 26%; right: 12%; transform: rotate(-5deg); }
-.visit-counter { position: absolute; width: 90%; height: 36%; top: 50%; left: 5%; border: 8px ridge #92704c; background: repeating-linear-gradient(90deg, #5c3d27 0 30px, #4b3222 30px 34px); transform: skewY(-5deg); }
-.visit-guest { top: 56%; left: 6%; background: #615e4b; transform: rotate(6deg); }
-.visit-panel { min-width: 0; padding: 16px; background: repeating-linear-gradient(0deg, #0000 0 26px, #986c3820 26px 27px), #ead8b5; border: 7px ridge #94754d; border-radius: 8px; color: #352a1c; }
-.visit-panel .page-head { gap: 8px; flex-wrap: wrap; }
-.visit-panel .page-head h1 { color: #623c22; font-size: 24px; }
-.visit-panel .visit-card { padding: 8px 0; background: transparent; border: 0; }
-.visit-panel h2, .visit-panel h3 { overflow-wrap: anywhere; }
-.visit-panel .visit-card header > div { min-width: 0; }
-.visit-panel .visit-card .status-tag { white-space: nowrap; }
-.visit-panel .visit-facts { gap: 4px 8px; padding: 8px; margin: 10px 0; }
-.visit-panel .visit-gift-card { border: 0; padding: 0; background: transparent; }
-.visit-panel .visit-fruit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 350px; overflow-y: auto; padding: 3px; }
-.visit-panel .visit-fruit { padding: 6px; min-width: 0; }
-.visit-panel .visit-fruit header { flex-wrap: wrap; gap: 4px; }
-.visit-panel .visit-fruit.is-selected { outline: 2px solid #486d46; background: #d5e2b8; }
-.visit-panel .visit-fruit button[aria-pressed=true] { border-color: #315b36; background: #d5e2b8; }
-.visit-home-actions { display: grid; gap: 10px; }
-.visit-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.visit-panel .visit-choices button { display: grid; align-content: center; gap: 12px; min-height: 128px; background: #b67c3f; color: #fff4db; border: 3px ridge #ba945d; }
-.visit-panel .visit-choices button:last-child { background: #365e64; }
-.visit-choices b { font-size: 20px; }
-.visit-choices span { font-size: 12px; }
-.visit-submit { display: grid; gap: 8px; margin-top: 12px; }
-.visit-promotion { font-size: 15px; line-height: 1.65; }
-.visit-promotion h2 { color: #5b3e23; }
-.visit-fruit-plate { display: flex; justify-content: center; align-items: center; gap: 16px; min-height: 150px; background: radial-gradient(ellipse 60% 20% at 50% 65%, #fff3da 60%, #8f9a8c 64%, transparent 68%); }
-.visit-ledger .muted, .visit-returning { color: #65543d; font-size: 13px; }
-.visit-ledger button,
-.dialog[data-key^='dlg-gift-'] .dialog-actions button { min-height: 44px; min-width: 44px; }
-.visit-panel button { border-color: #92744b; background-color: #f2e5c8; color: #463421; }
-.visit-panel button.primary { background: #345d4e; border-color: #284a3b; color: #fff2d3; }
-.visit-panel button:disabled { color: #655a44; background: #d9cbb0; }
-.visit-panel .reason { color: #873b2e; }
-@media (max-width: 900px) {
-  .visit-ledger { grid-template-columns: minmax(0, 1fr); }
-  .visit-stage { display: none; }
-  .visit-panel { max-width: 540px; width: 100%; margin: auto; }
+/* ── 免费推介 ── */
+.visit-promo-plate { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.visit-demo-fruit { display: grid; place-items: center; width: 90px; height: 100px; }
+.visit-demo-fruit .fruit-img { width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 4px 4px #0003); }
+.visit-demo-fruit .fruit-chip {
+  display: grid;
+  place-items: center;
+  width: 80px !important;
+  height: 80px !important;
+  border: 1px solid #b08a4a;
+  border-radius: 50%;
+  background: #f7ecd2;
+  color: #6b4a2a;
+  font-size: 28px;
 }
-@media (max-width: 440px) {
-  .visit-panel { padding: 10px; border-width: 4px; }
-  .visit-panel .visit-card header { flex-wrap: wrap; }
-  .visit-panel .visit-fruit-grid { max-height: 330px; }
-  .visit-panel .visit-avatar { width: 36px; height: 36px; }
-  .visit-panel .visit-choices button { padding: 8px; }
-  .visit-choices b { font-size: 18px; }
+.visit-promo-caption { color: #6b573a; font-size: 18px; }
+.visit-rule { background: #c6b18c; }
+.visit-promo-who {
+  position: relative;
+  margin: 0;
+  color: #2b2117;
+  font: 800 34px/1.1 'Songti SC', serif;
 }
+.visit-promo-who::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  width: 86px;
+  height: 4px;
+  border-radius: 2px;
+  background: #7ba06b;
+}
+.visit-promo-quote { color: #33281b; font: 400 24px/1.55 'Songti SC', serif; }
+.visit-promo-quote p { margin: 0; }
+.visit-promo-rule { color: #4a3a26; font: 400 20px/1.4 'Songti SC', serif; }
+.visit-promo-leave { color: #6b573a; font: 400 20px/1.3 'Songti SC', serif; }
 
-.drawer-visit .drawer-close { min-height: 44px; min-width: 44px; }
+/* 空态：同一舞台与右板，纸内只写真实空态，不摆假客人。 */
+.visit-empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 40px;
+  text-align: center;
+  color: #4a3a26;
+  border: 1px solid #cdb58b;
+  border-radius: 6px;
+  background: #f8eed7d9;
+}
+.visit-empty h2 { margin: 0; color: #2b2117; font: 800 34px/1.2 'Songti SC', serif; }
+.visit-empty p { margin: 0; font: 400 20px/1.5 'Songti SC', serif; }

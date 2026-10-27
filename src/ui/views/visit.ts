@@ -1,6 +1,8 @@
 // 接待来访：只读取当前 waiting 来访与客户记录，操作走 DiscoverPreference／GiftTaste／Recommend／DismissVisit。
-// 未发现的偏好不显示；整果数量来自 inventory.fruits，尾数只作为“不可品尝”的说明，不参与赠送。
-// 按钮可用性与拒绝原因来自 trial／领域会话状态，UI 不重算转化率、容量或库存规则。
+// #139 Page2 L08：三个视图共用同一个 1586×992 舞台、同一位阿荣与同一块右板，只换右纸内容。
+// 左净景（无人物）＋阿荣回贴＋真实候选客人回贴；右板用空白整板承载实时标题/身份/按钮。
+// 设计图的 02:18、尚未入群、设计 8 果与 6/3/1 枚库存示例都不上屏：等候、入群、容量与库存来自 state/trial。
+// 未发现的偏好不显示具体水果；整果数量来自 inventory.fruits，尾数只作“不可品尝”说明，不参与赠送。
 
 import type { Customer, GameState, Visit } from '../../domain';
 import { fruitIcon, icon } from '../assets';
@@ -39,9 +41,35 @@ export function preferenceValue(customer: Customer): string {
 
 export const preferenceText = (customer: Customer): string => `偏好：${preferenceValue(customer)}`;
 
-function reasonLine(reason: string | null, testid?: string): string {
+/** 设计像素坐标（1px = 1 设计像素），由 .visit-stage 统一缩放。 */
+const at = (x: number, y: number, w: number, h: number): string => `--x:${x};--y:${y};--w:${w};--h:${h}`;
+
+function reasonLine(reason: string | null, testid?: string, cls = ''): string {
   if (reason === null) return '';
-  return `<p class="reason"${testid === undefined ? '' : ` data-testid="${testid}"`}>${icon('info')}${esc(reason)}</p>`;
+  return `<p class="visit-reason${cls === '' ? '' : ` ${cls}`}"${testid === undefined ? '' : ` data-testid="${testid}"`}>${icon('info')}<span>${esc(reason)}</span></p>`;
+}
+
+/** 右板抬头：关闭固定在设计坐标；子页另给原位返回箭头，底部“返回接待”仍是主入口。 */
+function stageFrame(title: string, subpage: 'home' | 'gift' | 'recommend'): string {
+  const back =
+    subpage === 'home'
+      ? ''
+      : `<button type="button" class="visit-hit visit-back-head at" style="${at(928, 141, 62, 62)}" data-action="visit-view" data-arg="home" data-testid="visit-back-top" aria-label="返回接待"><span aria-hidden="true">‹</span></button>`;
+  const closeArt = pageArt('reception-close', 'visit-hit-art');
+  return `${pageArt('reception-scene-clean', 'visit-scene-art')}
+    <span class="visit-panel-wrap at" style="${at(905, 123, 599, 814)}">${pageArt('reception-panel', 'visit-panel-art')}</span>
+    <div class="visit-owner at" style="${at(304, 243, 362, 253)}" aria-hidden="true">${pageArt('arong-reception', 'visit-person-art')}</div>
+    <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 183, 47)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺">${pageArt('reception-back', 'visit-hit-art')}<span class="visit-sr">返回店铺</span></button>
+    ${back}
+    <h1 class="visit-title at" style="${at(963, 146, 440, 63)}" tabindex="-1">${esc(title)}</h1>
+    <button type="button" class="visit-hit visit-close at" style="${at(1417, 144, 61, 63)}" data-action="drawer-close" data-testid="visit-close" aria-label="关闭接待">${closeArt === '' ? '<span class="visit-fallback-glyph" aria-hidden="true">×</span>' : `${closeArt}<span class="visit-sr">×</span>`}</button>`;
+}
+
+/** 真实候选客人的透明重建回贴；旧档无候选键时不出人物，不冒用其他街坊的外观。 */
+function guestFigure(customer: Customer): string {
+  const art = customerArt(customer.candidateKey);
+  if (art === '') return '';
+  return `<div class="visit-guest at" style="${at(140, 312, 287, 665)}" aria-hidden="true">${art}</div>`;
 }
 
 function giftRows(ctx: Ctx, view: VisitView): string {
@@ -64,10 +92,15 @@ function giftRows(ctx: Ctx, view: VisitView): string {
             : null;
       const matched = customer.preference.discovered && customer.preference.fruitId === fruit.id;
       const name = fruitName(fruit.id);
-      return `<article class="visit-fruit${ctx.ui.selectedGift === fruit.id ? ' is-selected' : ''}${matched ? ' is-preferred' : ''}" data-key="gift-${esc(fruit.id)}" data-testid="visit-gift-${esc(fruit.id)}">
-        <header>${fruitIcon(fruit.id, name, 28)}<h3>${esc(name)}</h3>${matched ? '<span class="visit-pref-tag">偏好</span>' : ''}</header>
-        <p><b class="num">${qty}</b> 枚整果 · 尾数 <span class="num">${money(remainder, ctx.scale)}</span> 币</p>
-        <button type="button" data-action="visit-select" data-arg="${esc(fruit.id)}" data-testid="visit-gift-btn-${esc(fruit.id)}" aria-pressed="${ctx.ui.selectedGift === fruit.id}"${reason === null ? '' : ' disabled'}>${ctx.ui.selectedGift === fruit.id ? '已选中' : '选择'}</button>
+      const selected = ctx.ui.selectedGift === fruit.id;
+      return `<article class="visit-fruit${selected ? ' is-selected' : ''}${matched ? ' is-preferred' : ''}" data-key="gift-${esc(fruit.id)}" data-testid="visit-gift-${esc(fruit.id)}">
+        <span class="visit-fruit-art">${fruitIcon(fruit.id, name, 74)}</span>
+        <div class="visit-fruit-main">
+          <h3>${esc(name)}${matched ? '<span class="visit-pref-tag">偏好</span>' : ''}</h3>
+          <p class="visit-fruit-qty"><b class="num">${qty}</b> 枚整果</p>
+          <p class="visit-fruit-tail">尾数 <span class="num">${money(remainder, ctx.scale)}</span> 币</p>
+          <button type="button" data-action="visit-select" data-arg="${esc(fruit.id)}" data-testid="visit-gift-btn-${esc(fruit.id)}" aria-pressed="${selected}"${reason === null ? '' : ' disabled'}>${selected ? '已选中' : '选择'}</button>
+        </div>
         ${reasonLine(reason)}
       </article>`;
     })
@@ -78,9 +111,12 @@ export function renderVisit(ctx: Ctx): string {
   const state = ctx.state;
   const view = currentVisit(ctx);
   if (state === null || view === null) {
-    return `<div class="ledger visit-ledger" data-testid="visit-page">
-      <div class="page-head"><h1 tabindex="-1">接待来访</h1><button type="button" data-action="nav" data-arg="scene">返回场景</button></div>
-      <p class="empty" data-testid="visit-empty">门前没有正在等候的街坊。</p>
+    return `<div class="visit-stage" data-testid="visit-page" data-view="empty">
+      ${stageFrame('接待来访', 'home')}
+      <section class="visit-empty at" style="${at(948, 236, 520, 650)}" data-testid="visit-empty">
+        <h2>门前没有正在等候的街坊</h2>
+        <p>门口有客时，这里会显示他们的等候时间、社群状态与偏好。</p>
+      </section>
     </div>`;
   }
 
@@ -95,51 +131,98 @@ export function renderVisit(ctx: Ctx): string {
   const capReached = customer.joined === null && joined >= capacity;
   const discoverReason = discovered ? '偏好已经了解' : discover.ok ? null : discover.reason;
   const remaining = visit.remainingMs ?? 0;
+  const paused = state.boxes !== null;
   const allGiftBlocked = ctx.config.fruits.every((fruit) => (state.inventory.fruits[fruit.id] ?? 0) < 1);
 
   const subpage = ctx.ui.visitView;
-  const selected = ctx.config.fruits.find(f => f.id === ctx.ui.selectedGift);
+  const selected = ctx.config.fruits.find((f) => f.id === ctx.ui.selectedGift);
   const gift = selected ? trial(ctx, { type: 'GiftTaste', visitId: visit.id, fruitId: selected.id }) : null;
-  const giftReason = gift === null ? '先选择一枚存库整果' : gift.ok ? null : gift.reason;
-  const back = '<button type="button" data-action="visit-view" data-arg="home" data-testid="visit-back">返回接待</button>';
-  const identity = `<section class="visit-card" data-testid="visit-identity">
-    <header><span class="visit-avatar" aria-hidden="true">${customerArt(customer.candidateKey, true) || esc(customer.name.slice(0, 1))}</span>
-      <div><h2>${esc(customer.name)}</h2><p>${customer.joined === null ? '还没加入街坊群' : '已经是街坊群成员'}</p></div><span class="status-tag">在店等候</span></header>
-    <dl class="visit-facts"><dt>剩余等候</dt><dd><b class="num" data-testid="visit-wait">${duration(remaining)}</b>${state.boxes !== null ? ' · 搜箱暂停' : ''}</dd>
-      <dt>偏好</dt><dd data-testid="visit-pref">${discovered ? `已了解：${esc(preferenceValue(customer))}` : '还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</dd>
-      <dt>社群</dt><dd data-testid="visit-joined">${customer.joined === null ? '未入群' : '已入群'}</dd>
-      <dt>已入群</dt><dd><b class="num" data-testid="visit-cap">${joined}/${capacity}</b></dd></dl>
-    ${reasonLine(ctx.block, 'visit-block')}${capReached ? reasonLine('社群客户已满，暂时不能再邀请入群', 'visit-cap-reason') : ''}
-    ${customer.joined === null ? '' : '<p class="visit-returning">这位街坊已经入群。这里保留赠尝与免费推介，不进行当面交易，也不保证产生预定。</p>'}
-  </section>`;
-  let actions: string;
+  // 只读／保存失败时先说明会话原因：赠尝与推介都不可提交，按钮同时禁用。
+  const giftReason = ctx.block !== null ? ctx.block : gift === null ? '先选择一枚存库整果' : gift.ok ? null : gift.reason;
+  const prefArt = pageArt('reception-preference', 'visit-plate-art');
+  const giftArt = pageArt('reception-gift', 'visit-choice-art');
+  const promoArt = pageArt('reception-promotion', 'visit-choice-art');
+  const back = `<button type="button" class="visit-back at" style="${at(1070, 884, 260, 34)}" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回接待</button>`;
+  const joinedText = customer.joined === null ? '尚未入群' : '已入群';
+
+  let title: string;
+  let paper: string;
   if (subpage === 'gift') {
-    actions = `<section class="visit-gift-card" data-testid="visit-gifts"><h2>选择品尝的水果</h2>
-      <p>每次赠送消耗 1 枚存库整果，尾数不能品尝。确认后本次来访结束；未入群也不返还水果。</p>
-      ${allGiftBlocked ? reasonLine('没有整果可赠送；尾数不能品尝', 'visit-gift-empty') : ''}
-      <div class="visit-fruit-grid">${giftRows(ctx, view)}</div>
-      <div class="visit-submit"><button type="button" class="primary" data-action="visit-gift" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-gift-confirm"${giftReason === null ? '' : ' disabled'}>${selected ? `赠送${esc(fruitName(selected.id))} · 1 枚` : '选择水果后确认赠送'}</button>${reasonLine(giftReason)}${back}</div></section>`;
+    title = '赠送品尝';
+    paper = `<div class="visit-identity-wrap" data-testid="visit-identity">
+        <p class="visit-gift-line at" style="${at(955, 220, 505, 32)}"><b>${esc(customer.name)}</b> · 在店等候<span class="visit-gift-wait">剩余等候 <b class="num" data-testid="visit-wait">${duration(remaining)}</b></span></p>
+        <p class="visit-gift-pref at" style="${at(955, 270, 505, 34)}" data-testid="visit-pref">${discovered ? `已了解偏好：${esc(preferenceValue(customer))}` : '偏好：还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</p>
+      </div>
+      <div class="visit-gift-wrap" data-testid="visit-gifts">
+        <div class="visit-fruit-grid at" style="${at(948, 312, 514, 440)}">${giftRows(ctx, view)}</div>
+      </div>
+      ${allGiftBlocked ? reasonLine('没有整果可赠送；尾数不能品尝', 'visit-gift-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note at" style="${at(955, 756, 501, 24)}">每次赠送消耗 1 枚整果，尾数不能赠送；未入群也不返还。</p>`}
+      <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
+        <button type="button" class="primary" data-action="visit-gift" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-gift-confirm"${giftReason === null ? '' : ' disabled'}>${selected ? `赠送${esc(fruitName(selected.id))} · 1 枚` : '选择水果后确认赠送'}</button>
+      </div>
+      ${giftReason === null || (selected === undefined && ctx.block === null) ? '' : `<p class="visit-submit-reason at" style="${at(955, 786, 501, 20)}"${ctx.block === null ? '' : ' data-testid="visit-block"'}>${icon('info')}<span>${esc(giftReason)}</span></p>`}
+      ${back}`;
   } else if (subpage === 'recommend') {
-    actions = `<section class="visit-promotion" data-testid="visit-promotion">
-      <div class="visit-fruit-plate" aria-hidden="true">${['apple', 'orange', 'papaya'].map(id => fruitIcon(id, fruitName(id), 56)).join('')}</div>
-      <h2>阿荣</h2><p>“我这儿也卖些水果，你可以先了解了解。有需要可以进街坊群，之后在群里预定。”</p>
-      <p>免费介绍，不消耗水果。本次互动结束后街坊会离店；是否入群以对方回应为准。</p>
-      <div class="visit-submit"><button type="button" class="primary" data-action="visit-recommend" data-testid="visit-recommend"${recommend.ok ? '' : ' disabled'}>开始免费推介</button>${recommend.ok ? '' : reasonLine(recommend.reason)}${back}</div></section>`;
+    title = '免费推介';
+    const plate = ['apple', 'orange', 'papaya', 'watermelon']
+      .map((id) => `<span class="visit-demo-fruit">${fruitIcon(id, fruitName(id), 74)}</span>`)
+      .join('');
+    paper = `<div class="visit-identity-wrap" data-testid="visit-identity">
+        <h2 class="visit-name is-compact at" style="${at(945, 236, 180, 60)}">${esc(customer.name)}</h2>
+        <dl class="visit-facts is-split at" style="${at(1136, 226, 324, 82)}">
+          <div><dt>剩余等候</dt><dd><b class="num" data-testid="visit-wait">${duration(remaining)}</b></dd></div>
+          <div><dt>社群</dt><dd data-testid="visit-joined">${joinedText}</dd></div>
+        </dl>
+        <div class="visit-promo-wrap">
+          <div class="visit-promo-plate at" style="${at(966, 332, 472, 112)}" aria-hidden="true">${plate}</div>
+          <p class="visit-promo-caption at" style="${at(955, 452, 501, 24)}">档口在售：${esc(['apple', 'orange', 'papaya', 'watermelon'].map(fruitName).join(' · '))}</p>
+          <h2 class="visit-promo-who at" style="${at(955, 490, 240, 40)}">阿荣</h2>
+          <div class="visit-promo-quote at" style="${at(955, 534, 501, 112)}">
+            <p>“我这儿也卖些水果，你可以先了解了解。”</p>
+            <p>“有需要可以进街坊群，之后在群里预定。”</p>
+          </div>
+          <span class="visit-rule at" style="${at(956, 690, 501, 1)}" aria-hidden="true"></span>
+          <p class="visit-promo-rule at" style="${at(955, 700, 501, 50)}">免费介绍，不消耗水果；是否入群以对方回应为准，不保证入群或预定。</p>
+          <p class="visit-promo-leave at" style="${at(955, 756, 501, 26)}">本次互动结束后，街坊会离店。</p>
+        </div>
+      </div>
+      <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
+        <button type="button" class="primary" data-action="visit-recommend" data-testid="visit-recommend"${recommend.ok ? '' : ' disabled'}>开始免费推介</button>
+      </div>
+      ${recommend.ok ? '' : `<p class="visit-submit-reason at" style="${at(955, 786, 501, 20)}"${ctx.block === null ? '' : ' data-testid="visit-block"'}>${icon('info')}<span>${esc(recommend.reason)}</span></p>`}
+      ${back}`;
   } else {
-    actions = `<section class="visit-home-actions">
-      <button type="button" data-action="visit-discover" data-testid="visit-discover"${discoverReason === null ? '' : ' disabled'}>${discovered ? '偏好已了解' : '了解偏好'}</button>${reasonLine(discoverReason)}
-      <div class="visit-choices"><button type="button" data-action="visit-view" data-arg="gift" data-testid="visit-open-gift"><b>赠送品尝</b><span>选一枚整果招待街坊</span></button>
-      <button type="button" data-action="visit-view" data-arg="recommend" data-testid="visit-open-recommend"><b>推销介绍</b><span>免费介绍，邀请入群</span></button></div>
-      <button type="button" class="danger" data-action="visit-dismiss" data-testid="visit-dismiss"${dismiss.ok ? '' : ' disabled'}>送客</button>${dismiss.ok ? '' : reasonLine(dismiss.reason)}
-      <p class="muted">等候结束后街坊会自动离店。</p></section>`;
+    title = '接待来访';
+    const notes = [
+      reasonLine(ctx.block, 'visit-block'),
+      capReached ? reasonLine('社群客户已满，暂时不能再邀请入群', 'visit-cap-reason') : '',
+      customer.joined === null ? '' : '<p class="visit-returning">这位街坊已经入群。这里保留赠尝与免费推介，不进行当面交易，也不保证产生预定。</p>',
+    ].join('');
+    paper = `<div class="visit-identity-wrap" data-testid="visit-identity">
+        <h2 class="visit-name at" style="${at(959, 250, 336, 70)}">${esc(customer.name)}</h2>
+        <span class="visit-status at" style="${at(1305, 274, 152, 42)}"><i aria-hidden="true"></i>在店等候</span>
+        <dl class="visit-facts at" style="${at(959, 382, 495, 110)}">
+          <div><dt>剩余等候</dt><dd><b class="num" data-testid="visit-wait">${duration(remaining)}</b>${paused ? '<small>搜箱暂停计时</small>' : ''}</dd></div>
+          <div><dt>社群</dt><dd data-testid="visit-joined">${joinedText}</dd><small class="visit-cap">已入群 <b class="num" data-testid="visit-cap">${joined}/${capacity}</b></small></div>
+        </dl>
+        <p class="visit-pref at" style="${at(959, 506, 300, 62)}" data-testid="visit-pref">偏好：${discovered ? esc(preferenceValue(customer)) : '还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</p>
+        <button type="button" class="visit-pref-plate at" style="${at(1264, 512, 195, 59)}" data-action="visit-discover" data-testid="visit-discover"${discoverReason === null ? '' : ' disabled'}${discoverReason === null || discovered ? '' : ` title="${esc(discoverReason)}"`}>${discovered ? '<span class="visit-plate-label">偏好已了解</span>' : `${prefArt === '' ? '<span class="visit-plate-label is-action">了解偏好</span>' : `${prefArt}<span class="visit-sr">了解偏好</span>`}`}</button>
+      </div>
+      <div class="visit-notes at" style="${at(956, 556, 501, 44)}">${notes}</div>
+      <div class="visit-choices">
+        <button type="button" class="visit-choice at" style="${at(956, 602, 240, 182)}" data-action="visit-view" data-arg="gift" data-testid="visit-open-gift">${giftArt === '' ? '<span class="visit-choice-label is-gift">赠送品尝<small>选一枚存库整果招待街坊</small></span>' : `${giftArt}<span class="visit-sr">赠送品尝：选一枚存库整果招待街坊</span>`}</button>
+        <button type="button" class="visit-choice at" style="${at(1209, 602, 248, 182)}" data-action="visit-view" data-arg="recommend" data-testid="visit-open-recommend">${promoArt === '' ? '<span class="visit-choice-label is-promo">推销介绍<small>免费介绍，邀请加入街坊群</small></span>' : `${promoArt}<span class="visit-sr">推销介绍：免费介绍，邀请加入街坊群</span>`}</button>
+      </div>
+      <span class="visit-rule at" style="${at(956, 804, 501, 1)}" aria-hidden="true"></span>
+      <p class="visit-choice-note at" style="${at(956, 784, 501, 18)}">赠尝消耗 1 枚整果 · 推介免费，不消耗水果</p>
+      <button type="button" class="visit-dismiss at" style="${at(1070, 818, 260, 38)}" data-action="visit-dismiss" data-testid="visit-dismiss"${dismiss.ok ? '' : ' disabled'}>送客</button>
+      ${dismiss.ok ? '' : reasonLine(dismiss.reason, 'visit-dismiss-reason', 'visit-at-reason visit-dismiss-reason')}
+      <p class="visit-auto-leave at" style="${at(1070, 872, 260, 26)}">等候结束后自动离店</p>`;
   }
-  const title = subpage === 'gift' ? '赠送品尝' : subpage === 'recommend' ? '推销介绍' : '接待来访';
-  return `<div class="visit-ledger" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
-    <div class="visit-stage" role="img" aria-label="阿荣在柜台后看向来访街坊" data-testid="visit-stage" data-pose="greeting">
-      ${pageArt('reception-empty-scene', 'page-backdrop')}
-      <div class="visit-person visit-owner" aria-hidden="true">${pageArt('arong-reception')}<i></i><span>阿荣</span></div><div class="visit-counter" aria-hidden="true"></div>
-      <div class="visit-person visit-guest" aria-hidden="true">${customerArt(customer.candidateKey)}<i></i><span>街坊</span></div>
-    </div>
-    <div class="visit-panel">${pageArt('reception-paper', 'panel-art')}<div class="page-head">${pageArt('reception-header', 'visit-heading-art')}<h1 tabindex="-1">${title}</h1>${subpage === 'home' ? '' : back.replace('visit-back', 'visit-back-top')}</div>${identity}${actions}</div>
+
+  return `<div class="visit-stage" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
+    ${stageFrame(title, subpage)}
+    ${guestFigure(customer)}
+    ${paper}
   </div>`;
 }
