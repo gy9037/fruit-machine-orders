@@ -315,7 +315,6 @@ export class App {
     // 大屏把画布放大到 1.25 即止：再大在 Chromium 合成层上会出现纹理平铺伪影，周边由模糊场景填满。
     const scale = cover ? Math.min(1.25, raw) : raw;
     el.style.setProperty('--scene-scale', String(scale));
-    el.classList.toggle('scene-cover', cover);
   }
 
   // ── 渲染 ────────────────────────────────────────────
@@ -1203,8 +1202,11 @@ export class App {
 
   private trapFocus(e: KeyboardEvent, root: HTMLElement): void {
     const dlg = root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
+    // 新手引导卡在抽屉外；把它可见的按钮并入当前焦点环，纯键盘也能跳过/完成引导。
+    const guideCard = this.regions.guide.querySelector<HTMLElement>('[data-guide-card]');
+    const guideItems = guideCard === null ? [] : [...guideCard.querySelectorAll<HTMLElement>(FOCUSABLE)];
     // CSS 隐藏的控件（如宽屏 display:none 的手机库存按钮）浏览器 Tab 会跳过，不能当首尾，否则焦点漏到 BODY。
-    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE), ...guideItems].filter(
       (el) => el.closest('[hidden]') === null && el.tabIndex >= 0 && shown(el),
     );
     if (items.length === 0) return;

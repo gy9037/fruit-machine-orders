@@ -1,5 +1,6 @@
 import { creditBalance, firstRepairView } from '../domain';
-import type { Ctx } from './ctx';
+import { isSystemPage } from './ctx';
+import type { Ctx, PageId } from './ctx';
 import { esc } from './format';
 import { repairGoal } from './views/first-repair';
 
@@ -56,6 +57,8 @@ export interface GuideStep {
 }
 
 const TOTAL = 5;
+const backTarget = (page: PageId): string =>
+  isSystemPage(page) ? '[data-action="nav"][data-arg="scene"]' : '[data-testid=drawer-close]';
 const mk = (id: string, step: number, target: string, title: string, body: string, final = false): GuideStep => ({
   id,
   step,
@@ -80,13 +83,29 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     const goal = repairGoal(ctx);
     if (!goal) return null;
     if (page !== goal.page) {
-      const target =
-        page === 'scene'
-          ? `.scene-quicknav [data-arg="${goal.page}"]`
-          : goal.page === 'search'
-            ? '[data-testid=repair-search]'
-            : '[data-testid=drawer-close]';
-      return mk(page === 'scene' ? 'open-machine' : 'return-current', page === 'scene' ? 1 : 2, target, page === 'scene' ? '先打开机台' : '回到当前操作', page === 'scene' ? '点顶部的“机台”。机台现在缺原件，先看看它要什么。' : '按提示回到机台/搜箱，继续当前首修。');
+      let target: string;
+      let title: string;
+      let body: string;
+      if (page === 'scene') {
+        if (goal.page === 'search' && s.boxes !== null) {
+          target = '[data-testid=repair-goal] button';
+          title = '去把箱子搜完';
+          body = '点顶部“前往当前操作”，到搜箱页继续找原件。';
+        } else {
+          target = `.scene-quicknav [data-arg="${goal.page}"]`;
+          title = '先打开机台';
+          body = '点顶部的“机台”。机台现在缺原件，先看看它要什么。';
+        }
+      } else if (page === 'machine' && goal.page === 'search') {
+        target = '[data-testid=repair-search]';
+        title = '去搜箱';
+        body = '箱子已经买好。点“继续搜箱”，把原件找出来。';
+      } else {
+        target = backTarget(page);
+        title = page === 'machine' ? '回机台继续修' : '先回场景';
+        body = '按提示回到机台/搜箱，继续当前首修。';
+      }
+      return mk(page === 'scene' ? 'open-machine' : 'return-current', page === 'scene' ? 1 : 2, target, title, body);
     }
     if (s.boxes !== null && page === 'search') {
       return mk('search-box', 2, '[data-testid=physical-box]', '在箱子里找原件', '箱子会逐件亮出来；找到的原件自动入库。搜箱时订单和收购计时暂停。');
@@ -103,7 +122,9 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   }
 
   if (s.machine.pendingSpin !== null) {
-    return mk('wait-spin', 4, '[data-testid=machine]', '等灯停', '灯还在转，等它停下来。结果会写进账本，离开机台也不会取消。');
+    if (page === 'machine') return mk('wait-spin', 4, '[data-testid=machine]', '等灯停', '灯还在转，等它停下来。结果会写进账本，离开机台也不会取消。');
+    if (page === 'scene') return mk('wait-spin', 4, '.scene-quicknav [data-arg=machine]', '回机台看开奖', '灯还在转；回机台等它停，结果会写进账本。');
+    return mk('wait-spin', 4, backTarget(page), '先回场景', '灯还在转；回机台看结果。');
   }
   if (s.machine.lastSpin === null) {
     if (page !== 'machine') {
@@ -112,7 +133,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
     if (units === 0) {
-      return mk('bet', 4, '[data-testid=bet-apple]', '先押 1 分', '点苹果卡片里的“+”，押 1 分。押分只从机台金币扣，不动机台外的钱。');
+      return mk('bet', 4, '[data-action="bet-set"][data-arg="apple"]', '先押 1 分', '点苹果卡片里的押分数字，输入 1。押分只从机台金币扣，不动机台外的钱。');
     }
     const credit = creditBalance(s, ctx.config);
     if (credit !== null && credit.whole < units) {

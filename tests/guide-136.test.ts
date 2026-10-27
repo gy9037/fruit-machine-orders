@@ -2,7 +2,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetGuide } from '../src/ui/guide';
-import { completed118, fresh118, ready118 } from './first-repair-helpers';
+import { completed118, fresh118, ready118, repairDriver } from './first-repair-helpers';
 import { mount, openMachine } from './t6-helpers';
 
 function step(h: Awaited<ReturnType<typeof mount>>): string | null {
@@ -38,7 +38,16 @@ describe('#136 first-run guide', () => {
     if (h.root.querySelector('[data-action=prologue-skip]') !== null) h.click('[data-action=prologue-skip]');
     openMachine(h);
     expect(step(h)).toBe('bet');
-    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toBe('[data-testid=bet-apple]');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toBe('[data-action="bet-set"][data-arg="apple"]');
+    h.game.close();
+  });
+
+  it('after buying the box, off the search page points at the visible current-action banner', async () => {
+    const d = repairDriver();
+    d.ok({ type: 'BuyFirstRepairBox' });
+    const h = await mount({ state: d.s(), guide: true });
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toBe('[data-testid=repair-goal] button');
+    expect(h.text('[data-testid=guide]')).toContain('前往当前操作');
     h.game.close();
   });
 
