@@ -45,7 +45,8 @@ describe('#120 机台投币、整数押分与退币 [happy-dom＋合法前置档
     h.click('[data-testid=spin]');
     h.runTimers();
     expect(h.state().machine.lastSpin).toMatchObject({ cost: 0, credit: { bet: 10 } });
-    expect(h.text('[data-testid=mc-result-meta]')).toContain('扣 10 分（每分 1.164 币）');
+    // #139：扣分移到结果纸虚线右侧，交易与命中留在 meta。
+    expect(h.text('[data-testid=mc-record]')).toContain('扣 10 分（每分 1.164 币）');
     expect(h.text('[data-testid=credit-whole]')).toBe('0');
   });
 

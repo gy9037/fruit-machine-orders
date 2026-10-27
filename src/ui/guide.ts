@@ -57,8 +57,12 @@ export interface GuideStep {
 }
 
 const TOTAL = 5;
+/** 目标按优先级排列（` || ` 分隔）：先指玩家正常操作用的设备/实物，不可见或过小时由 syncGuide 回退到后面的等价控件。 */
+export const GUIDE_FALLBACK = ' || ';
+const MACHINE_HOTSPOT = `[data-testid=hs-machine]${GUIDE_FALLBACK}[data-testid=quick-machine]`;
+const COIN_SLOT = `[data-testid=machine-coin-slot]${GUIDE_FALLBACK}[data-testid=credit-insert]`;
 const backTarget = (page: PageId): string =>
-  isSystemPage(page) ? '[data-action="nav"][data-arg="scene"]' : '[data-testid=drawer-close]';
+  isSystemPage(page) ? '[data-action="nav"][data-arg="scene"]' : page === 'machine' ? '[data-testid=machine-back]' : '[data-testid=drawer-close]';
 const mk = (id: string, step: number, target: string, title: string, body: string, final = false): GuideStep => ({
   id,
   step,
@@ -92,9 +96,9 @@ export function guideStep(ctx: Ctx): GuideStep | null {
           title = '去把箱子搜完';
           body = '点顶部“前往当前操作”，到搜箱页继续找原件。';
         } else {
-          target = `.scene-quicknav [data-arg="${goal.page}"]`;
+          target = goal.page === 'machine' ? MACHINE_HOTSPOT : `.scene-quicknav [data-arg="${goal.page}"]`;
           title = '先打开机台';
-          body = '点顶部的“机台”。机台现在缺原件，先看看它要什么。';
+          body = '点店里右边那台水果机。机台现在缺原件，先看看它要什么。';
         }
       } else if (page === 'machine' && goal.page === 'search') {
         target = '[data-testid=repair-search]';
@@ -114,7 +118,8 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     if (sel.includes('repair-box')) return mk('buy-box', 2, sel, '买下唯一首修箱', '机台缺原件。点这个按钮花 12 币买箱；箱子里有两件首修原件，只此一次。');
     if (sel.includes('repair-part')) return mk('repair-part', 2, sel, goal.text, '原件已经入库。点这个按钮免费修好当前部位；不会额外扣钱。');
     if (sel.includes('repair-reclaim')) return mk('reclaim', 2, sel, goal.text, '原件在旧货铺保管。按原实收取回同一件，再继续修。');
-    if (sel.includes('repair-insert')) return mk('insert', 3, sel, '投入 1 币', '点这个按钮把 1 币投进机台；这枚币可退。');
+    // 投币教学指向以后正常投币用的机台投币口（同 credit-insert 命令），首修卡上的一次性按钮只作最后回退。
+    if (sel.includes('repair-insert')) return mk('insert', 3, `${COIN_SLOT}${GUIDE_FALLBACK}${sel}`, '投入 1 币', '点机台右上“机台分”读数旁的投币口，确认投 1 币；以后开局补币也用它。这枚币可退。');
     if (sel.includes('repair-calibrate')) return mk('calibrate', 3, sel, '确认教学校准', '点这个按钮，机台会跑一次教学结算，给你 20 个苹果。');
     if (sel.includes('repair-complete')) return mk('calibrate-complete', 3, sel, '完成已保存的校准', '1 币已经扣过。点这个按钮只结算，不会重复扣款。');
     return mk('goal', 2, sel, goal.text, '按提示完成当前首修操作。');
@@ -122,23 +127,23 @@ export function guideStep(ctx: Ctx): GuideStep | null {
 
   if (s.machine.pendingSpin !== null) {
     if (page === 'machine') return mk('wait-spin', 4, '[data-testid=machine]', '等灯停', '灯还在转，等它停下来。结果会写进账本，离开机台也不会取消。');
-    if (page === 'scene') return mk('wait-spin', 4, '.scene-quicknav [data-arg=machine]', '回机台看开奖', '灯还在转；回机台等它停，结果会写进账本。');
+    if (page === 'scene') return mk('wait-spin', 4, MACHINE_HOTSPOT, '回机台看开奖', '灯还在转；回机台等它停，结果会写进账本。');
     return mk('wait-spin', 4, backTarget(page), '先回场景', '灯还在转；回机台看结果。');
   }
   if (s.machine.lastSpin === null) {
     if (page !== 'machine') {
-      const target = page === 'scene' ? '.scene-quicknav [data-arg=machine]' : backTarget(page);
+      const target = page === 'scene' ? MACHINE_HOTSPOT : backTarget(page);
       return mk('go-machine', 4, target, page === 'scene' ? '去机台，自己开一局' : '先回场景，再去机台', '这次不是校准，是你自己押分、按启动。');
     }
     const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
     if (units === 0) {
-      return mk('bet', 4, '[data-action="bet-set"][data-arg="apple"]', '先押 1 分', '点苹果卡片里的押分数字，输入 1。押分只从机台金币扣，不动机台外的钱。');
+      return mk('bet', 4, `[data-action="bet-inc"][data-arg="apple"]${GUIDE_FALLBACK}[data-action="bet-set"][data-arg="apple"]`, '先押 1 分', '按一下苹果押分模块下面的圆形苹果键（+1），押 1 分；也可以在它上面的数码窗直接输入。押分只从机台金币扣，不动机台外的钱。');
     }
     const credit = creditBalance(s, ctx.config);
     if (credit !== null && credit.whole < units) {
-      return mk('fill-credit', 4, '[data-testid=credit-fill]', '先投 1 币补够机台分', '这次押 1 分，但机台里只有 0 分。点“投 1 币补够本次押分”，再按启动。');
+      return mk('fill-credit', 4, `[data-testid=credit-fill]${GUIDE_FALLBACK}${COIN_SLOT}`, '先投 1 币补够机台分', '这次押 1 分，但机台里只有 0 分。点“投 1 币补够本次押分”（或机台投币口），再按启动。');
     }
-    return mk('spin', 4, '[data-testid=spin]', '按启动', '按“启动”跑灯。灯停在哪一格，就按那一格的图案和倍率结算。');
+    return mk('spin', 4, '[data-testid=spin]', '按启动', '按控制台右边红色“启动”键跑灯。灯停在哪一格，就按那一格的图案和倍率结算。');
   }
   return mk('next', 5, '', '接下来可以做什么', '水果可以交订单、在库存散卖；有材料去改装台升级；接待来客会带来订单。', true);
 }

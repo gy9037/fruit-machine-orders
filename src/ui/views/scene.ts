@@ -6,14 +6,14 @@
 // 所有操作仍走现有领域命令与抽屉页面，不在场景里重算规则。
 // 灰盒只固定空间关系与入口；角色外观、机台近景、材质和最终插画另行替换。
 
-import { ORDER_WARNING_MS } from '../../domain';
+import { creditBalance, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order } from '../../domain';
 import { assetUrl, icon, img, symbolAsset } from '../assets';
 import { available } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money, signedMoney, symbolName } from '../format';
 import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
-import { ringPosition } from './machine';
+import { betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
 import { currentVisit, preferenceText } from './visit';
 import { customerArt, pageArt } from '../page-art';
@@ -234,15 +234,17 @@ export function renderScene(ctx: Ctx): string {
       ? '接待区：现在没有街坊在等'
        : `接待${visitorView.customer.name}：还剩 ${duration(visitorView.visit.remainingMs ?? 0)}；${preferenceText(visitorView.customer)}`;
 
+  const credit = s === null ? null : creditBalance(s, ctx.config);
   if (assetUrl('scene-clean') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
     ${pageArt('scene-clean', 'scene-backdrop')}
     <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}">${pageArt(activity === 'machine' ? 'arong-standing' : activity === 'greeting' ? 'arong-reception' : 'arong-repair')}</div>
     ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
     ${pageArt('scene-counter-front', 'scene-counter-art')}
-    <div class="scene-machine-face" aria-label="当前24格机台状态">
-      <div class="scene-live-readout"><span>押分 ${units}</span><span>可用 ${esc(funds.available)}</span></div>
-      <div class="scene-live-lamps">${lamps}<div class="scene-live-center">${pageArt('C03-L01-fruit-painting')}${display}</div></div>
-      <div class="scene-live-bets">${ctx.config.machine.symbols.map(symbol => `<span>${img(symbolAsset(symbol.id), 'scene-bet-symbol')}<b>${s?.machine.bets[symbol.id] ?? 0}</b></span>`).join('')}</div>
+    <div class="scene-machine-face" role="img" aria-label="${esc(`机台：押分合计 ${units} 注，${credit === null ? `可用 ${funds.available} 币` : `机台分 ${credit.whole}`}`)}">
+      <span class="scene-live-readout sc-at" style="--x:998;--y:135;--w:85;--h:25"><b class="num">${String(units).padStart(4, '0')}</b></span>
+      <span class="scene-live-readout sc-at" style="--x:1099;--y:135;--w:86;--h:25"><b class="num">${esc(credit === null ? funds.available : String(credit.whole).padStart(4, '0'))}</b></span>
+      <div class="scene-live-lamps sc-at" style="--x:994;--y:165;--w:201;--h:194">${lamps}<div class="scene-live-center">${display}</div></div>
+      <div class="scene-live-bets sc-at" style="--x:964;--y:400;--w:210;--h:19">${betOrder(ctx).map(id => `<b class="num">${s?.machine.bets[id] ?? 0}</b>`).join('')}</div>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
     <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开机台操作"><span class="sc-hit-tag">机台 · ${pending ? '开奖中' : '投币开台'}</span></button>

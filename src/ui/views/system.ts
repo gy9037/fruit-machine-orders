@@ -473,6 +473,9 @@ export function renderSettings(ctx: Ctx): string {
       ${prefSwitch('pref-muted', 'pref-muted', '静音', '字幕与无声玩法始终可用；提供声音时，在序章内点击开始故事或开启声音。', p.muted)}
       <label for="pref-volume">音量 ${p.volume}</label><input id="pref-volume" type="range" min="0" max="100" step="1" value="${p.volume}" data-action="pref-volume" data-testid="pref-volume">
       <p class="sys-small">此处只保存声音偏好，不会开始播放。是否提供音乐或配音，以序章内的声音说明为准；可从经营手册进入序章。</p></section>
+    <section class="sys-card" aria-labelledby="guide-h"><h2 id="guide-h">新手引导</h2>
+      <div class="sys-actions"><button type="button" data-action="guide-replay" data-testid="guide-replay">重看新手引导</button></div>
+      <p class="sys-small">回到店里重新显示引导；引导只读当前进度、不替你操作，所以只显示当前存档还没走到的步骤（已开过局的存档只看到最后一步；历史机台存档没有首修引导）。新开档会自动从第 1 步开始。</p></section>
     <section class="sys-card" aria-labelledby="data-h"><h2 id="data-h">存档管理</h2>
       <p class="sys-lead" data-testid="settings-save-lead">${esc(lead)}</p>
       <div class="sys-actions">${exportBtn}

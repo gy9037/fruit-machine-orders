@@ -38,7 +38,7 @@ describe('#136 first-run guide', () => {
     if (h.root.querySelector('[data-action=prologue-skip]') !== null) h.click('[data-action=prologue-skip]');
     openMachine(h);
     expect(step(h)).toBe('bet');
-    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toBe('[data-action="bet-set"][data-arg="apple"]');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toBe('[data-action="bet-inc"][data-arg="apple"] || [data-action="bet-set"][data-arg="apple"]');
     h.game.close();
   });
 

@@ -17,6 +17,7 @@ import './prologue.css';
 import './system.css';
 import './viewport.css';
 import './page-art.css';
+import './stage.css';
 import './guide.css';
 
 const root = document.getElementById('app');

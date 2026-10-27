@@ -10,7 +10,7 @@ import { localDate } from '../app/local-date';
 import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
-import { finishGuide, renderGuide, skipGuide } from './guide';
+import { finishGuide, GUIDE_FALLBACK, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
@@ -310,11 +310,18 @@ export class App {
     const width = shell?.clientWidth || this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
     const height = shell?.clientHeight || doc.defaultView?.innerHeight || 800;
     if (el === null || width <= 0) return;
-    const cover = width / Math.max(1, height) >= 1.3;
-    const raw = cover ? Math.max(width / 1280, height / 800) : Math.min(width / 1280, height / 800);
+    // #139：插画场景是 1586×992 设计舞台，整幅 contain 不裁切，周边由模糊场景填满；灰盒仍是 1280×800。
+    const art = this.regions.scene.querySelector('.scene-illustrated') !== null;
+    const [w0, h0] = art ? [1586, 992] : [1280, 800];
+    const cover = !art && width / Math.max(1, height) >= 1.3;
+    const raw = cover ? Math.max(width / w0, height / h0) : Math.min(width / w0, height / h0);
     // 大屏把画布放大到 1.25 即止：再大在 Chromium 合成层上会出现纹理平铺伪影，周边由模糊场景填满。
-    const scale = cover ? Math.min(1.25, raw) : raw;
+    const scale = Math.min(1.25, raw);
     el.style.setProperty('--scene-scale', String(scale));
+    // 机台页同为 1586×992 舞台：占满横幅以下的视口。
+    const vw = doc.defaultView?.innerWidth || width;
+    const vh = (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight;
+    el.style.setProperty('--board-scale', String(Math.min(vw / 1586, Math.max(1, vh) / 992)));
   }
 
   // ── 渲染 ────────────────────────────────────────────
@@ -376,6 +383,7 @@ export class App {
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block));
     this.measureOverlays();
+    this.fitScene();
     this.syncGuide();
     this.afterRender();
   }
@@ -391,8 +399,17 @@ export class App {
     const spot = layer.querySelector<HTMLElement>('[data-guide-spot]');
     const card = layer.querySelector<HTMLElement>('[data-guide-card]');
     if (spot === null || card === null) return;
-    const targetSel = layer.dataset.guideTarget ?? '';
-    const target = targetSel === '' ? null : this.opts.root.querySelector<HTMLElement>(targetSel);
+    // 目标按优先级回退：设备热点不可见、或缩得太小不好点时，改指后面的等价控件（最后一项只要可见即可）。
+    const candidates = (layer.dataset.guideTarget ?? '').split(GUIDE_FALLBACK).filter((sel) => sel !== '');
+    let target: HTMLElement | null = null;
+    for (const [i, sel] of candidates.entries()) {
+      const el = this.opts.root.querySelector<HTMLElement>(sel);
+      if (el === null || el.getClientRects().length === 0) continue;
+      const box = el.getBoundingClientRect();
+      if (i < candidates.length - 1 && Math.min(box.width, box.height) < 32) continue;
+      target = el;
+      break;
+    }
     const doc = this.opts.root.ownerDocument;
     const vw = doc.defaultView?.innerWidth ?? 0;
     const vh = doc.defaultView?.innerHeight ?? 0;
@@ -445,7 +462,7 @@ export class App {
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
       <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"${isSystemPage(page) ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}">${isSystemPage(page) ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
@@ -1419,6 +1436,10 @@ export class App {
         this.render();
         (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
         return;
+      case 'guide-replay':
+        // 只清引导标记、回店里；引导仍只读当前进度，老档首修已完成时从“自己开一局”起。
+        resetGuide();
+        return this.navigate('scene', true, trigger);
       case 'guide-go':
         finishGuide();
         return this.navigate(arg as PageId, true, trigger);
@@ -2355,6 +2376,8 @@ export class App {
       this.toast('error', `${label}未完成：${r.detail}`);
       return;
     }
+    // 新开档是新玩家起点：清掉本浏览器的引导跳过/完成标记，首修引导从第 1 步重来。
+    if (label === '新开') resetGuide();
     const done = label === '导入' ? '已导入存档' : '已开始新游戏';
     // 新开/导入是新的会话起点：允许新档重新自动启动客户流程。
     this.customerFlowAttempted = false;
