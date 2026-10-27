@@ -9,7 +9,8 @@ import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { localDate } from '../app/local-date';
 import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
-import { markAssetFailed } from './assets';
+import { assetUrl, markAssetFailed } from './assets';
+import { finishGuide, renderGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
@@ -71,6 +72,8 @@ export interface AppOptions {
   /** 单调时钟（离线摘要计时）；默认 performance.now，与 Game 计时同源。 */
   now?: () => number;
   today?: () => string;
+  /** 技术测试可关闭新手引导；生产默认开启。 */
+  guide?: boolean;
   /** 技术测试可替换加载/节点，游标与事实始终由真实App提供。 */
   audio?: { manifest: unknown; deps?: Pick<PrologueAudioDeps, 'createContext' | 'load' | 'wait' | 'unlockTimeoutMs'> };
 }
@@ -149,7 +152,8 @@ export class App {
   private readonly opts: AppOptions;
   private readonly game: GameLike;
   private readonly config: GameConfig;
-  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session', HTMLElement>;
+  private readonly guideEnabled: boolean;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session' | 'sceneblur' | 'guide', HTMLElement>;
   /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
   private story: StoryPlayer | null = null;
   private audio: PrologueAudio | null = null;
@@ -195,6 +199,7 @@ export class App {
     this.opts = opts;
     this.game = opts.game;
     this.config = opts.config;
+    this.guideEnabled = opts.guide !== false;
     this.prefs = opts.prefs.get();
     this.prev = this.game.getState();
     this.epoch = this.game.epoch();
@@ -205,10 +210,11 @@ export class App {
       <a class="skip" href="#scene-main">跳到主内容</a>
       <div class="banners" data-region="banner"></div>
       <div class="scene-viewport">
+        <div class="scene-blur" data-region="sceneblur" aria-hidden="true"></div>
+        <nav class="scene-quicknav" data-region="quicknav" data-testid="scene-quicknav" aria-label="场景快捷入口"></nav>
         <div class="scene-shell" data-testid="page-scene">
           <div class="scene-scale" data-region="scene"></div>
         </div>
-        <nav class="scene-quicknav" data-region="quicknav" data-testid="scene-quicknav" aria-label="场景快捷入口"></nav>
       </div>
       <div class="session-region" data-region="session" data-testid="session-region"></div>
       <div data-region="drawer" tabindex="-1"></div>
@@ -217,6 +223,7 @@ export class App {
         <div class="toasts" role="status" aria-live="polite" data-region="status"></div>
       </div>
       <div data-region="dialog"></div>
+      <div data-region="guide"></div>
       </div>
       <div data-region="prologue"></div>
     </div>`;
@@ -231,6 +238,8 @@ export class App {
       prologue: region('prologue'),
       quicknav: region('quicknav'),
       session: region('session'),
+      sceneblur: region('sceneblur'),
+      guide: region('guide'),
     };
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
       this.story = this.newStory('first', false, true);
@@ -252,7 +261,9 @@ export class App {
     this.listen(root.ownerDocument.defaultView, 'resize', () => {
       this.fitScene();
       this.measureOverlays();
+      this.syncGuide();
     });
+    this.listen(root.ownerDocument.defaultView, 'scroll', () => this.syncGuide(), true);
     const RO = root.ownerDocument.defaultView?.ResizeObserver;
     if (typeof RO === 'function') {
       const ro = new RO(() => { this.measureOverlays(); this.fitScene(); });
@@ -299,7 +310,11 @@ export class App {
     const width = shell?.clientWidth || this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
     const height = shell?.clientHeight || doc.defaultView?.innerHeight || 800;
     if (el === null || width <= 0) return;
-    el.style.setProperty('--scene-scale', String(Math.min(1, width / 1280, height / 800)));
+    const cover = width / Math.max(1, height) >= 1.3;
+    const raw = cover ? Math.max(width / 1280, height / 800) : Math.min(width / 1280, height / 800);
+    // 大屏把画布放大到 1.25 即止：再大在 Chromium 合成层上会出现纹理平铺伪影，周边由模糊场景填满。
+    const scale = cover ? Math.min(1.25, raw) : raw;
+    el.style.setProperty('--scene-scale', String(scale));
   }
 
   // ── 渲染 ────────────────────────────────────────────
@@ -344,6 +359,8 @@ export class App {
     const drawerOpen = this.ui.page !== 'scene';
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
     shell?.toggleAttribute('inert', drawerOpen);
+    const sceneArt = assetUrl('scene-clean');
+    this.regions.sceneblur.style.backgroundImage = sceneArt === null ? '' : `url("${sceneArt}")`;
     patch(this.regions.scene, renderScene(ctx));
     patch(this.regions.quicknav, renderSceneQuickNav(ctx));
     this.regions.quicknav.toggleAttribute('inert', drawerOpen);
@@ -354,10 +371,12 @@ export class App {
     patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
+    patch(this.regions.guide, this.story === null && this.guideEnabled ? renderGuide(ctx) : '');
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block));
     this.measureOverlays();
+    this.syncGuide();
     this.afterRender();
   }
 
@@ -365,6 +384,47 @@ export class App {
    * 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
    * 渲染后、窗口尺寸变化及横幅／提示自身尺寸变化（换行变高）时重测；只写 CSS 变量，不重绘、不提交。
    */
+  private syncGuide(): void {
+    if (!this.guideEnabled) return;
+    const layer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
+    if (layer === null) return;
+    const spot = layer.querySelector<HTMLElement>('[data-guide-spot]');
+    const card = layer.querySelector<HTMLElement>('[data-guide-card]');
+    if (spot === null || card === null) return;
+    const targetSel = layer.dataset.guideTarget ?? '';
+    const target = targetSel === '' ? null : this.opts.root.querySelector<HTMLElement>(targetSel);
+    const doc = this.opts.root.ownerDocument;
+    const vw = doc.defaultView?.innerWidth ?? 0;
+    const vh = doc.defaultView?.innerHeight ?? 0;
+    if (target === null || target.getClientRects().length === 0) {
+      spot.style.display = 'none';
+      card.style.left = `${Math.max(12, (vw - card.offsetWidth) / 2)}px`;
+      card.style.top = `${Math.max(12, (vh - card.offsetHeight) / 2)}px`;
+      return;
+    }
+    const r = target.getBoundingClientRect();
+    spot.style.display = 'block';
+    spot.style.left = `${Math.max(0, r.left - 4)}px`;
+    spot.style.top = `${Math.max(0, r.top - 4)}px`;
+    spot.style.width = `${Math.max(44, r.width + 8)}px`;
+    spot.style.height = `${Math.max(44, r.height + 8)}px`;
+    const gap = 14;
+    const cardW = card.offsetWidth || 360;
+    const cardH = card.offsetHeight || 160;
+    if (r.height > vh * 0.4) {
+      card.style.left = `${Math.max(12, vw - cardW - 16)}px`;
+      card.style.top = '12px';
+      return;
+    }
+    let top = r.bottom + gap;
+    if (top + cardH > vh - 12) top = r.top - cardH - gap;
+    top = Math.min(Math.max(12, top), Math.max(12, vh - cardH - 12));
+    let left = r.left + r.width / 2 - cardW / 2;
+    left = Math.min(Math.max(12, left), Math.max(12, vw - cardW - 12));
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  }
+
   private measureOverlays(): void {
     const app = this.opts.root.querySelector<HTMLElement>('.app');
     if (app === null) return;
@@ -1142,8 +1202,11 @@ export class App {
 
   private trapFocus(e: KeyboardEvent, root: HTMLElement): void {
     const dlg = root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
+    // 新手引导卡在抽屉外；把它可见的按钮并入当前焦点环，纯键盘也能跳过/完成引导。
+    const guideCard = this.regions.guide.querySelector<HTMLElement>('[data-guide-card]');
+    const guideItems = guideCard === null ? [] : [...guideCard.querySelectorAll<HTMLElement>(FOCUSABLE)];
     // CSS 隐藏的控件（如宽屏 display:none 的手机库存按钮）浏览器 Tab 会跳过，不能当首尾，否则焦点漏到 BODY。
-    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE), ...guideItems].filter(
       (el) => el.closest('[hidden]') === null && el.tabIndex >= 0 && shown(el),
     );
     if (items.length === 0) return;
@@ -1346,6 +1409,19 @@ export class App {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (action) {
+      case 'guide-skip':
+        skipGuide();
+        this.render();
+        (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+        return;
+      case 'guide-done':
+        finishGuide();
+        this.render();
+        (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+        return;
+      case 'guide-go':
+        finishGuide();
+        return this.navigate(arg as PageId, true, trigger);
       case 'repair-goal':
         return this.focusRepairGoal();
       case 'prologue-experience':
@@ -1554,7 +1630,11 @@ export class App {
         this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
         return;
       case 'inv-tab':
+        delete this.ui.invSelected;
         this.ui.invTab = arg as UiState['invTab'];
+        return this.render();
+      case 'inv-select':
+        this.ui.invSelected = arg;
         return this.render();
       case 'toast-dismiss':
         this.ui.toasts = this.ui.toasts.filter((t) => String(t.id) !== arg);

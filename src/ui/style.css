@@ -886,6 +886,10 @@ button:disabled {
 }
 
 .done-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   margin: 4px 0;
 }
 

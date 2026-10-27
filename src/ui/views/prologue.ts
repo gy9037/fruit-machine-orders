@@ -112,7 +112,7 @@ function stage(v: StoryView): string {
   const url = imageId ? assetUrl(imageId) : null;
   const desc = shot.id === '06' ? (v.mode === 'first' ? '首次校准的真实苹果已入库' : '苹果出果口样例，不代表本局进度') : shot.alt;
   return `<figure class="prologue-stage" data-testid="prologue-stage" data-key="stage-${shot.id}">
-      <div class="prologue-art" data-resource-id="${imageId ?? ''}" aria-hidden="true">${url ? img(url, shot.id === '06' ? 'prologue-apple' : 'prologue-picture') : `<span class="prologue-art-glyph">${esc(shot.id === '06' ? '苹果' : shot.glyph)}</span>`}</div>
+      <div class="prologue-art" data-resource-id="${imageId ?? ''}" aria-hidden="true">${url ? `${shot.id === '06' ? '' : img(url, 'prologue-extension')}${img(url, shot.id === '06' ? 'prologue-apple' : 'prologue-picture')}` : `<span class="prologue-art-glyph">${esc(shot.id === '06' ? '苹果' : shot.glyph)}</span>`}</div>
       <figcaption class="prologue-desc${url ? ' prologue-sr' : ''}" data-testid="prologue-desc">画面：${esc(desc)}</figcaption>
     </figure>
     <h1 id="prologue-title" tabindex="-1" data-key="title-${shot.id}">${esc(shot.title)}</h1>

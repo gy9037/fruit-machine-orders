@@ -422,6 +422,7 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     h.click('[data-action=nav][data-arg=inventory]');
     const legacyBox = h.root.querySelector('[data-testid=inv-legacy-fruits]')!;
     expect(legacyBox.textContent).toContain('梨、葡萄、桃、火龙果已不再由开奖产出');
+    h.click('[data-action=inv-select][data-arg=pear]');
     const pearSell = h.root.querySelector<HTMLButtonElement>('[data-testid=fruit-pear] [data-action=sell-fruit]')!;
     const pearRem = h.root.querySelector<HTMLButtonElement>('[data-testid=fruit-pear] [data-action=sell-remainder]')!;
     expect(pearSell.disabled).toBe(false);

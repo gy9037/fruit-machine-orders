@@ -1,0 +1,160 @@
+import { creditBalance, firstRepairView } from '../domain';
+import { isSystemPage } from './ctx';
+import type { Ctx, PageId } from './ctx';
+import { esc } from './format';
+import { repairGoal } from './views/first-repair';
+
+const KEY = 'fmo:v1:guide';
+
+interface GuideState {
+  skipped?: boolean;
+  done?: boolean;
+}
+
+// happy-dom/禁用存储时保留本页内存态；正常浏览器仍以 localStorage 为准。
+let memory: GuideState = {};
+
+function read(): GuideState {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw !== null) memory = JSON.parse(raw) as GuideState;
+  } catch {
+    // 忽略存储异常，使用内存态。
+  }
+  return { ...memory };
+}
+
+function write(value: GuideState): void {
+  memory = { ...value };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(memory));
+  } catch {
+    // 浏览器禁用 localStorage 时不阻断游戏；引导只在本页有效。
+  }
+}
+
+export function skipGuide(): void {
+  write({ ...read(), skipped: true });
+}
+
+export function finishGuide(): void {
+  write({ ...read(), done: true });
+}
+
+/** 测试/重看入口：清掉本浏览器的引导跳过与完成标记。 */
+export function resetGuide(): void {
+  write({});
+}
+
+export interface GuideStep {
+  id: string;
+  step: number;
+  total: number;
+  target: string;
+  title: string;
+  body: string;
+  final?: boolean;
+}
+
+const TOTAL = 5;
+const backTarget = (page: PageId): string =>
+  isSystemPage(page) ? '[data-action="nav"][data-arg="scene"]' : '[data-testid=drawer-close]';
+const mk = (id: string, step: number, target: string, title: string, body: string, final = false): GuideStep => ({
+  id,
+  step,
+  total: TOTAL,
+  target,
+  title,
+  body,
+  ...(final ? { final } : {}),
+});
+
+/** 只读领域状态，给出“现在该点哪里”的下一步；不写存档、不替玩家执行命令。 */
+export function guideStep(ctx: Ctx): GuideStep | null {
+  const s = ctx.state;
+  if (!s || ctx.block || ctx.ui.dialog !== null) return null;
+  const state = read();
+  if (state.skipped === true || state.done === true) return null;
+  const v = firstRepairView(s);
+  if (v.mode === 'legacy' || s.firstRepair.mode !== 'required') return null;
+  const page = ctx.ui.page;
+
+  if (!v.completed) {
+    const goal = repairGoal(ctx);
+    if (!goal) return null;
+    if (page !== goal.page) {
+      let target: string;
+      let title: string;
+      let body: string;
+      if (page === 'scene') {
+        if (goal.page === 'search' && s.boxes !== null) {
+          target = '[data-testid=repair-goal] button';
+          title = '去把箱子搜完';
+          body = '点顶部“前往当前操作”，到搜箱页继续找原件。';
+        } else {
+          target = `.scene-quicknav [data-arg="${goal.page}"]`;
+          title = '先打开机台';
+          body = '点顶部的“机台”。机台现在缺原件，先看看它要什么。';
+        }
+      } else if (page === 'machine' && goal.page === 'search') {
+        target = '[data-testid=repair-search]';
+        title = '去搜箱';
+        body = '箱子已经买好。点“继续搜箱”，把原件找出来。';
+      } else {
+        target = backTarget(page);
+        title = page === 'machine' ? '回机台继续修' : '先回场景';
+        body = '按提示回到机台/搜箱，继续当前首修。';
+      }
+      return mk(page === 'scene' ? 'open-machine' : 'return-current', page === 'scene' ? 1 : 2, target, title, body);
+    }
+    if (s.boxes !== null && page === 'search') {
+      return mk('search-box', 2, '[data-testid=physical-box]', '在箱子里找原件', '箱子会逐件亮出来；找到的原件自动入库。搜箱时订单和收购计时暂停。');
+    }
+    const sel = goal.selector;
+    if (sel.includes('repair-box')) return mk('buy-box', 2, sel, '买下唯一首修箱', '机台缺原件。点这个按钮花 12 币买箱；箱子里有两件首修原件，只此一次。');
+    if (sel.includes('repair-part')) return mk('repair-part', 2, sel, goal.text, '原件已经入库。点这个按钮免费修好当前部位；不会额外扣钱。');
+    if (sel.includes('repair-reclaim')) return mk('reclaim', 2, sel, goal.text, '原件在旧货铺保管。按原实收取回同一件，再继续修。');
+    if (sel.includes('repair-insert')) return mk('insert', 3, sel, '投入 1 币', '点这个按钮把 1 币投进机台；这枚币可退。');
+    if (sel.includes('repair-calibrate')) return mk('calibrate', 3, sel, '确认教学校准', '点这个按钮，机台会跑一次教学结算，给你 20 个苹果。');
+    if (sel.includes('repair-complete')) return mk('calibrate-complete', 3, sel, '完成已保存的校准', '1 币已经扣过。点这个按钮只结算，不会重复扣款。');
+    return mk('goal', 2, sel, goal.text, '按提示完成当前首修操作。');
+  }
+
+  if (s.machine.pendingSpin !== null) {
+    if (page === 'machine') return mk('wait-spin', 4, '[data-testid=machine]', '等灯停', '灯还在转，等它停下来。结果会写进账本，离开机台也不会取消。');
+    if (page === 'scene') return mk('wait-spin', 4, '.scene-quicknav [data-arg=machine]', '回机台看开奖', '灯还在转；回机台等它停，结果会写进账本。');
+    return mk('wait-spin', 4, backTarget(page), '先回场景', '灯还在转；回机台看结果。');
+  }
+  if (s.machine.lastSpin === null) {
+    if (page !== 'machine') {
+      const target = page === 'scene' ? '.scene-quicknav [data-arg=machine]' : backTarget(page);
+      return mk('go-machine', 4, target, page === 'scene' ? '去机台，自己开一局' : '先回场景，再去机台', '这次不是校准，是你自己押分、按启动。');
+    }
+    const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+    if (units === 0) {
+      return mk('bet', 4, '[data-action="bet-set"][data-arg="apple"]', '先押 1 分', '点苹果卡片里的押分数字，输入 1。押分只从机台金币扣，不动机台外的钱。');
+    }
+    const credit = creditBalance(s, ctx.config);
+    if (credit !== null && credit.whole < units) {
+      return mk('fill-credit', 4, '[data-testid=credit-fill]', '先投 1 币补够机台分', '这次押 1 分，但机台里只有 0 分。点“投 1 币补够本次押分”，再按启动。');
+    }
+    return mk('spin', 4, '[data-testid=spin]', '按启动', '按“启动”跑灯。灯停在哪一格，就按那一格的图案和倍率结算。');
+  }
+  return mk('next', 5, '', '接下来可以做什么', '水果可以交订单、在库存散卖；有材料去改装台升级；接待来客会带来订单。', true);
+}
+
+export function renderGuide(ctx: Ctx): string {
+  const step = guideStep(ctx);
+  if (step === null) return '';
+  return `<div class="guide" data-testid="guide" data-guide-step="${esc(step.id)}" data-guide-target="${esc(step.target)}">
+    <div class="guide-spot" data-guide-spot aria-hidden="true"></div>
+    <div class="guide-card" data-guide-card role="dialog" aria-label="新手引导">
+      <p class="guide-kicker">新手引导 · 第 ${step.step} / ${step.total} 步</p>
+      <h2>${esc(step.title)}</h2>
+      <p>${esc(step.body)}</p>
+      ${step.final
+        ? '<div class="guide-actions"><button type="button" data-action="guide-go" data-arg="orders">看订单</button><button type="button" data-action="guide-go" data-arg="inventory">去库存</button><button type="button" data-action="guide-go" data-arg="workshop">去改装</button><button type="button" class="primary" data-action="guide-done">开始经营</button></div>'
+        : '<button type="button" data-action="guide-skip">跳过引导</button>'}
+    </div>
+  </div>`;
+}

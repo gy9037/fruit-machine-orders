@@ -45,6 +45,7 @@ export interface MountOptions {
   defaultNow?: boolean;
   prologueSeen?: boolean;
   today?: () => string;
+  guide?: boolean;
   audio?: AppOptions['audio'];
 }
 
@@ -79,6 +80,7 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
     schedule: (fn) => fn(),
     setTimer: (fn) => queue.push(fn),
     download: (name, text) => downloads.push({ name, text }),
+    guide: opts.guide ?? false,
     ...(opts.defaultNow ? {} : { now: () => clock }),
     ...(opts.today ? { today: opts.today } : {}),
     ...(opts.audio ? { audio: opts.audio } : {}),

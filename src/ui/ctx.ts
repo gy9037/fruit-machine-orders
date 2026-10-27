@@ -106,6 +106,7 @@ export interface UiState {
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
   invTab: 'fruits' | 'materials' | 'components';
+  invSelected?: string;
   /** 场景表现输入：阿荣坐姿／机台姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */

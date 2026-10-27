@@ -1,0 +1,83 @@
+/* 新手上手引导：聚光高亮真实目标 + 角落提示卡；不拦截目标点击。 */
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.guide-spot {
+  position: fixed;
+  border: 2px solid #ffd08a;
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(8, 6, 4, 0.62), 0 0 24px rgba(255, 208, 138, 0.4);
+  pointer-events: none;
+  transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
+}
+
+.guide-card {
+  position: fixed;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px 16px;
+  background: #1d1812f2;
+  color: #ffedcf;
+  border: 1px solid #b78a4a;
+  border-radius: 10px;
+  box-shadow: 0 18px 50px #000a;
+  pointer-events: auto;
+}
+
+.guide-kicker {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #d9b87a;
+}
+
+.guide-card h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.guide-card p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #f4e5c8;
+}
+
+.guide-card button {
+  min-height: 44px;
+}
+
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guide-actions button {
+  background: #2b241b;
+  color: #ffedcf;
+  border: 1px solid #6d5636;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.guide-card .primary {
+  background: #b8863d;
+  color: #1b130a;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-weight: 700;
+}
+
+.guide-card button[data-action='guide-skip'] {
+  background: transparent;
+  color: #c9b68e;
+  border: 1px solid #6d5636;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+

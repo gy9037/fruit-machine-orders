@@ -114,6 +114,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
     }
   }
   return `<section class="mc-record" data-testid="mc-record" aria-labelledby="result-h">
+    ${pageArt('machine-result-paper', 'panel-art')}
     <div class="mc-record-head"><h2 id="result-h">本局结算</h2><span class="mc-tag">${esc(tag)}</span></div>
     <p class="mc-result-summary" data-testid="mc-result-summary">${esc(summary)}</p>
     <div class="mc-result-foot">
@@ -409,6 +410,7 @@ export function renderMachine(ctx: Ctx): string {
   const presets = presetButtons(ctx, s);
   return `<div class="machine-page">
     <h1 class="sr-only" tabindex="-1">机台</h1>
+    <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(units).padStart(2, '0'))}</b></span><span>可用 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     ${renderFirstRepair(ctx)}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
@@ -436,11 +438,13 @@ export function renderMachine(ctx: Ctx): string {
           <div class="mc-base"></div>
         </div>
       </section>
-      <details class="mc-side-details"><summary>本局结算、扣款说明与存货</summary><aside class="mc-side">
+      <aside class="mc-side">
+        ${pageArt('machine-room', 'mc-room-art')}
         ${resultCard(ctx, s)}
         ${feedbackPanel(ctx, s, ui, presets.hint)}
-        ${inventoryPanel(ctx, s)}
-      </aside></details>
+        <section class="mc-stock-overview" aria-label="当前四果存货">${pageArt('machine-stock-surface', 'panel-art')}<h2>存货</h2><ul>${mainFruits(ctx.config).map(f => `<li>${fruitIcon(f.id, fruitName(f.id), 36)}<span>${esc(fruitName(f.id))}</span><b class="num">${s.inventory.fruits[f.id] ?? 0}</b></li>`).join('')}</ul><div><button type="button" data-action="nav" data-arg="inventory">库存</button><button type="button" data-action="nav" data-arg="workshop">改装</button></div></section>
+        <details class="mc-side-details"><summary aria-label="存货与组件详情">存货详情</summary><div class="mc-stock-detail">${s.firstRepair.mode === 'legacy' ? `<div class="mc-legacy-detail">${renderFirstRepair(ctx)}</div>` : ''}${inventoryPanel(ctx, s)}</div></details>
+      </aside>
     </div>
   </div>`;
 }

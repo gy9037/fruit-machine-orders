@@ -8,8 +8,21 @@ export function pageArt(id: string, cls = ''): string {
 }
 
 const PEOPLE = new Set(['lao_chen', 'xiao_man', 'liang_shu', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai']);
+const PERSON_BOUNDS: Record<string, readonly number[]> = {
+  lao_chen: [176, 25, 894, 1475], xiao_man: [205, 42, 849, 1476], liang_shu: [149, 32, 904, 1476], wan_li: [189, 25, 838, 1487],
+  a_fen: [252, 40, 808, 1477], a_qin: [233, 34, 891, 1496], zhou_bo: [215, 62, 890, 1451], a_hai: [182, 34, 899, 1483],
+};
+/** 透明边界作为布局框，原始像素等比显示；不把透明画布当人物尺寸。 */
+export function boundedPerson(id: string, pixels: readonly number[], bounds: readonly number[]): string {
+  const url = assetUrl(id);
+  if (!url) return '';
+  const [x, y, right, bottom] = bounds as [number, number, number, number];
+  const w = right - x, h = bottom - y;
+  return `<span class="bounded-person" style="aspect-ratio:${w}/${h}"><img src="${esc(url)}" data-asset-id="${esc(id)}" alt="" aria-hidden="true" style="width:${pixels[0]! / w * 100}%;height:${pixels[1]! / h * 100}%;left:${-x / w * 100}%;top:${-y / h * 100}%"></span>`;
+}
 export function customerArt(key: string | null | undefined, avatar = false): string {
-  return key && PEOPLE.has(key) ? pageArt(`${avatar ? 'avatar' : 'customer'}-${key}`, avatar ? 'customer-avatar' : 'customer-portrait') : '';
+  if (!key || !PEOPLE.has(key)) return '';
+  return avatar ? pageArt(`avatar-${key}`, 'customer-avatar') : boundedPerson(`customer-${key}-full`, [1024, 1536], PERSON_BOUNDS[key]!);
 }
 
 /** 保留完整金额；只有非负1—4位整数走原字形，其他格式原生显示。 */

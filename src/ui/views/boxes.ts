@@ -143,7 +143,7 @@ function entryCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): stri
     const fresh = ctx.ui.revealed?.boxId === box.boxId && ctx.ui.revealed.index === index;
     const name = item ? itemName(ctx.config, item.defId) : '已揭晓';
     return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
-      <span class="ordinal">#${n}</span>${item ? instanceVisual(item, 36) : ''}
+      <span class="ordinal">#${n}</span>${item ? instanceVisual(item, 56) : ''}
       <b>${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '物品'} · 占 ${w}×${h} 格</span></div>`;
   }
   const current = index === box.revealIndex && box.status === 'revealing';
@@ -176,7 +176,7 @@ export function renderSearch(ctx: Ctx): string {
           const it = s.inventory.items[id];
           if (it === undefined) return `<li>#${i + 1} 已出售或已交付</li>`;
           // #120：增强件效果按实例路径／等级显示（升级模式定义上不挂效果）。
-          return `<li>#${i + 1} ${instanceVisual(it, 36)}<b>${esc(instanceLabel(ctx.config, it))}</b> ${qualityBadge(it.quality)} ${it.kind === 'component' ? `<span class="muted">${esc(instanceEffectText(ctx.config, it).join('；'))}</span>` : ''}</li>`;
+          return `<li>#${i + 1} ${instanceVisual(it, 56)}<b>${esc(instanceLabel(ctx.config, it))}</b> ${qualityBadge(it.quality)} ${it.kind === 'component' ? `<span class="muted">${esc(instanceEffectText(ctx.config, it).join('；'))}</span>` : ''}</li>`;
         })
         .join('')}</ul>
       <div class="card-actions">${hasComp ? '<button type="button" class="primary" data-action="nav" data-arg="workshop">去改装</button>' : ''}
@@ -199,6 +199,6 @@ export function renderSearch(ctx: Ctx): string {
       <p class="muted" data-testid="search-size">箱内 ${box.layout.w} 列 × ${box.layout.h} 行</p>
       <p data-testid="search-status">${status}</p>
       <p>${icon('clock')}履约计时、补单与收购清单刷新：<b>暂停</b>（整箱入库后恢复）</p>
-      <p class="muted">已知件数与占格；未揭晓物品不显示名称或品质。离开本页搜索继续；切到其他标签页或最小化时暂停。整箱揭晓后自动入库，无需领取。</p>
+      <details class="search-notes"><summary>搜箱与暂停说明</summary><p class="muted">已知件数与占格；未揭晓物品不显示名称或品质。离开本页搜索继续；切到其他标签页或最小化时暂停。整箱揭晓后自动入库，无需领取。</p></details>
       <div class="card-actions"><button type="button" data-action="nav" data-arg="scene">离开，稍后查看</button></div></section></div>`);
 }

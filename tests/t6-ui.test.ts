@@ -42,7 +42,8 @@ describe('场景壳与导航', () => {
     expect(h.text()).toContain('倍率不是命中概率');
     h.click('[data-testid=page-help] [data-action=nav][data-arg=scene]');
     expect(h.root.querySelector('[data-testid=page-help]')).toBeNull();
-    expect(h.root.querySelector('[data-testid=scene]')?.contains(document.activeElement)).toBe(true);
+    // 顶部快捷导航现在是场景页的第一组 DOM 入口；返回时焦点回到打开它的“手机”入口。
+    expect(document.activeElement?.getAttribute('data-arg')).toBe('orders');
     key({ key: '0', code: 'Digit0', altKey: true });
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
   });
@@ -231,6 +232,7 @@ describe('库存、商店与搜箱', () => {
       state: { ...base, inventory: { ...base.inventory, fruits: { ...base.inventory.fruits, orange: 3 }, remainders: { ...base.inventory.remainders, orange: 15 } } },
     });
     key({ key: '3', code: 'Digit3', altKey: true });
+    h.click('[data-action=inv-select][data-arg=orange]');
     h.click('[data-action=sell-fruit][data-arg=orange]');
     h.click('[data-action=qty-inc]');
     expect(h.text('[data-testid=sell-qty]')).toBe('2');
