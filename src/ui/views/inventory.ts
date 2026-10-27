@@ -9,7 +9,7 @@ import { assetUrl, fruitIcon, icon } from '../assets';
 import { instanceVisual, knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { esc, fruitName, instanceEffectText, instanceLabel, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
+import { esc, fruitName, instanceEffectText, instanceLabel, itemDef, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
 import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits';
 import { buybackRow, refreshText } from './buyback';
 import { orderTitle } from './shell';
@@ -84,11 +84,12 @@ function fruitListCards(ctx: Ctx, s: GameState, selected: string | undefined): s
   return choices
     .map((f) => {
       const qty = s.inventory.fruits[f.id] ?? 0;
+      const rem = s.inventory.remainders[f.id] ?? 0;
       const name = fruitName(f.id);
       const on = f.id === selected;
       return `<button type="button" class="inv-card fruit-crate${on ? ' is-selected' : ''}" data-action="inv-select" data-arg="${esc(f.id)}" data-testid="inv-fruit-${esc(f.id)}" aria-pressed="${on}">
-        <span class="inv-card-art">${fruitIcon(f.id, name, 88)}</span>
-        <span class="inv-card-main"><b class="inv-card-name">${esc(name)}</b><span class="inv-card-sub">持有 <b class="num${qty === 0 ? ' zero' : ''}">${qty}</b> 个</span></span>
+        <span class="inv-card-art">${fruitIcon(f.id, name, 96)}</span>
+        <span class="inv-card-main"><b class="inv-card-name">${esc(name)}</b><span class="inv-card-sub">持有 <b class="num${qty === 0 ? ' zero' : ''}">${qty}</b> 个</span><span class="inv-card-sub inv-card-tail">尾数 <b class="num">${money(rem, ctx.scale)}</b> 币</span></span>
       </button>`;
     })
     .join('');
@@ -158,11 +159,16 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
 function materialDetail(ctx: Ctx, s: GameState, g: { defId: string; ids: string[]; quality: string; kind: ItemInstance['kind'] }): string {
   const row = buybackRow(s, g.defId);
   const need = needHints(s, (d) => d.kind === 'item' && d.defId === g.defId);
+  const def = itemDef(ctx.config, g.defId);
+  const first = s.inventory.items[g.ids[0] ?? ''];
+  const source = first === undefined ? '' : first.source.kind === 'tutorial' ? '教程' : '箱子';
+  const fact = def === undefined ? '' : `<p class="inv-item-fact">基础价 <b class="num">${money(def.basePriceMinor, ctx.scale)}</b> 币${def.purchaseQuota === null ? '' : ` · 每轮额度 <b class="num">${def.purchaseQuota}</b> 件`}</p>${source === '' ? '' : `<p class="inv-item-fact">来源：${source}</p>`}`;
   return `<div class="inv-detail-item" data-testid="mat-${esc(g.defId)}">
     <h2 class="inv-item-title">${esc(itemName(ctx.config, g.defId))}</h2>
     <div class="inv-item-icon">${knownItemVisual(g.defId, g.quality, g.kind, 96)}</div>
     <div class="inv-item-meta">${qualityBadge(g.quality)}<span>${esc(kindName(g.kind))} · 在仓库</span><span>持有 <b class="num">${g.ids.length}</b> 件</span></div>
     <div class="inv-item-body">
+      ${fact}
       ${need}
       ${buybackHint(ctx, s, g.defId)}
       <p class="inv-item-note">低价兜售按基础价 60% 成交，不看收购清单、不占收购额度；升级材料不返还。</p>
@@ -180,6 +186,9 @@ function componentDetail(ctx: Ctx, s: GameState, it: ItemInstance): string {
   const where = installed ? `已安装于${slots[it.slot ?? ''] ?? it.slot}` : '在仓库';
   const upgraded = (it.upgrade?.level ?? 1) > 1;
   const need = needHints(s, (d) => d.kind === 'item' && d.defId === it.defId);
+  const def = itemDef(ctx.config, it.defId);
+  const source = it.source.kind === 'tutorial' ? '教程' : '箱子';
+  const fact = def === undefined ? '' : `<p class="inv-item-fact">基础价 <b class="num">${money(def.basePriceMinor, ctx.scale)}</b> 币${def.purchaseQuota === null ? '' : ` · 每轮额度 <b class="num">${def.purchaseQuota}</b> 件`}</p><p class="inv-item-fact">来源：${source}</p>`;
   const lowprice = installed ? '' : `<button type="button" class="inv-link" data-action="lowprice-sell" data-arg="${esc(it.defId)}">低价兜售（基础价 60%）</button>`;
   return `<div class="inv-detail-item" data-testid="comp-${esc(it.id)}">
     <h2 class="inv-item-title">${esc(instanceLabel(ctx.config, it))}</h2>
@@ -187,6 +196,7 @@ function componentDetail(ctx: Ctx, s: GameState, it: ItemInstance): string {
     <div class="inv-item-meta">${qualityBadge(it.quality)}<span>${esc(where)}</span><span>${installed ? '不可出售' : '可出售'}</span></div>
     <div class="inv-item-body">
       <ul class="effects">${instanceEffectText(ctx.config, it).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      ${fact}
       ${upgraded ? '<p class="muted" data-testid="comp-loss">已升级：售出时升级材料不返还，等级随物品消失。</p>' : ''}
       ${installed ? '<p class="reason">已安装增强件需先卸下才能出售。</p>' : buybackHint(ctx, s, it.defId)}
       ${need}
@@ -220,9 +230,11 @@ export function renderInventory(ctx: Ctx): string {
   const tab = ctx.ui.invTab;
   const groups = materialGroups(s);
   const comps = Object.values(s.inventory.items).filter((i) => i.kind === 'component' && i.location !== 'box').sort(byId);
+  const main = mainFruits(ctx.config);
+  const heldFruits = tab === 'fruits' ? heldLegacyFruits(ctx.config, s) : [];
   const choices =
     tab === 'fruits'
-      ? [...mainFruits(ctx.config), ...heldLegacyFruits(ctx.config, s)].map((f) => f.id)
+      ? [...main, ...heldFruits].map((f) => f.id)
       : tab === 'materials'
         ? groups.map((g) => g.defId)
         : comps.map((i) => i.id);
@@ -249,6 +261,15 @@ export function renderInventory(ctx: Ctx): string {
         ? '<p class="inv-note" data-testid="inv-legacy-materials">材料分类包含旧杂物；历史库存保留，可选择物品查看收购或低价兜售。</p>'
         : '';
   const allNotes = `${notes}${poolNote}`;
+  // 当前四果规则下，无历史果持有时用 2×2 放大卡填满列表纸；下半版用真实合计 + 历史/容量说明，
+  // 不恢复设计图 8 果或任何样例值。持有时保留 2×4 原槽，历史果按现有逻辑追加并可滚动。
+  const fruitFill = tab === 'fruits' && heldFruits.length === 0;
+  const total = main.reduce((n, f) => n + (s.inventory.fruits[f.id] ?? 0), 0);
+  const totalRem = main.reduce((n, f) => n + (s.inventory.remainders[f.id] ?? 0), 0);
+  const fruitFoot =
+    tab === 'fruits'
+      ? `<div class="inv-fruit-foot">${pageArt('inventory-list-foot', 'inv-foot-art')}<p class="inv-summary">主四果合计 <b class="num">${total}</b> 个 · 尾数合计 <b class="num">${money(totalRem, ctx.scale)}</b> 币</p>${notes}${poolNote}</div>`
+      : '';
   const orange = assetUrl('fruit-orange') ?? assetUrl('symbol-orange');
   const boxIco = assetUrl('icon-inventory');
   const wrenchIco = assetUrl('icon-wrench');
@@ -264,8 +285,8 @@ export function renderInventory(ctx: Ctx): string {
       ${tabBtn(tab, 'components', '增强件', [941, 219, 215, 69], wrenchIco, 22, 80)}
     </div>
     <div class="inv-panels" role="tabpanel" aria-label="${tab === 'fruits' ? '水果' : tab === 'materials' ? '材料' : '增强件'}">
-      <div class="at inv-list" style="${at(436, 286, 754, 637)}" data-testid="inventory-list">
-        <div class="inv-grid">${list}</div>${allNotes}
+      <div class="at inv-list${fruitFill ? ' is-fruits' : ''}" style="${at(436, 286, 754, 637)}" data-testid="inventory-list">
+        <div class="inv-grid${fruitFill ? ' inv-grid-fruits' : ''}">${list}</div>${fruitFoot}${tab === 'fruits' ? '' : allNotes}
       </div>
       <section class="at inv-detail" style="${at(1188, 242, 360, 683)}" aria-label="选中物品详情" data-testid="inventory-detail">${detail}</section>
     </div>
