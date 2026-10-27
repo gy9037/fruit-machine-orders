@@ -114,6 +114,32 @@ const shown = (el: HTMLElement): boolean =>
 
 const stamp = (): string =>new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
+/** #139 设计舞台（1586×992）的安全区：主要物体所在的设计像素纵向范围；横向整幅都要保留（门在最左、工作台在最右）。 */
+interface StageSafe { top: number; bottom: number }
+/** 主场景 L13：仓库招牌顶 y≈22、柜台底 y≈895；以外只有天花与地面/凳脚。 */
+const SCENE_SAFE: StageSafe = { top: 20, bottom: 895 };
+/** 机台页 C：返回牌顶 y=8、押分圆键底 y=957；以外是墙顶与下横梁。 */
+const BOARD_SAFE: StageSafe = { top: 4, bottom: 962 };
+
+/**
+ * 1586×992 舞台适配：先按宽度铺满（不留左右边带），但缩放不超过“安全区整段可见”的上限；纵向位移让安全区落在视口中间，
+ * 且舞台盖满视口时不露出上下空边。返回缩放与相对“居中”位置的纵向位移（屏幕像素）。
+ */
+export function stageFit(width: number, height: number, safe: StageSafe, capLarge = true): { scale: number; shift: number } {
+  const W = 1586;
+  const H = 992;
+  const fill = Math.max(width / W, height / H);
+  const limit = Math.min(width / W, height / (safe.bottom - safe.top));
+  // 大屏把场景放大到 1.25 即止：再大在 Chromium 合成层上会出现纹理平铺伪影。
+  const scale = Math.min(fill, limit, capLarge ? 1.25 : Infinity);
+  const visible = height / scale;
+  if (visible >= H) return { scale, shift: 0 };
+  // 可见窗口 [y0, y0+visible] 包住安全区并尽量居中，再夹在舞台范围内。
+  const y0 = Math.min(H - visible, Math.max(0, (safe.top + safe.bottom - visible) / 2));
+  const shift = (H / 2 - (y0 + visible / 2)) * scale;
+  return { scale, shift: Math.round(shift * 100) / 100 };
+}
+
 export class App {
   readonly ui: UiState = {
     page: HOME_PAGE,
@@ -310,18 +336,30 @@ export class App {
     const width = shell?.clientWidth || this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
     const height = shell?.clientHeight || doc.defaultView?.innerHeight || 800;
     if (el === null || width <= 0) return;
-    // #139：插画场景是 1586×992 设计舞台，整幅 contain 不裁切，周边由模糊场景填满；灰盒仍是 1280×800。
+    // #139：插画场景是 1586×992 设计舞台，HUD 叠在画面上不占高度；按宽度铺满，只裁安全区外的天花/地面（见 stageFit）。灰盒仍是 1280×800。
     const art = this.regions.scene.querySelector('.scene-illustrated') !== null;
-    const [w0, h0] = art ? [1586, 992] : [1280, 800];
-    const cover = !art && width / Math.max(1, height) >= 1.3;
-    const raw = cover ? Math.max(width / w0, height / h0) : Math.min(width / w0, height / h0);
-    // 大屏把画布放大到 1.25 即止：再大在 Chromium 合成层上会出现纹理平铺伪影，周边由模糊场景填满。
-    const scale = Math.min(1.25, raw);
-    el.style.setProperty('--scene-scale', String(scale));
-    // 机台页同为 1586×992 舞台：占满横幅以下的视口。
+    if (art) {
+      const fit = stageFit(width, height, SCENE_SAFE);
+      el.style.setProperty('--scene-scale', String(fit.scale));
+      el.style.setProperty('--scene-shift', `${fit.shift}px`);
+    } else {
+      const cover = width / Math.max(1, height) >= 1.3;
+      const raw = cover ? Math.max(width / 1280, height / 800) : Math.min(width / 1280, height / 800);
+      // 大屏把画布放大到 1.25 即止：再大在 Chromium 合成层上会出现纹理平铺伪影，周边由模糊场景填满。
+      el.style.setProperty('--scene-scale', String(Math.min(1.25, raw)));
+      el.style.setProperty('--scene-shift', '0px');
+    }
+    // 机台页同为 1586×992 舞台：占满横幅以下的视口；只允许裁掉上下无内容的边（安全区 y 4–962）。
     const vw = doc.defaultView?.innerWidth || width;
-    const vh = (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight;
-    el.style.setProperty('--board-scale', String(Math.min(vw / 1586, Math.max(1, vh) / 992)));
+    const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight);
+    const board = stageFit(vw, vh, BOARD_SAFE, false);
+    el.style.setProperty('--board-scale', String(board.scale));
+    el.style.setProperty('--board-shift', `${board.shift}px`);
+    // HUD/账单等实时面复用原画木料与纸面（353 库 material-wood / material-paper）。
+    for (const [name, id] of [['--mat-wood', 'material-wood'], ['--mat-paper', 'material-paper']] as const) {
+      const url = assetUrl(id);
+      el.style.setProperty(name, url === null ? 'none' : `url("${url}")`);
+    }
   }
 
   // ── 渲染 ────────────────────────────────────────────
@@ -1436,6 +1474,18 @@ export class App {
         this.render();
         (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
         return;
+      case 'machine-calibration': {
+        // 机台左下“校准”：打开首修/首次校准记录（进行中=首修卡的详情；已完成=顶部“首修已完成”记录），不是“恢复与存档”。
+        const repair = this.regions.drawer.querySelector<HTMLElement>('[data-testid=first-repair]');
+        const details = repair === null ? null : repair instanceof HTMLDetailsElement ? repair : repair.querySelector<HTMLDetailsElement>('details.repair-history');
+        if (details === null) {
+          this.toast('info', '历史机台存档没有首修与首次校准记录；资金不足时可在“恢复与存档”申请机器校准。');
+          return;
+        }
+        details.open = true;
+        details.querySelector<HTMLElement>('summary')?.focus();
+        return;
+      }
       case 'guide-replay':
         // 只清引导标记、回店里；引导仍只读当前进度，老档首修已完成时从“自己开一局”起。
         resetGuide();

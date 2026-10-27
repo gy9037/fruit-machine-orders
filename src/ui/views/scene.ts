@@ -16,7 +16,7 @@ import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
 import { currentVisit, preferenceText } from './visit';
-import { customerArt, pageArt } from '../page-art';
+import { artDigits, customerArt, pageArt } from '../page-art';
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -191,13 +191,13 @@ export function renderSceneQuickNav(ctx: Ctx): string {
     { key: 'quick-help', label: '帮助', action: 'nav', arg: 'help' },
   ];
   const funds = sceneFunds(ctx, ctx.state);
-  const summary = `<div class="scene-live-summary"><b data-testid="available">可用 ${esc(funds.available)}</b><span>冻结 <i data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i data-testid="cash">${esc(funds.cash)}</i></span><span>${esc(saveStatus(ctx).text)}</span></div>`;
-  return (assetUrl('scene-clean') === null ? '' : summary) + items
-    .map(
-      (it) =>
-        `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${esc(it.label)}</button>`,
-    )
-    .join('');
+  const button = (it: (typeof items)[number]) =>
+    `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${esc(it.label)}</button>`;
+  if (assetUrl('scene-clean') === null) return items.map(button).join('');
+  // #139 插画场景：HUD 叠在画面顶沿，分左右两组让开中间“仓库”招牌与机台顶；左组资金纸牌 + 系统入口，右组店内去处。
+  const system = new Set(['quick-settings', 'quick-recovery', 'quick-help']);
+  const summary = `<div class="scene-live-summary" data-key="hud-summary"><b data-testid="available">可用 ${esc(funds.available)} 币</b><span>冻结 <i data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i data-testid="cash">${esc(funds.cash)}</i></span><span class="scene-save">${esc(saveStatus(ctx).text)}</span></div>`;
+  return `<div class="hud-group hud-left" data-key="hud-left">${summary}${items.filter((it) => system.has(it.key)).map(button).join('')}</div><div class="hud-group hud-right" data-key="hud-right">${items.filter((it) => !system.has(it.key)).map(button).join('')}</div>`;
 }
 
 /** 主画面。`data-phase` 保留为旧皮肤的亮度钩子，不新增阶段系统。 */
@@ -235,16 +235,20 @@ export function renderScene(ctx: Ctx): string {
        : `接待${visitorView.customer.name}：还剩 ${duration(visitorView.visit.remainingMs ?? 0)}；${preferenceText(visitorView.customer)}`;
 
   const credit = s === null ? null : creditBalance(s, ctx.config);
+  // 原画读数标签“本局收获/可用资金”：与机台近景同一语义（本局入库水果数；机台可押分）。
+  const harvest = s === null || s.machine.pendingSpin !== null || s.machine.lastSpin === null ? 0 : Object.values(s.machine.lastSpin.fruitGrant).reduce((a, b) => a + b, 0);
+  const sceneStatus = display.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (assetUrl('scene-clean') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
     ${pageArt('scene-clean', 'scene-backdrop')}
     <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}">${pageArt(activity === 'machine' ? 'arong-standing' : activity === 'greeting' ? 'arong-reception' : 'arong-repair')}</div>
     ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
     ${pageArt('scene-counter-front', 'scene-counter-art')}
-    <div class="scene-machine-face" role="img" aria-label="${esc(`机台：押分合计 ${units} 注，${credit === null ? `可用 ${funds.available} 币` : `机台分 ${credit.whole}`}`)}">
-      <span class="scene-live-readout sc-at" style="--x:998;--y:135;--w:85;--h:25"><b class="num">${String(units).padStart(4, '0')}</b></span>
-      <span class="scene-live-readout sc-at" style="--x:1099;--y:135;--w:86;--h:25"><b class="num">${esc(credit === null ? funds.available : String(credit.whole).padStart(4, '0'))}</b></span>
-      <div class="scene-live-lamps sc-at" style="--x:994;--y:165;--w:201;--h:194">${lamps}<div class="scene-live-center">${display}</div></div>
-      <div class="scene-live-bets sc-at" style="--x:964;--y:400;--w:210;--h:19">${betOrder(ctx).map(id => `<b class="num">${s?.machine.bets[id] ?? 0}</b>`).join('')}</div>
+    ${pageArt('scene-clean', 'scene-edge scene-edge-l')}${pageArt('scene-clean', 'scene-edge scene-edge-r')}
+    <div class="scene-machine-face" role="img" aria-label="${esc(`机台：本局收获 ${harvest}，可用资金${credit === null ? ` ${funds.available} 币` : `（机台可押分）${credit.whole}`}；${sceneStatus}`)}">
+      <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
+      <span class="scene-live-readout sc-at" style="--x:1099;--y:134;--w:87;--h:24">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${credit === null ? esc(funds.available) : artDigits(String(credit.whole).padStart(4, '0'))}</b></span>
+      <div class="scene-live-lamps" data-testid="scene-lamps">${lamps}</div>
+      <div class="scene-live-bets sc-at" style="--x:968;--y:399;--w:206;--h:16">${betOrder(ctx).map(id => `<b class="num">${pageArt(`F02-L01-bet-glass-${id}`, 'scene-glass')}${artDigits(String(s?.machine.bets[id] ?? 0))}</b>`).join('')}</div>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
     <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开机台操作"><span class="sc-hit-tag">机台 · ${pending ? '开奖中' : '投币开台'}</span></button>

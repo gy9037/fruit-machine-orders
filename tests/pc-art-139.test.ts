@@ -6,6 +6,7 @@ import { firstRepairView } from '../src/domain';
 import { resetGuide, skipGuide } from '../src/ui/guide';
 import { bought118, completed118, fresh118 } from './first-repair-helpers';
 import { mount, openMachine } from './t6-helpers';
+import { stageFit } from '../src/ui/app';
 
 type H = Awaited<ReturnType<typeof mount>>;
 const step = (h: H) => h.root.querySelector<HTMLElement>('[data-testid=guide]')?.dataset.guideStep ?? null;
@@ -40,7 +41,14 @@ describe('#139 机台整页舞台', () => {
     const cards = [...board.querySelectorAll('.bet-card')];
     expect(cards.map((c) => c.getAttribute('data-testid'))).toEqual(['bet-bar', 'bet-seven', 'bet-star', 'bet-watermelon', 'bet-bell', 'bet-papaya', 'bet-orange', 'bet-apple']);
     expect(cards.map(x)).toEqual([...cards.map(x)].sort((a, b) => a - b));
-    expect([...board.querySelectorAll('.mc-stock-overview [data-action=nav]')].map((b) => b.getAttribute('data-arg'))).toEqual(['inventory', 'workshop', 'recovery']);
+    expect([...board.querySelectorAll('.mc-stock-overview [data-action=nav]')].map((b) => b.getAttribute('data-arg'))).toEqual(['inventory', 'workshop']);
+    // 第三入口“校准”不再落到恢复与存档。
+    expect(board.querySelector('.mc-stock-overview [data-testid=machine-calibration]')!.getAttribute('data-action')).toBe('machine-calibration');
+    // 投币口是柜体右侧独立部件（提议坐标 1398,700），不再是右读数整块。
+    const slot = board.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
+    expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([1398, 700]);
+    expect(slot.closest('.mc-credit')).toBeNull();
+    expect(slot.querySelector('[data-testid=machine-credit-readout]')).toBeNull();
     // 24 灯与 8 押分仍是真实控件；每张押分卡都有 −／输入／+。
     expect(board.querySelectorAll('.lamp')).toHaveLength(24);
     for (const c of cards) expect(c.querySelectorAll('[data-action=bet-dec],[data-action=bet-set],[data-action=bet-inc]')).toHaveLength(3);
@@ -70,6 +78,58 @@ describe('#139 机台整页舞台', () => {
     h.click('[data-testid=machine-start] [data-testid=spin]');
     expect(h.state().machine.pendingSpin ?? h.state().machine.lastSpin).not.toBeNull();
     h.game.close();
+  });
+});
+
+describe('#139 Round2：校准入口与舞台适配', () => {
+  beforeEach(() => resetGuide());
+
+  it('“校准”打开首修/首次校准记录，不进入恢复与存档', async () => {
+    const h = await mount({ state: completed118().s() });
+    skipStory(h);
+    openMachine(h);
+    h.click('[data-testid=machine-calibration]');
+    expect(h.app['ui'].page).toBe('machine');
+    const rec = h.root.querySelector<HTMLDetailsElement>('[data-testid=first-repair]')!;
+    expect(rec.tagName).toBe('DETAILS');
+    expect(rec.open).toBe(true);
+    expect(rec.textContent).toContain('首次校准已提交');
+    h.game.close();
+  });
+
+  it('首修进行中：“校准”展开首修卡的详情（含校准步骤）', async () => {
+    const h = await mount({ state: repaired().s() });
+    openMachine(h);
+    h.click('[data-testid=machine-calibration]');
+    expect(h.app['ui'].page).toBe('machine');
+    const details = h.root.querySelector<HTMLDetailsElement>('[data-testid=first-repair] details.repair-history')!;
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain('校准');
+    h.game.close();
+  });
+
+  it('stageFit：1280×720 / 1440×900 横向铺满，安全区整段可见，不按 contain 缩小', () => {
+    const scene = { top: 20, bottom: 895 };
+    const board = { top: 4, bottom: 962 };
+    for (const [w, h] of [[1280, 720], [1440, 900]] as const) {
+      for (const safe of [scene, board]) {
+        const { scale, shift } = stageFit(w, h, safe, safe === scene);
+        // 视口内可见的设计纵向范围
+        const visible = h / scale;
+        const y0 = 496 - visible / 2 - shift / scale;
+        expect(y0).toBeLessThanOrEqual(safe.top + 0.01);
+        expect(y0 + visible).toBeGreaterThanOrEqual(safe.bottom - 0.01);
+        expect(y0).toBeGreaterThanOrEqual(-0.01);
+        expect(y0 + visible).toBeLessThanOrEqual(992.01);
+        // 比 contain（min(w/1586,h/992)）大或相等
+        expect(scale).toBeGreaterThanOrEqual(Math.min(w / 1586, h / 992) - 1e-9);
+      }
+      // 场景：16:9 与 16:10 都按宽度铺满，无左右边带。
+      expect(stageFit(w, h, scene).scale * 1586).toBeGreaterThanOrEqual(w - 0.5);
+    }
+    // 机台页 1280×720：高度受安全区限制（0.7516），比旧 contain 0.7258 大；1440×900 几乎满幅。
+    expect(stageFit(1280, 720, board, false).scale).toBeCloseTo(720 / 958, 4);
+    expect(stageFit(1440, 900, board, false).scale * 1586).toBeGreaterThanOrEqual(1439.5);
   });
 });
 
