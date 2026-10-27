@@ -69,8 +69,6 @@ export function renderFirstRepair(ctx: Ctx): string {
   const f = s.firstRepair;
   if (f.mode !== 'required') return '';
   const c = f.calibration;
-  const calibrationTrial = trial(ctx, { type: 'StartCalibration' });
-  const needInsert = !f.teachingInsert || (!calibrationTrial.ok && calibrationTrial.code === 'E_INSUFFICIENT_CREDITS');
   const calibration = c.status === 'completed'
     ? `<p data-testid="calibration-completed">首次校准已提交：1币 → 20苹果（只发一次）。这是教学校准，不是正式开奖；接下来去机台自己押分、按启动。当前可用 ${v.availableWhole} 苹果，经营已开放。</p><button type="button" data-action="repair-story"${v.fruitLanded ? '' : ' disabled'}>查看06 · 真苹果</button>${v.fruitLanded ? '' : '<p>苹果已用完；历史发放记录仍保留。</p>'}`
     : c.status === 'pending'
