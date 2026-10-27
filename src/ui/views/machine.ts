@@ -47,12 +47,13 @@ const LAYERS: Record<string, Rect> = {
 };
 const READOUT_L: Rect = [836, 129, 237, 54];
 const READOUT_R: Rect = [1118, 129, 237, 54];
-/** #139 Round3：正面控制台右下留出投币板位；缩窄启动键，不覆盖白边或押分控件。 */
-const COIN_PLATE: Rect = [1340, 718, 45, 74];
+/** #139 Round4A：正面右下柜框、控制台上方；不占启动键或押分模块。热区独立扩宽。 */
+const COIN_PLATE: Rect = [1388, 620, 45, 74];
+const COIN_HIT: Rect = [1378, 620, 60, 74];
 /** 左中账单纸：独立纸纹，避免复制结果纸的钉眼与折痕。 */
 const LEDGER: Rect = [138, 347, 543, 162];
 const FUNC_RECT: Record<string, Rect> = {
-  uniform: [808, 718, 88, 74], fruit: [897, 718, 83, 74], high: [983, 718, 82, 74], last: [1068, 718, 85, 74], clear: [1154, 718, 83, 74], spin: [1240, 718, 94, 74],
+  uniform: [808, 718, 88, 74], fruit: [897, 718, 83, 74], high: [983, 718, 82, 74], last: [1068, 718, 85, 74], clear: [1154, 718, 83, 74], spin: [1240, 718, 145, 74],
 };
 /** 押分模块的图案烘焙在原画上，模块位置跟随美术顺序（左→右），不是配置顺序。 */
 const BET_ORDER = ['bar', 'seven', 'star', 'watermelon', 'bell', 'papaya', 'orange', 'apple'];
@@ -87,7 +88,7 @@ function lamps(ctx: Ctx, s: GameState): string {
       const name = symbolName(cell.symbolId);
       const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}${bet > 0 ? '，已押' : ''}${hit ? '，本局落点' : ''}`;
       const tile = TILE[cell.symbolId] === undefined ? null : assetUrl(`symbol-tile-${TILE[cell.symbolId]}`);
-      return `<div class="lamp at lamp-${state}${running ? ' running' : ''}" data-key="lamp-${cell.index}" ${at(lampRect(pos.row, pos.col))} role="img" aria-label="${esc(label)}" title="${esc(label)}" tabindex="0">
+      return `<div class="lamp at lamp-${state}${running ? ' running' : ''}" data-key="lamp-${cell.index}" ${at(lampRect(pos.row, pos.col))} role="img" aria-label="${esc(label)}" title="${esc(label)}">
         ${tile === null ? `${img(assetUrl(`lamp-${state}`), 'lamp-bg')}${img(symbolAsset(cell.symbolId), 'lamp-symbol')}` : img(tile, 'lamp-tile')}
         <span class="lamp-name">${esc(name)}</span>
         <span class="lamp-mult num">×${cell.multiplier}</span>
@@ -541,11 +542,11 @@ export function renderMachine(ctx: Ctx): string {
          <div class="mc-cabinet${tuned ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
           ${Object.entries(LAYERS).map(([id, rect]) => layer(id, rect)).join('')}
           <div class="mc-marquee">
-            <span class="mc-readout-label at" aria-hidden="true" ${at([832, 101, 246, 24])}>本局收获</span>
+            <span class="mc-readout-label mc-harvest-label at" aria-hidden="true" ${at([832, 101, 246, 24])}>上局收获（个）</span>
             <span class="mc-readout-label at" aria-hidden="true" ${at([1114, 101, 247, 24])}>可用资金</span>
-            <div class="mc-credit at" ${at(READOUT_L)}>${pageArt('C03-L01-readout-left', 'readout-art')}<b class="num" data-testid="machine-harvest-readout" aria-label="本局收获 ${harvest} 个水果">${artDigits(String(harvest).padStart(4, '0'))}</b></div>
+            <div class="mc-credit at" ${at(READOUT_L)}>${pageArt('C03-L01-readout-left', 'readout-art')}<b class="num" role="img" data-testid="machine-harvest-readout" aria-label="上局收获 ${harvest} 个水果"><span aria-hidden="true">${artDigits(String(harvest).padStart(4, '0'))}</span></b></div>
             <div class="mc-credit at" ${at(READOUT_R)}>${pageArt('C03-L01-readout-right', 'readout-art')}<b class="num" data-testid="machine-credit-readout" aria-label="${esc(`可用资金 ${right} 币`)}">${artDigits(right.padStart(4, '0'))}</b></div>
-            ${credit === null ? '' : `${layer('C03-L13-coin-plate', COIN_PLATE, 'mc-coin-plate')}<button type="button" class="mc-coin-slot at${coinPlate ? ' has-plate' : ''}" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_PLATE)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinPlate ? '' : '<span aria-hidden="true">投币</span>'}</button>`}
+            ${credit === null ? '' : `${layer('C03-L13-coin-plate', COIN_PLATE, 'mc-coin-plate')}<button type="button" class="mc-coin-slot at${coinPlate ? ' has-plate' : ''}" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinPlate ? '' : '<span aria-hidden="true">投币</span>'}</button>`}
           </div>
           <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
           <div class="mc-deck" aria-label="操作区">

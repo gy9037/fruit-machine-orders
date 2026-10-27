@@ -34,15 +34,14 @@
 .mc-board .mc-cabinet::before, .mc-board .mc-cabinet::after { content: none; }
 .mc-board .mc-backdrop { z-index: 0; }
 /* 边带：原画同侧边缘放大模糊并压暗；不镜像灯具/工具罐，也不改变安全区。 */
-.mc-board .mc-edge { position: absolute; top: 0; width: 480px; height: 992px; overflow: hidden; pointer-events: none; z-index: 0; }
-.mc-board .mc-edge-l { left: -480px; }
-.mc-board .mc-edge-r { left: 1586px; }
-.mc-board .mc-edge > img { position: absolute; top: 0; left: 0; width: 1586px; height: 992px; max-width: none; object-fit: fill; filter: blur(28px) brightness(.45); transform: scale(1.08); }
-.mc-board .mc-edge-l > img { left: 350px; transform-origin: left center; }
-.mc-board .mc-edge-r > img { left: -1456px; transform-origin: right center; }
+.mc-board .mc-edge { position: absolute; top: 0; width: 504px; height: 992px; overflow: hidden; pointer-events: none; z-index: 1; background: #302318; }
+.mc-board .mc-edge-l { left: -480px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.mc-board .mc-edge-r { left: 1562px; mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.mc-board .mc-edge > img { position: absolute; top: -30px; width: 1700px; height: 1052px; max-width: none; object-fit: fill; filter: blur(28px) brightness(.55); }
+.mc-board .mc-edge-l > img { left: 0; }
+.mc-board .mc-edge-r > img { left: -1196px; }
 .mc-board .mc-edge::after { content: ''; position: absolute; inset: 0; }
-.mc-board .mc-edge-l::after { background: linear-gradient(#0b0806 0 66px, #0b080600 96px), linear-gradient(to left, #0b080600, #0b080699 40%, #0b0806f2); }
-.mc-board .mc-edge-r::after { background: linear-gradient(#0b0806 0 66px, #0b080600 96px), linear-gradient(to right, #0b080600, #0b080699 40%, #0b0806f2); }
+.mc-board .mc-edge-l::after, .mc-board .mc-edge-r::after { background: linear-gradient(#0b0806bb 0 66px, #0b080600 96px); }
 /* 顶沿 66px 是返回牌/资金牌所在行，镜像会复制出假按钮，压成暗面。 */
 .mc-board .mc-tuned-led { position: absolute; left: 520px; top: 72px; width: 12px; height: 12px; border-radius: 50%; }
 
@@ -84,12 +83,13 @@
 /* ── 柜体：读数标签用原画“本局收获/可用资金”（实时语义已按标签对齐）；无原画时同坐标回退文字。 ── */
 .mc-board .mc-readout-label { z-index: 2; display: grid; place-items: center; padding: 0; background: linear-gradient(#4a1c14, #36130d); color: #f3d8a7; font: 700 18px/1 sans-serif; letter-spacing: .25em; border-radius: 3px; }
 .mc-board.has-backdrop .mc-readout-label { visibility: hidden; }
+.mc-board.has-backdrop .mc-harvest-label { visibility: visible; letter-spacing: .15em; }
 .mc-board .mc-credit { z-index: 2; display: flex; align-items: center; justify-content: flex-end; padding: 0 18px; background: #120806; border: 0; border-radius: 0; }
 .mc-board .mc-credit .readout-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; object-fit: fill; }
 .mc-board .mc-credit > b { position: relative; z-index: 1; display: flex; align-items: center; color: var(--led); font: 700 40px/1 monospace; letter-spacing: .08em; text-shadow: 0 0 10px #ff2a0088; max-width: none; overflow: visible; }
 .mc-board .mc-credit .art-digits { height: 42px; gap: 4px; }
 .mc-board .mc-credit small { display: none; }
-.mc-board .mc-coin-plate { z-index: 3; filter: drop-shadow(-2px 3px 3px #000a); }
+.mc-board .mc-coin-plate { z-index: 3; clip-path: polygon(8% 9%, 92% 12%, 92% 96%, 8% 92%); }
 .mc-board .mc-coin-slot { z-index: 4; padding: 0; background: transparent; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
 .mc-board .mc-coin-slot:not(.has-plate) { display: grid; place-items: center; background: linear-gradient(90deg, #8e959c, #c9ced2 45%, #7b8288); border-color: #3b3f44; color: #1b1d20; font: 800 20px/1.1 sans-serif; writing-mode: vertical-rl; }
 .mc-board .mc-coin-slot:hover:not([disabled]), .mc-board .mc-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 18px #ffd08a88; outline: none; }
@@ -126,6 +126,7 @@
 .mc-board .mc-start { z-index: 3; }
 .mc-board .mc-start .spin-btn { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 34px; letter-spacing: .25em; color: #fff3e0; background: #c3261b; }
 .mc-board .mc-start .spin-btn:has(.control-art) { background: transparent; }
+.mc-board .mc-start .control-art { object-fit: contain; }
 .mc-board .mc-start .spin-btn > span { color: #fff3e0; text-shadow: 0 2px 2px #5a0d06; }
 .mc-board .mc-func[disabled] { cursor: not-allowed; }
 .mc-board .mc-func[disabled]::after, .mc-board .bet-ctl .step[disabled]::after { content: ''; position: absolute; inset: 0; background: #1a120c77; border-radius: inherit; pointer-events: none; }
