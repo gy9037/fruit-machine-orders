@@ -69,16 +69,9 @@
 .bet-card:has(.bet-module-art) .bet-rule-label { color: #fff1ca; background: #1d2931d9; }
 .bet-card:has(.bet-module-art) .bet-name { color: #fff1ca; }
 .phone-stock-toggle { color: #fff0d2; }
-.inventory-ledger, .shop-home, .shop-yard, .shop-buyback, .search-bench, .phone-stock, .visit-panel { position: relative; isolation: isolate; }
+.inventory-ledger, .shop-home, .shop-yard, .shop-buyback, .phone-stock, .visit-panel { position: relative; isolation: isolate; }
 .page-backdrop, .panel-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .page-backdrop { object-fit: contain; background: #292017; }
-.search-info { position: relative; isolation: isolate; }
-.search-info:has(.panel-art), .search-info:has(.panel-art) h2, .search-info:has(.panel-art) p, .search-info:has(.panel-art) .muted { color: #fff0d2; }
-.search-info > .panel-art { object-fit: cover; }
-.physical-box:has(.search-shell-art) { position: relative; isolation: isolate; background: #31251a; border: 0; box-shadow: none; padding: 18px; }
-.search-shell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: -1; }
-.physical-box:has(.search-shell-art) .box-lid, .physical-box:has(.search-shell-art) .box-front { display: none; }
-.physical-box:has(.search-shell-art) .box-board { border: 0; }
 .inventory-ledger:has(> .page-backdrop) { background: #30271b; padding: 22px 32px; }
 .inventory-ledger > .inventory-frame-art { object-fit: fill; background: transparent; }
 .inventory-ledger .page-head h1 { color: #f5e5c6; }

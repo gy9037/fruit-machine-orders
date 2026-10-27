@@ -372,6 +372,9 @@ export class App {
     // #139 改装 L06：整页 1586×992 舞台等比 contain，夹板留原坐标，不重排。
     const ws = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--ws-scale', String(ws));
+    // #139 搜箱 L05：活动/完成/无任务共用同一 1586×992 桌面与箱壳，等比 contain。
+    const search = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    el.style.setProperty('--search-scale', String(search));
     // HUD/账单等实时面复用原画木料与纸面（353 库 material-wood / material-paper）。
     for (const [name, id] of [['--mat-wood', 'material-wood'], ['--mat-paper', 'material-paper']] as const) {
       const url = assetUrl(id);
@@ -516,8 +519,8 @@ export class App {
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : page === 'search' ? ' drawer-search' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' || page === 'search' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' || page === 'workshop' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;

@@ -12,6 +12,7 @@ import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 import { renderFirstRepair, renderRepairCustody } from './first-repair';
 import { pageArt } from '../page-art';
+import { SEARCH_CELL_H, SEARCH_CELL_W, SEARCH_GRID_ROWS, SEARCH_LAYOUT, searchDesk, searchPx } from '../search-art';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
   if (boxTypeId === 'first-repair') return '唯一首修箱';
@@ -132,73 +133,173 @@ export function renderShop(ctx: Ctx): string {
   return renderShopHome(ctx);
 }
 
-function entryCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): string {
-  const entry = box.entries[index];
-  if (entry === undefined) return '';
+/** 已揭晓格：真实实例（名称/等级/品质来自 instance，未揭晓格不调用这里）。 */
+function revealedCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): string {
+  const entry = box.entries[index]!;
   const { x, y, w, h } = entry.cells;
   const style = `grid-column:${x + 1} / span ${w};grid-row:${y + 1} / span ${h}`;
-  const n = index + 1;
-  if (index < box.revealIndex) {
-    const item = s.inventory.items[entry.itemId];
-    const fresh = ctx.ui.revealed?.boxId === box.boxId && ctx.ui.revealed.index === index;
-    const name = item ? itemName(ctx.config, item.defId) : '已揭晓';
-    return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
-      <span class="ordinal">#${n}</span>${item ? instanceVisual(item, 56) : ''}
-      <b>${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '物品'} · 占 ${w}×${h} 格</span></div>`;
-  }
+  const item = s.inventory.items[entry.itemId];
+  const fresh = ctx.ui.revealed?.boxId === box.boxId && ctx.ui.revealed.index === index;
+  const name = item ? itemName(ctx.config, item.defId) : '已揭晓';
+  const size = Math.round(Math.min(SEARCH_CELL_W * w, SEARCH_CELL_H * h) * 0.82);
+  return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
+    <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? instanceVisual(item, size) : ''}
+    <b class="item-name">${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '物品'} · 占 ${w}×${h} 格</span></div>`;
+}
+
+/**
+ * 未揭晓格：只读公开格位与顺序，不查询实例/品质。
+ * 蒙版纹理来自 `search-unknown-2x2`（2×2 原尺寸）或 `search-unknown-cell`（逐格铺）；外框由 CSS 补，
+ * 当前项只叠一个固定弧长循环圈，不写倒计时/百分比/品质暗示。
+ */
+function maskedCell(box: BoxSession, index: number, tall: boolean): string {
+  const entry = box.entries[index]!;
+  const { x, y, w, h } = entry.cells;
+  const style = `grid-column:${x + 1} / span ${w};grid-row:${y + 1} / span ${h}`;
   const current = index === box.revealIndex && box.status === 'revealing';
-  // 不读取未知物品实例：文字、aria、属性和样式都只依赖公开格位及顺序。
-  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${n} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w}×${h} 格">
-    ${current ? '<span class="search-ring" aria-hidden="true"></span>' : ''}</div>`;
+  const exact2x2 = w === 2 && h === 2;
+  const mask = exact2x2
+    ? pageArt('search-unknown-2x2', 'mask-art')
+    : `<span class="mask-tiles" style="--mw:${w};--mh:${h}">${Array.from({ length: w * h }, () => pageArt('search-unknown-cell', 'mask-cell-art')).join('')}</span>`;
+  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}${exact2x2 ? ' mask-2x2' : ''}${tall ? ' in-tall' : ''}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${index + 1} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w}×${h} 格">
+    ${mask}${current ? `<span class="search-ring" aria-hidden="true">${pageArt('search-spinner', 'search-ring-art')}</span>` : ''}</div>`;
+}
+
+/** 返回：从旧货铺进入时用原画“返回店铺”牌；其它入口同位置用同材质原生牌，避免写着店铺却回场景。 */
+function searchBack(ctx: Ctx): string {
+  if (ctx.ui.searchReturn === 'shop') {
+    return `<button type="button" class="search-hit search-hit-back" style="${searchPx(SEARCH_LAYOUT.back)}" data-action="nav" data-arg="shop" data-testid="back-shop" aria-label="返回旧货铺">${pageArt('search-back', 'search-hit-img')}<span class="search-hit-label">返回旧货铺</span></button>`;
+  }
+  return `<button type="button" class="search-hit search-hit-back" style="${searchPx(SEARCH_LAYOUT.back)}" data-action="nav" data-arg="scene" aria-label="返回场景"><span class="search-hit-label">← 返回场景</span></button>`;
+}
+
+/** 关闭 / 离开：原画牌面上的透明命中区；缺图时同坐标显示原生字。 */
+function searchClose(): string {
+  return `<button type="button" class="search-hit search-hit-close" style="${searchPx(SEARCH_LAYOUT.close)}" data-action="nav" data-arg="scene" aria-label="关闭搜箱返回场景">${pageArt('search-close', 'search-hit-img')}<span class="search-hit-label" aria-hidden="true">×</span></button>`;
+}
+
+function searchLeave(): string {
+  return `<button type="button" class="search-hit search-hit-leave" data-action="nav" data-arg="scene" data-testid="search-leave" aria-label="离开搜箱，稍后查看">${pageArt('search-leave', 'search-hit-img')}<span class="search-hit-label">离开，稍后查看</span></button>`;
+}
+
+function searchSideHead(ctx: Ctx, boxTypeId: string | null, revealHtml: string | null, statusHtml: string, sizeHtml: string): string {
+  const typeArt = boxTypeId === null ? '' : pageArt('search-boxtype', 'search-type-img') || img(crateAsset(boxTypeId), 'search-type-img', 48);
+  return `<div class="search-side-head">
+    <h2 class="search-side-title" aria-hidden="true">搜　箱</h2>
+    <span class="search-rule" style="${searchPx(SEARCH_LAYOUT.divider1)}" aria-hidden="true"></span>
+    ${boxTypeId === null ? '' : `<div class="search-side-type" style="${searchPx(SEARCH_LAYOUT.typeRow)}"><span class="search-type-art" aria-hidden="true">${typeArt}</span><b>${esc(boxLabel(ctx, boxTypeId))}</b></div>
+    <span class="search-rule" style="${searchPx(SEARCH_LAYOUT.divider2)}" aria-hidden="true"></span>`}
+    ${revealHtml === null ? '' : `<p class="search-side-reveal" style="${searchPx(SEARCH_LAYOUT.reveal)}">${revealHtml}</p>`}
+    <p class="search-side-status" style="${searchPx(SEARCH_LAYOUT.status)}" data-testid="search-status">${statusHtml}</p>
+    <p class="search-side-size" style="${searchPx(SEARCH_LAYOUT.size)}" data-testid="search-size">${sizeHtml}</p>
+  </div>`;
+}
+
+function searchSide(inner: string, actions: string, extraClass = ''): string {
+  return `<aside class="search-side${extraClass}" data-testid="search-info" aria-label="搜箱信息">
+    <span class="search-side-material-hold" style="${searchPx(SEARCH_LAYOUT.side)}" aria-hidden="true">${pageArt('search-panel-material', 'search-side-material')}</span>
+    ${inner}${actions}</aside>`;
+}
+
+function searchShell(ctx: Ctx, inner: string): string {
+  return `<div class="search-bench" data-testid="search-bench"><section class="search-stage" data-testid="search-stage" aria-label="搜箱">
+    <h1 class="sr" tabindex="-1">搜箱</h1>
+    <div class="search-art" aria-hidden="true">${searchDesk().html}${pageArt('search-shell', 'search-shell-art')}</div>
+    <div class="search-hit-layer">${searchBack(ctx)}${searchClose()}</div>
+    ${inner}
+  </section></div>`;
+}
+
+/** 活动态：真实 entry.cells 放入 717×643 视窗；4 列、行数按 layout.h，超出 4 行只在视窗内滚动。 */
+function searchActive(ctx: Ctx, s: GameState, box: BoxSession): string {
+  const opening = box.status === 'opening';
+  const tall = box.layout.h > SEARCH_GRID_ROWS;
+  const rows = box.layout.h;
+  const boardHeight = tall ? Math.round(SEARCH_CELL_H * rows * 100) / 100 : SEARCH_LAYOUT.grid[3];
+  const plate = tall ? '' : pageArt('search-empty-grid', 'search-grid-art');
+  const gridCells = Array.from({ length: box.layout.w * rows }, (_, i) => {
+    const col = (i % box.layout.w) + 1;
+    const row = Math.floor(i / box.layout.w) + 1;
+    return `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${col};grid-row:${row}">${tall ? pageArt('search-empty-cell', 'cell-art') : ''}</span>`;
+  }).join('');
+  const entries = box.entries.map((entry, i) => (i < box.revealIndex ? revealedCell(ctx, s, box, i) : maskedCell(box, i, tall))).join('');
+  const status = opening ? '正在开箱' : `第 ${box.revealIndex + 1} 件搜寻中`;
+  const size = `箱内 ${box.layout.w} 列 × ${rows} 行${tall ? ' · 格盘内滚动' : ''}`;
+  const reveal = `已揭晓 <b class="num">${box.revealIndex}/${box.entries.length}</b>`;
+  const notes = `<div class="search-side-notes" style="${searchPx(SEARCH_LAYOUT.notes)}">
+    <p class="search-side-note">整箱揭晓后自动入库<br>搜箱中，履约计时暂停</p>
+    <details class="search-notes"><summary>搜箱与暂停说明</summary><div class="search-notes-body">
+      <p>已知件数与占格；未揭晓物品不显示名称或品质。</p>
+      <p>离开本页搜索继续；切到其他标签页或最小化时暂停。</p>
+      <p>搜箱中补单与收购清单刷新同样暂停，整箱入库后恢复。</p>
+      <p>揭晓顺序与格位来自购买时锁定的箱内布局，刷新或重开不重排。</p>
+    </div></details>
+  </div>`;
+  return searchShell(ctx, `<div class="search-board${tall ? ' is-tall' : ''}${opening ? ' is-opening' : ''}" data-testid="physical-box" data-opening="${opening}">
+      <span class="sr" data-testid="box-layout">箱内 ${box.layout.w} 列 × ${rows} 行</span>
+      <div class="search-board-scroll" style="${searchPx(SEARCH_LAYOUT.grid)}">
+        ${plate}
+        <div class="box-board" style="--box-cols:${box.layout.w};--box-rows:${rows};--board-h:${boardHeight}px" data-testid="box-board">${gridCells}${entries}</div>
+      </div>
+    </div>
+    ${searchSide(`${searchSideHead(ctx, box.boxTypeId, reveal, status, size)}${notes}`, `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.leave)}">${searchLeave()}</div>`)}`);
+}
+
+/** 完成态：同一桌面与空箱壳；中央格盘位置改为已入库清单，右纸真实件数与后续动作。 */
+function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox']>): string {
+  const items = last.itemIds.map((id) => s.inventory.items[id]);
+  const hasComp = items.some((it) => it?.kind === 'component');
+  const count = last.itemIds.length;
+  const list = last.itemIds
+    .map((id, i) => {
+      const it = s.inventory.items[id];
+      if (it === undefined) return `<li class="search-done-row">#${i + 1} 已出售或已交付</li>`;
+      // #120：增强件效果按实例路径／等级显示（升级模式定义上不挂效果）。
+      const effect = it.kind === 'component' ? `<span class="search-done-effect">${esc(instanceEffectText(ctx.config, it).join('；'))}</span>` : '';
+      return `<li class="search-done-row">#${i + 1} ${instanceVisual(it, 76)}<b>${esc(instanceLabel(ctx.config, it))}</b> ${qualityBadge(it.quality)}${effect}</li>`;
+    })
+    .join('');
+  const actions = `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.actions)}">
+      <button type="button" class="search-act" data-action="nav" data-arg="inventory">去库存</button>
+      ${hasComp ? '<button type="button" class="search-act" data-action="nav" data-arg="workshop">去改装</button>' : ''}
+      <button type="button" class="search-act" data-action="go-buyback">去收购清单</button>
+      <button type="button" class="search-act primary" data-action="nav" data-arg="shop" data-testid="search-buy-again">再买一箱</button>
+    </div>`;
+  const notes = `<div class="search-side-notes" style="${searchPx(SEARCH_LAYOUT.notes)}">
+    <p class="search-side-note">整箱入库后可直接去库存、改装或收购；也可再买一箱。</p>
+    <p class="search-side-fine">搜箱中暂停的履约计时、补单与收购清单刷新已恢复。</p>
+  </div>`;
+  return searchShell(ctx, `<div class="search-board search-board-done">
+      <section class="search-done" data-testid="box-done">
+        <h2>${icon('check')}${esc(boxLabel(ctx, last.boxTypeId))}：${count} 件已揭晓 · 已入库</h2>
+        <p class="search-done-note">按入库顺序列出；完成时没有保留格位快照，不重建原箱位置。</p>
+        <ul class="done-list">${list}</ul>
+      </section>
+    </div>
+    ${searchSide(`${searchSideHead(ctx, last.boxTypeId, `共 <b class="num">${count}</b> 件已入库`, '整箱已自动入库，无需领取', '本次不重建原箱格位')}${notes}`, actions)}`);
+}
+
+/** 无任务：同一桌面与空箱壳，空格盘 + 空态说明；不冒称上一箱仍在。 */
+function searchEmpty(ctx: Ctx): string {
+  const notes = `<div class="search-side-notes" style="${searchPx(SEARCH_LAYOUT.notes)}">
+    <p class="search-side-note">买了旧货箱才会在这里逐件揭晓。</p>
+    <p class="search-side-fine">离开页面搜索继续；切到其他标签页或最小化时暂停。</p>
+  </div>`;
+  const actions = `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.leave)}">
+    <button type="button" class="search-act primary" data-action="nav" data-arg="shop" data-testid="search-go-shop">去旧货铺淘货</button>
+  </div>`;
+  return searchShell(ctx, `<div class="search-board search-board-empty">
+      <div class="search-board-scroll" style="${searchPx(SEARCH_LAYOUT.grid)}">${pageArt('search-empty-grid', 'search-grid-art')}</div>
+    </div>
+    ${searchSide(`${searchSideHead(ctx, null, null, '搜箱任务空闲', '整箱揭晓后自动入库，无需领取')}${notes}`, actions)}`);
 }
 
 export function renderSearch(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p>进度未加载</p>';
-  // UI-01：只有从旧货铺进入的搜箱才多一个“返回旧货铺”；快捷键或其他入口只回场景。
-  const backShop =
-    ctx.ui.searchReturn === 'shop'
-      ? '<button type="button" data-action="nav" data-arg="shop" data-testid="back-shop">返回旧货铺</button>'
-      : '';
-  const head = `<div class="page-head"><h1 tabindex="-1">搜箱</h1><div class="page-head-actions">${backShop}<button type="button" data-action="nav" data-arg="scene">返回场景</button></div></div>`;
-  const bench = (body: string): string => `<div class="search-bench" data-testid="search-bench">${body}</div>`;
   const box = s.boxes;
-  if (box === null) {
-    const last = ctx.ui.lastBox;
-    if (last === null) {
-      return bench(`${head}<p class="empty">没有正在搜索的箱子。</p><button type="button" class="primary" data-action="nav" data-arg="shop">去旧货铺淘货</button>`);
-    }
-    const items = last.itemIds.map((id) => s.inventory.items[id]);
-    const hasComp = items.some((it) => it?.kind === 'component');
-    return bench(`${head}<section class="box-done" data-testid="box-done"><h2>${icon('check')}${esc(boxLabel(ctx, last.boxTypeId))}：${last.itemIds.length} 件已揭晓 · 已入库</h2>
-      <ul class="done-list">${last.itemIds
-        .map((id, i) => {
-          const it = s.inventory.items[id];
-          if (it === undefined) return `<li>#${i + 1} 已出售或已交付</li>`;
-          // #120：增强件效果按实例路径／等级显示（升级模式定义上不挂效果）。
-          return `<li>#${i + 1} ${instanceVisual(it, 56)}<b>${esc(instanceLabel(ctx.config, it))}</b> ${qualityBadge(it.quality)} ${it.kind === 'component' ? `<span class="muted">${esc(instanceEffectText(ctx.config, it).join('；'))}</span>` : ''}</li>`;
-        })
-        .join('')}</ul>
-      <div class="card-actions">${hasComp ? '<button type="button" class="primary" data-action="nav" data-arg="workshop">去改装</button>' : ''}
-      <button type="button" data-action="nav" data-arg="inventory">去库存</button><button type="button" data-action="go-buyback">去收购清单</button><button type="button" data-action="nav" data-arg="shop">再买一箱</button></div></section>`);
-  }
-  const opening = box.status === 'opening';
-  const status = opening
-    ? '正在开箱'
-    : `第 <b class="num">${box.revealIndex + 1}</b> 件搜寻中 · 已揭晓 <b class="num">${box.revealIndex}/${box.entries.length}</b>`;
-  const cells = box.entries.map((_, i) => entryCell(ctx, s, box, i)).join('');
-  const grid = Array.from({ length: box.layout.w * box.layout.h }, (_, i) =>
-    `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${i % box.layout.w + 1};grid-row:${Math.floor(i / box.layout.w) + 1}"></span>`).join('');
-  return bench(`${head}<div class="search-layout">
-    <div class="physical-box${opening ? ' is-opening' : ''}" data-testid="physical-box">
-      ${pageArt('search-shell', 'search-shell-art')}
-      <div class="box-lid" aria-hidden="true"><span></span></div>
-      <div class="box-board" style="--box-cols:${box.layout.w};--box-rows:${box.layout.h}" data-testid="box-board">${grid}${cells}</div>
-      <div class="box-front" aria-hidden="true"><i></i><i></i></div></div>
-    <section class="search-info">${pageArt('search-panel-material', 'panel-art')}<h2>${img(crateAsset(box.boxTypeId), 'crate-mini', 48)}${esc(boxLabel(ctx, box.boxTypeId))} · 发现 ${box.entries.length} 件物品</h2>
-      <p class="muted" data-testid="search-size">箱内 ${box.layout.w} 列 × ${box.layout.h} 行</p>
-      <p data-testid="search-status">${status}</p>
-      <p>${icon('clock')}履约计时、补单与收购清单刷新：<b>暂停</b>（整箱入库后恢复）</p>
-      <details class="search-notes"><summary>搜箱与暂停说明</summary><p class="muted">已知件数与占格；未揭晓物品不显示名称或品质。离开本页搜索继续；切到其他标签页或最小化时暂停。整箱揭晓后自动入库，无需领取。</p></details>
-      <div class="card-actions"><button type="button" data-action="nav" data-arg="scene">离开，稍后查看</button></div></section></div>`);
+  if (box !== null) return searchActive(ctx, s, box);
+  const last = ctx.ui.lastBox;
+  if (last === null) return searchEmpty(ctx);
+  return searchDone(ctx, s, last);
 }
