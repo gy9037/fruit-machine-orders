@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { bpRatio } from '../src/domain';
-import { fruitName } from '../src/ui/format';
+import { fruitName, money } from '../src/ui/format';
 import { renderVisit } from '../src/ui/views/visit';
 import { driver } from './t4-helpers';
 import { mount } from './t6-helpers';
@@ -13,8 +13,9 @@ import { newState, sampleConfig } from './helpers';
 function fixture(discovered = false) {
   const config = sampleConfig();
   config.features.customerFlow = true;
+  config.customers.candidates = [config.customers.candidates[0]!];
   config.customers.firstVisitMs = { min: 1_000, max: 1_000 };
-  config.customers.conversion = { gift: bpRatio(10_000), giftMatched: bpRatio(10_000), recommend: bpRatio(10_000) };
+  config.customers.conversion = { gift: bpRatio(10_000), giftMatched: bpRatio(10_000), recommend: bpRatio(10_000), purchase: bpRatio(10_000), purchaseMatched: bpRatio(10_000) };
   const initial = newState(config, 'pc-art-139-visit');
   initial.inventory.fruits = { ...initial.inventory.fruits, apple: 2, papaya: 1 };
   initial.inventory.remainders = { ...initial.inventory.remainders, orange: 20 };
@@ -28,6 +29,11 @@ function fixture(discovered = false) {
 }
 
 /** 舞台骨架与纸内内容分离：三个视图都必须各有一份舞台、阿荣位与右板位。 */
+function fixturePrice(id: string): string {
+  const config = sampleConfig();
+  return money(config.fruits.find((fruit) => fruit.id === id)!.priceMinor, config.currency.moneyScale);
+}
+
 function skeleton(root: ParentNode): void {
   expect(root.querySelectorAll('.visit-stage')).toHaveLength(1);
   expect(root.querySelectorAll('.visit-owner')).toHaveLength(1);
@@ -53,6 +59,37 @@ describe('#139 接待三视图共用舞台', () => {
     expect(h.root.querySelector<HTMLElement>('.visit-stage')!.getAttribute('data-view')).toBe('recommend');
     skeleton(h.root);
     expect(h.text('.visit-title')).toBe('推荐购买');
+  });
+
+  it('推荐购买页列真实四果与目录价，默认选中已发现偏好果，不再显示免费推介示例', async () => {
+    const h = await mount(fixture(true));
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-recommend]');
+    const cards = [...h.root.querySelectorAll('.visit-fruit')];
+    expect(cards.map((el) => el.getAttribute('data-key'))).toEqual([
+      'purchase-apple',
+      'purchase-orange',
+      'purchase-papaya',
+      'purchase-watermelon',
+    ]);
+    const applePrice = fixturePrice('apple');
+    expect(h.text('[data-testid=visit-purchase-apple]')).toContain(`目录价 ${applePrice} 币`);
+    expect(h.text('[data-testid=visit-purchase-apple]')).toContain('已选中');
+    expect(h.text('[data-testid=visit-purchase-confirm]')).toContain(`推荐购买苹果 · ${applePrice} 币`);
+    expect(h.text('[data-testid=visit-purchase-joined]')).toContain('尚未入群');
+    expect(h.text()).toContain('成交才扣 1 枚整果并收款');
+    expect(h.text()).not.toContain('免费介绍');
+    expect(h.text()).not.toContain('开始推荐');
+  });
+
+  it('unknown preference 时不默认选果，确认按钮禁用并提示先选一枚存库整果', async () => {
+    const h = await mount(fixture());
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-recommend]');
+    expect(h.root.querySelector('[data-testid=visit-purchase-apple]')!.classList.contains('is-selected')).toBe(false);
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(true);
+    expect(h.text('[data-testid=visit-purchase-confirm]')).toContain('选择水果后推荐购买');
+    expect(h.text()).toContain('先选择一枚存库整果');
   });
 
   it('无等待来访只出空态纸面：阿荣与右板仍在，但没有客人回贴', async () => {

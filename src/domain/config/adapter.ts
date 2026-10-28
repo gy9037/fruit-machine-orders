@@ -516,6 +516,9 @@ export function adaptConfig(raw: unknown): AdaptResult {
     revisitCooldownMs: r.int('params.CUSTOMERS.revisit_cooldown_seconds', customerRaw.revisit_cooldown_seconds) * 1000,
     conversion: {
       recommend: r.bp('params.CUSTOMERS.recommend_bp', customerRaw.recommend_bp),
+      // #141：随包旧配置（economy-1..3）没有购买参数，沿用项目默认 60%／匹配 80%，保证旧档重放仍可加载。
+      purchase: r.bp('params.CUSTOMERS.purchase_bp', customerRaw.purchase_bp ?? 6000),
+      purchaseMatched: r.bp('params.CUSTOMERS.purchase_matched_bp', customerRaw.purchase_matched_bp ?? 8000),
       gift: r.bp('params.CUSTOMERS.gift_bp', customerRaw.gift_bp),
       giftMatched: r.bp('params.CUSTOMERS.gift_matched_bp', customerRaw.gift_matched_bp),
     },

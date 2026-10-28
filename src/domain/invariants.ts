@@ -516,6 +516,20 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
               v.push(`${path}.interaction.fruitId 不是配置中的水果 ${interaction.fruitId}`);
             }
           }
+          if (interaction.kind === 'purchase') {
+            nonNeg(`${path}.interaction.qty`, interaction.qty);
+            if (interaction.qty !== 1) v.push(`${path}.interaction.qty 必须为 1`);
+            if (config && !config.fruits.some((f) => f.id === interaction.fruitId)) {
+              v.push(`${path}.interaction.fruitId 不是配置中的水果 ${interaction.fruitId}`);
+            }
+            if (!Number.isSafeInteger(interaction.priceMinor) || interaction.priceMinor <= 0) {
+              v.push(`${path}.interaction.priceMinor 必须为正整数`);
+            }
+            // 没成交就不可能形成入群结果；成交后是否入群仍由 joined 证据与结束原因核对。
+            if (!interaction.bought && interaction.converted) {
+              v.push(`${path}.interaction 未成交却记录为转化成功`);
+            }
+          }
         }
       } else if (interaction !== null) {
         v.push(`${path} 未结算互动却记录为 ${String(visit.endReason)}`);

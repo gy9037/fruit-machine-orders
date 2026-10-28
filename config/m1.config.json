@@ -454,7 +454,7 @@
     "WAREHOUSE_CAP": null,
     "CUSTOMER_FLOW_ENABLED": true,
     "CUSTOMERS": {
-      "source": "[项目设定] NS §2.5 项目默认候选；[待验证] 来访节奏、成功率、容量与归属权重未经试玩或用户确认",
+      "source": "[项目设定] NS §2.5 项目默认候选；[已确认 #141] 请他尝果 70%/85% 入群、推荐购买 60%/80% 成交、成交后沿用 40% 入群；[待验证] 来访节奏、容量与归属权重未经试玩或用户确认",
       "capacity": 8,
       "candidates": [
         { "key": "lao_chen", "name": "老陈", "preference_fruit_id": "apple" },
@@ -477,6 +477,8 @@
       "wait_seconds": 90,
       "revisit_cooldown_seconds": 300,
       "recommend_bp": 4000,
+      "purchase_bp": 6000,
+      "purchase_matched_bp": 8000,
       "gift_bp": 7000,
       "gift_matched_bp": 8500,
       "attribution_weights": {

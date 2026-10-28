@@ -9,10 +9,11 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { driver } from './t4-helpers';
 import { key, mount } from './t6-helpers';
 import { MockLockManager, settle } from './t5-helpers';
+import { money } from '../src/ui/format';
 import { newState, sampleConfig } from './helpers';
 
 /** 开启客户流程并固定为老陈（苹果）；默认成功／失败由用例指定。 */
-function uiConfig(opts: { gift?: number; recommend?: number; capacity?: number; candidates?: 'one' | 'all' } = {}): GameConfig {
+function uiConfig(opts: { gift?: number; recommend?: number; purchase?: number; purchaseMatched?: number; capacity?: number; candidates?: 'one' | 'all' } = {}): GameConfig {
   const base = sampleConfig();
   const config = structuredClone(base);
   config.features.customerFlow = true;
@@ -22,6 +23,8 @@ function uiConfig(opts: { gift?: number; recommend?: number; capacity?: number; 
   config.customers.repeatVisitMs = { min: 1_000, max: 1_000 };
   config.customers.conversion = {
     recommend: bpRatio(opts.recommend ?? 10_000),
+    purchase: bpRatio(opts.purchase ?? 10_000),
+    purchaseMatched: bpRatio(opts.purchaseMatched ?? 10_000),
     gift: bpRatio(opts.gift ?? 10_000),
     giftMatched: bpRatio(10_000),
   };
@@ -347,22 +350,120 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.state().customers.activeVisitId).toBe(visit.id);
   });
 
-  it('推荐不扣果；成功写 recommend 入群证据并回场景', async () => {
-    const config = uiConfig({ recommend: 10_000 });
+  it('推荐购买成交：选果与确认层后才扣 1 枚、按目录基础价入账、成交后入群并回场景', async () => {
+    const config = uiConfig({ purchase: 10_000, recommend: 10_000 });
     const state = arrived(config, { fruits: { apple: 2 } });
     const h = await mount({ config, state });
     const visit = activeVisit(h.state());
+    const customerId = visit.customerId;
+    const price = config.fruits.find((fruit) => fruit.id === 'apple')!.priceMinor;
+    const cash = h.state().wallet.cash;
     h.click('[data-testid=hs-reception]');
     h.click('[data-testid=visit-open-recommend]');
-    h.click('[data-testid=visit-recommend]');
+    h.click('[data-testid=visit-purchase-btn-apple]');
+    expect(h.text('[data-testid=visit-purchase-confirm]')).toContain(`推荐购买苹果 · ${money(price, config.currency.moneyScale)} 币`);
+    h.click('[data-testid=visit-purchase-confirm]');
+    // 购买先过确认层：对话框打开时库存、钱包与来访都不变。
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    expect(h.state()).toEqual(state);
+    h.click('[data-testid=dialog-confirm]');
+
+    const after = h.state();
+    expect(after.inventory.fruits.apple).toBe(1);
+    expect(after.wallet.cash).toBe(cash + price);
+    expect(after.ledger.at(-1)).toMatchObject({ delta: price, reason: 'customer_purchase', refId: visit.id });
+    expect(after.customers.activeVisitId).toBeNull();
+    expect(after.customers.visits[visit.id]!.interaction).toEqual({
+      kind: 'purchase', fruitId: 'apple', qty: 1, bought: true, priceMinor: price, converted: true,
+    });
+    expect(after.customers.visits[visit.id]!.endReason).toBe('converted');
+    expect(after.customers.byId[customerId]!.joined).toMatchObject({ visitId: visit.id, method: 'purchase' });
+    expect(after.processedCommands.at(-1)?.type).toBe('RecommendPurchase');
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.text()).toContain(`买了 1 枚苹果，付 ${money(price, config.currency.moneyScale)} 币`);
+    expect(h.text()).toContain('也加入了街坊群');
+    expect(h.text()).toContain('老陈加入了街坊群（1/8）');
+
+    // 手机同步真实入群方式与群动态，不写额外关系。
+    h.app.navigate('orders');
+    h.click('#phone-tab-customers');
+    expect(h.text(`[data-testid=phone-customer-${customerId}]`)).toContain('推荐购买入群');
+    h.click('#phone-tab-chat');
+    const feed = h.text('[data-testid=phone-chat]');
+    expect(feed).toContain('加入了街坊群');
+    expect(feed).toContain('推荐购买');
+  });
+
+  it('推荐购买被拒：不扣库存、不加钱、不入群，进入再访冷却并回场景', async () => {
+    const config = uiConfig({ purchase: 0, recommend: 10_000 });
+    const state = arrived(config, { fruits: { apple: 2 } });
+    const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    const cash = h.state().wallet.cash;
+    const ledger = h.state().ledger.length;
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-recommend]');
+    h.click('[data-testid=visit-purchase-btn-apple]');
+    h.click('[data-testid=visit-purchase-confirm]');
+    h.click('[data-testid=dialog-confirm]');
 
     const after = h.state();
     expect(after.inventory.fruits.apple).toBe(2);
+    expect(after.wallet.cash).toBe(cash);
+    expect(after.ledger).toHaveLength(ledger);
     expect(after.customers.activeVisitId).toBeNull();
-    expect(after.customers.visits[visit.id]!.endReason).toBe('converted');
-    expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'recommend', converted: true });
-    expect(after.customers.byId[visit.customerId]!.joined).toMatchObject({ visitId: visit.id, method: 'recommend' });
-    expect(h.text()).toContain('听了推荐，聊得不错');
+    expect(after.customers.visits[visit.id]).toMatchObject({
+      endReason: 'declined',
+      interaction: { kind: 'purchase', fruitId: 'apple', qty: 1, bought: false, priceMinor: config.fruits.find((f) => f.id === 'apple')!.priceMinor, converted: false },
+    });
+    expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
+    expect(after.customers.byId[visit.customerId]!.cooldownUntilMs).toBeGreaterThan(0);
+    expect(h.text()).toContain('没买苹果，这次没成交');
+    expect(h.text()).toContain('库存与钱都没动');
+  });
+
+  it('成交但未入群：扣果收款，写 declined 与冷却，界面说明没有加入街坊群', async () => {
+    const config = uiConfig({ purchase: 10_000, recommend: 0 });
+    const state = arrived(config, { fruits: { apple: 1 } });
+    const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    const price = config.fruits.find((fruit) => fruit.id === 'apple')!.priceMinor;
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-recommend]');
+    h.click('[data-testid=visit-purchase-btn-apple]');
+    h.click('[data-testid=visit-purchase-confirm]');
+    h.click('[data-testid=dialog-confirm]');
+
+    const after = h.state();
+    expect(after.inventory.fruits.apple).toBe(0);
+    expect(after.wallet.cash).toBe(state.wallet.cash + price);
+    expect(after.customers.visits[visit.id]).toMatchObject({
+      endReason: 'declined',
+      interaction: { kind: 'purchase', bought: true, converted: false },
+    });
+    expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
+    expect(h.text()).toContain('买了 1 枚苹果');
+    expect(h.text()).toContain('这次没有加入街坊群');
+    expect(h.text()).not.toContain('加入了街坊群（');
+  });
+
+  it('已发现偏好时默认选中偏好果；没有整果时不能选卖，也不扣尾数', async () => {
+    const config = uiConfig();
+    const known = await mount({ config, state: arrived(config, { fruits: { apple: 1 }, discovered: true }) });
+    known.click('[data-testid=hs-reception]');
+    known.click('[data-testid=visit-open-recommend]');
+    expect(known.text('[data-testid=visit-purchase-apple]')).toContain('已选中');
+    expect(known.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(false);
+
+    const empty = await mount({ config, state: arrived(config, { remainders: { apple: 20 } }) });
+    const visit = activeVisit(empty.state());
+    empty.click('[data-testid=hs-reception]');
+    empty.click('[data-testid=visit-open-recommend]');
+    expect(empty.text('[data-testid=visit-purchase-apple]')).toContain('没有整果；尾数 0.20 币不能卖');
+    expect(empty.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-btn-apple]')!.disabled).toBe(true);
+    expect(empty.text('[data-testid=visit-purchase-empty]')).toContain('尾数不能当整果出售');
+    expect(empty.state().inventory.remainders.apple).toBe(20);
+    expect(empty.state().customers.activeVisitId).toBe(visit.id);
   });
 
   it('送客：结束为 dismissed、进入冷却，不扣果也不入群', async () => {
@@ -391,7 +492,9 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.text('[data-testid=visit-cap]')).toBe('1/1');
     expect(h.text('[data-testid=visit-cap-reason]')).toContain('社群客户已满');
     h.click('[data-testid=visit-open-recommend]');
-    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    h.click('[data-testid=visit-purchase-btn-apple]');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(true);
+    expect(h.text()).toContain('社群客户已满');
     h.click('[data-testid=visit-back]');
     h.click('[data-testid=visit-open-gift]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
@@ -415,7 +518,8 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
       expect(reader.root.querySelector<HTMLButtonElement>(`[data-testid=${id}]`)!.disabled, id).toBe(true);
     }
     reader.click('[data-testid=visit-open-recommend]');
-    expect(reader.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    expect(reader.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(true);
+    expect(reader.text()).toContain('只读副本');
     reader.click('[data-testid=visit-back]');
     reader.click('[data-testid=visit-open-gift]');
     expect(reader.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
@@ -437,7 +541,8 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.root.querySelector('[data-testid=page-visit]')).not.toBeNull();
     expect(h.text('[data-testid=visit-block]')).toContain('进度尚未保存');
     h.click('[data-testid=visit-open-recommend]');
-    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-recommend]')!.disabled).toBe(true);
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(true);
+    expect(h.text()).toContain('进度尚未保存');
     h.click('[data-testid=visit-back]');
     h.click('[data-testid=visit-open-gift]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);

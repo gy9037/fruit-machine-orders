@@ -345,6 +345,8 @@ export function checkGameConfig(config: GameConfig): string[] {
   if (!isPositiveInt(customers.revisitCooldownMs)) err('params.CUSTOMERS.revisit_cooldown_seconds', '必须为正');
   for (const [name, rate] of [
     ['recommend_bp', customers.conversion.recommend],
+    ['purchase_bp', customers.conversion.purchase],
+    ['purchase_matched_bp', customers.conversion.purchaseMatched],
     ['gift_bp', customers.conversion.gift],
     ['gift_matched_bp', customers.conversion.giftMatched],
   ] as const) {
@@ -353,6 +355,10 @@ export function checkGameConfig(config: GameConfig): string[] {
   // 匹配偏好只应提高成功率：85% = 70% + 15pp（NS §2.5），不得反向。
   if (!ratioLe(customers.conversion.gift, customers.conversion.giftMatched)) {
     err('params.CUSTOMERS.gift_matched_bp', '不得低于 gift_bp');
+  }
+  // #141 推荐购买：匹配偏好同样只应提高成交率（80% ≥ 60%）。
+  if (!ratioLe(customers.conversion.purchase, customers.conversion.purchaseMatched)) {
+    err('params.CUSTOMERS.purchase_matched_bp', '不得低于 purchase_bp');
   }
   for (const [name, weight] of Object.entries(customers.attributionWeights)) {
     if (!isPositiveInt(weight)) err(`params.CUSTOMERS.attribution_weights.${name}`, '必须为正整数');

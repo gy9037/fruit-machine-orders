@@ -30,9 +30,10 @@ const TITLES: Record<PhoneTab, string> = {
   prices: '水果价目',
 };
 
-const JOIN_METHOD: Record<'gift' | 'recommend', string> = {
+const JOIN_METHOD: Record<'gift' | 'recommend' | 'purchase', string> = {
   gift: '请他尝果',
   recommend: '推荐购买',
+  purchase: '推荐购买',
 };
 
 const at = (x: number, y: number, w: number, h: number): string => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
@@ -80,7 +81,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
   }
   const members =
     joined.length === 0
-      ? '<p class="phone-empty">群里还没有人。门口来访后，请他尝果或推荐成功，街坊才会加入。</p>'
+      ? '<p class="phone-empty">群里还没有人。门口来访后，请他尝果或推荐购买成交，街坊才会加入。</p>'
       : `<div class="phone-members" data-testid="phone-chat-members">${joined
           .map(
             (c) =>

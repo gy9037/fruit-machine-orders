@@ -270,8 +270,12 @@ export interface CustomerConfig {
   /** 同一失败来访者的再访冷却（有效经营时间）。 */
   revisitCooldownMs: number;
   conversion: {
-    /** 免费推介成功率。 */
+    /** 旧版免费推介成功率；#141 起同时作为推荐购买成交后的入群率（40%），旧档重放仍用它。 */
     recommend: Ratio;
+    /** 推荐购买的成交率（客户买下 1 枚）。 */
+    purchase: Ratio;
+    /** 已发现偏好且所售水果匹配时的成交率。 */
+    purchaseMatched: Ratio;
     /** 普通赠送成功率。 */
     gift: Ratio;
     /** 已发现偏好匹配时的赠送成功率。 */

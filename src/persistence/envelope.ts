@@ -379,7 +379,7 @@ const ORDER_STATUS: Record<OrderStatus, true> = { offered: true, active: true, d
 const ORDER_SOURCE_KIND: Record<OrderSourceKind, true> = { public: true, customer: true };
 const VISIT_STATUS: Record<VisitStatus, true> = { waiting: true, ended: true };
 const VISIT_END_REASON: Record<VisitEndReason, true> = { converted: true, declined: true, dismissed: true, expired: true };
-const JOIN_METHOD: Record<CustomerJoinEvidence['method'], true> = { gift: true, recommend: true };
+const JOIN_METHOD: Record<CustomerJoinEvidence['method'], true> = { gift: true, recommend: true, purchase: true };
 const BOX_STATUS: Record<BoxSession['status'], true> = { opening: true, revealing: true, done: true };
 const ITEM_KIND: Record<ItemInstance['kind'], true> = { junk: true, component: true, material: true };
 const SHOP_POOL: Record<ShopState['pool'], true> = { active: true, compat: true };
@@ -402,6 +402,7 @@ const LEDGER_REASON: Record<LedgerReason, true> = {
   daily_income: true,
   machine_insert: true,
   machine_withdraw: true,
+  customer_purchase: true,
   debug: true,
 };
 
@@ -515,6 +516,7 @@ const NESTED: Check = fields({
           union('kind', {
             gift: { fruitId: str, qty: num, converted: bool },
             recommend: { converted: bool },
+            purchase: { fruitId: str, qty: num, bought: bool, priceMinor: num, converted: bool },
           }),
         ),
         endReason: nullable(oneOf(VISIT_END_REASON)),

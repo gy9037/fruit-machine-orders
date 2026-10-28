@@ -51,7 +51,13 @@ export type Command =
   | { type: 'DiscoverPreference'; meta: CommandMeta; visitId: string }
   // 客户转化（v0.6 2b）：赠送消耗 1 枚整果，推介不扣果；两者都只对当前 waiting 来访。
   | { type: 'GiftTaste'; meta: CommandMeta; visitId: string; fruitId: string }
+  /** 旧版免费推介（只保留给旧档命令重放；当前 UI 不再发出，改用 RecommendPurchase）。 */
   | { type: 'Recommend'; meta: CommandMeta; visitId: string }
+  /**
+   * #141 推荐购买：向当前 waiting 来访推荐买 1 枚所选整果，按目录基础价成交；
+   * 客户不买则不扣库存、不入账、不入群；成交后才扣 1 枚并收款。
+   */
+  | { type: 'RecommendPurchase'; meta: CommandMeta; visitId: string; fruitId: string }
   | { type: 'DismissVisit'; meta: CommandMeta; visitId: string }
   // 恢复与计时（T3／T5）
   | { type: 'ClaimRecovery'; meta: CommandMeta }
@@ -89,6 +95,7 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'DiscoverPreference',
   'GiftTaste',
   'Recommend',
+  'RecommendPurchase',
   'DismissVisit',
   'ClaimRecovery',
   'GrantDailyIncome',

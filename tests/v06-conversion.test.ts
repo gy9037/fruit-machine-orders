@@ -26,7 +26,7 @@ const types = (events: readonly DomainEvent[]): string[] => events.map((event) =
 
 /** 开启客户流程；默认转化全部成功，可按用例覆盖成功率或容量。 */
 function flowConfig(
-  opts: { recommend?: number; gift?: number; giftMatched?: number; capacity?: number } = {},
+  opts: { recommend?: number; purchase?: number; purchaseMatched?: number; gift?: number; giftMatched?: number; capacity?: number } = {},
 ): GameConfig {
   const customers: CustomerConfig = {
     ...base.customers,
@@ -36,6 +36,8 @@ function flowConfig(
     repeatVisitMs: { min: 1_000, max: 1_000 },
     conversion: {
       recommend: bpRatio(opts.recommend ?? 10_000),
+      purchase: bpRatio(opts.purchase ?? 10_000),
+      purchaseMatched: bpRatio(opts.purchaseMatched ?? 10_000),
       gift: bpRatio(opts.gift ?? 10_000),
       giftMatched: bpRatio(opts.giftMatched ?? 10_000),
     },
