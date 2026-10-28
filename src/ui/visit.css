@@ -92,7 +92,7 @@
   top: 0;
   width: 1586px;
   height: 992px;
-  background: linear-gradient(150deg, #2f3f38, #1b2521 70%);
+  background: radial-gradient(ellipse 86% 92% at 50% 46%, #3b2a1c, #17100b 78%);
   z-index: 0;
 }
 .visit-stage:not(:has(.visit-panel-art))::after {
@@ -109,22 +109,17 @@
   z-index: 0;
 }
 
-/* 人物：阿荣半身回贴按可见比 contain 贴底；客人用候选键的透明 bounds，未知键不出人物。 */
-.visit-owner { pointer-events: none; }
-.visit-person-art {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: 50% 100%;
-  pointer-events: none;
-}
+/* 人物：阿荣半身按 L08 阿荣区 [344,238,282,264] 贴柜台；客人用候选键可见 bounds，
+   在 [140,312,287,665] 内等比 contain 并贴底（不拉伸、不裁脸）。未知键不出人物。 */
+.visit-owner,
 .visit-guest {
   display: grid;
   align-items: end;
   justify-items: center;
   pointer-events: none;
 }
-.visit-guest .bounded-person { height: 100%; max-width: none; }
+.visit-owner .bounded-person,
+.visit-guest .bounded-person { width: 100%; height: auto; max-width: 100%; max-height: 100%; }
 
 /* 抬头：空白绿漆条上的实时标题；关闭严格覆盖原画 × 牌。 */
 .visit-title {
@@ -159,6 +154,19 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* 缺返回净件（公开构建）时的同坐标原生牌；有原画牌面时文字不可见，避免重影。 */
+.visit-back-label {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #8a6a43;
+  border-radius: 6px;
+  background: #2a2118;
+  color: #f2e0b6;
+  font: 700 22px/1 'Songti SC', serif;
+}
+.visit-back-shop:has(.visit-hit-art) .visit-back-label { display: none; }
 
 /* 身份区：姓名/在店等候/等候与社群/偏好。 */
 .visit-identity-wrap,
@@ -348,7 +356,8 @@
 .visit-fruit-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(140px, 1fr);
+  grid-auto-rows: 196px;
+  align-content: start;
   gap: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -365,14 +374,15 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
   padding: 8px 10px;
-  border: 1px solid #cbb391;
+  border: 1px solid #c8b48d;
   border-radius: 5px;
-  background: #f8eed7d9;
+  background: #f8eed733;
   color: #3b2a15;
 }
 .visit-fruit.is-preferred { border: 2px solid #4b7a3f; box-shadow: inset 0 0 0 1px #4b7a3f33; }
-.visit-fruit.is-selected { border: 2px solid #b08a4a; background: #fff4d6f2; }
+.visit-fruit.is-selected { border: 2px solid #b08a4a; background: #fff2cf66; }
 .visit-fruit-art { display: grid; place-items: center; width: 82px; height: 82px; }
 .visit-fruit-art .fruit-img { width: 74px; height: 74px; object-fit: contain; filter: drop-shadow(0 3px 3px #0002); }
 .visit-fruit-art .fruit-chip {
@@ -490,7 +500,7 @@
 /* ── 推荐购买 ── */
 .visit-rule { background: #c6b18c; }
 
-/* 空态：同一舞台与右板，纸内只写真实空态，不摆假客人。 */
+/* 空态：同一舞台与右板，纸内只写真实空态，不摆假客人；纸面就是右整板本身，不再叠一张 CSS 纸卡。 */
 .visit-empty {
   display: grid;
   align-content: center;
@@ -499,9 +509,6 @@
   padding: 40px;
   text-align: center;
   color: #4a3a26;
-  border: 1px solid #cdb58b;
-  border-radius: 6px;
-  background: #f8eed7d9;
 }
 .visit-empty h2 { margin: 0; color: #2b2117; font: 800 34px/1.2 'Songti SC', serif; }
 .visit-empty p { margin: 0; font: 400 20px/1.5 'Songti SC', serif; }

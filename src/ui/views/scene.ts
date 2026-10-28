@@ -220,9 +220,13 @@ export function renderScene(ctx: Ctx): string {
   const pending = s?.machine.pendingSpin ?? null;
   const tuned = s !== null && Object.values(s.machine.slots).some((id) => id !== null);
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
+  // 灰盒回退仍用 rongPose 选中/站姿；插画场景固定 L13-idle 坐姿，不再消费 machine 站姿。
   const pose = ctx.ui.rongPose;
-  const activity = pose === 'machine' ? 'machine' : currentVisit(ctx) ? 'greeting' : 'repair';
-  const poseLabel = activity === 'machine' ? '阿荣，站在右侧水果机旁' : activity === 'greeting' ? '阿荣，坐在柜台后看向来访街坊' : '阿荣，坐在柜台后维修';
+  // 主场景固定 L13-idle 坐姿：阿荣在柜台后，脚/腰落点由 L13 坐标与柜台前沿决定。
+  // 旧实现把 arong-standing 塞进场景（离开水果机后 rongPose 仍为 machine），会出现悬空巨人；
+  // 这里不再让场景消费 machine 姿势，站姿只属于机台页。
+  const activity = currentVisit(ctx) ? 'greeting' : 'repair';
+  const poseLabel = currentVisit(ctx) ? '阿荣，坐在柜台后看向来访街坊' : '阿荣，坐在柜台后维修';
   const inventoryStatus = box === null ? '库存 · 搜箱' : box.status === 'opening' ? '搜箱：开箱中' : `搜箱：已揭晓 ${box.revealIndex}/${box.entries.length}`;
   const visitorView = currentVisit(ctx);
   const visitor = sceneVisitor(ctx);
@@ -243,9 +247,9 @@ export function renderScene(ctx: Ctx): string {
   const sceneStatus = display.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (assetUrl('scene-clean') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
     ${pageArt('scene-clean', 'scene-backdrop')}
-    <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}">${pageArt(activity === 'machine' ? 'arong-standing' : activity === 'greeting' ? 'arong-reception' : 'arong-repair')}</div>
-    ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
+    <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}">${pageArt('arong-repair-clean')}</div>
     ${pageArt('scene-counter-front', 'scene-counter-art')}
+    ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
     ${pageArt('scene-clean', 'scene-edge scene-edge-l')}${pageArt('scene-clean', 'scene-edge scene-edge-r')}
     <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
       <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24" aria-label="${esc(`上局收获 ${harvest} 个水果`)}">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
@@ -353,7 +357,7 @@ export function renderScene(ctx: Ctx): string {
         <div class="sc-counter-edge"></div>
       </div>
 
-      <div class="sc-char sc-char-${pose}" data-testid="scene-character" data-pose="${pose}" data-activity="${activity}" data-facing="${activity === 'greeting' ? 'customer' : activity === 'machine' ? 'machine' : 'workbench'}" aria-label="${esc(poseLabel)}">
+      <div class="sc-char sc-char-${pose}" data-testid="scene-character" data-pose="${pose}" data-activity="${activity}" data-facing="${activity === 'greeting' ? 'customer' : pose === 'machine' ? 'machine' : 'workbench'}" aria-label="${esc(poseLabel)}">
         ${rongArt('sc-char-img', { label: poseLabel })}
       </div>
       ${visitor}

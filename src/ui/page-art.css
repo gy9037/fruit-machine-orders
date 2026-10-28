@@ -1,12 +1,12 @@
 .page-art { object-fit: contain; pointer-events: none; }
 .scene-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene-illustrated { background: #211b14; }
-.scene-owner-art { position: absolute; left: 17.65%; top: 24.6%; width: 22.8%; height: 26%; }
-.scene-owner-art > img { width: 100%; height: 100%; }
-.scene-owner-art[data-activity='machine'] { left: 48.5%; top: 20%; width: 13%; height: 44%; }
-.scene-owner-art[data-activity='machine'] > img { object-fit: contain; }
-.scene-customer-art { position: absolute; left: 12%; top: 30%; width: 15%; height: 38%; }
-.scene-customer-art > img { width: 100%; height: 100%; }
+/* 主场景阿荣：L13-idle 坐姿可见边界 [290,243,348,247]，腰部落柜台前沿、头脚不裁。 */
+.scene-owner-art { position: absolute; left: 290px; top: 243px; width: 348px; height: 247px; overflow: visible; pointer-events: none; }
+.scene-owner-art > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+/* 门口来客：L13 前景高脚凳范围 [165,530,215,430] 贴底；在柜台前沿之后绘制，坐姿不被柜台误遮。 */
+.scene-customer-art { position: absolute; left: 165px; top: 530px; width: 215px; height: 430px; display: grid; align-items: end; justify-items: center; pointer-events: none; }
+.scene-customer-art .bounded-person { width: 100%; height: auto; max-height: 100%; }
 .scene-counter-art { position: absolute; left: 10.78%; top: 50%; width: 35.12%; height: 39.92%; }
 .scene-machine-face { position: absolute; left: 61.1%; top: 9%; width: 14.8%; height: 36.8%; padding: 7px; display: grid; grid-template-rows: 32px minmax(0, 1fr) 42px; gap: 4px; background: #163c50; border: 5px ridge #9f784b; transform: skew(-4deg, -1deg); }
 .scene-live-readout { display: flex; justify-content: space-around; align-items: center; background: #1c100b; color: #ffb183; font-size: 12px; }
@@ -139,7 +139,11 @@
 .shop-owner-figure > .page-art { width: 100%; height: 100%; }
 .shop-owner-figure:has(> .page-art) { background: none; border: 0; }
 .shop-owner-figure:has(> .page-art)::before, .shop-owner-figure:has(> .page-art)::after, .shop-owner-figure:has(> .page-art) > span { display: none; }
-.shop-card, .shop-buyback > p, .shop-buyback > section { background: #2b2118e8; }
+/* 只有缺整页底（公开构建）时才给卡片补深色承载面；有 L04a/b/c 设计底时不铺黑板，
+   否则价签/按钮下面会出现一条旧“深色大板”。 */
+.shop-stage:not(:has(.shop-page-art)) .shop-card,
+.shop-stage:not(:has(.shop-page-art)) .shop-buyback > p,
+.shop-stage:not(:has(.shop-page-art)) .shop-buyback > section { background: #2b2118e8; }
 .phone-shell { position: relative; isolation: isolate; }
 .phone-frame-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .phone-shell:has(.phone-frame-art) { border: 0; box-shadow: none; background: transparent; padding: 9% 7% 10%; border-radius: 0; width: auto; aspect-ratio: 543 / 955; justify-self: center; max-width: 100%; }
@@ -151,7 +155,6 @@
 .phone-stock .panel-art { object-fit: cover; object-position: left top; }
 .bounded-person { display: block; position: relative; height: 100%; width: auto; max-width: 100%; overflow: hidden; }
 .bounded-person img { position: absolute; max-width: none; object-fit: fill; }
-.scene-customer-art > .bounded-person { height: 100%; }
 @media (max-width: 760px) {
   .phone-shell:has(.phone-frame-art) { width: min(100%, calc((100dvh - 142px) * 543 / 955)); padding: 50px 28px 52px; }
 }

@@ -123,12 +123,12 @@ const stamp = (): string =>new Date().toISOString().slice(0, 19).replace(/[:T]/g
 
 /** #139 设计舞台（1586×992）的安全区：主要物体所在的设计像素纵向范围；横向整幅都要保留（门在最左、工作台在最右）。 */
 interface StageSafe { top: number; bottom: number }
-/** 主场景 L13：仓库招牌顶 y≈22、柜台底 y≈895；以外只有天花与地面/凳脚。 */
-const SCENE_SAFE: StageSafe = { top: 20, bottom: 895 };
+/** 主场景 L13：仓库招牌顶 y≈22；下沿 975 保住前景高脚凳与来客脚底（不裁脚），之外只有天花。 */
+const SCENE_SAFE: StageSafe = { top: 20, bottom: 975 };
 
 /**
- * 1586×992 舞台适配：先按宽度铺满（不留左右边带），但缩放不超过“安全区整段可见”的上限；纵向位移让安全区落在视口中间，
- * 且舞台盖满视口时不露出上下空边。返回缩放与相对“居中”位置的纵向位移（屏幕像素）。
+ * 1586×992 舞台适配：先按宽度铺满，但缩放不超过“安全区整段可见”的上限；当安全区比例高于视口时以安全区为准，
+ * 左右由原画镜像边带补齐，纵向位移让安全区落在视口中间。返回缩放与相对“居中”位置的纵向位移（屏幕像素）。
  */
 export function stageFit(width: number, height: number, safe: StageSafe, capLarge = true): { scale: number; shift: number } {
   const W = 1586;

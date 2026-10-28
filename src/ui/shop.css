@@ -78,6 +78,14 @@
   box-shadow: inset 0 0 12px #8a6a4355, 0 3px 10px #0006;
   text-shadow: 0 1px 0 #fff8;
 }
+/* 有 L04a 原招牌底板时：木框/铁皮/吊链来自原图，只叠实时店名，不再贴一张奶油 CSS 牌。 */
+.shop-sign-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-sign-text { position: relative; z-index: 1; }
+.shop-sign-live:has(.shop-sign-art) {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  font-size: 64px; letter-spacing: .12em; text-indent: .12em; color: #7a1a12;
+  text-shadow: 0 1px 0 #fff6, 0 2px 3px #0003;
+}
 .shop-stage:not(:has(.shop-page-art)) .shop-sign-live { display: none; }
 .shop-entry-band { position: absolute; z-index: 1; display: block; pointer-events: none; }
 .shop-entry-band-art { width: 100%; height: 100%; object-fit: fill; display: block; }

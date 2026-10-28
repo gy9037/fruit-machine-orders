@@ -16,7 +16,7 @@ export const SHOP_LAYOUT = {
   // L04a 杂货铺首页：老板、柜台、两入口与第三低价入口。
   homeFunds: [1232, 14, 224, 60] as Rect,
   // 8.2 命名：L04a 设计底烘焙“旧货铺”招牌，用同块实时牌覆盖为“杂货铺”。
-  homeSign: [638, 14, 316, 86] as Rect,
+  homeSign: [625, 8, 312, 92] as Rect,
   // 三块 405×143 入口牌沿用 L04a 原牌尺寸；下方木纹带盖住原两牌的样例字。
   homeEntryBand: [150, 692, 1280, 160] as Rect,
   homeEntries: [

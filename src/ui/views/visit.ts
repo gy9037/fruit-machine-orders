@@ -11,7 +11,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
-import { customerArt, pageArt } from '../page-art';
+import { customerArt, boundedPerson, pageArt } from '../page-art';
 
 export interface VisitView {
   visit: Visit;
@@ -63,14 +63,18 @@ function stageFrame(title: string, subpage: 'home' | 'gift' | 'recommend'): stri
     subpage === 'home'
       ? ''
       : `<button type="button" class="visit-hit visit-back-head at" style="${at(928, 141, 62, 62)}" data-action="visit-view" data-arg="home" data-testid="visit-back-top" aria-label="返回接待"><span aria-hidden="true">‹</span></button>`;
+  const panelArt = pageArt('reception-panel', 'visit-panel-art');
   const closeArt = pageArt('reception-close', 'visit-hit-art');
+  const backArt = pageArt('reception-back', 'visit-hit-art');
+  // 右整板自带关闭 ×；有整板时只留透明命中区，避免同一 × 叠两次。缺板才用单独净件/原生字回退。
+  const closeInner = panelArt === '' ? (closeArt === '' ? '<span class="visit-fallback-glyph" aria-hidden="true">×</span>' : `${closeArt}<span class="visit-sr">×</span>`) : '<span class="visit-sr">×</span>';
   return `${pageArt('reception-scene-clean', 'visit-scene-art')}
-    <span class="visit-panel-wrap at" style="${at(905, 123, 599, 814)}">${pageArt('reception-panel', 'visit-panel-art')}</span>
-    <div class="visit-owner at" style="${at(304, 243, 362, 253)}" aria-hidden="true">${pageArt('arong-reception', 'visit-person-art')}</div>
-    <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 183, 47)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺">${pageArt('reception-back', 'visit-hit-art')}<span class="visit-sr">返回店铺</span></button>
+    <span class="visit-panel-wrap at" style="${at(905, 123, 599, 814)}">${panelArt}</span>
+    <div class="visit-owner at" style="${at(344, 238, 282, 264)}" aria-hidden="true">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>
+    <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 183, 47)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺">${backArt === '' ? '<span class="visit-back-label">← 返回店铺</span>' : `${backArt}<span class="visit-sr">返回店铺</span>`}</button>
     ${back}
     <h1 class="visit-title at" style="${at(963, 146, 440, 63)}" tabindex="-1">${esc(title)}</h1>
-    <button type="button" class="visit-hit visit-close at" style="${at(1417, 144, 61, 63)}" data-action="drawer-close" data-testid="visit-close" aria-label="关闭接待">${closeArt === '' ? '<span class="visit-fallback-glyph" aria-hidden="true">×</span>' : `${closeArt}<span class="visit-sr">×</span>`}</button>`;
+    <button type="button" class="visit-hit visit-close at" style="${at(1417, 144, 61, 63)}" data-action="drawer-close" data-testid="visit-close" aria-label="关闭接待">${closeInner}</button>`;
 }
 
 /** 真实候选客人的透明重建回贴；旧档无候选键时不出人物，不冒用其他街坊的外观。 */

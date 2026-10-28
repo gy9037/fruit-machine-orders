@@ -113,7 +113,7 @@ function renderShopHome(ctx: Ctx): string {
   if (state === null) return '<p>进度未加载</p>';
   const [e1, e2, e3] = SHOP_LAYOUT.homeEntries as readonly [typeof SHOP_LAYOUT.homeEntries[number], typeof SHOP_LAYOUT.homeEntries[number], typeof SHOP_LAYOUT.homeEntries[number]];
   const inner = `<h1 class="shop-sr-title" tabindex="-1">杂货铺</h1>
-    <span class="shop-sign-live" style="${shopPx(SHOP_LAYOUT.homeSign)}" data-testid="shop-sign" aria-hidden="true">杂货铺</span>
+    <span class="shop-sign-live" style="${shopPx(SHOP_LAYOUT.homeSign)}" data-testid="shop-sign" aria-hidden="true">${pageArt('L04a-sign-blank', 'shop-sign-art')}<span class="shop-sign-text">杂货铺</span></span>
     <span class="shop-entry-band" style="${shopPx(SHOP_LAYOUT.homeEntryBand)}" aria-hidden="true">${pageArt('L04a-wood-band', 'shop-entry-band-art')}</span>
     ${shopBack(ctx, 'scene', SHOP_LAYOUT.back)}${shopClose()}
     ${shopFunds(ctx, SHOP_LAYOUT.homeFunds)}

@@ -55,10 +55,11 @@ const lowPriceButton = (ctx: Ctx, defId: string): string =>
     ? '<button type="button" class="inv-act inv-act-alt" disabled title="当前配置未开放物品回收"><span>物品回收不可用</span></button>'
     : `<button type="button" class="inv-act inv-act-alt" data-action="lowprice-sell" data-arg="${esc(defId)}"><span>物品回收</span></button>`;
 
-/** 页签：真实命中区在原坐标；选中态用同槽位绿面，未选中保留整页米纸面。 */
+/** 页签：真实命中区在原坐标；选中态用同槽位绿面，未选中用同槽位米纸面（都由 L03 净件派生）。 */
 function tabBtn(tab: Ctx['ui']['invTab'], id: Ctx['ui']['invTab'], label: string, box: readonly [number, number, number, number], ico: string | null, icoX: number, labX: number): string {
   const on = tab === id;
-  const face = on ? pageArt(`inventory-tab-active-${id === 'fruits' ? 'fruit' : id === 'materials' ? 'junk' : 'comp'}`, 'inv-tab-face') : '';
+  const key = id === 'fruits' ? 'fruit' : id === 'materials' ? 'junk' : 'comp';
+  const face = pageArt(on ? 'inventory-tab-active' : `inventory-tab-paper-${key}`, 'inv-tab-face');
   const icoHtml = ico === null ? '' : `<img class="inv-tab-ico" src="${esc(ico)}" alt="" aria-hidden="true" draggable="false">`;
   return `<button type="button" role="tab" class="at inv-tab${on ? ' is-on' : ''}" style="${at(...box)};--ico-x:${icoX}px;--lab-x:${labX}px" data-action="inv-tab" data-arg="${id}" aria-selected="${on}" data-testid="inv-tab-${id}">${face}${icoHtml}<span class="inv-tab-label">${label}</span></button>`;
 }
