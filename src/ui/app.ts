@@ -6,10 +6,14 @@
 
 import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
 import type { PrefsStore, UiPrefs } from '../app/prefs';
+import { isMusicChoice } from '../app/music';
 import { localDate } from '../app/local-date';
 import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
+import { GameAudio, browserGameAudioDeps } from './game-audio';
+import type { GameAudioDeps, MusicAsset } from './game-audio';
+import { gameMusicAssets } from './game-music-assets';
 import { finishGuide, GUIDE_FALLBACK, noteGuidePage, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import type { BetPresetKind } from './bets';
@@ -24,6 +28,7 @@ import { lowPriceQty, lowPriceSellBody } from './views/lowprice';
 import { betRuleBody, insertCoinsBody, renderMachine, settlementDetail } from './views/machine';
 import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
+import { renderMusicDock } from './views/music';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
 import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
@@ -76,6 +81,8 @@ export interface AppOptions {
   guide?: boolean;
   /** 技术测试可替换加载/节点，游标与事实始终由真实App提供。 */
   audio?: { manifest: unknown; deps?: Pick<PrologueAudioDeps, 'createContext' | 'load' | 'wait' | 'unlockTimeoutMs'> };
+  /** #141 R5D：测试可替换曲目资源与 Web Audio；默认扫描 .local/audio-r5。 */
+  music?: { assets?: readonly MusicAsset[]; deps?: Pick<GameAudioDeps, 'createContext' | 'load' | 'wait' | 'unlockTimeoutMs'> };
 }
 
 /** 跑灯总时长（04-art.md §5）：快段共 1600ms，末 10 跳 120→300ms 逐跳加 20ms；停灯 180ms 强调后保持 700ms。 */
@@ -195,10 +202,13 @@ export class App {
   private readonly game: GameLike;
   private readonly config: GameConfig;
   private readonly guideEnabled: boolean;
-  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session' | 'sceneblur' | 'guide', HTMLElement>;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session' | 'sceneblur' | 'guide' | 'music', HTMLElement>;
   /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
   private story: StoryPlayer | null = null;
   private audio: PrologueAudio | null = null;
+  /** 游戏过程 BGM／机台音效；切页和重绘都不重建。 */
+  private readonly music: GameAudio;
+  private musicExpanded = false;
   private audioError: string | null = null;
   private audioNotice: string | null = null;
   private storyReady = false;
@@ -259,6 +269,7 @@ export class App {
         </div>
       </div>
       <div class="session-region" data-region="session" data-testid="session-region"></div>
+      <div data-region="music"></div>
       <div data-region="drawer" tabindex="-1"></div>
       <div class="toast-stack">
         <div class="toasts alerts" role="alert" data-region="alert"></div>
@@ -282,11 +293,27 @@ export class App {
       session: region('session'),
       sceneblur: region('sceneblur'),
       guide: region('guide'),
+      music: region('music'),
     };
+    // 音频引擎在首次可信手势时创建 Context；无音乐资源时仍保留合成音效，只是不显示音乐控件。
+    this.music = new GameAudio(opts.music?.assets ?? gameMusicAssets(), this.prefs, {
+      ...browserGameAudioDeps(),
+      ...opts.music?.deps,
+    });
+    this.music.onChange = () => this.updateMusic();
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
       this.story = this.newStory('first', false, true);
       this.storyReady = true;
     }
+    if (this.story !== null) this.music.suspend('prologue');
+    // 第一次可信点击/按键补开声音（浏览器自动播放策略）；序章内由序章自己的控件开声。
+    const wake = (): void => {
+      if (!this.disposed && this.story === null) void this.music.unlock();
+    };
+    this.listen(root.ownerDocument, 'pointerdown', wake, true);
+    this.listen(root.ownerDocument, 'keydown', (e) => {
+      if ((e as KeyboardEvent).isTrusted) wake();
+    }, true);
     this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
     this.listen(root, 'change', (e) => this.onChange(e));
     this.listen(root, 'error', (e) => this.onAssetError(e), true);
@@ -295,11 +322,15 @@ export class App {
     this.listen(root.ownerDocument.defaultView, 'pagehide', (e) => {
       this.story?.pause('hidden');
       this.audio?.sync();
+      this.music.suspend('hidden');
       this.completePendingNow();
       // BFCache保留冻结实例供pageshow续播；真正卸载关闭Context并释放UI订阅。
       if (!(e as PageTransitionEvent).persisted) this.dispose();
     });
-    this.listen(root.ownerDocument.defaultView, 'pageshow', () => this.onVisibility());
+    this.listen(root.ownerDocument.defaultView, 'pageshow', () => {
+      this.music.resume('hidden');
+      this.onVisibility();
+    });
     this.listen(root.ownerDocument.defaultView, 'resize', () => {
       this.fitScene();
       this.measureOverlays();
@@ -341,6 +372,7 @@ export class App {
     this.story = null;
     this.audio?.dispose();
     this.audio = null;
+    this.music.dispose();
     for (const fn of this.cleanup.splice(0)) fn();
   }
 
@@ -460,6 +492,7 @@ export class App {
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block));
+    patch(this.regions.music, this.story === null ? this.musicView() : '');
     this.measureOverlays();
     this.fitScene();
     this.syncGuide();
@@ -662,9 +695,32 @@ export class App {
 
   private applyPrefs(): void {
     this.audio?.setPrefs(this.prefs);
+    this.music.setPrefs({ muted: this.prefs.muted, volume: this.prefs.volume });
+    if (this.music.status().choice !== this.prefs.music) this.music.setChoice(this.prefs.music);
     const el = this.opts.root.querySelector('.app');
     el?.classList.toggle('reduce-motion', this.prefs.reducedMotion);
     el?.classList.toggle('high-contrast', this.prefs.highContrast);
+  }
+
+  /** 音乐控件只读引擎状态；无资源时返回空串（公开构建）。 */
+  private musicView(): string {
+    return renderMusicDock({ status: this.music.status(), expanded: this.musicExpanded });
+  }
+
+  /** 音频状态变化只局部更新控件，不触发整页 render → 再次 sync 的循环。 */
+  private updateMusic(): void {
+    if (this.disposed) return;
+    patch(this.regions.music, this.story === null ? this.musicView() : '');
+  }
+
+  private setMusic(arg: string): void {
+    if (!isMusicChoice(arg)) return;
+    const saved = this.opts.prefs.set({ music: arg });
+    this.prefs = this.opts.prefs.get();
+    this.music.setChoice(this.prefs.music);
+    if (arg !== 'off') void this.music.unlock();
+    if (!saved) this.toast('info', '背景音乐选择无法写入本地存储，仅本页有效');
+    this.render();
   }
 
   // ── 游戏事件 → 表现 ─────────────────────────────────
@@ -677,6 +733,7 @@ export class App {
       this.story?.dispose();
       this.story = null;
       this.audio?.sync();
+      this.music.resume('prologue');
     }
     this.story?.syncFacts();
     this.audio?.sync();
@@ -686,6 +743,7 @@ export class App {
       this.story?.dispose();
       this.story = null;
       this.audio?.sync();
+      this.music.resume('prologue');
       this.presentedFruit.delete(JSON.stringify([this.fruitPresentation.session, this.fruitPresentation.ref]));
       this.fruitPresentation = null;
       this.focusHeading = this.ui.dialog === null;
@@ -795,11 +853,23 @@ export class App {
         if (this.story !== null) this.pendingIncomeNotice = `修理铺收入 +${money(e.amount, sc)} 币`;
         else this.toast('ok', `修理铺收入 +${money(e.amount, sc)} 币`);
         break;
+      case 'CoinsInserted':
+        this.music.playOnce(`coin:${e.seq}`, 'coin');
+        break;
+      case 'BetPlaced':
+        this.music.playOnce(`bet:${e.seq}`, e.amount > e.previous ? 'bet-up' : 'bet-down');
+        break;
+      case 'BetsCleared':
+        this.music.playOnce(`bets-clear:${e.seq}`, 'bet-down');
+        break;
       case 'SpinResolved':
+        this.music.playOnce(`spin-start:${e.spinId}`, 'start');
         this.startSpin(e.spinId, e.stops[0] ?? 0);
         break;
       case 'SpinCompleted': {
         const fruit = Object.keys(e.fruitGrant)[0];
+        if (e.pointGrant > 0) this.music.playOnce(`spin-result:${e.spinId}`, 'point-win');
+        else if (e.won && fruit !== undefined) this.music.playOnce(`spin-result:${e.spinId}`, 'fruit-win');
         if (e.won && fruit !== undefined && (e.fruitGrant[fruit] ?? 0) > 0) this.flash('pop', { spinId: e.spinId, key: ++this.seq }, 600);
         if (s !== null && tutorialSpin(s)?.spinId === e.spinId && (e.fruitGrant.apple ?? 0) === 20) this.toast('ok', '教学首抽：苹果 +20 已入库；接着去库存散卖 20 个');
         break;
@@ -908,6 +978,7 @@ export class App {
         else if (e.reason === 'expired') this.toast('warn', `${this.customerName(e.customerId)}等不到招呼，先走了。`);
         break;
       case 'CommandRejected':
+        this.music.playOnce(`reject:${e.seq}`, 'reject');
         this.toast('error', `操作未生效：${rejectText(e.reason)}`);
         break;
       default:
@@ -982,6 +1053,7 @@ export class App {
       if (this.ui.spin !== null) this.cancelSpinAnim();
       return;
     }
+    this.music.stopSfx();
     this.cancelSpinAnim();
     this.lastCell = pending.stops[0] ?? this.lastCell;
     if (this.game.status().mode !== 'writer') return;
@@ -1011,6 +1083,7 @@ export class App {
         return;
       }
       this.ui.spin = { spinId, cell: hop.cell, phase: 'run' };
+      this.music.playOnce(`spin-tick:${spinId}:${k}`, 'tick');
       this.invalidate();
       this.timer(() => step(k + 1), hop.ms);
     };
@@ -1021,6 +1094,7 @@ export class App {
     if (!this.animLive(gen, sessionId, spinId)) return;
     this.lastCell = stop;
     this.ui.spin = { spinId, cell: stop, phase: 'land' };
+    this.music.playOnce(`spin-stop:${spinId}`, 'stop');
     this.invalidate();
     const hold = this.prefs.reducedMotion ? 0 : LAND_EMPHASIS_MS;
     this.timer(() => {
@@ -1053,11 +1127,13 @@ export class App {
     if (body.type !== 'GrantDailyIncome') this.incomeAttempt = null;
     const t = trial(this.ctx(), body);
     if (!t.ok) {
+      this.music.sfx('reject');
       this.toast('error', t.reason);
       return false;
     }
     const r = this.game.dispatch(body);
     if (!r.ok) {
+      if (!r.recorded) this.music.sfx('reject');
       this.reportFailure(r);
       return false;
     }
@@ -1195,7 +1271,10 @@ export class App {
       return;
     }
     const from = this.ui.page;
-    if (isMachineView(from) && !isMachineView(page)) this.completePendingNow();
+    if (isMachineView(from) && !isMachineView(page)) {
+      this.completePendingNow();
+      this.music.stopSfx();
+    }
     if (from === 'scene') {
       const active = this.opts.root.ownerDocument.activeElement;
       this.drawerReturn = opener ?? (active instanceof HTMLElement && active !== this.opts.root.ownerDocument.body ? active : null);
@@ -1302,6 +1381,12 @@ export class App {
         return;
       }
       if (e.key === 'Tab') this.trapFocus(e, this.regions.dialog);
+      return;
+    }
+    if (this.musicExpanded && e.key === 'Escape') {
+      e.preventDefault();
+      this.musicExpanded = false;
+      this.render();
       return;
     }
     // 显示开关是原生复选框（Space 切换）；按 role=switch 约定补 Enter。
@@ -1411,10 +1496,12 @@ export class App {
       this.hiddenAt = now;
       this.story?.pause('hidden');
       this.audio?.sync();
+      this.music.suspend('hidden');
       this.completePendingNow();
       this.invalidate();
       return;
     }
+    this.music.resume('hidden');
     if (this.story !== null) {
       this.tryStartOpening();
       this.story?.resumeFromHidden();
@@ -1579,6 +1666,22 @@ export class App {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (action) {
+      case 'music-toggle':
+        if (this.music.available) {
+          if (this.music.status().choice !== 'off' && this.music.status().state !== 'ready') void this.music.unlock();
+          this.musicExpanded = !this.musicExpanded;
+          this.render();
+        }
+        return;
+      case 'music-close':
+        this.musicExpanded = false;
+        return this.render();
+      case 'music-play':
+        void this.music.unlock();
+        return;
+      case 'music-choice':
+        this.musicExpanded = true;
+        return this.setMusic(arg);
       case 'guide-skip':
         skipGuide();
         this.render();
@@ -2425,6 +2528,8 @@ export class App {
     this.fruitResume = null;
     this.fruitPresentation = null;
     this.openingStart = null;
+    this.musicExpanded = false;
+    this.music.suspend('prologue');
     this.story?.dispose();
     if (!reuseAudio) { this.audio?.dispose(); this.audio = null; }
     this.audioError = null;
@@ -2613,6 +2718,9 @@ export class App {
     story.dispose();
     this.story = null;
     this.audio?.sync();
+    this.music.resume('prologue');
+    // 若“结束序章”本身来自可信点击，就地补开游戏 BGM；自动结束被浏览器拒绝时只显示“点 ♪ 播放”。
+    if (this.music.status().choice !== 'off') void this.music.unlock();
     // 05操作期间保留已解锁Context；游标为null时撤声。06不用第二次解锁。
     if (target !== 'machine') { this.audio?.dispose(); this.audio = null; }
     let saved = true;

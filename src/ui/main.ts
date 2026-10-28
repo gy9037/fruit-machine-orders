@@ -20,6 +20,7 @@ import './page-art.css';
 import './stage.css';
 import './guide.css';
 import './shop.css';
+import './music.css';
 
 const root = document.getElementById('app');
 if (root) {

@@ -7,6 +7,7 @@
 import { creditBalance, liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
 import { BACKUP_KEEP_CAP } from '../../app/game';
 import type { GameStatus } from '../../app/game';
+import { MUSIC_TRACKS, musicTrack } from '../../app/music';
 import type { CatalogMigration, FruitRuleMigration, GameState, MachineMigration, PointRuleMigration } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { assetUrl, icon } from '../assets';
@@ -610,9 +611,11 @@ function importPanel(ctx: Ctx): string {
 /** 声音设置：设计原图没有整区；作为显示区内的次级面板打开，收起后恢复原设计。只存偏好，不触发播放。 */
 function audioPanel(ctx: Ctx): string {
   const p = ctx.prefs;
+  const current = musicTrack(p.music);
   return `<section class="sysp-panel sysp-audio at" id="sys-audio-panel" aria-labelledby="audio-h" style="${at(377, 250, 950, 318)}"${ctx.ui.audioPanel ? '' : ' hidden'}>
-    <h2 id="audio-h" tabindex="-1">序章声音</h2>
-    <p class="sysp-small">此处只保存声音偏好，不会开始播放。是否提供音乐或配音，以序章内的声音说明为准；可从经营手册进入序章。</p>
+    <h2 id="audio-h" tabindex="-1">声音设置</h2>
+    <p class="sysp-small">此处只保存声音偏好，不会开始播放。是否提供音乐或配音，以序章内的声音说明为准；游戏右下角 ♪ 可展开切换背景音乐。</p>
+    <p class="sysp-small" data-testid="settings-music-current">背景音乐：<b>${current === null ? '已关闭' : `${esc(current.title)} · ${esc(current.author)} · CC0 1.0`}</b>（四首候选均 CC0；完整署名见经营手册）</p>
     <label class="sysp-audio-row" data-testid="pref-muted">
       <span class="sysp-audio-text"><b id="pref-muted-label">静音</b><small id="pref-muted-desc">字幕与无声玩法始终可用；提供声音时，在序章内点击开始故事或开启声音。</small></span>
       <input type="checkbox" role="switch" class="sys-switch-input sysp-audio-input" data-action="pref-muted" aria-labelledby="pref-muted-label" aria-describedby="pref-muted-desc"${p.muted ? ' checked' : ''}>
@@ -801,6 +804,18 @@ function helpDetails(ctx: Ctx, topic: HelpTopic): string {
   }
 }
 
+/** 制作名单：曲目署名（CC0）不依赖音频是否打包，公开构建也能看到来源与许可。 */
+function musicCredits(ctx: Ctx): string {
+  const current = musicTrack(ctx.prefs.music);
+  const list = MUSIC_TRACKS.map(
+    (t) => `<li><b>${esc(t.title)}</b> · ${esc(t.style)} · ${esc(t.author)} · CC0 1.0</li>`,
+  ).join('');
+  return `<h3>背景音乐与制作名单</h3>
+    <p data-testid="help-music-current">当前：${current === null ? '已关闭背景音乐' : `${esc(current.title)} · ${esc(current.author)} · CC0 1.0`}。</p>
+    <ul class="music-credit-list" data-testid="help-music-credits">${list}</ul>
+    <p class="muted">四首候选均以 CC0 1.0 提供，可商用与修改；完整来源记录见源码 docs/audio/game-music-credits.md。公开构建不含音频文件时，音乐控件隐藏并安静回退；机台音效仍由 Web Audio 合成。</p>`;
+}
+
 export function renderHelp(ctx: Ctx): string {
   const topic = ctx.ui.helpTopic;
   const d = HELP_STEPS[topic];
@@ -833,7 +848,7 @@ export function renderHelp(ctx: Ctx): string {
           <ol class="sysp-steps">${steps}</ol>
           <p class="sys-note sysp-note at" style="${at(4, 368, 676, 82)}">
             ${pageArt('C01-L11-help-note', 'sysp-note-face')}<span>${esc(d.note)}</span></p>
-          <div class="sysp-help-details">${helpDetails(ctx, topic)}</div>
+          <div class="sysp-help-details">${helpDetails(ctx, topic)}${musicCredits(ctx)}</div>
         </div>
       </section>
       <div class="sys-help-foot at" style="${at(866, 827, 440, 70)}">

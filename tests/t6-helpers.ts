@@ -47,6 +47,7 @@ export interface MountOptions {
   today?: () => string;
   guide?: boolean;
   audio?: AppOptions['audio'];
+  music?: AppOptions['music'];
 }
 
 let mounted: HTMLElement[] = [];
@@ -84,6 +85,7 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
     ...(opts.defaultNow ? {} : { now: () => clock }),
     ...(opts.today ? { today: opts.today } : {}),
     ...(opts.audio ? { audio: opts.audio } : {}),
+    ...(opts.music ? { music: opts.music } : {}),
   });
   apps.push(app);
   return {
