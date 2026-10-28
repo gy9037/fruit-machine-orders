@@ -1,7 +1,7 @@
 // 界面控制器：订阅 Game，事件驱动表现（跑灯、弹出、提示），委托点击／键盘，确认层与焦点管理。
 // 所有资产变化都经 Game.dispatch 提交领域命令；表现层的动画只决定“何时展示”，不决定结果。
 // 跑灯：StartSpin 成功（领域已定落点、已扣款）→ 播放路径到 pendingSpin.stops → 停灯时提交 CompleteSpin。
-// 动画回调绑定会话 + 动画代次：导入、新开、重新采纳状态后旧回调全部失效；离开机台、页面隐藏、关页、
+// 动画回调绑定会话 + 动画代次：导入、新开、重新采纳状态后旧回调全部失效；离开水果机、页面隐藏、关页、
 // 运行中开启减少动态时不等计时器，立即提交已定结果的 CompleteSpin。
 
 import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
@@ -118,7 +118,7 @@ const stamp = (): string =>new Date().toISOString().slice(0, 19).replace(/[:T]/g
 interface StageSafe { top: number; bottom: number }
 /** 主场景 L13：仓库招牌顶 y≈22、柜台底 y≈895；以外只有天花与地面/凳脚。 */
 const SCENE_SAFE: StageSafe = { top: 20, bottom: 895 };
-/** 机台页 C：返回牌顶 y=8、押分圆键底 y=957；以外是墙顶与下横梁。 */
+/** 水果机页 C：返回牌顶 y=8、押分圆键底 y=957；以外是墙顶与下横梁。 */
 const BOARD_SAFE: StageSafe = { top: 4, bottom: 962 };
 
 /**
@@ -353,7 +353,7 @@ export class App {
       el.style.setProperty('--scene-scale', String(Math.min(1.25, raw)));
       el.style.setProperty('--scene-shift', '0px');
     }
-    // 机台页同为 1586×992 舞台：占满横幅以下的视口；只允许裁掉上下无内容的边（安全区 y 4–962）。
+    // 水果机页同为 1586×992 舞台：占满横幅以下的视口；只允许裁掉上下无内容的边（安全区 y 4–962）。
     const vw = doc.defaultView?.innerWidth || width;
     const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight);
     const board = stageFit(vw, vh, BOARD_SAFE, false);
@@ -659,7 +659,7 @@ export class App {
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
-    // 来访在抽屉打开期间结束（赠送／推介／送客／到期）时立即回场景，避免停留在空的接待页。
+    // 来访在抽屉打开期间结束（赠送／推荐／送客／到期）时立即回场景，避免停留在空的接待页。
     if (this.ui.page === 'visit' && currentVisit(this.ctx()) === null) {
       // 来访已结束的确认层立即失效；先关闭它，再把焦点送回仍存在的接待入口。
       if (this.ui.dialog?.id.startsWith('gift-')) this.closeDialog();
@@ -798,14 +798,15 @@ export class App {
         this.toast('ok', `出售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
         break;
       case 'LowPriceSold':
-        this.toast('ok', `低价兜售 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
+        this.toast('ok', `物品回收 ${e.itemIds.length} 件，获得 ${money(e.amount, sc)} 币`);
         break;
       case 'RecoveryClaimed':
         this.toast('ok', `校准完成：清算 ${money(e.liquidated, sc)} 币 + 补助 ${money(e.grant, sc)} 币`);
         break;
       // 客户来访（v0.6）：只转述领域事件与当前状态，不伪造人数、入群或订单。
       case 'VisitArrived':
-        this.toast('info', `${e.name}来到店里，在柜台前等着。`);
+        // 8.2：到店只提醒 + 场景门边徽标，不自动打开接待；来访结束由 currentVisit 清除。
+        this.toast('ok', `街坊来了 · 去接待（${e.name}）`);
         break;
       case 'PreferenceDiscovered':
         this.toast('ok', `聊了几句，${this.customerName(e.customerId)}喜欢${fruitName(e.fruitId)}。`);
@@ -820,7 +821,7 @@ export class App {
       }
       case 'RecommendSettled': {
         const name = this.customerName(e.customerId);
-        this.toast(e.converted ? 'ok' : 'warn', e.converted ? `${name}听了推介，聊得不错。` : `${name}听了推介，这次没多聊。`);
+        this.toast(e.converted ? 'ok' : 'warn', e.converted ? `${name}听了推荐，聊得不错。` : `${name}听了推荐，这次没多聊。`);
         break;
       }
       case 'CustomerJoined': {
@@ -888,7 +889,7 @@ export class App {
     if (this.ui.spin?.spinId === pending.spinId) return;
     if (this.game.status().mode !== 'writer') return;
     if (!isMachineView(this.ui.page) || this.opts.root.ownerDocument.visibilityState === 'hidden') {
-      // 不在机台或页面不可见：不播放，下一轮立即完成（不在游戏通知回调内重入提交）。
+      // 不在水果机或页面不可见：不播放，下一轮立即完成（不在游戏通知回调内重入提交）。
       const gen = this.animGen;
       this.timer(() => {
         if (gen === this.animGen) this.completePendingNow();
@@ -899,7 +900,7 @@ export class App {
   }
 
   /**
-   * 立即完成已定结果的开奖（离开机台、页面隐藏、关页、运行中开启减少动态）：旧动画作废，
+   * 立即完成已定结果的开奖（离开水果机、页面隐藏、关页、运行中开启减少动态）：旧动画作废，
    * 按 pendingSpin 快照提交 CompleteSpin（不重抽、不再扣款）。保存失败等如实提示，不伪装成已入库。
    */
   private completePendingNow(): void {
@@ -1108,7 +1109,7 @@ export class App {
 
   // ── 导航 ────────────────────────────────────────────
 
-  /** 切页后焦点移到新页主标题；离开场景／机台时立即完成已定结果的开奖。 */
+  /** 切页后焦点移到新页主标题；离开场景／水果机时立即完成已定结果的开奖。 */
   navigate(page: PageId, focus = true, opener: HTMLElement | null = null, fromShortcut = false): void {
     if (page === 'visit' && currentVisit(this.ctx()) === null) {
       this.ui.rongPose = 'reception';
@@ -1128,12 +1129,12 @@ export class App {
     }
     // 从场景热点或快捷键打开手机时先回到“预定”；手机内切页不重置。
     if (page === 'orders' && (from === 'scene' || fromShortcut)) this.ui.phoneTab = 'orders';
-    // 旧货铺是店外独立页：从场景／快捷键进入先看老板，从搜箱返回则回到淘货。
+    // 杂货铺是店外独立页：从场景／快捷键进入先看老板，从搜箱返回则回到淘货。
     if (page === 'shop') {
       if (from === 'scene' || fromShortcut) this.ui.shopView = 'home';
       else if (from === 'search') this.ui.shopView = 'boxes';
     }
-    // 搜箱返回目标是会话级导航，不写存档；只有从旧货铺正常进入才显示“返回旧货铺”，快捷键只回场景。
+    // 搜箱返回目标是会话级导航，不写存档；只有从杂货铺正常进入才显示“返回杂货铺”，快捷键只回场景。
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
@@ -1288,8 +1289,9 @@ export class App {
   private trapFocus(e: KeyboardEvent, root: HTMLElement): void {
     const dlg = root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
     // 新手引导卡在抽屉外；把它可见的按钮并入当前焦点环，纯键盘也能跳过/完成引导。
-    const guideCard = this.regions.guide.querySelector<HTMLElement>('[data-guide-card]');
-    const guideItems = guideCard === null ? [] : [...guideCard.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    // 8.2：跳过按钮固定在右上角、在卡片外；焦点环收整个引导层的可见控件。
+    const guideLayer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
+    const guideItems = guideLayer === null ? [] : [...guideLayer.querySelectorAll<HTMLElement>(FOCUSABLE)];
     // CSS 隐藏的控件（如宽屏 display:none 的手机库存按钮）浏览器 Tab 会跳过，不能当首尾，否则焦点漏到 BODY。
     const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE), ...guideItems].filter(
       (el) => el.closest('[hidden]') === null && el.tabIndex >= 0 && shown(el),
@@ -1505,11 +1507,11 @@ export class App {
         (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
         return;
       case 'machine-calibration': {
-        // 机台左下“校准”：打开首修/首次校准记录（进行中=首修卡的详情；已完成=顶部“首修已完成”记录），不是“恢复与存档”。
+        // 水果机左下“校准”：打开开台准备/首次校准记录（进行中=开台准备卡的详情；已完成=顶部“开台准备已完成”记录），不是“恢复与存档”。
         const repair = this.regions.drawer.querySelector<HTMLElement>('[data-testid=first-repair]');
         const details = repair === null ? null : repair instanceof HTMLDetailsElement ? repair : repair.querySelector<HTMLDetailsElement>('details.repair-history');
         if (details === null) {
-          this.toast('info', '历史机台存档没有首修与首次校准记录；资金不足时可在“恢复与存档”申请机器校准。');
+          this.toast('info', '历史水果机存档没有开台准备与首次校准记录；资金不足时可在“恢复与存档”申请机器校准。');
           return;
         }
         details.open = true;
@@ -1517,7 +1519,7 @@ export class App {
         return;
       }
       case 'guide-replay':
-        // 只清引导标记、回店里；引导仍只读当前进度，老档首修已完成时从“自己开一局”起。
+        // 只清引导标记、回店里；引导仍只读当前进度，老档开台准备已完成时从“自己开一局”起。
         resetGuide();
         return this.navigate('scene', true, trigger);
       case 'guide-go':
@@ -1557,7 +1559,7 @@ export class App {
           confirmLabel: '确认取回', blocked: () => this.reason(body), onConfirm: () => this.act(body) }, trigger);
       }
       case 'repair-box':
-        return this.openDialog({ id: 'repair-box', title: '唯一首修箱 · 12币',
+        return this.openDialog({ id: 'repair-box', title: '唯一配件箱 · 12币',
           body: () => '<p>固定金色直流有刷减速电机和红色旋转电磁铁各一件。按真实尺寸、品质耗时搜箱；整箱揭晓后入库。只可购买一次。</p>',
           confirmLabel: '确认扣12币并搜箱', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
           onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.navigate('search'); } }, trigger);
@@ -1565,8 +1567,8 @@ export class App {
       case 'repair-withdraw': this.act({ type: 'WithdrawCoins' }); return;
       case 'repair-calibrate':
         return this.openDialog({ id: 'repair-calibrate', title: '首次校准 · 1币换20苹果',
-          body: () => '<p>从机台扣1分（基础1:1，价值1币），钱包不再扣款。确认后保存固定20苹果待结算，不受增强件或随机落点影响。取消不扣。</p>',
-          confirmLabel: '确认扣机台1币校准', blocked: () => this.reason({ type: 'StartCalibration' }),
+          body: () => '<p>从水果机扣1分（基础1:1，价值1币），钱包不再扣款。确认后保存固定20苹果待结算，不受增强件或随机落点影响。取消不扣。</p>',
+          confirmLabel: '确认扣水果机1币校准', blocked: () => this.reason({ type: 'StartCalibration' }),
           onConfirm: () => this.act({ type: 'StartCalibration' }) }, trigger);
       case 'repair-complete': {
         const f = s?.firstRepair;
@@ -1632,7 +1634,7 @@ export class App {
               `<p class="dialog-lead">店门开着，街口亮着灯。今天只去一个地方。</p>
               <div class="door-destinations">
                 <button type="button" class="door-destination" data-action="door-go" data-arg="shop" data-testid="door-destination-shop">
-                  <b>街口旧货铺</b><span>淘旧货箱；收购清单待老板整理</span><i>出门 →</i>
+                  <b>街口杂货铺</b><span>淘旧货箱；收购清单待老板整理</span><i>出门 →</i>
                 </button>
               </div>`,
             confirmLabel: null,
@@ -1728,10 +1730,10 @@ export class App {
         return this.openDialog(
           {
             id: `gift-${view.visit.id}-${fruit.id}`,
-            title: `赠送${name}？`,
+            title: `请${name}尝果？`,
             body: () =>
               `<p>将消耗 1 枚存库整果，并结束本次来访。即使这次没有入群，水果也不会返还。尾数不能直接用于品尝。</p>`,
-            confirmLabel: '赠送 1 枚',
+            confirmLabel: '请他尝 1 枚',
             blocked: () => this.reason({ type: 'GiftTaste', visitId: view.visit.id, fruitId: fruit.id }),
             onConfirm: () => {
               if (currentVisit(this.ctx())?.visit.id !== view.visit.id) return;
@@ -1827,7 +1829,7 @@ export class App {
         this.ui.qty = Math.max(1, this.ui.qty - 1);
         return this.render();
 
-      // 机台
+      // 水果机
       case 'bet-inc':
       case 'bet-dec': {
         const bet = s?.machine.bets[arg] ?? 0;
@@ -1849,7 +1851,7 @@ export class App {
         return;
       case 'bet-rule':
         return this.openDialog({ id: `rule-${arg}`, title: '下注规则', body: () => betRuleBody(this.ctx(), arg), confirmLabel: null, cancelLabel: '关闭' }, trigger);
-      // 机台分账（#120）：投币确认层预填“补够本次押分”的整分币；补够与退币直接提交（可随时互逆，钱包与机台价值守恒）。
+      // 机台分账（#120）：投币确认层预填“补够本次押分”的整分币；补够与退币直接提交（可随时互逆，钱包与水果机价值守恒）。
       case 'credit-insert': {
         if (s === null) return;
         const bal = creditBalance(s, this.config);
@@ -2007,7 +2009,7 @@ export class App {
         );
       }
       case 'go-buyback':
-        // 先进入旧货铺（从场景进入会重置为老板页），再切到收购清单。
+        // 先进入杂货铺（从场景进入会重置为老板页），再切到收购清单。
         this.navigate('shop');
         if (this.ui.page !== 'shop') return;
         this.ui.shopView = 'buyback';
@@ -2050,7 +2052,7 @@ export class App {
           {
             id: `lowprice-${arg}`,
             focusAfterConfirm: [`[data-action="lowprice-sell"][data-arg="${arg}"]`, '[data-testid=back-shop-home]', '[data-action=inv-tab][aria-selected=true]'],
-            title: `低价兜售：${itemName(this.config, arg)}`,
+            title: `物品回收：${itemName(this.config, arg)}`,
             body: () => lowPriceSellBody(this.ctx(), arg),
             confirmLabel: '确认兜售',
             blocked: () => this.reason({ type: 'SellLowPrice', itemIds: ids() }),
@@ -2465,7 +2467,7 @@ export class App {
 
   /**
    * 退出序章：只写“已看过”界面偏好（不是试机、试吃或任何教学完成凭证），不提交领域命令。
-   * 首次开场退出回店铺，或经“去机台”打开既有机台（不代押分、不开奖）；手册回看退回手册并回焦“重看序章”，不写偏好。
+   * 首次开场退出回店铺，或经“去水果机”打开既有水果机（不代押分、不开奖）；手册回看退回手册并回焦“重看序章”，不写偏好。
    */
   private finishPrologue(target: 'exit' | 'machine'): void {
     this.fruitResume = null;
@@ -2502,7 +2504,7 @@ export class App {
     }
     this.maybeStartCustomerFlow();
     if (target === 'machine' && this.game.getState() !== null) {
-      // 关闭机台后回到当前可见的机台入口（场景热点或窄屏快捷导航）。
+      // 关闭水果机后回到当前可见的水果机入口（场景热点或窄屏快捷导航）。
       const entry = [...this.opts.root.querySelectorAll<HTMLElement>('[data-action=nav][data-arg=machine]')].find(shown) ?? null;
       this.navigate('machine', true, entry);
       this.focusRepairGoal();
@@ -2523,7 +2525,7 @@ export class App {
       this.toast('error', `${label}未完成：${r.detail}`);
       return;
     }
-    // 新开档是新玩家起点：清掉本浏览器的引导跳过/完成标记，首修引导从第 1 步重来。
+    // 新开档是新玩家起点：清掉本浏览器的引导跳过/完成标记，开台准备引导从第 1 步重来。
     if (label === '新开') resetGuide();
     const done = label === '导入' ? '已导入存档' : '已开始新游戏';
     // 新开/导入是新的会话起点：允许新档重新自动启动客户流程。

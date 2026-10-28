@@ -1,4 +1,4 @@
-// L3：机台随机命令序列（含重放、刷新、写入失败）下的资金／价值守恒与不重复发奖（docs/plan/06-tech.md §9）。
+// L3：水果机随机命令序列（含重放、刷新、写入失败）下的资金／价值守恒与不重复发奖（docs/plan/06-tech.md §9）。
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
@@ -169,7 +169,7 @@ function run(seed: readonly [number, number, number, number], cash: number, acti
   return { final: store.getState(), results };
 }
 
-describe('属性测试：机台命令序列', () => {
+describe('属性测试：水果机命令序列', () => {
   it('资金／库存／价值守恒，pendingSpin 只发奖一次，空奖不改库存', () => {
     fc.assert(
       fc.property(seedArb, fc.oneof({ weight: 1, arbitrary: fc.integer({ min: 0, max: 300 }) }, { weight: 4, arbitrary: fc.integer({ min: 2_000, max: 20_000 }) }), fc.array(actionArb, { minLength: 20, maxLength: 80, size: 'max' }), (seed, cash, actions) => {

@@ -2,7 +2,7 @@
 // #139 Page2：L06 整页舞台。`workshop-clean.png` 本身已是整页净底（招牌/门/灯板/电路/三槽/
 // 夹板空白纸与绿色主按钮都在源坐标上），因此这里只消费净底与源坐标，不再把 C 页门背合件贴到门上。
 // `WORKSHOP_LAYERS` 保留为四件覆盖层的坐标事实源（灯板/24灯背环/六功能/八押分），供复核与后续
-// 单件替换；见 PC-ART-RESULT-PAGE2-WORKSHOP.md“与设计的有意偏差”：四件来自机台页 C 的另一套门背
+// 单件替换；见 PC-ART-RESULT-PAGE2-WORKSHOP.md“与设计的有意偏差”：四件来自水果机页 C 的另一套门背
 // 构图，压到 L06 上会把原画灯与电路板换成错位黑框，故默认不合成。
 import { assetUrl, img } from './assets';
 
@@ -35,7 +35,7 @@ export const WORKSHOP_LAYOUT = {
   chips: [1180, 825, 368, 88] as Rect,
   chip: [1192, 834, 112, 70] as Rect,
   chipGap: 6,
-  // 首修／教程栏目止于主按钮说明行之上，不压住 [731,804] 的绿色主按钮。
+  // 开台准备／教程栏目止于主按钮说明行之上，不压住 [731,804] 的绿色主按钮。
   repairPanel: [1182, 193, 366, 486] as Rect,
   tutorialPanel: [1182, 193, 366, 486] as Rect,
   navBack: [1285, 16, 208, 64] as Rect,

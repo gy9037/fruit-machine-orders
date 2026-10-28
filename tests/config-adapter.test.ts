@@ -42,7 +42,7 @@ describe('配置适配器：身份与样例标记', () => {
   });
 });
 
-describe('配置适配器：机台', () => {
+describe('配置适配器：水果机', () => {
   it('SLOT_TABLE → machine.cells，逐格保留 id／图案／倍率与序号', () => {
     expect(config.machine.cells).toHaveLength(params.SLOT_TABLE.length);
     params.SLOT_TABLE.forEach((slot, i) => {

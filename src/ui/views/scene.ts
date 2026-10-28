@@ -1,10 +1,10 @@
-// 主界面 A 开发灰盒：左接待柜台、右内墙机台、后方仓库、左侧大门、单果盘。
+// 主界面 A 开发灰盒：左接待柜台、右内墙水果机、后方仓库、左侧大门、单果盘。
 // 布局来源：PR #56 / 分支 docs/issue-55-main-a-graybox 的 docs/art/main-a-graybox/layout.json；
 // 本地交接副本：.local/art-main-handoff-a/layout.json（不入 Git）。
-// UI-01：仓库门直达库存；左侧大门先打开目的地遮罩，再进入独立旧货铺，不新增领域旅行或费用。
+// UI-01：仓库门直达库存；左侧大门先打开目的地遮罩，再进入独立杂货铺，不新增领域旅行或费用。
 // 场景只读当前 GameState：资金进柜台账匣、预定进柜台手机、身份进柜台铭牌；
 // 所有操作仍走现有领域命令与抽屉页面，不在场景里重算规则。
-// 灰盒只固定空间关系与入口；角色外观、机台近景、材质和最终插画另行替换。
+// 灰盒只固定空间关系与入口；角色外观、水果机近景、材质和最终插画另行替换。
 
 import { creditBalance, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order } from '../../domain';
@@ -77,7 +77,7 @@ function sceneDisplay(ctx: Ctx, s: GameState): string {
   }
   const last = s.machine.lastSpin;
   if (last === null) {
-    return '<span class="sc-screen-big">待启动</span><span class="sc-screen-small">点机台 · 先押分</span>';
+    return '<span class="sc-screen-big">待启动</span><span class="sc-screen-small">点水果机 · 先押分</span>';
   }
   const hit = last.base[0];
   const fruit = Object.keys(last.fruitGrant)[0];
@@ -123,7 +123,7 @@ function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; p
   if (offered > 0) {
     return { who: '街坊预定', ask: `有 ${offered} 张单子等着`, plead: '先看看需求，再决定接不接', aria: `柜台手机 · 街坊预定：有 ${offered} 张待接订单。打开街坊预定`, cls: 'idle' };
   }
-  return { who: '街坊预定', ask: '暂时没有新预定', plead: '先去机台看看，稍后再来', aria: '柜台手机 · 街坊预定：暂时没有新预定。打开街坊预定', cls: 'idle' };
+  return { who: '街坊预定', ask: '暂时没有新预定', plead: '先去水果机看看，稍后再来', aria: '柜台手机 · 街坊预定：暂时没有新预定。打开街坊预定', cls: 'idle' };
 }
 
 function totalBets(s: GameState | null): number {
@@ -165,17 +165,17 @@ export function monologue(ctx: Ctx): Monologue {
     return { who: '阿荣 · 修理铺老板', line: '先把这单的货凑齐。', hint: '看柜台手机上的缺口' };
   }
   if (s.boxes !== null) return { who: '阿荣 · 修理铺老板', line: '箱子还开着，履约计时停着。', hint: '去库存看搜箱' };
-  if (s.machine.pendingSpin !== null) return { who: '阿荣 · 修理铺老板', line: '灯还在转，等它停。', hint: '离开机台也不会取消结算' };
+  if (s.machine.pendingSpin !== null) return { who: '阿荣 · 修理铺老板', line: '灯还在转，等它停。', hint: '离开水果机也不会取消结算' };
   const fruits = Object.values(s.inventory.fruits).reduce((a, b) => a + b, 0);
   if (fruits > 0 && s.orders.offered.length === 0) return { who: '阿荣 · 修理铺老板', line: `今天收了 ${fruits} 个水果。`, hint: '留着交预定，或去库存散卖' };
-  return { who: '阿荣 · 修理铺老板', line: '店开着，果子也能卖。把这门小生意做起来。', hint: '先给机台押分' };
+  return { who: '阿荣 · 修理铺老板', line: '店开着，果子也能卖。把这门小生意做起来。', hint: '先给水果机押分' };
 }
 
 /** 窄屏等价入口：不随 1280 画布一起缩小，每个按钮保持 44px 以上。 */
 export function renderSceneQuickNav(ctx: Ctx): string {
   const visitor = currentVisit(ctx);
   const items: Array<{ key: string; label: string; action: string; arg: string }> = [
-    { key: 'quick-machine', label: '机台', action: 'nav', arg: 'machine' },
+    { key: 'quick-machine', label: '水果机', action: 'nav', arg: 'machine' },
     {
       key: 'quick-reception',
       label: visitor === null ? '接待' : `接待·${visitor.customer.name}`,
@@ -194,10 +194,11 @@ export function renderSceneQuickNav(ctx: Ctx): string {
   const button = (it: (typeof items)[number]) =>
     `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${esc(it.label)}</button>`;
   if (assetUrl('scene-clean') === null) return items.map(button).join('');
-  // #139 插画场景：HUD 叠在画面顶沿，分左右两组让开中间“仓库”招牌与机台顶；左组资金纸牌 + 系统入口，右组店内去处。
+  // #139 插画场景：HUD 叠在画面顶沿，分左右两组让开中间“仓库”招牌与水果机顶；
+  // 8.2 口径：右上角统一钱包 `💰 <可用>`，左组只留系统入口。
   const system = new Set(['quick-settings', 'quick-recovery', 'quick-help']);
-  const summary = `<div class="scene-live-summary" data-key="hud-summary"><b data-testid="available">可用 ${esc(funds.available)} 币</b><span>冻结 <i data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i data-testid="cash">${esc(funds.cash)}</i></span><span class="scene-save">${esc(saveStatus(ctx).text)}</span></div>`;
-  return `<div class="hud-group hud-left" data-key="hud-left">${summary}${items.filter((it) => system.has(it.key)).map(button).join('')}</div><div class="hud-group hud-right" data-key="hud-right">${items.filter((it) => !system.has(it.key)).map(button).join('')}</div>`;
+  const summary = `<div class="scene-live-summary scene-wallet" data-key="hud-summary" title="${esc(`钱包可用 ${funds.available} 币 · 冻结 ${funds.frozen} · 总 ${funds.cash}`)}"><b class="scene-wallet-amount" aria-label="${esc(`钱包可用 ${funds.available} 币`)}"><span aria-hidden="true">💰</span><span class="num" data-testid="available">${esc(funds.available)}</span></b><span class="scene-wallet-sub">冻结 <i data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i data-testid="cash">${esc(funds.cash)}</i></span></div>`;
+  return `<div class="hud-group hud-left" data-key="hud-left">${items.filter((it) => system.has(it.key)).map(button).join('')}<span class="scene-save scene-save-hud" data-testid="scene-save">${esc(saveStatus(ctx).text)}</span></div><div class="hud-group hud-right" data-key="hud-right">${items.filter((it) => !system.has(it.key)).map(button).join('')}${summary}</div>`;
 }
 
 /** 主画面。`data-phase` 保留为旧皮肤的亮度钩子，不新增阶段系统。 */
@@ -221,7 +222,7 @@ export function renderScene(ctx: Ctx): string {
   const session = s === null ? `<div class="sc-session" data-testid="scene-session">${renderSessionPage(ctx)}</div>` : '';
   const pose = ctx.ui.rongPose;
   const activity = pose === 'machine' ? 'machine' : currentVisit(ctx) ? 'greeting' : 'repair';
-  const poseLabel = activity === 'machine' ? '阿荣，站在右侧机台旁' : activity === 'greeting' ? '阿荣，坐在柜台后看向来访街坊' : '阿荣，坐在柜台后维修';
+  const poseLabel = activity === 'machine' ? '阿荣，站在右侧水果机旁' : activity === 'greeting' ? '阿荣，坐在柜台后看向来访街坊' : '阿荣，坐在柜台后维修';
   const inventoryStatus = box === null ? '库存 · 搜箱' : box.status === 'opening' ? '搜箱：开箱中' : `搜箱：已揭晓 ${box.revealIndex}/${box.entries.length}`;
   const visitorView = currentVisit(ctx);
   const visitor = sceneVisitor(ctx);
@@ -246,20 +247,21 @@ export function renderScene(ctx: Ctx): string {
     ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
     ${pageArt('scene-counter-front', 'scene-counter-art')}
     ${pageArt('scene-clean', 'scene-edge scene-edge-l')}${pageArt('scene-clean', 'scene-edge scene-edge-r')}
-    <div class="scene-machine-face" role="img" aria-label="${esc(`机台：本局收获 ${harvest} 个水果，可用资金 ${funds.available} 币；${sceneStatus}`)}">
-      <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
-      <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1099;--y:134;--w:87;--h:24">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${artDigits(funds.available.padStart(4, '0'))}</b></span>
+    <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
+      <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24" aria-label="${esc(`上局收获 ${harvest} 个水果`)}">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
+      <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1099;--y:134;--w:87;--h:24" aria-label="${esc(`机台积分 ${credit?.whole ?? 0} 分`)}">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${artDigits(String(credit?.whole ?? 0).padStart(4, '0'))}</b></span>
       <div class="scene-live-lamps" data-testid="scene-lamps">${lamps}</div>
       <div class="scene-live-bets sc-at" style="--x:968;--y:399;--w:206;--h:16">${betOrder(ctx).map(id => `<b class="num">${pageArt(`F02-L01-bet-glass-${id}`, 'scene-glass')}${artDigits(String(s?.machine.bets[id] ?? 0))}</b>`).join('')}</div>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
-    <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开机台操作"><span class="sc-hit-tag">机台 · ${pending ? '开奖中' : '投币开台'}</span></button>
+    <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开水果机操作"><span class="sc-hit-tag">水果机 · ${pending ? '开奖中' : '投币开台'}</span></button>
     ${credit === null ? '' : `<button type="button" class="scene-coin-slot sc-at" style="--x:1108;--y:470;--w:51;--h:84" data-action="credit-insert" data-testid="scene-coin-slot" aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(insert?.ok ? '投币口' : insert?.reason ?? '进度未加载')}"${coinOk ? '' : ' disabled'}></button>`}
-    <button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去旧货铺"><span class="sc-hit-tag">大门 · 旧货铺</span></button>
+    <button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去杂货铺"><span class="sc-hit-tag">大门 · 杂货铺</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-phone" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-workshop" data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop" aria-label="打开改装工作台"><span class="sc-hit-tag">改装工作台</span></button>
+    ${visitorView === null ? '' : '<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · 去接待</span>'}
     ${session}
   </div>`;
 
@@ -380,14 +382,14 @@ export function renderScene(ctx: Ctx): string {
 
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
 
-    <button type="button" class="sc-hotspot sc-machine-hit" data-action="nav" data-arg="machine" data-key="hs-machine" data-testid="hs-machine" data-rect="808,112,244,434" aria-label="打开机台操作：${near ? '有订单快到期，' : ''}${pending !== null ? '正在开奖，' : ''}押分 ${units} 注">
-      <span class="sc-hit-tag">01 机台</span>
+    <button type="button" class="sc-hotspot sc-machine-hit" data-action="nav" data-arg="machine" data-key="hs-machine" data-testid="hs-machine" data-rect="808,112,244,434" aria-label="打开水果机操作：${near ? '有订单快到期，' : ''}${pending !== null ? '正在开奖，' : ''}押分 ${units} 注">
+      <span class="sc-hit-tag">01 水果机</span>
       <span class="sc-hit-sub">${pending !== null ? '开奖中…' : `${icon('coin')}投币开台`}</span>
     </button>
 
     <button type="button" class="sc-hotspot sc-door-hit" data-action="door-open" data-key="hs-door" data-testid="hs-door" data-rect="16,110,100,540" aria-label="打开大门：选择出门目的地">
       <span class="sc-hit-tag">00 大门</span>
-      <span class="sc-hit-sub">街口旧货铺</span>
+      <span class="sc-hit-sub">街口杂货铺</span>
     </button>
 
     <button type="button" class="sc-hotspot sc-warehouse-hit" data-action="nav" data-arg="inventory" data-key="hs-warehouse" data-testid="hs-warehouse" data-rect="542,112,162,340" aria-label="打开库存：仓库门直达库存与搜箱状态">
@@ -435,6 +437,7 @@ export function renderScene(ctx: Ctx): string {
         <button type="button" class="sc-sys sc-sys-help" data-action="nav" data-arg="help" data-key="sys-help" aria-keyshortcuts="?">帮助</button>
       </nav>
     </div>
+    ${visitorView === null ? '' : '<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · 去接待</span>'}
 
     ${session}
   </div>`;

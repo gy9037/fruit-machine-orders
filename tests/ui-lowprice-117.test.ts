@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #117 原生 UI：旧货铺第三扇门“低价兜售”、库存物品卡入口、数量确认层、取消与成交、刷新保持、帮助文案与校准链。
+// #117 原生 UI：杂货铺第三扇门“物品回收”、库存物品卡入口、数量确认层、取消与成交、刷新保持、帮助文案与校准链。
 // 证据分类：[happy-dom] 实际 App handler 与渲染；[合法前置档] withItems／withBuybackRows 新档；[注入] MemoryStorage 结果未知。几何与三宽由浏览器 QA 另验。
 import { describe, expect, it } from 'vitest';
 import { historicalInitialState as createInitialState } from './helpers';
@@ -20,11 +20,11 @@ function prepared(items: Array<{ defId: string; slot?: string }>, cash = 0, list
   return withBuybackRows(withItems(fresh, config, items, { cash }), config, listed);
 }
 
-describe('#117 旧货铺低价兜售页 [happy-dom]', () => {
+describe('#117 杂货铺物品回收页 [happy-dom]', () => {
   it('第三扇门 → 列出仓库物品的基础价、60% 兜售价与持有数；数量确认、取消不成交、确认后一次成交', async () => {
     const h = await mount({ state: prepared([{ defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'automatic_wire_stripper' }], 0, ['cable_tie']) });
     openShop(h);
-    expect(h.text('[data-testid=shop-lowprice]')).toContain('低价兜售');
+    expect(h.text('[data-testid=shop-lowprice]')).toContain('物品回收');
     expect(h.text('[data-testid=shop-lowprice]')).toContain('仓库 3 种 5 件');
     h.click('[data-testid=shop-lowprice]');
     expect(h.root.querySelector('[data-testid=shop-lowprice-page]')).not.toBeNull();
@@ -134,7 +134,7 @@ describe('#117 保存结果未知 [happy-dom＋MemoryStorage 注入]', () => {
     h.click('[data-testid=dialog-confirm]');
 
     expect(h.game.status().mode).toBe('verify');
-    expect(h.app.ui.toasts.map((t) => t.text).join('\n')).not.toContain('低价兜售');
+    expect(h.app.ui.toasts.map((t) => t.text).join('\n')).not.toContain('物品回收');
     expect(h.state().wallet.cash).toBe(0);
     expect(h.root.querySelector('[data-testid=banner-verify]')).not.toBeNull();
 
@@ -144,7 +144,7 @@ describe('#117 保存结果未知 [happy-dom＋MemoryStorage 注入]', () => {
     expect(h.game.status().mode).toBe('writer');
     expect(h.state().wallet.cash).toBe(60);
     expect(h.state().inventory.items[itemId(2)]).toBeUndefined();
-    expect(h.app.ui.toasts.map((t) => t.text).join('\n')).not.toContain('低价兜售 1 件');
+    expect(h.app.ui.toasts.map((t) => t.text).join('\n')).not.toContain('物品回收 1 件');
     h.click('[data-action=nav][data-arg=inventory]');
     h.click('[data-action=inv-tab][data-arg=materials]');
     expect(h.root.querySelector('[data-testid=mat-cable_tie]')).toBeNull();
@@ -153,12 +153,12 @@ describe('#117 保存结果未知 [happy-dom＋MemoryStorage 注入]', () => {
 });
 
 describe('#117 周期收购页渠道说明 [happy-dom]', () => {
-  it('按实际配置说明未上榜／额度收满时可低价兜售，不再写“物品不设常驻回收”', async () => {
+  it('按实际配置说明未上榜／额度收满时可物品回收，不再写“物品不设常驻回收”', async () => {
     const h = await mount({ state: prepared([{ defId: 'cable_tie' }]) });
     openShop(h);
     h.click('[data-testid=shop-buyback]');
     const page = h.text('[data-testid=shop-buyback-page]');
-    expect(page).toContain('未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 60% 随时成交、不占额度；没有原价常驻出售。');
+    expect(page).toContain('未上榜或额度已满的物品可回老板处“物品回收”，按基础价 60% 随时成交、不占额度；没有原价常驻出售。');
     expect(page).not.toContain('物品不设常驻回收');
     // 无兜售配置（旧口径）时才保留原句。
     expect(renderShopBuyback({ ...h.ctx(), config: { ...h.ctx().config, lowPriceSale: null } })).toContain('物品不设常驻回收');
@@ -166,12 +166,12 @@ describe('#117 周期收购页渠道说明 [happy-dom]', () => {
 });
 
 describe('#117 库存入口与刷新 [happy-dom]', () => {
-  it('材料卡与仓库增强件卡有“低价兜售”，已装增强件没有；成交后刷新保持', async () => {
+  it('材料卡与仓库增强件卡有“物品回收”，已装增强件没有；成交后刷新保持', async () => {
     const h = await mount({ state: prepared([{ defId: 'cable_tie' }, { defId: 'bulk', slot: 'slot_1' }]) });
     h.click('[data-action=nav][data-arg=inventory]');
     h.click('[data-action=inv-tab][data-arg=materials]');
     h.click('[data-testid=mat-cable_tie] [data-action=lowprice-sell]');
-    expect(h.text('[data-testid=dialog]')).toContain('低价兜售：自锁扎带');
+    expect(h.text('[data-testid=dialog]')).toContain('物品回收：自锁扎带');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet.cash).toBe(60);
 
@@ -186,13 +186,13 @@ describe('#117 库存入口与刷新 [happy-dom]', () => {
     expect(Object.values(again.state().inventory.items).some((i) => i.defId === 'cable_tie')).toBe(false);
   });
 
-  it('帮助文案说明两种卖法；旧原价常驻出售拒绝文案指向收购清单或低价兜售', async () => {
+  it('帮助文案说明两种卖法；旧原价常驻出售拒绝文案指向收购清单或物品回收', async () => {
     const h = await mount({ state: prepared([]) });
     key({ key: '?' });
     h.app.handle('help-topic', 'boxes');
-    expect(h.text('[data-testid=help-panel]')).toContain('“低价兜售”随时按基础价 60% 成交，不看清单、不占额度');
+    expect(h.text('[data-testid=help-panel]')).toContain('“物品回收”随时按基础价 60% 成交，不看清单、不占额度');
     h.app.handle('help-topic', 'orders');
-    expect(h.text('[data-testid=help-panel]')).toContain('按基础价 60% 低价兜售');
+    expect(h.text('[data-testid=help-panel]')).toContain('按基础价 60% 物品回收');
     const r = h.game.dispatch({ type: 'SellItem', itemIds: [itemId(1)] });
     expect(r).toMatchObject({ ok: false, reason: 'E_ITEM_CHANNEL_CLOSED' });
   });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #120 界面：机台投币／押分／退币、改装升级与旧件转换、出售等级损失提示、迁移横幅与存档记录。
+// #120 界面：水果机投币／押分／退币、改装升级与旧件转换、出售等级损失提示、迁移横幅与存档记录。
 // 证据分类：[happy-dom 渲染＋真实 Game 与内存双槽]，物品为 withItems 预置的合法前置档（非自然掉落）；
 // 不等于浏览器验收（三宽实点由统筹另行 Orca 验证）。显示数字只读领域读模型，期望值按规则手算写出。
 import { describe, expect, it } from 'vitest';
@@ -21,7 +21,7 @@ function setAmount(h: Awaited<ReturnType<typeof mount>>, text: string): void {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-describe('#120 机台投币、整数押分与退币 [happy-dom＋合法前置档]', () => {
+describe('#120 水果机投币、整数押分与退币 [happy-dom＋合法前置档]', () => {
   it('节能 Lv2＋增产：每分 1.164 币；投 11.64 币得 10 分整，可押 10；改押 11 分时提示还需投 1.17 币', async () => {
     const cfg = forceStop(config, 'apple_1');
     const seeded = withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
@@ -35,8 +35,8 @@ describe('#120 机台投币、整数押分与退币 [happy-dom＋合法前置档
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet.cash).toBe(8000 - 1164);
     expect(h.text('[data-testid=credit-whole]')).toBe('10');
-    // 钱包 68.36 币与机台 10 分不可混用（每分 1.164 币）。
-    expect(h.root.querySelector('[data-testid=machine-credit-readout]')!.getAttribute('aria-label')).toBe('可用资金 68.36 币');
+    // 钱包 68.36 币与水果机 10 分不可混用（每分 1.164 币）。
+    expect(h.root.querySelector('[data-testid=machine-credit-readout]')!.getAttribute('aria-label')).toBe('机台积分 10 分');
     expect(h.root.querySelector('[data-testid=credit-fraction]')).toBeNull();
     for (let i = 0; i < 11; i++) h.click('[data-action=bet-inc][data-arg=apple]');
     // 11 × 1.164 = 12.804 币；已有 11.64 → 还差 1.164，整分币向上取到 1.17。
@@ -70,7 +70,7 @@ describe('#120 机台投币、整数押分与退币 [happy-dom＋合法前置档
     expect(h.text('[data-testid=spin-reason]')).toContain('可押 0 分，还需投 0.01 币');
   });
 
-  it('0.5 分 × 1.164：退币退 0.58 币，0.002 币尾数留机台并如实显示；再退按钮禁用', async () => {
+  it('0.5 分 × 1.164：退币退 0.58 币，0.002 币尾数留水果机并如实显示；再退按钮禁用', async () => {
     const cfg = forceStop(config, 'bar_1');
     const seeded = withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
     const h = await mount({ config: cfg, state: seeded });
@@ -216,7 +216,7 @@ describe('#120 收尾提示与取消 [happy-dom；非浏览器]', () => {
     expect(h.state()).toEqual(before);
     h.app.navigate('workshop');
     h.click('[data-action=ws-select][data-arg=it_000002]');
-    expect(h.text('[data-testid=preview-slot_1]')).toContain('尾数 0.002 币留在机台');
+    expect(h.text('[data-testid=preview-slot_1]')).toContain('尾数 0.002 币留在水果机');
     h.click('[data-action=ws-install][data-arg=slot_1]');
     h.click('[data-testid=dialog-cancel]');
     expect(h.state()).toEqual(before);
@@ -240,7 +240,7 @@ describe('#120 两个售卖渠道的等级损失提示 [happy-dom＋合法前置
 });
 
 describe('#120 迁移横幅与存档记录 [happy-dom＋合法前置档]', () => {
-  it('m1-economy-3 旧档：横幅说明旧节能保留且可自愿转换、机台从 0 开始；存档页常驻记录', async () => {
+  it('m1-economy-3 旧档：横幅说明旧节能保留且可自愿转换、水果机从 0 开始；存档页常驻记录', async () => {
     const e3 = economy3Config();
     const before = withItems(newState(e3), e3, [{ defId: 'efficiency', slot: 'slot_1' }]);
     const raw = structuredClone(before) as unknown as Record<string, any>;

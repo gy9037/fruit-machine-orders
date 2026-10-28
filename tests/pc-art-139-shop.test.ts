@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 收购 / 低价兜售）构图契约：
+// #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 收购 / 物品回收）构图契约：
 // 固定 1586×992 舞台、三入口、三箱价签/按钮、12 行收购、右详情数量/成交、60% 低价变体与真实试算。
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -24,8 +24,8 @@ describe('#139 商店 L04a 首页', () => {
     openShop(h);
     expect(h.root.querySelector('[data-testid=shop-home]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=shop-stage]')).not.toBeNull();
-    expect(h.text('[data-testid=shop-owner]')).toContain('旧货铺老板');
-    expect(h.text('[data-testid=shop-funds]')).toContain('可用');
+    expect(h.text('[data-testid=shop-owner]')).toContain('杂货铺老板');
+    expect(h.text('[data-testid=shop-funds]')).toContain('💰');
     expect(h.text('[data-testid=shop-search-status]')).toContain('当前没有搜箱任务');
     for (const id of ['shop-browse', 'shop-buyback', 'shop-lowprice']) expect(h.root.querySelector(`[data-testid=${id}]`)).not.toBeNull();
     expect(h.text('[data-testid=shop-buyback]')).toContain(`第 ${h.state().shop!.round} 轮`);
@@ -51,6 +51,29 @@ describe('#139 购箱 L04b', () => {
     // 设计样例的“12 箱格/16 箱格/20 箱格”不是当前配置事实，不进入页面。
     expect(h.text('[data-testid=shop-yard]')).not.toMatch(/箱格\s*1[26]|箱格\s*20/);
     expect(h.text('[data-testid=shop-scrap]')).toContain('购买并搜箱');
+  });
+
+  it('低资金三卡不错位：卡片固定矩形，原因“提示＋动作”两行预留位、不改变邻卡几何', async () => {
+    const cfg = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
+    const h = await mount({ config: cfg, state: fresh(cfg, [], 0) });
+    openShopBoxes(h);
+    const cards = [...h.root.querySelectorAll<HTMLElement>('[data-testid=shop-yard] .shop-card')];
+    expect(cards).toHaveLength(3);
+    // 三卡同宽、同一顶线与同一高度；原因行不参与外部排布。
+    expect(new Set(cards.map((c) => c.style.width))).toEqual(new Set(['299px']));
+    expect(cards.map((c) => c.style.top)).toEqual(['582px', '582px', '582px']);
+    expect(new Set(cards.map((c) => c.style.height))).toEqual(new Set(['274px']));
+    const reasons = [...h.root.querySelectorAll<HTMLElement>('[data-testid=shop-yard] .shop-box-reason')];
+    expect(reasons).toHaveLength(3);
+    for (const r of reasons) {
+      expect(r.style.width).toBe('299px');
+      expect(r.style.height).toBe('58px');
+      expect(r.querySelector('.shop-reason-line')).not.toBeNull();
+      expect(r.querySelector('.shop-reason-actions')).not.toBeNull();
+    }
+    const css = readFileSync('src/ui/shop.css', 'utf8');
+    expect(css).toContain('.shop-reason-line');
+    expect(css).toContain('grid-template-rows: minmax(0, 1fr) auto');
   });
 
   it('缺钱与已有箱拒绝原因在原按钮旁可见，动作仍走真实 BuyBox', async () => {
@@ -121,14 +144,14 @@ describe('#139 收购 L04c', () => {
   });
 });
 
-describe('#139 低价兜售 L04c 变体', () => {
+describe('#139 物品回收 L04c 变体', () => {
   it('标题改低价、清单头写 60%/不占额度，详情显示基础价/兜售价/数量/到账且无轮次额度', async () => {
     const s = withBuybackRows(fresh(config, [{ defId: 'cable_tie' }, { defId: 'cable_tie' }]), config, ['cable_tie']);
     const h = await mount({ state: s });
     openShop(h);
     h.click('[data-testid=shop-lowprice]');
     expect(h.root.querySelector('[data-testid=shop-lowprice-page]')).not.toBeNull();
-    expect(h.text('[data-testid=shop-stage]')).toContain('低价兜售');
+    expect(h.text('[data-testid=shop-stage]')).toContain('物品回收');
     expect(h.text('[data-testid=lowprice-round]')).toContain('基础价 60%');
     expect(h.text('[data-testid=lowprice-round]')).toContain('不占收购额度');
     expect(h.root.querySelector('[data-testid=buyback-round]')).toBeNull();

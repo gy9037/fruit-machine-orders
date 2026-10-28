@@ -31,8 +31,8 @@ const TITLES: Record<PhoneTab, string> = {
 };
 
 const JOIN_METHOD: Record<'gift' | 'recommend', string> = {
-  gift: '赠送品尝',
-  recommend: '免费推介',
+  gift: '请他尝果',
+  recommend: '推荐购买',
 };
 
 const at = (x: number, y: number, w: number, h: number): string => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
@@ -51,7 +51,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
   if (!ctx.config.features.customerFlow) {
     return `<section class="phone-card phone-chat" data-testid="phone-chat">
       <h2>街坊群</h2>
-      <p class="phone-empty" data-testid="phone-chat-empty">客户来访还没开始。先经营机台和街坊预定；门口有客后，手机才会收到社群动态。</p>
+      <p class="phone-empty" data-testid="phone-chat-empty">客户来访还没开始。先经营水果机和街坊预定；门口有客后，手机才会收到社群动态。</p>
     </section>`;
   }
   const joined = Object.values(s.customers.byId).filter((c) => c.joined !== null);
@@ -80,7 +80,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
   }
   const members =
     joined.length === 0
-      ? '<p class="phone-empty">群里还没有人。门口来访后，赠送品尝或推介成功，街坊才会加入。</p>'
+      ? '<p class="phone-empty">群里还没有人。门口来访后，请他尝果或推荐成功，街坊才会加入。</p>'
       : `<div class="phone-members" data-testid="phone-chat-members">${joined
           .map(
             (c) =>
@@ -171,7 +171,7 @@ function pricesTab(ctx: Ctx, s: GameState): string {
     )
     .join('');
   return `<section class="phone-card phone-prices" data-testid="phone-prices">
-    <header class="phone-section-head"><h2>散卖参考价</h2><span>可用 ${money(available(s), ctx.scale)} 币</span></header>
+    <header class="phone-section-head"><h2>散卖参考价</h2><span aria-label="${esc(`钱包可用 ${money(available(s), ctx.scale)} 币`)}"><span aria-hidden="true">💰</span> ${money(available(s), ctx.scale)}</span></header>
     <ul class="phone-price-list phone-price-table">
       <li class="phone-price-head" aria-hidden="true"><span>水果</span><span>币每个</span><span>库存</span></li>
       ${rows}
@@ -205,7 +205,7 @@ function stockNote(ctx: Ctx, s: GameState): string {
 /** 底部动作区：群聊/客户仅有真实来访时出现接待入口；价目给两个真实导航；订单说明计时规则。 */
 function foot(ctx: Ctx, tab: PhoneTab): string {
   if (tab === 'prices') {
-    return `<div class="phone-cta"><button type="button" data-action="nav" data-arg="inventory">去库存</button><button type="button" data-action="nav" data-arg="shop">去旧货铺</button></div>`;
+    return `<div class="phone-cta"><button type="button" data-action="nav" data-arg="inventory">去库存</button><button type="button" data-action="nav" data-arg="shop">去杂货铺</button></div>`;
   }
   if ((tab === 'chat' || tab === 'customers') && currentVisit(ctx) !== null) {
     return `<div class="phone-cta"><button type="button" data-action="nav" data-arg="visit">去门口接待</button></div>`;
@@ -252,7 +252,7 @@ export function renderPhone(ctx: Ctx): string {
       <div class="phone-head">
         <button type="button" class="phone-head-back" data-action="nav" data-arg="scene" aria-label="返回店铺">←</button>
         <h1 tabindex="-1">${esc(TITLES[active])}</h1>
-        <p class="phone-funds">${icon('coin')}可用 <b class="num">${money(available(s), ctx.scale)}</b> 币</p>
+        <p class="phone-funds" aria-label="${esc(`钱包可用 ${money(available(s), ctx.scale)} 币`)}"><span aria-hidden="true">💰</span> <b class="num">${money(available(s), ctx.scale)}</b></p>
       </div>
       <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, counts[t.id], active)).join('')}</div>
       <div class="phone-content">${panels}</div>

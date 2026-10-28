@@ -10,30 +10,30 @@ import { ratioText, rejectText, symbolName } from './format';
 /** UI-01：仓库不再是导航中转页；场景仓库门直达 inventory。 */
 export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'search' | 'workshop' | 'visit' | 'recovery' | 'settings' | 'help';
 
-/** 主画面（场景）是首页；机台操作是场景里的近景抽屉。库存不是机台视图，不参与开奖完成判定。 */
+/** 主画面（场景）是首页；水果机操作是场景里的近景抽屉。库存不是水果机视图，不参与开奖完成判定。 */
 export const HOME_PAGE: PageId = 'scene';
 export const isMachineView = (page: PageId): boolean => page === 'scene' || page === 'machine';
 
-/** 旧货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115），lowprice 为低价兜售（#117）。 */
+/** 杂货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115），lowprice 为物品回收（#117）。 */
 export type ShopView = 'home' | 'boxes' | 'buyback' | 'lowprice';
-/** 搜箱页的会话级返回目标：从旧货铺进入才显示“返回旧货铺”，其余入口只回场景。 */
+/** 搜箱页的会话级返回目标：从杂货铺进入才显示“返回杂货铺”，其余入口只回场景。 */
 export type SearchReturn = 'scene' | 'shop';
 
 export const NAV_PAGES: ReadonlyArray<{ id: PageId; label: string; icon: string }> = [
-  { id: 'machine', label: '机台', icon: 'coin' },
+  { id: 'machine', label: '水果机', icon: 'coin' },
   { id: 'orders', label: '手机', icon: 'order' },
   { id: 'inventory', label: '库存', icon: 'inventory' },
-  { id: 'shop', label: '旧货铺', icon: 'plus' },
+  { id: 'shop', label: '杂货铺', icon: 'plus' },
   { id: 'search', label: '搜箱', icon: 'info' },
   { id: 'workshop', label: '改装', icon: 'wrench' },
 ];
 
 export const PAGE_TITLES: Record<PageId, string> = {
   scene: '荣记修理铺',
-  machine: '机台',
+  machine: '水果机',
   orders: '街坊手机',
   inventory: '库存',
-  shop: '旧货铺',
+  shop: '杂货铺',
   search: '搜箱',
   workshop: '改装',
   visit: '接待来访',
@@ -89,7 +89,7 @@ export const isSystemPage = (page: PageId): boolean => page === 'settings' || pa
 /** 经营手册目录；只属本页阅读位置，不写存档。 */
 export type HelpTopic = 'machine' | 'orders' | 'boxes' | 'keys';
 
-/** 改装夹板三栏（#139 L06）：待装零件／首修／教程；只属本页 UI 选择，不写存档。 */
+/** 改装夹板三栏（#139 L06）：待装零件／开台准备／教程；只属本页 UI 选择，不写存档。 */
 export type WorkshopTab = 'parts' | 'repair' | 'tutorial';
 
 /** 导入面板：只在本页有效；error 为导入前只读校验的失败原因（失败时不打开确认层、不触碰存储）。 */
@@ -110,17 +110,17 @@ export interface UiState {
   selectedGift: string | null;
   invTab: 'fruits' | 'materials' | 'components';
   invSelected?: string;
-  /** 场景表现输入：阿荣坐姿／机台姿态。只在本页有效，不写存档。 */
+  /** 场景表现输入：阿荣坐姿／水果机姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */
   customerPreview: boolean;
-  /** 旧货铺子态：老板／淘货／周期收购／低价兜售；只在本会话有效，不写存档。 */
+  /** 杂货铺子态：老板／淘货／周期收购／物品回收；只在本会话有效，不写存档。 */
   shopView: ShopView;
   /** 收购/低价右详情当前品种；只属 UI 选择，不写存档。 */
   shopSelected: string | null;
   /** 右详情数量步进器初值；打开确认层时作为初始数量，成交后由领域再校验。 */
   shopQty: number;
-  /** 搜箱返回目标；从旧货铺进入时显示“返回旧货铺”，关闭抽屉仍回场景。 */
+  /** 搜箱返回目标；从杂货铺进入时显示“返回杂货铺”，关闭抽屉仍回场景。 */
   searchReturn: SearchReturn;
   dialog: Dialog | null;
   toasts: Toast[];

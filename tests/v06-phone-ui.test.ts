@@ -169,7 +169,7 @@ describe('手机社群外壳', () => {
     const text = h.text('[data-testid=phone-customers]');
     expect(text).toContain('老陈');
     expect(text).toContain('苹果');
-    expect(text).toContain('赠送品尝入群');
+    expect(text).toContain('请他尝果入群');
     expect(text).toContain('小满');
     expect(text).toContain('正在门口');
     expect(text).toContain('再访冷却');

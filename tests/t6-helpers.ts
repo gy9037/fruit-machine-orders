@@ -129,18 +129,18 @@ export const key = (init: KeyboardEventInit): void => {
   document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
 };
 
-/** R1：主画面是场景；机台操作在抽屉里。 */
+/** R1：主画面是场景；水果机操作在抽屉里。 */
 export function openMachine(h: Harness): void {
   h.click('[data-action=nav][data-arg=machine]');
 }
 
-/** UI-01：场景大门 → 目的地遮罩 → 旧货铺老板。 */
+/** UI-01：场景大门 → 目的地遮罩 → 杂货铺老板。 */
 export function openShop(h: Harness): void {
   h.click('[data-testid=hs-door]');
   h.click('[data-testid=door-destination-shop]');
 }
 
-/** UI-01：进入旧货铺后再打开“淘货”选箱页。 */
+/** UI-01：进入杂货铺后再打开“淘货”选箱页。 */
 export function openShopBoxes(h: Harness): void {
   openShop(h);
   h.click('[data-testid=shop-browse]');
@@ -155,7 +155,7 @@ export function setHidden(hidden: boolean): void {
 export { newState };
 
 /**
- * #120 机台分账：开奖前按真实界面“投 X 币补够本次押分”按钮把机台补到够押（真实 InsertCoins 命令）；
+ * #120 机台分账：开奖前按真实界面“投 X 币补够本次押分”按钮把水果机补到够押（真实 InsertCoins 命令）；
  * 已够或旧配置时没有该按钮，不操作。只用于“需要一局开奖”的既有界面用例；投退币界面另测。
  */
 export function fillCredits(h: Pick<Harness, 'root' | 'click'>): void {

@@ -1,4 +1,4 @@
-/* R4 临时场景化：箱子商店/搜箱为木箱与工作台，改装为修机台（F 参考）。
+/* R4 临时场景化：箱子商店/搜箱为木箱与工作台，改装为修水果机（F 参考）。
    占位视觉，最终美术见 docs/plan/rpg/art-handoff.md；规则与状态仍由既有视图输出。 */
 
 /* ── 箱子商店：木箱货架 ─────────────────────────── */
@@ -170,14 +170,22 @@
 .mask-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
 .mask-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--mw), minmax(0, 1fr)); grid-template-rows: repeat(var(--mh), minmax(0, 1fr)); }
 .mask-cell-art { width: 100%; height: 100%; object-fit: fill; display: block; }
-.search-ring {
-  position: absolute; left: 50%; top: 50%; width: 128px; height: 128px; margin: -64px 0 0 -64px;
-  display: block; pointer-events: none; animation: search-orbit 1.2s linear infinite;
+/* 8.2 搜箱：当前件 🔍 扫描标记（固定不转圈）；未揭晓格叠 ❓。不写倒计时/百分比/品质暗示。 */
+.search-lens {
+  position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px;
+  display: grid; place-items: center; pointer-events: none;
+  font: 700 56px/1 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+  filter: drop-shadow(0 2px 6px #000c); transform: rotate(-8deg);
+  animation: search-scan 1.6s ease-in-out infinite;
 }
-.search-ring-art { width: 100%; height: 100%; object-fit: contain; display: block; }
-/* 缺 spinner 净件（公开构建）时仍保留同弧长原生圈，不只靠图片。 */
-.search-stage .search-ring:not(:has(.search-ring-art)) { border: 12px solid #f5efdc; border-right-color: transparent; border-radius: 50%; }
-@keyframes search-orbit { to { transform: rotate(360deg); } }
+.mask-unknown {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center; pointer-events: none;
+  font: 700 42px/1 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+  color: #f4e9d2; opacity: .78; text-shadow: 0 2px 5px #000c;
+}
+.box-item.masked.searching .mask-unknown { opacity: .3; }
+@keyframes search-scan { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(-8deg) translateY(-5px); } }
 
 /* 右信息面 V [1215,110,371,835]：材质片 + 原生分隔线/文字；缺 L05-info-blank 时用这张材质承载。 */
 .search-side { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #f3e4c4; }
@@ -262,13 +270,13 @@
 .high-contrast .search-done { background: #000; color: #fff; }
 .high-contrast .search-side-note, .high-contrast .search-side-fine, .high-contrast .search-notes-body p { color: #fff; }
 
-.reduce-motion .search-ring { animation: none; }
-@media (prefers-reduced-motion: reduce) { .search-ring { animation: none; } }
+.reduce-motion .search-lens { animation: none; }
+@media (prefers-reduced-motion: reduce) { .search-lens { animation: none; } }
 
 /* ── 改装 L06：固定 1586×992 设计舞台（#139 Page2） ──
    workshop-clean.png 已是整页净底：招牌、门背灯板与电路、三槽与槽铭牌、空白夹板、绿色主按钮
    都在源坐标上。舞台内 1px = 1 设计像素，整组按 --ws-scale 等比 contain，页面本身不滚动。
-   右夹板三栏（待装零件／首修／教程）同纸切换；候选、预览、升级配方各自固定内部滚动，
+   右夹板三栏（待装零件／开台准备／教程）同纸切换；候选、预览、升级配方各自固定内部滚动，
    主按钮 [1203,731,321,73] 与三槽卡 [1192,834] 固定在源坐标，底部不再追加第二套内容。 */
 
 .drawer.drawer-workshop {
@@ -629,7 +637,7 @@
 .slot-chip-state { display: block; font: 400 15px/1.15 'Songti SC', serif; color: #e8d9bb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .slot-card.empty .slot-chip-state { color: #cfc2a8; }
 
-/* 首修／教程：同一张纸内的固定滚动栏目。 */
+/* 开台准备／教程：同一张纸内的固定滚动栏目。 */
 .ws-paper-scroll {
   position: absolute;
   padding: 0 6px 10px 0;
@@ -679,7 +687,7 @@
 
 /* 减少动态：舞台本身无动画；保留兼容选择器，避免旧规则残留。 */
 .reduce-motion .ws-stage, .ws-stage { transition: none; }
-/* UI-03：旧货铺购物卡的原生占位；成品美术另行替换。 */
+/* UI-03：杂货铺购物卡的原生占位；成品美术另行替换。 */
 /* UI-03 触控目标：仅限淘货/搜箱/改装及购买、安装确认，不改变全局按钮。
    改装页舞台内按钮按 L06 设计像素定位，故 .ws-stage 内改用各自尺寸。 */
 .search-stage button,

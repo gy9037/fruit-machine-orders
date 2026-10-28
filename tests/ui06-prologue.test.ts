@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// UI-06a 九镜序章容器：演出时钟独立、05 后停点、回看模式分离、去机台真实交接，且演出全程不提交经营事务。
+// UI-06a 九镜序章容器：演出时钟独立、05 后停点、回看模式分离、去水果机真实交接，且演出全程不提交经营事务。
 import { describe, expect, it } from 'vitest';
 import { createPrefs, UI_PREFS_KEY } from '../src/app/prefs';
 import { apply } from '../src/domain';
@@ -75,7 +75,7 @@ describe('UI-06a 字幕版本：第一人称录音目标稿 18 句', () => {
     V02b: ['旁白', '街坊们总会先来找我。'],
     V03a: ['旁白', '可这几年，买新的越来越方便。'],
     V03b: ['旁白', '我的笔记越记越厚，等修的东西却越来越少。'],
-    V04a: ['旧货铺老板', '这台坏了挺久，你还要？'],
+    V04a: ['杂货铺老板', '这台坏了挺久，你还要？'],
     V04b: ['阿荣', '东西没坏透，就还有办法。'],
     V05a: ['旁白', '那天，我又把店里的灯留到了很晚。'],
     V05b: ['旁白', '接好最后一根线，那台旧机器终于亮了。'],
@@ -110,7 +110,7 @@ describe('UI-06a 字幕版本：第一人称录音目标稿 18 句', () => {
     h.queue.pop()!();
     const rows = [...h.root.querySelectorAll('.prologue-line')].map((p) => [p.getAttribute('data-line'), p.querySelector('.prologue-speaker')?.textContent ?? null, p.querySelector('.prologue-text')?.textContent]);
     expect(rows).toEqual([
-      ['V04a', '旧货铺老板：', TARGET.V04a![1]],
+      ['V04a', '杂货铺老板：', TARGET.V04a![1]],
       ['V04b', '阿荣：', TARGET.V04b![1]],
     ]);
     h.click('[data-testid=prologue-prev]');
@@ -314,7 +314,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(h.root.querySelector('[data-testid=prologue-prev]')).toBeNull();
   });
 
-  it('“去机台”解除 inert、打开既有机台且不代押分/开奖；之后玩家真实操作才走 StartSpin', async () => {
+  it('“去水果机”解除 inert、打开既有水果机且不代押分/开奖；之后玩家真实操作才走 StartSpin', async () => {
     const config = forceStop(noFlow(), 'apple_1');
     const storage = new MemoryStorage();
     const h = await mount({ config, storage, prologueSeen: false });
@@ -341,11 +341,11 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(h.state().machine.pendingSpin).toBeNull();
     expect(h.state().machine.lastSpin?.completedSeq).not.toBeNull();
     key({ key: 'Escape' });
-    // 顶部快捷导航现在排在场景热点之前；Escape 回到打开机台的可见入口，允许顶部/场景之一。
+    // 顶部快捷导航现在排在场景热点之前；Escape 回到打开水果机的可见入口，允许顶部/场景之一。
     expect(['hs-machine', 'quick-machine']).toContain(active()?.getAttribute('data-testid'));
   });
 
-  it('偏好写入失败：仍可去机台，提示仅本页有效，游戏档原文不变', async () => {
+  it('偏好写入失败：仍可去水果机，提示仅本页有效，游戏档原文不变', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noFlow(), storage, prologueSeen: false });
     const raw = slots(storage);
@@ -358,7 +358,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(storage.peek(UI_PREFS_KEY)).toBeNull();
   });
 
-  it('无可用进度（两槽损坏）：停点不给“去机台”，仍能回到店里且不写槽', async () => {
+  it('无可用进度（两槽损坏）：停点不给“去水果机”，仍能回到店里且不写槽', async () => {
     const storage = new MemoryStorage();
     storage.put(SAVE_KEYS.slotA, '{broken');
     storage.put(SAVE_KEYS.slotB, '{broken-b');
@@ -366,14 +366,14 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(h.game.getState()).toBeNull();
     h.runTimers();
     expect(visible(h, '[data-testid=prologue-to-machine]')).toBe(false);
-    expect(h.text('[data-testid=prologue-gate]')).not.toContain('去机台押分');
+    expect(h.text('[data-testid=prologue-gate]')).not.toContain('去水果机押分');
     h.click('[data-testid=prologue-exit]');
     expect(visible(h, '[data-testid=prologue]')).toBe(false);
     expect(storage.peek(SAVE_KEYS.slotA)).toBe('{broken');
     expect(storage.peek(SAVE_KEYS.slotB)).toBe('{broken-b');
   });
 
-  it('只读页：去机台只看不提交，原文不变', async () => {
+  it('只读页：去水果机只看不提交，原文不变', async () => {
     const storage = new MemoryStorage();
     const locks = new MockLockManager();
     // 已看标记是跨标签共享的界面偏好：两页都未看过才都显示序章。
@@ -502,7 +502,7 @@ describe('UI-06a 演出与经营计时分离', () => {
     expect(starts).toBe(once);
   });
 
-  it('序章前留下的待开奖：加载时由既有恢复只完成一次；看序章、去机台不重放、不再扣款', async () => {
+  it('序章前留下的待开奖：加载时由既有恢复只完成一次；看序章、去水果机不重放、不再扣款', async () => {
     const config = forceStop(noFlow(), 'apple_1');
     const storage = new MemoryStorage();
     const a = await mount({ config, storage });

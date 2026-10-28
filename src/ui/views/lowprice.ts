@@ -1,4 +1,4 @@
-// 旧货铺“低价兜售”（#117，DR-012）原生呈现：#139 Page2 借 L04c 构图，标题/说明改为低价规则。
+// 杂货铺“物品回收”（#117，DR-012）原生呈现：#139 Page2 借 L04c 构图，标题/说明改为低价规则。
 // 仓库中的材料、旧杂物与未安装增强件按基础价 60% 即收，不看本轮收购清单、不占额度、不叠回收修正。
 // 单价只读领域 lowPriceQuote，成交额来自 SellLowPrice 试算，UI 不另算。干净层未交，仍列 MISSING-ART-SHOP-REQUEST.md。
 
@@ -47,7 +47,7 @@ function rowHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>[nu
   const quote = lowPriceQuote(ctx.config, g.defId);
   const t = trial(ctx, { type: 'SellLowPrice', itemIds: sellableIds(s, g.defId).slice(0, 1) });
   return `<li class="buyback-row lowprice-row${selected ? ' is-selected' : ''}" data-key="lp-${esc(g.defId)}" data-testid="lowprice-${esc(g.defId)}">
-      <div class="bb-action"><button type="button" class="shop-sell-mini" data-action="lowprice-sell" data-arg="${esc(g.defId)}"${t.ok ? '' : ' disabled'}>${icon('recycle')}低价兜售</button>
+      <div class="bb-action"><button type="button" class="shop-sell-mini" data-action="lowprice-sell" data-arg="${esc(g.defId)}"${t.ok ? '' : ' disabled'}>${icon('recycle')}物品回收</button>
       ${t.ok ? '' : `<span class="bb-reason">${esc(t.reason)}</span>`}</div>
       <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(g.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(itemName(ctx.config, g.defId))} 的兜售详情">
         <span class="bb-thumb">${knownItemVisual(g.defId, g.quality, g.kind, 62)}</span>
@@ -111,19 +111,19 @@ function detailHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>
     </div>
     ${reason === '' ? '' : `<p class="shop-detail-reason" style="${shopPx(SHOP_LAYOUT.detailReason)}" data-testid="shop-detail-reason">${esc(reason)}</p>`}
     <button type="button" class="shop-sell" style="${shopPx(SHOP_LAYOUT.detailSell)}" data-action="shop-detail-sell" data-arg="${esc(g.defId)}"${t.ok ? '' : ' disabled'}>
-      ${pageArt('L04c-sell-button', 'shop-sell-art')}<span>低价兜售</span></button>
+      ${pageArt('L04c-sell-button', 'shop-sell-art')}<span>物品回收</span></button>
   </div>`;
 }
 
 export function renderShopLowPrice(ctx: Ctx): string {
   const s = ctx.state;
-  const title = '低价兜售';
+  const title = '物品回收';
   const bottom = '基础价 60% · 不占收购额度、不叠回收 · 仅仓库物品；水果与尾数回库存 · 已安装件先卸下';
   if (s === null) {
     return ledgerShell(ctx, null, { view: 'lowprice', title, inner: `<p class="shop-list-empty">进度未加载</p>`, bottom, pageTestId: 'shop-lowprice-page' });
   }
   if (ctx.config.lowPriceSale === null) {
-    return ledgerShell(ctx, s, { view: 'lowprice', title, inner: `<p class="shop-list-empty" style="${shopPx(SHOP_LAYOUT.ledgerList)}">当前配置没有低价兜售。</p>`, bottom, pageTestId: 'shop-lowprice-page' });
+    return ledgerShell(ctx, s, { view: 'lowprice', title, inner: `<p class="shop-list-empty" style="${shopPx(SHOP_LAYOUT.ledgerList)}">当前配置没有物品回收。</p>`, bottom, pageTestId: 'shop-lowprice-page' });
   }
   const groups = lowPriceGroups(s);
   const selected = selectedGroup(ctx, s);
@@ -143,7 +143,7 @@ export function renderShopLowPrice(ctx: Ctx): string {
   return ledgerShell(ctx, s, { view: 'lowprice', title, inner, bottom, pageTestId: 'shop-lowprice-page' });
 }
 
-/** 低价兜售确认层：数量选择＋基础价、60% 单价与试算成交额。 */
+/** 物品回收确认层：数量选择＋基础价、60% 单价与试算成交额。 */
 export function lowPriceSellBody(ctx: Ctx, defId: string): string {
   const s = ctx.state;
   if (s === null) return '';

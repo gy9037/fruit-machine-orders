@@ -172,7 +172,7 @@ const TABS: Record<'settings' | 'recovery' | 'help', ReadonlyArray<TabSpec>> = {
 
 /**
  * 三页共用的外轮廓：C02 纸布底板（含静态分隔线与非选中页签轮廓）＋三侧签／上下扣／右扣＋原位标题与返回。
- * 页外背景留给实时主场景压暗，不引用 L11 原图的静态机台数值。
+ * 页外背景留给实时主场景压暗，不引用 L11 原图的静态水果机数值。
  */
 function frame(page: 'settings' | 'recovery' | 'help', title: string, body: string): string {
   const prefix = page === 'settings' ? 'C01-L11-' : `C01-L11-${page}-`;
@@ -343,7 +343,7 @@ export function catalogMigrationText(ctx: Ctx, record: CatalogMigration): string
       ? `存档有旧杂物 ${record.legacyJunkItems} 件、需要旧杂物的订单 ${record.legacyJunkOrders} 份，收购池固定含旧杂物`
       : '存档没有旧杂物或旧杂物订单，收购池为目录品种';
   const head = unsaved ? `目录收购规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入目录与周期收购（${record.fromConfigId} → ${record.toConfigId}）`;
-  return `${head}：${why}${pool === null ? '' : `（${pool} 种）`}；资产、订单、已购箱子与已装增强件保持原样，物品改为按本轮收购清单出售${ctx.config.lowPriceSale === null ? '' : '或低价兜售'}`;
+  return `${head}：${why}${pool === null ? '' : `（${pool} 种）`}；资产、订单、已购箱子与已装增强件保持原样，物品改为按本轮收购清单出售${ctx.config.lowPriceSale === null ? '' : '或物品回收'}`;
 }
 
 /**
@@ -457,7 +457,7 @@ function saveCard(ctx: Ctx): string {
         ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd data-testid="save-slot-backup">已从备份槽恢复，可能损失最近一次保存；${esc(slotBackupText(st))}</dd>` : ''}
         ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
         ${ctx.state?.flags.catalogMigration ? `<dt>收购迁移</dt><dd class="sys-long" data-testid="save-catalog-migration">${esc(catalogMigrationText(ctx, ctx.state.flags.catalogMigration))}</dd>` : ''}
-        ${ctx.state?.flags.machineMigration ? `<dt>机台迁移</dt><dd class="sys-long" data-testid="save-machine-migration">${esc(machineMigrationText(ctx, ctx.state.flags.machineMigration))}</dd>` : ''}
+        ${ctx.state?.flags.machineMigration ? `<dt>水果机迁移</dt><dd class="sys-long" data-testid="save-machine-migration">${esc(machineMigrationText(ctx, ctx.state.flags.machineMigration))}</dd>` : ''}
         ${legacyBackupRows(ctx)}</dl>
       ${st.mode === 'readonly' && st.readonlyReason !== 'no-web-locks' ? '<p class="muted sysp-small">关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
       ${st.mode === 'readonly' && st.readonlyReason === 'no-web-locks' ? '<p class="reason sysp-small" data-testid="no-locks-reason">此浏览器不支持页面锁，无法安全判断其他页面是否在写入，因此没有接管入口；可点“刷新查看”读取最新进度。</p>' : ''}
@@ -548,7 +548,7 @@ export function recoveryBody(ctx: Ctx): string {
   if (!check.eligible) return `<p class="reason">${esc(rejectText(check.reason))}</p>`;
   const sc = ctx.scale;
   return `<p>将一次清算全部水果、尾数、仓库材料（含旧杂物）与未装增强件（物品按基础价，不占收购额度），获得 <b class="num">${money(check.quote.total, sc)}</b> 币；再补助 <b class="num">${money(check.grant, sc)}</b> 币。</p>
-    <p>完成后可用资金为 <b class="num">${money(check.available + check.quote.total + check.grant, sc)}</b> 币${check.machine > 0 ? `（机台另有可退 ${money(check.machine, sc)} 币，已计入、不清算）` : ''}，进入 ${seconds(ctx.config.recovery.cooldownMs)}冷却。此操作不可撤销。</p>`;
+    <p>完成后可用资金为 <b class="num">${money(check.available + check.quote.total + check.grant, sc)}</b> 币${check.machine > 0 ? `（水果机另有可退 ${money(check.machine, sc)} 币，已计入、不清算）` : ''}，进入 ${seconds(ctx.config.recovery.cooldownMs)}冷却。此操作不可撤销。</p>`;
 }
 
 export function renderRecovery(ctx: Ctx): string {
@@ -643,7 +643,7 @@ export function renderSettings(ctx: Ctx): string {
         <button type="button" class="sysp-link" data-action="audio-open" data-testid="audio-open" aria-expanded="${audio}" aria-controls="sys-audio-panel">声音设置</button>
         <button type="button" class="sysp-link" data-action="guide-replay" data-testid="guide-replay" aria-describedby="guide-note">重看新手引导</button>
       </div>
-      <span class="sr-only" id="guide-note">回到店里重新显示引导；引导只读当前进度、不替你操作，所以只显示当前存档还没走到的步骤（已开过局的存档只看到最后一步；历史机台存档没有首修引导）。新开档会自动从第 1 步开始。</span>
+      <span class="sr-only" id="guide-note">回到店里重新显示引导；引导只读当前进度、不替你操作，所以只显示当前存档还没走到的步骤（已开过局的存档只看到最后一步；历史水果机存档没有开台准备引导）。新开档会自动从第 1 步开始。</span>
       <div class="sysp-prefs"${panel ? ' hidden' : ''}>
         ${stageSwitch('pref-reduced', 'pref-reduced', '减少动态', '仅调整显示，不改变游戏计时', p.reducedMotion, 1, 'pref-reduced-long')}
         <span class="sr-only" id="pref-reduced-long">关闭跑灯、弹出与位移动画，直接显示结果；仅调整显示，不改变结算、搜箱等待或订单计时。默认跟随系统设置。</span>
@@ -683,7 +683,7 @@ export function newGameBody(ctx: Ctx, step: 1 | 2): string {
 // ── 经营手册 ────────────────────────────────────────
 
 const HELP_TOPICS: ReadonlyArray<{ id: HelpTopic; label: string }> = [
-  { id: 'machine', label: '机台与水果' },
+  { id: 'machine', label: '水果机与水果' },
   { id: 'orders', label: '订单' },
   { id: 'boxes', label: '搜箱与改装' },
   { id: 'keys', label: '快捷键' },
@@ -692,7 +692,7 @@ const HELP_TOPICS: ReadonlyArray<{ id: HelpTopic; label: string }> = [
 export const isHelpTopic = (v: string): v is HelpTopic => HELP_TOPICS.some((t) => t.id === v);
 
 const HELP_TITLES: Record<HelpTopic, string> = {
-  machine: '从机台到水果',
+  machine: '从水果机到水果',
   orders: '订单与履约',
   boxes: '搜箱与改装',
   keys: '快捷键',
@@ -726,7 +726,7 @@ const HELP_STEPS: Record<HelpTopic, { steps: ReadonlyArray<{ title: string; text
   },
   keys: {
     steps: [
-      { title: 'Alt + 1 … 6', text: '机台／手机／库存／商店／搜箱／改装。' },
+      { title: 'Alt + 1 … 6', text: '水果机／手机／库存／商店／搜箱／改装。' },
       { title: 'Tab 与 Enter', text: '遍历控件；Enter 或空格激活当前项。' },
       { title: 'Esc 与 Alt + 0', text: '关闭当前层；Alt + 0 回主画面。' },
     ],
@@ -762,16 +762,16 @@ function helpDetails(ctx: Ctx, topic: HelpTopic): string {
       return `<h3>履约细则</h3>
         <p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。</p>
         <p>离线、搜箱与逐件揭晓时履约计时暂停；开奖不推进经营轮次。</p>
-        <h3>低资金</h3><p>资金不足时先到库存散卖水果，或按旧货铺本轮收购清单出售物品${c.lowPriceSale === null ? '' : '、按基础价 60% 低价兜售'}；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
+        <h3>低资金</h3><p>资金不足时先到库存散卖水果，或按杂货铺本轮收购清单出售物品${c.lowPriceSale === null ? '' : '、按基础价 60% 物品回收'}；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
     case 'boxes':
       return `<h3>搜箱与收购</h3>
         <p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。每件物品占格固定，大件会让箱子按需加高。</p>
-        <p>材料、旧杂物与未安装增强件有两种卖法：旧货铺“杂货收购”按本轮清单出售，单价 = 基础价 × 本轮系数，每种收满额度即止；${c.shop === null ? '' : `清单每 ${c.shop.refreshMs / 60000} 分钟正常经营时间换一轮，离线与搜箱时暂停。`}${c.lowPriceSale === null ? '' : '“低价兜售”随时按基础价 60% 成交，不看清单、不占额度，也不受回收分拣器加成。'}已安装的增强件先卸下，箱内物品整箱入库后才能卖。</p>
+        <p>材料、旧杂物与未安装增强件有两种卖法：杂货铺“杂货收购”按本轮清单出售，单价 = 基础价 × 本轮系数，每种收满额度即止；${c.shop === null ? '' : `清单每 ${c.shop.refreshMs / 60000} 分钟正常经营时间换一轮，离线与搜箱时暂停。`}${c.lowPriceSale === null ? '' : '“物品回收”随时按基础价 60% 成交，不看清单、不占额度，也不受回收分拣器加成。'}已安装的增强件先卸下，箱内物品整箱入库后才能卖。</p>
         <p>增强件有 ${c.components.slots.length} 个槽，同名只装一件，替换的旧件回仓库。</p>
         <h3>修理铺收入</h3><p>每个本地自然日首次进入，修理铺收入 +${DAILY_INCOME_COINS} 币；新档创建当天不发，不补过去日。新档仓库有一件绿色回收分拣器，可免费安装完成首次升级；出售后不补发，旧档不补教程件。</p>`;
     case 'keys':
       return `<h3>完整快捷键</h3><table class="keys"><tbody>
-        <tr><th scope="row"><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>6</kbd></th><td>机台／手机（街坊预定）／库存／箱子商店／搜箱／改装</td></tr>
+        <tr><th scope="row"><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>6</kbd></th><td>水果机／手机（街坊预定）／库存／箱子商店／搜箱／改装</td></tr>
         <tr><th scope="row"><kbd>Alt</kbd>+<kbd>0</kbd></th><td>回到主画面（场景）</td></tr>
         <tr><th scope="row"><kbd>Tab</kbd>／<kbd>Shift</kbd>+<kbd>Tab</kbd></th><td>顺序遍历控件；抽屉与确认层内循环</td></tr>
         <tr><th scope="row"><kbd>↑</kbd>／<kbd>↓</kbd></th><td>手册目录内切换章节</td></tr>
@@ -820,7 +820,7 @@ export function renderHelp(ctx: Ctx): string {
         <button type="button" class="sysp-btn sys-help-cta" data-action="prologue-experience" data-testid="prologue-experience" aria-describedby="help-replay-note" style="flex:0 0 220px">${pageArt('C01-L11-help-button-replay', 'sysp-cta-face')}<span>体验新版开场</span></button>
         <button type="button" class="sysp-btn sys-help-cta" data-action="prologue-replay" data-testid="prologue-replay" aria-describedby="help-replay-note" style="flex:0 0 207px">${pageArt('C01-L11-help-button-replay', 'sysp-cta-face')}<span>重看序章</span></button>
       </div>
-      <p class="sr-only" id="help-replay-note">在当前进度体验开场，不清档、不发奖、不扣款；已完成首修按真实结果衔接。重看不改存档，也不发奖。</p>
+      <p class="sr-only" id="help-replay-note">在当前进度体验开场，不清档、不发奖、不扣款；已完成开台准备按真实结果衔接。重看不改存档，也不发奖。</p>
     </div>`,
   );
 }

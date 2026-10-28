@@ -66,7 +66,7 @@ describe('R5 自然日修理收入', () => {
 });
 
 describe('R5 教程件与旧档迁移', () => {
-  it('新档保留一件绿色 recycler并增加蓝色首修原件；唯一箱 ID 不覆盖它们', () => {
+  it('新档保留一件绿色 recycler并增加蓝色开台准备原件；唯一箱 ID 不覆盖它们', () => {
     const d = driver(config, fresh());
     expect(d.s().inventory.items.it_000001).toEqual({ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } });
     expect(d.s().counters.item).toBe(2);
@@ -118,7 +118,7 @@ describe('R5 教程件与旧档迁移', () => {
     for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
       expect(after[key]).toEqual(before[key]);
     }
-    // v7→v8（#120）只补空机台账、物品与开奖快照的空路径／空机台扣分；旧配置下不建机台账。
+    // v7→v8（#120）只补空水果机账、物品与开奖快照的空路径／空机台扣分；旧配置下不建水果机账。
     expect(after.inventory).toEqual({
       ...before.inventory,
       items: Object.fromEntries(Object.entries(before.inventory.items as Record<string, object>).map(([id, it]) => [id, { ...it, upgrade: null }])),

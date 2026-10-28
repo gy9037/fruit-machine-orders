@@ -18,7 +18,7 @@ const e3 = economy3Config();
 const legacyConfigs = bundledLegacyConfigs(config);
 type Body = Command extends infer C ? (C extends Command ? Omit<C, 'meta'> : never) : never;
 
-/** 降为旧程序 v7 存档文本：去掉 v8 字段（机台账、实例路径、开奖机台扣分与机台迁移记录）。 */
+/** 降为旧程序 v7 存档文本：去掉 v8 字段（水果机账、实例路径、开奖机台扣分与水果机迁移记录）。 */
 function asV7Text(state: GameState, seq = 9): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 7;
@@ -106,7 +106,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     for (const e of d.s().boxes!.entries) expect(d.s().inventory.items[e.itemId]!.upgrade).toEqual({ pathId: 'efficiency', level: 1 });
   });
 
-  it('已从钱包扣款的旧待开奖：按快照补发一次，不再扣机台；之后开奖改为机台分账', () => {
+  it('已从钱包扣款的旧待开奖：按快照补发一次，不再扣水果机；之后开奖改为机台分账', () => {
     const before = e3WithPending();
     const decoded = decode(asV7Text(before));
     const after = decoded.state;

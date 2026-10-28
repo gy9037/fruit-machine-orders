@@ -1,4 +1,4 @@
-// v0.6 2b：赠送／推介与转化入群（系统 §3.2；NS §2.5）。
+// v0.6 2b：赠送／推荐与转化入群（系统 §3.2；NS §2.5）。
 // 覆盖转化事务、整果库存竞争、匹配加成、容量、RNG 隔离、刷新不重抽与 v4→v5 迁移；
 // 不测试订单归属、手机社群 UI、熟客或好感／口碑／议价。
 import { describe, expect, it } from 'vitest';
@@ -184,7 +184,7 @@ describe('库存竞争', () => {
   });
 });
 
-describe('赠送品尝', () => {
+describe('请他尝果', () => {
   it('成功：消耗 1 枚整果、写转化与入群证据、清在店并排下一周期；主 RNG 不动', () => {
     const config = flowConfig();
     const d = driver(config, stocked(config, { apple: 2 }));
@@ -272,7 +272,7 @@ describe('赠送品尝', () => {
       conversion: before.customers.rng.conversion,
     });
 
-    // 同一来访仍可继续接待：推介不依赖水果库存。
+    // 同一来访仍可继续接待：推荐不依赖水果库存。
     const events = d.ok({ type: 'Recommend', visitId: visit.id });
     expect(types(events)).toContain('RecommendSettled');
     expect(d.s().inventory.fruits.apple).toBe(0);
@@ -294,7 +294,7 @@ describe('赠送品尝', () => {
   });
 });
 
-describe('匹配加成与推介', () => {
+describe('匹配加成与推荐', () => {
   it('已发现且水果匹配按 85% 档；未发现或水果不同仍按普通赠送档', () => {
     const config = flowConfig({ recommend: 0, gift: 0, giftMatched: 10_000 });
 
@@ -315,7 +315,7 @@ describe('匹配加成与推介', () => {
     expect(otherEvents.find((event) => event.type === 'GiftSettled')).toMatchObject({ converted: false });
   });
 
-  it('推介成功不扣果、写 recommend 入群证据；失败写 declined 与冷却', () => {
+  it('推荐成功不扣果、写 recommend 入群证据；失败写 declined 与冷却', () => {
     const success = flowConfig({ recommend: 10_000, gift: 0, giftMatched: 0 });
     const d = driver(success, stocked(success, {}));
     const visit = startAndArrive(d);
@@ -353,7 +353,7 @@ describe('匹配加成与推介', () => {
 });
 
 describe('容量与拒绝边界', () => {
-  it('已入群人数达容量时，未入群客户赠送／推介整笔拒绝，不扣果不抽随机', () => {
+  it('已入群人数达容量时，未入群客户赠送／推荐整笔拒绝，不扣果不抽随机', () => {
     const config = flowConfig();
     const state = capacityState(config, config.customers.capacity);
     state.inventory.fruits.apple = 1;

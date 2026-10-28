@@ -94,7 +94,7 @@ describe('UI-05 显示：真实偏好、键盘与重进', () => {
 });
 
 describe('UI-05 经营手册：目录、键盘与配置来源', () => {
-  it('默认机台与水果来自配置；方向键切章节并移动焦点；不写未批准规则；重看序章不改状态', async () => {
+  it('默认水果机与水果来自配置；方向键切章节并移动焦点；不写未批准规则；重看序章不改状态', async () => {
     const h = await mount();
     const before = structuredClone(h.state());
     key({ key: '?' });

@@ -1,7 +1,7 @@
 // 三槽改装（03-ui-ux.md §9）。安装前后对比用领域导出的 installedComponents／computeModifiers 计算，
 // 可否安装（同名、同族、RTP 上限、搜箱中等）以 InstallComponent 试算结果为准；UI 不复写规则。
 // #120：材料升级与旧件转换。配方、持有、默认材料实例读领域 upgradePlan；可否升级／转换与换装结清金额读命令试算。
-// #139 Page2：L06 固定 1586×992 舞台。净底整页，右侧夹板按源坐标承载待装零件／首修／教程三栏；
+// #139 Page2：L06 固定 1586×992 舞台。净底整页，右侧夹板按源坐标承载待装零件／开台准备／教程三栏；
 // 候选、预览、升级配方各自固定内部滚动，主按钮与三槽卡不再追加到页底。
 
 import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, upgradePlan } from '../../domain';
@@ -79,7 +79,7 @@ export function settleNote(ctx: Ctx, t: Trial): string {
   if (!t.ok || ctx.state === null) return '';
   const settled = settlementPreview(ctx.state, t.state, ctx.config);
   if (settled === null) return '';
-  return `<p class="settle-note" data-testid="settle-note">${icon('info')}每分成本会变：机台余额先按原成本结清，退回 <b class="num">${money(settled.refund, ctx.scale)}</b> 币到钱包${settled.residue.num === 0 ? '' : `，不足 0.01 币的尾数 ${exactMoney(settled.residue, ctx.scale)} 币留在机台`}；不按新成本重估。</p>`;
+  return `<p class="settle-note" data-testid="settle-note">${icon('info')}每分成本会变：机台余额先按原成本结清，退回 <b class="num">${money(settled.refund, ctx.scale)}</b> 币到钱包${settled.residue.num === 0 ? '' : `，不足 0.01 币的尾数 ${exactMoney(settled.residue, ctx.scale)} 币留在水果机`}；不按新成本重估。</p>`;
 }
 
 /** 升级／转换区（#120）：仓库与已装件都可；顶级、旧版与缺料如实说明，可否以命令试算为准。 */
@@ -192,12 +192,12 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
     ${upgradeSection(ctx, s, selected)}`;
 }
 
-/** 主按钮位（设计 1203,731,321,73）：待装=安装；首修=当前目标动作；教程=选择备件。每页只有一个。 */
+/** 主按钮位（设计 1203,731,321,73）：待装=安装；开台准备=当前目标动作；教程=选择备件。每页只有一个。 */
 function primaryAction(ctx: Ctx, s: GameState, tab: WorkshopTab, slotId: string, name: string, selected: ItemInstance | null, tutorialId: string | null, hasTrial: boolean): string {
   const rect = workshopPx(WORKSHOP_LAYOUT.confirm);
   if (tab === 'repair') {
     const goal = repairGoal(ctx);
-    const idle = s.firstRepair.mode === 'legacy' ? '历史机台无首修' : '首修已完成';
+    const idle = s.firstRepair.mode === 'legacy' ? '历史水果机无开台准备' : '开台准备已完成';
     return `<div class="ws-confirm-hold" style="${rect}">${goal?.control ?? `<button type="button" class="ws-confirm" disabled>${idle}</button>`}</div>`;
   }
   if (tab === 'tutorial') {
@@ -223,7 +223,7 @@ function costLineText(ctx: Ctx, tab: WorkshopTab, slotId: string, selected: Item
 
 function tutorialPanel(ctx: Ctx, s: GameState, tutorialId: string | null): string {
   const spare = tutorialId === null ? undefined : s.inventory.items[tutorialId];
-  const progress = s.firstRepair.mode === 'required' ? '三部位首修与三个通用增强槽分别记录' : s.flags.firstUpgradeCompleted ? '历史首次升级权益保留' : '历史机台可运行，增强槽可继续安装';
+  const progress = s.firstRepair.mode === 'required' ? '三部位开台准备与三个通用增强槽分别记录' : s.flags.firstUpgradeCompleted ? '历史首次升级权益保留' : '历史水果机可运行，增强槽可继续安装';
   const body = spare === undefined
     ? '<p>本档没有教程备件：已出售后不会补发，后续可从旧货箱寻找组件。</p>'
     : `<p>${spare.location === 'installed' ? `已安装；${instanceEffectText(ctx.config, spare).map(esc).join('；')}。` : '未安装 · 绿色组件 · 店内存货。选中备件，再到待装零件里装入任意槽位。出售后不会补发。'}</p>
@@ -263,10 +263,10 @@ export function renderWorkshop(ctx: Ctx): string {
   const cost = costLineText(ctx, tab, slotId, selected);
   const chips = slots.map((id, i) => slotCard(ctx, s, id, names[id] ?? id, id === slotId, i * (WORKSHOP_LAYOUT.chip[2] + WORKSHOP_LAYOUT.chipGap))).join('');
   return `<div class="workshop-bench" data-testid="workshop-bench">
-    <section class="open-machine l06-machine ws-stage" aria-label="机台改装：正面机台整扇前门向左打开，右侧夹板上三个通用槽" data-testid="open-machine">
+    <section class="open-machine l06-machine ws-stage" aria-label="水果机改装：正面水果机整扇前门向左打开，右侧夹板上三个通用槽" data-testid="open-machine">
       <h1 class="sr" tabindex="-1">改装</h1>
       <div class="ws-art" aria-hidden="true">${art.html}</div>
-      ${art.missing ? '<p class="ws-art-missing">机柜图暂不可用；夹板、三槽命中区与安装／首修动作仍可用。</p>' : ''}
+      ${art.missing ? '<p class="ws-art-missing">机柜图暂不可用；夹板、三槽命中区与安装／开台准备动作仍可用。</p>' : ''}
       <button type="button" class="ws-nav ws-nav-back" style="${workshopPx(WORKSHOP_LAYOUT.navBack)}" data-action="nav" data-arg="scene"><span class="ws-nav-label">返回店铺</span></button>
       <button type="button" class="ws-nav ws-nav-close" style="${workshopPx(WORKSHOP_LAYOUT.navClose)}" data-action="nav" data-arg="scene" aria-label="关闭改装返回场景"><span class="ws-nav-label" aria-hidden="true">×</span></button>
       <div class="ws-mounted">${slots.map(id => {
@@ -278,7 +278,7 @@ export function renderWorkshop(ctx: Ctx): string {
       }).join('')}</div>
       <aside class="ws-clipboard" aria-label="改装夹板">
         <div class="ws-clip-tabs" role="tablist" aria-label="夹板栏目" style="${workshopPx(WORKSHOP_LAYOUT.tabs)}">
-          ${tabButton('parts', tab, '待装零件')}${tabButton('repair', tab, '首修')}${tabButton('tutorial', tab, '教程')}
+          ${tabButton('parts', tab, '待装零件')}${tabButton('repair', tab, '开台准备')}${tabButton('tutorial', tab, '教程')}
         </div>
         <div class="ws-panel ws-panel-parts" role="tabpanel" id="ws-panel-parts" aria-labelledby="ws-tab-parts"${tab === 'parts' ? '' : ' hidden'}>
           <section class="cand-col" aria-labelledby="cand-h" style="${workshopPx(WORKSHOP_LAYOUT.candidates)}">

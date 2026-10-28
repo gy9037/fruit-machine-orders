@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// UI-02：L01-C 机台整页占位。验证右侧机台、左上短结果卡、左下存货与明细弹层的结构／数据来源；
+// UI-02：L01-C 水果机整页占位。验证右侧水果机、左上短结果卡、左下存货与明细弹层的结构／数据来源；
 // 不替代真实浏览器几何、200% 缩放或最终美术验收。
 import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -7,7 +7,7 @@ import { forceStop, sampleConfig } from './helpers';
 import { MockLockManager, settle } from './t5-helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine } from './t6-helpers';
 
-describe('UI-02 机台 C 布局', () => {
+describe('UI-02 水果机 C 布局', () => {
   it('经营更新保留玩家展开的结算详情和焦点，关闭后不自动重开', async () => {
     const h = await mount();
     openMachine(h);
@@ -24,7 +24,7 @@ describe('UI-02 机台 C 布局', () => {
     expect(details.open).toBe(false);
   });
 
-  it('机台在右、左侧依次为短结果卡／反馈／存货；存货含四果主面板（新档无历史水果）、3 槽与三个入口', async () => {
+  it('水果机在右、左侧依次为短结果卡／反馈／存货；存货含四果主面板（新档无历史水果）、3 槽与三个入口', async () => {
     const h = await mount();
     openMachine(h);
     const stage = h.root.querySelector<HTMLElement>('.mc-stage')!;

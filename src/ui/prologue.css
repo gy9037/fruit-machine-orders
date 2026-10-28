@@ -141,7 +141,7 @@
 .prologue .prologue-art { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: #080706; }
 .prologue-picture { position: absolute; inset: 0; animation: none; object-fit: contain; }
 .prologue-extension { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(16px) brightness(.65); transform: scale(1.08); }
-/* 横画的同源延展承接竖屏上下；清晰层保留人物、手和机台的共同安全范围。 */
+/* 横画的同源延展承接竖屏上下；清晰层保留人物、手和水果机的共同安全范围。 */
 @media (max-aspect-ratio: 3/4) {
   .prologue-art { overflow: hidden; }
   .prologue-picture { width: 118%; max-width: none; left: -9%; object-position: center; }

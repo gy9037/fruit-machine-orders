@@ -281,7 +281,7 @@ describe('客户配置（NS §2.5 项目默认候选）', () => {
     ['后续区间为 0', (p) => (p.CUSTOMERS.repeat_visit_seconds = [0, 180]), 'params.CUSTOMERS.repeat_visit_seconds'],
     ['等候为 0', (p) => (p.CUSTOMERS.wait_seconds = 0), 'params.CUSTOMERS.wait_seconds'],
     ['再访冷却为 0', (p) => (p.CUSTOMERS.revisit_cooldown_seconds = 0), 'params.CUSTOMERS.revisit_cooldown_seconds'],
-    ['推介概率为 0', (p) => (p.CUSTOMERS.recommend_bp = 0), 'params.CUSTOMERS.recommend_bp'],
+    ['推荐概率为 0', (p) => (p.CUSTOMERS.recommend_bp = 0), 'params.CUSTOMERS.recommend_bp'],
     ['赠送概率超过 100%', (p) => (p.CUSTOMERS.gift_bp = 10001), 'params.CUSTOMERS.gift_bp'],
     ['匹配概率低于普通赠送', (p) => (p.CUSTOMERS.gift_matched_bp = 6000), 'params.CUSTOMERS.gift_matched_bp'],
     ['归属权重为 0', (p) => (p.CUSTOMERS.attribution_weights.joined = 0), 'params.CUSTOMERS.attribution_weights.joined'],

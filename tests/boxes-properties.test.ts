@@ -1,4 +1,4 @@
-// L3：箱子／出售／组件／机台／计时混合随机命令序列（含重放与刷新）下的位置、入库与账本不变量（docs/plan/06-tech.md §9.2）。
+// L3：箱子／出售／组件／水果机／计时混合随机命令序列（含重放与刷新）下的位置、入库与账本不变量（docs/plan/06-tech.md §9.2）。
 // #115：出售走周期收购（SellBuyback），挑选偏向本轮上榜品种；偶尔用过期轮次。
 // Store 开启 assertInvariants：每个候选状态都过 checkInvariants（实例唯一位置、槽引用、库存非负、账本守恒）。
 import fc from 'fast-check';

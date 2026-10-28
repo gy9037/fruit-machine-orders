@@ -50,7 +50,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
   it('replacement story owns the next presentation; returning from its gate cannot revive older manual06', async () => {
     const h = await manual(); const before = structuredClone(h.state()); fail(h);
     experience(h); h.click('[data-action=prologue-start]'); h.runTimers();
-    expect(h.text('#prologue-title')).toBe('首修已完成');
+    expect(h.text('#prologue-title')).toBe('开台准备已完成');
     h.click('[data-action=prologue-exit]'); recover(h); absent(h);
     expect(h.state()).toEqual(before); h.game.close();
   });
@@ -85,7 +85,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
     }
     expect(h.game.status().mode).toBe(mode); const before = structuredClone(h.state());
     experience(h); h.click('[data-action=prologue-start]'); h.runTimers();
-    expect(h.text('#prologue-title')).toBe('首修已完成');
+    expect(h.text('#prologue-title')).toBe('开台准备已完成');
     expect(h.text('[data-testid=prologue-gate]')).toContain('20');
     expect(h.text('[data-testid=prologue-gate]')).toContain(h.ctx().block);
     expect(h.text('[data-testid=prologue-gate]')).not.toContain('没有可用于');
@@ -100,7 +100,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
     for (let i = 0; i < 200 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot') !== '06' && h.queue.length; i++) h.queue.shift()!();
     if (apples) expect(h.text('#prologue-title')).toBe('真水果');
     else {
-      expect(h.text('#prologue-title')).toBe('首修已完成');
+      expect(h.text('#prologue-title')).toBe('开台准备已完成');
       expect(h.text('[data-testid=prologue-gate]')).toContain('没有可用于');
       expect(h.root.querySelector('[data-action=prologue-to-machine]')).toBeNull();
     }

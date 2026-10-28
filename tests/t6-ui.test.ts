@@ -27,7 +27,7 @@ describe('场景壳与导航', () => {
     expect(h.root.querySelector('[data-testid=scene-machine]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp').length).toBe(24);
     const hotspots = [...h.root.querySelectorAll('.sc-hotspot, .sc-system button')].map((b) => b.textContent?.trim());
-    for (const label of ['大门', '机台', '仓库', '接待', '手机', '改装', '恢复', '设置', '帮助']) {
+    for (const label of ['大门', '水果机', '仓库', '接待', '手机', '改装', '恢复', '设置', '帮助']) {
       expect(hotspots.some((t) => t?.includes(label)), label).toBe(true);
     }
 
@@ -48,7 +48,7 @@ describe('场景壳与导航', () => {
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
   });
 
-  it('24 灯外环与 8 项下注卡来自配置（机台抽屉）', async () => {
+  it('24 灯外环与 8 项下注卡来自配置（水果机抽屉）', async () => {
     const h = await mount();
     openMachine(h);
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);
@@ -61,7 +61,7 @@ describe('场景壳与导航', () => {
   });
 });
 
-describe('机台：下注 → 跑灯 → CompleteSpin', () => {
+describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
   it('未押时启动禁用并说明原因；押分走 SetBet，启动后先扣款、停灯后才入库', async () => {
     const config = forceStop(sampleConfig(), 'apple_1');
     const h = await mount({ config });

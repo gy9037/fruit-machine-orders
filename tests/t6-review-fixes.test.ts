@@ -134,7 +134,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
         expect(h.game.importSave(exported).ok).toBe(true);
       } else {
         expect(h.game.startNewGame({ confirmed: true }).ok).toBe(true);
-        // 新档必须真实首修，校准不使用普通spin计数；保留同编号旧回调回归。
+        // 新档必须真实开台准备，校准不使用普通spin计数；保留同编号旧回调回归。
         const repair = (role: 'power' | 'drive' | 'dispense') => {
           const f = h.state().firstRepair;
           if (f.mode !== 'required') throw new Error('required');
@@ -179,7 +179,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
 
 describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定开奖', () => {
   const ways: Record<string, (h: Harness) => void> = {
-    离开机台: (h) => h.click('[data-action=nav][data-arg=orders]'),
+    离开水果机: (h) => h.click('[data-action=nav][data-arg=orders]'),
     页面隐藏: () => setHidden(true),
     pagehide: () => window.dispatchEvent(new Event('pagehide')),
     运行中开启减少动态: (h) => {
@@ -272,7 +272,7 @@ describe('P1 订单列表预计报酬含组件修正', () => {
 });
 
 describe('P1 搜箱期间清空押分禁用', () => {
-  it('买箱后回机台：ClearBets 与押分编辑禁用，原因可读', async () => {
+  it('买箱后回水果机：ClearBets 与押分编辑禁用，原因可读', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     openMachine(h);
@@ -387,7 +387,7 @@ describe('P1 离线横幅使用单调时钟', () => {
 });
 
 describe('P1 路由切换焦点', () => {
-  it('点击导航后焦点落到新页主标题；机台页落到机台标题；确认层关闭回到触发控件', async () => {
+  it('点击导航后焦点落到新页主标题；水果机页落到水果机标题；确认层关闭回到触发控件', async () => {
     const h = await mount();
     const opener = h.root.querySelector<HTMLElement>('[data-action=nav][data-arg=orders]')!;
     opener.focus();
@@ -397,7 +397,7 @@ describe('P1 路由切换焦点', () => {
     h.click('[data-testid=drawer-close]');
     expect(document.activeElement).toBe(opener);
     h.click('[data-action=nav][data-arg=machine]');
-    expect(document.activeElement?.textContent).toBe('机台');
+    expect(document.activeElement?.textContent).toBe('水果机');
     h.click('[data-action=nav][data-arg=workshop]');
     expect(document.activeElement?.textContent).toBe('改装');
     h.click('[data-action=nav][data-arg=orders]');

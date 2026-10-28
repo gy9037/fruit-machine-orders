@@ -1,7 +1,7 @@
 /* 主界面 A 开发灰盒（Issue #58）。
    坐标契约：docs/art/main-a-graybox/layout.json，1280×800，左上原点。
-   左：顾客入口与接待柜台；后：仓库门；右：内墙机台与修理台。
-   本文件只固定空间、层级与可点击区；最终插画、角色外观、机台近景与材质仍待美术替换。 */
+   左：顾客入口与接待柜台；后：仓库门；右：内墙水果机与修理台。
+   本文件只固定空间、层级与可点击区；最终插画、角色外观、水果机近景与材质仍待美术替换。 */
 
 .scene {
   position: relative;
@@ -431,7 +431,7 @@
   pointer-events: none;
 }
 
-/* ============ 内墙机台 ============ */
+/* ============ 内墙水果机 ============ */
 
 .sc-machine {
   position: absolute;
@@ -913,6 +913,24 @@
   .fruit.f3 { left: 40px; background: radial-gradient(circle at 36% 32%, #d8f0b8, #7fb04a 66%, #3f6a24); }
 }
 
+/* 8.2 顾客到店：门边固定徽标；只提示、不自动打开接待，来访结束随 currentVisit 消失。 */
+.scene-arrival {
+  position: absolute; left: 18px; top: 568px; z-index: 66;
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px;
+  font: 700 16px/1 'Songti SC', serif; letter-spacing: .06em; color: #3a1c06;
+  background: linear-gradient(180deg, #ffdf9c, #f0ae45);
+  border: 2px solid #7a4a12; border-radius: 999px;
+  box-shadow: 0 8px 22px #000a, inset 0 0 0 2px #fff5;
+  pointer-events: none; animation: arrival-pop .3s ease-out;
+}
+.scene-arrival::before {
+  content: ''; width: 9px; height: 9px; border-radius: 50%; background: #c02a1a;
+  box-shadow: 0 0 10px #ff6a3d;
+}
+@keyframes arrival-pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.reduce-motion .scene-arrival { animation: none; }
+@media (prefers-reduced-motion: reduce) { .scene-arrival { animation: none; } }
+
 /* ============ 场景画布内热点 ============ */
 
 .sc-hotspot {
@@ -1183,7 +1201,7 @@
   color: #fff0d0;
 }
 
-/* UI-01：旧货铺独立页（老板／淘货／收购）。灰盒布局，不是最终美术。 */
+/* UI-01：杂货铺独立页（老板／淘货／收购）。灰盒布局，不是最终美术。 */
 
 .shop-home,
 .shop-buyback {

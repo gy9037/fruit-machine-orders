@@ -30,7 +30,7 @@ export function economy2Config(): GameConfig {
 
 /**
  * 随包旧配置 m1@m1-economy-3 原文（#115 目录、#117 兜售，#120 前）：旧组件 COMPONENTS（每局 cost 折扣）与钱包扣注。
- * 旧档校验、机台迁移与旧格式规则测试用；生产开奖已改为机台分账。
+ * 旧档校验、水果机迁移与旧格式规则测试用；生产开奖已改为机台分账。
  */
 export function rawEconomy3Config(): Record<string, unknown> {
   return structuredClone(rawLegacyEconomy3) as Record<string, unknown>;
@@ -75,7 +75,7 @@ export function historicalInitialState(options: Parameters<typeof createInitialS
 export function newState(config = sampleConfig(), sessionId = 'test-session'): GameState {
   // 既有结算测试的空仓基线，等价于没有教程资源的旧局；新档资源专由 R5 测试使用 createInitialState 验证。
   const state = createInitialState({ sessionId, seed: SEED, config, createdOn: localDate() });
-  // 明确历史资格：旧结算场景不领取新首修资产，也不伪造三修/校准完成。
+  // 明确历史资格：旧结算场景不领取新开台准备资产，也不伪造三修/校准完成。
   state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
   state.inventory.items = {};
   state.counters.item = 0;
@@ -96,7 +96,7 @@ export function forceStop(config: GameConfig, cellId: string): GameConfig {
 }
 
 /**
- * 迁移链终点已含机台迁移（#120）：组件实例补了路径／等级、机台补了零余额账。对比更早一跳的原样保留时，
+ * 迁移链终点已含水果机迁移（#120）：组件实例补了路径／等级、水果机补了零余额账。对比更早一跳的原样保留时，
  * 去掉这两项再比（路径映射与零余额本身由 machine-migration-120 测试核对）。
  */
 export function withoutMachineMigration<T extends Pick<GameState, 'inventory' | 'machine'>>(s: T): Pick<GameState, 'inventory' | 'machine'> {

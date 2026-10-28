@@ -73,7 +73,7 @@ describe('#115 杂货收购页 [happy-dom]', () => {
 });
 
 describe('#115 库存三页签与引导 [happy-dom]', () => {
-  it('水果／材料（含旧杂物）／增强件；物品卡没有旧原价常驻出售按钮，显示本轮报价或未上榜并引导去收购（#117 低价兜售入口另测）', async () => {
+  it('水果／材料（含旧杂物）／增强件；物品卡没有旧原价常驻出售按钮，显示本轮报价或未上榜并引导去收购（#117 物品回收入口另测）', async () => {
     const h = await mount({ state: listed(['cable_tie'], ['cable_tie', 'toolbox']) });
     h.click('[data-action=nav][data-arg=inventory]');
     const tabs = [...h.root.querySelectorAll('[data-action=inv-tab]')].map((b) => b.textContent);
@@ -127,7 +127,7 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
     storage.put(SAVE_KEYS.slotA, JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 3, savedAt: 1, gameVersion: 'old', writer: { writerId: 'old', writerGeneration: 1 } })));
     const h = await mount({ storage });
     const banner = h.text('[data-testid=banner-catalog-rules]');
-    expect(banner).toContain('旧货铺改为周期收购');
+    expect(banner).toContain('杂货铺改为周期收购');
     expect(banner).toContain('旧杂物 1 件');
     expect(banner).toContain('41 种');
     h.click('[data-testid=banner-catalog-rules] [data-action=go-buyback]');

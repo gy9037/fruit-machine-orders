@@ -1,6 +1,6 @@
 // 库存与普通回收（03-ui-ux.md §6）。水果报价来自对 SellFruit／SellRemainder 的试算事件金额，UI 不另算回收价。
-// #115：页签为水果／材料（含旧杂物）／增强件；物品卡显示本轮收购清单提示并引导去旧货铺。
-// #117：仓库物品另可低价兜售（基础价 60%，确认层同旧货铺），已装与箱内不可卖。
+// #115：页签为水果／材料（含旧杂物）／增强件；物品卡显示本轮收购清单提示并引导去杂货铺。
+// #117：仓库物品另可物品回收（基础价 60%，确认层同杂货铺），已装与箱内不可卖。
 // #139 L03：整页 1586×992 设计舞台。左环境、账本框、标题、任务条、三页签、列表纸、详情纸、出售/确认/空态
 // 均回到设计坐标；实时文字与命中区由 DOM 覆盖，不再裁切整页派生件。设计里的 8 果和样例数值不使用。
 
@@ -37,7 +37,7 @@ export function materialGroups(s: GameState): Array<{ defId: string; ids: string
   return [...groups.values()];
 }
 
-/** 本轮收购清单提示（#115）：上榜时报价更高，出售去旧货铺“杂货收购”。 */
+/** 本轮收购清单提示（#115）：上榜时报价更高，出售去杂货铺“杂货收购”。 */
 function buybackHint(ctx: Ctx, s: GameState, defId: string): string {
   const row = buybackRow(s, defId);
   if (s.shop === null) return '';
@@ -48,12 +48,12 @@ function buybackHint(ctx: Ctx, s: GameState, defId: string): string {
 }
 
 const at = (x: number, y: number, w: number, h: number): string => `--x:${x};--y:${y};--w:${w};--h:${h}`;
-const GO_BUYBACK = '<button type="button" class="inv-act inv-act-alt" data-action="go-buyback"><span>去旧货铺收购</span></button>';
-const GO_BUYBACK_GO = '<button type="button" class="inv-act inv-act-go" data-action="go-buyback"><span>去旧货铺收购</span></button>';
+const GO_BUYBACK = '<button type="button" class="inv-act inv-act-alt" data-action="go-buyback"><span>去杂货铺收购</span></button>';
+const GO_BUYBACK_GO = '<button type="button" class="inv-act inv-act-go" data-action="go-buyback"><span>去杂货铺收购</span></button>';
 const lowPriceButton = (ctx: Ctx, defId: string): string =>
   ctx.config.lowPriceSale === null
-    ? '<button type="button" class="inv-act inv-act-alt" disabled title="当前配置未开放低价兜售"><span>低价兜售不可用</span></button>'
-    : `<button type="button" class="inv-act inv-act-alt" data-action="lowprice-sell" data-arg="${esc(defId)}"><span>低价兜售</span></button>`;
+    ? '<button type="button" class="inv-act inv-act-alt" disabled title="当前配置未开放物品回收"><span>物品回收不可用</span></button>'
+    : `<button type="button" class="inv-act inv-act-alt" data-action="lowprice-sell" data-arg="${esc(defId)}"><span>物品回收</span></button>`;
 
 /** 页签：真实命中区在原坐标；选中态用同槽位绿面，未选中保留整页米纸面。 */
 function tabBtn(tab: Ctx['ui']['invTab'], id: Ctx['ui']['invTab'], label: string, box: readonly [number, number, number, number], ico: string | null, icoX: number, labX: number): string {
@@ -97,7 +97,7 @@ function fruitListCards(ctx: Ctx, s: GameState, selected: string | undefined): s
 
 function materialListCards(ctx: Ctx, s: GameState, selected: string | undefined): string {
   const groups = materialGroups(s);
-  if (groups.length === 0) return '<p class="inv-list-empty" data-testid="inv-materials-empty">尚无材料。材料来自箱子，可按旧货铺本轮收购清单出售或低价兜售；旧杂物也可交已有回收单。</p>';
+  if (groups.length === 0) return '<p class="inv-list-empty" data-testid="inv-materials-empty">尚无材料。材料来自箱子，可按杂货铺本轮收购清单出售或物品回收；旧杂物也可交已有回收单。</p>';
   return groups
     .map((g) => {
       const on = g.defId === selected;
@@ -171,9 +171,9 @@ function materialDetail(ctx: Ctx, s: GameState, g: { defId: string; ids: string[
       ${fact}
       ${need}
       ${buybackHint(ctx, s, g.defId)}
-      <p class="inv-item-note">低价兜售按基础价 60% 成交，不看收购清单、不占收购额度；升级材料不返还。</p>
+      <p class="inv-item-note">物品回收按基础价 60% 成交，不看收购清单、不占收购额度；升级材料不返还。</p>
     </div>
-    <p class="inv-item-quote">${row === null ? '本轮未上榜 · 可低价兜售' : `本轮收购 <b class="num">${money(row.unitPrice, ctx.scale)}</b> 币/件 · 还收 <b class="num">${row.remaining}</b> 件`}</p>
+    <p class="inv-item-quote">${row === null ? '本轮未上榜 · 可物品回收' : `本轮收购 <b class="num">${money(row.unitPrice, ctx.scale)}</b> 币/件 · 还收 <b class="num">${row.remaining}</b> 件`}</p>
     ${pageArt('inventory-step-cover', 'inv-step-cover')}
     ${GO_BUYBACK_GO}
     ${lowPriceButton(ctx, g.defId)}
@@ -189,7 +189,7 @@ function componentDetail(ctx: Ctx, s: GameState, it: ItemInstance): string {
   const def = itemDef(ctx.config, it.defId);
   const source = it.source.kind === 'tutorial' ? '教程' : '箱子';
   const fact = def === undefined ? '' : `<p class="inv-item-fact">基础价 <b class="num">${money(def.basePriceMinor, ctx.scale)}</b> 币${def.purchaseQuota === null ? '' : ` · 每轮额度 <b class="num">${def.purchaseQuota}</b> 件`}</p><p class="inv-item-fact">来源：${source}</p>`;
-  const lowprice = installed ? '' : `<button type="button" class="inv-link" data-action="lowprice-sell" data-arg="${esc(it.defId)}">低价兜售（基础价 60%）</button>`;
+  const lowprice = installed ? '' : `<button type="button" class="inv-link" data-action="lowprice-sell" data-arg="${esc(it.defId)}">物品回收（基础价 60%）</button>`;
   return `<div class="inv-detail-item" data-testid="comp-${esc(it.id)}">
     <h2 class="inv-item-title">${esc(instanceLabel(ctx.config, it))}</h2>
     <div class="inv-item-icon">${instanceVisual(it, 96)}</div>
@@ -213,7 +213,7 @@ function componentDetail(ctx: Ctx, s: GameState, it: ItemInstance): string {
 function emptyDetail(tab: Ctx['ui']['invTab']): string {
   const text =
     tab === 'materials'
-      ? '尚无材料。材料来自箱子，可按旧货铺本轮收购清单出售或低价兜售；旧杂物也可交已有回收单。'
+      ? '尚无材料。材料来自箱子，可按杂货铺本轮收购清单出售或物品回收；旧杂物也可交已有回收单。'
       : '尚无增强件，可从箱子随机获得。';
   return `<div class="inv-detail-item">
     <h2 class="inv-item-title">${tab === 'materials' ? '材料' : '增强件'}</h2>
@@ -258,7 +258,7 @@ export function renderInventory(ctx: Ctx): string {
         ? ''
         : `<p class="inv-note" data-testid="inv-legacy-fruits">${esc(fruitList(retired.map((f) => f.id)))}已不再由开奖产出；旧库存与尾数保留原价，可散卖或结算尾数。</p>`
       : tab === 'materials'
-        ? '<p class="inv-note" data-testid="inv-legacy-materials">材料分类包含旧杂物；历史库存保留，可选择物品查看收购或低价兜售。</p>'
+        ? '<p class="inv-note" data-testid="inv-legacy-materials">材料分类包含旧杂物；历史库存保留，可选择物品查看收购或物品回收。</p>'
         : '';
   const allNotes = `${notes}${poolNote}`;
   // 当前四果规则下，无历史果持有时用 2×2 放大卡填满列表纸；下半版用真实合计 + 历史/容量说明，

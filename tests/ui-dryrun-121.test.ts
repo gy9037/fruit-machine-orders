@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // #121 UI 试算身份耗尽：lastCommandSeq=MAX 时 dryRun 无法构造安全的新身份，应直接给容量提示（当前操作无法提交，可导出原档），
 // 不让合成的 MAX+1 进入领域身份校验而显示“命令序号无效”。领域对外来非法 meta 仍拒 E_INVALID_SEQ；MAX−1 仍可试算并提交合法 MAX。
-// 入口：真实渲染的机台启动禁用原因与 App.act（toast），不直接调用 game.dispatch。
+// 入口：真实渲染的水果机启动禁用原因与 App.act（toast），不直接调用 game.dispatch。
 import { describe, expect, it } from 'vitest';
 import { apply, checkInvariants } from '../src/domain';
 import type { Command, DomainEvent, GameState } from '../src/domain';
@@ -41,7 +41,7 @@ describe('#121 UI dryRun 身份耗尽 [单元]', () => {
 });
 
 describe('#121 UI dryRun 身份耗尽 [真实渲染入口]', () => {
-  it('机台启动禁用原因与 App.act：显示容量提示而非“命令序号无效”；存储、事件、身份与状态都不动', async () => {
+  it('水果机启动禁用原因与 App.act：显示容量提示而非“命令序号无效”；存储、事件、身份与状态都不动', async () => {
     const start = withLastSeq(M);
     const h = await mount({ state: start });
     const events: DomainEvent[] = [];

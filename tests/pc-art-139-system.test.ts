@@ -108,12 +108,12 @@ describe('#139 经营手册：四目录、三步骤、注记、重看坐标', ()
     expect(ctas.map((b) => b.getAttribute('data-action'))).toEqual(['prologue-experience', 'prologue-replay']);
     expect(style(h, '.sys-help-foot')).toContain('--x:866;--y:827;--w:440;--h:70');
 
-    // 完整规则仍在：四果映射、24 格非等概率、60% 渠道与首修升级说明。
+    // 完整规则仍在：四果映射、24 格非等概率、60% 渠道与开台准备升级说明。
     const panel = h.root.querySelector<HTMLElement>('[data-testid=help-panel]')!;
     expect(panel.querySelectorAll('.sys-map li')).toHaveLength(h.config.machine.symbols.length);
     expect(panel.textContent).toContain('24 格不代表等概率');
     h.app.handle('help-topic', 'orders');
-    expect(h.text('[data-testid=help-panel]')).toContain('基础价 60% 低价兜售');
+    expect(h.text('[data-testid=help-panel]')).toContain('基础价 60% 物品回收');
     h.app.handle('help-topic', 'boxes');
     expect(h.text('[data-testid=help-panel]')).toContain(`增强件有 ${h.config.components.slots.length} 个槽`);
     expect(h.text('[data-testid=help-panel]')).toContain('绿色回收分拣器');
@@ -122,7 +122,7 @@ describe('#139 经营手册：四目录、三步骤、注记、重看坐标', ()
   });
 });
 
-/** 与 ui05 同口径的低资金档：现金 0.10 + 苹果尾数 0.20，低于 1 币阈值；首修 legacy、无仓库物品。 */
+/** 与 ui05 同口径的低资金档：现金 0.10 + 苹果尾数 0.20，低于 1 币阈值；开台准备 legacy、无仓库物品。 */
 function poorState() {
   const base = newState();
   return {

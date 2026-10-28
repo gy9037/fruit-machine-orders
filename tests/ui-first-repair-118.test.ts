@@ -56,7 +56,7 @@ describe('#118 native first repair UI', () => {
   it('custody lists an absent inventory original and confirmation cancel costs nothing', async () => {
     const d = bought118(); d.ok({ type: 'SellLowPrice', itemIds: ['it_000002'] });
     const h = await mount({ state: d.s() }); openMachine(h);
-    expect(h.text()).toContain('原件在旧货铺保管');
+    expect(h.text()).toContain('原件在杂货铺保管');
     h.click('[data-testid=repair-reclaim-power]');
     expect(h.text('[data-testid=dialog]')).toContain('9.60');
     h.click('[data-testid=dialog-cancel]');

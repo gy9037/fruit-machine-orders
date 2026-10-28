@@ -149,7 +149,7 @@ describe('#39 round1 actual entry regressions',()=>{
     const d=completed118();d.ok({type:'SellFruit',fruitId:'apple',qty:20});
     const h=await mount({state:d.s(),config:noFlow()});const before=h.game.exportSave();
     h.click('[data-action=nav][data-arg=help]');h.click('[data-action=prologue-experience]');h.click('[data-action=prologue-start]');h.runTimers();
-    expect(h.text('#prologue-title')).toBe('首修已完成');expect(h.root.querySelector('[data-action=prologue-to-machine]')).toBeNull();
+    expect(h.text('#prologue-title')).toBe('开台准备已完成');expect(h.root.querySelector('[data-action=prologue-to-machine]')).toBeNull();
     expect(h.game.exportSave()).toEqual(before);h.game.close();
   });
 });

@@ -28,7 +28,7 @@ describe('UI-04 接待子页的事务和焦点', () => {
     expect(h.root.querySelector('[data-testid=scene-character]')?.getAttribute('data-activity')).toBe('greeting');
     const open = h.root.querySelector<HTMLElement>('[data-testid=visit-open-gift]')!;
     open.click();
-    expect(document.activeElement?.textContent).toBe('赠送品尝');
+    expect(document.activeElement?.textContent).toBe('请他尝果');
     h.click('[data-testid=visit-gift-btn-apple]');
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
     expect(h.state()).toEqual(original);

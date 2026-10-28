@@ -212,8 +212,8 @@ export const SLOT_NAMES = (config: GameConfig): Record<string, string> =>
 // ── 拒绝原因 ─────────────────────────────────────────
 
 const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 'E_PERSIST_UNKNOWN' | 'E_RESULT_UNKNOWN', string> = {
-  E_FIRST_REPAIR_REQUIRED: '请先完成三部位首修、真实投币与首次校准出果',
-  E_REPAIR_UNAVAILABLE: '首修条件不符或这一步已完成，请查看原件位置与修理顺序',
+  E_FIRST_REPAIR_REQUIRED: '请先完成三部位开台准备、真实投币与首次校准出果',
+  E_REPAIR_UNAVAILABLE: '开台准备条件不符或这一步已完成，请查看原件位置与修理顺序',
   E_REPAIR_RECEIPT_CHANGED: '原件取回凭据已变化，请按当前实收价重新确认',
   E_PENDING_CALIBRATION: '首次校准已扣费，等待20苹果结算；请完成结算或核对保存',
   E_WRONG_SESSION: '命令属于其他存档会话',
@@ -254,12 +254,12 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
   E_COMPONENT_BOUNDS: '组合后的费用／奖励系数超出允许范围',
   E_RTP_CAP: '最终组合回收率超过上限，本次操作不能执行',
   E_INSUFFICIENT_CREDITS: '机台分不足本次押分，请先投币',
-  E_CREDIT_EMPTY: '机台没有可退的整分币（不足 0.01 币的尾数留在机台）',
+  E_CREDIT_EMPTY: '水果机没有可退的整分币（不足 0.01 币的尾数留在水果机）',
   E_COMPONENT_FAMILY: '同族组件只能装一件（旧版与新版节能电路互斥）',
   E_UPGRADE_UNAVAILABLE: '没有下一级可升（已到最高级，或旧版只能转换）',
   E_UPGRADE_MATERIALS: '材料与配方不符（种类、数量须恰好一致，且在仓库中）',
   E_NOT_LEGACY: '这件不是可转换的旧版组件',
-  E_ITEM_CHANNEL_CLOSED: '旧的原价常驻出售已关闭，请用旧货铺本轮收购清单或低价兜售',
+  E_ITEM_CHANNEL_CLOSED: '旧的原价常驻出售已关闭，请用杂货铺本轮收购清单或物品回收',
   E_BUYBACK_ROUND_CHANGED: '收购清单已换新一轮，请按新报价重新确认',
   E_BUYBACK_NOT_LISTED: '本轮收购清单没有这种物品',
   E_BUYBACK_QUOTA: '超过本轮剩余收购额度',

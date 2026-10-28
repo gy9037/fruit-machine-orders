@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-// R2 验收（UI-02 更新）：右机台上部抽奖展示、下部操作区；左侧短结算 + 存货摘要；场景机台具备实体细节；
+// R2 验收（UI-02 更新）：右水果机上部抽奖展示、下部操作区；左侧短结算 + 存货摘要；场景水果机具备实体细节；
 // 固定投注策略只设置押分，不启动、不扣款、不改规则。
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine } from './t6-helpers';
 
-describe('R2 机台近景布局', () => {
-  it('右侧机台 24 灯/中央屏/8 押分列与六功能键；左侧短结果卡与存货，不重复下注控件', async () => {
+describe('R2 水果机近景布局', () => {
+  it('右侧水果机 24 灯/中央屏/8 押分列与六功能键；左侧短结果卡与存货，不重复下注控件', async () => {
     const h = await mount();
     openMachine(h);
     const stage = h.root.querySelector<HTMLElement>('.mc-stage')!;
@@ -27,7 +27,7 @@ describe('R2 机台近景布局', () => {
     expect(side.querySelector('[data-testid=spin]')).toBeNull();
   });
 
-  it('场景机台有投币口、取果口、操作台、钥匙孔、电源线与地面硬币；入口叫“投币开台”', async () => {
+  it('场景水果机有投币口、取果口、操作台、钥匙孔、电源线与地面硬币；入口叫“投币开台”', async () => {
     const h = await mount();
     const machine = h.root.querySelector<HTMLElement>('[data-testid=scene-machine]')!;
     expect(machine.querySelector('.sc-deck-slot')).not.toBeNull();
@@ -40,7 +40,7 @@ describe('R2 机台近景布局', () => {
     expect(h.text('[data-testid=hs-machine]')).toContain('投币开台');
   });
 
-  it('机台页仍是 8 项下注与既有结算命令入口（T2/T3 行为不重写）', async () => {
+  it('水果机页仍是 8 项下注与既有结算命令入口（T2/T3 行为不重写）', async () => {
     const h = await mount();
     openMachine(h);
     expect(h.root.querySelectorAll('.bet-card')).toHaveLength(8);

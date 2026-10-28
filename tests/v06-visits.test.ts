@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // v0.6 2a：来访调度、等候／送客／到期、偏好发现、RNG 隔离与容量（系统 §3.2；NS §2.5）。
-// 不测试赠送／推介／转化入群（见 v06-conversion.test.ts）、订单归属或社群 UI；这些属于 2b／2c。
+// 不测试赠送／推荐／转化入群（见 v06-conversion.test.ts）、订单归属或社群 UI；这些属于 2b／2c。
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, CONVERSION_RNG_LABEL, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
 import { historicalInitialState as createInitialState } from './helpers';

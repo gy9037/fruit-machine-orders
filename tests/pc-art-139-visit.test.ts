@@ -46,13 +46,13 @@ describe('#139 接待三视图共用舞台', () => {
     h.click('[data-testid=visit-open-gift]');
     expect(h.root.querySelector<HTMLElement>('.visit-stage')!.getAttribute('data-view')).toBe('gift');
     skeleton(h.root);
-    expect(h.text('.visit-title')).toBe('赠送品尝');
+    expect(h.text('.visit-title')).toBe('请他尝果');
 
     h.click('[data-testid=visit-back]');
     h.click('[data-testid=visit-open-recommend]');
     expect(h.root.querySelector<HTMLElement>('.visit-stage')!.getAttribute('data-view')).toBe('recommend');
     skeleton(h.root);
-    expect(h.text('.visit-title')).toBe('免费推介');
+    expect(h.text('.visit-title')).toBe('推荐购买');
   });
 
   it('无等待来访只出空态纸面：阿荣与右板仍在，但没有客人回贴', async () => {

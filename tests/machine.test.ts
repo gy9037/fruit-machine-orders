@@ -1,4 +1,4 @@
-// L2：T2 机台、下注、结算与回收（docs/plan/05-acceptance-playtest.md AC-001—AC-014；02-economy.md §8 例 1／2）。
+// L2：T2 水果机、下注、结算与回收（docs/plan/05-acceptance-playtest.md AC-001—AC-014；02-economy.md §8 例 1／2）。
 // 金额均为最小单位：100 = 1 币。“固定停 X”用 forceStop 只保留该格权重，不改 RNG 实现。
 // #120 起生产配置改为机台分账（投币→整数分，见 credit-120.test.ts）；本文件以随包旧配置 m1-economy-3 回归
 // 钱包扣注路径（旧档校验与迁移前语义仍依赖它），结算管线与生产共用。

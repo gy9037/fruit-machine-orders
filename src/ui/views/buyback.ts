@@ -1,4 +1,4 @@
-// 旧货铺“杂货收购”（#115，L04c）与“低价兜售”（#117，DR-012）的原生呈现。
+// 杂货铺“杂货收购”（#115，L04c）与“物品回收”（#117，DR-012）的原生呈现。
 // #139 Page2：L04c 确认设计图作整页底；右账本里的烘焙示例行/单价/数量/成交按钮由不透明实时纸面覆盖。
 // 只读真实 state.shop 本轮 12 行；报价、额度与成交均来自 SellBuyback 试算，UI 不另算价格。
 // 刷新倒计时按有效经营时间，离线、搜箱入场与逐件揭晓时暂停。干净层未交，仍列 MISSING-ART-SHOP-REQUEST.md。
@@ -43,7 +43,7 @@ export function saleLossNote(ctx: Ctx, s: GameState, ids: readonly string[]): st
   const counts = new Map<string, number>();
   for (const it of [...upgraded, ...legacy]) counts.set(instanceLabel(ctx.config, it), (counts.get(instanceLabel(ctx.config, it)) ?? 0) + 1);
   const list = [...counts].map(([label, n]) => `${label} × ${n}`).join('、');
-  return `<p class="reason" data-testid="sale-loss">${icon('info')}将卖出 ${esc(list)}：${upgraded.length > 0 ? '升级投入的材料不返还，售出后等级随物品消失，也没有首修式回购；' : ''}${legacy.length > 0 ? '旧版售出后不会再获得旧版效果；' : ''}售价只按物品基础价计（仍可继续）。</p>`;
+  return `<p class="reason" data-testid="sale-loss">${icon('info')}将卖出 ${esc(list)}：${upgraded.length > 0 ? '升级投入的材料不返还，售出后等级随物品消失，也没有开台准备那样的取回；' : ''}${legacy.length > 0 ? '旧版售出后不会再获得旧版效果；' : ''}售价只按物品基础价计（仍可继续）。</p>`;
 }
 
 /** 本轮该品种的收购行；不在清单为 null。 */
@@ -162,7 +162,7 @@ export function channelNote(ctx: Ctx): string {
   const sale = ctx.config.lowPriceSale;
   if (sale === null) return '物品不设常驻回收；';
   const pct = (sale.ratio.num * 100) / sale.ratio.den;
-  return `未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 ${pct}% 随时成交、不占额度；没有原价常驻出售。`;
+  return `未上榜或额度已满的物品可回老板处“物品回收”，按基础价 ${pct}% 随时成交、不占额度；没有原价常驻出售。`;
 }
 
 /** 收购/低价共用 L04c 舞台：标题、清单、详情、底部纸面由各页传入。 */
@@ -172,15 +172,15 @@ export function ledgerShell(ctx: Ctx, s: GameState | null, opts: { view: 'buybac
   return `<div class="shop-ledger" data-testid="${opts.pageTestId}">
     <section class="shop-stage" data-testid="shop-stage" data-view="${opts.view}" aria-label="${esc(opts.title)}">
       ${pageArt('L04c-page', 'shop-page-art')}
-      <button type="button" class="shop-hit shop-hit-back" style="${shopPx(SHOP_LAYOUT.back)}" data-action="shop-view" data-arg="home" data-testid="back-shop-home" aria-label="返回老板"><span class="shop-hit-label">← 返回老板</span></button>
-      <button type="button" class="shop-hit shop-hit-close" style="${shopPx(SHOP_LAYOUT.close)}" data-action="nav" data-arg="scene" aria-label="关闭旧货铺"><span class="shop-hit-label" aria-hidden="true">×</span></button>
+      <button type="button" class="shop-hit shop-hit-back" style="${shopPx(SHOP_LAYOUT.back)}" data-action="shop-view" data-arg="home" data-testid="back-shop-home" aria-label="返回店铺"><span class="shop-hit-label">← 返回店铺</span></button>
+      <button type="button" class="shop-hit shop-hit-close" style="${shopPx(SHOP_LAYOUT.close)}" data-action="nav" data-arg="scene" aria-label="关闭杂货铺"><span class="shop-hit-label" aria-hidden="true">×</span></button>
       <span class="shop-title-art" style="${shopPx(SHOP_LAYOUT.ledgerTitle)}" aria-hidden="true">${pageArt('L04c-title-cover', 'shop-title-cover')}</span>
       <h1 class="shop-title-live" style="${shopPx(SHOP_LAYOUT.ledgerTitleText)}" tabindex="-1">${esc(opts.title)}</h1>
       ${opts.inner}
       <div class="shop-bottom" style="${shopPx(SHOP_LAYOUT.ledgerBottom)}" data-testid="shop-bottom">
         ${pageArt('L04c-board-strip', 'shop-bottom-art')}
         <span class="shop-bottom-text"><b>可用 <span class="num">${funds}</span> 币</b>${s === null ? '' : ` · ${opts.bottom}`}</span>
-        ${custody === '' ? '' : `<details class="shop-more shop-more-bottom"><summary>首修保管</summary><div class="shop-more-body">${custody}</div></details>`}
+        ${custody === '' ? '' : `<details class="shop-more shop-more-bottom"><summary>开台准备保管</summary><div class="shop-more-body">${custody}</div></details>`}
       </div>
     </section>
   </div>`;
@@ -189,7 +189,7 @@ export function ledgerShell(ctx: Ctx, s: GameState | null, opts: { view: 'buybac
 export function renderShopBuyback(ctx: Ctx): string {
   const s = ctx.state;
   const title = '杂货收购';
-  const bottom = '仅收购清单内物品 · 已安装组件需先卸下 · 首修原件保管可随时取回';
+  const bottom = '仅收购清单内物品 · 已安装组件需先卸下 · 开台准备原件保管可随时取回';
   if (s === null) return ledgerShell(ctx, null, { view: 'buyback', title, inner: `<p class="shop-list-empty">进度未加载</p>`, bottom, pageTestId: 'shop-buyback-page' });
   const shop = s.shop;
   if (shop === null || ctx.config.shop === null) {

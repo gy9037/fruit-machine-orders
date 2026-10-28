@@ -1,4 +1,4 @@
-/* #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 收购 / 低价兜售变体）
+/* #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 收购 / 物品回收变体）
    固定 1586×992 设计舞台：舞台内 1px = 1 设计像素，整组按 --shop-scale 等比 contain，根页不滚动。
    已确认设计图作整页底；所有烘焙动态样例由不透明实时面板覆盖。干净层未交，属“设计底 + 实时控件”
    中间版；缺图（公开构建）时同坐标回退原生材质色与文字。 */
@@ -49,6 +49,12 @@
 }
 .shop-hit-label { position: relative; z-index: 1; font: 700 24px/1 'Songti SC', serif; letter-spacing: .03em; color: #f6e7c6; }
 .shop-stage:has(.shop-page-art) .shop-hit-label { color: transparent; text-shadow: none; }
+/* 设计底烘焙的“返回老板”必须被实时文案覆盖：返回牌给不透明小底，只显示当前真实去处。 */
+.shop-stage:has(.shop-page-art) .shop-hit-back .shop-hit-label {
+  width: calc(100% - 8px); height: 74%; display: grid; place-items: center;
+  color: #f7e8c8; text-shadow: 0 1px 3px #000;
+  border-radius: 6px; background: #171008f2; border: 1px solid #c89a5c66;
+}
 .shop-stage:not(:has(.shop-page-art)) .shop-hit { background: linear-gradient(180deg, #2b211a, #1a1310); border-color: #a8794a; box-shadow: inset 0 1px 0 #ffffff1a; }
 .shop-hit-close .shop-hit-label { font-size: 40px; }
 .shop-hit:hover, .shop-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
@@ -64,6 +70,15 @@
 .shop-stage:not(:has(.shop-page-art)) .shop-funds { background: linear-gradient(#2c241b, #1b1611); border: 2px solid #6b5536; border-radius: 6px; padding: 0 10px; }
 
 /* ── L04a 首页：三入口 / 木纹带 / 底部纸面 ───────────── */
+/* 8.2：首页招牌实时文案，盖住设计底烘焙的“旧货铺”。 */
+.shop-sign-live {
+  position: absolute; z-index: 2; display: grid; place-items: center; pointer-events: none;
+  font: 700 46px/1 'Songti SC', serif; letter-spacing: .18em; text-indent: .18em; color: #8f1f16;
+  background: #efe2c4; border: 2px solid #8a6a43; border-radius: 3px;
+  box-shadow: inset 0 0 12px #8a6a4355, 0 3px 10px #0006;
+  text-shadow: 0 1px 0 #fff8;
+}
+.shop-stage:not(:has(.shop-page-art)) .shop-sign-live { display: none; }
 .shop-entry-band { position: absolute; z-index: 1; display: block; pointer-events: none; }
 .shop-entry-band-art { width: 100%; height: 100%; object-fit: fill; display: block; }
 .shop-stage:not(:has(.shop-entry-band-art)) .shop-entry-band { background: linear-gradient(180deg, #3a2414, #24160c); }
@@ -121,7 +136,7 @@
 
 /* ── L04b 购箱：三箱、三价签、三购买键 ──────────────── */
 .shop-cards { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.shop-stage .shop-card { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
+.shop-stage .shop-card { position: absolute; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
 .shop-tag { position: absolute; pointer-events: auto; }
 .shop-tag-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
 .shop-tag-text { position: absolute; inset: 7px 8px 5px; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 3px; text-align: center; color: #3b2a19; }
@@ -139,12 +154,17 @@
 .shop-buy[disabled] { filter: grayscale(.55) brightness(.8); }
 .shop-buy[disabled]::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 8px; background: #1b120b66; }
 .shop-buy:not([disabled]):hover, .shop-buy:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
+/* 8.2：原因区固定两行（提示 + 动作），高度由卡片预留位控制；内容只在自己的格内裁切，不挤动邻卡。 */
 .shop-box-reason {
-  position: absolute; pointer-events: auto; z-index: 2; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
-  padding: 3px 6px; font-size: 14px; line-height: 1.2; color: #ffe3b8; background: #1b120be0; border: 1px solid #8a6a43; border-radius: 4px;
+  position: absolute; pointer-events: auto; z-index: 2; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  align-content: center; gap: 2px; overflow: hidden; box-sizing: border-box;
+  padding: 3px 7px; font-size: 14px; line-height: 1.2; color: #ffe3b8; background: #1b120be0; border: 1px solid #8a6a43; border-radius: 4px;
 }
 .shop-box-reason:empty { display: none; }
 .shop-box-reason b { color: #ffd08a; }
+.shop-reason-line { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shop-reason-actions { display: flex; min-width: 0; gap: 6px; overflow: hidden; }
+.shop-reason-actions .shop-small { min-height: 24px; height: 24px; padding: 0 7px; font-size: 13px; line-height: 22px; }
 .shop-rail-boxes { grid-template-rows: auto auto auto; }
 .shop-rail-note { margin: 0; font-size: 15px; line-height: 1.25; color: #5a4430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

@@ -142,14 +142,14 @@ export function renderBanner(ctx: Ctx): string {
   if (status.mode !== 'migration-backup-failed' && status.notices.includes('catalog-rules-migrated') && catalog !== null && !ctx.ui.catalogNoticeDismissed) {
     const saved = !status.fruitMigrationUnsaved;
     parts.push(`<div class="banner info" role="status" data-testid="banner-catalog-rules" data-saved="${saved}">
-      <b>${saved ? '旧货铺改为周期收购。' : '目录收购规则预览，尚未写入存档。'}</b> ${esc(catalogMigrationText(ctx, catalog))}。
+      <b>${saved ? '杂货铺改为周期收购。' : '目录收购规则预览，尚未写入存档。'}</b> ${esc(catalogMigrationText(ctx, catalog))}。
       <span class="banner-actions"><button type="button" data-action="go-buyback">看收购清单</button><button type="button" data-action="catalog-notice-dismiss">知道了</button></span></div>`);
   }
   const machine = ctx.state?.flags.machineMigration ?? null;
   if (status.mode !== 'migration-backup-failed' && status.notices.includes('machine-rules-migrated') && machine !== null && !ctx.ui.machineNoticeDismissed) {
     const saved = !status.fruitMigrationUnsaved;
     parts.push(`<div class="banner info" role="status" data-testid="banner-machine-rules" data-saved="${saved}">
-      <b>${saved ? '机台改为投币换分，增强件可用材料升级。' : '机台分账与升级规则预览，尚未写入存档。'}</b> ${esc(machineMigrationText(ctx, machine))}。
+      <b>${saved ? '水果机改为投币换分，增强件可用材料升级。' : '机台分账与升级规则预览，尚未写入存档。'}</b> ${esc(machineMigrationText(ctx, machine))}。
       <span class="banner-actions"><button type="button" data-action="nav" data-arg="workshop">去改装</button><button type="button" data-action="machine-notice-dismiss">知道了</button></span></div>`);
   }
   if (ctx.ui.offline !== null) {

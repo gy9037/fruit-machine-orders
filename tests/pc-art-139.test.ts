@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #139 PC 整页构图：机台页固定 1586×992 设计坐标舞台的结构与命令接线、引导指向设备、新开档重置引导。
+// #139 PC 整页构图：水果机页固定 1586×992 设计坐标舞台的结构与命令接线、引导指向设备、新开档重置引导。
 // 只验证 DOM 结构／命令与引导目标；真实几何与美术对照见 local 截图，不在 happy-dom 里断言。
 import { beforeEach, describe, expect, it } from 'vitest';
 import { firstRepairView } from '../src/domain';
@@ -11,20 +11,20 @@ import { stageFit } from '../src/ui/app';
 type H = Awaited<ReturnType<typeof mount>>;
 const step = (h: H) => h.root.querySelector<HTMLElement>('[data-testid=guide]')?.dataset.guideStep ?? null;
 const target = (h: H) => h.root.querySelector<HTMLElement>('[data-testid=guide]')?.dataset.guideTarget ?? '';
-/** 已完成首修的存档会先播 06 剧情；跳过后再操作经营层。 */
+/** 已完成开台准备的存档会先播 06 剧情；跳过后再操作经营层。 */
 function skipStory(h: H): void {
   if (h.root.querySelector('[data-action=prologue-skip]') !== null) h.click('[data-action=prologue-skip]');
 }
 const x = (el: Element) => Number((el as HTMLElement).style.getPropertyValue('--x'));
 
-/** 三部位已修、尚未教学投币：首修下一步是投币。 */
+/** 三部位已修、尚未教学投币：开台准备下一步是投币。 */
 function repaired() {
   const d = bought118();
   for (const role of ['power', 'drive', 'dispense'] as const) d.ok(firstRepairView(d.s()).parts.find((p) => p.role === role)!.repair!);
   return d;
 }
 
-describe('#139 机台整页舞台', () => {
+describe('#139 水果机整页舞台', () => {
   beforeEach(() => resetGuide());
 
   it('舞台含返回/资金/投币口/启动键，押分模块按美术左→右顺序摆放，通用抽屉顶条隐藏', async () => {
@@ -35,7 +35,7 @@ describe('#139 机台整页舞台', () => {
     expect(board).not.toBeNull();
     expect(h.root.querySelector('.drawer-bar')!.hasAttribute('hidden')).toBe(true);
     expect(board.querySelector('[data-testid=machine-back]')!.getAttribute('data-action')).toBe('drawer-close');
-    expect(h.text('[data-testid=machine-funds]')).toContain('可用');
+    expect(h.text('[data-testid=machine-funds]')).toContain('💰');
     expect(board.querySelector('[data-testid=machine-coin-slot]')!.getAttribute('data-action')).toBe('credit-insert');
     expect(board.querySelector('[data-testid=machine-start] [data-testid=spin]')).not.toBeNull();
     const cards = [...board.querySelectorAll('.bet-card')];
@@ -88,7 +88,7 @@ describe('#139 机台整页舞台', () => {
 describe('#139 Round2：校准入口与舞台适配', () => {
   beforeEach(() => resetGuide());
 
-  it('“校准”打开首修/首次校准记录，不进入恢复与存档', async () => {
+  it('“校准”打开开台准备/首次校准记录，不进入恢复与存档', async () => {
     const h = await mount({ state: completed118().s() });
     skipStory(h);
     openMachine(h);
@@ -101,7 +101,7 @@ describe('#139 Round2：校准入口与舞台适配', () => {
     h.game.close();
   });
 
-  it('首修进行中：“校准”展开首修卡的详情（含校准步骤）', async () => {
+  it('开台准备进行中：“校准”展开开台准备卡的详情（含校准步骤）', async () => {
     const h = await mount({ state: repaired().s() });
     openMachine(h);
     h.click('[data-testid=machine-calibration]');
@@ -131,7 +131,7 @@ describe('#139 Round2：校准入口与舞台适配', () => {
       // 场景：16:9 与 16:10 都按宽度铺满，无左右边带。
       expect(stageFit(w, h, scene).scale * 1586).toBeGreaterThanOrEqual(w - 0.5);
     }
-    // 机台页 1280×720：高度受安全区限制（0.7516），比旧 contain 0.7258 大；1440×900 几乎满幅。
+    // 水果机页 1280×720：高度受安全区限制（0.7516），比旧 contain 0.7258 大；1440×900 几乎满幅。
     expect(stageFit(1280, 720, board, false).scale).toBeCloseTo(720 / 958, 4);
     expect(stageFit(1440, 900, board, false).scale * 1586).toBeGreaterThanOrEqual(1439.5);
   });
@@ -140,7 +140,7 @@ describe('#139 Round2：校准入口与舞台适配', () => {
 describe('#139 引导指向设备', () => {
   beforeEach(() => resetGuide());
 
-  it('打开机台先指场景机台热点，回退顶部“机台”', async () => {
+  it('打开水果机先指场景水果机热点，回退顶部“水果机”', async () => {
     const h = await mount({ state: fresh118(), guide: true });
     expect(step(h)).toBe('open-machine');
     expect(target(h).split(' || ')).toEqual(['[data-testid=hs-machine]', '[data-testid=quick-machine]']);
@@ -149,7 +149,7 @@ describe('#139 引导指向设备', () => {
     h.game.close();
   });
 
-  it('投币步指机台投币口（回退余额区投币），经投币口投币后进入校准', async () => {
+  it('投币步指水果机投币口（回退余额区投币），经投币口投币后进入校准', async () => {
     const h = await mount({ state: repaired().s(), guide: true });
     openMachine(h);
     expect(step(h)).toBe('insert');

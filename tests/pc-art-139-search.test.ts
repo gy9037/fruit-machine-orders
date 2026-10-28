@@ -27,12 +27,12 @@ describe('#139 搜箱 L05 舞台', () => {
     expect(h.root.querySelectorAll('.box-grid-cell')).toHaveLength(h.state().boxes!.layout.w * h.state().boxes!.layout.h);
     // 当前件只有一个固定弧长圈；正文不写倒计时/百分比。
     expect(h.text('[data-testid=search-status]')).not.toMatch(/%|秒/);
-    expect(h.root.querySelectorAll('.search-ring')).toHaveLength(0);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
     h.advance(h.config.boxes.openMs + 250);
-    expect(h.root.querySelectorAll('.search-ring')).toHaveLength(1);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-orbit 1.2s linear infinite');
-    expect(css).toContain('.reduce-motion .search-ring');
+    expect(css).toContain('animation: search-scan 1.6s ease-in-out infinite');
+    expect(css).toContain('.reduce-motion .search-lens');
   });
 
   it('右信息面说明区可交互：只读侧栏回启 notes 的 pointer-events，details 元素在位', async () => {

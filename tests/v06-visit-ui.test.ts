@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// v0.6 2c-2a：来访接待 UI 与客户订单展示。覆盖有／无访客、偏好、赠送、推介、送客、
+// v0.6 2c-2a：来访接待 UI 与客户订单展示。覆盖有／无访客、偏好、赠送、推荐、送客、
 // 容量／无库存／只读／保存失败、订单客户名、焦点与窄屏等价入口；不测试手机四页签社群。
 
 import { describe, expect, it } from 'vitest';
@@ -162,6 +162,24 @@ describe('场景访客层与接待入口', () => {
     expect(document.activeElement).toBe(h.root.querySelector('[data-testid=hs-visit]'));
   });
 
+  it('8.2 到店提醒：toast＋门边徽标“街坊来了 · 去接待”，不自动打开接待；送客后清除', async () => {
+    const config = uiConfig();
+    const initial = newState(config, 'ui-visit-arrival');
+    const d = driver(config, initial);
+    d.ok({ type: 'StartCustomerFlow' });
+    const h = await mount({ config, state: d.s(), guide: false });
+    expect(h.root.querySelector('[data-testid=scene-arrival]')).toBeNull();
+    h.advance(1_000);
+    expect(h.text('[data-testid=scene-arrival]')).toBe('街坊来了 · 去接待');
+    expect(h.app.ui.toasts.map((t) => t.text).join('\n')).toContain('街坊来了 · 去接待');
+    expect(h.app.ui.page).toBe('scene');
+    h.click('[data-testid=hs-reception]');
+    expect(h.app.ui.page).toBe('visit');
+    h.click('[data-testid=visit-dismiss]');
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=scene-arrival]')).toBeNull();
+  });
+
   it('无访客不显示访客层，也不能进入接待抽屉；开发预览不伪造真实来访', async () => {
     const h = await mount();
     expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
@@ -210,7 +228,7 @@ describe('场景访客层与接待入口', () => {
   });
 });
 
-describe('接待抽屉：偏好、赠送、推介、送客', () => {
+describe('接待抽屉：偏好、赠送、推荐、送客', () => {
   it('了解偏好只写发现证据并保持来访；发现后场景与抽屉才显示水果', async () => {
     const config = uiConfig();
     const state = arrived(config, { fruits: { apple: 2 } });
@@ -329,7 +347,7 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     expect(h.state().customers.activeVisitId).toBe(visit.id);
   });
 
-  it('推介不扣果；成功写 recommend 入群证据并回场景', async () => {
+  it('推荐不扣果；成功写 recommend 入群证据并回场景', async () => {
     const config = uiConfig({ recommend: 10_000 });
     const state = arrived(config, { fruits: { apple: 2 } });
     const h = await mount({ config, state });
@@ -344,7 +362,7 @@ describe('接待抽屉：偏好、赠送、推介、送客', () => {
     expect(after.customers.visits[visit.id]!.endReason).toBe('converted');
     expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'recommend', converted: true });
     expect(after.customers.byId[visit.customerId]!.joined).toMatchObject({ visitId: visit.id, method: 'recommend' });
-    expect(h.text()).toContain('听了推介，聊得不错');
+    expect(h.text()).toContain('听了推荐，聊得不错');
   });
 
   it('送客：结束为 dismissed、进入冷却，不扣果也不入群', async () => {

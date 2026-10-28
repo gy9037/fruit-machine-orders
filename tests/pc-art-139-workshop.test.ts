@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #139 Page2 L06：改装整页 1586×992 舞台。净底整页、右夹板三栏同纸（待装零件／首修／教程）、
+// #139 Page2 L06：改装整页 1586×992 舞台。净底整页、右夹板三栏同纸（待装零件／开台准备／教程）、
 // 主按钮与三槽卡固定源坐标；候选、预览、配方各自内部滚动。这里是结构/坐标/可达性断言，
 // 真实像素由 .local/pc-art-139/shots 的 1280/1440 截图核对。
 import { describe, expect, it } from 'vitest';
@@ -107,8 +107,8 @@ describe('#139 改装 L06：待装零件、预览与配方', () => {
   });
 });
 
-describe('#139 改装 L06：首修／教程同纸栏目', () => {
-  it('首修在夹板内，主按钮承载当前目标动作而非再排一行', async () => {
+describe('#139 改装 L06：开台准备／教程同纸栏目', () => {
+  it('开台准备在夹板内，主按钮承载当前目标动作而非再排一行', async () => {
     const h = await mount();
     h.app.navigate('workshop');
     h.click('[data-action=ws-tab][data-arg=repair]');
@@ -128,7 +128,7 @@ describe('#139 改装 L06：首修／教程同纸栏目', () => {
     h.click('[data-action=ws-tab][data-arg=tutorial]');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('教程备件：回收分拣器（0 币安装）');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('未安装');
-    expect(h.text('[data-testid=upgrade-progress]')).toBe('三部位首修与三个通用增强槽分别记录');
+    expect(h.text('[data-testid=upgrade-progress]')).toBe('三部位开台准备与三个通用增强槽分别记录');
     h.click('[data-action=ws-pick]');
     expect(hidden(h, '#ws-panel-parts')).toBe(false);
     expect(h.root.querySelector('[data-action=ws-install]')).not.toBeNull();

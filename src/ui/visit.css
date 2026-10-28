@@ -1,8 +1,8 @@
 /* #139 Page2 L08：接待三视图共用 1586×992 设计舞台。
    左净景（无人物）＋阿荣回贴＋真实候选客人回贴走 [0,90,905,902]/[325,236,325,269]/[140,312,287,665]；
-   右整板 [905,123,599,814] 是空白整板（含空白绿漆标题条与空白纸），标题、身份、赠尝/推介牌、
+   右整板 [905,123,599,814] 是空白整板（含空白绿漆标题条与空白纸），标题、身份、赠尝/推荐牌、
    了解偏好与关闭都落在设计坐标。三视图只换纸内内容，舞台、人物与右板不重排。
-   设计图的 8 果、02:18、尚未入群与示例库存不上屏；缺 L08 的无字选择卡/推介插画，
+   设计图的 8 果、02:18、尚未入群与示例库存不上屏；缺 L08 的无字选择卡/推荐插画，
    纸内用实时文本与四果原图承载，不画假纸假人。 */
 
 .drawer.drawer-visit {
@@ -274,7 +274,7 @@
 .visit-reason .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
 .visit-reason span { min-width: 0; }
 
-/* 赠尝/推介两块原画牌：整块可操作，文字为原画标签，读屏另有完整说明。 */
+/* 赠尝/推荐两块原画牌：整块可操作，文字为原画标签，读屏另有完整说明。 */
 .visit-choice {
   display: block;
   padding: 0;
@@ -337,7 +337,7 @@
   font: 400 17px/1.3 'Songti SC', serif;
 }
 
-/* ── 赠送品尝 ── */
+/* ── 请他尝果 ── */
 .visit-gift-line {
   display: flex;
   align-items: baseline;
@@ -451,7 +451,7 @@
 }
 .visit-gift-empty { left: 955px; top: 754px; width: 501px; height: 26px; font-size: 16px; }
 
-/* 纸底固定动作：赠尝确认 / 推介开始。 */
+/* 纸底固定动作：赠尝确认 / 推荐开始。 */
 .visit-submit { z-index: 2; display: grid; }
 .visit-submit > button {
   width: 100%;
@@ -494,7 +494,7 @@
 .visit-back:hover,
 .visit-back:focus-visible { border-color: #b08a4a; text-decoration: underline; outline: none; }
 
-/* ── 免费推介 ── */
+/* ── 推荐购买 ── */
 .visit-promo-plate { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .visit-demo-fruit { display: grid; place-items: center; width: 90px; height: 100px; }
 .visit-demo-fruit .fruit-img { width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 4px 4px #0003); }

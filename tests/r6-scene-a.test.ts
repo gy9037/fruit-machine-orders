@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Issue #76 / UI-01：主界面 A 灰盒接入。覆盖场景入口坐标、仓库直达库存、大门目的地与旧货铺往返/焦点、
+// Issue #76 / UI-01：主界面 A 灰盒接入。覆盖场景入口坐标、仓库直达库存、大门目的地与杂货铺往返/焦点、
 // 开奖中去库存的完成语义、搜箱真实状态与返回目标、姿态/来客独立，以及只读状态不回归。
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '../src/domain';
@@ -52,7 +52,7 @@ describe('A 场景布局与入口', () => {
     expect([...quick].every((b) => b.textContent?.trim() !== '')).toBe(true);
   });
 
-  it('窄屏等价入口覆盖机台、接待、手机、库存、出门、改装与系统页，可直接打开并回焦', async () => {
+  it('窄屏等价入口覆盖水果机、接待、手机、库存、出门、改装与系统页，可直接打开并回焦', async () => {
     const h = await mount();
     const quick = h.root.querySelector<HTMLElement>('[data-testid=scene-quicknav]')!;
     expect(quick.getAttribute('aria-hidden')).toBe('false');
@@ -83,7 +83,7 @@ describe('A 场景布局与入口', () => {
   });
 });
 
-describe('UI-01 仓库直达与旧货铺', () => {
+describe('UI-01 仓库直达与杂货铺', () => {
   it('场景仓库门直达库存；子页与快捷键都没有仓库中转页或“返回仓库”', async () => {
     const h = await mount();
     const door = h.root.querySelector<HTMLElement>('[data-testid=hs-warehouse]')!;
@@ -116,14 +116,14 @@ describe('UI-01 仓库直达与旧货铺', () => {
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
   });
 
-  it('大门 → 目的地遮罩 → 旧货铺；Esc/关闭都回场景大门并回焦', async () => {
+  it('大门 → 目的地遮罩 → 杂货铺；Esc/关闭都回场景大门并回焦', async () => {
     const h = await mount();
     const door = h.root.querySelector<HTMLElement>('[data-testid=hs-door]')!;
     door.focus();
     door.click();
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     expect(h.text('[data-testid=dialog]')).toContain('出门去哪里');
-    expect(h.text('[data-testid=dialog]')).toContain('街口旧货铺');
+    expect(h.text('[data-testid=dialog]')).toContain('街口杂货铺');
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=page-shop]')).toBeNull();
 
@@ -138,7 +138,7 @@ describe('UI-01 仓库直达与旧货铺', () => {
     expect(h.root.querySelector('[data-testid=shop-owner]')).not.toBeNull();
     expect(h.app.ui.page).toBe('shop');
     expect(h.app.ui.shopView).toBe('home');
-    expect(document.activeElement?.textContent).toBe('旧货铺');
+    expect(document.activeElement?.textContent).toBe('杂货铺');
     expect(h.root.querySelector('[data-testid=warehouse-hub]')).toBeNull();
 
     key({ key: 'Escape' });
@@ -152,7 +152,7 @@ describe('UI-01 仓库直达与旧货铺', () => {
     expect(document.activeElement).toBe(door);
   });
 
-  it('旧货铺老板两入口：淘货可返回老板；收购页是真实本轮清单，不使用普通出售冒充', async () => {
+  it('杂货铺老板两入口：淘货可返回店铺；收购页是真实本轮清单，不使用普通出售冒充', async () => {
     const h = await mount();
     openShop(h);
     h.click('[data-testid=shop-buyback]');
@@ -171,7 +171,7 @@ describe('UI-01 仓库直达与旧货铺', () => {
     expect(h.root.querySelector('[data-testid=shop-home]')).not.toBeNull();
   });
 
-  it('搜箱返回目标：旧货铺购买 → 返回旧货铺；快捷键入口只回场景；关闭抽屉回场景大门', async () => {
+  it('搜箱返回目标：杂货铺购买 → 返回杂货铺；快捷键入口只回场景；关闭抽屉回场景大门', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     const door = h.root.querySelector<HTMLElement>('[data-testid=hs-door]')!;
@@ -182,7 +182,7 @@ describe('UI-01 仓库直达与旧货铺', () => {
     expect(h.root.querySelector('[data-testid=page-search]')).not.toBeNull();
     expect(h.app.ui.searchReturn).toBe('shop');
     expect(h.root.querySelector('[data-testid=back-shop]')).not.toBeNull();
-    expect(h.text('[data-testid=back-shop]')).toBe('返回旧货铺');
+    expect(h.text('[data-testid=back-shop]')).toBe('返回杂货铺');
 
     h.click('[data-testid=back-shop]');
     expect(h.root.querySelector('[data-testid=page-shop]')).not.toBeNull();
@@ -205,7 +205,7 @@ describe('UI-01 仓库直达与旧货铺', () => {
     expect(h.root.querySelector('[data-testid=page-search] [data-action=nav][data-arg=scene]')).not.toBeNull();
   });
 
-  it('打开库存不开始搜箱；搜箱进行中旧货铺显示真实状态并可继续', async () => {
+  it('打开库存不开始搜箱；搜箱进行中杂货铺显示真实状态并可继续', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     h.click('[data-testid=hs-warehouse]');
@@ -235,7 +235,7 @@ describe('库存与开奖语义', () => {
     h.click('[data-testid=spin]');
     const pending = h.state().machine.pendingSpin!;
     expect(pending).not.toBeNull();
-    // 回场景时开奖尚未入库（scene 属于机台视图）；此时打开库存必须走同一完成语义。
+    // 回场景时开奖尚未入库（scene 属于水果机视图）；此时打开库存必须走同一完成语义。
     h.click('[data-testid=drawer-close]');
     expect(h.state().machine.pendingSpin).not.toBeNull();
     expect(h.app.ui.spin).not.toBeNull();
@@ -274,7 +274,7 @@ describe('库存与开奖语义', () => {
 });
 
 describe('阿荣姿态与来客层', () => {
-  it('默认坐姿；进机台切站姿并保留；回接待切坐姿；始终只有一个阿荣', async () => {
+  it('默认坐姿；进水果机切站姿并保留；回接待切坐姿；始终只有一个阿荣', async () => {
     const h = await mount();
     const char = (): HTMLElement => h.root.querySelector<HTMLElement>('[data-testid=scene-character]')!;
     expect(h.app.ui.rongPose).toBe('reception');
@@ -325,8 +325,8 @@ describe('阿荣姿态与来客层', () => {
   });
 });
 
-describe('只读与保存失败下的仓库／旧货铺入口', () => {
-  it('只读副本可从仓库直达库存、从大门进旧货铺；购买仍禁用，Esc 回场景', async () => {
+describe('只读与保存失败下的仓库／杂货铺入口', () => {
+  it('只读副本可从仓库直达库存、从大门进杂货铺；购买仍禁用，Esc 回场景', async () => {
     const storage = new MemoryStorage();
     const locks = new MockLockManager();
     const writer = await mount({ storage, locks });

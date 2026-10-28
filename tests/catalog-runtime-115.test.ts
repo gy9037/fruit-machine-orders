@@ -631,7 +631,7 @@ describe('#115 迁移：先备份原文、可重入、每个旧版本都实测 [
     return { ...rest, flags: flagRest };
   };
 
-  it('m1-economy-2 v6 档：资产、机台、订单、客户、尾数、已装效果全部不变，只补收购状态与记录', () => {
+  it('m1-economy-2 v6 档：资产、水果机、订单、客户、尾数、已装效果全部不变，只补收购状态与记录', () => {
     const old = e2Legal(withItems(fresh(SEED, e2), e2, [{ defId: 'ledger', slot: 'slot_2' }, { defId: 'junk_green' }]));
     const d = decode(asV6Text(old));
     expect(d).toMatchObject({ migratedFrom: 6, configMigratedFrom: e2.key, configSteps: ['catalog'] });

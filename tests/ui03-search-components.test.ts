@@ -10,7 +10,7 @@ import { MockLockManager } from './t5-helpers';
 const boxConfig = () => fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
 
 describe('UI-03 淘货与实体搜箱', () => {
-  it('取消购买不扣款，确认仅提交一次；成功后跳转并可返回老板', async () => {
+  it('取消购买不扣款，确认仅提交一次；成功后跳转并可返回店铺', async () => {
     const h = await mount({ config: boxConfig() });
     openShopBoxes(h);
     expect(h.root.querySelectorAll('.shop-card')).toHaveLength(3);
@@ -39,32 +39,32 @@ describe('UI-03 淘货与实体搜箱', () => {
     h.click('[data-action=buy-box][data-arg=scrap]'); h.click('[data-testid=dialog-confirm]');
     const box = h.state().boxes!;
     expect(h.text('[data-testid=search-status]')).not.toMatch(/%|秒/);
-    expect(h.root.querySelectorAll('.search-ring')).toHaveLength(0);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
     expect(h.root.querySelectorAll('.box-grid-cell')).toHaveLength(box.layout.w * box.layout.h);
     for (const [i, entry] of box.entries.entries()) {
       const el = h.root.querySelector<HTMLElement>(`[data-testid=box-entry-${i}]`)!;
       const item = h.state().inventory.items[entry.itemId]!;
       for (const secret of [item.defId, item.quality, itemName(h.config, item.defId), item.id]) expect(el.outerHTML).not.toContain(secret);
-      expect(el.textContent?.trim()).toBe('');
+      expect(el.textContent?.trim()).toBe('❓');
       expect(el.style.gridColumn).toBe(`${entry.cells.x + 1} / span ${entry.cells.w}`);
       expect(el.style.gridRow).toBe(`${entry.cells.y + 1} / span ${entry.cells.h}`);
     }
     h.advance(h.config.boxes.openMs + 250);
     const current = h.root.querySelector('[data-testid=box-entry-0]')!;
-    expect(current.querySelectorAll('.search-ring')).toHaveLength(1);
+    expect(current.querySelectorAll('.search-lens')).toHaveLength(1);
     const markup = current.outerHTML;
     h.advance(250);
     expect(h.root.querySelector('[data-testid=box-entry-0]')).toBe(current);
     expect(current.outerHTML).toBe(markup);
-    expect(current.textContent?.trim()).toBe('');
+    expect(current.textContent?.trim()).toBe('❓🔍');
     expect(current.querySelector('[aria-valuenow]')).toBeNull();
     h.advance(2500);
     expect(h.root.querySelector('[data-testid=box-entry-0]')?.getAttribute('data-quality')).toBe('green');
-    expect(h.root.querySelectorAll('.search-ring')).toHaveLength(1);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(h.root.querySelector('[data-testid=box-entry-1]')?.getAttribute('data-quality')).toBeNull();
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-orbit 1.2s linear infinite');
-    expect(css).toContain('.reduce-motion .search-ring');
+    expect(css).toContain('animation: search-scan 1.6s ease-in-out infinite');
+    expect(css).toContain('.reduce-motion .search-lens');
   });
 
   it('离页继续、隐藏暂停、存档恢复与整箱入库不会重复发物品', async () => {

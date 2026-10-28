@@ -63,7 +63,7 @@ describe('#39 first opening experience', () => {
     h.click('[data-action=prologue-start]'); h.runTimers(); h.click('[data-action=prologue-to-machine]');
     expect(document.activeElement?.getAttribute('data-testid')).toBe('repair-part-power');
     h.click('[data-testid=repair-part-power]');
-    expect(h.text('[data-testid=repair-goal]')).toContain('购买唯一首修箱');
+    expect(h.text('[data-testid=repair-goal]')).toContain('购买唯一配件箱');
     h.click('[data-action=repair-goal]');
     expect(document.activeElement?.getAttribute('data-testid')).toBe('repair-box');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
