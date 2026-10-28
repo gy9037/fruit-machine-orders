@@ -186,12 +186,12 @@ export interface CustomerPreference {
   discoveredByVisitId: VisitId | null;
 }
 
-/** 入群证据：只由已结算成功的赠送／推介产生。 */
+/** 入群证据：只由已结算成功的赠送／推荐购买产生（recommend 为旧免费推介，仅旧档重放保留）。 */
 export interface CustomerJoinEvidence {
   visitId: VisitId;
   /** 提交时的 GameState.seq。 */
   seq: number;
-  method: 'gift' | 'recommend';
+  method: 'gift' | 'recommend' | 'purchase';
 }
 
 /** 履约摘要；熟客判定在 v0.7，不在此写布尔。 */
@@ -222,10 +222,22 @@ export interface Customer {
 export type VisitStatus = 'waiting' | 'ended';
 export type VisitEndReason = 'converted' | 'declined' | 'dismissed' | 'expired';
 
-/** 已结算互动；未结算为 null。赠送在提交时消耗，失败不返还。 */
+/** 已结算互动；未结算为 null。赠送在提交时消耗，失败不返还；推荐购买只在成交时扣果并收款。 */
 export type VisitInteraction =
   | { kind: 'gift'; fruitId: FruitId; qty: number; converted: boolean }
-  | { kind: 'recommend'; converted: boolean };
+  /** 旧版免费推介（只用于旧档重放；当前 UI 不再发出）。 */
+  | { kind: 'recommend'; converted: boolean }
+  | {
+      kind: 'purchase';
+      fruitId: FruitId;
+      qty: number;
+      /** 客户是否按目录基础价买下 1 枚；false 时不扣库存、不入账、不入群。 */
+      bought: boolean;
+      /** 成交单价（最小单位）；未成交也记录当时报价，便于核对。 */
+      priceMinor: number;
+      /** 本次是否形成入群结果；未成交必为 false，成交但未入群也为 false；已入群客户再成交记为 true（不重复记入群证据）。 */
+      converted: boolean;
+    };
 
 export interface Visit {
   id: VisitId;
@@ -340,6 +352,8 @@ export type LedgerReason =
   | 'machine_insert'
   /** 机台退币或换装按原成本结清退回钱包（#120）：delta 为正，只退整分币。 */
   | 'machine_withdraw'
+  /** 街坊推荐购买成交（#141）：按目录基础价卖 1 枚整果，delta 为正；不占订单或收购额度。 */
+  | 'customer_purchase'
   | 'debug';
 
 export interface LedgerEntry {

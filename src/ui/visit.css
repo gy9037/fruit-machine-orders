@@ -162,7 +162,6 @@
 
 /* 身份区：姓名/在店等候/等候与社群/偏好。 */
 .visit-identity-wrap,
-.visit-promo-wrap,
 .visit-gift-wrap,
 .visit-choices { display: contents; }
 
@@ -212,15 +211,6 @@
 .visit-facts dd small { display: block; font: 400 16px/1.4 'Songti SC', serif; color: #6b573a; }
 .visit-facts .visit-cap { display: block; margin-top: 2px; font: 400 17px/1.3 'Songti SC', serif; color: #6b573a; }
 .visit-facts .visit-cap b { font-size: 19px; color: #4a3a26; }
-.visit-facts.is-split {
-  grid-template-columns: 172px minmax(0, 1fr);
-  border: 0;
-}
-.visit-facts.is-split > div { padding: 0 6px; }
-.visit-facts.is-split > div + div { border-left: 1px solid #c6b18c; }
-.visit-facts.is-split dd { font-size: 32px; }
-.visit-name.is-compact { font-size: 46px; }
-
 .visit-pref {
   overflow: hidden;
   color: #3b2a15;
@@ -260,8 +250,8 @@
   font-size: 16px;
   line-height: 1.4;
 }
-.visit-notes .visit-reason { margin: 0 0 2px; }
-.visit-notes .visit-returning { margin: 0; color: #6b573a; font-size: 15px; line-height: 1.35; }
+.visit-notes .visit-reason { margin: 0 0 2px; max-width: 296px; }
+.visit-notes .visit-returning { margin: 0; max-width: 296px; color: #6b573a; font-size: 15px; line-height: 1.35; }
 .visit-reason {
   display: flex;
   align-items: flex-start;
@@ -411,6 +401,8 @@
 .visit-fruit-qty { margin: 0; color: #4a3a26; font-size: 19px; }
 .visit-fruit-qty b { font-size: 26px; color: #8a2f1f; }
 .visit-fruit-tail { margin: 0; color: #6b573a; font-size: 17px; }
+.visit-fruit-price { margin: 0; color: #4a3a26; font-size: 17px; }
+.visit-fruit-price b { font-size: 22px; color: #33502c; }
 .visit-fruit button {
   justify-self: start;
   min-height: 30px;
@@ -443,6 +435,7 @@
   font: 700 14px/1.3 'Songti SC', serif;
 }
 .visit-foot-note { color: #5f4d35; font-size: 17px; line-height: 1.3; }
+.visit-purchase-rule { font-size: 16px; }
 .visit-at-reason {
   position: absolute;
   box-sizing: border-box;
@@ -451,7 +444,7 @@
 }
 .visit-gift-empty { left: 955px; top: 754px; width: 501px; height: 26px; font-size: 16px; }
 
-/* 纸底固定动作：赠尝确认 / 推荐开始。 */
+/* 纸底固定动作：赠尝确认 / 推荐购买确认。 */
 .visit-submit { z-index: 2; display: grid; }
 .visit-submit > button {
   width: 100%;
@@ -495,42 +488,7 @@
 .visit-back:focus-visible { border-color: #b08a4a; text-decoration: underline; outline: none; }
 
 /* ── 推荐购买 ── */
-.visit-promo-plate { display: flex; align-items: center; justify-content: center; gap: 16px; }
-.visit-demo-fruit { display: grid; place-items: center; width: 90px; height: 100px; }
-.visit-demo-fruit .fruit-img { width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 4px 4px #0003); }
-.visit-demo-fruit .fruit-chip {
-  display: grid;
-  place-items: center;
-  width: 80px !important;
-  height: 80px !important;
-  border: 1px solid #b08a4a;
-  border-radius: 50%;
-  background: #f7ecd2;
-  color: #6b4a2a;
-  font-size: 28px;
-}
-.visit-promo-caption { color: #6b573a; font-size: 18px; }
 .visit-rule { background: #c6b18c; }
-.visit-promo-who {
-  position: relative;
-  margin: 0;
-  color: #2b2117;
-  font: 800 34px/1.1 'Songti SC', serif;
-}
-.visit-promo-who::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 2px;
-  width: 86px;
-  height: 4px;
-  border-radius: 2px;
-  background: #7ba06b;
-}
-.visit-promo-quote { color: #33281b; font: 400 24px/1.55 'Songti SC', serif; }
-.visit-promo-quote p { margin: 0; }
-.visit-promo-rule { color: #4a3a26; font: 400 20px/1.4 'Songti SC', serif; }
-.visit-promo-leave { color: #6b573a; font: 400 20px/1.3 'Songti SC', serif; }
 
 /* 空态：同一舞台与右板，纸内只写真实空态，不摆假客人。 */
 .visit-empty {

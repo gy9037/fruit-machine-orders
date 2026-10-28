@@ -108,6 +108,8 @@ export interface UiState {
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
+  /** 推荐购买页当前选中的水果（不写存档）；默认优先已发现偏好果，未知偏好由玩家自选。 */
+  selectedPurchase: string | null;
   invTab: 'fruits' | 'materials' | 'components';
   invSelected?: string;
   /** 场景表现输入：阿荣坐姿／水果机姿态。只在本页有效，不写存档。 */

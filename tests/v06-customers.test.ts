@@ -258,13 +258,20 @@ describe('客户配置（NS §2.5 项目默认候选）', () => {
       repeatVisitMs: { min: 120_000, max: 180_000 },
       waitMs: 90_000,
       revisitCooldownMs: 300_000,
-      conversion: { recommend: bpRatio(4000), gift: bpRatio(7000), giftMatched: bpRatio(8500) },
+      conversion: {
+        recommend: bpRatio(4000),
+        purchase: bpRatio(6000),
+        purchaseMatched: bpRatio(8000),
+        gift: bpRatio(7000),
+        giftMatched: bpRatio(8500),
+      },
       attributionWeights: { public: 1, joined: 4, regular: 1 },
     });
     const source = config.provenance['customers.params'] ?? '';
     expect(source).toContain('项目默认候选');
     expect(source).toContain('[项目设定]');
-    expect(source).not.toContain('[已确认]');
+    // #141 只确认了赠尝／购买概率；候选角色名单仍是项目默认，不借确认概率改成已确认名单。
+    expect(source).not.toContain('[已确认] 候选');
   });
 
   function errorsAfter(mutate: (p: Record<string, any>) => void): string[] {

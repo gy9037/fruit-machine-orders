@@ -116,6 +116,24 @@ export type DomainEvent =
       converted: boolean;
     }
   | { type: 'RecommendSettled'; seq: number; visitId: VisitId; customerId: CustomerId; converted: boolean }
+  /**
+   * #141 推荐购买结算：bought=false 表示客户没买（不扣库存、不入账、不入群）；
+   * 成交后是否入群由随后的 CustomerJoined 事件表示，本事件只报成交事实与金额。
+   */
+  | {
+      type: 'PurchaseSettled';
+      seq: number;
+      visitId: VisitId;
+      customerId: CustomerId;
+      fruitId: FruitId;
+      qty: number;
+      amount: Money;
+      bought: boolean;
+      /** 成交后是否在本次来访首次入群；已入群者再成交、或群满跳过入群抽签时为 false。 */
+      joined: boolean;
+      /** 成交但因群满未抽入群时为 'capacity'；其余为 null。 */
+      joinSkipped: 'capacity' | null;
+    }
   | {
       type: 'CustomerJoined';
       seq: number;

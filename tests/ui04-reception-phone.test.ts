@@ -9,7 +9,7 @@ import { key, mount } from './t6-helpers';
 function fixture() {
   const config = sampleConfig();
   config.customers.firstVisitMs = { min: 1000, max: 1000 };
-  config.customers.conversion = { gift: bpRatio(10000), giftMatched: bpRatio(10000), recommend: bpRatio(10000) };
+  config.customers.conversion = { gift: bpRatio(10000), giftMatched: bpRatio(10000), recommend: bpRatio(10000), purchase: bpRatio(10000), purchaseMatched: bpRatio(10000) };
   const state = newState(config);
   state.inventory.fruits.apple = 50;
   state.inventory.remainders.apple = 20;
@@ -85,17 +85,18 @@ describe('UI-04 接待子页的事务和焦点', () => {
     const initial = h.state(); const id = initial.customers.activeVisitId!;
     h.click('[data-testid=hs-visit]');h.click(`[data-testid=visit-open-${method}]`);
     if (method === 'gift') {h.click('[data-testid=visit-gift-btn-apple]');h.click('[data-testid=visit-gift-confirm]');}
-    const action = h.root.querySelector<HTMLButtonElement>(method === 'gift' ? '[data-testid=dialog-confirm]' : '[data-testid=visit-recommend]')!;
+    else {h.click('[data-testid=visit-purchase-btn-apple]');h.click('[data-testid=visit-purchase-confirm]');}
+    const action = h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
     action.click();action.click();
-    expect(h.state().inventory.fruits.apple).toBe(method === 'gift' ? 49 : 50);
-    expect(h.state().customers.visits[id]!.interaction?.kind).toBe(method);
+    expect(h.state().inventory.fruits.apple).toBe(49);
+    expect(h.state().customers.visits[id]!.interaction?.kind).toBe(method === 'gift' ? 'gift' : 'purchase');
     expect(h.state().customers.activeVisitId).toBeNull();
     expect(h.text()).toContain('加入了街坊群');
     const after = structuredClone(h.state());
     h.game.close();const loaded = await mount({config:h.config,storage:h.storage});
     expect(loaded.state()).toEqual(after);
     loaded.click('[data-testid=scene-order-note]');
-    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain(`${method === 'gift' ? 49 : 50} 枚`);
+    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain('49 枚');
     expect(loaded.text('[data-testid=phone-stock-apple]')).toContain('0.20');
   });
 });
