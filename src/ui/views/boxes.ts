@@ -168,6 +168,7 @@ function boxReason(ctx: Ctx, price: number, t: ReturnType<typeof trial>): string
 }
 
 function shopCards(ctx: Ctx, state: GameState): string {
+  const tutorialLocked = tutorialState(state) !== null && state.firstRepair.mode === 'required' && state.firstRepair.box === null;
   return ctx.config.boxes.types
     .map((box, i) => {
       const facts = boxFacts(ctx, box);
@@ -193,7 +194,7 @@ function shopCards(ctx: Ctx, state: GameState): string {
           </div>
         </div>
         <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="buy-box" data-arg="${box.id}"${t.ok ? '' : ' disabled'}>
-          ${pageArt('L04b-buy-button', 'shop-buy-art')}<span>购买并搜箱</span>
+          ${pageArt('L04b-buy-button', 'shop-buy-art')}<span>${tutorialLocked ? '先修好机器' : '购买并搜箱'}</span>
         </button>
         <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-${box.id}-reason">${boxReason(ctx, box.priceMinor, t)}</p>
       </article>`;

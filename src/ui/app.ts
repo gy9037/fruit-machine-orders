@@ -512,6 +512,24 @@ export class App {
       card.style.top = `${p.top}px`;
       return;
     }
+    // 右上角真实控件（返回店铺/关闭）把卡片放到控件左侧，露出右侧夹板标题与内容。
+    if (r.top < vh * 0.25 && r.left > vw * 0.55) {
+      const left = Math.max(12, r.left - cardW - 24);
+      const top = Math.max(12, r.top);
+      const p = place(left, top);
+      card.style.left = `${p.left}px`;
+      card.style.top = `${p.top}px`;
+      return;
+    }
+    // 右下角真实控件（投币口/启动/散卖）把卡片放到控件左侧，避免压住下一步的按钮或数量区。
+    if (r.left > vw * 0.6 && r.bottom > vh * 0.55) {
+      const left = Math.min(Math.max(12, r.left - cardW - 14), Math.max(12, vw - cardW - 12));
+      const top = Math.min(Math.max(12, r.top), Math.max(12, vh - cardH - 12));
+      const p = place(left, top);
+      card.style.left = `${p.left}px`;
+      card.style.top = `${p.top}px`;
+      return;
+    }
     let top = r.bottom + gap;
     if (top + cardH > vh - 12) top = r.top - cardH - gap;
     top = Math.min(Math.max(12, top), Math.max(12, vh - cardH - 12));

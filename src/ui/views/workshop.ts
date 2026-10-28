@@ -4,7 +4,7 @@
 // #139 Page2：L06 固定 1586×992 舞台。净底整页，右侧夹板按源坐标承载待装零件／开台准备／教程三栏；
 // 候选、预览、升级配方各自固定内部滚动，主按钮与三槽卡不再追加到页底。
 
-import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, upgradePlan } from '../../domain';
+import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, tutorialProgress, tutorialState, upgradePlan } from '../../domain';
 import type { GameState, ItemInstance, Modifiers } from '../../domain';
 import { assetUrl, icon, img } from '../assets';
 import { trial } from '../ctx';
@@ -196,6 +196,10 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
 function primaryAction(ctx: Ctx, s: GameState, tab: WorkshopTab, slotId: string, name: string, selected: ItemInstance | null, tutorialId: string | null, hasTrial: boolean): string {
   const rect = workshopPx(WORKSHOP_LAYOUT.confirm);
   if (tab === 'repair') {
+    if (tutorialState(s) !== null) {
+      const done = tutorialProgress(s) >= 4;
+      return `<div class="ws-confirm-hold" style="${rect}"><p class="ws-confirm-status">${done ? '教学首抽已完成；下一笔生意去库存散卖 20 个苹果' : '按本页“修理机器”步骤操作真实控件'}</p></div>`;
+    }
     const goal = repairGoal(ctx);
     const idle = s.firstRepair.mode === 'legacy' ? '历史水果机无修理任务' : '修理机器已完成';
     return `<div class="ws-confirm-hold" style="${rect}">${goal?.control ?? `<button type="button" class="ws-confirm" disabled>${idle}</button>`}</div>`;
@@ -291,7 +295,7 @@ export function renderWorkshop(ctx: Ctx): string {
           <section class="preview-col" aria-label="安装对比" style="${workshopPx(WORKSHOP_LAYOUT.preview)}">${installPreview(ctx, s, selected, slotId, names[slotId] ?? slotId)}</section>
         </div>
         <div class="ws-panel ws-panel-repair" role="tabpanel" id="ws-panel-repair" aria-labelledby="ws-tab-repair"${tab === 'repair' ? '' : ' hidden'}>
-          <div class="ws-paper-scroll ws-repair-panel" style="${workshopPx(WORKSHOP_LAYOUT.repairPanel)}">${renderFirstRepair(ctx, { omitCurrentAction: true, openHistory: true, hideGoalAction: true })}</div>
+          <div class="ws-paper-scroll ws-repair-panel" style="${workshopPx(WORKSHOP_LAYOUT.repairPanel)}">${renderFirstRepair(ctx, s.firstRepair.mode === 'required' && s.firstRepair.version === 1 ? { omitCurrentAction: true, openHistory: true, hideGoalAction: true } : { openHistory: true, allowRepair: true })}</div>
         </div>
         <div class="ws-panel ws-panel-tutorial" role="tabpanel" id="ws-panel-tutorial" aria-labelledby="ws-tab-tutorial"${tab === 'tutorial' ? '' : ' hidden'}>
           <div class="ws-paper-scroll ws-tutorial-panel" style="${workshopPx(WORKSHOP_LAYOUT.tutorialPanel)}">${tutorialPanel(ctx, s, tutorialId)}</div>

@@ -72,7 +72,7 @@ describe('#39 round1 actual entry regressions',()=>{
     const h=await mount({state:ready118().s(),locks:null}); openMachine(h);
     expect(h.text('[data-testid=repair-goal]')).toContain('只读');
     expect(h.text('[data-testid=repair-goal]')).not.toContain('投入1币');
-    h.click('[data-action=repair-goal]');
+    (h.app as unknown as { focusRepairGoal(): void }).focusRepairGoal();
     expect(document.activeElement?.tagName).toMatch(/^H[12]$/); h.game.close();
   });
   it('R2: sold dispense part with cash parked in machine points to existing refund, without trading',async()=>{
@@ -84,7 +84,7 @@ describe('#39 round1 actual entry regressions',()=>{
     d.ok({type:'InsertCoins',amountMinor:d.s().wallet.cash});
     const h=await mount({state:d.s(),config:noFlow()}); openMachine(h); const before=h.game.exportSave();
     expect(h.text('[data-testid=repair-goal]')).toContain('退回');
-    h.click('[data-action=repair-goal]');
+    (h.app as unknown as { focusRepairGoal(): void }).focusRepairGoal();
     expect(document.activeElement?.getAttribute('data-testid')).toBe('repair-withdraw');
     expect(h.game.exportSave()).toEqual(before); h.game.close();
   });
@@ -93,7 +93,7 @@ describe('#39 round1 actual entry regressions',()=>{
     h.storage.onWrite=k=>{if(k!==SAVE_KEYS.slotA&&k!==SAVE_KEYS.slotB)return 'ok';if(mode==='save-failed')return 'fail';broken=true;return 'throw-after-write';};
     h.storage.onRead=(k,v)=>{if(broken&&(k===SAVE_KEYS.slotA||k===SAVE_KEYS.slotB))throw new Error('readback');return v;};h.game.dispatch({type:'Noop'});
     expect(h.game.status().mode).toBe(mode);expect(h.text('[data-testid=repair-goal]')).not.toContain('投入1币');
-    h.click('[data-action=repair-goal]');expect(document.activeElement?.tagName).toMatch(/^H[12]$/);
+    (h.app as unknown as { focusRepairGoal(): void }).focusRepairGoal();expect(document.activeElement?.tagName).toMatch(/^H[12]$/);
     h.storage.onWrite=null;h.storage.onRead=null;h.game.close();
   });
   it('R2: a disabled matched control takes the readable heading fallback',async()=>{

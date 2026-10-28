@@ -608,6 +608,11 @@
 .ws-confirm-hold > button[disabled]::after { content: ''; position: absolute; inset: 0; border-radius: 9px; background: rgba(9, 26, 12, 0.5); }
 .ws-confirm-hold > button:not([disabled]):hover, .ws-confirm-hold > button:not([disabled]):focus-visible { border-color: #ffe6a6; box-shadow: 0 0 0 3px rgba(255, 230, 166, 0.4); outline: none; }
 .ws-confirm-hold > p.reason { display: none; }
+.ws-confirm-hold > .ws-confirm-status {
+  margin: 0; width: 100%; min-height: 100%; display: grid; place-items: center; box-sizing: border-box;
+  padding: 8px 12px; text-align: center; font: 700 17px/1.35 'Songti SC', serif; color: #4a3622;
+  background: #e9d7b0; border: 1px solid #a88a5c; border-radius: 6px;
+}
 
 /* 底部三槽卡：设计原坐标，选中=预览，占用显示真实组件名；不再追加第二套槽卡。 */
 .ws-slot-controls { display: contents; }

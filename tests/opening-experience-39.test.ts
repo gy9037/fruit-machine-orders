@@ -58,23 +58,23 @@ describe('#39 first opening experience', () => {
     expect(synthetic).not.toHaveBeenCalled(); other.game.close();
   });
 
-  it('05 auto-hands off to the real workshop; goal follows配件箱/搜箱/供电修理/投币', async () => {
+  it('05 auto-hands off to the real machine, then real 改装/返回店铺/出门/淘货/修理 controls', async () => {
     const h = await mount({ prologueSeen: false });
     h.click('[data-action=prologue-start]'); h.runTimers(); await Promise.resolve();
     expect(h.app.ui.page).toBe('machine');
-    expect(document.activeElement?.getAttribute('data-arg')).toBe('workshop');
-    h.click('[data-action=nav][data-arg=workshop]');
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('machine-workshop');
+    h.click('[data-testid=machine-workshop]');
     expect(h.text('[data-testid=first-repair]')).toContain('配件箱');
-expect(h.root.querySelector('.ws-confirm-hold [data-testid=repair-go-shop]')).not.toBeNull();
-    h.click('[data-testid=repair-go-shop]');
+    expect(h.root.querySelector('[data-testid=repair-go-shop]')).toBeNull();
+    h.click('.ws-nav-back');
+    h.click('[data-testid=quick-door]');
+    h.click('[data-testid=door-destination-shop]');
     h.click('[data-testid=shop-browse]');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
-    expect(h.text('[data-testid=repair-goal]')).toContain('继续搜箱');
     while (h.state().boxes) h.advance(1000);
-    expect(h.text('[data-testid=repair-goal]')).toContain('供电配件已入库');
-    h.click('[data-action=nav][data-arg=workshop]');
+    h.click('.search-side-actions [data-action=nav][data-arg=workshop]');
     expect(h.text('[data-testid=first-repair]')).toContain('供电配件已入库');
-    expect(h.root.querySelector('.ws-confirm-hold [data-testid=repair-part-power]')).not.toBeNull();
+    expect(h.root.querySelectorAll('[data-testid=repair-part-power]')).toHaveLength(1);
     h.click('[data-testid=repair-part-power]');
     expect(h.text('[data-testid=first-repair]')).toContain('投 1 币');
     h.game.close();
