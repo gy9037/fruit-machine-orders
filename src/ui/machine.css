@@ -992,3 +992,30 @@
   min-height: 44px;
   min-width: 44px;
 }
+
+/* #139 投币操作：单枚直接投入与手动确认独立分区。 */
+.dialog.coin-dialog { width: min(560px, calc(100vw - 32px)); border: 2px solid #9e7b4e; border-radius: 12px; background: #f2e6cb; color: #35271d; box-shadow: 0 22px 80px #0009; }
+.coin-dialog > h2 { color: #653a22; }
+.coin-dialog .dialog-body { padding-top: 4px; }
+.coin-operation { display: grid; gap: 16px; }
+.coin-operation h3, .coin-operation p { margin: 0; }
+.coin-operation h3 { font-size: 18px; color: #55351f; }
+.coin-operation .muted { color: #6c5b48; font-size: 13px; }
+.coin-operation .reason { color: #9d291e; }
+.coin-balances { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; padding: 12px 14px; background: #e4d4b4; border-radius: 6px; }
+.coin-balances b { font-size: 21px; color: #623c1f; }
+.coin-quick, .coin-manual { border: 1px solid #b99b70; border-radius: 8px; padding: 18px; background: #fff9e9; }
+.coin-quick { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.coin-quick > div > p { margin-top: 6px; font-size: 14px; color: #6c5b48; }
+.coin-quick > p { grid-column: 1 / -1; }
+.coin-operation button.primary { min-height: 48px; padding: 10px 18px; border: 1px solid #71351d; border-radius: 6px; background: #964523; color: #fff6de; font-size: 16px; font-weight: 700; }
+.coin-operation button.primary:disabled { opacity: .5; cursor: not-allowed; }
+.coin-operation button:focus-visible, .coin-manual input:focus-visible { outline: 3px solid #007b93; outline-offset: 3px; }
+.coin-one { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.coin-one .icon { width: 24px; height: 24px; }
+.coin-manual { display: grid; gap: 10px; }
+.coin-manual-row { display: flex; gap: 12px; }
+.coin-manual-row input { width: 0; flex: 1; min-width: 0; min-height: 48px; border: 1px solid #a88b61; border-radius: 6px; padding: 8px 12px; background: #fffef8; color: #35271d; font-size: 22px; }
+.coin-preview { font-size: 14px; color: #476047; }
+.coin-dialog .dialog-actions { margin-top: 16px; }
+.coin-dialog .dialog-actions button { min-height: 44px; color: #513c2b; background: #e4d4b4; border: 1px solid #a88b61; }

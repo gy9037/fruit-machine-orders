@@ -119,7 +119,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     if (sel.includes('repair-part')) return mk('repair-part', 2, sel, goal.text, '原件已经入库。点这个按钮免费修好当前部位；不会额外扣钱。');
     if (sel.includes('repair-reclaim')) return mk('reclaim', 2, sel, goal.text, '原件在旧货铺保管。按原实收取回同一件，再继续修。');
     // 投币教学指向以后正常投币用的机台投币口（同 credit-insert 命令），首修卡上的一次性按钮只作最后回退。
-    if (sel.includes('repair-insert')) return mk('insert', 3, `${COIN_SLOT}${GUIDE_FALLBACK}${sel}`, '投入 1 币', '点机台正面右侧、“启动”键右上方的金属投币口，确认投 1 币；以后开局补币也用它。这枚币可退。');
+    if (sel.includes('repair-insert')) return mk('insert', 3, `${COIN_SLOT}${GUIDE_FALLBACK}${sel}`, '投入 1 币', '点机台右侧柜板上的金属投币口，再点“投入 1 币”；投好后点“完成”。以后开局补币也用它，这枚币可退。');
     if (sel.includes('repair-calibrate')) return mk('calibrate', 3, sel, '确认教学校准', '点这个按钮，机台会跑一次教学结算，给你 20 个苹果。');
     if (sel.includes('repair-complete')) return mk('calibrate-complete', 3, sel, '完成已保存的校准', '1 币已经扣过。点这个按钮只结算，不会重复扣款。');
     return mk('goal', 2, sel, goal.text, '按提示完成当前首修操作。');

@@ -44,9 +44,9 @@ describe('#139 机台整页舞台', () => {
     expect([...board.querySelectorAll('.mc-stock-overview [data-action=nav]')].map((b) => b.getAttribute('data-arg'))).toEqual(['inventory', 'workshop']);
     // 第三入口“校准”不再落到恢复与存档。
     expect(board.querySelector('.mc-stock-overview [data-testid=machine-calibration]')!.getAttribute('data-action')).toBe('machine-calibration');
-    // 投币口在柜体正面控制台右下，与启动键、押分区分开。
+    // 投币口位于右侧柜板，与正面启动键、押分区分开。
     const slot = board.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
-    expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([1378, 620]);
+    expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([1408, 457]);
     expect(Number(slot.style.getPropertyValue('--w')) * (720 / 958)).toBeGreaterThanOrEqual(44);
     expect(board.querySelectorAll('.lamp[tabindex]')).toHaveLength(0);
     expect(slot.closest('.mc-credit')).toBeNull();
@@ -63,7 +63,7 @@ describe('#139 机台整页舞台', () => {
     openMachine(h);
     const before = h.state();
     h.click('[data-testid=machine-coin-slot]');
-    expect(h.text('[data-testid=dialog]')).toContain('投币换机台分');
+    expect(h.text('[data-testid=dialog]')).toContain('机台投币');
     h.click('[data-testid=dialog-confirm]');
     const after = h.state();
     expect(after.wallet.cash).toBeLessThan(before.wallet.cash);
@@ -156,7 +156,8 @@ describe('#139 引导指向设备', () => {
     expect(target(h).split(' || ')[0]).toBe('[data-testid=machine-coin-slot]');
     expect(target(h)).toContain('[data-testid=credit-insert]');
     h.click('[data-testid=machine-coin-slot]');
-    h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=credit-one]');
+    h.click('[data-testid=dialog-cancel]');
     expect(step(h)).toBe('calibrate');
     h.game.close();
   });

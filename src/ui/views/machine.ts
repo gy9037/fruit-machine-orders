@@ -47,9 +47,8 @@ const LAYERS: Record<string, Rect> = {
 };
 const READOUT_L: Rect = [836, 129, 237, 54];
 const READOUT_R: Rect = [1118, 129, 237, 54];
-/** #139 Round4A：正面右下柜框、控制台上方；不占启动键或押分模块。热区独立扩宽。 */
-const COIN_PLATE: Rect = [1388, 620, 45, 74];
-const COIN_HIT: Rect = [1378, 620, 60, 74];
+/** #139 投币口嵌入右侧柜板；整幅同机编辑图只显示侧板区域，保持正面结构件。 */
+const COIN_HIT: Rect = [1408, 457, 60, 170];
 /** 左中账单纸：独立纸纹，避免复制结果纸的钉眼与折痕。 */
 const LEDGER: Rect = [138, 347, 543, 162];
 const FUNC_RECT: Record<string, Rect> = {
@@ -367,12 +366,26 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
   if (credit === null) return '<p>当前配置没有机台分账。</p>';
   const t = amountMinor > 0 ? trial(ctx, { type: 'InsertCoins', amountMinor }) : null;
   const after = t?.ok ? creditBalance(t.state, ctx.config) : null;
-  return `<label class="coin-input">投入金额（币，最多两位小数）
-      <input class="num" type="text" inputmode="decimal" data-action="credit-amount" data-testid="credit-amount" value="${amountMinor > 0 ? money(amountMinor, sc).replace(/,/g, '') : ''}" aria-describedby="credit-amount-help"></label>
-    <p id="credit-amount-help" class="muted">可用 ${money(available(s), sc)} 币（冻结赔偿不能投）。每分 ${exactMoney(credit.rate, sc)} 币，押分只扣整数分；不足 1 分的余数留在机台，可继续凑整或退币。</p>
-    ${after === null ? '' : `<p data-testid="credit-after">投入后：可押 <b class="num">${after.whole}</b> 分${after.fraction.num === 0 ? '' : `（余 ${fractionText(after.fraction)} 分）`}，机台金币 ${exactMoney(after.value, sc)} 币</p>`}
-    ${t !== null && !t.ok ? `<p class="reason" data-testid="credit-amount-reason">${esc(t.reason)}</p>` : ''}
-    ${amountMinor <= 0 ? '<p class="reason" data-testid="credit-amount-reason">请输入大于 0 的金额（最多两位小数）</p>' : ''}`;
+  const one = trial(ctx, { type: 'InsertCoins', amountMinor: sc });
+  return `<div class="coin-operation">
+    <div class="coin-balances" aria-live="polite"><span>钱包可用 <b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> 币</span><span>机台可押 <b class="num" data-testid="coin-credits">${credit.whole}</b> 分</span></div>
+    <section class="coin-quick" aria-labelledby="coin-quick-title">
+      <div><h3 id="coin-quick-title">单枚投币</h3><p>每点一次，投入 1 币</p></div>
+      <button type="button" class="coin-one primary" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-describedby="coin-one-help">${icon('coin')}投入 1 币</button>
+      <p id="coin-one-help" class="${one.ok ? 'muted' : 'reason'}">${one.ok ? '立即从钱包投入，可连续点击。' : esc(one.reason)}</p>
+    </section>
+    <section class="coin-manual" aria-labelledby="coin-manual-title">
+      <h3 id="coin-manual-title">手动投币</h3>
+      <label class="coin-input" for="coin-amount">投币数量（币）</label>
+      <div class="coin-manual-row"><input id="coin-amount" class="num" type="text" inputmode="decimal" autocomplete="off" data-action="credit-amount" data-testid="credit-amount" value="${amountMinor > 0 ? money(amountMinor, sc).replace(/,/g, '') : ''}" aria-describedby="credit-amount-help"${t?.ok ? '' : ' aria-invalid="true"'}>
+      <button type="button" class="primary" data-action="dialog-confirm" data-testid="dialog-confirm"${t?.ok ? '' : ' disabled'}>确认投币</button></div>
+      <p id="credit-amount-help" class="muted">输入大于 0 的数量，最多两位小数。</p>
+      ${after === null ? '' : `<p class="coin-preview" data-testid="credit-after">投入后：可押 <b class="num">${after.whole}</b> 分${after.fraction.num === 0 ? '' : `（余 ${fractionText(after.fraction)} 分）`}，机台金币 ${exactMoney(after.value, sc)} 币</p>`}
+      ${t !== null && !t.ok ? `<p class="reason" data-testid="credit-amount-reason">${esc(t.reason)}</p>` : ''}
+      ${amountMinor <= 0 ? '<p class="reason" data-testid="credit-amount-reason">请输入大于 0 的金额（最多两位小数）</p>' : ''}
+    </section>
+    <p class="coin-exchange muted">每分 ${exactMoney(credit.rate, sc)} 币。余分保留在机台；冻结赔偿不能投入。</p>
+  </div>`;
 }
 
 /** L01-C 短卡下方的扣款/禁用原因行：无底色，只转述现有 bets／available／cost 与试算原因。 */
@@ -523,7 +536,7 @@ export function renderMachine(ctx: Ctx): string {
   const last = s.machine.lastSpin;
   // 最近一局已入库水果；新一局开奖中仍保留最近已结算记录。右窗始终显示钱包可用现金。
   const harvest = last === null ? 0 : Object.values(last.fruitGrant).reduce((a, b) => a + b, 0);
-  const coinPlate = assetUrl('C03-L13-coin-plate') !== null;
+  const coinPlate = assetUrl('machine-coin-side') !== null;
   return `<div class="machine-page">
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(units).padStart(2, '0'))}</b></span><span>可用 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     <div class="mc-board${backdrop ? ' has-backdrop' : ''}" data-testid="machine-board">
@@ -546,7 +559,7 @@ export function renderMachine(ctx: Ctx): string {
             <span class="mc-readout-label at" aria-hidden="true" ${at([1114, 101, 247, 24])}>可用资金</span>
             <div class="mc-credit at" ${at(READOUT_L)}>${pageArt('C03-L01-readout-left', 'readout-art')}<b class="num" role="img" data-testid="machine-harvest-readout" aria-label="上局收获 ${harvest} 个水果"><span aria-hidden="true">${artDigits(String(harvest).padStart(4, '0'))}</span></b></div>
             <div class="mc-credit at" ${at(READOUT_R)}>${pageArt('C03-L01-readout-right', 'readout-art')}<b class="num" data-testid="machine-credit-readout" aria-label="${esc(`可用资金 ${right} 币`)}">${artDigits(right.padStart(4, '0'))}</b></div>
-            ${credit === null ? '' : `${layer('C03-L13-coin-plate', COIN_PLATE, 'mc-coin-plate')}<button type="button" class="mc-coin-slot at${coinPlate ? ' has-plate' : ''}" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinPlate ? '' : '<span aria-hidden="true">投币</span>'}</button>`}
+            ${credit === null ? '' : `${layer('machine-coin-side', [0, 0, 1586, 992], 'mc-coin-side')}<button type="button" class="mc-coin-slot at${coinPlate ? ' has-plate' : ''}" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinPlate ? '' : '<span aria-hidden="true">投币</span>'}</button>`}
           </div>
           <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
           <div class="mc-deck" aria-label="操作区">

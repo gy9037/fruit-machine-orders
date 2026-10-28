@@ -89,7 +89,7 @@
 .mc-board .mc-credit > b { position: relative; z-index: 1; display: flex; align-items: center; color: var(--led); font: 700 40px/1 monospace; letter-spacing: .08em; text-shadow: 0 0 10px #ff2a0088; max-width: none; overflow: visible; }
 .mc-board .mc-credit .art-digits { height: 42px; gap: 4px; }
 .mc-board .mc-credit small { display: none; }
-.mc-board .mc-coin-plate { z-index: 3; clip-path: polygon(8% 9%, 92% 12%, 92% 96%, 8% 92%); }
+.mc-board .mc-coin-side { z-index: 3; clip-path: polygon(88.78% 42%, 92.56% 42%, 92.56% 67%, 88.78% 67%); }
 .mc-board .mc-coin-slot { z-index: 4; padding: 0; background: transparent; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
 .mc-board .mc-coin-slot:not(.has-plate) { display: grid; place-items: center; background: linear-gradient(90deg, #8e959c, #c9ced2 45%, #7b8288); border-color: #3b3f44; color: #1b1d20; font: 800 20px/1.1 sans-serif; writing-mode: vertical-rl; }
 .mc-board .mc-coin-slot:hover:not([disabled]), .mc-board .mc-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 18px #ffd08a88; outline: none; }

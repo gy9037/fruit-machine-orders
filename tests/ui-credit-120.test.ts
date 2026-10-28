@@ -260,3 +260,82 @@ describe('#120 迁移横幅与存档记录 [happy-dom＋合法前置档]', () =>
     expect(h.text('[data-testid=save-machine-migration]')).toContain('m1@m1-economy-3 → m1@m1-economy-4');
   });
 });
+
+
+describe('#139 双方式投币操作', () => {
+  it('每次单枚直接投 1 币，保留弹窗与手动数量；刷新恢复真实余额', async () => {
+    const h = await mount({ config, state: newState(config) });
+    openMachine(h);
+    h.click('[data-testid=machine-coin-slot]');
+    expect(h.root.ownerDocument.activeElement?.getAttribute('data-testid')).toBe('credit-one');
+    setAmount(h, '3.25');
+    const cash = h.state().wallet.cash;
+    h.click('[data-testid=credit-one]');
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(cash - 200);
+    expect(h.state().machine.credit?.value).toEqual({ num: 200, den: 1 });
+    expect(h.text('[data-testid=coin-credits]')).toBe('2');
+    expect(h.root.querySelector<HTMLInputElement>('[data-testid=credit-amount]')!.value).toBe('3.25');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().wallet.cash).toBe(cash - 525);
+    expect(h.state().machine.credit?.value).toEqual({ num: 525, den: 1 });
+    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+    const again = await mount({ config, storage: h.storage });
+    expect(again.state().wallet.cash).toBe(cash - 525);
+    expect(again.state().machine.credit?.value).toEqual({ num: 525, den: 1 });
+  });
+
+  it('钱包不足 1 币禁用单枚，但可手动投余额；耗尽后两种操作均不扣款', async () => {
+    const state = newState(config);
+    state.wallet.cash = state.ledgerOpeningCash = 50;
+    const h = await mount({ config, state });
+    openMachine(h);
+    h.click('[data-testid=machine-coin-slot]');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=credit-one]')!.disabled).toBe(true);
+    expect(h.root.ownerDocument.activeElement?.getAttribute('data-testid')).toBe('credit-amount');
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(50);
+    setAmount(h, '0.50');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!.disabled).toBe(false);
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().wallet.cash).toBe(0);
+    expect(h.state().machine.credit?.value).toEqual({ num: 50, den: 1 });
+  });
+
+  it('非法手动输入不影响单枚；关闭不提交手动值；余额不足后不能超投', async () => {
+    const state = newState(config);
+    state.wallet.cash = state.ledgerOpeningCash = 100;
+    const h = await mount({ config, state });
+    openMachine(h);
+    h.click('[data-testid=machine-coin-slot]');
+    setAmount(h, 'abc');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!.disabled).toBe(true);
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(0);
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=credit-one]')!.disabled).toBe(true);
+    h.click('[data-testid=credit-one]');
+    setAmount(h, '1');
+    h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.state().wallet.cash).toBe(0);
+    expect(h.state().machine.credit?.value).toEqual({ num: 100, den: 1 });
+  });
+});
+
+
+describe('#139 单枚投币保存失败', () => {
+  it('保存失败时不改变钱包或机台余额，并禁止再次扣款', async () => {
+    const h = await mount({ config, state: newState(config) });
+    openMachine(h);
+    h.click('[data-testid=machine-coin-slot]');
+    const cash = h.state().wallet.cash;
+    const credit = structuredClone(h.state().machine.credit);
+    h.storage.failWrites = true;
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.state().machine.credit).toEqual(credit);
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=credit-one]')!.disabled).toBe(true);
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(cash);
+  });
+});
