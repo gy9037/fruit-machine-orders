@@ -14,6 +14,7 @@ import { duration, esc, instanceLabel, itemName, kindName, money, qualityBadge, 
 import { orderTitle } from './shell';
 import { repairSaleNote, renderRepairCustody } from './first-repair';
 import { SHOP_LAYOUT, shopPx } from '../shop-art';
+import { hudWallet } from '../hud';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -174,6 +175,7 @@ export function ledgerShell(ctx: Ctx, s: GameState | null, opts: { view: 'buybac
       ${pageArt('L04c-page', 'shop-page-art')}
       <button type="button" class="shop-hit shop-hit-back" style="${shopPx(SHOP_LAYOUT.back)}" data-action="shop-view" data-arg="home" data-testid="back-shop-home" aria-label="返回店铺"><span class="shop-hit-label">← 返回店铺</span></button>
       <button type="button" class="shop-hit shop-hit-close" style="${shopPx(SHOP_LAYOUT.close)}" data-action="nav" data-arg="scene" aria-label="关闭杂货铺"><span class="shop-hit-label" aria-hidden="true">×</span></button>
+      ${hudWallet(ctx, { style: shopPx([1190, 14, 260, 62]), testid: 'shop-ledger-wallet' })}
       <span class="shop-title-art" style="${shopPx(SHOP_LAYOUT.ledgerTitle)}" aria-hidden="true">${pageArt('L04c-title-cover', 'shop-title-cover')}</span>
       <h1 class="shop-title-live" style="${shopPx(SHOP_LAYOUT.ledgerTitleText)}" tabindex="-1">${esc(opts.title)}</h1>
       ${opts.inner}

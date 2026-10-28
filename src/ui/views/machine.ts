@@ -590,11 +590,11 @@ export function renderMachine(ctx: Ctx): string {
     <div class="mc-board${backdrop ? ' has-backdrop' : ''}" data-testid="machine-board">
     ${layer('machine-clean', [0, 0, 1586, 992], 'mc-backdrop')}
     <header class="mc-top">
-      <button type="button" class="mc-back at" data-action="drawer-close" data-testid="machine-back" ${at([15, 8, 165, 54])}><span>← 返回店铺</span></button>
+      <button type="button" class="mc-back at" data-action="drawer-close" data-testid="machine-back" ${at([15, 8, 182, 60])}><span>← 返回店铺</span></button>
       <h1 class="sr-only" tabindex="-1">水果机</h1>
-      <p class="mc-title at" aria-hidden="true" ${at([200, 8, 270, 54])}>荣记修理铺</p>
-      <p class="mc-funds at${money(available(s), ctx.scale).length > 4 ? ' long' : ''}" data-testid="machine-funds" ${at(backdrop ? [1396, 19, 116, 32] : [1350, 10, 168, 50])} aria-label="${esc(`钱包可用 ${money(available(s), ctx.scale)} 币`)}">${backdrop ? '' : icon('coin')}<span><span aria-hidden="true">💰</span> <b class="num">${esc(money(available(s), ctx.scale))}</b></span></p>
-      <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1522, 10, 50, 50])}><span aria-hidden="true">⚙</span></button>
+      <p class="mc-title at" aria-hidden="true" ${at([205, 8, 275, 60])}>荣记修理铺</p>
+      <p class="mc-funds at${money(available(s), ctx.scale).length > 4 ? ' long' : ''}" data-testid="machine-funds" ${at([1296, 12, 202, 60])} aria-label="${esc(`钱包可用 ${money(available(s), ctx.scale)} 币`)}"><span class="mc-funds-amount"><span aria-hidden="true">💰</span> <b class="num">${esc(money(available(s), ctx.scale))}</b></span><span class="mc-funds-sub" aria-hidden="true">冻结 ${esc(money(s.wallet.frozen, ctx.scale))} · 总 ${esc(money(s.wallet.cash, ctx.scale))}</span></p>
+      <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1508, 12, 66, 60])}><span aria-hidden="true">设置</span></button>
     </header>
     ${renderFirstRepair(ctx)}
     <div class="mc-layout">

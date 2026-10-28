@@ -18,7 +18,9 @@ describe('#139 系统三页：共用舞台与外轮廓', () => {
     expect(h.root.querySelectorAll('.sys-stage')).toHaveLength(1);
     expect(stage().getAttribute('data-page')).toBe('settings');
     expect(style(h, '.sysp-title')).toContain('--x:394;--y:163');
-    expect(style(h, '.sysp-back')).toContain('--x:1156;--y:182;--w:155;--h:41');
+    expect(style(h, '.sysp-back')).toContain('--x:24;--y:20;--w:210;--h:64');
+    expect(style(h, '[data-testid=sys-close]')).toContain('--x:1490;--y:20;--w:72;--h:64');
+    expect(h.root.querySelector('[data-testid=system-wallet]')).not.toBeNull();
     expect(h.root.querySelectorAll('.sys-tab')).toHaveLength(3);
 
     h.click('[data-testid=sys-tab-recovery]');

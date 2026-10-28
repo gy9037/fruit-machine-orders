@@ -12,6 +12,7 @@ import type { CatalogMigration, FruitRuleMigration, GameState, MachineMigration,
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { assetUrl, icon } from '../assets';
 import { pageArt } from '../page-art';
+import { hudWallet } from '../hud';
 import { available } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
 import { clock, duration, esc, fruitName, itemName, money, rejectText, seconds, symbolName } from '../format';
@@ -175,7 +176,7 @@ const TABS: Record<'settings' | 'recovery' | 'help', ReadonlyArray<TabSpec>> = {
  * 三页共用的外轮廓：C02 纸布底板（含静态分隔线与非选中页签轮廓）＋三侧签／上下扣／右扣＋原位标题与返回。
  * 页外背景留给实时主场景压暗，不引用 L11 原图的静态水果机数值。
  */
-function frame(page: 'settings' | 'recovery' | 'help', title: string, body: string): string {
+function frame(ctx: Ctx, page: 'settings' | 'recovery' | 'help', title: string, body: string): string {
   const prefix = page === 'settings' ? 'C01-L11-' : `C01-L11-${page}-`;
   const tabs = TABS[page]
     .map(
@@ -195,7 +196,9 @@ function frame(page: 'settings' | 'recovery' | 'help', title: string, body: stri
     <nav class="sys-tabs" aria-label="资料夹分页">${tabs}</nav>
     <header class="sys-head">
       <h1 class="sysp-title at" style="${at(394, 163, 700, 86)}" tabindex="-1">${esc(title)}</h1>
-      <button type="button" class="sysp-back at" style="${at(1156, 182, 155, 41)}" data-action="nav" data-arg="scene" data-testid="sys-back">返回店铺 <span aria-hidden="true">×</span></button>
+      <button type="button" class="sysp-back at" style="${at(24, 20, 210, 64)}" data-action="nav" data-arg="scene" data-testid="sys-back"><span aria-hidden="true">←</span> 返回店铺</button>
+      ${hudWallet(ctx, { cls: 'at', style: at(1282, 20, 192, 64), testid: 'system-wallet' })}
+      <button type="button" class="sysp-close at" style="${at(1490, 20, 72, 64)}" data-action="drawer-close" aria-label="关闭并返回店铺" data-testid="sys-close"><span aria-hidden="true">×</span></button>
     </header>
     <div class="sys-body">${body}</div></div>`;
 }
@@ -569,6 +572,7 @@ export function recoveryBody(ctx: Ctx): string {
 export function renderRecovery(ctx: Ctx): string {
   const side = ctx.state === null ? slotsCard(ctx) : calibrationCard(ctx, ctx.state);
   return frame(
+    ctx,
     'recovery',
     '恢复与存档',
     `${warning(ctx)}<div class="sysp-cols">${saveCard(ctx)}${side}</div>
@@ -652,6 +656,7 @@ export function renderSettings(ctx: Ctx): string {
   });
   const lead = st.mode === 'writer' ? '进度会自动保存。' : `当前：${modeText(st)}。`;
   return frame(
+    ctx,
     'settings',
     '设置',
     `<section class="sysp-card sysp-display" aria-labelledby="disp-h" data-testid="settings-display">
@@ -834,6 +839,7 @@ export function renderHelp(ctx: Ctx): string {
     })
     .join('');
   return frame(
+    ctx,
     'help',
     '经营手册',
     `<div class="sys-help">

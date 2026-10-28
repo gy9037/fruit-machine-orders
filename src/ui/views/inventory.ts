@@ -14,6 +14,7 @@ import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits
 import { buybackRow, refreshText } from './buyback';
 import { orderTitle } from './shell';
 import { pageArt } from '../page-art';
+import { hudWallet } from '../hud';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -277,8 +278,9 @@ export function renderInventory(ctx: Ctx): string {
   return `<div class="inv-stage" data-testid="inventory-ledger">
     ${pageArt('inventory-page-base', 'inv-page-art')}
     <h1 class="sr" tabindex="-1">库存</h1>
-    <button type="button" class="at inv-hit inv-back" style="${at(458, 28, 217, 71)}" data-action="nav" data-arg="scene" aria-label="返回场景" data-testid="inventory-back"><span class="inv-hit-label">返回店铺</span></button>
+    <button type="button" class="at inv-hit inv-back" style="${at(458, 28, 217, 71)}" data-action="nav" data-arg="scene" aria-label="返回场景" data-testid="inventory-back"><span class="inv-hit-label">← 返回店铺</span></button>
     <button type="button" class="at inv-hit inv-close" style="${at(1497, 22, 74, 75)}" data-action="drawer-close" aria-label="关闭库存" data-testid="inventory-close"><span class="inv-hit-label">×</span></button>
+    ${hudWallet(ctx, { cls: 'at', style: at(1188, 22, 288, 71), testid: 'inventory-wallet' })}
     ${taskbar(ctx)}
     <div class="inv-tabs" role="tablist" aria-label="库存分类">
       ${tabBtn(tab, 'fruits', '水果', [470, 212, 233, 74], orange, 18, 74)}

@@ -15,6 +15,7 @@ export const SEARCH_LAYOUT = {
   side: [1210, 0, 376, 992] as Rect,
   back: [1232, 24, 173, 65] as Rect,
   close: [1502, 23, 63, 65] as Rect,
+  wallet: [1015, 24, 185, 65] as Rect,
   typeIcon: [1255, 254, 76, 61] as Rect,
   leave: [1250, 761, 309, 65] as Rect,
   // 以下为右信息面的派生版面：标题/分隔/状态/可滚动说明/动作，均落在 V [1215,110,371,835] 内。

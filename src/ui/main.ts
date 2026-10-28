@@ -21,6 +21,7 @@ import './stage.css';
 import './guide.css';
 import './shop.css';
 import './music.css';
+import './hud.css';
 
 const root = document.getElementById('app');
 if (root) {

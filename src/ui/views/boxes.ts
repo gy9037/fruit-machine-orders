@@ -17,6 +17,7 @@ import { renderFirstRepair, renderRepairCustody } from './first-repair';
 import { pageArt } from '../page-art';
 import { SEARCH_CELL_H, SEARCH_CELL_W, SEARCH_GRID_ROWS, SEARCH_LAYOUT, searchDesk, searchPx } from '../search-art';
 import { SHOP_LAYOUT, SHOP_PAGE_ART, shopPx } from '../shop-art';
+import { hudWallet } from '../hud';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
   if (boxTypeId === 'first-repair') return '配件箱';
@@ -59,9 +60,12 @@ function searchStatus(ctx: Ctx, cls = ''): string {
 function shopFunds(ctx: Ctx, rect: readonly [number, number, number, number]): string {
   const state = ctx.state;
   const amount = state === null ? '—' : money(available(state), ctx.scale);
-  return `<p class="shop-funds" style="${shopPx(rect)}" data-testid="shop-funds">
+  const frozen = state === null ? '—' : money(state.wallet.frozen, ctx.scale);
+  const cash = state === null ? '—' : money(state.wallet.cash, ctx.scale);
+  return `<p class="shop-funds" style="${shopPx(rect)}" data-testid="shop-funds" title="${esc(`钱包可用 ${amount} 币 · 冻结 ${frozen} · 总 ${cash}`)}">
     ${pageArt('shop-funds-plate', 'shop-funds-art')}
-    <span class="shop-funds-text" aria-label="${esc(`钱包可用 ${state === null ? '—' : amount} 币`)}"><span aria-hidden="true">💰</span><b class="num">${amount}</b></span>
+    <span class="shop-funds-text" aria-label="${esc(`钱包可用 ${amount} 币`)}"><span aria-hidden="true">💰</span><b class="num">${amount}</b></span>
+    <span class="shop-funds-sub" aria-hidden="true">冻结 ${esc(frozen)} · 总 ${esc(cash)}</span>
   </p>`;
 }
 
@@ -304,6 +308,7 @@ function searchShell(ctx: Ctx, inner: string): string {
     <h1 class="sr" tabindex="-1">搜箱</h1>
     <div class="search-art" aria-hidden="true">${searchDesk().html}${pageArt('search-shell', 'search-shell-art')}</div>
     <div class="search-hit-layer">${searchBack(ctx)}${searchClose()}</div>
+    ${hudWallet(ctx, { style: searchPx(SEARCH_LAYOUT.wallet), testid: 'search-wallet' })}
     ${inner}
   </section></div>`;
 }

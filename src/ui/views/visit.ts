@@ -12,6 +12,7 @@ import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
 import { customerArt, boundedPerson, pageArt } from '../page-art';
+import { hudWallet } from '../hud';
 
 export interface VisitView {
   visit: Visit;
@@ -58,24 +59,24 @@ function reasonLine(reason: string | null, testid?: string, cls = ''): string {
 }
 
 /** 右板抬头：关闭固定在设计坐标；子页另给原位返回箭头，底部“返回接待”仍是主入口。 */
-function stageFrame(title: string, subpage: 'home' | 'gift' | 'recommend'): string {
+function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recommend'): string {
   const back =
     subpage === 'home'
       ? ''
       : `<button type="button" class="visit-hit visit-back-head at" style="${at(928, 141, 62, 62)}" data-action="visit-view" data-arg="home" data-testid="visit-back-top" aria-label="返回接待"><span aria-hidden="true">‹</span></button>`;
   const panelArt = pageArt('reception-panel', 'visit-panel-art');
-  const closeArt = pageArt('reception-close', 'visit-hit-art');
-  const backArt = pageArt('reception-back', 'visit-hit-art');
-  // 右整板自带关闭 ×；有整板时只留透明命中区，避免同一 × 叠两次。缺板才用单独净件/原生字回退。
-  const closeInner = panelArt === '' ? (closeArt === '' ? '<span class="visit-fallback-glyph" aria-hidden="true">×</span>' : `${closeArt}<span class="visit-sr">×</span>`) : '<span class="visit-sr">×</span>';
+  // R5E2：关闭/返回统一改成木牌，原画奶油小牌只作缺件回退；同屏只留一套可见字。
+  const closeInner = '<span class="visit-hit-glyph" aria-hidden="true">×</span><span class="visit-sr">×</span>';
   return `${pageArt('reception-scene-clean', 'visit-scene-art')}
     <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene', 'visit-scene-left-art')}</span>
     <span class="visit-panel-wrap at" style="${at(905, 123, 599, 814)}">${panelArt}</span>
     <div class="visit-owner at" style="${at(344, 238, 282, 264)}" aria-hidden="true">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>
-    <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 183, 47)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺">${backArt === '' ? '<span class="visit-back-label">← 返回店铺</span>' : `${backArt}<span class="visit-sr">返回店铺</span>`}</button>
+    <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 200, 64)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺"><span class="visit-back-label"><span aria-hidden="true">←</span>返回店铺</span></button>
+    ${hudWallet(ctx, { cls: 'at', style: at(1218, 17, 180, 64), testid: 'visit-wallet' })}
     ${back}
     <h1 class="visit-title at" style="${at(963, 146, 440, 63)}" tabindex="-1">${esc(title)}</h1>
-    <button type="button" class="visit-hit visit-close at" style="${at(1417, 144, 61, 63)}" data-action="drawer-close" data-testid="visit-close" aria-label="关闭接待">${closeInner}</button>`;
+    <button type="button" class="visit-hit visit-close at" style="${at(1409, 136, 77, 77)}" data-action="drawer-close" data-testid="visit-close" aria-label="关闭接待">${closeInner}</button>
+    <div class="visit-action-band at" style="${at(948, 804, 508, 133)}" aria-hidden="true"></div>`;
 }
 
 /** 真实候选客人的透明重建回贴；旧档无候选键时不出人物，不冒用其他街坊的外观。 */
@@ -136,7 +137,7 @@ export function renderVisit(ctx: Ctx): string {
   const view = currentVisit(ctx);
   if (state === null || view === null) {
     return `<div class="visit-stage" data-testid="visit-page" data-view="empty">
-      ${stageFrame('接待来访', 'home')}
+      ${stageFrame(ctx, '接待来访', 'home')}
       <section class="visit-empty at" style="${at(948, 236, 520, 650)}" data-testid="visit-empty">
         <h2>门前没有正在等候的街坊</h2>
         <p>门口有客时，这里会显示他们的等候时间、社群状态与偏好。</p>
@@ -243,7 +244,7 @@ export function renderVisit(ctx: Ctx): string {
   }
 
   return `<div class="visit-stage" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
-    ${stageFrame(title, subpage)}
+    ${stageFrame(ctx, title, subpage)}
     ${guestFigure(customer)}
     ${paper}
   </div>`;

@@ -15,6 +15,7 @@ import { orderTitle } from './shell';
 import { orderBoard } from './orders';
 import { currentVisit, joinedCount, preferenceText, preferenceValue } from './visit';
 import { customerArt, pageArt } from '../page-art';
+import { hudWallet } from '../hud';
 
 const TABS: ReadonlyArray<{ id: PhoneTab; label: string; art: string }> = [
   { id: 'chat', label: '群聊', art: 'phone-tab-icon-chat' },
@@ -254,8 +255,9 @@ export function renderPhone(ctx: Ctx): string {
     ${net('phone-net-board', [237, 384, 432, 535], pageArt('phone-board', 'phone-net-art'))}
     ${net('phone-net-paper', [330, 440, 260, 350], pageArt('phone-board-paper', 'phone-net-art'))}
     ${net('phone-net-frame', [687, 13, 543, 955], pageArt('phone-frame', 'phone-net-art'))}
-    <button type="button" class="phone-hit phone-back" style="${at(15, 12, 210, 72)}" data-action="nav" data-arg="scene" aria-label="返回店铺" data-testid="phone-back">${backArt}<span class="phone-hit-label">返回店铺</span></button>
+    <button type="button" class="phone-hit phone-back" style="${at(15, 12, 210, 72)}" data-action="nav" data-arg="scene" aria-label="返回店铺" data-testid="phone-back">${backArt}<span class="phone-hit-label">← 返回店铺</span></button>
     <button type="button" class="phone-hit phone-close" style="${at(1504, 13, 68, 68)}" data-action="drawer-close" aria-label="关闭手机" data-testid="phone-close">${closeArt}<span class="phone-hit-label">×</span></button>
+    ${hudWallet(ctx, { style: at(1230, 14, 260, 72), testid: 'phone-hud-wallet' })}
     <div class="phone-shell" data-testid="phone-shell">
       <div class="phone-status"><span>荣记修理铺</span><span>街坊手机</span></div>
       <div class="phone-head">

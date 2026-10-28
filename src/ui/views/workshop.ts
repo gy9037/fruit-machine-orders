@@ -13,6 +13,7 @@ import { effectsText, esc, exactMoney, instanceEffectText, instanceLabel, itemNa
 import { renderFirstRepair, repairGoal } from './first-repair';
 import { instanceVisual } from '../item-visual';
 import { workshopArt, workshopPx, WORKSHOP_LAYOUT, WORKSHOP_SLOTS } from '../workshop-art';
+import { hudWallet } from '../hud';
 
 function share(ctx: Ctx, mods: Modifiers, symbolId: string): number {
   const total = mods.weights.reduce((a, w) => a + w, 0);
@@ -275,8 +276,9 @@ export function renderWorkshop(ctx: Ctx): string {
       <h1 class="sr" tabindex="-1">改装</h1>
       <div class="ws-art" aria-hidden="true">${art.html}</div>
       ${art.missing ? '<p class="ws-art-missing">机柜图暂不可用；夹板、三槽命中区与安装／开台准备动作仍可用。</p>' : ''}
-      <button type="button" class="ws-nav ws-nav-back" style="${workshopPx(WORKSHOP_LAYOUT.navBack)}" data-action="nav" data-arg="scene"><span class="ws-nav-label">返回店铺</span></button>
+      <button type="button" class="ws-nav ws-nav-back" style="${workshopPx(WORKSHOP_LAYOUT.navBack)}" data-action="nav" data-arg="scene"><span class="ws-nav-label">← 返回店铺</span></button>
       <button type="button" class="ws-nav ws-nav-close" style="${workshopPx(WORKSHOP_LAYOUT.navClose)}" data-action="nav" data-arg="scene" aria-label="关闭改装返回场景"><span class="ws-nav-label" aria-hidden="true">×</span></button>
+      ${hudWallet(ctx, { style: workshopPx([1040, 16, 230, 64]), testid: 'workshop-wallet' })}
       <div class="ws-mounted">${slots.map(id => {
         const geometry = WORKSHOP_SLOTS[id];
         if (!geometry) return '';

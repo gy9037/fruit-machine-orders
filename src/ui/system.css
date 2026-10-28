@@ -5,7 +5,7 @@
 
 /* ── 抽屉：占满视口，舞台居中；不加通用顶条 ── */
 .drawer.drawer-system {
-  top: 0;
+  top: var(--banner-h, 0px);
   bottom: 0;
   left: 0;
   width: 100vw;
