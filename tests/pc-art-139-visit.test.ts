@@ -61,6 +61,17 @@ describe('#139 接待三视图共用舞台', () => {
     expect(h.text('.visit-title')).toBe('推荐购买');
   });
 
+  it('两枚门牌用新文案：请他尝果 / 推荐购买，不出现旧牌“赠送品尝 / 推销”', async () => {
+    const h = await mount(fixture());
+    h.click('[data-testid=hs-reception]');
+    const gift = h.text('[data-testid=visit-open-gift]');
+    const promo = h.text('[data-testid=visit-open-recommend]');
+    expect(gift).toContain('请他尝果');
+    expect(promo).toContain('推荐购买');
+    expect(gift).not.toContain('赠送品尝');
+    expect(promo).not.toContain('推销');
+  });
+
   it('推荐购买页列真实四果与目录价，默认选中已发现偏好果，不再显示免费推介示例', async () => {
     const h = await mount(fixture(true));
     h.click('[data-testid=hs-reception]');

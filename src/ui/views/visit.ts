@@ -171,8 +171,9 @@ export function renderVisit(ctx: Ctx): string {
   const purchaseReason =
     ctx.block !== null ? ctx.block : purchase === null ? '先选择一枚存库整果' : purchase.ok ? null : purchase.reason;
   const prefArt = pageArt('reception-preference', 'visit-plate-art');
-  const giftArt = pageArt('reception-gift', 'visit-choice-art');
-  const promoArt = pageArt('reception-promotion', 'visit-choice-art');
+  // 门牌用去旧字的净牌 + 实时文案；旧牌“赠送品尝/推销”不再引用。
+  const giftArt = pageArt('reception-gift-blank', 'visit-choice-art');
+  const promoArt = pageArt('reception-promotion-blank', 'visit-choice-art');
   const back = `<button type="button" class="visit-back at" style="${at(1070, 884, 260, 34)}" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回接待</button>`;
   const joinedText = customer.joined === null ? '尚未入群' : '已入群';
 
@@ -231,8 +232,8 @@ export function renderVisit(ctx: Ctx): string {
       </div>
       <div class="visit-notes at" style="${at(956, 556, 501, 44)}">${notes}</div>
       <div class="visit-choices">
-        <button type="button" class="visit-choice at" style="${at(956, 602, 240, 182)}" data-action="visit-view" data-arg="gift" data-testid="visit-open-gift">${giftArt === '' ? '<span class="visit-choice-label is-gift">请他尝果<small>选一枚存库整果招待街坊</small></span>' : `${giftArt}<span class="visit-sr">请他尝果：选一枚存库整果招待街坊</span>`}</button>
-        <button type="button" class="visit-choice at" style="${at(1209, 602, 248, 182)}" data-action="visit-view" data-arg="recommend" data-testid="visit-open-recommend">${promoArt === '' ? '<span class="visit-choice-label is-promo">推荐购买<small>按目录基础价卖 1 枚存果</small></span>' : `${promoArt}<span class="visit-sr">推荐购买：按目录基础价卖 1 枚存果</span>`}</button>
+        <button type="button" class="visit-choice at" style="${at(956, 602, 240, 182)}" data-action="visit-view" data-arg="gift" data-testid="visit-open-gift">${giftArt === '' ? '<span class="visit-choice-label is-gift">请他尝果<small>选一枚存库整果招待街坊</small></span>' : `${giftArt}<span class="visit-choice-live is-gift" aria-hidden="true">请他尝果</span><span class="visit-sr">请他尝果：选一枚存库整果招待街坊</span>`}</button>
+        <button type="button" class="visit-choice at" style="${at(1209, 602, 248, 182)}" data-action="visit-view" data-arg="recommend" data-testid="visit-open-recommend">${promoArt === '' ? '<span class="visit-choice-label is-promo">推荐购买<small>按目录基础价卖 1 枚存果</small></span>' : `${promoArt}<span class="visit-choice-live is-promo" aria-hidden="true">推荐购买</span><span class="visit-sr">推荐购买：按目录基础价卖 1 枚存果</span>`}</button>
       </div>
       <span class="visit-rule at" style="${at(956, 804, 501, 1)}" aria-hidden="true"></span>
       <p class="visit-choice-note at" style="${at(956, 784, 501, 18)}">请尝消耗 1 枚整果 · 推荐购买成交才扣果收款</p>
