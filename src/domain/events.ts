@@ -27,6 +27,8 @@ export type DomainEvent =
       base: BasePayout[];
       fruitGrant: Record<FruitId, number>;
       newRemainders: Record<FruitId, Money>;
+      /** 特殊符号直接加机台积分的奖励价值（#141 R5B）；四果局为 0。 */
+      pointGrant: Money;
     }
   | {
       type: 'SpinCompleted';
@@ -34,6 +36,8 @@ export type DomainEvent =
       spinId: SpinId;
       fruitGrant: Record<FruitId, number>;
       newRemainders: Record<FruitId, Money>;
+      /** 本次加到机台积分的奖励价值（#141 R5B）；四果局为 0。 */
+      pointGrant: Money;
       /** false：落点图案未押（空奖）。 */
       won: boolean;
     }

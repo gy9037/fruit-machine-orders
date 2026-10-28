@@ -543,11 +543,29 @@
   line-height: 1.3;
 }
 
-.mc-result-summary {
-  margin: 8px 0 0;
-  font: 650 25px/1.2 var(--font);
+.mc-result-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 6px 0 0;
+  min-width: 0;
   color: #293d31;
   overflow-wrap: anywhere;
+}
+
+.mc-line-label {
+  flex: none;
+  font: 600 13px/1.2 var(--font);
+  color: #5d665c;
+}
+
+.mc-result-line > b {
+  min-width: 0;
+  font: 650 22px/1.25 var(--font);
+}
+
+.mc-result-line.points > b {
+  font-variant-numeric: tabular-nums;
 }
 
 .mc-result-foot {
@@ -936,8 +954,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .mc-result-summary {
-    font-size: 22px;
+  .mc-result-line > b {
+    font-size: 20px;
   }
 
   .mc-result-foot {

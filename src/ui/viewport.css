@@ -58,6 +58,8 @@ html, body, #app { height: 100%; min-height: 0; }
 .mc-housing .lamp-hit .lamp-mult::after { content: none; }
 .mc-legacy-detail { display: none; }
 .mc-deck .bet-flag, .mc-deck .bet-info { display: none; }
+/* #141 R5B：紧凑布局的押分卡没有圆形键空间，尺寸档图标只用于水果机整页舞台。 */
+.mc-deck .bet-key-token { display: none; }
 .mc-deck .bet-ctl { display: grid; grid-template-columns: 44px minmax(30px, 1fr) 44px; gap: 0; }
 .mc-deck .bet-ctl .step, .mc-deck .bet-input { min-width: 0; width: 100%; min-height: 44px; height: 44px; padding: 2px; font-size: 16px; }
 .mc-deck .bet-ctl .link { grid-column: 1 / -1; min-height: 44px; padding: 2px; }
@@ -131,7 +133,9 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-side > * { order: 0; }
   .mc-record { grid-column: 1; grid-row: 1; padding: 4px; min-height: 54px; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
   .mc-record-head { display: none; }
-  .mc-record .mc-result-summary { font-size: 16px; margin: 0; }
+  .mc-record .mc-result-line { margin: 0; gap: 4px; }
+  .mc-record .mc-result-line > b { font-size: 15px; }
+  .mc-record .mc-line-label { font-size: 11px; }
   .mc-record .mc-result-foot { margin: 0; padding: 0; display: block; }
   .mc-record .mc-result-meta { display: none; }
   .mc-record .mc-detail-btn { padding: 4px 8px; min-height: 44px; }
@@ -214,6 +218,7 @@ html, body, #app { height: 100%; min-height: 0; }
   .machine-page:has(> .repair-current) .mc-credit-panel .mc-credit-actions { grid-row: 2; grid-column: 2; }
   .machine-page:has(> .repair-current) .mc-layout { grid-template-rows: minmax(148px, 1fr) 64px auto; }
   .machine-page:has(> .repair-current) .mc-housing { height: 100%; }
+  .mc-deck .bet-key-token { display: none; }
   .mc-deck .bet-card, .mc-deck .bet-card.bet-on { padding: 0; border-width: 1px; }
   .mc-deck .bets { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; }
   .mc-deck .bet-rule-label { min-height: 44px; }

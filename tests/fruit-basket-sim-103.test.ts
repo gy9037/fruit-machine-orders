@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import rawConfig from '../config/m1.config.json';
 import { createRng, pickWeighted, settle } from '../src/domain';
 import type { GameConfig, OrderTemplate, RngState } from '../src/domain';
-import { legacyConfig, sampleConfig } from './helpers';
+import { economy3Config, legacyConfig } from './helpers';
 
 const SEED = [rawConfig.simulation.seed, 103, 0, 1] as const;
 const SPINS = 50_000;
@@ -82,8 +82,10 @@ function reach(config: GameConfig, template: OrderTemplate, strategy: Strategy):
 }
 
 describe('#103 固定种子新旧配置对比 [模型，不是平衡验收]', () => {
+  // #141 R5B 起现行配置把铃／星／7／BAR 改为直接加机台积分（见 tests/r5b-points-141.test.ts）；
+  // 这里仍比较最后一代果篮规则（m1-economy-3）与八果映射，保持 #103 的价值守恒模型可复算。
   const before = legacyConfig();
-  const after = sampleConfig();
+  const after = economy3Config();
 
   it('同一随机序列下两份配置逐局总价值相等（价值守恒），差异只在水果分布', () => {
     const a = supply(before);

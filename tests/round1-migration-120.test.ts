@@ -23,6 +23,7 @@ function historicalText(version: 1 | 2 | 4): string {
   delete raw.flags.catalogMigration; // v7
   delete raw.shop;
   delete raw.flags.machineMigration; // v8
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   delete raw.machine.credit;
   for (const item of Object.values(raw.inventory.items) as Array<Record<string, unknown>>) delete item.upgrade;
   for (const spin of [raw.machine.pendingSpin, raw.machine.lastSpin]) if (spin) delete spin.credit;
@@ -74,8 +75,8 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: legacy.key, configSteps: ['fruit', 'catalog', 'machine'] });
     const after = chain.state;
     expect(checkInvariants(after, config)).toEqual([]);
-    expect(after.machine.pendingSpin).toEqual({ ...raw.machine.pendingSpin, credit: null });
-    expect(after.machine.lastSpin).toEqual({ ...raw.machine.lastSpin, credit: null });
+    expect(after.machine.pendingSpin).toEqual({ ...raw.machine.pendingSpin, credit: null, pointGrant: 0 });
+    expect(after.machine.lastSpin).toEqual({ ...raw.machine.lastSpin, credit: null, pointGrant: 0 });
     expect(after.inventory).toEqual({
       ...before.inventory,
       items: Object.fromEntries(Object.entries(before.inventory.items).map(([id, item]) => [id, { ...item, upgrade: { pathId: 'recycler', level: 1 } }])),

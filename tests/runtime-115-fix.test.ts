@@ -51,6 +51,7 @@ function asV6Text(state: GameState, seq = 7): string {
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
 }
 
@@ -310,6 +311,7 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
     raw.schemaVersion = 4;
     delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
+    for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
     delete raw.customers.rng.conversion;
     return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 7, savedAt: 1, gameVersion: 'legacy-v4', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
   }
@@ -320,6 +322,7 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
     raw.schemaVersion = 2;
     delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
+    for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
     delete raw.customers;
     delete raw.counters.customer;
     delete raw.counters.visit;

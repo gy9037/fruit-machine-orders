@@ -105,6 +105,11 @@ export interface PendingSpin {
   valueAfterModifiers: Record<FruitId, Money>;
   fruitGrant: Record<FruitId, number>;
   newRemainders: Record<FruitId, Money>;
+  /**
+   * 直接加机台积分的奖励价值（最小单位，#141 R5B）：特殊符号（config.machine.pointSymbols）不再铸造水果，
+   * 把与旧果篮同一价值记在这里，CompleteSpin 时加到 machine.credit.value。四果局与旧档为 0。
+   */
+  pointGrant: Money;
   modifiersApplied: AppliedModifier[];
   /** 导向件改变落点权重时记录基础／生效权重（与 machine.cells 对应）；无导向件时为 null，即按基础权重抽取。 */
   weights: { base: number[]; effective: number[] } | null;
@@ -500,7 +505,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

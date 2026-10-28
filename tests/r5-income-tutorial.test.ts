@@ -113,7 +113,7 @@ describe('R5 教程件与旧档迁移', () => {
     if (!decoded.ok) throw new Error(decoded.detail);
     const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
     const after = decoded.state as Record<string, any>;
-    expect(after.schemaVersion).toBe(9);
+    expect(after.schemaVersion).toBe(SCHEMA_VERSION);
     // v6→v7（#115）只补空收购状态与空目录迁移记录；按样本自身旧配置解码不建收购状态。
     expect(after.shop).toBeNull();
     expect(after.flags.catalogMigration).toBeNull();
@@ -125,7 +125,7 @@ describe('R5 教程件与旧档迁移', () => {
       ...before.inventory,
       items: Object.fromEntries(Object.entries(before.inventory.items as Record<string, object>).map(([id, it]) => [id, { ...it, upgrade: null }])),
     });
-    const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null });
+    const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null, pointGrant: 0 });
     expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), credit: null });
     expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0 });
     expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null });
@@ -141,7 +141,7 @@ describe('R5 教程件与旧档迁移', () => {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

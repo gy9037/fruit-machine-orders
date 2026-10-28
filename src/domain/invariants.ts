@@ -241,6 +241,16 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
     if ((spin.betSnapshot[b.symbolId] ?? 0) !== b.bet) v.push(`${path}.base 押分与快照不一致`);
   }
   const fruits = new Set([...Object.keys(spin.valueAfterModifiers), ...Object.keys(spin.fruitGrant), ...Object.keys(spin.newRemainders)]);
+  nonNeg(`${path}.pointGrant`, spin.pointGrant);
+  if (spin.pointGrant > 0) {
+    if (fruits.size > 0) v.push(`${path}.pointGrant 与水果奖励不能同时存在（上局水果与上局积分分离）`);
+    if (spin.credit === null) v.push(`${path}.pointGrant 需要机台分账`);
+  }
+  // 与当前配置一致时，特殊符号中奖必须是积分局、四果中奖必须是水果局（旧配置快照按当时规则，不追改）。
+  if (config && spin.configId === config.key) {
+    const pointHit = spin.base.some((b) => b.rawScore > 0 && config.machine.pointSymbols.includes(b.symbolId));
+    if (pointHit !== (spin.pointGrant > 0)) v.push(`${path}.pointGrant 与命中图案的奖励方式不一致`);
+  }
   for (const fruit of fruits) {
     const value = spin.valueAfterModifiers[fruit];
     const qty = spin.fruitGrant[fruit];

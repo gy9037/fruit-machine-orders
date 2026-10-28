@@ -64,6 +64,7 @@ export function asV5Text(state: GameState, seq = 7): string {
   raw.schemaVersion = 5;
   delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
 }
 
@@ -73,6 +74,7 @@ export function asV3Text(state: GameState, seq = 7): string {
   raw.schemaVersion = 3;
   delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   delete raw.customers.started;
   delete raw.customers.rng;
   delete raw.customers.nextVisitAtMs;

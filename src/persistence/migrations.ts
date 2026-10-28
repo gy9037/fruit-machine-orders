@@ -10,6 +10,7 @@
 // v7→v8 只补 machine.credit = null、每个物品 upgrade = null、待开奖／最近一局 credit = null 与 flags.machineMigration = null。
 // 机台账与组件路径依赖升级配置，由 envelope 按配置链执行机台迁移（#120，domain/machine-migration）建立。
 // v8→v9只登记legacy首修资格，不发原件/箱/20苹果，不由旧升级flag推断真实三修。
+// v9→v10 只给待开奖与最近一局补 pointGrant = 0（#141 R5B 特殊符号直接积分）；已定结果与旧果篮快照原样保留，不重算、不补发。
 
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -19,6 +20,22 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  9: (raw) => {
+    if (!isObject(raw) || !isObject(raw.machine)) throw new Error('v9 machine 缺失或无效');
+    // v9 不可能已有 pointGrant；已有该字段说明存档被改写，拒绝而不是覆盖（与 v7→v8 同口径）。
+    const present = (o: Record<string, unknown>, k: string): boolean => Object.hasOwn(o, k);
+    const spin = (value: unknown, label: string): unknown => {
+      if (value === null || value === undefined) return value;
+      if (!isObject(value)) throw new Error(`v9 ${label} 无效`);
+      if (present(value, 'pointGrant')) throw new Error(`v9 ${label} 不应已有 pointGrant`);
+      return { ...value, pointGrant: 0 };
+    };
+    return {
+      ...raw,
+      schemaVersion: 10,
+      machine: { ...raw.machine, pendingSpin: spin(raw.machine.pendingSpin, 'pendingSpin'), lastSpin: spin(raw.machine.lastSpin, 'lastSpin') },
+    };
+  },
   8: (raw) => {
     if (!isObject(raw) || typeof raw.configId !== 'string' || !Number.isSafeInteger(raw.seq)) throw new Error('v8 首修迁移前态无效');
     if (Object.hasOwn(raw, 'firstRepair')) throw new Error('v8 不应已有 firstRepair');

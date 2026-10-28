@@ -7,6 +7,16 @@ import { fruitName } from './format';
 
 /** 果篮展示名；只用于界面，存档与配置不保存此文案。 */
 export const BASKET_NAME = '四果篮';
+/** 特殊符号直接加机台积分（#141 R5B）的奖励名；只用于界面。 */
+export const POINT_REWARD_NAME = '机台积分';
+
+/**
+ * 该图案是否直接把奖励价值加到机台积分（config.machine.pointSymbols）。
+ * 旧配置与迁移前的旧局快照仍按当时规则（果篮）解释，因此调用方要区分“当前配置”与“快照”。
+ */
+export function symbolIsPoint(config: GameConfig, symbolId: string): boolean {
+  return config.machine.pointSymbols.includes(symbolId);
+}
 
 export function mainFruits(config: GameConfig): FruitDef[] {
   const produced = producedFruitIds(config);
@@ -32,8 +42,9 @@ export function symbolFruits(config: GameConfig, symbolId: string): string[] {
   return config.machine.symbols.find((s) => s.id === symbolId)?.fruits ?? [];
 }
 
-/** 图案奖励文案：单果为水果名，多果为“四果篮”。 */
+/** 图案奖励文案：单果为水果名；特殊符号（#141 R5B）为“机台积分”；旧配置多果为“四果篮”。 */
 export function symbolRewardName(config: GameConfig, symbolId: string): string {
+  if (symbolIsPoint(config, symbolId)) return POINT_REWARD_NAME;
   const fruits = symbolFruits(config, symbolId);
   return fruits.length === 1 ? fruitName(fruits[0] ?? symbolId) : BASKET_NAME;
 }

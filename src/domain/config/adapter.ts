@@ -7,7 +7,7 @@ import { bpRatio, exactWeights, isRatio, reduceRatio } from '../math';
 import type { Ratio } from '../math';
 import { catalogUpgradeRules } from '../catalog/upgrade-adapter';
 import type { LegacyPathInput } from '../catalog/upgrade-adapter';
-import { CATALOG_PARAM_KEYS, COMPONENT_SOURCE_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
+import { CATALOG_PARAM_KEYS, COMPONENT_SOURCE_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, PAUSE_CONTEXTS, POINT_REWARD_KEY, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
 import type {
   BoxTypeDef,
   BuybackFactor,
@@ -169,7 +169,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
 
   const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
   for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
-  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY]);
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY, POINT_REWARD_KEY]);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
   // 目录版：ITEM_CATALOG 与 SHOP_BUYBACK 同时出现；同时缺省为旧品质表配置。
   const catalogKeys = CATALOG_PARAM_KEYS.filter((key) => key in params);
@@ -215,6 +215,12 @@ export function adaptConfig(raw: unknown): AdaptResult {
     raw.migrates_from === undefined
       ? []
       : r.arr('migrates_from', raw.migrates_from).map((key, i) => r.str(`migrates_from[${i}]`, key));
+
+  // #141 R5B：可选的特殊符号直接积分清单；缺省为空（旧规则）。逐项读成字符串，引用由 checkGameConfig 校验。
+  const pointSymbols =
+    POINT_REWARD_KEY in params
+      ? r.arr(`params.${POINT_REWARD_KEY}`, p(POINT_REWARD_KEY)).map((sid, i) => r.str(`params.${POINT_REWARD_KEY}[${i}]`, sid))
+      : [];
 
   const cells: CellDef[] = r.objects('params.SLOT_TABLE', p('SLOT_TABLE')).map(([path, cell], index) => {
     const cellId = r.str(`${path}.id`, cell.id);
@@ -556,6 +562,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
       stopWeights: { profileId: defaultProfile, weights: [...(active?.weights ?? [])] },
       specialsEnabled: r.bool('params.SPECIAL_AWARDS_ENABLED', p('SPECIAL_AWARDS_ENABLED')),
       scoreToFruit: { scoreValueMinor: n('SCORE_VALUE_MINOR'), remainderPolicy: 'per_fruit_minor_carry_redeemable' },
+      pointSymbols,
     },
     fruits,
     orders: {

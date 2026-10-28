@@ -9,7 +9,7 @@
     "default_numeric": "[项目设定]",
     "SLOT_TABLE.multiplier": "[资料] S1；重复格与权重是项目设定",
     "MAX_BET_PER_SYMBOL": "[资料] S1 每项 1—50 分",
-    "SYMBOL_REWARD_MAP": "[已确认] #83/#103 第 1 项：水果符号给对应单果，铃／星／7／BAR 给苹果／橘子／木瓜／西瓜等价值果篮；列表顺序即余数分配顺序",
+    "SYMBOL_REWARD_MAP": "[已确认] #83/#103 第 1 项：水果符号给对应单果；[已确认 #141 R5B 2026-10-28] 铃／星／7／BAR 不再出果篮，按同一奖励价值直接加机台积分（倍率 1 分注 铃 2/20/20、星 2/30/30、77 2/40/40、BAR 25/50/100，含组件修正；RTP 数值不变，不再有果篮尾数损耗）：见 POINT_REWARD_SYMBOLS",
     "ORDER_TIERS": "[已确认] #83/#103 第 1 项：中单西瓜 8＋木瓜 24、大单苹果 48＋橘子 30＋木瓜 28＋西瓜 12，基础值与系数／期限沿用；[已确认] 2026-10-25 #115 停止新生成 salvage（权重 0，模板只供已有订单快照引用），水果模板 45/25/10 在剩余模板内归一",
     "QUALITY_TABLE": "[已确认] 揭晓仍按品质（R2 页面、R3 第 2 组）：灰 3、绿 2、蓝 4、紫 3、金 5、红 6 秒；扫描器 ×0.75 沿用",
     "BOX_TYPES": "[已确认] 三箱价格与 2–3／3–4／4–5 件等权件数沿用；最少 3／4／5 行、4 列按需加高（R3 第 2 组）；逐品种掉率见 ITEM_CATALOG",
@@ -44,6 +44,7 @@
       "seven": ["apple", "orange", "papaya", "watermelon"],
       "bar": ["apple", "orange", "papaya", "watermelon"]
     },
+    "POINT_REWARD_SYMBOLS": ["bell", "star", "seven", "bar"],
     "REWARD_REMAINDER_POLICY": "per_fruit_minor_carry_redeemable",
     "SLOT_TABLE": [
       {

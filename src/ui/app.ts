@@ -118,8 +118,6 @@ const stamp = (): string =>new Date().toISOString().slice(0, 19).replace(/[:T]/g
 interface StageSafe { top: number; bottom: number }
 /** 主场景 L13：仓库招牌顶 y≈22、柜台底 y≈895；以外只有天花与地面/凳脚。 */
 const SCENE_SAFE: StageSafe = { top: 20, bottom: 895 };
-/** 水果机页 C：返回牌顶 y=8、押分圆键底 y=957；以外是墙顶与下横梁。 */
-const BOARD_SAFE: StageSafe = { top: 4, bottom: 962 };
 
 /**
  * 1586×992 舞台适配：先按宽度铺满（不留左右边带），但缩放不超过“安全区整段可见”的上限；纵向位移让安全区落在视口中间，
@@ -138,6 +136,18 @@ export function stageFit(width: number, height: number, safe: StageSafe, capLarg
   const y0 = Math.min(H - visible, Math.max(0, (safe.top + safe.bottom - visible) / 2));
   const shift = (H / 2 - (y0 + visible / 2)) * scale;
   return { scale, shift: Math.round(shift * 100) / 100 };
+}
+
+/**
+ * #141 R5B：整幅 contain（1586×992 全可见，不裁任何控件），左右余量用原画模糊边带填满。
+ * 返回缩放、纵向位移恒 0 与单侧边带宽度（屏幕像素，供 --board-band）。
+ */
+export function containFit(width: number, height: number): { scale: number; shift: number; band: number } {
+  const W = 1586;
+  const H = 992;
+  const scale = Math.min(Math.max(1, width) / W, Math.max(1, height) / H);
+  const band = Math.max(0, (width - W * scale) / 2);
+  return { scale, shift: 0, band: Math.round(band * 100) / 100 };
 }
 
 export class App {
@@ -354,12 +364,13 @@ export class App {
       el.style.setProperty('--scene-scale', String(Math.min(1.25, raw)));
       el.style.setProperty('--scene-shift', '0px');
     }
-    // 水果机页同为 1586×992 舞台：占满横幅以下的视口；只允许裁掉上下无内容的边（安全区 y 4–962）。
+    // 水果机页同为 1586×992 舞台：整幅 contain（1280×720 与 1440×900 都不裁控件），左右余量交给 .mc-band。
     const vw = doc.defaultView?.innerWidth || width;
     const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight);
-    const board = stageFit(vw, vh, BOARD_SAFE, false);
+    const board = containFit(vw, vh);
     el.style.setProperty('--board-scale', String(board.scale));
     el.style.setProperty('--board-shift', `${board.shift}px`);
+    el.style.setProperty('--board-band', `${board.band}px`);
     // #139 库存 L03：整页 1586×992 舞台按视口等比 contain，左右余量由原画木料填满（不裁主要纸面/按钮）。
     const inv = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--inv-scale', String(inv));

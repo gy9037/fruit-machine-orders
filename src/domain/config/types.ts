@@ -67,6 +67,12 @@ export const CATALOG_PARAM_KEYS = ['ITEM_CATALOG', 'SHOP_BUYBACK'] as const;
 export const LOW_PRICE_SALE_KEY = 'LOW_PRICE_SALE';
 
 /**
+ * 特殊符号直接加机台积分（#141 R5B）：列出的图案不出水果／果篮，把本局同一奖励价值加到机台积分。
+ * 可选参数：缺省或空数组为旧规则（按 SYMBOL_REWARD_MAP 铸造水果）；出现时必须有机台分账。
+ */
+export const POINT_REWARD_KEY = 'POINT_REWARD_SYMBOLS';
+
+/**
  * 组件效果来源，恰好其一（#120）：COMPONENTS 为旧逐件效果（m1-economy-1—3，每局 cost 折扣）；
  * COMPONENT_UPGRADES 为目录三级路径与机台分账（m1-economy-4 起，只在目录版出现）。
  */
@@ -306,6 +312,11 @@ export interface GameConfig {
     stopWeights: { profileId: string; weights: number[] };
     specialsEnabled: boolean;
     scoreToFruit: { scoreValueMinor: number; remainderPolicy: 'per_fruit_minor_carry_redeemable' };
+    /**
+     * 直接加机台积分的图案（#141 R5B）：这些图案的奖励价值不铸造水果／果篮，CompleteSpin 时按同一价值加到机台积分；
+     * 奖励水果列表仍保留在符号定义里（旧档与旧配置的快照解释、规则说明用），但不再参与结算。
+     */
+    pointSymbols: string[];
   };
   fruits: FruitDef[];
   orders: {

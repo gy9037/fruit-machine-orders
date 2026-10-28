@@ -53,9 +53,10 @@ describe('场景壳与导航', () => {
     openMachine(h);
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);
     expect(h.root.querySelectorAll('.bet-card')).toHaveLength(8);
-    // #103：铃／星／7／BAR 奖励四果篮，不再显示梨／火龙果。
-    expect(h.text('[data-testid=bet-bell]')).toContain('四果篮');
-    expect(h.text('[data-testid=bet-bar]')).toContain('四果篮');
+    // #141 R5B：铃／星／7／BAR 改为直接加机台积分，不再显示果篮与梨／火龙果。
+    expect(h.text('[data-testid=bet-bell]')).toContain('机台积分');
+    expect(h.text('[data-testid=bet-bar]')).toContain('机台积分');
+    expect(h.text('[data-testid=bet-bell]')).not.toContain('四果篮');
     expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
     expect(h.root.querySelectorAll('img').length).toBeGreaterThan(30);
   });
@@ -107,7 +108,7 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     expect(h.root.querySelector('.lamp-hit')?.getAttribute('aria-label')).toContain('本局落点');
   });
 
-  it('空奖明确“未中已押项”', async () => {
+  it('空奖明确未押该项、0 水果 0 积分', async () => {
     const config = forceStop(sampleConfig(), 'bar_3');
     const h = await mount({ config });
     openMachine(h);
@@ -115,9 +116,10 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     fillCredits(h);
     h.click('[data-testid=spin]');
     h.runTimers();
-    expect(h.text('[data-testid=mc-record]')).toContain('未中已押项');
+    expect(h.text('[data-testid=mc-result-fruits]')).toBe('上局水果0');
+    expect(h.text('[data-testid=mc-result-points]')).toBe('上局积分+0 分');
     expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
-    expect(h.text('.mc-record')).toContain('本次未押该项，获得 0 水果');
+    expect(h.text('.mc-record')).toContain('本次未押该项，获得 0 水果、0 积分');
   });
 
   it('减少动态：不跑灯，仍经 CompleteSpin 入库', async () => {

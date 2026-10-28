@@ -123,6 +123,7 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
     delete raw.firstRepair;
     delete raw.shop;
     delete raw.flags.catalogMigration;
+    for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
     const storage = new MemoryStorage();
     storage.put(SAVE_KEYS.slotA, JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 3, savedAt: 1, gameVersion: 'old', writer: { writerId: 'old', writerGeneration: 1 } })));
     const h = await mount({ storage });
@@ -146,6 +147,7 @@ function v6Text(state: GameState): string {
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 3, savedAt: 1, gameVersion: 'old', writer: { writerId: 'old', writerGeneration: 1 } }));
 }
 

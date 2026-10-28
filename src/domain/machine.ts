@@ -5,7 +5,7 @@
 
 import type { Command } from './commands';
 import { appliedFor, componentSnapshot, currentModifiers } from './components';
-import { afterBet } from './credit';
+import { addValue, afterBet } from './credit';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
@@ -103,6 +103,8 @@ export function splitRewardValue(value: Money, fruits: readonly FruitId[]): Arra
  * 结算管线第 3—5 层：原得分 → 本局奖励价值（×Y，不含旧尾数）→ 按图案奖励列表分配 → 每果加该果旧尾数一次
  * → 整数水果＋新尾数。valueAfterModifiers 记录每果“份额＋旧尾数”，与既有快照口径一致。份额为 0 的水果不写入快照，
  * 其尾数保持不变（单果图案始终记录）。空奖返回空记录。
+ * #141 R5B：pointSymbols 中的特殊符号不铸造水果／果篮，把同一奖励价值记为 pointGrant（CompleteSpin 加到机台积分），
+ * 尾数原样不动；RTP 数值不变（奖励价值与旧果篮相同）。
  */
 export function settle(
   config: GameConfig,
@@ -110,20 +112,26 @@ export function settle(
   remainders: Record<FruitId, Money>,
   cellIndex: number,
   yieldRatio: Ratio = BASE_YIELD,
-): Pick<PendingSpin, 'base' | 'valueAfterModifiers' | 'fruitGrant' | 'newRemainders'> {
+): Pick<PendingSpin, 'base' | 'valueAfterModifiers' | 'fruitGrant' | 'newRemainders' | 'pointGrant'> {
   const cell = config.machine.cells[cellIndex];
   if (cell === undefined) throw new RangeError(`settle: 格位 ${cellIndex} 不存在`);
   const bet = bets[cell.symbolId] ?? 0;
   const base: BasePayout[] = [
     { cellIndex: cell.index, symbolId: cell.symbolId, bet, multiplier: cell.multiplier, rawScore: bet * cell.multiplier },
   ];
-  const empty = { base, valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {} };
+  const empty = { base, valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: 0 };
   const rawScore = base[0]?.rawScore ?? 0;
   if (rawScore === 0) return empty;
 
+  const value = scaleFloor(rawScore * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
+  if (!Number.isSafeInteger(value)) throw new RangeError(`settle: 奖励价值 ${value} 超出安全整数`);
+  // 特殊符号直接加机台积分：不铸造水果、不动任何水果尾数（四果路径保持原样）。
+  if (config.machine.pointSymbols.includes(cell.symbolId)) {
+    return { base, valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: value };
+  }
+
   const fruits = config.machine.symbols.find((s) => s.id === cell.symbolId)?.fruits;
   if (fruits === undefined || fruits.length === 0) throw new Error(`settle: 图案 ${cell.symbolId} 映射无效`);
-  const value = scaleFloor(rawScore * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
   const valueAfterModifiers: Record<FruitId, Money> = {};
   const fruitGrant: Record<FruitId, number> = {};
   const newRemainders: Record<FruitId, Money> = {};
@@ -138,7 +146,7 @@ export function settle(
     fruitGrant[fruitId] = Math.floor(total / price);
     newRemainders[fruitId] = total % price;
   }
-  return { base, valueAfterModifiers, fruitGrant, newRemainders };
+  return { base, valueAfterModifiers, fruitGrant, newRemainders, pointGrant: 0 };
 }
 
 export function startSpin(state: GameState, config: GameConfig): HandlerResult {
@@ -233,13 +241,14 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
         base: pending.base,
         fruitGrant: pending.fruitGrant,
         newRemainders: pending.newRemainders,
+        pointGrant: pending.pointGrant,
       },
     ],
     ref: spinId,
   };
 }
 
-/** 按 pendingSpin 已定结果原子入库；不改现金、不重抽。 */
+/** 按 pendingSpin 已定结果原子入库；不改现金、不重抽。特殊符号的 pointGrant 同一次提交加到机台积分（不重复发奖）。 */
 export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): HandlerResult {
   const pending = state.machine.pendingSpin;
   if (pending === null) return fail('E_NO_PENDING_SPIN', String(cmd.spinId));
@@ -249,12 +258,20 @@ export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): Handle
   for (const [fruit, qty] of Object.entries(pending.fruitGrant)) fruits[fruit] = (fruits[fruit] ?? 0) + qty;
   const remainders = { ...state.inventory.remainders, ...pending.newRemainders };
   const seq = state.seq + 1;
+  // #141 R5B：特殊符号的奖励价值在这一次提交加到机台积分；钱包与账本不变。
+  let credit = state.machine.credit;
+  if (pending.pointGrant > 0) {
+    if (credit === null) throw new RangeError('completeSpin: 没有机台分账，无法发放积分');
+    const value = addValue(credit.value, pending.pointGrant);
+    if (value === null) throw new RangeError('completeSpin: 机台积分溢出');
+    credit = { value };
+  }
   return {
     ok: true,
     state: {
       ...state,
       inventory: { ...state.inventory, fruits, remainders },
-      machine: { ...state.machine, pendingSpin: null, lastSpin: { ...pending, completedSeq: seq } },
+      machine: { ...state.machine, pendingSpin: null, lastSpin: { ...pending, completedSeq: seq }, credit },
     },
     events: [
       {
@@ -263,7 +280,8 @@ export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): Handle
         spinId: pending.spinId,
         fruitGrant: pending.fruitGrant,
         newRemainders: pending.newRemainders,
-        won: Object.keys(pending.valueAfterModifiers).length > 0,
+        pointGrant: pending.pointGrant,
+        won: Object.keys(pending.valueAfterModifiers).length > 0 || pending.pointGrant > 0,
       },
     ],
     ref: pending.spinId,

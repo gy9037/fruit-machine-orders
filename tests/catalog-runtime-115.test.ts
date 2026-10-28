@@ -55,6 +55,7 @@ function asV6Text(state: GameState, seq = 7): string {
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
 }
 

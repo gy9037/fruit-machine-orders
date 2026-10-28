@@ -5,6 +5,7 @@ import { BOX_ITEM_SIZES } from '../box-layout';
 import { ratioLe } from '../math';
 import type { Ratio } from '../math';
 import type { ComponentEffect, GameConfig } from './types';
+import { POINT_REWARD_KEY } from './types';
 
 export const MACHINE_CELL_COUNT = 24;
 export const MACHINE_SYMBOL_COUNT = 8;
@@ -77,6 +78,15 @@ export function checkGameConfig(config: GameConfig): string[] {
   // 单果图案之间不得共用水果；果篮可与单果图案共享水果（#103 等价值果篮）。
   for (const fid of duplicates(machine.symbols.filter((s) => s.fruits.length === 1).map((s) => s.fruits[0] ?? ''))) {
     err('params.SYMBOL_REWARD_MAP', `水果 ${fid} 被多个单果图案映射`);
+  }
+  // #141 R5B：特殊符号直接加机台积分——必须是有机台分账的模式；只能列多果（特殊）图案，四果单果不得改为积分。
+  uniq(`params.${POINT_REWARD_KEY}`, machine.pointSymbols);
+  for (const sid of machine.pointSymbols) {
+    const path = `params.${POINT_REWARD_KEY}.${sid}`;
+    const symbol = machine.symbols.find((s) => s.id === sid);
+    if (symbol === undefined) err(path, `引用了不存在的图案 ${sid}`);
+    else if (symbol.fruits.length < 2) err(path, '四果单果图案必须继续出果，不能直接加积分');
+    if (config.upgrades === null) err(path, '直接加机台积分需要机台分账（升级模式配置）');
   }
   const produced = producedFruitIds(config);
   for (const key of config.migratesFrom) if (key === config.key) err('migrates_from', '不得包含当前配置自身');

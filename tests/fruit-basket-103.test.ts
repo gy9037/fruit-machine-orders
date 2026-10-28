@@ -28,7 +28,7 @@ import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { buildLegacy, FOUR, legacy, needsRetired, RETIRED, seededStorage } from './fruit-103-helpers';
 import type { Body } from './fruit-103-helpers';
-import { bundledLegacyConfigs, forceStop, sampleConfig, withoutMachineMigration } from './helpers';
+import { bundledLegacyConfigs, economy3Config, forceStop, sampleConfig, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager, settle as flush, wall } from './t5-helpers';
 import { mount } from './t6-helpers';
 
@@ -50,16 +50,29 @@ describe('#103 价值守恒 [单元／属性]', () => {
     expect(splitRewardValue(85, ['pear'])).toEqual([{ fruitId: 'pear', share: 85 }]);
   });
 
-  it('4 币例：四份各 1 币 → 苹果 4、橘子 2＋0.20、木瓜 2、西瓜 1（经济候选页算例）', () => {
-    const r = settle(config, { bell: 2 }, {}, config.machine.cells.findIndex((c) => c.id === 'bell_1'));
+  it('旧果篮规则（m1-economy-3）4 币例：四份各 1 币 → 苹果 4、橘子 2＋0.20、木瓜 2、西瓜 1', () => {
+    // #141 R5B 起现行配置的特殊符号改为直接加机台积分；果篮分配数学仍用于旧配置与旧档快照。
+    const basket = economy3Config();
+    const r = settle(basket, { bell: 2 }, {}, basket.machine.cells.findIndex((c) => c.id === 'bell_1'));
+    expect(r.pointGrant).toBe(0);
     expect(r.fruitGrant).toEqual({ apple: 4, orange: 2, papaya: 2, watermelon: 1 });
     expect(r.newRemainders).toEqual({ apple: 0, orange: 20, papaya: 0, watermelon: 0 });
   });
 
-  it('非零旧尾数只在本果加一次：新增整果价值＋新尾数－旧尾数＝本局新增价值', () => {
-    const cell = config.machine.cells.findIndex((c) => c.id === 'star_1');
+  it('#141 R5B 现行配置：同一 4 币例不再出果，铃 ×2 的 4 币价值原样进机台积分', () => {
+    const r = settle(config, { bell: 2 }, {}, config.machine.cells.findIndex((c) => c.id === 'bell_1'));
+    expect(r.pointGrant).toBe(400);
+    expect(r.fruitGrant).toEqual({});
+    expect(r.valueAfterModifiers).toEqual({});
+    expect(r.newRemainders).toEqual({});
+  });
+
+  it('非零旧尾数只在本果加一次（旧果篮规则）：新增整果价值＋新尾数－旧尾数＝本局新增价值', () => {
+    const basket = economy3Config();
+    const cell = basket.machine.cells.findIndex((c) => c.id === 'star_1');
     const old = { apple: 24, orange: 39, papaya: 49, watermelon: 99 };
-    const r = settle(config, { star: 1 }, old, cell);
+    const r = settle(basket, { star: 1 }, old, cell);
+    expect(r.pointGrant).toBe(0);
     // 本局 200 → 每果 50；苹果 74 → 2＋24；橘子 89 → 2＋9；木瓜 99 → 1＋49；西瓜 149 → 1＋49。
     expect(r.valueAfterModifiers).toEqual({ apple: 74, orange: 89, papaya: 99, watermelon: 149 });
     expect(r.fruitGrant).toEqual({ apple: 2, orange: 2, papaya: 1, watermelon: 1 });
@@ -86,6 +99,15 @@ describe('#103 价值守恒 [单元／属性]', () => {
           const cell = config.machine.cells[cellIndex]!;
           const r = settle(config, { [cell.symbolId]: bet }, old, cellIndex, yieldRatio);
           const value = scaleFloor(bet * cell.multiplier * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
+          if (config.machine.pointSymbols.includes(cell.symbolId)) {
+            // #141 R5B：特殊符号只加机台积分，不动水果与尾数，价值全额进积分（不去尾数损耗）。
+            expect(r.pointGrant).toBe(value);
+            expect(r.fruitGrant).toEqual({});
+            expect(r.newRemainders).toEqual({});
+            expect(r.valueAfterModifiers).toEqual({});
+            return;
+          }
+          expect(r.pointGrant).toBe(0);
           let delta = 0;
           for (const [f, total] of Object.entries(r.valueAfterModifiers)) {
             expect(FOUR).toContain(f);
@@ -101,12 +123,19 @@ describe('#103 价值守恒 [单元／属性]', () => {
     );
   });
 
-  it('新配置 24 格逐一结算：没有任何退役水果；铃／星／7／BAR 是果篮，四种水果符号是单果', () => {
+  it('新配置 24 格逐一结算：四种水果符号出单果，铃／星／7／BAR 直接加机台积分且不出果', () => {
     for (const cell of config.machine.cells) {
       const r = settle(config, { [cell.symbolId]: 1 }, {}, cell.index);
       for (const f of Object.keys(r.fruitGrant)) expect(RETIRED).not.toContain(f);
-      const keys = Object.keys(r.valueAfterModifiers);
-      expect(keys.length).toBe(['bell', 'star', 'seven', 'bar'].includes(cell.symbolId) ? 4 : 1);
+      if (config.machine.pointSymbols.includes(cell.symbolId)) {
+        expect(r.pointGrant).toBe(cell.multiplier * config.machine.scoreToFruit.scoreValueMinor);
+        expect(r.fruitGrant).toEqual({});
+        expect(r.valueAfterModifiers).toEqual({});
+        expect(r.newRemainders).toEqual({});
+        continue;
+      }
+      expect(r.pointGrant).toBe(0);
+      expect(Object.keys(r.valueAfterModifiers)).toEqual([cell.symbolId]);
     }
     expect([...producedFruitIds(config)]).toEqual(FOUR);
     expect(config.fruits.map((f) => [f.id, f.priceMinor])).toEqual(legacy.fruits.map((f) => [f.id, f.priceMinor]));
@@ -434,7 +463,7 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     expect(h.state().wallet.cash).toBe(cash + 40);
   });
 
-  it('旧局明细按快照：桃（迁移前规则）；新局果篮明细列四果与分配说明', async () => {
+  it('旧局明细按快照：桃（迁移前规则）；新局 BAR 直接加机台积分、不出果', async () => {
     const b = buildLegacy();
     const h = await mount({ storage: seededStorage(b.text) });
     h.click('[data-action=nav][data-arg=machine]');
@@ -457,12 +486,14 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     send({ type: 'CompleteSpin', spinId: store.getState().machine.pendingSpin!.spinId });
     const h2 = await mount({ state: store.getState() });
     h2.click('[data-action=nav][data-arg=machine]');
-    expect(h2.text('[data-testid=mc-result-summary]')).toContain('苹果 +25');
+    // #141 R5B：BAR ×25 押 1 注 → 25 币价值直接加机台积分；上局水果为 0，上局积分为 +25 分。
+    expect(h2.text('[data-testid=mc-result-summary]')).toBe('无（积分局）');
+    expect(h2.text('[data-testid=mc-result-point-value]')).toBe('+25 分');
     h2.click('[data-testid=machine-detail]');
     const detail = h2.text('.settle');
-    expect(detail).toContain('BAR → 四果篮（苹果、橘子、木瓜、西瓜）');
-    expect(detail).toContain('苹果→橘子→木瓜→西瓜');
-    for (const f of ['apple', 'orange', 'papaya', 'watermelon']) expect(h2.root.querySelector(`[data-testid=settle-value-${f}]`)).not.toBeNull();
+    expect(detail).toContain('BAR → 机台积分（不出水果、不结转尾数）');
+    expect(detail).toContain('上局积分+25 分（机台金币 +25 币）');
+    for (const f of ['apple', 'orange', 'papaya', 'watermelon']) expect(h2.root.querySelector(`[data-testid=settle-value-${f}]`)).toBeNull();
   });
 
   it('已发现偏好的梁叔显示一次调整说明；未发现者不泄露任何具体水果', async () => {

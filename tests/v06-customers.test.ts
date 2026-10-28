@@ -52,7 +52,7 @@ const PRESERVED_KEYS = [
 describe('新档客户空板', () => {
   it('客户板为空、计数器归零、现有补单全部是公开单', () => {
     const s = fresh();
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
     expect(s.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(s.customers.rng.visitor).toEqual(deriveRng(s.rng, VISITOR_RNG_LABEL));
     expect(s.customers.rng.conversion).toEqual(deriveRng(s.rng, CONVERSION_RNG_LABEL));
@@ -97,7 +97,7 @@ describe('v2→v3 迁移', () => {
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(9);
+    expect(decoded.state.schemaVersion).toBe(SCHEMA_VERSION);
     expect(decoded.state.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(decoded.state.customers.rng.visitor).toEqual(deriveRng(decoded.state.rng, VISITOR_RNG_LABEL));
     expect(decoded.state.customers.rng.conversion).toEqual(deriveRng(decoded.state.rng, CONVERSION_RNG_LABEL));

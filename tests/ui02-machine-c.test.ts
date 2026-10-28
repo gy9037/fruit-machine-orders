@@ -66,7 +66,8 @@ describe('UI-02 水果机 C 布局', () => {
     const h = await mount({ config });
     openMachine(h);
     expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
-    expect(h.text('[data-testid=mc-result-summary]')).toContain('尚无开奖记录');
+    expect(h.text('[data-testid=mc-result-summary]')).toBe('尚无记录');
+    expect(h.text('[data-testid=mc-result-points]')).toContain('—');
     const disabled = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
     expect(disabled.disabled).toBe(true);
     expect(disabled.getAttribute('title')).toContain('尚无开奖记录');
@@ -123,7 +124,7 @@ describe('UI-02 水果机 C 布局', () => {
     expect(reader.game.status().mode).toBe('readonly');
     expect(reader.text('[data-testid=spin-reason]')).toContain('只读副本');
     expect(reader.root.querySelector<HTMLButtonElement>('[data-testid=spin]')!.disabled).toBe(true);
-    expect(reader.text('[data-testid=mc-result-summary]')).toContain('尚无开奖记录');
+    expect(reader.text('[data-testid=mc-result-summary]')).toBe('尚无记录');
     expect(reader.root.querySelector('[data-testid=mc-inventory]')).not.toBeNull();
     writer.game.close();
     await settle();

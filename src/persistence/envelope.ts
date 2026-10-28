@@ -418,6 +418,7 @@ const SPIN_FIELDS: Record<string, Check> = {
   valueAfterModifiers: recordOf(num),
   fruitGrant: recordOf(num),
   newRemainders: recordOf(num),
+  pointGrant: num,
   modifiersApplied: arrayOf(obj({ itemId: str, defId: str, layer: oneOf(MODIFIER_LAYER), ratio: obj({ num: num, den: num }), symbolId: nullable(str) })),
   weights: nullable(obj({ base: arrayOf(num), effective: arrayOf(num) })),
 };

@@ -25,6 +25,7 @@ function asV7Text(state: GameState, seq = 9): string {
   delete raw.firstRepair;
   delete raw.machine.credit;
   delete raw.flags.machineMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   for (const it of Object.values(raw.inventory.items) as Array<Record<string, unknown>>) delete it.upgrade;
   if (raw.machine.pendingSpin) delete raw.machine.pendingSpin.credit;
   if (raw.machine.lastSpin) delete raw.machine.lastSpin.credit;
@@ -137,6 +138,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     delete raw.flags.catalogMigration;
     delete raw.machine.credit;
     delete raw.flags.machineMigration;
+    for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
     for (const it of Object.values(raw.inventory.items) as Array<Record<string, unknown>>) delete it.upgrade;
     const text = JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 3, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old', writerGeneration: 2 } }));
     const fromE2 = decode(text);

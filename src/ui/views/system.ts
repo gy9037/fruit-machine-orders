@@ -14,7 +14,7 @@ import { pageArt } from '../page-art';
 import { available } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
 import { clock, duration, esc, fruitName, itemName, money, rejectText, seconds, symbolName } from '../format';
-import { BASKET_NAME, fruitList, symbolRewardName } from '../fruits';
+import { BASKET_NAME, fruitList, symbolIsPoint, symbolRewardName } from '../fruits';
 
 const MODE_TEXT: Record<string, string> = {
   starting: '加载中',
@@ -749,12 +749,18 @@ function helpDetails(ctx: Ctx, topic: HelpTopic): string {
   switch (topic) {
     case 'machine': {
       const map = c.machine.symbols
-        .map((s) => `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}${s.fruits.length > 1 ? `（${esc(fruitList(s.fruits))}等分）` : ''}</li>`)
+        .map((s) => {
+          if (symbolIsPoint(c, s.id)) {
+            const top = Math.max(...c.machine.cells.filter((cell) => cell.symbolId === s.id).map((cell) => cell.multiplier));
+            return `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}（1 分注 ×${top} 格 = ${money(top * c.machine.scoreToFruit.scoreValueMinor, sc)} 币积分，含组件修正）</li>`;
+          }
+          return `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}${s.fruits.length > 1 ? `（${esc(fruitList(s.fruits))}等分）` : ''}</li>`;
+        })
         .join('');
-      return `<h3>图案 → 奖励水果（当前配置）</h3><ul class="sys-map">${map}</ul>
+      return `<h3>图案 → 奖励（当前配置）</h3><ul class="sys-map">${map}</ul>
         <h3>押分与结算细则</h3>
         <p>为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），${c.upgrades === null ? '启动后先扣款' : '先投币换机台分（每分成本随已装组件变化），启动时只扣整数分'}，灯停在哪一格由系统决定；押中对应图案才会计算奖励。</p>
-        <p>得分 = 押分 × 该格倍率，按每分价值换算为对应水果，不足一个的部分记为尾数。${esc(BASKET_NAME)}把本局价值等分给四种水果，不能整除时余数按列出顺序分配。</p>
+        <p>得分 = 押分 × 该格倍率。四种水果符号按每分价值换算成对应水果，不足一个的部分记为尾数。特殊符号（${esc(c.machine.pointSymbols.map(symbolName).join('、') || '无')}）不再出水果，按同一价值直接加到机台积分，可继续押分或退币；上局水果与上局积分分开显示，不互相折算。</p>
         <p>整果可以出售或用于完成订单。不足一个的价值按同种水果留作尾数，之后同种水果的奖励会与它累计，凑够即成整果；不同水果的尾数不混算。尾数不能直接交订单，也可以单独结算成币。</p>
         <h3>规则来源</h3><p class="muted">玩法依据项目已确认需求与 S1 公开资料；概率、经济参数、箱子与组件为项目设定，配置 ${esc(c.key)}${c.isSample ? '（样例）' : ''}。未核实的原厂参数保持未知。</p>`;
     }

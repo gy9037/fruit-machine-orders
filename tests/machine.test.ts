@@ -135,7 +135,7 @@ describe('AC-002 跑灯与派奖', () => {
 
     const done = d.send({ type: 'CompleteSpin', spinId: pending.spinId });
     expect(eventsOf(done)).toEqual([
-      { type: 'SpinCompleted', seq: d.s().seq, spinId: pending.spinId, fruitGrant: { apple: 40 }, newRemainders: { apple: 0 }, won: true },
+      { type: 'SpinCompleted', seq: d.s().seq, spinId: pending.spinId, fruitGrant: { apple: 40 }, newRemainders: { apple: 0 }, pointGrant: 0, won: true },
     ]);
     const s = d.s();
     expect(s.inventory.fruits.apple).toBe(40);
