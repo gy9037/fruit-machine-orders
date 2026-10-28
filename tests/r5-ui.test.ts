@@ -34,11 +34,11 @@ describe('R5 开场与临时修理铺', () => {
       expect(h.text('#prologue-title')).toBe(shot.title);
       while (h.text('#prologue-title') === shot.title && h.queue.length) h.queue.pop()!();
     }
-    expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
-    expect(h.state()).toEqual(state);
-    h.click('[data-action=prologue-exit]');
-    expect(h.state()).toEqual(state);
+    // R5A：05 播完不停黑屏 gate，直接到水果机页；资产不变。
+    await Promise.resolve();
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.app.ui.page).toBe('machine');
+    expect(h.state()).toEqual(state);
     expect(createPrefs(storage, false).get().prologueSeen).toBe(true);
     expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
     h.game.close();

@@ -5,7 +5,7 @@ import type { RejectReason } from './errors';
 import type { Ratio } from './math';
 import type { RngState } from './rng';
 import type { FirstRepair } from './first-repair-types';
-export type { FirstRepair, RepairRole, RepairRef, RepairPart, RepairOrigin, RepairCustody, Calibration } from './first-repair-types';
+export type { FirstRepair, RepairRole, RepairRef, RepairPart, RepairOrigin, RepairCustody, Calibration, TutorialSpin, TutorialSale } from './first-repair-types';
 
 /** 非负安全整数，单位为资金最小单位（MONEY_SCALE 见配置）。 */
 export type Money = number;

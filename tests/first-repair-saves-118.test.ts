@@ -105,7 +105,7 @@ describe('#118 permanent facts and schema9', () => {
     if (kind === 'duplicate') s.inventory.items.it_000002 = structuredClone(f.parts.power.holding.receipt.item);
     if (kind === 'wrong-price') f.parts.power.holding.receipt.receivedMinor++;
     if (kind === 'wrong-box') f.parts.drive.origin!.source = { kind: 'box', boxId: 'bx_999999' };
-    if (kind === 'fake-complete') f.calibration = completed118().s().firstRepair.mode === 'required' ? (completed118().s().firstRepair as Extract<GameState['firstRepair'], { mode: 'required' }>).calibration : { status: 'not-started' };
+    if (kind === 'fake-complete') (f as any).calibration = completed118().s().firstRepair.mode === 'required' ? (completed118().s().firstRepair as any).calibration : { status: 'not-started' };
     if (kind === 'future-ref') f.parts.power.holding.receipt.sale.seq = s.seq + 1;
     if (kind === 'extra') Object.assign(f, { bypass: true });
     const original = text(s);

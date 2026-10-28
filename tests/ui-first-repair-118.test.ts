@@ -22,34 +22,37 @@ describe('#118 native first repair UI', () => {
     h.game.close();
   });
 
-  it('natural new game → three repairs → real coin → cancelled/confirmed calibration → 06, no07', async () => {
+  it('natural new game → 05 auto machine → 12币配件箱 → 修理供电 → real coin/bet/spin 20 apples, no auto 06', async () => {
     const h = await mount({ prologueSeen: false });
     expect(h.state().firstRepair.mode).toBe('required');
     h.click('[data-testid=prologue-start]');
-    h.runTimers(); h.click('[data-testid=prologue-to-machine]');
+    h.runTimers();
+    await Promise.resolve();
+    // R5A：05 播完不再停黑屏卡，直接进水果机显示修理机器 0/3。
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.text('[data-testid=first-repair]')).toContain('修理机器 0/3');
     expect(h.state().customers.started).toBe(false);
-    h.click('button[data-testid=repair-part-power]');
+    h.click('[data-action=nav][data-arg=workshop]');
+    h.click('[data-testid=repair-go-shop]');
+    h.click('[data-testid=shop-browse]');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-cancel]');
     expect(h.state().wallet.cash).toBe(8000);
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet.cash).toBe(6800);
     while (h.state().boxes) h.advance(1000);
-    openMachine(h);
-    h.click('button[data-testid=repair-part-drive]');
-    h.click('[data-testid=repair-insert]');
-    h.click('button[data-testid=repair-part-dispense]');
-    expect(h.state().wallet.cash).toBe(6700); expect(h.state().inventory.fruits.apple).toBe(0);
-    h.click('[data-testid=repair-calibrate]'); h.click('[data-testid=dialog-cancel]');
-    expect(h.state().machine.credit!.value).toEqual({ num: 100, den: 1 });
-    h.click('[data-testid=repair-calibrate]'); h.click('[data-testid=dialog-confirm]');
-    expect(tutorialFacts(h.state())).toMatchObject({ paid: true, completed: false });
-    h.click('[data-testid=repair-complete]');
-    expect(h.state().inventory.fruits.apple).toBe(20);
-    expect(h.text('#prologue-title')).toBe('真水果');
-    expect(h.root.querySelector('[data-testid=prologue-next]')).toBeNull();
+    h.click('[data-action=nav][data-arg=workshop]');
+    h.click('button[data-testid=repair-part-power]');
+    expect(h.state().inventory.fruits.apple).toBe(0);
+    h.click('[data-action=nav][data-arg=scene]');
+    h.click('[data-testid=quick-machine]');
+    h.click('[data-testid=machine-coin-slot]'); h.click('[data-testid=dialog-confirm]');
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    h.click('[data-testid=spin]');
     h.runTimers();
-    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.state().inventory.fruits.apple).toBe(20);
+    expect(tutorialFacts(h.state())).toMatchObject({ paid: true, completed: false, fruitLanded: true });
+    // 新教程首果不自动打断 4/4；06 只在主动回看时出现。
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     h.game.close();
   });
 

@@ -76,7 +76,7 @@
 /* 8.2：跳过引导固定在右上角，不与卡片操作区相邻，降低误触；卡片内不再放跳过。 */
 .guide-skip-fixed {
   position: fixed;
-  top: 12px;
+  top: 76px;
   right: 12px;
   z-index: 82;
   min-height: 44px;

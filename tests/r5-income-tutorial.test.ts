@@ -66,10 +66,11 @@ describe('R5 自然日修理收入', () => {
 });
 
 describe('R5 教程件与旧档迁移', () => {
-  it('新档保留一件绿色 recycler并增加蓝色开台准备原件；唯一箱 ID 不覆盖它们', () => {
+  it('新档保留绿色 recycler；蓝色供电配件从 12 币配件箱固定开出，不占用教程件 ID', () => {
     const d = driver(config, fresh());
     expect(d.s().inventory.items.it_000001).toEqual({ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } });
-    expect(d.s().counters.item).toBe(2);
+    expect(d.s().counters.item).toBe(1);
+    expect(d.s().inventory.items.it_000002).toBeUndefined();
     d.ok({ type: 'BuyFirstRepairBox' });
     expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001')).toBe(true);
     expect(d.s().inventory.items.it_000001?.source).toEqual({ kind: 'tutorial' });
@@ -99,7 +100,8 @@ describe('R5 教程件与旧档迁移', () => {
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.detail);
     expect(decoded.state.inventory.items.it_000001).toBeUndefined();
-    expect(decoded.state.inventory.items.it_000002?.defId).toBe('enclosed_switching_psu');
+    expect(decoded.state.inventory.items.it_000002).toBeUndefined();
+    expect(decoded.state.firstRepair).toMatchObject({ mode: 'required', version: 2 });
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 

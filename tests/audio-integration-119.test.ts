@@ -185,7 +185,7 @@ describe('#119 real audio consumer', () => {
     const s = sound(); const h = await mount({ state: ready118().s(), audio: s.audio });
     h.game.dispatch({ type: 'StartCalibration' });
     const f = h.state().firstRepair;
-    if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
+    if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending') throw new Error('pending');
     expect(internals(h).audioFacts()).toEqual(NO_FACTS);
     h.app.handle('prologue-replay', '');
     for (let i = 0; i < 5; i++) h.click('[data-action=prologue-next]');

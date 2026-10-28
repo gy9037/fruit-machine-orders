@@ -530,7 +530,7 @@ export class Game {
   /** 加载／接管／导入后：按已保存快照完成开奖（不重抽、不再扣款），与命令表、序号一致。 */
   private completePendingSpin(): void {
     const repair = this.getState()?.firstRepair;
-    if (repair?.mode === 'required' && repair.calibration.status === 'pending' && this.st.mode === 'writer') {
+    if (repair?.mode === 'required' && repair.version === 1 && repair.calibration.status === 'pending' && this.st.mode === 'writer') {
       this.dispatch({ type: 'CompleteCalibration', calibrationId: repair.calibration.snapshot.id });
       return;
     }

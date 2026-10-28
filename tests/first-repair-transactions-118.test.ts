@@ -49,7 +49,7 @@ const assets = (s: GameState) => {
 /** 独立恢复oracle：不调用Complete处理器，仅将已保存pending兑现一次；其余完整玩法字段必须相等。 */
 function completedOnce(pending: GameState, actual: GameState): GameState {
   const f = pending.firstRepair, a = actual.firstRepair;
-  if (f.mode !== 'required' || f.calibration.status !== 'pending' || a.mode !== 'required' || a.calibration.status !== 'completed') throw new Error('expected recovery');
+  if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending' || a.mode !== 'required' || a.version !== 1 || a.calibration.status !== 'completed') throw new Error('expected recovery');
   const expected = structuredClone(pending);
   expected.inventory.fruits.apple = (pending.inventory.fruits.apple ?? 0) + 20;
   expected.stats.commandsApplied++;
@@ -119,7 +119,7 @@ describe('#118 every asset transaction, all-old/all-new', () => {
     const b = makeTab({ storage, locks, tabId: `reload-${kind}-${mode}` }); await b.start();
     if (kind === 'start') {
       const f = persisted.firstRepair;
-      expect(assets(b.getState()!)).toEqual(assets(f.mode === 'required' && f.calibration.status === 'pending' ? completedOnce(persisted, b.getState()!) : persisted));
+      expect(assets(b.getState()!)).toEqual(assets(f.mode === 'required' && f.version === 1 && f.calibration.status === 'pending' ? completedOnce(persisted, b.getState()!) : persisted));
     } else expect(assets(b.getState()!)).toEqual(assets(persisted));
     b.close();
   });
@@ -160,7 +160,7 @@ describe('#118 every asset transaction, all-old/all-new', () => {
     a.close(); b.close(); await settle();
     expect(await c.requestTakeover()).toBe('acquired');
     const f = committed.firstRepair;
-    const recovered = f.mode === 'required' && f.calibration.status === 'pending' ? completedOnce(committed, c.getState()!) : committed;
+    const recovered = f.mode === 'required' && f.version === 1 && f.calibration.status === 'pending' ? completedOnce(committed, c.getState()!) : committed;
     expect(assets(c.getState()!)).toEqual(assets(recovered));
     c.close(); await settle();
     const d = makeTab({ storage, locks, tabId: `last-reload-${kind}` }); await d.start();

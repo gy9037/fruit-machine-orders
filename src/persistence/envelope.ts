@@ -444,16 +444,40 @@ const REPAIR_PART = obj({
   sales: num, reclaims: num, soldMinor: num, reclaimedMinor: num, lastReclaim: nullable(REPAIR_REF),
 });
 const CALIBRATION_SNAPSHOT = obj({ id: str, start: REPAIR_REF, paidValue: obj({ num, den: num }), bet: num, rate: obj({ num, den: num }), grant: obj({ fruitId: str, qty: num }) });
-const NESTED: Check = fields({
-  firstRepair: union('mode', {
-    legacy: { version: num, fromSchema: num, fromConfigId: str, atSeq: num },
-    required: { version: num, parts: obj({ power: REPAIR_PART, drive: REPAIR_PART, dispense: REPAIR_PART }),
-      box: nullable(obj({ boxId: str, purchase: REPAIR_REF, paidMinor: num, itemIds: arrayOf(str), completedSeq: nullable(num) })),
-      teachingInsert: nullable(obj({ transaction: REPAIR_REF, amountMinor: num })),
+const TUTORIAL_SPIN = obj({ start: REPAIR_REF, spinId: str, bet: num, rate: obj({ num, den: num }), grant: obj({ fruitId: str, qty: num }), complete: nullable(REPAIR_REF) });
+const TUTORIAL_SALE = obj({ sale: REPAIR_REF, fruitId: str, qty: num, amountMinor: num });
+const REPAIR_BOX = nullable(obj({ boxId: str, purchase: REPAIR_REF, paidMinor: num, itemIds: arrayOf(str), completedSeq: nullable(num) }));
+const TEACHING_INSERT = nullable(obj({ transaction: REPAIR_REF, amountMinor: num }));
+/** v1（旧三部位+校准）与 v2（R5A 单配件+真实首抽）分别严格校验字段；旧档读取路径保留。 */
+const FIRST_REPAIR: Check = (x, p, o) => {
+  if (!isObj(x)) {
+    o.push(`${p} 不是对象`);
+    return;
+  }
+  if (x.mode === 'legacy') {
+    obj({ mode: oneOf({ legacy: true }), version: num, fromSchema: num, fromConfigId: str, atSeq: num })(x, p, o);
+    return;
+  }
+  if (x.mode !== 'required') {
+    o.push(`${p}.mode 取值 ${JSON.stringify(x.mode)} 无效`);
+    return;
+  }
+  const parts = obj({ power: REPAIR_PART, drive: REPAIR_PART, dispense: REPAIR_PART });
+  if (x.version === 1) {
+    obj({ mode: oneOf({ required: true }), version: num, parts, box: REPAIR_BOX, teachingInsert: TEACHING_INSERT,
       calibration: union('status', { 'not-started': {}, pending: { snapshot: CALIBRATION_SNAPSHOT }, completed: { snapshot: CALIBRATION_SNAPSHOT, complete: REPAIR_REF } }),
-      selfTaste: oneOf({ 'not-enabled': true }),
-    },
-  }),
+      selfTaste: oneOf({ 'not-enabled': true }) })(x, p, o);
+    return;
+  }
+  if (x.version === 2) {
+    obj({ mode: oneOf({ required: true }), version: num, parts, box: REPAIR_BOX, teachingInsert: TEACHING_INSERT,
+      teachingSpin: nullable(TUTORIAL_SPIN), teachingSale: nullable(TUTORIAL_SALE), selfTaste: oneOf({ 'not-enabled': true }) })(x, p, o);
+    return;
+  }
+  o.push(`${p}.version 取值 ${JSON.stringify(x.version)} 无效`);
+};
+const NESTED: Check = fields({
+  firstRepair: FIRST_REPAIR,
   inventory: fields({
     fruits: recordOf(num),
     remainders: recordOf(num),

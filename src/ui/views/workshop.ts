@@ -197,7 +197,7 @@ function primaryAction(ctx: Ctx, s: GameState, tab: WorkshopTab, slotId: string,
   const rect = workshopPx(WORKSHOP_LAYOUT.confirm);
   if (tab === 'repair') {
     const goal = repairGoal(ctx);
-    const idle = s.firstRepair.mode === 'legacy' ? '历史水果机无开台准备' : '开台准备已完成';
+    const idle = s.firstRepair.mode === 'legacy' ? '历史水果机无修理任务' : '修理机器已完成';
     return `<div class="ws-confirm-hold" style="${rect}">${goal?.control ?? `<button type="button" class="ws-confirm" disabled>${idle}</button>`}</div>`;
   }
   if (tab === 'tutorial') {
@@ -223,7 +223,11 @@ function costLineText(ctx: Ctx, tab: WorkshopTab, slotId: string, selected: Item
 
 function tutorialPanel(ctx: Ctx, s: GameState, tutorialId: string | null): string {
   const spare = tutorialId === null ? undefined : s.inventory.items[tutorialId];
-  const progress = s.firstRepair.mode === 'required' ? '三部位开台准备与三个通用增强槽分别记录' : s.flags.firstUpgradeCompleted ? '历史首次升级权益保留' : '历史水果机可运行，增强槽可继续安装';
+  const progress = s.firstRepair.mode === 'required'
+    ? s.firstRepair.version === 2
+      ? '修理机器：供电配件教程与三个通用增强槽分别记录'
+      : '三部位开台准备与三个通用增强槽分别记录'
+    : s.flags.firstUpgradeCompleted ? '历史首次升级权益保留' : '历史水果机可运行，增强槽可继续安装';
   const body = spare === undefined
     ? '<p>本档没有教程备件：已出售后不会补发，后续可从旧货箱寻找组件。</p>'
     : `<p>${spare.location === 'installed' ? `已安装；${instanceEffectText(ctx.config, spare).map(esc).join('；')}。` : '未安装 · 绿色组件 · 店内存货。选中备件，再到待装零件里装入任意槽位。出售后不会补发。'}</p>
@@ -278,7 +282,7 @@ export function renderWorkshop(ctx: Ctx): string {
       }).join('')}</div>
       <aside class="ws-clipboard" aria-label="改装夹板">
         <div class="ws-clip-tabs" role="tablist" aria-label="夹板栏目" style="${workshopPx(WORKSHOP_LAYOUT.tabs)}">
-          ${tabButton('parts', tab, '待装零件')}${tabButton('repair', tab, '开台准备')}${tabButton('tutorial', tab, '教程')}
+          ${tabButton('parts', tab, '待装零件')}${tabButton('repair', tab, '修理机器')}${tabButton('tutorial', tab, '教程')}
         </div>
         <div class="ws-panel ws-panel-parts" role="tabpanel" id="ws-panel-parts" aria-labelledby="ws-tab-parts"${tab === 'parts' ? '' : ' hidden'}>
           <section class="cand-col" aria-labelledby="cand-h" style="${workshopPx(WORKSHOP_LAYOUT.candidates)}">

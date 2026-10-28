@@ -17,7 +17,7 @@ import type { HandlerResult } from './machine';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { claimRecovery } from './recovery';
 import { lowPriceQuote, sellBuyback, sellLowPrice } from './shop';
-import { buyFirstRepairBox, completeCalibration, firstRepairCommandBlock, protectRepairSale, reclaimRepairItem, recordTeachingInsert, repairPart, startCalibration } from './first-repair';
+import { buyFirstRepairBox, completeCalibration, firstRepairCommandBlock, protectRepairSale, reclaimRepairItem, recordTeachingInsert, recordTeachingSale, recordTeachingSpin, recordTeachingSpinComplete, repairPart, startCalibration } from './first-repair';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
 import { convertLegacyComponent, upgradeComponent } from './workshop';
@@ -150,11 +150,11 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
     case 'ClearBets':
       return wrap(cmd, clearBets(state, config));
     case 'StartSpin':
-      return wrap(cmd, startSpin(state, config));
+      return wrap(cmd, recordTeachingSpin(state, startSpin(state, config), cmd));
     case 'CompleteSpin':
-      return wrap(cmd, completeSpin(state, cmd));
+      return wrap(cmd, recordTeachingSpinComplete(state, completeSpin(state, cmd), cmd));
     case 'SellFruit':
-      return wrap(cmd, sellFruit(state, cmd, config, `sell:${commandId(cmd.meta)}`));
+      return wrap(cmd, recordTeachingSale(state, sellFruit(state, cmd, config, `sell:${commandId(cmd.meta)}`), cmd));
     case 'SellRemainder':
       return wrap(cmd, sellRemainder(state, cmd, config, `sell:${commandId(cmd.meta)}`));
     case 'AcceptOrder':

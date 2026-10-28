@@ -8,6 +8,7 @@ import { sampleConfig } from './helpers';
 import { newState } from './helpers';
 import { withItems } from './t4-helpers';
 import { mount } from './t6-helpers';
+import { fresh118 } from './first-repair-helpers';
 import type { Harness } from './t6-helpers';
 
 const style = (h: Harness, sel: string): string => h.root.querySelector<HTMLElement>(sel)?.getAttribute('style') ?? '';
@@ -16,7 +17,7 @@ const px = (r: readonly number[]): string => `left:${r[0]}px;top:${r[1]}px;width
 
 describe('#139 改装 L06：整页舞台与夹板源坐标', () => {
   it('一个 1586×992 舞台；净底整页，夹板/主按钮/三槽卡按 L06 坐标，页底不再追加内容', async () => {
-    const h = await mount();
+    const h = await mount({ state: fresh118() });
     h.app.navigate('workshop');
     expect(h.root.querySelectorAll('[data-testid=workshop-bench] .ws-stage')).toHaveLength(1);
     expect(h.root.querySelectorAll('.l06-machine .ws-art')).toHaveLength(1);
@@ -45,7 +46,7 @@ describe('#139 改装 L06：整页舞台与夹板源坐标', () => {
   });
 
   it('三栏同纸切换：默认待装零件，切栏只换纸内栏目并保留焦点', async () => {
-    const h = await mount();
+    const h = await mount({ state: fresh118() });
     h.app.navigate('workshop');
     expect(hidden(h, '#ws-panel-parts')).toBe(false);
     expect(hidden(h, '#ws-panel-repair')).toBe(true);
@@ -109,7 +110,7 @@ describe('#139 改装 L06：待装零件、预览与配方', () => {
 
 describe('#139 改装 L06：开台准备／教程同纸栏目', () => {
   it('开台准备在夹板内，主按钮承载当前目标动作而非再排一行', async () => {
-    const h = await mount();
+    const h = await mount({ state: fresh118() });
     h.app.navigate('workshop');
     h.click('[data-action=ws-tab][data-arg=repair]');
     expect(h.root.querySelector('.ws-repair-panel [data-testid=first-repair]')).not.toBeNull();
@@ -123,7 +124,7 @@ describe('#139 改装 L06：开台准备／教程同纸栏目', () => {
   });
 
   it('教程备件同纸可选中；无备件档不出现教程块', async () => {
-    const h = await mount();
+    const h = await mount({ state: fresh118() });
     h.app.navigate('workshop');
     h.click('[data-action=ws-tab][data-arg=tutorial]');
     expect(h.text('[data-testid=tutorial-spare]')).toContain('教程备件：回收分拣器（0 币安装）');

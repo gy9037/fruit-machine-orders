@@ -267,7 +267,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
     // 停点保留真实代价说明，不写开发进度。
     // 押分（SetBet）本身不扣款，开始（StartSpin）才扣。
-    expect(h.text('[data-testid=prologue-gate]')).toContain('三部位修理');
+    expect(h.text('[data-testid=prologue-gate]')).toContain('供电配件教程');
     expect(h.text('[data-testid=prologue-gate]')).not.toContain('押分照常扣币');
     expect(h.text('[data-testid=prologue]')).not.toMatch(/暂时没有|引导|教学|不改变资金或库存/);
     expect(h.text('[data-testid=prologue-note]')).toContain('按自己的节奏阅读，可随时跳过或从经营手册重看');
@@ -489,9 +489,8 @@ describe('UI-06a 演出与经营计时分离', () => {
     const h = await mount({ config, storage, prologueSeen: false });
     h.runTimers();
     await Promise.resolve();
-    expect(h.state().customers.started).toBe(false);
-    h.click('[data-testid=prologue-to-machine]');
-    await Promise.resolve();
+    // R5A：05 播完自动进水果机，等于首次开场结束，允许启动客户流程一次。
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.state().customers.started).toBe(true);
     const once = starts;
     expect(once).toBeGreaterThanOrEqual(1);

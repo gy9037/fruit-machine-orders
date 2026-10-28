@@ -43,7 +43,7 @@ export function saleLossNote(ctx: Ctx, s: GameState, ids: readonly string[]): st
   const counts = new Map<string, number>();
   for (const it of [...upgraded, ...legacy]) counts.set(instanceLabel(ctx.config, it), (counts.get(instanceLabel(ctx.config, it)) ?? 0) + 1);
   const list = [...counts].map(([label, n]) => `${label} × ${n}`).join('、');
-  return `<p class="reason" data-testid="sale-loss">${icon('info')}将卖出 ${esc(list)}：${upgraded.length > 0 ? '升级投入的材料不返还，售出后等级随物品消失，也没有开台准备那样的取回；' : ''}${legacy.length > 0 ? '旧版售出后不会再获得旧版效果；' : ''}售价只按物品基础价计（仍可继续）。</p>`;
+  return `<p class="reason" data-testid="sale-loss">${icon('info')}将卖出 ${esc(list)}：${upgraded.length > 0 ? '升级投入的材料不返还，售出后等级随物品消失，也没有修理机器那样的取回；' : ''}${legacy.length > 0 ? '旧版售出后不会再获得旧版效果；' : ''}售价只按物品基础价计（仍可继续）。</p>`;
 }
 
 /** 本轮该品种的收购行；不在清单为 null。 */
@@ -180,7 +180,7 @@ export function ledgerShell(ctx: Ctx, s: GameState | null, opts: { view: 'buybac
       <div class="shop-bottom" style="${shopPx(SHOP_LAYOUT.ledgerBottom)}" data-testid="shop-bottom">
         ${pageArt('L04c-board-strip', 'shop-bottom-art')}
         <span class="shop-bottom-text"><b>可用 <span class="num">${funds}</span> 币</b>${s === null ? '' : ` · ${opts.bottom}`}</span>
-        ${custody === '' ? '' : `<details class="shop-more shop-more-bottom"><summary>开台准备保管</summary><div class="shop-more-body">${custody}</div></details>`}
+        ${custody === '' ? '' : `<details class="shop-more shop-more-bottom"><summary>修理机器原件保管</summary><div class="shop-more-body">${custody}</div></details>`}
       </div>
     </section>
   </div>`;
@@ -189,7 +189,7 @@ export function ledgerShell(ctx: Ctx, s: GameState | null, opts: { view: 'buybac
 export function renderShopBuyback(ctx: Ctx): string {
   const s = ctx.state;
   const title = '杂货收购';
-  const bottom = '仅收购清单内物品 · 已安装组件需先卸下 · 开台准备原件保管可随时取回';
+  const bottom = '仅收购清单内物品 · 已安装组件需先卸下 · 修理机器原件保管可随时取回';
   if (s === null) return ledgerShell(ctx, null, { view: 'buyback', title, inner: `<p class="shop-list-empty">进度未加载</p>`, bottom, pageTestId: 'shop-buyback-page' });
   const shop = s.shop;
   if (shop === null || ctx.config.shop === null) {

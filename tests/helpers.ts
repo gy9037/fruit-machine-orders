@@ -65,8 +65,8 @@ export const SEED = [20261019, 1, 2, 3] as const;
 export function historicalInitialState(options: Parameters<typeof createInitialState>[0]): GameState {
   const state = createInitialState(options);
   if (state.firstRepair.mode === 'required') {
-    delete state.inventory.items[state.firstRepair.parts.power.origin!.itemId];
-    state.counters.item--;
+    const id = state.firstRepair.parts.power.origin?.itemId;
+    if (id !== undefined) { delete state.inventory.items[id]; state.counters.item--; }
   }
   state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: options.config.key, atSeq: 0 };
   return state;

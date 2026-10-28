@@ -33,13 +33,48 @@ export interface CalibrationSnapshot {
 export type Calibration = { status: 'not-started' }
   | { status: 'pending'; snapshot: CalibrationSnapshot }
   | { status: 'completed'; snapshot: CalibrationSnapshot; complete: RepairRef };
+
+/** R5A：教程首抽的真实投币开奖快照。start 是 StartSpin 的永久引用；complete 是整局入库的永久引用。 */
+export interface TutorialSpin {
+  start: RepairRef;
+  spinId: string;
+  bet: 1;
+  rate: Ratio;
+  grant: { fruitId: 'apple'; qty: 20 };
+  complete: RepairRef | null;
+}
+
+/** R5A：第一笔生意（真实 SellFruit 成交）的永久证据，用于引导收尾与存档核对。 */
+export interface TutorialSale {
+  sale: RepairRef;
+  fruitId: 'apple';
+  qty: number;
+  amountMinor: number;
+}
+
+/**
+ * 首修状态：
+ * - legacy：历史资格，不要求本次教程。
+ * - version 1：旧的三部位 + 校准流程，只用于读取既存存档；新档不再创建。
+ * - version 2（R5A）：单供电配件教程；买 12 币配件箱 → 搜箱 → 真实修理 → 真实投币押苹果1分 → 固定苹果20 → 散卖 20。
+ */
 export type FirstRepair =
   | { mode: 'legacy'; version: 1; fromSchema: number; fromConfigId: string; atSeq: number }
   | {
     mode: 'required'; version: 1;
     parts: Record<RepairRole, RepairPart>;
-    box: null | { boxId: string; purchase: RepairRef; paidMinor: 1200; itemIds: [string, string]; completedSeq: number | null };
+    box: null | { boxId: string; purchase: RepairRef; paidMinor: 1200; itemIds: string[]; completedSeq: number | null };
     teachingInsert: null | { transaction: RepairRef; amountMinor: number };
     calibration: Calibration;
+    selfTaste: 'not-enabled';
+  }
+  | {
+    mode: 'required'; version: 2;
+    /** 只有 power 有意义；drive/dispense 恒为未生成，保留旧字段以复用保管/售回读模型。 */
+    parts: Record<RepairRole, RepairPart>;
+    box: null | { boxId: string; purchase: RepairRef; paidMinor: 1200; itemIds: string[]; completedSeq: number | null };
+    teachingInsert: null | { transaction: RepairRef; amountMinor: number };
+    teachingSpin: TutorialSpin | null;
+    teachingSale: TutorialSale | null;
     selfTaste: 'not-enabled';
   };

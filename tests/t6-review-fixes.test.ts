@@ -134,23 +134,16 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
         expect(h.game.importSave(exported).ok).toBe(true);
       } else {
         expect(h.game.startNewGame({ confirmed: true }).ok).toBe(true);
-        // 新档必须真实开台准备，校准不使用普通spin计数；保留同编号旧回调回归。
-        const repair = (role: 'power' | 'drive' | 'dispense') => {
-          const f = h.state().firstRepair;
-          if (f.mode !== 'required') throw new Error('required');
-          expect(h.game.dispatch({ type: 'RepairPart', role, itemId: f.parts[role].origin!.itemId }).ok).toBe(true);
-        };
-        repair('power');
+        // 新档走 R5A 单配件教程：买箱→搜箱→修理→投币→押苹果1分→真实首抽；新档 spin 从 1 开始。
         expect(h.game.dispatch({ type: 'BuyFirstRepairBox' }).ok).toBe(true);
         while (h.state().boxes) h.advance(1000);
-        repair('drive');
-        h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }); repair('dispense');
-        h.game.dispatch({ type: 'StartCalibration' });
-        const f = h.state().firstRepair;
-        if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
-        h.game.dispatch({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
-        // 新首果自动反馈；玩家回经营后继续原跑灯回调隔离验证。
-        h.click('[data-action=prologue-skip]');
+        const f0 = h.state().firstRepair;
+        if (f0.mode !== 'required' || f0.version !== 2) throw new Error('v2');
+        expect(h.game.dispatch({ type: 'RepairPart', role: 'power', itemId: f0.parts.power.origin!.itemId }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
+        h.runTimers();
         openMachine(h);
       }
       expect(h.app.ui.spin).toBeNull();
@@ -159,7 +152,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
       fillCredits(h);
       h.click('[data-testid=spin]');
       const pending = h.state().machine.pendingSpin!;
-      expect(pending.spinId).toBe(oldId);
+      expect(pending.spinId).toBe(how === 'new' ? 'sp_000002' : oldId);
       const shown = { ...h.app.ui.spin! };
       expect(shown.phase).toBe('run');
       const before = completes(h.state());

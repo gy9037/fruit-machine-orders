@@ -12,6 +12,7 @@ import type { DomainEvent } from './events';
 import { BP_DEN, bpRatio, isSafeNonNegative, scaleFloor } from './math';
 import type { Ratio } from './math';
 import { pickWeighted } from './rng';
+import { tutorialBetProblem, tutorialSpinCell } from './tutorial';
 import { LEDGER_CAP } from './types';
 import type { BasePayout, FruitId, GameState, LedgerReason, Money, PendingSpin, SymbolId } from './types';
 
@@ -178,10 +179,21 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   }
 
   // 校验全部通过后才耗随机数：抽取顺序固定为一次普通停格（无送灯）；导向件时按生效权重抽。
-  const draw = pickWeighted(state.rng, mods.weights);
-  const cellIndex = config.machine.cells[draw.value]?.index ?? draw.value;
+  // R5A 教学首抽：固定落在第一个苹果 ×5 格，不耗主 RNG；只允许苹果押 1 分，结算正好 20 个苹果。
+  const tutorialCell = tutorialSpinCell(state, config);
+  let rng = state.rng;
+  let cellIndex: number;
+  if (tutorialCell !== null) {
+    const problem = tutorialBetProblem(state, config);
+    if (problem !== null) return fail('E_INVALID_BET', problem);
+    cellIndex = tutorialCell;
+  } else {
+    const draw = pickWeighted(state.rng, mods.weights);
+    rng = draw.rng;
+    cellIndex = config.machine.cells[draw.value]?.index ?? draw.value;
+  }
   const betSnapshot = { ...machine.bets };
-  const result = settle(config, betSnapshot, state.inventory.remainders, draw.value, mods.yield);
+  const result = settle(config, betSnapshot, state.inventory.remainders, cellIndex, mods.yield);
   const counter = state.counters.spin + 1;
   const spinId = `sp_${String(counter).padStart(6, '0')}`;
   const pending: PendingSpin = {
@@ -199,7 +211,7 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   const seq = state.seq + 1;
   const spun: GameState = {
     ...state,
-    rng: draw.rng,
+    rng,
     wallet: { ...wallet, cash: wallet.cash - cost },
     machine: { ...machine, pendingSpin: pending, credit: machineCredit },
     counters: { ...state.counters, spin: counter },

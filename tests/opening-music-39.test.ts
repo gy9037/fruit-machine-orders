@@ -99,7 +99,7 @@ describe('#39 music-only candidate', () => {
     if (failure) reject(new Error('music unavailable')); else resolve(new ArrayBuffer(1));
     await settle();
     expect(requests).toEqual([m.assets[0]!.url]);
-    expect(h.text()).toContain('背景音乐候选 · 无配音');
+    expect(h.text()).toContain('背景音乐试听 · 未最终定稿');
     expect(h.text()).not.toContain('本地原声候选'); expect(h.text()).not.toContain('待对时');
     if (failure) {
       expect(ctx.sources).toHaveLength(0); expect(h.text()).toContain('背景音乐暂不可用，字幕照常');
@@ -111,7 +111,7 @@ describe('#39 music-only candidate', () => {
       h.tick(300); ctx.currentTime = 1.9; h.click('[data-action=prologue-audio-mute]');
       expect(ctx.sources.at(-1)!.starts[0]![1]).toBeCloseTo(0.9);
     }
-    h.click('[data-action=prologue-skip]'); expect(ctx.state).toBe('closed');
+    h.click('[data-action=prologue-skip]'); expect(h.root.querySelector('[data-testid=prologue]')).toBeNull(); expect(h.app.ui.page).toBe('machine');
     expect(h.game.exportSave()).toEqual(before); h.game.close();
   });
 

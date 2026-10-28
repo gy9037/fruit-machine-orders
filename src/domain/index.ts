@@ -2,6 +2,7 @@
 
 export * from './types';
 export * from './first-repair';
+export * from './tutorial';
 export * from './commands';
 export * from './events';
 export * from './errors';

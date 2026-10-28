@@ -18,7 +18,7 @@ const privateApp = (app: App) => app as unknown as { audio: PrologueAudio | null
 const noFlow = () => { const config = sampleConfig(); config.features.customerFlow = false; return config; };
 function complete(h: Awaited<ReturnType<typeof mount>>) {
   const f = h.state().firstRepair;
-  if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
+  if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending') throw new Error('pending');
   return h.game.dispatch({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
 }
 
@@ -58,25 +58,25 @@ describe('#39 first opening experience', () => {
     expect(synthetic).not.toHaveBeenCalled(); other.game.close();
   });
 
-  it('05 hands focus to the actual repair; goals follow search, warehouse and custody without changing allowed commands', async () => {
+  it('05 auto-hands off to the real workshop; goal follows配件箱/搜箱/供电修理/投币', async () => {
     const h = await mount({ prologueSeen: false });
-    h.click('[data-action=prologue-start]'); h.runTimers(); h.click('[data-action=prologue-to-machine]');
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('repair-part-power');
-    h.click('[data-testid=repair-part-power]');
-    expect(h.text('[data-testid=repair-goal]')).toContain('购买唯一配件箱');
-    h.click('[data-action=repair-goal]');
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('repair-box');
+    h.click('[data-action=prologue-start]'); h.runTimers(); await Promise.resolve();
+    expect(h.app.ui.page).toBe('machine');
+    expect(document.activeElement?.getAttribute('data-arg')).toBe('workshop');
+    h.click('[data-action=nav][data-arg=workshop]');
+    expect(h.text('[data-testid=first-repair]')).toContain('配件箱');
+expect(h.root.querySelector('.ws-confirm-hold [data-testid=repair-go-shop]')).not.toBeNull();
+    h.click('[data-testid=repair-go-shop]');
+    h.click('[data-testid=shop-browse]');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
     expect(h.text('[data-testid=repair-goal]')).toContain('继续搜箱');
     while (h.state().boxes) h.advance(1000);
-    expect(h.text('[data-testid=repair-goal]')).toContain('修好运转');
-    const state = h.state();
-    if (state.firstRepair.mode !== 'required') throw new Error('required');
-    const id = state.firstRepair.parts.drive.origin!.itemId;
-    expect(h.game.dispatch({ type: 'SellLowPrice', itemIds: [id] }).ok).toBe(true);
-    expect(h.text('[data-testid=repair-goal]')).toContain('取回运转原件');
-    h.click('[data-action=repair-goal]');
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('repair-reclaim-drive');
+    expect(h.text('[data-testid=repair-goal]')).toContain('供电配件已入库');
+    h.click('[data-action=nav][data-arg=workshop]');
+    expect(h.text('[data-testid=first-repair]')).toContain('供电配件已入库');
+    expect(h.root.querySelector('.ws-confirm-hold [data-testid=repair-part-power]')).not.toBeNull();
+    h.click('[data-testid=repair-part-power]');
+    expect(h.text('[data-testid=first-repair]')).toContain('投 1 币');
     h.game.close();
   });
 
@@ -117,7 +117,7 @@ describe('#39 first opening experience', () => {
     const h = await mount({ state: ready118().s() });
     h.game.dispatch({ type: 'StartCalibration' });
     const f = h.state().firstRepair;
-    if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
+    if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending') throw new Error('pending');
     let broken = false;
     h.storage.onRead = (k, text) => { if (broken && (k === SAVE_KEYS.slotA || k === SAVE_KEYS.slotB)) throw new Error('readback'); return text; };
     h.storage.onWrite = k => { if (k !== SAVE_KEYS.slotA && k !== SAVE_KEYS.slotB) return 'ok'; broken = fault !== 'fail'; return fault === 'fail' ? 'fail' : fault === 'unknown-before' ? 'throw' : 'throw-after-write'; };

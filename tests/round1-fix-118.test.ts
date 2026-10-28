@@ -18,7 +18,7 @@ describe('#118 R1 retained evidence', () => {
     d.ok({ type: 'Noop' });
     const state = structuredClone(d.s());
     const f = state.firstRepair;
-    if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('fixture');
+    if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending') throw new Error('fixture');
     expect(decodeEnvelope(JSON.stringify(buildEnvelope(state, { seq: 1, savedAt: 1, gameVersion: 'test', writer: { writerId: 'test', writerGeneration: 1 } })), { config: sampleConfig() }).ok).toBe(true);
     const id = commandId({ sessionId: state.sessionId, seq: state.lastCommandSeq });
     f.calibration = { ...f.calibration, status: 'completed', complete: { commandId: id, ref: `calibration-grant:${id}`, seq: state.seq } };

@@ -5,6 +5,7 @@
 // MISSING-ART-SHOP-REQUEST.md。搜箱页 L05 仍由本文件的 renderSearch 负责。
 
 import type { BoxSession, GameState } from '../../domain';
+import { tutorialProgress, tutorialState } from '../../domain';
 import { crateAsset, icon, img } from '../assets';
 import { instanceVisual } from '../item-visual';
 import { available, trial } from '../ctx';
@@ -18,8 +19,20 @@ import { SEARCH_CELL_H, SEARCH_CELL_W, SEARCH_GRID_ROWS, SEARCH_LAYOUT, searchDe
 import { SHOP_LAYOUT, SHOP_PAGE_ART, shopPx } from '../shop-art';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
-  if (boxTypeId === 'first-repair') return '唯一配件箱';
+  if (boxTypeId === 'first-repair') return '配件箱';
   return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
+}
+
+/** R5A：淘货页的教程配件箱。真实 BuyFirstRepairBox 命令；只在未买箱时出现，卖完/旧档不显示。 */
+function tutorialBoxRow(ctx: Ctx, state: GameState): string {
+  const f = state.firstRepair;
+  if (f.mode !== 'required' || f.version !== 2 || f.box !== null) return '';
+  const t = trial(ctx, { type: 'BuyFirstRepairBox' });
+  const reason = t.ok ? '' : `<span class="shop-tutorial-reason">${esc(t.reason)}</span>`;
+  return `<div class="shop-tutorial-box" data-testid="shop-tutorial-box">
+    <b>修理机器 · 配件箱</b><span>12 币 · 固定开出 1 件供电配件</span>
+    <button type="button" class="shop-small primary" data-action="repair-box" data-testid="repair-box"${t.ok ? '' : ' disabled'}>购买并搜箱</button>${reason}
+  </div>`;
 }
 
 /** 杂货铺内的搜箱状态：只读真实 state.boxes，不启动搜索，也不复制进度。 */
@@ -75,7 +88,7 @@ function shopShell(view: keyof typeof SHOP_PAGE_ART, title: string, inner: strin
 /** 开台准备/保管入口：动作仍是 renderFirstRepair/renderRepairCustody 的原生命令，展开为浮层。 */
 function repairMore(ctx: Ctx, withCustody = false): string {
   const custody = withCustody ? renderRepairCustody(ctx) : '';
-  return `<details class="shop-more"><summary>开台准备 / 保管</summary><div class="shop-more-body">${renderFirstRepair(ctx, { openHistory: true })}${custody}</div></details>`;
+  return `<details class="shop-more"><summary>修理机器 / 保管</summary><div class="shop-more-body">${renderFirstRepair(ctx, { openHistory: true })}${custody}</div></details>`;
 }
 
 /** 首页底部纸面：老板一句、搜箱状态、开台准备/保管与在店原件。 */
@@ -148,6 +161,9 @@ function boxReason(ctx: Ctx, price: number, t: ReturnType<typeof trial>): string
   if (t.code === 'E_BOX_ACTIVE') {
     return `<span class="shop-reason-line">已有搜箱任务，整箱入库后才能再买</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="nav" data-arg="search">去搜箱</button></span>`;
   }
+  if (t.code === 'E_FIRST_REPAIR_REQUIRED') {
+    return `<span class="shop-reason-line">先完成修理机器教程</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="nav" data-arg="machine">去修理机器</button></span>`;
+  }
   return `<span class="shop-reason-line">${esc(t.reason)}</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="shop-view" data-arg="buyback">看收购</button></span>`;
 }
 
@@ -189,13 +205,15 @@ function renderShopBoxes(ctx: Ctx): string {
   const state = ctx.state;
   if (state === null) return '<p>进度未加载</p>';
   if (ctx.config.boxes.types.length === 0) return '<p class="empty">箱子暂不可购买</p>';
+  const tutorial = tutorialBoxRow(ctx, state);
   const inner = `<h1 class="shop-sr-title" tabindex="-1">淘货 · 旧货箱</h1>
     ${shopBack(ctx, 'home', SHOP_LAYOUT.back)}${shopClose()}
     ${shopFunds(ctx, SHOP_LAYOUT.boxesFunds)}
     <div class="shop-cards">${shopCards(ctx, state)}</div>
     <section class="shop-rail shop-rail-boxes" style="${shopPx(SHOP_LAYOUT.boxesRail)}">
+      ${tutorial}
       ${searchStatus(ctx)}
-      <p class="shop-rail-note">购买时即定全部内容 · 整箱揭晓后自动入库 · 同时只能搜一箱 · 不公布精确掉率</p>
+      ${tutorial === '' ? '<p class="shop-rail-note">购买时即定全部内容 · 整箱揭晓后自动入库 · 同时只能搜一箱 · 不公布精确掉率</p>' : ''}
       <div class="shop-rail-row">${repairMore(ctx, true)}</div>
     </section>`;
   return shopShell('boxes', '淘货', inner);
@@ -327,6 +345,7 @@ function searchActive(ctx: Ctx, s: GameState, box: BoxSession): string {
 function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox']>): string {
   const items = last.itemIds.map((id) => s.inventory.items[id]);
   const hasComp = items.some((it) => it?.kind === 'component');
+  const tutorialRepair = tutorialState(s) !== null && tutorialProgress(s) === 2;
   const count = last.itemIds.length;
   const list = last.itemIds
     .map((id, i) => {
@@ -339,7 +358,7 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
     .join('');
   const actions = `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.actions)}">
       <button type="button" class="search-act" data-action="nav" data-arg="inventory">去库存</button>
-      ${hasComp ? '<button type="button" class="search-act" data-action="nav" data-arg="workshop">去改装</button>' : ''}
+      ${hasComp || tutorialRepair ? '<button type="button" class="search-act" data-action="nav" data-arg="workshop">去改装</button>' : ''}
       <button type="button" class="search-act" data-action="go-buyback">去收购清单</button>
       <button type="button" class="search-act primary" data-action="nav" data-arg="shop" data-testid="search-buy-again">再买一箱</button>
     </div>`;

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { mount, mountHistorical, openShopBoxes } from './t6-helpers';
-import { bought118 } from './first-repair-helpers';
+import { bought118, fresh118 } from './first-repair-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { ITEM_BODY_DEF_IDS, itemBodyArt } from '../src/ui/item-art';
 import { bodyPlacement, itemVisual } from '../src/ui/item-visual';
@@ -82,7 +82,7 @@ describe('#113 B geometry and disclosure contract', () => {
   });
 
   it('first repair hides box origins, then shows real originals; custody image survives sale and reclaim', async () => {
-    const h = await mount(); h.app.navigate('workshop');
+    const h = await mount({ state: fresh118() }); h.app.navigate('workshop');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
     h.app.navigate('workshop'); art.lookups.length = 0; h.app.render();
     for (const role of ['drive', 'dispense']) {

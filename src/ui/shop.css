@@ -166,6 +166,13 @@
 .shop-reason-actions { display: flex; min-width: 0; gap: 6px; overflow: hidden; }
 .shop-reason-actions .shop-small { min-height: 24px; height: 24px; padding: 0 7px; font-size: 13px; line-height: 22px; }
 .shop-rail-boxes { grid-template-rows: auto auto auto; }
+.shop-tutorial-box {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px;
+  background: #f6e7c6; border: 1px solid #a8742c; border-radius: 4px; box-shadow: inset 0 0 8px #8a5a1d33;
+}
+.shop-tutorial-box > b { flex: none; font: 700 18px/1.1 'Songti SC', serif; color: #6a2a16; }
+.shop-tutorial-box > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; color: #5a4430; }
+.shop-tutorial-box .shop-tutorial-reason { flex: none; font-size: 13px; color: #8e2f26; }
 .shop-rail-note { margin: 0; font-size: 15px; line-height: 1.25; color: #5a4430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── L04c 收购 / 低价：清单、详情、数量、成交 ─────────── */

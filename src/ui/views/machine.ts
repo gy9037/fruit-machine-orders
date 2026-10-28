@@ -496,15 +496,15 @@ function stockOverview(ctx: Ctx, s: GameState): string {
       return `<span class="mc-info-slot${plate === undefined ? '' : ' at'}"${plate === undefined ? '' : ` ${at(plate)}`} title="${esc(label)}">${esc(names[slot] ?? slot)} <b>${item ? esc(instanceLabel(ctx.config, item)) : '空'}</b></span>`;
     })
     .join('');
-  const nav = (rect: Rect, art: string, arg: string, label: string, ico: string) =>
-    `<button type="button" class="mc-nav at" data-action="nav" data-arg="${arg}" ${at(rect)}>${pageArt(art, 'mc-nav-art')}<span>${icon(ico)}${esc(label)}</span></button>`;
+  const nav = (rect: Rect, art: string, arg: string, label: string, ico: string, testid = '') =>
+    `<button type="button" class="mc-nav at" data-action="nav" data-arg="${arg}"${testid === '' ? '' : ` data-testid="${testid}"`} ${at(rect)}>${pageArt(art, 'mc-nav-art')}<span>${icon(ico)}${esc(label)}</span></button>`;
   return `<section class="mc-stock-overview" aria-labelledby="mc-stock-h">
     ${layer('machine-stock-heading', [64, 518, 155, 57], 'mc-stock-heading-art')}${layer('machine-stock-surface', [62, 574, 654, 189], 'mc-stock-surface-art')}${layer('F02-L01-inventory-info', [62, 773, 645, 44], 'mc-info-art')}
     <h2 id="mc-stock-h" class="at mc-stock-heading" ${at([64, 518, 155, 57])}>存货</h2>
     <ul class="mc-stock-fruits" aria-label="当前四果存货">${fruits}</ul>
     <p class="mc-stock-info" data-testid="mc-stock-info"><span class="mc-info-counts at" ${at([68, 778, 162, 32])}>材料 <b class="num">${materials}</b> · 未装 <b class="num">${comps}</b></span>${slots}</p>
-    ${nav([89, 833, 178, 57], 'F02-L01-nav-inventory', 'inventory', '库存', 'inventory')}${nav([299, 833, 173, 57], 'F02-L01-nav-workshop', 'workshop', '改装', 'wrench')}
-    <button type="button" class="mc-nav at" data-action="machine-calibration" data-testid="machine-calibration" aria-label="校准：开台准备与首次校准记录" ${at([496, 833, 180, 57])}>${pageArt('F02-L01-nav-recovery', 'mc-nav-art')}<span>${icon('recycle')}校准</span></button>
+    ${nav([89, 833, 178, 57], 'F02-L01-nav-inventory', 'inventory', '库存', 'inventory', 'machine-inventory')}${nav([299, 833, 173, 57], 'F02-L01-nav-workshop', 'workshop', '改装', 'wrench', 'machine-workshop')}
+    <button type="button" class="mc-nav at" data-action="machine-calibration" data-testid="machine-calibration" aria-label="${s.firstRepair.mode === 'required' && s.firstRepair.version === 2 ? '修理机器：供电配件与教学首抽记录' : '校准：开台准备与首次校准记录'}" ${at([496, 833, 180, 57])}>${pageArt('F02-L01-nav-recovery', 'mc-nav-art')}<span>${icon('recycle')}${s.firstRepair.mode === 'required' && s.firstRepair.version === 2 ? '修理机器' : '校准'}</span></button>
   </section>`;
 }
 

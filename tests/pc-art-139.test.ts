@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { firstRepairView } from '../src/domain';
 import { resetGuide, skipGuide } from '../src/ui/guide';
-import { bought118, completed118, fresh118 } from './first-repair-helpers';
+import { bought118, completed118, fresh118, freshV2, v2Inserted, v2Repaired } from './first-repair-helpers';
 import { mount, openMachine } from './t6-helpers';
 import { stageFit } from '../src/ui/app';
 
@@ -140,33 +140,36 @@ describe('#139 Round2：校准入口与舞台适配', () => {
 describe('#139 引导指向设备', () => {
   beforeEach(() => resetGuide());
 
-  it('打开水果机先指场景水果机热点，回退顶部“水果机”', async () => {
-    const h = await mount({ state: fresh118(), guide: true });
+  it('打开水果机先指场景水果机热点，回退顶部“水果机”；进机台后指改装', async () => {
+    const h = await mount({ state: freshV2(), guide: true });
     expect(step(h)).toBe('open-machine');
     expect(target(h).split(' || ')).toEqual(['[data-testid=hs-machine]', '[data-testid=quick-machine]']);
     h.click('[data-testid=hs-machine]');
-    expect(step(h)).toBe('repair-part');
+    expect(step(h)).toBe('open-workshop');
+    h.click('[data-action=nav][data-arg=workshop]');
+    expect(step(h)).toBe('go-shop');
     h.game.close();
   });
 
-  it('投币步指水果机投币口（回退余额区投币），经投币口投币后进入校准', async () => {
-    const h = await mount({ state: repaired().s(), guide: true });
+  it('投币步指水果机投币口（回退余额区投币），经投币口投币后进入押苹果 1 分', async () => {
+    const h = await mount({ state: v2Repaired(), guide: true });
     openMachine(h);
     expect(step(h)).toBe('insert');
     expect(target(h).split(' || ')[0]).toBe('[data-testid=machine-coin-slot]');
     expect(target(h)).toContain('[data-testid=credit-insert]');
     h.click('[data-testid=machine-coin-slot]');
     h.click('[data-testid=dialog-confirm]');
-    expect(step(h)).toBe('calibrate');
+    expect(step(h)).toBe('bet');
     h.game.close();
   });
 
-  it('押分步先指苹果 + 键，回退输入框', async () => {
-    const h = await mount({ state: completed118().s(), guide: true });
-    skipStory(h);
+  it('押分步先指苹果 + 键，回退输入框；押好指启动', async () => {
+    const h = await mount({ state: v2Inserted(), guide: true });
     openMachine(h);
     expect(step(h)).toBe('bet');
     expect(target(h).split(' || ')).toEqual(['[data-action="bet-inc"][data-arg="apple"]', '[data-action="bet-set"][data-arg="apple"]']);
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    expect(step(h)).toBe('spin');
     h.game.close();
   });
 
@@ -185,7 +188,7 @@ describe('#139 引导指向设备', () => {
   });
 
   it('设置页“重看新手引导”清掉跳过标记并回店里', async () => {
-    const h = await mount({ state: fresh118(), guide: true });
+    const h = await mount({ state: freshV2(), guide: true });
     h.click('[data-action=guide-skip]');
     expect(step(h)).toBeNull();
     h.app.navigate('settings');

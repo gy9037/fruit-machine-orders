@@ -19,8 +19,8 @@ export interface PrologueSoundView {
 export function renderPrologueSound(sound: PrologueSoundView): string {
   const s = sound.status;
   const candidateText = sound.musicOnly
-    ? '背景音乐候选 · 无配音 · 未最终听审。Vaporware — The Cynic Project · CC0 1.0；增益为保守试听值。仅01—05配乐，教学与06静默。'
-    : '本地原声候选 · 未最终听审；部分句段仍待对时。';
+    ? '背景音乐试听 · 未最终定稿。音量仅本页试听；完整 CC0 署名见帮助／制作名单。'
+    : '本地原声候选 · 未最终试听；字幕照常。';
   {
     const failure = sound.error || (s && (s.state === 'blocked' || s.state === 'unavailable' || Object.keys(s.failed).length > 0));
     return `${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
@@ -129,7 +129,7 @@ const OPENING_IMAGE_IDS: Record<string, string> = {
 
 function gate(v: StoryView, hasState: boolean, completed: boolean, availableWhole: number | undefined, block: string | null): string {
   if (v.phase === 'end') {
-    if (v.mode === 'first') return `<div class="prologue-gate" data-testid="prologue-end" data-key="end"><h1 id="prologue-title" tabindex="-1">首次校准完成</h1><p>20苹果已入库，可以继续经营。07自食尚未启用。</p></div>`;
+    if (v.mode === 'first') return `<div class="prologue-gate" data-testid="prologue-end" data-key="end"><h1 id="prologue-title" tabindex="-1">故事告一段落</h1><p>苹果已入库，可以继续经营。07自食尚未启用。</p></div>`;
     return `<div class="prologue-gate" data-testid="prologue-end" data-key="end">
       <h1 id="prologue-title" tabindex="-1">故事回看结束</h1>
       <p>回到经营手册，继续打理修理铺。</p></div>`;
@@ -146,7 +146,7 @@ function gate(v: StoryView, hasState: boolean, completed: boolean, availableWhol
   }
   return `<div class="prologue-gate" data-testid="prologue-gate" data-key="gate">
       <h1 id="prologue-title" tabindex="-1">轮到你亲手修机了</h1>
-      <p>接下来${hasState ? '：去水果机完成供电、运转、出果三部位修理。运转后真实投1币，三修后另行确认首次校准，20苹果提交入库才续接06' : '可进入水果机查看真实进度'}。</p>
+      <p>接下来${hasState ? '：去水果机完成供电配件教程——到杂货铺买 12 币配件箱、搜出供电配件、在改装台修好，再真实投币、押苹果 1 分试机' : '可进入水果机查看真实进度'}。</p>
       <p class="prologue-small">后面的故事可以随时在“经营手册”里点“重看序章”回看。</p></div>`;
 }
 

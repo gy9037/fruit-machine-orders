@@ -7,10 +7,10 @@
 import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult } from '../app/game';
 import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { localDate } from '../app/local-date';
-import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, upgradePlan } from '../domain';
+import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
-import { finishGuide, GUIDE_FALLBACK, renderGuide, resetGuide, skipGuide } from './guide';
+import { finishGuide, GUIDE_FALLBACK, noteGuidePage, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
@@ -419,6 +419,7 @@ export class App {
 
   render(): void {
     if (this.disposed) return;
+    this.maybeAutoFinishOpening();
     this.maybePresentFruit();
     this.audio?.sync();
     const ctx = this.ctx();
@@ -439,6 +440,7 @@ export class App {
     patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
     this.regions.session.toggleAttribute('inert', drawerOpen);
     patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
+    noteGuidePage(ctx);
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.guide, this.story === null && this.guideEnabled ? renderGuide(ctx) : '');
@@ -465,13 +467,16 @@ export class App {
     // 目标按优先级回退：设备热点不可见、或缩得太小不好点时，改指后面的等价控件（最后一项只要可见即可）。
     const candidates = (layer.dataset.guideTarget ?? '').split(GUIDE_FALLBACK).filter((sel) => sel !== '');
     let target: HTMLElement | null = null;
-    for (const [i, sel] of candidates.entries()) {
-      const el = this.opts.root.querySelector<HTMLElement>(sel);
-      if (el === null || el.getClientRects().length === 0) continue;
-      const box = el.getBoundingClientRect();
-      if (i < candidates.length - 1 && Math.min(box.width, box.height) < 32) continue;
-      target = el;
-      break;
+    outer: for (const [i, sel] of candidates.entries()) {
+      for (const el of this.opts.root.querySelectorAll<HTMLElement>(sel)) {
+        if (el.getClientRects().length === 0) continue;
+        // 抽屉打开时场景热点仍在 DOM（aria-hidden/inert）；引导只指当前可见页的控件。
+        if (el.closest('[inert], [aria-hidden="true"]') !== null) continue;
+        const box = el.getBoundingClientRect();
+        if (i < candidates.length - 1 && Math.min(box.width, box.height) < 32) continue;
+        target = el;
+        break outer;
+      }
     }
     const doc = this.opts.root.ownerDocument;
     const vw = doc.defaultView?.innerWidth ?? 0;
@@ -491,9 +496,20 @@ export class App {
     const gap = 14;
     const cardW = card.offsetWidth || 360;
     const cardH = card.offsetHeight || 160;
+    const skip = layer.querySelector<HTMLElement>('.guide-skip-fixed');
+    const skipRect = skip?.getBoundingClientRect() ?? null;
+    const place = (left: number, top: number): { left: number; top: number } => {
+      if (skipRect === null) return { left, top };
+      const hit = left < skipRect.right + 8 && left + cardW > skipRect.left - 8 && top < skipRect.bottom + 8 && top + cardH > skipRect.top - 8;
+      if (!hit) return { left, top };
+      // 跳过固定在右上角，卡片避让，不与跳过按钮或钱包叠压。
+      const below = skipRect.bottom + 8;
+      return { left, top: below + cardH <= vh - 12 ? below : Math.max(12, skipRect.top - cardH - 8) };
+    };
     if (r.height > vh * 0.4) {
-      card.style.left = `${Math.max(12, vw - cardW - 16)}px`;
-      card.style.top = '12px';
+      const p = place(Math.max(12, vw - cardW - 16), Math.max(12, skipRect === null ? 12 : skipRect.bottom + 8));
+      card.style.left = `${p.left}px`;
+      card.style.top = `${p.top}px`;
       return;
     }
     let top = r.bottom + gap;
@@ -501,8 +517,9 @@ export class App {
     top = Math.min(Math.max(12, top), Math.max(12, vh - cardH - 12));
     let left = r.left + r.width / 2 - cardW / 2;
     left = Math.min(Math.max(12, left), Math.max(12, vw - cardW - 12));
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+    const p = place(left, top);
+    card.style.left = `${p.left}px`;
+    card.style.top = `${p.top}px`;
   }
 
   private measureOverlays(): void {
@@ -752,6 +769,7 @@ export class App {
       case 'SpinCompleted': {
         const fruit = Object.keys(e.fruitGrant)[0];
         if (e.won && fruit !== undefined && (e.fruitGrant[fruit] ?? 0) > 0) this.flash('pop', { spinId: e.spinId, key: ++this.seq }, 600);
+        if (s !== null && tutorialSpin(s)?.spinId === e.spinId && (e.fruitGrant.apple ?? 0) === 20) this.toast('ok', '教学首抽：苹果 +20 已入库；接着去库存散卖 20 个');
         break;
       }
       case 'OrderNearDeadline': {
@@ -790,6 +808,7 @@ export class App {
         break;
       case 'FruitSold':
         this.toast('ok', `散卖 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
+        if (s !== null && e.fruitId === 'apple' && e.qty >= 20 && tutorialSale(s) !== null) finishGuide();
         break;
       case 'RemainderSold':
         this.toast('ok', `结算${fruitName(e.fruitId)}尾数，获得 ${money(e.amount, sc)} 币`);
@@ -1138,6 +1157,11 @@ export class App {
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
+    // R5A：教程未完成时先看“修理机器”夹板；玩家仍可手动切其它栏。
+    if (page === 'workshop') {
+      const s = this.game.getState();
+      if (s !== null && tutorialState(s) !== null && tutorialProgress(s) < 4) this.ui.workshopTab = 'repair';
+    }
     // 导入面板与声音面板只属于“显示”页本次打开；离开即收起。
     if (page !== 'settings') {
       this.resetImportPanel();
@@ -1467,9 +1491,13 @@ export class App {
           story.play();
           this.audio?.sync();
           return this.render();
-        case 'prologue-skip':
+        case 'prologue-skip': {
+          const mode = this.story.view().mode;
           this.skipOpening();
-          return this.finishPrologue('exit');
+          // 首次开场跳过直接进水果机，不再留 06 的序章音频；主动“去水果机”仍保留 Context。
+          if (mode === 'first' && this.fruitPresentation === null) { this.audio?.dispose(); this.audio = null; }
+          return this.finishPrologue(mode === 'first' && this.fruitPresentation === null ? 'machine' : 'exit');
+        }
         case 'prologue-exit':
           return this.finishPrologue('exit');
         case 'prologue-to-machine':
@@ -1511,7 +1539,7 @@ export class App {
         const repair = this.regions.drawer.querySelector<HTMLElement>('[data-testid=first-repair]');
         const details = repair === null ? null : repair instanceof HTMLDetailsElement ? repair : repair.querySelector<HTMLDetailsElement>('details.repair-history');
         if (details === null) {
-          this.toast('info', '历史水果机存档没有开台准备与首次校准记录；资金不足时可在“恢复与存档”申请机器校准。');
+          this.toast('info', '历史水果机存档没有修理机器与教学首抽记录；资金不足时可在“恢复与存档”申请机器校准。');
           return;
         }
         details.open = true;
@@ -1559,8 +1587,8 @@ export class App {
           confirmLabel: '确认取回', blocked: () => this.reason(body), onConfirm: () => this.act(body) }, trigger);
       }
       case 'repair-box':
-        return this.openDialog({ id: 'repair-box', title: '唯一配件箱 · 12币',
-          body: () => '<p>固定金色直流有刷减速电机和红色旋转电磁铁各一件。按真实尺寸、品质耗时搜箱；整箱揭晓后入库。只可购买一次。</p>',
+        return this.openDialog({ id: 'repair-box', title: '配件箱 · 12币',
+          body: () => '<p>箱子里固定有一件蓝色供电配件（封闭式开关电源），按真实尺寸、品质耗时搜箱；整箱揭晓后入库。教程只可购买一次。</p>',
           confirmLabel: '确认扣12币并搜箱', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
           onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.navigate('search'); } }, trigger);
       case 'repair-insert': this.act({ type: 'InsertCoins', amountMinor: 100 }); return;
@@ -1572,7 +1600,7 @@ export class App {
           onConfirm: () => this.act({ type: 'StartCalibration' }) }, trigger);
       case 'repair-complete': {
         const f = s?.firstRepair;
-        if (f?.mode === 'required' && f.calibration.status === 'pending') this.act({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
+        if (f?.mode === 'required' && f.version === 1 && f.calibration.status === 'pending') this.act({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
         return;
       }
       case 'repair-story':
@@ -1782,7 +1810,9 @@ export class App {
         return;
       case 'inv-select':
         this.ui.invSelected = arg;
-        this.ui.qty = 1;
+        this.ui.qty = s !== null && arg === 'apple' && tutorialSpin(s)?.complete != null && tutorialSale(s) === null
+          ? Math.min(20, Math.max(1, s.inventory.fruits.apple ?? 0))
+          : 1;
         this.render();
         this.regions.drawer.querySelector<HTMLElement>('[data-action=inv-select][aria-pressed=true]')?.focus();
         return;
@@ -2402,6 +2432,19 @@ export class App {
     this.regions.prologue.querySelector<HTMLElement>('[data-action=prologue-toggle]')?.focus();
   }
 
+  /** R5A：05 播完（停点）不再显示黑屏 gate，直接进水果机页显示“修理机器”。06—09 只在回看/首果后播放。 */
+  private maybeAutoFinishOpening(): void {
+    const story = this.story;
+    if (story === null || this.fruitPresentation !== null) return;
+    const v = story.view();
+    if (v.mode !== 'first' || v.phase !== 'gate') return;
+    queueMicrotask(() => {
+      if (this.disposed || this.story !== story) return;
+      const now = story.view();
+      if (now.mode === 'first' && now.phase === 'gate') this.finishPrologue('machine');
+    });
+  }
+
   private skipOpening(): void {
     this.fruitResume = null;
     const state = this.game.getState();
@@ -2420,6 +2463,8 @@ export class App {
     if (this.disposed || this.story || this.ui.dialog || this.opts.root.ownerDocument.visibilityState === 'hidden') return;
     const state = this.game.getState();
     if (!state || this.game.status().mode !== 'writer' || this.game.hasUnsavedProgress()) return;
+    // R5A：新教程的首果演出不自动打断 4/4 散卖闭环；玩家可在修理机器详情/经营手册主动回看 06。
+    if (tutorialState(state) !== null) return;
     const facts = tutorialFacts(state);
     if (!facts.fruitLanded || !facts.calibrationRef) return;
     const pref = this.prefs.opening?.session === state.sessionId ? this.prefs.opening : undefined;
