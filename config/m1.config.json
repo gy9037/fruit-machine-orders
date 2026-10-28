@@ -1,9 +1,9 @@
 {
   "id": "m1",
-  "version": "m1-economy-4",
-  "sample_notice": "[样例] 现行配置 m1-economy-4：#120 在 m1-economy-3 基础上把机台改为钱包投币→精确机台分账（每分成本 credit_cost，下注只扣整数分、退币留不足 0.01 币尾数），组件改为目录已批三级路径与 16 条纯材料升级配方，旧节能电路保留 0.90／0.85 并可自愿单向转新版一级；奖励上界同步到已批 1.22，RTP 上限仍 0.99。m1-economy-3 在 m1-economy-2（#103 四果）基础上按 #115 接入 #111 已批 37 项目录、六品质揭晓时长、固定尺寸 4 列按需加高的新箱与店铺周期收购，并停止新生成 salvage 订单（已有订单快照保留）；#117 另加基础价 60% 常设低价兜售（DR-012）。物品、品质、逐品种掉率、基础价、额度与占格来自 src/domain/catalog，不在本文件复制。现行经济来源为本文件、目录模块与 docs/plan/02-economy.md；tools/economy-sim 为 m1-economy-1 历史规则模型。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 逐跳迁移，旧配置原样保存在 config/legacy/。",
-  "schema_version": "m1-economy-4",
-  "migrates_from": ["m1@m1-economy-1", "m1@m1-economy-2", "m1@m1-economy-3"],
+  "version": "m1-economy-5",
+  "sample_notice": "[样例] 现行配置 m1-economy-5：#141 R5B 在 m1-economy-4 基础上把铃／星／77／BAR 从四果篮改为同一奖励价值直接加机台积分（1 分注按现倍率，含组件修正；RTP 数值不变、去果篮尾数损耗），四果单果、机台分账、组件升级与其余规则不变；旧档按 m1-economy-4 快照完成并逐跳迁移。#120 在 m1-economy-3 基础上把机台改为钱包投币→精确机台分账（每分成本 credit_cost，下注只扣整数分、退币留不足 0.01 币尾数），组件改为目录已批三级路径与 16 条纯材料升级配方，旧节能电路保留 0.90／0.85 并可自愿单向转新版一级；奖励上界同步到已批 1.22，RTP 上限仍 0.99。m1-economy-3 在 m1-economy-2（#103 四果）基础上按 #115 接入 #111 已批 37 项目录、六品质揭晓时长、固定尺寸 4 列按需加高的新箱与店铺周期收购，并停止新生成 salvage 订单（已有订单快照保留）；#117 另加基础价 60% 常设低价兜售（DR-012）。物品、品质、逐品种掉率、基础价、额度与占格来自 src/domain/catalog，不在本文件复制。现行经济来源为本文件、目录模块与 docs/plan/02-economy.md；tools/economy-sim 为 m1-economy-1 历史规则模型。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 逐跳迁移，旧配置原样保存在 config/legacy/。",
+  "schema_version": "m1-economy-5",
+  "migrates_from": ["m1@m1-economy-1", "m1@m1-economy-2", "m1@m1-economy-3", "m1@m1-economy-4"],
   "status": "[已确认首轮基线，见 docs/decisions/DR-002-M1规则包与经济基线.md] 样例配置，正式冻结在 T2；B 恢复参数保留但不读取",
   "source_policy": {
     "default_numeric": "[项目设定]",

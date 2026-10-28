@@ -62,6 +62,7 @@ export const needsRetired = (o: Order): boolean => o.demands.some((x) => x.kind 
 export function asV5Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 5;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
   for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
@@ -72,6 +73,7 @@ export function asV5Text(state: GameState, seq = 7): string {
 export function asV3Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 3;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
   for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10

@@ -23,6 +23,7 @@ export * from './upgrade-rules';
 export * from './credit';
 export * from './workshop';
 export * from './machine-migration';
+export * from './point-migration';
 export * from './recovery';
 export * from './reducer';
 export * from './invariants';

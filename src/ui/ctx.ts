@@ -156,6 +156,8 @@ export interface UiState {
   catalogNoticeDismissed: boolean;
   /** 本页已关闭机台分账迁移横幅（#120）；记录常驻“存档”卡。 */
   machineNoticeDismissed: boolean;
+  /** 本页已关闭特殊符号积分规则迁移横幅（#141 R5B）；记录常驻“存档”卡。 */
+  pointNoticeDismissed: boolean;
   /** 数量选择（回收确认层）。 */
   qty: number;
   helpTopic: HelpTopic;

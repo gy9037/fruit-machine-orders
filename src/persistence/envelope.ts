@@ -1,7 +1,7 @@
 // 存档信封：格式、校验和、版本、配置标识、保存序号与写者身份（docs/plan/06-tech.md §8.1—§8.2、§8.6）。
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
-import { checkInvariants, createInitialState, fruitMigrationHolds, migrateCatalogRules, migrateFruitRules, migrateMachineRules, nextConfigHops } from '../domain';
+import { checkInvariants, createInitialState, fruitMigrationHolds, migrateCatalogRules, migrateFruitRules, migrateMachineRules, migratePointRules, nextConfigHops } from '../domain';
 import { isCalendarDate } from '../domain/daily-income';
 import type {
   BoxSession,
@@ -71,7 +71,7 @@ export type DecodeFailure = 'empty' | 'parse' | 'format' | 'too-new' | 'checksum
 export type HeaderResult = { ok: true; env: SaveEnvelope } | { ok: false; failure: DecodeFailure; detail: string };
 
 /** 一次配置迁移步骤：fruit 为四果规则（#103），catalog 为目录与周期收购（#115），machine 为机台分账与组件升级（#120）。 */
-export type ConfigMigrationStep = 'fruit' | 'catalog' | 'machine';
+export type ConfigMigrationStep = 'fruit' | 'catalog' | 'machine' | 'point';
 
 export type Decoded =
   /**
@@ -194,8 +194,11 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
   for (let i = 1; i < chain.length; i++) {
     const from = chain[i - 1]!;
     const to = chain[i]!;
-    const step: ConfigMigrationStep = from.shop === null && to.shop !== null ? 'catalog' : from.upgrades === null && to.upgrades !== null ? 'machine' : 'fruit';
-    const label = step === 'catalog' ? '目录收购规则迁移' : step === 'machine' ? '机台分账与组件升级迁移' : '四果规则迁移';
+    // #141 R5B：两侧都已是机台分账、仅特殊符号奖励方式改变时走积分步；否则沿用原判定（catalog／machine／fruit）。
+    const pointOnly =
+      from.upgrades !== null && to.upgrades !== null && JSON.stringify(from.machine.pointSymbols) !== JSON.stringify(to.machine.pointSymbols);
+    const step: ConfigMigrationStep = pointOnly ? 'point' : from.shop === null && to.shop !== null ? 'catalog' : from.upgrades === null && to.upgrades !== null ? 'machine' : 'fruit';
+    const label = step === 'point' ? '特殊符号积分规则迁移' : step === 'catalog' ? '目录收购规则迁移' : step === 'machine' ? '机台分账与组件升级迁移' : '四果规则迁移';
     if (step === 'fruit') {
       // 合法但受影响的旧客户档：整档暂缓迁移，原文不动（#103 修复 P1-1）。偏好已由玩家了解，可在说明中写出。
       const holds = fruitMigrationHolds(state, to);
@@ -206,7 +209,7 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
     }
     let moved: { ok: true; state: GameState } | { ok: false; detail: string };
     try {
-      moved = step === 'catalog' ? migrateCatalogRules(state, from, to) : step === 'machine' ? migrateMachineRules(state, from, to) : migrateFruitRules(state, from, to);
+      moved = step === 'point' ? migratePointRules(state, from, to) : step === 'catalog' ? migrateCatalogRules(state, from, to) : step === 'machine' ? migrateMachineRules(state, from, to) : migrateFruitRules(state, from, to);
     } catch (e) {
       return bad('migration', `${label}异常：${e instanceof Error ? e.message : String(e)}`);
     }
@@ -607,6 +610,9 @@ const NESTED: Check = fields({
         legacyJunkItems: num,
         legacyJunkOrders: num,
       }),
+    ),
+    pointRuleMigration: nullable(
+      obj({ fromConfigId: str, toConfigId: str, atSeq: num, fromPointSymbols: arrayOf(str), toPointSymbols: arrayOf(str) }),
     ),
     machineMigration: nullable(
       obj({

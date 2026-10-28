@@ -254,8 +254,8 @@ describe('#141 R5B 领域：结算与快照', () => {
 });
 
 describe('#141 R5B 旧档迁移', () => {
-  it('SCHEMA_VERSION=10：v9→v10 只补 pointGrant=0，旧待开奖／最近一局原样（含旧果篮快照）', () => {
-    expect(SCHEMA_VERSION).toBe(10);
+  it('SCHEMA_VERSION=11：v9→v10 补 pointGrant=0，v10→v11 补 pointRuleMigration=null，旧果篮快照原样', () => {
+    expect(SCHEMA_VERSION).toBe(11);
     const base = createInitialState({ sessionId: 'r5b-migrate', seed: SEED, config, createdOn: localDate() });
     base.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
     const d = driver(config, base);
@@ -288,12 +288,13 @@ describe('#141 R5B 旧档迁移', () => {
     d.ok({ type: 'StartSpin' });
     const raw = structuredClone(d.s()) as unknown as Record<string, any>;
     raw.schemaVersion = 9;
+    if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
     for (const spin of [raw.machine.pendingSpin, raw.machine.lastSpin]) if (spin) delete spin.pointGrant;
     const text = JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: raw.seq, savedAt: 1, gameVersion: 'v9', writer: { writerId: 'w', writerGeneration: 1 } }));
     const decoded = decodeEnvelope(text, { config });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(10);
+    expect(decoded.state.schemaVersion).toBe(11);
     expect(decoded.state.machine.pendingSpin!.pointGrant).toBe(0);
     expect(decoded.state.machine.pendingSpin!.fruitGrant).toEqual(raw.machine.pendingSpin.fruitGrant);
     expect(checkInvariants(decoded.state, config)).toEqual([]);
@@ -509,5 +510,208 @@ describe('#141 R5B 界面', () => {
     expect(h.text('[data-testid=bet-seven]')).toContain('机台积分');
     expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
     h.game.close();
+  });
+});
+
+// ── P1 返工：配置升到 m1-economy-5 + 旧 e4 果篮档迁移 ──────────────────────
+
+import { migratePointRules, SCHEMA_VERSION as SCHEMA_NOW } from '../src/domain';
+import { buildEnvelope as buildEnv, SAVE_KEYS } from '../src/persistence/envelope';
+import { MIGRATIONS as ALL_MIGRATIONS } from '../src/persistence/migrations';
+import { economy4Config, forceStop, bundledLegacyConfigs } from './helpers';
+import { MockLockManager, makeTab } from './t5-helpers';
+import { MemoryStorage } from '../src/persistence/storage';
+
+const e4 = economy4Config();
+
+/** e4（m1-economy-4）合法档：修好机器的历史资格 + 指定落点的一局，按当时果篮规则结算。 */
+function e4SpinState(cellId: string, symbolId: string, bet = 1, complete = false): GameState {
+  const forced = forceStop(e4, cellId);
+  const base = createInitialState({ sessionId: `r5b-e4-${cellId}`, seed: SEED, config: forced, createdOn: localDate() });
+  base.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: forced.key, atSeq: 0 };
+  const d = driver(forced, base);
+  d.ok({ type: 'InsertCoins', amountMinor: 1000 });
+  d.ok({ type: 'SetBet', symbolId, amount: bet });
+  d.ok({ type: 'StartSpin' });
+  if (!complete) return d.s();
+  d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
+  return d.s();
+}
+
+/** 旧程序 v9 文本：去掉 v10 的 pointGrant 与 v11 的积分迁移记录，保留果篮快照与 e4 配置标识。 */
+function asV9E4Text(state: GameState): string {
+  const raw = structuredClone(state) as unknown as Record<string, any>;
+  raw.schemaVersion = 9;
+  for (const spin of [raw.machine.pendingSpin, raw.machine.lastSpin]) if (spin) delete spin.pointGrant;
+  delete raw.flags.pointRuleMigration;
+  return JSON.stringify(buildEnv(raw as unknown as GameState, { seq: raw.seq, savedAt: 1, gameVersion: 'e4-v9', writer: { writerId: 'old', writerGeneration: 1 } }));
+}
+
+describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
+  it('配置身份已升到 m1-economy-5，旧 m1-economy-4 随包并声明可迁入', () => {
+    expect(config.key).toBe('m1@m1-economy-5');
+    expect(config.migratesFrom).toContain('m1@m1-economy-4');
+    expect(e4.key).toBe('m1@m1-economy-4');
+    expect(e4.machine.pointSymbols).toEqual([]);
+    const bundled = bundledLegacyConfigs(config);
+    expect(bundled.map((c) => c.key)).toContain('m1@m1-economy-4');
+  });
+
+  it('旧档 lastSpin／pendingSpin 命中铃／BAR 四果篮：可加载、快照原样、配置迁到 e5 并记录积分迁移', () => {
+    const withLast = e4SpinState('bar_1', 'bar', 1, true);
+    // e4 的 BAR ×25 按四果篮结算：2500 分四份 → 25／15／12／6 个。
+    expect(withLast.machine.lastSpin!.fruitGrant).toEqual({ apple: 25, orange: 15, papaya: 12, watermelon: 6 });
+    const decodedLast = decodeEnvelope(asV9E4Text(withLast), { config, legacyConfigs: bundledLegacyConfigs(config) });
+    expect(decodedLast.ok).toBe(true);
+    if (!decodedLast.ok) throw new Error(decodedLast.detail);
+    expect(decodedLast.state.configId).toBe(config.key);
+    expect(decodedLast.configMigratedFrom).toBe(e4.key);
+    expect(decodedLast.configSteps).toEqual(['point']);
+    expect(decodedLast.state.flags.pointRuleMigration).toMatchObject({
+      fromConfigId: e4.key,
+      toConfigId: config.key,
+      fromPointSymbols: [],
+      toPointSymbols: [...config.machine.pointSymbols],
+    });
+    // 旧果篮快照逐项保留（只补 v10 的 pointGrant=0），不按新规则重算、不补发积分。
+    expect(decodedLast.state.machine.lastSpin).toEqual({ ...withLast.machine.lastSpin!, pointGrant: 0 });
+    expect(decodedLast.state.machine.credit).toEqual(withLast.machine.credit);
+    expect(decodedLast.state.inventory.fruits).toEqual(withLast.inventory.fruits);
+    expect(checkInvariants(decodedLast.state, config)).toEqual([]);
+
+    const withPending = e4SpinState('bell_2', 'bell', 1);
+    const decodedPending = decodeEnvelope(asV9E4Text(withPending), { config, legacyConfigs: bundledLegacyConfigs(config) });
+    expect(decodedPending.ok).toBe(true);
+    if (!decodedPending.ok) throw new Error(decodedPending.detail);
+    expect(decodedPending.state.machine.pendingSpin!.configId).toBe(e4.key);
+    expect(decodedPending.state.machine.pendingSpin!.fruitGrant).toEqual(withPending.machine.pendingSpin!.fruitGrant);
+    expect(decodedPending.state.machine.pendingSpin!.pointGrant).toBe(0);
+    expect(checkInvariants(decodedPending.state, config)).toEqual([]);
+  });
+
+  it('旧 pending 完成后按快照只发一次水果、不补发积分；重载不再迁移、不重复发奖', async () => {
+    const before = e4SpinState('star_2', 'star', 2);
+    const pendingId = before.machine.pendingSpin!.spinId;
+    const expectedFruit = before.machine.pendingSpin!.fruitGrant;
+    const text = asV9E4Text(before);
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, text);
+    const locks = new MockLockManager();
+    const game = makeTab({ storage, locks, tabId: 'r5b-p1', config });
+    await game.start();
+    expect(game.status().mode).toBe('writer');
+    expect(game.status().notices).toContain('point-rules-migrated');
+    const settled = game.getState()!;
+    expect(settled.machine.pendingSpin).toBeNull();
+    expect(settled.machine.lastSpin!.spinId).toBe(pendingId);
+    expect(settled.machine.lastSpin!.fruitGrant).toEqual(expectedFruit);
+    expect(settled.machine.lastSpin!.pointGrant).toBe(0);
+    // 机台余额只按旧局扣分：没有被加回积分。
+    expect(settled.machine.credit!.value).toEqual(before.machine.credit!.value);
+    expect(settled.wallet.cash).toBe(before.wallet.cash);
+    game.close();
+    await Promise.resolve();
+    const again = makeTab({ storage, locks, tabId: 'r5b-p1b', config });
+    await again.start();
+    expect(again.status().notices).not.toContain('point-rules-migrated');
+    expect(again.getState()!.machine.lastSpin!.fruitGrant).toEqual(expectedFruit);
+    expect(again.getState()!.machine.credit!.value).toEqual(before.machine.credit!.value);
+    again.close();
+  });
+
+  it('界面：旧果篮局仍按当时结果展示（四果篮文案），上局积分为 +0 分；存档页列出积分迁移记录', async () => {
+    const state = e4SpinState('bar_2', 'bar', 1, true);
+    const text = asV9E4Text(state);
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, text);
+    const h = await mount({ storage, config });
+    openMachine(h);
+    expect(h.text('[data-testid=mc-result-summary]')).toContain('苹果 +50');
+    expect(h.text('[data-testid=mc-result-point-value]')).toBe('+0 分');
+    h.click('[data-testid=machine-detail]');
+    const detail = h.text('.settle');
+    expect(detail).toContain('BAR → 四果篮');
+    expect(detail).toContain('迁移前规则，按当时结果');
+    expect(h.text('[data-testid=banner-point-rules]')).toContain('特殊符号奖励改为机台积分');
+    h.app.handle('nav', 'recovery');
+    expect(h.text('[data-testid=save-point-migration]')).toContain('m1@m1-economy-4 → m1@m1-economy-5');
+    h.game.close();
+  });
+
+  it('新配置新局走 pointGrant：旧档迁移后再开奖不再出果篮', async () => {
+    const text = asV9E4Text(e4SpinState('apple_1', 'apple', 1, true));
+    const storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, text);
+    const h = await mount({ storage, config });
+    // 迁移后的档按新规则结算：押铃 1 注、固定落点由 RNG 决定，这里直接核对新档的 settle。
+    expect(h.state().configId).toBe(config.key);
+    const r = settle(config, { bell: 1 }, {}, cellIndex('bell_2'));
+    expect(r.pointGrant).toBe(20 * config.machine.scoreToFruit.scoreValueMinor);
+    expect(r.fruitGrant).toEqual({});
+    h.game.close();
+  });
+
+  it('v10→v11 迁移只补 pointRuleMigration=null；已带该字段的伪 v10 档拒绝', () => {
+    expect(SCHEMA_NOW).toBe(11);
+    const base = createInitialState({ sessionId: 'r5b-v11', seed: SEED, config, createdOn: localDate() });
+    const v10 = structuredClone(base) as unknown as Record<string, any>;
+    v10.schemaVersion = 10;
+    delete v10.flags.pointRuleMigration;
+    const migrated = ALL_MIGRATIONS[10]!(v10) as Record<string, any>;
+    expect(migrated.schemaVersion).toBe(11);
+    expect(migrated.flags.pointRuleMigration).toBeNull();
+    expect(() => ALL_MIGRATIONS[10]!(base as unknown as Record<string, unknown>)).toThrow();
+  });
+
+  it('积分规则迁移函数：只接受两侧都是机台分账＋目录收购、除积分符号外数据相同，且只执行一次', () => {
+    const state = e4SpinState('bell_2', 'bell', 1, true);
+    const moved = migratePointRules(state, e4, config);
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    expect(moved.state.configId).toBe(config.key);
+    expect(moved.state.machine.lastSpin).toEqual(state.machine.lastSpin);
+    expect(checkInvariants(moved.state, config)).toEqual([]);
+    // 再次执行：已有记录，拒绝。
+    expect(migratePointRules(moved.state, e4, config).ok).toBe(false);
+    // 旧组件配置（m1-economy-3）不能直接跳到 e5：两侧不都是机台分账。
+    const e3 = bundledLegacyConfigs(config).find((c) => c.key === 'm1@m1-economy-3')!;
+    expect(migratePointRules(state, e3, config).ok).toBe(false);
+    // 游戏数据不同的目标配置拒绝。
+    const tweaked = { ...config, fruits: config.fruits.map((f) => ({ ...f, priceMinor: f.priceMinor + 1 })) };
+    expect(migratePointRules(state, e4, tweaked).ok).toBe(false);
+  });
+});
+
+describe('#141 R5B P1：未升版 e4 下写过的积分局（仅工作树中间版本）', () => {
+  it('e4 标识 + pointGrant>0 的 v10 档不被不变量拒绝：按已发奖旧局加载，迁移到 e5 不再补发', () => {
+    // 用 e5 造一局铃 ×20 积分，再投影成“e4 标识 + v10 + pointGrant 保留”。
+    const base = createInitialState({ sessionId: 'r5b-e4point', seed: SEED, config, createdOn: localDate() });
+    base.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+    const d = driver(config, base);
+    d.ok({ type: 'InsertCoins', amountMinor: 1000 });
+    d.ok({ type: 'SetBet', symbolId: 'bell', amount: 1 });
+    d.ok({ type: 'StartSpin' });
+    const spin = structuredClone(d.s().machine.pendingSpin!);
+    const withPoint = settle(config, { bell: 1 }, {}, cellIndex('bell_2'));
+    const state: GameState = {
+      ...d.s(),
+      machine: {
+        ...d.s().machine,
+        pendingSpin: { ...spin, ...withPoint },
+      },
+    };
+    const raw = structuredClone(state) as unknown as Record<string, any>;
+    raw.schemaVersion = 10;
+    raw.configId = 'm1@m1-economy-4';
+    raw.machine.pendingSpin.configId = 'm1@m1-economy-4';
+    delete raw.flags.pointRuleMigration;
+    const text = JSON.stringify(buildEnv(raw as unknown as GameState, { seq: raw.seq, savedAt: 1, gameVersion: 'e4-point', writer: { writerId: 'w', writerGeneration: 1 } }));
+    const decoded = decodeEnvelope(text, { config, legacyConfigs: bundledLegacyConfigs(config) });
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) throw new Error(decoded.detail);
+    expect(decoded.state.configId).toBe(config.key);
+    expect(decoded.state.machine.pendingSpin!.pointGrant).toBe(withPoint.pointGrant);
+    expect(decoded.state.flags.pointRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-4', toConfigId: config.key });
+    expect(checkInvariants(decoded.state, config)).toEqual([]);
   });
 });

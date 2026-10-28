@@ -52,6 +52,7 @@ function described(state: GameState): Array<[string, BoxSession['entries'][numbe
 function asV6Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;

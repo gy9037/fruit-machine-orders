@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 import { checkInvariants, firstRepairView, tutorialFacts } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
@@ -97,6 +99,7 @@ describe('#118 strict migration and original text protection', () => {
     old.flags.firstUpgradeCompleted = upgraded;
     const raw = structuredClone(old) as unknown as Record<string, unknown>;
     delete raw.firstRepair; raw.schemaVersion = 8;
+    if (isObj(raw.flags)) delete (raw.flags as Record<string, unknown>).pointRuleMigration; // v11
     const original = text(raw as unknown as GameState);
     const decoded = decodeEnvelope(original, { config });
     if (!decoded.ok) throw new Error(decoded.detail);

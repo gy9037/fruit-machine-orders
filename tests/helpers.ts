@@ -2,6 +2,7 @@ import rawConfig from '../config/m1.config.json';
 import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
 import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
 import rawLegacyEconomy3 from '../config/legacy/m1-economy-3.config.json';
+import rawLegacyEconomy4 from '../config/legacy/m1-economy-4.config.json';
 import { createInitialState, validateConfig } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
@@ -38,6 +39,17 @@ export function rawEconomy3Config(): Record<string, unknown> {
 
 export function economy3Config(): GameConfig {
   const result = validateConfig(rawLegacyEconomy3);
+  if (!result.ok) throw new Error(result.errors.join('\n'));
+  return result.config;
+}
+
+/** 随包旧配置 m1@m1-economy-4 原文（#120 机台分账，特殊符号仍是四果篮；#141 R5B 前的现行配置）。 */
+export function rawEconomy4Config(): Record<string, unknown> {
+  return structuredClone(rawLegacyEconomy4) as Record<string, unknown>;
+}
+
+export function economy4Config(): GameConfig {
+  const result = validateConfig(rawLegacyEconomy4);
   if (!result.ok) throw new Error(result.errors.join('\n'));
   return result.config;
 }

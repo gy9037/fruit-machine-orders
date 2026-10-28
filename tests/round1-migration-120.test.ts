@@ -18,6 +18,7 @@ function historicalText(version: 1 | 2 | 4): string {
   if (version === 1) return JSON.stringify(fixtureV1);
   const raw = structuredClone(buildLegacy({ liangDiscovered: false }).state) as unknown as Record<string, any>;
   raw.schemaVersion = version;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair; // v9
   delete raw.flags.fruitRuleMigration; // v6
   delete raw.flags.catalogMigration; // v7
@@ -72,7 +73,7 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     const before = decode(text, legacy).state;
     expect(checkInvariants(before, legacy)).toEqual([]);
     const chain = decode(text);
-    expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: legacy.key, configSteps: ['fruit', 'catalog', 'machine'] });
+    expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: legacy.key, configSteps: ['fruit', 'catalog', 'machine', 'point'] });
     const after = chain.state;
     expect(checkInvariants(after, config)).toEqual([]);
     expect(after.machine.pendingSpin).toEqual({ ...raw.machine.pendingSpin, credit: null, pointGrant: 0 });
@@ -93,7 +94,8 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     expect(after.orders).toEqual({ ...before.orders, offered: before.orders.offered.filter(id => !removed.has(id)), active: before.orders.active.filter(id => !removed.has(id)), byId: Object.fromEntries(Object.entries(before.orders.byId).filter(([id]) => !removed.has(id))) });
     expect(after.flags.fruitRuleMigration).toMatchObject({ fromConfigId: legacy.key, toConfigId: 'm1@m1-economy-2', atSeq: before.seq, releasedFrozen: released, withdrawnOrders: withdrawn });
     expect(after.flags.catalogMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-2', toConfigId: 'm1@m1-economy-3', atSeq: before.seq });
-    expect(after.flags.machineMigration).toEqual({ fromConfigId: 'm1@m1-economy-3', toConfigId: config.key, atSeq: before.seq, components: version === 1 ? 0 : 1, legacyComponents: 0 });
+    expect(after.flags.machineMigration).toEqual({ fromConfigId: 'm1@m1-economy-3', toConfigId: 'm1@m1-economy-4', atSeq: before.seq, components: version === 1 ? 0 : 1, legacyComponents: 0 });
+    expect(after.flags.pointRuleMigration).toEqual({ fromConfigId: 'm1@m1-economy-4', toConfigId: config.key, atSeq: before.seq, fromPointSymbols: [], toPointSymbols: [...config.machine.pointSymbols] });
     expect(after.flags.tutorialItemId).toBe(before.flags.tutorialItemId);
     expect(after.flags.dailyIncomeDate).toBe(before.flags.dailyIncomeDate);
     expect(after.customers.rng).toEqual(before.customers.rng);

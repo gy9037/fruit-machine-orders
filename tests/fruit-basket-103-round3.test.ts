@@ -196,7 +196,7 @@ describe('#103 第三轮 R3-C：瞬时 unknown 后核对回到写者，必须真
     expect(slotB.writerGeneration).toBe(h.game.writer!.writerGeneration);
     expect(storage.peek(SAVE_KEYS.slotA)).toBe(textA);
     expect(st.lastSave).toMatchObject({ slot: 'B', seq: 10 });
-    expect(toast(h)).toEqual({ kind: 'ok', text: '迁移前原档已备份，已按四果、目录收购与机台分账规则写入存档' });
+    expect(toast(h)).toEqual({ kind: 'ok', text: '迁移前原档已备份，已按四果、目录收购、机台分账与特殊积分规则写入存档' });
     // 刷新：已是新规则档，不再迁移；资产与迁移记录一致。
     storage.onWrite = null;
     storage.onRead = null;

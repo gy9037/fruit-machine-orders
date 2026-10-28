@@ -13,7 +13,7 @@ describe('配置校验骨架', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.config.isSample).toBe(true);
-    expect(r.config.key).toBe('m1@m1-economy-4');
+    expect(r.config.key).toBe('m1@m1-economy-5');
   });
 
   it('随包旧配置与当前配置的 migrates_from 一致；缺失时拒绝启动', () => {
@@ -21,8 +21,8 @@ describe('配置校验骨架', () => {
     if (!r.ok) throw new Error(r.errors.join('\n'));
     const legacy = loadBundledLegacyConfigs(r.config);
     expect(legacy.ok).toBe(true);
-    if (legacy.ok) expect(legacy.configs.map((c) => c.key)).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2', 'm1@m1-economy-3']);
-    // m1-economy-3 原文声明可从 1、2 迁入；从 1 出发的最近下一跳仍唯一（2），链为 1→2→3→4（#120）。
+    if (legacy.ok) expect(legacy.configs.map((c) => c.key)).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2', 'm1@m1-economy-3', 'm1@m1-economy-4']);
+    // m1-economy-3 原文声明可从 1、2 迁入；从 1 出发的最近下一跳仍唯一（2），链为 1→2→3→4→5（#120／#141 R5B）。
     if (legacy.ok) expect(nextConfigHops(legacy.configs, 'm1@m1-economy-1').map((c) => c.key)).toEqual(['m1@m1-economy-2']);
     // 组件效果来源恰好其一：两者都缺或同时出现都拒绝启动。
     const both = rawSampleConfig();

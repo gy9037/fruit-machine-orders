@@ -138,7 +138,7 @@ export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistT
 }
 
 /** 规则迁移（四果 #103、目录 #115、机台 #120）：写者认领前须先保存迁移前两槽原文。 */
-const RULE_MIGRATION_NOTICES: readonly LoadNotice[] = ['fruit-rules-migrated', 'catalog-rules-migrated', 'machine-rules-migrated'];
+const RULE_MIGRATION_NOTICES: readonly LoadNotice[] = ['fruit-rules-migrated', 'catalog-rules-migrated', 'machine-rules-migrated', 'point-rules-migrated'];
 
 /** 一次 reconcile 内最多核对轮数（防止持续结果未知时无界重试）。 */
 const MAX_RECONCILE_ROUNDS = 3;

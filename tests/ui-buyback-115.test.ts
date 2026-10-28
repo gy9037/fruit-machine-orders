@@ -120,6 +120,7 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
     const old = withItems(createInitialState({ sessionId: 'ui-115-old', seed: SEED, config: e2, createdOn: localDate() }), e2, [{ defId: 'junk_gray' }]);
     const raw = structuredClone(old) as unknown as Record<string, any>;
     raw.schemaVersion = 6;
+    if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
     delete raw.firstRepair;
     delete raw.shop;
     delete raw.flags.catalogMigration;
@@ -144,6 +145,7 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
 function v6Text(state: GameState): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;

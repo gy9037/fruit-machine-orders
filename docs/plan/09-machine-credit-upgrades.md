@@ -1,6 +1,6 @@
 # #120 机台分账、材料升级与旧件转换
 
-2026-10-25。状态：任务分支实现与作者补交，尚未通过独立双模型审查、Orca 或经济/schema 合并确认。现行配置 `m1@m1-economy-4`，schema 8；这里更新运行时合同，不代表 M1、自然成长、平衡、R7/T7 已验收。旧配置存于 `config/legacy/`，旧策划中的钱包直接扣注、无强化及旧节能默认值为历史规则。
+2026-10-25。状态：任务分支实现与作者补交，尚未通过独立双模型审查、Orca 或经济/schema 合并确认。现行配置 `m1@m1-economy-5`，schema 11；这里更新运行时合同，不代表 M1、自然成长、平衡、R7/T7 已验收。旧配置存于 `config/legacy/`，旧策划中的钱包直接扣注、无强化及旧节能默认值为历史规则。
 
 ## 来源与批准范围
 
@@ -46,7 +46,7 @@ rate 变化但只有尾数时，退款为0、无退款账本/事件；UI 仍用 
 
 yield 校验上界由旧1.15扩为已批1.22，不改0.99上限。目录 `fromLevel/toLevel` 显式适配为运行时 `from/to`，平铺效果按路径聚合；未知效果仍拒绝。旧节能为附属路径 `efficiency_legacy@1`，同属 efficiency 族，credit_cost 0.90 / yield 0.85，无普通升级边，只能确认后单向转 efficiency@1。新掉落/教程件按新版同名Lv1创建。不同导向、节能与增产不因效果类别相同互斥，但仍检查最终RTP。
 
-其他取整层保持：yield/recycle/order_reward/reveal 按稳定 defId 顺序逐件万分比 floor 合成，再对金额/时长 floor；credit_cost 不走该层。导向权重精确整数归一。四果篮、旧尾数、订单报酬/箱 revealMs/pending 快照不因换装追溯重算。
+其他取整层保持：yield/recycle/order_reward/reveal 按稳定 defId 顺序逐件万分比 floor 合成，再对金额/时长 floor；credit_cost 不走该层。导向权重精确整数归一。四果单果、特殊符号机台积分（#141 R5B）、旧尾数、订单报酬/箱 revealMs/pending 快照不因换装追溯重算。
 
 ## 合法集合与已知限制
 

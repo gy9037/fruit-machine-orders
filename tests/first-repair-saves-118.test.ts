@@ -35,6 +35,7 @@ describe('#118 permanent facts and schema9', () => {
     const old = historicalInitialState({ config, sessionId: 'backup118', seed: SEED });
     const raw = structuredClone(old) as unknown as Record<string, unknown>;
     raw.schemaVersion = 8; delete raw.firstRepair;
+    if (raw.flags) delete (raw.flags as Record<string, unknown>).pointRuleMigration; // v11
     const original = text(raw as unknown as GameState);
     const storage = new MemoryStorage(); storage.put(SAVE_KEYS.slotA, original); storage.put(SAVE_KEYS.slotB, original);
     storage.onWrite = key => key.startsWith(SAVE_KEYS.backupPrefix) ? (mode === 'quota' ? 'throw' : mode === 'fail' ? 'fail' : 'ok') : 'ok';
@@ -82,6 +83,7 @@ describe('#118 permanent facts and schema9', () => {
     old.flags.firstUpgradeCompleted = upgraded;
     const raw = structuredClone(old) as unknown as Record<string, unknown>;
     raw.schemaVersion = 8; delete raw.firstRepair;
+    if (raw.flags) delete (raw.flags as Record<string, unknown>).pointRuleMigration; // v11
     const original = text(raw as unknown as GameState);
     const r = decodeEnvelope(original, { config });
     if (!r.ok) throw new Error(r.detail);

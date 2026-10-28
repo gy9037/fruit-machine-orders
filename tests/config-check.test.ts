@@ -87,7 +87,7 @@ describe('拒绝启动', () => {
       (_r, p) => (((p.CUSTOMERS as Raw).candidates as Raw[])[2]!.preference_fruit_id = 'pear'),
       'params.CUSTOMERS.candidates[2].preference_fruit_id: 不是任何图案产出的水果',
     ],
-    ['migrates_from 包含自身', (raw) => (raw.migrates_from = ['m1@m1-economy-4']), 'migrates_from: 不得包含当前配置自身'],
+    ['migrates_from 包含自身', (raw) => (raw.migrates_from = ['m1@m1-economy-5']), 'migrates_from: 不得包含当前配置自身'],
     ['水果价格为 0', (_r, p) => ((p.FRUIT_PRICES as Raw).apple = 0), 'params.FRUIT_PRICES.apple'],
     [
       '权重全为 0',

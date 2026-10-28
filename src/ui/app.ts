@@ -185,6 +185,7 @@ export class App {
     fruitNoticeDismissed: false,
     catalogNoticeDismissed: false,
     machineNoticeDismissed: false,
+    pointNoticeDismissed: false,
     qty: 1,
     helpTopic: 'machine',
     importPanel: { open: false, error: null, reading: false },
@@ -1925,6 +1926,9 @@ export class App {
         return this.render();
       case 'machine-notice-dismiss':
         this.ui.machineNoticeDismissed = true;
+        return this.render();
+      case 'point-notice-dismiss':
+        this.ui.pointNoticeDismissed = true;
         return this.render();
       case 'dialog-cancel':
       case 'dialog-backdrop':

@@ -67,7 +67,9 @@ describe('#118 R1 retained evidence', () => {
     // v10 前的存档没有 pointGrant：显式投影掉，再编码为 v8 历史文本。
     const spins = structuredClone(old.machine) as Record<string, any>;
     for (const spin of [spins.pendingSpin, spins.lastSpin]) if (spin) delete spin.pointGrant;
-    const raw = encode({ ...old, machine: spins as GameState['machine'], schemaVersion: 8 } as GameState);
+    const flags = { ...(old.flags as unknown as Record<string, unknown>) };
+    delete flags.pointRuleMigration; // v11
+    const raw = encode({ ...old, flags, machine: spins as GameState['machine'], schemaVersion: 8 } as unknown as GameState);
     const decoded = decodeEnvelope(raw, { config });
     if (!decoded.ok) throw new Error(decoded.detail);
     expect(decoded.state).toEqual({ ...pending, firstRepair: { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: pending.seq } });

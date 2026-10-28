@@ -48,6 +48,7 @@ function startSpin(initial: GameState, cfg: GameConfig): GameState {
 function asV6Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
@@ -309,6 +310,7 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
   function asV4Text(state: GameState): string {
     const raw = structuredClone(state) as unknown as Record<string, any>;
     raw.schemaVersion = 4;
+    if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
     delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
     for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
@@ -320,6 +322,7 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
   function asV2Text(state: GameState): string {
     const raw = structuredClone(state) as unknown as Record<string, any>;
     raw.schemaVersion = 2;
+    if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
     delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
     for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10

@@ -11,6 +11,7 @@
 // 机台账与组件路径依赖升级配置，由 envelope 按配置链执行机台迁移（#120，domain/machine-migration）建立。
 // v8→v9只登记legacy首修资格，不发原件/箱/20苹果，不由旧升级flag推断真实三修。
 // v9→v10 只给待开奖与最近一局补 pointGrant = 0（#141 R5B 特殊符号直接积分）；已定结果与旧果篮快照原样保留，不重算、不补发。
+// v10→v11 只补 flags.pointRuleMigration = null（#141 R5B 配置 m1-economy-5 的积分规则迁移记录）；记录由加载时的配置链写入。
 
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -20,6 +21,12 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  10: (raw) => {
+    if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v10 flags 缺失或无效');
+    // v10 不可能已有积分规则迁移记录；已有说明存档被改写，拒绝而不是覆盖。
+    if (Object.hasOwn(raw.flags, 'pointRuleMigration')) throw new Error('v10 不应已有 pointRuleMigration');
+    return { ...raw, schemaVersion: 11, flags: { ...raw.flags, pointRuleMigration: null } };
+  },
   9: (raw) => {
     if (!isObject(raw) || !isObject(raw.machine)) throw new Error('v9 machine 缺失或无效');
     // v9 不可能已有 pointGrant；已有该字段说明存档被改写，拒绝而不是覆盖（与 v7→v8 同口径）。

@@ -73,7 +73,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       recoveryClaims: 0,
       recoveryGranted: 0,
     },
-    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null },
+    flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null, pointRuleMigration: null },
   };
   const offered = offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
   // visitor 流从最终保存的主 RNG 派生（与 v3→v4 迁移同一约定），但之后不共享推进。

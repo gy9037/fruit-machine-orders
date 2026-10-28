@@ -143,6 +143,8 @@ function resultCard(ctx: Ctx, s: GameState): string {
   const last = s.machine.lastSpin;
   let tag = '尚无记录';
   let fruitLine = '尚无记录';
+  /** 结果纸上的水果行 HTML：多种水果时每项单独不可断行，避免“西瓜／+12”被拆开。 */
+  let fruitHtml = esc(fruitLine);
   let pointLine = '—';
   let meta = '押分后启动，停灯后在此显示最近一局。';
   let charge = '';
@@ -154,6 +156,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
   if (pending !== null) {
     tag = '待入库';
     fruitLine = '开奖中…';
+    fruitHtml = esc(fruitLine);
     pointLine = '—';
     txn = pending.spinId;
     meta = '停灯后显示本局明细';
@@ -170,11 +173,15 @@ function resultCard(ctx: Ctx, s: GameState): string {
     if (wins.length === 0) {
       const where = last.base.map((h) => symbolName(h.symbolId)).join('、');
       fruitLine = '0';
+      fruitHtml = esc(fruitLine);
       meta = `落在${esc(where)}，本次未押该项，获得 0 水果、0 积分`;
       const first = last.base[0];
       mark = first === undefined ? '' : img(symbolAsset(first.symbolId), 'mc-record-symbol');
     } else {
       fruitLine = grants.length > 0 ? grants.map(([fruit, qty]) => `${fruitName(fruit)} +${qty}`).join(' · ') : '无（积分局）';
+      fruitHtml = grants.length > 0
+        ? grants.map(([fruit, qty]) => `<span class="mc-gain">${esc(fruitName(fruit))} +${qty}</span>`).join('')
+        : esc(fruitLine);
       const top = [...grants].sort((x, y) => y[1] - x[1])[0];
       const pointSymbol = wins.find((h) => symbolIsPoint(ctx.config, h.symbolId))?.symbolId;
       mark = top === undefined ? img(symbolAsset(pointSymbol ?? wins[0]!.symbolId), 'mc-record-symbol') : fruitIcon(top[0], fruitName(top[0]), 96);
@@ -193,7 +200,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
     <div class="mc-record-mark" aria-hidden="true">${mark}</div>
     <div class="mc-record-main">
       <h2 id="result-h" class="sr-only">本局结算</h2>
-      <p class="mc-result-line fruits" data-testid="mc-result-fruits"><span class="mc-line-label">上局水果</span><b data-testid="mc-result-summary">${esc(fruitLine)}</b></p>
+      <p class="mc-result-line fruits${fruitLine.includes(' · ') ? ' multi' : ''}" data-testid="mc-result-fruits"><span class="mc-line-label">上局水果</span><b data-testid="mc-result-summary">${fruitHtml}</b></p>
       <p class="mc-result-line points" data-testid="mc-result-points"><span class="mc-line-label">上局积分</span><b data-testid="mc-result-point-value">${esc(pointLine)}</b></p>
       <p class="mc-tag" data-tag="${esc(tag)}">${tag === '已入库' ? icon('check') : ''}${esc(tag)}</p>
       <p class="mc-result-meta" data-testid="mc-result-meta">${meta}</p>

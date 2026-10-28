@@ -47,6 +47,7 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkFruitMigration(state, v, nonNeg);
   checkCatalogMigration(state, v, nonNeg);
   checkMachineMigration(state, v, nonNeg);
+  checkPointMigration(state, config, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
   v.push(...checkFirstRepair(state, config));
@@ -199,7 +200,9 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
     const declared = (from: string | undefined): boolean => from !== undefined && pending.configId === from && (config === undefined || config.migratesFrom.includes(from));
     const fromCatalog = declared(state.flags.catalogMigration?.fromConfigId);
     const fromMachine = declared(state.flags.machineMigration?.fromConfigId);
-    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId && !fromCatalog && !fromMachine) {
+    // #141 R5B：m1-economy-4 的待开奖保留原快照完成（特殊符号按当时果篮结果），由积分规则迁移记录声明。
+    const fromPoint = declared(state.flags.pointRuleMigration?.fromConfigId);
+    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId && !fromCatalog && !fromMachine && !fromPoint) {
       v.push('machine.pendingSpin.configId 与存档配置不一致');
     }
   }
@@ -247,7 +250,9 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
     if (spin.credit === null) v.push(`${path}.pointGrant 需要机台分账`);
   }
   // 与当前配置一致时，特殊符号中奖必须是积分局、四果中奖必须是水果局（旧配置快照按当时规则，不追改）。
-  if (config && spin.configId === config.key) {
+  // 例外：m1-economy-4 原文没有积分符号，但 R5B 初版曾在未升版的 e4 下写过 pointGrant 局（未发布、仅工作树）；
+  // 这类快照按“已发奖的旧局”接受，不重算、不补发。当前配置有积分符号时仍逐局核对。
+  if (config && spin.configId === config.key && config.machine.pointSymbols.length > 0) {
     const pointHit = spin.base.some((b) => b.rawScore > 0 && config.machine.pointSymbols.includes(b.symbolId));
     if (pointHit !== (spin.pointGrant > 0)) v.push(`${path}.pointGrant 与命中图案的奖励方式不一致`);
   }
@@ -742,7 +747,8 @@ function checkMachineMigration(state: GameState, v: string[], nonNeg: NonNeg): v
   const record = state.flags.machineMigration;
   if (record === null) return;
   const path = 'flags.machineMigration';
-  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  // 之后又经特殊符号积分迁移（#141 R5B）时，机台记录指向积分迁移的来源配置。
+  if (record.toConfigId !== (state.flags.pointRuleMigration?.fromConfigId ?? state.configId)) v.push(`${path}.toConfigId 与存档配置不一致`);
   if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
   nonNeg(`${path}.atSeq`, record.atSeq);
   if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
@@ -750,6 +756,25 @@ function checkMachineMigration(state: GameState, v: string[], nonNeg: NonNeg): v
   nonNeg(`${path}.legacyComponents`, record.legacyComponents);
   if (record.legacyComponents > record.components) v.push(`${path}.legacyComponents 超过组件数`);
   if (state.machine.credit === null) v.push(`${path} 存在但没有机台账`);
+}
+
+/**
+ * 特殊符号积分规则迁移记录自洽（#141 R5B）：指向当前配置、来源不同、序号不超前；记录的目标积分符号与当前配置一致。
+ * 旧局快照不因该记录被追改：pendingSpin／lastSpin 的 configId 与果篮结果按原样保留。
+ */
+function checkPointMigration(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  const record = state.flags.pointRuleMigration;
+  if (record === null || record === undefined) return;
+  const path = 'flags.pointRuleMigration';
+  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
+  nonNeg(`${path}.atSeq`, record.atSeq);
+  if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
+  for (const id of record.fromPointSymbols) if (typeof id !== 'string' || id === '') v.push(`${path}.fromPointSymbols 含无效图案`);
+  if (record.toPointSymbols.length === 0) v.push(`${path}.toPointSymbols 不能为空`);
+  if (config !== undefined && record.toPointSymbols.join(',') !== config.machine.pointSymbols.join(',')) {
+    v.push(`${path}.toPointSymbols 与当前配置的积分符号不一致`);
+  }
 }
 
 function checkLedger(state: GameState, v: string[]): void {

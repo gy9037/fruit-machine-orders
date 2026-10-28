@@ -164,7 +164,7 @@
 .mc-board .bet-ctl .step-inc { left: 3px; top: 78px; width: 69px; height: 77px; border-radius: 50%; font: 800 26px/1 sans-serif; color: #fff; background: #1f7a3c; border: 0; display: grid; place-items: center; }
 .mc-board .bet-card.has-module .step { background: transparent; color: transparent; }
 /* #141 R5B：圆形键上的图标 = 该图案最高倍率档的尺寸（--token，48—66px，按档递增）；只放大现有符号图，不新增图标。 */
-.mc-board .bet-key-token { position: absolute; left: 50%; top: 116px; width: var(--token, 48px); height: var(--token, 48px); margin-left: calc(var(--token, 48px) / -2); z-index: 2; display: grid; place-items: center; border-radius: 9px; overflow: visible; pointer-events: none; background: transparent; }
+.mc-board .bet-key-token { position: absolute; left: 50%; top: calc(78px + (77px - var(--token, 48px)) / 2); width: var(--token, 48px); height: var(--token, 48px); margin-left: calc(var(--token, 48px) / -2); z-index: 2; display: grid; place-items: center; border-radius: 9px; overflow: visible; pointer-events: none; background: transparent; }
 .mc-board .bet-key-token .bet-key-art { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px #000a); }
 .mc-board .bet-card:not(.has-module) .bet-key-token { display: none; }
 .mc-board .bet-card.has-module .step-inc > span { opacity: 0; }
@@ -188,6 +188,12 @@
 .mc-board .mc-result-line + .mc-result-line { margin-top: 2px; }
 .mc-board .mc-line-label { flex: none; font: 700 15px/1 sans-serif; letter-spacing: .04em; color: #6b4a2a; }
 .mc-board .mc-result-line > b { min-width: 0; font: 900 24px/1.15 serif; color: #2b1d12; overflow: hidden; text-overflow: ellipsis; }
+/* 旧果篮快照可能一行放不下四种水果：允许折两行显示全部结果（仍不折算成积分）。 */
+.mc-board .mc-result-line.fruits.multi > b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 15px; line-height: 1.25; }
+.mc-board .mc-gain { white-space: nowrap; margin-right: 10px; }
+.mc-board .mc-gain:last-child { margin-right: 0; }
+/* 旧果篮一行放不下：让水果占三行，命中说明收成一行，保证整张结果纸不溢出。 */
+.mc-board .mc-record:has(.mc-result-line.fruits.multi) .mc-result-meta { -webkit-line-clamp: 1; }
 .mc-board .mc-result-line.points > b { font: 900 24px/1.15 monospace; color: #8e2f26; }
 .mc-board .mc-result-line.points > small { font: 700 16px/1 sans-serif; color: #8e2f26; }
 .mc-board .mc-tag { display: flex; align-items: center; gap: 5px; margin: 3px 0 0; padding: 0; font: 700 19px/1.2 sans-serif; color: #2f6b3c; background: none; border: 0; }

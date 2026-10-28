@@ -59,6 +59,7 @@ function v3VisitPayload(): Record<string, any> {
   d.advance(s.customers.nextVisitAtMs - s.timers.visitElapsedMs);
   const raw = JSON.parse(JSON.stringify(d.s())) as Record<string, any>;
   raw.schemaVersion = 3;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.customers.started;
   delete raw.customers.rng;

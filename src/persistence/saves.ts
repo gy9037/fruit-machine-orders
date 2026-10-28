@@ -35,7 +35,8 @@ export type LoadNotice =
   /** 旧品质表配置存档已迁到目录与周期收购（#115）；与四果迁移共用迁移前原文备份。 */
   | 'catalog-rules-migrated'
   /** 旧组件配置存档已迁到机台分账与三级升级（#120）；与前两种规则迁移共用迁移前原文备份。 */
-  | 'machine-rules-migrated';
+  | 'machine-rules-migrated'
+  | 'point-rules-migrated';
 
 export type LoadResult =
   | { kind: 'empty' }
@@ -187,6 +188,7 @@ export class SaveManager {
       if (best.configSteps.includes('fruit')) notices.push('fruit-rules-migrated');
       if (best.configSteps.includes('catalog')) notices.push('catalog-rules-migrated');
       if (best.configSteps.includes('machine')) notices.push('machine-rules-migrated');
+      if (best.configSteps.includes('point')) notices.push('point-rules-migrated');
     }
     // #118 结构迁移同样需要原文备份，不能仅保护跨配置迁移。
     if (writeBackups && (best.configMigratedFrom !== null || best.migratedFrom !== null)) legacyBackupKey = this.backupLegacy(raws, headRaw);

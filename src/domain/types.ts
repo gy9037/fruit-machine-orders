@@ -408,6 +408,8 @@ export interface GameFlags {
   catalogMigration: CatalogMigration | null;
   /** 机台分账与组件升级迁移记录（#120）；新档与未迁移旧档为 null。只由加载迁移写入一次。 */
   machineMigration: MachineMigration | null;
+  /** 特殊符号积分规则迁移记录（#141 R5B，m1-economy-4 → m1-economy-5）；新档与未迁移旧档为 null。 */
+  pointRuleMigration: PointRuleMigration | null;
 }
 
 /**
@@ -439,6 +441,22 @@ export interface CatalogMigration {
   legacyJunkItems: number;
   /** 迁移时需要旧杂物的已存订单数（含终态历史与四果撤销快照）。 */
   legacyJunkOrders: number;
+}
+
+/**
+ * 特殊符号积分规则迁移记录（#141 R5B；配置 m1-economy-4 → m1-economy-5）：只换配置标识，不改资产、订单、箱子、
+ * 客户、RNG、开奖快照与账本。旧局（含铃／星／77／BAR 四果篮的 pendingSpin／lastSpin）保留原 configId 与快照，
+ * 按当时规则完成且不补发；之后的新局按新配置的 pointSymbols 直接加机台积分。
+ */
+export interface PointRuleMigration {
+  fromConfigId: string;
+  toConfigId: string;
+  /** 迁移时的 GameState.seq；迁移不消耗序号。 */
+  atSeq: number;
+  /** 迁移前的直接积分符号（旧配置为空数组：特殊符号出四果篮）。 */
+  fromPointSymbols: SymbolId[];
+  /** 迁移后的直接积分符号。 */
+  toPointSymbols: SymbolId[];
 }
 
 /** 已有客户的偏好按新候选同步；discovered 为迁移时是否已发现，决定能否向玩家说明具体水果。 */
@@ -505,7 +523,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

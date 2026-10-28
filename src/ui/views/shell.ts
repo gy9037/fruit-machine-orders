@@ -5,7 +5,7 @@ import { demandAvailable } from '../../domain';
 import type { Customer, GameState, Order, OrderDemand } from '../../domain';
 import type { Ctx } from '../ctx';
 import { clock, duration, esc, fruitName, itemName } from '../format';
-import { catalogMigrationText, corruptHold, fruitMigrationText, machineMigrationText, migrationLabel, slotBackupText } from './system';
+import { catalogMigrationText, corruptHold, fruitMigrationText, machineMigrationText, migrationLabel, pointMigrationText, slotBackupText } from './system';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
 
@@ -151,6 +151,13 @@ export function renderBanner(ctx: Ctx): string {
     parts.push(`<div class="banner info" role="status" data-testid="banner-machine-rules" data-saved="${saved}">
       <b>${saved ? '水果机改为投币换分，增强件可用材料升级。' : '机台分账与升级规则预览，尚未写入存档。'}</b> ${esc(machineMigrationText(ctx, machine))}。
       <span class="banner-actions"><button type="button" data-action="nav" data-arg="workshop">去改装</button><button type="button" data-action="machine-notice-dismiss">知道了</button></span></div>`);
+  }
+  const point = ctx.state?.flags.pointRuleMigration ?? null;
+  if (status.mode !== 'migration-backup-failed' && status.notices.includes('point-rules-migrated') && point !== null && !ctx.ui.pointNoticeDismissed) {
+    const saved = !status.fruitMigrationUnsaved;
+    parts.push(`<div class="banner info" role="status" data-testid="banner-point-rules" data-saved="${saved}">
+      <b>${saved ? '铃／星／77／BAR 改为直接加机台积分。' : '特殊符号积分规则预览，尚未写入存档。'}</b> ${esc(pointMigrationText(ctx, point))}。
+      <span class="banner-actions"><button type="button" data-action="nav" data-arg="machine">去水果机</button><button type="button" data-action="point-notice-dismiss">知道了</button></span></div>`);
   }
   if (ctx.ui.offline !== null) {
     parts.push(`<div class="banner info" role="status" data-testid="banner-offline">

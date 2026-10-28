@@ -7,7 +7,7 @@
 import { creditBalance, liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
 import { BACKUP_KEEP_CAP } from '../../app/game';
 import type { GameStatus } from '../../app/game';
-import type { CatalogMigration, FruitRuleMigration, GameState, MachineMigration } from '../../domain';
+import type { CatalogMigration, FruitRuleMigration, GameState, MachineMigration, PointRuleMigration } from '../../domain';
 import { DAILY_INCOME_COINS } from '../../domain/daily-income';
 import { assetUrl, icon } from '../assets';
 import { pageArt } from '../page-art';
@@ -310,12 +310,13 @@ export function fruitMigrationText(ctx: Ctx, record: FruitRuleMigration): string
   return `${head}：${orders}${prefs}；旧水果库存与尾数保留`;
 }
 
-/** 本次加载触发的规则迁移名称：四果（#103）、目录收购（#115）与机台分账（#120）可在同一次加载中逐跳发生。 */
+/** 本次加载触发的规则迁移名称：四果（#103）、目录收购（#115）、机台分账（#120）与特殊积分（#141 R5B）可逐跳发生。 */
 export function migrationLabel(status: Pick<GameStatus, 'notices'>): string {
   const names = [
     status.notices.includes('fruit-rules-migrated') ? '四果' : null,
     status.notices.includes('catalog-rules-migrated') ? '目录收购' : null,
     status.notices.includes('machine-rules-migrated') ? '机台分账' : null,
+    status.notices.includes('point-rules-migrated') ? '特殊积分' : null,
   ].filter((n): n is string => n !== null);
   if (names.length === 0) return '四果规则';
   const last = names.pop()!;
@@ -330,6 +331,18 @@ export function machineMigrationText(ctx: Ctx, record: MachineMigration): string
   const head = unsaved ? `机台分账与升级规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入机台分账与三级升级（${record.fromConfigId} → ${record.toConfigId}）`;
   const legacy = record.legacyComponents === 0 ? '' : `；其中旧版节能电路 ${record.legacyComponents} 件保留原效果（每分成本 ×0.9、奖励 ×0.85），可在改装页自愿单向转为新版一级`;
   return `${head}：${record.components} 件增强件按原效果定为一级${legacy}；现金、冻结、库存、订单与已购箱子保持原样，已扣款的待开奖按原快照完成；之后开奖先投币换机台分，机台余额从 0 开始`;
+}
+
+/**
+ * 特殊符号积分规则迁移摘要（#141 R5B）：只转述存档记录。旧局按当时果篮结果完成、不补发；之后的新局直接加机台积分。
+ */
+export function pointMigrationText(ctx: Ctx, record: PointRuleMigration): string {
+  const unsaved = ctx.status.fruitMigrationUnsaved;
+  const head = unsaved
+    ? `特殊符号积分规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）`
+    : `特殊符号奖励改为机台积分（${record.fromConfigId} → ${record.toConfigId}）`;
+  const before = record.fromPointSymbols.length === 0 ? '原先按四果篮出果' : `原先积分符号 ${record.fromPointSymbols.map(symbolName).join('、')}`;
+  return `${head}：${record.toPointSymbols.map(symbolName).join('、')} 现在把同一奖励价值直接加到机台积分（${before}）；旧局按当时结果完成、不重复发奖，四果单果、机台分账、资产与账本不变`;
 }
 
 /**
@@ -458,6 +471,7 @@ function saveCard(ctx: Ctx): string {
         ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
         ${ctx.state?.flags.catalogMigration ? `<dt>收购迁移</dt><dd class="sys-long" data-testid="save-catalog-migration">${esc(catalogMigrationText(ctx, ctx.state.flags.catalogMigration))}</dd>` : ''}
         ${ctx.state?.flags.machineMigration ? `<dt>水果机迁移</dt><dd class="sys-long" data-testid="save-machine-migration">${esc(machineMigrationText(ctx, ctx.state.flags.machineMigration))}</dd>` : ''}
+        ${ctx.state?.flags.pointRuleMigration ? `<dt>奖励规则</dt><dd class="sys-long" data-testid="save-point-migration">${esc(pointMigrationText(ctx, ctx.state.flags.pointRuleMigration))}</dd>` : ''}
         ${legacyBackupRows(ctx)}</dl>
       ${st.mode === 'readonly' && st.readonlyReason !== 'no-web-locks' ? '<p class="muted sysp-small">关闭另一页面或点击“在本页继续经营”后可写。</p>' : ''}
       ${st.mode === 'readonly' && st.readonlyReason === 'no-web-locks' ? '<p class="reason sysp-small" data-testid="no-locks-reason">此浏览器不支持页面锁，无法安全判断其他页面是否在写入，因此没有接管入口；可点“刷新查看”读取最新进度。</p>' : ''}
