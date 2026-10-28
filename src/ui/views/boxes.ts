@@ -67,7 +67,8 @@ function shopFunds(ctx: Ctx, rect: readonly [number, number, number, number]): s
 
 /** 透明命中区：有整页底时原画牌面就是外观；缺图时同坐标显示原生牌。 */
 function shopBack(ctx: Ctx, to: 'scene' | 'home', rect: readonly [number, number, number, number]): string {
-  const label = to === 'scene' ? '返回修理铺' : '返回店铺';
+  // R5E1 返工：杂货铺左上角统一“返回店铺”（含回到主场景），不再写“返回修理铺”。
+  const label = '返回店铺';
   const action = to === 'scene' ? 'nav' : 'shop-view';
   const arg = to === 'scene' ? 'scene' : 'home';
   return `<button type="button" class="shop-hit shop-hit-back" style="${shopPx(rect)}" data-action="${action}" data-arg="${arg}"${to === 'home' ? ' data-testid="back-shop-home"' : ''} aria-label="${label}"><span class="shop-hit-label">← ${label}</span></button>`;

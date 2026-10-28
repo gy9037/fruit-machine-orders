@@ -65,6 +65,13 @@
   object-fit: fill;
   pointer-events: none;
 }
+/* L07/L09 手机净件分层：屏幕/木框/板纸/机身按设计坐标铺满，DOM 屏内内容在 z=2 之上。
+   整页净景仍负责桌面与房内环境；分件与整页底同源，叠放后边缘不出现第二部手机。 */
+.phone-net { position: absolute; z-index: 1; pointer-events: none; }
+.phone-net-art { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.phone-net-frame { z-index: 2; }
+.phone-stage > .phone-shell { z-index: 3; }
+.phone-stage > .phone-stock { z-index: 4; }
 
 /* 机身：与底图同一部手机；屏内元素用相对机身的偏移，坐标＝设计像素 − (687,13)。 */
 .phone-stage > .phone-shell {

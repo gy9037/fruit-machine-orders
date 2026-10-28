@@ -69,6 +69,7 @@ function stageFrame(title: string, subpage: 'home' | 'gift' | 'recommend'): stri
   // 右整板自带关闭 ×；有整板时只留透明命中区，避免同一 × 叠两次。缺板才用单独净件/原生字回退。
   const closeInner = panelArt === '' ? (closeArt === '' ? '<span class="visit-fallback-glyph" aria-hidden="true">×</span>' : `${closeArt}<span class="visit-sr">×</span>`) : '<span class="visit-sr">×</span>';
   return `${pageArt('reception-scene-clean', 'visit-scene-art')}
+    <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene', 'visit-scene-left-art')}</span>
     <span class="visit-panel-wrap at" style="${at(905, 123, 599, 814)}">${panelArt}</span>
     <div class="visit-owner at" style="${at(344, 238, 282, 264)}" aria-hidden="true">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>
     <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 183, 47)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺">${backArt === '' ? '<span class="visit-back-label">← 返回店铺</span>' : `${backArt}<span class="visit-sr">返回店铺</span>`}</button>

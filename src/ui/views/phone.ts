@@ -244,8 +244,16 @@ export function renderPhone(ctx: Ctx): string {
   ).join('');
   const backArt = pageArt('phone-back', 'phone-hit-art');
   const closeArt = pageArt('phone-close', 'phone-hit-art');
+  // 手机净件分层：整页净景（桌面/房内）→ 屏幕 → 左库存木框 → 板纸 → 机身框；四签只切屏内 DOM。
+  // 五层都是 L07/L09 原坐标，屏幕/板/纸按设计像素铺满，机身框最后压边，不把透明画布当尺寸。
+  const net = (cls: string, rect: readonly [number, number, number, number], art: string): string =>
+    art === '' ? '' : `<span class="phone-net ${cls}" style="${at(...rect)}" aria-hidden="true">${art}</span>`;
   return `<div class="phone-stage" data-testid="phone-desk">
     ${pageArt('phone-clean', 'phone-stage-art')}
+    ${net('phone-net-screen', [714, 89, 482, 799], pageArt('phone-screen', 'phone-net-art'))}
+    ${net('phone-net-board', [237, 384, 432, 535], pageArt('phone-board', 'phone-net-art'))}
+    ${net('phone-net-paper', [330, 440, 260, 350], pageArt('phone-board-paper', 'phone-net-art'))}
+    ${net('phone-net-frame', [687, 13, 543, 955], pageArt('phone-frame', 'phone-net-art'))}
     <button type="button" class="phone-hit phone-back" style="${at(15, 12, 210, 72)}" data-action="nav" data-arg="scene" aria-label="返回店铺" data-testid="phone-back">${backArt}<span class="phone-hit-label">返回店铺</span></button>
     <button type="button" class="phone-hit phone-close" style="${at(1504, 13, 68, 68)}" data-action="drawer-close" aria-label="关闭手机" data-testid="phone-close">${closeArt}<span class="phone-hit-label">×</span></button>
     <div class="phone-shell" data-testid="phone-shell">
