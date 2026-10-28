@@ -572,8 +572,10 @@ export class App {
         ? ''
         : `<button type="button" class="${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
     void ctx;
+    const coinSkin = d.id === 'credit-insert' ? assetUrl('coin-panel-skin') : null;
     return `<div class="backdrop" data-action="dialog-backdrop"></div>
       <div class="dialog${d.id === 'credit-insert' ? ' coin-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
+        ${coinSkin === null ? '' : `<img class="coin-dialog-skin" src="${esc(coinSkin)}" alt="" aria-hidden="true">`}
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body">${d.body()}</div>
         ${blocked === null || d.id === 'credit-insert' ? '' : `<p class="reason">${esc(blocked)}</p>`}
@@ -1214,6 +1216,10 @@ export class App {
       return;
     }
     const target = e.target as HTMLElement | null;
+    if (e.repeat && target?.closest('.mc-memory') && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return;
+    }
     const typing = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
     if (this.ui.dialog !== null) {
       if (e.key === 'Escape') {
@@ -1433,6 +1439,8 @@ export class App {
     const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;
+    // 共用键一次双击只执行当前动作，避免第二次click反向恢复；投币连点不受影响。
+    if (el.classList.contains('mc-memory') && e.detail > 1) return;
     const action = el.getAttribute('data-action') ?? '';
     if (action === 'prologue-start' && this.story !== null) {
       this.startOpening(e.isTrusted);

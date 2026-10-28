@@ -33,7 +33,7 @@ describe('UI-02 机台 C 布局', () => {
     expect(stage.querySelectorAll('.bet-card')).toHaveLength(8);
     expect(stage.querySelector('[data-testid=machine-display]')).not.toBeNull();
     expect(stage.querySelector('[data-testid=spin]')).not.toBeNull();
-    expect(stage.querySelector('[data-testid=bets-clear]')).not.toBeNull();
+    expect(stage.querySelector('.mc-memory')).not.toBeNull();
 
     const children = [...side.children].filter(el => !el.classList.contains('page-art')).map((el) => el.className);
     expect(children[0]).toContain('mc-record');

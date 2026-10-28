@@ -89,9 +89,19 @@
 .mc-board .mc-credit > b { position: relative; z-index: 1; display: flex; align-items: center; color: var(--led); font: 700 40px/1 monospace; letter-spacing: .08em; text-shadow: 0 0 10px #ff2a0088; max-width: none; overflow: visible; }
 .mc-board .mc-credit .art-digits { height: 42px; gap: 4px; }
 .mc-board .mc-credit small { display: none; }
-.mc-board .mc-coin-side { z-index: 3; clip-path: polygon(88.78% 42%, 92.56% 42%, 92.56% 67%, 88.78% 67%); }
+/* 新整排美术覆盖原底图旧按钮；不再叠加旧 control-deck 或三种押分预设。 */
+.mc-board .mc-controls-art { z-index: 3; clip-path: inset(71.47% 11.09% 19.45% 49.49%); }
+.mc-board .mc-controls-base { z-index: 3; background: #193749; border: 4px ridge #94734c; border-radius: 10px; }
+.mc-board .mc-expansion-cover { z-index: 4; pointer-events: none; background: #1d3c4c; border: 3px ridge #9d8157; border-radius: 8px; }
+.mc-board.has-controls .mc-expansion-cover { visibility: hidden; }
+.mc-board .mc-memory { z-index: 4; }
+.mc-board.has-controls .mc-memory { background: transparent; }
+.mc-board .mc-memory > span { color: #3e2c1d; font-size: 25px; }
+.mc-board .mc-coin-slot.has-plate { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 7px; color: #322412; font: 800 18px/1 sans-serif; text-shadow: 0 1px #f7da9b; }
+.mc-board .mc-coin-slot.has-plate > span { margin-left: -30px; }
+
 .mc-board .mc-coin-slot { z-index: 4; padding: 0; background: transparent; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
-.mc-board .mc-coin-slot:not(.has-plate) { display: grid; place-items: center; background: linear-gradient(90deg, #8e959c, #c9ced2 45%, #7b8288); border-color: #3b3f44; color: #1b1d20; font: 800 20px/1.1 sans-serif; writing-mode: vertical-rl; }
+.mc-board .mc-coin-slot:not(.has-plate) { display: grid; place-items: center; background: linear-gradient(90deg, #8e959c, #c9ced2 45%, #7b8288); border-color: #3b3f44; color: #1b1d20; font: 800 20px/1.1 sans-serif; writing-mode: horizontal-tb; }
 .mc-board .mc-coin-slot:hover:not([disabled]), .mc-board .mc-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 18px #ffd08a88; outline: none; }
 .mc-board .mc-coin-slot[disabled] { cursor: not-allowed; }
 
