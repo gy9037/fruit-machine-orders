@@ -129,8 +129,10 @@ export type DomainEvent =
       qty: number;
       amount: Money;
       bought: boolean;
-      /** 成交后是否在本次来访首次入群；已入群者再成交为 false。 */
+      /** 成交后是否在本次来访首次入群；已入群者再成交、或群满跳过入群抽签时为 false。 */
       joined: boolean;
+      /** 成交但因群满未抽入群时为 'capacity'；其余为 null。 */
+      joinSkipped: 'capacity' | null;
     }
   | {
       type: 'CustomerJoined';

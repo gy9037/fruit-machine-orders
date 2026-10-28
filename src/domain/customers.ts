@@ -288,6 +288,7 @@ export function recommend(state: GameState, cmd: Cmd<'Recommend'>, config: GameC
  * 先从 conversion 流抽一次成交；不成交则整笔不扣库存、不入账、不入群（只结束来访并进入冷却）。
  * 成交才扣 1 枚整果、按目录基础价入钱包并记 `customer_purchase` 账本；
  * 未入群客户成交后按原免费推介转化率再抽一次是否入群（成交后才可能抽第二次）。
+ * 群满不阻止交易：仍照常成交、扣果收款，只跳过入群抽签（事件 `joinSkipped:'capacity'`）。
  * 不占订单、不占收购额度、不产生预定；也不改偏好、好感或关系。
  */
 export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'>, config: GameConfig): HandlerResult {
@@ -296,8 +297,6 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
   if ('ok' in visit) return visit;
   const customer = state.customers.byId[visit.customerId];
   if (customer === undefined) throw new Error(`recommendPurchase: 未知客户 ${visit.customerId}`);
-  const blocked = capacityFailure(state, customer, config);
-  if (blocked !== null) return blocked;
 
   const fruitId = typeof cmd.fruitId === 'string' ? cmd.fruitId : '';
   const fruit = config.fruits.find((item) => item.id === fruitId);
@@ -315,16 +314,20 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
   let conversion = sale.rng;
   let firstJoin = false;
   let converted = false;
+  // 群满只阻止入群，不阻止成交与收款；满员时跳过入群抽签。
+  const joined = Object.values(state.customers.byId).filter((item) => item.joined !== null).length;
+  const joinRoom = joined < config.customers.capacity;
   if (bought) {
     if (customer.joined !== null) {
       // 已入群客户再成交：不重复抽入群，也不覆盖首次入群证据。
       converted = true;
-    } else {
+    } else if (joinRoom) {
       const join = nextInt(conversion, config.customers.conversion.recommend.den);
       conversion = join.rng;
       firstJoin = join.value < config.customers.conversion.recommend.num;
       converted = firstJoin;
     }
+    // 群满且未入群：成交照常，converted 保持 false，不发 CustomerJoined。
   }
 
   const interaction: VisitInteraction = {
@@ -382,6 +385,7 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
       amount: bought ? price : 0,
       bought,
       joined: firstJoin,
+      joinSkipped: bought && customer.joined === null && !joinRoom ? 'capacity' : null,
     },
   ];
   if (firstJoin) {

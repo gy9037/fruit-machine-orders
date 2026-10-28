@@ -155,7 +155,7 @@ export function renderVisit(ctx: Ctx): string {
   const subpage = ctx.ui.visitView;
   const selected = ctx.config.fruits.find((f) => f.id === ctx.ui.selectedGift);
   const gift = selected ? trial(ctx, { type: 'GiftTaste', visitId: visit.id, fruitId: selected.id }) : null;
-  const capReason = '社群客户已满，暂时不能再请他尝果或推荐购买';
+  const capReason = '社群客户已满：不能再请他尝果或邀请入群，仍可推荐购买';
   // 只读／保存失败时先说明会话原因：赠尝与推荐购买都不可提交，按钮同时禁用。
   const giftReason =
     ctx.block !== null ? ctx.block : capReached ? capReason : gift === null ? '先选择一枚存库整果' : gift.ok ? null : gift.reason;
@@ -164,15 +164,7 @@ export function renderVisit(ctx: Ctx): string {
   const purchaseSelected = ctx.config.fruits.find((f) => f.id === purchaseId);
   const purchase = purchaseSelected ? trial(ctx, { type: 'RecommendPurchase', visitId: visit.id, fruitId: purchaseSelected.id }) : null;
   const purchaseReason =
-    ctx.block !== null
-      ? ctx.block
-      : capReached
-        ? capReason
-        : purchase === null
-          ? '先选择一枚存库整果'
-          : purchase.ok
-            ? null
-            : purchase.reason;
+    ctx.block !== null ? ctx.block : purchase === null ? '先选择一枚存库整果' : purchase.ok ? null : purchase.reason;
   const prefArt = pageArt('reception-preference', 'visit-plate-art');
   const giftArt = pageArt('reception-gift', 'visit-choice-art');
   const promoArt = pageArt('reception-promotion', 'visit-choice-art');
@@ -205,7 +197,11 @@ export function renderVisit(ctx: Ctx): string {
       <div class="visit-gift-wrap" data-testid="visit-purchase-gifts">
         <div class="visit-fruit-grid at" style="${at(948, 312, 514, 440)}">${fruitRows(ctx, view, 'purchase', purchaseId)}</div>
       </div>
-      ${allGiftBlocked ? reasonLine('没有整果可卖；尾数不能当整果出售', 'visit-purchase-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note visit-purchase-rule at" style="${at(955, 756, 501, 24)}">成交才扣 1 枚整果并收款；不买不扣不加，不保证入群或预定。</p>`}
+      ${allGiftBlocked
+        ? reasonLine('没有整果可卖；尾数不能当整果出售', 'visit-purchase-empty', 'visit-at-reason visit-gift-empty')
+        : capReached
+          ? `<p class="visit-foot-note visit-purchase-rule at" style="${at(955, 756, 501, 24)}" data-testid="visit-purchase-cap">社群已满 ${joined}/${capacity}：仍可按目录价成交，本次不会入群。</p>`
+          : `<p class="visit-foot-note visit-purchase-rule at" style="${at(955, 756, 501, 24)}">成交才扣 1 枚整果并收款；不买不扣不加，不保证入群或预定。</p>`}
       <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
         <button type="button" class="primary" data-action="visit-purchase" data-arg="${esc(purchaseSelected?.id ?? '')}" data-testid="visit-purchase-confirm"${purchaseReason === null ? '' : ' disabled'}>${purchaseSelected ? `推荐购买${esc(fruitName(purchaseSelected.id))} · ${money(purchaseSelected.priceMinor, ctx.scale)} 币` : '选择水果后推荐购买'}</button>
       </div>

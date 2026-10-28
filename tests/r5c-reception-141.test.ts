@@ -327,7 +327,7 @@ describe('#141 推荐购买：库存、容量与旧档', () => {
     expect(rngs(d)).toEqual(before);
   });
 
-  it('未知水果拒绝，不消耗 RNG；容量满时未入群客户整笔拒绝', () => {
+  it('未知水果拒绝，不消耗 RNG', () => {
     const config = flowConfig();
     const d = driver(config, stocked(config, { apple: 1 }));
     const visit = startAndArrive(d);
@@ -338,22 +338,84 @@ describe('#141 推荐购买：库存、容量与旧档', () => {
       recorded: true,
     });
     expect(rngs(d)).toEqual(before);
+    expect(d.s().customers.visits[visit.id]).toMatchObject({ status: 'waiting', interaction: null });
+  });
 
+  it('群满仍可成交：扣 1 整果、按目录基础价入账、账本守恒；跳过入群并明确 joinSkipped', () => {
+    const config = flowConfig();
     const cap = capacityState(config, config.customers.capacity);
     cap.inventory.fruits.apple = 1;
     expect(checkInvariants(cap, config)).toEqual([]);
-    const capped = driver(config, cap);
-    const cappedVisit = capped.s().customers.visits[capped.s().customers.activeVisitId!]!;
-    const cappedBefore = capped.s();
-    expect(capped.send({ type: 'RecommendPurchase', visitId: cappedVisit.id, fruitId: 'apple' })).toMatchObject({
+    const d = driver(config, cap);
+    const visit = d.s().customers.visits[d.s().customers.activeVisitId!]!;
+    const before = d.s();
+
+    const events = d.ok({ type: 'RecommendPurchase', visitId: visit.id, fruitId: 'apple' });
+    expect(types(events)).toEqual(['PurchaseSettled', 'VisitLeft']);
+    expect(events[0]).toMatchObject({
+      type: 'PurchaseSettled',
+      bought: true,
+      amount: APPLE_PRICE,
+      joined: false,
+      joinSkipped: 'capacity',
+    });
+    const after = d.s();
+    expect(after.inventory.fruits.apple).toBe(0);
+    expect(after.wallet.cash).toBe(before.wallet.cash + APPLE_PRICE);
+    expect(after.ledger.at(-1)).toEqual({
+      seq: after.seq,
+      delta: APPLE_PRICE,
+      reason: 'customer_purchase',
+      refId: visit.id,
+    });
+    // 资金守恒：期初 + Σdelta = 当前现金。
+    expect(after.ledgerOpeningCash + after.ledger.reduce((sum, entry) => sum + entry.delta, 0)).toBe(after.wallet.cash);
+    expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
+    expect(after.customers.visits[visit.id]).toMatchObject({
+      endReason: 'declined',
+      interaction: { kind: 'purchase', bought: true, converted: false },
+    });
+    expect(after.customers.byId[visit.customerId]!.cooldownUntilMs).toBeGreaterThan(0);
+    expect(checkInvariants(after, config)).toEqual([]);
+  });
+
+  it('群满购买被拒：不扣库存、不加钱、不入账本、不入群', () => {
+    const config = flowConfig({ purchase: 0 });
+    const cap = capacityState(config, config.customers.capacity);
+    cap.inventory.fruits.apple = 1;
+    const d = driver(config, cap);
+    const visit = d.s().customers.visits[d.s().customers.activeVisitId!]!;
+    const before = d.s();
+
+    const events = d.ok({ type: 'RecommendPurchase', visitId: visit.id, fruitId: 'apple' });
+    expect(types(events)).toEqual(['PurchaseSettled', 'VisitLeft']);
+    expect(events[0]).toMatchObject({ bought: false, amount: 0, joined: false, joinSkipped: null });
+    const after = d.s();
+    expect(after.inventory.fruits.apple).toBe(1);
+    expect(after.wallet).toEqual(before.wallet);
+    expect(after.ledger).toEqual(before.ledger);
+    expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
+    expect(after.customers.visits[visit.id]).toMatchObject({ endReason: 'declined' });
+    expect(checkInvariants(after, config)).toEqual([]);
+  });
+
+  it('群满仍拦截请他尝果：不扣果、不抽随机、来访保持 waiting', () => {
+    const config = flowConfig();
+    const cap = capacityState(config, config.customers.capacity);
+    cap.inventory.fruits.apple = 1;
+    const d = driver(config, cap);
+    const visit = d.s().customers.visits[d.s().customers.activeVisitId!]!;
+    const before = rngs(d);
+
+    expect(d.send({ type: 'GiftTaste', visitId: visit.id, fruitId: 'apple' })).toMatchObject({
       ok: false,
       reason: 'E_CUSTOMER_CAP',
       recorded: true,
     });
-    const after = capped.s();
+    const after = d.s();
     expect(after.inventory.fruits.apple).toBe(1);
-    expect(after.wallet).toEqual(cappedBefore.wallet);
-    expect(after.customers.visits[cappedVisit.id]).toMatchObject({ status: 'waiting', interaction: null });
+    expect(after.customers.visits[visit.id]).toMatchObject({ status: 'waiting', interaction: null });
+    expect(rngs(d)).toEqual(before);
   });
 
   it('已入群客户再访可成交，不受容量限制、不重复入群、不覆盖首次证据', () => {

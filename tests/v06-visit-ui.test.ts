@@ -455,6 +455,14 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(known.text('[data-testid=visit-purchase-apple]')).toContain('已选中');
     expect(known.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(false);
 
+    // 已发现偏好但偏好果没有整果：不默认改选别的果，仍需玩家自选。
+    const prefOut = await mount({ config, state: arrived(config, { fruits: { orange: 1 }, discovered: true }) });
+    prefOut.click('[data-testid=hs-reception]');
+    prefOut.click('[data-testid=visit-open-recommend]');
+    expect(prefOut.root.querySelector('[data-testid=visit-purchase-apple]')!.classList.contains('is-selected')).toBe(false);
+    expect(prefOut.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(true);
+    expect(prefOut.text('[data-testid=visit-purchase-confirm]')).toContain('选择水果后推荐购买');
+
     const empty = await mount({ config, state: arrived(config, { remainders: { apple: 20 } }) });
     const visit = activeVisit(empty.state());
     empty.click('[data-testid=hs-reception]');
@@ -483,23 +491,42 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.text()).toContain('离开了柜台');
   });
 
-  it('容量已满时阻止未入群客户转化；按钮禁用并显示原因，不扣果', async () => {
+  it('容量已满仍可推荐购买：成交扣果收款但不入群；请他尝果仍被容量拦截', async () => {
     const config = uiConfig({ capacity: 1, candidates: 'all' });
     const state = seedCustomerBoard(newState(config, 'ui-cap'), config, true);
     state.inventory.fruits.apple = 1;
     const h = await mount({ config, state });
+    const visit = activeVisit(h.state());
+    const price = config.fruits.find((fruit) => fruit.id === 'apple')!.priceMinor;
+    const cash = h.state().wallet.cash;
     h.click('[data-testid=hs-reception]');
     expect(h.text('[data-testid=visit-cap]')).toBe('1/1');
     expect(h.text('[data-testid=visit-cap-reason]')).toContain('社群客户已满');
-    h.click('[data-testid=visit-open-recommend]');
-    h.click('[data-testid=visit-purchase-btn-apple]');
-    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(true);
-    expect(h.text()).toContain('社群客户已满');
-    h.click('[data-testid=visit-back]');
+
+    // 赠尝仍被容量拦截（赠尝目的就是转化）。
     h.click('[data-testid=visit-open-gift]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
     expect(h.text('[data-testid=visit-gift-apple]')).toContain('社群客户已满');
-    expect(h.state().customers.activeVisitId).toBe('vs_000002');
+    h.click('[data-testid=visit-back]');
+
+    // 推荐购买不再被容量禁用；成交后只跳过入群。
+    h.click('[data-testid=visit-open-recommend]');
+    expect(h.text('[data-testid=visit-purchase-cap]')).toContain('本次不会入群');
+    h.click('[data-testid=visit-purchase-btn-apple]');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(false);
+    h.click('[data-testid=visit-purchase-confirm]');
+    h.click('[data-testid=dialog-confirm]');
+
+    const after = h.state();
+    expect(after.inventory.fruits.apple).toBe(0);
+    expect(after.wallet.cash).toBe(cash + price);
+    expect(after.ledger.at(-1)).toMatchObject({ delta: price, reason: 'customer_purchase' });
+    expect(after.customers.byId[visit.customerId]!.joined).toBeNull();
+    expect(after.customers.visits[visit.id]).toMatchObject({
+      endReason: 'declined',
+      interaction: { kind: 'purchase', bought: true, converted: false },
+    });
+    expect(h.text()).toContain('群满，本次未入群');
   });
 
   it('只读副本可看访客与接待信息，但操作按钮禁用并显示只读原因', async () => {

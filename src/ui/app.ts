@@ -836,7 +836,15 @@ export class App {
         const alreadyJoined = customer !== undefined && customer.joined !== null && !e.joined;
         this.toast(
           'ok',
-          `${name}买了 1 枚${fruitName(e.fruitId)}，付 ${money(e.amount, sc)} 币。${e.joined ? '也加入了街坊群。' : alreadyJoined ? '已经是群里街坊。' : '这次没有加入街坊群。'}`,
+          `${name}买了 1 枚${fruitName(e.fruitId)}，付 ${money(e.amount, sc)} 币。${
+            e.joined
+              ? '也加入了街坊群。'
+              : e.joinSkipped === 'capacity'
+                ? '群满，本次未入群。'
+                : alreadyJoined
+                  ? '已经是群里街坊。'
+                  : '这次没有加入街坊群。'
+          }`,
         );
         break;
       }
