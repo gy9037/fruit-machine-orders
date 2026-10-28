@@ -402,7 +402,11 @@
 .ws-stage .hud-wallet-sub { font-size: 14px; }
 
 /* ── 搜箱：奶油原画牌改木牌；补钱包 ── */
-.search-stage .search-hit {
+/* 搜箱返回/关闭：必须压过 workshop.css 的 `.search-hit:not(:has(.search-hit-img))`
+   （0,3）——那里给未带净件的命中区回退深色渐变 + #a8794a 描边。这里用 0,4 明确选择
+   back/close 两个键，保证真木牌底、#2a170b 描边与同套内阴影，不再依赖同特异性后置顺序。 */
+.search-stage .search-hit-layer .search-hit.search-hit-back,
+.search-stage .search-hit-layer .search-hit.search-hit-close {
   color: var(--hud-cream);
   background: var(--hud-wood) var(--mat-wood, none) center / 260px auto;
   border: 2px solid var(--hud-wood-line);
