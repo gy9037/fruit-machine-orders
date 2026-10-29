@@ -166,6 +166,27 @@ describe('#139 引导指向设备', () => {
     h.game.close();
   });
 
+  it('R6：引导投币步也可经新铜槽 hit 单击投 1 币，按“完成”后进入押苹果 1 分；投币口无可见文字', async () => {
+    const h = await mount({ state: v2Repaired(), guide: true });
+    openMachine(h);
+    expect(step(h)).toBe('insert');
+    const slot = h.root.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
+    expect(['--x', '--y', '--w', '--h'].map((k) => Number(slot.style.getPropertyValue(k)))).toEqual([802, 718, 144, 74]);
+    expect(slot.textContent!.trim()).toBe('');
+    expect(slot.getAttribute('aria-label')).toContain('投币口');
+    expect(slot.querySelector('.mc-coin-chute')).not.toBeNull();
+    expect(h.text('[data-testid=guide]')).toContain('操作排最左侧');
+    const cash = h.state().wallet.cash;
+    h.click('[data-testid=machine-coin-slot]');
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(cash - 100);
+    expect(h.root.querySelector('[data-coin-receipt]')!.textContent).toContain('本次已投入 1 币');
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+    expect(step(h)).toBe('bet');
+    h.game.close();
+  });
+
   it('押分步先指苹果 + 键，回退输入框；押好指启动', async () => {
     const h = await mount({ state: v2Inserted(), guide: true });
     openMachine(h);
