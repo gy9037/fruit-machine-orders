@@ -7,7 +7,7 @@ export function pageArt(id: string, cls = ''): string {
   return url === null ? '' : `<img src="${esc(url)}" class="page-art ${esc(cls)}" data-asset-id="${esc(id)}" alt="" aria-hidden="true" draggable="false">`;
 }
 
-/** 机台入口与投币弹窗共享同一槽体，比例由 coin-chute-visual 统一约束。 */
+/** 投币弹窗与机台缺图回退的槽体；机台正式美术使用适配柜体的嵌入式版本。 */
 export function coinChute(cls: string, contents = ''): string {
   return `<span class="coin-chute-visual ${esc(cls)}" aria-hidden="true">${pageArt('coin-guide-tray', 'coin-guide-tray') || '<span class="coin-tray-fallback"></span>'}${contents}</span>`;
 }

@@ -97,11 +97,13 @@
 .mc-board .mc-memory { z-index: 4; }
 .mc-board.has-controls .mc-memory { background: transparent; }
 .mc-board .mc-memory > span { color: #3e2c1d; font-size: 25px; }
-.mc-board .mc-coin-mount-art { z-index: 3; clip-path: inset(72.1% 39.6% 19.5% 49.7%); }
+.mc-board .mc-coin-inset-art { z-index: 3; clip-path: inset(72.1% 39.6% 19.5% 49.7%); }
 .mc-board .mc-coin-slot { z-index: 4; padding: 0; background: transparent; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
-.mc-board .mc-coin-slot:not(.has-mount) { background: linear-gradient(120deg, #1d3d4e, #102a37); border-color: #8e7953; }
+.mc-board .mc-coin-slot:not(.has-inset) { background: linear-gradient(120deg, #1d3d4e, #102a37); border-color: #8e7953; }
 .mc-board .mc-coin-chute { position: absolute; width: 100%; left: 0; top: -3px; pointer-events: none; }
 .mc-board .mc-coin-label { position: absolute; bottom: 1px; left: 0; right: 0; color: #f5ddb1; font: 800 16px/1 sans-serif; text-shadow: 0 1px 2px #000; }
+.mc-board .mc-coin-inset-art.is-disabled { filter: brightness(.6) saturate(.6); }
+.mc-board .mc-coin-slot.has-inset .mc-coin-label { font-size: 14px; bottom: 0; }
 .mc-board .mc-coin-slot:hover:not([disabled]), .mc-board .mc-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 18px #ffd08a88; outline: none; }
 .mc-board .mc-coin-slot[disabled] { cursor: not-allowed; opacity: .55; }
 
