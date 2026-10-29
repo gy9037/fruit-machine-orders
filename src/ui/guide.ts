@@ -166,7 +166,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     const bet = s.machine.bets.apple ?? 0;
     const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
     if (insert === null) {
-      return mk('insert', 3, COIN_SLOT, '投入 1 币', '点水果机正面右侧、“启动”键右上方的金属投币口，确认投 1 币；以后开局补币也用它。这枚币可退。');
+      return mk('insert', 3, COIN_SLOT, '投入 1 币', '点水果机正面操作排最左侧的铜色长条投币口，再点“投入 1 币”；投好后点“完成”。以后开局补币也用它，这枚币可退。');
     }
     if (units !== 1 || bet !== 1) {
       return mk('bet', 3, `[data-action="bet-inc"][data-arg="apple"]${GUIDE_FALLBACK}[data-action="bet-set"][data-arg="apple"]`, '只押苹果 1 分', '在苹果押分模块按一下圆形苹果键（+1），只押苹果 1 分。押分只扣机台分，不动机台外的钱。');

@@ -93,11 +93,20 @@
 .mc-board .mc-credit > b { position: relative; z-index: 1; display: flex; align-items: center; color: var(--led); font: 700 40px/1 monospace; letter-spacing: .08em; text-shadow: 0 0 10px #ff2a0088; max-width: none; overflow: visible; }
 .mc-board .mc-credit .art-digits { height: 42px; gap: 4px; }
 .mc-board .mc-credit small { display: none; }
-.mc-board .mc-coin-plate { z-index: 3; clip-path: polygon(8% 9%, 92% 12%, 92% 96%, 8% 92%); }
+/* 新整排美术覆盖原底图旧按钮；不再叠加旧 control-deck 或三种押分预设。 */
+.mc-board .mc-controls-art { z-index: 3; clip-path: inset(71.47% 11.09% 19.45% 49.49%); }
+.mc-board .mc-controls-base { z-index: 3; background: #57211b; border: 4px ridge #94734c; border-radius: 10px; }
+.mc-board .mc-expansion-cover { z-index: 4; pointer-events: none; background: #1d3c4c; border: 3px ridge #9d8157; border-radius: 8px; }
+.mc-board.has-controls .mc-expansion-cover { visibility: hidden; }
+.mc-board .mc-memory { z-index: 4; }
+.mc-board.has-controls .mc-memory { background: transparent; }
+.mc-board .mc-memory > span { color: #3e2c1d; font-size: 25px; }
 .mc-board .mc-coin-slot { z-index: 4; padding: 0; background: transparent; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
-.mc-board .mc-coin-slot:not(.has-plate) { display: grid; place-items: center; background: linear-gradient(90deg, #8e959c, #c9ced2 45%, #7b8288); border-color: #3b3f44; color: #1b1d20; font: 800 20px/1.1 sans-serif; writing-mode: vertical-rl; }
-.mc-board .mc-coin-slot:hover:not([disabled]), .mc-board .mc-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 18px #ffd08a88; outline: none; }
-.mc-board .mc-coin-slot[disabled] { cursor: not-allowed; }
+.mc-board .mc-coin-chute { position: absolute; width: 100%; left: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.mc-board .mc-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 18px #ffd08a88; outline: none; }
+.mc-board .mc-coin-slot:hover:not(:focus-visible) { border-color: transparent; box-shadow: none; }
+.mc-board .mc-coin-slot:hover:not([disabled]) .coin-guide-tray { filter: brightness(1.12); }
+.mc-board .mc-coin-slot[disabled] { cursor: not-allowed; filter: brightness(.6) saturate(.6); }
 
 /* #141 R5B：上局积分单独一条读数（红灯光牌中央），与左右两个读数并列但不混用单位。 */
 .mc-board .mc-point-strip { z-index: 4; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0 10px; background: #1b0b08cc; border: 2px solid #8a4a2c; border-radius: 8px; color: #f7d9a2; font: 700 20px/1 sans-serif; letter-spacing: .08em; box-shadow: inset 0 0 14px #0008; white-space: nowrap; }

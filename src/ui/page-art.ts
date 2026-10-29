@@ -7,6 +7,11 @@ export function pageArt(id: string, cls = ''): string {
   return url === null ? '' : `<img src="${esc(url)}" class="page-art ${esc(cls)}" data-asset-id="${esc(id)}" alt="" aria-hidden="true" draggable="false">`;
 }
 
+/** 由获认可机台槽口提取的正视旧金属件，两处共用同样的形体与材质。 */
+export function coinChute(cls: string, contents = ''): string {
+  return `<span class="coin-chute-visual ${esc(cls)}" aria-hidden="true">${pageArt('coin-guide-bronze', 'coin-guide-tray') || '<span class="coin-tray-fallback"></span>'}${contents}</span>`;
+}
+
 const PEOPLE = new Set(['lao_chen', 'xiao_man', 'liang_shu', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai']);
 const PERSON_BOUNDS: Record<string, readonly number[]> = {
   lao_chen: [176, 25, 894, 1475], xiao_man: [205, 42, 849, 1476], liang_shu: [149, 32, 904, 1476], wan_li: [189, 25, 838, 1487],

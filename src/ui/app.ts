@@ -16,6 +16,7 @@ import type { GameAudioDeps, MusicAsset } from './game-audio';
 import { gameMusicAssets } from './game-music-assets';
 import { finishGuide, GUIDE_FALLBACK, noteGuidePage, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
+import { CoinFeeder } from './coin-feeder';
 import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
@@ -235,6 +236,7 @@ export class App {
   /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
   private animGen = 0;
   private epoch: number;
+  private readonly coinFeeder: CoinFeeder;
   private dialogReturn: HTMLElement | null = null;
   /** 回焦后备：触发按钮被重绘替换时，按同一标识重新查找（如导入错误消失后操作行重建）。 */
   private dialogReturnSel: string | null = null;
@@ -301,6 +303,12 @@ export class App {
       ...opts.music?.deps,
     });
     this.music.onChange = () => this.updateMusic();
+    this.coinFeeder = new CoinFeeder({
+      root,
+      allowed: () => !this.disposed && this.ui.dialog?.id === 'credit-insert' && this.reason({ type: 'InsertCoins', amountMinor: this.config.currency.moneyScale }) === null,
+      insert: () => this.act({ type: 'InsertCoins', amountMinor: this.config.currency.moneyScale }),
+      reducedMotion: () => this.prefs.reducedMotion,
+    });
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
       this.story = this.newStory('first', false, true);
       this.storyReady = true;
@@ -365,6 +373,7 @@ export class App {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.coinFeeder.dispose();
     this.openingStart = null;
     this.animGen++;
     this.importReadSeq++;
@@ -653,16 +662,19 @@ export class App {
         ? ''
         : `<button type="button" class="${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
     void ctx;
+    const coinSkin = d.id === 'credit-insert' ? assetUrl('coin-panel-skin') : null;
     return `<div class="backdrop" data-action="dialog-backdrop"></div>
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
+      <div class="dialog${d.id === 'credit-insert' ? ' coin-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
+        ${coinSkin === null ? '' : `<img class="coin-dialog-skin" src="${esc(coinSkin)}" alt="" aria-hidden="true">`}
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body">${d.body()}</div>
-        ${blocked === null ? '' : `<p class="reason">${esc(blocked)}</p>`}
+        ${blocked === null || d.id === 'credit-insert' ? '' : `<p class="reason">${esc(blocked)}</p>`}
         <div class="dialog-actions"><button type="button" data-action="dialog-cancel" data-testid="dialog-cancel">${esc(d.cancelLabel ?? '取消')}</button>${confirm}</div>
       </div>`;
   }
 
   private afterRender(): void {
+    this.coinFeeder.sync();
     if (this.story !== null) {
       // 翻镜、到停点时被替换的控件或标题会丢焦点：退回本镜标题，焦点不漏到 inert 的经营层。
       const doc = this.opts.root.ownerDocument;
@@ -676,7 +688,7 @@ export class App {
       this.focusDialog = false;
       const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
       // 覆盖类（导入、新开、罚没）确认层先聚焦取消，避免回车直接执行不可撤销操作。
-      const first = this.ui.dialog?.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-confirm"]:not([disabled])';
+      const first = this.ui.dialog?.id === 'credit-insert' ? '[data-action="credit-one"]:not([disabled]), [data-testid="credit-amount"]' : this.ui.dialog?.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-confirm"]:not([disabled])';
       (dlg?.querySelector<HTMLElement>(first) ?? dlg?.querySelector<HTMLElement>('#dialog-title'))?.focus();
     }
     if (this.focusHeading) {
@@ -755,6 +767,7 @@ export class App {
     }
     const epoch = this.game.epoch();
     const replaced = epoch !== this.epoch;
+    if (replaced || _status.mode !== 'writer') this.coinFeeder.stop();
     this.epoch = epoch;
     if (state !== null && prev !== null && prev.sessionId !== state.sessionId) {
       this.ui.lastBox = null;
@@ -1199,6 +1212,7 @@ export class App {
   // ── 确认层 ──────────────────────────────────────────
 
   openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
+    this.coinFeeder.reset();
     const doc = this.opts.root.ownerDocument;
     this.dialogReturn = trigger ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
     const ret = this.dialogReturn;
@@ -1213,6 +1227,7 @@ export class App {
 
   closeDialog(): void {
     if (this.ui.dialog === null) return;
+    this.coinFeeder.reset();
     this.ui.dialog = null;
     this.render();
     let back = this.dialogReturn;
@@ -1373,6 +1388,10 @@ export class App {
       return;
     }
     const target = e.target as HTMLElement | null;
+    if (e.repeat && target?.closest('.mc-memory') && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return;
+    }
     const typing = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
     if (this.ui.dialog !== null) {
       if (e.key === 'Escape') {
@@ -1601,7 +1620,10 @@ export class App {
     const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;
+    // 共用键一次双击只执行当前动作，避免第二次click反向恢复；投币连点不受影响。
+    if (el.classList.contains('mc-memory') && e.detail > 1) return;
     const action = el.getAttribute('data-action') ?? '';
+    if (action === 'credit-one') { this.coinFeeder.click(); return; }
     if (action === 'prologue-start' && this.story !== null) {
       this.startOpening(e.isTrusted);
       return;
@@ -2077,9 +2099,10 @@ export class App {
         return this.openDialog(
           {
             id: 'credit-insert',
-            title: '投币换机台分',
+            title: '机台投币',
             body: () => insertCoinsBody(this.ctx(), this.ui.creditAmount),
-            confirmLabel: '确认投币',
+            confirmLabel: null,
+            cancelLabel: '完成',
             blocked: () => (this.ui.creditAmount > 0 ? this.reason({ type: 'InsertCoins', amountMinor: this.ui.creditAmount }) : '请输入大于 0 的金额'),
             onConfirm: () => {
               if (this.act({ type: 'InsertCoins', amountMinor: this.ui.creditAmount })) this.toast('ok', `已投入 ${money(this.ui.creditAmount, sc)} 币`);
@@ -2087,6 +2110,11 @@ export class App {
           },
           trigger,
         );
+      }
+      case 'credit-one': {
+        if (this.ui.dialog?.id !== 'credit-insert') return;
+        this.coinFeeder.click();
+        return;
       }
       case 'credit-fill': {
         if (s === null) return;
