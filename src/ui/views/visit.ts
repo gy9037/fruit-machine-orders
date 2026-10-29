@@ -11,7 +11,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
-import { customerFigure, boundedPerson, pageArt } from '../page-art';
+import { customerFigure, boundedPerson, pageArt, SCENE_PROP } from '../page-art';
 import { hudWallet } from '../hud';
 
 export interface VisitView {
@@ -64,12 +64,19 @@ function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recomme
     subpage === 'home'
       ? ''
       : `<button type="button" class="visit-hit visit-back-head at" style="${at(928, 141, 62, 62)}" data-action="visit-view" data-arg="home" data-testid="visit-back-top" aria-label="返回接待"><span aria-hidden="true">‹</span></button>`;
-  const panelArt = pageArt('reception-panel', 'visit-panel-art');
+  const panelArt = pageArt('reception-dialog-clean', 'visit-panel-art');
   // R5E2：关闭/返回统一改成木牌，原画奶油小牌只作缺件回退；同屏只留一套可见字。
+  // R9：整板换成无字净板（绿漆标题/纸面/铜框）；关闭沿用 R8 木牌按钮 + × 字，不叠第二块牌。
   const closeInner = '<span class="visit-hit-glyph" aria-hidden="true">×</span><span class="visit-sr">×</span>';
+  const [sx, sy, sw, sh] = SCENE_PROP.stool;
+  const [qx, qy, qw, qh] = SCENE_PROP.paymentQr;
+  const stoolArt = pageArt('stool-correct', 'visit-stool-art');
+  const qrArt = pageArt('payment-qr', 'visit-qr-art');
+  const props = `${stoolArt === '' ? '' : `<span class="visit-stool at" style="${at(sx, sy, sw, sh)}" aria-hidden="true">${stoolArt}</span>`}${qrArt === '' ? '' : `<span class="visit-payment-qr at" style="${at(qx, qy, qw, qh)}" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付">${qrArt}</span>`}`;
   return `${pageArt('reception-scene-clean', 'visit-scene-art')}
-    <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene', 'visit-scene-left-art')}</span>
-    <span class="visit-panel-wrap at" style="${at(905, 123, 599, 814)}">${panelArt}</span>
+    <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene-fanless', 'visit-scene-left-art')}</span>
+    ${props}
+    <span class="visit-panel-wrap at" style="${at(878, 99, 652, 870)}">${panelArt}</span>
     <div class="visit-owner at" style="${at(344, 238, 282, 264)}" aria-hidden="true">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>
     <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 200, 64)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺"><span class="visit-back-label"><span aria-hidden="true">←</span>返回店铺</span></button>
     ${hudWallet(ctx, { cls: 'at', style: at(1218, 17, 180, 64), testid: 'visit-wallet' })}

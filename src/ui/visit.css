@@ -85,6 +85,16 @@
    由整页净底自然接续，二者在左区逐像素一致，不出现接缝。 */
 .visit-scene-left { pointer-events: none; }
 .visit-scene-left-art { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+/* R9：新净景来自另一次生成，与整页净底在 [0,90] 上/右边缘纹理不完全一致；只在接缝 24px 内羽化，
+   不遮柜台与人物。 */
+.visit-scene-left-art {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 24px), linear-gradient(90deg, #000 0, #000 calc(100% - 24px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, transparent 0, #000 24px), linear-gradient(90deg, #000 0, #000 calc(100% - 24px), transparent 100%);
+  mask-composite: intersect;
+}
+/* R9：凳与收款码与主场景同落点；凳在来客之下，收款码是装饰道具。 */
+.visit-stool-art, .visit-qr-art { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 .visit-panel-wrap { pointer-events: none; }
 .visit-panel-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 

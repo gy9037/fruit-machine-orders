@@ -54,15 +54,27 @@ const BACK_PERSON: Record<string, { bounds: readonly [number, number, number, nu
 };
 
 /**
- * 两处舞台都是 1586×992。凳面按实际背景净图实测（L13-idle → scene-clean.webp、reception-scene-clean）：
- * 高脚凳座面 y≈755–815、凳沿 x≈140–150、凳脚落地 y≈970。臀部压座面取 778；
+ * 两处舞台都是 1586×992。R9 起凳面/凳脚按 design-r8 stool-correct 净件与 SCENE_PROP 落点：
+ * 座面 y≈766、可见脚底 y≈975；臀部压座面取 768（座面与臀线同高，脚底留在 1280×720 安全区 975 内）。
  * 可见高度 630 与正面净件同尺寸（正面 646 含脚底软阴影，净身高约 630）。
  */
 const BACK_PLACE = {
-  scene: { seatY: 778, stoolBack: 152, height: 630 },
-  visit: { seatY: 778, stoolBack: 148, height: 630 },
+  scene: { seatY: 768, stoolBack: 152, height: 630 },
+  visit: { seatY: 768, stoolBack: 148, height: 630 },
 } as const;
 export type BackPlace = keyof typeof BACK_PLACE;
+
+/**
+ * R9 场景道具共用落点（1586×992 设计像素，左上原点）：
+ * - 凳：manifest 建议 [149,723,210,280] 是资源原比；但该凳座面到脚底 247px，高于 630px 坐姿来客的
+ *   臀-脚距（≈194px）。照抄会把座面顶到后腰、臀部悬在凳前。这里保持原比缩到 178×237：
+ *   座面 y≈766 与来客臀线 768 接触，脚底 y≈975 留在 1280×720 安全区内；凳心 x=330 贴近臀心 364。
+ * - 收款码：manifest 建议 [555,463,48.5,60]，在手机架左侧、果盘后；只是装饰道具，不是支付入口。
+ */
+export const SCENE_PROP = {
+  stool: [241, 747, 178, 237],
+  paymentQr: [555, 463, 48.5, 60],
+} as const;
 
 /** 背向净件的设计像素落点（可见区外框）。未知键返回 null，不出人物。 */
 export function backFigureRect(key: string | null | undefined, place: BackPlace): [number, number, number, number] | null {

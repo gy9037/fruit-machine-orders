@@ -485,7 +485,7 @@ export class App {
     const drawerOpen = this.ui.page !== 'scene';
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
     shell?.toggleAttribute('inert', drawerOpen);
-    const sceneArt = assetUrl('scene-clean');
+    const sceneArt = assetUrl('scene-counter-fanless');
     this.regions.sceneblur.style.backgroundImage = sceneArt === null ? '' : `url("${sceneArt}")`;
     patch(this.regions.scene, renderScene(ctx));
     patch(this.regions.quicknav, renderSceneQuickNav(ctx));

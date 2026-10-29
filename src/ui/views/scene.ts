@@ -16,7 +16,7 @@ import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
 import { currentVisit, preferenceText } from './visit';
-import { artDigits, customerFigure, pageArt } from '../page-art';
+import { artDigits, customerFigure, pageArt, SCENE_PROP } from '../page-art';
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -48,6 +48,17 @@ function sceneVisitor(ctx: Ctx): string {
   return `<div class="sc-visitor is-preview" data-testid="scene-visitor" data-preview="true" aria-label="来客占位（开发预览，不是真实来访）">
     <span class="sc-visitor-head"></span><span class="sc-visitor-body"></span><span class="sc-visitor-tag">来客</span>
   </div>`;
+}
+
+/** R9：柜台前独立道具。凳在家具层、来客之下；收款码是装饰“游戏道具”，不是支付入口。 */
+function sceneProps(): string {
+  const [sx, sy, sw, sh] = SCENE_PROP.stool;
+  const [qx, qy, qw, qh] = SCENE_PROP.paymentQr;
+  const stoolArt = pageArt('stool-correct', 'scene-stool-img');
+  const qrArt = pageArt('payment-qr', 'scene-qr-img');
+  const stool = stoolArt === '' ? '' : `<span class="scene-stool-art" data-testid="scene-stool" style="left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px" aria-hidden="true">${stoolArt}</span>`;
+  const qr = qrArt === '' ? '' : `<span class="scene-payment-qr" data-testid="scene-payment-qr" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付" style="left:${qx}px;top:${qy}px;width:${qw}px;height:${qh}px">${qrArt}</span>`;
+  return stool + qr;
 }
 
 function sceneLamps(ctx: Ctx, s: GameState): string {
@@ -193,7 +204,7 @@ export function renderSceneQuickNav(ctx: Ctx): string {
   const funds = sceneFunds(ctx, ctx.state);
   const button = (it: (typeof items)[number]) =>
     `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${esc(it.label)}</button>`;
-  if (assetUrl('scene-clean') === null) return items.map(button).join('');
+  if (assetUrl('scene-counter-fanless') === null) return items.map(button).join('');
   // #139 插画场景：HUD 叠在画面顶沿，分左右两组让开中间“仓库”招牌与水果机顶；
   // 8.2 口径：右上角统一钱包 `💰 <可用>`，左组只留系统入口。
   const system = new Set(['quick-settings', 'quick-recovery', 'quick-help']);
@@ -245,10 +256,10 @@ export function renderScene(ctx: Ctx): string {
   const insert = s === null ? null : trial(ctx, { type: 'InsertCoins', amountMinor: 1 });
   const coinOk = credit !== null && insert?.ok && ctx.ui.spin === null && pending === null;
   const sceneStatus = display.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (assetUrl('scene-clean') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
-    ${pageArt('scene-clean', 'scene-backdrop')}
+  if (assetUrl('scene-counter-fanless') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
+    ${pageArt('scene-counter-fanless', 'scene-backdrop')}
     <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}">${pageArt('arong-repair-clean')}</div>
-    ${pageArt('scene-counter-front', 'scene-counter-art')}
+    ${sceneProps()}
     ${visitorView ? (() => {
       // R7：背向净件按 L13 座位线/脚底重算落点；缺件退回正面净件与旧坐标。
       const fig = customerFigure(visitorView.customer.candidateKey, 'scene');
@@ -256,7 +267,7 @@ export function renderScene(ctx: Ctx): string {
       const [x, y, w, h] = fig.rect;
       return `<div class="scene-customer-art is-back" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${fig.html}</div>`;
     })() : ''}
-    ${pageArt('scene-clean', 'scene-edge scene-edge-l')}${pageArt('scene-clean', 'scene-edge scene-edge-r')}
+    ${pageArt('scene-counter-fanless', 'scene-edge scene-edge-l')}${pageArt('scene-counter-fanless', 'scene-edge scene-edge-r')}
     <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
       <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24" aria-label="${esc(`上局收获 ${harvest} 个水果`)}">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
       <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1099;--y:134;--w:87;--h:24" aria-label="${esc(`机台积分 ${credit?.whole ?? 0} 分`)}">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${artDigits(String(credit?.whole ?? 0).padStart(4, '0'))}</b></span>
