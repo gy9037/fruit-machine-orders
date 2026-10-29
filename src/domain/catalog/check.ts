@@ -74,7 +74,7 @@ export function checkCatalog(data: CatalogData): string[] {
     if (quota === undefined) err(`${path}.purchaseQuota`, `额度规则缺 ${item.origin}/${item.qualityId}`);
     else if (item.purchaseQuota !== quota) err(`${path}.purchaseQuota`, `应为额度规则值 ${quota}，实为 ${item.purchaseQuota}`);
     if (!isPositiveInt(item.purchaseQuota)) err(`${path}.purchaseQuota`, '必须为正整数');
-    if (item.origin === 'enhancement' && item.firstRepairRole !== null) err(`${path}.firstRepairRole`, '增强件不是首修件');
+    if (item.origin === 'enhancement' && item.firstRepairRole !== null) err(`${path}.firstRepairRole`, '增强件不是修理机器件');
     for (const box of data.boxes) {
       const p = item.drop[box];
       if (!isRatio(p) || p.num === 0) err(`${path}.drop.${box}`, '必须为正的精确分数');
@@ -136,7 +136,7 @@ export function checkCatalog(data: CatalogData): string[] {
       const def = itemById.get(m.itemId);
       if (def === undefined) err(`${path}.recipe.${m.itemId}`, '未知或非活跃物品');
       else if (def.origin === 'enhancement') err(`${path}.recipe.${m.itemId}`, '增强件不能作材料');
-      else if (def.firstRepairRole !== null) err(`${path}.recipe.${m.itemId}`, '首修必要件不能作材料');
+      else if (def.firstRepairRole !== null) err(`${path}.recipe.${m.itemId}`, '修理机器必要件不能作材料');
       if (!isPositiveInt(m.qty)) err(`${path}.recipe.${m.itemId}`, `数量必须为正整数，实为 ${m.qty}`);
     }
   }

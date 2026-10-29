@@ -44,7 +44,7 @@ export const MIGRATIONS: MigrationTable = {
     };
   },
   8: (raw) => {
-    if (!isObject(raw) || typeof raw.configId !== 'string' || !Number.isSafeInteger(raw.seq)) throw new Error('v8 首修迁移前态无效');
+    if (!isObject(raw) || typeof raw.configId !== 'string' || !Number.isSafeInteger(raw.seq)) throw new Error('v8 修理机器迁移前态无效');
     if (Object.hasOwn(raw, 'firstRepair')) throw new Error('v8 不应已有 firstRepair');
     return { ...raw, schemaVersion: 9, firstRepair: { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: raw.configId, atSeq: raw.seq } };
   },

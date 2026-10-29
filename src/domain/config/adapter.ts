@@ -497,7 +497,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
   if (LOW_PRICE_SALE_KEY in params) {
     const path = `params.${LOW_PRICE_SALE_KEY}`;
     const sale = r.obj(path, p(LOW_PRICE_SALE_KEY));
-    for (const key of Object.keys(sale)) if (!['num', 'den', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知兜售参数');
+    for (const key of Object.keys(sale)) if (!['num', 'den', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知回收参数');
     provenance['shop.lowPriceSale'] = r.str(`${path}.source`, sale.source);
     const ratio = { num: r.int(`${path}.num`, sale.num), den: r.int(`${path}.den`, sale.den) };
     if (!isRatio(ratio)) r.fail(path, '比例分母必须为正');

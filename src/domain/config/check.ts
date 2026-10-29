@@ -301,7 +301,7 @@ export function checkGameConfig(config: GameConfig): string[] {
 
   // 低价兜售（#117，DR-012）：目录版必有且固定基础价 60%；每种物品的成交价必须是整数最小单位，不取整。
   const { lowPriceSale } = config;
-  if (catalogMode !== (lowPriceSale !== null)) err('params.LOW_PRICE_SALE', '目录版必须且只能与低价兜售同时启用');
+  if (catalogMode !== (lowPriceSale !== null)) err('params.LOW_PRICE_SALE', '目录版必须且只能与物品回收同时启用');
   if (lowPriceSale !== null) {
     const { num, den } = lowPriceSale.ratio;
     if (num !== 3 || den !== 5) err('params.LOW_PRICE_SALE', `已批准固定 60%（3/5），配置为 ${num}/${den}`);

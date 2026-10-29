@@ -12,7 +12,7 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
   if (!f || (f.version !== 1 && f.version !== 2)) return ['firstRepair 缺失或版本无效'];
   if (f.mode === 'legacy') {
     if (!safe(f.fromSchema) || f.fromSchema < 1 || f.fromSchema > 8 || !safe(f.atSeq) || f.atSeq > state.seq || !f.fromConfigId) bad('历史来源无效');
-    if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('历史档不得领取首修箱');
+    if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('历史档不得领取修理机器箱');
     return errors;
   }
   if (f.mode !== 'required') return ['firstRepair.mode 无效'];
@@ -199,7 +199,7 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
         }
       }
     } else if (!safe(box.completedSeq) || box.completedSeq <= box.purchase.seq || box.completedSeq > state.seq || state.boxes?.boxId === box.boxId) bad('唯一箱完成引用错误');
-  } else if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('无凭据首修箱');
+  } else if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('无凭据修理机器箱');
   if (f.teachingInsert) {
     ref(f.teachingInsert.transaction, 'credit');
     ledger(f.teachingInsert.transaction, 'machine_insert', n => n === -f.teachingInsert!.amountMinor);
