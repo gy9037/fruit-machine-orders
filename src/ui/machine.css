@@ -1045,7 +1045,8 @@
 .coin-quick-feeder > p { grid-column: auto; text-align: center; min-height: 18px; }
 .coin-quick-feeder .coin-receipt { color: #ffe0a1; font-size: 14px; }
 .coin-operation .coin-feeder { position: relative; width: 100%; height: 142px; min-height: 142px; padding: 0; background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: #e6d6b1; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
-.coin-chute-scene { position: absolute; width: 310px; max-width: 100%; aspect-ratio: 1970 / 778; top: 5px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.coin-chute-visual { display: block; aspect-ratio: 1983 / 793; }
+.coin-chute-scene { position: absolute; width: 310px; max-width: 100%; top: 5px; left: 50%; transform: translateX(-50%); pointer-events: none; }
 .coin-guide-tray { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 5px 4px #0009); }
 .coin-feeder-label { position: absolute; left: 0; right: 0; bottom: 0; color: #e8d4a1; font-size: 12px; font-weight: 700; letter-spacing: .15em; text-shadow: 0 1px 3px #000; }
 .coin-feeder:not(:disabled):hover .coin-guide-tray { filter: drop-shadow(0 0 5px #f8d78766) drop-shadow(0 5px 4px #0009); }
