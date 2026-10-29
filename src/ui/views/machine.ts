@@ -367,10 +367,15 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
   const one = trial(ctx, { type: 'InsertCoins', amountMinor: sc });
   return `<div class="coin-operation">
     <div class="coin-balances" aria-live="polite"><span><small>钱包可用</small><strong><b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> <em>币</em></strong></span><span><small>机台可押</small><strong><b class="num" data-testid="coin-credits">${credit.whole}</b> <em>分</em></strong></span></div>
-    <section class="coin-quick" aria-labelledby="coin-quick-title">
-      <div><h3 id="coin-quick-title">单枚投币</h3><p>按一次，投入一枚金币</p></div>
-      <button type="button" class="coin-one primary" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-describedby="coin-one-help">${icon('coin')}投入 1 币</button>
-      <p id="coin-one-help" class="${one.ok ? 'muted' : 'reason'}">${one.ok ? '可连续投入，机台分即时更新。' : esc(one.reason)}</p>
+    <section class="coin-quick coin-quick-feeder" aria-labelledby="coin-quick-title">
+      <h3 id="coin-quick-title">投入金币</h3>
+      <button type="button" class="coin-feeder" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-label="投币：点击投入1币，按住连续投入，松开停止" aria-describedby="coin-one-help">
+        <span class="coin-fx-stage" data-coin-fx data-key="coin-fx" data-keep aria-hidden="true"></span>
+        ${pageArt('coin-guide-tray', 'coin-guide-tray') || '<span class="coin-tray-fallback" aria-hidden="true"></span>'}
+        <span class="coin-feeder-label">投 入 1 币</span>
+      </button>
+      <p class="coin-receipt" data-coin-receipt data-key="coin-receipt" data-keep role="status">点一下投 1 币 · 按住连续投币</p>
+      <p id="coin-one-help" class="${one.ok ? 'muted' : 'reason'}">${one.ok ? '松手或移开即停止 · 每枚投入后即时到账' : esc(one.reason)}</p>
     </section>
     <section class="coin-manual" aria-labelledby="coin-manual-title">
       <h3 id="coin-manual-title">手动投币</h3>

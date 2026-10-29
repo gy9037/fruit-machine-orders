@@ -12,6 +12,7 @@ import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
 import { finishGuide, GUIDE_FALLBACK, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
+import { CoinFeeder } from './coin-feeder';
 import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
@@ -213,6 +214,7 @@ export class App {
   /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
   private animGen = 0;
   private epoch: number;
+  private readonly coinFeeder: CoinFeeder;
   private dialogReturn: HTMLElement | null = null;
   /** 回焦后备：触发按钮被重绘替换时，按同一标识重新查找（如导入错误消失后操作行重建）。 */
   private dialogReturnSel: string | null = null;
@@ -271,6 +273,12 @@ export class App {
       sceneblur: region('sceneblur'),
       guide: region('guide'),
     };
+    this.coinFeeder = new CoinFeeder({
+      root,
+      allowed: () => !this.disposed && this.ui.dialog?.id === 'credit-insert' && this.reason({ type: 'InsertCoins', amountMinor: this.config.currency.moneyScale }) === null,
+      insert: () => this.act({ type: 'InsertCoins', amountMinor: this.config.currency.moneyScale }),
+      reducedMotion: () => this.prefs.reducedMotion,
+    });
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
       this.story = this.newStory('first', false, true);
       this.storyReady = true;
@@ -322,6 +330,7 @@ export class App {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.coinFeeder.dispose();
     this.openingStart = null;
     this.animGen++;
     this.importReadSeq++;
@@ -584,6 +593,7 @@ export class App {
   }
 
   private afterRender(): void {
+    this.coinFeeder.sync();
     if (this.story !== null) {
       // 翻镜、到停点时被替换的控件或标题会丢焦点：退回本镜标题，焦点不漏到 inert 的经营层。
       const doc = this.opts.root.ownerDocument;
@@ -651,6 +661,7 @@ export class App {
     }
     const epoch = this.game.epoch();
     const replaced = epoch !== this.epoch;
+    if (replaced || _status.mode !== 'writer') this.coinFeeder.stop();
     this.epoch = epoch;
     if (state !== null && prev !== null && prev.sessionId !== state.sessionId) {
       this.ui.lastBox = null;
@@ -1051,6 +1062,7 @@ export class App {
   // ── 确认层 ──────────────────────────────────────────
 
   openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
+    this.coinFeeder.reset();
     const doc = this.opts.root.ownerDocument;
     this.dialogReturn = trigger ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
     const ret = this.dialogReturn;
@@ -1065,6 +1077,7 @@ export class App {
 
   closeDialog(): void {
     if (this.ui.dialog === null) return;
+    this.coinFeeder.reset();
     this.ui.dialog = null;
     this.render();
     let back = this.dialogReturn;
@@ -1442,6 +1455,7 @@ export class App {
     // 共用键一次双击只执行当前动作，避免第二次click反向恢复；投币连点不受影响。
     if (el.classList.contains('mc-memory') && e.detail > 1) return;
     const action = el.getAttribute('data-action') ?? '';
+    if (action === 'credit-one') { this.coinFeeder.click(e.detail); return; }
     if (action === 'prologue-start' && this.story !== null) {
       this.startOpening(e.isTrusted);
       return;
@@ -1881,8 +1895,7 @@ export class App {
       }
       case 'credit-one': {
         if (this.ui.dialog?.id !== 'credit-insert') return;
-        // 1 币按货币最小单位换算；沿用 act 的领域校验与存档保护。
-        if (this.act({ type: 'InsertCoins', amountMinor: sc })) this.toast('ok', '已投入 1 币');
+        this.coinFeeder.click();
         return;
       }
       case 'credit-fill': {
