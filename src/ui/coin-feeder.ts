@@ -70,7 +70,7 @@ export class CoinFeeder {
   private arrange(): void {
     this.coins.forEach((coin, i) => {
       coin.style.setProperty('--coin-x', `${18 + i * 1.4}%`);
-      coin.style.setProperty('--coin-y', `${24 + i * .5}%`);
+      coin.style.setProperty('--coin-y', '30%');
       coin.style.zIndex = String(i + 1);
     });
   }
