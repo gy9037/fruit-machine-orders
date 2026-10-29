@@ -334,7 +334,7 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.text()).toContain('这次没多聊');
   });
 
-  it('无整果时赠送禁用并说明尾数不可用；不会扣尾数或改来访', async () => {
+  it('无整果时赠与禁用；接待页只说整果，不出现尾数或尾币', async () => {
     const config = uiConfig();
     const state = arrived(config, { remainders: { apple: 20 } });
     const h = await mount({ config, state });
@@ -342,13 +342,26 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     h.click('[data-testid=hs-reception]');
     h.click('[data-testid=visit-open-gift]');
     expect(h.text('[data-testid=visit-gift-apple]')).toContain('0 枚整果');
-    // R8：只显示整果数量，尾数金额不上屏，也不再出现“尾币”。
+    // R10 小修：只显示整果数量；尾数是仓库结算，不在请客页出现金额或说明。
     expect(h.text('[data-testid=visit-gift-apple]')).not.toContain('0.20');
-    expect(h.text('[data-testid=visit-gift-apple]')).toContain('尾数不可用于品尝');
+    expect(h.text('[data-testid=visit-gift-apple]')).toContain('没有整果');
+    expect(h.text('[data-testid=visit-gift-apple]')).not.toContain('尾');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-gift-btn-apple]')!.disabled).toBe(true);
-    expect(h.text('[data-testid=visit-gift-empty]')).toContain('尾数不可用于品尝');
+    expect(h.text('[data-testid=visit-gift-empty]')).toContain('没有整果可请他尝');
+    expect(h.text('[data-testid=visit-page]')).not.toContain('尾');
     expect(h.state().inventory.remainders.apple).toBe(20);
     expect(h.state().customers.activeVisitId).toBe(visit.id);
+  });
+
+  it('有整果时请客页底部只说明整果消耗与未入群不返还', async () => {
+    const config = uiConfig();
+    const state = arrived(config, { fruits: { apple: 1 }, remainders: { orange: 20 } });
+    const h = await mount({ config, state });
+    h.click('[data-testid=hs-reception]');
+    h.click('[data-testid=visit-open-gift]');
+    expect(h.text('[data-testid=visit-page]')).toContain('每次消耗 1 枚整果；未入群不返还。');
+    expect(h.text('[data-testid=visit-page]')).not.toContain('尾');
+    expect(h.text('[data-testid=visit-gift-orange]')).toContain('没有整果');
   });
 
   it('推荐购买成交：选果与确认层后才扣 1 枚、按目录基础价入账、成交后入群并回场景', async () => {
@@ -361,6 +374,8 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     const cash = h.state().wallet.cash;
     h.click('[data-testid=hs-reception]');
     h.click('[data-testid=visit-open-recommend]');
+    expect(h.text('[data-testid=visit-page]')).toContain('按整果成交');
+    expect(h.text('[data-testid=visit-page]')).not.toContain('尾');
     h.click('[data-testid=visit-purchase-btn-apple]');
     expect(h.text('[data-testid=visit-purchase-confirm]')).toContain(`推荐购买苹果 · ${money(price, config.currency.moneyScale)} 币`);
     h.click('[data-testid=visit-purchase-confirm]');
@@ -448,7 +463,7 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.text()).not.toContain('加入了街坊群（');
   });
 
-  it('已发现偏好时默认选中偏好果；没有整果时不能选卖，也不扣尾数', async () => {
+  it('已发现偏好时默认选中偏好果；没有整果时不能选卖，也不提尾数', async () => {
     const config = uiConfig();
     const known = await mount({ config, state: arrived(config, { fruits: { apple: 1 }, discovered: true }) });
     known.click('[data-testid=hs-reception]');
@@ -468,10 +483,11 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     const visit = activeVisit(empty.state());
     empty.click('[data-testid=hs-reception]');
     empty.click('[data-testid=visit-open-recommend]');
-    expect(empty.text('[data-testid=visit-purchase-apple]')).toContain('尾数不可当整果出售');
+    expect(empty.text('[data-testid=visit-purchase-apple]')).toContain('没有整果可卖');
     expect(empty.text('[data-testid=visit-purchase-apple]')).not.toContain('0.20');
     expect(empty.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-btn-apple]')!.disabled).toBe(true);
-    expect(empty.text('[data-testid=visit-purchase-empty]')).toContain('尾数不可当整果出售');
+    expect(empty.text('[data-testid=visit-purchase-empty]')).toContain('没有整果可卖');
+    expect(empty.text('[data-testid=visit-page]')).not.toContain('尾');
     expect(empty.state().inventory.remainders.apple).toBe(20);
     expect(empty.state().customers.activeVisitId).toBe(visit.id);
   });

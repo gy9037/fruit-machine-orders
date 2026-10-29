@@ -88,7 +88,7 @@ describe('#139 接待三视图共用舞台', () => {
     expect(h.text('[data-testid=visit-purchase-apple]')).toContain('已选中');
     expect(h.text('[data-testid=visit-purchase-confirm]')).toContain(`推荐购买苹果 · ${applePrice} 币`);
     expect(h.text('[data-testid=visit-purchase-joined]')).toContain('尚未入群');
-    expect(h.text()).toContain('成交才扣 1 枚整果并收款');
+    expect(h.text()).toContain('按整果成交');
     expect(h.text()).not.toContain('免费介绍');
     expect(h.text()).not.toContain('开始推荐');
   });
@@ -126,8 +126,9 @@ describe('#139 接待三视图共用舞台', () => {
     expect(h.root.querySelector('.visit-fruit-grid')!.children).toHaveLength(4);
     const text = h.text('[data-testid=visit-gifts]');
     for (const absent of ['梨', '葡萄', '桃', '火龙果']) expect(text).not.toContain(absent);
-    // R8：尾数只作“不可品尝”说明，不展示金额，也不参与赠送。
-    expect(h.text('[data-testid=visit-gift-orange]')).toContain('尾数不可用于品尝');
+    // R10 小修：卡片只显示整果数量；尾数属仓库结算，接待页不再说明也不出金额。
+    expect(h.text('[data-testid=visit-gift-orange]')).toContain('没有整果');
+    expect(h.text('[data-testid=visit-gift-orange]')).not.toContain('尾');
     expect(h.text('[data-testid=visit-gift-orange]')).not.toContain('0.20');
   });
 
