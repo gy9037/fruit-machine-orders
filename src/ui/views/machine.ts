@@ -64,6 +64,9 @@ export function betOrder(ctx: Ctx): string[] {
 }
 /** 24 灯象牙格（symbol-tile 原坐标）：起点 818,197，节距 79.83×72.25，格 76×69。 */
 const lampRect = (row: number, col: number): Rect => [Math.round(818 + (col - 1) * 79.83), Math.round(197 + (row - 1) * 72.25), 76, 69];
+/** #141 R10：design-r8b 的 8 个透明符号统一 80×80 画布（原像素居中补透明边），按格心绘制 80 设计像素，
+ *  可见图案与旧 73—76×69 原尺寸一致；倍率档 --lamp-scale 继续作用在这 80×80 上。 */
+export const LAMP_SYMBOL_PX = 80;
 const TILE: Record<string, string> = { apple: 'apple', orange: 'orange', papaya: 'papaya', bell: 'bell', watermelon: 'watermelon', star: 'star', seven: 'seven', bar: 'bar' };
 
 function multipliersOf(ctx: Ctx, symbolId: string): number[] {
@@ -108,11 +111,11 @@ function lamps(ctx: Ctx, s: GameState): string {
       const tile = cut !== null || TILE[cell.symbolId] === undefined ? null : assetUrl(`symbol-tile-${TILE[cell.symbolId]}`);
       // R8：有透明抠底符号时只画符号本身，不铺象牙方 tile / 底框；仍按倍率档等比缩放。
       const art = cut !== null
-        ? img(cut, 'lamp-symbol')
+        ? img(cut, 'lamp-symbol lamp-symbol-cut')
         : tile !== null
           ? img(tile, 'lamp-tile')
           : `${img(assetUrl(`lamp-${state}`), 'lamp-bg')}${img(symbolAsset(cell.symbolId), 'lamp-symbol')}`;
-      return `<div class="lamp at lamp-${state} icon-${tier.id}${running ? ' running' : ''}${hit ? ' is-hit' : ''}" data-key="lamp-${cell.index}" data-multiplier="${cell.multiplier}" data-icon-tier="${tier.id}" ${atVars(lampRect(pos.row, pos.col), `--lamp-scale:${tier.scale}`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
+      return `<div class="lamp at lamp-${state} icon-${tier.id}${running ? ' running' : ''}${hit ? ' is-hit' : ''}" data-key="lamp-${cell.index}" data-multiplier="${cell.multiplier}" data-icon-tier="${tier.id}" ${atVars(lampRect(pos.row, pos.col), `--lamp-scale:${tier.scale};--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
         ${art}
         <span class="lamp-name">${esc(name)}</span>
         <span class="lamp-mult num">×${cell.multiplier}</span>
@@ -605,6 +608,7 @@ export function renderMachine(ctx: Ctx): string {
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(units).padStart(2, '0'))}</b></span><span>💰 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     <div class="mc-board${coinPlate ? ' has-controls' : ''}${backdrop ? ' has-backdrop' : ''}" data-testid="machine-board">
     ${layer('machine-clean', [0, 0, 1586, 992], 'mc-backdrop')}
+    ${backdrop ? layer('machine-top-left-patch', [184, 0, 316, 106], 'mc-top-patch') : ''}
     <header class="mc-top">
       <button type="button" class="mc-back at" data-action="drawer-close" data-testid="machine-back" ${at([15, 10, 180, 56])}><span>← 返回店铺</span></button>
       <h1 class="sr-only" tabindex="-1">水果机</h1>

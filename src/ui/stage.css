@@ -125,7 +125,11 @@
 .mc-board .lamp .lamp-tile, .mc-board .lamp .lamp-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 /* #141 R5B：灯格图标按 SLOT_TABLE multiplier 分档（倍率越高越大）；只等比缩放现有符号图，灯格 overflow:hidden 保证不溢出。 */
 .mc-board .lamp .lamp-tile { transform: scale(var(--lamp-scale, 1)); transform-origin: center; transition: transform .15s ease-out; }
+/* #141 R10：R8b 符号统一 80×80 透明画布，按格心绘制 80 设计像素（可见图案与旧原尺寸一致），
+   倍率档仍通过 --lamp-scale 缩放；灯格 76×69 的 overflow:hidden 保证不铺底、不溢框。
+   只作用于私有构建的透明抠底件；缺件回退的 SVG/tile 仍按原 100% 铺格。 */
 .mc-board .lamp .lamp-symbol { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scale(var(--lamp-scale, 1)); transform-origin: center; filter: drop-shadow(0 2px 3px #0007); transition: transform .12s ease-out, filter .12s ease-out; }
+.mc-board .lamp .lamp-symbol-cut { inset: auto; left: calc(50% - var(--lamp-symbol, 80px) / 2); top: calc(50% - var(--lamp-symbol, 80px) / 2); width: var(--lamp-symbol, 80px); height: var(--lamp-symbol, 80px); }
 .mc-board .lamp-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .mc-board .lamp-mult { position: absolute; right: 2px; bottom: 1px; padding: 0 4px; font: 700 19px/21px monospace; color: #fff6e0; background: #2b1d12ee; border-radius: 3px; opacity: 0; pointer-events: none; }
 .mc-board .lamp:hover .lamp-mult, .mc-board .lamp:focus-visible .lamp-mult { opacity: 1; }
