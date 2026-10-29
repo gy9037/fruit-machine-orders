@@ -46,7 +46,7 @@ describe('#139 机台整页舞台', () => {
     expect(board.querySelector('.mc-stock-overview [data-testid=machine-calibration]')!.getAttribute('data-action')).toBe('machine-calibration');
     // 投币口位于正面操作排左端，与启动键、押分区分开。
     const slot = board.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
-    expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([808, 718]);
+    expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([802, 718]);
     expect(Number(slot.style.getPropertyValue('--w')) * (720 / 958)).toBeGreaterThanOrEqual(44);
     expect(board.querySelectorAll('.lamp[tabindex]')).toHaveLength(0);
     expect(slot.closest('.mc-credit')).toBeNull();

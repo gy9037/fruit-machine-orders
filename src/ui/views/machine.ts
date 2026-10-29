@@ -46,7 +46,7 @@ const LAYERS: Record<string, Rect> = {
 const READOUT_L: Rect = [836, 129, 237, 54];
 const READOUT_R: Rect = [1118, 129, 237, 54];
 /** #139 R2：正面操作排左端投币；中间两块封闭盖板仅预留空间。 */
-const COIN_HIT: Rect = [808, 718, 144, 74];
+const COIN_HIT: Rect = [802, 718, 144, 74];
 /** 左中账单纸：独立纸纹，避免复制结果纸的钉眼与折痕。 */
 const LEDGER: Rect = [138, 347, 543, 162];
 const FUNC_RECT: Record<string, Rect> = {
@@ -522,8 +522,7 @@ export function renderMachine(ctx: Ctx): string {
   const last = s.machine.lastSpin;
   // 最近一局已入库水果；新一局开奖中仍保留最近已结算记录。右窗始终显示钱包可用现金。
   const harvest = last === null ? 0 : Object.values(last.fruitGrant).reduce((a, b) => a + b, 0);
-  const coinPlate = assetUrl('machine-controls-r2') !== null;
-  const coinClear = assetUrl('machine-coin-clear') !== null;
+  const coinPlate = assetUrl('machine-controls-red') !== null;
   return `<div class="machine-page">
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(units).padStart(2, '0'))}</b></span><span>可用 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     <div class="mc-board${coinPlate ? ' has-controls' : ''}${backdrop ? ' has-backdrop' : ''}" data-testid="machine-board">
@@ -541,15 +540,14 @@ export function renderMachine(ctx: Ctx): string {
       <section class="mc-stage" aria-label="水果机展示区">
          <div class="mc-cabinet${tuned ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
           ${Object.entries(LAYERS).map(([id, rect]) => layer(id, rect)).join('')}
-          ${coinPlate ? layer('machine-controls-r2', [0, 0, 1586, 992], 'mc-controls-art') : '<span class="mc-controls-base at" ' + at([785, 709, 625, 90]) + ' aria-hidden="true"></span>'}
-          ${layer('machine-coin-clear', [0, 0, 1586, 992], 'mc-coin-clear-art')}
+          ${coinPlate ? layer('machine-controls-red', [0, 0, 1586, 992], 'mc-controls-art') : '<span class="mc-controls-base at" ' + at([785, 709, 625, 90]) + ' aria-hidden="true"></span>'}
           <span class="mc-expansion-cover at" ${at([964, 718, 74, 74])} aria-hidden="true"></span><span class="mc-expansion-cover at" ${at([1050, 718, 74, 74])} aria-hidden="true"></span>
           <div class="mc-marquee">
             <span class="mc-readout-label mc-harvest-label at" aria-hidden="true" ${at([832, 101, 246, 24])}>上局收获（个）</span>
             <span class="mc-readout-label at" aria-hidden="true" ${at([1114, 101, 247, 24])}>可用资金</span>
             <div class="mc-credit at" ${at(READOUT_L)}>${pageArt('C03-L01-readout-left', 'readout-art')}<b class="num" role="img" data-testid="machine-harvest-readout" aria-label="上局收获 ${harvest} 个水果"><span aria-hidden="true">${artDigits(String(harvest).padStart(4, '0'))}</span></b></div>
             <div class="mc-credit at" ${at(READOUT_R)}>${pageArt('C03-L01-readout-right', 'readout-art')}<b class="num" data-testid="machine-credit-readout" aria-label="${esc(`可用资金 ${right} 币`)}">${artDigits(right.padStart(4, '0'))}</b></div>
-            ${credit === null ? '' : `<button type="button" class="mc-coin-slot at${coinClear ? ' has-clear' : ''}" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinChute('mc-coin-chute')}<span class="mc-coin-label" aria-hidden="true">投币</span></button>`}
+            ${credit === null ? '' : `<button type="button" class="mc-coin-slot at" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinChute('mc-coin-chute')}</button>`}
           </div>
           <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
           <div class="mc-deck" aria-label="操作区">
