@@ -251,7 +251,7 @@ describe('#139 引导指向设备', () => {
     h.game.close();
   });
 
-  it('R6：通用确认弹窗接 C01-L12 纸面，缺图仍回退纯色卡且确认/取消语义不变', async () => {
+  it('R6/R7：通用确认弹窗接确认净件（R7 完整纸面，回退 C01-L12 横条），缺图仍回退纯色卡且确认/取消语义不变', async () => {
     const real = assets.assetUrl;
     const h = await mount({ state: completed118().s() });
     skipStory(h);
@@ -260,7 +260,7 @@ describe('#139 引导指向设备', () => {
     expect(h.root.querySelector('.dialog.paper-dialog')).toBeNull();
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     h.click('[data-testid=dialog-cancel]');
-    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'C01-L12-system-confirm-paper' ? '/test-paper.png' : real(id)));
+    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'confirm-modal-clean' ? '/test-paper.png' : id === 'C01-L12-system-confirm-paper' ? '/fallback-paper.png' : real(id)));
     h.click('[data-action=bet-rule][data-arg=apple]');
     const dlg = h.root.querySelector<HTMLElement>('.dialog.paper-dialog')!;
     expect(dlg).not.toBeNull();

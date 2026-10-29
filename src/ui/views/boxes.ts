@@ -1,8 +1,9 @@
 // 箱子商店与搜箱（03-ui-ux.md §7—§8）。搜箱进度只读 state.boxes（领域 Tick 推进）；
 // 未揭晓件只显示序号与占格，不读取其物品定义；当前件只显示与计时无关的固定弧长循环圈。
-// #139 Page2：商店四页（杂货铺首页/购箱/收购/物品回收）分别以 L04a/L04b/L04c 确认设计图作整页底，
-// 烘焙样例（入口文案、资金、箱价、按钮、收购行、数量）由不透明实时面板覆盖；干净层未交，仍列
-// MISSING-ART-SHOP-REQUEST.md。搜箱页 L05 仍由本文件的 renderSearch 负责。
+// #139 Page2：商店四页（杂货铺首页/购箱/收购/物品回收）。R7 起首页与收购页用 `.local/design-r6`
+// 的干净层（L04a-home-clean / L04c-buyback-clean + 入口牌/价签/标题/行/详情/成交键 9 件）作底，
+// 购箱页仍以 L04b 设计底承载木箱与招牌、价签换正式净纸；实时控件覆盖在上层。
+// 搜箱页 L05 仍由本文件的 renderSearch 负责。
 
 import type { BoxSession, GameState } from '../../domain';
 import { tutorialProgress, tutorialState } from '../../domain';
@@ -107,8 +108,10 @@ function homeRail(ctx: Ctx): string {
 }
 
 function entryButton(rect: readonly [number, number, number, number], to: 'boxes' | 'buyback' | 'lowprice', title: string, desc: string, go: string, testid: string): string {
-  return `<button type="button" class="shop-entry" style="${shopPx(rect)}" data-action="shop-view" data-arg="${to}" data-testid="${testid}">
-    ${pageArt('L04a-entry-plate', 'shop-entry-art')}
+  // R7：前两入口用 405×143 净牌，第三入口是 310×140 窄款；窄款不拉伸，文案按 300 宽排两行。
+  const plate = to === 'lowprice' ? 'L04a-lowprice-entry' : 'L04a-entry-blank';
+  return `<button type="button" class="shop-entry${rect[2] < 360 ? ' shop-entry-narrow' : ''}" style="${shopPx(rect)}" data-action="shop-view" data-arg="${to}" data-testid="${testid}">
+    ${pageArt(plate, 'shop-entry-art')}
     <span class="shop-entry-text"><b>${esc(title)}</b><span class="shop-entry-desc">${desc}</span><span class="shop-entry-go">${esc(go)}</span></span>
   </button>`;
 }
@@ -118,8 +121,7 @@ function renderShopHome(ctx: Ctx): string {
   if (state === null) return '<p>进度未加载</p>';
   const [e1, e2, e3] = SHOP_LAYOUT.homeEntries as readonly [typeof SHOP_LAYOUT.homeEntries[number], typeof SHOP_LAYOUT.homeEntries[number], typeof SHOP_LAYOUT.homeEntries[number]];
   const inner = `<h1 class="shop-sr-title" tabindex="-1">杂货铺</h1>
-    <span class="shop-sign-live" style="${shopPx(SHOP_LAYOUT.homeSign)}" data-testid="shop-sign" aria-hidden="true">${pageArt('L04a-sign-blank', 'shop-sign-art')}<span class="shop-sign-text">杂货铺</span></span>
-    <span class="shop-entry-band" style="${shopPx(SHOP_LAYOUT.homeEntryBand)}" aria-hidden="true">${pageArt('L04a-wood-band', 'shop-entry-band-art')}</span>
+    <span class="shop-sign-live" style="${shopPx(SHOP_LAYOUT.homeSign)}" data-testid="shop-sign" aria-hidden="true"><span class="shop-sign-text">杂货铺</span></span>
     ${shopBack(ctx, 'scene', SHOP_LAYOUT.back)}${shopClose()}
     ${shopFunds(ctx, SHOP_LAYOUT.homeFunds)}
     ${entryButton(e1, 'boxes', '淘货', `${ctx.config.boxes.types.length} 只旧货箱 · 购买后进入搜箱`, '挑箱子 →', 'shop-browse')}
@@ -191,7 +193,7 @@ function shopCards(ctx: Ctx, state: GameState): string {
       const rel = ([x, y, w, h]: readonly [number, number, number, number]): [number, number, number, number] => [x - card[0], y - card[1], w, h];
       return `<article class="shop-card" style="${shopPx(card)}" data-key="box-${box.id}" data-testid="shop-${box.id}">
         <div class="shop-tag" style="${shopPx(rel(tag))}">
-          ${pageArt('L04b-price-paper', 'shop-tag-art')}
+          ${pageArt('L04b-price-paper-blank', 'shop-tag-art')}
           <div class="shop-tag-text">
             <b class="shop-price"><span class="num">${money(box.priceMinor, ctx.scale)}</span> 币</b>
             <span class="shop-tag-line" data-testid="shop-${box.id}-size" title="件数 ${facts.range} · ${facts.size}">件数 ${facts.range}<br>${facts.size}</span>

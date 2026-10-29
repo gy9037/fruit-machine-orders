@@ -180,14 +180,14 @@ describe('#139 商店舞台坐标与缩放', () => {
     expect(SHOP_LAYOUT.homeEntries).toHaveLength(3);
     expect(SHOP_LAYOUT.boxesTags).toHaveLength(3);
     expect(SHOP_LAYOUT.boxesButtons).toHaveLength(3);
-    expect(SHOP_LAYOUT.ledgerList).toEqual([609, 282, 570, 605]);
+    expect(SHOP_LAYOUT.ledgerList).toEqual([609, 282, 570, 563]);
     expect(SHOP_LAYOUT.ledgerDetail).toEqual([1187, 241, 369, 653]);
     expect(SHOP_LAYOUT.detailSell).toEqual([1210, 767, 325, 98]);
     const css = readFileSync('src/ui/shop.css', 'utf8');
     expect(css).toContain('.drawer.drawer-shop');
     expect(css).toContain('width: 1586px; height: 992px');
     expect(css).toContain('scale(var(--shop-scale, 1))');
-    expect(css).toContain('height: 605px');
+    expect(css).toContain('height: 563px');
     expect(css).toContain('overflow-y: auto');
     const app = readFileSync('src/ui/app.ts', 'utf8');
     expect(app).toContain("setProperty('--shop-scale'");

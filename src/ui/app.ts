@@ -677,12 +677,14 @@ export class App {
       </div>`;
     }
     const coinSkin = d.id === 'credit-insert' ? assetUrl('coin-panel-skin') : null;
-    // 通用确认弹窗：C01-L12 纸面皮肤（资源缺失时回退纯色卡，不改确认/取消/危险语义）。
-    const paperSkin = d.id === 'credit-insert' ? null : assetUrl('C01-L12-system-confirm-paper');
+    // 通用确认弹窗：R7 完整纸面（938×620：标题槽/正文区/左绿右米双键槽），缺图回退纯色卡，
+    // 不改确认/取消/危险语义。
+    const paperSkin = d.id === 'credit-insert' ? null : (assetUrl('confirm-modal-clean') ?? assetUrl('C01-L12-system-confirm-paper'));
     return `<div class="backdrop" data-action="dialog-backdrop"></div>
       <div class="dialog${d.id === 'credit-insert' ? ' coin-dialog' : paperSkin === null ? '' : ' paper-dialog'}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
         ${coinSkin === null ? '' : `<img class="coin-dialog-skin" src="${esc(coinSkin)}" alt="" aria-hidden="true">`}
         ${paperSkin === null ? '' : `<img class="dialog-skin" src="${esc(paperSkin)}" alt="" aria-hidden="true">`}
+        ${paperSkin === null ? '' : '<button type="button" class="paper-close" data-action="dialog-cancel" aria-label="关闭弹窗">×</button>'}
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body">${d.body()}</div>
         ${blocked === null || d.id === 'credit-insert' ? '' : `<p class="reason">${esc(blocked)}</p>`}
@@ -1857,7 +1859,7 @@ export class App {
             title: '出门去哪里',
             body: () =>
               `<button type="button" class="door-destination" data-action="door-go" data-arg="shop" data-testid="door-destination-shop" aria-label="出门去街口杂货铺：淘旧货箱、看收购清单">
-                  ${pageArt('door-thumbnail', 'door-thumb-art')}
+                  ${pageArt('door-thumbnail-clean', 'door-thumb-art') || pageArt('door-thumbnail', 'door-thumb-art')}
                   <span class="door-dest-text"><b>街口杂货铺</b><span>淘货 · 杂货收购</span></span>
                 </button>`,
             confirmLabel: null,

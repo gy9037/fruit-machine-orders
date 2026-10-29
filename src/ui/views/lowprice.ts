@@ -1,6 +1,6 @@
 // 杂货铺“物品回收”（#117，DR-012）原生呈现：#139 Page2 借 L04c 构图，标题/说明改为低价规则。
 // 仓库中的材料、旧杂物与未安装增强件按基础价 60% 即收，不看本轮收购清单、不占额度、不叠回收修正。
-// 单价只读领域 lowPriceQuote，成交额来自 SellLowPrice 试算，UI 不另算。干净层未交，仍列 MISSING-ART-SHOP-REQUEST.md。
+// 单价只读领域 lowPriceQuote，成交额来自 SellLowPrice 试算，UI 不另算；右账本与详情卡用 L04c 干净层净件。
 
 import type { GameState, ItemInstance } from '../../domain';
 import { lowPriceQuote } from '../../domain';
@@ -111,7 +111,7 @@ function detailHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>
     </div>
     ${reason === '' ? '' : `<p class="shop-detail-reason" style="${shopPx(SHOP_LAYOUT.detailReason)}" data-testid="shop-detail-reason">${esc(reason)}</p>`}
     <button type="button" class="shop-sell" style="${shopPx(SHOP_LAYOUT.detailSell)}" data-action="shop-detail-sell" data-arg="${esc(g.defId)}"${t.ok ? '' : ' disabled'}>
-      ${pageArt('L04c-sell-button', 'shop-sell-art')}<span>物品回收</span></button>
+      ${pageArt('L04c-sell-button-blank', 'shop-sell-art')}<span>物品回收</span></button>
   </div>`;
 }
 
@@ -132,11 +132,10 @@ export function renderShopLowPrice(ctx: Ctx): string {
       <span>仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 随时成交，不看本轮清单</span>
     </div>
     <div class="shop-list" data-testid="lowprice-list-wrap">
-      <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerList)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>
       ${groups.length === 0 ? '<p class="shop-list-empty" data-testid="lowprice-empty">仓库里没有可回收的物品。</p>' : `<ul class="buyback-list shop-list-scroll" data-testid="lowprice-list">${groups.map((g) => rowHtml(ctx, s, g, selected?.defId === g.defId)).join('')}</ul>`}
     </div>
     <div class="shop-detail" data-testid="shop-lowprice-detail">
-      <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>
+      <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail', 'shop-paper-tile')}</span>
       ${detailHtml(ctx, s, selected)}
     </div>
     <p class="shop-fine sr">不占也不补周期额度；不叠加回收修正；上榜时“杂货收购”出价更高。</p>`;

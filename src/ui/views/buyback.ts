@@ -1,7 +1,7 @@
 // 杂货铺“杂货收购”（#115，L04c）与“物品回收”（#117，DR-012）的原生呈现。
-// #139 Page2：L04c 确认设计图作整页底；右账本里的烘焙示例行/单价/数量/成交按钮由不透明实时纸面覆盖。
+// #139 R7：L04c-buyback-clean 干净层作整页底，右账本的标题板/收购行/详情卡/成交键换正式净件；
 // 只读真实 state.shop 本轮 12 行；报价、额度与成交均来自 SellBuyback 试算，UI 不另算价格。
-// 刷新倒计时按有效经营时间，离线、搜箱入场与逐件揭晓时暂停。干净层未交，仍列 MISSING-ART-SHOP-REQUEST.md。
+// 刷新倒计时按有效经营时间，离线、搜箱入场与逐件揭晓时暂停。
 
 import type { BuybackRow, GameState, ItemInstance } from '../../domain';
 import { buybackRemainingMs } from '../../domain';
@@ -79,6 +79,7 @@ function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow, selected: boolean): st
   const reason = reasonOf(ctx, s, row);
   const name = itemName(ctx.config, row.defId);
   return `<li class="buyback-row${selected ? ' is-selected' : ''}" data-key="bb-${esc(row.defId)}" data-testid="buyback-${esc(row.defId)}">
+      ${pageArt('L04c-buyback-row', 'bb-row-art')}
       <div class="bb-action"><button type="button" class="shop-sell-mini" data-action="buyback-sell" data-arg="${esc(row.defId)}"${t?.ok ? '' : ' disabled'}>${icon('recycle')}卖给老板</button>
       ${reason ? `<span class="bb-reason">${esc(reason)}</span>` : ''}</div>
       <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(row.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(name)} 的收购详情">
@@ -154,7 +155,7 @@ function detailHtml(ctx: Ctx, s: GameState, row: BuybackRow | null): string {
     </div>
     ${reason === '' ? '' : `<p class="shop-detail-reason" style="${shopPx(SHOP_LAYOUT.detailReason)}" data-testid="shop-detail-reason">${esc(reason)}</p>`}
     <button type="button" class="shop-sell" style="${shopPx(SHOP_LAYOUT.detailSell)}" data-action="shop-detail-sell" data-arg="${esc(row.defId)}"${t.ok ? '' : ' disabled'}>
-      ${pageArt('L04c-sell-button', 'shop-sell-art')}<span>出售给老板</span></button>
+      ${pageArt('L04c-sell-button-blank', 'shop-sell-art')}<span>出售给老板</span></button>
   </div>`;
 }
 
@@ -172,15 +173,14 @@ export function ledgerShell(ctx: Ctx, s: GameState | null, opts: { view: 'buybac
   const funds = s === null ? '—' : money(available(s), ctx.scale);
   return `<div class="shop-ledger" data-testid="${opts.pageTestId}">
     <section class="shop-stage" data-testid="shop-stage" data-view="${opts.view}" aria-label="${esc(opts.title)}">
-      ${pageArt('L04c-page', 'shop-page-art')}
+      ${pageArt('L04c-buyback-clean', 'shop-page-art')}
       <button type="button" class="shop-hit shop-hit-back" style="${shopPx(SHOP_LAYOUT.back)}" data-action="shop-view" data-arg="home" data-testid="back-shop-home" aria-label="返回店铺"><span class="shop-hit-label">← 返回店铺</span></button>
       <button type="button" class="shop-hit shop-hit-close" style="${shopPx(SHOP_LAYOUT.close)}" data-action="nav" data-arg="scene" aria-label="关闭杂货铺"><span class="shop-hit-label" aria-hidden="true">×</span></button>
       ${hudWallet(ctx, { style: shopPx([1190, 14, 260, 62]), testid: 'shop-ledger-wallet' })}
-      <span class="shop-title-art" style="${shopPx(SHOP_LAYOUT.ledgerTitle)}" aria-hidden="true">${pageArt('L04c-title-cover', 'shop-title-cover')}</span>
+      <span class="shop-title-art" style="${shopPx(SHOP_LAYOUT.ledgerTitle)}" aria-hidden="true">${pageArt('L04c-title-blank', 'shop-title-cover')}</span>
       <h1 class="shop-title-live" style="${shopPx(SHOP_LAYOUT.ledgerTitleText)}" tabindex="-1">${esc(opts.title)}</h1>
       ${opts.inner}
       <div class="shop-bottom" style="${shopPx(SHOP_LAYOUT.ledgerBottom)}" data-testid="shop-bottom">
-        ${pageArt('L04c-board-strip', 'shop-bottom-art')}
         <span class="shop-bottom-text"><b>可用 <span class="num">${funds}</span> 币</b>${s === null ? '' : ` · ${opts.bottom}`}</span>
         ${custody === '' ? '' : `<details class="shop-more shop-more-bottom"><summary>修理机器原件保管</summary><div class="shop-more-body">${custody}</div></details>`}
       </div>
@@ -204,11 +204,10 @@ export function renderShopBuyback(ctx: Ctx): string {
       <span data-testid="buyback-refresh">${esc(refreshText(ctx, s))}</span>
     </div>
     <div class="shop-list" data-testid="shop-list">
-      <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerList)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>
       <ul class="buyback-list shop-list-scroll" data-testid="buyback-list">${shop.rows.map((row) => rowHtml(ctx, s, row, selected?.defId === row.defId)).join('')}</ul>
     </div>
     <div class="shop-detail" data-testid="shop-buyback-detail">
-      <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>
+      <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail', 'shop-paper-tile')}</span>
       ${detailHtml(ctx, s, selected)}
     </div>
     <p class="shop-fine sr">本轮池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''} · 单价 = 基础价 × 本轮系数 · 额度不结转。${channelNote(ctx)}</p>`;

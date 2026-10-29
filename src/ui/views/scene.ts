@@ -16,7 +16,7 @@ import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
 import { currentVisit, preferenceText } from './visit';
-import { artDigits, customerArt, pageArt } from '../page-art';
+import { artDigits, customerFigure, pageArt } from '../page-art';
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -249,7 +249,13 @@ export function renderScene(ctx: Ctx): string {
     ${pageArt('scene-clean', 'scene-backdrop')}
     <div class="scene-owner-art" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}">${pageArt('arong-repair-clean')}</div>
     ${pageArt('scene-counter-front', 'scene-counter-art')}
-    ${visitorView ? `<div class="scene-customer-art">${customerArt(visitorView.customer.candidateKey)}</div>` : ''}
+    ${visitorView ? (() => {
+      // R7：背向净件按 L13 座位线/脚底重算落点；缺件退回正面净件与旧坐标。
+      const fig = customerFigure(visitorView.customer.candidateKey, 'scene');
+      if (fig.rect === null) return `<div class="scene-customer-art">${fig.html}</div>`;
+      const [x, y, w, h] = fig.rect;
+      return `<div class="scene-customer-art is-back" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${fig.html}</div>`;
+    })() : ''}
     ${pageArt('scene-clean', 'scene-edge scene-edge-l')}${pageArt('scene-clean', 'scene-edge scene-edge-r')}
     <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
       <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24" aria-label="${esc(`上局收获 ${harvest} 个水果`)}">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>

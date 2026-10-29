@@ -11,7 +11,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
-import { customerArt, boundedPerson, pageArt } from '../page-art';
+import { customerFigure, boundedPerson, pageArt } from '../page-art';
 import { hudWallet } from '../hud';
 
 export interface VisitView {
@@ -79,11 +79,13 @@ function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recomme
     <div class="visit-action-band at" style="${at(948, 804, 508, 133)}" aria-hidden="true"></div>`;
 }
 
-/** 真实候选客人的透明重建回贴；旧档无候选键时不出人物，不冒用其他街坊的外观。 */
+/** 真实候选客人的背向净件回贴（R7）；缺件退回正面净件，未知键不出人物，不冒用其他街坊的外观。 */
 function guestFigure(customer: Customer): string {
-  const art = customerArt(customer.candidateKey);
-  if (art === '') return '';
-  return `<div class="visit-guest at" style="${at(120, 312, 320, 653)}" aria-hidden="true">${art}</div>`;
+  const fig = customerFigure(customer.candidateKey, 'visit');
+  if (fig.html === '') return '';
+  if (fig.rect === null) return `<div class="visit-guest at" style="${at(120, 312, 320, 653)}" aria-hidden="true">${fig.html}</div>`;
+  const [x, y, w, h] = fig.rect;
+  return `<div class="visit-guest visit-guest-back at" style="${at(x, y, w, h)}" aria-hidden="true">${fig.html}</div>`;
 }
 
 type FruitMode = 'gift' | 'purchase';

@@ -1,7 +1,7 @@
 /* #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 收购 / 物品回收变体）
    固定 1586×992 设计舞台：舞台内 1px = 1 设计像素，整组按 --shop-scale 等比 contain，根页不滚动。
-   已确认设计图作整页底；所有烘焙动态样例由不透明实时面板覆盖。干净层未交，属“设计底 + 实时控件”
-   中间版；缺图（公开构建）时同坐标回退原生材质色与文字。 */
+   R7：首页/收购/回收用 `.local/design-r6` 干净层（9 件）作整页底或分区底，实时控件覆盖在上层；
+   购箱页仍以 L04b 设计底承载木箱。缺图（公开构建）时同坐标回退原生材质色与文字。 */
 
 .drawer.drawer-shop {
   top: var(--banner-h, 0px); bottom: 0; left: 0; width: 100vw; display: block; padding: 0; border: 0; box-shadow: none;
@@ -69,27 +69,15 @@
 .shop-funds-text b { font: 700 26px/1 'Songti SC', serif; color: #ffe9b8; }
 .shop-stage:not(:has(.shop-page-art)) .shop-funds { background: linear-gradient(#2c241b, #1b1611); border: 2px solid #6b5536; border-radius: 6px; padding: 0 10px; }
 
-/* ── L04a 首页：三入口 / 木纹带 / 底部纸面 ───────────── */
-/* 8.2：首页招牌实时文案，盖住设计底烘焙的“旧货铺”。 */
+/* ── L04a 首页：三入口 / 底部纸面 ───────────────────── */
+/* 8.2：首页招牌是干净层的无字金属牌，实时店名直接压在牌面上。 */
 .shop-sign-live {
   position: absolute; z-index: 2; display: grid; place-items: center; pointer-events: none;
-  font: 700 46px/1 'Songti SC', serif; letter-spacing: .18em; text-indent: .18em; color: #8f1f16;
-  background: #efe2c4; border: 2px solid #8a6a43; border-radius: 3px;
-  box-shadow: inset 0 0 12px #8a6a4355, 0 3px 10px #0006;
-  text-shadow: 0 1px 0 #fff8;
+  font: 700 62px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; letter-spacing: .12em; text-indent: .12em;
+  color: #7a1a12; text-shadow: 0 1px 0 #fff6, 0 2px 3px #0003;
 }
-/* 有 L04a 原招牌底板时：木框/铁皮/吊链来自原图，只叠实时店名，不再贴一张奶油 CSS 牌。 */
-.shop-sign-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
 .shop-sign-text { position: relative; z-index: 1; }
-.shop-sign-live:has(.shop-sign-art) {
-  background: none; border: 0; border-radius: 0; box-shadow: none;
-  font-size: 64px; letter-spacing: .12em; text-indent: .12em; color: #7a1a12;
-  text-shadow: 0 1px 0 #fff6, 0 2px 3px #0003;
-}
 .shop-stage:not(:has(.shop-page-art)) .shop-sign-live { display: none; }
-.shop-entry-band { position: absolute; z-index: 1; display: block; pointer-events: none; }
-.shop-entry-band-art { width: 100%; height: 100%; object-fit: fill; display: block; }
-.shop-stage:not(:has(.shop-entry-band-art)) .shop-entry-band { background: linear-gradient(180deg, #3a2414, #24160c); }
 .shop-entry {
   position: absolute; z-index: 4; display: block; padding: 0; border: 2px solid transparent; border-radius: 10px;
   background: transparent; color: #f6e7c6; text-align: center;
@@ -99,6 +87,11 @@
 .shop-entry-text b { font: 700 44px/1 'Songti SC', serif; letter-spacing: .12em; color: #f8e9c6; text-shadow: 0 2px 4px #000b; }
 .shop-entry-desc { font-size: 20px; line-height: 1.2; color: #ead7b0; text-shadow: 0 1px 2px #0009; }
 .shop-entry-go { font-size: 18px; line-height: 1.2; color: #f2c884; text-shadow: 0 1px 2px #0009; }
+/* 第三入口是 310×140 净牌（设计专用窄比例）：不拉伸，文案收窄两行。 */
+.shop-entry-narrow .shop-entry-text { gap: 3px; padding: 0 12px; }
+.shop-entry-narrow .shop-entry-text b { font-size: 40px; }
+.shop-entry-narrow .shop-entry-desc { max-width: 286px; font-size: 16px; line-height: 1.15; white-space: normal; }
+.shop-entry-narrow .shop-entry-go { font-size: 15px; }
 .shop-stage:not(:has(.shop-entry-art)) .shop-entry { background: linear-gradient(180deg, #244a3b, #163127); border-color: #b08a4a; box-shadow: inset 0 0 0 3px #0d2018; }
 .shop-entry:hover, .shop-entry:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 22px #ffcf8a44; outline: none; }
 
@@ -185,35 +178,43 @@
 
 /* ── L04c 收购 / 低价：清单、详情、数量、成交 ─────────── */
 .shop-round {
-  position: absolute; z-index: 5; display: grid; align-content: center; gap: 3px; padding: 4px 12px; color: #3b2a19;
-  background: #ead7b3 var(--mat-paper, none) center / 300px auto; border: 1px solid #b99b6e; border-radius: 3px;
+  position: absolute; z-index: 5; display: grid; align-content: center; gap: 3px; padding: 2px 12px; color: #3b2a19;
+  background: none;
 }
 .shop-round > b { font: 700 22px/1.1 'Songti SC', serif; color: #4a2f1c; }
 .shop-round > span { font-size: 15px; line-height: 1.2; color: #5a4430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shop-stage:not(:has(.shop-page-art)) .shop-round { background: #ead7b3; }
+.shop-stage:not(:has(.shop-page-art)) .shop-round { background: #ead7b3; border: 1px solid #b99b6e; border-radius: 3px; }
 
 .shop-list, .shop-detail { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .shop-paper-hold { position: absolute; z-index: 0; overflow: hidden; display: block; pointer-events: none; }
 .shop-paper-tile { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 详情卡是 369×653 净件，按原尺寸铺满自身槽位，不再平铺派生纸。 */
+.shop-detail-hold .shop-paper-tile { object-fit: fill; }
 .shop-stage:not(:has(.shop-paper-tile)) .shop-paper-hold { background: #efe0c2; border: 1px solid #b99b6e; }
 .shop-list-empty {
   position: absolute; z-index: 4; left: 609px; top: 430px; width: 570px; margin: 0; padding: 18px;
   text-align: center; font-size: 22px; color: #4a3622; background: #f3e4c3cc; border: 1px dashed #a88a5c; border-radius: 6px;
 }
 .shop-stage .buyback-list {
-  position: absolute; z-index: 2; left: 609px; top: 282px; width: 570px; height: 605px; box-sizing: border-box;
-  margin: 0; padding: 9px 10px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 98px; gap: 8px;
+  position: absolute; z-index: 2; left: 609px; top: 282px; width: 570px; height: 563px; box-sizing: border-box;
+  margin: 0; padding: 3px 10px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 140px; gap: 0;
   overflow-y: auto; overscroll-behavior: contain; pointer-events: auto;
   scrollbar-width: thin; scrollbar-color: #b08a4a99 transparent;
 }
 .shop-stage .buyback-list::-webkit-scrollbar { width: 10px; }
 .shop-stage .buyback-list::-webkit-scrollbar-thumb { background: #b08a4a99; border-radius: 5px; }
+/* 一行 = 净件 L04c-buyback-row（550×140 原尺寸）；未选中略压饱和，选中另加金框，不发明新状态图。 */
 .shop-stage .buyback-row {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 8px;
-  height: 98px; box-sizing: border-box; margin: 0; padding: 5px 8px; border: 1px solid #c3a578; border-radius: 6px;
-  background: #f8ebd4f2; color: #3b2a19;
+  height: 140px; box-sizing: border-box; margin: 0; padding: 10px 10px 10px 12px; border: 0; border-radius: 0;
+  background: none; color: #3b2a19;
 }
-.shop-stage .buyback-row.is-selected { background: #fff2d4; border: 2px solid #b58a44; box-shadow: inset 0 0 0 1px #e6c98d; }
+.bb-row-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-stage .buyback-row:not(.is-selected) { border-radius: 6px; box-shadow: inset 0 0 0 3px #d9c39a; }
+.shop-stage .buyback-row:not(.is-selected) .bb-row-art { filter: saturate(.78) brightness(1.01); }
+.shop-stage .buyback-row.is-selected { border-radius: 6px; box-shadow: inset 0 0 0 3px #a8762f, inset 0 0 22px #d8b06a55; }
+.shop-stage .buyback-row.is-selected .bb-row-art { filter: saturate(1.04) brightness(1.03); }
+.shop-stage .buyback-row > :not(.bb-row-art) { position: relative; z-index: 1; }
 .shop-stage .bb-action { grid-column: 2; grid-row: 1; }
 .shop-stage .bb-select { grid-column: 1; grid-row: 1; }
 .shop-stage .bb-select {
@@ -296,12 +297,12 @@
 .shop-more-bottom { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 2; }
 .shop-more-bottom > summary { min-height: 30px; font-size: 15px; }
 .shop-more-bottom .shop-more-body { right: 0; }
-.shop-bottom:not(:has(.shop-bottom-art)) { background: #2a1c11; border-top: 1px solid #6b4a2a; }
+.shop-bottom:not(:has(.shop-bottom-art)) { background: transparent; }
 
 /* 详情缺纸底的公开构建回退：同坐标不透明纸面。 */
 .shop-stage:not(:has(.shop-page-art)) .shop-list::before,
 .shop-stage:not(:has(.shop-page-art)) .shop-detail::before { content: ''; position: absolute; background: #efe0c2; border: 1px solid #b99b6e; }
-.shop-stage:not(:has(.shop-page-art)) .shop-list::before { left: 609px; top: 282px; width: 570px; height: 605px; }
+.shop-stage:not(:has(.shop-page-art)) .shop-list::before { left: 609px; top: 282px; width: 570px; height: 563px; }
 .shop-stage:not(:has(.shop-page-art)) .shop-detail::before { left: 1187px; top: 258px; width: 369px; height: 636px; }
 
 /* ── 高对比 / 减少动态 ─────────────────────────────── */

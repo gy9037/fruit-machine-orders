@@ -25,9 +25,75 @@ export function boundedPerson(id: string, pixels: readonly number[], bounds: rea
   const w = right - x, h = bottom - y;
   return `<span class="bounded-person" style="aspect-ratio:${w}/${h}"><img src="${esc(url)}" data-asset-id="${esc(id)}" alt="" aria-hidden="true" style="width:${pixels[0]! / w * 100}%;height:${pixels[1]! / h * 100}%;left:${-x / w * 100}%;top:${-y / h * 100}%"></span>`;
 }
+/** 手机/群聊头像：优先 L07/L09 插画图标净件，缺图回退旧头像净件。 */
+function avatarArt(key: string): string {
+  return pageArt(`avatar-${key}-icon`, 'customer-avatar') || pageArt(`avatar-${key}`, 'customer-avatar');
+}
 export function customerArt(key: string | null | undefined, avatar = false): string {
   if (!key || !PEOPLE.has(key)) return '';
-  return avatar ? pageArt(`avatar-${key}`, 'customer-avatar') : boundedPerson(`customer-${key}-full`, [1024, 1536], PERSON_BOUNDS[key]!);
+  return avatar ? avatarArt(key) : boundedPerson(`customer-${key}-full`, [1024, 1536], PERSON_BOUNDS[key]!);
+}
+
+// ── #139 R7：来客背向净件（customer-<key>-back，1024×1536 透明画布）─────────────
+// 8 张背向坐姿与正面净件不是同一剪裁：正面按宽度贴底，背向的腿伸向右前、肩更宽，
+// 同一个宽框会把人物压小。这里按 alpha 实测的可见区 + 座位线重算：
+//   bounds = 可见 alpha 外框（px，1024×1536 画布）
+//   hip    = 臀/大腿下缘（座位接触线，行宽从躯干宽度落到小腿宽度的那一行）
+//   back   = 躯干背侧最左像素（贴凳锚点，比外框左边稳定）
+// 落点规则见 backFigure()：可见高度取与正面净件一致的 630 设计像素，臀部落在凳子座面，
+// 背侧贴凳沿内 13px；不照搬正面 [126,279,320,646] / [120,312,320,653] 坐标。
+const BACK_PERSON: Record<string, { bounds: readonly [number, number, number, number]; hip: number; back: number }> = {
+  lao_chen: { bounds: [0, 53, 943, 1475], hip: 1038, back: 133 },
+  xiao_man: { bounds: [66, 73, 946, 1474], hip: 1014, back: 114 },
+  wan_li: { bounds: [35, 51, 968, 1486], hip: 1027, back: 81 },
+  a_fen: { bounds: [0, 65, 980, 1477], hip: 1023, back: 132 },
+  a_qin: { bounds: [1, 53, 1007, 1496], hip: 1059, back: 176 },
+  zhou_bo: { bounds: [13, 107, 966, 1450], hip: 1005, back: 149 },
+  a_hai: { bounds: [17, 69, 948, 1482], hip: 1038, back: 134 },
+  liang_shu: { bounds: [21, 104, 988, 1475], hip: 1032, back: 66 },
+};
+
+/**
+ * 两处舞台都是 1586×992。凳面按实际背景净图实测（L13-idle → scene-clean.webp、reception-scene-clean）：
+ * 高脚凳座面 y≈755–815、凳沿 x≈140–150、凳脚落地 y≈970。臀部压座面取 778；
+ * 可见高度 630 与正面净件同尺寸（正面 646 含脚底软阴影，净身高约 630）。
+ */
+const BACK_PLACE = {
+  scene: { seatY: 778, stoolBack: 152, height: 630 },
+  visit: { seatY: 778, stoolBack: 148, height: 630 },
+} as const;
+export type BackPlace = keyof typeof BACK_PLACE;
+
+/** 背向净件的设计像素落点（可见区外框）。未知键返回 null，不出人物。 */
+export function backFigureRect(key: string | null | undefined, place: BackPlace): [number, number, number, number] | null {
+  if (!key || !(key in BACK_PERSON)) return null;
+  const { bounds, hip, back } = BACK_PERSON[key]!;
+  const [x0, y0, x1, y1] = bounds;
+  const { seatY, stoolBack, height } = BACK_PLACE[place];
+  const scale = height / (y1 - y0);
+  const w = (x1 - x0) * scale;
+  const h = height;
+  const x = stoolBack + 13 - (back - x0) * scale;
+  const y = seatY - (hip - y0) * scale;
+  return [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(w * 10) / 10, h];
+}
+
+/** 背向净件：外框即 alpha 可见区，图片按原画布比例反算偏移，不裁头不裁脚。 */
+export function backPersonArt(key: string | null | undefined, rect: readonly [number, number, number, number]): string {
+  if (!key || !(key in BACK_PERSON)) return '';
+  const url = assetUrl(`customer-${key}-back`);
+  if (url === null) return '';
+  const [x0, y0, x1, y1] = BACK_PERSON[key]!.bounds;
+  const w = x1 - x0, h = y1 - y0;
+  return `<span class="back-person" aria-hidden="true"><img src="${esc(url)}" class="back-person-img" data-asset-id="${esc(`customer-${key}-back`)}" alt="" draggable="false" style="width:${1024 / w * 100}%;height:${1536 / h * 100}%;left:${-x0 / w * 100}%;top:${-y0 / h * 100}%"></span>`;
+}
+
+/** 完整来客人物：有背向净件用背向（真实落点），缺件退回正面净件与旧落点。 */
+export function customerFigure(key: string | null | undefined, place: BackPlace): { rect: [number, number, number, number] | null; html: string } {
+  const rect = backFigureRect(key, place);
+  const back = rect === null ? '' : backPersonArt(key, rect);
+  if (back !== '') return { rect, html: back };
+  return { rect: null, html: customerArt(key) };
 }
 
 /** 保留完整金额；只有非负1—4位整数走原字形，其他格式原生显示。 */
