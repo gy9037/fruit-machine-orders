@@ -1035,7 +1035,7 @@
   .coin-quick { grid-template-columns: 1fr 145px; gap: 10px; }
 }
 
-/* #139 R3：参考实体金属导币槽；动画节点仅代表已成功保存的单枚投币。 */
+/* #139 R4：左端入口的长条导币槽，空槽进入；点击后竖币紧挨排列。 */
 .dialog.coin-dialog { padding: 24px 30px 20px; }
 .coin-dialog > h2 { padding-bottom: 12px; }
 .coin-dialog .dialog-body { padding-top: 12px; }
@@ -1044,32 +1044,22 @@
 .coin-quick-feeder > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .coin-quick-feeder > p { grid-column: auto; text-align: center; min-height: 18px; }
 .coin-quick-feeder .coin-receipt { color: #ffe0a1; font-size: 14px; }
-.coin-operation .coin-feeder { position: relative; width: 100%; height: 142px; min-height: 142px; padding: 0; background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: #e6d6b1; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; overflow: hidden; }
-.coin-guide-tray { position: absolute; width: 310px; height: 104px; max-width: 100%; left: 50%; top: 34px; transform: translateX(-50%); pointer-events: none; object-fit: contain; filter: drop-shadow(0 6px 5px #0009); }
-.coin-feeder-label { position: absolute; left: 0; right: 0; bottom: 3px; z-index: 4; color: #e8d4a1; font-size: 12px; font-weight: 700; letter-spacing: .15em; text-shadow: 0 1px 3px #000; }
-.coin-feeder:not(:disabled):hover .coin-guide-tray { filter: drop-shadow(0 0 6px #f8d78766) drop-shadow(0 6px 5px #0009); }
+.coin-operation .coin-feeder { position: relative; width: 100%; height: 142px; min-height: 142px; padding: 0; background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: #e6d6b1; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.coin-chute-scene { position: absolute; width: 360px; max-width: 100%; aspect-ratio: 1970 / 778; top: -5px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.coin-guide-tray { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 5px 4px #0009); }
+.coin-feeder-label { position: absolute; left: 0; right: 0; bottom: 0; color: #e8d4a1; font-size: 12px; font-weight: 700; letter-spacing: .15em; text-shadow: 0 1px 3px #000; }
+.coin-feeder:not(:disabled):hover .coin-guide-tray { filter: drop-shadow(0 0 5px #f8d78766) drop-shadow(0 5px 4px #0009); }
 .coin-feeder:disabled { opacity: .55; cursor: not-allowed; }
 .coin-feeder:focus-visible { outline: 2px solid #f8d787; outline-offset: 1px; }
-.coin-fx-stage { position: absolute; width: 310px; max-width: 100%; height: 110px; top: 0; left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none; overflow: hidden; }
-.coin-token { position: absolute; top: 0; left: calc(50% - 18px); display: grid; place-items: center; width: 36px; height: 36px; border: 3px ridge #ffe4a0; border-radius: 50%; color: #805017; font: 800 23px/1 Georgia, serif; background: radial-gradient(circle at 35% 25%, #fff4b3, #e8b740 55%, #ad6e22); box-shadow: inset 0 0 0 2px #9e6a2d, 2px 2px 0 #7e501c, 0 3px 5px #0008; text-shadow: 0 1px #ffeca6; }
-.coin-token-drop { animation: coin-drop-in 600ms cubic-bezier(.4,0,.7,1) both; }
-.coin-token-feed { animation: coin-feed-in 1000ms linear both; }
-@keyframes coin-drop-in {
-  0% { transform: translateY(-40px) rotate(-35deg); opacity: 0; }
-  18% { opacity: 1; }
-  60% { transform: translateY(38px) rotate(12deg); opacity: 1; }
-  82% { transform: translateY(55px) rotate(0) scaleY(.7); opacity: 1; }
-  100% { transform: translateY(67px) scale(.35,.08); opacity: 0; }
-}
-@keyframes coin-feed-in {
-  0% { transform: translate(150px, 12px) rotate(25deg); opacity: 0; }
-  10% { opacity: 1; }
-  72% { transform: translate(0, 12px) rotate(0); opacity: 1; }
-  90% { transform: translate(0, 48px) scaleY(.7); opacity: 1; }
-  100% { transform: translate(0, 67px) scale(.35,.08); opacity: 0; }
-}
-.coin-tray-fallback { position: absolute; top: 65px; left: 50%; transform: translateX(-50%); width: 240px; height: 44px; border: 9px ridge #b1b8b8; border-radius: 5px 5px 14px 14px; background: #071419; box-shadow: 0 6px 8px #0009; }
+.coin-fx-stage { position: absolute; inset: 0; pointer-events: none; overflow: hidden; clip-path: inset(0 0 0 13%); }
+.coin-token-upright { position: absolute; left: var(--coin-x); top: var(--coin-y); width: 14%; height: 30%; transition: left 100ms linear, top 100ms linear; }
+.coin-token-art { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(1px 2px 1px #0008); }
+.coin-sliding { animation: coin-slide-left 420ms ease-in both; }
+@keyframes coin-slide-left { from { transform: translate(0,0); } to { transform: translate(-130%,-13%); } }
+.coin-tray-fallback { position: absolute; left: 3%; top: 37%; width: 94%; height: 43%; border: 6px ridge #adb8bd; border-radius: 8px; transform: skewY(7deg); background: linear-gradient(#657178,#e8eef0 24%,#68777e 52%,#c9d0d1 85%); box-shadow: 0 5px 7px #0009; }
+.coin-tray-fallback::before { content: ''; position: absolute; left: 1%; top: 0; width: 13%; height: 100%; border-radius: 50%; background: #10181c; box-shadow: inset -5px 0 3px #839096; }
+.coin-token-fallback { display: block; width: 46%; height: 88%; margin: 5% auto; border-radius: 50%; border: 3px ridge #dce3e5; background: linear-gradient(100deg,#69787f,#eef3f3 38%,#9aa7ad 60%,#596a73); box-shadow: -3px 0 #bdc8cd, 1px 2px 2px #0008; }
 .coin-manual-feedback { min-height: 32px; }
 .coin-dialog .dialog-actions { margin-top: 12px; }
-.reduce-motion .coin-token { display: none; animation: none; }
-@media (prefers-reduced-motion: reduce) { .coin-token { display: none; animation: none; } }
+.reduce-motion .coin-token-upright { display: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { .coin-token-upright { display: none; animation: none; } }

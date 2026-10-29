@@ -369,13 +369,15 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
     <div class="coin-balances" aria-live="polite"><span><small>钱包可用</small><strong><b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> <em>币</em></strong></span><span><small>机台可押</small><strong><b class="num" data-testid="coin-credits">${credit.whole}</b> <em>分</em></strong></span></div>
     <section class="coin-quick coin-quick-feeder" aria-labelledby="coin-quick-title">
       <h3 id="coin-quick-title">投入金币</h3>
-      <button type="button" class="coin-feeder" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-label="投币：点击投入1币，按住连续投入，松开停止" aria-describedby="coin-one-help">
-        <span class="coin-fx-stage" data-coin-fx data-key="coin-fx" data-keep aria-hidden="true"></span>
-        ${pageArt('coin-guide-tray', 'coin-guide-tray') || '<span class="coin-tray-fallback" aria-hidden="true"></span>'}
+      <button type="button" class="coin-feeder" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-label="投币：每次点击放入1币，可连续点击" aria-describedby="coin-one-help">
+        <span class="coin-chute-scene" aria-hidden="true">
+          ${pageArt('coin-guide-tray', 'coin-guide-tray') || '<span class="coin-tray-fallback"></span>'}
+          <span class="coin-fx-stage" data-coin-fx data-key="coin-fx" data-keep></span>
+        </span>
         <span class="coin-feeder-label">投 入 1 币</span>
       </button>
-      <p class="coin-receipt" data-coin-receipt data-key="coin-receipt" data-keep role="status">点一下投 1 币 · 按住连续投币</p>
-      <p id="coin-one-help" class="${one.ok ? 'muted' : 'reason'}">${one.ok ? '松手或移开即停止 · 每枚投入后即时到账' : esc(one.reason)}</p>
+      <p class="coin-receipt" data-coin-receipt data-key="coin-receipt" data-keep role="status">每点一次放入 1 币 · 可连续点击</p>
+      <p id="coin-one-help" class="${one.ok ? 'muted' : 'reason'}">${one.ok ? '游戏币竖放入槽，依次滑入左侧开口' : esc(one.reason)}</p>
     </section>
     <section class="coin-manual" aria-labelledby="coin-manual-title">
       <h3 id="coin-manual-title">手动投币</h3>

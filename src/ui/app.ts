@@ -1455,7 +1455,7 @@ export class App {
     // 共用键一次双击只执行当前动作，避免第二次click反向恢复；投币连点不受影响。
     if (el.classList.contains('mc-memory') && e.detail > 1) return;
     const action = el.getAttribute('data-action') ?? '';
-    if (action === 'credit-one') { this.coinFeeder.click(e.detail); return; }
+    if (action === 'credit-one') { this.coinFeeder.click(); return; }
     if (action === 'prologue-start' && this.story !== null) {
       this.startOpening(e.isTrusted);
       return;

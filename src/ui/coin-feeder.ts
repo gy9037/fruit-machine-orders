@@ -1,147 +1,108 @@
-/** 投币手势与演出：每一枚动画只在真实 InsertCoins 成功后创建。
- * 长按仅逐次提交单枚，不预扣整排、不补发后台错过的节拍。 */
-export const COIN_HOLD_DELAY = 500;
-export const COIN_FEED_INTERVAL = 240;
-const SELECTOR = '[data-action="credit-one"]';
+import { assetUrl } from './assets';
 
-type Gesture = { kind: 'pointer'; id: number } | { kind: 'key'; key: string };
+/** 每次点击保存一枚投币；队列只播放已到账的竖币滑入，不自动发起交易。 */
 export interface CoinFeederOptions {
   root: HTMLElement;
   allowed: () => boolean;
   insert: () => boolean;
   reducedMotion: () => boolean;
 }
-
 export class CoinFeeder {
-  private gesture: Gesture | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private visualTimers = new Set<ReturnType<typeof setTimeout>>();
-  private ignorePointerClick = false;
-  private fed = false;
+  private coins: HTMLElement[] = [];
   private total = 0;
   private disposed = false;
+  private key: string | null = null;
   private cleanup: Array<() => void> = [];
 
   constructor(private readonly opts: CoinFeederOptions) {
     const doc = opts.root.ownerDocument;
-    const listen = (target: EventTarget | null, type: string, fn: EventListener, capture = false) => {
-      target?.addEventListener(type, fn, capture);
-      this.cleanup.push(() => target?.removeEventListener(type, fn, capture));
+    const listen = (target: EventTarget | null, type: string, fn: EventListener) => {
+      target?.addEventListener(type, fn);
+      this.cleanup.push(() => target?.removeEventListener(type, fn));
     };
-    listen(opts.root, 'pointerdown', e => {
-      const p = e as PointerEvent;
-      const button = this.buttonAt(p.target);
-      if (!button || button.disabled || p.button !== 0 || p.isPrimary === false || this.gesture || !this.canInsert()) return;
-      this.ignorePointerClick = false;
-      this.begin({ kind: 'pointer', id: p.pointerId });
-    });
-    listen(doc, 'pointerup', e => {
-      const p = e as PointerEvent;
-      if (this.gesture?.kind === 'pointer' && this.gesture.id === p.pointerId) this.stop(false);
-    });
-    listen(doc, 'pointercancel', () => this.stop());
-    // 捕获非冒泡离开事件，覆盖滚动/重排导致按钮移出静止指针的情况。
-    listen(opts.root, 'pointerleave', e => {
-      const p = e as PointerEvent;
-      if (p.target === this.button() && this.gesture?.kind === 'pointer' && this.gesture.id === p.pointerId) this.stop();
-    }, true);
-    listen(doc, 'pointermove', e => {
-      const p = e as PointerEvent;
-      if (this.gesture?.kind !== 'pointer' || this.gesture.id !== p.pointerId) return;
-      const b = this.button()?.getBoundingClientRect();
-      if (!b || p.clientX < b.left || p.clientX > b.right || p.clientY < b.top || p.clientY > b.bottom) this.stop();
-    });
+    // 屏蔽系统按键重复；Space/Enter 的一次完整按放与鼠标单击一致。
     listen(opts.root, 'keydown', e => {
       const k = e as KeyboardEvent;
-      if (!this.buttonAt(k.target) || ![' ', 'Enter'].includes(k.key)) return;
+      if (!(k.target instanceof Element) || !k.target.closest('[data-action="credit-one"]') || ![' ', 'Enter'].includes(k.key)) return;
       k.preventDefault();
-      if (k.repeat || this.gesture || !this.canInsert()) return;
-      this.ignorePointerClick = false;
-      this.begin({ kind: 'key', key: k.key });
+      if (!k.repeat && this.key === null && this.canInsert()) this.key = k.key;
     });
     listen(doc, 'keyup', e => {
       const k = e as KeyboardEvent;
-      if (this.gesture?.kind !== 'key' || this.gesture.key !== k.key) return;
-      k.preventDefault();
-      const wasFed = this.fed;
-      this.stop(false);
-      if (!wasFed) this.step(false);
+      if (this.key !== k.key) return;
+      k.preventDefault(); this.key = null; this.click();
     });
-    listen(doc, 'focusout', e => { if (this.buttonAt(e.target)) this.stop(); });
+    listen(opts.root, 'focusout', () => { this.key = null; });
     listen(doc.defaultView, 'blur', () => this.stop());
     listen(doc, 'visibilitychange', () => { if (doc.visibilityState === 'hidden') this.stop(); });
     listen(doc.defaultView, 'pagehide', () => this.stop());
-    listen(opts.root, 'contextmenu', e => {
-      if (this.buttonAt(e.target)) { e.preventDefault(); this.stop(); }
-    });
   }
 
-  private button(): HTMLButtonElement | null { return this.opts.root.querySelector(SELECTOR); }
-  private buttonAt(target: EventTarget | null): HTMLButtonElement | null {
-    return target instanceof Element ? target.closest<HTMLButtonElement>(SELECTOR) : null;
-  }
   private canInsert(): boolean {
     return !this.disposed && this.opts.root.ownerDocument.visibilityState !== 'hidden' && this.opts.allowed();
   }
-  private begin(gesture: Gesture): void {
-    this.gesture = gesture;
-    this.fed = false;
-    this.timer = setTimeout(() => this.feed(), COIN_HOLD_DELAY);
-  }
-  private feed(): void {
-    this.timer = null;
-    if (!this.gesture || !this.canInsert()) { this.stop(); return; }
-    this.fed = true;
-    if (this.gesture.kind === 'pointer') this.ignorePointerClick = true;
-    if (!this.step(true)) { this.stop(); return; }
-    if (this.gesture && this.canInsert()) this.timer = setTimeout(() => this.feed(), COIN_FEED_INTERVAL);
-    else this.stop();
-  }
-
-  /** 短按由原生 click 提交，长按后的尾随 click 不重复扣币；辅助技术 click 同样可用。 */
-  click(detail = 0): void {
-    if (detail > 0 && this.ignorePointerClick) { this.ignorePointerClick = false; return; }
-    if (this.gesture) return;
-    this.step(false);
-  }
-  private step(stream: boolean): boolean {
-    if (!this.canInsert() || !this.opts.insert()) return false;
+  click(): void {
+    if (!this.canInsert() || !this.opts.insert()) return;
     this.total++;
     this.sync();
     const stage = this.opts.root.querySelector<HTMLElement>('[data-coin-fx]');
-    if (!stage || this.opts.reducedMotion()) return true;
+    if (!stage || this.opts.reducedMotion()) return;
     const coin = stage.ownerDocument.createElement('span');
-    coin.className = `coin-token ${stream ? 'coin-token-feed' : 'coin-token-drop'}`;
-    coin.textContent = '1';
+    coin.className = 'coin-token-upright';
+    const fallback = () => {
+      const face = stage.ownerDocument.createElement('span');
+      face.className = 'coin-token-fallback'; coin.replaceChildren(face);
+    };
+    const url = assetUrl('coin-token-upright');
+    if (url) {
+      const face = stage.ownerDocument.createElement('img');
+      face.className = 'coin-token-art'; face.alt = ''; face.draggable = false; face.src = url;
+      face.addEventListener('error', fallback, { once: true });
+      coin.append(face);
+    } else fallback();
+    this.coins.push(coin);
     stage.append(coin);
-    // 有界生命周期；删除视觉节点从不再提交交易。
-    const timer = setTimeout(() => { coin.remove(); this.visualTimers.delete(timer); }, stream ? 1050 : 650);
-    this.visualTimers.add(timer);
-    return true;
+    this.arrange();
+    // 初枚稍停便于看清放入；后续点击紧贴前币排列，不生成预置币。
+    if (this.timer === null) this.timer = setTimeout(() => this.slide(), 450);
   }
-  /** 在 App 重绘后同步状态；临时动画子树用 data-keep 保留。 */
+  private arrange(): void {
+    this.coins.forEach((coin, i) => {
+      coin.style.setProperty('--coin-x', `${18 + i * 1.4}%`);
+      coin.style.setProperty('--coin-y', `${24 + i * .5}%`);
+      coin.style.zIndex = String(i + 1);
+    });
+  }
+  private slide(): void {
+    this.timer = null;
+    const first = this.coins[0];
+    if (!first || this.disposed) return;
+    first.classList.add('coin-sliding');
+    this.timer = setTimeout(() => {
+      first.remove(); this.coins.shift(); this.arrange(); this.timer = null;
+      if (this.coins.length) this.timer = setTimeout(() => this.slide(), 100);
+    }, 420);
+  }
   sync(): void {
-    if (this.gesture && (!this.button() || !this.canInsert())) this.stop();
+    if (!this.canInsert()) this.key = null;
+    if (this.opts.reducedMotion()) this.clearVisuals();
     const receipt = this.opts.root.querySelector<HTMLElement>('[data-coin-receipt]');
-    if (receipt) receipt.textContent = this.total > 0 ? `本次已投入 ${this.total} 币` : '点一下投 1 币 · 按住连续投币';
+    if (receipt) receipt.textContent = this.total > 0 ? `本次已投入 ${this.total} 币` : '每点一次放入 1 币 · 可连续点击';
   }
-  stop(cancelClick = true): void {
-    if (cancelClick && this.gesture?.kind === 'pointer') this.ignorePointerClick = true;
-    this.gesture = null;
+  /** 仅清演出和待释放按键；绝无未结算的自动扣款。 */
+  stop(): void {
+    this.key = null; this.clearVisuals();
+  }
+  private clearVisuals(): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    for (const coin of this.coins) coin.remove();
+    this.coins = [];
   }
-  reset(): void {
-    this.stop();
-    this.ignorePointerClick = false;
-    this.total = 0;
-    for (const timer of this.visualTimers) clearTimeout(timer);
-    this.visualTimers.clear();
-    this.opts.root.querySelector('[data-coin-fx]')?.replaceChildren();
-  }
+  reset(): void { this.stop(); this.total = 0; }
   dispose(): void {
-    this.reset();
-    this.disposed = true;
+    this.reset(); this.disposed = true;
     for (const fn of this.cleanup.splice(0)) fn();
   }
 }
