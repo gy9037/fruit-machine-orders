@@ -745,15 +745,48 @@ button:disabled {
   flex: none;
 }
 
+/* #141 R8 品质：不再显示 “Q3 蓝” 文本 tag。品质 = 底图颜色 + 名称颜色 + 形状徽记 + 描边，
+   四者同时存在，不只靠颜色区分（形状/边框/物品图标仍可辨认）。 */
 .quality {
-  display: inline-block;
-  border: 1px dashed #a09487;
+  --q-line: #8b857a;
+  --q-bg: #e9e4da;
+  --q-ink: #4f4a42;
+  --q-name: #6f685c;
+  --q-name-light: #d6d2c8;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 2px;
+  border: 1px solid var(--q-line);
   border-radius: 4px;
-  padding: 0 5px;
-  font-size: 13px;
-  color: var(--paper);
+  background: var(--q-bg);
+  color: var(--q-ink);
+  font: 700 12px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   white-space: nowrap;
 }
+.quality[data-quality='gray'] { --q-line: #8b857a; --q-bg: #e9e4da; --q-ink: #4f4a42; --q-name: #6f685c; --q-name-light: #d6d2c8; }
+.quality[data-quality='green'] { --q-line: #3f7a3a; --q-bg: #e4efdc; --q-ink: #2f5f2b; --q-name: #3f7a3a; --q-name-light: #a6d8a0; }
+.quality[data-quality='blue'] { --q-line: #2e5f92; --q-bg: #e2ecf7; --q-ink: #244d78; --q-name: #2e5f92; --q-name-light: #9dc8ef; }
+.quality[data-quality='purple'] { --q-line: #724a8f; --q-bg: #eee5f5; --q-ink: #5c3a74; --q-name: #724a8f; --q-name-light: #cba9e3; }
+.quality[data-quality='gold'] { --q-line: #96701a; --q-bg: #f7eed2; --q-ink: #7a5a12; --q-name: #8a6518; --q-name-light: #f0cd7a; }
+.quality[data-quality='red'] { --q-line: #a0362c; --q-bg: #f8e4df; --q-ink: #842b22; --q-name: #a0362c; --q-name-light: #f0a49b; }
+.quality-shape { display: block; font-size: 12px; line-height: 1; }
+/* 名称着色与形状徽记同源；深色卡（搜箱已揭晓）用亮色变体。 */
+[data-quality='gray'] { --q-name: #6f685c; --q-name-light: #d6d2c8; }
+[data-quality='green'] { --q-name: #3f7a3a; --q-name-light: #a6d8a0; }
+[data-quality='blue'] { --q-name: #2e5f92; --q-name-light: #9dc8ef; }
+[data-quality='purple'] { --q-name: #724a8f; --q-name-light: #cba9e3; }
+[data-quality='gold'] { --q-name: #8a6518; --q-name-light: #f0cd7a; }
+[data-quality='red'] { --q-name: #a0362c; --q-name-light: #f0a49b; }
+.inv-stage .inv-card[data-quality] .inv-card-name,
+.inv-stage .inv-item-title[data-quality] { color: var(--q-name); }
+.shop-stage .bb-name[data-quality] b,
+.shop-stage .shop-detail-title[data-quality] { color: var(--q-name); }
+.search-stage .box-item[data-quality] .item-name,
+.search-stage .search-done-row[data-quality] b { color: var(--q-name-light); }
 
 .shop-card {
   display: grid;

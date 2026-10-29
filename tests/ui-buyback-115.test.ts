@@ -104,7 +104,8 @@ describe('#115 箱卡与搜箱 [happy-dom]', () => {
     expect(h.text('[data-testid=shop-scrap-size]')).toContain('最少 3 行');
     expect(h.text('[data-testid=shop-workshop-size]')).toContain('最少 4 行');
     expect(h.text('[data-testid=shop-premium-size]')).toContain('最少 5 行');
-    expect(h.text('[data-testid=shop-premium]')).toContain('Q6·红');
+    expect(h.text('[data-testid=shop-premium]')).toContain('★ 红');
+    expect(h.text('[data-testid=shop-premium]')).not.toContain('Q6');
     h.click('[data-action=buy-box][data-arg=premium]');
     h.click('[data-testid=dialog-confirm]');
     const box = h.state().boxes!;

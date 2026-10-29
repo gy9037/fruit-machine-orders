@@ -16,7 +16,7 @@ import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 import { renderFirstRepair, renderRepairCustody } from './first-repair';
 import { pageArt } from '../page-art';
-import { SEARCH_CELL_H, SEARCH_CELL_W, SEARCH_GRID_ROWS, SEARCH_LAYOUT, searchDesk, searchPx } from '../search-art';
+import { SEARCH_CELL_W, SEARCH_LAYOUT, searchDesk, searchPx } from '../search-art';
 import { SHOP_LAYOUT, SHOP_PAGE_ART, shopPx } from '../shop-art';
 import { hudWallet } from '../hud';
 
@@ -57,15 +57,16 @@ function searchStatus(ctx: Ctx, cls = ''): string {
   </div>`;
 }
 
-/** 三页共用资金牌：原画铆钉牌/金币保留，牌内文字区为不透明实时面。 */
+/** 三页共用资金牌：原画铆钉牌/金币保留，牌内文字区为不透明实时面。
+ *  R8：购箱页用 R7b 的 L04b-funds-blank 净牌（260×68，金币保留），不再用派生清字牌。 */
 function shopFunds(ctx: Ctx, rect: readonly [number, number, number, number]): string {
   const state = ctx.state;
   const amount = state === null ? '—' : money(available(state), ctx.scale);
   const frozen = state === null ? '—' : money(state.wallet.frozen, ctx.scale);
   const cash = state === null ? '—' : money(state.wallet.cash, ctx.scale);
-  return `<p class="shop-funds" style="${shopPx(rect)}" data-testid="shop-funds" title="${esc(`钱包可用 ${amount} 币 · 冻结 ${frozen} · 总 ${cash}`)}">
-    ${pageArt('shop-funds-plate', 'shop-funds-art')}
-    <span class="shop-funds-text" aria-label="${esc(`钱包可用 ${amount} 币`)}"><span aria-hidden="true">💰</span><b class="num">${amount}</b></span>
+  return `<p class="shop-funds shop-funds-clean" style="${shopPx(rect)}" data-testid="shop-funds" title="${esc(`钱包可用 ${amount} 币 · 冻结 ${frozen} · 总 ${cash}`)}">
+    ${pageArt('L04b-funds-blank', 'shop-funds-art')}
+    <span class="shop-funds-text" aria-label="${esc(`钱包可用 ${amount} 币`)}"><span aria-hidden="true">💰</span><b class="num">${amount}</b><small class="shop-funds-unit">币</small></span>
     <span class="shop-funds-sub" aria-hidden="true">冻结 ${esc(frozen)} · 总 ${esc(cash)}</span>
   </p>`;
 }
@@ -201,7 +202,7 @@ function shopCards(ctx: Ctx, state: GameState): string {
           </div>
         </div>
         <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="buy-box" data-arg="${box.id}"${t.ok ? '' : ' disabled'}>
-          ${pageArt('L04b-buy-button', 'shop-buy-art')}<span>${tutorialLocked ? '先修好机器' : '购买并搜箱'}</span>
+          ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>${tutorialLocked ? '先修好机器' : '购买并搜箱'}</span>
         </button>
         <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-${box.id}-reason">${boxReason(ctx, box.priceMinor, t)}</p>
       </article>`;
@@ -214,7 +215,16 @@ function renderShopBoxes(ctx: Ctx): string {
   if (state === null) return '<p>进度未加载</p>';
   if (ctx.config.boxes.types.length === 0) return '<p class="empty">箱子暂不可购买</p>';
   const tutorial = tutorialBoxRow(ctx, state);
+  // R8：干净整页底没有烘焙店招与箱面字，实时文字按原牌位/箱面位置压回去。
+  const boxNames = ctx.config.boxes.types
+    .map((box, i) => {
+      const rect = SHOP_LAYOUT.boxesNames[i];
+      return rect === undefined ? '' : `<span class="shop-box-name" style="${shopPx(rect)}" aria-hidden="true">${esc(box.label)}</span>`;
+    })
+    .join('');
   const inner = `<h1 class="shop-sr-title" tabindex="-1">淘货 · 旧货箱</h1>
+    <span class="shop-sign-live shop-sign-boxes" style="${shopPx(SHOP_LAYOUT.boxesSign)}" data-testid="shop-sign" aria-hidden="true"><span class="shop-sign-text">淘货</span></span>
+    ${boxNames}
     ${shopBack(ctx, 'home', SHOP_LAYOUT.back)}${shopClose()}
     ${shopFunds(ctx, SHOP_LAYOUT.boxesFunds)}
     <div class="shop-cards">${shopCards(ctx, state)}</div>
@@ -244,7 +254,9 @@ function revealedCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): s
   const item = s.inventory.items[entry.itemId];
   const fresh = ctx.ui.revealed?.boxId === box.boxId && ctx.ui.revealed.index === index;
   const name = item ? itemName(ctx.config, item.defId) : '已揭晓';
-  const size = Math.round(Math.min(SEARCH_CELL_W * w, SEARCH_CELL_H * h) * 0.82);
+  // R8：格盘始终铺满 717×643 视窗（4×5 等长箱不再局部滚动），图标按实际行高缩放，避免越界。
+  const cellH = SEARCH_LAYOUT.grid[3] / Math.max(1, box.layout.h);
+  const size = Math.round(Math.min(SEARCH_CELL_W * w, cellH * h) * 0.82);
   return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
     <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? instanceVisual(item, size) : ''}
     <b class="item-name">${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '物品'} · 占 ${w}×${h} 格</span></div>`;
@@ -253,9 +265,9 @@ function revealedCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): s
 /**
  * 未揭晓格：只读公开格位与顺序，不查询实例/品质。
  * 蒙版纹理来自 `search-unknown-2x2`（2×2 原尺寸）或 `search-unknown-cell`（逐格铺）；外框由 CSS 补，
- * 当前项只叠一个固定弧长循环圈，不写倒计时/百分比/品质暗示。
+ * 当前项只叠旋转扫描的放大镜与扫光，不写倒计时/百分比/品质暗示。
  */
-function maskedCell(box: BoxSession, index: number, tall: boolean): string {
+function maskedCell(box: BoxSession, index: number): string {
   const entry = box.entries[index]!;
   const { x, y, w, h } = entry.cells;
   const style = `grid-column:${x + 1} / span ${w};grid-row:${y + 1} / span ${h}`;
@@ -264,8 +276,8 @@ function maskedCell(box: BoxSession, index: number, tall: boolean): string {
   const mask = exact2x2
     ? pageArt('search-unknown-2x2', 'mask-art')
     : `<span class="mask-tiles" style="--mw:${w};--mh:${h}">${Array.from({ length: w * h }, () => pageArt('search-unknown-cell', 'mask-cell-art')).join('')}</span>`;
-  // 8.2 搜箱：当前件用 🔍 扫描标记（不转圈），未揭晓格统一叠 ❓；仍不泄露物品或品质。
-  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}${exact2x2 ? ' mask-2x2' : ''}${tall ? ' in-tall' : ''}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${index + 1} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w}×${h} 格">
+  // 8.2/R8 搜箱：当前件用旋转+上下扫描的 🔍 标记，未揭晓格统一叠 ❓；仍不泄露物品或品质。
+  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}${exact2x2 ? ' mask-2x2' : ''}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${index + 1} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w}×${h} 格">
     ${mask}<span class="mask-unknown" aria-hidden="true">❓</span>${current ? '<span class="search-lens" aria-hidden="true">🔍</span>' : ''}</div>`;
 }
 
@@ -315,21 +327,21 @@ function searchShell(ctx: Ctx, inner: string): string {
   </section></div>`;
 }
 
-/** 活动态：真实 entry.cells 放入 717×643 视窗；4 列、行数按 layout.h，超出 4 行只在视窗内滚动。 */
+/** 活动态：真实 entry.cells 放入 717×643 视窗；4 列、行数按 layout.h 均分铺满（R8 起不再内部滚动）。 */
 function searchActive(ctx: Ctx, s: GameState, box: BoxSession): string {
   const opening = box.status === 'opening';
-  const tall = box.layout.h > SEARCH_GRID_ROWS;
   const rows = box.layout.h;
-  const boardHeight = tall ? Math.round(SEARCH_CELL_H * rows * 100) / 100 : SEARCH_LAYOUT.grid[3];
-  const plate = tall ? '' : pageArt('search-empty-grid', 'search-grid-art');
+  // R8：所有行一次铺满视窗（5 行及以上不再出现半截卡片/内部滚动），格位仍按真实 cells 排。
+  const boardHeight = SEARCH_LAYOUT.grid[3];
+  const plate = pageArt('search-empty-grid', 'search-grid-art');
   const gridCells = Array.from({ length: box.layout.w * rows }, (_, i) => {
     const col = (i % box.layout.w) + 1;
     const row = Math.floor(i / box.layout.w) + 1;
-    return `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${col};grid-row:${row}">${tall ? pageArt('search-empty-cell', 'cell-art') : ''}</span>`;
+    return `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${col};grid-row:${row}"></span>`;
   }).join('');
-  const entries = box.entries.map((entry, i) => (i < box.revealIndex ? revealedCell(ctx, s, box, i) : maskedCell(box, i, tall))).join('');
+  const entries = box.entries.map((entry, i) => (i < box.revealIndex ? revealedCell(ctx, s, box, i) : maskedCell(box, i))).join('');
   const status = opening ? '正在开箱' : `第 ${box.revealIndex + 1} 件搜寻中`;
-  const size = `箱内 ${box.layout.w} 列 × ${rows} 行${tall ? ' · 格盘内滚动' : ''}`;
+  const size = `箱内 ${box.layout.w} 列 × ${rows} 行`;
   const reveal = `已揭晓 <b class="num">${box.revealIndex}/${box.entries.length}</b>`;
   const notes = `<div class="search-side-notes" style="${searchPx(SEARCH_LAYOUT.notes)}">
     <p class="search-side-note">整箱揭晓后自动入库<br>搜箱中，履约计时暂停</p>
@@ -340,7 +352,7 @@ function searchActive(ctx: Ctx, s: GameState, box: BoxSession): string {
       <p>揭晓顺序与格位来自购买时锁定的箱内布局，刷新或重开不重排。</p>
     </div></details>
   </div>`;
-  return searchShell(ctx, `<div class="search-board${tall ? ' is-tall' : ''}${opening ? ' is-opening' : ''}" data-testid="physical-box" data-opening="${opening}">
+  return searchShell(ctx, `<div class="search-board${opening ? ' is-opening' : ''}" data-testid="physical-box" data-opening="${opening}">
       <span class="sr" data-testid="box-layout">箱内 ${box.layout.w} 列 × ${rows} 行</span>
       <div class="search-board-scroll" style="${searchPx(SEARCH_LAYOUT.grid)}">
         ${plate}
@@ -362,7 +374,7 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
       if (it === undefined) return `<li class="search-done-row">#${i + 1} 已出售或已交付</li>`;
       // #120：增强件效果按实例路径／等级显示（升级模式定义上不挂效果）。
       const effect = it.kind === 'component' ? `<span class="search-done-effect">${esc(instanceEffectText(ctx.config, it).join('；'))}</span>` : '';
-      return `<li class="search-done-row">#${i + 1} ${instanceVisual(it, 76)}<b>${esc(instanceLabel(ctx.config, it))}</b> ${qualityBadge(it.quality)}${effect}</li>`;
+      return `<li class="search-done-row" data-quality="${esc(it.quality)}">#${i + 1} ${instanceVisual(it, 76)}<b>${esc(instanceLabel(ctx.config, it))}</b> ${qualityBadge(it.quality)}${effect}</li>`;
     })
     .join('');
   const actions = `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.actions)}">

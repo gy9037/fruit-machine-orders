@@ -77,6 +77,17 @@
   color: #7a1a12; text-shadow: 0 1px 0 #fff6, 0 2px 3px #0003;
 }
 .shop-sign-text { position: relative; z-index: 1; }
+/* R8 购箱：干净层中央是无字招牌，实时“淘货”压回牌面。 */
+.shop-sign-boxes .shop-sign-text { color: #22352c; text-shadow: 0 1px 0 #fff5, 0 2px 2px #0005; font-size: 60px; }
+/* R8 购箱：干净层清掉了箱面字，箱型名按原箱面位置实时压回。 */
+.shop-box-name {
+  position: absolute; z-index: 2; display: grid; place-items: center; pointer-events: none;
+  text-align: center; white-space: nowrap;
+  font: 700 44px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: .08em; text-indent: .08em; color: #2b2230;
+  text-shadow: 0 1px 0 #ffffffb0, 0 0 8px #fff5dcc0, 0 2px 3px #00000055;
+}
+.shop-stage:not(:has(.shop-page-art)) .shop-box-name { display: none; }
 .shop-stage:not(:has(.shop-page-art)) .shop-sign-live { display: none; }
 .shop-entry {
   position: absolute; z-index: 4; display: block; padding: 0; border: 2px solid transparent; border-radius: 10px;
@@ -227,7 +238,7 @@
 .shop-stage .bb-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 21px; line-height: 1.1; }
 .shop-stage .bb-name b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 23px/1.1 'Songti SC', serif; }
 .shop-stage .bb-kind { font-size: 14px; color: #6b573a; }
-.shop-stage .quality { flex: none; font-size: 13px; padding: 0 4px; border: 1px solid #9a7a4a; border-radius: 3px; background: #f8ecd4; color: #4e3b22; }
+.shop-stage .quality { flex: none; font-size: 14px; }
 .shop-stage .bb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; font-size: 14px; line-height: 1.35; color: #5a4430; }
 .shop-stage .bb-facts > span { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop-stage .bb-facts i { font-style: normal; color: #7a6446; }

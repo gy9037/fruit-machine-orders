@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #141 R5B：特殊符号（铃／星／7／BAR）直接加机台积分、上局水果与上局积分分离、抽奖图标尺寸档、
+// #141 R5B：特殊符号（铃／星／7／BAR）直接加机台积分、上局水果与上局得分分离、抽奖图标尺寸档、
 // 720 contain 构图与旧档迁移。证据分类：领域单元／属性、真实命令结算、happy-dom 渲染与真实 App 缩放变量。
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -372,15 +372,14 @@ describe('#141 R5B 界面', () => {
   };
   const state0Remainders = (s: GameState): Record<string, number> => s.inventory.remainders;
 
-  it('结果纸两行：四果局「上局水果 苹果 +N / 上局积分 +0 分」，特殊符号局「上局水果 无（积分局） / 上局积分 +N 分」', async () => {
+  it('结果纸两行：四果局「上局水果 苹果 +N / 上局得分 +0 分」，特殊符号局「上局水果 无（积分局） / 上局得分 +N 分」', async () => {
     const fruit = await mount({ state: spinState('apple', 'apple_1', 2), config });
     openMachine(fruit);
     expect(fruit.text('[data-testid=mc-result-fruits]')).toBe('上局水果苹果 +40');
-    expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局积分+0 分');
-    // 机台读数：左“上局水果（个）”，右“机台积分”，另有“上局积分”独立读数。
+    expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
+    // 机台读数：左“上局水果（个）”，右“机台积分”；R8 起顶部不再重复“上局得分”。
     expect(fruit.text('.mc-harvest-label')).toBe('上局水果（个）');
     expect(fruit.text('.mc-credit-label')).toBe('机台积分');
-    expect(fruit.text('[data-testid=machine-last-points]')).toContain('上局积分 +0');
     fruit.game.close();
 
     const pointState = spinState('bar', 'bar_1');
@@ -388,7 +387,6 @@ describe('#141 R5B 界面', () => {
     openMachine(point);
     expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局水果无（积分局）');
     expect(point.text('[data-testid=mc-result-point-value]')).toBe('+25 分');
-    expect(point.text('[data-testid=machine-last-points]')).toContain('上局积分 +25');
     expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('上局水果 0 个');
     expect(point.root.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('aria-label')).toBe(
       `机台积分 ${creditBalance(pointState, config)!.whole} 分`,
@@ -396,13 +394,13 @@ describe('#141 R5B 界面', () => {
     point.game.close();
   });
 
-  it('明细：积分局只列上局积分，不列水果奖励；四果局没有积分奖励行', async () => {
+  it('明细：积分局只列上局得分，不列水果奖励；四果局没有积分奖励行', async () => {
     const point = await mount({ state: spinState('bell', 'bell_2'), config });
     openMachine(point);
     point.click('[data-testid=machine-detail]');
     const detail = point.text('.settle');
     expect(detail).toContain('上局水果0（本局不产水果）');
-    expect(detail).toContain('上局积分+20 分');
+    expect(detail).toContain('上局得分+20 分');
     expect(detail).toContain('铃铛 → 机台积分（不出水果、不结转尾数）');
     for (const f of ['apple', 'orange', 'papaya', 'watermelon']) {
       expect(point.root.querySelector(`[data-testid=settle-value-${f}]`)).toBeNull();
@@ -414,7 +412,7 @@ describe('#141 R5B 界面', () => {
     fruit.click('[data-testid=machine-detail]');
     const fruitDetail = fruit.text('.settle');
     expect(fruitDetail).toContain('上局水果苹果 +20');
-    expect(fruitDetail).toContain('上局积分+0 分');
+    expect(fruitDetail).toContain('上局得分+0 分');
     expect(fruitDetail).not.toContain('→ 机台积分');
     fruit.game.close();
   });
@@ -464,7 +462,7 @@ describe('#141 R5B 界面', () => {
     h.game.close();
   });
 
-  it('空结果：两行分别为 0 与 +0 分；上局积分不因水果折算而变动', async () => {
+  it('空结果：两行分别为 0 与 +0 分；上局得分不因水果折算而变动', async () => {
     const base = createInitialState({ sessionId: 'r5b-ui-none', seed: SEED, config, createdOn: localDate() });
     base.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
     const d = driver(config, base);
@@ -479,9 +477,8 @@ describe('#141 R5B 界面', () => {
     const h = await mount({ state: store.getState(), config });
     openMachine(h);
     expect(h.text('[data-testid=mc-result-fruits]')).toBe('上局水果0');
-    expect(h.text('[data-testid=mc-result-points]')).toBe('上局积分+0 分');
+    expect(h.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
     expect(h.text('[data-testid=mc-result-meta]')).toContain('本次未押该项');
-    expect(h.text('[data-testid=machine-last-points]')).toContain('上局积分 +0');
     h.game.close();
   });
 
@@ -619,7 +616,7 @@ describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
     again.close();
   });
 
-  it('界面：旧果篮局仍按当时结果展示（四果篮文案），上局积分为 +0 分；存档页列出积分迁移记录', async () => {
+  it('界面：旧果篮局仍按当时结果展示（四果篮文案），上局得分为 +0 分；存档页列出积分迁移记录', async () => {
     const state = e4SpinState('bar_2', 'bar', 1, true);
     const text = asV9E4Text(state);
     const storage = new MemoryStorage();

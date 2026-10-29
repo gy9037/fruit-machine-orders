@@ -126,8 +126,9 @@ describe('#139 接待三视图共用舞台', () => {
     expect(h.root.querySelector('.visit-fruit-grid')!.children).toHaveLength(4);
     const text = h.text('[data-testid=visit-gifts]');
     for (const absent of ['梨', '葡萄', '桃', '火龙果']) expect(text).not.toContain(absent);
-    // 尾数只作“不可品尝”说明，不参与赠送。
-    expect(h.text('[data-testid=visit-gift-orange]')).toContain('尾数 0.20 币不能品尝');
+    // R8：尾数只作“不可品尝”说明，不展示金额，也不参与赠送。
+    expect(h.text('[data-testid=visit-gift-orange]')).toContain('尾数不可用于品尝');
+    expect(h.text('[data-testid=visit-gift-orange]')).not.toContain('0.20');
   });
 
   it('未发现偏好时整页不出现果名；发现后纸面同步显示', async () => {

@@ -1,6 +1,7 @@
 // #139 Page2：商店/购箱/收购/物品回收 L04a/L04b/L04c 固定 1586×992 设计舞台的坐标事实源。
 // R7：首页/收购/回收改用 `.local/design-r6` 的干净层（L04a-home-clean、L04c-buyback-clean 等 9 件），
-// 不再用设计整页底 + 派生清字覆盖；购箱页仍以 L04b 设计底承载木箱与招牌，价签换正式净纸。
+// 不再用设计整页底 + 派生清字覆盖；R8 购箱页改 `.local/design-r7b` 的 L04b-home-clean 干净整页底，
+// 价签/购买键/资金牌换净件，箱型名与招牌改成实时文字。
 // 老板对白、资金、入口文案、箱价、按钮、收购行、单价、数量、示例值都由不透明实时面板覆盖。
 //
 // 坐标：[x,y,w,h] 为左上原点的设计像素。M = 设计图/manifest 实测，V = 本实现的派生版面。
@@ -14,7 +15,7 @@ export const SHOP_LAYOUT = {
   close: [1466, 12, 68, 65] as Rect,
 
   // L04a 杂货铺首页：老板、柜台、三入口与底部纸面。
-  homeFunds: [1190, 14, 260, 62] as Rect,
+  homeFunds: [1194, 11, 260, 68] as Rect,
   // 8.2 命名：干净层招牌已是无字金属牌（[641,12,292,88]），只叠实时店名。
   homeSign: [641, 12, 292, 88] as Rect,
   // 三块入口牌落在柜台立面上：前两块 405×143 净牌，第三块是窄款 310×140（设计专用比例），
@@ -26,8 +27,15 @@ export const SHOP_LAYOUT = {
   ] as readonly Rect[],
   homeRail: [300, 856, 986, 132] as Rect,
 
-  // L04b 购箱：三箱跨柜台；价签与购买键按原牌位覆盖。
-  boxesFunds: [1190, 12, 260, 62] as Rect,
+  // L04b 购箱：R8 换干净整页底（无字招牌/木箱面/价签/按钮/资金）。
+  boxesFunds: [1194, 11, 260, 68] as Rect,
+  // 干净层保留无字招牌与三只空箱面：实时店名与箱型名压在原位。
+  boxesSign: [641, 12, 292, 88] as Rect,
+  boxesNames: [
+    [175, 478, 380, 82],
+    [595, 478, 380, 82],
+    [1015, 478, 380, 82],
+  ] as readonly Rect[],
   boxesTags: [
     [240, 582, 204, 130],
     [700, 582, 204, 130],
@@ -76,7 +84,7 @@ export function shopPx([x, y, w, h]: Rect): string {
 /** 三页设计底；缺图（公开构建）时舞台回退深木色，实时控件与文字不变。 */
 export const SHOP_PAGE_ART: Record<'home' | 'boxes' | 'buyback' | 'lowprice', string> = {
   home: 'L04a-home-clean',
-  boxes: 'L04b-page',
+  boxes: 'L04b-home-clean',
   buyback: 'L04c-buyback-clean',
   lowprice: 'L04c-buyback-clean',
 };

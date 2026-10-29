@@ -16,22 +16,29 @@ import { withBuybackRows } from './shop-115-helpers';
 const KEYS = ['lao_chen', 'xiao_man', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai', 'liang_shu'] as const;
 
 describe('R7 27 件净件的消费契约', () => {
-  it('商店四页：首页/收购/回收用干净层整页底，购箱仍用 L04b 设计底', () => {
+  it('商店四页：首页/购箱/收购/回收都用干净整页底（购箱 R8 接 R7b L04b-home-clean）', () => {
     expect(SHOP_PAGE_ART.home).toBe('L04a-home-clean');
     expect(SHOP_PAGE_ART.buyback).toBe('L04c-buyback-clean');
     expect(SHOP_PAGE_ART.lowprice).toBe('L04c-buyback-clean');
-    expect(SHOP_PAGE_ART.boxes).toBe('L04b-page');
+    expect(SHOP_PAGE_ART.boxes).toBe('L04b-home-clean');
     const boxes = readFileSync('src/ui/views/boxes.ts', 'utf8');
     expect(boxes).toContain('L04a-entry-blank');
     expect(boxes).toContain('L04a-lowprice-entry');
     expect(boxes).toContain('L04b-price-paper-blank');
+    // R8：净购买键/净资金牌替换派生件；设计底与派生键不再被引用。
+    expect(boxes).toContain('L04b-purchase-button-blank');
+    expect(boxes).toContain('L04b-funds-blank');
+    expect(boxes).not.toContain("'L04b-page'");
+    expect(boxes).not.toContain("'L04b-buy-button'");
+    expect(boxes).not.toContain("'shop-funds-plate'");
     expect(boxes).not.toContain("'L04a-entry-plate'");
     expect(boxes).not.toContain("'L04b-price-paper'");
     expect(boxes).not.toContain('L04a-wood-band');
     const buyback = readFileSync('src/ui/views/buyback.ts', 'utf8');
-    for (const id of ['L04c-buyback-clean', 'L04c-buyback-row', 'L04c-buyback-detail', 'L04c-sell-button-blank', 'L04c-title-blank']) {
+    for (const id of ['L04c-buyback-clean', 'L04c-buyback-row', 'L04c-buyback-detail-clean', 'L04c-sell-button-blank', 'L04c-title-blank']) {
       expect(buyback).toContain(id);
     }
+    expect(buyback).not.toContain("'L04c-buyback-detail'");
     expect(buyback).not.toContain("'L04c-paper-tile'");
     expect(buyback).not.toContain("'L04c-board-strip'");
     expect(buyback).not.toContain("'L04c-sell-button'");

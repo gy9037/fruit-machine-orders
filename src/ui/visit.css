@@ -443,22 +443,25 @@
 .visit-fruit-tail { margin: 0; color: #6b573a; font-size: 17px; }
 .visit-fruit-price { margin: 0; color: #4a3a26; font-size: 17px; }
 .visit-fruit-price b { font-size: 22px; color: #33502c; }
+/* R8：选择键与 HUD 次键同高同字（44px 命中，纸面 + 深描边 + 同一焦点环）。 */
 .visit-fruit button {
   justify-self: start;
-  min-height: 30px;
+  min-height: 60px;
+  min-width: 96px;
   margin-top: 3px;
-  padding: 0 14px;
-  border: 1px solid #92744b;
-  border-radius: 4px;
-  background: #f2e5c8;
-  color: #463421;
-  font: 400 17px/1 'Songti SC', serif;
+  padding: 0 16px;
+  border: 2px solid #a88a5c;
+  border-radius: 6px;
+  background: #f2e5c8 var(--mat-paper, none) center / 360px auto;
+  color: #3b2a19;
+  font: 700 20px/1 var(--hud-font, 'Songti SC', serif);
   cursor: pointer;
+  box-shadow: inset 0 0 10px #6b4a2a33;
 }
 .visit-fruit button[aria-pressed='true'] { border-color: #315b36; background: #d9e4bd; color: #26381f; }
-.visit-fruit button:disabled { cursor: not-allowed; color: #8a7a64; background: #e4d8bd; }
+.visit-fruit button:disabled { cursor: not-allowed; color: #8a7a64; background: #e4d8bd; border-color: #b6a281; }
 .visit-fruit button:not([disabled]):hover,
-.visit-fruit button:focus-visible { border-color: #b08a4a; box-shadow: 0 0 0 2px #b08a4a55; outline: none; }
+.visit-fruit button:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a99; outline: none; }
 .visit-fruit .visit-reason {
   grid-column: 1 / -1;
   margin-top: 2px;
@@ -489,18 +492,19 @@
 .visit-submit > button {
   width: 100%;
   height: 100%;
-  border: 2px solid #b08a4a;
-  border-radius: 7px;
-  background: #1f4238;
-  color: #f2e2bb;
-  font: 700 32px/1 'Songti SC', serif;
+  border: 2px solid #1d3a2b;
+  border-radius: 6px;
+  background: #2f5d45;
+  color: #fff4dc;
+  font: 700 30px/1 var(--hud-font, 'Songti SC', serif);
   letter-spacing: 0.06em;
-  box-shadow: inset 0 0 0 1px #0d2a22, inset 0 0 22px #00000059;
+  text-shadow: 0 1px 2px #0007;
+  box-shadow: inset 0 0 0 1px #c89a5c55, inset 0 -8px 14px #0004;
   cursor: pointer;
 }
 .visit-submit > button:hover:not([disabled]),
-.visit-submit > button:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, inset 0 0 22px #00000059; outline: none; }
-.visit-submit > button[disabled] { cursor: not-allowed; color: #c9bda3; background: #3a443c; border-color: #8a7959; }
+.visit-submit > button:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a99, inset 0 0 22px #00000059; outline: none; }
+.visit-submit > button[disabled] { cursor: not-allowed; color: #d8ccb8; background: #7d715f; border-color: #5c5245; text-shadow: none; }
 .visit-submit-reason {
   display: flex;
   align-items: center;
@@ -512,20 +516,23 @@
 }
 .visit-submit-reason .icon { flex: none; width: 16px; height: 16px; }
 .visit-submit-reason span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* R8：返回键与取消/次键同高同字（纸面 62px，focus 环 #ffd08a）。 */
 .visit-back {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 2px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: #4a3a26;
-  font: 400 20px/1 'Songti SC', serif;
+  min-height: 62px;
+  border: 2px solid #a88a5c;
+  border-radius: 5px;
+  background: #e9d7b0 var(--mat-paper, none) center / 360px auto;
+  color: #3b2a19;
+  font: 700 22px/1 var(--hud-font, 'Songti SC', serif);
+  box-shadow: inset 0 0 10px #6b4a2a33;
   cursor: pointer;
 }
 .visit-back:hover,
-.visit-back:focus-visible { border-color: #b08a4a; text-decoration: underline; outline: none; }
+.visit-back:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 2px #ffd08a99; outline: none; }
 
 /* ── 推荐购买 ── */
 .visit-rule { background: #c6b18c; }

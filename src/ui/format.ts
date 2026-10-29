@@ -128,15 +128,18 @@ export const QUALITY_LABELS: Record<string, { order: number; name: string; shape
   red: { order: 6, name: '红', shape: '★' },
 };
 
+/** 品质区间文字：只写品质名，不写 “Q1” 序号（R8 玩家可见文案）。 */
 export function qualityText(id: string): string {
   const q = QUALITY_LABELS[id];
-  return q ? `${q.shape} Q${q.order}·${q.name}` : `Q?·${id}`;
+  return q ? `${q.shape} ${q.name}` : `？ ${id}`;
 }
 
+/** R8：品质不再写成 “Q3 蓝” 文本标签；只留品质色形状徽记，颜色与名称另行承担识别。 */
 export function qualityBadge(id: string): string {
   const q = QUALITY_LABELS[id];
-  const text = q ? `${q.shape} Q${q.order} ${q.name}` : `Q? ${id}`;
-  return `<span class="quality" data-quality="${esc(id)}"><span aria-hidden="true">${esc(text)}</span><span class="sr">品质 ${esc(q ? `${q.order} ${q.name}` : id)}</span></span>`;
+  const shape = q ? q.shape : '◇';
+  const label = q ? `${q.order} ${q.name}` : id;
+  return `<span class="quality" data-quality="${esc(id)}" title="品质 ${esc(label)}"><span class="quality-shape" aria-hidden="true">${esc(shape)}</span><span class="sr">品质 ${esc(label)}</span></span>`;
 }
 
 export function itemDef(config: GameConfig, defId: string): ItemDef | undefined {

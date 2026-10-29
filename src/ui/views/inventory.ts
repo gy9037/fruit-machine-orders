@@ -103,9 +103,9 @@ function materialListCards(ctx: Ctx, s: GameState, selected: string | undefined)
   return groups
     .map((g) => {
       const on = g.defId === selected;
-      return `<button type="button" class="inv-card junk-box${on ? ' is-selected' : ''}" data-action="inv-select" data-arg="${esc(g.defId)}" data-testid="inv-mat-${esc(g.defId)}" aria-pressed="${on}">
+      return `<button type="button" class="inv-card junk-box${on ? ' is-selected' : ''}" data-quality="${esc(g.quality)}" data-action="inv-select" data-arg="${esc(g.defId)}" data-testid="inv-mat-${esc(g.defId)}" aria-pressed="${on}">
         <span class="inv-card-art">${knownItemVisual(g.defId, g.quality, g.kind, 76)}</span>
-        <span class="inv-card-main"><b class="inv-card-name">${esc(itemName(ctx.config, g.defId))}</b><span class="inv-card-sub">${qualityBadge(g.quality)}</span><span class="inv-card-sub">持有 <b class="num">${g.ids.length}</b> 件</span></span>
+        <span class="inv-card-main"><b class="inv-card-name">${esc(itemName(ctx.config, g.defId))}${qualityBadge(g.quality)}</b><span class="inv-card-sub">持有 <b class="num">${g.ids.length}</b> 件</span></span>
       </button>`;
     })
     .join('');
@@ -118,9 +118,9 @@ function componentListCards(ctx: Ctx, s: GameState, selected: string | undefined
     .map((it) => {
       const on = it.id === selected;
       const where = it.location === 'installed' ? '已安装' : '仓库';
-      return `<button type="button" class="inv-card component-shelf${on ? ' is-selected' : ''}" data-action="inv-select" data-arg="${esc(it.id)}" data-testid="inv-comp-${esc(it.id)}" aria-pressed="${on}">
+      return `<button type="button" class="inv-card component-shelf${on ? ' is-selected' : ''}" data-quality="${esc(it.quality)}" data-action="inv-select" data-arg="${esc(it.id)}" data-testid="inv-comp-${esc(it.id)}" aria-pressed="${on}">
         <span class="inv-card-art">${instanceVisual(it, 76)}</span>
-        <span class="inv-card-main"><b class="inv-card-name">${esc(instanceLabel(ctx.config, it))}</b><span class="inv-card-sub">${qualityBadge(it.quality)} · ${esc(where)}</span></span>
+        <span class="inv-card-main"><b class="inv-card-name">${esc(instanceLabel(ctx.config, it))}${qualityBadge(it.quality)}</b><span class="inv-card-sub">${esc(where)}</span></span>
       </button>`;
     })
     .join('');
@@ -166,7 +166,7 @@ function materialDetail(ctx: Ctx, s: GameState, g: { defId: string; ids: string[
   const source = first === undefined ? '' : first.source.kind === 'tutorial' ? '教程' : '箱子';
   const fact = def === undefined ? '' : `<p class="inv-item-fact">基础价 <b class="num">${money(def.basePriceMinor, ctx.scale)}</b> 币${def.purchaseQuota === null ? '' : ` · 每轮额度 <b class="num">${def.purchaseQuota}</b> 件`}</p>${source === '' ? '' : `<p class="inv-item-fact">来源：${source}</p>`}`;
   return `<div class="inv-detail-item" data-testid="mat-${esc(g.defId)}">
-    <h2 class="inv-item-title">${esc(itemName(ctx.config, g.defId))}</h2>
+    <h2 class="inv-item-title" data-quality="${esc(g.quality)}">${esc(itemName(ctx.config, g.defId))}</h2>
     <div class="inv-item-icon">${knownItemVisual(g.defId, g.quality, g.kind, 96)}</div>
     <div class="inv-item-meta">${qualityBadge(g.quality)}<span>${esc(kindName(g.kind))} · 在仓库</span><span>持有 <b class="num">${g.ids.length}</b> 件</span></div>
     <div class="inv-item-body">
@@ -193,7 +193,7 @@ function componentDetail(ctx: Ctx, s: GameState, it: ItemInstance): string {
   const fact = def === undefined ? '' : `<p class="inv-item-fact">基础价 <b class="num">${money(def.basePriceMinor, ctx.scale)}</b> 币${def.purchaseQuota === null ? '' : ` · 每轮额度 <b class="num">${def.purchaseQuota}</b> 件`}</p><p class="inv-item-fact">来源：${source}</p>`;
   const lowprice = installed ? '' : `<button type="button" class="inv-link" data-action="lowprice-sell" data-arg="${esc(it.defId)}">物品回收（基础价 60%）</button>`;
   return `<div class="inv-detail-item" data-testid="comp-${esc(it.id)}">
-    <h2 class="inv-item-title">${esc(instanceLabel(ctx.config, it))}</h2>
+    <h2 class="inv-item-title" data-quality="${esc(it.quality)}">${esc(instanceLabel(ctx.config, it))}</h2>
     <div class="inv-item-icon">${instanceVisual(it, 96)}</div>
     <div class="inv-item-meta">${qualityBadge(it.quality)}<span>${esc(where)}</span><span>${installed ? '不可出售' : '可出售'}</span></div>
     <div class="inv-item-body">

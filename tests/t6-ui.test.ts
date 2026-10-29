@@ -117,7 +117,7 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     h.click('[data-testid=spin]');
     h.runTimers();
     expect(h.text('[data-testid=mc-result-fruits]')).toBe('上局水果0');
-    expect(h.text('[data-testid=mc-result-points]')).toBe('上局积分+0 分');
+    expect(h.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
     expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
     expect(h.text('.mc-record')).toContain('本次未押该项，获得 0 水果、0 积分');
   });

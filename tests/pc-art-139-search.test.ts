@@ -55,7 +55,7 @@ describe('#139 搜箱 L05 舞台', () => {
     expect(h.root.querySelector('.search-side-notes details')?.hasAttribute('open')).toBe(true);
   });
 
-  it('长箱：4 列按 layout.h，超过 4 行只让格盘视窗内部滚动，箱壳不拉长', async () => {
+  it('长箱：4 列按 layout.h 在 717×643 视窗内均分铺满，不再内部滚动/半截卡片', async () => {
     const config = fixedBox(sampleConfig(), 'premium', { count: 4, quality: 'green' });
     const h = await mount({ config });
     openShopBoxes(h);
@@ -64,16 +64,15 @@ describe('#139 搜箱 L05 舞台', () => {
     const box = h.state().boxes!;
     expect(box.layout.w).toBe(4);
     expect(box.layout.h).toBeGreaterThanOrEqual(5);
-    expect(h.root.querySelector('.search-board.is-tall')).not.toBeNull();
+    expect(h.root.querySelector('.search-board.is-tall')).toBeNull();
     const board = h.root.querySelector<HTMLElement>('.box-board')!;
     expect(board.style.getPropertyValue('--box-rows')).toBe(String(box.layout.h));
     const boardH = Number.parseFloat(board.style.getPropertyValue('--board-h'));
-    expect(boardH).toBeGreaterThan(SEARCH_LAYOUT.grid[3]);
-    const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('.search-board-scroll');
-    expect(css).toContain('overflow-y: auto');
+    expect(boardH).toBe(SEARCH_LAYOUT.grid[3]);
     expect(h.text('[data-testid=search-size]')).toContain(`${box.layout.h} 行`);
-    expect(h.text('[data-testid=search-size]')).toContain('格盘内滚动');
+    expect(h.text('[data-testid=search-size]')).not.toContain('格盘内滚动');
+    // 格位仍按真实 cells 排满，不因行数多而被裁到视窗外。
+    expect(h.root.querySelectorAll('.box-item').length).toBe(box.entries.length);
   });
 
   it('完成态：同一空箱壳 + 中央清单；没有格位快照就不重建原格位，也不新增领取', async () => {

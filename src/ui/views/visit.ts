@@ -102,12 +102,13 @@ function fruitRows(ctx: Ctx, view: VisitView, mode: FruitMode, selectedId: strin
       const order = mode === 'gift'
         ? trial(ctx, { type: 'GiftTaste', visitId: visit.id, fruitId: fruit.id })
         : trial(ctx, { type: 'RecommendPurchase', visitId: visit.id, fruitId: fruit.id });
+      // R8：只显示整果数量；尾数说明不再带金额，也不出现“尾币”。
       const reason =
         qty < 1
           ? remainder > 0
             ? mode === 'gift'
-              ? `尾数 ${money(remainder, ctx.scale)} 币不能品尝`
-              : `没有整果；尾数 ${money(remainder, ctx.scale)} 币不能卖`
+              ? '尾数不可用于品尝'
+              : '尾数不可当整果出售'
             : mode === 'gift'
               ? '没有整果'
               : '没有整果可卖'
@@ -123,9 +124,7 @@ function fruitRows(ctx: Ctx, view: VisitView, mode: FruitMode, selectedId: strin
         <div class="visit-fruit-main">
           <h3>${esc(name)}${matched ? '<span class="visit-pref-tag">偏好</span>' : ''}</h3>
           <p class="visit-fruit-qty"><b class="num">${qty}</b> 枚整果</p>
-          ${mode === 'gift'
-            ? `<p class="visit-fruit-tail">尾数 <span class="num">${money(remainder, ctx.scale)}</span> 币</p>`
-            : `<p class="visit-fruit-price">目录价 <b class="num">${money(fruit.priceMinor, ctx.scale)}</b> 币</p>`}
+          ${mode === 'gift' ? '' : `<p class="visit-fruit-price">目录价 <b class="num">${money(fruit.priceMinor, ctx.scale)}</b> 币</p>`}
           <button type="button" data-action="${action}" data-arg="${esc(fruit.id)}" data-testid="visit-${mode}-btn-${esc(fruit.id)}" aria-pressed="${selected}"${reason === null ? '' : ' disabled'}>${selected ? '已选中' : '选择'}</button>
         </div>
         ${reasonLine(reason)}
@@ -191,7 +190,7 @@ export function renderVisit(ctx: Ctx): string {
       <div class="visit-gift-wrap" data-testid="visit-gifts">
         <div class="visit-fruit-grid at" style="${at(948, 312, 514, 440)}">${fruitRows(ctx, view, 'gift', ctx.ui.selectedGift)}</div>
       </div>
-      ${allGiftBlocked ? reasonLine('没有整果可请他尝；尾数不能品尝', 'visit-gift-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note at" style="${at(955, 756, 501, 24)}">每次请他尝果消耗 1 枚整果，尾数不能请他尝；未入群也不返还。</p>`}
+      ${allGiftBlocked ? reasonLine('没有整果可请他尝；尾数不可用于品尝', 'visit-gift-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note at" style="${at(955, 756, 501, 24)}">每次消耗 1 枚整果；尾数不可用于品尝，未入群不返还。</p>`}
       <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
         <button type="button" class="primary" data-action="visit-gift" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-gift-confirm"${giftReason === null ? '' : ' disabled'}>${selected ? `请他尝${esc(fruitName(selected.id))} · 1 枚` : '选择水果后请对方尝果'}</button>
       </div>
@@ -207,7 +206,7 @@ export function renderVisit(ctx: Ctx): string {
         <div class="visit-fruit-grid at" style="${at(948, 312, 514, 440)}">${fruitRows(ctx, view, 'purchase', purchaseId)}</div>
       </div>
       ${allGiftBlocked
-        ? reasonLine('没有整果可卖；尾数不能当整果出售', 'visit-purchase-empty', 'visit-at-reason visit-gift-empty')
+        ? reasonLine('没有整果可卖；尾数不可当整果出售', 'visit-purchase-empty', 'visit-at-reason visit-gift-empty')
         : capReached
           ? `<p class="visit-foot-note visit-purchase-rule at" style="${at(955, 756, 501, 24)}" data-testid="visit-purchase-cap">社群已满 ${joined}/${capacity}：仍可按目录价成交，本次不会入群。</p>`
           : `<p class="visit-foot-note visit-purchase-rule at" style="${at(955, 756, 501, 24)}">成交才扣 1 枚整果并收款；不买不扣不加，不保证入群或预定。</p>`}

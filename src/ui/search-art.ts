@@ -30,7 +30,7 @@ export const SEARCH_LAYOUT = {
   actions: [1245, 520, 316, 300] as Rect,
 } as const;
 
-/** 4 列 × 4 行是 L05 格盘原尺寸；行高固定，超出 4 行只让视窗内部滚动，不拉伸箱壳。 */
+/** 4 列 × 4 行是 L05 格盘原尺寸；R8 起所有行都按视窗高度均分铺满（长箱不再内部滚动/半截卡片）。 */
 export const SEARCH_GRID_ROWS = 4;
 export const SEARCH_CELL_W = SEARCH_LAYOUT.grid[2] / 4;
 export const SEARCH_CELL_H = SEARCH_LAYOUT.grid[3] / SEARCH_GRID_ROWS;

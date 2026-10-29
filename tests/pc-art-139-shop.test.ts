@@ -47,7 +47,8 @@ describe('#139 购箱 L04b', () => {
     expect(h.text('[data-testid=shop-scrap-size]')).toContain('最少 3 行');
     expect(h.text('[data-testid=shop-workshop-size]')).toContain('最少 4 行');
     expect(h.text('[data-testid=shop-premium-size]')).toContain('最少 5 行');
-    expect(h.text('[data-testid=shop-premium]')).toContain('Q6·红');
+    expect(h.text('[data-testid=shop-premium]')).toContain('★ 红');
+    expect(h.text('[data-testid=shop-premium]')).not.toContain('Q6');
     // 设计样例的“12 箱格/16 箱格/20 箱格”不是当前配置事实，不进入页面。
     expect(h.text('[data-testid=shop-yard]')).not.toMatch(/箱格\s*1[26]|箱格\s*20/);
     expect(h.text('[data-testid=shop-scrap]')).toContain('购买并搜箱');

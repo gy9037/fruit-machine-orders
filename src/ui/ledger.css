@@ -209,10 +209,7 @@
   color: #4e3b22;
 }
 
-.ledger .quality {
-  border-color: #9a7a4a;
-  color: #4e3b22;
-}
+.ledger .quality { font-size: 14px; }
 
 .ledger .fruit-chip {
   border-color: #9a7a4a;

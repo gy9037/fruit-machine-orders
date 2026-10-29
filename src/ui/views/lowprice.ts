@@ -52,7 +52,7 @@ function rowHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>[nu
       <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(g.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(itemName(ctx.config, g.defId))} 的回收详情">
         <span class="bb-thumb">${knownItemVisual(g.defId, g.quality, g.kind, 62)}</span>
         <span class="bb-main">
-          <span class="bb-name"><b>${esc(itemName(ctx.config, g.defId))}</b>${qualityBadge(g.quality)}<span class="bb-kind">${esc(kindName(g.kind))}</span></span>
+          <span class="bb-name" data-quality="${esc(g.quality)}"><b>${esc(itemName(ctx.config, g.defId))}</b>${qualityBadge(g.quality)}<span class="bb-kind">${esc(kindName(g.kind))}</span></span>
           <span class="bb-facts">
             <span><i>基础价</i><b class="num" data-testid="lp-base">${quote ? money(quote.basePrice, ctx.scale) : '—'}</b> 币</span>
             <span><i>回收价</i><b class="num" data-testid="lp-price">${quote ? money(quote.unitPrice, ctx.scale) : '—'}</b> 币</span>
@@ -94,7 +94,7 @@ function detailHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>
   const repair = repairSaleNote(ctx, sellableIds(s, g.defId).slice(0, qty), quote?.unitPrice ?? null);
   const reason = held === 0 ? '仓库里没有这件，不能卖' : !t.ok ? t.reason : '';
   return `<div class="shop-detail-inner" data-testid="shop-detail" data-def="${esc(g.defId)}">
-    <h2 class="shop-detail-title" style="${shopPx(SHOP_LAYOUT.detailTitle)}">${esc(itemName(ctx.config, g.defId))}${qualityBadge(g.quality)}</h2>
+    <h2 class="shop-detail-title" style="${shopPx(SHOP_LAYOUT.detailTitle)}" data-quality="${esc(g.quality)}">${esc(itemName(ctx.config, g.defId))}${qualityBadge(g.quality)}</h2>
     <div class="shop-detail-art" style="${shopPx(SHOP_LAYOUT.detailArt)}">${knownItemVisual(g.defId, g.quality, g.kind, 118)}</div>
     <dl class="shop-detail-facts" style="${shopPx(SHOP_LAYOUT.detailFacts)}">
       <div><dt>可售</dt><dd><b class="num">${held}</b> 件</dd></div>
@@ -135,7 +135,7 @@ export function renderShopLowPrice(ctx: Ctx): string {
       ${groups.length === 0 ? '<p class="shop-list-empty" data-testid="lowprice-empty">仓库里没有可回收的物品。</p>' : `<ul class="buyback-list shop-list-scroll" data-testid="lowprice-list">${groups.map((g) => rowHtml(ctx, s, g, selected?.defId === g.defId)).join('')}</ul>`}
     </div>
     <div class="shop-detail" data-testid="shop-lowprice-detail">
-      <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail', 'shop-paper-tile')}</span>
+      <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail-clean', 'shop-paper-tile')}</span>
       ${detailHtml(ctx, s, selected)}
     </div>
     <p class="shop-fine sr">不占也不补周期额度；不叠加回收修正；上榜时“杂货收购”出价更高。</p>`;

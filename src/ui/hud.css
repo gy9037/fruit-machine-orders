@@ -92,82 +92,68 @@
 .scene-quicknav > .hud-group > .scene-live-summary { height: 44px; }
 .hud-left > .scene-save-hud { height: 44px; }
 
-/* ── 水果机：奶油返回/标题、黑资金/设置都换成同一套木牌/纸面 ── */
+/* ── 水果机：顶沿是烘焙木板/金属牌。返回、资金、设置都做成透明命中区，
+      只在原画牌面上放实时文字，不叠第二层木框/纸牌、不遮机台画面。 ── */
 .mc-board .mc-back,
 .mc-board.has-backdrop .mc-back {
-  min-height: 62px;
-  padding: 0 16px;
-  color: var(--hud-cream);
-  background: var(--hud-wood) var(--mat-wood, none) center / 260px auto;
-  border: 2px solid var(--hud-wood-line);
-  border-radius: var(--hud-radius);
-  box-shadow: var(--hud-shadow);
+  padding: 0;
+  color: transparent;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  box-shadow: none;
   font: 700 26px/1 var(--hud-font);
-  text-shadow: 0 1px 0 #000, 0 0 3px #000c;
 }
-.mc-board .mc-title,
-.mc-board.has-backdrop .mc-title {
-  min-height: 62px;
-  color: var(--hud-cream);
-  background: var(--hud-wood) var(--mat-wood, none) center / 260px auto;
-  border: 2px solid var(--hud-wood-line);
-  border-radius: var(--hud-radius);
-  box-shadow: var(--hud-shadow);
-  font: 700 30px/1 var(--hud-font);
-  letter-spacing: .22em;
-  text-shadow: 0 1px 0 #000, 0 0 3px #000c;
+.mc-board .mc-back > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mc-board .mc-back:hover,
+.mc-board .mc-back:focus-visible,
+.mc-board.has-backdrop .mc-back:hover,
+.mc-board.has-backdrop .mc-back:focus-visible {
+  border-color: var(--hud-focus);
+  box-shadow: 0 0 0 2px #ffd08a99;
+  outline: none;
 }
 .mc-board .mc-funds,
 .mc-board.has-backdrop .mc-funds {
-  min-height: 62px;
-  display: grid;
-  grid-template-columns: auto;
-  place-content: center;
-  justify-items: center;
-  gap: 1px;
-  padding: 0 10px;
-  color: var(--hud-ink);
-  background: var(--hud-paper) var(--mat-paper, none) center / 360px auto;
-  border: 2px solid var(--hud-paper-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+  color: #f0e4c8;
+  background: #14110e;
+  border: 1px solid #40372c;
   border-radius: 3px;
-  box-shadow: var(--hud-paper-shadow);
-  font: 700 20px/1.15 var(--hud-font);
-  letter-spacing: 0;
+  box-shadow: inset 0 0 8px #000a;
+  font: 700 20px/1.1 var(--hud-font);
+  white-space: nowrap;
   -webkit-mask-image: none;
   mask-image: none;
-  white-space: nowrap;
 }
 .mc-board .mc-funds b,
-.mc-board.has-backdrop .mc-funds b { color: #6a2a16; font: 800 22px/1 var(--hud-font); }
-.mc-board .mc-funds-amount { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.mc-board .mc-funds-amount > span[aria-hidden='true'] { font-size: 20px; line-height: 1; }
-.mc-board .mc-funds-sub { color: var(--hud-ink-soft); font: 600 13px/1.1 var(--hud-font); }
-.mc-board .mc-funds.long,
-.mc-board.has-backdrop .mc-funds.long,
-.mc-board .mc-funds.long b,
-.mc-board.has-backdrop .mc-funds.long b { font-size: 18px; }
+.mc-board.has-backdrop .mc-funds b { color: #ffe0a0; font: 800 22px/1 var(--hud-font); }
+.mc-board .mc-funds-amount { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.mc-board .mc-funds-amount > span[aria-hidden='true'] { font-size: 19px; line-height: 1; }
+.mc-board .mc-funds-amount small { margin-left: 2px; color: #c9b896; font: 600 13px/1 var(--hud-font); }
+/* 冻结/总只作读屏与悬停信息，不占机台顶沿。 */
+.mc-board .mc-funds-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mc-board .mc-settings,
 .mc-board.has-backdrop .mc-settings {
-  min-height: 62px;
-  color: var(--hud-cream);
-  background: var(--hud-wood) var(--mat-wood, none) center / 260px auto;
-  border: 2px solid var(--hud-wood-line);
-  border-radius: var(--hud-radius);
-  box-shadow: var(--hud-shadow);
-  font: 700 20px/1 var(--hud-font);
-  text-shadow: 0 1px 0 #000, 0 0 3px #000c;
+  padding: 0;
+  color: transparent;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  box-shadow: none;
+  cursor: pointer;
 }
-.mc-board .mc-back:hover,
-.mc-board .mc-back:focus-visible,
 .mc-board .mc-settings:hover,
 .mc-board .mc-settings:focus-visible,
-.mc-board.has-backdrop .mc-back:hover,
-.mc-board.has-backdrop .mc-back:focus-visible,
 .mc-board.has-backdrop .mc-settings:hover,
 .mc-board.has-backdrop .mc-settings:focus-visible {
   border-color: var(--hud-focus);
-  color: var(--hud-cream-strong);
-  box-shadow: 0 0 0 2px #ffd08a99, var(--hud-shadow);
+  box-shadow: 0 0 0 2px #ffd08a99;
+  outline: none;
 }
 
 /* ── 库存：奶油返回/关闭换成木牌；钱包补在右上标题与关闭之间 ── */
@@ -230,6 +216,25 @@
 .shop-stage .shop-funds-text > span[aria-hidden='true'] { font-size: 22px; }
 .shop-stage .shop-funds-text b { font: 800 22px/1 var(--hud-font); }
 .shop-stage .shop-funds-sub { color: var(--hud-ink-soft); font: 600 13px/1.1 var(--hud-font); white-space: nowrap; }
+/* R8 购箱：R7b 净资金牌（260×68）自带灰黑银边与金币，实时金额压在牌内文字区。 */
+.shop-stage .shop-funds.shop-funds-clean {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0 10px 0 68px;
+  color: #f1e6cd;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.shop-stage .shop-funds-clean .shop-funds-art { display: block; }
+.shop-stage .shop-funds-clean .shop-funds-text { gap: 4px; color: #f1e6cd; }
+.shop-stage .shop-funds-clean .shop-funds-text > span[aria-hidden='true'] { display: none; }
+.shop-stage .shop-funds-clean .shop-funds-text b { color: #ffe0a0; font: 800 24px/1 var(--hud-font); text-shadow: 0 1px 2px #0008; }
+.shop-stage .shop-funds-clean .shop-funds-sub { display: none; }
+.shop-stage .shop-funds-clean .shop-funds-unit { margin-left: 3px; color: #c9b896; font: 600 14px/1 var(--hud-font); }
 .shop-stage .hud-wallet { position: absolute; z-index: 5; box-sizing: border-box; height: 62px; }
 .shop-stage .hud-wallet-amount { font-size: 22px; }
 .shop-stage .hud-wallet-sub { font-size: 14px; }

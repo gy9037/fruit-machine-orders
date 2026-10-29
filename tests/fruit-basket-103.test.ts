@@ -486,13 +486,13 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     send({ type: 'CompleteSpin', spinId: store.getState().machine.pendingSpin!.spinId });
     const h2 = await mount({ state: store.getState() });
     h2.click('[data-action=nav][data-arg=machine]');
-    // #141 R5B：BAR ×25 押 1 注 → 25 币价值直接加机台积分；上局水果为 0，上局积分为 +25 分。
+    // #141 R5B：BAR ×25 押 1 注 → 25 币价值直接加机台积分；上局水果为 0，上局得分为 +25 分。
     expect(h2.text('[data-testid=mc-result-summary]')).toBe('无（积分局）');
     expect(h2.text('[data-testid=mc-result-point-value]')).toBe('+25 分');
     h2.click('[data-testid=machine-detail]');
     const detail = h2.text('.settle');
     expect(detail).toContain('BAR → 机台积分（不出水果、不结转尾数）');
-    expect(detail).toContain('上局积分+25 分（机台金币 +25 币）');
+    expect(detail).toContain('上局得分+25 分（机台金币 +25 币）');
     for (const f of ['apple', 'orange', 'papaya', 'watermelon']) expect(h2.root.querySelector(`[data-testid=settle-value-${f}]`)).toBeNull();
   });
 

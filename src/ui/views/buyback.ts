@@ -85,7 +85,7 @@ function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow, selected: boolean): st
       <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(row.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(name)} 的收购详情">
         <span class="bb-thumb">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 62) : ''}</span>
         <span class="bb-main">
-          <span class="bb-name"><b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="bb-kind">${esc(def ? kindName(def.kind) : '')}</span></span>
+          <span class="bb-name"${def ? ` data-quality="${esc(def.qualityId)}"` : ''}><b>${esc(name)}</b>${def ? qualityBadge(def.qualityId) : ''}<span class="bb-kind">${esc(def ? kindName(def.kind) : '')}</span></span>
           <span class="bb-facts">
             <span><i>系数</i><b class="num" data-testid="bb-factor">${esc(ratioText(row.factor))}</b></span>
             <span><i>单价</i><b class="num" data-testid="bb-price">${money(row.unitPrice, ctx.scale)}</b> 币</span>
@@ -139,7 +139,7 @@ function detailHtml(ctx: Ctx, s: GameState, row: BuybackRow | null): string {
   const repair = repairSaleNote(ctx, sellableIds(s, row.defId).slice(0, qty), row.unitPrice);
   const reason = held === 0 ? '仓库里没有这件，不能卖' : row.remaining === 0 ? '本轮额度已收满，下一轮重新定额度' : !t.ok ? t.reason : '';
   return `<div class="shop-detail-inner" data-testid="shop-detail" data-def="${esc(row.defId)}">
-    <h2 class="shop-detail-title" style="${shopPx(SHOP_LAYOUT.detailTitle)}">${esc(itemName(ctx.config, row.defId))}${def ? qualityBadge(def.qualityId) : ''}</h2>
+    <h2 class="shop-detail-title" style="${shopPx(SHOP_LAYOUT.detailTitle)}"${def ? ` data-quality="${esc(def.qualityId)}"` : ''}>${esc(itemName(ctx.config, row.defId))}${def ? qualityBadge(def.qualityId) : ''}</h2>
     <div class="shop-detail-art" style="${shopPx(SHOP_LAYOUT.detailArt)}">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 118) : ''}</div>
     <dl class="shop-detail-facts" style="${shopPx(SHOP_LAYOUT.detailFacts)}">
       <div><dt>可售</dt><dd><b class="num">${held}</b> 件</dd></div>
@@ -207,7 +207,7 @@ export function renderShopBuyback(ctx: Ctx): string {
       <ul class="buyback-list shop-list-scroll" data-testid="buyback-list">${shop.rows.map((row) => rowHtml(ctx, s, row, selected?.defId === row.defId)).join('')}</ul>
     </div>
     <div class="shop-detail" data-testid="shop-buyback-detail">
-      <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail', 'shop-paper-tile')}</span>
+      <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail-clean', 'shop-paper-tile')}</span>
       ${detailHtml(ctx, s, selected)}
     </div>
     <p class="shop-fine sr">本轮池 ${poolSize} 种${shop.pool === 'compat' ? '（含旧杂物）' : ''} · 单价 = 基础价 × 本轮系数 · 额度不结转。${channelNote(ctx)}</p>`;

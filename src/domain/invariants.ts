@@ -246,7 +246,7 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
   const fruits = new Set([...Object.keys(spin.valueAfterModifiers), ...Object.keys(spin.fruitGrant), ...Object.keys(spin.newRemainders)]);
   nonNeg(`${path}.pointGrant`, spin.pointGrant);
   if (spin.pointGrant > 0) {
-    if (fruits.size > 0) v.push(`${path}.pointGrant 与水果奖励不能同时存在（上局水果与上局积分分离）`);
+    if (fruits.size > 0) v.push(`${path}.pointGrant 与水果奖励不能同时存在（上局水果与上局得分分离）`);
     if (spin.credit === null) v.push(`${path}.pointGrant 需要机台分账`);
   }
   // 与当前配置一致时，特殊符号中奖必须是积分局、四果中奖必须是水果局（旧配置快照按当时规则，不追改）。
