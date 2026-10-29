@@ -204,7 +204,7 @@ function componentDetail(ctx: Ctx, s: GameState, it: ItemInstance): string {
       ${need}
       ${lowprice}
     </div>
-    <p class="inv-item-quote">${installed ? '需先卸下才能出售' : '本轮收购 / 60% 兜售均可'}</p>
+    <p class="inv-item-quote">${installed ? '需先卸下才能出售' : '本轮收购 / 60% 回收均可'}</p>
     ${pageArt('inventory-step-cover', 'inv-step-cover')}
     ${installed
       ? '<button type="button" class="inv-act inv-act-go" data-action="nav" data-arg="workshop"><span>去改装卸下</span></button><button type="button" class="inv-act inv-act-alt" disabled><span>已安装不可出售</span></button>'

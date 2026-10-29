@@ -16,7 +16,7 @@ import { SHOP_LAYOUT, shopPx } from '../shop-art';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** 仓库中可兜售的品种（按最早获得的实例排序）；箱内与已安装不计。 */
+/** 仓库中可回收的品种（按最早获得的实例排序）；箱内与已安装不计。 */
 export function lowPriceGroups(s: GameState): Array<{ defId: string; kind: ItemInstance['kind']; quality: string; held: number }> {
   const groups = new Map<string, { defId: string; kind: ItemInstance['kind']; quality: string; held: number }>();
   for (const it of Object.values(s.inventory.items).filter((i) => i.location === 'warehouse').sort(byId)) {
@@ -31,7 +31,7 @@ export function lowPriceQty(s: GameState, defId: string, want: number): number {
   return Math.min(Math.max(1, want), Math.max(1, sellableIds(s, defId).length));
 }
 
-/** 同品种本轮收购报价更高时提示（只读本轮清单，不影响兜售成交）。 */
+/** 同品种本轮收购报价更高时提示（只读本轮清单，不影响回收成交）。 */
 function buybackCompare(ctx: Ctx, s: GameState, defId: string): string {
   const row = buybackRow(s, defId);
   if (row === null || row.remaining === 0) return '';
@@ -49,13 +49,13 @@ function rowHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>[nu
   return `<li class="buyback-row lowprice-row${selected ? ' is-selected' : ''}" data-key="lp-${esc(g.defId)}" data-testid="lowprice-${esc(g.defId)}">
       <div class="bb-action"><button type="button" class="shop-sell-mini" data-action="lowprice-sell" data-arg="${esc(g.defId)}"${t.ok ? '' : ' disabled'}>${icon('recycle')}物品回收</button>
       ${t.ok ? '' : `<span class="bb-reason">${esc(t.reason)}</span>`}</div>
-      <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(g.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(itemName(ctx.config, g.defId))} 的兜售详情">
+      <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(g.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(itemName(ctx.config, g.defId))} 的回收详情">
         <span class="bb-thumb">${knownItemVisual(g.defId, g.quality, g.kind, 62)}</span>
         <span class="bb-main">
           <span class="bb-name"><b>${esc(itemName(ctx.config, g.defId))}</b>${qualityBadge(g.quality)}<span class="bb-kind">${esc(kindName(g.kind))}</span></span>
           <span class="bb-facts">
             <span><i>基础价</i><b class="num" data-testid="lp-base">${quote ? money(quote.basePrice, ctx.scale) : '—'}</b> 币</span>
-            <span><i>兜售价</i><b class="num" data-testid="lp-price">${quote ? money(quote.unitPrice, ctx.scale) : '—'}</b> 币</span>
+            <span><i>回收价</i><b class="num" data-testid="lp-price">${quote ? money(quote.unitPrice, ctx.scale) : '—'}</b> 币</span>
             <span><i>持有</i><b class="num" data-testid="lp-held">${g.held}</b> 件</span>
           </span>
           ${buybackCompare(ctx, s, g.defId)}
@@ -82,7 +82,7 @@ function qtyStepper(ctx: Ctx, defId: string, qty: number, cap: number): string {
 
 function detailHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>[number] | null): string {
   if (g === null) {
-    return `<p class="shop-detail-empty" data-testid="shop-detail-empty">仓库里没有可兜售的物品。</p>`;
+    return `<p class="shop-detail-empty" data-testid="shop-detail-empty">仓库里没有可回收的物品。</p>`;
   }
   const held = sellableIds(s, g.defId).length;
   const qty = lowPriceQty(s, g.defId, ctx.ui.shopQty);
@@ -99,7 +99,7 @@ function detailHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>
     <dl class="shop-detail-facts" style="${shopPx(SHOP_LAYOUT.detailFacts)}">
       <div><dt>可售</dt><dd><b class="num">${held}</b> 件</dd></div>
       <div><dt>基础价</dt><dd><b class="num" data-testid="shop-lowprice-base">${quote ? money(quote.basePrice, ctx.scale) : '—'}</b> 币</dd></div>
-      <div><dt>兜售价 · 60%</dt><dd><b class="num" data-testid="shop-lowprice-unit">${quote ? money(quote.unitPrice, ctx.scale) : '—'}</b> 币／件</dd></div>
+      <div><dt>回收价 · 60%</dt><dd><b class="num" data-testid="shop-lowprice-unit">${quote ? money(quote.unitPrice, ctx.scale) : '—'}</b> 币／件</dd></div>
     </dl>
     <p class="shop-qty-label" style="${shopPx(SHOP_LAYOUT.detailQtyLabel)}">出售数量</p>
     <div class="shop-qty-hold" style="${shopPx([SHOP_LAYOUT.detailQtyMinus[0], SHOP_LAYOUT.detailQtyMinus[1], SHOP_LAYOUT.detailQtyPlus[0] + SHOP_LAYOUT.detailQtyPlus[2] - SHOP_LAYOUT.detailQtyMinus[0], SHOP_LAYOUT.detailQtyMinus[3]])}">${qtyStepper(ctx, g.defId, qty, held)}</div>
@@ -133,7 +133,7 @@ export function renderShopLowPrice(ctx: Ctx): string {
     </div>
     <div class="shop-list" data-testid="lowprice-list-wrap">
       <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerList)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>
-      ${groups.length === 0 ? '<p class="shop-list-empty" data-testid="lowprice-empty">仓库里没有可兜售的物品。</p>' : `<ul class="buyback-list shop-list-scroll" data-testid="lowprice-list">${groups.map((g) => rowHtml(ctx, s, g, selected?.defId === g.defId)).join('')}</ul>`}
+      ${groups.length === 0 ? '<p class="shop-list-empty" data-testid="lowprice-empty">仓库里没有可回收的物品。</p>' : `<ul class="buyback-list shop-list-scroll" data-testid="lowprice-list">${groups.map((g) => rowHtml(ctx, s, g, selected?.defId === g.defId)).join('')}</ul>`}
     </div>
     <div class="shop-detail" data-testid="shop-lowprice-detail">
       <span class="shop-paper-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-paper-tile', 'shop-paper-tile')}</span>

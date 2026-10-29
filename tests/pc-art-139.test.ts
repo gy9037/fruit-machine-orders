@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // #139 PC 整页构图：水果机页固定 1586×992 设计坐标舞台的结构与命令接线、引导指向设备、新开档重置引导。
 // 只验证 DOM 结构／命令与引导目标；真实几何与美术对照见 local 截图，不在 happy-dom 里断言。
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as assets from '../src/ui/assets';
 import { firstRepairView } from '../src/domain';
 import { resetGuide, skipGuide } from '../src/ui/guide';
 import { bought118, completed118, fresh118, freshV2, v2Inserted, v2Repaired } from './first-repair-helpers';
@@ -219,6 +220,55 @@ describe('#139 引导指向设备', () => {
     h.click('[data-testid=guide-replay]');
     expect(h.app['ui'].page).toBe('scene');
     expect(step(h)).toBe('open-machine');
+    h.game.close();
+  });
+
+  it('R6：大门弹层用 L02 四件，店名/标题实时，玩家文案不出现“旧货铺”', async () => {
+    const real = assets.assetUrl;
+    const urls: Record<string, string> = {
+      'door-modal-live': '/test-door-modal.png', 'door-thumbnail': '/test-door-thumb.png',
+      'door-stay': '/test-door-stay.png', 'door-close': '/test-door-close.png',
+    };
+    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => urls[id] ?? real(id));
+    const h = await mount({ state: completed118().s() });
+    skipStory(h);
+    h.click('[data-testid=hs-door]');
+    const dlg = h.root.querySelector<HTMLElement>('[data-testid=dialog]')!;
+    expect(dlg.className).toContain('door-dialog');
+    expect(dlg.querySelector('.door-skin')!.getAttribute('src')).toBe('/test-door-modal.png');
+    expect(dlg.querySelector('.door-thumb-art')).not.toBeNull();
+    expect(dlg.querySelector('.door-stay')).not.toBeNull();
+    expect(dlg.querySelector('.door-close')).not.toBeNull();
+    expect(h.text('[data-testid=dialog]')).toContain('出门去哪里');
+    expect(h.text('[data-testid=dialog]')).toContain('街口杂货铺');
+    expect(h.text('[data-testid=dialog]')).not.toContain('旧货铺');
+    expect(h.root.querySelector('[data-testid=dialog-cancel]')!.getAttribute('data-action')).toBe('dialog-cancel');
+    const before = structuredClone(h.state());
+    h.click('[data-testid=door-destination-shop]');
+    expect(h.root.querySelector('[data-testid=page-shop]')).not.toBeNull();
+    expect(h.state()).toEqual(before);
+    spy.mockRestore();
+    h.game.close();
+  });
+
+  it('R6：通用确认弹窗接 C01-L12 纸面，缺图仍回退纯色卡且确认/取消语义不变', async () => {
+    const real = assets.assetUrl;
+    const h = await mount({ state: completed118().s() });
+    skipStory(h);
+    openMachine(h);
+    h.click('[data-action=bet-rule][data-arg=apple]');
+    expect(h.root.querySelector('.dialog.paper-dialog')).toBeNull();
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    h.click('[data-testid=dialog-cancel]');
+    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'C01-L12-system-confirm-paper' ? '/test-paper.png' : real(id)));
+    h.click('[data-action=bet-rule][data-arg=apple]');
+    const dlg = h.root.querySelector<HTMLElement>('.dialog.paper-dialog')!;
+    expect(dlg).not.toBeNull();
+    expect(dlg.querySelector('.dialog-skin')!.getAttribute('src')).toBe('/test-paper.png');
+    expect(dlg.querySelector('[data-testid=dialog-cancel]')).not.toBeNull();
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+    spy.mockRestore();
     h.game.close();
   });
 });

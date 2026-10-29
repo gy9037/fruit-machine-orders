@@ -68,7 +68,7 @@ describe('#117 杂货铺物品回收页 [happy-dom]', () => {
     expect(h.root.querySelector('[data-testid=lowprice-bulk]')).toBeNull();
     h.click('[data-testid=lowprice-recycler] [data-action=lowprice-sell]');
     h.click('[data-testid=dialog-confirm]');
-    expect(h.text('[data-testid=lowprice-empty]')).toContain('仓库里没有可兜售的物品');
+    expect(h.text('[data-testid=lowprice-empty]')).toContain('仓库里没有可回收的物品');
     expect(h.state().inventory.items[itemId(2)]).toMatchObject({ location: 'installed' });
   });
 });

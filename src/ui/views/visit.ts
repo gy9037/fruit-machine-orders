@@ -83,7 +83,7 @@ function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recomme
 function guestFigure(customer: Customer): string {
   const art = customerArt(customer.candidateKey);
   if (art === '') return '';
-  return `<div class="visit-guest at" style="${at(140, 312, 287, 665)}" aria-hidden="true">${art}</div>`;
+  return `<div class="visit-guest at" style="${at(120, 312, 320, 653)}" aria-hidden="true">${art}</div>`;
 }
 
 type FruitMode = 'gift' | 'purchase';

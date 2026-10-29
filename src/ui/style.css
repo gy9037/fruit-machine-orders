@@ -1151,71 +1151,167 @@ textarea {
   margin-top: 12px;
 }
 
-/* UI-01：大门目的地弹层。全屏遮罩由 .backdrop 提供；目的地是普通按钮，不产生领域命令。 */
-
-.dialog-lead {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 14px;
+/* UI-01 / #139 R6：大门 L02 目的地弹层。全屏遮罩由 .backdrop 提供；目的地是普通按钮，不产生领域命令。
+   弹层框架/缩略图/留店键/关闭键为 L02 原画（706×475），标题与店名是实时文字，覆盖在设计净区上。 */
+.dialog.door-dialog {
+  --door-w: min(44.5vw, calc((100vh - 24px) * 1.4863), 706px);
+  --door-u: calc(var(--door-w) / 706);
+  position: fixed;
+  isolation: isolate;
+  width: var(--door-w);
+  aspect-ratio: 706 / 475;
+  max-height: calc(100vh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: calc(18 * var(--door-u));
+  background: #123f45;
+  box-shadow: 0 30px 90px #000c;
+  overflow: hidden;
 }
 
-.door-destinations {
+.door-skin { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+
+.door-title {
+  position: absolute;
+  left: 0;
+  top: calc(14 * var(--door-u));
+  width: 100%;
+  height: calc(68 * var(--door-u));
+  margin: 0;
   display: grid;
-  gap: 10px;
+  place-items: center;
+  color: #f6e3bd;
+  font: 700 calc(50 * var(--door-u)) / 1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 3px #0008;
+  outline: none;
 }
 
-.door-destination {
-  min-height: 84px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 3px 12px;
-  align-items: center;
-  padding: 12px 14px;
+.door-dialog .door-body { position: absolute; inset: 0; z-index: 1; padding: 0; }
+
+.door-dialog .door-destination {
+  position: absolute;
+  left: calc(13 * var(--door-u));
+  top: calc(108 * var(--door-u));
+  width: calc(680 * var(--door-u));
+  height: calc(204 * var(--door-u));
+  display: block;
+  padding: 0;
+  border: calc(2 * var(--door-u)) solid transparent;
+  border-radius: calc(16 * var(--door-u));
+  background: transparent;
+  color: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+.door-dialog .door-destination:hover,
+.door-dialog .door-destination:focus-visible {
+  border-color: #c99a55;
+  background: rgba(255, 214, 150, 0.1);
+}
+
+.door-dialog .door-destination:focus-visible { outline: 2px solid #ffe2ad; outline-offset: calc(2 * var(--door-u)); }
+
+.door-dialog .door-thumb-art {
+  position: absolute;
+  left: calc(26 * var(--door-u));
+  top: calc(31 * var(--door-u));
+  width: calc(276 * var(--door-u));
+  height: calc(157 * var(--door-u));
+  border-radius: calc(6 * var(--door-u));
+}
+
+.door-dialog .door-dest-text {
+  position: absolute;
+  left: calc(329 * var(--door-u));
+  top: calc(56 * var(--door-u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(12 * var(--door-u));
+}
+
+.door-dialog .door-dest-text b { color: #3a2a18; font: 700 calc(46 * var(--door-u)) / 1.1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; }
+.door-dialog .door-dest-text span { color: #6d5539; font: 500 calc(28 * var(--door-u)) / 1.2 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; }
+
+.door-dialog .door-actions { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; display: block; pointer-events: none; }
+
+.door-stay {
+  position: absolute;
+  left: calc(153 * var(--door-u));
+  top: calc(369 * var(--door-u));
+  width: calc(397 * var(--door-u));
+  height: calc(81 * var(--door-u));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.door-stay-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.door-stay:hover .door-stay-art { filter: brightness(1.06); }
+.door-stay:focus-visible { outline: 2px solid #6f4a22; outline-offset: calc(2 * var(--door-u)); }
+
+.door-close {
+  position: absolute;
+  left: calc(633 * var(--door-u));
+  top: calc(19 * var(--door-u));
+  width: calc(51 * var(--door-u));
+  height: calc(51 * var(--door-u));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.door-close-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.door-close:hover .door-close-art { filter: brightness(1.08); }
+.door-close:focus-visible { outline: 2px solid #f3d596; outline-offset: calc(1 * var(--door-u)); }
+
+/* 通用确认弹窗：C01-L12 纸面（938×320，两条横线原样）；文字与按钮实时，语义不变。 */
+.dialog.paper-dialog {
+  isolation: isolate;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 26px 32px 22px;
+  border: 0;
+  border-radius: 10px;
+  background: #f3e6cb;
+  color: #3f3021;
+  box-shadow: 0 26px 80px #000b;
+}
+
+.paper-dialog .dialog-skin { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: fill; pointer-events: none; border-radius: 10px; }
+.paper-dialog h2 { color: #3a2a18; }
+.paper-dialog .dialog-body { color: #3f3021; }
+.paper-dialog .reason { color: #8a3b22; }
+.paper-dialog .dialog-actions button { background: #e7d5ad; border: 1px solid #9a7b4c; color: #3a2a18; }
+.paper-dialog .dialog-actions button.primary { background: #2f5d46; border-color: #234737; color: #f6ecd4; }
+.paper-dialog .dialog-actions button.danger { background: #8d2f22; border-color: #5d1a12; color: #fff3df; }
+.paper-dialog .dialog-actions button:disabled { opacity: 0.55; }
+
+.dialog:not(.door-dialog) .door-destination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: linear-gradient(180deg, rgba(255, 196, 120, 0.1), rgba(255, 196, 120, 0.03));
   color: var(--text);
+  text-align: left;
   cursor: pointer;
 }
-
-.door-destination:hover,
-.door-destination:focus-visible {
-  border-color: var(--brass);
-  background: rgba(255, 196, 120, 0.14);
-}
-
-.door-destination b {
-  grid-column: 1;
-  color: var(--brass);
-  font-size: 17px;
-}
-
-.door-destination span {
-  grid-column: 1;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.door-destination i {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  color: var(--hit);
-  font-style: normal;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-@media (max-width: 480px) {
-  .door-destination {
-    grid-template-columns: 1fr;
-  }
-
-  .door-destination i {
-    grid-column: 1;
-    grid-row: auto;
-  }
-}
+.dialog:not(.door-dialog) .door-destination:hover,
+.dialog:not(.door-dialog) .door-destination:focus-visible { border-color: var(--brass); outline: none; }
+.dialog:not(.door-dialog) .door-thumb-art { flex: none; width: 96px; height: 55px; border-radius: 4px; }
+.dialog:not(.door-dialog) .door-dest-text { display: flex; flex-direction: column; gap: 3px; }
+.dialog:not(.door-dialog) .door-dest-text b { color: var(--brass); font-size: 17px; }
+.dialog:not(.door-dialog) .door-dest-text span { color: var(--muted); font-size: 13px; }
 
 .qty-row {
   display: flex;

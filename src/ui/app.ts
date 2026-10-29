@@ -17,6 +17,7 @@ import { gameMusicAssets } from './game-music-assets';
 import { finishGuide, GUIDE_FALLBACK, noteGuidePage, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import { CoinFeeder } from './coin-feeder';
+import { pageArt } from './page-art';
 import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
@@ -662,10 +663,26 @@ export class App {
         ? ''
         : `<button type="button" class="${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
     void ctx;
+    // 大门 L02：真实目的地弹层。框架/缩略图/留店键/关闭键用 L02 四件；标题与店名由实时文字上屏
+    // （设计底已清掉烘焙字），目的地只做导航，不新增旅行或费用。
+    const doorSkin = d.id === 'door' ? assetUrl('door-modal-live') : null;
+    if (doorSkin !== null) {
+      return `<div class="backdrop" data-action="dialog-backdrop"></div>
+      <div class="dialog door-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
+        <img class="door-skin" src="${esc(doorSkin)}" alt="" aria-hidden="true">
+        <h2 id="dialog-title" tabindex="-1" class="door-title">${esc(d.title)}</h2>
+        <div class="dialog-body door-body">${d.body()}</div>
+        <div class="dialog-actions door-actions"><button type="button" class="door-stay" data-action="dialog-cancel" data-testid="dialog-cancel" aria-label="${esc(d.cancelLabel ?? '留在店里')}">${pageArt('door-stay', 'door-stay-art')}</button></div>
+        <button type="button" class="door-close" data-action="dialog-cancel" aria-label="关上大门弹层">${pageArt('door-close', 'door-close-art')}</button>
+      </div>`;
+    }
     const coinSkin = d.id === 'credit-insert' ? assetUrl('coin-panel-skin') : null;
+    // 通用确认弹窗：C01-L12 纸面皮肤（资源缺失时回退纯色卡，不改确认/取消/危险语义）。
+    const paperSkin = d.id === 'credit-insert' ? null : assetUrl('C01-L12-system-confirm-paper');
     return `<div class="backdrop" data-action="dialog-backdrop"></div>
-      <div class="dialog${d.id === 'credit-insert' ? ' coin-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
+      <div class="dialog${d.id === 'credit-insert' ? ' coin-dialog' : paperSkin === null ? '' : ' paper-dialog'}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
         ${coinSkin === null ? '' : `<img class="coin-dialog-skin" src="${esc(coinSkin)}" alt="" aria-hidden="true">`}
+        ${paperSkin === null ? '' : `<img class="dialog-skin" src="${esc(paperSkin)}" alt="" aria-hidden="true">`}
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body">${d.body()}</div>
         ${blocked === null || d.id === 'credit-insert' ? '' : `<p class="reason">${esc(blocked)}</p>`}
@@ -1839,12 +1856,10 @@ export class App {
             id: 'door',
             title: '出门去哪里',
             body: () =>
-              `<p class="dialog-lead">店门开着，街口亮着灯。今天只去一个地方。</p>
-              <div class="door-destinations">
-                <button type="button" class="door-destination" data-action="door-go" data-arg="shop" data-testid="door-destination-shop">
-                  <b>街口杂货铺</b><span>淘旧货箱；收购清单待老板整理</span><i>出门 →</i>
-                </button>
-              </div>`,
+              `<button type="button" class="door-destination" data-action="door-go" data-arg="shop" data-testid="door-destination-shop" aria-label="出门去街口杂货铺：淘旧货箱、看收购清单">
+                  ${pageArt('door-thumbnail', 'door-thumb-art')}
+                  <span class="door-dest-text"><b>街口杂货铺</b><span>淘货 · 杂货收购</span></span>
+                </button>`,
             confirmLabel: null,
             cancelLabel: '留在店里',
           },
@@ -2298,7 +2313,7 @@ export class App {
             focusAfterConfirm: [`[data-action="lowprice-sell"][data-arg="${arg}"]`, '[data-testid=back-shop-home]', '[data-action=inv-tab][aria-selected=true]'],
             title: `物品回收：${itemName(this.config, arg)}`,
             body: () => lowPriceSellBody(this.ctx(), arg),
-            confirmLabel: '确认兜售',
+            confirmLabel: '确认回收',
             blocked: () => this.reason({ type: 'SellLowPrice', itemIds: ids() }),
             onConfirm: () => this.act({ type: 'SellLowPrice', itemIds: ids() }),
           },

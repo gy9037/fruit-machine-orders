@@ -4,8 +4,8 @@
 /* 主场景阿荣：L13-idle 坐姿可见边界 [290,243,348,247]，腰部落柜台前沿、头脚不裁。 */
 .scene-owner-art { position: absolute; left: 290px; top: 243px; width: 348px; height: 247px; overflow: visible; pointer-events: none; }
 .scene-owner-art > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
-/* 门口来客：L13 前景高脚凳范围 [165,530,215,430] 贴底；在柜台前沿之后绘制，坐姿不被柜台误遮。 */
-.scene-customer-art { position: absolute; left: 165px; top: 530px; width: 215px; height: 430px; display: grid; align-items: end; justify-items: center; pointer-events: none; }
+/* 门口来客：L13 前景高脚凳座面 [140,715]，坐姿按 L08 客人可见 bounds 贴底；在柜台前沿之后绘制，坐姿不被柜台误遮。 */
+.scene-customer-art { position: absolute; left: 126px; top: 279px; width: 320px; height: 646px; display: grid; align-items: end; justify-items: center; pointer-events: none; }
 .scene-customer-art .bounded-person { width: 100%; height: auto; max-height: 100%; }
 .scene-counter-art { position: absolute; left: 10.78%; top: 50%; width: 35.12%; height: 39.92%; }
 .scene-machine-face { position: absolute; left: 61.1%; top: 9%; width: 14.8%; height: 36.8%; padding: 7px; display: grid; grid-template-rows: 32px minmax(0, 1fr) 42px; gap: 4px; background: #163c50; border: 5px ridge #9f784b; transform: skew(-4deg, -1deg); }

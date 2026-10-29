@@ -136,10 +136,10 @@ function buybackDoor(state: GameState): string {
   return `第 ${shop.round} 轮 · ${shop.rows.filter((r) => r.remaining > 0).length}/${shop.rows.length} 种还在收`;
 }
 
-/** 物品回收门牌：仓库可兜售的品种与件数（只读状态）。 */
+/** 物品回收门牌：仓库可回收的品种与件数（只读状态）。 */
 function lowPriceDoor(state: GameState): string {
   const groups = lowPriceGroups(state);
-  return groups.length === 0 ? '仓库里没有可兜售的物品' : `仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 不看清单、不占额度`;
+  return groups.length === 0 ? '仓库里没有可回收的物品' : `仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 不看清单、不占额度`;
 }
 
 function boxFacts(ctx: Ctx, box: Ctx['config']['boxes']['types'][number]): { range: string; size: string; qualities: string } {
