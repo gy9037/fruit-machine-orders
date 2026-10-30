@@ -97,10 +97,9 @@
 .scene-quicknav > .hud-group > .scene-live-summary { height: 44px; }
 .hud-left > .scene-save-hud { height: 44px; }
 
-/* ── 水果机：顶沿是烘焙木板/金属牌。返回、资金、设置都做成透明命中区，
-      只在原画牌面上放实时文字，不叠第二层木框/纸牌、不遮机台画面。 ── */
-.mc-board .mc-back,
-.mc-board.has-backdrop .mc-back {
+/* ── 水果机：资金/设置仍压在原画牌位上做透明命中；返回在 R12 顶沿补片 v2 清掉烘焙旧牌后
+      改用同位置可见原生按钮，不再依赖已清除的木牌。 ── */
+.mc-board .mc-back {
   padding: 0;
   color: transparent;
   background: transparent;
@@ -109,7 +108,19 @@
   box-shadow: none;
   font: 700 26px/1 var(--hud-font);
 }
+/* R12：顶沿补片 v2 清掉烘焙木牌后，原生返回按钮在同一命中框 [15,10,180,56] 可见；
+   半透明深木色承载文字，不另做烘焙牌，也不遮住补片保留的吊灯。 */
+.mc-board.has-backdrop .mc-back {
+  padding: 0 10px;
+  color: #ffe9c3;
+  background: linear-gradient(180deg, #2b241bdd, #17130edd);
+  border: 2px solid #8a6a43;
+  box-shadow: 0 5px 14px #0009, inset 0 1px 0 #ffffff22;
+  font: 700 22px/1 var(--hud-font);
+}
 .mc-board .mc-back > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* R12：补片 v2 后原生返回按钮有可见底，文字不再只做读屏。 */
+.mc-board.has-backdrop .mc-back > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; }
 .mc-board .mc-back:hover,
 .mc-board .mc-back:focus-visible,
 .mc-board.has-backdrop .mc-back:hover,

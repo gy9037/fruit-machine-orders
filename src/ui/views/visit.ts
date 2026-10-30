@@ -11,7 +11,7 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
-import { customerFigure, boundedPerson, pageArt, SCENE_PROP } from '../page-art';
+import { artLayer, customerFigure, boundedPerson, pageArt, SCENE_PROP } from '../page-art';
 import { hudWallet } from '../hud';
 
 export interface VisitView {
@@ -58,8 +58,9 @@ function reasonLine(reason: string | null, testid?: string, cls = ''): string {
   return `<p class="visit-reason${cls === '' ? '' : ` ${cls}`}"${testid === undefined ? '' : ` data-testid="${testid}"`}>${icon('info')}<span>${esc(reason)}</span></p>`;
 }
 
-/** 右板抬头：关闭固定在设计坐标；子页另给原位返回箭头，底部“返回接待”仍是主入口。 */
-function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recommend'): string {
+/** 右板抬头：关闭固定在设计坐标；子页另给原位返回箭头，底部“返回接待”仍是主入口。
+ *  owner='repair' 只用于无来客的忙修空态；有街坊交谈/接待时沿用原接待表情。 */
+function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recommend', owner: 'talk' | 'repair'): string {
   const back =
     subpage === 'home'
       ? ''
@@ -70,14 +71,19 @@ function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recomme
   const closeInner = '<span class="visit-hit-glyph" aria-hidden="true">×</span><span class="visit-sr">×</span>';
   const [sx, sy, sw, sh] = SCENE_PROP.stool;
   const [qx, qy, qw, qh] = SCENE_PROP.paymentQr;
+  const [px, py, pw, ph] = SCENE_PROP.phoneSlot;
   const stoolArt = pageArt('stool-correct', 'visit-stool-art');
   const qrArt = pageArt('payment-qr', 'visit-qr-art');
-  const props = `${stoolArt === '' ? '' : `<span class="visit-stool at" style="${at(sx, sy, sw, sh)}" aria-hidden="true">${stoolArt}</span>`}${qrArt === '' ? '' : `<span class="visit-payment-qr at" style="${at(qx, qy, qw, qh)}" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付">${qrArt}</span>`}`;
+  const props = `${stoolArt === '' ? '' : `<span class="visit-stool at" style="${at(sx, sy, sw, sh)}" aria-hidden="true">${stoolArt}</span>`}${qrArt === '' ? '' : `<span class="visit-payment-qr at" style="${at(qx, qy, qw, qh)}" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付">${qrArt}</span>`}<span class="visit-phone-slot at" style="${at(px, py, pw, ph)}" data-testid="visit-phone-slot" data-missing="scene-phone-clean" aria-hidden="true"></span>`;
+  const ownerArt = owner === 'repair'
+    ? `<div class="visit-owner visit-owner-repair at" style="${at(290, 243, 348, 247)}" data-activity="repair" aria-hidden="true">${pageArt('arong-repair-v2', 'visit-owner-art')}</div>`
+    : `<div class="visit-owner at" style="${at(344, 238, 282, 264)}" data-activity="talk" aria-hidden="true">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>`;
   return `${pageArt('reception-scene-clean', 'visit-scene-art')}
     <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene-fanless', 'visit-scene-left-art')}</span>
+    ${artLayer('reception-counter-phone-clear-patch', 'visit-fix-layer', [578, 420, 144, 125])}
     ${props}
     <span class="visit-panel-wrap at" style="${at(878, 99, 652, 870)}">${panelArt}</span>
-    <div class="visit-owner at" style="${at(344, 238, 282, 264)}" aria-hidden="true">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>
+    ${ownerArt}
     <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 200, 64)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺"><span class="visit-back-label"><span aria-hidden="true">←</span>返回店铺</span></button>
     ${hudWallet(ctx, { cls: 'at', style: at(1218, 17, 180, 64), testid: 'visit-wallet' })}
     ${back}
@@ -134,7 +140,7 @@ export function renderVisit(ctx: Ctx): string {
   const view = currentVisit(ctx);
   if (state === null || view === null) {
     return `<div class="visit-stage" data-testid="visit-page" data-view="empty">
-      ${stageFrame(ctx, '接待来访', 'home')}
+      ${stageFrame(ctx, '接待来访', 'home', 'repair')}
       <section class="visit-empty at" style="${at(948, 236, 520, 650)}" data-testid="visit-empty">
         <h2>门前没有正在等候的街坊</h2>
         <p>门口有客时，这里会显示他们的等候时间、社群状态与偏好。</p>
@@ -246,7 +252,7 @@ export function renderVisit(ctx: Ctx): string {
   }
 
   return `<div class="visit-stage" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
-    ${stageFrame(ctx, title, subpage)}
+    ${stageFrame(ctx, title, subpage, 'talk')}
     ${guestFigure(customer)}
     ${paper}
   </div>`;

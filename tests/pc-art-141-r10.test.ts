@@ -14,17 +14,17 @@ function mockR10() {
   const real = assets.assetUrl;
   return vi.spyOn(assets, 'assetUrl').mockImplementation((id) => {
     if (id === 'machine-clean') return '/machine-clean.png';
-    if (id === 'machine-top-left-patch') return '/machine-top-left-patch.png';
+    if (id === 'machine-top-left-patch-v2') return '/machine-top-left-patch-v2.png';
     if (id.startsWith('lamp-symbol-')) return `/mock/${id}.png`;
     if (id.startsWith('symbol-tile-')) return `/mock/${id}.png`;
     return real(id);
   });
 }
 
-describe('#141 R10 机台顶沿补片', () => {
+describe('#141 R12 机台顶沿补片（替换 R10 v1）', () => {
   beforeEach(() => resetGuide());
 
-  it('316×106 补片按 [184,0] 叠在 machine-clean 之上、机台控件之下且不拦截点击', async () => {
+  it('510×112 补片 v2 按 [0,0] 叠在 machine-clean 之上、机台控件之下且不拦截点击', async () => {
     const spy = mockR10();
     const h = await mount({ state: completed118().s() });
     try {
@@ -34,9 +34,9 @@ describe('#141 R10 机台顶沿补片', () => {
       const patch = board.querySelector<HTMLElement>('.mc-top-patch')!;
       expect(patch).not.toBeNull();
       expect(patch.tagName).toBe('IMG');
-      expect(patch.getAttribute('data-asset-id')).toBe('machine-top-left-patch');
+      expect(patch.getAttribute('data-asset-id')).toBe('machine-top-left-patch-v2');
       expect(patch.getAttribute('aria-hidden')).toBe('true');
-      expect(patch.getAttribute('style')).toBe('--x:184;--y:0;--w:316;--h:106');
+      expect(patch.getAttribute('style')).toBe('--x:0;--y:0;--w:510;--h:112');
       // 顺序：原画净底 → 顶沿补片 → 柜体/实时控件。
       const backdrop = board.querySelector('.mc-backdrop')!;
       const cabinet = board.querySelector('.mc-cabinet')!;
@@ -56,7 +56,7 @@ describe('#141 R10 机台顶沿补片', () => {
     const real = assets.assetUrl;
     const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => {
       if (id === 'machine-clean') return null;
-      if (id === 'machine-top-left-patch') return '/machine-top-left-patch.png';
+      if (id === 'machine-top-left-patch-v2') return '/machine-top-left-patch-v2.png';
       return real(id);
     });
     const h = await mount({ state: completed118().s() });

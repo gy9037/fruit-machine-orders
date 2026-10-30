@@ -52,8 +52,8 @@
 .mc-board .mc-back { padding: 0; border: 3px solid #8a6a43; border-radius: 6px; background: #efdcb4; color: var(--ink); font: 700 26px/1 serif; cursor: pointer; }
 /* R8：机台顶沿已烘焙“荣记修理铺”木牌，DOM 不再叠第二块木框。 */
 .mc-board .mc-title { display: none; }
-.mc-board.has-backdrop .mc-back, .mc-board.has-backdrop .mc-title { background: transparent; border-color: transparent; color: transparent; }
-.mc-board.has-backdrop .mc-back:hover, .mc-board.has-backdrop .mc-back:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; }
+/* R12：补片 v2 清掉烘焙旧牌后，原生返回按钮样式在 hud.css 统一给出可见承载（仍在 [15,10,180,56]）。 */
+.mc-board.has-backdrop .mc-title { background: transparent; border-color: transparent; color: transparent; }
 /* 资金牌：保留原画铆钉金属牌、金币与齿轮；只在牌内文字区（1398–1510,19–51）放同色不透明面盖住样例“可用 72 币”，边缘羽化进牌面。 */
 .mc-board .mc-funds { gap: 10px; padding: 0 12px; border: 3px solid #6b5536; border-radius: 8px; background: linear-gradient(#2c241b, #1b1611); color: #fff3d6; font: 600 24px/1 sans-serif; white-space: nowrap; }
 .mc-board .mc-funds .icon { width: 28px; height: 28px; }
@@ -318,7 +318,7 @@
 .scene-illustrated .art-door { left: 0; top: 0; width: 160px; height: 992px; }
 .scene-illustrated .art-warehouse { left: 655px; top: 70px; width: 240px; height: 520px; }
 .scene-illustrated .art-reception { left: 175px; top: 250px; width: 410px; height: 330px; }
-.scene-illustrated .art-phone { left: 588px; top: 450px; width: 70px; height: 78px; }
+.scene-illustrated .art-phone { left: 691px; top: 456px; width: 44px; height: 70px; }
 .scene-illustrated .art-workshop { left: 1272px; top: 150px; width: 314px; height: 630px; }
 
 .scene-illustrated .scene-coin-slot { z-index: 61; min-width: 0; min-height: 0; padding: 0; border: 2px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; }

@@ -56,11 +56,11 @@ describe('R9 主场景：整景去风扇/旧凳，独立凳与收款码在来客
       const stool = scene.querySelector('[data-testid=scene-stool]')!;
       expect(stool.querySelector('img')?.getAttribute('data-asset-id')).toBe('stool-correct');
       expect(stool.querySelector('img')?.getAttribute('alt')).toBe('');
-      expect(inline(stool)).toBe('left:241px;top:747px;width:178px;height:237px');
+      expect(inline(stool)).toBe('left:281px;top:747px;width:166px;height:221px');
 
       const qr = scene.querySelector('[data-testid=scene-payment-qr]')!;
       expect(qr.querySelector('img')?.getAttribute('data-asset-id')).toBe('payment-qr');
-      expect(inline(qr)).toBe('left:555px;top:463px;width:48.5px;height:60px');
+      expect(inline(qr)).toBe('left:642px;top:460px;width:48.5px;height:60px');
       expect(qr.getAttribute('role')).toBe('img');
       expect(qr.getAttribute('aria-label')).toContain('游戏装饰道具');
       expect(qr.getAttribute('aria-label')).toContain('不能真实支付');
@@ -71,9 +71,9 @@ describe('R9 主场景：整景去风扇/旧凳，独立凳与收款码在来客
       const order = [...scene.querySelectorAll('[data-testid=scene-stool], [data-testid=scene-payment-qr], .scene-customer-art')]
         .map((el) => el.getAttribute('data-testid') ?? (el.classList.contains('scene-customer-art') ? 'guest' : '?'));
       expect(order).toEqual(['scene-stool', 'scene-payment-qr', 'guest']);
-      // 共用落点：凳脚在 1280×720 安全区（975）内，座面与来客臀线接触。
-      expect(SCENE_PROP.stool).toEqual([241, 747, 178, 237]);
-      expect(SCENE_PROP.stool[1] + SCENE_PROP.stool[3] * 1391 / 1448).toBeCloseTo(975, 0);
+      // R12 共用落点：凳心对齐来客臀心，可见脚底仍在 1280×720 安全区（975）内。
+      expect(SCENE_PROP.stool).toEqual([281, 747, 166, 221]);
+      expect(SCENE_PROP.stool[1] + SCENE_PROP.stool[3] * 1391 / 1448).toBeLessThan(975);
     } finally {
       spy.mockRestore();
       h.game.close();
@@ -98,10 +98,10 @@ describe('R9 接待：左净景/对话整板/凳/码 + 原有按钮与焦点', (
 
       const stool = stage.querySelector('.visit-stool')!;
       expect(stool.querySelector('img')?.getAttribute('data-asset-id')).toBe('stool-correct');
-      expect(inline(stool)).toBe('--x:241;--y:747;--w:178;--h:237');
+      expect(inline(stool)).toBe('--x:281;--y:747;--w:166;--h:221');
       const qr = stage.querySelector('.visit-payment-qr')!;
       expect(qr.querySelector('img')?.getAttribute('data-asset-id')).toBe('payment-qr');
-      expect(inline(qr)).toBe('--x:555;--y:463;--w:48.5;--h:60');
+      expect(inline(qr)).toBe('--x:642;--y:460;--w:48.5;--h:60');
       expect(qr.getAttribute('aria-label')).toContain('不能真实支付');
 
       // 来客在凳之后绘制：臀压凳面、凳子不被前景层盖住。

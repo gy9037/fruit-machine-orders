@@ -7,6 +7,18 @@ export function pageArt(id: string, cls = ''): string {
   return url === null ? '' : `<img src="${esc(url)}" class="page-art ${esc(cls)}" data-asset-id="${esc(id)}" alt="" aria-hidden="true" draggable="false">`;
 }
 
+/** 设计坐标补片：只给背景修补层用，图片按 [x,y,w,h] 铺满，不参与点击与语义。 */
+export function artLayer(
+  id: string,
+  cls: string,
+  [x, y, w, h]: readonly [number, number, number, number],
+): string {
+  const url = assetUrl(id);
+  return url === null
+    ? ''
+    : `<img src="${esc(url)}" class="page-art ${esc(cls)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-asset-id="${esc(id)}" alt="" aria-hidden="true" draggable="false">`;
+}
+
 /** 由获认可机台槽口提取的正视旧金属件，两处共用同样的形体与材质。 */
 export function coinChute(cls: string, contents = ''): string {
   return `<span class="coin-chute-visual ${esc(cls)}" aria-hidden="true">${pageArt('coin-guide-bronze', 'coin-guide-tray') || '<span class="coin-tray-fallback"></span>'}${contents}</span>`;
@@ -54,26 +66,29 @@ const BACK_PERSON: Record<string, { bounds: readonly [number, number, number, nu
 };
 
 /**
- * 两处舞台都是 1586×992。R9 起凳面/凳脚按 design-r8 stool-correct 净件与 SCENE_PROP 落点：
- * 座面 y≈766、可见脚底 y≈975；臀部压座面取 768（座面与臀线同高，脚底留在 1280×720 安全区 975 内）。
- * 可见高度 630 与正面净件同尺寸（正面 646 含脚底软阴影，净身高约 630）。
+ * 两处舞台都是 1586×992。R12 按 stool-correct 的 alpha 座面线重算坐高：
+ * 凳心 x=364 的座面顶边在设计坐标 y≈772，与来客臀线 772 接触；来客最低脚点约 y≈966，
+ * 凳脚可见底约 y≈959，脚落在凳脚前的地面上，不再悬空。可见高度 630 与正面净件同尺寸。
  */
-const BACK_PLACE = {
-  scene: { seatY: 768, stoolBack: 152, height: 630 },
-  visit: { seatY: 768, stoolBack: 148, height: 630 },
+export const BACK_PLACE = {
+  scene: { seatY: 772, stoolBack: 152, height: 630 },
+  visit: { seatY: 772, stoolBack: 148, height: 630 },
 } as const;
 export type BackPlace = keyof typeof BACK_PLACE;
 
 /**
- * R9 场景道具共用落点（1586×992 设计像素，左上原点）：
- * - 凳：manifest 建议 [149,723,210,280] 是资源原比；但该凳座面到脚底 247px，高于 630px 坐姿来客的
- *   臀-脚距（≈194px）。照抄会把座面顶到后腰、臀部悬在凳前。这里保持原比缩到 178×237：
- *   座面 y≈766 与来客臀线 768 接触，脚底 y≈975 留在 1280×720 安全区内；凳心 x=330 贴近臀心 364。
- * - 收款码：manifest 建议 [555,463,48.5,60]，在手机架左侧、果盘后；只是装饰道具，不是支付入口。
+ * R12 场景道具共用落点（1586×992 设计像素，左上原点）：
+ * - 凳：按 stool-correct 原比 1086×1448 缩到 166×221，座面中线 y≈772 压住来客臀线；
+ *   凳心 x=364 与来客臀心一致，凳腿完整落在客人身后，不与前腿重合；可见脚底 y≈959，
+ *   来客后脚约 y≈966 落到地面（1280×720 安全区 975 内）。
+ * - 收款码：R11 桌面净位后右移到 [642,460,48.5,60]，与接待页同坐标；只是装饰道具，不是支付入口。
+ * - 手机空位：[695,460,30,62]。本轮没有独立透明手机净件，保留空位并列缺，不把含背景裁片硬平移。
  */
 export const SCENE_PROP = {
-  stool: [241, 747, 178, 237],
-  paymentQr: [555, 463, 48.5, 60],
+  stool: [281, 747, 166, 221],
+  paymentQr: [642, 460, 48.5, 60],
+  phoneSlot: [695, 460, 30, 62],
+  phoneHit: [691, 456, 44, 70],
 } as const;
 
 /** 背向净件的设计像素落点（可见区外框）。未知键返回 null，不出人物。 */

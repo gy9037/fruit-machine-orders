@@ -1,19 +1,27 @@
 .page-art { object-fit: contain; pointer-events: none; }
 .scene-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene-illustrated { background: #211b14; }
-/* 主场景阿荣：L13-idle 坐姿可见边界 [290,243,348,247]，腰部落柜台前沿、头脚不裁。 */
-.scene-owner-art { position: absolute; left: 290px; top: 243px; width: 348px; height: 247px; overflow: visible; pointer-events: none; }
+/* R12：门框与桌面净位补片只盖背景（z=2），人物/道具/来客依次在其上。 */
+.scene-fix-layer { position: absolute; z-index: 2; object-fit: fill; pointer-events: none; }
+/* 主场景阿荣：修理态用 arong-repair-v2 的 L13 可见边界 [290,243,348,247]；交谈态沿用接待表情的 [344,238,282,264]。 */
+.scene-owner-art { position: absolute; left: 290px; top: 243px; width: 348px; height: 247px; overflow: visible; z-index: 3; pointer-events: none; }
 .scene-owner-art > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
-/* 门口来客：L13 前景高脚凳座面 [140,715]，坐姿按 L08 客人可见 bounds 贴底；在柜台前沿之后绘制，坐姿不被柜台误遮。 */
-.scene-customer-art { position: absolute; left: 126px; top: 279px; width: 320px; height: 646px; display: grid; align-items: end; justify-items: center; pointer-events: none; }
+.scene-owner-art.is-greeting { display: grid; align-items: end; justify-items: center; }
+.scene-owner-art.is-greeting .bounded-person { width: 100%; height: auto; max-width: 100%; max-height: 100%; }
+/* 门口来客：L13 前景高脚凳座面 [281,747]，坐姿按 L08 客人可见 bounds 贴底；在柜台前沿之后绘制，坐姿不被柜台误遮。 */
+.scene-customer-art { position: absolute; left: 126px; top: 279px; width: 320px; height: 646px; display: grid; align-items: end; justify-items: center; z-index: 6; pointer-events: none; }
 .scene-customer-art .bounded-person { width: 100%; height: auto; max-height: 100%; }
 /* R7 背向净件：外框已是 alpha 可见区（TS 按座位线/脚底算出的设计矩形），图片按原画布反算偏移，
    不再用 width:100% 把宽身坐姿压小。 */
 .scene-customer-art.is-back, .visit-stage .visit-guest-back { display: block; }
 .back-person { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .back-person-img { position: absolute; max-width: none; object-fit: fill; }
-/* R9：前景高脚凳与柜台收款码。凳在阿荣/背景之后、来客之前；收款码只是装饰小牌，不是支付入口。 */
-.scene-stool-art, .scene-payment-qr { position: absolute; pointer-events: none; }
+/* R12：前景高脚凳与柜台收款码。凳在阿荣之后、来客之前（z 4<6），收款码/手机位在其上；
+   收款码只是装饰小牌，不是支付入口。手机空位只保留命中/列缺，不铺含背景裁片。 */
+.scene-stool-art, .scene-payment-qr, .scene-phone-slot { position: absolute; pointer-events: none; }
+.scene-stool-art { z-index: 4; }
+.scene-payment-qr { z-index: 5; }
+.scene-phone-slot { z-index: 5; }
 .scene-stool-img, .scene-qr-img { display: block; width: 100%; height: 100%; object-fit: fill; }
 .scene-machine-face { position: absolute; left: 61.1%; top: 9%; width: 14.8%; height: 36.8%; padding: 7px; display: grid; grid-template-rows: 32px minmax(0, 1fr) 42px; gap: 4px; background: #163c50; border: 5px ridge #9f784b; transform: skew(-4deg, -1deg); }
 .scene-live-readout { display: flex; justify-content: space-around; align-items: center; background: #1c100b; color: #ffb183; font-size: 12px; }

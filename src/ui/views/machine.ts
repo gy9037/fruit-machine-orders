@@ -615,7 +615,7 @@ export function renderMachine(ctx: Ctx): string {
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(units).padStart(2, '0'))}</b></span><span>💰 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     <div class="mc-board${coinPlate ? ' has-controls' : ''}${backdrop ? ' has-backdrop' : ''}" data-testid="machine-board">
     ${layer('machine-clean', [0, 0, 1586, 992], 'mc-backdrop')}
-    ${backdrop ? layer('machine-top-left-patch', [184, 0, 316, 106], 'mc-top-patch') : ''}
+    ${backdrop ? layer('machine-top-left-patch-v2', [0, 0, 510, 112], 'mc-top-patch') : ''}
     <header class="mc-top">
       <button type="button" class="mc-back at" data-action="drawer-close" data-testid="machine-back" ${at([15, 10, 180, 56])}><span>← 返回店铺</span></button>
       <h1 class="sr-only" tabindex="-1">水果机</h1>
