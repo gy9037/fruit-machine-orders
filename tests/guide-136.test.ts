@@ -36,13 +36,14 @@ describe('#141 修理机器 first-run guide', () => {
     expect(target(h)).toBe('[data-testid=machine-workshop]');
     expectTarget(h);
     h.click('[data-testid=machine-workshop]');
-    expect(step(h)).toBe('go-shop');
-    expect(kicker(h)).toContain('修理机器 · 1/3');
+    expect(step(h)).toBe('open-workshop');
+    expect(kicker(h)).toContain('修理机器 · 0/3');
     expect(target(h)).toBe('.ws-nav-back');
-    expectTarget(h);
+    expect(h.text('[data-testid=guide]')).toContain('供电配件');
     expectNoGuideAction(h);
     h.click('.ws-nav-back');
     expect(step(h)).toBe('go-shop');
+    expect(kicker(h)).toContain('修理机器 · 1/3');
     expect(target(h)).toBe('[data-testid=quick-door]');
     h.click('[data-testid=quick-door]');
     h.click('[data-testid=door-destination-shop]');
@@ -51,8 +52,8 @@ describe('#141 修理机器 first-run guide', () => {
     h.click('[data-testid=shop-browse]');
     expect(step(h)).toBe('buy-box');
     expect(target(h)).toBe('[data-testid=repair-box]');
-    // 教程未买箱时三只普通箱的按钮不再显示同一个“购买并搜箱”；只剩配件箱这一个真实按钮。
-    expect([...h.root.querySelectorAll('.shop-stage button')].filter((b) => (b.textContent ?? '').includes('购买并搜箱'))).toHaveLength(1);
+    // 教程未买箱时三只普通箱的按钮不再显示“购买并搜箱”；只剩配件箱一个“购买”真实按钮。
+    expect([...h.root.querySelectorAll('.shop-stage button')].filter((b) => (b.textContent ?? '').trim() === '购买')).toHaveLength(1);
     h.click('[data-action=nav][data-arg=scene]');
     expect(step(h)).toBe('go-shop');
     expect(kicker(h)).toContain('修理机器 · 1/3');
@@ -73,6 +74,7 @@ describe('#141 修理机器 first-run guide', () => {
     expect(h.text('[data-testid=dialog]')).toContain('供电配件');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet.cash).toBe(6800);
+    h.click('[data-testid=shop-continue-search]');
     while (h.state().boxes !== null) h.advance(1000);
     expect(h.text('[data-testid=box-done]')).toContain('封闭式开关电源');
     expect(step(h)).toBe('go-workshop');

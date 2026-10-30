@@ -141,10 +141,13 @@ describe('QA-113-01 confirmation focus after committed render', () => {
     expect(h.state().inventory.items[id]!.upgrade?.level).toBe(2); focused(h, '.slot-pick[data-arg=slot_2]');
   });
 
-  it('other confirm callers retain navigation and nested-dialog focus ownership', async () => {
+  it('确认购买后留在淘货页并聚焦“继续搜箱”，再进入搜箱', async () => {
     const h = await mount({ state: newState(sampleConfig()) }); h.app.navigate('shop');
     press(h, '[data-testid=shop-browse]'); press(h, '[data-action=buy-box][data-arg=scrap]'); press(h, '[data-testid=dialog-confirm]');
-    expect(h.state().boxes).not.toBeNull(); focused(h, '[data-testid=page-search] h1');
+    expect(h.state().boxes).not.toBeNull();
+    focused(h, '[data-testid=shop-continue-search]');
+    press(h, '[data-testid=shop-continue-search]');
+    focused(h, '[data-testid=page-search] h1');
     h.app.navigate('settings'); press(h, '[data-action=new-game]'); press(h, '[data-testid=dialog-confirm]');
     expect(h.text('[data-testid=dialog]')).toContain('再次确认'); focused(h, '[data-testid=dialog-cancel]');
   });

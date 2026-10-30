@@ -401,12 +401,14 @@ describe('P1 路由切换焦点', () => {
     expect(document.activeElement).toBe(btn);
   });
 
-  it('确认购买后跳到搜箱页并聚焦其标题', async () => {
+  it('确认购买后留在淘货页并聚焦“继续搜箱”，再进入搜箱', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 1, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('shop-continue-search');
+    h.click('[data-testid=shop-continue-search]');
     expect(document.activeElement?.textContent).toBe('搜箱');
   });
 });

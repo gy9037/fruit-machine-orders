@@ -28,7 +28,10 @@ function withVisit() {
   d.ok({ type: 'StartCustomerFlow' });
   d.advance(1_000);
   expect(d.s().customers.activeVisitId).not.toBeNull();
-  return { config, state: d.s() };
+  const state = structuredClone(d.s());
+  // R11：没有整果时接待两个入口会同时禁用；这里给 5 个整果，保留赠尝/推荐子页的视觉回归。
+  state.inventory.fruits.apple = 5;
+  return { config, state };
 }
 
 function mockR9() {

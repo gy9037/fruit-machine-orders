@@ -151,6 +151,9 @@ describe('#139 引导指向设备', () => {
     h.click('[data-testid=hs-machine]');
     expect(step(h)).toBe('open-workshop');
     h.click('[data-action=nav][data-arg=workshop]');
+    expect(step(h)).toBe('open-workshop');
+    expect(target(h)).toBe('.ws-nav-back');
+    h.click('.ws-nav-back');
     expect(step(h)).toBe('go-shop');
     h.game.close();
   });

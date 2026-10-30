@@ -61,6 +61,7 @@ describe('#141 R8 机台 UI', () => {
     expect(h.root.querySelector('.mc-title')).toBeNull();
     const funds = h.root.querySelector<HTMLElement>('[data-testid=machine-funds]')!;
     expect(funds.style.getPropertyValue('--x')).toBe('1360');
+    expect(funds.style.getPropertyValue('--y')).toBe('12');
     expect(funds.textContent).toContain('币');
     const settings = h.root.querySelector<HTMLElement>('.mc-settings')!;
     expect(settings.style.getPropertyValue('--x')).toBe('1524');

@@ -134,7 +134,7 @@
   width: 100%; height: var(--board-h, 643px); gap: 0; padding: 0; margin: 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
 }
-.search-stage .box-grid-cell { position: relative; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: transparent; }
+.search-stage .box-grid-cell { position: relative; min-width: 0; min-height: 0; border: 1px solid #d3c7ae24; border-radius: 6px; background: #16120e66; }
 .cell-art { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: fill; display: block; }
 .search-board.is-opening .search-board-scroll { filter: brightness(.84); }
 
@@ -170,24 +170,30 @@
 .mask-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
 .mask-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--mw), minmax(0, 1fr)); grid-template-rows: repeat(var(--mh), minmax(0, 1fr)); }
 .mask-cell-art { width: 100%; height: 100%; object-fit: fill; display: block; }
-/* R8 搜箱：当前件 🔍 旋转 + 上下扫描，格内叠一条缓慢扫过的暖光；未揭晓格仍只叠 ❓。
+/* R11 搜箱：放大镜不再原地自转，而是围绕当前格中心沿边画圈扫描；未揭晓格仍只叠 ❓。
    不写倒计时/百分比/品质暗示。 */
+.search-lens-orbit {
+  position: absolute; left: 50%; top: 50%; width: 64%; height: 64%; margin: -32% 0 0 -32%;
+  pointer-events: none; animation: search-orbit 2.4s linear infinite;
+}
 .search-lens {
-  position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px;
+  position: absolute; left: 50%; top: 0; width: 56px; height: 56px; margin: -28px 0 0 -28px;
   display: grid; place-items: center; pointer-events: none;
-  font: 700 56px/1 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
-  filter: drop-shadow(0 2px 6px #000c); transform: rotate(-8deg);
-  animation: search-scan 1.6s ease-in-out infinite, search-spin 3.2s linear infinite;
+  font: 700 44px/1 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+  filter: drop-shadow(0 2px 6px #000c);
+  animation: search-lens-level 2.4s linear infinite;
 }
 .box-item.masked.searching::after {
   content: '';
-  position: absolute; left: 0; right: 0; top: 0; height: 42%;
-  background: linear-gradient(180deg, transparent, #ffe6a02e 55%, transparent);
+  position: absolute; left: 50%; top: 50%; width: 62%; aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border: 2px dashed #f2e6c955; border-radius: 50%;
   pointer-events: none;
-  animation: search-sweep 1.9s ease-in-out infinite;
+  animation: search-ring 2.4s ease-in-out infinite;
 }
-@keyframes search-spin { to { rotate: 360deg; } }
-@keyframes search-sweep { 0% { transform: translateY(-70%); opacity: 0; } 18% { opacity: 1; } 82% { opacity: 1; } 100% { transform: translateY(150%); opacity: 0; } }
+@keyframes search-orbit { to { transform: rotate(360deg); } }
+@keyframes search-lens-level { to { transform: rotate(-360deg); } }
+@keyframes search-ring { 0%, 100% { opacity: .35; scale: .94; } 50% { opacity: .9; scale: 1; } }
 .mask-unknown {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   display: grid; place-items: center; pointer-events: none;
@@ -195,7 +201,6 @@
   color: #f4e9d2; opacity: .78; text-shadow: 0 2px 5px #000c;
 }
 .box-item.masked.searching .mask-unknown { opacity: .3; }
-@keyframes search-scan { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(-8deg) translateY(-7px); } }
 
 /* 右信息面 V [1215,110,371,835]：材质片 + 原生分隔线/文字；缺 L05-info-blank 时用这张材质承载。 */
 .search-side { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #f3e4c4; }
@@ -280,8 +285,8 @@
 .high-contrast .search-done { background: #000; color: #fff; }
 .high-contrast .search-side-note, .high-contrast .search-side-fine, .high-contrast .search-notes-body p { color: #fff; }
 
-.reduce-motion .search-lens, .reduce-motion .box-item.masked.searching::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .search-lens, .box-item.masked.searching::after { animation: none; } }
+.reduce-motion .search-lens, .reduce-motion .search-lens-orbit, .reduce-motion .box-item.masked.searching::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .search-lens, .search-lens-orbit, .box-item.masked.searching::after { animation: none; } }
 
 /* ── 改装 L06：固定 1586×992 设计舞台（#139 Page2） ──
    workshop-clean.png 已是整页净底：招牌、门背灯板与电路、三槽与槽铭牌、空白夹板、绿色主按钮

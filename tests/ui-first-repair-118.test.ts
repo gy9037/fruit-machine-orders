@@ -40,6 +40,7 @@ describe('#118 native first repair UI', () => {
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-cancel]');
     expect(h.state().wallet.cash).toBe(8000);
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     expect(h.state().wallet.cash).toBe(6800);
     while (h.state().boxes) h.advance(1000);
     h.click('.search-side-actions [data-action=nav][data-arg=workshop]');

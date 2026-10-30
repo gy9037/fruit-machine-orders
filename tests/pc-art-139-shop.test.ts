@@ -51,7 +51,7 @@ describe('#139 购箱 L04b', () => {
     expect(h.text('[data-testid=shop-premium]')).not.toContain('Q6');
     // 设计样例的“12 箱格/16 箱格/20 箱格”不是当前配置事实，不进入页面。
     expect(h.text('[data-testid=shop-yard]')).not.toMatch(/箱格\s*1[26]|箱格\s*20/);
-    expect(h.text('[data-testid=shop-scrap]')).toContain('购买并搜箱');
+    expect(h.text('[data-testid=shop-scrap]')).toContain('购买');
   });
 
   it('低资金三卡不错位：卡片固定矩形，原因“提示＋动作”两行预留位、不改变邻卡几何', async () => {
@@ -90,8 +90,8 @@ describe('#139 购箱 L04b', () => {
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().boxes).not.toBeNull();
-    h.click('[data-testid=back-shop]');
     expect(h.root.querySelector('[data-testid=shop-yard]')).not.toBeNull();
+    expect(h.text('[data-testid=shop-search-status]')).toMatch(/开箱中|已揭晓/);
     expect(h.text('[data-testid=shop-scrap-reason]')).toContain('已有搜箱任务');
     expect(h.root.querySelector('[data-testid=shop-scrap-reason] [data-action=nav][data-arg=search]')).not.toBeNull();
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);

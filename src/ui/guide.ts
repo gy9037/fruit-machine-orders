@@ -12,6 +12,8 @@ interface GuideState {
   session?: string;
   /** 已到达的教程步骤下限（仅记录“已进过改装台”这类纯导航步骤）。 */
   reached?: number;
+  /** 本轮会话已进过改装台并看过缺件说明；离开后才推进到 1/3。 */
+  seenWorkshop?: boolean;
 }
 
 // happy-dom/禁用存储时保留本页内存态；正常浏览器仍以 localStorage 为准。
@@ -55,16 +57,20 @@ export function guideReached(sessionId: string): number {
   return state.session === sessionId ? state.reached ?? 0 : 0;
 }
 
-/** 进入改装台只记录“已看过 0/3”，不产生命令、不发资源。 */
+/** 进入改装台只记录“已看过 0/3”，不产生命令、不发资源；离开改装台后才推进到 1/3。 */
 export function noteGuidePage(ctx: Ctx): void {
   const s = ctx.state;
-  if (!s || tutorialState(s) === null || ctx.ui.page !== 'workshop') return;
+  if (!s || tutorialState(s) === null) return;
   const state = read();
-  if (state.session !== s.sessionId) {
-    write({ ...state, session: s.sessionId, reached: 1 });
+  if (ctx.ui.page === 'workshop') {
+    // 先停在 0/3 说明缺件与箱子机制，玩家看完再按真实“返回店铺”出门。
+    if (state.session !== s.sessionId) write({ ...state, session: s.sessionId, seenWorkshop: true, reached: 0 });
+    else if (state.seenWorkshop !== true) write({ ...state, seenWorkshop: true });
     return;
   }
-  if ((state.reached ?? 0) < 1) write({ ...state, reached: 1 });
+  if (state.session === s.sessionId && state.seenWorkshop === true && (state.reached ?? 0) < 1) {
+    write({ ...state, reached: 1 });
+  }
 }
 
 export interface GuideStep {
@@ -111,31 +117,31 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   const progress = Math.max(tutorialProgress(s), stored);
   const page = ctx.ui.page;
 
-  // 0/3：点机器页真实“改装”按钮，进改装台看清缺的是供电配件。
+  // 0/3：点机器页真实“改装”按钮；进改装台后先讲清缺件与箱子机制，再由真实“返回店铺”离开。
   if (progress < 1) {
     if (page === 'machine') return mk('open-workshop', 0, WORKSHOP_NAV, '先看看水果机缺什么', '点下方金属牌上的“改装”，打开改装台。维修＝修好坏件，改装＝换更好的件。');
-    if (page === 'workshop') return mk('open-workshop', 0, WORKSHOP_BACK, '缺一个供电配件', '改装台写明缺供电配件。按“返回店铺”，再出门去杂货铺买配件箱。');
+    if (page === 'workshop') return mk('open-workshop', 0, WORKSHOP_BACK, '缺一件供电配件', '机器缺一件供电配件。配件要从杂货铺买箱子获得：箱子在购买时定下件数、品质和分类，内容随机，不预告具体物品，整箱揭晓后自动入库。看明白后按“返回店铺”出门。');
     if (page === 'scene') return mk('open-machine', 0, MACHINE_HOTSPOT, '先打开水果机', '点店里右边那台水果机，看看它缺什么。');
     return mk('open-machine', 0, backTarget(page), '先回水果机', '按提示回到水果机，继续修理机器。');
   }
 
-  // 1/3：真实“返回店铺”→“出门”→“杂货铺”→“淘货”→“购买并搜箱”→搜箱。
+  // 1/3：真实“返回店铺”→“出门”→“杂货铺”→“淘货”→“购买”买箱，再由“继续搜箱”进入搜箱。
   const box = s.boxes ?? null;
   if (progress < 2) {
     if (box !== null) {
       if (page === 'search') return mk('search-box', 1, '[data-testid=physical-box]', '在箱子里找供电配件', '箱子会逐件亮出来；整箱揭晓后供电配件自动入库，搜箱时订单计时暂停。');
-      if (page === 'shop') return mk('search-box', 1, '[data-testid=shop-continue-search]', '继续搜箱', '配件箱已经买好。点“继续搜箱”，把供电配件找出来。');
+      if (page === 'shop') return mk('search-box', 1, '[data-testid=shop-continue-search]', '继续搜箱', '配件箱已经买好。点“继续搜箱”，逐件揭晓；整箱入库后供电配件自动进库存。');
       if (page === 'scene') return mk('search-box', 1, '[data-testid=quick-inventory]', '去库存查看搜箱', '配件箱已买好。点“库存”，再点任务条上的“查看搜箱”。');
       if (page === 'inventory') return mk('search-box', 1, '[data-testid=inventory-search]', '继续搜箱', '点任务条上的“查看搜箱”，把供电配件找出来。');
       if (page === 'machine') return mk('search-box', 1, INVENTORY_NAV, '去库存查看搜箱', '配件箱已买好。点“库存”，再点“查看搜箱”。');
       return mk('search-box', 1, backTarget(page), '先把配件箱搜完', '回店铺或库存，打开搜箱页继续。');
     }
-    if (page === 'workshop') return mk('go-shop', 1, WORKSHOP_BACK, '先返回店铺', '供电配件在杂货铺的 12 币配件箱里。先按“返回店铺”，再出门。');
+    if (page === 'workshop') return mk('go-shop', 1, WORKSHOP_BACK, '先返回店铺', '供电配件在杂货铺的配件箱里。普通箱子购买时定件数、品质与分类，内容随机，不预告具体物品。先按“返回店铺”，再出门。');
     if (page === 'machine') return mk('go-shop', 1, '[data-testid=machine-back]', '先返回店铺', '点左上“← 返回店铺”，再出门去杂货铺。');
     if (page === 'scene') return mk('go-shop', 1, '[data-testid=quick-door]', '出门去杂货铺', '点“出门”，在门口选“街口杂货铺”。');
     if (page === 'shop') {
       return ctx.ui.shopView === 'boxes'
-        ? mk('buy-box', 1, '[data-testid=repair-box]', '买下 12 币配件箱', '水果机缺供电配件。点“购买并搜箱”花 12 币买配件箱；箱子固定开出一件供电配件，只此一次。')
+        ? mk('buy-box', 1, '[data-testid=repair-box]', '买下 12 币配件箱', '机器缺一件供电配件，配件在杂货铺的箱子里。教学配件箱只保底这次修理要用的供电配件；普通旧货箱购买时一次定件数、品质与分类，内容随机，不预告具体物品，整箱揭晓后自动入库。点“购买”买下，再用下一步“继续搜箱”逐件揭晓。')
         : mk('go-boxes', 1, SHOP_ENTRY, '去淘货', '点“淘货”，买 12 币配件箱。');
     }
     return mk('go-shop', 1, backTarget(page), '先回店铺', '回店铺后再出门去杂货铺买配件箱。');

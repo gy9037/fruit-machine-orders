@@ -14,6 +14,7 @@ describe('#139 搜箱 L05 舞台', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=workshop]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
 
     expect(h.root.querySelector('.search-stage')).not.toBeNull();
     expect(h.root.querySelector('.page-head')).toBeNull();
@@ -31,7 +32,7 @@ describe('#139 搜箱 L05 舞台', () => {
     h.advance(h.config.boxes.openMs + 250);
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-scan 1.6s ease-in-out infinite');
+    expect(css).toContain('animation: search-orbit 2.4s linear infinite');
     expect(css).toContain('.reduce-motion .search-lens');
   });
 
@@ -41,6 +42,7 @@ describe('#139 搜箱 L05 舞台', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=workshop]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     const notes = h.root.querySelector<HTMLElement>('.search-side-notes')!;
     expect(notes).not.toBeNull();
     expect(notes.querySelector('details.search-notes > summary')).not.toBeNull();
@@ -61,6 +63,7 @@ describe('#139 搜箱 L05 舞台', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=premium]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     const box = h.state().boxes!;
     expect(box.layout.w).toBe(4);
     expect(box.layout.h).toBeGreaterThanOrEqual(5);
@@ -75,24 +78,24 @@ describe('#139 搜箱 L05 舞台', () => {
     expect(h.root.querySelectorAll('.box-item').length).toBe(box.entries.length);
   });
 
-  it('完成态：同一空箱壳 + 中央清单；没有格位快照就不重建原格位，也不新增领取', async () => {
+  it('完成态：同样板与箱壳，结果留在原格盘；没有快照就回到空态，也不新增领取', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     h.advance(config.boxes.openMs + 30000);
     expect(h.state().boxes).toBeNull();
     const done = h.root.querySelector('[data-testid=box-done]')!;
     expect(done).not.toBeNull();
     expect(h.root.querySelector('.search-stage')).not.toBeNull();
     expect(h.root.querySelector('.search-board-done')).not.toBeNull();
-    // 不凭 itemIds 反推格位：完成态没有 .box-item / 网格。
-    expect(h.root.querySelectorAll('.box-item')).toHaveLength(0);
-    expect(h.root.querySelector('.box-board')).toBeNull();
-    expect(h.root.querySelectorAll('.done-list li')).toHaveLength(2);
+    // 完成前的 cells 快照仍在同一格盘展示；不再跳到清单页。
+    expect(h.root.querySelector('.box-board')).not.toBeNull();
+    expect(h.root.querySelectorAll('.box-board .box-item.done')).toHaveLength(2);
+    expect(h.root.querySelectorAll('.done-list')).toHaveLength(0);
     expect(h.text('[data-testid=box-done]')).toContain('2 件已揭晓 · 已入库');
-    expect(h.text('[data-testid=box-done]')).toContain('不重建原箱位置');
     // 去库存/改装/收购/再买是真实动作；没有领取按钮。
     expect(h.root.querySelector('[data-action=nav][data-arg=inventory]')).not.toBeNull();
     expect(h.root.querySelector('[data-action=nav][data-arg=workshop]')).not.toBeNull();

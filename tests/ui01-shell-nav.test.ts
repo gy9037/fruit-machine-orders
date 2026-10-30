@@ -118,7 +118,6 @@ describe('UI-01 大门与杂货铺', () => {
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().boxes).not.toBeNull();
-    h.click('[data-testid=back-shop]');
     expect(h.text('[data-testid=shop-search-status]')).toMatch(/开箱中|已揭晓/);
     const cont = h.root.querySelector<HTMLElement>('[data-testid=shop-continue-search]')!;
     expect(cont.getAttribute('data-action')).toBe('nav');
@@ -135,6 +134,7 @@ describe('UI-01 搜箱会话级返回目标', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
 
     expect(h.app.ui.searchReturn).toBe('shop');
     expect(h.root.querySelector('[data-testid=back-shop]')).not.toBeNull();

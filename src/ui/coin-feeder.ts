@@ -64,8 +64,8 @@ export class CoinFeeder {
     this.coins.push(coin);
     stage.append(coin);
     this.arrange();
-    // 初枚稍停便于看清放入；后续点击紧贴前币排列，不生成预置币。
-    if (this.timer === null) this.timer = setTimeout(() => this.slide(), 450);
+    // 初枚稍停便于看清放入；后续点击紧贴前币排列，不生成预置币。R11 加快起滑与入槽节奏。
+    if (this.timer === null) this.timer = setTimeout(() => this.slide(), 220);
   }
   private arrange(): void {
     this.coins.forEach((coin, i) => {
@@ -81,8 +81,8 @@ export class CoinFeeder {
     first.classList.add('coin-sliding');
     this.timer = setTimeout(() => {
       first.remove(); this.coins.shift(); this.arrange(); this.timer = null;
-      if (this.coins.length) this.timer = setTimeout(() => this.slide(), 100);
-    }, 420);
+      if (this.coins.length) this.timer = setTimeout(() => this.slide(), 90);
+    }, 360);
   }
   sync(): void {
     if (!this.canInsert()) this.key = null;

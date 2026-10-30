@@ -159,15 +159,19 @@ export function renderVisit(ctx: Ctx): string {
   const selected = ctx.config.fruits.find((f) => f.id === ctx.ui.selectedGift);
   const gift = selected ? trial(ctx, { type: 'GiftTaste', visitId: visit.id, fruitId: selected.id }) : null;
   const capReason = '社群客户已满：不能再请他尝果或邀请入群，仍可推荐购买';
+  const noFruitReason = '没有整果：请他尝果和推荐购买都不可用，先补充整果。';
   // 只读／保存失败时先说明会话原因：赠尝与推荐购买都不可提交，按钮同时禁用。
   const giftReason =
-    ctx.block !== null ? ctx.block : capReached ? capReason : gift === null ? '先选择一枚存库整果' : gift.ok ? null : gift.code === 'E_INSUFFICIENT_STOCK' ? '没有整果可请他尝' : gift.reason;
+    ctx.block !== null ? ctx.block : allGiftBlocked ? '没有整果可请他尝' : capReached ? capReason : gift === null ? '先选择一枚存库整果' : gift.ok ? null : gift.code === 'E_INSUFFICIENT_STOCK' ? '没有整果可请他尝' : gift.reason;
   // 推荐购买默认选中已发现且仍有整果的偏好果；未知偏好时由玩家从主四果自行选择。
   const purchaseId = ctx.ui.selectedPurchase ?? defaultPurchaseFruit(ctx, customer);
   const purchaseSelected = ctx.config.fruits.find((f) => f.id === purchaseId);
   const purchase = purchaseSelected ? trial(ctx, { type: 'RecommendPurchase', visitId: visit.id, fruitId: purchaseSelected.id }) : null;
   const purchaseReason =
-    ctx.block !== null ? ctx.block : purchase === null ? '先选择一枚存库整果' : purchase.ok ? null : purchase.code === 'E_INSUFFICIENT_STOCK' ? '没有整果可卖' : purchase.reason;
+    ctx.block !== null ? ctx.block : allGiftBlocked ? '没有整果可卖' : purchase === null ? '先选择一枚存库整果' : purchase.ok ? null : purchase.code === 'E_INSUFFICIENT_STOCK' ? '没有整果可卖' : purchase.reason;
+  // R11：库存没有整果时，接待首页两个入口同时灰掉，并给出同一原因；不再一灰一可点。
+  const choicesBlocked = ctx.block !== null || allGiftBlocked;
+  const choicesReason = ctx.block ?? (allGiftBlocked ? noFruitReason : null);
   const prefArt = pageArt('reception-preference', 'visit-plate-art');
   // 门牌用去旧字的净牌 + 实时文案；旧牌“赠送品尝/推销”不再引用。
   const giftArt = pageArt('reception-gift-blank', 'visit-choice-art');
@@ -215,6 +219,7 @@ export function renderVisit(ctx: Ctx): string {
     title = '接待来访';
     const notes = [
       reasonLine(ctx.block, 'visit-block'),
+      allGiftBlocked && ctx.block === null ? reasonLine(noFruitReason, 'visit-no-fruit') : '',
       capReached ? reasonLine(capReason, 'visit-cap-reason') : '',
       customer.joined === null ? '' : '<p class="visit-returning">这位街坊已经入群；仍可请他尝果或推荐购买，成交不产生预定。</p>',
     ].join('');
@@ -230,14 +235,14 @@ export function renderVisit(ctx: Ctx): string {
       </div>
       <div class="visit-notes at" style="${at(956, 556, 501, 44)}">${notes}</div>
       <div class="visit-choices">
-        <button type="button" class="visit-choice at" style="${at(956, 602, 240, 182)}" data-action="visit-view" data-arg="gift" data-testid="visit-open-gift">${giftArt === '' ? '<span class="visit-choice-label is-gift">请他尝果<small>选一枚存库整果招待街坊</small></span>' : `${giftArt}<span class="visit-choice-live is-gift" aria-hidden="true">请他尝果</span><span class="visit-sr">请他尝果：选一枚存库整果招待街坊</span>`}</button>
-        <button type="button" class="visit-choice at" style="${at(1209, 602, 248, 182)}" data-action="visit-view" data-arg="recommend" data-testid="visit-open-recommend">${promoArt === '' ? '<span class="visit-choice-label is-promo">推荐购买<small>按目录基础价卖 1 枚存果</small></span>' : `${promoArt}<span class="visit-choice-live is-promo" aria-hidden="true">推荐购买</span><span class="visit-sr">推荐购买：按目录基础价卖 1 枚存果</span>`}</button>
+        <button type="button" class="visit-choice at" style="${at(956, 602, 240, 182)}" data-action="visit-view" data-arg="gift" data-testid="visit-open-gift"${choicesBlocked ? ' disabled' : ''}${choicesReason === null ? '' : ` title="${esc(choicesReason)}"`}>${giftArt === '' ? '<span class="visit-choice-label is-gift">请他尝果<small>选一枚存库整果招待街坊</small></span>' : `${giftArt}<span class="visit-choice-live is-gift" aria-hidden="true">请他尝果</span><span class="visit-sr">请他尝果：选一枚存库整果招待街坊</span>`}</button>
+        <button type="button" class="visit-choice at" style="${at(1209, 602, 248, 182)}" data-action="visit-view" data-arg="recommend" data-testid="visit-open-recommend"${choicesBlocked ? ' disabled' : ''}${choicesReason === null ? '' : ` title="${esc(choicesReason)}"`}>${promoArt === '' ? '<span class="visit-choice-label is-promo">推荐购买<small>按目录基础价卖 1 枚存果</small></span>' : `${promoArt}<span class="visit-choice-live is-promo" aria-hidden="true">推荐购买</span><span class="visit-sr">推荐购买：按目录基础价卖 1 枚存果</span>`}</button>
       </div>
       <span class="visit-rule at" style="${at(956, 804, 501, 1)}" aria-hidden="true"></span>
       <p class="visit-choice-note at" style="${at(956, 784, 501, 18)}">请尝消耗 1 枚整果 · 推荐购买成交才扣果收款</p>
       <button type="button" class="visit-dismiss at" style="${at(1070, 818, 260, 38)}" data-action="visit-dismiss" data-testid="visit-dismiss"${dismiss.ok ? '' : ' disabled'}>送客</button>
       ${dismiss.ok || ctx.block !== null ? '' : reasonLine(dismiss.reason, 'visit-dismiss-reason', 'visit-at-reason visit-dismiss-reason')}
-      <p class="visit-auto-leave at" style="${at(1070, 872, 260, 26)}">等候结束后自动离店</p>`;
+      <p class="visit-auto-leave at" style="${at(1070, 880, 260, 26)}">等候结束后自动离店</p>`;
   }
 
   return `<div class="visit-stage" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">

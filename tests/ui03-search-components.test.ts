@@ -25,6 +25,8 @@ describe('UI-03 淘货与实体搜箱', () => {
     confirm.click(); confirm.click();
     expect(h.state().wallet.cash).toBe(before - h.config.boxes.types.find(b => b.id === 'scrap')!.priceMinor);
     expect(h.state().counters.box).toBe(1);
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('shop-continue-search');
+    h.click('[data-testid=shop-continue-search]');
     expect(h.root.querySelector('[data-testid=physical-box]')).not.toBeNull();
     expect(document.activeElement?.textContent).toBe('搜箱');
     h.click('[data-testid=back-shop]');
@@ -37,6 +39,7 @@ describe('UI-03 淘货与实体搜箱', () => {
     const h = await mount({ config: boxConfig() });
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]'); h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     const box = h.state().boxes!;
     expect(h.text('[data-testid=search-status]')).not.toMatch(/%|秒/);
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
@@ -63,7 +66,7 @@ describe('UI-03 淘货与实体搜箱', () => {
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(h.root.querySelector('[data-testid=box-entry-1]')?.getAttribute('data-quality')).toBeNull();
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-scan 1.6s ease-in-out infinite');
+    expect(css).toContain('animation: search-orbit 2.4s linear infinite');
     expect(css).toContain('.reduce-motion .search-lens');
   });
 

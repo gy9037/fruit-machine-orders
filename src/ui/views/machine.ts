@@ -68,6 +68,12 @@ const lampRect = (row: number, col: number): Rect => [Math.round(818 + (col - 1)
  *  可见图案与旧 73—76×69 原尺寸一致；倍率档 --lamp-scale 继续作用在这 80×80 上。 */
 export const LAMP_SYMBOL_PX = 80;
 const TILE: Record<string, string> = { apple: 'apple', orange: 'orange', papaya: 'papaya', bell: 'bell', watermelon: 'watermelon', star: 'star', seven: 'seven', bar: 'bar' };
+/** R11：下注区只用透明抠底符号（同机台灯格），缺件回退矢量符号；绝不再把方形 symbol-tile 盖到圆形键上。 */
+const BET_SYMBOL: Record<string, string> = {
+  apple: 'symbol-apple', orange: 'symbol-orange', papaya: 'symbol-papaya', bell: 'symbol-bell',
+  watermelon: 'symbol-watermelon', star: 'symbol-twin-star', seven: 'symbol-double-seven', bar: 'symbol-bar',
+};
+const betSymbol = (symbolId: string): string | null => assetUrl(`lamp-symbol-${symbolId}`) ?? assetUrl(BET_SYMBOL[symbolId] ?? '');
 
 function multipliersOf(ctx: Ctx, symbolId: string): number[] {
   return [...new Set(ctx.config.machine.cells.filter((c) => c.symbolId === symbolId).map((c) => c.multiplier))].sort((a, b) => a - b);
@@ -335,14 +341,14 @@ function betCards(ctx: Ctx, s: GameState): string {
       const reward = `奖励 ${fruit} · 最高 ×${top}（${tier.label}图标）`;
       return `<div class="bet-card at${bet > 0 ? ' bet-on' : ''}${module ? ' has-module' : ''}" data-key="bet-${sym.id}" data-testid="bet-${sym.id}" data-icon-tier="${tier.id}" data-top-multiplier="${top}" ${at([791 + 76 * k, 805, 75, 157])}>
         ${pageArt(`F02-L01-bet-module-${sym.id}`, 'bet-module-art')}${pageArt(`F02-L01-bet-glass-${sym.id}`, 'bet-glass-art')}
-        <div class="bet-head"><button type="button" class="bet-rule-label" data-action="bet-rule" data-arg="${sym.id}" aria-label="${esc(name)}奖励与倍率规则">${img(symbolAsset(sym.id), 'bet-symbol', 36)}<span class="bet-name">${esc(name)}</span></button>
+        <div class="bet-head"><button type="button" class="bet-rule-label" data-action="bet-rule" data-arg="${sym.id}" aria-label="${esc(name)}奖励与倍率规则">${img(betSymbol(sym.id), 'bet-symbol', 36)}<span class="bet-name">${esc(name)}</span></button>
           <span class="bet-flag">${bet > 0 ? '✓ 已押' : '未押'}</span></div>
         <div class="bet-info">奖励 <b>${esc(fruit)}</b> · 倍率 <span class="num">${mults}</span></div>
-        <span class="bet-key-token icon-${tier.id}" style="--token:${tier.token}px" aria-hidden="true">${img(symbolAsset(sym.id), 'bet-key-art')}</span>
+        ${module ? '' : `<span class="bet-key-token icon-${tier.id}" style="--token:${tier.token}px" aria-hidden="true">${img(betSymbol(sym.id), 'bet-key-art')}</span>`}
         <div class="bet-ctl">
           <button type="button" class="step step-dec" data-action="bet-dec" data-arg="${sym.id}" aria-label="${esc(name)}减少押分"${disabled || bet === 0 ? ' disabled' : ''}><span aria-hidden="true">−</span></button>
           <input class="bet-input num" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${bet}" data-action="bet-set" data-arg="${sym.id}" aria-label="${esc(name)}押分（0 或 ${min}—${max}）"${disabled}>
-          <button type="button" class="step step-inc" data-action="bet-inc" data-arg="${sym.id}" aria-label="${esc(name)}增加押分" title="${esc(`${name}：${reward}，倍率 ${mults}`)}"${disabled || bet >= max ? ' disabled' : ''}>${module ? '' : `${img(symbolAsset(sym.id), 'bet-key-symbol', 28)}`}<span aria-hidden="true">+</span></button>
+          <button type="button" class="step step-inc" data-action="bet-inc" data-arg="${sym.id}" aria-label="${esc(name)}增加押分" title="${esc(`${name}：${reward}，倍率 ${mults}`)}"${disabled || bet >= max ? ' disabled' : ''}>${module ? '' : `${img(betSymbol(sym.id), 'bet-key-symbol', 28)}`}<span aria-hidden="true">+</span></button>
         </div>
       </div>`;
     })
@@ -438,6 +444,7 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
   const after = t?.ok ? creditBalance(t.state, ctx.config) : null;
   const one = trial(ctx, { type: 'InsertCoins', amountMinor: sc });
   return `<div class="coin-operation">
+    <p class="coin-tip" data-testid="coin-tip">点铜槽“投入 1 币”，每点一次进 1 币，可连续点击；也可在下面手动输入数量，或点“取消”。</p>
     <div class="coin-balances" aria-live="polite"><span><small>钱包可用</small><strong><b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> <em>币</em></strong></span><span><small>机台可押</small><strong><b class="num" data-testid="coin-credits">${credit.whole}</b> <em>分</em></strong></span></div>
     <section class="coin-quick coin-quick-feeder" aria-labelledby="coin-quick-title">
       <h3 id="coin-quick-title">投入金币</h3>

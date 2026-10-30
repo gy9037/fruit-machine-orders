@@ -61,7 +61,8 @@ describe('#95 焦点陷阱跳过 CSS 隐藏控件', () => {
     d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
     const h = await mount({ config, state: d.s() });
     h.click('[data-testid=hs-visit]');
-    h.click('[data-testid=visit-open-gift]');
+    // R11：无整果时接待首页两个入口都禁用；这里直接进入赠尝子页，验证子页水果全禁用时的焦点陷阱。
+    h.app.handle('visit-view', 'gift');
     const grid = h.root.querySelector<HTMLElement>('.visit-fruit-grid')!;
     expect(grid.querySelectorAll('button:not([disabled])')).toHaveLength(0);
     const items = buttons(h);

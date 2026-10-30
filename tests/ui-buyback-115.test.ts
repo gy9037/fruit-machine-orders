@@ -108,6 +108,7 @@ describe('#115 箱卡与搜箱 [happy-dom]', () => {
     expect(h.text('[data-testid=shop-premium]')).not.toContain('Q6');
     h.click('[data-action=buy-box][data-arg=premium]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     const box = h.state().boxes!;
     const board = h.root.querySelector<HTMLElement>('[data-testid=box-board]')!;
     expect(board.getAttribute('style')).toContain(`--box-rows:${box.layout.h}`);

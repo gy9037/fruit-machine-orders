@@ -74,6 +74,10 @@ export interface CompletedBox {
   boxId: string;
   boxTypeId: string;
   itemIds: ItemId[];
+  /** 完成时的箱内行数；取自完成前的 BoxSession，仅用于在格盘原位展示结果。 */
+  layout?: { w: number; h: number };
+  /** 完成时每件占格；缺快照的旧完成态不重建原格位。 */
+  cells?: Array<{ x: number; y: number; w: number; h: number }>;
 }
 
 export type PhoneTab = 'chat' | 'orders' | 'customers' | 'prices';

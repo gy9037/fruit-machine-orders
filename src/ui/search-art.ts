@@ -28,6 +28,9 @@ export const SEARCH_LAYOUT = {
   size: [1252, 438, 306, 28] as Rect,
   notes: [1240, 474, 322, 270] as Rect,
   actions: [1245, 520, 316, 300] as Rect,
+  // R11 完成态：结果留在原格盘，右纸说明与四个后续动作分区，互不叠压。
+  doneNotes: [1240, 474, 322, 146] as Rect,
+  doneActions: [1245, 636, 316, 284] as Rect,
 } as const;
 
 /** 4 列 × 4 行是 L05 格盘原尺寸；R8 起所有行都按视窗高度均分铺满（长箱不再内部滚动/半截卡片）。 */

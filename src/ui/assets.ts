@@ -62,7 +62,10 @@ const CRATE_ASSET: Record<string, string> = {
 };
 
 export const symbolAsset = (symbolId: string): string | null => assetUrl(`symbol-tile-${symbolId}`) ?? assetUrl(SYMBOL_ASSET[symbolId] ?? '');
-export const fruitAsset = (fruitId: string): string | null => assetUrl(`fruit-${fruitId}`) ?? assetUrl(FRUIT_ASSET[fruitId] ?? '');
+/** 木瓜统一（R11）：库存与机台灯格/下注都用机台同一套绿色整木瓜，不再混用橙色切开写实图。 */
+export const fruitAsset = (fruitId: string): string | null => fruitId === 'papaya'
+  ? assetUrl(SYMBOL_ASSET.papaya ?? '')
+  : assetUrl(`fruit-${fruitId}`) ?? assetUrl(FRUIT_ASSET[fruitId] ?? '');
 export const crateAsset = (boxTypeId: string): string | null => assetUrl(`box-${boxTypeId}`) ?? assetUrl(CRATE_ASSET[boxTypeId] ?? 'crate-wood');
 
 /** 装饰图（旁边已有文字），alt 为空；资源缺失返回空串。 */

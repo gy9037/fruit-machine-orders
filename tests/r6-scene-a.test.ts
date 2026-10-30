@@ -179,6 +179,7 @@ describe('UI-01 仓库直达与杂货铺', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     expect(h.root.querySelector('[data-testid=page-search]')).not.toBeNull();
     expect(h.app.ui.searchReturn).toBe('shop');
     expect(h.root.querySelector('[data-testid=back-shop]')).not.toBeNull();
@@ -216,6 +217,7 @@ describe('UI-01 仓库直达与杂货铺', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     expect(h.state().boxes).not.toBeNull();
     expect(h.text('[data-testid=search-status]')).toMatch(/正在开箱|搜寻中/);
     h.click('[data-testid=back-shop]');

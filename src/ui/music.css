@@ -6,7 +6,8 @@
   position: fixed;
   right: 12px;
   bottom: 0;
-  z-index: 79;
+  /* R11：引导层 z-index 80 的暗场不再压暗右下角音乐；仍低于跳过键 82。 */
+  z-index: 81;
   font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
 }
 

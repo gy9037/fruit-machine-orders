@@ -15,6 +15,7 @@ describe('R4 箱子、搜箱与改装场景化（临时资源）', () => {
     expect(h.root.querySelectorAll('[data-testid=shop-yard] .shop-card').length).toBeGreaterThan(0);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     expect(h.root.querySelector('[data-testid=page-search]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=search-bench]')).not.toBeNull();
     expect(h.root.querySelectorAll('[data-testid=box-board] .box-item')).toHaveLength(2);

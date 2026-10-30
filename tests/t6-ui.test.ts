@@ -254,6 +254,7 @@ describe('库存、商店与搜箱', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     const box = h.state().boxes!;
     expect(box).not.toBeNull();
     expect(h.root.querySelector('[data-testid=page-search]')).not.toBeNull();

@@ -554,15 +554,29 @@ export class App {
     const cardH = card.offsetHeight || 160;
     const skip = layer.querySelector<HTMLElement>('.guide-skip-fixed');
     const skipRect = skip?.getBoundingClientRect() ?? null;
+    // R11：引导卡片不压右下角音乐；音乐在引导层之上可见可切换，卡片与折叠条保持间距。
+    const musicRect = this.regions.music.querySelector<HTMLElement>('.music-dock')?.getBoundingClientRect() ?? null;
+    const blockers = [skipRect, musicRect].filter((r): r is DOMRect => r !== null);
     const place = (left: number, top: number): { left: number; top: number } => {
-      if (skipRect === null) return { left, top };
-      const hit = left < skipRect.right + 8 && left + cardW > skipRect.left - 8 && top < skipRect.bottom + 8 && top + cardH > skipRect.top - 8;
-      if (!hit) return { left, top };
-      // 跳过固定在右上角，卡片避让，不与跳过按钮或钱包叠压。
-      const below = skipRect.bottom + 8;
-      return { left, top: below + cardH <= vh - 12 ? below : Math.max(12, skipRect.top - cardH - 8) };
+      let x = left;
+      let y = top;
+      for (const b of blockers) {
+        const hit = x < b.right + 8 && x + cardW > b.left - 8 && y < b.bottom + 8 && y + cardH > b.top - 8;
+        if (!hit) continue;
+        const above = b.top - cardH - 8;
+        const below = b.bottom + 8;
+        y = above >= 12 ? above : below + cardH <= vh - 12 ? below : Math.max(12, vh - cardH - 12);
+      }
+      return { left: Math.min(Math.max(12, x), Math.max(12, vw - cardW - 12)), top: Math.min(Math.max(12, y), Math.max(12, vh - cardH - 12)) };
     };
     if (r.height > vh * 0.4) {
+      // R11：搜箱整块箱体是引导目标时，卡片压左下箱壳，避免盖住右纸的“已揭晓/说明”。
+      if (target.closest('[data-testid=physical-box]') !== null) {
+        const p = place(12, Math.max(12, vh - cardH - 12));
+        card.style.left = `${p.left}px`;
+        card.style.top = `${p.top}px`;
+        return;
+      }
       const p = place(Math.max(12, vw - cardW - 16), Math.max(12, skipRect === null ? 12 : skipRect.bottom + 8));
       card.style.left = `${p.left}px`;
       card.style.top = `${p.top}px`;
@@ -928,10 +942,18 @@ export class App {
       case 'BoxItemRevealed':
         this.flash('revealed', { boxId: e.boxId, index: e.index, key: ++this.seq }, 700);
         break;
-      case 'BoxCompleted':
-        this.ui.lastBox = { boxId: e.boxId, boxTypeId: prev?.boxes?.boxTypeId ?? '', itemIds: e.itemIds };
+      case 'BoxCompleted': {
+        // 完成前保留箱内 layout/cells 快照，供搜箱页在同一格盘展示结果；没有快照就不重建原格位。
+        const b = prev?.boxes ?? null;
+        this.ui.lastBox = {
+          boxId: e.boxId,
+          boxTypeId: b?.boxTypeId ?? '',
+          itemIds: e.itemIds,
+          ...(b === null ? {} : { layout: b.layout, cells: b.entries.map((entry) => entry.cells) }),
+        };
         this.toast('ok', `整箱 ${e.itemIds.length} 件已揭晓并入库`);
         break;
+      }
       case 'ComponentInstalled':
         this.flash('installed', { slotId: e.slotId, key: ++this.seq }, 700);
         this.toast('ok', `已安装${s?.inventory.items[e.itemId] ? `：${itemName(this.config, s.inventory.items[e.itemId]!.defId)}` : ''}${e.replaced ? '，旧件已回仓库' : ''}`);
@@ -1787,9 +1809,10 @@ export class App {
       }
       case 'repair-box':
         return this.openDialog({ id: 'repair-box', title: '配件箱 · 12币',
-          body: () => '<p>箱子里固定有一件蓝色供电配件（封闭式开关电源），按真实尺寸、品质耗时搜箱；整箱揭晓后入库。教程只可购买一次。</p>',
-          confirmLabel: '确认扣12币并搜箱', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
-          onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.navigate('search'); } }, trigger);
+          focusAfterConfirm: ['[data-testid=shop-continue-search]'],
+          body: () => '<p>教学配件箱只保底这次修理所需的一件供电配件。购买时一次定下箱内件数、品质与分类，内容随机，不预告具体物品；按真实尺寸与品质耗时搜箱，整箱揭晓后自动入库。教程只可购买一次。</p>',
+          confirmLabel: '确认购买', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
+          onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.ui.shopView = 'boxes'; } }, trigger);
       case 'repair-insert': this.act({ type: 'InsertCoins', amountMinor: 100 }); return;
       case 'repair-withdraw': this.act({ type: 'WithdrawCoins' }); return;
       case 'repair-calibrate':
@@ -2331,16 +2354,17 @@ export class App {
           {
             id: `buy-${arg}`,
             title: `购买${box.label}`,
+            focusAfterConfirm: ['[data-testid=shop-continue-search]'],
             body: () => {
               const cur = this.game.getState();
               const avail = cur ? cur.wallet.cash - cur.wallet.frozen : 0;
               return `<p>价格 <b class="num">${money(box.priceMinor, sc)}</b> 币；可用资金 ${money(avail, sc)} → <b class="num">${money(avail - box.priceMinor, sc)}</b> 币。</p>
-                <p>购买时即确定全部内容。可能获得工具、材料、零件或增强件，不保证获得升级物品或有用物品；大件会让箱子加高。搜箱期间履约计时、补单与收购清单刷新暂停，整箱揭晓后自动入库。</p>`;
+                <p>购买时一次定下箱内件数、品质与分类，内容随机，不预告具体物品；可能获得工具、材料、零件或增强件，不保证获得升级物品或有用物品；大件会让箱子加高。整箱揭晓后自动入库。购买和搜箱分开：买好后回淘货页点“继续搜箱”。</p>`;
             },
-            confirmLabel: '确认购买并搜箱',
+            confirmLabel: '确认购买',
             blocked: () => this.reason({ type: 'BuyBox', boxTypeId: arg }),
             onConfirm: () => {
-              if (this.act({ type: 'BuyBox', boxTypeId: arg })) this.navigate('search');
+              if (this.act({ type: 'BuyBox', boxTypeId: arg })) this.ui.shopView = 'boxes';
             },
           },
           trigger,

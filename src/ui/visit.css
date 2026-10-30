@@ -340,6 +340,13 @@
 .visit-fallback-glyph { font: 400 40px/1 'Songti SC', serif; }
 .visit-choice:hover,
 .visit-choice:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+/* R11：没有整果或只读/保存失败时，两个入口同时灰掉；原因写在纸内提示区。 */
+.visit-choice[disabled] {
+  cursor: not-allowed;
+  filter: grayscale(.7) brightness(.82);
+  opacity: .62;
+}
+.visit-choice[disabled]:hover { border-color: transparent; box-shadow: none; }
 .visit-choice-note {
   overflow: hidden;
   white-space: nowrap;

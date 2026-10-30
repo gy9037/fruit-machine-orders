@@ -115,6 +115,7 @@ describe('#113 B geometry and disclosure contract', () => {
     const h = await mountHistorical({ config: cfg }); openShopBoxes(h);
     art.lookups.length = 0;
     h.click('[data-action=buy-box][data-arg=scrap]'); h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     const box = h.state().boxes!;
     expect(h.root.querySelector('[data-testid=box-entry-0]')!.outerHTML).not.toMatch(/cable_tie|item-body|data-quality|Lv/);
     expect(art.lookups).not.toContain('item-body-cable_tie');
@@ -125,7 +126,7 @@ describe('#113 B geometry and disclosure contract', () => {
     expect(el.style.gridRow).toBe(`${box.entries[0]!.cells.y + 1} / span ${box.entries[0]!.cells.h}`);
     expect(h.root.querySelector('[data-testid=box-entry-1]')!.innerHTML).not.toContain('item-body');
     while (h.state().boxes) h.advance(1000);
-    expect(h.root.querySelectorAll('.done-list .item-body')).toHaveLength(2);
+    expect(h.root.querySelectorAll('.box-board .box-item.done .item-body')).toHaveLength(2);
     h.game.close();
   });
 

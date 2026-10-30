@@ -54,6 +54,11 @@
 .hud-wallet-amount > span[aria-hidden='true'] { font-size: 18px; line-height: 1; filter: drop-shadow(0 1px 1px #0006); }
 .hud-wallet-sub { color: var(--hud-ink-soft); font: 600 12px/1.2 var(--hud-font); }
 .hud-wallet-sub i { font-style: normal; }
+/* R11：所有界面同一 HUD 口径——只上屏可用余额；冻结/总仅保留在 title 与读屏文本里。 */
+.hud-wallet-sub,
+.scene-wallet-sub,
+.shop-funds-sub,
+.mc-funds-sub { display: none !important; }
 
 /* ── 共用返回/关闭：深木牌、米色字，与场景系统按钮同一套 ── */
 .hud-back,
