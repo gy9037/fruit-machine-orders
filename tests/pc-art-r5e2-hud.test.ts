@@ -26,7 +26,7 @@ describe('#141 R5E2 顶栏/底栏共用外壳', () => {
     expect(workshop).toContain('.search-stage .search-hit:not(:has(.search-hit-img))');
   });
 
-  it('场景、水果机、库存、手机、系统、改装、杂货铺顶栏都露出同一套返回/钱包/关闭件', async () => {
+  it('场景、水果机、库存、手机、系统、改装、杂货铺顶栏都露出同一套返回/钱包/关闭件（系统页以画外顶栏返回与设置代替画内关闭）', async () => {
     const h = await mount({ state: completed118().s() });
     expect(h.root.querySelector('[data-testid=quick-settings]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=quick-machine]')).not.toBeNull();
@@ -51,9 +51,10 @@ describe('#141 R5E2 顶栏/底栏共用外壳', () => {
 
     h.click('[data-testid=quick-settings]');
     expect(h.root.querySelector('[data-testid=system-wallet]')).not.toBeNull();
-    expect(h.root.querySelector('[data-testid=sys-close]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=sys-chrome-top]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=sys-gear]')).not.toBeNull();
     expect(h.text('[data-testid=sys-back]')).toContain('返回店铺');
-    h.click('[data-testid=sys-close]');
+    h.click('[data-testid=sys-back]');
 
     h.click('[data-testid=hs-workshop]');
     expect(h.root.querySelector('[data-testid=workshop-wallet]')).not.toBeNull();

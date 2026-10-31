@@ -172,9 +172,34 @@ const TABS: Record<'settings' | 'recovery' | 'help', ReadonlyArray<TabSpec>> = {
   ],
 };
 
+/** 底部快捷入口图标：只用原生线条，不引用含字整页图。 */
+const NAV_ICON = {
+  shop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg>',
+  machine: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 15 9l5.5 3L15 15l-3 5.5L9 15l-5.5-3L9 9z"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10.5 18.5h3"/></svg>',
+  inventory: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5V19l-8 1.5L4 19z"/><path d="M4 8.5 12 10l8-1.5M12 10v10"/></svg>',
+} as const;
+
+/** 底栏四入口：与 R18 系统页一致，只做页间导航，不新增功能。 */
+function systemNav(): string {
+  const items = [
+    { id: 'scene', label: '店铺', icon: NAV_ICON.shop, testid: 'sys-nav-scene' },
+    { id: 'machine', label: '机台', icon: NAV_ICON.machine, testid: 'sys-nav-machine' },
+    { id: 'orders', label: '手机', icon: NAV_ICON.phone, testid: 'sys-nav-orders' },
+    { id: 'inventory', label: '库存', icon: NAV_ICON.inventory, testid: 'sys-nav-inventory' },
+  ];
+  return items
+    .map(
+      (it) => `<button type="button" class="sys-chrome-nav-item${it.id === 'scene' ? ' is-home' : ''}" data-action="nav" data-arg="${it.id}" data-testid="${it.testid}">${it.icon}<span>${it.label}</span></button>`,
+    )
+    .join('');
+}
+
 /**
- * 三页共用的外轮廓：C02 纸布底板（含静态分隔线与非选中页签轮廓）＋三侧签／上下扣／右扣＋原位标题与返回。
- * 页外背景留给实时主场景压暗，不引用 L11 原图的静态水果机数值。
+ * 三页共用的外轮廓：画外上下栏（各 56 屏幕像素）＋ 1586×992 舞台 contain。
+ * 舞台内是 C02 纸布底板（含静态分隔线与非选中页签轮廓）＋三侧签／上下扣／右扣＋原位标题。
+ * 页外背景留给实时主场景压暗；返回、钱包与页面名固定在画外栏，避免与舞台内标题重复。
+ * 系统页不铺 R18-SYSTEM-CLEAN 整页图（它是含场景的 RGB 效果页），只沿用其清底坐标与 R12 C02/C01 净件。
  */
 function frame(ctx: Ctx, page: 'settings' | 'recovery' | 'help', title: string, body: string): string {
   const prefix = page === 'settings' ? 'C01-L11-' : `C01-L11-${page}-`;
@@ -188,19 +213,32 @@ function frame(ctx: Ctx, page: 'settings' | 'recovery' | 'help', title: string, 
     const art = pageArt(id, cls);
     return art === '' ? '' : art.replace('class="', `style="${at(...rect)}" class="`);
   };
-  return `<div class="sys-stage" data-testid="sys-folder" data-page="${page}">
-    ${decor(`C02-L11-${page}-paper-cloth`, 'sysp-plate at', [203, 120, 1175, 830])}
-    ${decor(`${prefix}clip-upper`, 'sysp-clip at', [203, 185, 36, 66])}
-    ${decor(`${prefix}clip-lower`, 'sysp-clip at', [203, 818, 36, 70])}
-    ${decor(`${prefix}clasp-right`, 'sysp-clasp at', [1329, 421, 49, 91])}
-    <nav class="sys-tabs" aria-label="资料夹分页">${tabs}</nav>
-    <header class="sys-head">
-      <h1 class="sysp-title at" style="${at(394, 163, 700, 86)}" tabindex="-1">${esc(title)}</h1>
-      <button type="button" class="sysp-back at" style="${at(24, 20, 210, 64)}" data-action="nav" data-arg="scene" data-testid="sys-back"><span aria-hidden="true">←</span> 返回店铺</button>
-      ${hudWallet(ctx, { cls: 'at', style: at(1282, 20, 192, 64), testid: 'system-wallet' })}
-      <button type="button" class="sysp-close at" style="${at(1490, 20, 72, 64)}" data-action="drawer-close" aria-label="关闭并返回店铺" data-testid="sys-close"><span aria-hidden="true">×</span></button>
+  return `<div class="sys-page">
+    <div class="sys-stage-wrap">
+      <div class="sys-stage" data-testid="sys-folder" data-page="${page}">
+        ${decor(`C02-L11-${page}-paper-cloth`, 'sysp-plate at', [203, 120, 1175, 830])}
+        ${decor(`${prefix}clip-upper`, 'sysp-clip at', [203, 185, 36, 66])}
+        ${decor(`${prefix}clip-lower`, 'sysp-clip at', [203, 818, 36, 70])}
+        ${decor(`${prefix}clasp-right`, 'sysp-clasp at', [1329, 421, 49, 91])}
+        <nav class="sys-tabs" aria-label="资料夹分页">${tabs}</nav>
+        <header class="sys-head">
+          <h1 class="sysp-title at" style="${at(394, 163, 700, 86)}" tabindex="-1">${esc(title)}</h1>
+        </header>
+        <div class="sys-body">${body}</div>
+      </div>
+    </div>
+    <header class="sys-chrome sys-chrome-top" data-testid="sys-chrome-top">
+      <button type="button" class="sys-chrome-back" data-action="nav" data-arg="scene" data-testid="sys-back" aria-label="返回店铺"><span aria-hidden="true">‹</span> 返回店铺</button>
+      <span class="sys-chrome-rule" aria-hidden="true"></span>
+      <span class="sys-chrome-title" aria-hidden="true">${esc(title)}</span>
+      <div class="sys-chrome-right">
+        <div class="sys-chrome-wallet-wrap"><span class="sys-chrome-wallet-label" aria-hidden="true">余额</span>${hudWallet(ctx, { cls: 'sys-chrome-wallet', testid: 'system-wallet', compact: true })}<span class="sys-chrome-wallet-unit" aria-hidden="true">币</span></div>
+        <button type="button" class="sys-chrome-gear" data-action="nav" data-arg="settings" data-testid="sys-gear" aria-label="打开设置"${page === 'settings' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙</span></button>
+      </div>
     </header>
-    <div class="sys-body">${body}</div></div>`;
+    <div class="sys-chrome sys-chrome-bottom" data-testid="sys-chrome-bottom">
+      <nav class="sys-chrome-nav" aria-label="快捷入口">${systemNav()}</nav>
+    </div></div>`;
 }
 
 /** 扣件与底板的坐标是固定父图切片，必须同位摆放。 */
@@ -221,8 +259,10 @@ function warning(ctx: Ctx): string {
       break;
     case 'writer':
       tone = 'ok';
-      head = '本页可写，进度会自动保存';
-      sub = ctx.unsaved ? '计时进度稍后自动写入；资金、库存等资产变化已立即保存。' : '没有待写入的进度。';
+      head = ctx.unsaved ? '进度已保存（计时待写入）' : '进度已保存';
+      sub = ctx.unsaved
+        ? '资金、库存等资产变化已保存；计时进度稍后自动写入。'
+        : '所有变更已保存，以最近一次成功保存为准。';
       break;
     case 'save-failed':
       tone = 'error';
@@ -265,10 +305,10 @@ function warning(ctx: Ctx): string {
       }
       break;
   }
-  const alert = tone === 'error' || tone === 'warn';
-  const skin = alert ? pageArt('C01-L11-recovery-warning', 'sysp-warning-face') : '';
+  const skin = tone === 'error' ? pageArt('C01-L11-recovery-warning', 'sysp-warning-face') : '';
+  const headIcon = tone === 'ok' ? icon('check', 'sysp-warning-check') : tone === 'warn' ? icon('info', 'sysp-warning-check') : '';
   return `<div class="sysp-warning ${tone} at" style="${at(371, 273, 952, 147)}" role="status" data-testid="recovery-mode" data-mode="${st.mode}" data-loaded="${loaded}">
-    ${skin}<b class="sysp-warning-head${head.length > 12 ? ' long' : ''}">${esc(head)}</b>
+    ${skin}<b class="sysp-warning-head${head.length > 12 ? ' long' : ''}">${headIcon}<span>${esc(head)}</span></b>
     <span class="sysp-warning-sub">${esc(sub)}</span></div>`;
 }
 
@@ -549,7 +589,7 @@ function calibrationCard(ctx: Ctx, s: GameState): string {
       ${state}${ruleWhy}
       <dl class="sys-facts">
         <dt>可用资金</dt><dd class="num">${money(available(s), sc)} 币</dd>
-        ${machine === null ? '' : `<dt>机台可退</dt><dd class="num" data-testid="recovery-machine">${money(machine, sc)} 币（计入资格，不清算）</dd>`}
+        ${machine === null ? '' : `<dt>机台可退</dt><dd class="num" data-testid="recovery-machine">${money(machine, sc)} 币（只计资格）</dd>`}
         <dt>清算物</dt><dd>${lines.length === 0 ? '无' : `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`}</dd>
         <dt>清算毛收入</dt><dd class="num" data-testid="recovery-gross">${money(quote.total, sc)} 币</dd>
         <dt>补助</dt><dd class="num" data-testid="recovery-grant">${check.eligible ? `${money(check.grant, sc)} 币` : '—'}</dd>
@@ -619,6 +659,7 @@ function audioPanel(ctx: Ctx): string {
   return `<section class="sysp-panel sysp-audio at" id="sys-audio-panel" aria-labelledby="audio-h" style="${at(377, 250, 950, 318)}"${ctx.ui.audioPanel ? '' : ' hidden'}>
     <h2 id="audio-h" tabindex="-1">声音设置</h2>
     <p class="sysp-small">此处只保存声音偏好，不会开始播放。是否提供音乐或配音，以序章内的声音说明为准；游戏右下角 ♪ 可展开切换背景音乐。</p>
+    <p class="sysp-small" data-testid="audio-deferred">本轮暂缓接入新的声音内容：这里保留偏好读写与现有说明，不新增配音，也不改变序章的声音结论。</p>
     <p class="sysp-small" data-testid="settings-music-current">背景音乐：<b>${current === null ? '已关闭' : `${esc(current.title)} · ${esc(current.author)} · CC0 1.0`}</b>（四首候选均 CC0；完整署名见经营手册）</p>
     <label class="sysp-audio-row" data-testid="pref-muted">
       <span class="sysp-audio-text"><b id="pref-muted-label">静音</b><small id="pref-muted-desc">字幕与无声玩法始终可用；提供声音时，在序章内点击开始故事或开启声音。</small></span>
@@ -705,7 +746,7 @@ export function newGameBody(ctx: Ctx, step: 1 | 2): string {
 // ── 经营手册 ────────────────────────────────────────
 
 const HELP_TOPICS: ReadonlyArray<{ id: HelpTopic; label: string }> = [
-  { id: 'machine', label: '水果机与水果' },
+  { id: 'machine', label: '机台与水果' },
   { id: 'orders', label: '订单' },
   { id: 'boxes', label: '搜箱与改装' },
   { id: 'keys', label: '快捷键' },
@@ -714,7 +755,7 @@ const HELP_TOPICS: ReadonlyArray<{ id: HelpTopic; label: string }> = [
 export const isHelpTopic = (v: string): v is HelpTopic => HELP_TOPICS.some((t) => t.id === v);
 
 const HELP_TITLES: Record<HelpTopic, string> = {
-  machine: '从水果机到水果',
+  machine: '从机台到水果',
   orders: '订单与履约',
   boxes: '搜箱与改装',
   keys: '快捷键',
@@ -725,7 +766,7 @@ const HELP_STEPS: Record<HelpTopic, { steps: ReadonlyArray<{ title: string; text
   machine: {
     steps: [
       { title: '选择图案并押分', text: '押中对应图案，才会计算奖励。' },
-      { title: '结算水果', text: '得分换算为水果，不足一个记为尾数。' },
+      { title: '结算水果', text: '查看上局水果收获与得分。' },
       { title: '查看库存', text: '整果可以出售或用于完成订单。' },
     ],
     note: '倍率不是命中概率，24 格不代表等概率。',
@@ -858,8 +899,10 @@ export function renderHelp(ctx: Ctx): string {
         </div>
       </section>
       <div class="sys-help-foot at" style="${at(866, 827, 440, 70)}">
-        <button type="button" class="sysp-btn sys-help-cta" data-action="prologue-experience" data-testid="prologue-experience" aria-describedby="help-replay-note" style="flex:0 0 220px">${pageArt('C01-L11-help-button-replay', 'sysp-cta-face')}<span>体验新版开场</span></button>
-        <button type="button" class="sysp-btn sys-help-cta" data-action="prologue-replay" data-testid="prologue-replay" aria-describedby="help-replay-note" style="flex:0 0 207px">${pageArt('C01-L11-help-button-replay', 'sysp-cta-face')}<span>重看序章</span></button>
+        <div class="sys-help-replay" role="group" aria-label="重看开场">
+          <button type="button" class="sys-help-cta" data-action="prologue-experience" data-testid="prologue-experience" aria-describedby="help-replay-note"><span>体验新版开场</span></button>
+          <button type="button" class="sys-help-cta" data-action="prologue-replay" data-testid="prologue-replay" aria-describedby="help-replay-note"><span>重看序章</span></button>
+        </div>
       </div>
       <p class="sr-only" id="help-replay-note">在当前进度体验开场，不清档、不发奖、不扣款；已完成开台准备按真实结果衔接。重看不改存档，也不发奖。</p>
     </div>`,

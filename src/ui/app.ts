@@ -420,8 +420,8 @@ export class App {
     // #139 手机 L07/L09：四页签共用同一 1586×992 舞台，切签不跳框。
     const phone = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--phone-scale', String(phone));
-    // #139 系统 L11：三页共用同一 1586×992 舞台，切页不跳框。
-    const sys = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    // #139 系统 L11：三页共用同一 1586×992 舞台；R19 起上下各留 56 屏幕像素画外栏，舞台在中间 contain，切页不跳框。
+    const sys = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--sys-scale', String(sys));
     // #139 接待 L08：三视图共用同一 1586×992 舞台，切视图不重排左景/人物/右板。
     const visit = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);

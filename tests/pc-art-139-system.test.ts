@@ -18,9 +18,13 @@ describe('#139 系统三页：共用舞台与外轮廓', () => {
     expect(h.root.querySelectorAll('.sys-stage')).toHaveLength(1);
     expect(stage().getAttribute('data-page')).toBe('settings');
     expect(style(h, '.sysp-title')).toContain('--x:394;--y:163');
-    expect(style(h, '.sysp-back')).toContain('--x:24;--y:20;--w:210;--h:64');
-    expect(style(h, '[data-testid=sys-close]')).toContain('--x:1490;--y:20;--w:72;--h:64');
-    expect(h.root.querySelector('[data-testid=system-wallet]')).not.toBeNull();
+    // R19：返回/钱包/页面名移到画外顶栏，舞台内不再重复返回与关闭。
+    expect(h.root.querySelector('[data-testid=sys-back]')?.closest('.sys-chrome-top')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=sys-chrome-top] [data-testid=system-wallet]')).not.toBeNull();
+    expect(h.root.querySelector('.sys-stage [data-testid=sys-back], .sys-stage [data-testid=sys-close]')).toBeNull();
+    expect(h.root.querySelectorAll('[data-testid=sys-chrome-bottom] .sys-chrome-nav-item')).toHaveLength(4);
+    expect(h.root.querySelector('[data-testid=sys-gear]')).not.toBeNull();
+    expect(h.root.querySelector('.sys-stage-wrap')).not.toBeNull();
     expect(h.root.querySelectorAll('.sys-tab')).toHaveLength(3);
 
     h.click('[data-testid=sys-tab-recovery]');
@@ -60,6 +64,7 @@ describe('#139 设置：显示区开关、声音次级面板与存档管理坐�
     expect(panel().hasAttribute('hidden')).toBe(true);
     h.click('[data-testid=audio-open]');
     expect(panel().hasAttribute('hidden')).toBe(false);
+    expect(h.text('[data-testid=audio-deferred]')).toContain('本轮暂缓接入新的声音内容');
     expect(style(h, '#sys-audio-panel')).toContain('--x:377;--y:250;--w:950;--h:318');
     expect(hidden(h, '.sysp-links')).toBe(true);
     expect(hidden(h, '.sysp-prefs')).toBe(true);
@@ -98,6 +103,8 @@ describe('#139 经营手册：四目录、三步骤、注记、重看坐标', ()
     const toc = [...h.root.querySelectorAll<HTMLElement>('.sysp-toc-item')];
     expect(toc).toHaveLength(4);
     expect(toc.map((b) => b.getAttribute('id'))).toEqual(['help-tab-machine', 'help-tab-orders', 'help-tab-boxes', 'help-tab-keys']);
+    expect(toc[0]!.textContent).toBe('机台与水果');
+    expect(h.text('.sysp-help-title')).toBe('从机台到水果');
     expect(toc[0]!.getAttribute('style')).toContain('--x:377;--y:308;--w:207;--h:61');
     expect(toc[3]!.getAttribute('style')).toContain('--y:557');
 
@@ -108,6 +115,9 @@ describe('#139 经营手册：四目录、三步骤、注记、重看坐标', ()
     expect(style(h, '.sysp-note')).toContain('--x:4;--y:368;--w:676;--h:82');
     const ctas = [...h.root.querySelectorAll<HTMLElement>('.sys-help-cta')];
     expect(ctas.map((b) => b.getAttribute('data-action'))).toEqual(['prologue-experience', 'prologue-replay']);
+    expect(h.root.querySelectorAll('.sys-help-replay')).toHaveLength(1);
+    expect(ctas.every((b) => b.closest('.sys-help-replay') !== null)).toBe(true);
+    expect(h.root.querySelectorAll('.sys-help-cta[data-skin-id]')).toHaveLength(0);
     expect(style(h, '.sys-help-foot')).toContain('--x:866;--y:827;--w:440;--h:70');
 
     // 完整规则仍在：四果映射、24 格非等概率、60% 渠道与开台准备升级说明。
@@ -167,6 +177,10 @@ describe('#139 恢复与存档：警告条换真实状态，按钮固定、事�
     expect(strip.classList.contains('ok')).toBe(true);
     expect(h.root.querySelector('img[data-asset-id=C01-L11-recovery-warning]')).toBeNull();
     expect(h.text('[data-testid=page-recovery]')).not.toContain('保存失败');
+    // R19：正常态不显示重试，也不显示“失败/报警”动作。
+    expect(h.root.querySelector('[data-testid=page-recovery] [data-action=save-retry]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=page-recovery] [data-action=migration-backup-retry]')).toBeNull();
+    expect(h.root.querySelector('.sysp-warning')?.classList.contains('ok')).toBe(true);
     expect(h.text('[data-testid=save-mode]')).toBe('本页可写（单写者）');
     expect(style(h, '.sysp-save-facts')).toContain('--x:410;--y:526;--w:528;--h:208');
     expect(style(h, '.sysp-cal-body')).toContain('--x:1015;--y:600;--w:286;--h:140');
