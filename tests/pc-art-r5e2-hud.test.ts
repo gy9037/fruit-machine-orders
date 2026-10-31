@@ -63,7 +63,7 @@ describe('#141 R5E2 顶栏/底栏共用外壳', () => {
     openShop(h);
     expect(h.text('[data-testid=shop-funds]')).toContain('💰');
     expect(h.text('[data-testid=shop-funds]')).toContain('冻结');
-    expect(h.text('.shop-hit-back')).toContain('返回店铺');
+    expect(h.text('.shop-chrome-back')).toContain('返回店铺');
     openShopBoxes(h);
     expect(h.text('[data-testid=shop-funds]')).toContain('💰');
     h.click('.shop-hit-close');

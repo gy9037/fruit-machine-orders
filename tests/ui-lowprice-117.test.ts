@@ -24,7 +24,7 @@ describe('#117 杂货铺物品回收页 [happy-dom]', () => {
   it('第三扇门 → 列出仓库物品的基础价、60% 兜售价与持有数；数量确认、取消不成交、确认后一次成交', async () => {
     const h = await mount({ state: prepared([{ defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'automatic_wire_stripper' }], 0, ['cable_tie']) });
     openShop(h);
-    expect(h.text('[data-testid=shop-lowprice]')).toContain('物品回收');
+    expect(h.text('[data-testid=shop-lowprice]')).toContain('低价兜售');
     expect(h.text('[data-testid=shop-lowprice]')).toContain('仓库 3 种 5 件');
     h.click('[data-testid=shop-lowprice]');
     expect(h.root.querySelector('[data-testid=shop-lowprice-page]')).not.toBeNull();

@@ -88,7 +88,7 @@ describe('UI-01 大门与杂货铺', () => {
   it('杂货铺老板两入口都接返回；收购页列本轮清单，只有“卖给老板”，不出现常驻出售动作', async () => {
     const h = await mount();
     openShop(h);
-    expect(h.text('[data-testid=shop-owner]')).toContain('杂货铺老板');
+    expect(h.text('[data-testid=shop-owner]')).toContain('老板');
     h.click('[data-testid=shop-buyback]');
     const page = h.root.querySelector('[data-testid=shop-buyback-page]')!;
     expect(page.querySelectorAll('.buyback-row')).toHaveLength(12);
@@ -106,15 +106,14 @@ describe('UI-01 大门与杂货铺', () => {
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
   });
 
-  it('无搜箱任务时老板页只报空态；有任务时显示真实状态和继续搜箱', async () => {
+  it('购箱页无搜箱任务时只报空态；有任务时显示真实状态和继续搜箱', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
-    openShop(h);
+    openShopBoxes(h);
     expect(h.text('[data-testid=shop-search-status]')).toContain('当前没有搜箱任务');
     expect(h.root.querySelector('[data-testid=shop-continue-search]')).toBeNull();
     expect(h.state().boxes).toBeNull();
 
-    h.click('[data-testid=shop-browse]');
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().boxes).not.toBeNull();

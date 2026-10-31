@@ -24,12 +24,66 @@ describe('#139 商店 L04a 首页', () => {
     openShop(h);
     expect(h.root.querySelector('[data-testid=shop-home]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=shop-stage]')).not.toBeNull();
-    expect(h.text('[data-testid=shop-owner]')).toContain('杂货铺老板');
+    expect(h.text('[data-testid=shop-owner]')).toContain('老板');
     expect(h.text('[data-testid=shop-funds]')).toContain('💰');
-    expect(h.text('[data-testid=shop-search-status]')).toContain('当前没有搜箱任务');
+    // R27：首页按 R18 只留老板一句与三入口，搜箱长句移到购箱页。
+    expect(h.root.querySelector('[data-testid=shop-search-status]')).toBeNull();
     for (const id of ['shop-browse', 'shop-buyback', 'shop-lowprice']) expect(h.root.querySelector(`[data-testid=${id}]`)).not.toBeNull();
     expect(h.text('[data-testid=shop-buyback]')).toContain(`第 ${h.state().shop!.round} 轮`);
     expect(h.text('[data-testid=shop-lowprice]')).toMatch(/仓库 \d+ 种 \d+ 件/);
+  });
+
+  it('R27 按 R18 固定 1586×992：招牌、老板一句、三入口 380/380/300 与上下画外栏', async () => {
+    const h = await mount({ config });
+    openShop(h);
+    expect(SHOP_SIZE).toEqual([1586, 992]);
+    const style = (id: string): string | null => h.root.querySelector(`[data-testid=${id}]`)!.getAttribute('style');
+    expect(style('shop-browse')).toBe('left:175px;top:717px;width:380px;height:125px');
+    expect(style('shop-buyback')).toBe('left:600px;top:717px;width:380px;height:125px');
+    expect(style('shop-lowprice')).toBe('left:1070px;top:717px;width:300px;height:125px');
+    expect(h.text('[data-testid=shop-sign]')).toBe('杂货铺');
+    expect(h.text('[data-testid=shop-owner]')).toBe('老板');
+    expect(h.text('[data-testid=shop-owner]')).not.toContain('梁叔');
+    expect(h.text('[data-testid=shop-home-rail]')).toContain('箱子都收拾好了。想淘点什么，还是卖些闲置？');
+    expect(h.text('[data-testid=shop-browse]')).toContain('淘货');
+    expect(h.text('[data-testid=shop-buyback]')).toContain('周期收购');
+    expect(h.text('[data-testid=shop-lowprice]')).toContain('低价兜售');
+    expect(h.text('.shop-chrome-title')).toBe('旧货铺');
+    expect(h.text('.shop-chrome-back')).toContain('返回店铺');
+    expect(h.root.querySelector('[data-testid=shop-chrome-top]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=shop-chrome-bottom]')).not.toBeNull();
+    for (const id of ['shop-nav-scene', 'shop-nav-machine', 'shop-nav-orders', 'shop-nav-inventory']) {
+      expect(h.root.querySelector(`[data-testid=${id}]`)).not.toBeNull();
+    }
+    // 设计核对：首页不再承载修理/保管与任务长句。
+    expect(h.root.querySelector('[data-testid=shop-search-status]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=repair-box]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=repair-custody]')).toBeNull();
+  });
+
+  it('低资金 / 已有箱只换真实状态，不移动三入口；禁用保留同一矩形并写真实原因', async () => {
+    const cfg = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
+    const base = await mount({ config: cfg, state: fresh(cfg, [], 10) });
+    openShop(base);
+    const styles = (h: typeof base): string[] => ['shop-browse', 'shop-buyback', 'shop-lowprice'].map((id) => h.root.querySelector(`[data-testid=${id}]`)!.getAttribute('style')!);
+    const baseline = styles(base);
+    expect(base.text('[data-testid=shop-funds]')).toContain('0.10');
+    expect(styles(base)).toEqual(baseline);
+
+    const active = await mount({ config: cfg, state: fresh(cfg, [], 20000) });
+    openShopBoxes(active);
+    active.click('[data-action=buy-box][data-arg=scrap]');
+    active.click('[data-testid=dialog-confirm]');
+    active.click('[data-testid=back-shop-home]');
+    expect(styles(active)).toEqual(baseline);
+    expect(active.text('[data-testid=shop-browse]')).toContain('已有搜箱任务');
+
+    const off = await mount({ config: { ...cfg, lowPriceSale: null } });
+    openShop(off);
+    const low = off.root.querySelector<HTMLButtonElement>('[data-testid=shop-lowprice]')!;
+    expect(low.disabled).toBe(true);
+    expect(low.textContent).toContain('当前配置没有物品回收');
+    expect(low.getAttribute('style')).toBe(baseline[2]);
   });
 });
 

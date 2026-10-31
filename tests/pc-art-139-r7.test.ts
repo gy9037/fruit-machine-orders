@@ -55,8 +55,8 @@ describe('R7 27 件净件的消费契约', () => {
     expect(css).toContain('grid-auto-rows: 140px');
     expect(css).toContain('height: 563px');
     expect(css).toContain('.shop-detail-hold .shop-paper-tile { object-fit: fill; }');
-    // 第三入口是 310×140 窄牌：不拉伸到 405。
-    expect(SHOP_LAYOUT.homeEntries[2]![2]).toBe(310);
+    // R27：第三入口按 R18 收到 300×125 窄牌：不拉伸到 380。
+    expect(SHOP_LAYOUT.homeEntries[2]![2]).toBe(300);
     expect(css).toContain('.shop-entry-narrow');
   });
 

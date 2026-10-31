@@ -101,6 +101,8 @@ describe('#113 B geometry and disclosure contract', () => {
 
     const d = bought118(); d.ok({ type: 'SellLowPrice', itemIds: ['it_000002'] });
     const a = await mount({ state: d.s() }); a.app.navigate('shop');
+    // R27：首页只留老板一句；修理机器原件保管在购箱页底部纸面。
+    a.click('[data-testid=shop-browse]');
     expect(src(a.root.querySelector('[data-testid=repair-custody]'))).toContain('enclosed_switching_psu');
     expect(a.state().inventory.items.it_000002).toBeUndefined();
     a.click('[data-testid=repair-custody] [data-action=repair-reclaim]');

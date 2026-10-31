@@ -28,6 +28,79 @@
 
 .shop-page-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; object-fit: fill; pointer-events: none; }
 
+/* ── R27 旧货铺首页：R18 上下 56px 画外栏 + 中间 1586×992 舞台 ───────────── */
+.shop-bench.shop-home-page {
+  display: grid; grid-template-rows: 56px minmax(0, 1fr) 56px; padding: 0;
+  height: auto; min-height: 0; overflow: hidden; background: #0b0d0c;
+}
+.shop-home-stage-wrap { position: relative; min-height: 0; overflow: hidden; }
+.shop-home-page .shop-stage { transform: translate(-50%, -50%) scale(var(--shop-home-scale, 1)); }
+
+/* 画外栏：固定屏幕像素，不随舞台缩放；返回/页面名/钱包/设置与底栏四入口。 */
+.shop-chrome {
+  position: relative; z-index: 20; display: flex; align-items: center; gap: 12px; box-sizing: border-box;
+  padding: 0 16px; background: #0d0e0d; color: #d9cbb0;
+  font: 500 15px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; border-bottom: 1px solid #3a2f22;
+}
+.shop-chrome-top { grid-row: 1; }
+.shop-chrome-bottom { grid-row: 3; justify-content: center; border-top: 1px solid #3a2f22; border-bottom: 0; }
+.shop-chrome-back {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px;
+  border: 1px solid #7a633e; border-radius: 6px; background: #17130f; color: #ead7ad;
+  font: 700 15px/1 'Songti SC', 'STSong', serif; letter-spacing: 1px; white-space: nowrap; cursor: pointer;
+}
+.shop-chrome-back > span[aria-hidden='true'] { font-size: 18px; line-height: 1; transform: translateY(-1px); }
+.shop-chrome-back:hover, .shop-chrome-back:focus-visible {
+  border-color: #d9b36a; color: #fff2d1; outline: none; box-shadow: 0 0 0 2px #d9b36a55;
+}
+.shop-chrome-rule { width: 1px; height: 22px; background: #3a2f22; }
+.shop-chrome-title { margin: 0; color: #b9ad97; font: 500 15px/1 'Songti SC', 'STSong', serif; letter-spacing: 1px; white-space: nowrap; }
+.shop-chrome-right { display: flex; align-items: center; gap: 12px; margin-left: auto; min-width: 0; }
+.shop-chrome-wallet-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.shop-chrome-wallet-label, .shop-chrome-wallet-unit { color: #b9ad97; font: 500 14px/1 'Songti SC', 'STSong', serif; }
+.shop-chrome .shop-chrome-wallet {
+  position: static; display: inline-flex; align-items: center; gap: 7px; width: auto; min-width: 0; height: auto;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #e9d7b0;
+  font: 600 15px/1 'Songti SC', 'STSong', serif; white-space: nowrap;
+}
+.shop-chrome .shop-chrome-wallet .hud-wallet-amount { gap: 6px; font: 700 15px/1 'Songti SC', 'STSong', serif; color: #e9d7b0; }
+/* 设计顺序是“金币 · 余额 · 数字 · 币”；hudWallet 自带的 💰 保留在文本里，视觉改用同尺寸金币。 */
+.shop-chrome .shop-chrome-wallet .hud-wallet-amount > span[aria-hidden='true'] {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.shop-chrome-coin {
+  position: relative; flex: none; display: inline-block; width: 17px; height: 17px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #d9a93f 62%, #9a6a1c);
+  box-shadow: inset 0 0 0 1px #8a5a1c88, 0 1px 2px #0008;
+}
+.shop-chrome-coin::after {
+  content: '¥'; position: absolute; inset: 0; display: grid; place-items: center;
+  font: 700 11px/1 Georgia, 'Times New Roman', serif; color: #5a3a10;
+}
+.shop-chrome .shop-chrome-wallet .hud-wallet-sub { display: none; }
+.shop-chrome-gear {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #6b5836;
+  border-radius: 6px; background: transparent; color: #d9c79f; cursor: pointer;
+}
+.shop-chrome-gear svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.shop-chrome-gear:hover, .shop-chrome-gear:focus-visible {
+  color: #fff2d1; border-color: #d9b36a; outline: none; box-shadow: 0 0 0 2px #d9b36a55;
+}
+.shop-chrome-nav {
+  display: flex; align-items: stretch; width: min(420px, calc(100vw - 32px)); height: 40px; padding: 2px;
+  box-sizing: border-box; border: 1px solid #4a3a28; border-radius: 6px; background: #17130f;
+}
+.shop-chrome-nav-item {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+  padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #b9ad97;
+  cursor: pointer; font: 600 14px/1 'Songti SC', 'STSong', serif;
+}
+.shop-chrome-nav-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.shop-chrome-nav-item.is-home { border-color: #7a633e; background: #1c1812; color: #f1dfb4; }
+.shop-chrome-nav-item:hover, .shop-chrome-nav-item:focus-visible {
+  color: #fff2d1; background: #241c12; outline: none; box-shadow: inset 0 0 0 1px #d9b36a88;
+}
+
 /* ── 标题 / 返回 / 关闭 ─────────────────────────────── */
 .shop-sr-title {
   margin: 0; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
@@ -89,22 +162,56 @@
 }
 .shop-stage:not(:has(.shop-page-art)) .shop-box-name { display: none; }
 .shop-stage:not(:has(.shop-page-art)) .shop-sign-live { display: none; }
+/* R27：三入口按 R18 D[175,717,380,125] 起，步长 425/470；牌面无烘焙字，文案实时。
+   低资金、已有箱、禁用只换第三行以下的状态文案，不改变卡片矩形与文字基线。 */
 .shop-entry {
   position: absolute; z-index: 4; display: block; padding: 0; border: 2px solid transparent; border-radius: 10px;
   background: transparent; color: #f6e7c6; text-align: center;
 }
 .shop-entry-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
-.shop-entry-text { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; height: 100%; gap: 6px; }
-.shop-entry-text b { font: 700 44px/1 'Songti SC', serif; letter-spacing: .12em; color: #f8e9c6; text-shadow: 0 2px 4px #000b; }
-.shop-entry-desc { font-size: 20px; line-height: 1.2; color: #ead7b0; text-shadow: 0 1px 2px #0009; }
-.shop-entry-go { font-size: 18px; line-height: 1.2; color: #f2c884; text-shadow: 0 1px 2px #0009; }
-/* 第三入口是 310×140 净牌（设计专用窄比例）：不拉伸，文案收窄两行。 */
-.shop-entry-narrow .shop-entry-text { gap: 3px; padding: 0 12px; }
-.shop-entry-narrow .shop-entry-text b { font-size: 40px; }
-.shop-entry-narrow .shop-entry-desc { max-width: 286px; font-size: 16px; line-height: 1.15; white-space: normal; }
-.shop-entry-narrow .shop-entry-go { font-size: 15px; }
+.shop-entry-text { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; height: 100%; gap: 9px; }
+.shop-entry-text b { font: 700 48px/1 'Songti SC', serif; letter-spacing: .1em; text-indent: .1em; color: #f8e9c6; text-shadow: 0 2px 4px #000b; }
+.shop-entry-desc {
+  display: flex; align-items: center; justify-content: center; gap: 0; min-width: 0;
+  font-size: 21px; line-height: 1.2; letter-spacing: .06em; color: #e8cf98; text-shadow: 0 1px 2px #0009;
+}
+.shop-entry-desc::before, .shop-entry-desc::after {
+  content: ''; flex: none; width: 44px; height: 10px; margin: 0 9px; background: center / 100% 100% no-repeat;
+}
+.shop-entry-desc::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 44 10'%3E%3Cpath d='M1 5h38M33 1l6 4-6 4' fill='none' stroke='%23d8b46a' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.shop-entry-desc::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 44 10'%3E%3Cpath d='M9 1 2 5l7 4M9 5h26M35 1l6 4-6 4' fill='none' stroke='%23d8b46a' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.shop-entry-desc.is-plain::before, .shop-entry-desc.is-plain::after { display: none; }
+/* 第三入口是 300×125 窄牌：标题 46px、说明 20px，整行不换行。 */
+.shop-entry-narrow .shop-entry-text { gap: 8px; padding: 0 16px; }
+.shop-entry-narrow .shop-entry-text b { font-size: 46px; }
+.shop-entry-narrow .shop-entry-desc { font-size: 20px; white-space: nowrap; }
 .shop-stage:not(:has(.shop-entry-art)) .shop-entry { background: linear-gradient(180deg, #244a3b, #163127); border-color: #b08a4a; box-shadow: inset 0 0 0 3px #0d2018; }
 .shop-entry:hover, .shop-entry:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 22px #ffcf8a44; outline: none; }
+/* 配置或存档真实缺项时保留同一矩形，只压暗牌面并写真实原因；不是可点击的假入口。 */
+.shop-entry.is-disabled { cursor: not-allowed; }
+.shop-entry.is-disabled .shop-entry-art { filter: grayscale(.6) brightness(.7); }
+.shop-entry.is-disabled .shop-entry-text b { color: #d8c8a4; }
+.shop-entry.is-disabled .shop-entry-desc { color: #e7d3a6; font-size: 18px; letter-spacing: .02em; }
+.shop-entry.is-disabled:hover { border-color: transparent; box-shadow: none; }
+.shop-entry.is-disabled::after { content: ''; position: absolute; inset: 3px; z-index: 0; border-radius: 7px; background: #0b080555; pointer-events: none; }
+
+/* R18 底部对话纸：缺“对话纸”净件，用旧纸材质与同坐标派生面承载；署名改为老板，不再是梁叔。 */
+.shop-boss-paper {
+  position: absolute; z-index: 5; box-sizing: border-box; display: grid; grid-template-columns: 150px 2px minmax(0, 1fr);
+  align-items: center; padding: 0 30px 0 62px; color: #3b2a19;
+  background: #e8d5ad var(--mat-paper, none) center / cover no-repeat;
+  border: 1px solid #a8895c; box-shadow: 0 8px 18px #0007, inset 0 0 28px #8a5a1d2e;
+  clip-path: polygon(0% 3.5%, 2% 1.5%, 6% 3%, 12% 1%, 20% 2.5%, 30% 1%, 45% 2.5%, 60% 1%, 75% 2.5%, 88% 1%, 96% 3%, 100% 1.5%, 99.5% 96%, 96% 98%, 88% 96.5%, 76% 99%, 64% 97%, 50% 99%, 36% 97%, 24% 99%, 12% 97%, 4% 99%, 0.5% 96.5%);
+}
+.shop-boss-name { justify-self: center; font: 700 40px/1 'Songti SC', serif; letter-spacing: .12em; text-indent: .12em; color: #9a2e1e; text-shadow: 0 1px 0 #fff8; white-space: nowrap; }
+.shop-boss-name b { font-weight: inherit; }
+.shop-boss-rule { width: 2px; height: 46px; background: #8a6d4a66; }
+.shop-boss-line { min-width: 0; margin: 0; padding-left: 34px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 25px/1.2 'Songti SC', serif; color: #3b2a19; text-shadow: 0 1px 0 #fff7; }
+.shop-stage:not(:has(.shop-page-art)) .shop-boss-paper { background: #efe0c2; }
 
 .shop-rail {
   position: absolute; z-index: 6; display: grid; align-content: start; gap: 4px; box-sizing: border-box; max-height: 148px;
@@ -338,4 +445,14 @@
 .high-contrast .shop-detail-title, .high-contrast .shop-detail-facts dt, .high-contrast .shop-detail-facts dd,
 .high-contrast .shop-qty-label, .high-contrast .shop-estimate, .high-contrast .shop-detail-notes { color: #fff; }
 .high-contrast .shop-qty output { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-chrome { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-chrome-title, .high-contrast .shop-chrome-wallet-label, .high-contrast .shop-chrome-wallet-unit,
+.high-contrast .shop-chrome-nav-item { color: #fff; }
+.high-contrast .shop-chrome-back, .high-contrast .shop-chrome-gear, .high-contrast .shop-chrome-nav { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-chrome .shop-chrome-wallet .hud-wallet-amount { color: #fff; }
+.high-contrast .shop-boss-paper { background: #000; color: #fff; border-color: #fff; box-shadow: none; }
+.high-contrast .shop-boss-name { color: #ffb4a8; }
+.high-contrast .shop-boss-rule { background: #fff; }
+.high-contrast .shop-boss-line { color: #fff; text-shadow: none; }
+.high-contrast .shop-entry .shop-entry-text b, .high-contrast .shop-entry-desc { color: #fff; }
 .reduce-motion .shop-entry, .reduce-motion .shop-buy, .reduce-motion .shop-sell { transition: none; }

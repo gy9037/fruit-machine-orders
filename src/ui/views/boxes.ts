@@ -5,6 +5,8 @@
 // 购箱页仍以 L04b 设计底承载木箱与招牌、价签换正式净纸；实时控件覆盖在上层。
 // R21：购箱页按 R18 06 行把价签/购买键/原因区收到箱脚桌面，价格、件数、最少行与品质
 // 全部读配置；三卡固定矩形，缺钱/已有箱/只读/保存失败只换原因，不移动基准位置。
+// R27：旧货铺首页按 R18-UI-04 重排 1586×992 舞台：上下 56px 画外栏（返回/旧货铺/钱包/设置、
+// 底栏四入口），舞台内只留招牌、老板一句、三入口 380/380/300；不再在首页放修理/保管与任务长句。
 // 搜箱页 L05 仍由本文件的 renderSearch 负责。
 
 import type { BoxSession, GameState } from '../../domain';
@@ -100,22 +102,64 @@ function repairMore(ctx: Ctx, withCustody = false): string {
   return `<details class="shop-more"><summary>修理机器 / 保管</summary><div class="shop-more-body">${renderFirstRepair(ctx, { openHistory: true })}${custody}</div></details>`;
 }
 
-/** 首页底部纸面：老板一句、搜箱状态、开台准备/保管与在店原件。 */
-function homeRail(ctx: Ctx): string {
-  const custody = renderRepairCustody(ctx);
-  return `<section class="shop-rail" style="left:${SHOP_LAYOUT.homeRail[0]}px;top:${SHOP_LAYOUT.homeRail[1]}px;width:${SHOP_LAYOUT.homeRail[2]}px" data-testid="shop-home-rail">
-    <p class="shop-owner-line" data-testid="shop-owner"><b>杂货铺老板</b>“箱子都是收来的，买定离手；单子每过一阵换一轮，不在单子上的六成价我也收。”</p>
-    <div class="shop-rail-row">${searchStatus(ctx)}${repairMore(ctx)}</div>
-    ${custody === '' ? '' : `<div class="shop-rail-custody">${custody}</div>`}
-  </section>`;
+/** R27 旧货铺首页画外栏：与 R18/R24 搜箱同一条 56px 上/下栏，只做导航与钱包，不压舞台。 */
+const SHOP_GEAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5.1-1.5-.1-1.5 2-1.5-2-3.5-2.4 1a7.7 7.7 0 0 0-2.5-1.4L14.2 2h-4.4l-.3 2.6a7.7 7.7 0 0 0-2.5 1.4l-2.4-1-2 3.5 2 1.5-.1 1.5.1 1.5-2 1.5 2 3.5 2.4-1a7.7 7.7 0 0 0 2.5 1.4l.3 2.6h4.4l.3-2.6a7.7 7.7 0 0 0 2.5-1.4l2.4 1 2-3.5z"/></svg>';
+
+function shopHomeNav(): string {
+  const items = [
+    { id: 'scene', label: '店铺', icon: SEARCH_NAV_ICON.shop, testid: 'shop-nav-scene' },
+    { id: 'machine', label: '机台', icon: SEARCH_NAV_ICON.machine, testid: 'shop-nav-machine' },
+    { id: 'orders', label: '手机', icon: SEARCH_NAV_ICON.phone, testid: 'shop-nav-orders' },
+    { id: 'inventory', label: '库存', icon: SEARCH_NAV_ICON.inventory, testid: 'shop-nav-inventory' },
+  ];
+  return items
+    .map((it) => `<button type="button" class="shop-chrome-nav-item${it.id === 'scene' ? ' is-home' : ''}" data-action="nav" data-arg="${it.id}" data-testid="${it.testid}">${it.icon}<span>${it.label}</span></button>`)
+    .join('');
 }
 
-function entryButton(rect: readonly [number, number, number, number], to: 'boxes' | 'buyback' | 'lowprice', title: string, desc: string, go: string, testid: string): string {
-  // R7：前两入口用 405×143 净牌，第三入口是 310×140 窄款；窄款不拉伸，文案按 300 宽排两行。
-  const plate = to === 'lowprice' ? 'L04a-lowprice-entry' : 'L04a-entry-blank';
-  return `<button type="button" class="shop-entry${rect[2] < 360 ? ' shop-entry-narrow' : ''}" style="${shopPx(rect)}" data-action="shop-view" data-arg="${to}" data-testid="${testid}">
+function shopHomeChrome(ctx: Ctx): string {
+  return `<header class="shop-chrome shop-chrome-top" data-testid="shop-chrome-top">
+      <button type="button" class="shop-chrome-back" data-action="nav" data-arg="scene" data-testid="drawer-close" aria-label="返回店铺"><span aria-hidden="true">←</span><span>返回店铺</span></button>
+      <span class="shop-chrome-rule" aria-hidden="true"></span>
+      <span class="shop-chrome-title">旧货铺</span>
+      <div class="shop-chrome-right">
+        <div class="shop-chrome-wallet-wrap" data-testid="shop-funds">
+          <span class="shop-chrome-coin" aria-hidden="true"></span>
+          <span class="shop-chrome-wallet-label" aria-hidden="true">余额</span>
+          ${hudWallet(ctx, { cls: 'shop-chrome-wallet', testid: 'shop-chrome-wallet', compact: true })}
+          <span class="shop-chrome-wallet-unit" aria-hidden="true">币</span>
+        </div>
+        <button type="button" class="shop-chrome-gear" data-action="nav" data-arg="settings" data-testid="shop-chrome-settings" aria-label="设置">${SHOP_GEAR_ICON}</button>
+      </div>
+    </header>
+    <nav class="shop-chrome shop-chrome-bottom" data-testid="shop-chrome-bottom" aria-label="快捷入口"><div class="shop-chrome-nav">${shopHomeNav()}</div></nav>`;
+}
+
+/** 入口卡真实状态只进读屏与 title，视觉仍是 R18 的两行牌面；低资金/已有箱不移动卡片矩形。 */
+interface ShopEntry {
+  rect: readonly [number, number, number, number];
+  to: 'boxes' | 'buyback' | 'lowprice';
+  title: string;
+  actionLine: string;
+  testid: string;
+  state: string;
+  plain?: boolean;
+  disabledReason?: string | undefined;
+}
+
+function entryButton(entry: ShopEntry): string {
+  // R27：前两入口 380×125，第三入口 300×125；第三块用 R12 的窄净牌按同高铺满，不拉成 405。
+  const plate = entry.to === 'lowprice' ? 'L04a-lowprice-entry' : 'L04a-entry-blank';
+  const disabled = entry.disabledReason !== undefined;
+  const desc = disabled ? entry.disabledReason! : entry.actionLine;
+  const label = `${entry.title}。${disabled ? entry.disabledReason : `${entry.actionLine}。${entry.state}`}`;
+  return `<button type="button" class="shop-entry${entry.rect[2] < 360 ? ' shop-entry-narrow' : ''}${disabled ? ' is-disabled' : ''}" style="${shopPx(entry.rect)}" data-action="shop-view" data-arg="${entry.to}" data-testid="${entry.testid}" title="${esc(`${entry.title}：${disabled ? entry.disabledReason : entry.state}`)}" aria-label="${esc(label)}"${disabled ? ' disabled' : ''}>
     ${pageArt(plate, 'shop-entry-art')}
-    <span class="shop-entry-text"><b>${esc(title)}</b><span class="shop-entry-desc">${desc}</span><span class="shop-entry-go">${esc(go)}</span></span>
+    <span class="shop-entry-text">
+      <b>${esc(entry.title)}</b>
+      <span class="shop-entry-desc${entry.plain === true || disabled ? ' is-plain' : ''}">${esc(desc)}</span>
+      <span class="sr">${esc(entry.state)}</span>
+    </span>
   </button>`;
 }
 
@@ -123,28 +167,39 @@ function renderShopHome(ctx: Ctx): string {
   const state = ctx.state;
   if (state === null) return '<p>进度未加载</p>';
   const [e1, e2, e3] = SHOP_LAYOUT.homeEntries as readonly [typeof SHOP_LAYOUT.homeEntries[number], typeof SHOP_LAYOUT.homeEntries[number], typeof SHOP_LAYOUT.homeEntries[number]];
-  const inner = `<h1 class="shop-sr-title" tabindex="-1">杂货铺</h1>
-    <span class="shop-sign-live" style="${shopPx(SHOP_LAYOUT.homeSign)}" data-testid="shop-sign" aria-hidden="true"><span class="shop-sign-text">杂货铺</span></span>
-    ${shopBack(ctx, 'scene', SHOP_LAYOUT.back)}${shopClose()}
-    ${shopFunds(ctx, SHOP_LAYOUT.homeFunds)}
-    ${entryButton(e1, 'boxes', '淘货', `${ctx.config.boxes.types.length} 只旧货箱 · 购买后进入搜箱`, '挑箱子 →', 'shop-browse')}
-    ${entryButton(e2, 'buyback', '杂货收购', esc(buybackDoor(state)), '看收购清单 →', 'shop-buyback')}
-    ${ctx.config.lowPriceSale === null ? '' : entryButton(e3, 'lowprice', '物品回收', esc(lowPriceDoor(state)), '按基础价 60% 卖 →', 'shop-lowprice')}
-    ${homeRail(ctx)}`;
-  return shopShell('home', '杂货铺', inner);
-}
-
-/** 本轮收购门牌：轮次与还能卖的品种数（只读状态）。 */
-function buybackDoor(state: GameState): string {
-  const shop = state.shop;
-  if (shop === null) return '本存档没有收购清单';
-  return `第 ${shop.round} 轮 · ${shop.rows.filter((r) => r.remaining > 0).length}/${shop.rows.length} 种还在收`;
-}
-
-/** 物品回收门牌：仓库可回收的品种与件数（只读状态）。 */
-function lowPriceDoor(state: GameState): string {
+  const box = state.boxes;
+  const boxesState = box === null
+    ? `${ctx.config.boxes.types.length} 只旧货箱 · 购买后进入搜箱`
+    : `已有搜箱任务 ${box.revealIndex}/${box.entries.length} 件 · 整箱入库后才能再买`;
+  const shopMissing = state.shop === null || ctx.config.shop === null;
+  const shopState = shopMissing
+    ? '当前存档没有收购清单'
+    : `第 ${state.shop!.round} 轮 · ${state.shop!.rows.filter((r) => r.remaining > 0).length}/${state.shop!.rows.length} 种还在收`;
   const groups = lowPriceGroups(state);
-  return groups.length === 0 ? '仓库里没有可回收的物品' : `仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 不看清单、不占额度`;
+  const lowState = groups.length === 0
+    ? '仓库里没有可回收的物品'
+    : `仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 不看清单、不占额度`;
+  const entries: ShopEntry[] = [
+    { rect: e1, to: 'boxes', title: '淘货', actionLine: '挑箱子', testid: 'shop-browse', state: boxesState },
+    { rect: e2, to: 'buyback', title: '周期收购', actionLine: '查看收购清单', testid: 'shop-buyback', state: shopState, disabledReason: shopMissing ? shopState : undefined },
+    { rect: e3, to: 'lowprice', title: '低价兜售', actionLine: '按基础价60%出售', testid: 'shop-lowprice', state: lowState, plain: true, disabledReason: ctx.config.lowPriceSale === null ? '当前配置没有物品回收' : undefined },
+  ];
+  return `<div class="shop-bench shop-home-page" data-testid="shop-home">
+    <div class="shop-home-stage-wrap">
+      <section class="shop-stage" data-testid="shop-stage" data-view="home" aria-label="旧货铺">
+        ${pageArt('L04a-home-clean', 'shop-page-art')}
+        <h1 class="shop-sr-title" tabindex="-1">杂货铺</h1>
+        <span class="shop-sign-live" style="${shopPx(SHOP_LAYOUT.homeSign)}" data-testid="shop-sign" aria-hidden="true"><span class="shop-sign-text">杂货铺</span></span>
+        ${entries.map(entryButton).join('')}
+        <section class="shop-boss-paper" style="${shopPx(SHOP_LAYOUT.homeRail)}" data-testid="shop-home-rail">
+          <span class="shop-boss-name" data-testid="shop-owner"><b>老板</b></span>
+          <span class="shop-boss-rule" aria-hidden="true"></span>
+          <p class="shop-boss-line">箱子都收拾好了。想淘点什么，还是卖些闲置？</p>
+        </section>
+      </section>
+    </div>
+    ${shopHomeChrome(ctx)}
+  </div>`;
 }
 
 function boxFacts(ctx: Ctx, box: Ctx['config']['boxes']['types'][number]): { count: string; range: string; size: string; qualities: string } {

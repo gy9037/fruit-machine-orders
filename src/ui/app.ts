@@ -456,6 +456,9 @@ export class App {
     // #139 商店 L04a/b/c：四页共用同一 1586×992 舞台，切页不跳框。
     const shop = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--shop-scale', String(shop));
+    // R27 旧货铺首页：R18 上下各 56 屏幕像素画外栏，中间舞台 content 等比 contain。
+    const shopHome = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
+    el.style.setProperty('--shop-home-scale', String(shopHome));
     // HUD/账单等实时面复用原画木料与纸面（353 库 material-wood / material-paper）。
     for (const [name, id] of [['--mat-wood', 'material-wood'], ['--mat-paper', 'material-paper']] as const) {
       const url = assetUrl(id);
