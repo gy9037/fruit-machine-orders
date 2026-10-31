@@ -45,7 +45,7 @@ describe('R3 订单与库存场景化', () => {
     h.click('[data-action=nav][data-arg=orders]');
     h.click('[data-action=order-tab][data-arg=active]');
     expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card')).toHaveLength(1);
-    expect(h.text('[data-testid=order-ledger]')).toContain('剩余');
+    expect(h.text('[data-testid=order-ledger]')).toContain('还剩');
     expect(h.root.querySelector(`[data-testid=order-${id}]`)).not.toBeNull();
   });
 

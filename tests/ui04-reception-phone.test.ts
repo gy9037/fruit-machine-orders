@@ -96,8 +96,8 @@ describe('UI-04 接待子页的事务和焦点', () => {
     h.game.close();const loaded = await mount({config:h.config,storage:h.storage});
     expect(loaded.state()).toEqual(after);
     loaded.click('[data-testid=scene-order-note]');
-    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain('49 枚');
-    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain('0.20');
+    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain('49 个');
+    expect(loaded.text('[data-testid=phone-stock-apple]')).not.toContain('尾数');
   });
 });
 
@@ -127,7 +127,7 @@ describe('UI-04 手机同源库存和嵌套页签', () => {
     expect(document.activeElement?.id).toBe('order-tab-active');
     h.click(`[data-action=order-deliver][data-arg=${order.id}]`);h.click('[data-testid=dialog-confirm]');
     expect(document.activeElement?.id).toBe('order-tab-history');
-    for(const demand of order.demands) if(demand.kind==='fruit') expect(h.text(`[data-testid=phone-stock-${demand.fruitId}]`)).toContain('3 枚');
+    for(const demand of order.demands) if(demand.kind==='fruit') expect(h.text(`[data-testid=phone-stock-${demand.fruitId}]`)).toContain('3 个');
     expect(h.root.querySelector('#order-panel [data-action=order-deliver]')).toBeNull();
     h.click('[data-action=phone-stock]');h.advance(250);
     expect(h.root.querySelector('[data-action=phone-stock]')?.getAttribute('aria-expanded')).toBe('true');

@@ -1,12 +1,13 @@
 // 街坊预定：待接／履约中／记录（03-ui-ux.md §5）。倒计时只读 order.remainingMs（由领域 Tick 推进），UI 不自算到期。
 
 import { acceptedReward, ORDER_WARNING_MS } from '../../domain';
-import type { GameState, Order } from '../../domain';
+import type { GameState, Order, OrderDemand } from '../../domain';
 import { icon } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, money } from '../format';
-import { demandLabel, demandLine, demandOwned, orderSource, orderTitle } from './shell';
+import { customerArt } from '../page-art';
+import { demandLabel, demandLine, demandOwned, orderCustomer, orderTitle } from './shell';
 
 const STATUS_TEXT: Record<Order['status'], string> = {
   offered: '待接',
@@ -25,12 +26,23 @@ function missingText(ctx: Ctx, s: GameState, order: Order): string {
   return parts.length === 0 ? '' : `还缺 ${parts.join('、')}`;
 }
 
+function demandChip(ctx: Ctx, s: GameState, d: OrderDemand): string {
+  const owned = demandOwned(s, d);
+  const enough = owned >= d.qty;
+  return `<span class="req" title="已有 ${owned} / 需求 ${d.qty}"><b>${esc(demandLabel(ctx, d))}</b> <span class="num ${enough ? 'enough' : 'short'}">${owned}</span>/<span class="num need">${d.qty}</span></span>`;
+}
+
 function orderCard(ctx: Ctx, s: GameState, order: Order): string {
   const sc = ctx.scale;
-  const demands = `<ul class="demands">${order.demands.map((d) => `<li>${demandLine(ctx, s, d)}</li>`).join('')}</ul>`;
+  const customer = orderCustomer(order, s);
+  const who = customer?.name ?? '街坊预定';
+  const avatar = customer === null ? icon('order') : customerArt(customer.candidateKey, true) || esc(who.slice(0, 1));
+  const demands = order.demands.map((d) => demandChip(ctx, s, d)).join('');
   const money2 = (m: number): string => `<b class="num">${money(m, sc)}</b> 币`;
-  let meta = '';
+  let right = `<span class="status-tag">${STATUS_TEXT[order.status]}</span>`;
+  let pay = '';
   let actions = '';
+  let history = false;
   if (order.status === 'offered') {
     const accept = trial(ctx, { type: 'AcceptOrder', orderId: order.id });
     const reject = trial(ctx, { type: 'RejectOrder', orderId: order.id });
@@ -39,12 +51,10 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
       reason = `接单需可用资金 ≥ 冻结 ${money(order.penalty, sc)} + 保留 ${money(ctx.config.orders.acceptReserveMinor, sc)} 币`;
     }
     const reward = acceptedReward(s, order, ctx.config);
-    const mod = reward === order.reward ? '' : `，含组件修正，基础 ${money(order.reward, sc)} 币`;
-    meta = `<p>预计总报酬 <b class="num" data-testid="reward-${order.id}">${money(reward, sc)}</b> 币（已含货款${mod}；接取时锁定）· 接单后期限 <b class="num">${duration(order.durationMs)}</b></p>
-      <p>接单冻结赔偿 ${money2(order.penalty)}，超时或取消时罚没</p>`;
-    actions = `<button type="button" class="primary" data-action="order-accept" data-arg="${order.id}"${accept.ok ? '' : ' disabled'}>接取</button>
-      <button type="button" data-action="order-reject" data-arg="${order.id}"${reject.ok ? '' : ' disabled'}>拒绝（免罚）</button>
-      ${reason ? `<p class="reason">${icon('info')}${esc(reason)}</p>` : ''}`;
+    const mod = reward === order.reward ? '' : ' <small class="reward-mod">含组件修正</small>';
+    pay = `<span>报酬 <b class="num" data-testid="reward-${order.id}">${money(reward, sc)}</b> 币${mod}</span>`;
+    actions = `<button type="button" class="submit primary" data-action="order-accept" data-arg="${esc(order.id)}"${accept.ok ? '' : ' disabled'} title="${esc(accept.ok ? '接单后开始计时' : reason)}">接单</button>
+      <button type="button" class="order-reject-link" data-action="order-reject" data-arg="${esc(order.id)}"${reject.ok ? '' : ' disabled'} title="${esc(reject.ok ? '拒绝不建单，也不罚没' : reject.reason)}">拒绝</button>`;
   } else if (order.status === 'active') {
     const remaining = order.remainingMs ?? 0;
     const near = remaining <= ORDER_WARNING_MS;
@@ -52,23 +62,31 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
     const cancel = trial(ctx, { type: 'CancelOrder', orderId: order.id });
     const missing = missingText(ctx, s, order);
     const reason = deliver.ok ? '' : deliver.code === 'E_ORDER_INSUFFICIENT' ? missing : deliver.reason;
-    const paused = s.boxes !== null ? ' · 搜箱中计时暂停' : '';
-    meta = `<p class="timer ${near ? 'near' : ''}">${icon('clock')}${near ? '即将超时 · ' : ''}剩余 <b class="num" data-testid="order-remaining">${duration(remaining)}</b>${paused}</p>
-      <p>交齐获得 ${money2(order.reward)}（已含货款）并解冻 ${money2(order.frozenAmount)}</p>`;
-    actions = `<button type="button" class="primary" data-action="order-deliver" data-arg="${order.id}"${deliver.ok ? '' : ' disabled'}>一次交齐</button>
-      <button type="button" class="danger" data-action="order-cancel" data-arg="${order.id}"${cancel.ok ? '' : ' disabled'}>取消订单</button>
-      ${reason ? `<p class="reason">${icon('info')}${esc(reason)}</p>` : ''}`;
+    right = `<span class="timer ${near ? 'near' : ''}" data-testid="order-remaining" aria-label="剩余 ${duration(remaining)}">${near ? '即将超时 · ' : '还剩 '}${duration(remaining)}</span>`;
+    pay = `<span>报酬 ${money2(order.reward)}</span>`;
+    actions = `<button type="button" class="submit primary" data-action="order-deliver" data-arg="${esc(order.id)}"${deliver.ok ? '' : ' disabled'} title="${esc(deliver.ok ? '交齐后完成并解冻' : reason)}">提交</button>
+      <button type="button" class="order-cancel-link" data-action="order-cancel" data-arg="${esc(order.id)}"${cancel.ok ? '' : ' disabled'}>取消</button>`;
   } else {
-    const lost = order.status === 'expired' || order.status === 'cancelled' ? `罚没冻结赔偿 ${money2(order.penalty)}` : order.status === 'delivered' ? `获得 ${money2(order.reward)}` : '未接，免罚';
-    meta = `<p>${lost}</p>`;
+    history = true;
+    const lost = order.status === 'expired' || order.status === 'cancelled'
+      ? `罚没冻结赔偿 ${money2(order.penalty)}`
+      : order.status === 'delivered'
+        ? `获得 ${money2(order.reward)}`
+        : '未接，免罚';
+    pay = `<span>${lost}</span>`;
   }
-  return `<article class="order-card status-${order.status}" data-key="${order.id}" data-testid="order-${order.id}">
-    <header><h3>${icon('order')}${esc(orderTitle(order, s))}</h3><span class="status-tag">${STATUS_TEXT[order.status]}</span></header>
-    <div class="order-facts"><p class="order-source" data-testid="order-source-${order.id}" data-source="${order.sourceKind}">${esc(orderSource(order, s))}</p>
-    ${order.status === 'offered' || order.status === 'active' ? demands : ''}${meta}</div><div class="card-actions">${actions}</div></article>`;
+  const requirements = history
+    ? `<p class="requirements requirements-history">${order.demands.map((d) => esc(demandLabel(ctx, d))).join('、')}</p>`
+    : `<div class="requirements">${demands}</div>`;
+  return `<article class="order-card status-${order.status}${history ? ' is-history' : ''}" data-key="${esc(order.id)}" data-testid="order-${esc(order.id)}" aria-label="${esc(orderTitle(order, s))}">
+    <header><span class="order-avatar" aria-hidden="true">${avatar}</span><b class="order-who">${esc(who)}</b>${right}</header>
+    ${requirements}
+    <div class="order-pay" data-testid="order-source-${esc(order.id)}" data-source="${order.sourceKind}">${pay}</div>
+    <div class="submit-cell">${actions}</div>
+  </article>`;
 }
 
-/** 订单板正文：手机“预定”页使用；不含页面标题，便于嵌入手机容器。 */
+/** 订单板正文：手机“订单”页使用；已有/需求紧凑行，提交固定在右列，不足时禁用。 */
 export function orderBoard(ctx: Ctx): string {
   const s = ctx.state;
   if (s === null) return '<p class="empty">进度未加载</p>';
@@ -89,10 +107,12 @@ export function orderBoard(ctx: Ctx): string {
       : tab === 'active'
         ? '<p class="empty">暂无履约订单。接取后计时开始，可用已有库存一次交齐。</p>'
         : '<p class="empty">尚无订单记录</p>';
-  return `<p class="pool-line">待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约中 <b class="num">${s.orders.active.length}/${activeCap}</b> · 可用资金 <b class="num">${money(available(s), ctx.scale)}</b> 币</p>
-    <div class="tabs order-tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '履约中', s.orders.active.length)}${tabBtn('history', '记录', s.orders.history.length)}</div>
+  const head = tab === 'offered' ? '待接' : tab === 'active' ? '进行中' : '已完成';
+  return `<p class="orders-head"><span>${head}</span><span>已有 / 需求</span></p>
+    <div class="tabs order-tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '进行中', s.orders.active.length)}${tabBtn('history', '已完成', s.orders.history.length)}</div>
     <div class="card-grid" role="tabpanel" id="order-panel" aria-labelledby="order-tab-${tab}">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o)).join('')}</div>
-    <p class="muted rule-note">拒绝未接订单不受惩罚。接单后冻结赔偿；一次交齐才算完成，不支持部分交付。离线、搜箱与逐件揭晓时履约计时暂停；同时到期与交单时到期优先。</p>`;
+    <p class="pool-line">街坊预定 · 待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约中 <b class="num">${s.orders.active.length}/${activeCap}</b> · 可用资金 <b class="num">${money(available(s), ctx.scale)}</b> 币</p>
+    <p class="muted rule-note">拒绝未接订单不受惩罚。接单后冻结赔偿；一次交齐才算完成，离线、搜箱与逐件揭晓时履约计时暂停。</p>`;
 }
 
 export function acceptBody(ctx: Ctx, orderId: string): string {

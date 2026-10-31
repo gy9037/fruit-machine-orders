@@ -37,9 +37,32 @@ export function boundedPerson(id: string, pixels: readonly number[], bounds: rea
   const w = right - x, h = bottom - y;
   return `<span class="bounded-person" style="aspect-ratio:${w}/${h}"><img src="${esc(url)}" data-asset-id="${esc(id)}" alt="" aria-hidden="true" style="width:${pixels[0]! / w * 100}%;height:${pixels[1]! / h * 100}%;left:${-x / w * 100}%;top:${-y / h * 100}%"></span>`;
 }
-/** 手机/群聊头像：优先 L07/L09 插画图标净件，缺图回退旧头像净件。 */
+/** R18 生产头像（9 人：阿荣 + 8 位街坊），原 ID 与设计同源；缺图回退旧头像净件/首字。 */
+const PROD_AVATAR: Record<string, string> = {
+  arong: 'R18-PROD-AVATAR-ARONG',
+  lao_chen: 'R18-PROD-AVATAR-LAO_CHEN',
+  xiao_man: 'R18-PROD-AVATAR-XIAO_MAN',
+  liang_shu: 'R18-PROD-AVATAR-LIANG_SHU',
+  wan_li: 'R18-PROD-AVATAR-WAN_LI',
+  a_fen: 'R18-PROD-AVATAR-A_FEN',
+  a_qin: 'R18-PROD-AVATAR-A_QIN',
+  zhou_bo: 'R18-PROD-AVATAR-ZHOU_BO',
+  a_hai: 'R18-PROD-AVATAR-A_HAI',
+};
+
+/** 手机/群聊头像：优先 R18-PROD-AVATAR-CHAT（96），缺图回退 R18 256、L07/L09 插画、旧头像。 */
 function avatarArt(key: string): string {
-  return pageArt(`avatar-${key}-icon`, 'customer-avatar') || pageArt(`avatar-${key}`, 'customer-avatar');
+  const prod = PROD_AVATAR[key];
+  return (
+    (prod === undefined ? '' : pageArt(`${prod}-CHAT`, 'customer-avatar') || pageArt(prod, 'customer-avatar')) ||
+    pageArt(`avatar-${key}-icon`, 'customer-avatar') ||
+    pageArt(`avatar-${key}`, 'customer-avatar')
+  );
+}
+
+/** 群聊里阿荣自己的头像；缺图由调用方回退首字“荣”。 */
+export function selfAvatarArt(): string {
+  return pageArt('R18-PROD-AVATAR-ARONG-CHAT', 'self-avatar-img') || pageArt('R18-PROD-AVATAR-ARONG', 'self-avatar-img');
 }
 export function customerArt(key: string | null | undefined, avatar = false): string {
   if (!key || !PEOPLE.has(key)) return '';

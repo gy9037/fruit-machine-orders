@@ -183,8 +183,10 @@ describe('街坊预定', () => {
     expect(h.state().wallet.frozen).toBe(order.penalty);
     expect(h.text('[data-testid=frozen]')).toBe(money(order.penalty));
     const card = h.text(`[data-testid=order-${first}]`);
-    expect(card).toContain('还缺');
-    expect(h.root.querySelector<HTMLButtonElement>(`[data-action=order-deliver][data-arg=${first}]`)!.disabled).toBe(true);
+    expect(card).not.toContain('查看缺货');
+    const submit = h.root.querySelector<HTMLButtonElement>(`[data-action=order-deliver][data-arg=${first}]`)!;
+    expect(submit.disabled).toBe(true);
+    expect(submit.title).toContain('还缺');
     // 倒计时来自 state.remainingMs
     h.advance(3000);
     expect(h.state().orders.byId[first]!.remainingMs).toBe(order.durationMs - 3000);

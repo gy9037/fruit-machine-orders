@@ -386,7 +386,7 @@ describe('P1 路由切换焦点', () => {
     opener.focus();
     opener.click();
     expect(document.activeElement?.tagName).toBe('H1');
-    expect(document.activeElement?.textContent).toBe('街坊预定');
+    expect(document.activeElement?.textContent).toBe('订单');
     h.click('[data-testid=drawer-close]');
     expect(document.activeElement).toBe(opener);
     h.click('[data-action=nav][data-arg=machine]');

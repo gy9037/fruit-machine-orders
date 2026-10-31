@@ -112,13 +112,13 @@ describe('手机社群外壳', () => {
     expect(h.root.querySelector('#phone-tab-orders')?.getAttribute('aria-selected')).toBe('true');
     expect(h.root.querySelector('#phone-tab-orders')?.getAttribute('tabindex')).toBe('0');
     expect(h.root.querySelector('#phone-tab-chat')?.getAttribute('tabindex')).toBe('-1');
-    expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊预定');
+    expect(h.text('[data-testid=phone-shell] h1')).toBe('订单');
     expect(h.root.querySelector('#phone-panel-orders:not([hidden]) [data-testid=order-ledger]')).not.toBeNull();
     expect(document.activeElement?.tagName).toBe('H1');
 
     h.click('#phone-tab-chat');
     expect(h.app.ui.phoneTab).toBe('chat');
-    expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊群');
+    expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊水果群');
     expect(h.root.querySelector('#phone-tab-chat')?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(h.root.querySelector('#phone-tab-chat'));
     expect(h.text('[data-testid=phone-chat-empty]')).toContain('客户来访还没开始');
@@ -128,7 +128,8 @@ describe('手机社群外壳', () => {
     expect(h.text('[data-testid=phone-prices]')).toContain('苹果');
     expect(h.root.querySelector('[data-testid=phone-price-apple]')).not.toBeNull();
     expect(h.text('[data-testid=phone-prices]')).toContain('币/个');
-    expect(h.root.querySelector('[data-testid=phone-price-box-scrap]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=phone-price-item-phillips_screwdriver]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=phone-price-box-scrap]')).toBeNull();
 
     key({ key: 'Escape' });
     expect(h.app.ui.page).toBe('scene');
@@ -137,7 +138,7 @@ describe('手机社群外壳', () => {
     // 从场景热点重开手机回到“预定”，不保留上次的客户/价目页。
     h.click('[data-testid=scene-order-note]');
     expect(h.app.ui.phoneTab).toBe('orders');
-    expect(h.text('[data-testid=phone-shell] h1')).toBe('街坊预定');
+    expect(h.text('[data-testid=phone-shell] h1')).toBe('订单');
     key({ key: 'Escape' });
   });
 
@@ -169,11 +170,10 @@ describe('手机社群外壳', () => {
     const text = h.text('[data-testid=phone-customers]');
     expect(text).toContain('老陈');
     expect(text).toContain('苹果');
-    expect(text).toContain('请他尝果入群');
     expect(text).toContain('小满');
     expect(text).toContain('正在门口');
     expect(text).toContain('再访冷却');
-    expect(text).toContain('不显示好感分或关系等级');
+    expect(text).toContain('不是利润');
     expect(h.root.querySelector('[data-testid=phone-customer-cu_000001]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=phone-customer-cu_000002]')?.textContent).not.toContain('偏好：橙子');
   });
@@ -189,8 +189,7 @@ describe('手机社群外壳', () => {
     expect(feed).toContain('小满');
     expect(feed).toContain('正在门口等候');
     expect(feed).not.toContain('最近客户交付'); // 没有真实交付，不补假消息
-    expect(feed).toContain('没有可发送的聊天');
-    expect(feed).not.toMatch(/你好|在吗|收到/);
+        expect(feed).not.toMatch(/你好|在吗|收到/);
     expect(h.root.querySelector('[data-testid=phone-chat-members]')).not.toBeNull();
     expect(h.root.querySelector('[data-action=nav][data-arg=visit]')).not.toBeNull();
   });
@@ -201,9 +200,11 @@ describe('手机社群外壳', () => {
     openPhone(h);
     h.click('#phone-tab-prices');
     const price = h.text('[data-testid=phone-price-apple]');
-    expect(price).toContain('存 2');
-    expect(price).toContain('尾数');
-    expect(h.root.querySelector('[data-testid=phone-price-box-scrap]')).not.toBeNull();
+    expect(price).toContain('0.25');
+    expect(price).toContain('2');
+    expect(h.text('[data-testid=phone-prices]')).not.toContain('尾数');
+    expect(h.root.querySelector('[data-testid=phone-price-box-scrap]')).toBeNull();
+    expect(h.root.querySelectorAll('[data-testid^=phone-price-item-]')).toHaveLength(6);
 
     const off = await mount({ config: phoneConfigOff() });
     openPhone(off);

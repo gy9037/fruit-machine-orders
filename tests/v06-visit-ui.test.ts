@@ -641,9 +641,9 @@ describe('订单页客户来源', () => {
     const h = await mount({ config, state });
     h.click('[data-action=nav][data-arg=orders]');
 
-    const customerCard = h.text(`[data-testid=order-${customerOrderId}]`);
-    expect(customerCard).toContain('老陈的预定');
-    expect(customerCard).toContain('客户预定 · 老陈');
+    const customerCard = h.root.querySelector<HTMLElement>(`[data-testid=order-${customerOrderId}]`)!;
+    expect(customerCard.getAttribute('aria-label')).toContain('老陈的预定');
+    expect(customerCard.textContent).toContain('老陈');
     expect(h.root.querySelector(`[data-testid=order-source-${customerOrderId}]`)?.getAttribute('data-source')).toBe('customer');
     const publicCard = h.text(`[data-testid=order-${publicOrderId}]`);
     expect(publicCard).toContain('街坊预定');
