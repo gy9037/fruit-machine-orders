@@ -116,6 +116,8 @@ export interface UiState {
   selectedPurchase: string | null;
   invTab: 'fruits' | 'materials' | 'components';
   invSelected?: string;
+  /** 本会话最近一次库存成交（只影响库存详情状态行，不写存档）。 */
+  invSold: { fruitId: string; qty: number; amount: number } | null;
   /** 场景表现输入：阿荣坐姿／水果机姿态。只在本页有效，不写存档。 */
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */

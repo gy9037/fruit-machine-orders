@@ -169,6 +169,7 @@ export class App {
     selectedGift: null,
     selectedPurchase: null,
     invTab: 'fruits',
+    invSold: null,
     rongPose: 'reception',
     customerPreview: false,
     shopView: 'home',
@@ -971,10 +972,12 @@ export class App {
         this.toast('ok', '组件已卸下并回到仓库');
         break;
       case 'FruitSold':
+        this.ui.invSold = { fruitId: e.fruitId, qty: e.qty, amount: e.amount };
         this.toast('ok', `散卖 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
         if (s !== null && e.fruitId === 'apple' && e.qty >= 20 && tutorialSale(s) !== null) finishGuide();
         break;
       case 'RemainderSold':
+        this.ui.invSold = { fruitId: e.fruitId, qty: 0, amount: e.amount };
         this.toast('ok', `结算${fruitName(e.fruitId)}尾数，获得 ${money(e.amount, sc)} 币`);
         break;
       case 'ItemsSold':

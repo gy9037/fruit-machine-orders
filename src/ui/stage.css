@@ -372,7 +372,8 @@
 /* 纸面弹层（开台准备记录/存货详情）里的品质徽记改墨色，不在浅纸上消失。 */
 .mc-board .repair-details .quality, .mc-board .mc-stock-detail .quality { font-size: 16px; }
 
-/* ── #139 库存 L03：固定 1586×992 设计舞台，整页等比居中；左右余量用原画木料填满，不用纯黑 ── */
+/* ── #139/#141 R22 库存：1586×992 固定舞台。R18 局部净底 + 实时 DOM 卡片/页签/详情；
+   左景、页头、列表纸、详情纸、右框、底框只取 inventory-clean 的局部矩形，不铺整页效果图。 ── */
 .drawer.drawer-inventory { width: 100vw; border: 0; box-shadow: none; display: block; background: #1b120b var(--mat-wood, none) center / cover no-repeat; }
 .drawer-inventory::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 72% 82% at 50% 50%, #0000 42%, #0c0703c4 100%); pointer-events: none; z-index: 0; }
 .drawer-inventory .drawer-bar { display: none; }
@@ -382,155 +383,163 @@
 .inv-stage {
   position: absolute; left: 50%; top: 50%; width: 1586px; height: 992px; overflow: hidden; isolation: isolate;
   transform: translate(-50%, -50%) scale(var(--inv-scale, 1)); transform-origin: center;
-  background: transparent; color: #3b2a19;
+  background: #241a12; color: #3b2a19;
   font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; font-size: 22px; line-height: 1.35;
 }
 .inv-stage .num { font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; font-variant-numeric: tabular-nums; }
 .inv-stage .at { position: absolute; box-sizing: border-box; left: calc(var(--x) * 1px); top: calc(var(--y) * 1px); width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); min-width: 0; min-height: 0; margin: 0; padding: 0; }
 .inv-stage button:active:not(:disabled) { transform: none; }
 .inv-stage button:disabled { background: transparent; border-color: transparent; color: inherit; }
-.inv-page-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; object-fit: fill; pointer-events: none; }
+.inv-left-art, .inv-header-art, .inv-right-art, .inv-bottom-art, .inv-list-paper, .inv-detail-paper {
+  position: absolute; z-index: 0; object-fit: fill; pointer-events: none;
+}
+.inv-left-art { left: 0; top: 0; width: 436px; height: 992px; }
+.inv-header-art { left: 391px; top: 0; width: 1195px; height: 208px; }
+.inv-right-art { left: 1547px; top: 0; width: 39px; height: 992px; }
+.inv-bottom-art { left: 391px; top: 925px; width: 1195px; height: 67px; }
+.inv-list-paper, .inv-detail-paper { inset: 0; width: 100%; height: 100%; }
 
 /* 返回 / 关闭：原画牌面在底，透明命中区严格同框；缺底片时同位置显示原生字。 */
 .inv-hit { z-index: 6; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; color: #3b2a19; }
-.inv-hit-label { color: transparent; font: 700 24px/1 'Songti SC', serif; letter-spacing: .04em; }
-.inv-stage:not(:has(.inv-page-art)) .inv-hit-label { color: #3b2a19; }
+.inv-hit-label { color: #3b2a19; font: 700 24px/1 'Songti SC', serif; letter-spacing: .04em; }
+.inv-stage.has-art .inv-hit-label { color: transparent; }
 .inv-close .inv-hit-label { font-size: 38px; }
 .inv-hit:hover, .inv-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
 
-/* 任务条：实时箱状态；查看搜箱牌沿用原画，无任务时用同条青木补片盖住。 */
-.inv-task { z-index: 3; pointer-events: none; }
-.inv-task-text { position: absolute; left: 116px; top: 15px; width: 720px; height: 45px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 31px/45px 'Songti SC', serif; color: #f1dfbd; text-shadow: 0 1px 2px #06201e; }
-.inv-task-text b { font-size: 33px; color: #fff2d4; }
-.inv-task-text.is-empty { font-size: 27px; font-weight: 400; color: #c9b99c; }
-.inv-task-plate { position: absolute; left: 858px; top: 2px; width: 207px; height: 58px; z-index: 1; object-fit: fill; pointer-events: none; filter: drop-shadow(0 2px 3px #0007); }
-.inv-task-go { position: absolute; left: 858px; top: 2px; width: 207px; height: 58px; z-index: 2; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 7px; background: transparent; cursor: pointer; pointer-events: auto; }
-.inv-task-go .inv-hit-label { font-size: 23px; }
-.inv-task-go:hover, .inv-task-go:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+/* 搜箱任务：无任务完全不渲染；有任务才在页头留白处显示真实进度与查看入口。 */
+.inv-task-chip { z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 8px; border: 2px solid #b58a44; border-radius: 7px; background: #173f33f2; color: #f4e6c6; box-shadow: inset 0 0 0 1px #e6c98d55, 0 2px 4px #0007; cursor: pointer; }
+.inv-task-chip .inv-task-line { display: block; font: 700 15px/1.2 'Songti SC', serif; text-align: center; white-space: normal; }
+.inv-task-chip .inv-task-line b { font-size: 17px; color: #fff2d4; }
+.inv-task-chip .inv-task-go-label { font: 700 14px/1.2 'Songti SC', serif; color: #ffd79a; white-space: nowrap; }
+.inv-task-chip:hover, .inv-task-chip:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
 
-/* 三页签：整页米纸面 + 同槽位选中绿面；图标与文字为实时 DOM。 */
+/* 三页签：R18 原位；选中用同槽绿面，未选中用同槽米纸面；图标与文字实时。 */
 .inv-tabs { display: contents; }
 .inv-tab { z-index: 4; display: block; padding: 0; border: 2px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; overflow: hidden; color: #3b2a18; }
 .inv-tab-face { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; object-fit: fill; pointer-events: none; }
-.inv-tab-ico { position: absolute; left: var(--ico-x, 18px); top: 50%; width: 44px; height: 44px; transform: translateY(-50%); z-index: 1; object-fit: contain; filter: brightness(.46) saturate(.75); }
-.inv-tab-label { position: absolute; left: var(--lab-x, 74px); top: 50%; z-index: 1; transform: translateY(-50%); white-space: nowrap; font: 700 36px/1 'Songti SC', serif; letter-spacing: .02em; color: #3b2a18; text-shadow: 0 1px 0 #fff7; }
+.inv-tab-ico { position: absolute; left: var(--ico-x, 48px); top: 50%; width: 45px; height: 45px; transform: translateY(-50%); z-index: 1; object-fit: contain; filter: brightness(.48) saturate(.72); }
+.inv-tab-label { position: absolute; left: var(--lab-x, 112px); top: 50%; z-index: 1; transform: translateY(-50%); white-space: nowrap; font: 700 var(--lab-size, 34px)/1 'Songti SC', serif; letter-spacing: .01em; color: #3b2a18; text-shadow: 0 1px 0 #fff7; }
 .inv-tab.is-on .inv-tab-ico { filter: none; }
 .inv-tab.is-on .inv-tab-label { color: #f8ecd2; text-shadow: 0 1px 3px #0c2a20; }
 .inv-tab:hover, .inv-tab:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
-.inv-stage:not(:has(.inv-page-art)) { background: #241a12; }
-.inv-stage:not(:has(.inv-page-art)) > h1.sr { position: absolute; left: 817px; top: 22px; width: 388px; height: 85px; overflow: visible; clip: auto; display: grid; place-items: center; white-space: normal; color: #f5e5c6; font: 700 60px/1 'Songti SC', serif; letter-spacing: .08em; }
-.inv-stage:not(:has(.inv-page-art)) .inv-tab { background: #d9c39a; border-color: #8a6a43; }
-.inv-stage:not(:has(.inv-page-art)) .inv-tab.is-on { background: #2f6b52; }
 
-/* 列表：纸面内滚动，2×4 原位；卡片文字/图标实时，卡框覆盖设计示例空位。 */
+/* 列表：纸面固定，内容内部滚动；四果 2×2 原位 335×305，卡片图标在上、名称/数量实时。 */
 .inv-panels { display: contents; }
-.inv-stage .inv-list.is-fruits { display: flex; flex-direction: column; overflow: hidden; }
-.inv-stage .inv-list.is-fruits .inv-grid-fruits { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 16px 20px; }
-.inv-stage .inv-list.is-fruits .inv-card { height: 100%; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 16px 18px; }
-.inv-stage .inv-list.is-fruits .inv-card-art { width: 150px; height: 150px; }
-.inv-stage .inv-list.is-fruits .inv-card-art .fruit-img { width: 146px; height: 146px; }
-.inv-stage .inv-list.is-fruits .inv-card-art .fruit-chip { width: 146px !important; height: 146px !important; font-size: 64px; }
-.inv-stage .inv-list.is-fruits .inv-card-name { font-size: 38px; line-height: 1.1; }
-.inv-stage .inv-list.is-fruits .inv-card-sub { font-size: 24px; }
-.inv-stage .inv-list.is-fruits .inv-card-sub b { font-size: 40px; }
-.inv-stage .inv-list.is-fruits .inv-card-tail { font-size: 22px; color: #6b573a; }
-.inv-stage .inv-list.is-fruits .inv-card-tail b { font-size: 24px; color: #8a2f1f; }
-.inv-fruit-foot { position: relative; isolation: isolate; flex: none; margin-top: 10px; padding: 8px 10px 6px; border-top: 1px solid #cdb58b; }
-.inv-foot-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; object-fit: fill; }
-.inv-summary { margin: 0 0 5px; font: 600 22px/1.3 'Songti SC', serif; color: #5a4430; }
-.inv-summary b { color: #8a2f1f; font-size: 26px; }
-.inv-stage .inv-list { z-index: 2; overflow: auto; overscroll-behavior: contain; padding: 32px 33px 64px 37px; color: #3b2a19; scrollbar-width: thin; scrollbar-color: #b08a4a88 transparent; }
+.inv-list-wrap { z-index: 2; overflow: hidden; isolation: isolate; }
+.inv-list { position: absolute; inset: 0; z-index: 1; overflow: auto; overscroll-behavior: contain; padding: 36px 27px 0 30px; color: #3b2a19; scrollbar-width: thin; scrollbar-color: #b08a4a88 transparent; }
 .inv-list::-webkit-scrollbar { width: 10px; }
 .inv-list::-webkit-scrollbar-thumb { background: #b08a4a88; border-radius: 5px; }
 .inv-list::-webkit-scrollbar-track { background: #00000012; }
-.inv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 121px; gap: 14px 20px; }
-.inv-stage .inv-card { position: relative; display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; height: 121px; padding: 10px 16px; border: 1px solid #e2cca6; border-radius: 6px; background: #f8ecd4f2; color: #3b2a19; text-align: left; cursor: pointer; font-family: inherit; }
-.inv-stage .inv-card:hover { border-color: #b08a4a; box-shadow: 0 0 0 2px #b08a4a33; }
-.inv-stage .inv-card.is-selected, .inv-stage .inv-card[aria-pressed='true'] { background: #fff3cf; border: 2px solid #b58a44; box-shadow: inset 0 0 0 1px #e6c98d; }
-.inv-card-art { display: grid; place-items: center; width: 100px; height: 100px; }
-.inv-card-art .fruit-img { width: 96px; height: 96px; object-fit: contain; }
-.inv-card-art .fruit-chip { width: 96px !important; height: 96px !important; background: #f7ecd2; border-color: #9a7a4a; color: #6b4a2a; font-size: 40px; }
-.inv-card-art .item-visual { width: 76px; height: 76px; }
+.inv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inv-grid-fruits { gap: 15px 22px; grid-auto-rows: 305px; }
+.inv-grid-compact { gap: 14px 20px; grid-auto-rows: 150px; }
+.inv-stage .inv-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; width: 100%; min-width: 0; margin: 0; padding: 8px; border: 3px solid transparent; border-radius: 9px; background: transparent; color: #3e2e20; text-align: center; cursor: pointer; font-family: inherit; }
+.inv-stage .inv-card:hover { border-color: #b58a4499; }
+.inv-stage .inv-card.is-selected, .inv-stage .inv-card[aria-pressed='true'] { border-color: #df9d33; background: #ffc75018; box-shadow: inset 0 0 0 2px #fff5c9; }
+.inv-card-art { display: grid; place-items: center; width: 195px; height: 185px; margin: 0 auto 6px; }
+.inv-card-art .fruit-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 5px #0003); }
+.inv-card-art .fruit-chip { width: 150px !important; height: 150px !important; background: #f7ecd2; border-color: #9a7a4a; color: #6b4a2a; font-size: 60px; }
+.inv-card-art .item-visual { width: 100px; height: 100px; }
 .inv-card-art .item-level { display: none; }
-.inv-card-main { display: grid; gap: 3px; min-width: 0; }
-.inv-card-name { font: 700 30px/1.15 'Songti SC', serif; color: #3b2a15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.inv-stage .junk-box .inv-card-name, .inv-stage .component-shelf .inv-card-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 24px; line-height: 1.1; }
-.inv-card-sub { font-size: 21px; color: #6b573a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.inv-card-sub b { font-size: 28px; color: #8a2f1f; }
+.inv-card-name { display: block; max-width: 100%; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 32px/1.15 'Songti SC', serif; color: #3e2e20; }
+.inv-card-sub { display: block; margin-top: 8px; font: 25px/1.2 'Songti SC', serif; color: #5a4430; white-space: nowrap; }
+.inv-card-sub b { display: inline-block; padding: 0 12px; font: 34px/1.1 Georgia, 'Songti SC', serif; color: #9d301d; }
 .inv-card-sub b.zero { color: #8c7a5e; }
-.inv-stage .quality { font-size: 16px; padding: 0 2px; }
-.inv-note { margin: 10px 4px 0; font-size: 17px; line-height: 1.4; color: #6b573a; }
+.inv-grid-compact .inv-card { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 12px 14px; text-align: left; }
+.inv-grid-compact .inv-card-art { flex: none; width: 100px; height: 100px; margin: 0; }
+.inv-grid-compact .inv-card-name { font-size: 24px; line-height: 1.1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.inv-grid-compact .inv-card-sub { margin-top: 4px; font-size: 18px; }
+.inv-grid-compact .inv-card-sub b { padding: 0 6px; font-size: 24px; }
+.inv-stage .quality { font-size: 15px; padding: 0 2px; }
+.inv-fruit-foot { margin: 4px 4px 0; padding: 4px 2px 0; border-top: 1px solid #cdb58b88; }
+.inv-summary { margin: 0 0 2px; font: 600 18px/1.1 'Songti SC', serif; color: #5a4430; }
+.inv-summary b { color: #8a2f1f; font-size: 22px; }
+.inv-note { margin: 4px 0 0; font-size: 14px; line-height: 1.3; color: #6b573a; }
 .inv-list-empty { grid-column: 1 / -1; display: grid; place-items: center; padding: 46px 26px; margin: 0; text-align: center; font-size: 21px; line-height: 1.5; color: #6b573a; }
-.inv-stage:not(:has(.inv-page-art)) .inv-list { background: #f2e4c6; border: 2px solid #8a6a43; }
 
-/* 详情：纸面固定，内容与按钮在原坐标；物品长正文只在中段滚动。 */
+/* 详情：纸面固定，标题/图标/数量/售出在 R18 原位；长正文与提示只在中段滚动。 */
 .inv-detail { z-index: 3; overflow: hidden; color: #3b2a19; }
-.inv-detail-fruit, .inv-detail-item { position: absolute; inset: 0; }
-.inv-d-title { position: absolute; left: 44px; top: 16px; width: 272px; height: 44px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 38px/44px 'Songti SC', serif; color: #3b2a19; }
-.inv-d-icon { position: absolute; left: 102px; top: 76px; width: 156px; height: 156px; display: grid; place-items: center; }
-.inv-d-icon .fruit-img { width: 156px; height: 156px; object-fit: contain; filter: drop-shadow(0 5px 6px #0003); }
-.inv-d-icon .fruit-chip { width: 156px !important; height: 156px !important; background: #f7ecd2; border-color: #9a7a4a; color: #6b4a2a; font-size: 64px; }
-.inv-facts { position: absolute; left: 44px; top: 250px; width: 272px; margin: 0; padding: 0; display: grid; grid-template-rows: repeat(3, 34px); }
+.inv-detail-fruit, .inv-detail-item { position: absolute; inset: 0; z-index: 1; }
+.inv-d-title { position: absolute; left: 42px; top: 34px; width: 275px; height: 46px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 40px/46px 'Songti SC', serif; color: #382b1c; }
+.inv-d-icon { position: absolute; left: 72px; top: 94px; width: 240px; height: 230px; display: grid; place-items: center; }
+.inv-d-icon .fruit-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 7px #0003); }
+.inv-d-icon .fruit-chip { width: 190px !important; height: 190px !important; background: #f7ecd2; border-color: #9a7a4a; color: #6b4a2a; font-size: 72px; }
+.inv-facts { position: absolute; left: 42px; top: 338px; width: 275px; margin: 0; padding: 0; display: grid; grid-template-rows: repeat(3, 32px); }
 .inv-facts > div { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid #cdb58b66; }
-.inv-facts dt { font: 400 23px/34px 'Songti SC', serif; color: #5a4430; }
-.inv-facts dd { margin: 0; font: 400 23px/34px 'Songti SC', serif; color: #5a4430; }
-.inv-facts dd b { font: 700 30px/34px 'Songti SC', serif; color: #8a2f1f; }
+.inv-facts dt { font: 400 22px/32px 'Songti SC', serif; color: #5a4430; }
+.inv-facts dd { margin: 0; font: 400 22px/32px 'Songti SC', serif; color: #5a4430; }
+.inv-facts dd b { font: 700 27px/32px 'Songti SC', serif; color: #8a2f1f; }
 .inv-facts dd b.zero { color: #8c7a5e; }
-.inv-qty-label { position: absolute; left: 44px; top: 364px; width: 180px; height: 28px; margin: 0; font: 400 23px/28px 'Songti SC', serif; color: #5a4430; }
-.inv-step { position: absolute; z-index: 2; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; }
-.inv-step span { color: transparent; font: 700 34px/1 'Songti SC', serif; }
-.inv-stage:not(:has(.inv-page-art)) .inv-step span { color: #3b2a19; }
-.inv-step-dec { left: 47px; top: 408px; width: 70px; height: 56px; }
-.inv-step-inc { left: 258px; top: 408px; width: 70px; height: 56px; }
-.inv-step:hover, .inv-step:focus-visible { border-color: #ffd08a; outline: none; }
-.inv-step[disabled] { cursor: not-allowed; }
-.inv-step[disabled]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 5px; background: #e9d8b680; }
-.inv-qty-value { position: absolute; left: 116px; top: 410px; width: 145px; height: 52px; display: grid; place-items: center; font: 700 36px/52px 'Songti SC', serif; color: #3b2a19; }
-.inv-d-est { position: absolute; left: 58px; top: 466px; width: 244px; height: 24px; margin: 0; text-align: center; font: 400 22px/24px 'Songti SC', serif; color: #5a4430; }
+.inv-qty-label { position: absolute; left: 42px; top: 442px; width: 180px; height: 26px; margin: 0; font: 400 22px/26px 'Songti SC', serif; color: #5a4430; }
+.inv-step { position: absolute; z-index: 2; display: grid; place-items: center; padding: 0; border: 2px solid #9a7a4a; border-radius: 7px; background: #d8bc84; cursor: pointer; box-shadow: inset 0 1px 0 #fff5d3aa, 0 1px 2px #0004; }
+.inv-step span { color: #3b2a19; font: 700 34px/1 'Songti SC', serif; }
+.inv-step-dec { left: 46px; top: 468px; width: 64px; height: 56px; }
+.inv-step-inc { left: 264px; top: 468px; width: 64px; height: 56px; }
+.inv-step:hover:not([disabled]), .inv-step:focus-visible { border-color: #ffb84a; outline: none; box-shadow: 0 0 0 3px #ffd08a66; }
+.inv-step[disabled] { cursor: not-allowed; filter: grayscale(.3); opacity: .55; }
+.inv-qty-value { position: absolute; left: 112px; top: 470px; width: 150px; height: 52px; display: grid; place-items: center; font: 700 34px/52px 'Songti SC', serif; color: #3b2a19; background: #f7e9cc; border: 2px solid #9a7a4a; border-radius: 6px; box-shadow: inset 0 2px 4px #6b4a2a22; }
+.inv-d-est { position: absolute; left: 42px; top: 536px; width: 275px; height: 26px; margin: 0; text-align: center; font: 400 21px/26px 'Songti SC', serif; color: #5a4430; }
 .inv-d-est b { font-size: 25px; color: #8a2f1f; }
-.inv-d-reason { position: absolute; left: 48px; top: 490px; width: 264px; height: 16px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 15px/16px 'Songti SC', serif; color: #8a2f1f; }
-.inv-stage .need { position: absolute; left: 44px; top: 636px; width: 272px; max-height: 42px; margin: 0; overflow: hidden; font-size: 16px; line-height: 1.3; color: #8a2f1f; }
-.inv-stage .need .icon { width: 16px; height: 16px; }
+.inv-d-notes { position: absolute; left: 42px; top: 564px; width: 275px; height: 38px; z-index: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b08a4a66 transparent; }
+.inv-d-notes::-webkit-scrollbar { width: 7px; }
+.inv-d-notes::-webkit-scrollbar-thumb { background: #b08a4a66; border-radius: 4px; }
+.inv-d-reason { margin: 0; font: 400 14px/1.3 'Songti SC', serif; color: #8a2f1f; }
+.inv-d-notes .need { position: static; max-height: none; margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: #8a2f1f; }
+.inv-d-notes .need .icon { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
 
+.inv-act { position: absolute; z-index: 3; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; white-space: nowrap; }
 .inv-act > span { position: relative; z-index: 1; }
-.inv-act { position: absolute; z-index: 3; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; cursor: pointer; font-family: inherit; white-space: nowrap; }
-.inv-act-go { left: 48px; top: 507px; width: 287px; height: 65px; font: 700 30px/1 'Songti SC', serif; color: #fff4dc; text-shadow: 0 2px 2px #0a3a24; }
-.inv-act-alt { left: 49px; top: 577px; width: 283px; height: 56px; font: 700 25px/1 'Songti SC', serif; color: #6b5b47; }
+.inv-act-go, .inv-sell { left: 46px; top: 610px; width: 285px; height: 77px; font: 700 32px/1 'Songti SC', serif; color: #fff4da; text-shadow: 0 2px 2px #0a3a24; background: linear-gradient(#1d8055, #145b3c); border: 2px solid #6fae83; box-shadow: inset 0 0 0 2px #0b3a26, inset 0 2px 0 #9ad0aa88, 0 2px 3px #0005; }
+.inv-act-alt { left: 46px; top: 696px; width: 285px; height: 52px; font: 700 24px/1 'Songti SC', serif; color: #5a4630; background: linear-gradient(#efe0bf, #d9c39a); border: 2px solid #a98a5e; box-shadow: inset 0 0 0 1px #fff2d0aa, 0 1px 2px #0004; }
 .inv-act:hover:not([disabled]), .inv-act:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
-.inv-act[disabled] { cursor: not-allowed; }
-.inv-stage .inv-act-go[disabled] { color: #f2e5c8; }
-.inv-act-go[disabled]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: #1b120c66; }
-.inv-stage .inv-act-alt[disabled] { color: #8a7a64; }
-.inv-act-alt[disabled]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: #e2d6bc66; }
+.inv-stage .inv-act[disabled] { cursor: not-allowed; filter: saturate(.38) brightness(.96); opacity: .82; }
+.inv-stage .inv-act-go[disabled], .inv-stage .inv-sell[disabled] { background: linear-gradient(#557765, #3c5a49); color: #efe3ca; }
+.inv-stage .inv-step[disabled] { background: #d8c9a8; opacity: .5; }
+.inv-stage .inv-act-go[disabled] { color: #e9dfcb; }
+.inv-tail { position: absolute; left: 46px; top: 730px; width: 285px; height: 26px; z-index: 3; padding: 0; border: 0; background: transparent; color: #315f39; font: 700 18px/26px 'Songti SC', serif; text-decoration: underline; cursor: pointer; }
+.inv-tail b { color: #8a2f1f; font-size: 19px; }
+.inv-tail:hover:not([disabled]), .inv-tail:focus-visible { color: #1d4d2b; outline: 2px solid #ffd08a; outline-offset: 2px; }
+.inv-tail[disabled] { color: #8a7a64; text-decoration: none; cursor: not-allowed; }
+.inv-sold { position: absolute; left: 27px; top: 702px; width: 320px; height: 24px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font: 600 18px/24px 'Songti SC', serif; color: #315f39; }
+.inv-sold.is-empty { color: #8a2f1f; }
 
 /* 材料 / 增强件详情：标题、图标、属性、可滚动正文、报价与固定动作。 */
-.inv-item-title { position: absolute; left: 44px; top: 16px; width: 272px; height: 38px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 30px/38px 'Songti SC', serif; color: #3b2a19; }
-.inv-item-icon { position: absolute; left: 44px; top: 80px; width: 96px; height: 96px; display: grid; place-items: center; }
-.inv-item-icon .item-visual { width: 96px; height: 96px; }
-.inv-item-meta { position: absolute; left: 152px; top: 80px; width: 164px; height: 96px; display: grid; align-content: center; gap: 4px; font: 400 20px/1.25 'Songti SC', serif; color: #5a4430; }
-.inv-item-meta b { color: #8a2f1f; font-size: 24px; }
+.inv-item-title { position: absolute; left: 36px; top: 32px; width: 287px; height: 42px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 30px/42px 'Songti SC', serif; color: #3b2a19; }
+.inv-item-icon { position: absolute; left: 36px; top: 92px; width: 110px; height: 110px; display: grid; place-items: center; }
+.inv-item-icon .item-visual { width: 110px; height: 110px; }
+.inv-item-meta { position: absolute; left: 154px; top: 92px; width: 170px; height: 110px; display: grid; align-content: center; gap: 4px; font: 400 18px/1.25 'Songti SC', serif; color: #5a4430; }
+.inv-item-meta b { color: #8a2f1f; font-size: 22px; }
 .inv-item-meta .quality { justify-self: start; }
 .inv-item-icon .item-level { position: absolute; top: 2px; right: 2px; bottom: auto; left: auto; }
-.inv-item-body { position: absolute; left: 44px; top: 184px; width: 272px; height: 290px; z-index: 1; overflow: auto; overscroll-behavior: contain; padding: 0 0 16px; font: 400 20px/1.4 'Songti SC', serif; color: #4e3b22; scrollbar-width: thin; scrollbar-color: #b08a4a66 transparent; }
+.inv-item-body { position: absolute; left: 36px; top: 220px; width: 287px; height: 300px; z-index: 1; overflow: auto; overscroll-behavior: contain; padding: 0 2px 12px 0; font: 400 19px/1.4 'Songti SC', serif; color: #4e3b22; scrollbar-width: thin; scrollbar-color: #b08a4a66 transparent; }
 .inv-item-body::-webkit-scrollbar { width: 8px; }
 .inv-item-body::-webkit-scrollbar-thumb { background: #b08a4a66; border-radius: 4px; }
 .inv-item-body p { margin: 0 0 8px; }
 .inv-item-body .effects { margin: 0 0 8px; padding-left: 18px; }
 .inv-item-body .effects li { margin: 2px 0; }
 .inv-item-body .buyback-hint { color: #6a2a16; }
-.inv-item-fact { margin: 0 0 8px; font-size: 19px; color: #5a4430; }
-.inv-item-fact b { color: #8a2f1f; font-size: 21px; }
+.inv-item-fact { margin: 0 0 8px; font-size: 18px; color: #5a4430; }
+.inv-item-fact b { color: #8a2f1f; font-size: 20px; }
 .inv-item-body .muted { color: #6b573a; }
 .inv-item-body .reason { color: #8a2f1f; }
-.inv-item-body .need { position: static; max-height: none; margin: 6px 0; }
-.inv-item-note { font-size: 18px; line-height: 1.4; color: #6b573a; }
-.inv-item-quote { position: absolute; left: 44px; top: 482px; width: 272px; height: 22px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 19px/22px 'Songti SC', serif; color: #5a4430; }
-.inv-item-quote b { color: #8a2f1f; font-size: 22px; }
-.inv-step-cover { position: absolute; left: 38px; top: 400px; width: 292px; height: 70px; z-index: 0; object-fit: fill; pointer-events: none; }
-.inv-link { position: relative; z-index: 2; margin: 4px 0 0; padding: 0; border: 0; background: transparent; color: #6a2a16; font: 700 19px/1.4 'Songti SC', serif; text-decoration: underline; cursor: pointer; }
+.inv-item-body .need { position: static; max-height: none; margin: 6px 0; font-size: 15px; }
+.inv-item-note { font-size: 16px; line-height: 1.4; color: #6b573a; }
+.inv-item-quote { position: absolute; left: 36px; top: 528px; width: 287px; height: 24px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 18px/24px 'Songti SC', serif; color: #5a4430; }
+.inv-item-quote b { color: #8a2f1f; font-size: 21px; }
+.inv-detail-item .inv-act-go { top: 562px; height: 66px; }
+.inv-detail-item .inv-act-alt { top: 640px; height: 52px; }
+.inv-link { position: relative; z-index: 2; margin: 4px 0 0; padding: 0; border: 0; background: transparent; color: #6a2a16; font: 700 18px/1.4 'Songti SC', serif; text-decoration: underline; cursor: pointer; }
 .inv-link:hover, .inv-link:focus-visible { color: #8a2f1f; outline: 2px solid #ffd08a; outline-offset: 2px; }
-.inv-empty-detail { position: absolute; left: 44px; top: 86px; width: 272px; height: 260px; margin: 0; font: 400 21px/1.55 'Songti SC', serif; color: #5a4430; }
-.inv-stage:not(:has(.inv-page-art)) .inv-detail { background: #f2e4c6; border: 2px solid #8a6a43; }
+.inv-empty-detail { position: absolute; left: 36px; top: 110px; width: 287px; height: 260px; margin: 0; font: 400 20px/1.55 'Songti SC', serif; color: #5a4430; }
+
+/* 公开构建缺局部净底时的原生回退：纸色承载、标题/返回/关闭文字可见，坐标不变。 */
+.inv-stage:not(.has-art) { background: #241a12; }
+.inv-stage:not(.has-art) > h1.sr { position: absolute; left: 817px; top: 22px; width: 388px; height: 85px; overflow: visible; clip: auto; display: grid; place-items: center; white-space: normal; color: #f5e5c6; font: 700 60px/1 'Songti SC', serif; letter-spacing: .08em; }
+.inv-stage:not(.has-art) .inv-hit-label { color: #3b2a19; }
+.inv-stage:not(.has-art) .inv-tab { background: #d9c39a; border-color: #8a6a43; }
+.inv-stage:not(.has-art) .inv-tab.is-on { background: #2f6b52; }
+.inv-stage:not(.has-art) .inv-list-wrap { background: #f2e4c6; border: 2px solid #8a6a43; }
+.inv-stage:not(.has-art) .inv-detail { background: #f2e4c6; border: 2px solid #8a6a43; }
 
 @media (max-width: 900px) {
   .inv-stage { font-size: 20px; }

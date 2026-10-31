@@ -68,6 +68,24 @@ export const fruitAsset = (fruitId: string): string | null => fruitId === 'papay
   : assetUrl(`fruit-${fruitId}`) ?? assetUrl(FRUIT_ASSET[fruitId] ?? '');
 export const crateAsset = (boxTypeId: string): string | null => assetUrl(`box-${boxTypeId}`) ?? assetUrl(CRATE_ASSET[boxTypeId] ?? 'crate-wood');
 
+/**
+ * #139/#141 R22：库存页四果生产母版（R18-PROD-FRUIT-* 原 ID，只在库存页消费）。
+ * 苹果/橘子/木瓜用整果 ICON，西瓜沿用同批切面 CUT（与 R18 设计卡一致）；缺图回退到旧水果/文字。
+ * 不改变 machine/phone/visit 等页当前使用的 fruitAsset 映射。
+ */
+const INVENTORY_FRUIT_ASSET: Record<string, string> = {
+  apple: 'R18-PROD-FRUIT-APPLE-ICON',
+  orange: 'R18-PROD-FRUIT-ORANGE-ICON',
+  papaya: 'R18-PROD-FRUIT-PAPAYA-ICON',
+  watermelon: 'R18-PROD-FRUIT-WATERMELON-CUT',
+};
+export const inventoryFruitAsset = (fruitId: string): string | null => {
+  const prod = assetUrl(INVENTORY_FRUIT_ASSET[fruitId] ?? '');
+  if (prod !== null) return prod;
+  // 公开构建缺生产母版时，木瓜不回退到旧切面/梨形符号，改用原生首字色块，避免身份混淆。
+  return fruitId === 'papaya' ? null : fruitAsset(fruitId);
+};
+
 /** 装饰图（旁边已有文字），alt 为空；资源缺失返回空串。 */
 export function img(url: string | null, cls: string, size?: number): string {
   if (url === null) return '';
@@ -91,5 +109,12 @@ export function itemThumb(_defId: string, _quality: string, kind: 'junk' | 'comp
 export function fruitIcon(fruitId: string, name: string, size = 32): string {
   const url = fruitAsset(fruitId);
   if (url !== null) return img(url, 'fruit-img', size);
+  return `<span class="fruit-chip" data-fruit="${esc(fruitId)}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
+}
+
+/** 库存页四果图标：优先 R18 生产母版，缺图回退旧水果图/首字色块。 */
+export function inventoryFruitIcon(fruitId: string, name: string, size = 32): string {
+  const url = inventoryFruitAsset(fruitId);
+  if (url !== null) return img(url, 'fruit-img inv-fruit-img', size);
   return `<span class="fruit-chip" data-fruit="${esc(fruitId)}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
 }
