@@ -1,0 +1,313 @@
+/* #139/#141 R26：推荐购买（R18-UI-11，R14 修订）纸内布局。
+   舞台仍由 visit.css 的 1586×992 与 905–1549 右板承载；这里只排纸内的身份、四果价格卡、
+   选中行、主键和结果，不铺 R18-PROMOTION 整页效果图。四果图片由 assets.ts 按 R18-PROD-FRUIT-* 同 ID 提供。 */
+
+/* ── 选择态 ───────────────────────────────────────── */
+
+/* 身份行：来访街坊／剩余等候／社群三列，与 R18/R14 推介纸一致；不显示未发现偏好。 */
+.visit-purchase-id {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #c6b18c;
+}
+.visit-purchase-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.visit-purchase-cell + .visit-purchase-cell {
+  padding-left: 12px;
+  border-left: 1px solid #d2c0a0;
+}
+.visit-purchase-label {
+  overflow: hidden;
+  color: #6b573a;
+  font: 400 15px/1.2 'Songti SC', serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.visit-purchase-name,
+.visit-purchase-wait,
+.visit-purchase-social {
+  overflow: hidden;
+  color: #2b2117;
+  font: 800 27px/1.15 var(--hud-font, 'Songti SC', serif);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.visit-purchase-cell.is-name { gap: 4px; }
+.visit-purchase-name { font-size: 34px; }
+
+/* 果盘：四个生产母版整果/切面，只作装饰，不表示库存。 */
+.visit-purchase-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.visit-purchase-plate {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 15px;
+  height: 52px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 38%, #f6e9cb 0 44%, #d8b98a 45% 62%, #8c6438 63% 72%, #4b321d 73% 100%);
+  box-shadow: 0 7px 12px #2a180b44, inset 0 2px 3px #fff6dc99;
+}
+.visit-purchase-hero-fruit {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  transform: translateY(calc(var(--i) * -3px)) rotate(calc((var(--i) - 1.5) * 3deg));
+}
+.visit-purchase-hero-fruit .gift-fruit-img {
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 5px #2a180b4d);
+}
+
+/* 四果价格卡：容器固定 514×142，按真实可见果数等分；四果各约 122 宽，历史果持有才追加。
+   卡片高亮与主键同源；缺货卡禁用并写“缺货 · 0 枚”。 */
+.visit-purchase-cards {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  align-content: stretch;
+  gap: 8px;
+  align-items: stretch;
+  overflow: visible;
+  padding: 0;
+}
+.visit-purchase-card {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 142px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #c8b48d;
+  border-radius: 6px;
+  background: #f8eed799;
+  box-shadow: inset 0 0 0 1px #fff8e3aa;
+  color: #3b2a15;
+}
+.visit-purchase-card.is-preferred { border-color: #4b7a3f; box-shadow: inset 0 0 0 1px #4b7a3f66; }
+.visit-purchase-card.is-selected {
+  border: 2px solid #315b36;
+  background: #e4efc9;
+  box-shadow: inset 0 0 0 2px #fff8e3, 0 2px 7px #3d2a132e;
+}
+.visit-purchase-card-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 5px 3px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.visit-purchase-card-hit:hover:not(:disabled),
+.visit-purchase-card-hit:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px #ffd08a99, inset 0 0 18px #fff3c766;
+}
+.visit-purchase-card-hit:disabled { cursor: not-allowed; color: #7a6a53; background: transparent; border: 0; }
+.visit-purchase-card-hit:disabled .visit-purchase-card-price { color: #7a6a53; }
+.visit-purchase-card-art {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  flex: none;
+}
+.visit-purchase-card-art .gift-fruit-img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px #0002);
+}
+.visit-purchase-card-hit:disabled .gift-fruit-img,
+.visit-purchase-card-hit:disabled .gift-fruit-chip { filter: grayscale(0.4) saturate(0.45) opacity(0.48); }
+.visit-purchase-card-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #2b2117;
+  font: 700 19px/1.15 var(--hud-font, 'Songti SC', serif);
+}
+.visit-purchase-card-price {
+  max-width: 100%;
+  overflow: hidden;
+  color: #33502c;
+  font: 700 15px/1.25 'Songti SC', serif;
+  white-space: nowrap;
+}
+.visit-purchase-card-meta {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #6b573a;
+  font: 400 13px/1.25 'Songti SC', serif;
+}
+.visit-purchase-card-meta.is-blocked { color: #8a2f1f; }
+.visit-purchase-card .visit-pref-tag { padding: 0 3px; font-size: 10px; line-height: 1.35; }
+.visit-purchase-card .gift-fruit-chip {
+  display: grid;
+  place-items: center;
+  border: 1px solid #b08a4a;
+  border-radius: 50%;
+  background: #f7ecd2;
+  color: #6b4a2a;
+  font-size: 22px;
+}
+
+/* 选中行与说明：左边“已选X · 1 枚”，右边同品种真实目录价。 */
+.visit-purchase-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: hidden;
+  color: #2b2117;
+  font: 700 23px/1.2 var(--hud-font, 'Songti SC', serif);
+  white-space: nowrap;
+}
+.visit-purchase-summary span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.visit-purchase-summary span:last-child { flex: none; color: #33502c; font-size: 21px; }
+.visit-purchase-rule-line { background: #c6b18c; }
+.visit-purchase-note { margin: 0; }
+.visit-purchase-empty { left: 955px; top: 744px; width: 501px; height: 26px; font-size: 16px; }
+
+/* ── 结果态：只读一次真实成交/拒绝 ────────────────── */
+
+.visit-purchase-result {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  color: #3b2a15;
+}
+.visit-purchase-result-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #2b2117;
+  font: 400 21px/1.2 'Songti SC', serif;
+  white-space: nowrap;
+}
+.visit-purchase-result-line b { font-size: 25px; font-weight: 800; }
+.visit-purchase-result-line span { margin-left: auto; }
+.visit-purchase-done {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #315b36;
+  color: #f7f1dd;
+  font: 700 15px/1.5 var(--hud-font, 'Songti SC', serif);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+.visit-purchase-result-hero {
+  display: grid;
+  grid-template-columns: 146px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 8px;
+  border: 1px solid #c8b48d;
+  border-radius: 8px;
+  background: #f8eed766;
+  box-shadow: inset 0 0 0 1px #fff8e3aa;
+}
+.visit-purchase-result-art {
+  display: grid;
+  place-items: center;
+  width: 134px;
+  height: 134px;
+}
+.visit-purchase-result-art .gift-fruit-img {
+  width: 128px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 6px #0003);
+}
+.visit-purchase-result-copy { min-width: 0; }
+.visit-purchase-result-copy h2 {
+  margin: 0 0 6px;
+  color: #2b2117;
+  font: 800 27px/1.2 var(--hud-font, 'Songti SC', serif);
+  letter-spacing: 0.02em;
+}
+.visit-purchase-result-copy p {
+  margin: 0;
+  font: 400 17px/1.45 'Songti SC', serif;
+}
+.visit-purchase-result-social { margin-top: 6px; color: #3f6a35; }
+.visit-purchase-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid #bda57e;
+  border-bottom: 1px solid #bda57e;
+}
+.visit-purchase-facts > div { min-width: 0; padding: 7px 8px 8px; }
+.visit-purchase-facts > div + div { border-left: 1px solid #cbb794; }
+.visit-purchase-facts dt { margin: 0 0 2px; color: #4a3a26; font: 400 15px/1.2 'Songti SC', serif; }
+.visit-purchase-facts dd {
+  margin: 0;
+  overflow: hidden;
+  color: #2b2117;
+  font: 700 19px/1.2 'Songti SC', serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.visit-purchase-result-note { margin: 0; }
+.visit-purchase-result .visit-submit { height: 68px; margin-top: auto; }
+.visit-purchase-result-repeat {
+  margin: 0;
+  color: #6b573a;
+  font: 400 14px/1.35 'Songti SC', serif;
+  text-align: center;
+}
+.visit-purchase-result .visit-back {
+  flex: none;
+  width: 260px;
+  height: 38px;
+  min-height: 38px;
+  margin: 0 auto;
+}
+
+/* 1280 下设计像素会缩到约 0.726；小字仍保持可读，完整原因在 title/读屏文本。 */
+@media (max-width: 1320px) {
+  .visit-purchase-result-copy h2 { font-size: 25px; }
+  .visit-purchase-result-copy p { font-size: 16px; }
+  .visit-purchase-facts dd { font-size: 18px; }
+}

@@ -169,6 +169,7 @@ export class App {
     selectedGift: null,
     giftResult: null,
     selectedPurchase: null,
+    purchaseResult: null,
     invTab: 'fruits',
     invSold: null,
     rongPose: 'reception',
@@ -246,6 +247,11 @@ export class App {
    * 而不是立刻回场景；没有凭据的正常到期／送客仍回场景。
    */
   private pendingGift: { visitId: string; customerId: string; fruitId: string; before: number } | null = null;
+  /**
+   * 推荐购买确认提交期间的一次性凭据。成交/拒绝都会结束来访；领域发布结束后
+   * onGame 用它把同一页切到一次真实结果，而不是立刻回场景。
+   */
+  private pendingPurchase: { visitId: string; customerId: string; fruitId: string; before: number } | null = null;
   /** 回焦后备：触发按钮被重绘替换时，按同一标识重新查找（如导入错误消失后操作行重建）。 */
   private dialogReturnSel: string | null = null;
   /** 打开抽屉的场景热点；关闭时把焦点还回去。 */
@@ -826,39 +832,54 @@ export class App {
       this.ui.selectedGift = null;
       this.ui.giftResult = null;
       this.ui.selectedPurchase = null;
+      this.ui.purchaseResult = null;
     }
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
     // 来访在抽屉打开期间结束（赠送／推荐／送客／到期）时立即回场景，避免停留在空的接待页。
-    // R25 赠尝例外：刚提交的一次赠尝在结果页保留真实结果，直到玩家自己返回；
+    // R25 赠尝、R26 推荐购买例外：刚提交的一次动作在结果页保留真实结果，直到玩家自己返回；
     // 重复点击／后续状态发布都不会再写一次，也不会把结果页替成空接待。
     if (this.ui.page === 'visit' && currentVisit(this.ctx()) === null) {
-      const pending = this.pendingGift;
+      const pendingGift = this.pendingGift;
+      const pendingPurchase = this.pendingPurchase;
       this.pendingGift = null;
-      if (pending !== null && state !== null) {
-        const visit = state.customers.visits[pending.visitId];
-        const customer = state.customers.byId[pending.customerId];
-        const interaction = visit?.interaction ?? null;
-        if (visit?.status === 'ended' && interaction?.kind === 'gift' && customer !== undefined) {
-          if (this.ui.dialog?.id.startsWith('gift-')) this.closeDialog();
-          this.ui.giftResult = {
-            visitId: pending.visitId,
-            customerId: pending.customerId,
-            fruitId: pending.fruitId,
-            before: pending.before,
-            after: state.inventory.fruits[pending.fruitId] ?? 0,
-            joined: customer.joined !== null,
-            converted: interaction.converted,
-          };
-          this.ui.visitView = 'gift';
-          this.ui.selectedGift = pending.fruitId;
-          this.focusHeading = true;
-        } else {
-          if (this.ui.dialog?.id.startsWith('gift-') || this.ui.dialog?.id.startsWith('purchase-')) this.closeDialog();
-          this.closeDrawer();
-        }
-      } else if (this.ui.giftResult === null) {
+      this.pendingPurchase = null;
+      const visit = state?.customers.visits[(pendingGift ?? pendingPurchase)?.visitId ?? ''] ?? null;
+      const customer = state?.customers.byId[(pendingGift ?? pendingPurchase)?.customerId ?? ''] ?? null;
+      const interaction = visit?.interaction ?? null;
+      if (pendingGift !== null && state !== null && customer != null && visit?.status === 'ended' && interaction?.kind === 'gift') {
+        if (this.ui.dialog?.id.startsWith('gift-')) this.closeDialog();
+        this.ui.giftResult = {
+          visitId: pendingGift.visitId,
+          customerId: pendingGift.customerId,
+          fruitId: pendingGift.fruitId,
+          before: pendingGift.before,
+          after: state.inventory.fruits[pendingGift.fruitId] ?? 0,
+          joined: customer.joined !== null,
+          converted: interaction.converted,
+        };
+        this.ui.visitView = 'gift';
+        this.ui.selectedGift = pendingGift.fruitId;
+        this.focusHeading = true;
+      } else if (pendingPurchase !== null && state !== null && customer != null && visit?.status === 'ended' && interaction?.kind === 'purchase') {
+        if (this.ui.dialog?.id.startsWith('purchase-')) this.closeDialog();
+        const joinedTotal = Object.values(state.customers.byId).filter((item) => item.joined !== null).length;
+        this.ui.purchaseResult = {
+          visitId: pendingPurchase.visitId,
+          customerId: pendingPurchase.customerId,
+          fruitId: pendingPurchase.fruitId,
+          before: pendingPurchase.before,
+          after: state.inventory.fruits[pendingPurchase.fruitId] ?? 0,
+          bought: interaction.bought,
+          priceMinor: interaction.priceMinor,
+          joined: customer.joined !== null,
+          joinSkipped: interaction.bought && customer.joined === null && joinedTotal >= this.config.customers.capacity ? 'capacity' : null,
+        };
+        this.ui.visitView = 'recommend';
+        this.ui.selectedPurchase = pendingPurchase.fruitId;
+        this.focusHeading = true;
+      } else if (this.ui.giftResult === null && this.ui.purchaseResult === null) {
         // 来访已结束的确认层立即失效；先关闭它，再把焦点送回仍存在的接待入口。
         if (this.ui.dialog?.id.startsWith('gift-') || this.ui.dialog?.id.startsWith('purchase-')) this.closeDialog();
         this.closeDrawer();
@@ -1367,6 +1388,7 @@ export class App {
     if (page === 'visit' && currentVisit(this.ctx()) === null) {
       this.ui.rongPose = 'reception';
       this.ui.giftResult = null;
+      this.ui.purchaseResult = null;
       this.toast('info', '门前没有正在等候的街坊。');
       this.render();
       return;
@@ -1393,7 +1415,7 @@ export class App {
     }
     // 搜箱返回目标是会话级导航，不写存档；只有从杂货铺正常进入才显示“返回杂货铺”，快捷键只回场景。
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
-    if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; this.ui.giftResult = null; this.ui.selectedPurchase = null; }
+    if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; this.ui.giftResult = null; this.ui.selectedPurchase = null; this.ui.purchaseResult = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
     // R5A：教程未完成时先看“修理机器”夹板；玩家仍可手动切其它栏。
     if (page === 'workshop') {
@@ -1427,6 +1449,7 @@ export class App {
     this.ui.selectedGift = null;
     this.ui.giftResult = null;
     this.ui.selectedPurchase = null;
+    this.ui.purchaseResult = null;
     this.ui.searchReturn = 'scene';
     this.ui.shopView = 'home';
     this.ui.betNote = null;
@@ -2001,8 +2024,8 @@ export class App {
       case 'visit-view': {
         if (this.ui.page !== 'visit') return;
         if (currentVisit(this.ctx()) === null) {
-          // 赠尝结果页的“返回接待”只结束本次结果，不再提示街坊离开。
-          if (this.ui.giftResult !== null) { this.closeDrawer(); return; }
+          // 赠尝／推荐购买结果页的返回只结束本次结果，不再提示街坊离开。
+          if (this.ui.giftResult !== null || this.ui.purchaseResult !== null) { this.closeDrawer(); return; }
           return this.visitGone();
         }
         const previous = this.ui.visitView;
@@ -2010,6 +2033,7 @@ export class App {
         this.ui.selectedGift = null;
         this.ui.giftResult = null;
         this.ui.selectedPurchase = null;
+        this.ui.purchaseResult = null;
         this.focusHeading = this.ui.visitView !== 'home';
         this.render();
         if (this.ui.visitView === 'home') this.regions.drawer.querySelector<HTMLElement>(`[data-action="visit-view"][data-arg="${previous}"]`)?.focus();
@@ -2021,6 +2045,8 @@ export class App {
         this.ui.selectedGift = arg;
         return this.render();
       case 'visit-purchase-select':
+        // 结果页只读一次；重复选果不会回到选择态或再次提交。
+        if (this.ui.purchaseResult !== null) return;
         if (this.ui.page !== 'visit' || this.ui.visitView !== 'recommend' || !this.config.fruits.some(f => f.id === arg)) return;
         this.ui.selectedPurchase = arg;
         return this.render();
@@ -2059,6 +2085,8 @@ export class App {
         );
       }
       case 'visit-purchase': {
+        // 同一来访的结果页只读一次；重复触发不再进入确认层、不再扣果或收款。
+        if (this.ui.purchaseResult !== null) return;
         if (this.ui.visitView !== 'recommend') return;
         const view = currentVisit(this.ctx());
         if (view === null) return this.visitGone();
@@ -2075,11 +2103,13 @@ export class App {
             title: `向${view.customer.name}推荐${name}？`,
             body: () =>
               `<p>对方可能按目录基础价 ${price} 币买下 1 枚${name}。成交才会扣 1 枚存库整果并把 ${price} 币记入钱包；不买则不扣库存、不加钱、不入群。</p><p>成交后是否加入街坊群以对方回应为准，不保证入群，也不产生预定或占用收购额度。</p>`,
-            confirmLabel: `推荐购买 · ${price} 币`,
+            confirmLabel: '确认卖出 1 枚',
             blocked: () => this.reason({ type: 'RecommendPurchase', visitId: view.visit.id, fruitId: fruit.id }),
             onConfirm: () => {
               if (currentVisit(this.ctx())?.visit.id !== view.visit.id) return;
-              if (this.act({ type: 'RecommendPurchase', visitId: view.visit.id, fruitId: fruit.id }) && this.ui.page === 'visit') this.closeDrawer();
+              const before = this.game.getState()?.inventory.fruits[fruit.id] ?? 0;
+              this.pendingPurchase = { visitId: view.visit.id, customerId: view.visit.customerId, fruitId: fruit.id, before };
+              if (!this.act({ type: 'RecommendPurchase', visitId: view.visit.id, fruitId: fruit.id })) this.pendingPurchase = null;
             },
           },
           trigger,
@@ -2929,6 +2959,7 @@ export class App {
 
   private visitGone(): void {
     this.ui.giftResult = null;
+    this.ui.purchaseResult = null;
     this.toast('warn', '这位街坊已经离开。');
     this.closeDrawer();
   }

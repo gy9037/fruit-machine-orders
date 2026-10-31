@@ -405,7 +405,10 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(after.customers.visits[visit.id]!.endReason).toBe('converted');
     expect(after.customers.byId[customerId]!.joined).toMatchObject({ visitId: visit.id, method: 'purchase' });
     expect(after.processedCommands.at(-1)?.type).toBe('RecommendPurchase');
-    expect(h.app.ui.page).toBe('scene');
+    // R26：成交后停在本页显示一次真实结果，玩家返回后才回场景。
+    expect(h.app.ui.page).toBe('visit');
+    expect(h.text('[data-testid=visit-purchase-response]')).toContain('加入了街坊群');
+    expect(h.text('[data-testid=visit-purchase-facts]')).toContain('2 → 1');
     expect(h.text()).toContain(`买了 1 枚苹果，付 ${money(price, config.currency.moneyScale)} 币`);
     expect(h.text()).toContain('也加入了街坊群');
     expect(h.text()).toContain('老陈加入了街坊群（1/8）');
@@ -478,7 +481,7 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     const known = await mount({ config, state: arrived(config, { fruits: { apple: 1 }, discovered: true }) });
     known.click('[data-testid=hs-reception]');
     known.click('[data-testid=visit-open-recommend]');
-    expect(known.text('[data-testid=visit-purchase-apple]')).toContain('已选中');
+    expect(known.root.querySelector('[data-testid=visit-purchase-apple]')!.classList.contains('is-selected')).toBe(true);
     expect(known.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(false);
 
     // 已发现偏好但偏好果没有整果：不默认改选别的果，仍需玩家自选。

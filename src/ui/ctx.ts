@@ -119,6 +119,24 @@ export interface GiftResult {
   converted: boolean;
 }
 
+/**
+ * 最近一次推荐购买的真实结果（#139/#141 R26）。只在本会话的推荐购买结果页使用，不写存档。
+ * before/after 是成交前后同一品种的整果库存；bought/priceMinor 读领域真实结果；
+ * joinSkipped 只记录成交但因社群已满跳过入群，join 与否仍以 customer.joined 为准。
+ * 结果页只展示这次已经发生的一次动作，不提供再次提交。
+ */
+export interface PurchaseResult {
+  visitId: string;
+  customerId: string;
+  fruitId: string;
+  before: number;
+  after: number;
+  bought: boolean;
+  priceMinor: number;
+  joined: boolean;
+  joinSkipped: 'capacity' | null;
+}
+
 export interface UiState {
   page: PageId;
   orderTab: 'offered' | 'active' | 'history';
@@ -131,6 +149,8 @@ export interface UiState {
   giftResult: GiftResult | null;
   /** 推荐购买页当前选中的水果（不写存档）；默认优先已发现偏好果，未知偏好由玩家自选。 */
   selectedPurchase: string | null;
+  /** 最近一次推荐购买结果；有值时推荐购买子页显示结果而不是选择页。 */
+  purchaseResult: PurchaseResult | null;
   invTab: 'fruits' | 'materials' | 'components';
   invSelected?: string;
   /** 本会话最近一次库存成交（只影响库存详情状态行，不写存档）。 */

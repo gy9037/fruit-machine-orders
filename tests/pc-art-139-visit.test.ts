@@ -76,7 +76,7 @@ describe('#139 接待三视图共用舞台', () => {
     const h = await mount(fixture(true));
     h.click('[data-testid=hs-reception]');
     h.click('[data-testid=visit-open-recommend]');
-    const cards = [...h.root.querySelectorAll('.visit-fruit')];
+    const cards = [...h.root.querySelectorAll('.visit-purchase-card')];
     expect(cards.map((el) => el.getAttribute('data-key'))).toEqual([
       'purchase-apple',
       'purchase-orange',
@@ -84,8 +84,10 @@ describe('#139 接待三视图共用舞台', () => {
       'purchase-watermelon',
     ]);
     const applePrice = fixturePrice('apple');
-    expect(h.text('[data-testid=visit-purchase-apple]')).toContain(`目录价 ${applePrice} 币`);
-    expect(h.text('[data-testid=visit-purchase-apple]')).toContain('已选中');
+    expect(h.text('[data-testid=visit-purchase-apple]')).toContain(`${applePrice} 币`);
+    expect(h.root.querySelector('[data-testid=visit-purchase-apple]')!.classList.contains('is-selected')).toBe(true);
+    expect(h.root.querySelector('[data-testid=visit-purchase-btn-apple]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(h.text('[data-testid=visit-purchase-summary]')).toContain(`目录价 ${applePrice} 币`);
     expect(h.text('[data-testid=visit-purchase-confirm]')).toContain(`推荐购买苹果 · ${applePrice} 币`);
     expect(h.text('[data-testid=visit-purchase-joined]')).toContain('尚未入群');
     expect(h.text()).toContain('按整果成交');
@@ -100,7 +102,7 @@ describe('#139 接待三视图共用舞台', () => {
     expect(h.root.querySelector('[data-testid=visit-purchase-apple]')!.classList.contains('is-selected')).toBe(false);
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=visit-purchase-confirm]')!.disabled).toBe(true);
     expect(h.text('[data-testid=visit-purchase-confirm]')).toContain('选择水果后推荐购买');
-    expect(h.text()).toContain('先选择一枚存库整果');
+    expect(h.text('[data-testid=visit-purchase-summary]')).toContain('未选水果');
   });
 
   it('无等待来访只出空态纸面：阿荣与右板仍在，但没有客人回贴', async () => {
