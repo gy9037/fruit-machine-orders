@@ -407,6 +407,14 @@ export class App {
       el.style.setProperty('--scene-scale', String(Math.min(1.25, raw)));
       el.style.setProperty('--scene-shift', '0px');
     }
+    // 大门 L02 与其他弹窗不同：它是 1586×992 舞台上的原位层，随场景一起缩放/平移，
+    // 不按视口固定居中。设计坐标（532,249,706,475）来自 R18/L02 原图，弹窗中心因此比舞台中心右 91、上 20 设计像素。
+    const sceneRect = this.regions.scene.getBoundingClientRect();
+    if (sceneRect.width > 0) {
+      el.style.setProperty('--door-scale', String(sceneRect.width / 1586));
+      el.style.setProperty('--door-left', `${sceneRect.left}px`);
+      el.style.setProperty('--door-top', `${sceneRect.top}px`);
+    }
     // 水果机页同为 1586×992 舞台：整幅 contain（1280×720 与 1440×900 都不裁控件），左右余量交给 .mc-band。
     const vw = doc.defaultView?.innerWidth || width;
     const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight);
@@ -677,9 +685,10 @@ export class App {
         ? ''
         : `<button type="button" class="${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
     void ctx;
-    // 大门 L02：真实目的地弹层。框架/缩略图/留店键/关闭键用 L02 四件；标题与店名由实时文字上屏
-    // （设计底已清掉烘焙字），目的地只做导航，不新增旅行或费用。
-    const doorSkin = d.id === 'door' ? assetUrl('door-modal-live') : null;
+    // 大门 L02：真实目的地弹层。R20 按 R18 设计去掉画内 X（R18-DOOR-CLEAN 的净底身份），
+    // 只保留目的地卡与“留在店里”；标题/店名/副标题仍为实时文字。框架、缩略图、留店键取 R12 原位层，
+    // 目的地只做导航，不新增旅行或费用；关闭走留店、遮罩与 Esc。
+    const doorSkin = d.id === 'door' ? (assetUrl('door-modal-clean') ?? assetUrl('door-modal-live')) : null;
     if (doorSkin !== null) {
       return `<div class="backdrop" data-action="dialog-backdrop"></div>
       <div class="dialog door-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
@@ -687,7 +696,6 @@ export class App {
         <h2 id="dialog-title" tabindex="-1" class="door-title">${esc(d.title)}</h2>
         <div class="dialog-body door-body">${d.body()}</div>
         <div class="dialog-actions door-actions"><button type="button" class="door-stay" data-action="dialog-cancel" data-testid="dialog-cancel" aria-label="${esc(d.cancelLabel ?? '留在店里')}">${pageArt('door-stay', 'door-stay-art')}</button></div>
-        <button type="button" class="door-close" data-action="dialog-cancel" aria-label="关上大门弹层">${pageArt('door-close', 'door-close-art')}</button>
       </div>`;
     }
     const coinSkin = d.id === 'credit-insert' ? assetUrl('coin-panel-skin') : null;
@@ -1881,9 +1889,9 @@ export class App {
             id: 'door',
             title: '出门去哪里',
             body: () =>
-              `<button type="button" class="door-destination" data-action="door-go" data-arg="shop" data-testid="door-destination-shop" aria-label="出门去街口杂货铺：淘旧货箱、看收购清单">
+              `<button type="button" class="door-destination" data-action="door-go" data-arg="shop" data-testid="door-destination-shop" aria-label="出门去街口杂货铺：淘旧货箱、看周期收购清单、物品回收">
                   ${pageArt('door-thumbnail-clean', 'door-thumb-art') || pageArt('door-thumbnail', 'door-thumb-art')}
-                  <span class="door-dest-text"><b>街口杂货铺</b><span>淘货 · 杂货收购</span></span>
+                  <span class="door-dest-text"><b>街口杂货铺</b><span>淘货·杂货收购·物品回收</span></span>
                 </button>`,
             confirmLabel: null,
             cancelLabel: '留在店里',

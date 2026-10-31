@@ -226,11 +226,11 @@ describe('#139 引导指向设备', () => {
     h.game.close();
   });
 
-  it('R6：大门弹层用 L02 四件，店名/标题实时，玩家文案不出现“旧货铺”', async () => {
+  it('R6/R20：大门弹层用 L02 原位层，店名/标题/副标题实时，去掉画内 X，玩家文案不出现“旧货铺”', async () => {
     const real = assets.assetUrl;
     const urls: Record<string, string> = {
-      'door-modal-live': '/test-door-modal.png', 'door-thumbnail': '/test-door-thumb.png',
-      'door-stay': '/test-door-stay.png', 'door-close': '/test-door-close.png',
+      'door-modal-clean': '/test-door-modal-clean.png', 'door-modal-live': '/test-door-modal.png',
+      'door-thumbnail': '/test-door-thumb.png', 'door-stay': '/test-door-stay.png',
     };
     const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => urls[id] ?? real(id));
     const h = await mount({ state: completed118().s() });
@@ -238,12 +238,14 @@ describe('#139 引导指向设备', () => {
     h.click('[data-testid=hs-door]');
     const dlg = h.root.querySelector<HTMLElement>('[data-testid=dialog]')!;
     expect(dlg.className).toContain('door-dialog');
-    expect(dlg.querySelector('.door-skin')!.getAttribute('src')).toBe('/test-door-modal.png');
+    expect(dlg.querySelector('.door-skin')!.getAttribute('src')).toBe('/test-door-modal-clean.png');
     expect(dlg.querySelector('.door-thumb-art')).not.toBeNull();
     expect(dlg.querySelector('.door-stay')).not.toBeNull();
-    expect(dlg.querySelector('.door-close')).not.toBeNull();
+    // R18-DOOR-CLEAN 去掉画内 X：不再渲染第二套关闭按钮；关闭走留店/遮罩/Esc。
+    expect(dlg.querySelector('.door-close')).toBeNull();
     expect(h.text('[data-testid=dialog]')).toContain('出门去哪里');
     expect(h.text('[data-testid=dialog]')).toContain('街口杂货铺');
+    expect(h.text('[data-testid=dialog]')).toContain('物品回收');
     expect(h.text('[data-testid=dialog]')).not.toContain('旧货铺');
     expect(h.root.querySelector('[data-testid=dialog-cancel]')!.getAttribute('data-action')).toBe('dialog-cancel');
     const before = structuredClone(h.state());

@@ -1185,15 +1185,20 @@ textarea {
 }
 
 /* UI-01 / #139 R6：大门 L02 目的地弹层。全屏遮罩由 .backdrop 提供；目的地是普通按钮，不产生领域命令。
-   弹层框架/缩略图/留店键/关闭键为 L02 原画（706×475），标题与店名是实时文字，覆盖在设计净区上。 */
+   R20：固定 1586×992 舞台原位层。弹层按 R18/L02 设计坐标 (532,249,706,475) 随场景缩放，
+   比舞台中心右 91、上 20；R18-DOOR-CLEAN 去掉画内 X 后由留店/遮罩/Esc 关闭。
+   标题/店名/副标题为实时文字，覆盖在设计净区上。 */
 .dialog.door-dialog {
-  --door-w: min(44.5vw, calc((100vh - 24px) * 1.4863), 706px);
+  --door-w: calc(706px * var(--door-scale, 1));
   --door-u: calc(var(--door-w) / 706);
   position: fixed;
   isolation: isolate;
+  left: calc(var(--door-left, 0px) + 532px * var(--door-scale, 1));
+  top: calc(var(--door-top, 0px) + 249px * var(--door-scale, 1));
+  transform: none;
   width: var(--door-w);
-  aspect-ratio: 706 / 475;
-  max-height: calc(100vh - 24px);
+  height: calc(475px * var(--door-scale, 1));
+  max-height: none;
   padding: 0;
   border: 0;
   border-radius: calc(18 * var(--door-u));
@@ -1204,7 +1209,7 @@ textarea {
 
 .door-skin { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 
-.door-title {
+.door-dialog .door-title {
   position: absolute;
   left: 0;
   top: calc(14 * var(--door-u));
@@ -1224,14 +1229,14 @@ textarea {
 
 .door-dialog .door-destination {
   position: absolute;
-  left: calc(13 * var(--door-u));
-  top: calc(108 * var(--door-u));
-  width: calc(680 * var(--door-u));
-  height: calc(204 * var(--door-u));
+  left: calc(30 * var(--door-u));
+  top: calc(129 * var(--door-u));
+  width: calc(646 * var(--door-u));
+  height: calc(178 * var(--door-u));
   display: block;
   padding: 0;
   border: calc(2 * var(--door-u)) solid transparent;
-  border-radius: calc(16 * var(--door-u));
+  border-radius: calc(14 * var(--door-u));
   background: transparent;
   color: inherit;
   text-align: left;
@@ -1244,37 +1249,38 @@ textarea {
   background: rgba(255, 214, 150, 0.1);
 }
 
-.door-dialog .door-destination:focus-visible { outline: 2px solid #ffe2ad; outline-offset: calc(2 * var(--door-u)); }
+.door-dialog .door-destination:focus-visible { outline: 2px solid #ffe2ad; outline-offset: calc(1 * var(--door-u)); }
 
 .door-dialog .door-thumb-art {
   position: absolute;
-  left: calc(26 * var(--door-u));
-  top: calc(31 * var(--door-u));
+  left: calc(8 * var(--door-u));
+  top: calc(11 * var(--door-u));
   width: calc(276 * var(--door-u));
   height: calc(157 * var(--door-u));
-  border-radius: calc(6 * var(--door-u));
+  border-radius: calc(5 * var(--door-u));
 }
 
 .door-dialog .door-dest-text {
   position: absolute;
-  left: calc(329 * var(--door-u));
-  top: calc(56 * var(--door-u));
+  left: calc(311 * var(--door-u));
+  top: calc(43 * var(--door-u));
   display: flex;
   flex-direction: column;
-  gap: calc(12 * var(--door-u));
+  gap: calc(10 * var(--door-u));
+  max-width: calc(276 * var(--door-u));
 }
 
-.door-dialog .door-dest-text b { color: #3a2a18; font: 700 calc(46 * var(--door-u)) / 1.1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; }
-.door-dialog .door-dest-text span { color: #6d5539; font: 500 calc(28 * var(--door-u)) / 1.2 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; }
+.door-dialog .door-dest-text b { color: #3a2a18; font: 700 calc(46 * var(--door-u)) / 1.1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; white-space: nowrap; }
+.door-dialog .door-dest-text span { color: #6d5539; font: 500 calc(23 * var(--door-u)) / 1.2 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; white-space: nowrap; }
 
 .door-dialog .door-actions { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; display: block; pointer-events: none; }
 
 .door-stay {
   position: absolute;
-  left: calc(153 * var(--door-u));
-  top: calc(369 * var(--door-u));
+  left: calc(155 * var(--door-u));
+  top: calc(367 * var(--door-u));
   width: calc(397 * var(--door-u));
-  height: calc(81 * var(--door-u));
+  height: calc(78 * var(--door-u));
   padding: 0;
   border: 0;
   background: transparent;
@@ -1284,24 +1290,7 @@ textarea {
 
 .door-stay-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .door-stay:hover .door-stay-art { filter: brightness(1.06); }
-.door-stay:focus-visible { outline: 2px solid #6f4a22; outline-offset: calc(2 * var(--door-u)); }
-
-.door-close {
-  position: absolute;
-  left: calc(633 * var(--door-u));
-  top: calc(19 * var(--door-u));
-  width: calc(51 * var(--door-u));
-  height: calc(51 * var(--door-u));
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  z-index: 2;
-}
-
-.door-close-art { position: absolute; inset: 0; width: 100%; height: 100%; }
-.door-close:hover .door-close-art { filter: brightness(1.08); }
-.door-close:focus-visible { outline: 2px solid #f3d596; outline-offset: calc(1 * var(--door-u)); }
+.door-stay:focus-visible { outline: 2px solid #6f4a22; outline-offset: calc(1 * var(--door-u)); }
 
 /* 通用确认弹窗：R7 完整净件 confirm-modal-clean（938×620：左绿书脊、标题槽、右侧关闭牌位、
    左绿/右米双键槽）。文字与按钮实时，槽位由净件提供，语义不变。
