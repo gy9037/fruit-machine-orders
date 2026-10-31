@@ -167,6 +167,7 @@ export class App {
     phoneStockExpanded: false,
     visitView: 'home',
     selectedGift: null,
+    giftResult: null,
     selectedPurchase: null,
     invTab: 'fruits',
     invSold: null,
@@ -240,6 +241,11 @@ export class App {
   private epoch: number;
   private readonly coinFeeder: CoinFeeder;
   private dialogReturn: HTMLElement | null = null;
+  /**
+   * 赠尝确认提交期间的一次性凭据。领域发布结束来访时，onGame 用它把同一页切到结果，
+   * 而不是立刻回场景；没有凭据的正常到期／送客仍回场景。
+   */
+  private pendingGift: { visitId: string; customerId: string; fruitId: string; before: number } | null = null;
   /** 回焦后备：触发按钮被重绘替换时，按同一标识重新查找（如导入错误消失后操作行重建）。 */
   private dialogReturnSel: string | null = null;
   /** 打开抽屉的场景热点；关闭时把焦点还回去。 */
@@ -818,16 +824,45 @@ export class App {
       this.ui.selectedComponent = null;
       this.ui.visitView = 'home';
       this.ui.selectedGift = null;
+      this.ui.giftResult = null;
       this.ui.selectedPurchase = null;
     }
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
     // 来访在抽屉打开期间结束（赠送／推荐／送客／到期）时立即回场景，避免停留在空的接待页。
+    // R25 赠尝例外：刚提交的一次赠尝在结果页保留真实结果，直到玩家自己返回；
+    // 重复点击／后续状态发布都不会再写一次，也不会把结果页替成空接待。
     if (this.ui.page === 'visit' && currentVisit(this.ctx()) === null) {
-      // 来访已结束的确认层立即失效；先关闭它，再把焦点送回仍存在的接待入口。
-      if (this.ui.dialog?.id.startsWith('gift-') || this.ui.dialog?.id.startsWith('purchase-')) this.closeDialog();
-      this.closeDrawer();
+      const pending = this.pendingGift;
+      this.pendingGift = null;
+      if (pending !== null && state !== null) {
+        const visit = state.customers.visits[pending.visitId];
+        const customer = state.customers.byId[pending.customerId];
+        const interaction = visit?.interaction ?? null;
+        if (visit?.status === 'ended' && interaction?.kind === 'gift' && customer !== undefined) {
+          if (this.ui.dialog?.id.startsWith('gift-')) this.closeDialog();
+          this.ui.giftResult = {
+            visitId: pending.visitId,
+            customerId: pending.customerId,
+            fruitId: pending.fruitId,
+            before: pending.before,
+            after: state.inventory.fruits[pending.fruitId] ?? 0,
+            joined: customer.joined !== null,
+            converted: interaction.converted,
+          };
+          this.ui.visitView = 'gift';
+          this.ui.selectedGift = pending.fruitId;
+          this.focusHeading = true;
+        } else {
+          if (this.ui.dialog?.id.startsWith('gift-') || this.ui.dialog?.id.startsWith('purchase-')) this.closeDialog();
+          this.closeDrawer();
+        }
+      } else if (this.ui.giftResult === null) {
+        // 来访已结束的确认层立即失效；先关闭它，再把焦点送回仍存在的接待入口。
+        if (this.ui.dialog?.id.startsWith('gift-') || this.ui.dialog?.id.startsWith('purchase-')) this.closeDialog();
+        this.closeDrawer();
+      }
     }
     this.resumePendingSpin();
     // 避免在 Store 发布事件途中重入提交；加载、接管与在线跨日均在安全点检查。
@@ -1331,6 +1366,7 @@ export class App {
   navigate(page: PageId, focus = true, opener: HTMLElement | null = null, fromShortcut = false): void {
     if (page === 'visit' && currentVisit(this.ctx()) === null) {
       this.ui.rongPose = 'reception';
+      this.ui.giftResult = null;
       this.toast('info', '门前没有正在等候的街坊。');
       this.render();
       return;
@@ -1357,7 +1393,7 @@ export class App {
     }
     // 搜箱返回目标是会话级导航，不写存档；只有从杂货铺正常进入才显示“返回杂货铺”，快捷键只回场景。
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
-    if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; this.ui.selectedPurchase = null; }
+    if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; this.ui.giftResult = null; this.ui.selectedPurchase = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
     // R5A：教程未完成时先看“修理机器”夹板；玩家仍可手动切其它栏。
     if (page === 'workshop') {
@@ -1389,6 +1425,7 @@ export class App {
     this.ui.audioPanel = false;
     this.ui.visitView = 'home';
     this.ui.selectedGift = null;
+    this.ui.giftResult = null;
     this.ui.selectedPurchase = null;
     this.ui.searchReturn = 'scene';
     this.ui.shopView = 'home';
@@ -1962,10 +1999,16 @@ export class App {
         return;
       }
       case 'visit-view': {
-        if (this.ui.page !== 'visit' || currentVisit(this.ctx()) === null) return this.visitGone();
+        if (this.ui.page !== 'visit') return;
+        if (currentVisit(this.ctx()) === null) {
+          // 赠尝结果页的“返回接待”只结束本次结果，不再提示街坊离开。
+          if (this.ui.giftResult !== null) { this.closeDrawer(); return; }
+          return this.visitGone();
+        }
         const previous = this.ui.visitView;
         this.ui.visitView = arg === 'gift' || arg === 'recommend' ? arg : 'home';
         this.ui.selectedGift = null;
+        this.ui.giftResult = null;
         this.ui.selectedPurchase = null;
         this.focusHeading = this.ui.visitView !== 'home';
         this.render();
@@ -1973,6 +2016,7 @@ export class App {
         return;
       }
       case 'visit-select':
+        if (this.ui.giftResult !== null) return;
         if (this.ui.page !== 'visit' || this.ui.visitView !== 'gift' || !this.config.fruits.some(f => f.id === arg)) return;
         this.ui.selectedGift = arg;
         return this.render();
@@ -1987,6 +2031,8 @@ export class App {
         return;
       }
       case 'visit-gift': {
+        // 同一来访的结果页只读一次；重复触发不再进入确认层或再次扣果。
+        if (this.ui.giftResult !== null) return;
         if (this.ui.visitView !== 'gift' || this.ui.selectedGift !== arg) return;
         const view = currentVisit(this.ctx());
         if (view === null) return this.visitGone();
@@ -1997,14 +2043,16 @@ export class App {
         return this.openDialog(
           {
             id: `gift-${view.visit.id}-${fruit.id}`,
-            title: `请${name}尝果？`,
+            title: `请${view.customer.name}尝${name}？`,
             body: () =>
-              `<p>将消耗 1 枚存库整果，并结束本次来访。即使这次没有入群，水果也不会返还。尾数不能直接用于品尝。</p>`,
+              `<p>将消耗 1 枚存库整果，赠尝不收费；这次接待会结束，即使没有入群，水果也不会返还。尾数不能直接用于品尝。</p>`,
             confirmLabel: '请他尝 1 枚',
             blocked: () => this.reason({ type: 'GiftTaste', visitId: view.visit.id, fruitId: fruit.id }),
             onConfirm: () => {
               if (currentVisit(this.ctx())?.visit.id !== view.visit.id) return;
-              if (this.act({ type: 'GiftTaste', visitId: view.visit.id, fruitId: fruit.id }) && this.ui.page === 'visit') this.closeDrawer();
+              const before = this.game.getState()?.inventory.fruits[fruit.id] ?? 0;
+              this.pendingGift = { visitId: view.visit.id, customerId: view.visit.customerId, fruitId: fruit.id, before };
+              if (!this.act({ type: 'GiftTaste', visitId: view.visit.id, fruitId: fruit.id })) this.pendingGift = null;
             },
           },
           trigger,
@@ -2880,6 +2928,7 @@ export class App {
   }
 
   private visitGone(): void {
+    this.ui.giftResult = null;
     this.toast('warn', '这位街坊已经离开。');
     this.closeDrawer();
   }

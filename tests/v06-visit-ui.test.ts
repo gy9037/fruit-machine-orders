@@ -306,6 +306,12 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(after.customers.visits[visit.id]).toMatchObject({ status: 'ended', endReason: 'converted' });
     expect(after.customers.visits[visit.id]!.interaction).toEqual({ kind: 'gift', fruitId: 'apple', qty: 1, converted: true });
     expect(after.customers.byId[customerId]!.joined).toEqual({ visitId: visit.id, seq: expect.any(Number), method: 'gift' });
+    // R25：先在同一右板显示一次真实结果；玩家自己返回后才回场景。
+    expect(h.app.ui.page).toBe('visit');
+    expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
+    expect(h.text('[data-testid=visit-gift-result]')).toContain('老陈尝了苹果');
+    expect(h.text('[data-testid=visit-gift-facts]')).toContain('2 → 1');
+    h.click('[data-testid=visit-back]');
     expect(h.app.ui.page).toBe('scene');
     expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
     expect(h.text()).toContain('老陈尝了苹果，聊得不错');

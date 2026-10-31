@@ -13,6 +13,7 @@ import { duration, esc, fruitName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
 import { artLayer, customerFigure, boundedPerson, pageArt, SCENE_PROP } from '../page-art';
 import { hudWallet } from '../hud';
+import { giftPaper, giftResultPaper } from './gift';
 
 export interface VisitView {
   visit: Visit;
@@ -101,9 +102,8 @@ function guestFigure(customer: Customer): string {
   return `<div class="visit-guest visit-guest-back at" style="${at(x, y, w, h)}" aria-hidden="true">${fig.html}</div>`;
 }
 
-type FruitMode = 'gift' | 'purchase';
-
-function fruitRows(ctx: Ctx, view: VisitView, mode: FruitMode, selectedId: string | null): string {
+/** 推荐购买的果列；赠尝的四果卡在 gift.ts 单独排版，不复用这里的双列购买卡。 */
+function purchaseRows(ctx: Ctx, view: VisitView, selectedId: string | null): string {
   const state = ctx.state;
   if (state === null) return '';
   const { visit, customer } = view;
@@ -111,23 +111,20 @@ function fruitRows(ctx: Ctx, view: VisitView, mode: FruitMode, selectedId: strin
   return visibleFruits(ctx.config, state)
     .map((fruit) => {
       const qty = state.inventory.fruits[fruit.id] ?? 0;
-      const order = mode === 'gift'
-        ? trial(ctx, { type: 'GiftTaste', visitId: visit.id, fruitId: fruit.id })
-        : trial(ctx, { type: 'RecommendPurchase', visitId: visit.id, fruitId: fruit.id });
+      const order = trial(ctx, { type: 'RecommendPurchase', visitId: visit.id, fruitId: fruit.id });
       // R10 小修：卡片只说整果；没有整果时不提尾数、不给尾币金额（尾数属仓库结算）。
-      const emptyText = mode === 'gift' ? '没有整果' : '没有整果可卖';
+      const emptyText = '没有整果可卖';
       const reason = qty < 1 ? emptyText : order.ok ? null : order.code === 'E_INSUFFICIENT_STOCK' ? emptyText : order.reason;
       const matched = customer.preference.discovered && customer.preference.fruitId === fruit.id;
       const name = fruitName(fruit.id);
       const selected = selectedId === fruit.id;
-      const action = mode === 'gift' ? 'visit-select' : 'visit-purchase-select';
-      return `<article class="visit-fruit${selected ? ' is-selected' : ''}${matched ? ' is-preferred' : ''}" data-key="${mode}-${esc(fruit.id)}" data-testid="visit-${mode}-${esc(fruit.id)}">
+      return `<article class="visit-fruit${selected ? ' is-selected' : ''}${matched ? ' is-preferred' : ''}" data-key="purchase-${esc(fruit.id)}" data-testid="visit-purchase-${esc(fruit.id)}">
         <span class="visit-fruit-art">${fruitIcon(fruit.id, name, 74)}</span>
         <div class="visit-fruit-main">
           <h3>${esc(name)}${matched ? '<span class="visit-pref-tag">偏好</span>' : ''}</h3>
           <p class="visit-fruit-qty"><b class="num">${qty}</b> 枚整果</p>
-          ${mode === 'gift' ? '' : `<p class="visit-fruit-price">目录价 <b class="num">${money(fruit.priceMinor, ctx.scale)}</b> 币</p>`}
-          <button type="button" data-action="${action}" data-arg="${esc(fruit.id)}" data-testid="visit-${mode}-btn-${esc(fruit.id)}" aria-pressed="${selected}"${reason === null ? '' : ' disabled'}>${selected ? '已选中' : '选择'}</button>
+          <p class="visit-fruit-price">目录价 <b class="num">${money(fruit.priceMinor, ctx.scale)}</b> 币</p>
+          <button type="button" data-action="visit-purchase-select" data-arg="${esc(fruit.id)}" data-testid="visit-purchase-btn-${esc(fruit.id)}" aria-pressed="${selected}"${reason === null ? '' : ' disabled'}>${selected ? '已选中' : '选择'}</button>
         </div>
         ${reasonLine(reason)}
       </article>`;
@@ -137,6 +134,20 @@ function fruitRows(ctx: Ctx, view: VisitView, mode: FruitMode, selectedId: strin
 
 export function renderVisit(ctx: Ctx): string {
   const state = ctx.state;
+  // R25：赠尝刚结束时右板继续显示一次真实结果；只有玩家返回后才回空接待/场景。
+  if (state !== null) {
+    const resultPaper = giftResultPaper(ctx);
+    if (resultPaper !== null && ctx.ui.giftResult !== null) {
+      const customer = state.customers.byId[ctx.ui.giftResult.customerId];
+      if (customer !== undefined) {
+        return `<div class="visit-stage" data-testid="visit-page" data-view="gift" data-gift-state="result">
+          ${stageFrame(ctx, '请他尝果', 'gift', 'talk')}
+          ${guestFigure(customer)}
+          ${resultPaper}
+        </div>`;
+      }
+    }
+  }
   const view = currentVisit(ctx);
   if (state === null || view === null) {
     return `<div class="visit-stage" data-testid="visit-page" data-view="empty">
@@ -162,13 +173,9 @@ export function renderVisit(ctx: Ctx): string {
   const allGiftBlocked = ctx.config.fruits.every((fruit) => (state.inventory.fruits[fruit.id] ?? 0) < 1);
 
   const subpage = ctx.ui.visitView;
-  const selected = ctx.config.fruits.find((f) => f.id === ctx.ui.selectedGift);
-  const gift = selected ? trial(ctx, { type: 'GiftTaste', visitId: visit.id, fruitId: selected.id }) : null;
   const capReason = '社群客户已满：不能再请他尝果或邀请入群，仍可推荐购买';
   const noFruitReason = '没有整果：请他尝果和推荐购买都不可用，先补充整果。';
   // 只读／保存失败时先说明会话原因：赠尝与推荐购买都不可提交，按钮同时禁用。
-  const giftReason =
-    ctx.block !== null ? ctx.block : allGiftBlocked ? '没有整果可请他尝' : capReached ? capReason : gift === null ? '先选择一枚存库整果' : gift.ok ? null : gift.code === 'E_INSUFFICIENT_STOCK' ? '没有整果可请他尝' : gift.reason;
   // 推荐购买默认选中已发现且仍有整果的偏好果；未知偏好时由玩家从主四果自行选择。
   const purchaseId = ctx.ui.selectedPurchase ?? defaultPurchaseFruit(ctx, customer);
   const purchaseSelected = ctx.config.fruits.find((f) => f.id === purchaseId);
@@ -189,19 +196,7 @@ export function renderVisit(ctx: Ctx): string {
   let paper: string;
   if (subpage === 'gift') {
     title = '请他尝果';
-    paper = `<div class="visit-identity-wrap" data-testid="visit-identity">
-        <p class="visit-gift-line at" style="${at(955, 220, 505, 32)}"><b>${esc(customer.name)}</b> · 在店等候<span class="visit-gift-wait">剩余等候 <b class="num" data-testid="visit-wait">${duration(remaining)}</b></span></p>
-        <p class="visit-gift-pref at" style="${at(955, 270, 505, 34)}" data-testid="visit-pref">${discovered ? `已了解偏好：${esc(preferenceValue(customer))}` : '偏好：还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</p>
-      </div>
-      <div class="visit-gift-wrap" data-testid="visit-gifts">
-        <div class="visit-fruit-grid at" style="${at(948, 312, 514, 440)}">${fruitRows(ctx, view, 'gift', ctx.ui.selectedGift)}</div>
-      </div>
-      ${allGiftBlocked ? reasonLine('没有整果可请他尝', 'visit-gift-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note at" style="${at(955, 756, 501, 24)}">每次消耗 1 枚整果；未入群不返还。</p>`}
-      <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
-        <button type="button" class="primary" data-action="visit-gift" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-gift-confirm"${giftReason === null ? '' : ' disabled'}>${selected ? `请他尝${esc(fruitName(selected.id))} · 1 枚` : '选择水果后请对方尝果'}</button>
-      </div>
-      ${giftReason === null || (selected === undefined && ctx.block === null) ? '' : `<p class="visit-submit-reason at" style="${at(955, 786, 501, 20)}"${ctx.block === null ? '' : ' data-testid="visit-block"'}>${icon('info')}<span>${esc(giftReason)}</span></p>`}
-      ${back}`;
+    paper = giftPaper(ctx, view);
   } else if (subpage === 'recommend') {
     title = '推荐购买';
     paper = `<div class="visit-identity-wrap" data-testid="visit-identity">
@@ -209,7 +204,7 @@ export function renderVisit(ctx: Ctx): string {
         <p class="visit-gift-pref at" style="${at(955, 268, 505, 34)}" data-testid="visit-purchase-joined">社群：<b>${joinedText}</b>${customer.joined === null ? '' : ` · 已入群 <span class="num">${joined}/${capacity}</span>`}${discovered ? ` · 偏好：${esc(preferenceValue(customer))}` : ' · 偏好：还没了解'}</p>
       </div>
       <div class="visit-gift-wrap" data-testid="visit-purchase-gifts">
-        <div class="visit-fruit-grid at" style="${at(948, 312, 514, 440)}">${fruitRows(ctx, view, 'purchase', purchaseId)}</div>
+        <div class="visit-fruit-grid at" style="${at(948, 312, 514, 440)}">${purchaseRows(ctx, view, purchaseId)}</div>
       </div>
       ${allGiftBlocked
         ? reasonLine('没有整果可卖', 'visit-purchase-empty', 'visit-at-reason visit-gift-empty')

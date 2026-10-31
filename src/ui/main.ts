@@ -13,6 +13,7 @@ import './ledger.css';
 import './workshop.css';
 import './item-visual.css';
 import './visit.css';
+import './gift.css';
 import './phone.css';
 import './prologue.css';
 import './system.css';

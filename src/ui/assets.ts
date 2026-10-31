@@ -118,3 +118,18 @@ export function inventoryFruitIcon(fruitId: string, name: string, size = 32): st
   if (url !== null) return img(url, 'fruit-img inv-fruit-img', size);
   return `<span class="fruit-chip" data-fruit="${esc(fruitId)}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
 }
+
+/**
+ * #139/#141 R25：赠尝页四果同样消费 R18-PROD-FRUIT 生产母版（同 ID、同整果/切面身份）。
+ * 只在赠尝页使用；公开构建缺件时回退旧水果图，木瓜仍不回退成梨形切面。
+ */
+export function giftFruitIcon(fruitId: string, name: string, size = 64): string {
+  const url = inventoryFruitAsset(fruitId);
+  if (url !== null) return img(url, 'fruit-img gift-fruit-img', size);
+  if (fruitId === 'papaya') {
+    return `<span class="fruit-chip gift-fruit-chip" data-fruit="${esc(fruitId)}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
+  }
+  const legacy = fruitAsset(fruitId);
+  if (legacy !== null) return img(legacy, 'fruit-img gift-fruit-img', size);
+  return `<span class="fruit-chip gift-fruit-chip" data-fruit="${esc(fruitId)}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
+}

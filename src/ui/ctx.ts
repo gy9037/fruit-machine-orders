@@ -104,6 +104,21 @@ export interface ImportPanel {
   reading: boolean;
 }
 
+/**
+ * 最近一次赠尝的真实结果（#139/#141 R25）。只在本会话的赠尝结果页使用，不写存档。
+ * before/after 是赠出前后同一品种的整果库存，joined/converted 读领域真实结果；
+ * 结果页只展示这次已经发生的一次动作，不提供再次提交。
+ */
+export interface GiftResult {
+  visitId: string;
+  customerId: string;
+  fruitId: string;
+  before: number;
+  after: number;
+  joined: boolean;
+  converted: boolean;
+}
+
 export interface UiState {
   page: PageId;
   orderTab: 'offered' | 'active' | 'history';
@@ -112,6 +127,8 @@ export interface UiState {
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
+  /** 最近一次赠尝结果；有值时赠尝子页显示结果而不是空接待页。 */
+  giftResult: GiftResult | null;
   /** 推荐购买页当前选中的水果（不写存档）；默认优先已发现偏好果，未知偏好由玩家自选。 */
   selectedPurchase: string | null;
   invTab: 'fruits' | 'materials' | 'components';
