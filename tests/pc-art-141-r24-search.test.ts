@@ -1,0 +1,117 @@
+// @vitest-environment happy-dom
+// #139/#141 R24：搜箱按 R18 07 行与 R14 放大镜重做。锁定画外上下栏、0/n 与揭晓留格、
+// R14 小范围锚定格心循环、暂停冻结/恢复、减少动态静止、离页不遗留；不改搜箱时长与结算。
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { SEARCH_LAYOUT } from '../src/ui/search-art';
+import { sampleConfig } from './helpers';
+import { fixedBox } from './t4-helpers';
+import { mountHistorical as mount, openShopBoxes, setHidden } from './t6-helpers';
+
+const boxConfig = (type: 'workshop' | 'scrap' = 'workshop', count = 3) => fixedBox(sampleConfig(), type, { count, quality: 'green', componentBp: 10000 });
+
+async function openSearch(type: 'workshop' | 'scrap' = 'workshop', count = 3) {
+  const h = await mount({ config: boxConfig(type, count) });
+  openShopBoxes(h);
+  h.click(`[data-action=buy-box][data-arg=${type}]`);
+  h.click('[data-testid=dialog-confirm]');
+  h.click('[data-testid=shop-continue-search]');
+  return h;
+}
+
+describe('#141 R24 搜箱画外栏与放大镜', () => {
+  it('固定 1586×992 舞台 + 上下 56px 画外栏；返回/页面名/钱包/关闭固定顶栏', async () => {
+    const h = await openSearch();
+    expect(h.root.querySelector('.search-stage')).not.toBeNull();
+    expect(h.root.querySelector('.search-stage-wrap')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=search-chrome-top]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=search-chrome-bottom]')).not.toBeNull();
+    expect(h.text('[data-testid=back-shop]')).toBe('返回杂货铺');
+    expect(h.root.querySelector('[data-testid=search-wallet]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=search-close]')).not.toBeNull();
+    expect(h.text('.search-chrome-title')).toBe('搜箱');
+    const css = readFileSync('src/ui/workshop.css', 'utf8');
+    expect(css).toContain('grid-template-rows: 56px minmax(0, 1fr) 56px');
+    const app = readFileSync('src/ui/app.ts', 'utf8');
+    expect(app).toContain('vh - 112');
+    expect(app).toContain('is-page-hidden');
+  });
+
+  it('0/n：未知格不回显名称/品质/❓/物品图，也不提前输出放大镜', async () => {
+    const h = await openSearch();
+    const box = h.state().boxes!;
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
+    expect(h.root.querySelectorAll('.box-item.masked')).toHaveLength(box.entries.length);
+    for (const [i, entry] of box.entries.entries()) {
+      const el = h.root.querySelector<HTMLElement>(`[data-testid=box-entry-${i}]`)!;
+      const item = h.state().inventory.items[entry.itemId]!;
+      expect(el.outerHTML).not.toContain(item.defId);
+      expect(el.outerHTML).not.toContain(item.quality);
+      expect(el.outerHTML).not.toContain(item.id);
+      expect(el.textContent?.trim()).toBe('');
+      expect(el.getAttribute('aria-label')).toContain('未揭晓');
+      expect(el.getAttribute('aria-label')).toContain(`${entry.cells.w}×${entry.cells.h} 格`);
+      expect(el.style.gridColumn).toBe(`${entry.cells.x + 1} / span ${entry.cells.w}`);
+      expect(el.style.gridRow).toBe(`${entry.cells.y + 1} / span ${entry.cells.h}`);
+    }
+    expect(h.root.querySelector('.search-stage')?.getAttribute('data-search-state')).toBe('active');
+    expect(h.root.textContent).not.toContain('搜索进度');
+    expect(h.text('[data-testid=search-status]')).not.toMatch(/%|秒/);
+  });
+
+  it('R14 扫描：放大镜锚当前格中心，1600ms 半径 7px/±8°循环；暂停冻结、恢复续播', async () => {
+    const h = await openSearch();
+    h.advance(h.config.boxes.openMs + 250);
+    const current = h.root.querySelector('[data-testid=box-entry-0]')!;
+    expect(current.querySelectorAll('.search-lens')).toHaveLength(1);
+    expect(current.querySelector('.search-lens svg')).not.toBeNull();
+    expect(current.querySelector('.search-lens-orbit')).toBeNull();
+    expect(current.classList.contains('masked')).toBe(true);
+    expect(current.classList.contains('searching')).toBe(true);
+    const css = readFileSync('src/ui/workshop.css', 'utf8');
+    for (const token of [
+      'animation: search-lens-r14 1600ms linear infinite',
+      '@keyframes search-lens-r14',
+      'translate(0, -7px) rotate(-8deg)',
+      'translate(7px, 0) rotate(0deg)',
+      'translate(0, 7px) rotate(8deg)',
+      'translate(-7px, 0) rotate(0deg)',
+      '.is-page-hidden .search-lens { animation-play-state: paused; }',
+      '.reduce-motion .search-lens { animation: none; transform: translate(0, -7px) rotate(-8deg); }',
+    ]) expect(css).toContain(token);
+    setHidden(true);
+    expect(h.root.querySelector('.app')?.classList.contains('is-page-hidden')).toBe(true);
+    setHidden(false);
+    expect(h.root.querySelector('.app')?.classList.contains('is-page-hidden')).toBe(false);
+  });
+
+  it('揭晓留格：已揭晓格保留原 cells，放大镜移到下一件；整箱完成后停止', async () => {
+    const h = await openSearch('scrap', 2);
+    const box = h.state().boxes!;
+    const first = box.entries[0]!;
+    h.advance(h.config.boxes.openMs + first.revealMs + 50);
+    const cell = h.root.querySelector<HTMLElement>('[data-testid=box-entry-0]')!;
+    expect(cell.classList.contains('revealed')).toBe(true);
+    expect(cell.style.gridColumn).toBe(`${first.cells.x + 1} / span ${first.cells.w}`);
+    expect(cell.style.gridRow).toBe(`${first.cells.y + 1} / span ${first.cells.h}`);
+    expect(cell.querySelectorAll('.search-lens')).toHaveLength(0);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
+    expect(h.text('[data-testid=search-status]')).toContain('第 2 件');
+    h.advance(30000);
+    expect(h.state().boxes).toBeNull();
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
+    expect(h.root.querySelector('.search-stage')?.getAttribute('data-search-state')).toBe('done');
+    expect(h.text('[data-testid=box-done]')).toContain('已入库');
+  });
+
+  it('离页不遗留放大镜；右栏在箱口之外', async () => {
+    const h = await openSearch();
+    h.advance(h.config.boxes.openMs + 250);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
+    h.click('[data-testid=search-leave]');
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
+    expect(h.root.querySelector('.search-stage')).toBeNull();
+    expect(SEARCH_LAYOUT.side[0]).toBeGreaterThan(SEARCH_LAYOUT.grid[0] + SEARCH_LAYOUT.grid[2]);
+    expect(SEARCH_LAYOUT.leave[1] + SEARCH_LAYOUT.leave[3]).toBeLessThan(SEARCH_LAYOUT.side[3]);
+  });
+});

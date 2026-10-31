@@ -18,7 +18,7 @@ import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 import { renderFirstRepair, renderRepairCustody } from './first-repair';
 import { pageArt } from '../page-art';
-import { SEARCH_CELL_W, SEARCH_LAYOUT, searchDesk, searchPx } from '../search-art';
+import { SEARCH_CELL_W, SEARCH_LAYOUT, SEARCH_LENS_SVG, SEARCH_NAV_ICON, searchDesk, searchPx } from '../search-art';
 import { SHOP_LAYOUT, SHOP_PAGE_ART, shopPx } from '../shop-art';
 import { hudWallet } from '../hud';
 
@@ -272,38 +272,46 @@ function revealedCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): s
 
 /**
  * 未揭晓格：只读公开格位与顺序，不查询实例/品质。
- * 蒙版纹理来自 `search-unknown-2x2`（2×2 原尺寸）或 `search-unknown-cell`（逐格铺）；外框由 CSS 补，
- * 当前项只叠旋转扫描的放大镜与扫光，不写倒计时/百分比/品质暗示。
+ * 蒙版按真实占格逐格铺 `search-unknown-cell`（缺件时由 CSS 斜纹/内分隔线补），不写名称、品质、
+ * 倒计时或百分比。当前件只在占格中心叠 R14 放大镜，不提前露出物品图。
  */
 function maskedCell(box: BoxSession, index: number): string {
   const entry = box.entries[index]!;
   const { x, y, w, h } = entry.cells;
   const style = `grid-column:${x + 1} / span ${w};grid-row:${y + 1} / span ${h}`;
   const current = index === box.revealIndex && box.status === 'revealing';
-  const exact2x2 = w === 2 && h === 2;
-  const mask = exact2x2
-    ? pageArt('search-unknown-2x2', 'mask-art')
-    : `<span class="mask-tiles" style="--mw:${w};--mh:${h}">${Array.from({ length: w * h }, () => pageArt('search-unknown-cell', 'mask-cell-art')).join('')}</span>`;
-  // 8.2/R8/R11 搜箱：当前件用沿当前格边画圈的放大镜扫描，未揭晓格统一叠 ❓；仍不泄露物品或品质。
-  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}${exact2x2 ? ' mask-2x2' : ''}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${index + 1} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w}×${h} 格">
-    ${mask}<span class="mask-unknown" aria-hidden="true">❓</span>${current ? '<span class="search-lens-orbit" aria-hidden="true"><span class="search-lens">🔍</span></span>' : ''}</div>`;
+  const tiles = Array.from({ length: w * h }, () => `<span class="mask-tile">${pageArt('search-unknown-cell', 'mask-cell-art')}</span>`).join('');
+  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${index + 1} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w}×${h} 格">
+    <span class="mask-tiles" style="--mw:${w};--mh:${h}" aria-hidden="true">${tiles}</span>
+    ${current ? `<span class="search-lens" aria-hidden="true">${SEARCH_LENS_SVG}</span>` : ''}</div>`;
 }
 
-/** 返回：从杂货铺进入时用原画“返回店铺”牌；其它入口同位置用同材质原生牌，避免写着店铺却回场景。 */
+/** 返回：从杂货铺进入时回店铺，其它入口回场景；按钮固定在画外顶栏，不压舞台箱口。 */
 function searchBack(ctx: Ctx): string {
-  if (ctx.ui.searchReturn === 'shop') {
-    return `<button type="button" class="search-hit search-hit-back" style="${searchPx(SEARCH_LAYOUT.back)}" data-action="nav" data-arg="shop" data-testid="back-shop" aria-label="返回杂货铺">${pageArt('search-back', 'search-hit-img')}<span class="search-hit-label">返回杂货铺</span></button>`;
-  }
-  return `<button type="button" class="search-hit search-hit-back" style="${searchPx(SEARCH_LAYOUT.back)}" data-action="nav" data-arg="scene" aria-label="返回场景"><span class="search-hit-label">← 返回场景</span></button>`;
+  const shop = ctx.ui.searchReturn === 'shop';
+  return `<button type="button" class="search-chrome-back" data-action="nav" data-arg="${shop ? 'shop' : 'scene'}"${shop ? ' data-testid="back-shop"' : ''} aria-label="${shop ? '返回杂货铺' : '返回场景'}">${shop ? '返回杂货铺' : '返回场景'}</button>`;
 }
 
-/** 关闭 / 离开：原画牌面上的透明命中区；缺图时同坐标显示原生字。 */
+/** 关闭：与顶部返回并列，回到主场景；不把关闭做成箱子上的假牌。 */
 function searchClose(): string {
-  return `<button type="button" class="search-hit search-hit-close" style="${searchPx(SEARCH_LAYOUT.close)}" data-action="nav" data-arg="scene" aria-label="关闭搜箱返回场景">${pageArt('search-close', 'search-hit-img')}<span class="search-hit-label" aria-hidden="true">×</span></button>`;
+  return `<button type="button" class="search-chrome-close" data-action="nav" data-arg="scene" data-testid="search-close" aria-label="关闭搜箱返回场景"><span aria-hidden="true">×</span></button>`;
 }
 
 function searchLeave(): string {
-  return `<button type="button" class="search-hit search-hit-leave" data-action="nav" data-arg="scene" data-testid="search-leave" aria-label="离开搜箱，稍后查看">${pageArt('search-leave', 'search-hit-img')}<span class="search-hit-label">离开，稍后查看</span></button>`;
+  return `<button type="button" class="search-act search-leave" data-action="nav" data-arg="scene" data-testid="search-leave" aria-label="离开搜箱，稍后查看">离开，稍后查看</button>`;
+}
+
+/** 画外底栏四入口：只做页间导航，与 R18 检索页底栏同组图标。 */
+function searchNav(): string {
+  const items = [
+    { id: 'scene', label: '店铺', icon: SEARCH_NAV_ICON.shop, testid: 'search-nav-scene' },
+    { id: 'machine', label: '机台', icon: SEARCH_NAV_ICON.machine, testid: 'search-nav-machine' },
+    { id: 'orders', label: '手机', icon: SEARCH_NAV_ICON.phone, testid: 'search-nav-orders' },
+    { id: 'inventory', label: '库存', icon: SEARCH_NAV_ICON.inventory, testid: 'search-nav-inventory' },
+  ];
+  return items
+    .map((it) => `<button type="button" class="search-chrome-nav-item${it.id === 'scene' ? ' is-home' : ''}" data-action="nav" data-arg="${it.id}" data-testid="${it.testid}">${it.icon}<span>${it.label}</span></button>`)
+    .join('');
 }
 
 function searchSideHead(ctx: Ctx, boxTypeId: string | null, revealHtml: string | null, statusHtml: string, sizeHtml: string): string {
@@ -325,14 +333,29 @@ function searchSide(inner: string, actions: string, extraClass = ''): string {
     ${inner}${actions}</aside>`;
 }
 
-function searchShell(ctx: Ctx, inner: string): string {
-  return `<div class="search-bench" data-testid="search-bench"><section class="search-stage" data-testid="search-stage" aria-label="搜箱">
-    <h1 class="sr" tabindex="-1">搜箱</h1>
-    <div class="search-art" aria-hidden="true">${searchDesk().html}${pageArt('search-shell', 'search-shell-art')}</div>
-    <div class="search-hit-layer">${searchBack(ctx)}${searchClose()}</div>
-    ${hudWallet(ctx, { style: searchPx(SEARCH_LAYOUT.wallet), testid: 'search-wallet' })}
-    ${inner}
-  </section></div>`;
+/**
+ * R18 07 搜箱页壳：画外上下栏各 56 屏幕像素，中间 1586×992 舞台等比 contain；
+ * 返回/页面名/钱包/关闭固定在顶栏，底栏只放真实页间入口。舞台内保留桌面、箱壳、格盘与右信息面。
+ */
+function searchShell(ctx: Ctx, inner: string, stateName: 'active' | 'done' | 'empty'): string {
+  return `<div class="search-bench search-page" data-testid="search-bench">
+    <div class="search-stage-wrap">
+      <section class="search-stage" data-testid="search-stage" data-search-state="${stateName}" aria-label="搜箱">
+        <div class="search-art" aria-hidden="true">${searchDesk().html}${pageArt('search-shell', 'search-shell-art')}</div>
+        ${inner}
+      </section>
+    </div>
+    <header class="search-chrome search-chrome-top" data-testid="search-chrome-top">
+      ${searchBack(ctx)}
+      <span class="search-chrome-rule" aria-hidden="true"></span>
+      <h1 class="search-chrome-title" tabindex="-1">搜箱</h1>
+      <div class="search-chrome-right">
+        <span class="search-chrome-wallet-wrap"><span class="search-chrome-wallet-label" aria-hidden="true">余额</span>${hudWallet(ctx, { cls: 'search-chrome-wallet', testid: 'search-wallet', compact: true })}<span class="search-chrome-wallet-unit" aria-hidden="true">币</span></span>
+        ${searchClose()}
+      </div>
+    </header>
+    <nav class="search-chrome search-chrome-bottom" data-testid="search-chrome-bottom" aria-label="快捷入口"><div class="search-chrome-nav">${searchNav()}</div></nav>
+  </div>`;
 }
 
 /** 活动态：真实 entry.cells 放入 717×643 视窗；4 列、行数按 layout.h 均分铺满（R8 起不再内部滚动）。 */
@@ -367,7 +390,7 @@ function searchActive(ctx: Ctx, s: GameState, box: BoxSession): string {
         <div class="box-board" style="--box-cols:${box.layout.w};--box-rows:${rows};--board-h:${boardHeight}px" data-testid="box-board">${gridCells}${entries}</div>
       </div>
     </div>
-    ${searchSide(`${searchSideHead(ctx, box.boxTypeId, reveal, status, size)}${notes}`, `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.leave)}">${searchLeave()}</div>`)}`);
+    ${searchSide(`${searchSideHead(ctx, box.boxTypeId, reveal, status, size)}${notes}`, `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.leave)}">${searchLeave()}</div>`)}`, 'active');
 }
 
 /** 完成态单格：仍按完成前的 cells 放回原格盘；物品已整箱入库，实例不存在时只留空位说明。 */
@@ -416,7 +439,7 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
         <div class="box-board" style="--box-cols:${layout.w};--box-rows:${rows};--board-h:${SEARCH_LAYOUT.grid[3]}px" data-testid="box-board">${gridCells}${entries}</div>
       </div>
     </div></div>
-    ${searchSide(`${searchSideHead(ctx, last.boxTypeId, `共 <b class="num">${count}</b> 件已入库`, '整箱已自动入库，无需领取', `箱内 ${layout.w} 列 × ${rows} 行`)}${notes}`, actions)}`);
+    ${searchSide(`${searchSideHead(ctx, last.boxTypeId, `共 <b class="num">${count}</b> 件已入库`, '整箱已自动入库，无需领取', `箱内 ${layout.w} 列 × ${rows} 行`)}${notes}`, actions)}`, 'done');
 }
 
 /** 无任务：同一桌面与空箱壳，空格盘 + 空态说明；不冒称上一箱仍在。 */
@@ -431,7 +454,7 @@ function searchEmpty(ctx: Ctx): string {
   return searchShell(ctx, `<div class="search-board search-board-empty">
       <div class="search-board-scroll" style="${searchPx(SEARCH_LAYOUT.grid)}">${pageArt('search-empty-grid', 'search-grid-art')}</div>
     </div>
-    ${searchSide(`${searchSideHead(ctx, null, null, '搜箱任务空闲', '整箱揭晓后自动入库，无需领取')}${notes}`, actions)}`);
+    ${searchSide(`${searchSideHead(ctx, null, null, '搜箱任务空闲', '整箱揭晓后自动入库，无需领取')}${notes}`, actions)}`, 'empty');
 }
 
 export function renderSearch(ctx: Ctx): string {

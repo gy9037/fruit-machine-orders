@@ -91,13 +91,19 @@
    侧栏用 search-panel-material 材质 + 原生文字/分隔线，不把带“已揭晓 2/4”示例的整页图当背景。
    舞台内 1px = 1 设计像素，整组按 --search-scale 等比 contain，根页不滚动。 */
 
-.drawer.drawer-search { top: var(--banner-h, 0px); bottom: 0; left: 0; width: 100vw; display: block; padding: 0; border: 0; box-shadow: none; background: #17120e; }
+.drawer.drawer-search { top: var(--banner-h, 0px); bottom: 0; left: 0; width: 100vw; display: block; padding: 0; border: 0; box-shadow: none; background: #0b0d0c; }
 .drawer-search .drawer-bar { display: none; }
 .drawer-search .drawer-body { position: absolute; inset: 0; height: auto; padding: 0 !important; overflow: hidden; display: block; }
 .drawer-search .drawer-body > .repair-goal { display: none; }
 .drawer-search .drawer-body > .page { position: absolute; inset: 0; width: auto; max-width: none; height: auto; margin: 0; padding: 0 !important; }
 
 .search-bench { position: absolute; inset: 0; }
+/* R18：上下画外栏各 56 屏幕像素；舞台在中间按 contain 缩放，根页不滚动。 */
+.search-bench.search-page {
+  display: grid; grid-template-rows: 56px minmax(0, 1fr) 56px; background: #0b0d0c;
+  padding: 0; overflow: hidden; height: auto; min-height: 0;
+}
+.search-stage-wrap { position: relative; min-height: 0; overflow: hidden; }
 .search-stage {
   position: absolute; left: 50%; top: 50%; width: 1586px; height: 992px; overflow: hidden; isolation: isolate;
   transform: translate(-50%, -50%) scale(var(--search-scale, 1)); transform-origin: center;
@@ -113,6 +119,9 @@
 /* 桌面 / 箱壳：净件原坐标，不裁切、不重采样。 */
 .search-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .search-desk-art { position: absolute; left: 0; top: 0; width: 1586px; height: 992px; object-fit: fill; display: block; }
+/* 缺整张净底时：从左/右补箱外台面，箱壳与格盘仍由独立净件覆盖。 */
+.search-desk-left-art { position: absolute; left: 0; top: 0; width: 250px; height: 992px; object-fit: fill; display: block; }
+.search-desk-right-art { position: absolute; left: 1188px; top: 0; width: 22px; height: 992px; object-fit: fill; display: block; }
 .search-shell-art { position: absolute; left: 250px; top: 0; width: 938px; height: 984px; object-fit: fill; display: block; }
 
 /* 格盘视窗 [361,212,717,643]：4 列 × 4 行原尺寸；超出 4 行只在视窗内纵向滚动，不拉长箱壳。 */
@@ -134,7 +143,7 @@
   width: 100%; height: var(--board-h, 643px); gap: 0; padding: 0; margin: 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
 }
-.search-stage .box-grid-cell { position: relative; min-width: 0; min-height: 0; border: 1px solid #d3c7ae24; border-radius: 6px; background: #16120e66; }
+.search-stage .box-grid-cell { position: relative; min-width: 0; min-height: 0; border: 1px solid #ffffff1f; border-radius: 6px; background: #232422; }
 .cell-art { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: fill; display: block; }
 .search-board.is-opening .search-board-scroll { filter: brightness(.84); }
 
@@ -144,7 +153,7 @@
   min-width: 0; min-height: 0; overflow: hidden; border-radius: 8px;
   font-size: 20px; line-height: 1.2; text-align: center;
 }
-.search-stage .box-item.revealed { background: #241c15; border: 1px solid #ffffff26; box-shadow: inset 0 0 0 1px #00000059; }
+.search-stage .box-item.revealed { background: #241c15; border: 2px solid #ffffff26; box-shadow: inset 0 0 0 1px #00000059; }
 .search-stage .box-item.revealed .item-visual { filter: drop-shadow(0 6px 10px #0009); background: transparent; }
 .search-stage .box-item.revealed .item-visual .item-frame { border: 0; background: none; }
 .search-stage .box-item.revealed .item-name {
@@ -154,53 +163,104 @@
 }
 .search-stage .box-item.revealed .quality { position: absolute; right: 7px; top: 7px; z-index: 2; font-size: 14px; box-shadow: 0 1px 3px #0008; }
 .search-stage .box-item .ordinal { position: absolute; left: 7px; top: 5px; z-index: 2; font: 600 15px/1 'Songti SC', serif; color: #f6ecd6aa; text-shadow: 0 1px 2px #000; }
-.search-stage .box-item.revealed[data-quality='gray'] { background: linear-gradient(180deg, #55524b, #26221d); }
-.search-stage .box-item.revealed[data-quality='white'] { background: linear-gradient(180deg, #6b6456, #2a251d); }
-.search-stage .box-item.revealed[data-quality='green'] { background: linear-gradient(180deg, #2f6b45, #16251b); }
-.search-stage .box-item.revealed[data-quality='blue'] { background: linear-gradient(180deg, #2c5169, #161f25); }
-.search-stage .box-item.revealed[data-quality='purple'] { background: linear-gradient(180deg, #513463, #201826); }
-.search-stage .box-item.revealed[data-quality='gold'] { background: linear-gradient(180deg, #6d5321, #2a2112); }
-.search-stage .box-item.revealed[data-quality='red'] { background: linear-gradient(180deg, #6c2c22, #291512); }
+/* R18 06：品质底色更饱和，边框取同品质亮线；名称仍压在底部暗渐变上。 */
+.search-stage .box-item.revealed[data-quality='gray'] { background: linear-gradient(180deg, #5d5a53, #33302a); border-color: #c7c2b7; }
+.search-stage .box-item.revealed[data-quality='white'] { background: linear-gradient(180deg, #716a5c, #35302a); border-color: #ded6c6; }
+.search-stage .box-item.revealed[data-quality='green'] { background: linear-gradient(180deg, #2f7a4d, #1a3a27); border-color: #79c98d; }
+.search-stage .box-item.revealed[data-quality='blue'] { background: linear-gradient(180deg, #24558c, #122a42); border-color: #7db5e8; }
+.search-stage .box-item.revealed[data-quality='purple'] { background: linear-gradient(180deg, #5b3a78, #281b3a); border-color: #bb93dc; }
+.search-stage .box-item.revealed[data-quality='gold'] { background: linear-gradient(180deg, #7a5c20, #3a2a10); border-color: #e0b85e; }
+.search-stage .box-item.revealed[data-quality='red'] { background: linear-gradient(180deg, #7d2a20, #3a1613); border-color: #e58b7f; }
 
-.search-stage .box-item.masked { background: #20211e; border: 2px solid #d3c7aecc; border-radius: 9px; box-shadow: inset 0 0 0 2px #00000059; }
-.search-stage .box-item.masked.mask-2x2 { border: 0; box-shadow: none; background: transparent; }
-/* 缺 2×2 蒙版净件时仍给中性框，不让当前 2×2 件只剩一个圈。 */
-.search-stage .box-item.masked.mask-2x2:not(:has(.mask-art)) { border: 2px solid #d3c7aecc; box-shadow: inset 0 0 0 2px #00000059; background: #20211e; }
-.search-stage .box-item.masked.searching { border-color: #f2e6c9; box-shadow: inset 0 0 0 2px #00000059, 0 0 12px #f2e6c933; }
-.mask-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
-.mask-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--mw), minmax(0, 1fr)); grid-template-rows: repeat(var(--mh), minmax(0, 1fr)); }
-.mask-cell-art { width: 100%; height: 100%; object-fit: fill; display: block; }
-/* R11 搜箱：放大镜不再原地自转，而是围绕当前格中心沿边画圈扫描；未揭晓格仍只叠 ❓。
-   不写倒计时/百分比/品质暗示。 */
-.search-lens-orbit {
-  position: absolute; left: 50%; top: 50%; width: 64%; height: 64%; margin: -32% 0 0 -32%;
-  pointer-events: none; animation: search-orbit 2.4s linear infinite;
+/* 未知格：R18 的深灰斜纹蒙版，按真实占格切内线；没有 ❓、物品图、品质或倒计时。 */
+.search-stage .box-item.masked {
+  background: linear-gradient(180deg, #30312f, #262725);
+  border: 2px solid #bdb6a7d9; border-radius: 9px; box-shadow: inset 0 0 0 1px #00000066;
+  overflow: clip; contain: paint;
 }
+.search-stage .box-item.masked.searching { border-color: #f2e6c9; box-shadow: inset 0 0 0 1px #00000066, 0 0 14px #f2e6c933; }
+.mask-tiles { position: absolute; inset: 0; display: grid; overflow: hidden; border-radius: inherit; grid-template-columns: repeat(var(--mw), minmax(0, 1fr)); grid-template-rows: repeat(var(--mh), minmax(0, 1fr)); }
+.mask-tile {
+  position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; display: block;
+  background:
+    repeating-linear-gradient(135deg, #ffffff0d 0 2px, #0000 2px 9px),
+    linear-gradient(180deg, #30312f, #262725);
+  border-right: 1px solid #ffffff1c; border-bottom: 1px solid #ffffff1c;
+}
+.mask-tile:only-child { border: 0; }
+.mask-cell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+
+/* R14：放大镜锚在当前件占格中心，半径 7 设计 px、自转 ±8°、1600ms 一圈。
+   圆心在 128 视图的 (52,50)，119 显示时距盒左上 (48.3,46.5)，所以偏移与旋转中心都按圆心算。
+   未开始/已揭晓/完成不输出节点；暂停冻结、恢复续播；减少动态静止在 0ms 位。 */
 .search-lens {
-  position: absolute; left: 50%; top: 0; width: 56px; height: 56px; margin: -28px 0 0 -28px;
-  display: grid; place-items: center; pointer-events: none;
-  font: 700 44px/1 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+  position: absolute; left: 50%; top: 50%; width: 119px; height: 119px;
+  margin: -46.5px 0 0 -48.3px; pointer-events: none;
+  transform-origin: 48.3px 46.5px;
+  animation: search-lens-r14 1600ms linear infinite;
   filter: drop-shadow(0 2px 6px #000c);
-  animation: search-lens-level 2.4s linear infinite;
 }
-.box-item.masked.searching::after {
-  content: '';
-  position: absolute; left: 50%; top: 50%; width: 62%; aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%);
-  border: 2px dashed #f2e6c955; border-radius: 50%;
-  pointer-events: none;
-  animation: search-ring 2.4s ease-in-out infinite;
+.search-lens svg { display: block; width: 100%; height: 100%; }
+@keyframes search-lens-r14 {
+  0% { transform: translate(0, -7px) rotate(-8deg); }
+  25% { transform: translate(7px, 0) rotate(0deg); }
+  50% { transform: translate(0, 7px) rotate(8deg); }
+  75% { transform: translate(-7px, 0) rotate(0deg); }
+  100% { transform: translate(0, -7px) rotate(-8deg); }
 }
-@keyframes search-orbit { to { transform: rotate(360deg); } }
-@keyframes search-lens-level { to { transform: rotate(-360deg); } }
-@keyframes search-ring { 0%, 100% { opacity: .35; scale: .94; } 50% { opacity: .9; scale: 1; } }
-.mask-unknown {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  display: grid; place-items: center; pointer-events: none;
-  font: 700 42px/1 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
-  color: #f4e9d2; opacity: .78; text-shadow: 0 2px 5px #000c;
+.is-page-hidden .search-lens { animation-play-state: paused; }
+
+/* ── 画外栏：固定屏幕像素，不随舞台缩放；返回/页面名/钱包/关闭与底栏四入口 ── */
+.search-chrome {
+  position: relative; z-index: 20; display: flex; align-items: center; gap: 12px;
+  box-sizing: border-box; padding: 0 16px; background: #0d0e0d; color: #d9cbb0;
+  font: 500 15px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; border-bottom: 1px solid #3a2f22;
 }
-.box-item.masked.searching .mask-unknown { opacity: .3; }
+.search-chrome-top { grid-row: 1; }
+.search-chrome-bottom { grid-row: 3; justify-content: center; border-top: 1px solid #3a2f22; border-bottom: 0; }
+.search-chrome-back {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px;
+  border: 1px solid #7a633e; border-radius: 6px; background: #17130f; color: #ead7ad;
+  font: 700 15px/1 'Songti SC', 'STSong', serif; letter-spacing: 1px; white-space: nowrap; cursor: pointer;
+}
+.search-chrome-back::before { content: '‹'; font-size: 24px; line-height: 1; transform: translateY(-1px); }
+.search-chrome-back:hover, .search-chrome-back:focus-visible {
+  border-color: #d9b36a; color: #fff2d1; outline: none; box-shadow: 0 0 0 2px #d9b36a55;
+}
+.search-chrome-rule { width: 1px; height: 22px; background: #3a2f22; }
+.search-chrome-title { margin: 0; color: #b9ad97; font: 500 15px/1 'Songti SC', 'STSong', serif; letter-spacing: 1px; white-space: nowrap; }
+.search-chrome-right { display: flex; align-items: center; gap: 12px; margin-left: auto; min-width: 0; }
+.search-chrome-wallet-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.search-chrome-wallet-label, .search-chrome-wallet-unit { color: #b9ad97; font: 500 14px/1 'Songti SC', 'STSong', serif; }
+.search-chrome .search-chrome-wallet {
+  position: static; display: inline-flex; align-items: center; gap: 7px; width: auto; min-width: 0; height: auto;
+  padding: 0; border: 0; background: none; box-shadow: none; color: #e9d7b0;
+  font: 600 15px/1 'Songti SC', 'STSong', serif; white-space: nowrap;
+}
+.search-chrome .search-chrome-wallet .hud-wallet-amount { gap: 6px; font: 700 15px/1 'Songti SC', 'STSong', serif; }
+.search-chrome .search-chrome-wallet .hud-wallet-amount > span[aria-hidden='true'] { font-size: 18px; }
+.search-chrome .search-chrome-wallet .hud-wallet-sub { display: none; }
+.search-chrome-close {
+  display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #6b5836;
+  border-radius: 6px; background: transparent; color: #d9c79f; font: 700 24px/1 'Songti SC', serif; cursor: pointer;
+}
+.search-chrome-close:hover, .search-chrome-close:focus-visible {
+  color: #fff2d1; border-color: #d9b36a; outline: none; box-shadow: 0 0 0 2px #d9b36a55;
+}
+.search-chrome-nav {
+  display: flex; align-items: stretch; width: min(420px, calc(100vw - 32px)); height: 40px; padding: 2px;
+  box-sizing: border-box; border: 1px solid #4a3a28; border-radius: 6px; background: #17130f;
+}
+.search-chrome-nav-item {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+  padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #b9ad97; cursor: pointer;
+  font: 600 14px/1 'Songti SC', 'STSong', serif;
+}
+.search-chrome-nav-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.search-chrome-nav-item.is-home { border-color: #7a633e; background: #1c1812; color: #f1dfb4; }
+.search-chrome-nav-item:hover, .search-chrome-nav-item:focus-visible {
+  color: #fff2d1; background: #241c12; outline: none; box-shadow: inset 0 0 0 1px #d9b36a88;
+}
 
 /* 右信息面 V [1215,110,371,835]：材质片 + 原生分隔线/文字；缺 L05-info-blank 时用这张材质承载。 */
 .search-side { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #f3e4c4; }
@@ -213,7 +273,7 @@
 .search-side-material { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .9; }
 .search-side-head { display: contents; }
 .search-side-title {
-  position: absolute; left: 1252px; top: 104px; width: 320px; height: 92px; margin: 0;
+  position: absolute; left: 1252px; top: 88px; width: 320px; height: 84px; margin: 0;
   display: flex; align-items: center; font: 700 64px/1 'Songti SC', serif; letter-spacing: .1em; color: #f6e7c6;
   text-shadow: 0 2px 5px #0009;
 }
@@ -244,20 +304,9 @@
 }
 .search-stage .search-act:hover, .search-stage .search-act:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a59; outline: none; }
 .search-stage .search-act.primary { border-color: #b07a3e; background: linear-gradient(180deg, #4a2f18, #2a1a0e); color: #ffe9c2; }
-
-/* 返回 / 关闭 / 离开：原画牌面上的透明命中区；缺图时同坐标显示原生牌。 */
-.search-hit-layer { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-.search-stage .search-hit {
-  position: absolute; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 9px;
-  background: transparent; color: #f3e4c4; cursor: pointer; pointer-events: auto;
-}
-.search-stage .search-hit-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
-.search-stage .search-hit-label { position: relative; z-index: 1; font: 700 24px/1 'Songti SC', serif; color: #f6e7c6; }
-.search-stage .search-hit:has(.search-hit-img) .search-hit-label { color: transparent; text-shadow: none; }
-.search-stage .search-hit:not(:has(.search-hit-img)) { background: linear-gradient(180deg, #2b211a, #1a1310); border-color: #a8794a; box-shadow: inset 0 1px 0 #ffffff1a; }
-.search-stage .search-hit:hover, .search-stage .search-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
-.search-stage .search-hit-close .search-hit-label { font-size: 40px; }
-.search-stage .search-hit-leave { left: 0; top: 0; width: 100%; height: 100%; }
+.search-stage .search-leave { height: 100%; }
+/* 活动态离开键本身即完整木牌，不再套一层纸/木外框。 */
+.search-stage .search-side-actions:has(> .search-leave) { padding: 0; border: 0; background: none; box-shadow: none; }
 
 /* 完成态：同一空箱壳，中央视窗改为已入库清单；不重建原格位。 */
 .search-done {
@@ -281,12 +330,14 @@
 .search-done-effect { flex-basis: 100%; font-size: 17px; color: #c9b795; }
 
 .high-contrast .search-side::before { background: #000; }
-.high-contrast .search-act, .high-contrast .search-stage .search-hit:not(:has(.search-hit-img)) { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .search-act { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .search-stage .box-item.masked { background: #000; border-color: #fff; }
 .high-contrast .search-done { background: #000; color: #fff; }
 .high-contrast .search-side-note, .high-contrast .search-side-fine, .high-contrast .search-notes-body p { color: #fff; }
 
-.reduce-motion .search-lens, .reduce-motion .search-lens-orbit, .reduce-motion .box-item.masked.searching::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .search-lens, .search-lens-orbit, .box-item.masked.searching::after { animation: none; } }
+/* 减少动态：保持静止放大镜（0ms 位），不循环、不闪；暂停由页面隐藏类冻结。 */
+.reduce-motion .search-lens { animation: none; transform: translate(0, -7px) rotate(-8deg); }
+@media (prefers-reduced-motion: reduce) { .search-lens { animation: none; transform: translate(0, -7px) rotate(-8deg); } }
 
 /* ── 改装 L06：固定 1586×992 设计舞台（#139 Page2） ──
    workshop-clean.png 已是整页净底：招牌、门背灯板与电路、三槽与槽铭牌、空白夹板、绿色主按钮

@@ -422,33 +422,7 @@
 .ws-stage .hud-wallet-amount > span[aria-hidden='true'] { font-size: 24px; }
 .ws-stage .hud-wallet-sub { font-size: 14px; }
 
-/* ── 搜箱：奶油原画牌改木牌；补钱包 ── */
-/* 搜箱返回/关闭：必须压过 workshop.css 的 `.search-hit:not(:has(.search-hit-img))`
-   （0,3）——那里给未带净件的命中区回退深色渐变 + #a8794a 描边。这里用 0,4 明确选择
-   back/close 两个键，保证真木牌底、#2a170b 描边与同套内阴影，不再依赖同特异性后置顺序。 */
-.search-stage .search-hit-layer .search-hit.search-hit-back,
-.search-stage .search-hit-layer .search-hit.search-hit-close {
-  color: var(--hud-cream);
-  background: var(--hud-wood) var(--mat-wood, none) center / 260px auto;
-  border: 2px solid var(--hud-wood-line);
-  border-radius: var(--hud-radius);
-  box-shadow: var(--hud-shadow);
-}
-.search-stage .search-hit-img { display: none; }
-.search-stage .search-hit-label,
-.search-stage .search-hit:has(.search-hit-img) .search-hit-label {
-  color: var(--hud-cream);
-  font: 700 24px/1 var(--hud-font);
-  text-shadow: 0 1px 0 #000, 0 0 3px #000c;
-}
-.search-stage .search-hit-back .search-hit-label { font-size: 22px; letter-spacing: 0; }
-.search-stage .search-hit-close .search-hit-label { font-size: 40px; }
-.search-stage .search-hit:hover,
-.search-stage .search-hit:focus-visible { border-color: var(--hud-focus); box-shadow: 0 0 0 2px #ffd08a99, var(--hud-shadow); }
-.search-stage .hud-wallet { position: absolute; z-index: 7; height: 65px; font-size: 18px; }
-.search-stage .hud-wallet-amount { font-size: 22px; }
-.search-stage .hud-wallet-amount > span[aria-hidden='true'] { font-size: 22px; }
-.search-stage .hud-wallet-sub { font-size: 13px; }
+/* ── 搜箱：返回/页面名/钱包/关闭已移到画外顶栏（R24），舞台内只保留纸面动作键。 ── */
 
 /* ── 底栏：同一套木料/纸面底带与主次按钮外形 ── */
 .hud-actions {

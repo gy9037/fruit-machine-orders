@@ -15,15 +15,14 @@ describe('#141 R5E2 顶栏/底栏共用外壳', () => {
     expect(css).toContain('min-height: 44px');
   });
 
-  it('搜箱返回/关闭用显式 0,4 木牌 selector，压过 workshop.css 的未带净件回退', () => {
+  it('搜箱返回/关闭/钱包固定在画外顶栏，不再使用舞台内的假牌命中区', () => {
     const hud = readFileSync('src/ui/hud.css', 'utf8');
-    // `.search-stage .search-hit-layer .search-hit.search-hit-back` 比
-    // `.search-stage .search-hit:not(:has(.search-hit-img))` 多一层 class，且只命中 back/close。
-    expect(hud).toContain('.search-stage .search-hit-layer .search-hit.search-hit-back');
-    expect(hud).toContain('.search-stage .search-hit-layer .search-hit.search-hit-close');
-    expect(hud).toContain('border: 2px solid var(--hud-wood-line)');
+    expect(hud).not.toContain('.search-hit-layer');
     const workshop = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(workshop).toContain('.search-stage .search-hit:not(:has(.search-hit-img))');
+    for (const token of ['.search-chrome-top', '.search-chrome-back', '.search-chrome-close', '.search-chrome-wallet', '.search-chrome-bottom']) {
+      expect(workshop).toContain(token);
+    }
+    expect(workshop).not.toContain('.search-stage .search-hit');
   });
 
   it('场景、水果机、库存、手机、系统、改装、杂货铺顶栏都露出同一套返回/钱包/关闭件（系统页以画外顶栏返回与设置代替画内关闭）', async () => {

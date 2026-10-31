@@ -438,8 +438,8 @@ export class App {
     // #139 改装 L06：整页 1586×992 舞台等比 contain，夹板留原坐标，不重排。
     const ws = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--ws-scale', String(ws));
-    // #139 搜箱 L05：活动/完成/无任务共用同一 1586×992 桌面与箱壳，等比 contain。
-    const search = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    // #139 R24 搜箱 L05：活动/完成/无任务共用同一 1586×992 桌面与箱壳；R18 起上下各留 56 屏幕像素画外栏。
+    const search = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--search-scale', String(search));
     // #139 商店 L04a/b/c：四页共用同一 1586×992 舞台，切页不跳框。
     const shop = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
@@ -754,6 +754,8 @@ export class App {
     const el = this.opts.root.querySelector('.app');
     el?.classList.toggle('reduce-motion', this.prefs.reducedMotion);
     el?.classList.toggle('high-contrast', this.prefs.highContrast);
+    // 搜箱放大镜随页面隐藏冻结、恢复续播；只影响表现循环，不动领域计时。
+    el?.classList.toggle('is-page-hidden', this.opts.root.ownerDocument.visibilityState === 'hidden');
   }
 
   /** 音乐控件只读引擎状态；无资源时返回空串（公开构建）。 */
@@ -1562,6 +1564,7 @@ export class App {
   private onVisibility(): void {
     const doc = this.opts.root.ownerDocument;
     const now = this.opts.now?.() ?? performance.now();
+    doc.querySelector('.app')?.classList.toggle('is-page-hidden', doc.visibilityState === 'hidden');
     // 序章随页面隐藏暂停、可见后续播，只影响演出；经营计时照旧由 Game 按既有规则处理。
     if (doc.visibilityState === 'hidden') {
       this.hiddenAt = now;

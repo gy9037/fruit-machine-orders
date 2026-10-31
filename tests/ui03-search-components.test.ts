@@ -48,7 +48,8 @@ describe('UI-03 淘货与实体搜箱', () => {
       const el = h.root.querySelector<HTMLElement>(`[data-testid=box-entry-${i}]`)!;
       const item = h.state().inventory.items[entry.itemId]!;
       for (const secret of [item.defId, item.quality, itemName(h.config, item.defId), item.id]) expect(el.outerHTML).not.toContain(secret);
-      expect(el.textContent?.trim()).toBe('❓');
+      expect(el.textContent?.trim()).toBe('');
+      expect(el.getAttribute('aria-label')).toContain(`${entry.cells.w}×${entry.cells.h} 格`);
       expect(el.style.gridColumn).toBe(`${entry.cells.x + 1} / span ${entry.cells.w}`);
       expect(el.style.gridRow).toBe(`${entry.cells.y + 1} / span ${entry.cells.h}`);
     }
@@ -59,14 +60,17 @@ describe('UI-03 淘货与实体搜箱', () => {
     h.advance(250);
     expect(h.root.querySelector('[data-testid=box-entry-0]')).toBe(current);
     expect(current.outerHTML).toBe(markup);
-    expect(current.textContent?.trim()).toBe('❓🔍');
+    expect(current.textContent?.trim()).toBe('');
+    expect(current.querySelector('.search-lens svg')).not.toBeNull();
     expect(current.querySelector('[aria-valuenow]')).toBeNull();
     h.advance(2500);
     expect(h.root.querySelector('[data-testid=box-entry-0]')?.getAttribute('data-quality')).toBe('green');
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(h.root.querySelector('[data-testid=box-entry-1]')?.getAttribute('data-quality')).toBeNull();
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-orbit 2.4s linear infinite');
+    expect(css).toContain('animation: search-lens-r14 1600ms linear infinite');
+    expect(css).toContain('translate(0, -7px) rotate(-8deg)');
+    expect(css).toContain('.is-page-hidden .search-lens');
     expect(css).toContain('.reduce-motion .search-lens');
   });
 

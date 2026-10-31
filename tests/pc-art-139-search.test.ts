@@ -32,7 +32,8 @@ describe('#139 搜箱 L05 舞台', () => {
     h.advance(h.config.boxes.openMs + 250);
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-orbit 2.4s linear infinite');
+    expect(css).toContain('animation: search-lens-r14 1600ms linear infinite');
+    expect(css).toContain('.is-page-hidden .search-lens');
     expect(css).toContain('.reduce-motion .search-lens');
   });
 
@@ -118,9 +119,8 @@ describe('#139 搜箱 L05 舞台', () => {
     expect(SEARCH_SIZE).toEqual([1586, 992]);
     expect(SEARCH_LAYOUT.shell).toEqual([250, 0, 938, 984]);
     expect(SEARCH_LAYOUT.grid).toEqual([361, 212, 717, 643]);
-    expect(SEARCH_LAYOUT.back).toEqual([1232, 24, 173, 65]);
-    expect(SEARCH_LAYOUT.close).toEqual([1502, 23, 63, 65]);
-    expect(SEARCH_LAYOUT.leave).toEqual([1250, 761, 309, 65]);
+    expect(SEARCH_LAYOUT.title).toEqual([1252, 88, 320, 84]);
+    expect(SEARCH_LAYOUT.leave).toEqual([1250, 730, 309, 66]);
     expect(SEARCH_CELL_W).toBeCloseTo(179.25, 5);
     expect(SEARCH_CELL_H).toBeCloseTo(160.75, 5);
     const css = readFileSync('src/ui/workshop.css', 'utf8');
@@ -129,6 +129,9 @@ describe('#139 搜箱 L05 舞台', () => {
     expect(css).toContain('scale(var(--search-scale, 1))');
     const app = readFileSync('src/ui/app.ts', 'utf8');
     expect(app).toContain("setProperty('--search-scale'");
-    expect(app).toContain("drawer-search");
+    expect(app).toContain('vh - 112');
+    expect(app).toContain('is-page-hidden');
+    const workshop = readFileSync('src/ui/workshop.css', 'utf8');
+    expect(workshop).toContain('grid-template-rows: 56px minmax(0, 1fr) 56px');
   });
 });
