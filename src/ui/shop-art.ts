@@ -1,4 +1,4 @@
-// #139 Page2：商店/购箱/收购/物品回收 L04a/L04b/L04c 固定 1586×992 设计舞台的坐标事实源。
+// #139 Page2：商店/购箱/周期收购/低价兜售 L04a/L04b/L04c 固定 1586×992 设计舞台的坐标事实源。
 // R7：首页/收购/回收改用 `.local/design-r6` 的干净层（L04a-home-clean、L04c-buyback-clean 等 9 件），
 // 不再用设计整页底 + 派生清字覆盖；R8 购箱页改 `.local/design-r7b` 的 L04b-home-clean 干净整页底，
 // 价签/购买键/资金牌换净件，箱型名与招牌改成实时文字。
@@ -65,7 +65,7 @@ export const SHOP_LAYOUT = {
   ledgerDetailPaper: [1187, 241, 369, 653] as Rect,
   ledgerBottom: [570, 876, 1010, 58] as Rect,
   // 详情纸内派生版面（相对舞台的绝对坐标）。分隔线在净件 y=91（虚线）/ y=350（实线）。
-  detailTitle: [1216, 282, 300, 44] as Rect,
+  detailTitle: [1214, 282, 326, 44] as Rect,
   detailArt: [1246, 336, 130, 130] as Rect,
   detailFacts: [1215, 470, 320, 92] as Rect,
   detailQtyLabel: [1215, 564, 200, 24] as Rect,

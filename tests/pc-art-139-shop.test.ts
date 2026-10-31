@@ -82,7 +82,7 @@ describe('#139 商店 L04a 首页', () => {
     openShop(off);
     const low = off.root.querySelector<HTMLButtonElement>('[data-testid=shop-lowprice]')!;
     expect(low.disabled).toBe(true);
-    expect(low.textContent).toContain('当前配置没有物品回收');
+    expect(low.textContent).toContain('当前配置没有低价兜售');
     expect(low.getAttribute('style')).toBe(baseline[2]);
   });
 });
@@ -203,14 +203,14 @@ describe('#139 收购 L04c', () => {
 });
 
 describe('#139 物品回收 L04c 变体', () => {
-  it('标题改低价、清单头写 60%/不占额度，详情显示基础价/兜售价/数量/到账且无轮次额度', async () => {
+  it('标题改低价兜售、清单头写 60%/不占额度，详情显示基础价/兜售价/数量/到账且无轮次额度', async () => {
     const s = withBuybackRows(fresh(config, [{ defId: 'cable_tie' }, { defId: 'cable_tie' }]), config, ['cable_tie']);
     const h = await mount({ state: s });
     openShop(h);
     h.click('[data-testid=shop-lowprice]');
     expect(h.root.querySelector('[data-testid=shop-lowprice-page]')).not.toBeNull();
-    expect(h.text('[data-testid=shop-stage]')).toContain('物品回收');
-    expect(h.text('[data-testid=lowprice-round]')).toContain('基础价 60%');
+    expect(h.text('[data-testid=shop-stage]')).toContain('低价兜售');
+    expect(h.text('[data-testid=lowprice-round]')).toContain('基础价60%');
     expect(h.text('[data-testid=lowprice-round]')).toContain('不占收购额度');
     expect(h.root.querySelector('[data-testid=buyback-round]')).toBeNull();
     const tie = '[data-testid=lowprice-cable_tie]';

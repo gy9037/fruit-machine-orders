@@ -732,6 +732,16 @@ export class App {
 
   private afterRender(): void {
     this.coinFeeder.sync();
+    // 收购/低价清单：选中行可能不在首屏（默认选第一行有货的品种），滚到可见，详情与选中行不脱节。
+    const shopList = this.regions.drawer.querySelector<HTMLElement>('.shop-list-scroll');
+    const shopSelected = shopList?.querySelector<HTMLElement>('.buyback-row.is-selected');
+    if (shopList !== null && shopList !== undefined && shopSelected !== null && shopSelected !== undefined) {
+      const list = shopList.getBoundingClientRect();
+      const row = shopSelected.getBoundingClientRect();
+      if (row.top < list.top || row.bottom > list.bottom) {
+        shopList.scrollTop = shopSelected.offsetTop - shopList.offsetTop - 3;
+      }
+    }
     if (this.story !== null) {
       // 翻镜、到停点时被替换的控件或标题会丢焦点：退回本镜标题，焦点不漏到 inert 的经营层。
       const doc = this.opts.root.ownerDocument;

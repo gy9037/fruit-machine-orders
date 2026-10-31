@@ -1,6 +1,6 @@
 // 箱子商店与搜箱（03-ui-ux.md §7—§8）。搜箱进度只读 state.boxes（领域 Tick 推进）；
 // 未揭晓件只显示序号与占格，不读取其物品定义；当前件只显示与计时无关的固定弧长循环圈。
-// #139 Page2：商店四页（杂货铺首页/购箱/收购/物品回收）。R7 起首页与收购页用 `.local/design-r6`
+// #139 Page2：商店四页（杂货铺首页/购箱/周期收购/低价兜售）。R7 起首页与收购页用 `.local/design-r6`
 // 的干净层（L04a-home-clean / L04c-buyback-clean + 入口牌/价签/标题/行/详情/成交键 9 件）作底，
 // 购箱页仍以 L04b 设计底承载木箱与招牌、价签换正式净纸；实时控件覆盖在上层。
 // R21：购箱页按 R18 06 行把价签/购买键/原因区收到箱脚桌面，价格、件数、最少行与品质
@@ -182,7 +182,7 @@ function renderShopHome(ctx: Ctx): string {
   const entries: ShopEntry[] = [
     { rect: e1, to: 'boxes', title: '淘货', actionLine: '挑箱子', testid: 'shop-browse', state: boxesState },
     { rect: e2, to: 'buyback', title: '周期收购', actionLine: '查看收购清单', testid: 'shop-buyback', state: shopState, disabledReason: shopMissing ? shopState : undefined },
-    { rect: e3, to: 'lowprice', title: '低价兜售', actionLine: '按基础价60%出售', testid: 'shop-lowprice', state: lowState, plain: true, disabledReason: ctx.config.lowPriceSale === null ? '当前配置没有物品回收' : undefined },
+    { rect: e3, to: 'lowprice', title: '低价兜售', actionLine: '按基础价60%出售', testid: 'shop-lowprice', state: lowState, plain: true, disabledReason: ctx.config.lowPriceSale === null ? '当前配置没有低价兜售' : undefined },
   ];
   return `<div class="shop-bench shop-home-page" data-testid="shop-home">
     <div class="shop-home-stage-wrap">

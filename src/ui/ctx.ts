@@ -14,7 +14,7 @@ export type PageId = 'scene' | 'machine' | 'orders' | 'inventory' | 'shop' | 'se
 export const HOME_PAGE: PageId = 'scene';
 export const isMachineView = (page: PageId): boolean => page === 'scene' || page === 'machine';
 
-/** 杂货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115），lowprice 为物品回收（#117）。 */
+/** 杂货铺是店外独立页；home 为老板，boxes 为淘货，buyback 为本轮周期收购清单（#115），lowprice 为低价兜售（#117，物品回收渠道）。 */
 export type ShopView = 'home' | 'boxes' | 'buyback' | 'lowprice';
 /** 搜箱页的会话级返回目标：从杂货铺进入才显示“返回杂货铺”，其余入口只回场景。 */
 export type SearchReturn = 'scene' | 'shop';
@@ -159,7 +159,7 @@ export interface UiState {
   rongPose: 'reception' | 'machine';
   /** 来客层开发预览；只在客户 flag 开启且没有真实来访时显示，不伪造订单或人数。 */
   customerPreview: boolean;
-  /** 杂货铺子态：老板／淘货／周期收购／物品回收；只在本会话有效，不写存档。 */
+  /** 杂货铺子态：老板／淘货／周期收购／低价兜售；只在本会话有效，不写存档。 */
   shopView: ShopView;
   /** 收购/低价右详情当前品种；只属 UI 选择，不写存档。 */
   shopSelected: string | null;

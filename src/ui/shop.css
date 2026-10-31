@@ -1,4 +1,4 @@
-/* #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 收购 / 物品回收变体）
+/* #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 周期收购 / 低价兜售）
    固定 1586×992 设计舞台：舞台内 1px = 1 设计像素，整组按 --shop-scale 等比 contain，根页不滚动。
    R7：首页/收购/回收用 `.local/design-r6` 干净层（9 件）作整页底或分区底，实时控件覆盖在上层；
    购箱页仍以 L04b 设计底承载木箱。缺图（公开构建）时同坐标回退原生材质色与文字。 */
@@ -334,48 +334,71 @@
 }
 .shop-stage .buyback-list::-webkit-scrollbar { width: 10px; }
 .shop-stage .buyback-list::-webkit-scrollbar-thumb { background: #b08a4a99; border-radius: 5px; }
-/* 一行 = 净件 L04c-buyback-row（550×140 原尺寸）；未选中略压饱和，选中另加金框，不发明新状态图。 */
+/* 一行 = 净件 L04c-buyback-row（550×140 原尺寸）；品质由底色/名称/类别标签共同表达（R18-UI-05）。
+   选中另加双金框与“查看中”，金色选中框不是品质色；六品质底色只由 data-quality 决定。 */
 .shop-stage .buyback-row {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 8px;
-  height: 140px; box-sizing: border-box; margin: 0; padding: 10px 10px 10px 12px; border: 0; border-radius: 0;
-  background: none; color: #3b2a19;
+  --bb-tint: #b5a98f; --bb-tint-a: .16;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 6px;
+  height: 140px; box-sizing: border-box; margin: 0; padding: 8px 8px 8px 12px; border: 0; border-radius: 0;
+  background: none; color: #3b2a19; isolation: isolate;
 }
+.shop-stage .buyback-row[data-quality='gray'] { --bb-tint: #8e897f; --bb-tint-a: .22; }
+.shop-stage .buyback-row[data-quality='green'] { --bb-tint: #78b25f; --bb-tint-a: .30; }
+.shop-stage .buyback-row[data-quality='blue'] { --bb-tint: #6f9fcf; --bb-tint-a: .30; }
+.shop-stage .buyback-row[data-quality='purple'] { --bb-tint: #a47bc0; --bb-tint-a: .30; }
+.shop-stage .buyback-row[data-quality='gold'] { --bb-tint: #d8b14a; --bb-tint-a: .34; }
+.shop-stage .buyback-row[data-quality='red'] { --bb-tint: #cc7265; --bb-tint-a: .30; }
 .bb-row-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
-.shop-stage .buyback-row:not(.is-selected) { border-radius: 6px; box-shadow: inset 0 0 0 3px #d9c39a; }
-.shop-stage .buyback-row:not(.is-selected) .bb-row-art { filter: saturate(.78) brightness(1.01); }
-.shop-stage .buyback-row.is-selected { border-radius: 6px; box-shadow: inset 0 0 0 3px #a8762f, inset 0 0 22px #d8b06a55; }
+.shop-stage .buyback-row::before {
+  content: ''; position: absolute; inset: 3px; z-index: 1; border-radius: 4px; background: var(--bb-tint);
+  opacity: var(--bb-tint-a); mix-blend-mode: multiply; pointer-events: none;
+}
+.shop-stage .buyback-row:not(.is-selected) { border-radius: 6px; box-shadow: inset 0 0 0 2px #d9c39aaa; }
+.shop-stage .buyback-row:not(.is-selected) .bb-row-art { filter: saturate(.82) brightness(1.01); }
+.shop-stage .buyback-row.is-selected { border-radius: 6px; box-shadow: inset 0 0 0 3px #8a5a12, inset 0 0 0 5px #f6d98a, 0 0 16px #d8a24a55; }
 .shop-stage .buyback-row.is-selected .bb-row-art { filter: saturate(1.04) brightness(1.03); }
-.shop-stage .buyback-row > :not(.bb-row-art) { position: relative; z-index: 1; }
-.shop-stage .bb-action { grid-column: 2; grid-row: 1; }
+.shop-stage .buyback-row > :not(.bb-row-art) { position: relative; z-index: 2; }
+.shop-stage .bb-action { grid-column: 2; grid-row: 1; z-index: 3; }
 .shop-stage .bb-select { grid-column: 1; grid-row: 1; }
 .shop-stage .bb-select {
-  display: grid; grid-template-columns: 66px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; height: 100%;
+  display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; height: 100%;
   padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;
 }
-.shop-stage .bb-thumb { display: grid; place-items: center; width: 66px; height: 66px; }
-.shop-stage .bb-thumb .item-visual { width: 62px; height: 62px; }
+.shop-stage .bb-thumb { display: grid; place-items: center; width: 124px; height: 124px; }
+.shop-stage .bb-thumb .item-visual { width: 112px; height: 112px; border-radius: 3px; }
+.shop-stage .bb-thumb .item-frame { border: 1px solid #c9b68d; background: radial-gradient(circle at 50% 42%, #f7efdc 0, #e7d9b9 72%); }
 .shop-stage .bb-main { display: grid; gap: 3px; min-width: 0; }
-.shop-stage .bb-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 21px; line-height: 1.1; }
+.shop-stage .buyback-row.is-selected .bb-main { padding-right: 54px; }
+.shop-stage .bb-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 21px; line-height: 1.1; }
 .shop-stage .bb-name b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 23px/1.1 'Songti SC', serif; }
-.shop-stage .bb-kind { font-size: 14px; color: #6b573a; }
+.shop-stage .bb-kind { flex: none; min-height: 22px; padding: 0 6px; font-size: 14px; }
 .shop-stage .quality { flex: none; font-size: 14px; }
-.shop-stage .bb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; font-size: 14px; line-height: 1.35; color: #5a4430; }
+.shop-stage .bb-facts { display: flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 15px; line-height: 1.35; color: #5a4430; }
 .shop-stage .bb-facts > span { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop-stage .bb-facts i { font-style: normal; color: #7a6446; }
-.shop-stage .bb-facts b { font-size: 17px; color: #8a2f1f; }
+.shop-stage .bb-facts b { font-size: 18px; color: #8a2f1f; }
+.shop-stage .bb-avail { font-weight: 700; color: #4a3622; }
+.shop-stage .buyback-row[data-sellable='0'] .bb-avail { color: #8a2f1f; }
+.shop-stage .bb-quota { display: flex; align-items: baseline; gap: 3px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; line-height: 1.2; color: #6b573a; }
+.shop-stage .bb-quota i { font-style: normal; color: #7a6446; }
+.shop-stage .bb-quota b { font-size: 14px; color: #6a2a16; }
 .shop-stage .bb-action { display: grid; justify-items: stretch; gap: 3px; }
 .shop-stage .shop-sell-mini {
-  display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 6px;
-  font: 700 17px/1 'Songti SC', serif; color: #fff3dd; background: #2f5b3f; border: 2px solid #1f3d2a; border-radius: 5px;
+  display: flex; align-items: center; justify-content: center; gap: 3px; width: 42px; height: 42px; padding: 0;
+  font: 700 17px/1 'Songti SC', serif; color: #fff3dd; background: #2f5b3f; border: 2px solid #1f3d2a; border-radius: 50%;
 }
-.shop-stage .shop-sell-mini .icon { width: 18px; height: 18px; }
+.shop-stage .shop-sell-mini .icon { width: 20px; height: 20px; }
 .shop-stage .shop-sell-mini[disabled] { background: #d8c8a8; border-color: #b8a789; color: #6b5b47; }
 .shop-stage .shop-sell-mini:not([disabled]):hover, .shop-stage .shop-sell-mini:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 2px #ffd08a66; outline: none; }
-.shop-stage .bb-reason { font-size: 11px; line-height: 1.15; color: #8a2f1f; text-align: center; }
+.shop-stage .buyback-row > .bb-current {
+  position: absolute; z-index: 4; right: 56px; top: 8px; padding: 2px 6px; border-radius: 3px;
+  background: #3b2a19e8; border: 1px solid #d8b46a; color: #ffe6ae;
+  font: 700 13px/1.2 'Songti SC', serif; letter-spacing: .06em; pointer-events: none;
+}
 
 .shop-detail-title {
   position: absolute; z-index: 2; margin: 0; display: flex; align-items: center; gap: 8px; overflow: hidden;
-  font: 700 32px/1.1 'Songti SC', serif; color: #3b2a19; white-space: nowrap;
+  font: 700 30px/1.1 'Songti SC', serif; color: #3b2a19; white-space: nowrap;
 }
 .shop-detail-title .quality { font-size: 14px; }
 .shop-detail-art { position: absolute; z-index: 1; display: grid; place-items: center; }

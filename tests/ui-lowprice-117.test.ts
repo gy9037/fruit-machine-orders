@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #117 原生 UI：杂货铺第三扇门“物品回收”、库存物品卡入口、数量确认层、取消与成交、刷新保持、帮助文案与校准链。
+// #117 原生 UI：杂货铺第三扇门“低价兜售”、库存物品卡入口、数量确认层、取消与成交、刷新保持、帮助文案与校准链。
 // 证据分类：[happy-dom] 实际 App handler 与渲染；[合法前置档] withItems／withBuybackRows 新档；[注入] MemoryStorage 结果未知。几何与三宽由浏览器 QA 另验。
 import { describe, expect, it } from 'vitest';
 import { historicalInitialState as createInitialState } from './helpers';
@@ -20,7 +20,7 @@ function prepared(items: Array<{ defId: string; slot?: string }>, cash = 0, list
   return withBuybackRows(withItems(fresh, config, items, { cash }), config, listed);
 }
 
-describe('#117 杂货铺物品回收页 [happy-dom]', () => {
+describe('#117 杂货铺低价兜售页 [happy-dom]', () => {
   it('第三扇门 → 列出仓库物品的基础价、60% 兜售价与持有数；数量确认、取消不成交、确认后一次成交', async () => {
     const h = await mount({ state: prepared([{ defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'automatic_wire_stripper' }], 0, ['cable_tie']) });
     openShop(h);
@@ -32,7 +32,9 @@ describe('#117 杂货铺物品回收页 [happy-dom]', () => {
     expect(h.text(`${tie} [data-testid=lp-base]`)).toBe('1');
     expect(h.text(`${tie} [data-testid=lp-price]`)).toBe('0.60');
     expect(h.text(`${tie} [data-testid=lp-held]`)).toBe('3');
-    expect(h.text('[data-testid=lp-buyback-cable_tie]')).toContain('本轮杂货收购出 1 币');
+    // R28：低价页不继承周期收购的轮次/额度文案；只保留低价自己的基础价与售出价。
+    expect(h.root.querySelector('[data-testid^=lp-buyback-]')).toBeNull();
+    expect(h.text('[data-testid=shop-lowprice-page]')).not.toContain('本轮还收');
     expect(h.text('[data-testid=lowprice-automatic_wire_stripper] [data-testid=lp-price]')).toBe('4.80');
     expect(h.text('[data-testid=lowprice-recycler] [data-testid=lp-price]')).toBe('1.80');
 
@@ -158,7 +160,7 @@ describe('#117 周期收购页渠道说明 [happy-dom]', () => {
     openShop(h);
     h.click('[data-testid=shop-buyback]');
     const page = h.text('[data-testid=shop-buyback-page]');
-    expect(page).toContain('未上榜或额度已满的物品可回老板处“物品回收”，按基础价 60% 随时成交、不占额度；没有原价常驻出售。');
+    expect(page).toContain('未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 60% 随时成交、不占额度；没有原价常驻出售。');
     expect(page).not.toContain('物品不设常驻回收');
     // 无兜售配置（旧口径）时才保留原句。
     expect(renderShopBuyback({ ...h.ctx(), config: { ...h.ctx().config, lowPriceSale: null } })).toContain('物品不设常驻回收');
