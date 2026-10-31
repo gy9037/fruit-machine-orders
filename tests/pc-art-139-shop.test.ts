@@ -44,6 +44,9 @@ describe('#139 购箱 L04b', () => {
     expect(h.root.querySelectorAll('[data-action=buy-box]')).toHaveLength(3);
     const scrap = h.root.querySelector('[data-testid=shop-scrap]')!;
     expect(scrap.textContent).toContain('12');
+    // R21：件数区间也读配置，价签上仍不出现设计图烘焙的“12/16/20 箱格”。
+    expect(h.root.querySelectorAll('.shop-tag-count')).toHaveLength(3);
+    expect(h.text('[data-testid=shop-scrap] .shop-tag-count')).toMatch(/\d+—\d+ 件/);
     expect(h.text('[data-testid=shop-scrap-size]')).toContain('最少 3 行');
     expect(h.text('[data-testid=shop-workshop-size]')).toContain('最少 4 行');
     expect(h.text('[data-testid=shop-premium-size]')).toContain('最少 5 行');
@@ -61,14 +64,14 @@ describe('#139 购箱 L04b', () => {
     const cards = [...h.root.querySelectorAll<HTMLElement>('[data-testid=shop-yard] .shop-card')];
     expect(cards).toHaveLength(3);
     // 三卡同宽、同一顶线与同一高度；原因行不参与外部排布。
-    expect(new Set(cards.map((c) => c.style.width))).toEqual(new Set(['299px']));
-    expect(cards.map((c) => c.style.top)).toEqual(['582px', '582px', '582px']);
-    expect(new Set(cards.map((c) => c.style.height))).toEqual(new Set(['274px']));
+    expect(new Set(cards.map((c) => c.style.width))).toEqual(new Set(['285px']));
+    expect(cards.map((c) => c.style.top)).toEqual(['584px', '584px', '584px']);
+    expect(new Set(cards.map((c) => c.style.height))).toEqual(new Set(['250px']));
     const reasons = [...h.root.querySelectorAll<HTMLElement>('[data-testid=shop-yard] .shop-box-reason')];
     expect(reasons).toHaveLength(3);
     for (const r of reasons) {
-      expect(r.style.width).toBe('299px');
-      expect(r.style.height).toBe('58px');
+      expect(r.style.width).toBe('285px');
+      expect(r.style.height).toBe('56px');
       expect(r.querySelector('.shop-reason-line')).not.toBeNull();
       expect(r.querySelector('.shop-reason-actions')).not.toBeNull();
     }
@@ -181,6 +184,12 @@ describe('#139 商店舞台坐标与缩放', () => {
     expect(SHOP_LAYOUT.homeEntries).toHaveLength(3);
     expect(SHOP_LAYOUT.boxesTags).toHaveLength(3);
     expect(SHOP_LAYOUT.boxesButtons).toHaveLength(3);
+    // R21：R18 06 行三购买键 D[201,702,285,70]，步长 448；价签 196×106 落在箱脚。
+    expect(SHOP_LAYOUT.boxesTags[0]).toEqual([246, 584, 196, 106]);
+    expect(SHOP_LAYOUT.boxesTags[1]![0] - SHOP_LAYOUT.boxesTags[0]![0]).toBe(448);
+    expect(SHOP_LAYOUT.boxesButtons[0]).toEqual([201, 702, 285, 70]);
+    expect(SHOP_LAYOUT.boxesButtons[1]![0] - SHOP_LAYOUT.boxesButtons[0]![0]).toBe(448);
+    expect(SHOP_LAYOUT.boxesReasons[0]![1]).toBeGreaterThan(SHOP_LAYOUT.boxesButtons[0]![1] + SHOP_LAYOUT.boxesButtons[0]![3]);
     expect(SHOP_LAYOUT.ledgerList).toEqual([609, 282, 570, 563]);
     expect(SHOP_LAYOUT.ledgerDetail).toEqual([1187, 241, 369, 653]);
     expect(SHOP_LAYOUT.detailSell).toEqual([1210, 767, 325, 98]);

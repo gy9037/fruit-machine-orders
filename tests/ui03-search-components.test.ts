@@ -113,6 +113,8 @@ describe('UI-03 淘货与实体搜箱', () => {
     openShopBoxes(reader);
     expect(reader.text('[data-testid=shop-scrap]')).toContain('只读');
     expect(reader.root.querySelector<HTMLButtonElement>('[data-action=buy-box]')!.disabled).toBe(true);
+    // R21：只读/保存失败只给真实会话原因，不挂与原因无关的“看收购”出口。
+    expect(reader.root.querySelector('[data-testid=shop-scrap-reason] [data-action=shop-view]')).toBeNull();
   });
 });
 

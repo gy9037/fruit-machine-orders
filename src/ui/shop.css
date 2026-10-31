@@ -83,7 +83,7 @@
 .shop-box-name {
   position: absolute; z-index: 2; display: grid; place-items: center; pointer-events: none;
   text-align: center; white-space: nowrap;
-  font: 700 44px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  font: 700 56px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   letter-spacing: .08em; text-indent: .08em; color: #2b2230;
   text-shadow: 0 1px 0 #ffffffb0, 0 0 8px #fff5dcc0, 0 2px 3px #00000055;
 }
@@ -151,14 +151,23 @@
 .shop-stage .shop-card { position: absolute; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
 .shop-tag { position: absolute; pointer-events: auto; }
 .shop-tag-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
-.shop-tag-text { position: absolute; inset: 7px 8px 5px; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 3px; text-align: center; color: #3b2a19; }
+.shop-tag-text { position: absolute; inset: 5px 7px 4px; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 2px; text-align: center; color: #3b2a19; }
 .shop-price { font: 700 34px/1 'Songti SC', serif; color: #3b2a19; }
-.shop-tag-line { font-size: 14px; line-height: 1.2; color: #5a4430; }
-.shop-tag-qual { font-size: 13px; line-height: 1.15; color: #6a5138; }
+/* R21 价签第二行：R18 的格盘符号 + 真实件数区间；下面两行是最少行数与品质区间。 */
+.shop-tag-count { display: flex; align-items: center; gap: 5px; font-size: 16px; line-height: 1; color: #4a3622; }
+.shop-tag-count .num { font-size: 17px; font-weight: 700; }
+.shop-tag-grid {
+  width: 30px; height: 20px; box-sizing: border-box; border: 2px solid #4a3622;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, #4a3622 5px 6px),
+    repeating-linear-gradient(0deg, transparent 0 5px, #4a3622 5px 6px);
+}
+.shop-tag-line { font-size: 15px; line-height: 1.1; color: #5a4430; }
+.shop-tag-qual { font-size: 14px; line-height: 1.1; color: #6a5138; }
 .shop-stage:not(:has(.shop-tag-art)) .shop-tag { background: #f2e2c4; border: 2px solid #a88a5c; border-radius: 3px; box-shadow: 0 4px 10px #0008; }
 .shop-buy {
   position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0; border: 0; background: none;
-  color: #f8e9c6; font: 700 28px/1 'Songti SC', serif; letter-spacing: .08em; text-shadow: 0 2px 3px #06231a;
+  color: #f8e9c6; font: 700 30px/1 'Songti SC', serif; letter-spacing: .1em; text-shadow: 0 2px 3px #06231a;
 }
 .shop-buy-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
 .shop-buy > span { position: relative; z-index: 1; }
@@ -166,17 +175,21 @@
 .shop-buy[disabled] { filter: grayscale(.55) brightness(.8); }
 .shop-buy[disabled]::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 8px; background: #1b120b66; }
 .shop-buy:not([disabled]):hover, .shop-buy:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
-/* 8.2：原因区固定两行（提示 + 动作），高度由卡片预留位控制；内容只在自己的格内裁切，不挤动邻卡。 */
+/* 8.2：原因区固定两行（提示 + 动作），高度由卡片预留位控制；内容只在自己的格内裁切，不挤动邻卡。
+   R21：换成与价签同材质的浅纸签，放在购买键正下方；三卡三态的基准位置仍由 SHOP_LAYOUT 固定。 */
 .shop-box-reason {
   position: absolute; pointer-events: auto; z-index: 2; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto;
   align-content: center; gap: 2px; overflow: hidden; box-sizing: border-box;
-  padding: 3px 7px; font-size: 14px; line-height: 1.2; color: #ffe3b8; background: #1b120be0; border: 1px solid #8a6a43; border-radius: 4px;
+  padding: 3px 7px; font-size: 14px; line-height: 1.2; color: #4a3622; background: #f1e1c0ee; border: 1px solid #a88a5c; border-radius: 4px;
+  box-shadow: 0 3px 8px #0006;
 }
 .shop-box-reason:empty { display: none; }
-.shop-box-reason b { color: #ffd08a; }
+.shop-box-reason b { color: #8a2f1f; }
 .shop-reason-line { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 只读/保存失败原因可能超过一行：在自己的固定格内折两行，不撑高也不挤邻卡。 */
+.shop-reason-line-wrap { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
 .shop-reason-actions { display: flex; min-width: 0; gap: 6px; overflow: hidden; }
-.shop-reason-actions .shop-small { min-height: 24px; height: 24px; padding: 0 7px; font-size: 13px; line-height: 22px; }
+.shop-reason-actions .shop-small { min-height: 24px; height: 24px; padding: 0 7px; font-size: 13px; line-height: 22px; color: #8a2f1f; background: #f8edd6; border-color: #b08a4a; }
 .shop-rail-boxes { grid-template-rows: auto auto auto; }
 .shop-tutorial-box {
   display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px;

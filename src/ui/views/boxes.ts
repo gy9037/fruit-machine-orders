@@ -3,6 +3,8 @@
 // #139 Page2：商店四页（杂货铺首页/购箱/收购/物品回收）。R7 起首页与收购页用 `.local/design-r6`
 // 的干净层（L04a-home-clean / L04c-buyback-clean + 入口牌/价签/标题/行/详情/成交键 9 件）作底，
 // 购箱页仍以 L04b 设计底承载木箱与招牌、价签换正式净纸；实时控件覆盖在上层。
+// R21：购箱页按 R18 06 行把价签/购买键/原因区收到箱脚桌面，价格、件数、最少行与品质
+// 全部读配置；三卡固定矩形，缺钱/已有箱/只读/保存失败只换原因，不移动基准位置。
 // 搜箱页 L05 仍由本文件的 renderSearch 负责。
 
 import type { BoxSession, GameState } from '../../domain';
@@ -145,9 +147,10 @@ function lowPriceDoor(state: GameState): string {
   return groups.length === 0 ? '仓库里没有可回收的物品' : `仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 不看清单、不占额度`;
 }
 
-function boxFacts(ctx: Ctx, box: Ctx['config']['boxes']['types'][number]): { range: string; size: string; qualities: string } {
+function boxFacts(ctx: Ctx, box: Ctx['config']['boxes']['types'][number]): { count: string; range: string; size: string; qualities: string } {
   const counts = box.countWeights.map((c) => c.count);
-  const range = `${Math.min(...counts)}—${Math.max(...counts)} 件`;
+  const count = `${Math.min(...counts)}—${Math.max(...counts)}`;
+  const range = `${count} 件`;
   // 品质只列该箱掉落表中实际出现的品质，按配置品质顺序；不公布精确掉率。
   const dropQualities = new Set(
     box.drop.kind === 'catalog' ? box.drop.weights.map((w) => ctx.config.items.find((d) => d.id === w.defId)?.qualityId) : box.drop.qualityWeights.map((q) => q.qualityId),
@@ -156,7 +159,7 @@ function boxFacts(ctx: Ctx, box: Ctx['config']['boxes']['types'][number]): { ran
   // 只写实际可能出现的品质区间（首末两端），不公布逐品质掉率；完整列表仍在 title。
   const qualities = qs.length === 0 ? '—' : qs.length === 1 ? qualityText(qs[0]!.id) : `${qualityText(qs[0]!.id)} — ${qualityText(qs[qs.length - 1]!.id)}`;
   const size = box.drop.kind === 'catalog' ? `最少 ${box.drop.minRows} 行` : `箱格 ${box.drop.gridCells}`;
-  return { range, size, qualities };
+  return { count, range, size, qualities };
 }
 
 function boxReason(ctx: Ctx, price: number, t: ReturnType<typeof trial>): string {
@@ -171,6 +174,10 @@ function boxReason(ctx: Ctx, price: number, t: ReturnType<typeof trial>): string
   }
   if (t.code === 'E_FIRST_REPAIR_REQUIRED') {
     return `<span class="shop-reason-line">先完成修理机器教程</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="nav" data-arg="machine">去修理机器</button></span>`;
+  }
+  // 只读／保存失败／核对中：保留会话给出的真实原因，不给“看收购”这类与原因无关的出口。
+  if (t.code === 'E_SESSION') {
+    return `<span class="shop-reason-line shop-reason-line-wrap" title="${esc(t.reason)}">${esc(t.reason)}</span>`;
   }
   return `<span class="shop-reason-line">${esc(t.reason)}</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="shop-view" data-arg="buyback">看收购</button></span>`;
 }
@@ -197,7 +204,8 @@ function shopCards(ctx: Ctx, state: GameState): string {
           ${pageArt('L04b-price-paper-blank', 'shop-tag-art')}
           <div class="shop-tag-text">
             <b class="shop-price"><span class="num">${money(box.priceMinor, ctx.scale)}</span> 币</b>
-            <span class="shop-tag-line" data-testid="shop-${box.id}-size" title="件数 ${facts.range} · ${facts.size}">件数 ${facts.range}<br>${facts.size}</span>
+            <span class="shop-tag-count" title="件数 ${facts.range}"><span class="shop-tag-grid" aria-hidden="true"></span><span class="num">${facts.count}</span> 件</span>
+            <span class="shop-tag-line" data-testid="shop-${box.id}-size" title="件数 ${facts.range} · ${facts.size}">${facts.size}</span>
             <span class="shop-tag-qual" title="可能品质：${facts.qualities}">品质 ${facts.qualities}</span>
           </div>
         </div>
