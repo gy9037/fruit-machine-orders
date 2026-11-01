@@ -1,4 +1,7 @@
-/* 新手上手引导：聚光高亮真实目标 + 角落提示卡；不拦截目标点击。 */
+/* R34 聚光引导：R18/R13 的纸本提示卡 + 72% 暗场 + 3px 金线轮廓。
+   轮廓坐标由 app.syncGuide 按真实目标 DOM 计算，1586×992 舞台缩放到任何视口都贴合目标本身；
+   引导层不铺整页底图，不拦截目标点击。 */
+
 .guide {
   position: fixed;
   inset: 0;
@@ -8,72 +11,91 @@
 
 .guide-spot {
   position: fixed;
-  border: 2px solid #ffd08a;
-  border-radius: 12px;
-  box-shadow: 0 0 0 9999px rgba(8, 6, 4, 0.62), 0 0 24px rgba(255, 208, 138, 0.4);
+  box-sizing: border-box;
+  border: 3px solid #ffd28a;
+  border-radius: 10px;
+  /* 72% 暗场是引导层自己的遮罩；金线画在框内，5px 余量由脚本写入尺寸。 */
+  box-shadow:
+    0 0 0 9999px rgba(8, 6, 4, 0.72),
+    inset 0 0 0 1px rgba(48, 28, 8, 0.55),
+    0 0 22px rgba(255, 208, 138, 0.36);
   pointer-events: none;
-  transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
+  transition: left 0.16s ease, top 0.16s ease, width 0.16s ease, height 0.16s ease;
 }
 
 .guide-card {
   position: fixed;
-  width: min(360px, calc(100vw - 24px));
-  padding: 14px 16px;
-  background: #1d1812f2;
-  color: #ffedcf;
-  border: 1px solid #b78a4a;
-  border-radius: 10px;
-  box-shadow: 0 18px 50px #000a;
+  box-sizing: border-box;
+  width: min(460px, 27.5vw);
+  padding: 15px 20px 17px;
+  background:
+    radial-gradient(130% 150% at 0% 0%, #fffaf0 0%, #f8f0dc 42%, transparent 72%),
+    linear-gradient(160deg, #f6ecd4 0%, #efe1c1 100%);
+  color: #3b2a17;
+  border: 1px solid #c6a56a;
+  border-radius: 5px;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 1px rgba(255, 250, 235, 0.8);
   pointer-events: auto;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
 }
 
 .guide-kicker {
-  margin: 0 0 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 6px;
   font-size: 12px;
-  letter-spacing: 0.08em;
-  color: #d9b87a;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  color: #8a6a3d;
+}
+
+.guide-eyebrow {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.guide-step {
+  margin-left: auto;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #9b7a4a;
+  white-space: nowrap;
 }
 
 .guide-card h2 {
-  margin: 0 0 6px;
-  font-size: 20px;
-}
-
-.guide-card p {
-  margin: 0 0 10px;
-  font-size: 15px;
-  line-height: 1.55;
-  color: #f4e5c8;
-}
-
-.guide-card button {
-  min-height: 44px;
-}
-
-.guide-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.guide-actions button {
-  background: #2b241b;
-  color: #ffedcf;
-  border: 1px solid #6d5636;
-  border-radius: 6px;
-  padding: 8px 12px;
-}
-
-.guide-card .primary {
-  background: #b8863d;
-  color: #1b130a;
-  border: 0;
-  border-radius: 6px;
-  padding: 8px 16px;
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.35;
   font-weight: 700;
+  color: #3a2813;
 }
 
-/* 8.2：跳过引导固定在右上角，不与卡片操作区相邻，降低误触；卡片内不再放跳过。 */
+.guide-body {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #4a3620;
+}
+
+/* 目标缺失或按钮真的禁用时，把真实原因放在同一张纸上；不挡住目标，也不伪造进度。 */
+.guide-reason {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(198, 165, 106, 0.45);
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 600;
+  color: #8a2f1f;
+}
+
+.guide-reason[hidden] {
+  display: none;
+}
+
+/* 跳过固定在右上，不放进卡片操作区；卡片落位时把它当避让块。 */
 .guide-skip-fixed {
   position: fixed;
   top: 76px;
@@ -83,17 +105,73 @@
   padding: 8px 14px;
   pointer-events: auto;
   background: #1d1812e6;
-  color: #d7c19a;
-  border: 1px solid #6d5636;
+  color: #e8d6b4;
+  border: 1px solid #8a6a43;
   border-radius: 999px;
-  font: 600 14px/1 sans-serif;
-  letter-spacing: .04em;
+  font: 600 14px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', sans-serif;
+  letter-spacing: 0.04em;
 }
 
 .guide-skip-fixed:hover,
 .guide-skip-fixed:focus-visible {
-  color: #ffedcf;
+  color: #fff1d5;
   border-color: #ffd08a;
   outline: 2px solid #ffd08a99;
 }
 
+/* 减少动态：去掉位移过渡，金线与暗场保持静态可识别；不靠闪烁或位移动画传达目标。 */
+.reduce-motion .guide-spot {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-spot {
+    transition: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .guide-card {
+    width: min(460px, calc(100vw - 24px));
+    padding: 13px 16px 15px;
+  }
+
+  .guide-card h2 {
+    font-size: 20px;
+  }
+}
+
+@media (max-height: 620px) {
+  .guide-card {
+    padding: 11px 16px 13px;
+  }
+
+  .guide-card h2 {
+    font-size: 19px;
+    margin-bottom: 5px;
+  }
+
+  .guide-body {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .guide-skip-fixed {
+    top: 64px;
+  }
+}
+
+.high-contrast .guide-card {
+  background: #fffdf6;
+  border-color: #5a3c16;
+  color: #1b1209;
+}
+
+.high-contrast .guide-body {
+  color: #1b1209;
+}
+
+.high-contrast .guide-spot {
+  border-color: #ffe9a8;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.8), 0 0 0 1px #000, 0 0 20px #ffe9a8;
+}

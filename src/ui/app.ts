@@ -14,7 +14,7 @@ import { assetUrl, markAssetFailed } from './assets';
 import { GameAudio, browserGameAudioDeps } from './game-audio';
 import type { GameAudioDeps, MusicAsset } from './game-audio';
 import { gameMusicAssets } from './game-music-assets';
-import { finishGuide, GUIDE_FALLBACK, noteGuidePage, renderGuide, resetGuide, skipGuide } from './guide';
+import { finishGuide, GUIDE_FALLBACK, guideDisabledReason, guideTargetState, noteGuidePage, placeGuideCard, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import { CoinFeeder } from './coin-feeder';
 import { pageArt } from './page-art';
@@ -552,8 +552,8 @@ export class App {
   }
 
   /**
-   * 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
-   * 渲染后、窗口尺寸变化及横幅／提示自身尺寸变化（换行变高）时重测；只写 CSS 变量，不重绘、不提交。
+   * R34：聚光引导按 1586×992 舞台安全区落位。卡片先避开目标、跳过、音乐和本步读数，
+   * 再从零交叠候选里取离目标最近的一处；目标缺失/禁用时把真实原因写进卡片，不伪造进度。
    */
   private syncGuide(): void {
     if (!this.guideEnabled) return;
@@ -561,6 +561,7 @@ export class App {
     if (layer === null) return;
     const spot = layer.querySelector<HTMLElement>('[data-guide-spot]');
     const card = layer.querySelector<HTMLElement>('[data-guide-card]');
+    const reason = layer.querySelector<HTMLElement>('[data-guide-reason]');
     if (spot === null || card === null) return;
     // 目标按优先级回退：设备热点不可见、或缩得太小不好点时，改指后面的等价控件（最后一项只要可见即可）。
     const candidates = (layer.dataset.guideTarget ?? '').split(GUIDE_FALLBACK).filter((sel) => sel !== '');
@@ -571,7 +572,7 @@ export class App {
         // 抽屉打开时场景热点仍在 DOM（aria-hidden/inert）；引导只指当前可见页的控件。
         if (el.closest('[inert], [aria-hidden="true"]') !== null) continue;
         const box = el.getBoundingClientRect();
-        if (i < candidates.length - 1 && Math.min(box.width, box.height) < 32) continue;
+        if (i < candidates.length - 1 && Math.min(box.width, box.height) < 20) continue;
         target = el;
         break outer;
       }
@@ -579,79 +580,72 @@ export class App {
     const doc = this.opts.root.ownerDocument;
     const vw = doc.defaultView?.innerWidth ?? 0;
     const vh = doc.defaultView?.innerHeight ?? 0;
-    if (target === null || target.getClientRects().length === 0) {
+    // 目标缺失/禁用：卡片仍给说明与真实原因，不把“找不到”当成已完成，也不挡住页面。
+    const state = guideTargetState(target);
+    const missingText = layer.dataset.guideMissing ?? '这一步的目标现在不在页面上；按提示回到上一页。';
+    const disabledText = state === 'disabled' && target !== null ? guideDisabledReason(target) : '';
+    const reasonText = state === 'missing' ? missingText : disabledText;
+    layer.dataset.guideState = state;
+    layer.dataset.guideReason = reasonText;
+    if (reason !== null) {
+      reason.hidden = reasonText === '';
+      reason.textContent = reasonText === '' ? '' : state === 'disabled' ? `暂时不可用：${reasonText}` : reasonText;
+    }
+    // 安全区优先取固定 1586×992 舞台的可见范围；抽屉页没有舞台时退回视口内 12px。
+    const stage = this.opts.root.querySelector<HTMLElement>('.scene-scale, .shop-stage, .search-stage, .ws-stage, .mc-board, .inv-stage, .visit-stage, .phone-stage');
+    let safe = { left: 12, top: 12, width: Math.max(0, vw - 24), height: Math.max(0, vh - 24) };
+    if (stage !== null) {
+      const s = stage.getBoundingClientRect();
+      const left = Math.max(12, s.left + 10);
+      const top = Math.max(12, s.top + 10);
+      const right = Math.min(vw - 12, s.right - 10);
+      const bottom = Math.min(vh - 12, s.bottom - 10);
+      if (right - left >= 320 && bottom - top >= 180) safe = { left, top, width: right - left, height: bottom - top };
+    }
+    // 原因行先落 DOM，再量卡片，避免“禁用/缺目标”时卡片高度变了却按旧高度避让。
+    const cardW = card.offsetWidth || 380;
+    const cardH = card.offsetHeight || 180;
+    let targetRect: { left: number; top: number; width: number; height: number } | null = null;
+    if (target !== null) {
+      const r = target.getBoundingClientRect();
+      targetRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+      // 5px 余量 + 3px 金线全部画在框内；框只贴目标本身，不把相邻热点一起圈进来。
+      const pad = 5;
+      spot.style.display = 'block';
+      spot.style.left = `${Math.max(0, r.left - pad)}px`;
+      spot.style.top = `${Math.max(0, r.top - pad)}px`;
+      spot.style.width = `${Math.max(4, r.width + pad * 2)}px`;
+      spot.style.height = `${Math.max(4, r.height + pad * 2)}px`;
+    } else {
       spot.style.display = 'none';
-      card.style.left = `${Math.max(12, (vw - card.offsetWidth) / 2)}px`;
-      card.style.top = `${Math.max(12, (vh - card.offsetHeight) / 2)}px`;
-      return;
     }
-    const r = target.getBoundingClientRect();
-    spot.style.display = 'block';
-    spot.style.left = `${Math.max(0, r.left - 4)}px`;
-    spot.style.top = `${Math.max(0, r.top - 4)}px`;
-    spot.style.width = `${Math.max(44, r.width + 8)}px`;
-    spot.style.height = `${Math.max(44, r.height + 8)}px`;
-    const gap = 14;
-    const cardW = card.offsetWidth || 360;
-    const cardH = card.offsetHeight || 160;
-    const skip = layer.querySelector<HTMLElement>('.guide-skip-fixed');
-    const skipRect = skip?.getBoundingClientRect() ?? null;
-    // R11：引导卡片不压右下角音乐；音乐在引导层之上可见可切换，卡片与折叠条保持间距。
-    const musicRect = this.regions.music.querySelector<HTMLElement>('.music-dock')?.getBoundingClientRect() ?? null;
-    const blockers = [skipRect, musicRect].filter((r): r is DOMRect => r !== null);
-    const place = (left: number, top: number): { left: number; top: number } => {
-      let x = left;
-      let y = top;
-      for (const b of blockers) {
-        const hit = x < b.right + 8 && x + cardW > b.left - 8 && y < b.bottom + 8 && y + cardH > b.top - 8;
-        if (!hit) continue;
-        const above = b.top - cardH - 8;
-        const below = b.bottom + 8;
-        y = above >= 12 ? above : below + cardH <= vh - 12 ? below : Math.max(12, vh - cardH - 12);
-      }
-      return { left: Math.min(Math.max(12, x), Math.max(12, vw - cardW - 12)), top: Math.min(Math.max(12, y), Math.max(12, vh - cardH - 12)) };
+    const blockers: Array<{ left: number; top: number; width: number; height: number }> = [];
+    const addBlocker = (el: Element | null | undefined): void => {
+      if (el === null || el === undefined) return;
+      if (target !== null && (el === target || el.contains(target) || target.contains(el))) return;
+      if (el.getClientRects().length === 0) return;
+      if (el.closest('[inert], [aria-hidden="true"]') !== null) return;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      blockers.push({ left: r.left, top: r.top, width: r.width, height: r.height });
     };
-    if (r.height > vh * 0.4) {
-      // R11：搜箱整块箱体是引导目标时，卡片压左下箱壳，避免盖住右纸的“已揭晓/说明”。
-      if (target.closest('[data-testid=physical-box]') !== null) {
-        const p = place(12, Math.max(12, vh - cardH - 12));
-        card.style.left = `${p.left}px`;
-        card.style.top = `${p.top}px`;
-        return;
-      }
-      const p = place(Math.max(12, vw - cardW - 16), Math.max(12, skipRect === null ? 12 : skipRect.bottom + 8));
-      card.style.left = `${p.left}px`;
-      card.style.top = `${p.top}px`;
-      return;
+    // R11：跳过键与右下音乐在引导之上可见可点；卡片与它们保持间距。
+    addBlocker(layer.querySelector<HTMLElement>('.guide-skip-fixed'));
+    addBlocker(this.regions.music.querySelector<HTMLElement>('.music-dock'));
+    const keep = layer.dataset.guideKeep;
+    if (keep !== undefined && keep !== '') {
+      for (const el of this.opts.root.querySelectorAll<HTMLElement>(keep)) addBlocker(el);
     }
-    // 右上角真实控件（返回店铺/关闭）把卡片放到控件左侧，露出右侧夹板标题与内容。
-    if (r.top < vh * 0.25 && r.left > vw * 0.55) {
-      const left = Math.max(12, r.left - cardW - 24);
-      const top = Math.max(12, r.top);
-      const p = place(left, top);
-      card.style.left = `${p.left}px`;
-      card.style.top = `${p.top}px`;
-      return;
-    }
-    // 右下角真实控件（投币口/启动/散卖）把卡片放到控件左侧，避免压住下一步的按钮或数量区。
-    if (r.left > vw * 0.6 && r.bottom > vh * 0.55) {
-      const left = Math.min(Math.max(12, r.left - cardW - 14), Math.max(12, vw - cardW - 12));
-      const top = Math.min(Math.max(12, r.top), Math.max(12, vh - cardH - 12));
-      const p = place(left, top);
-      card.style.left = `${p.left}px`;
-      card.style.top = `${p.top}px`;
-      return;
-    }
-    let top = r.bottom + gap;
-    if (top + cardH > vh - 12) top = r.top - cardH - gap;
-    top = Math.min(Math.max(12, top), Math.max(12, vh - cardH - 12));
-    let left = r.left + r.width / 2 - cardW / 2;
-    left = Math.min(Math.max(12, left), Math.max(12, vw - cardW - 12));
-    const p = place(left, top);
+    const p = placeGuideCard({ cardW, cardH, safe, target: targetRect, blockers });
     card.style.left = `${p.left}px`;
     card.style.top = `${p.top}px`;
+    layer.dataset.guideClean = String(p.clean);
   }
 
+  /**
+   * 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
+   * 渲染后、窗口尺寸变化及横幅／提示自身尺寸变化（换行变高）时重测；只写 CSS 变量，不重绘、不提交。
+   */
   private measureOverlays(): void {
     const app = this.opts.root.querySelector<HTMLElement>('.app');
     if (app === null) return;

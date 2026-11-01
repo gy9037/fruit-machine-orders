@@ -1,7 +1,7 @@
 // #141 R5A：剧情后直入“修理机器”单配件教程；引导只高亮真实设备/控件，不替玩家执行命令。
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetGuide } from '../src/ui/guide';
+import { GUIDE_TARGETS, resetGuide } from '../src/ui/guide';
 import { tutorialFacts, tutorialSpin } from '../src/domain';
 import { freshV2 } from './first-repair-helpers';
 import { mount, openMachine } from './t6-helpers';
@@ -51,7 +51,7 @@ describe('#141 修理机器 first-run guide', () => {
     expect(target(h)).toBe('[data-testid=shop-browse]');
     h.click('[data-testid=shop-browse]');
     expect(step(h)).toBe('buy-box');
-    expect(target(h)).toBe('[data-testid=repair-box]');
+    expect(target(h)).toBe(GUIDE_TARGETS.box);
     // 教程未买箱时三只普通箱的按钮不再显示“购买并搜箱”；只剩配件箱一个“购买”真实按钮。
     expect([...h.root.querySelectorAll('.shop-stage button')].filter((b) => (b.textContent ?? '').trim() === '购买')).toHaveLength(1);
     h.click('[data-action=nav][data-arg=scene]');
