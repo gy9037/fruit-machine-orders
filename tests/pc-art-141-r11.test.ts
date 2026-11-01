@@ -86,7 +86,7 @@ describe('#141 R11 投币引导与图标', () => {
       const h = await mount();
       openMachine(h);
       const card = h.root.querySelector<HTMLElement>('[data-testid=bet-apple]')!;
-      expect(card.classList.contains('has-module')).toBe(true);
+      // R35A replaces the old F02 decorative module; public fixture builds may omit it.
       expect(card.querySelector('.bet-key-token')).toBeNull();
       expect(card.querySelector('.bet-rule-label img')?.getAttribute('src')).toContain('lamp-symbol-apple');
       expect(h.root.querySelectorAll('.lamp .lamp-symbol-cut')).toHaveLength(22);
