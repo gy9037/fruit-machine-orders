@@ -38,6 +38,7 @@ import { convertBody, renderWorkshop, upgradeBody } from './views/workshop';
 import { currentVisit, defaultPurchaseFruit, renderVisit } from './views/visit';
 import { renderPrologue, renderPrologueSound } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
+import { hudWallet } from './hud';
 import { StoryPlayer } from './prologue-player';
 import type { StoryMode } from './prologue-player';
 import { browserAudioDeps, NO_FACTS, PrologueAudio, validateAudioManifest } from './prologue-audio';
@@ -792,7 +793,6 @@ export class App {
         ${coinSkin === null ? '' : `<img class="coin-dialog-skin" src="${esc(coinSkin)}" alt="" aria-hidden="true">`}
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body">${d.body()}</div>
-        ${blocked === null ? '' : `<p class="reason">${esc(blocked)}</p>`}
         <div class="dialog-actions"><button type="button" data-action="dialog-cancel" data-testid="dialog-cancel">${esc(d.cancelLabel ?? '取消')}</button>${confirm}</div>
       </div>`;
   }
