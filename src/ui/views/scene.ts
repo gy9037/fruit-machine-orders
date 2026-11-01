@@ -17,7 +17,8 @@ import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
 import { currentVisit, preferenceText } from './visit';
-import { artDigits, artLayer, boundedPerson, customerFigure, pageArt, SCENE_PROP } from '../page-art';
+import { artDigits, artLayer, pageArt, SCENE_PROP } from '../page-art';
+import { STAGE_LAYER, stageGuestFigure, stageOwnerFigure, stageProps } from '../stage-art';
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -51,70 +52,9 @@ function sceneVisitor(ctx: Ctx): string {
   </div>`;
 }
 
-/** R32／R21 第三批：角色、凳、手机、码牌、桌沿都是同尺寸 1586×992 透明层，按完整画布原位叠加。
- *  不按各自 bbox 再居中，也不把整页效果图当底图；缺层时退回 R12 净件并在 DOM 上标出缺的 ID。 */
-const SCENE_LAYER = {
-  stool: 'STOOL',
-  stoolShadow: 'STOOL-SHADOW',
-  qrPlate: 'QR-PLATE',
-  qrFace: 'QR-FACE',
-  phone: 'PHONE-PROP',
-  tableFront: 'TABLE-FRONT',
-  repairBase: 'ARONG-BASE-REPAIR',
-  repairArms: 'ARONG-ARMS-REPAIR',
-  repairTool: 'ARONG-TOOL-REPAIR',
-} as const;
-
-const LAYER_CANVAS = SCENE_PROP.layerCanvas;
-
-/** 一层完整画布贴图（缺件返回空串，由调用方回退）。 */
-function sceneLayer(id: string, cls: string, attrs = ''): string {
-  return artLayer(id, `scene-layer ${cls}`, LAYER_CANVAS, attrs);
-}
-
-const hasLayers = (...ids: string[]): boolean => ids.every((id) => assetUrl(id) !== null);
-
 /** 设计像素矩形 → 内联 left/top/width/height（热点用，与道具层同坐标）。 */
 const rectStyle = ([x, y, w, h]: readonly [number, number, number, number]): string =>
   `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-
-/** 柜台道具：凳／软影／手机／码牌。第三批有透明层就用原位层；缺层退回 R12 净件并标 ID。
- *  收款码只是装饰“游戏道具”，不是支付入口；手机只是打开街坊预定的装饰入口。 */
-function sceneProps(): string {
-  const shadow = sceneLayer(SCENE_LAYER.stoolShadow, 'scene-stool-shadow');
-  const table = sceneLayer(SCENE_LAYER.tableFront, 'scene-table-front');
-  const phoneArt = sceneLayer(SCENE_LAYER.phone, 'scene-phone-art');
-
-  const [sx, sy, sw, sh] = SCENE_PROP.stool;
-  const stoolR21 = sceneLayer(SCENE_LAYER.stool, 'scene-stool-art', ' data-testid="scene-stool" data-source="STOOL"');
-  const stoolFallback = pageArt('stool-correct', 'scene-stool-img');
-  const stool =
-    stoolR21 !== ''
-      ? stoolR21
-      : stoolFallback === ''
-        ? ''
-        : `<span class="scene-stool-art" data-testid="scene-stool" data-missing="${SCENE_LAYER.stool}" style="left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px" aria-hidden="true">${stoolFallback}</span>`;
-
-  const [qx, qy, qw, qh] = SCENE_PROP.paymentQr;
-  const qrAttrs = ' data-testid="scene-payment-qr" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付"';
-  const qrPlate = sceneLayer(SCENE_LAYER.qrPlate, 'scene-payment-qr', qrAttrs);
-  const qrFace = qrPlate === '' ? '' : sceneLayer(SCENE_LAYER.qrFace, 'scene-payment-qr');
-  const qrArt = pageArt('payment-qr', 'scene-qr-img');
-  const qr =
-    qrPlate !== ''
-      ? qrPlate + qrFace
-      : qrArt === ''
-        ? ''
-        : `<span class="scene-payment-qr" data-testid="scene-payment-qr" data-missing="${SCENE_LAYER.qrPlate}" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付" style="left:${qx}px;top:${qy}px;width:${qw}px;height:${qh}px">${qrArt}</span>`;
-
-  const [px, py, pw, ph] = SCENE_PROP.phoneSlot;
-  const phone =
-    phoneArt !== ''
-      ? phoneArt
-      : `<span class="scene-phone-slot" data-testid="scene-phone-slot" data-missing="${SCENE_LAYER.phone}" style="left:${px}px;top:${py}px;width:${pw}px;height:${ph}px" aria-hidden="true"></span>`;
-
-  return shadow + table + phone + qr + stool;
-}
 
 function sceneLamps(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
@@ -296,25 +236,19 @@ const SCENE_NAV_ICON = {
 } as const;
 
 /**
- * 柜台后的阿荣。
- * - 修理态：第三批 R21 拆层（本体／前臂／螺丝刀）按 1586×992 原位叠加；前臂在桌沿层与手机／码牌之下，
- *   所以修理时手臂不会穿出桌沿，也不会盖住手机屏和码牌。缺任一层退回 R12 `arong-repair-v2` 并标缺。
- * - 交谈态：继续用 R12 接待净件。R21 接待拆层在肩窝与右手袖口有可见分区接缝（候选件，未补隐藏面），
- *   不在本轮把候选接缝当最终画面；缺件 ID 记在 data-unused 上，接线时可直接替换。
+ * 柜台后的阿荣。R33：场景与接待共用 `stage-art` 的同一套第三批层。
+ * - 修理态：R21 本体／前臂／螺丝刀，完整画布原位叠加；前臂在桌沿与手机／码牌之下。
+ * - 交谈态：R21 本体／围裙／脸／眼／前臂，下面用同源 R12 接待净件补缝；眼层同属 ARONG-EYES-OPEN。
+ * - 缺层：修理整组退回 R12 `arong-repair-v2`；交谈退回 R12 接待净件，并在 DOM 上标出缺的 ID。
  */
 function sceneOwner(activity: string, label: string): string {
-  const repairIds = [SCENE_LAYER.repairBase, SCENE_LAYER.repairArms, SCENE_LAYER.repairTool];
-  if (activity === 'repair' && hasLayers(...repairIds)) {
-    return `<div class="scene-owner-art scene-owner-layered" data-testid="scene-character" data-activity="repair" data-source="${repairIds.join('+')}" role="img" aria-label="${esc(label)}">
-      ${sceneLayer(SCENE_LAYER.repairBase, 'scene-owner-base')}
-      ${sceneLayer(SCENE_LAYER.repairArms, 'scene-owner-arm')}
-      ${sceneLayer(SCENE_LAYER.repairTool, 'scene-owner-tool')}
-    </div>`;
-  }
-  if (activity === 'repair') {
-    return `<div class="scene-owner-art" data-testid="scene-character" data-activity="repair" data-missing="${repairIds.join(',')}" role="img" aria-label="${esc(label)}">${pageArt('arong-repair-v2')}</div>`;
-  }
-  return `<div class="scene-owner-art is-greeting" data-testid="scene-character" data-activity="greeting" data-source="arong-reception" data-unused="ARONG-BASE,ARONG-APRON,ARONG-FACE,ARONG-EYES-OPEN,ARONG-ARMS-RECEIVE" style="left:344px;top:238px;width:282px;height:264px" role="img" aria-label="${esc(label)}">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>`;
+  return stageOwnerFigure({
+    activity: activity === 'repair' ? 'repair' : 'talk',
+    dataActivity: activity === 'repair' ? 'repair' : 'greeting',
+    label,
+    className: activity === 'repair' ? 'scene-owner-art' : 'scene-owner-art is-greeting',
+    testid: 'scene-character',
+  });
 }
 
 /** 主画面。`data-phase` 保留为旧皮肤的亮度钩子，不新增阶段系统。 */
@@ -357,7 +291,7 @@ export function renderScene(ctx: Ctx): string {
 
   const credit = s === null ? null : creditBalance(s, ctx.config);
   // 手机热点跟第三批手机层同坐标；缺层时退回 R12 空位（不让命中区落在空桌上）。
-  const phoneHit = assetUrl(SCENE_LAYER.phone) === null ? SCENE_PROP.phoneHit : SCENE_PROP.phoneHitR21;
+  const phoneHit = assetUrl(STAGE_LAYER.phone) === null ? SCENE_PROP.phoneHit : SCENE_PROP.phoneHitR21;
   // 与近景一致：最近已入库水果 / 钱包可用现金；机台分只在操作账单中展示。
   const harvest = s === null || s.machine.lastSpin === null ? 0 : Object.values(s.machine.lastSpin.fruitGrant).reduce((a, b) => a + b, 0);
   const insert = s === null ? null : trial(ctx, { type: 'InsertCoins', amountMinor: 1 });
@@ -368,13 +302,11 @@ export function renderScene(ctx: Ctx): string {
     ${artLayer('scene-door-patch', 'scene-fix-layer scene-door-patch', [0, 0, 184, 992])}
     ${artLayer('scene-counter-phone-clear-patch', 'scene-fix-layer scene-counter-patch', [578, 419, 142, 125])}
     ${sceneOwner(activity, poseLabel)}
-    ${sceneProps()}
+    ${stageProps('scene')}
     ${visitorView ? (() => {
-      // R7：背向净件按 L13 座位线/脚底重算落点；缺件退回正面净件与旧坐标。
-      const fig = customerFigure(visitorView.customer.candidateKey, 'scene');
-      if (fig.rect === null) return `<div class="scene-customer-art">${fig.html}</div>`;
-      const [x, y, w, h] = fig.rect;
-      return `<div class="scene-customer-art is-back" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${fig.html}</div>`;
+      // R33：8 位来客用 R21 BODY／FOREARM（R7 背向源补缝）原位落座；缺层退回 R7 净件。
+      const fig = stageGuestFigure(visitorView.customer.candidateKey, 'scene', 'scene-customer-art');
+      return fig === null ? '' : fig.html;
     })() : ''}
     <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
       <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24" aria-label="${esc(`上局收获 ${harvest} 个水果`)}">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>

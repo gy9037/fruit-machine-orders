@@ -1,16 +1,26 @@
 .page-art { object-fit: contain; pointer-events: none; }
+/* R33：所有第三批（R21）层都是 1586×992 原位贴图，必须脱离文档流，由内联 left/top/size 定位。 */
+.stage-layer { position: absolute; pointer-events: none; }
 .scene-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene-illustrated { background: #211b14; }
 /* R12：门框与桌面净位补片只盖背景（z=2），人物/道具/来客依次在其上。 */
 .scene-fix-layer { position: absolute; z-index: 2; object-fit: fill; pointer-events: none; }
-/* 主场景阿荣：修理态用 arong-repair-v2 的 L13 可见边界 [290,243,348,247]；交谈态沿用接待表情的 [344,238,282,264]。 */
+/* 主场景阿荣：R33 起与接待共用 stage-art 全舞台层；容器始终 1586×992，内部按 manifest 原位叠加。 */
 .scene-owner-art { position: absolute; left: 290px; top: 243px; width: 348px; height: 247px; overflow: visible; z-index: 3; pointer-events: none; }
 .scene-owner-art > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
-.scene-owner-art.is-greeting { display: grid; align-items: end; justify-items: center; }
-.scene-owner-art.is-greeting .bounded-person { width: 100%; height: auto; max-width: 100%; max-height: 100%; }
-/* 门口来客：L13 前景高脚凳座面 [281,747]，坐姿按 L08 客人可见 bounds 贴底；在柜台前沿之后绘制，坐姿不被柜台误遮。 */
+/* 全舞台阿荣：R12 整图只作补缝底层，R21 本体／围裙／脸／眼／前臂在上层。 */
+.stage-owner { position: absolute; overflow: visible; pointer-events: none; }
+.stage-owner-underlay { position: absolute; display: block; overflow: hidden; }
+.stage-owner-underlay > img { display: block; width: 100%; height: 100%; object-fit: fill; }
+.stage-owner-fallback { position: absolute; display: block; }
+.stage-owner-fallback > .page-art { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+/* 门口来客：R21 BODY／FOREARM 全舞台原位；R12 背向净件补缝；缺层退回 R7 净件。 */
 .scene-customer-art { position: absolute; left: 126px; top: 279px; width: 320px; height: 646px; display: grid; align-items: end; justify-items: center; z-index: 6; pointer-events: none; }
 .scene-customer-art .bounded-person { width: 100%; height: auto; max-height: 100%; }
+.stage-guest { position: absolute; z-index: 6; pointer-events: none; display: block; }
+.stage-guest-underlay { position: absolute; display: block; overflow: hidden; }
+.stage-guest-underlay > img { display: block; width: 100%; height: 100%; object-fit: fill; }
+.stage-guest-body, .stage-guest-forearm { position: absolute; }
 /* R7 背向净件：外框已是 alpha 可见区（TS 按座位线/脚底算出的设计矩形），图片按原画布反算偏移，
    不再用 width:100% 把宽身坐姿压小。 */
 .scene-customer-art.is-back, .visit-stage .visit-guest-back { display: block; }

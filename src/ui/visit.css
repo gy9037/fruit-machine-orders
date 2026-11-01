@@ -72,6 +72,8 @@
   padding: 0;
   z-index: 1;
 }
+/* R33：左舞台净底与主场景同源（scene-counter-fanless），不再铺 R18 整页效果图。
+   接待左景仍用 R12 reception-empty-scene-fanless 覆盖在 [0,90,905,902]，保留台面书/果盘与店内环境。 */
 .visit-scene-art {
   position: absolute;
   inset: 0;
@@ -93,16 +95,22 @@
   mask-image: linear-gradient(180deg, transparent 0, #000 24px), linear-gradient(90deg, #000 0, #000 calc(100% - 24px), transparent 100%);
   mask-composite: intersect;
 }
-/* R12：手机/笔筒净位补片只盖左景背景，人物/道具/来客依次在其上。 */
+/* R33：层序与主场景一致：净底 0 → 左景/右侧前景 1 → 补片 2 → 阿荣 3 →
+   桌沿 4 → 手机/码牌 5 → 来客 6 → 面板/按钮。前臂压在桌沿与手机/码牌之下。 */
 .visit-fix-layer { position: absolute; z-index: 2; object-fit: fill; pointer-events: none; }
-/* R9：凳与收款码与主场景同落点；凳在来客之下，收款码是装饰道具。
-   R12 显式层序：补片 2 < 阿荣获 3 < 凳 4 < 收款码/手机位 5 < 来客 6。 */
 .visit-stage .visit-stool { z-index: 4; }
 .visit-stage .visit-payment-qr, .visit-stage .visit-phone-slot { z-index: 5; }
 .visit-stage .visit-owner { z-index: 3; }
 .visit-stage .visit-guest { z-index: 6; }
+.visit-stage .visit-stool-shadow { z-index: 2; opacity: .28; }
+.visit-stage .visit-table-front { z-index: 4; object-fit: fill; }
+.visit-stage .visit-phone-art { z-index: 5; object-fit: fill; }
+.visit-stage .visit-fg-right { z-index: 1; object-fit: fill; }
 .visit-phone-slot { pointer-events: none; }
 .visit-stool-art, .visit-qr-art { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+/* R12 缺层回退：图片必须铺满 R12 落点，不能按 PNG 固有尺寸溢出（尤其是 1086×1448 的凳）。 */
+.visit-stool-img, .visit-qr-img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.visit-stage .visit-owner { position: absolute; overflow: visible; pointer-events: none; }
 .visit-panel-wrap { pointer-events: none; }
 .visit-panel-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 
@@ -131,19 +139,21 @@
   z-index: 0;
 }
 
-/* 人物：阿荣半身按 L08 阿荣区 [344,238,282,264] 贴柜台；客人用候选键可见 bounds，
-   在 [120,312,320,653] 内等比 contain 并贴底（不拉伸、不裁脸），脚底与设计凳脚线 965 对齐。未知键不出人物。 */
+/* 人物：阿荣与来客都按 R21 的 1586×992 注册画布原位叠加；R12 整图/背向净件只作缺层回退。
+   阿荣交谈 [349,247,616,476]、修理 [283,355,602,492]；来客臀线锚点与鞋底由 manifest 给出。 */
 .visit-owner,
-.visit-guest {
-  display: grid;
-  align-items: end;
-  justify-items: center;
-  pointer-events: none;
-}
-.visit-owner .bounded-person,
+.visit-guest { pointer-events: none; }
 .visit-guest .bounded-person { width: 100%; height: auto; max-width: 100%; max-height: 100%; }
-/* R12：无来客的忙修空态复用主场景 arong-repair-v2（1400×992 透明画布、底中锚，contain）。 */
+/* 缺层：无来客的忙修空态退回 R12 arong-repair-v2（1400×992 透明画布、底中锚，contain）。 */
 .visit-owner-repair .visit-owner-art { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+
+/* R33：画外返回／钱包／标题／关闭必须在左侧净片与补片之上；
+   否则左上返回木牌会被 [0,0,184,992] 的门框补片压掉。 */
+.visit-stage .visit-back-shop,
+.visit-stage .visit-wallet-wrap,
+.visit-stage .visit-title,
+.visit-stage .visit-close,
+.visit-stage .visit-back-head { z-index: 7; }
 
 /* 抬头：空白绿漆条上的实时标题；关闭严格覆盖原画 × 牌。 */
 .visit-title {

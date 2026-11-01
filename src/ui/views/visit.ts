@@ -11,7 +11,8 @@ import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName } from '../format';
 import { preferenceUpdateNote } from '../fruits';
-import { artLayer, customerFigure, boundedPerson, pageArt, SCENE_PROP } from '../page-art';
+import { artLayer, pageArt } from '../page-art';
+import { stageForeground, stageGuestFigure, stageOwnerFigure, stageProps } from '../stage-art';
 import { hudWallet } from '../hud';
 import { giftPaper, giftResultPaper } from './gift';
 import { purchasePaper, purchaseResultPaper } from './purchase';
@@ -66,21 +67,22 @@ function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recomme
   // R5E2：关闭/返回统一改成木牌，原画奶油小牌只作缺件回退；同屏只留一套可见字。
   // R9：整板换成无字净板（绿漆标题/纸面/铜框）；关闭沿用 R8 木牌按钮 + × 字，不叠第二块牌。
   const closeInner = '<span class="visit-hit-glyph" aria-hidden="true">×</span><span class="visit-sr">×</span>';
-  const [sx, sy, sw, sh] = SCENE_PROP.stool;
-  const [qx, qy, qw, qh] = SCENE_PROP.paymentQr;
-  const [px, py, pw, ph] = SCENE_PROP.phoneSlot;
-  const stoolArt = pageArt('stool-correct', 'visit-stool-art');
-  const qrArt = pageArt('payment-qr', 'visit-qr-art');
-  const props = `${stoolArt === '' ? '' : `<span class="visit-stool at" style="${at(sx, sy, sw, sh)}" aria-hidden="true">${stoolArt}</span>`}${qrArt === '' ? '' : `<span class="visit-payment-qr at" style="${at(qx, qy, qw, qh)}" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付">${qrArt}</span>`}<span class="visit-phone-slot at" style="${at(px, py, pw, ph)}" data-testid="visit-phone-slot" data-missing="scene-phone-clean" aria-hidden="true"></span>`;
-  const ownerArt = owner === 'repair'
-    ? `<div class="visit-owner visit-owner-repair at" style="${at(290, 243, 348, 247)}" data-activity="repair" aria-hidden="true">${pageArt('arong-repair-v2', 'visit-owner-art')}</div>`
-    : `<div class="visit-owner at" style="${at(344, 238, 282, 264)}" data-activity="talk" aria-hidden="true">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>`;
-  return `${pageArt('reception-scene-clean', 'visit-scene-art')}
+  // R33：左舞台不再用 R18 整页效果底图；背景、净片、阿荣、凳/桌沿/手机/码牌与主场景同源。
+  // 层序：净底 0 → 左净景/右侧前景 1 → 补片 2 → 阿荣 3 → 桌沿 4 → 手机/码牌 5 → 来客 6 → 面板/按钮。
+  const ownerArt = stageOwnerFigure({
+    activity: owner === 'repair' ? 'repair' : 'talk',
+    label: owner === 'repair' ? '阿荣，坐在柜台后维修' : '阿荣，坐在柜台后看向来访街坊',
+    className: owner === 'repair' ? 'visit-owner visit-owner-repair' : 'visit-owner',
+    testid: 'visit-owner',
+  });
+  return `${pageArt('scene-counter-fanless', 'visit-scene-art')}
     <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene-fanless', 'visit-scene-left-art')}</span>
-    ${artLayer('reception-counter-phone-clear-patch', 'visit-fix-layer', [578, 420, 144, 125])}
-    ${props}
-    <span class="visit-panel-wrap at" style="${at(878, 99, 652, 870)}">${panelArt}</span>
+    ${artLayer('scene-door-patch', 'visit-fix-layer visit-door-patch', [0, 0, 184, 992])}
+    ${artLayer('scene-counter-phone-clear-patch', 'visit-fix-layer visit-counter-patch', [578, 419, 142, 125])}
     ${ownerArt}
+    ${stageProps('visit')}
+    ${stageForeground('visit')}
+    <span class="visit-panel-wrap at" style="${at(878, 99, 652, 870)}">${panelArt}</span>
     <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 200, 64)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺"><span class="visit-back-label"><span aria-hidden="true">←</span>返回店铺</span></button>
     ${hudWallet(ctx, { cls: 'at', style: at(1218, 17, 180, 64), testid: 'visit-wallet' })}
     ${back}
@@ -89,13 +91,11 @@ function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recomme
     <div class="visit-action-band at" style="${at(948, 804, 508, 133)}" aria-hidden="true"></div>`;
 }
 
-/** 真实候选客人的背向净件回贴（R7）；缺件退回正面净件，未知键不出人物，不冒用其他街坊的外观。 */
+/** 真实候选客人：R21 8 客 BODY／FOREARM 原位落座；缺层退回 R7 背向净件。
+ *  未知键不出人物，也不冒用其他街坊的外观。身份/头像 ID 记在 data-customer-key / data-avatar-id。 */
 function guestFigure(customer: Customer): string {
-  const fig = customerFigure(customer.candidateKey, 'visit');
-  if (fig.html === '') return '';
-  if (fig.rect === null) return `<div class="visit-guest at" style="${at(120, 312, 320, 653)}" aria-hidden="true">${fig.html}</div>`;
-  const [x, y, w, h] = fig.rect;
-  return `<div class="visit-guest visit-guest-back at" style="${at(x, y, w, h)}" aria-hidden="true">${fig.html}</div>`;
+  const fig = stageGuestFigure(customer.candidateKey, 'visit', 'visit-guest', 'visit-guest');
+  return fig === null ? '' : fig.html;
 }
 
 export function renderVisit(ctx: Ctx): string {

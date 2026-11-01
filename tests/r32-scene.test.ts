@@ -139,8 +139,8 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
     }
   });
 
-  it('交谈态继续用 R12 接待净件，并列出未采用的 R21 拆分层 ID', async () => {
-    const spy = mockArt([...R21_LAYERS, ...R12_ART]);
+  it('交谈态用 R21 阿荣五层，R12 接待净件同源补缝，眼层统一 ARONG-EYES-OPEN', async () => {
+    const spy = mockArt([...R21_LAYERS, 'ARONG-BASE', 'ARONG-APRON', 'ARONG-FACE', 'ARONG-EYES-OPEN', 'ARONG-ARMS-RECEIVE', ...R12_ART]);
     const h = await mount(withVisit());
     try {
       // 直接渲染带真实来访的场景（跳过可能出现的开场序章）。
@@ -148,10 +148,14 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const owner = scene.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner.getAttribute('data-activity')).toBe('greeting');
-      expect(owner.getAttribute('data-source')).toBe('arong-reception');
-      expect(owner.getAttribute('data-unused')).toBe('ARONG-BASE,ARONG-APRON,ARONG-FACE,ARONG-EYES-OPEN,ARONG-ARMS-RECEIVE');
+      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE+ARONG-APRON+ARONG-FACE+ARONG-EYES-OPEN+ARONG-ARMS-RECEIVE');
+      expect(owner.getAttribute('data-eye-source')).toBe('ARONG-EYES-OPEN');
+      expect(owner.getAttribute('data-source-underlay')).toBe('arong-reception');
       expect(byId(owner, 'arong-reception')).not.toBeNull();
-      expect(inline(owner)).toBe('left:344px;top:238px;width:282px;height:264px');
+      expect(byId(owner, 'ARONG-EYES-OPEN')).not.toBeNull();
+      expect(inline(owner)).toBe('left:0;top:0;width:1586px;height:992px');
+      const underlay = owner.querySelector<HTMLElement>('.stage-owner-underlay')!;
+      expect(underlay.getAttribute('style')).toBe('left:311.3px;top:241px;width:343.4px;height:239.5px');
     } finally {
       spy.mockRestore();
       h.game.close();

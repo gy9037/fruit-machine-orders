@@ -157,9 +157,9 @@ describe('#141 R12 接待补片与忙修 owner', () => {
     try {
       h.click('[data-testid=hs-reception]');
       const stage = h.root.querySelector<HTMLElement>('.visit-stage')!;
-      const patch = stage.querySelector('.visit-fix-layer')!;
-      expect(assetId(patch)).toBe('reception-counter-phone-clear-patch');
-      expect(inline(patch)).toBe('left:578px;top:420px;width:144px;height:125px');
+      const patch = stage.querySelector('.visit-counter-patch')!;
+      expect(assetId(patch)).toBe('scene-counter-phone-clear-patch');
+      expect(inline(patch)).toBe('left:578px;top:419px;width:142px;height:125px');
       // 补片在左景之后、人物/道具之前。
       const left = stage.querySelector('.visit-scene-left')!;
       expect(left.compareDocumentPosition(patch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -168,7 +168,7 @@ describe('#141 R12 接待补片与忙修 owner', () => {
       expect(inline(qr)).toBe('--x:642;--y:460;--w:48.5;--h:60');
       const slot = stage.querySelector('.visit-phone-slot')!;
       expect(inline(slot)).toBe('--x:695;--y:460;--w:30;--h:62');
-      expect(slot.getAttribute('data-missing')).toBe('scene-phone-clean');
+      expect(slot.getAttribute('data-missing')).toBe('PHONE-PROP');
       expect(stage.querySelector('.visit-owner')?.getAttribute('data-activity')).toBe('talk');
       expect(assetId(stage.querySelector('.visit-owner img'))).toBe('arong-reception');
       const guest = stage.querySelector('.visit-guest')!;
