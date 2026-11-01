@@ -68,9 +68,10 @@ describe('R9 主场景：整景去风扇/旧凳，独立凳与收款码在来客
       expect(qr.closest('button, a')).toBeNull();
       expect(scene.querySelector('[data-testid=scene-payment-qr] [data-action]')).toBeNull();
 
+      // R32 层序按第三批 manifest：码牌 5 → 凳 4（DOM 在后）→ 来客 6；来客仍压在凳之后、码牌之上画。
       const order = [...scene.querySelectorAll('[data-testid=scene-stool], [data-testid=scene-payment-qr], .scene-customer-art')]
         .map((el) => el.getAttribute('data-testid') ?? (el.classList.contains('scene-customer-art') ? 'guest' : '?'));
-      expect(order).toEqual(['scene-stool', 'scene-payment-qr', 'guest']);
+      expect(order).toEqual(['scene-payment-qr', 'scene-stool', 'guest']);
       // R12 共用落点：凳心对齐来客臀心，可见脚底仍在 1280×720 安全区（975）内。
       expect(SCENE_PROP.stool).toEqual([281, 747, 166, 221]);
       expect(SCENE_PROP.stool[1] + SCENE_PROP.stool[3] * 1391 / 1448).toBeLessThan(975);

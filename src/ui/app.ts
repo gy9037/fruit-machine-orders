@@ -124,30 +124,6 @@ const shown = (el: HTMLElement): boolean =>
 
 const stamp = (): string =>new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
-/** #139 设计舞台（1586×992）的安全区：主要物体所在的设计像素纵向范围；横向整幅都要保留（门在最左、工作台在最右）。 */
-interface StageSafe { top: number; bottom: number }
-/** 主场景 L13：仓库招牌顶 y≈22；下沿 975 保住前景高脚凳与来客脚底（不裁脚），之外只有天花。 */
-const SCENE_SAFE: StageSafe = { top: 20, bottom: 975 };
-
-/**
- * 1586×992 舞台适配：先按宽度铺满，但缩放不超过“安全区整段可见”的上限；当安全区比例高于视口时以安全区为准，
- * 左右由原画镜像边带补齐，纵向位移让安全区落在视口中间。返回缩放与相对“居中”位置的纵向位移（屏幕像素）。
- */
-export function stageFit(width: number, height: number, safe: StageSafe, capLarge = true): { scale: number; shift: number } {
-  const W = 1586;
-  const H = 992;
-  const fill = Math.max(width / W, height / H);
-  const limit = Math.min(width / W, height / (safe.bottom - safe.top));
-  // 大屏把场景放大到 1.25 即止：再大在 Chromium 合成层上会出现纹理平铺伪影。
-  const scale = Math.min(fill, limit, capLarge ? 1.25 : Infinity);
-  const visible = height / scale;
-  if (visible >= H) return { scale, shift: 0 };
-  // 可见窗口 [y0, y0+visible] 包住安全区并尽量居中，再夹在舞台范围内。
-  const y0 = Math.min(H - visible, Math.max(0, (safe.top + safe.bottom - visible) / 2));
-  const shift = (H / 2 - (y0 + visible / 2)) * scale;
-  return { scale, shift: Math.round(shift * 100) / 100 };
-}
-
 /**
  * #141 R5B：整幅 contain（1586×992 全可见，不裁任何控件），左右余量用原画模糊边带填满。
  * 返回缩放、纵向位移恒 0 与单侧边带宽度（屏幕像素，供 --board-band）。
@@ -430,12 +406,13 @@ export class App {
     const width = shell?.clientWidth || this.opts.root.clientWidth || doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
     const height = shell?.clientHeight || doc.defaultView?.innerHeight || 800;
     if (el === null || width <= 0) return;
-    // #139：插画场景是 1586×992 设计舞台，HUD 叠在画面上不占高度；按宽度铺满，只裁安全区外的天花/地面（见 stageFit）。灰盒仍是 1280×800。
+    // #139／R32：插画场景是 1586×992 设计舞台，上下画外栏各 56 屏幕像素（壳高已是视口减 112）。
+    // 舞台按 contain 等比缩放（s=min(W/1586,(H-112)/992)）整幅可见，不再按宽度铺满裁掉天花/地面。灰盒仍是 1280×800。
     const art = this.regions.scene.querySelector('.scene-illustrated') !== null;
     if (art) {
-      const fit = stageFit(width, height, SCENE_SAFE);
+      const fit = containFit(width, height);
       el.style.setProperty('--scene-scale', String(fit.scale));
-      el.style.setProperty('--scene-shift', `${fit.shift}px`);
+      el.style.setProperty('--scene-shift', '0px');
     } else {
       const cover = width / Math.max(1, height) >= 1.3;
       const raw = cover ? Math.max(width / 1280, height / 800) : Math.min(width / 1280, height / 800);
@@ -743,7 +720,7 @@ export class App {
     // 目的地只做导航，不新增旅行或费用；关闭走留店、遮罩与 Esc。
     const doorSkin = d.id === 'door' ? (assetUrl('door-modal-clean') ?? assetUrl('door-modal-live')) : null;
     if (doorSkin !== null) {
-      return `<div class="backdrop" data-action="dialog-backdrop"></div>
+      return `<div class="backdrop door-backdrop" data-action="dialog-backdrop"></div>
       <div class="dialog door-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
         <img class="door-skin" src="${esc(doorSkin)}" alt="" aria-hidden="true">
         <h2 id="dialog-title" tabindex="-1" class="door-title">${esc(d.title)}</h2>

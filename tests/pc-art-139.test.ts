@@ -7,7 +7,7 @@ import { firstRepairView } from '../src/domain';
 import { resetGuide, skipGuide } from '../src/ui/guide';
 import { bought118, completed118, fresh118, freshV2, v2Inserted, v2Repaired } from './first-repair-helpers';
 import { mount, openMachine } from './t6-helpers';
-import { containFit, stageFit } from '../src/ui/app';
+import { containFit } from '../src/ui/app';
 
 type H = Awaited<ReturnType<typeof mount>>;
 const step = (h: H) => h.root.querySelector<HTMLElement>('[data-testid=guide]')?.dataset.guideStep ?? null;
@@ -113,19 +113,14 @@ describe('#139 Round2：校准入口与舞台适配', () => {
     h.game.close();
   });
 
-  it('stageFit：场景 1280×720 / 1440×900 横向铺满、安全区整段可见；水果机页改整幅 contain 不裁控件', () => {
-    const scene = { top: 20, bottom: 895 };
+  it('R32：主场景 1586×992 在 56px 画外栏之间整幅 contain；水果机页仍整幅 contain 不裁控件', () => {
     for (const [w, h] of [[1280, 720], [1440, 900]] as const) {
-      const { scale, shift } = stageFit(w, h, scene, true);
-      // 视口内可见的设计纵向范围
-      const visible = h / scale;
-      const y0 = 496 - visible / 2 - shift / scale;
-      expect(y0).toBeLessThanOrEqual(scene.top + 0.01);
-      expect(y0 + visible).toBeGreaterThanOrEqual(scene.bottom - 0.01);
-      expect(y0).toBeGreaterThanOrEqual(-0.01);
-      expect(y0 + visible).toBeLessThanOrEqual(992.01);
-      // 场景：16:9 与 16:10 都按宽度铺满，无左右边带。
-      expect(stageFit(w, h, scene).scale * 1586).toBeGreaterThanOrEqual(w - 0.5);
+      // R32／R18：场景画外上下栏各 56 屏幕像素，壳高 h-112；舞台等比 contain，不裁主体也不留滚动。
+      const scene = containFit(w, h - 112);
+      expect(scene.scale).toBeCloseTo(Math.min(w / 1586, (h - 112) / 992), 6);
+      expect(1586 * scene.scale).toBeLessThanOrEqual(w + 0.01);
+      expect(992 * scene.scale).toBeLessThanOrEqual(h - 112 + 0.01);
+      expect(scene.shift).toBe(0);
       // #141 R5B：水果机页 contain（min(w/1586,h/992)），整幅 1586×992 可见；剩余宽度平均分成两条边带。
       const board = containFit(w, h);
       expect(board.scale).toBeCloseTo(Math.min(w / 1586, h / 992), 6);
@@ -134,7 +129,12 @@ describe('#139 Round2：校准入口与舞台适配', () => {
       expect(board.shift).toBe(0);
       expect(2 * board.band + 1586 * board.scale).toBeCloseTo(w, 1);
     }
-    // 1280×720：按高度缩放（720/992），左右各约 64.4px 边带，底部动作不被裁。
+    // 1280×720：场景按高度缩放（608/992 ≈ 0.6129），与 R18 设计图 972.1×608 一致。
+    expect(containFit(1280, 720 - 112).scale).toBeCloseTo(608 / 992, 6);
+    expect(1586 * containFit(1280, 720 - 112).scale).toBeCloseTo(972.1, 1);
+    // 1440×900：1259.8×788。
+    expect(1586 * containFit(1440, 900 - 112).scale).toBeCloseTo(1259.8, 1);
+    // 1280×720 机台页：按高度缩放（720/992），左右各约 64.4px 边带，底部动作不被裁。
     expect(containFit(1280, 720).scale).toBeCloseTo(720 / 992, 6);
     expect(containFit(1280, 720).band).toBeCloseTo((1280 - (1586 * 720) / 992) / 2, 1);
     expect(containFit(1440, 900).scale).toBeCloseTo(900 / 992, 6);

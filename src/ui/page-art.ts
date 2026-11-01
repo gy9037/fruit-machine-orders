@@ -7,16 +7,18 @@ export function pageArt(id: string, cls = ''): string {
   return url === null ? '' : `<img src="${esc(url)}" class="page-art ${esc(cls)}" data-asset-id="${esc(id)}" alt="" aria-hidden="true" draggable="false">`;
 }
 
-/** 设计坐标补片：只给背景修补层用，图片按 [x,y,w,h] 铺满，不参与点击与语义。 */
+/** 设计坐标补片：只给背景修补层用，图片按 [x,y,w,h] 铺满，不参与点击与语义。
+ *  R32：`attrs` 只给主场景道具层补 data-testid／role（仍是装饰层，不承载点击与文字）。 */
 export function artLayer(
   id: string,
   cls: string,
   [x, y, w, h]: readonly [number, number, number, number],
+  attrs = '',
 ): string {
   const url = assetUrl(id);
   return url === null
     ? ''
-    : `<img src="${esc(url)}" class="page-art ${esc(cls)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-asset-id="${esc(id)}" alt="" aria-hidden="true" draggable="false">`;
+    : `<img src="${esc(url)}" class="page-art ${esc(cls)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-asset-id="${esc(id)}"${attrs} alt="" aria-hidden="true" draggable="false">`;
 }
 
 /** 由获认可机台槽口提取的正视旧金属件，两处共用同样的形体与材质。 */
@@ -112,6 +114,15 @@ export const SCENE_PROP = {
   paymentQr: [642, 460, 48.5, 60],
   phoneSlot: [695, 460, 30, 62],
   phoneHit: [691, 456, 44, 70],
+  /** R32／R21 第三批道具的完整画布注册层：[left,top,right,bottom] 可见像素框（manifest bbox）。
+   *  三层都按 1586×992 原位叠加，不按各自 bbox 再居中；这里的框只用于热点与截图核对。 */
+  layerCanvas: [0, 0, 1586, 992],
+  stoolR21: [94, 721, 344, 980],
+  stoolShadowR21: [135, 889, 341, 979],
+  qrR21: [561, 491, 594, 530],
+  phoneR21: [602, 456, 652, 524],
+  phoneHitR21: [596, 450, 658, 532],
+  tableFrontR21: [81, 488, 730, 580],
 } as const;
 
 /** 背向净件的设计像素落点（可见区外框）。未知键返回 null，不出人物。 */

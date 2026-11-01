@@ -1155,6 +1155,20 @@ textarea {
   z-index: 90;
 }
 
+/* R32：大门弹层的遮罩只压 1586×992 舞台，上下 56px 画外栏保持原亮度（R18-UI-21 同口径）。
+   元素本身仍是整屏透明拦截层，点空白处关闭大门的行为不变。 */
+.door-backdrop { background: transparent; }
+.door-backdrop::before {
+  content: '';
+  position: absolute;
+  left: var(--shade-left, 0px);
+  top: var(--shade-top, 0px);
+  width: calc(1586px * var(--shade-scale, 1));
+  height: calc(992px * var(--shade-scale, 1));
+  background: rgba(11, 9, 18, 0.72);
+  pointer-events: none;
+}
+
 .dialog {
   position: fixed;
   z-index: 91;

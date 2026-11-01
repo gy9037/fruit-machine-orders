@@ -112,7 +112,8 @@ describe('#141 R12 主场景补片与人物', () => {
       expect(inline(qr)).toBe('left:642px;top:460px;width:48.5px;height:60px');
       const slot = h.root.querySelector('[data-testid=scene-phone-slot]')!;
       expect(inline(slot)).toBe('left:695px;top:460px;width:30px;height:62px');
-      expect(slot.getAttribute('data-missing')).toBe('scene-phone-clean');
+      // R32：缺件标记改成第三批图层 ID；没有手机层时仍只留空位，不铺含背景裁片。
+      expect(slot.getAttribute('data-missing')).toBe('PHONE-PROP');
       expect(slot.querySelector('img')).toBeNull();
       const hit = h.root.querySelector<HTMLElement>('[data-testid=scene-order-note]')!;
       expect(inline(hit)).toBe('left:691px;top:456px;width:44px;height:70px');

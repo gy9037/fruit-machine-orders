@@ -23,6 +23,18 @@
 .scene-payment-qr { z-index: 5; }
 .scene-phone-slot { z-index: 5; }
 .scene-stool-img, .scene-qr-img { display: block; width: 100%; height: 100%; object-fit: fill; }
+/* R32／R21 第三批：角色、凳、软影、桌沿、手机、码牌都是 1586×992 透明层，按完整画布原位叠加
+   （left/top/width/height 由 artLayer 内联给出，不按各自 bbox 再居中）。层序按 manifest：
+   软影 2 → 阿荣本体 3 → 前臂/工具 3（DOM 在后）→ 桌沿 4 → 手机/码牌 5 → 凳 4／来客 6。
+   前臂压在桌沿与手机/码牌之下，所以修理时不会穿出桌沿，也不会盖住手机屏与码牌。 */
+.scene-layer { position: absolute; pointer-events: none; }
+.scene-owner-art.scene-owner-layered { inset: 0; width: auto; height: auto; }
+.scene-owner-arm, .scene-owner-tool { z-index: 3; }
+.scene-stool-shadow { z-index: 2; opacity: 0.28; }
+/* 桌沿窄条按 R18 原像素取 [81,488,730,580]；本场景柜体左沿在 x≈181（R12 柜体窄一截），
+   裁掉窄条左侧伸出柜体外的部分，避免在门口上方多出一条悬空木沿。 */
+.scene-table-front { z-index: 4; clip-path: inset(488px 856px 412px 181px); }
+.scene-phone-art { z-index: 5; }
 .scene-machine-face { position: absolute; left: 61.1%; top: 9%; width: 14.8%; height: 36.8%; padding: 7px; display: grid; grid-template-rows: 32px minmax(0, 1fr) 42px; gap: 4px; background: #163c50; border: 5px ridge #9f784b; transform: skew(-4deg, -1deg); }
 .scene-live-readout { display: flex; justify-content: space-around; align-items: center; background: #1c100b; color: #ffb183; font-size: 12px; }
 .scene-live-lamps { display: grid; grid-template: repeat(7, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); min-height: 0; background: #201a12; gap: 1px; }

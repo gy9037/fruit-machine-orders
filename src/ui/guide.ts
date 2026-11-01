@@ -91,6 +91,8 @@ const WORKSHOP_NAV = '[data-testid=machine-workshop]';
 const WORKSHOP_BACK = '.ws-nav-back';
 const SHOP_ENTRY = '[data-testid=shop-browse]';
 const INVENTORY_NAV = `[data-testid=machine-inventory]${GUIDE_FALLBACK}[data-testid=quick-inventory]${GUIDE_FALLBACK}[data-testid=hs-warehouse]`;
+/** R32：插画主场景的画外栏只留四个入口，出门走画面里的门（hs-door），旧快捷按钮只在灰盒里存在。 */
+const DOOR_HOTSPOT = `[data-testid=hs-door]${GUIDE_FALLBACK}[data-testid=quick-door]`;
 const TO_SCENE = '[data-action="nav"][data-arg="scene"]';
 const backTarget = (page: PageId): string =>
   isSystemPage(page) ? TO_SCENE : page === 'machine' ? '[data-testid=machine-back]' : page === 'shop' || page === 'search' || page === 'workshop' ? TO_SCENE : '[data-testid=drawer-close]';
@@ -138,7 +140,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     if (page === 'workshop') return mk('go-shop', 1, WORKSHOP_BACK, '先返回店铺', '供电配件在杂货铺的配件箱里。普通箱子购买时定件数、品质与分类，内容随机，不预告具体物品。先按“返回店铺”，再出门。');
     if (page === 'machine') return mk('go-shop', 1, '[data-testid=machine-back]', '先返回店铺', '点左上“← 返回店铺”，再出门去杂货铺。');
-    if (page === 'scene') return mk('go-shop', 1, '[data-testid=quick-door]', '出门去杂货铺', '点“出门”，在门口选“街口杂货铺”。');
+    if (page === 'scene') return mk('go-shop', 1, DOOR_HOTSPOT, '出门去杂货铺', '点画面左侧的大门，在门口选“街口杂货铺”。');
     if (page === 'shop') {
       return ctx.ui.shopView === 'boxes'
         ? mk('buy-box', 1, '[data-testid=repair-box]', '买下 12 币配件箱', '机器缺一件供电配件，配件在杂货铺的箱子里。教学配件箱只保底这次修理要用的供电配件；普通旧货箱购买时一次定件数、品质与分类，内容随机，不预告具体物品，整箱揭晓后自动入库。点“购买”买下，再用下一步“继续搜箱”逐件揭晓。')

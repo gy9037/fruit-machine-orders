@@ -44,7 +44,7 @@ describe('#141 修理机器 first-run guide', () => {
     h.click('.ws-nav-back');
     expect(step(h)).toBe('go-shop');
     expect(kicker(h)).toContain('修理机器 · 1/3');
-    expect(target(h)).toBe('[data-testid=quick-door]');
+    expect(target(h)).toBe('[data-testid=hs-door] || [data-testid=quick-door]');
     h.click('[data-testid=quick-door]');
     h.click('[data-testid=door-destination-shop]');
     expect(step(h)).toBe('go-boxes');

@@ -12,6 +12,7 @@ import { assetUrl, icon, img, symbolAsset } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money, signedMoney, symbolName } from '../format';
+import { hudWallet } from '../hud';
 import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
@@ -50,18 +51,69 @@ function sceneVisitor(ctx: Ctx): string {
   </div>`;
 }
 
-/** R12：柜台前独立道具。凳在家具层、来客之下；收款码是装饰“游戏道具”，不是支付入口。
- *  手机空位只保留坐标与列缺口径：本轮没有独立透明手机净件，不渲染含背景的原画裁片。 */
+/** R32／R21 第三批：角色、凳、手机、码牌、桌沿都是同尺寸 1586×992 透明层，按完整画布原位叠加。
+ *  不按各自 bbox 再居中，也不把整页效果图当底图；缺层时退回 R12 净件并在 DOM 上标出缺的 ID。 */
+const SCENE_LAYER = {
+  stool: 'STOOL',
+  stoolShadow: 'STOOL-SHADOW',
+  qrPlate: 'QR-PLATE',
+  qrFace: 'QR-FACE',
+  phone: 'PHONE-PROP',
+  tableFront: 'TABLE-FRONT',
+  repairBase: 'ARONG-BASE-REPAIR',
+  repairArms: 'ARONG-ARMS-REPAIR',
+  repairTool: 'ARONG-TOOL-REPAIR',
+} as const;
+
+const LAYER_CANVAS = SCENE_PROP.layerCanvas;
+
+/** 一层完整画布贴图（缺件返回空串，由调用方回退）。 */
+function sceneLayer(id: string, cls: string, attrs = ''): string {
+  return artLayer(id, `scene-layer ${cls}`, LAYER_CANVAS, attrs);
+}
+
+const hasLayers = (...ids: string[]): boolean => ids.every((id) => assetUrl(id) !== null);
+
+/** 设计像素矩形 → 内联 left/top/width/height（热点用，与道具层同坐标）。 */
+const rectStyle = ([x, y, w, h]: readonly [number, number, number, number]): string =>
+  `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+
+/** 柜台道具：凳／软影／手机／码牌。第三批有透明层就用原位层；缺层退回 R12 净件并标 ID。
+ *  收款码只是装饰“游戏道具”，不是支付入口；手机只是打开街坊预定的装饰入口。 */
 function sceneProps(): string {
+  const shadow = sceneLayer(SCENE_LAYER.stoolShadow, 'scene-stool-shadow');
+  const table = sceneLayer(SCENE_LAYER.tableFront, 'scene-table-front');
+  const phoneArt = sceneLayer(SCENE_LAYER.phone, 'scene-phone-art');
+
   const [sx, sy, sw, sh] = SCENE_PROP.stool;
+  const stoolR21 = sceneLayer(SCENE_LAYER.stool, 'scene-stool-art', ' data-testid="scene-stool" data-source="STOOL"');
+  const stoolFallback = pageArt('stool-correct', 'scene-stool-img');
+  const stool =
+    stoolR21 !== ''
+      ? stoolR21
+      : stoolFallback === ''
+        ? ''
+        : `<span class="scene-stool-art" data-testid="scene-stool" data-missing="${SCENE_LAYER.stool}" style="left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px" aria-hidden="true">${stoolFallback}</span>`;
+
   const [qx, qy, qw, qh] = SCENE_PROP.paymentQr;
-  const [px, py, pw, ph] = SCENE_PROP.phoneSlot;
-  const stoolArt = pageArt('stool-correct', 'scene-stool-img');
+  const qrAttrs = ' data-testid="scene-payment-qr" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付"';
+  const qrPlate = sceneLayer(SCENE_LAYER.qrPlate, 'scene-payment-qr', qrAttrs);
+  const qrFace = qrPlate === '' ? '' : sceneLayer(SCENE_LAYER.qrFace, 'scene-payment-qr');
   const qrArt = pageArt('payment-qr', 'scene-qr-img');
-  const stool = stoolArt === '' ? '' : `<span class="scene-stool-art" data-testid="scene-stool" style="left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px" aria-hidden="true">${stoolArt}</span>`;
-  const qr = qrArt === '' ? '' : `<span class="scene-payment-qr" data-testid="scene-payment-qr" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付" style="left:${qx}px;top:${qy}px;width:${qw}px;height:${qh}px">${qrArt}</span>`;
-  const phoneSlot = `<span class="scene-phone-slot" data-testid="scene-phone-slot" data-missing="scene-phone-clean" style="left:${px}px;top:${py}px;width:${pw}px;height:${ph}px" aria-hidden="true"></span>`;
-  return stool + qr + phoneSlot;
+  const qr =
+    qrPlate !== ''
+      ? qrPlate + qrFace
+      : qrArt === ''
+        ? ''
+        : `<span class="scene-payment-qr" data-testid="scene-payment-qr" data-missing="${SCENE_LAYER.qrPlate}" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付" style="left:${qx}px;top:${qy}px;width:${qw}px;height:${qh}px">${qrArt}</span>`;
+
+  const [px, py, pw, ph] = SCENE_PROP.phoneSlot;
+  const phone =
+    phoneArt !== ''
+      ? phoneArt
+      : `<span class="scene-phone-slot" data-testid="scene-phone-slot" data-missing="${SCENE_LAYER.phone}" style="left:${px}px;top:${py}px;width:${pw}px;height:${ph}px" aria-hidden="true"></span>`;
+
+  return shadow + table + phone + qr + stool;
 }
 
 function sceneLamps(ctx: Ctx, s: GameState): string {
@@ -204,15 +256,65 @@ export function renderSceneQuickNav(ctx: Ctx): string {
     { key: 'quick-recovery', label: '恢复', action: 'nav', arg: 'recovery' },
     { key: 'quick-help', label: '帮助', action: 'nav', arg: 'help' },
   ];
-  const funds = sceneFunds(ctx, ctx.state);
   const button = (it: (typeof items)[number]) =>
     `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${esc(it.label)}</button>`;
   if (assetUrl('scene-counter-fanless') === null) return items.map(button).join('');
-  // #139 插画场景：HUD 叠在画面顶沿，分左右两组让开中间“仓库”招牌与水果机顶；
-  // 8.2 口径：右上角统一钱包 `💰 <可用>`，左组只留系统入口。
-  const system = new Set(['quick-settings', 'quick-recovery', 'quick-help']);
-  const summary = `<div class="scene-live-summary scene-wallet" data-key="hud-summary" title="${esc(`钱包可用 ${funds.available} 币 · 冻结 ${funds.frozen} · 总 ${funds.cash}`)}"><b class="scene-wallet-amount" aria-label="${esc(`钱包可用 ${funds.available} 币`)}"><span aria-hidden="true">💰</span><span class="num" data-testid="available">${esc(funds.available)}</span></b><span class="scene-wallet-sub">冻结 <i data-testid="frozen">${esc(funds.frozen)}</i> · 总 <i data-testid="cash">${esc(funds.cash)}</i></span></div>`;
-  return `<div class="hud-group hud-left" data-key="hud-left">${items.filter((it) => system.has(it.key)).map(button).join('')}<span class="scene-save scene-save-hud" data-testid="scene-save">${esc(saveStatus(ctx).text)}</span></div><div class="hud-group hud-right" data-key="hud-right">${items.filter((it) => !system.has(it.key)).map(button).join('')}${summary}</div>`;
+  // R32／R18-UI-01：主场景改为画外上下栏（各 56 屏幕像素）＋中间 1586×992 contain 舞台。
+  // 顶栏：当前位置／页面名／余额／设置；底栏：店铺／机台／手机／库存四个真实导航。
+  // 场景内的接待、出门、改装仍走画面热点（hs-*），不在画外栏重复一遍。
+  const nav = [
+    { key: 'quick-machine', label: '机台', icon: SCENE_NAV_ICON.machine, action: 'nav', arg: 'machine' },
+    { key: 'quick-orders', label: '手机', icon: SCENE_NAV_ICON.phone, action: 'nav', arg: 'orders' },
+    { key: 'quick-inventory', label: '库存', icon: SCENE_NAV_ICON.inventory, action: 'nav', arg: 'inventory' },
+  ]
+    .map(
+      (it) => `<button type="button" class="scene-chrome-nav-item" data-action="${esc(it.action)}" data-arg="${esc(it.arg)}" data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${it.icon}<span>${esc(it.label)}</span></button>`,
+    )
+    .join('');
+  return `<header class="scene-chrome scene-chrome-top" data-testid="scene-chrome-top">
+      <span class="scene-chrome-crumb" aria-current="page"><span aria-hidden="true">‹</span>店铺</span>
+      <span class="scene-chrome-rule" aria-hidden="true"></span>
+      <span class="scene-chrome-title" aria-hidden="true">主场景</span>
+      <div class="scene-chrome-right">
+        <span class="scene-chrome-wallet-wrap"><span class="scene-chrome-wallet-label" aria-hidden="true">余额</span>${hudWallet(ctx, { cls: 'scene-chrome-wallet', testid: 'scene-wallet', compact: true })}<span class="scene-chrome-wallet-unit" aria-hidden="true">币</span></span>
+        <button type="button" class="scene-chrome-gear" data-action="nav" data-arg="settings" data-key="quick-settings" data-testid="quick-settings" aria-label="打开设置"><span aria-hidden="true">⚙</span></button>
+      </div>
+    </header>
+    <footer class="scene-chrome scene-chrome-bottom" data-testid="scene-chrome-bottom">
+      <nav class="scene-chrome-nav" aria-label="快捷入口">
+        <span class="scene-chrome-nav-item is-home" aria-current="page">${SCENE_NAV_ICON.shop}<span>店铺</span></span>${nav}
+      </nav>
+    </footer>`;
+}
+
+/** 底栏四入口图标：与系统页同一套原生线条，不引整页图。 */
+const SCENE_NAV_ICON = {
+  shop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg>',
+  machine: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 15 9l5.5 3L15 15l-3 5.5L9 15l-5.5-3L9 9z"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10.5 18.5h3"/></svg>',
+  inventory: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5V19l-8 1.5L4 19z"/><path d="M4 8.5 12 10l8-1.5M12 10v10"/></svg>',
+} as const;
+
+/**
+ * 柜台后的阿荣。
+ * - 修理态：第三批 R21 拆层（本体／前臂／螺丝刀）按 1586×992 原位叠加；前臂在桌沿层与手机／码牌之下，
+ *   所以修理时手臂不会穿出桌沿，也不会盖住手机屏和码牌。缺任一层退回 R12 `arong-repair-v2` 并标缺。
+ * - 交谈态：继续用 R12 接待净件。R21 接待拆层在肩窝与右手袖口有可见分区接缝（候选件，未补隐藏面），
+ *   不在本轮把候选接缝当最终画面；缺件 ID 记在 data-unused 上，接线时可直接替换。
+ */
+function sceneOwner(activity: string, label: string): string {
+  const repairIds = [SCENE_LAYER.repairBase, SCENE_LAYER.repairArms, SCENE_LAYER.repairTool];
+  if (activity === 'repair' && hasLayers(...repairIds)) {
+    return `<div class="scene-owner-art scene-owner-layered" data-testid="scene-character" data-activity="repair" data-source="${repairIds.join('+')}" role="img" aria-label="${esc(label)}">
+      ${sceneLayer(SCENE_LAYER.repairBase, 'scene-owner-base')}
+      ${sceneLayer(SCENE_LAYER.repairArms, 'scene-owner-arm')}
+      ${sceneLayer(SCENE_LAYER.repairTool, 'scene-owner-tool')}
+    </div>`;
+  }
+  if (activity === 'repair') {
+    return `<div class="scene-owner-art" data-testid="scene-character" data-activity="repair" data-missing="${repairIds.join(',')}" role="img" aria-label="${esc(label)}">${pageArt('arong-repair-v2')}</div>`;
+  }
+  return `<div class="scene-owner-art is-greeting" data-testid="scene-character" data-activity="greeting" data-source="arong-reception" data-unused="ARONG-BASE,ARONG-APRON,ARONG-FACE,ARONG-EYES-OPEN,ARONG-ARMS-RECEIVE" style="left:344px;top:238px;width:282px;height:264px" role="img" aria-label="${esc(label)}">${boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>`;
 }
 
 /** 主画面。`data-phase` 保留为旧皮肤的亮度钩子，不新增阶段系统。 */
@@ -254,6 +356,8 @@ export function renderScene(ctx: Ctx): string {
        : `接待${visitorView.customer.name}：还剩 ${duration(visitorView.visit.remainingMs ?? 0)}；${preferenceText(visitorView.customer)}`;
 
   const credit = s === null ? null : creditBalance(s, ctx.config);
+  // 手机热点跟第三批手机层同坐标；缺层时退回 R12 空位（不让命中区落在空桌上）。
+  const phoneHit = assetUrl(SCENE_LAYER.phone) === null ? SCENE_PROP.phoneHit : SCENE_PROP.phoneHitR21;
   // 与近景一致：最近已入库水果 / 钱包可用现金；机台分只在操作账单中展示。
   const harvest = s === null || s.machine.lastSpin === null ? 0 : Object.values(s.machine.lastSpin.fruitGrant).reduce((a, b) => a + b, 0);
   const insert = s === null ? null : trial(ctx, { type: 'InsertCoins', amountMinor: 1 });
@@ -263,7 +367,7 @@ export function renderScene(ctx: Ctx): string {
     ${pageArt('scene-counter-fanless', 'scene-backdrop')}
     ${artLayer('scene-door-patch', 'scene-fix-layer scene-door-patch', [0, 0, 184, 992])}
     ${artLayer('scene-counter-phone-clear-patch', 'scene-fix-layer scene-counter-patch', [578, 419, 142, 125])}
-    <div class="scene-owner-art${activity === 'repair' ? '' : ' is-greeting'}" data-testid="scene-character" data-activity="${activity}" role="img" aria-label="${esc(poseLabel)}"${activity === 'repair' ? '' : ' style="left:344px;top:238px;width:282px;height:264px"'}>${activity === 'repair' ? pageArt('arong-repair-v2') : boundedPerson('arong-reception', [1501, 1047], [165, 22, 1335, 1025])}</div>
+    ${sceneOwner(activity, poseLabel)}
     ${sceneProps()}
     ${visitorView ? (() => {
       // R7：背向净件按 L13 座位线/脚底重算落点；缺件退回正面净件与旧坐标。
@@ -272,7 +376,6 @@ export function renderScene(ctx: Ctx): string {
       const [x, y, w, h] = fig.rect;
       return `<div class="scene-customer-art is-back" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${fig.html}</div>`;
     })() : ''}
-    ${pageArt('scene-counter-fanless', 'scene-edge scene-edge-l')}${pageArt('scene-counter-fanless', 'scene-edge scene-edge-r')}
     <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
       <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24" aria-label="${esc(`上局收获 ${harvest} 个水果`)}">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
       <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1099;--y:134;--w:87;--h:24" aria-label="${esc(`机台积分 ${credit?.whole ?? 0} 分`)}">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${artDigits(String(credit?.whole ?? 0).padStart(4, '0'))}</b></span>
@@ -285,7 +388,7 @@ export function renderScene(ctx: Ctx): string {
     <button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去杂货铺"><span class="sc-hit-tag">大门 · 杂货铺</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-phone" style="left:${SCENE_PROP.phoneHit[0]}px;top:${SCENE_PROP.phoneHit[1]}px;width:${SCENE_PROP.phoneHit[2]}px;height:${SCENE_PROP.phoneHit[3]}px" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>
+    <button type="button" class="sc-hotspot art-hotspot art-phone" style="${rectStyle(phoneHit)}" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-workshop" data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop" aria-label="打开改装工作台"><span class="sc-hit-tag">改装工作台</span></button>
     ${visitorView === null ? '' : '<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · 去接待</span>'}
     ${session}

@@ -303,15 +303,14 @@
 /* 水果机页不显示通用抽屉顶条（返回在舞台左上原位）。 */
 .drawer-bar[hidden] { display: none !important; }
 
-/* ── #139 主场景：L13 1586×992 设计舞台。16:9 按宽度铺满（cover），只裁掉安全区（y 20–895：招牌、水果机、柜台与人物、门、工作台）以外的天花/地面；
-   顶部 HUD 叠在画面上而不占舞台高度；--scene-shift 让安全区居中。更窄的比例仍 contain，左右用原画边缘镜像延伸（.scene-edge）。 ── */
-.scene-viewport:has(.scene-illustrated) { grid-template-rows: minmax(0, 1fr); }
-.scene-viewport:has(.scene-illustrated) > .scene-shell { grid-row: 1; }
+/* ── R32／R18-UI-01 主场景：画外上下栏各 56 屏幕像素，中间是 1586×992 contain 舞台（s=min(W/1586,(H-112)/992)）。
+   两栏由 renderSceneQuickNav 输出，`display:contents` 让它们直接落进视口三行网格；不随舞台缩放。
+   舞台整幅可见，两侧余量就是画外黑栏（不再用原画镜像边带 .scene-edge 填充）。 ── */
+.scene-viewport:has(.scene-illustrated) { grid-template-rows: 56px minmax(0, 1fr) 56px; }
+.scene-viewport:has(.scene-illustrated) > .scene-quicknav { display: contents; }
+.scene-viewport:has(.scene-illustrated) > .scene-shell { grid-row: 2; height: auto; min-height: 0; }
 .scene-scale:has(> .scene-illustrated) { width: 1586px; height: 992px; top: 50%; transform: translate(-50%, calc(-50% + var(--scene-shift, 0px))) scale(var(--scene-scale, 1)); transform-origin: center; }
 .scene.scene-illustrated { width: 1586px; height: 992px; overflow: visible; }
-.scene-illustrated > .scene-edge { position: absolute; top: 0; width: 1586px; height: 992px; max-width: none; object-fit: fill; transform: scaleX(-1); pointer-events: none; filter: brightness(.55); }
-.scene-illustrated > .scene-edge-l { left: -1586px; }
-.scene-illustrated > .scene-edge-r { left: 1586px; }
 .scene-illustrated .sc-at { position: absolute; box-sizing: border-box; left: calc(var(--x) * 1px); top: calc(var(--y) * 1px); width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); }
 /* 热点贴合原画物体（设计像素）。 */
 .scene-illustrated .art-machine { left: 930px; top: 75px; width: 345px; height: 625px; }
