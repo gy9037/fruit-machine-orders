@@ -256,7 +256,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(PROLOGUE_SHOTS.map((s) => s.title)).toEqual(['挂招牌', '修电扇', '空凳子', '淘旧机', '夜里修', '真水果', '先尝尝', '面对客人', '未发草稿']);
     expect(PROLOGUE_SHOTS.reduce((t, s) => t + s.duration, 0)).toBe(86);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-mode')).toBe('first');
-    expect(h.text('[data-testid=prologue-captions]')).toBe(PROLOGUE_SHOTS[0]!.captions[0]!.text);
+    expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe(PROLOGUE_SHOTS[0]!.captions[0]!.text);
     expect(visible(h, '[data-testid=prologue-badge]')).toBe(false);
     for (let i = 0; i < 400 && h.queue.length > 0; i++) {
       h.queue.shift()!();
@@ -409,7 +409,7 @@ describe('UI-06a 演出与经营计时分离', () => {
   it('页面隐藏暂停演出（不漏过停点），可见后从同一句续播；玩家暂停不被自动恢复', async () => {
     const h = await mount({ config: noFlow(), prologueSeen: false });
     h.queue.shift()!();
-    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
+    expect(h.text('[data-testid=prologue-captions] .prologue-text')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
     setHidden(true);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
     h.runTimers();
@@ -417,7 +417,7 @@ describe('UI-06a 演出与经营计时分离', () => {
     expect(h.text('[data-testid=prologue-state]')).toContain('页面离开');
     setHidden(false);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
-    expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
+    expect(h.text('[data-testid=prologue-captions] .prologue-text')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
     h.click('[data-testid=prologue-toggle]');
     setHidden(true);
     setHidden(false);
@@ -438,14 +438,14 @@ describe('UI-06a 演出与经营计时分离', () => {
       h.runTimers();
       expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('play');
       expect(h.text('#prologue-title')).toBe('挂招牌');
-      expect(h.text('[data-testid=prologue-captions]')).toBe(first);
+      expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe(first);
       setHidden(false);
       expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
       h.click('[data-testid=prologue-start]');
-      expect(h.text('[data-testid=prologue-captions]')).toBe(first);
+      expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe(first);
       // 续播后正常推进到第二句，再到停点为止。
       h.queue.pop()!();
-      expect(h.text('[data-testid=prologue-captions]')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
+      expect(h.text('[data-testid=prologue-captions] .prologue-text')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
       h.runTimers();
       expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
     } finally {
