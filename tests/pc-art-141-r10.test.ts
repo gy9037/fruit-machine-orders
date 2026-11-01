@@ -24,28 +24,23 @@ function mockR10() {
 describe('#141 R12 机台顶沿补片（替换 R10 v1）', () => {
   beforeEach(() => resetGuide());
 
-  it('510×112 补片 v2 按 [0,0] 叠在 machine-clean 之上、机台控件之下且不拦截点击', async () => {
+  it('R35A 整框净件 1586×992 按 [0,0] 铺底，灯盘/键座/实时控件都在其上层', async () => {
     const spy = mockR10();
     const h = await mount({ state: completed118().s() });
     try {
       if (h.root.querySelector('[data-action=prologue-skip]') !== null) h.click('[data-action=prologue-skip]');
       openMachine(h);
       const board = h.root.querySelector<HTMLElement>('[data-testid=machine-board]')!;
-      const patch = board.querySelector<HTMLElement>('.mc-top-patch')!;
-      expect(patch).not.toBeNull();
-      expect(patch.tagName).toBe('IMG');
-      expect(patch.getAttribute('data-asset-id')).toBe('machine-top-left-patch-v2');
-      expect(patch.getAttribute('aria-hidden')).toBe('true');
-      expect(patch.getAttribute('style')).toBe('--x:0;--y:0;--w:510;--h:112');
-      // 顺序：原画净底 → 顶沿补片 → 柜体/实时控件。
-      const backdrop = board.querySelector('.mc-backdrop')!;
+      const frame = board.querySelector<HTMLElement>('.mc-backdrop')!;
+      expect(frame).not.toBeNull();
+      expect(frame.tagName).toBe('IMG');
+      expect(frame.getAttribute('data-asset-id')).toBe('R18-PROD-MACHINE-FRAME-CLEAN');
+      expect(frame.getAttribute('aria-hidden')).toBe('true');
+      expect(frame.getAttribute('style')).toBe('--x:0;--y:0;--w:1586;--h:992');
+      // 顺序：整框净件 → 柜体/实时控件。
       const cabinet = board.querySelector('.mc-cabinet')!;
-      const before = backdrop.compareDocumentPosition(patch);
-      const after = patch.compareDocumentPosition(cabinet);
-      expect(before & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      // 补片不是按钮/链接，没有动作。
-      expect(patch.closest('button, a, [data-action]')).toBeNull();
+      expect(frame.compareDocumentPosition(cabinet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(frame.closest('button, a, [data-action]')).toBeNull();
     } finally {
       spy.mockRestore();
       h.game.close();
@@ -84,7 +79,8 @@ describe('#141 R10 灯格符号', () => {
       const lamps = [...h.root.querySelectorAll<HTMLElement>('.lamp')];
       expect(lamps).toHaveLength(24);
       expect(new Set(lamps.map((l) => l.getAttribute('data-key'))).size).toBe(24);
-      for (const lamp of lamps) {
+      expect(h.root.querySelectorAll('.m35-luck')).toHaveLength(2);
+      for (const lamp of lamps.filter((l) => !l.classList.contains('m35-luck'))) {
         expect(lamp.getAttribute('data-icon-tier')).not.toBeNull();
         expect(lamp.style.getPropertyValue('--lamp-scale')).not.toBe('');
         expect(lamp.style.getPropertyValue('--lamp-symbol')).toBe('80px');

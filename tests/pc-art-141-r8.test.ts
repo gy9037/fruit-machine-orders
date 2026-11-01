@@ -44,7 +44,7 @@ describe('#141 R8 机台 UI', () => {
     const rec = h.root.querySelector('[data-testid=mc-record]')!;
     expect(rec.querySelector('[data-testid=mc-result-fruits]')!.textContent).toContain('上局水果');
     expect(rec.querySelector('[data-testid=mc-result-points]')!.textContent).toContain('上局得分');
-    expect(rec.querySelector('[data-testid=machine-detail]')!.closest('.mc-legacy-copy')).not.toBeNull();
+    expect(rec.querySelector('[data-testid=machine-detail]')!.closest('.m35-record-side')).not.toBeNull();
     expect(rec.querySelector('[data-testid=mc-result-meta]')!.closest('.mc-legacy-copy')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=machine-last-points]')).toBeNull();
     expect(h.root.querySelector('.mc-point-strip')).toBeNull();

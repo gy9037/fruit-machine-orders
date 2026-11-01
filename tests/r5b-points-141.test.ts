@@ -378,8 +378,8 @@ describe('#141 R5B 界面', () => {
     expect(fruit.text('[data-testid=mc-result-fruits]')).toBe('上局水果苹果 +40');
     expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
     // 机台读数：左“上局水果（个）”，右“机台积分”；R8 起顶部不再重复“上局得分”。
-    expect(fruit.text('.mc-harvest-label')).toBe('上局水果（个）');
-    expect(fruit.text('.mc-credit-label')).toBe('机台积分');
+    expect(fruit.text('.mc-harvest-label')).toBe('上局收获（个）');
+    expect(fruit.text('.mc-credit-label')).toBe('可用机台分');
     fruit.game.close();
 
     const pointState = spinState('bar', 'bar_1');
@@ -440,7 +440,7 @@ describe('#141 R5B 界面', () => {
     expect(apple.getAttribute('data-icon-tier')).toBe('md');
     // happy-dom 不解析自定义属性宽度，读内联 --token（设计像素）比较档位大小。
     const token = (el: HTMLElement): number =>
-      Number(/(\d+)px/.exec(el.querySelector<HTMLElement>('.bet-key-token')!.getAttribute('style') ?? '')?.[1] ?? 0);
+      Number(/(\d+)px/.exec(el.querySelector<HTMLElement>('.m35-plus')!.getAttribute('style') ?? '')?.[1] ?? 0);
     expect(token(bar)).toBeGreaterThan(token(apple));
     expect(token(bar)).toBe(symbolIconTier(config, 'bar').token);
     expect(token(apple)).toBe(symbolIconTier(config, 'apple').token);

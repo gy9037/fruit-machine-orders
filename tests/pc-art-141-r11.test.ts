@@ -89,8 +89,9 @@ describe('#141 R11 投币引导与图标', () => {
       expect(card.classList.contains('has-module')).toBe(true);
       expect(card.querySelector('.bet-key-token')).toBeNull();
       expect(card.querySelector('.bet-rule-label img')?.getAttribute('src')).toContain('lamp-symbol-apple');
-      expect(h.root.querySelectorAll('.lamp .lamp-symbol-cut')).toHaveLength(24);
+      expect(h.root.querySelectorAll('.lamp .lamp-symbol-cut')).toHaveLength(22);
       expect(h.root.querySelectorAll('.lamp .lamp-tile')).toHaveLength(0);
+      expect(h.root.querySelectorAll('.lamp.m35-luck')).toHaveLength(2);
     } finally {
       spy.mockRestore();
     }

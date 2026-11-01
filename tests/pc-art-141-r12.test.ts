@@ -22,7 +22,7 @@ const R12_ART = new Set([
 function mockR12() {
   const real = assets.assetUrl;
   return vi.spyOn(assets, 'assetUrl').mockImplementation((id) =>
-    R12_ART.has(id) || id === 'machine-clean' || id === 'machine-top-left-patch-v2'
+    R12_ART.has(id) || id === 'machine-clean' || id === 'machine-top-left-patch-v2' || id === 'R18-PROD-MACHINE-FRAME-CLEAN'
       ? `/mock/${id}.png`
       : real(id),
   );
@@ -207,17 +207,17 @@ describe('#141 R12 接待补片与忙修 owner', () => {
 });
 
 describe('#141 R12 机台顶沿 v2', () => {
-  it('510×112 补片替换旧 316×106，原生返回按钮仍在 [15,10,180,56] 且可见', async () => {
+  it('R35A 整框 1586×992 替换顶沿补片，原生返回按钮仍在 [15,10,180,56] 且可见', async () => {
     const spy = mockR12();
     const h = await mount({ state: completed118().s() });
     try {
       if (h.root.querySelector('[data-action=prologue-skip]') !== null) h.click('[data-action=prologue-skip]');
       openMachine(h);
       const board = h.root.querySelector<HTMLElement>('[data-testid=machine-board]')!;
-      const patch = board.querySelector<HTMLElement>('.mc-top-patch')!;
-      expect(assetId(patch)).toBe('machine-top-left-patch-v2');
-      expect(inline(patch)).toBe('--x:0;--y:0;--w:510;--h:112');
-      expect(board.querySelector('[data-asset-id=machine-top-left-patch]')).toBeNull();
+      const frame = board.querySelector<HTMLElement>('.m35-frame')!;
+      expect(assetId(frame)).toBe('R18-PROD-MACHINE-FRAME-CLEAN');
+      expect(inline(frame)).toBe('--x:0;--y:0;--w:1586;--h:992');
+      expect(board.querySelector('.mc-top-patch')).toBeNull();
       const back = board.querySelector<HTMLElement>('[data-testid=machine-back]')!;
       expect(inline(back)).toBe('--x:15;--y:10;--w:180;--h:56');
       expect(back.textContent).toContain('返回店铺');

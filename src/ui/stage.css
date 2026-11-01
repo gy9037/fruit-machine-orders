@@ -543,3 +543,176 @@
 @media (max-width: 900px) {
   .inv-stage { font-size: 20px; }
 }
+
+/* ── R35A／R18-UI-02 机台视觉壳：1586×992 整框净件 + 35 件生产件 ─────────────
+   24 灯位 = 22 普通 + 2 LUCK 中位；LUCK 行为未启用，只画 normal。
+   8 押分组的减分键三态与独立灯面底材缺件：用现行净件/CSS 面，data-missing-id 标 ID。
+   本段只改视觉与命中区，不定义概率、倍率或奖励。 */
+.mc-board.m35-board { background: #1b110b; }
+.m35-frame { z-index: 0; }
+.m35-frame-fallback { position: absolute; inset: 0; background: radial-gradient(circle at 70% 42%, #2c3c44, #120d0a 72%); }
+.m35-title { z-index: 5; display: flex; align-items: center; color: #f4dfb4; font: 700 30px/42px 'Songti SC', 'STKaiti', serif; letter-spacing: .18em; text-shadow: 0 2px 4px #000c; pointer-events: none; }
+.mc-board .m35-cabinet { left: 760px; top: 0; width: 680px; height: 992px; --ox: 760px; background: transparent; }
+.mc-board .m35-cabinet::before, .mc-board .m35-cabinet::after { content: none; }
+
+.mc-board .m35-readout-label {
+  z-index: 3; display: grid; place-items: center; padding: 0; color: #f2d98c;
+  background: none; border: 0; border-radius: 0; font: 700 18px/22px 'Songti SC', serif;
+  letter-spacing: .18em; text-shadow: 0 1px 2px #000, 0 0 8px #0008;
+}
+.mc-board.has-backdrop .m35-readout-label, .mc-board.has-backdrop .m35-readout-label.mc-credit-label { visibility: visible; }
+.mc-board .m35-readout { z-index: 2; display: flex; align-items: center; justify-content: center; padding: 0 16px; background: transparent; border: 0; border-radius: 0; }
+.mc-board .m35-readout > b { justify-content: flex-end; color: #ff4326; font: 700 40px/1 var(--mono); letter-spacing: .03em; text-shadow: 0 0 10px #ff2a0088, 0 0 2px #ffd0a0; }
+.mc-board .m35-readout .art-digits { height: 42px; gap: 4px; }
+.mc-board .m35-coin-slot { z-index: 4; }
+.mc-board .m35-cover { visibility: hidden; }
+
+.mc-board .m35-lamp { background: none; border-radius: 0; overflow: visible; z-index: 2; }
+.m35-lamp-face { position: absolute; inset: 1px; border-radius: 3px; background: linear-gradient(180deg, #fff6d6 0%, #f3dda4 62%, #ddc07c 100%); box-shadow: inset 0 1px 0 #fff9e5, inset 0 -2px 4px #7c4c1666, 0 1px 2px #0007; }
+.m35-lamp-symbol { position: absolute; left: 50%; top: 50%; width: calc(26px + 42px * var(--lamp-scale, 1)); height: calc(26px + 42px * var(--lamp-scale, 1)); transform: translate(-50%, -50%); object-fit: contain; z-index: 1; filter: drop-shadow(0 2px 2px #0007); }
+.m35-lamp-glyph { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; color: #5a2b12; font: 800 24px/1 'Songti SC', serif; }
+.m35-lamp-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 2; pointer-events: none; }
+.m35-lamp-mult { position: absolute; left: 0; right: 0; bottom: 1px; z-index: 3; text-align: center; color: #3a2412; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; }
+.mc-board .m35-lamp.is-bet .m35-lamp-face { box-shadow: inset 0 0 0 2px #ffd98a, inset 0 0 14px #ffb34766, 0 0 8px #ffb34755; }
+.mc-board .m35-lamp.running .m35-lamp-symbol { animation: lamp-run-pulse .19s ease-in-out infinite alternate; }
+.mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: lamp-hit-pop .38s cubic-bezier(.2, 1.6, .4, 1) both; }
+.reduce-motion .mc-board .m35-lamp.running .m35-lamp-symbol,
+.reduce-motion .mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mc-board .m35-lamp.running .m35-lamp-symbol, .mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: none; } }
+.m35-lamp-face[data-missing-id] { cursor: default; }
+
+.mc-board .m35-luck { background: none; border-radius: 0; overflow: hidden; }
+.m35-luck-art { position: absolute; left: 50%; top: 50%; width: 69px; height: 69px; transform: translate(-50%, -50%); object-fit: contain; z-index: 2; filter: drop-shadow(0 2px 3px #0008); }
+.m35-luck-symbol { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; transform: translate(-50%, -50%); z-index: 3; }
+.m35-luck-symbol img { width: 100%; height: 100%; object-fit: contain; }
+.mc-board .m35-luck.is-hit { outline: none; box-shadow: 0 0 0 2px #ffd98a, 0 0 14px #ff8a3a99; }
+
+.mc-board .m35-display { z-index: 4; display: grid; place-items: center; padding: 0 10px; background: linear-gradient(180deg, #180b06dd, #0c0503dd); border-top: 1px solid #d4a04a66; color: #ffe2a6; font: 700 18px/1 'Songti SC', serif; letter-spacing: .08em; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; }
+.mc-board .m35-display .display-big { padding: 0; background: none; font: inherit; color: inherit; }
+.mc-board .m35-display .display-small { display: none; }
+
+.mc-board .m35-memory { z-index: 4; background: linear-gradient(#f2e1bb, #cfb382); border: 2px solid #8b6033; color: #4a2d14; font: 800 24px/1 'Songti SC', serif; box-shadow: inset 0 2px 0 #fff6dd, 0 3px 5px #0008; }
+.mc-board .m35-memory > span { color: #4a2d14; text-shadow: 0 1px 0 #fff8dc; }
+.mc-board .m35-start { z-index: 4; }
+.mc-board .m35-start .spin-btn { background: linear-gradient(180deg, #d8402e 0%, #a91d16 58%, #7d0f0c 100%); border: 2px solid #5c0c08; border-radius: 6px; box-shadow: inset 0 2px 0 #ff9c7e, inset 0 -4px 6px #4a0503, 0 4px 7px #0009; color: #fff1dc; font: 800 34px/1 'Songti SC', serif; letter-spacing: .22em; }
+.mc-board .m35-start .spin-btn > span { color: #fff1dc; text-shadow: 0 2px 2px #4a0503; }
+
+.mc-board .m35-bet-panel-art { z-index: 1; }
+.mc-board .m35-bet { z-index: 3; background: none; border: 0; overflow: visible; }
+.mc-board .m35-minus { position: absolute; left: 1px; top: 6px; width: 70px; height: 29px; z-index: 4; display: grid; place-items: center; padding: 0; border: 1px solid #8a6034; border-radius: 4px; background: linear-gradient(#f6e7c3, #d8bd8d); color: #4a2d14; font: 900 24px/1 var(--mono); box-shadow: inset 0 2px 0 #fff8e6, 0 2px 3px #0008; cursor: pointer; }
+.mc-board .m35-minus[disabled] { color: #8d785f; background: linear-gradient(#cdbd9f, #ac9878); box-shadow: inset 0 2px 4px #0006; cursor: not-allowed; }
+.mc-board .m35-minus:not([disabled]):active { box-shadow: inset 0 3px 6px #0008; }
+.mc-board .m35-bet-input { position: absolute; left: 3px; top: 41px; width: 66px; height: 36px; z-index: 4; padding: 0; border: 0; border-radius: 4px; background: #170907; color: #ff4326; font: 700 26px/36px var(--mono); text-align: center; box-shadow: inset 0 0 6px #000, 0 0 0 1px #4a2017; text-shadow: 0 0 7px #ff2a0099; -moz-appearance: textfield; }
+.mc-board .m35-bet-input::-webkit-inner-spin-button, .mc-board .m35-bet-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.mc-board .m35-bet-input:focus-visible { outline: 2px solid #ffd28a; outline-offset: 1px; }
+.mc-board .m35-plus { position: absolute; left: 0; top: 84px; width: 72px; height: 73px; z-index: 4; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.mc-board .m35-plus .m35-key-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: opacity .04s linear; }
+.mc-board .m35-key-pressed, .mc-board .m35-key-disabled { opacity: 0; }
+.mc-board .m35-plus:active:not([disabled]) .m35-key-normal { opacity: 0; }
+.mc-board .m35-plus:active:not([disabled]) .m35-key-pressed { opacity: 1; }
+.mc-board .m35-plus[disabled] .m35-key-normal { opacity: 0; }
+.mc-board .m35-plus[disabled] .m35-key-disabled { opacity: 1; }
+.mc-board .m35-plus[disabled] { cursor: not-allowed; }
+.mc-board .m35-key-fallback { position: absolute; inset: 10px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #4c9a58, #1f5f33 60%, #0b2c1a); color: #fff4cf; font: 800 26px/1 'Songti SC', serif; }
+.mc-board .m35-plus:has(.m35-key-art) .m35-key-fallback { display: none; }
+.mc-board .m35-plus:focus-visible { outline: 3px solid #ffd28a; outline-offset: 1px; border-radius: 50%; }
+.mc-board .m35-bet .bet-rule-label { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; border: 0; pointer-events: none; }
+.mc-board .m35-bet .bet-rule-label:focus-visible { left: 6px; top: 104px; width: 60px; height: 26px; clip-path: none; opacity: 1; pointer-events: auto; background: #1d2931f2; border: 1px solid #c6a06a; border-radius: 4px; }
+
+.mc-board .m35-deck-status { z-index: 4; display: block; margin: 0; padding: 0; color: #f6ddaa; background: transparent; border: 0; font: 700 12px/18px 'Songti SC', serif; letter-spacing: .04em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 1px #000; }
+.mc-board .m35-deck-status.is-reason { color: #ffb08a; }
+
+/* 左侧四块净板：整框有纸面/钢板时透明，仅保留实时字；公开构建缺整框时同坐标给出原生底。 */
+.m35-panel { display: block; padding: 8px 18px; color: #f6e8c8; background: linear-gradient(180deg, #1b423e, #0e2b2a); border: 2px solid #8a6a43; border-radius: 4px; box-shadow: inset 0 0 18px #0008; }
+.m35-record, .m35-rewards { color: #3a2a1a; background: linear-gradient(180deg, #f5e6c6, #e3cda4); }
+.mc-board.has-frame .m35-panel, .mc-board.has-frame .m35-record { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.m35-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.m35-panel-head h2, .m35-record .m35-panel-title { margin: 0; font: 800 26px/1.1 'Songti SC', 'STKaiti', serif; letter-spacing: .12em; }
+.m35-panel-head > span { color: #cfc3a0; font: 600 13px/1 sans-serif; letter-spacing: 0; }
+.m35-record .m35-panel-title { color: #6b4a2a; font-size: 24px; }
+
+.mc-board .m35-stock { padding: 2px 8px 0; }
+.mc-board .m35-stock .m35-panel-head h2 { color: #f4e3bb; }
+.mc-board .m35-stock .m35-panel-head > span { color: #b9b79c; }
+.m35-stock-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.m35-stock-item { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: 1fr 1fr; align-items: center; column-gap: 4px; min-width: 0; }
+.m35-stock-icon { grid-row: 1 / 3; display: grid; place-items: center; width: 64px; height: 70px; }
+.m35-stock-icon .fruit-img, .m35-stock-icon .fruit-chip { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 3px 3px #0008); }
+.m35-stock-name { align-self: end; color: #f3e2bb; font: 700 17px/1.1 'Songti SC', serif; white-space: nowrap; }
+.m35-stock-item > b { align-self: start; color: #fff6dc; font: 700 27px/1.1 var(--mono); text-shadow: 0 1px 2px #000; }
+
+.mc-board .m35-counts { padding: 2px 8px 0; }
+.m35-counts .m35-panel-head h2 { color: #f4e3bb; }
+.m35-count-note { color: #b9b79c; font-size: 12px; }
+.m35-count-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); height: 246px; margin-top: 6px; border-top: 1px solid #c7b98b44; }
+.m35-count-card { display: grid; grid-template-rows: auto 1fr auto; align-items: center; justify-items: center; padding: 6px 2px; border-right: 1px dashed #c7b98b44; border-bottom: 1px dashed #c7b98b44; min-width: 0; }
+.m35-count-card:nth-child(4n) { border-right: 0; }
+.m35-count-card:nth-child(n+5) { border-bottom: 0; }
+.m35-count-name { display: flex; align-items: center; gap: 4px; color: #f4e3bb; font: 700 17px/1.1 'Songti SC', serif; white-space: nowrap; }
+.m35-count-symbol { width: 26px; height: 26px; object-fit: contain; }
+.m35-count-total { display: flex; align-items: baseline; gap: 3px; color: #fff3cf; }
+.m35-count-total b { font: 700 26px/1 var(--mono); color: #ffe6a8; }
+.m35-count-total small { font: 600 13px/1 sans-serif; color: #bfb89c; }
+.m35-count-tiers { display: flex; justify-content: space-around; width: 100%; color: #b9b79c; font: 600 13px/1 sans-serif; }
+.m35-count-tiers b { color: #e8dfc2; font-family: var(--mono); }
+.m35-count-foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 4px; color: #b9b79c; font: 600 13px/1.2 sans-serif; }
+.m35-count-foot b { color: #e8dfc2; }
+
+.mc-board .m35-rewards { padding: 2px 8px 0; }
+.m35-rewards .m35-panel-head h2 { color: #533a23; font-size: 20px; letter-spacing: .06em; }
+.m35-rewards .m35-panel-head > span { color: #837051; font-size: 12px; }
+.m35-reward-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); height: 80px; margin-top: 4px; }
+.m35-reward-cell { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 4px; border-right: 1px solid #b5a78b70; border-bottom: 1px solid #b5a78b70; color: #463725; }
+.m35-reward-cell:nth-child(4n) { border-right: 0; }
+.m35-reward-cell:nth-child(n+5) { border-bottom: 0; }
+.m35-reward-symbol-img { width: 26px; height: 26px; object-fit: contain; }
+.m35-reward-text { display: grid; min-width: 0; }
+.m35-reward-text b { font: 700 14px/1.1 'Songti SC', serif; white-space: nowrap; }
+.m35-reward-text small { color: #7d6a50; font: 600 10px/1.1 sans-serif; white-space: nowrap; }
+.m35-reward-mult { display: grid; margin-left: auto; text-align: right; }
+.m35-reward-mult b { color: #773c24; font: 700 15px/1.1 var(--mono); }
+.m35-reward-mult small { color: #7d6a50; font: 600 10px/1.1 sans-serif; white-space: nowrap; }
+
+/* 上局收获：纸面右上角得分、右侧明细键；旧扣分/交易号留在 DOM（测试与读屏）但不上屏。 */
+.mc-board .m35-record { display: grid; grid-template-columns: 84px minmax(0, 1fr) 124px; align-items: center; gap: 0; padding: 4px 8px; overflow: hidden; }
+.mc-board .m35-record .mc-record-mark { display: grid; place-items: center; height: 100%; padding: 0; }
+.mc-board .m35-record .mc-record-mark img { width: 68px; height: 68px; object-fit: contain; filter: drop-shadow(0 2px 2px #0005); }
+.mc-board .m35-record .mc-record-main { min-width: 0; padding: 0 10px 0 0; }
+.mc-board .m35-record .mc-result-line { display: flex; align-items: baseline; gap: 6px; margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+.mc-board .m35-record .mc-result-line + .mc-result-line { margin-top: 3px; }
+.mc-board .m35-record .mc-line-label { flex: none; color: #6b4a2a; font: 700 13px/1 sans-serif; }
+.mc-board .m35-record .mc-result-line > b { color: #2b1d12; font: 800 28px/1.15 'Songti SC', serif; overflow: hidden; text-overflow: ellipsis; }
+.mc-board .m35-record .mc-result-line.fruits.multi > b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; line-height: 1.2; }
+.mc-board .m35-record .mc-result-line.points > b { color: #8e2f26; font: 800 24px/1.1 var(--mono); }
+.m35-record-side { display: grid; align-content: center; justify-items: end; gap: 4px; height: 100%; border-left: 1px solid #bca37f; padding-left: 10px; }
+.m35-record-tag { display: inline-flex; align-items: center; gap: 4px; color: #2f6b3c; font: 700 13px/1 sans-serif; }
+.m35-record-tag[data-tag='待入库'] { color: #8e2f26; }
+.m35-record-tag[data-tag='尚无记录'] { color: #6b5536; }
+.m35-record-tag .icon { width: 16px; height: 16px; }
+.m35-record-point { display: grid; justify-items: end; }
+.m35-record-point small { color: #6b4a2a; font: 700 12px/1 sans-serif; }
+.m35-record-point b { color: #8e2f26; font: 800 26px/1 var(--mono); }
+.mc-board .m35-record .mc-detail-btn { min-height: 0; height: 26px; padding: 0 8px; color: #8e2f26; background: transparent; border: 1px solid #8e2f26; border-radius: 3px; font: 700 13px/1 sans-serif; cursor: pointer; }
+.mc-board .m35-record .mc-detail-btn[disabled] { color: #8b7b66; border-color: #a99a83; cursor: not-allowed; }
+
+.mc-board .m35-details { z-index: 6; }
+.mc-board .m35-details > summary { display: grid; place-items: center; height: 100%; padding: 0; color: #f4e3bb; background: transparent; border: 1px solid #c7b98b66; border-radius: 3px; font: 700 13px/1 sans-serif; text-decoration: none; cursor: pointer; list-style: none; }
+.mc-board .m35-details > summary::-webkit-details-marker { display: none; }
+
+.m35-missing { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mc-board .m35-lamp .m35-lamp-symbol, .mc-board .m35-lamp .m35-lamp-tile { position: absolute; inset: auto; left: 50%; top: 50%; width: calc(26px + 42px * var(--lamp-scale, 1)); height: calc(26px + 42px * var(--lamp-scale, 1)); transform: translate(-50%, -50%); object-fit: contain; z-index: 1; filter: drop-shadow(0 2px 2px #0007); }
+.mc-board .m35-panel { display: block; }
+
+/* 结果纸左侧的重复得分只留读屏（测试仍读 DOM），画面上只在右侧显示一次得分。 */
+.mc-board .m35-record .mc-result-line.points { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* R35A 顶栏设置：整框净件没有烘焙齿轮，给一个可见的实时按钮。 */
+.mc-board.m35-board .mc-settings { color: #f4dfb4; font-size: 34px; text-shadow: 0 2px 3px #000c; }
+.mc-board.m35-board .mc-settings .m35-gear { display: grid; place-items: center; width: 100%; height: 100%; }
+.mc-board.m35-board .mc-settings:hover, .mc-board.m35-board .mc-settings:focus-visible { color: #ffe3a0; box-shadow: 0 0 0 2px #ffd08a, 0 0 12px #ffd08a88; border-radius: 50%; }
+.mc-board .m35-stock-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
+.mc-board .m35-stock-item { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: 1fr 1fr; align-items: center; justify-items: start; column-gap: 4px; min-width: 0; padding: 0; background: none; }
+.mc-board .m35-details > summary { color: #f4e3bb; background: #0d2a2acc; border: 1px solid #c7b98b88; border-radius: 3px; font: 700 12px/1 sans-serif; }
+.mc-board .m35-details > summary:hover, .mc-board .m35-details > summary:focus-visible { color: #ffe3a0; box-shadow: 0 0 0 2px #ffd08a66; }
+/* 公开构建缺 LUCK 生产件时保留可辨认的抽奖格底，不出现空灯位；有生产件时不叠底。 */
+.m35-luck::before { content: ''; position: absolute; inset: 3px; border-radius: 4px; border: 1px solid #b98a2a; background: radial-gradient(circle at 45% 40%, #6fc0ff 0 18%, #1a4c9a 42%, #f08a2e 70%, #8a3a12 100%); box-shadow: inset 0 0 8px #0008; }
+.m35-luck:has(.m35-luck-art)::before { display: none; }
