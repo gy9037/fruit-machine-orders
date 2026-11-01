@@ -53,11 +53,14 @@ export function workshopRect([x, y, w, h]: Rect): string {
 }
 
 /**
- * 整页净底。缺图时不伪造机柜：返回 missing 标记，由页面在舞台左上给出可见说明，
+ * R29：R12 净件原位（机体、空白夹板、绿色主按钮、三槽），只把原画右上角画内返回／X
+ * 用 R18 净底的同一局部补掉（`workshop-clean-r29`）。整页不铺 R18 效果图；
+ * 右侧玩法面板全部由实时 DOM 承载，底图里不再有示例零件/倍率/按钮文字。
+ * 缺图时不伪造机柜：返回 missing 标记，由页面在舞台左上给出可见说明，
  * 夹板、三槽命中区与全部动作仍按源坐标工作。
  */
 export function workshopArt(): { html: string; missing: boolean } {
-  const base = assetUrl('workshop-clean');
+  const base = assetUrl('workshop-clean-r29') ?? assetUrl('workshop-clean');
   if (base === null) return { html: '', missing: true };
   return { html: img(base, 'ws-art-base'), missing: false };
 }

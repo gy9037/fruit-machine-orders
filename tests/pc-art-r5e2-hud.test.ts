@@ -57,8 +57,11 @@ describe('#141 R5E2 顶栏/底栏共用外壳', () => {
 
     h.click('[data-testid=hs-workshop]');
     expect(h.root.querySelector('[data-testid=workshop-wallet]')).not.toBeNull();
-    expect(h.text('.ws-nav-back')).toContain('返回店铺');
-    h.click('.ws-nav-close');
+    expect(h.root.querySelector('[data-testid=workshop-chrome-top]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=workshop-gear]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=workshop-chrome-bottom]')).not.toBeNull();
+    expect(h.text('.ws-chrome-back')).toContain('返回店铺');
+    h.click('.ws-chrome-back');
 
     openShop(h);
     expect(h.text('[data-testid=shop-funds]')).toContain('💰');

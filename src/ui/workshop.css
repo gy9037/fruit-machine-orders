@@ -387,7 +387,151 @@
   padding: 0 !important;
 }
 
-.workshop-bench { position: absolute; inset: 0; }
+.workshop-bench {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr) 56px;
+  overflow: hidden;
+  background: #0b0d0c;
+}
+.ws-stage-wrap { position: relative; min-height: 0; overflow: hidden; }
+
+/* R29 画外栏：固定屏幕像素，不随舞台缩放；R18 画内返回/X 已从净件中局部补掉。 */
+.ws-chrome {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  background: #0d0e0d;
+  color: #d9cbb0;
+  font: 500 15px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  border-bottom: 1px solid #3a2f22;
+}
+.ws-chrome-top { grid-row: 1; }
+.ws-chrome-bottom { grid-row: 3; justify-content: center; border-top: 1px solid #3a2f22; border-bottom: 0; }
+.ws-chrome-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border: 1px solid #7a633e;
+  border-radius: 6px;
+  background: #17130f;
+  color: #ead7ad;
+  font: 700 15px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ws-chrome-back > span[aria-hidden='true'] { font-size: 18px; line-height: 1; transform: translateY(-1px); }
+.ws-chrome-back:hover, .ws-chrome-back:focus-visible {
+  border-color: #d9b36a;
+  color: #fff2d1;
+  outline: none;
+  box-shadow: 0 0 0 2px #d9b36a55;
+}
+.ws-chrome-rule { width: 1px; height: 22px; background: #3a2f22; }
+.ws-chrome-title { margin: 0; color: #b9ad97; font: 500 15px/1 'Songti SC', 'STSong', serif; letter-spacing: 1px; white-space: nowrap; }
+.ws-chrome-right { display: flex; align-items: center; gap: 12px; margin-left: auto; min-width: 0; }
+.ws-chrome-wallet-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ws-chrome-wallet-label, .ws-chrome-wallet-unit { color: #b9ad97; font: 500 14px/1 'Songti SC', 'STSong', serif; }
+.ws-chrome .ws-chrome-wallet {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #e9d7b0;
+  font: 600 15px/1 'Songti SC', 'STSong', serif;
+  white-space: nowrap;
+}
+.ws-chrome .ws-chrome-wallet .hud-wallet-amount { gap: 6px; font: 700 15px/1 'Songti SC', 'STSong', serif; color: #e9d7b0; }
+.ws-chrome .ws-chrome-wallet .hud-wallet-amount > span[aria-hidden='true'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ws-chrome .ws-chrome-wallet .hud-wallet-sub { display: none; }
+.ws-chrome-coin {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #d9a93f 62%, #9a6a1c);
+  box-shadow: inset 0 0 0 1px #8a5a1c88, 0 1px 2px #0008;
+}
+.ws-chrome-coin::after {
+  content: '¥';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 11px/1 Georgia, 'Times New Roman', serif;
+  color: #5a3a10;
+}
+.ws-chrome-gear {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #6b5836;
+  border-radius: 6px;
+  background: transparent;
+  color: #d9c79f;
+  cursor: pointer;
+}
+.ws-chrome-gear svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.ws-chrome-gear:hover, .ws-chrome-gear:focus-visible {
+  color: #fff2d1;
+  border-color: #d9b36a;
+  outline: none;
+  box-shadow: 0 0 0 2px #d9b36a55;
+}
+.ws-chrome-nav {
+  display: flex;
+  align-items: stretch;
+  width: min(420px, calc(100vw - 32px));
+  height: 40px;
+  padding: 2px;
+  box-sizing: border-box;
+  border: 1px solid #4a3a28;
+  border-radius: 6px;
+  background: #17130f;
+}
+.ws-chrome-nav-item {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #b9ad97;
+  cursor: pointer;
+  font: 600 14px/1 'Songti SC', 'STSong', serif;
+}
+.ws-chrome-nav-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.ws-chrome-nav-item:hover, .ws-chrome-nav-item:focus-visible {
+  color: #fff2d1;
+  background: #241c12;
+  outline: none;
+  box-shadow: inset 0 0 0 1px #d9b36a88;
+}
 
 .ws-stage {
   position: absolute;
@@ -452,9 +596,36 @@
 /* 机腔：三槽本体与命中区（源坐标）。 */
 .ws-mounted { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .ws-mounted-body { position: absolute; display: grid; place-items: center; container-type: size; }
-.ws-mounted-body > span { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); display: grid; place-items: center; }
+.ws-mounted-body > span:first-child { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); display: grid; place-items: center; }
 .ws-mounted-body .item-visual { width: 100%; height: 100%; }
+.ws-mounted-body .item-visual .item-frame { display: none; }
+.ws-mounted-body .item-visual { overflow: visible; border-radius: 0; background: none; }
 .ws-mounted-body .thumb { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ws-mounted-body.installed .item-visual { filter: drop-shadow(0 4px 7px #0008); }
+.ws-mounted-body.preview .item-visual { filter: drop-shadow(0 0 9px #f0cf6ecc) drop-shadow(0 4px 7px #0008); }
+.ws-mounted-body.preview.blocked .item-visual { filter: grayscale(.65) brightness(.78) drop-shadow(0 0 8px #a83224cc); }
+.ws-mounted-body .item-level { font-size: 12px; right: -3px; bottom: -3px; }
+.ws-slot-tag {
+  position: absolute;
+  left: 50%;
+  top: -25px;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 3px 10px;
+  border: 1px solid #8a6a2c;
+  border-radius: 3px;
+  background: #f4df8b;
+  color: #3a2a12;
+  font: 700 16px/1 'Songti SC', serif;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px #0007;
+}
+.ws-slot-tag.blocked { border-color: #7d241b; background: #e7b7ad; color: #5a120c; }
+.ws-preview-link { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.ws-preview-path { fill: none; stroke: #f3d777; stroke-width: 3.2; stroke-linecap: round; filter: drop-shadow(0 1px 2px #0009); }
+.ws-preview-dot { fill: #f3d777; stroke: #5a4215; stroke-width: 1.4; }
+.ws-mounted .ws-slot-hit.blocked { border-color: #a63b2c; box-shadow: inset 0 0 18px #a63b2c55; }
 .ws-clipboard .ws-slot-hit, .ws-mounted .ws-slot-hit { position: absolute; pointer-events: auto; min-height: 0; min-width: 0; border: 2px solid transparent; border-radius: 6px; padding: 0; background: transparent; }
 .ws-slot-hit.selected { border-color: #e7d080; box-shadow: inset 0 0 18px rgba(231, 208, 128, 0.33), 0 0 12px rgba(231, 208, 128, 0.4); }
 .ws-slot-hit:hover { border-color: #ffd08a; }
@@ -530,12 +701,17 @@
 }
 .ws-clipboard .cand:hover { border-color: #8a6a43; }
 .ws-clipboard .cand[aria-pressed='true'] { border-color: #3f9d4a; box-shadow: inset 0 0 0 2px #3f9d4a; background: linear-gradient(180deg, #d9f3d2, #c6ebbe); }
+.ws-clipboard .cand.is-blocked { border-color: #b9a88b; background: rgba(230, 220, 200, 0.72); color: #6b5b48; }
+.ws-clipboard .cand.is-blocked .cand-art { opacity: .55; filter: grayscale(.55); }
+.ws-clipboard .cand.is-blocked[aria-pressed='true'] { border-color: #a63b2c; box-shadow: inset 0 0 0 2px #a63b2c; background: linear-gradient(180deg, #efd8d2, #e3c3ba); }
 .cand-art { display: grid; place-items: center; width: 96px; height: 78px; }
 .cand-art .item-visual { width: 76px; height: 76px; }
 .cand-text { display: grid; gap: 2px; min-width: 0; font: 700 26px/1.15 'Songti SC', serif; }
 .cand-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cand-text .quality { justify-self: start; font-size: 15px; }
+.cand-flag { justify-self: start; padding: 1px 5px; border: 1px solid #a63b2c; border-radius: 3px; background: #f1d4cd; color: #7d241b; font: 700 13px/1.25 'Songti SC', serif; }
 .cand-go { color: #4a3622; font-size: 30px; text-align: center; }
+.ws-clipboard .cand.is-blocked .cand-go { color: #9a8a74; }
 .ws-empty { margin: 0; padding: 26px 8px; font-size: 20px; line-height: 1.5; color: var(--ws-muted); }
 
 /* 预览：固定 298 高内部滚动；标题、本体、效果、已装件、对比、升级配方。 */
@@ -598,21 +774,17 @@
 
 /* 升级／转换配方：自身固定滚动区，长配方不把预览撑高。 */
 .ws-clipboard .upgrade-box {
-  max-height: 168px;
   margin: 6px 0 0;
   padding: 6px 8px;
-  overflow: auto;
-  overscroll-behavior: contain;
   border: 1px dashed #c0a67c;
   border-radius: 8px;
   background: rgba(255, 251, 239, 0.55);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(176, 138, 74, 0.55) transparent;
 }
 .ws-clipboard .upgrade-box h3 { margin: 0 0 3px; font-size: 20px; }
 .ws-clipboard .upgrade-box p, .ws-clipboard .upgrade-box li { font-size: 17px; line-height: 1.35; }
 .ws-clipboard .upgrade-box .recipe { margin: 3px 0; padding-left: 1.2em; }
 .ws-clipboard .upgrade-box .recipe li.short { color: #8a3b1f; }
+.ws-clipboard .upgrade-result { margin: 3px 0; padding: 3px 5px; border-left: 3px solid #3f8d4a; background: rgba(221, 241, 210, 0.5); color: #2f5a2c; font-size: 16px; line-height: 1.3; }
 .ws-clipboard .upgrade-box button { height: 42px; padding: 0 12px; border: 2px solid #8a6a43; border-radius: 6px; background: #efe0bf; color: #4a3622; font-size: 19px; }
 .ws-clipboard .upgrade-box button[disabled] { color: #8a7a64; border-color: #bba98a; }
 .ws-clipboard .settle-note { font-size: 17px; color: #5a4430; }
@@ -649,8 +821,12 @@
   text-shadow: 0 2px 3px #08340f;
   cursor: pointer;
 }
-.ws-clipboard .ws-confirm:disabled { color: #ece5d4; text-shadow: none; cursor: not-allowed; }
-.ws-clipboard .ws-confirm:disabled::after { content: ''; position: absolute; inset: 0; border-radius: 9px; background: rgba(9, 26, 12, 0.5); }
+.ws-clipboard .ws-confirm:disabled {
+  color: #ded4c1; text-shadow: none; cursor: not-allowed;
+  border-color: #5f5546; background: rgba(54, 46, 35, 0.9); box-shadow: inset 0 0 0 2px #2c251d66;
+  filter: saturate(0.15) brightness(0.86);
+}
+.ws-clipboard .ws-confirm:disabled::after { content: ''; position: absolute; inset: 0; border-radius: 9px; background: repeating-linear-gradient(135deg, #00000010 0 6px, #0000 6px 12px); }
 .ws-clipboard .ws-confirm:not(:disabled):hover, .ws-clipboard .ws-confirm:not(:disabled):focus-visible { border-color: #ffe6a6; box-shadow: 0 0 0 3px rgba(255, 230, 166, 0.4); outline: none; }
 .ws-stage:not(:has(.ws-art-base)) .ws-confirm:not(:disabled) { background: #1f7a3c; border-color: #0d3d1d; }
 .ws-confirm-hold { position: absolute; display: block; }
@@ -670,8 +846,12 @@
   text-shadow: 0 2px 3px #08340f;
   cursor: pointer;
 }
-.ws-confirm-hold > button[disabled] { color: #ece5d4; text-shadow: none; cursor: not-allowed; }
-.ws-confirm-hold > button[disabled]::after { content: ''; position: absolute; inset: 0; border-radius: 9px; background: rgba(9, 26, 12, 0.5); }
+.ws-confirm-hold > button[disabled] {
+  color: #ded4c1; text-shadow: none; cursor: not-allowed;
+  border-color: #5f5546; background: rgba(54, 46, 35, 0.9); box-shadow: inset 0 0 0 2px #2c251d66;
+  filter: saturate(0.15) brightness(0.86);
+}
+.ws-confirm-hold > button[disabled]::after { content: ''; position: absolute; inset: 0; border-radius: 9px; background: repeating-linear-gradient(135deg, #00000010 0 6px, #0000 6px 12px); }
 .ws-confirm-hold > button:not([disabled]):hover, .ws-confirm-hold > button:not([disabled]):focus-visible { border-color: #ffe6a6; box-shadow: 0 0 0 3px rgba(255, 230, 166, 0.4); outline: none; }
 .ws-confirm-hold > p.reason { display: none; }
 .ws-confirm-hold > .ws-confirm-status {
@@ -705,8 +885,15 @@
 .slot-card:not(.empty) .slot-dot { border: 0; background: none; }
 .slot-dot .item-visual { width: 22px; height: 22px; border-radius: 50%; }
 .slot-dot .item-level { right: -6px; bottom: -6px; font-size: 9px; padding: 0 2px; }
-.slot-chip-state { display: block; font: 400 15px/1.15 'Songti SC', serif; color: #e8d9bb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.slot-chip-state { display: block; font: 400 14px/1.15 'Songti SC', serif; letter-spacing: -.01em; color: #e8d9bb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .slot-card.empty .slot-chip-state { color: #cfc2a8; }
+.slot-card.preview .slot-pick { border-style: dashed; border-color: #e7c95c; background: linear-gradient(180deg, rgba(55, 44, 27, 0.98), rgba(31, 23, 14, 0.94)); }
+.slot-card.preview .slot-chip-state { color: #ffe6a0; }
+.slot-card.blocked .slot-pick { border-color: #a63b2c; background: linear-gradient(180deg, rgba(58, 30, 25, 0.98), rgba(36, 18, 15, 0.94)); }
+.slot-card.blocked .slot-chip-state { color: #ffb4a8; }
+.slot-card.blocked .slot-dot { border-color: #d06555; }
+.slot-card:not(.empty):not(.preview):not(.blocked) .slot-chip-state { color: #fff2d2; }
+.slot-card.preview .slot-chip-state, .slot-card.blocked .slot-chip-state { font-weight: 700; }
 
 /* 开台准备／教程：同一张纸内的固定滚动栏目。 */
 .ws-paper-scroll {
@@ -747,6 +934,11 @@
 .ws-tutorial-panel .upgrade-progress { font-size: 18px; color: var(--ws-muted); }
 
 /* 高对比：纸面与槽卡都不依赖原画对比度。 */
+.high-contrast .workshop-bench { background: #000; }
+.high-contrast .ws-chrome { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .ws-chrome-back, .high-contrast .ws-chrome-gear { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .ws-preview-path { stroke: #ffe600; }
+.high-contrast .ws-preview-dot { fill: #ffe600; stroke: #000; }
 .high-contrast .ws-stage { background: #000; }
 .high-contrast .ws-cost, .high-contrast .ws-cost.reason, .high-contrast .ws-clipboard .reason { color: #000; }
 .high-contrast .ws-clipboard .cand { background: #fff; color: #000; border-color: #000; }

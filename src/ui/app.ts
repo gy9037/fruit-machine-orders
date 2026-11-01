@@ -357,8 +357,9 @@ export class App {
       this.fitScene();
       this.measureOverlays();
       this.syncGuide();
+      this.syncWorkshopLink();
     });
-    this.listen(root.ownerDocument.defaultView, 'scroll', () => this.syncGuide(), true);
+    this.listen(root.ownerDocument.defaultView, 'scroll', () => { this.syncGuide(); this.syncWorkshopLink(); }, true);
     const RO = root.ownerDocument.defaultView?.ResizeObserver;
     if (typeof RO === 'function') {
       const ro = new RO(() => { this.measureOverlays(); this.fitScene(); });
@@ -447,8 +448,8 @@ export class App {
     // #139 接待 L08：三视图共用同一 1586×992 舞台，切视图不重排左景/人物/右板。
     const visit = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--visit-scale', String(visit));
-    // #139 改装 L06：整页 1586×992 舞台等比 contain，夹板留原坐标，不重排。
-    const ws = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    // #139 R29 改装 L06：R18 上下各 56 屏幕像素画外栏，舞台在中间 1586×992 等比 contain。
+    const ws = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--ws-scale', String(ws));
     // #139 R24 搜箱 L05：活动/完成/无任务共用同一 1586×992 桌面与箱壳；R18 起上下各留 56 屏幕像素画外栏。
     const search = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
@@ -730,6 +731,30 @@ export class App {
       </div>`;
   }
 
+  /** 改装预览连线：只认当前选中候选与目标槽的 DOM 矩形，列表滚动/舞台缩放后仍从行边连到槽沿。 */
+  private syncWorkshopLink(): void {
+    const stage = this.regions.drawer.querySelector<HTMLElement>('.ws-stage');
+    const svg = stage?.querySelector<SVGSVGElement>('.ws-preview-link');
+    if (stage === null || stage === undefined || svg === null || svg === undefined) return;
+    const cand = stage.querySelector<HTMLElement>('.cand[aria-pressed=true]');
+    const body = stage.querySelector<HTMLElement>('.ws-mounted-body.preview');
+    if (cand === null || body === null) return;
+    const sr = stage.getBoundingClientRect();
+    if (sr.width <= 0) return;
+    const cr = cand.getBoundingClientRect();
+    const br = body.getBoundingClientRect();
+    const k = sr.width / 1586;
+    const sx = (cr.left - sr.left) / k;
+    const sy = (cr.top - sr.top + cr.height / 2) / k;
+    const ex = (br.right - sr.left) / k - 10;
+    const ey = (br.top - sr.top + br.height / 2) / k;
+    const path = svg.querySelector<SVGPathElement>('.ws-preview-path');
+    const dot = svg.querySelector<SVGCircleElement>('.ws-preview-dot');
+    path?.setAttribute('d', `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${(sx - 110).toFixed(1)} ${sy.toFixed(1)}, ${(ex + 105).toFixed(1)} ${ey.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+    dot?.setAttribute('cx', ex.toFixed(1));
+    dot?.setAttribute('cy', ey.toFixed(1));
+  }
+
   private afterRender(): void {
     this.coinFeeder.sync();
     // 收购/低价清单：选中行可能不在首屏（默认选第一行有货的品种），滚到可见，详情与选中行不脱节。
@@ -770,6 +795,7 @@ export class App {
       this.focusPhoneTab = false;
       this.regions.drawer.querySelector<HTMLElement>('.phone-tabs [role=tab][aria-selected=true]')?.focus();
     }
+    this.syncWorkshopLink();
   }
 
   private applyPrefs(): void {
