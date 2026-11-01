@@ -3,6 +3,7 @@ import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
 import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
 import rawLegacyEconomy3 from '../config/legacy/m1-economy-3.config.json';
 import rawLegacyEconomy4 from '../config/legacy/m1-economy-4.config.json';
+import rawLegacyEconomy5 from '../config/legacy/m1-economy-5.config.json';
 import { createInitialState, validateConfig } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
@@ -50,6 +51,17 @@ export function rawEconomy4Config(): Record<string, unknown> {
 
 export function economy4Config(): GameConfig {
   const result = validateConfig(rawLegacyEconomy4);
+  if (!result.ok) throw new Error(result.errors.join('\n'));
+  return result.config;
+}
+
+/** 随包旧配置 m1@m1-economy-5（#141 R5B，24 普通格、BAR25/50/100、specialsEnabled=false；G-LUCK 前的现行配置）。 */
+export function rawEconomy5Config(): Record<string, unknown> {
+  return structuredClone(rawLegacyEconomy5) as Record<string, unknown>;
+}
+
+export function economy5Config(): GameConfig {
+  const result = validateConfig(rawLegacyEconomy5);
   if (!result.ok) throw new Error(result.errors.join('\n'));
   return result.config;
 }

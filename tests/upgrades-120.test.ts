@@ -195,17 +195,19 @@ describe('已装升级与同族 [单元]', () => {
     expect(creditBalance(d.s(), config)).toMatchObject({ value: { num: 0, den: 1 }, rate: { num: 97, den: 1 } });
   });
 
-  it('已装件升级后组合超 RTP 0.99：拒绝，不吃材料、不改等级与余额（增产 Lv3＋回收 Lv2＋节能 Lv2→3）', () => {
+  it('已装件升级后组合超测试上限 0.90：拒绝，不吃材料、不改等级与余额（增产 Lv3＋回收 Lv2＋节能 Lv2→3）', () => {
     const start = withItems(newState(config), config, [
       { defId: 'bulk', upgrade: { pathId: 'bulk', level: 3 }, slot: 'slot_1' },
       { defId: 'recycler', upgrade: { pathId: 'recycler', level: 2 }, slot: 'slot_2' },
       { defId: 'efficiency', upgrade: { pathId: 'efficiency', level: 2 }, slot: 'slot_3' },
       ...mats(APPROVED.efficiency![1]),
     ]);
-    const d = driver(config, start);
+    // 生产上限仍是 0.99；本场景改用测试副本 0.90 以覆盖“升级后超上限”的拒绝路径（G-LUCK 权重降低了基础 RTP）。
+    const tight = { ...config, components: { ...config.components, rtpCap: { num: 90, den: 100 } } };
+    const d = driver(tight, start);
     d.ok({ type: 'InsertCoins', amountMinor: 333 });
     const before = d.s();
-    const plan = upgradePlan(before, config, itemId(3))!;
+    const plan = upgradePlan(before, tight, itemId(3))!;
     expect(plan.materialIds).not.toBeNull();
     expect(d.send({ type: 'UpgradeComponent', itemId: itemId(3), materialIds: plan.materialIds! })).toMatchObject({ ok: false, reason: 'E_RTP_CAP' });
     expect(d.s().inventory).toEqual(before.inventory);

@@ -2327,6 +2327,9 @@ export class App {
         if (this.ui.spin !== null) return;
         this.act({ type: 'StartSpin' });
         return;
+      case 'machine-erase-counts':
+        this.act({ type: 'EraseAwardCounts' });
+        return;
       case 'bet-rule':
         return this.openDialog({ id: `rule-${arg}`, title: '下注规则', body: () => betRuleBody(this.ctx(), arg), confirmLabel: null, cancelLabel: '关闭' }, trigger);
       // 机台分账（#120）：投币确认层预填“补够本次押分”的整分币；补够与退币直接提交（可随时互逆，钱包与水果机价值守恒）。

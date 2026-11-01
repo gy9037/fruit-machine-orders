@@ -142,7 +142,7 @@ describe('AC-049 资格、清算与补足', () => {
   });
 
   it('冷却中拒绝并记录；冷却不因刷新清零', () => {
-    const lose = forceStop(config, 'orange_1');
+    const lose = forceStop(config, 'orange_small');
     const d = driver(lose, poor(0, { cfg: lose }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
@@ -235,7 +235,7 @@ describe('冷却只计有效经营时间', () => {
 
 describe('AC-050 领取后收入边界', () => {
   it('回收与订单收入全额入账、无扣还；买箱／接单不受周转限制', () => {
-    const win = forceStop(config, 'apple_1');
+    const win = forceStop(config, 'apple_big_1');
     const d = driver(win, poor(0, { cfg: win }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });

@@ -118,7 +118,7 @@ describe('P0 导入／新开：备份失败不宣称已备份，提供下载兜�
 describe('P1 跑灯回调绑定会话与动画代次', () => {
   for (const how of ['import', 'new'] as const) {
     it(`旧局停灯保持中${how === 'import' ? '导入' : '新开'}，新局同编号 spinId：旧回调不提前完成、不改落点表现`, async () => {
-      const config = forceStop(sampleConfig(), 'apple_1');
+      const config = forceStop(sampleConfig(), 'apple_big_1');
       const h = await mount({ config });
       const exported = h.game.exportSave()!;
       openMachine(h);
@@ -186,7 +186,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
   };
   for (const [name, leave] of Object.entries(ways)) {
     it(`${name}：pending 立即完成、水果入库一次、不重抽`, async () => {
-      const config = forceStop(sampleConfig(), 'apple_1');
+      const config = forceStop(sampleConfig(), 'apple_big_1');
       const h = await mount({ config });
       openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
@@ -209,7 +209,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
   }
 
   it('离开时保存失败：保留真实失败状态（pending 未入库、横幅），重试后按快照完成', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
@@ -415,7 +415,7 @@ describe('P1 路由切换焦点', () => {
 
 describe('P1 结算明细列出全部命中格', () => {
   it('多命中记录：逐格展示，按水果汇总', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');

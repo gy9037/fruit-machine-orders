@@ -39,8 +39,8 @@ describe('拒绝启动', () => {
     ['只有 23 格', (_r, p) => list(p, 'SLOT_TABLE').pop(), 'params.SLOT_TABLE: 必须恰好 24 格'],
     [
       '格位 ID 重复',
-      (_r, p) => (list(p, 'SLOT_TABLE')[1]!.id = 'apple_1'),
-      'params.SLOT_TABLE: 重复 ID apple_1',
+      (_r, p) => (list(p, 'SLOT_TABLE')[1]!.id = list(p, 'SLOT_TABLE')[0]!.id),
+      'params.SLOT_TABLE: 重复 ID',
     ],
     [
       '格位引用不存在的图案',
@@ -87,7 +87,7 @@ describe('拒绝启动', () => {
       (_r, p) => (((p.CUSTOMERS as Raw).candidates as Raw[])[2]!.preference_fruit_id = 'pear'),
       'params.CUSTOMERS.candidates[2].preference_fruit_id: 不是任何图案产出的水果',
     ],
-    ['migrates_from 包含自身', (raw) => (raw.migrates_from = ['m1@m1-economy-5']), 'migrates_from: 不得包含当前配置自身'],
+    ['migrates_from 包含自身', (raw) => (raw.migrates_from = ['m1@m1-economy-6']), 'migrates_from: 不得包含当前配置自身'],
     ['水果价格为 0', (_r, p) => ((p.FRUIT_PRICES as Raw).apple = 0), 'params.FRUIT_PRICES.apple'],
     [
       '权重全为 0',
@@ -103,14 +103,14 @@ describe('拒绝启动', () => {
       'profile 让单押 RTP 超过 99%',
       (_r, p) => {
         const w = map(p, 'PROFILE_TABLE').generous!.slot_weights as number[];
-        w[23] = 2_000_000; // bar×100 格大幅加权
+        w[3] = 2_000_000; // BAR120 格大幅加权
       },
       '单押 bar 的基础 RTP 超过上限',
     ],
     ['DEFAULT_PROFILE 不存在', (_r, p) => (p.DEFAULT_PROFILE = 'loose'), 'params.DEFAULT_PROFILE'],
     ['RTP 上限高于 0.99', (_r, p) => (p.COMPONENT_RTP_CAP = 0.995), 'params.COMPONENT_RTP_CAP'],
     ['RTP 上限精度过细', (_r, p) => (p.COMPONENT_RTP_CAP = 0.98765), 'params.COMPONENT_RTP_CAP'],
-    ['特殊奖开启', (_r, p) => (p.SPECIAL_AWARDS_ENABLED = true), 'params.SPECIAL_AWARDS_ENABLED'],
+    ['特殊奖缺赠送表', (_r, p) => delete p.LUCK_AWARDS, 'params.LUCK_AWARDS'],
     ['槽数不是 3', (_r, p) => (p.COMPONENT_SLOTS = 2), 'params.COMPONENT_SLOTS'],
     [
       '订单引用不存在的水果或物品',
@@ -219,7 +219,7 @@ describe('provenance 覆盖概率与倍率', () => {
     [
       '格位 source 无来源标签',
       (_r, p) => (list(p, 'SLOT_TABLE')[5]!.source = '原厂倍率'),
-      'provenance.machine.cells.orange_3.multiplier: 来源缺少标签',
+      'provenance.machine.cells.apple_small.multiplier: 来源缺少标签',
     ],
     [
       'profile 缺 source',

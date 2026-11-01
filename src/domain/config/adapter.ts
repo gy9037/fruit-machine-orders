@@ -7,11 +7,13 @@ import { bpRatio, exactWeights, isRatio, reduceRatio } from '../math';
 import type { Ratio } from '../math';
 import { catalogUpgradeRules } from '../catalog/upgrade-adapter';
 import type { LegacyPathInput } from '../catalog/upgrade-adapter';
-import { CATALOG_PARAM_KEYS, COMPONENT_SOURCE_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, PAUSE_CONTEXTS, POINT_REWARD_KEY, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
+import { CATALOG_PARAM_KEYS, COMPONENT_SOURCE_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, LUCK_AWARDS_KEY, PAUSE_CONTEXTS, POINT_REWARD_KEY, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
 import type {
   BoxTypeDef,
   BuybackFactor,
   CellDef,
+  CellTier,
+  LuckAwards,
   ComponentEffect,
   CustomerCandidate,
   CustomerConfig,
@@ -169,7 +171,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
 
   const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
   for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
-  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY, POINT_REWARD_KEY]);
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY, POINT_REWARD_KEY, LUCK_AWARDS_KEY]);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
   // 目录版：ITEM_CATALOG 与 SHOP_BUYBACK 同时出现；同时缺省为旧品质表配置。
   const catalogKeys = CATALOG_PARAM_KEYS.filter((key) => key in params);
@@ -222,16 +224,54 @@ export function adaptConfig(raw: unknown): AdaptResult {
       ? r.arr(`params.${POINT_REWARD_KEY}`, p(POINT_REWARD_KEY)).map((sid, i) => r.str(`params.${POINT_REWARD_KEY}[${i}]`, sid))
       : [];
 
+  const cellTier = (path: string, raw: unknown, symbolId: string | null, multiplier: number): CellTier => {
+    if (symbolId === null) return 'luck';
+    if (raw !== undefined) {
+      const found = ['big', 'small', 'bar60', 'bar120'].find((t) => t === raw);
+      if (found === undefined) r.fail(`${path}.tier`, `未知档位 ${JSON.stringify(raw)}`);
+      return (found ?? 'big') as CellTier;
+    }
+    // 旧配置未写 tier：沿用现行图标档口径（2—3 为小，其余为大）；BAR 的 25／50／100 不再细分为 60／120。
+    return multiplier <= 3 ? 'small' : 'big';
+  };
+
   const cells: CellDef[] = r.objects('params.SLOT_TABLE', p('SLOT_TABLE')).map(([path, cell], index) => {
     const cellId = r.str(`${path}.id`, cell.id);
     provenance[`machine.cells.${cellId}.multiplier`] = r.str(`${path}.source`, cell.source);
-    return {
-      index,
-      id: cellId,
-      symbolId: r.str(`${path}.symbol`, cell.symbol),
-      multiplier: r.int(`${path}.multiplier`, cell.multiplier),
-    };
+    // LUCK 格：显式 luck:true，无 symbol、无倍率；其余格仍要求 symbol 与正整数倍率。
+    if (cell.luck !== undefined) {
+      if (r.bool(`${path}.luck`, cell.luck) !== true) r.fail(`${path}.luck`, '必须为 true');
+      if (cell.symbol !== undefined) r.fail(`${path}.symbol`, 'LUCK 格不得有图案');
+      if (cell.multiplier !== undefined) r.fail(`${path}.multiplier`, 'LUCK 格不得有倍率');
+      return { index, id: cellId, tier: 'luck' as const, symbolId: null, multiplier: 0 };
+    }
+    const symbolId = r.str(`${path}.symbol`, cell.symbol);
+    const multiplier = r.int(`${path}.multiplier`, cell.multiplier);
+    return { index, id: cellId, tier: cellTier(path, cell.tier, symbolId, multiplier), symbolId, multiplier };
   });
+
+  // G-LUCK 赠送表（可选）：只有 specialsEnabled=true 的新配置才提供；旧配置缺省为 null。
+  let luck: LuckAwards | null = null;
+  if (LUCK_AWARDS_KEY in params) {
+    const path = `params.${LUCK_AWARDS_KEY}`;
+    const rawLuck = r.obj(path, p(LUCK_AWARDS_KEY));
+    for (const key of Object.keys(rawLuck)) {
+      if (!['gift_count_weights', 'gift_weights', 'profile', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知特殊奖参数');
+    }
+    provenance['machine.luck.giftWeights'] = r.str(`${path}.source`, rawLuck.source);
+    const giftCounts = r.intMap(`${path}.gift_count_weights`, rawLuck.gift_count_weights)
+      .map(([lamps, weight]) => {
+        const parsed = Number(lamps);
+        if (!Number.isSafeInteger(parsed) || String(parsed) !== lamps) r.fail(`${path}.gift_count_weights.${lamps}`, '灯数键必须是整数');
+        return { lamps: parsed, weight };
+      })
+      .sort((a, b) => a.lamps - b.lamps);
+    const giftWeights: Record<string, number[]> = {};
+    for (const [pid, list] of r.entries(`${path}.gift_weights`, rawLuck.gift_weights)) {
+      giftWeights[pid] = r.arr(`${path}.gift_weights.${pid}`, list).map((w, i) => r.int(`${path}.gift_weights.${pid}[${i}]`, w));
+    }
+    luck = { giftCounts, giftWeights, profileId: r.str(`${path}.profile`, rawLuck.profile) };
+  }
 
   const profiles: Record<string, StopProfile> = {};
   for (const [pid, value] of r.entries('params.PROFILE_TABLE', p('PROFILE_TABLE'))) {
@@ -561,6 +601,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
       profiles,
       stopWeights: { profileId: defaultProfile, weights: [...(active?.weights ?? [])] },
       specialsEnabled: r.bool('params.SPECIAL_AWARDS_ENABLED', p('SPECIAL_AWARDS_ENABLED')),
+      luck,
       scoreToFruit: { scoreValueMinor: n('SCORE_VALUE_MINOR'), remainderPolicy: 'per_fruit_minor_carry_redeemable' },
       pointSymbols,
     },

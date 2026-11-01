@@ -59,9 +59,9 @@ describe('#103 价值守恒 [单元／属性]', () => {
     expect(r.newRemainders).toEqual({ apple: 0, orange: 20, papaya: 0, watermelon: 0 });
   });
 
-  it('#141 R5B 现行配置：同一 4 币例不再出果，铃 ×2 的 4 币价值原样进机台积分', () => {
-    const r = settle(config, { bell: 2 }, {}, config.machine.cells.findIndex((c) => c.id === 'bell_1'));
-    expect(r.pointGrant).toBe(400);
+  it('#141 R5B 现行配置：6 币价值不再出果，铃小图 ×3 的价值原样进机台积分', () => {
+    const r = settle(config, { bell: 2 }, {}, config.machine.cells.findIndex((c) => c.id === 'bell_small'));
+    expect(r.pointGrant).toBe(600);
     expect(r.fruitGrant).toEqual({});
     expect(r.valueAfterModifiers).toEqual({});
     expect(r.newRemainders).toEqual({});
@@ -97,9 +97,11 @@ describe('#103 价值守恒 [单元／属性]', () => {
         }),
         (cellIndex, bet, yieldRatio, old) => {
           const cell = config.machine.cells[cellIndex]!;
-          const r = settle(config, { [cell.symbolId]: bet }, old, cellIndex, yieldRatio);
+          if (cell.symbolId === null) return;
+          const symbolId = cell.symbolId;
+          const r = settle(config, { [symbolId]: bet }, old, cellIndex, yieldRatio);
           const value = scaleFloor(bet * cell.multiplier * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
-          if (config.machine.pointSymbols.includes(cell.symbolId)) {
+          if (config.machine.pointSymbols.includes(symbolId)) {
             // #141 R5B：特殊符号只加机台积分，不动水果与尾数，价值全额进积分（不去尾数损耗）。
             expect(r.pointGrant).toBe(value);
             expect(r.fruitGrant).toEqual({});
@@ -123,11 +125,17 @@ describe('#103 价值守恒 [单元／属性]', () => {
     );
   });
 
-  it('新配置 24 格逐一结算：四种水果符号出单果，铃／星／7／BAR 直接加机台积分且不出果', () => {
+  it('新配置逐格结算：22 普通格出单果或积分，2 个 LUCK 格无普通派奖', () => {
+    expect(config.machine.cells.filter((c) => c.symbolId === null)).toHaveLength(2);
     for (const cell of config.machine.cells) {
-      const r = settle(config, { [cell.symbolId]: 1 }, {}, cell.index);
+      if (cell.symbolId === null) {
+        expect(settle(config, {}, {}, cell.index)).toEqual({ base: [], valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: 0 });
+        continue;
+      }
+      const symbolId = cell.symbolId;
+      const r = settle(config, { [symbolId]: 1 }, {}, cell.index);
       for (const f of Object.keys(r.fruitGrant)) expect(RETIRED).not.toContain(f);
-      if (config.machine.pointSymbols.includes(cell.symbolId)) {
+      if (config.machine.pointSymbols.includes(symbolId)) {
         expect(r.pointGrant).toBe(cell.multiplier * config.machine.scoreToFruit.scoreValueMinor);
         expect(r.fruitGrant).toEqual({});
         expect(r.valueAfterModifiers).toEqual({});
@@ -473,10 +481,10 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     expect(oldDetail).not.toContain('四果篮');
     h.click('[data-action=dialog-cancel]');
 
-    const forced = forceStop(config, 'bar_1');
+    const forced = forceStop(config, 'bar_60');
     const s = h.state();
     expect(s.machine.pendingSpin).toBeNull();
-    // 真实命令：押 BAR 1 注并按 bar_1 结算（落点由测试配置固定，RNG 不变）。
+    // 真实命令：押 BAR 1 注并按 bar_60 结算（落点由测试配置固定，RNG 不变）。
     const store = createStore({ initial: s, config: forced, assertInvariants: true });
     const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
     send({ type: 'ClearBets' });
@@ -486,13 +494,13 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     send({ type: 'CompleteSpin', spinId: store.getState().machine.pendingSpin!.spinId });
     const h2 = await mount({ state: store.getState() });
     h2.click('[data-action=nav][data-arg=machine]');
-    // #141 R5B：BAR ×25 押 1 注 → 25 币价值直接加机台积分；上局水果为 0，上局得分为 +25 分。
+    // #141 R5B：BAR ×60 押 1 注 → 60 币价值直接加机台积分；上局水果为 0，上局得分为 +60 分。
     expect(h2.text('[data-testid=mc-result-summary]')).toBe('无（积分局）');
-    expect(h2.text('[data-testid=mc-result-point-value]')).toBe('+25 分');
+    expect(h2.text('[data-testid=mc-result-point-value]')).toBe('+60 分');
     h2.click('[data-testid=machine-detail]');
     const detail = h2.text('.settle');
     expect(detail).toContain('BAR → 机台积分（不出水果、不结转尾数）');
-    expect(detail).toContain('上局得分+25 分（机台金币 +25 币）');
+    expect(detail).toContain('上局得分+60 分（机台金币 +60 币）');
     for (const f of ['apple', 'orange', 'papaya', 'watermelon']) expect(h2.root.querySelector(`[data-testid=settle-value-${f}]`)).toBeNull();
   });
 

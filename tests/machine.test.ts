@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import type { DispatchResult, Store } from '../src/app/store';
-import { addLedger, apply, checkInvariants, LEDGER_CAP } from '../src/domain';
+import { addLedger, apply, checkGameConfig, checkInvariants, LEDGER_CAP } from '../src/domain';
 import type { Command, DomainEvent, GameConfig, GameState, PendingSpin } from '../src/domain';
 import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -135,7 +135,7 @@ describe('AC-002 跑灯与派奖', () => {
 
     const done = d.send({ type: 'CompleteSpin', spinId: pending.spinId });
     expect(eventsOf(done)).toEqual([
-      { type: 'SpinCompleted', seq: d.s().seq, spinId: pending.spinId, fruitGrant: { apple: 40 }, newRemainders: { apple: 0 }, pointGrant: 0, won: true },
+      { type: 'SpinCompleted', seq: d.s().seq, spinId: pending.spinId, fruitGrant: { apple: 40 }, newRemainders: { apple: 0 }, pointGrant: 0, luck: null, won: true },
     ]);
     const s = d.s();
     expect(s.inventory.fruits.apple).toBe(40);
@@ -598,14 +598,10 @@ describe('配置与账本边界', () => {
     });
   });
 
-  it('特殊奖被打开的配置拒绝开局，不以普通格代替', () => {
+  it('旧配置打开特殊奖但缺 LUCK 格与赠送表时，配置校验拒绝启动', () => {
     const special = structuredClone(config);
     special.machine.specialsEnabled = true;
-    const base = newState(config);
-    const s: GameState = { ...base, machine: { ...base.machine, bets: { ...base.machine.bets, apple: 1 } } };
-    expect(apply(s, { type: 'StartSpin', meta: { sessionId: s.sessionId, seq: 1 } }, { config: special })).toMatchObject({
-      reason: 'E_CONFIG_MISMATCH',
-    });
+    expect(checkGameConfig(special).some((e) => e.includes('LUCK'))).toBe(true);
   });
 
   it('账本超过 LEDGER_CAP 时截断最旧条目并并入期初现金，守恒不变', () => {

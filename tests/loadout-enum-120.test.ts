@@ -111,7 +111,7 @@ describe('#120 25 变体 × 1—3 件组合枚举 [单元：确定性全枚举]'
     expect(VARIANTS.filter((v) => !passes(byKey.get(v.key)!)).map((v) => v.key)).toEqual([]);
   });
 
-  it('真子集冲突回归快照：现行配置有 97 条关系，不表示任意卸件合法或产品验收通过', () => {
+  it('真子集冲突回归快照：现行配置有 0 条关系，不表示任意卸件合法或产品验收通过', () => {
     const conflicts: string[] = [];
     for (const r of passing) {
       if (r.vs.length === 1) continue;
@@ -128,5 +128,5 @@ describe('#120 25 变体 × 1—3 件组合枚举 [单元：确定性全枚举]'
 });
 
 // 现行配置 m1-economy-4（RTP 上限 0.99）下本测试计算后锁定的实际结果；明细与卸装冲突清单见 .local/RESULT-120.md。
-const SNAPSHOT_COUNTS = { pass: 1552, rtpReject: 447 };
-const SNAPSHOT_SUBSET_CONFLICTS = 97;
+const SNAPSHOT_COUNTS = { pass: 1988, rtpReject: 11 };
+const SNAPSHOT_SUBSET_CONFLICTS = 0;

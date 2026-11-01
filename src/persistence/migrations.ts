@@ -12,6 +12,8 @@
 // v8→v9只登记legacy首修资格，不发原件/箱/20苹果，不由旧升级flag推断真实三修。
 // v9→v10 只给待开奖与最近一局补 pointGrant = 0（#141 R5B 特殊符号直接积分）；已定结果与旧果篮快照原样保留，不重算、不补发。
 // v10→v11 只补 flags.pointRuleMigration = null（#141 R5B 配置 m1-economy-5 的积分规则迁移记录）；记录由加载时的配置链写入。
+// v11→v12 补 pendingSpin／lastSpin 的 luck = null、machine.awardCounts = 0 与 flags.luckRuleMigration = null（G-LUCK，m1-economy-6）；
+// 旧局按无赠送完成，不补抽；中奖次数从迁移时起累计，不追溯历史。
 
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -21,6 +23,29 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  11: (raw) => {
+    if (!isObject(raw) || !isObject(raw.machine) || !isObject(raw.flags)) throw new Error('v11 machine／flags 缺失或无效');
+    const bets = isObject(raw.machine.bets) ? raw.machine.bets : {};
+    const symbols: Record<string, { small: number; big: number }> = {};
+    for (const id of Object.keys(bets)) symbols[id] = { small: 0, big: 0 };
+    const spin = (value: unknown, label: string): unknown => {
+      if (value === null || value === undefined) return value;
+      if (!isObject(value)) throw new Error(`v11 ${label} 无效`);
+      // 测试夹具可能由当前状态降版本得到，已带 luck 时保留；真实 v11 档缺省补 null。
+      return Object.hasOwn(value, 'luck') ? value : { ...value, luck: null };
+    };
+    return {
+      ...raw,
+      schemaVersion: 12,
+      machine: {
+        ...raw.machine,
+        pendingSpin: spin(raw.machine.pendingSpin, 'pendingSpin'),
+        lastSpin: spin(raw.machine.lastSpin, 'lastSpin'),
+        awardCounts: Object.hasOwn(raw.machine, 'awardCounts') ? raw.machine.awardCounts : { symbols, luck: 0 },
+      },
+      flags: { ...raw.flags, luckRuleMigration: Object.hasOwn(raw.flags, 'luckRuleMigration') ? raw.flags.luckRuleMigration : null },
+    };
+  },
   10: (raw) => {
     if (!isObject(raw) || !isObject(raw.flags)) throw new Error('v10 flags 缺失或无效');
     // v10 不可能已有积分规则迁移记录；已有说明存档被改写，拒绝而不是覆盖。

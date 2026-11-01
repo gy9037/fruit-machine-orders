@@ -229,7 +229,7 @@ describe('UI-01 仓库直达与杂货铺', () => {
 
 describe('库存与开奖语义', () => {
   it('开奖中回场景再进库存：立即完成一次结算，旧动画不再重复派奖', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
@@ -256,7 +256,7 @@ describe('库存与开奖语义', () => {
   });
 
   it('开奖中打开大门只显示目的地，不提前结算；真正出门才完成开奖', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');

@@ -125,10 +125,11 @@ describe('R5 教程件与旧档迁移', () => {
       ...before.inventory,
       items: Object.fromEntries(Object.entries(before.inventory.items as Record<string, object>).map(([id, it]) => [id, { ...it, upgrade: null }])),
     });
-    const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null, pointGrant: 0 });
-    expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), credit: null });
+    const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null, pointGrant: 0, luck: null });
+    const awardCounts = { symbols: Object.fromEntries(Object.keys(before.machine.bets as Record<string, number>).map((id) => [id, { small: 0, big: 0 }])), luck: 0 };
+    expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), awardCounts, credit: null });
     expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0 });
-    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null, pointRuleMigration: null });
+    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null, pointRuleMigration: null, luckRuleMigration: null });
     expect(after.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(after.customers.rng.visitor).toEqual(deriveRng(before.rng, VISITOR_RNG_LABEL));
     expect(after.customers.rng.conversion).toEqual(deriveRng(before.rng, CONVERSION_RNG_LABEL));
@@ -141,7 +142,7 @@ describe('R5 教程件与旧档迁移', () => {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(11);
+    expect(SCHEMA_VERSION).toBe(12);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

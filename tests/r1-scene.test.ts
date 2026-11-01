@@ -92,7 +92,7 @@ describe('R1 场景主画面（E）', () => {
   });
 
   it('水果机抽屉保留 24 灯与 8 项下注；停灯后场景中央屏与灯位反映真实结果', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);

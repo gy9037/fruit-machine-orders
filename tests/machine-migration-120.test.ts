@@ -9,7 +9,7 @@ import type { Command, GameConfig, GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { affectedLegacyState, asV3Text, asV5Text, buildLegacy } from './fruit-103-helpers';
-import { bundledLegacyConfigs, economy2Config, economy3Config, forceStop, newState, sampleConfig, SEED, withoutMachineMigration } from './helpers';
+import { bundledLegacyConfigs, economy2Config, economy3Config, economy4Config, forceStop, newState, sampleConfig, SEED, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager } from './t5-helpers';
 import { driver, fixedBox, itemId, withItems } from './t4-helpers';
 
@@ -67,7 +67,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
   it('仓库／已装／箱内旧节能都标为旧版 0.90／0.85，其余组件为同名一级；现金、冻结、库存、订单、箱快照原样，机台余额 0', () => {
     const before = e3WithBox();
     const decoded = decode(asV7Text(before));
-    expect(decoded).toMatchObject({ migratedFrom: 7, configMigratedFrom: e3.key, configSteps: ['machine', 'point'] });
+    expect(decoded).toMatchObject({ migratedFrom: 7, configMigratedFrom: e3.key, configSteps: ['machine', 'point', 'luck'] });
     const after = decoded.state;
     expect(checkInvariants(after, config)).toEqual([]);
     expect(after.configId).toBe(config.key);
@@ -90,7 +90,8 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     expect(after.machine.credit).toEqual({ value: { num: 0, den: 1 } });
     // #141 R5B：机台迁移仍以 m1-economy-4 为目标，再由积分规则步迁到当前 e5。
     expect(after.flags.machineMigration).toEqual({ fromConfigId: e3.key, toConfigId: 'm1@m1-economy-4', atSeq: before.seq, components: 7, legacyComponents: 5 });
-    expect(after.flags.pointRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-4', toConfigId: config.key });
+    expect(after.flags.pointRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-4', toConfigId: 'm1@m1-economy-5' });
+    expect(after.flags.luckRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-5', toConfigId: config.key });
     // 旧节能＋增产：每分成本 0.90 × 1.20 = 1.08 币，奖励 0.85 × 1.15 逐件取整 = 0.9775（与迁移前每局 cost／yield 相同）。
     const mods = currentModifiers(after, config);
     expect(mods.creditRate).toEqual({ num: 108, den: 1 });
@@ -116,7 +117,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     const after = decoded.state;
     expect(after.machine.pendingSpin).toEqual({ ...before.machine.pendingSpin, credit: null });
     expect(after.machine.credit).toEqual({ value: { num: 0, den: 1 } });
-    const store = createStore({ initial: after, config: forceStop(config, 'apple_1'), assertInvariants: true });
+    const store = createStore({ initial: after, config: forceStop(config, 'apple_big_1'), assertInvariants: true });
     const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
     expect(send({ type: 'CompleteSpin', spinId: after.machine.pendingSpin!.spinId }).ok).toBe(true);
     const done = store.getState();
@@ -146,14 +147,14 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     for (const it of Object.values(raw.inventory.items) as Array<Record<string, unknown>>) delete it.upgrade;
     const text = JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 3, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old', writerGeneration: 2 } }));
     const fromE2 = decode(text);
-    expect(fromE2).toMatchObject({ configMigratedFrom: e2.key, configSteps: ['catalog', 'machine', 'point'] });
+    expect(fromE2).toMatchObject({ configMigratedFrom: e2.key, configSteps: ['catalog', 'machine', 'point', 'luck'] });
     expect(fromE2.state.flags.catalogMigration).toMatchObject({ fromConfigId: e2.key, toConfigId: e3.key });
     expect(fromE2.state.flags.machineMigration).toMatchObject({ fromConfigId: e3.key, toConfigId: 'm1@m1-economy-4', components: 2, legacyComponents: 1 });
     expect(Object.values(fromE2.state.inventory.items).find((it) => it.defId === 'efficiency')!.upgrade).toEqual({ pathId: 'efficiency_legacy', level: 1 });
 
     const b = buildLegacy();
     const fromE1 = decode(asV5Text(b.state));
-    expect(fromE1).toMatchObject({ configMigratedFrom: 'm1@m1-economy-1', configSteps: ['fruit', 'catalog', 'machine', 'point'] });
+    expect(fromE1).toMatchObject({ configMigratedFrom: 'm1@m1-economy-1', configSteps: ['fruit', 'catalog', 'machine', 'point', 'luck'] });
     expect(checkInvariants(fromE1.state, config)).toEqual([]);
   });
 
@@ -168,7 +169,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
 
   it('e1/v3 合法无受影响偏好档逐跳至 e4；已发现退役偏好但无候选的旧档仍暂停且两槽原文保持', () => {
     const safe = decode(asV3Text(buildLegacy({ liangDiscovered: false }).state));
-    expect(safe).toMatchObject({ migratedFrom: 3, configSteps: ['fruit', 'catalog', 'machine', 'point'] });
+    expect(safe).toMatchObject({ migratedFrom: 3, configSteps: ['fruit', 'catalog', 'machine', 'point', 'luck'] });
     expect(checkInvariants(safe.state, config)).toEqual([]);
     const text = asV5Text(affectedLegacyState());
     const storage = new MemoryStorage();
@@ -186,8 +187,9 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     const tweaked = structuredClone(e3);
     tweaked.items.find((d) => d.id === 'efficiency')!.effects = [{ kind: 'cost', ratio: { num: 9100, den: 10000 } }, { kind: 'yield', ratio: { num: 8500, den: 10000 } }];
     const state = { ...e3WithBox(), configId: tweaked.key };
-    expect(migrateMachineRules(state, tweaked, config)).toMatchObject({ ok: false, detail: '组件 efficiency 的现行效果在新配置中没有一级效果相同的路径' });
-    expect(migrateMachineRules({ ...state, machine: { ...state.machine, credit: { value: { num: 0, den: 1 } } } }, e3, config)).toMatchObject({ ok: false });
+    const e4 = economy4Config();
+    expect(migrateMachineRules(state, tweaked, e4)).toMatchObject({ ok: false, detail: '组件 efficiency 的现行效果在新配置中没有一级效果相同的路径' });
+    expect(migrateMachineRules({ ...state, machine: { ...state.machine, credit: { value: { num: 0, den: 1 } } } }, e3, e4)).toMatchObject({ ok: false });
   });
 
   it('v7 结构迁移拒绝已带非空 v8 字段的篡改旧档', () => {

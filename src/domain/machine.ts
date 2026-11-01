@@ -14,7 +14,7 @@ import type { Ratio } from './math';
 import { pickWeighted } from './rng';
 import { tutorialBetProblem, tutorialSpinCell } from './tutorial';
 import { LEDGER_CAP } from './types';
-import type { BasePayout, FruitId, GameState, LedgerReason, Money, PendingSpin, SymbolId } from './types';
+import type { AwardCounts, BasePayout, FruitId, GameState, GiftLampResult, LedgerReason, LuckSpinResult, Money, PendingSpin, SymbolId } from './types';
 
 export type HandlerResult =
   | { ok: true; state: GameState; events: DomainEvent[]; ref: string | null }
@@ -88,6 +88,20 @@ export function clearBets(state: GameState, config: GameConfig): HandlerResult {
   };
 }
 
+/** 擦除累计中奖次数：只清计数，不动余额、库存、押分、上局快照与结算历史。 */
+export function eraseAwardCounts(state: GameState, config: GameConfig): HandlerResult {
+  if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
+  if (boxBusy(state)) return fail('E_BOX_ACTIVE');
+  const symbols = Object.fromEntries(config.machine.symbols.map((s) => [s.id, { small: 0, big: 0 }]));
+  const total = Object.values(state.machine.awardCounts.symbols).reduce((a, row) => a + row.small + row.big, 0);
+  return {
+    ok: true,
+    state: { ...state, machine: { ...state.machine, awardCounts: { symbols, luck: 0 } } },
+    events: [{ type: 'AwardCountsErased', seq: state.seq + 1, luck: state.machine.awardCounts.luck, symbols: total }],
+    ref: null,
+  };
+}
+
 /**
  * 本局修正后新增价值按图案奖励列表分配（#103）：每项 floor(value/n)，余数 value mod n 按列表顺序各补 1。
  * 单果图案 n = 1 即全额。返回与列表同序；份额为 0 的项也保留，由调用方决定是否写入快照。
@@ -113,49 +127,109 @@ export function settle(
   cellIndex: number,
   yieldRatio: Ratio = BASE_YIELD,
 ): Pick<PendingSpin, 'base' | 'valueAfterModifiers' | 'fruitGrant' | 'newRemainders' | 'pointGrant'> {
-  const cell = config.machine.cells[cellIndex];
-  if (cell === undefined) throw new RangeError(`settle: 格位 ${cellIndex} 不存在`);
-  const bet = bets[cell.symbolId] ?? 0;
-  const base: BasePayout[] = [
-    { cellIndex: cell.index, symbolId: cell.symbolId, bet, multiplier: cell.multiplier, rawScore: bet * cell.multiplier },
-  ];
-  const empty = { base, valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: 0 };
-  const rawScore = base[0]?.rawScore ?? 0;
-  if (rawScore === 0) return empty;
+  return settleStops(config, bets, remainders, [cellIndex], yieldRatio);
+}
 
-  const value = scaleFloor(rawScore * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
-  if (!Number.isSafeInteger(value)) throw new RangeError(`settle: 奖励价值 ${value} 超出安全整数`);
-  // 特殊符号直接加机台积分：不铸造水果、不动任何水果尾数（四果路径保持原样）。
-  if (config.machine.pointSymbols.includes(cell.symbolId)) {
-    return { base, valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: value };
+/**
+ * 多格结算（G-LUCK）：stops 顺序为主停 + 送灯。LUCK 格不产生 BasePayout、不派奖；
+ * 每个普通格按押分×倍率折算同一奖励价值，积分符号累加 pointGrant，四果按份额累加后加一次旧尾数。
+ * 同一图案不同格位分别计算；同图案多灯不会互相覆盖。
+ */
+export function settleStops(
+  config: GameConfig,
+  bets: Record<SymbolId, number>,
+  remainders: Record<FruitId, Money>,
+  stops: readonly number[],
+  yieldRatio: Ratio = BASE_YIELD,
+): Pick<PendingSpin, 'base' | 'valueAfterModifiers' | 'fruitGrant' | 'newRemainders' | 'pointGrant'> {
+  const base: BasePayout[] = [];
+  const shares: Record<FruitId, Money> = {};
+  let pointGrant = 0;
+  for (const cellIndex of stops) {
+    const cell = config.machine.cells[cellIndex];
+    if (cell === undefined) throw new RangeError(`settleStops: 格位 ${cellIndex} 不存在`);
+    if (cell.symbolId === null) continue;
+    const symbolId = cell.symbolId;
+    const bet = bets[symbolId] ?? 0;
+    const rawScore = bet * cell.multiplier;
+    base.push({ cellIndex: cell.index, symbolId, bet, multiplier: cell.multiplier, rawScore });
+    if (rawScore === 0) continue;
+    const value = scaleFloor(rawScore * config.machine.scoreToFruit.scoreValueMinor, yieldRatio);
+    if (!Number.isSafeInteger(value)) throw new RangeError(`settleStops: 奖励价值 ${value} 超出安全整数`);
+    // 特殊符号直接加机台积分：不铸造水果、不动任何水果尾数（四果路径保持原样）。
+    if (config.machine.pointSymbols.includes(symbolId)) {
+      pointGrant += value;
+      if (!Number.isSafeInteger(pointGrant)) throw new RangeError(`settleStops: 积分奖励 ${pointGrant} 超出安全整数`);
+      continue;
+    }
+    const fruits = config.machine.symbols.find((s) => s.id === symbolId)?.fruits;
+    if (fruits === undefined || fruits.length === 0) throw new Error(`settleStops: 图案 ${symbolId} 映射无效`);
+    for (const { fruitId, share } of splitRewardValue(value, fruits)) {
+      if (share === 0) continue;
+      shares[fruitId] = (shares[fruitId] ?? 0) + share;
+      if (!Number.isSafeInteger(shares[fruitId])) throw new RangeError(`settleStops: 奖励价值 ${shares[fruitId]} 超出安全整数`);
+    }
   }
 
-  const fruits = config.machine.symbols.find((s) => s.id === cell.symbolId)?.fruits;
-  if (fruits === undefined || fruits.length === 0) throw new Error(`settle: 图案 ${cell.symbolId} 映射无效`);
   const valueAfterModifiers: Record<FruitId, Money> = {};
   const fruitGrant: Record<FruitId, number> = {};
   const newRemainders: Record<FruitId, Money> = {};
-  for (const { fruitId, share } of splitRewardValue(value, fruits)) {
+  for (const [fruitId, share] of Object.entries(shares)) {
     const price = config.fruits.find((f) => f.id === fruitId)?.priceMinor;
-    if (price === undefined || price <= 0) throw new Error(`settle: 图案 ${cell.symbolId} 映射无效`);
-    // 果篮小值时部分水果分不到价值：不进快照，尾数原样。单果保持既有口径（始终记录）。
-    if (share === 0 && fruits.length > 1) continue;
+    if (price === undefined || price <= 0) throw new Error(`settleStops: 水果 ${fruitId} 价格无效`);
+    // 旧尾数只加一次；多格的新增价值先累加，再统一换整果。
     const total = share + (remainders[fruitId] ?? 0);
-    if (!Number.isSafeInteger(total)) throw new RangeError(`settle: 奖励价值 ${total} 超出安全整数`);
+    if (!Number.isSafeInteger(total)) throw new RangeError(`settleStops: 奖励价值 ${total} 超出安全整数`);
     valueAfterModifiers[fruitId] = total;
     fruitGrant[fruitId] = Math.floor(total / price);
     newRemainders[fruitId] = total % price;
   }
-  return { base, valueAfterModifiers, fruitGrant, newRemainders, pointGrant: 0 };
+  return { base, valueAfterModifiers, fruitGrant, newRemainders, pointGrant };
 }
+
+/** 主停 LUCK 后：抽赠送灯数，再从“全部格位减已用格位”中按赠送权重复位抽取，不放回。 */
+function drawLuckGifts(
+  rng: StateRng,
+  config: GameConfig,
+  mainCell: number,
+  bets: Record<SymbolId, number>,
+): { rng: StateRng; luck: LuckSpinResult; stops: number[] } {
+  const luck = config.machine.luck;
+  if (luck === null) throw new Error('drawLuckGifts: 配置缺少 LUCK 赠送表');
+  const countDraw = pickWeighted(rng, luck.giftCounts.map((g) => g.weight));
+  rng = countDraw.rng;
+  const gift = luck.giftCounts[countDraw.value];
+  if (gift === undefined) throw new Error('drawLuckGifts: 赠送灯数索引无效');
+  const used = new Set<number>([mainCell]);
+  const lamps: LuckSpinResult['lamps'] = [];
+  const stops: number[] = [];
+  const weights = luck.giftWeights[luck.profileId] ?? [];
+  for (let i = 0; i < gift.lamps; i++) {
+    const pool = weights.map((w, index) => (used.has(index) ? 0 : w));
+    const draw = pickWeighted(rng, pool);
+    rng = draw.rng;
+    const picked = draw.value;
+    const cell = config.machine.cells[picked];
+    if (cell === undefined) throw new Error('drawLuckGifts: 落点格位无效');
+    used.add(picked);
+    stops.push(picked);
+    let result: GiftLampResult;
+    if (cell.symbolId === null) result = 'eaten';
+    else if ((bets[cell.symbolId] ?? 0) === 0) result = 'empty';
+    else result = 'payout';
+    lamps.push({ cellIndex: picked, result });
+  }
+  return { rng, luck: { triggered: true, giftCount: gift.lamps, ateMain: gift.lamps === 0, lamps }, stops };
+}
+
+type StateRng = GameState['rng'];
 
 export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   const { machine, wallet } = state;
   if (machine.pendingSpin !== null) return fail('E_PENDING_SPIN', machine.pendingSpin.spinId);
   if (boxBusy(state)) return fail('E_BOX_ACTIVE');
   if (state.configId !== config.key) return fail('E_CONFIG_MISMATCH', `${state.configId} ≠ ${config.key}`);
-  // 特殊奖（送灯等）M1 不启用；若配置打开则拒绝，不以普通格代替（系统 §3.4）。
-  if (config.machine.specialsEnabled) return fail('E_CONFIG_MISMATCH', 'specialsEnabled');
+  // 特殊奖开启由 checkGameConfig 保证 LUCK 格与赠送表完整；这里不再拒绝，按锁定结果一次抽完。
 
   for (const s of config.machine.symbols) {
     if (!isValidBet(machine.bets[s.id] ?? 0, config)) return fail('E_INVALID_BET', s.id);
@@ -201,7 +275,17 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
     cellIndex = config.machine.cells[draw.value]?.index ?? draw.value;
   }
   const betSnapshot = { ...machine.bets };
-  const result = settle(config, betSnapshot, state.inventory.remainders, cellIndex, mods.yield);
+  // G-LUCK：主停 LUCK 时一次锁定赠送灯数与全部送灯落点；刷新/存读档只读快照，不重抽。
+  const mainCell = config.machine.cells[cellIndex];
+  let luck: LuckSpinResult | null = null;
+  let stops = [cellIndex];
+  if (mainCell?.symbolId === null && config.machine.luck !== null) {
+    const gifts = drawLuckGifts(rng, config, cellIndex, betSnapshot);
+    rng = gifts.rng;
+    luck = gifts.luck;
+    stops = [cellIndex, ...gifts.stops];
+  }
+  const result = settleStops(config, betSnapshot, state.inventory.remainders, stops, mods.yield);
   const counter = state.counters.spin + 1;
   const spinId = `sp_${String(counter).padStart(6, '0')}`;
   const pending: PendingSpin = {
@@ -211,7 +295,8 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
     betSnapshot,
     configId: config.key,
     componentSnapshot: componentSnapshot(state, config),
-    stops: [cellIndex],
+    stops,
+    luck,
     ...result,
     modifiersApplied: appliedFor(mods, ['cost', 'credit_cost', 'weight', 'yield']),
     weights: mods.weightsModified ? { base: [...config.machine.stopWeights.weights], effective: mods.weights } : null,
@@ -238,6 +323,7 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
         cost,
         credits: credit?.bet ?? null,
         stops: pending.stops,
+        luck: pending.luck,
         base: pending.base,
         fruitGrant: pending.fruitGrant,
         newRemainders: pending.newRemainders,
@@ -246,6 +332,37 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
     ],
     ref: spinId,
   };
+}
+
+/** 中奖次数档位：小图 ×3 为 small；BAR60/120 分 small/big；其余有奖格为 big。 */
+function awardTier(symbolId: SymbolId, multiplier: number): 'small' | 'big' {
+  if (symbolId === 'bar') return multiplier >= 120 ? 'big' : 'small';
+  return multiplier <= 3 ? 'small' : 'big';
+}
+
+/** 本局中奖次数增量：同一局同一图案同一档只 +1；LUCK 触发单独 +1（吃灯也算）。 */
+function nextAwardCounts(counts: AwardCounts, pending: PendingSpin): AwardCounts | null {
+  const symbols: AwardCounts['symbols'] = Object.fromEntries(
+    Object.entries(counts.symbols).map(([id, row]) => [id, { ...row }]),
+  );
+  const seen = new Set<string>();
+  for (const hit of pending.base) {
+    if (hit.rawScore <= 0) continue;
+    const tier = awardTier(hit.symbolId, hit.multiplier);
+    const key = `${hit.symbolId}:${tier}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const row = symbols[hit.symbolId] ?? { small: 0, big: 0 };
+    const next = row[tier] + 1;
+    if (!Number.isSafeInteger(next)) return null;
+    symbols[hit.symbolId] = { ...row, [tier]: next };
+  }
+  let luck = counts.luck;
+  if (pending.luck?.triggered === true) {
+    luck += 1;
+    if (!Number.isSafeInteger(luck)) return null;
+  }
+  return { symbols, luck };
 }
 
 /** 按 pendingSpin 已定结果原子入库；不改现金、不重抽。特殊符号的 pointGrant 同一次提交加到机台积分（不重复发奖）。 */
@@ -257,6 +374,8 @@ export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): Handle
   const fruits = { ...state.inventory.fruits };
   for (const [fruit, qty] of Object.entries(pending.fruitGrant)) fruits[fruit] = (fruits[fruit] ?? 0) + qty;
   const remainders = { ...state.inventory.remainders, ...pending.newRemainders };
+  const awardCounts = nextAwardCounts(state.machine.awardCounts, pending);
+  if (awardCounts === null) return fail('E_COUNTER_EXHAUSTED', 'awardCounts');
   const seq = state.seq + 1;
   // #141 R5B：特殊符号的奖励价值在这一次提交加到机台积分；钱包与账本不变。
   let credit = state.machine.credit;
@@ -271,7 +390,7 @@ export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): Handle
     state: {
       ...state,
       inventory: { ...state.inventory, fruits, remainders },
-      machine: { ...state.machine, pendingSpin: null, lastSpin: { ...pending, completedSeq: seq }, credit },
+      machine: { ...state.machine, pendingSpin: null, lastSpin: { ...pending, completedSeq: seq }, awardCounts, credit },
     },
     events: [
       {
@@ -281,6 +400,7 @@ export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): Handle
         fruitGrant: pending.fruitGrant,
         newRemainders: pending.newRemainders,
         pointGrant: pending.pointGrant,
+        luck: pending.luck,
         won: Object.keys(pending.valueAfterModifiers).length > 0 || pending.pointGrant > 0,
       },
     ],

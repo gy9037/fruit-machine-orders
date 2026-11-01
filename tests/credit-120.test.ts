@@ -151,7 +151,7 @@ describe('每分成本与投币换分 [单元]', () => {
 
 describe('奖励与旧节能 [单元]', () => {
   it('奖励仍按本局押分 × 倍率 × yield：新节能不减产；旧节能 0.90 每分成本、0.85 奖励（投 9 币得 10 分）', () => {
-    const cfg = forceStop(config, 'apple_1');
+    const cfg = forceStop(config, 'apple_big_1');
     const run = (spec: Parameters<typeof withItems>[2], coins: number) => {
       const d = driver(cfg, withItems(newState(cfg), cfg, spec));
       d.ok({ type: 'InsertCoins', amountMinor: coins });

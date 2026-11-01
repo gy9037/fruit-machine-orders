@@ -261,12 +261,12 @@ describe('#141 R5D 机台音效与回退', () => {
     i.onEvent({ type: 'BetPlaced', seq: 2, symbolId: 'apple', amount: 1, previous: 0 }, null);
     expect(rig.ctx.oscs.length - start).toBe(1);
     const afterBet = rig.ctx.oscs.length;
-    i.onEvent({ type: 'SpinCompleted', seq: 3, spinId: 's1', fruitGrant: { apple: 2 }, newRemainders: {}, pointGrant: 0, won: true }, null);
-    i.onEvent({ type: 'SpinCompleted', seq: 3, spinId: 's1', fruitGrant: { apple: 2 }, newRemainders: {}, pointGrant: 0, won: true }, null);
+    i.onEvent({ type: 'SpinCompleted', seq: 3, spinId: 's1', fruitGrant: { apple: 2 }, newRemainders: {}, pointGrant: 0, luck: null, won: true }, null);
+    i.onEvent({ type: 'SpinCompleted', seq: 3, spinId: 's1', fruitGrant: { apple: 2 }, newRemainders: {}, pointGrant: 0, luck: null, won: true }, null);
     expect(rig.ctx.oscs.length - afterBet).toBe(4);
     const afterFruit = rig.ctx.oscs.length;
-    i.onEvent({ type: 'SpinCompleted', seq: 4, spinId: 's2', fruitGrant: {}, newRemainders: {}, pointGrant: 2, won: true }, null);
-    i.onEvent({ type: 'SpinCompleted', seq: 4, spinId: 's2', fruitGrant: {}, newRemainders: {}, pointGrant: 2, won: true }, null);
+    i.onEvent({ type: 'SpinCompleted', seq: 4, spinId: 's2', fruitGrant: {}, newRemainders: {}, pointGrant: 2, luck: null, won: true }, null);
+    i.onEvent({ type: 'SpinCompleted', seq: 4, spinId: 's2', fruitGrant: {}, newRemainders: {}, pointGrant: 2, luck: null, won: true }, null);
     expect(rig.ctx.oscs.length - afterFruit).toBe(3);
     const afterPoint = rig.ctx.oscs.length;
     i.onEvent({ type: 'CommandRejected', seq: 5, commandType: 'StartSpin', reason: 'E_NO_BET' }, null);

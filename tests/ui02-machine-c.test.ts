@@ -62,7 +62,7 @@ describe('UI-02 水果机 C 布局', () => {
   });
 
   it('待机与待开奖中央屏无数字；待开奖时明细禁用并写明原因', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
@@ -88,7 +88,7 @@ describe('UI-02 水果机 C 布局', () => {
   });
 
   it('停灯后短卡显示最近一局；查看明细复用 settlementDetail，Esc 关闭并回到入口', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');

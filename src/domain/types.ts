@@ -76,6 +76,34 @@ export interface AppliedModifier {
   symbolId: SymbolId | null;
 }
 
+/** 送灯结果：payout 命中已押普通图案；empty 空灯（未押）；eaten 被 LUCK 吃掉。 */
+export type GiftLampResult = 'payout' | 'empty' | 'eaten';
+
+export interface GiftLamp {
+  /** 送灯落点外圈格位序号；与 stops 中主停之后的顺序一致。 */
+  cellIndex: number;
+  result: GiftLampResult;
+}
+
+/**
+ * G-LUCK 本局结果（候选规则）。旧存档没有该字段时为 null，按“无赠送”完成，不补抽。
+ * triggered：主停 LUCK 即 true（吃灯也算触发一次）；giftCount=0 表示吃灯。
+ */
+export interface LuckSpinResult {
+  triggered: boolean;
+  giftCount: number;
+  /** 主停 LUCK 且赠送灯数为 0（吃灯）。 */
+  ateMain: boolean;
+  /** 送灯明细，顺序与抽取顺序一致；不含主停。 */
+  lamps: GiftLamp[];
+}
+
+/** 中奖次数（累计，直到擦除）：每局同一图案同一档只 +1；LUCK 触发单独列。 */
+export interface AwardCounts {
+  symbols: Record<SymbolId, { small: number; big: number }>;
+  luck: number;
+}
+
 export interface BasePayout {
   /** 外圈格位序号。 */
   cellIndex: number;
@@ -98,8 +126,10 @@ export interface PendingSpin {
   betSnapshot: Record<SymbolId, number>;
   configId: string;
   componentSnapshot: ItemId[];
-  /** 本局停留的格位序号。 */
+  /** 本局停留的格位序号：主停在前，送灯按抽取顺序在后。 */
   stops: number[];
+  /** G-LUCK 结果；主停普通图案或旧局为 null。 */
+  luck: LuckSpinResult | null;
   base: BasePayout[];
   /** 奖励价值修正后、铸造前（含旧尾数）。 */
   valueAfterModifiers: Record<FruitId, Money>;
@@ -137,6 +167,8 @@ export interface MachineState {
   slots: Record<SlotId, ItemId | null>;
   pendingSpin: PendingSpin | null;
   lastSpin: SpinRecord | null;
+  /** 累计中奖次数（最近一次擦除后）；同一局同一图案同一档只 +1，LUCK 触发单独计。 */
+  awardCounts: AwardCounts;
   /** 升级模式（#120）的机台余额；旧配置为 null（钱包扣注），由机台迁移一次建立。 */
   credit: MachineCredit | null;
 }
@@ -410,6 +442,8 @@ export interface GameFlags {
   machineMigration: MachineMigration | null;
   /** 特殊符号积分规则迁移记录（#141 R5B，m1-economy-4 → m1-economy-5）；新档与未迁移旧档为 null。 */
   pointRuleMigration: PointRuleMigration | null;
+  /** G-LUCK 特殊奖规则迁移记录（m1-economy-5 → m1-economy-6）；新档与未迁移旧档为 null。 */
+  luckRuleMigration: LuckRuleMigration | null;
 }
 
 /**
@@ -457,6 +491,19 @@ export interface PointRuleMigration {
   fromPointSymbols: SymbolId[];
   /** 迁移后的直接积分符号。 */
   toPointSymbols: SymbolId[];
+}
+
+/**
+ * G-LUCK 规则迁移记录（m1-economy-5 → m1-economy-6）：只换配置标识。旧档的待开奖／最近一局保留原配置与快照，
+ * 按当时 24 普通格规则完成；之后的新局才使用 22 普通格 + 2 LUCK。资产、订单、箱子、客户、RNG 均原样。
+ */
+export interface LuckRuleMigration {
+  fromConfigId: string;
+  toConfigId: string;
+  atSeq: number;
+  /** 迁移前后 SPECIAL_AWARDS_ENABLED，用于核对不是误迁移。 */
+  fromSpecialsEnabled: false;
+  toSpecialsEnabled: true;
 }
 
 /** 已有客户的偏好按新候选同步；discovered 为迁移时是否已发现，决定能否向玩家说明具体水果。 */
@@ -523,7 +570,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

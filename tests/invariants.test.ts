@@ -184,7 +184,7 @@ describe('不变量：识别违反', () => {
       s.boxes = { boxId: 'b', boxTypeId: 'scrap', pricePaid: 0, layout: { w: 1, h: 1 }, entries: [], revealIndex: 0, revealElapsedMs: 0, status: 'revealing' };
       s.machine.pendingSpin = {
         spinId: 'sp', cost: 100, credit: null, betSnapshot: {}, configId: s.configId, componentSnapshot: [], stops: [], base: [],
-        valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: 0, modifiersApplied: [], weights: null,
+        valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: 0, luck: null, modifiersApplied: [], weights: null,
       };
     }, 'pendingSpin 与搜箱会话不能同时存在'],
     ['含 undefined 字段', (s) => Object.assign(s.flags, { extra: undefined }), 'GameState 不能无损 JSON 往返'],

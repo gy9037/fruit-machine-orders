@@ -123,32 +123,42 @@ function lamps(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
   const pending = s.machine.pendingSpin;
   const last = s.machine.lastSpin;
-  // 停灯／减少动态：亮最终格；无动画且已入库：保留上局落点；跑灯中只亮路径当前格。
-  const landed = anim !== null ? (anim.phase === 'run' ? null : anim.cell) : pending === null ? (last?.stops[0] ?? null) : null;
+  // 主停：动画中只亮当前格；无动画时优先读 pending，否则读上局首格。
+  const mainStop = anim !== null ? (anim.phase === 'run' ? null : anim.cell) : pending !== null ? null : (last?.stops[0] ?? null);
+  // 送灯只在已入库的 lastSpin 上展示；pending 尚未停灯时不提前泄露。
+  const gifts = new Map<number, 'payout' | 'empty' | 'eaten'>();
+  if (pending === null && last?.luck !== null && last?.luck !== undefined) {
+    for (const lamp of last.luck.lamps) gifts.set(lamp.cellIndex, lamp.result);
+  }
   return ctx.config.machine.cells
     .map((cell) => {
       const pos = ringPosition(cell.index);
       const rect = lampRect(pos.row, pos.col);
-      const bet = s.machine.bets[cell.symbolId] ?? 0;
+      const bet = cell.symbolId === null ? 0 : (s.machine.bets[cell.symbolId] ?? 0);
       const running = anim?.phase === 'run' && anim.cell === cell.index;
-      const hit = landed === cell.index;
-      const state = hit ? 'STOP' : running ? 'RUN' : 'NORMAL';
-      const name = symbolName(cell.symbolId);
-      const tier = iconTier(cell.multiplier);
-      const reward = cellReward(ctx, cell.symbolId, cell.multiplier);
-      const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}（${tier.label}图标）：${reward}${bet > 0 ? '，已押' : ''}${hit ? '，本局落点' : ''}`;
-      const luck = LUCK_CELLS.has(cell.index);
-      if (luck) {
-        // LUCK 行为未启用（specialsEnabled=false）：只画 normal，不亮灯、不计触发、不伪造送灯。
-        const side = LUCK_SIDE[cell.index]!;
-        const art = img(assetUrl(LUCK_ID(side, 'NORMAL')), 'm35-luck-art');
-        const hitSymbol = hit ? symbolCut(cell.symbolId) : null;
-        return `<div class="lamp m35-lamp m35-luck at icon-${tier.id}${hit ? ' is-hit' : ''}${running ? ' running' : ''}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="normal" data-luck="normal" data-symbol="${esc(cell.symbolId)}" data-multiplier="${cell.multiplier}" data-icon-tier="${tier.id}" ${atVars(rect, `--lamp-scale:${tier.scale};--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(`LUCK ${side === 'LEFT' ? '左' : '右'}（抽奖格，规则未启用）；本格配置${label}`)}" title="${esc(`LUCK（规则未启用）· 本格配置 ${name} ×${cell.multiplier}（${tier.label}图标）`)}">
+      const hit = mainStop === cell.index;
+      const gift = gifts.get(cell.index);
+      if (cell.symbolId === null) {
+        const side = LUCK_SIDE[cell.index] ?? 'LEFT';
+        const lit = hit || gift === 'eaten';
+        const artState = lit ? 'LIT' : 'NORMAL';
+        const state = running ? 'run' : gift === 'eaten' ? 'consumed' : lit ? 'lit' : 'normal';
+        const art = img(assetUrl(LUCK_ID(side, artState)), 'm35-luck-art');
+        const frame = running ? img(assetUrl(LAMP_ID('RUN')), 'm35-lamp-frame') : gift === 'eaten' ? img(assetUrl(LAMP_ID('CONSUMED')), 'm35-lamp-frame') : '';
+        const label = `LUCK ${side === 'LEFT' ? '左' : '右'}（抽奖格，不可押分，无倍率）${hit ? '，本局主停' : gift === 'eaten' ? '，送灯被吃' : ''}`;
+        return `<div class="lamp m35-lamp m35-luck at icon-${iconTier(0).id}${lit ? ' is-hit' : ''}${running ? ' running' : ''}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="${state}" data-luck="${state === 'normal' ? 'normal' : lit ? 'lit' : 'normal'}"${gift === 'eaten' ? ' data-gift="eaten"' : ''} data-symbol="" data-multiplier="0" data-icon-tier="${iconTier(0).id}" ${atVars(rect, `--lamp-scale:1;--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
           ${art}
-          ${hitSymbol === null ? '' : `<span class="m35-luck-symbol" aria-hidden="true">${hitSymbol}</span>`}
-          <span class="sr-only">${esc(label)}</span>
+          ${frame}
         </div>`;
       }
+      const symbolId = cell.symbolId;
+      const frameState = running ? 'RUN' : hit ? 'STOP' : gift === 'payout' ? 'SENT' : gift === 'empty' ? 'SENT' : gift === 'eaten' ? 'CONSUMED' : 'NORMAL';
+      const state = frameState.toLowerCase();
+      const name = symbolName(symbolId);
+      const tier = iconTier(cell.multiplier);
+      const reward = cellReward(ctx, symbolId, cell.multiplier);
+      const giftText = gift === undefined ? '' : gift === 'payout' ? '，送灯中奖' : gift === 'empty' ? '，送灯空灯' : '，送灯被吃';
+      const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}（${tier.label}图标）：${reward}${bet > 0 ? '，已押' : ''}${hit ? '，本局落点' : ''}${giftText}`;
       const cut = assetUrl(`lamp-symbol-${cell.symbolId}`);
       const tile = cut !== null || TILE[cell.symbolId] === undefined ? null : assetUrl(`symbol-tile-${TILE[cell.symbolId]}`);
       const symbol = cut !== null
@@ -156,10 +166,10 @@ function lamps(ctx: Ctx, s: GameState): string {
         : tile !== null
           ? `<img src="${esc(tile)}" class="lamp-tile m35-lamp-tile" alt="" aria-hidden="true" draggable="false" data-asset-id="${esc(`symbol-tile-${cell.symbolId}`)}">`
           : `<span class="m35-lamp-glyph" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
-      return `<div class="lamp m35-lamp at icon-${tier.id} lamp-${hit ? 'hit' : running ? 'running' : 'normal'}${bet > 0 ? ' is-bet' : ''}${hit ? ' is-hit' : ''}${running ? ' running' : ''}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="${state.toLowerCase()}" data-multiplier="${cell.multiplier}" data-icon-tier="${tier.id}" ${atVars(rect, `--lamp-scale:${tier.scale};--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
+      return `<div class="lamp m35-lamp at icon-${tier.id} lamp-${state}${bet > 0 ? ' is-bet' : ''}${hit ? ' is-hit' : ''}${running ? ' running' : ''}${gift === undefined ? '' : ` is-gift gift-${gift}`}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="${state}"${gift === undefined ? '' : ` data-gift="${gift}"`} data-multiplier="${cell.multiplier}" data-icon-tier="${tier.id}" ${atVars(rect, `--lamp-scale:${tier.scale};--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
         <span class="m35-lamp-face" data-missing-id="R18-PROD-LAMP-FACE(缺件)" aria-hidden="true"></span>
         ${symbol}
-        ${img(assetUrl(LAMP_ID(state)), 'm35-lamp-frame')}
+        ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
         ${tier.id === 'sm' ? `<span class="m35-lamp-mult num" aria-hidden="true">×${cell.multiplier}</span>` : ''}
       </div>`;
     })
@@ -188,6 +198,16 @@ function centerDisplay(ctx: Ctx, s: GameState): string {
   </div>`;
 }
 
+/** 送灯明细文案：格位 + 图案/档位 + 结果；不写概率，只转述已锁定快照。 */
+function luckLampText(ctx: Ctx, cellIndex: number, result: 'payout' | 'empty' | 'eaten'): string {
+  const cell = ctx.config.machine.cells[cellIndex];
+  if (cell === undefined) return `第${cellIndex + 1}格 ${result}`;
+  if (cell.symbolId === null) return `第${cellIndex + 1}格 LUCK · 被吃`;
+  const tail = result === 'payout' ? '中奖' : result === 'empty' ? '空灯' : '被吃';
+  const tier = cell.tier === 'small' ? '小图' : cell.tier === 'bar60' ? 'BAR60' : cell.tier === 'bar120' ? 'BAR120' : '大图';
+  return `第${cellIndex + 1}格 ${symbolName(cell.symbolId)}${tier} ×${cell.multiplier} · ${tail}`;
+}
+
 /** L01-C 左上结果纸（138,190,543,147）：只读 pendingSpin／lastSpin；完整字段仍由 settlementDetail 在弹层展示。
  *  #141 R8：左侧结果纸只显示本局/上局水果个数与得分；扣分、交易号、查看明细保留在 DOM 但不再上屏。 */
 function resultCard(ctx: Ctx, s: GameState): string {
@@ -203,6 +223,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
   let charge = '';
   let txn = '';
   let mark = '';
+  let lastLuckLine = '';
   let canDetail = false;
   let disabledReason = '尚无开奖记录';
 
@@ -244,15 +265,37 @@ function resultCard(ctx: Ctx, s: GameState): string {
         .join('；');
       meta = esc(hits);
     }
+    // G-LUCK 短卡：吃灯／1—3 灯与每个送灯的“中奖／空灯／被吃”。只读 lastSpin.luck，不按当前配置重抽。
+    if (last.luck !== null && last.luck !== undefined) {
+      const luck = last.luck;
+      tag = luck.giftCount === 0 ? '吃灯' : `LUCK ${luck.giftCount} 灯`;
+      if (luck.giftCount === 0) {
+        meta = '停中 LUCK，本次没有送出灯';
+        lastLuckLine = 'LUCK 吃灯：本次没有送出灯';
+      } else {
+        const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join('；');
+        meta = esc(detail);
+        lastLuckLine = `送灯：${detail}`;
+      }
+      if (wins.length === 0) {
+        fruitLine = '0';
+        fruitHtml = esc(fruitLine);
+      }
+      if (luck.giftCount === 0 && grants.length === 0) {
+        const side = LUCK_SIDE[last.stops[0] ?? -1] ?? 'LEFT';
+        mark = img(assetUrl(LUCK_ID(side, 'LIT')), 'mc-record-symbol');
+      }
+    }
   }
   // 扣分说明拆成“本次扣 N 分”与“（每分 R 币）”两行，适配虚线右侧窄栏；交易号放在扣分下方。
   const cut = charge.indexOf('（');
   const chargeHtml = charge === '' ? '本次未扣分' : cut < 0 ? `本次${esc(charge)}` : `<span>本次${esc(charge.slice(0, cut))}</span><span>${esc(charge.slice(cut))}</span>`;
-  return `<section class="mc-record m35-record at" data-testid="mc-record" aria-labelledby="result-h" ${at(PANEL_RECT.record)}>
+  return `<section class="mc-record m35-record at" data-testid="mc-record" data-luck="${last?.luck === null || last?.luck === undefined ? 'none' : last.luck.giftCount === 0 ? 'ate' : String(last.luck.giftCount)}" aria-labelledby="result-h" ${at(PANEL_RECT.record)}>
     <div class="mc-record-mark" aria-hidden="true">${mark}</div>
     <div class="mc-record-main">
       <h2 id="result-h" class="m35-panel-title">上局收获</h2>
       <p class="mc-result-line fruits${fruitLine.includes(' · ') ? ' multi' : ''}" data-testid="mc-result-fruits"><span class="mc-line-label">${pending !== null ? '本局水果' : '上局水果'}</span><b data-testid="mc-result-summary">${fruitHtml}</b></p>
+      ${lastLuckLine === '' ? '' : `<p class="mc-result-luck" data-testid="mc-result-luck">${esc(lastLuckLine)}</p>`}
       <p class="mc-result-line points" data-testid="mc-result-points"><span class="mc-line-label">${pending !== null ? '本局得分' : '上局得分'}</span><b data-testid="mc-result-point-value">${esc(pointLine)}</b></p>
       <p class="mc-tag mc-legacy-copy" data-tag="${esc(tag)}">${tag === '已入库' ? icon('check') : ''}${esc(tag)}</p>
       <p class="mc-result-meta mc-legacy-copy" data-testid="mc-result-meta">${meta}</p>
@@ -300,7 +343,13 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
     `<dt>押分快照</dt><dd>${bets.length === 0 ? '无' : bets.map(([sym, v]) => `${esc(symbolName(sym))} ${v} 注`).join('、')}</dd>`,
     charge,
   ];
-  // 逐个命中格展示（当前特殊奖关闭时只有一格；多格时按记录顺序列出，结果仍只读 lastSpin）。
+  if (last.luck !== null && last.luck !== undefined) {
+    rows.push(`<dt>LUCK 触发</dt><dd data-testid="settle-luck">主停第 ${(last.stops[0] ?? 0) + 1} 格 LUCK${last.luck.giftCount === 0 ? ' · 吃灯（0 灯）' : ` · 送出 ${last.luck.giftCount} 灯`}</dd>`);
+    for (const [i, lamp] of last.luck.lamps.entries()) {
+      rows.push(`<dt>送灯 ${i + 1}</dt><dd data-testid="settle-gift-${i}">${esc(luckLampText(ctx, lamp.cellIndex, lamp.result))}</dd>`);
+    }
+  }
+  // 逐个命中格展示（多格时按记录顺序列出，结果仍只读 lastSpin）。
   for (const [i, hit] of last.base.entries()) {
     const tag = last.base.length > 1 ? ` ${i + 1}` : '';
     rows.push(`<dt>命中格${tag}</dt><dd data-testid="hit-${i}">第 ${hit.cellIndex + 1} 格 ${esc(symbolName(hit.symbolId))} ×${hit.multiplier} · ${hit.bet > 0 ? `已押 ${hit.bet} 注` : '<b>未押</b>'}</dd>`);
@@ -329,7 +378,7 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
     rows.push(`<dt>映射</dt><dd data-testid="settle-map">${esc(winning.join('、'))} → 机台积分（不出水果、不结转尾数）</dd>`);
   } else if (fruits.length === 0) {
     const where = last.base.map((h) => symbolName(h.symbolId)).join('、');
-    rows.push(`<dt>结果</dt><dd>落在${esc(where)}，本次未押该项，获得 0 水果</dd>`);
+    rows.push(`<dt>结果</dt><dd>${where === '' ? '停中 LUCK，吃灯' : `落在${esc(where)}，本次未押该项，获得 0 水果`}</dd>`);
   } else {
     const legacy = last.configId !== ctx.config.key;
     const basket = fruits.length > 1 || (!legacy && last.base.some((h) => h.rawScore > 0 && symbolFruits(ctx.config, h.symbolId).length > 1));
@@ -595,20 +644,6 @@ function presetReason(ctx: Ctx, s: GameState, target: Record<string, number>): s
 }
 
 /** 左下存货（标题牌 64,518；绿木板 62,574,654,189；信息条 62,773；三入口 833）：四果、材料/增强件/三槽为实时值。 */
-/** R35A 中奖次数板：只读最近一局真实命中；未中的 8 奖类恒显 0。LUCK 行为未启用，触发恒 0。 */
-function winCounts(last: SpinRecord | null): Map<string, { small: number; big: number }> {
-  const counts = new Map<string, { small: number; big: number }>();
-  if (last === null) return counts;
-  for (const hit of last.base) {
-    if (hit.rawScore <= 0) continue;
-    const row = counts.get(hit.symbolId) ?? { small: 0, big: 0 };
-    if (iconTier(hit.multiplier).id === 'sm' || iconTier(hit.multiplier).id === 'md') row.small += 1;
-    else row.big += 1;
-    counts.set(hit.symbolId, row);
-  }
-  return counts;
-}
-
 const COUNT_NAME: Record<string, string> = { bar: 'BAR', seven: '77', star: '双星', bell: '铃铛', watermelon: '西瓜', papaya: '木瓜', orange: '橘子', apple: '苹果' };
 
 /** R18 左侧净板：上局收获 → 存货 → 中奖次数 → 奖品奖励一览。所有值读现有状态/配置，不写概率。 */
@@ -621,18 +656,22 @@ function stockOverview(ctx: Ctx, s: GameState): string {
     .map((f, i) => `<li class="m35-stock-item" data-testid="mc-stock-${f.id}"><span class="m35-stock-icon">${fruitIcon(f.id, fruitName(f.id), 58)}</span><span class="m35-stock-name">${esc(fruitName(f.id))}</span><b class="num">${s.inventory.fruits[f.id] ?? 0}</b></li>`)
     .join('');
   const order = betOrder(ctx);
-  const counts = winCounts(s.machine.lastSpin);
+  const counts = s.machine.awardCounts;
   const countCards = order
     .map((id) => {
-      const row = counts.get(id) ?? { small: 0, big: 0 };
+      const row = counts.symbols[id] ?? { small: 0, big: 0 };
       const total = row.small + row.big;
+      const bar = id === 'bar';
       return `<div class="m35-count-card" data-award="${esc(id)}" data-testid="mc-count-${esc(id)}">
         <span class="m35-count-name">${img(symbolCut(id), 'm35-count-symbol', 26)}${esc(COUNT_NAME[id] ?? symbolName(id))}</span>
         <span class="m35-count-total"><b class="num">${total}</b><small>次</small></span>
-        <span class="m35-count-tiers"><span>小 <b class="num">${row.small}</b></span><span>大 <b class="num">${row.big}</b></span></span>
+        <span class="m35-count-tiers"><span>${bar ? '60' : '小'} <b class="num">${row.small}</b></span><span>${bar ? '120' : '大'} <b class="num">${row.big}</b></span></span>
       </div>`;
     })
     .join('');
+  const erase = trial(ctx, { type: 'EraseAwardCounts' });
+  const anyCount = counts.luck > 0 || Object.values(counts.symbols).some((r) => r.small + r.big > 0);
+  const eraseReason = anyCount ? (erase.ok ? null : erase.reason) : '还没有可擦除的中奖次数';
   const rewardCards = order
     .map((id) => {
       const mults = multipliersOf(ctx, id);
@@ -651,9 +690,9 @@ function stockOverview(ctx: Ctx, s: GameState): string {
       <ul class="m35-stock-grid" aria-label="当前四果存货">${fruits}</ul>
     </div>
     <div class="m35-panel m35-counts at" ${at(PANEL_RECT.counts)} data-testid="mc-win-counts">
-      <div class="m35-panel-head"><h2>中奖次数</h2><span class="m35-count-note">最近一局纳入计数</span></div>
+      <div class="m35-panel-head"><h2>中奖次数</h2><button type="button" class="m35-count-erase" data-action="machine-erase-counts" data-testid="mc-count-erase"${eraseReason === null ? '' : ` disabled title="${esc(eraseReason)}"`}>擦除</button></div>
       <div class="m35-count-grid">${countCards}</div>
-      <div class="m35-count-foot"><span data-testid="mc-luck-count">LUCK 触发 <b>0</b> 次（规则未启用）</span><span>中奖次数 · 未中为 0</span></div>
+      <div class="m35-count-foot"><span data-testid="mc-luck-count">LUCK 触发 <b class="num">${counts.luck}</b> 次 <small>候选规则</small></span><span>中奖次数 · 未中为 0</span></div>
     </div>
     <div class="m35-panel m35-rewards at" ${at(PANEL_RECT.rewards)} data-testid="mc-rewards">
       <div class="m35-panel-head"><h2>奖品奖励一览</h2><span>每押 1 分 · 倍率</span></div>
@@ -693,6 +732,7 @@ export function renderMachine(ctx: Ctx): string {
   const missing = [
     'R18-PROD-BET-MINUS-NORMAL/PRESSED/DISABLED（缺件，现行净件）',
     'R18-PROD-LAMP-FACE（缺件，现行净件灯面底材）',
+    'G-LUCK 特殊奖为候选规则，待用户确认；不是原厂参数',
   ];
   return `<div class="machine-page">
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
@@ -748,7 +788,7 @@ export function betRuleBody(ctx: Ctx, symbolId: string): string {
   const reward = symbolRewardName(ctx.config, symbolId);
   const tiers = [...new Set(cells.map((c) => iconTier(c.multiplier).label))].join('／');
   const convert = symbolIsPoint(ctx.config, symbolId)
-    ? `<p>得分 = 押分 × 该格倍率；#141 R5B 起这类特殊符号不再出水果，按同一奖励价值<b>直接加到机台积分</b>（1 分注 ×2 格 = ${money(2 * ctx.config.machine.scoreToFruit.scoreValueMinor, ctx.scale)} 币积分；含组件奖励修正）。机台积分可继续押分或退币，不产生水果，也不再有果篮尾数。</p>`
+    ? `<p>得分 = 押分 × 该格倍率；#141 R5B 起这类特殊符号不再出水果，按同一奖励价值<b>直接加到机台积分</b>（按该图案最高格 ${topMultiplier(ctx.config, symbolId)} 倍 ≈ ${money(topMultiplier(ctx.config, symbolId) * ctx.config.machine.scoreToFruit.scoreValueMinor, ctx.scale)} 币积分；含组件奖励修正）。机台积分可继续押分或退币，不产生水果，也不再有果篮尾数。</p>`
     : fruits.length > 1
       ? `<p>得分 = 押分 × 该格倍率；按每分价值换算后，把本局价值四等分给 ${esc(fruitList(fruits))}（不能整除时余数按此顺序各补 ${money(1, ctx.scale)} 币），每种水果再加上自己的旧尾数换成整果，不足一个的部分记为该水果尾数。果篮与单果同价值，不代表同样容易凑齐订单。</p>`
       : `<p>得分 = 押分 × 该格倍率；按每分价值换算成 ${esc(reward)}，不足一个的部分记为尾数。</p>`;

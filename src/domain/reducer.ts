@@ -12,7 +12,7 @@ import { discoverPreference, dismissVisit, giftTaste, recommend, recommendPurcha
 import { grantDailyIncome } from './daily-income';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
-import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_ALLOWED, startSpin } from './machine';
+import { clearBets, completeSpin, eraseAwardCounts, sellFruit, sellRemainder, setBet, SPIN_LOCK_ALLOWED, startSpin } from './machine';
 import type { HandlerResult } from './machine';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { claimRecovery } from './recovery';
@@ -153,6 +153,8 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
       return wrap(cmd, recordTeachingSpin(state, startSpin(state, config), cmd));
     case 'CompleteSpin':
       return wrap(cmd, recordTeachingSpinComplete(state, completeSpin(state, cmd), cmd));
+    case 'EraseAwardCounts':
+      return wrap(cmd, eraseAwardCounts(state, config));
     case 'SellFruit':
       return wrap(cmd, recordTeachingSale(state, sellFruit(state, cmd, config, `sell:${commandId(cmd.meta)}`), cmd));
     case 'SellRemainder':

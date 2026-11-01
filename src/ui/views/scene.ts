@@ -64,11 +64,14 @@ function sceneLamps(ctx: Ctx, s: GameState): string {
   return ctx.config.machine.cells
     .map((cell) => {
       const pos = ringPosition(cell.index);
-      const bet = s.machine.bets[cell.symbolId] ?? 0;
+      const bet = cell.symbolId === null ? 0 : (s.machine.bets[cell.symbolId] ?? 0);
       const running = anim?.phase === 'run' && anim.cell === cell.index;
       const hit = landed === cell.index;
-      const cls = ['sc-lamp', bet > 0 ? 'on' : '', hit ? 'hot' : '', running ? 'run' : ''].filter(Boolean).join(' ');
-      const art = img(symbolAsset(cell.symbolId), 'sc-lamp-img') || `<span class="sc-lamp-fallback">${esc(symbolName(cell.symbolId).slice(0, 1))}</span>`;
+      const cls = ['sc-lamp', bet > 0 ? 'on' : '', hit ? 'hot' : '', running ? 'run' : '', cell.symbolId === null ? 'luck' : ''].filter(Boolean).join(' ');
+      const art =
+        cell.symbolId === null
+          ? '<span class="sc-lamp-fallback">LUCK</span>'
+          : img(symbolAsset(cell.symbolId), 'sc-lamp-img') || `<span class="sc-lamp-fallback">${esc(symbolName(cell.symbolId).slice(0, 1))}</span>`;
       return `<i class="${cls}" style="grid-area:${pos.row}/${pos.col}">${art}${bet > 0 ? '<b class="sc-lamp-dot"></b>' : ''}</i>`;
     })
     .join('');

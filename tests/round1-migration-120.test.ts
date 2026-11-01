@@ -73,11 +73,11 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     const before = decode(text, legacy).state;
     expect(checkInvariants(before, legacy)).toEqual([]);
     const chain = decode(text);
-    expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: legacy.key, configSteps: ['fruit', 'catalog', 'machine', 'point'] });
+    expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: legacy.key, configSteps: ['fruit', 'catalog', 'machine', 'point', 'luck'] });
     const after = chain.state;
     expect(checkInvariants(after, config)).toEqual([]);
-    expect(after.machine.pendingSpin).toEqual({ ...raw.machine.pendingSpin, credit: null, pointGrant: 0 });
-    expect(after.machine.lastSpin).toEqual({ ...raw.machine.lastSpin, credit: null, pointGrant: 0 });
+    expect(after.machine.pendingSpin).toEqual({ ...raw.machine.pendingSpin, credit: null, pointGrant: 0, luck: null });
+    expect(after.machine.lastSpin).toEqual({ ...raw.machine.lastSpin, credit: null, pointGrant: 0, luck: null });
     expect(after.inventory).toEqual({
       ...before.inventory,
       items: Object.fromEntries(Object.entries(before.inventory.items).map(([id, item]) => [id, { ...item, upgrade: { pathId: 'recycler', level: 1 } }])),
@@ -95,7 +95,8 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     expect(after.flags.fruitRuleMigration).toMatchObject({ fromConfigId: legacy.key, toConfigId: 'm1@m1-economy-2', atSeq: before.seq, releasedFrozen: released, withdrawnOrders: withdrawn });
     expect(after.flags.catalogMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-2', toConfigId: 'm1@m1-economy-3', atSeq: before.seq });
     expect(after.flags.machineMigration).toEqual({ fromConfigId: 'm1@m1-economy-3', toConfigId: 'm1@m1-economy-4', atSeq: before.seq, components: version === 1 ? 0 : 1, legacyComponents: 0 });
-    expect(after.flags.pointRuleMigration).toEqual({ fromConfigId: 'm1@m1-economy-4', toConfigId: config.key, atSeq: before.seq, fromPointSymbols: [], toPointSymbols: [...config.machine.pointSymbols] });
+    expect(after.flags.pointRuleMigration).toEqual({ fromConfigId: 'm1@m1-economy-4', toConfigId: 'm1@m1-economy-5', atSeq: before.seq, fromPointSymbols: [], toPointSymbols: [...config.machine.pointSymbols] });
+    expect(after.flags.luckRuleMigration).toEqual({ fromConfigId: 'm1@m1-economy-5', toConfigId: config.key, atSeq: before.seq, fromSpecialsEnabled: false, toSpecialsEnabled: true });
     expect(after.flags.tutorialItemId).toBe(before.flags.tutorialItemId);
     expect(after.flags.dailyIncomeDate).toBe(before.flags.dailyIncomeDate);
     expect(after.customers.rng).toEqual(before.customers.rng);

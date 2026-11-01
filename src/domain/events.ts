@@ -24,6 +24,8 @@ export type DomainEvent =
       /** 机台分开奖（#120）扣的整数分；旧钱包扣注局为 null。 */
       credits: number | null;
       stops: number[];
+      /** G-LUCK 本局结果；主停普通图案或旧局为 null。 */
+      luck: import('./types').LuckSpinResult | null;
       base: BasePayout[];
       fruitGrant: Record<FruitId, number>;
       newRemainders: Record<FruitId, Money>;
@@ -38,9 +40,12 @@ export type DomainEvent =
       newRemainders: Record<FruitId, Money>;
       /** 本次加到机台积分的奖励价值（#141 R5B）；四果局为 0。 */
       pointGrant: Money;
+      /** G-LUCK 本局结果；主停普通图案或旧局为 null。 */
+      luck: import('./types').LuckSpinResult | null;
       /** false：落点图案未押（空奖）。 */
       won: boolean;
     }
+  | { type: 'AwardCountsErased'; seq: number; luck: number; symbols: number }
   | { type: 'FruitSold'; seq: number; fruitId: FruitId; qty: number; amount: Money }
   | { type: 'RemainderSold'; seq: number; fruitId: FruitId; amount: Money }
   // 订单与计时（T3）

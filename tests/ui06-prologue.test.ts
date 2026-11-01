@@ -314,7 +314,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
   });
 
   it('“去水果机”解除 inert、打开既有水果机且不代押分/开奖；之后玩家真实操作才走 StartSpin', async () => {
-    const config = forceStop(noFlow(), 'apple_1');
+    const config = forceStop(noFlow(), 'apple_big_1');
     const storage = new MemoryStorage();
     const h = await mount({ config, storage, prologueSeen: false });
     const before = assets(h);
@@ -501,7 +501,7 @@ describe('UI-06a 演出与经营计时分离', () => {
   });
 
   it('序章前留下的待开奖：加载时由既有恢复只完成一次；看序章、去水果机不重放、不再扣款', async () => {
-    const config = forceStop(noFlow(), 'apple_1');
+    const config = forceStop(noFlow(), 'apple_big_1');
     const storage = new MemoryStorage();
     const a = await mount({ config, storage });
     a.click('[data-action=nav][data-arg=machine]');

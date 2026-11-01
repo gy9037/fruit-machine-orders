@@ -27,7 +27,7 @@ describe('#141 R8 机台 UI', () => {
     openMachine(h);
     const lamps = [...h.root.querySelectorAll<HTMLElement>('.lamp')];
     expect(lamps).toHaveLength(24);
-    const apple = lamps[0]!;
+    const apple = lamps.find((el) => el.getAttribute('data-cell-index') === '4')!;
     expect(apple.style.getPropertyValue('--x')).not.toBe('');
     expect(apple.style.getPropertyValue('--w')).toBe('76');
     expect(apple.style.getPropertyValue('--lamp-scale')).not.toBe('');

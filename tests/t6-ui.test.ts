@@ -64,7 +64,7 @@ describe('场景壳与导航', () => {
 
 describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
   it('未押时启动禁用并说明原因；押分走 SetBet，启动后先扣款、停灯后才入库', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     const spin = (): HTMLButtonElement => h.root.querySelector<HTMLButtonElement>('[data-testid=spin]')!;
@@ -105,11 +105,11 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     key({ key: 'Escape' });
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
     expect(document.activeElement).toBe(detail);
-    expect(h.root.querySelector('.lamp-hit')?.getAttribute('aria-label')).toContain('本局落点');
+    expect(h.root.querySelector('.lamp[data-state=stop]')?.getAttribute('aria-label')).toContain('本局落点');
   });
 
   it('空奖明确未押该项、0 水果 0 积分', async () => {
-    const config = forceStop(sampleConfig(), 'bar_3');
+    const config = forceStop(sampleConfig(), 'bar_120');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
@@ -123,7 +123,7 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
   });
 
   it('减少动态：不跑灯，仍经 CompleteSpin 入库', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config, reducedMotion: true });
     expect(h.root.querySelector('.app')?.classList.contains('reduce-motion')).toBe(true);
     openMachine(h);

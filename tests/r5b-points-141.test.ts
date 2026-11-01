@@ -45,12 +45,12 @@ describe('#141 R5B 领域：特殊符号直接加机台积分', () => {
     }
   });
 
-  it('1 分注按现倍率全额进积分：铃 2/20/20、星 2/30/30、77 2/40/40、BAR 25/50/100', () => {
+  it('1 分注按现倍率全额进积分：铃 3/20、星 3/30、77 3/40、BAR 60/120', () => {
     const expected: Record<string, number[]> = {
-      bell: [2, 20, 20],
-      star: [2, 30, 30],
-      seven: [2, 40, 40],
-      bar: [25, 50, 100],
+      bell: [20, 20, 3],
+      star: [30, 3],
+      seven: [3, 40],
+      bar: [60, 120],
     };
     for (const symbolId of POINT_SYMBOLS) {
       const cells = config.machine.cells.filter((c) => c.symbolId === symbolId);
@@ -68,7 +68,7 @@ describe('#141 R5B 领域：特殊符号直接加机台积分', () => {
   });
 
   it('组件奖励修正照旧生效（yield 0.85 / 1.15），且没有果篮尾数损耗', () => {
-    const cell = cellOf('bell_2');
+    const cell = cellOf('bell_big_1');
     for (const bp of [8500, 10000, 11500]) {
       const r = settle(config, { bell: 3 }, { apple: 24, orange: 39, papaya: 49, watermelon: 99 }, cell.index, bpRatio(bp));
       expect(r.pointGrant).toBe(scaleFloor(3 * cell.multiplier * config.machine.scoreToFruit.scoreValueMinor, bpRatio(bp)));
@@ -77,7 +77,7 @@ describe('#141 R5B 领域：特殊符号直接加机台积分', () => {
   });
 
   it('四果符号路径不变：苹果 ×5 押 2 注 → 40 个苹果、尾数 0；旧尾数照旧累计', () => {
-    const cell = cellOf('apple_1');
+    const cell = cellOf('apple_big_1');
     const fresh = settle(config, { apple: 2 }, {}, cell.index);
     expect(fresh.pointGrant).toBe(0);
     expect(fresh.fruitGrant).toEqual({ apple: 40 });
@@ -119,8 +119,8 @@ describe('#141 R5B 领域：特殊符号直接加机台积分', () => {
     const value = 2 * bell1.multiplier * basket.machine.scoreToFruit.scoreValueMinor;
     expect(splitRewardValue(value, ['apple', 'orange', 'papaya', 'watermelon']).reduce((a, s) => a + s.share, 0)).toBe(value);
     // 现行配置同一格：同一价值整笔进积分（RTP 数值不变，只去掉果篮尾数损耗）。
-    const now = settle(config, { bell: 2 }, {}, cellOf('bell_1').index);
-    expect(now.pointGrant).toBe(value);
+    const now = settle(config, { bell: 2 }, {}, cellOf('bell_small').index);
+    expect(now.pointGrant).toBe(2 * cellOf('bell_small').multiplier * config.machine.scoreToFruit.scoreValueMinor);
   });
 });
 
@@ -139,7 +139,7 @@ describe('#141 R5B 领域：结算与快照', () => {
     d.ok({ type: 'StartSpin' });
     const pending = d.s().machine.pendingSpin!;
     // 落点由 RNG 决定；为验证积分路径，取任意积分符号的格位重算一局。
-    const pointCell = cellOf('bar_1');
+    const pointCell = cellOf('bar_60');
     void pending;
     const store = createStore({
       initial: {
@@ -175,7 +175,7 @@ describe('#141 R5B 领域：结算与快照', () => {
   it('积分可继续押分与退币：积分只增加机台金币价值，押分仍按每分成本扣整数分', () => {
     const d = driver(config, start());
     d.ok({ type: 'InsertCoins', amountMinor: 100 });
-    const r = settle(config, { bell: 1 }, {}, cellOf('bell_2').index);
+    const r = settle(config, { bell: 1 }, {}, cellOf('bell_big_1').index);
     const value = addValue(d.s().machine.credit!.value, r.pointGrant)!;
     const state: GameState = { ...d.s(), machine: { ...d.s().machine, credit: { value } } };
     const bal = creditBalance(state, config)!;
@@ -203,11 +203,11 @@ describe('#141 R5B 领域：结算与快照', () => {
     d.ok({ type: 'SetBet', symbolId: 'bell', amount: 1 });
     d.ok({ type: 'StartSpin' });
     const pending = d.s().machine.pendingSpin!;
-    const pointCell = cellOf('bell_2');
+    const pointCell = cellOf('bell_big_1');
     const pointPending: PendingSpin = { ...pending, ...settle(config, { bell: 1 }, {}, pointCell.index) };
     const pointState: GameState = { ...d.s(), machine: { ...d.s().machine, pendingSpin: pointPending } };
     expect(checkInvariants(pointState, config)).toEqual([]);
-    const fruitCell = cellOf('apple_1');
+    const fruitCell = cellOf('apple_big_1');
     const fruitPending: PendingSpin = { ...pending, ...settle(config, { apple: 1 }, {}, fruitCell.index) };
     const fruitState: GameState = {
       ...d.s(),
@@ -226,7 +226,7 @@ describe('#141 R5B 领域：结算与快照', () => {
     d.ok({ type: 'SetBet', symbolId: 'bell', amount: 1 });
     d.ok({ type: 'StartSpin' });
     const pending = d.s().machine.pendingSpin!;
-    const both = settle(config, { bell: 1 }, {}, cellOf('bell_2').index);
+    const both = settle(config, { bell: 1 }, {}, cellOf('bell_big_1').index);
     const mixed: PendingSpin = { ...pending, ...both, fruitGrant: { apple: 1 }, newRemainders: { apple: 0 }, valueAfterModifiers: { apple: 25 } };
     const v1 = checkInvariants({ ...d.s(), machine: { ...d.s().machine, pendingSpin: mixed } }, config);
     expect(v1.join('\n')).toContain('pointGrant 与水果奖励不能同时存在');
@@ -242,7 +242,7 @@ describe('#141 R5B 领域：结算与快照', () => {
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
     d.ok({ type: 'StartSpin' });
     const pending = d.s().machine.pendingSpin!;
-    expect(pending.stops).toEqual([cellIndex('apple_1')]);
+    expect(pending.stops).toEqual([cellIndex('apple_big_1')]);
     expect(pending.fruitGrant).toEqual({ apple: 20 });
     expect(pending.pointGrant).toBe(0);
     const before = d.s().machine.credit!.value;
@@ -254,8 +254,8 @@ describe('#141 R5B 领域：结算与快照', () => {
 });
 
 describe('#141 R5B 旧档迁移', () => {
-  it('SCHEMA_VERSION=11：v9→v10 补 pointGrant=0，v10→v11 补 pointRuleMigration=null，旧果篮快照原样', () => {
-    expect(SCHEMA_VERSION).toBe(11);
+  it('SCHEMA_VERSION=12：v9→v10 补 pointGrant=0，v10→v11 补 pointRuleMigration=null，v11→v12 补 LUCK 字段，旧果篮快照原样', () => {
+    expect(SCHEMA_VERSION).toBe(12);
     const base = createInitialState({ sessionId: 'r5b-migrate', seed: SEED, config, createdOn: localDate() });
     base.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
     const d = driver(config, base);
@@ -294,7 +294,7 @@ describe('#141 R5B 旧档迁移', () => {
     const decoded = decodeEnvelope(text, { config });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(11);
+    expect(decoded.state.schemaVersion).toBe(12);
     expect(decoded.state.machine.pendingSpin!.pointGrant).toBe(0);
     expect(decoded.state.machine.pendingSpin!.fruitGrant).toEqual(raw.machine.pendingSpin.fruitGrant);
     expect(checkInvariants(decoded.state, config)).toEqual([]);
@@ -329,7 +329,7 @@ describe('#141 R5B 图标尺寸档', () => {
     }
     // 同倍率同档：全部 ×2 格都是最小档。
     for (const cell of config.machine.cells.filter((c) => c.multiplier === 2)) expect(iconTier(cell.multiplier).label).toBe('小');
-    expect(topMultiplier(config, 'bar')).toBe(100);
+    expect(topMultiplier(config, 'bar')).toBe(120);
     expect(topMultiplier(config, 'seven')).toBe(40);
     expect(topMultiplier(config, 'apple')).toBe(5);
     const tiers = config.machine.symbols.map((s) => symbolIconTier(config, s.id));
@@ -373,7 +373,7 @@ describe('#141 R5B 界面', () => {
   const state0Remainders = (s: GameState): Record<string, number> => s.inventory.remainders;
 
   it('结果纸两行：四果局「上局水果 苹果 +N / 上局得分 +0 分」，特殊符号局「上局水果 无（积分局） / 上局得分 +N 分」', async () => {
-    const fruit = await mount({ state: spinState('apple', 'apple_1', 2), config });
+    const fruit = await mount({ state: spinState('apple', 'apple_big_1', 2), config });
     openMachine(fruit);
     expect(fruit.text('[data-testid=mc-result-fruits]')).toBe('上局水果苹果 +40');
     expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
@@ -382,11 +382,11 @@ describe('#141 R5B 界面', () => {
     expect(fruit.text('.mc-credit-label')).toBe('可用机台分');
     fruit.game.close();
 
-    const pointState = spinState('bar', 'bar_1');
+    const pointState = spinState('bar', 'bar_60');
     const point = await mount({ state: pointState, config });
     openMachine(point);
     expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局水果无（积分局）');
-    expect(point.text('[data-testid=mc-result-point-value]')).toBe('+25 分');
+    expect(point.text('[data-testid=mc-result-point-value]')).toBe('+60 分');
     expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('上局水果 0 个');
     expect(point.root.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('aria-label')).toBe(
       `机台积分 ${creditBalance(pointState, config)!.whole} 分`,
@@ -395,7 +395,7 @@ describe('#141 R5B 界面', () => {
   });
 
   it('明细：积分局只列上局得分，不列水果奖励；四果局没有积分奖励行', async () => {
-    const point = await mount({ state: spinState('bell', 'bell_2'), config });
+    const point = await mount({ state: spinState('bell', 'bell_big_1'), config });
     openMachine(point);
     point.click('[data-testid=machine-detail]');
     const detail = point.text('.settle');
@@ -407,7 +407,7 @@ describe('#141 R5B 界面', () => {
     }
     point.game.close();
 
-    const fruit = await mount({ state: spinState('apple', 'apple_1', 1), config });
+    const fruit = await mount({ state: spinState('apple', 'apple_big_1', 1), config });
     openMachine(fruit);
     fruit.click('[data-testid=machine-detail]');
     const fruitDetail = fruit.text('.settle');
@@ -418,12 +418,16 @@ describe('#141 R5B 界面', () => {
   });
 
   it('24 灯格带尺寸档 class/样式；押分模块按最高倍率档显示不同图标尺寸；奖励文案标明积分或水果', async () => {
-    const h = await mount({ state: spinState('apple', 'apple_1'), config });
+    const h = await mount({ state: spinState('apple', 'apple_big_1'), config });
     openMachine(h);
     const lamps = [...h.root.querySelectorAll<HTMLElement>('.lamp')];
     expect(lamps).toHaveLength(24);
     const tiers = new Set<string>();
     for (const lamp of lamps) {
+      if (lamp.classList.contains('m35-luck')) {
+        expect(lamp.getAttribute('data-state')).toBe('normal');
+        continue;
+      }
       const tier = lamp.getAttribute('data-icon-tier')!;
       const mult = Number(lamp.getAttribute('data-multiplier'));
       tiers.add(tier);
@@ -451,13 +455,14 @@ describe('#141 R5B 界面', () => {
   });
 
   it('押分规则说明按积分口径解释，并列出每格档位', async () => {
-    const h = await mount({ state: spinState('apple', 'apple_1'), config });
+    const h = await mount({ state: spinState('apple', 'apple_big_1'), config });
     openMachine(h);
     h.click('[data-action=bet-rule][data-arg=bell]');
     const text = h.text();
     expect(text).toContain('直接加到机台积分');
-    expect(text).toContain('第 10 格 · ×2（小图标）');
-    expect(text).toContain('第 12 格 · ×20（大图标）');
+    expect(text).toContain('第 2 格 · ×20（大图标）');
+    expect(text).toContain('第 14 格 · ×20（大图标）');
+    expect(text).toContain('第 24 格 · ×3（小图标）');
     expect(text).not.toContain('等分给');
     h.game.close();
   });
@@ -470,7 +475,7 @@ describe('#141 R5B 界面', () => {
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
     d.ok({ type: 'StartSpin' });
     const pending = d.s().machine.pendingSpin!;
-    const empty = settle(config, {}, {}, cellOf('bell_1').index);
+    const empty = settle(config, {}, {}, cellOf('bell_big_1').index);
     const state: GameState = { ...d.s(), machine: { ...d.s().machine, pendingSpin: { ...pending, ...empty } } };
     const store = createStore({ initial: state, config, assertInvariants: false });
     store.dispatch({ type: 'CompleteSpin', spinId: state.machine.pendingSpin!.spinId, meta: store.nextMeta()! } as Command);
@@ -496,7 +501,7 @@ describe('#141 R5B 界面', () => {
   });
 
   it('押分模块与结果纸的积分/水果不互相折算：积分局的机台读数增量等于 pointGrant 折分', async () => {
-    const state = spinState('seven', 'seven_2', 2); // ×40 押 2 注 → 80 币价值 = 80 分
+    const state = spinState('seven', 'seven_big', 2); // ×40 押 2 注 → 80 币价值 = 80 分
     const h = await mount({ state, config });
     openMachine(h);
     const point = state.machine.lastSpin!.pointGrant;
@@ -546,7 +551,7 @@ function asV9E4Text(state: GameState): string {
 
 describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
   it('配置身份已升到 m1-economy-5，旧 m1-economy-4 随包并声明可迁入', () => {
-    expect(config.key).toBe('m1@m1-economy-5');
+    expect(config.key).toBe('m1@m1-economy-6');
     expect(config.migratesFrom).toContain('m1@m1-economy-4');
     expect(e4.key).toBe('m1@m1-economy-4');
     expect(e4.machine.pointSymbols).toEqual([]);
@@ -563,10 +568,10 @@ describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
     if (!decodedLast.ok) throw new Error(decodedLast.detail);
     expect(decodedLast.state.configId).toBe(config.key);
     expect(decodedLast.configMigratedFrom).toBe(e4.key);
-    expect(decodedLast.configSteps).toEqual(['point']);
+    expect(decodedLast.configSteps).toEqual(['point', 'luck']);
     expect(decodedLast.state.flags.pointRuleMigration).toMatchObject({
       fromConfigId: e4.key,
-      toConfigId: config.key,
+      toConfigId: 'm1@m1-economy-5',
       fromPointSymbols: [],
       toPointSymbols: [...config.machine.pointSymbols],
     });
@@ -642,14 +647,14 @@ describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
     const h = await mount({ storage, config });
     // 迁移后的档按新规则结算：押铃 1 注、固定落点由 RNG 决定，这里直接核对新档的 settle。
     expect(h.state().configId).toBe(config.key);
-    const r = settle(config, { bell: 1 }, {}, cellIndex('bell_2'));
+    const r = settle(config, { bell: 1 }, {}, cellIndex('bell_big_1'));
     expect(r.pointGrant).toBe(20 * config.machine.scoreToFruit.scoreValueMinor);
     expect(r.fruitGrant).toEqual({});
     h.game.close();
   });
 
   it('v10→v11 迁移只补 pointRuleMigration=null；已带该字段的伪 v10 档拒绝', () => {
-    expect(SCHEMA_NOW).toBe(11);
+    expect(SCHEMA_NOW).toBe(12);
     const base = createInitialState({ sessionId: 'r5b-v11', seed: SEED, config, createdOn: localDate() });
     const v10 = structuredClone(base) as unknown as Record<string, any>;
     v10.schemaVersion = 10;
@@ -662,19 +667,20 @@ describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
 
   it('积分规则迁移函数：只接受两侧都是机台分账＋目录收购、除积分符号外数据相同，且只执行一次', () => {
     const state = e4SpinState('bell_2', 'bell', 1, true);
-    const moved = migratePointRules(state, e4, config);
+    const e5 = bundledLegacyConfigs(config).find((c) => c.key === 'm1@m1-economy-5')!;
+    const moved = migratePointRules(state, e4, e5);
     expect(moved.ok).toBe(true);
     if (!moved.ok) return;
-    expect(moved.state.configId).toBe(config.key);
+    expect(moved.state.configId).toBe(e5.key);
     expect(moved.state.machine.lastSpin).toEqual(state.machine.lastSpin);
-    expect(checkInvariants(moved.state, config)).toEqual([]);
+    expect(checkInvariants(moved.state, e5)).toEqual([]);
     // 再次执行：已有记录，拒绝。
-    expect(migratePointRules(moved.state, e4, config).ok).toBe(false);
+    expect(migratePointRules(moved.state, e4, e5).ok).toBe(false);
     // 旧组件配置（m1-economy-3）不能直接跳到 e5：两侧不都是机台分账。
     const e3 = bundledLegacyConfigs(config).find((c) => c.key === 'm1@m1-economy-3')!;
-    expect(migratePointRules(state, e3, config).ok).toBe(false);
+    expect(migratePointRules(state, e3, e5).ok).toBe(false);
     // 游戏数据不同的目标配置拒绝。
-    const tweaked = { ...config, fruits: config.fruits.map((f) => ({ ...f, priceMinor: f.priceMinor + 1 })) };
+    const tweaked = { ...e5, fruits: e5.fruits.map((f) => ({ ...f, priceMinor: f.priceMinor + 1 })) };
     expect(migratePointRules(state, e4, tweaked).ok).toBe(false);
   });
 });
@@ -689,7 +695,7 @@ describe('#141 R5B P1：未升版 e4 下写过的积分局（仅工作树中间�
     d.ok({ type: 'SetBet', symbolId: 'bell', amount: 1 });
     d.ok({ type: 'StartSpin' });
     const spin = structuredClone(d.s().machine.pendingSpin!);
-    const withPoint = settle(config, { bell: 1 }, {}, cellIndex('bell_2'));
+    const withPoint = settle(config, { bell: 1 }, {}, cellIndex('bell_big_1'));
     const state: GameState = {
       ...d.s(),
       machine: {
@@ -708,7 +714,8 @@ describe('#141 R5B P1：未升版 e4 下写过的积分局（仅工作树中间�
     if (!decoded.ok) throw new Error(decoded.detail);
     expect(decoded.state.configId).toBe(config.key);
     expect(decoded.state.machine.pendingSpin!.pointGrant).toBe(withPoint.pointGrant);
-    expect(decoded.state.flags.pointRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-4', toConfigId: config.key });
+    expect(decoded.state.flags.pointRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-4', toConfigId: 'm1@m1-economy-5' });
+    expect(decoded.state.flags.luckRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-5', toConfigId: config.key });
     expect(checkInvariants(decoded.state, config)).toEqual([]);
   });
 });

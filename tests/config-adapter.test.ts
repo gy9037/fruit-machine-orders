@@ -23,9 +23,9 @@ describe('配置适配器：身份与样例标记', () => {
   it('id／version 来自配置文件，key 写入状态', () => {
     expect(config.id).toBe(rawConfig.id);
     expect(config.version).toBe(rawConfig.version);
-    expect(config.key).toBe('m1@m1-economy-5');
+    expect(config.key).toBe('m1@m1-economy-6');
     expect(config.schemaVersion).toBe(rawConfig.schema_version);
-    expect(config.migratesFrom).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2', 'm1@m1-economy-3', 'm1@m1-economy-4']);
+    expect(config.migratesFrom).toEqual(['m1@m1-economy-1', 'm1@m1-economy-2', 'm1@m1-economy-3', 'm1@m1-economy-4', 'm1@m1-economy-5']);
     expect(config.catalogId).toBe('catalog-111');
     expect(config.isSample).toBe(true);
   });
@@ -46,7 +46,10 @@ describe('配置适配器：水果机', () => {
   it('SLOT_TABLE → machine.cells，逐格保留 id／图案／倍率与序号', () => {
     expect(config.machine.cells).toHaveLength(params.SLOT_TABLE.length);
     params.SLOT_TABLE.forEach((slot, i) => {
-      expect(config.machine.cells[i]).toEqual({ index: i, id: slot.id, symbolId: slot.symbol, multiplier: slot.multiplier });
+      const symbolId = slot.symbol ?? null;
+      const multiplier = slot.multiplier ?? 0;
+      const tier = slot.tier ?? (symbolId === null ? 'luck' : multiplier <= 3 ? 'small' : 'big');
+      expect(config.machine.cells[i]).toEqual({ index: i, id: slot.id, tier, symbolId, multiplier });
       expect(config.provenance[`machine.cells.${slot.id}.multiplier`]).toBe(slot.source);
     });
   });
@@ -317,7 +320,7 @@ describe('配置适配器：快照锁定单位换算', () => {
           240000,
         ],
         "items": 41,
-        "key": "m1@m1-economy-5",
+        "key": "m1@m1-economy-6",
         "openMs": 2000,
         "recovery": [
           100,

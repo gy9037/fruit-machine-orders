@@ -361,6 +361,7 @@ export function migrationLabel(status: Pick<GameStatus, 'notices'>): string {
     status.notices.includes('catalog-rules-migrated') ? '目录收购' : null,
     status.notices.includes('machine-rules-migrated') ? '机台分账' : null,
     status.notices.includes('point-rules-migrated') ? '特殊积分' : null,
+    status.notices.includes('luck-rules-migrated') ? 'G-LUCK 特殊奖' : null,
   ].filter((n): n is string => n !== null);
   if (names.length === 0) return '四果规则';
   const last = names.pop()!;

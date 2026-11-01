@@ -19,6 +19,8 @@ export type Command =
   | { type: 'ClearBets'; meta: CommandMeta }
   | { type: 'StartSpin'; meta: CommandMeta }
   | { type: 'CompleteSpin'; meta: CommandMeta; spinId: string }
+  /** 擦除累计中奖次数；不清余额、库存、押分或结算历史。开奖中不可用（通用 pending 锁）。 */
+  | { type: 'EraseAwardCounts'; meta: CommandMeta }
   | { type: 'SellFruit'; meta: CommandMeta; fruitId: string; qty: number }
   | { type: 'SellRemainder'; meta: CommandMeta; fruitId: string }
   // 订单（T3）
@@ -74,6 +76,7 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'ClearBets',
   'StartSpin',
   'CompleteSpin',
+  'EraseAwardCounts',
   'SellFruit',
   'SellRemainder',
   'AcceptOrder',
