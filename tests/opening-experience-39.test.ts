@@ -86,8 +86,8 @@ describe('#39 first opening experience', () => {
     expect(h.game.dispatch({ type: 'StartCalibration' }).ok).toBe(true);
     complete(h);
     expect(h.text('#prologue-title')).toBe('真水果');
-    expect(h.root.querySelector('[data-resource-id=outlet-fruit-apple]')).not.toBeNull();
-    expect(h.root.querySelector('[data-resource-id=prologue-shot-06]')).toBeNull();
+    expect(h.root.querySelector('[data-resource-id=prologue-shot-06]')).not.toBeNull();
+    expect(h.root.querySelector('[data-resource-id=outlet-fruit-apple]')).toBeNull();
     expect(h.state().inventory.fruits.apple).toBe(20);
     const before = h.game.exportSave();
     h.app.render(); h.runTimers();
@@ -169,8 +169,8 @@ describe('#39 first opening experience', () => {
     expect(b.text('#prologue-title')).toBe('真水果'); expect(b.state().inventory.fruits.apple).toBe(20); b.game.close();
   });
 
-  it('06 renderer uses an apple resource even for replay; never uses the orange shot', () => {
+  it('06 renderer uses the approved prologue shot, not the stock apple photo', () => {
     const html = renderPrologue({ mode: 'first', phase: 'play', shot: 5, line: 1, playing: true, pause: null }, 'none', true);
-    expect(html).toContain('outlet-fruit-apple'); expect(html).not.toContain('prologue-shot-06');
+    expect(html).toContain('prologue-shot-06'); expect(html).not.toContain('outlet-fruit-apple');
   });
 });

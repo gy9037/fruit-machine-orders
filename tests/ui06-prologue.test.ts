@@ -100,7 +100,7 @@ describe('UI-06a 字幕版本：第一人称录音目标稿 18 句', () => {
     expect(GATE_SHOT).toBe(4);
   });
 
-  it('对白另显示说话人，字幕文本仍为原文；旁白不加标签', async () => {
+  it('对白另显示说话人，字幕文本仍为原文；旁白也显示标签', async () => {
     const h = await mount({ config: noFlow() });
     h.click('[data-action=nav][data-arg=help]');
     h.click('[data-testid=prologue-replay]');
@@ -113,7 +113,7 @@ describe('UI-06a 字幕版本：第一人称录音目标稿 18 句', () => {
     h.queue.pop()!();
     expect(rows()).toEqual([['V04b', '阿荣：', TARGET.V04b![1]]]);
     h.click('[data-testid=prologue-prev]');
-    expect(h.root.querySelector('.prologue-line .prologue-speaker')).toBeNull();
+    expect(h.root.querySelector('.prologue-line .prologue-speaker')?.textContent).toBe('旁白');
     expect(h.root.querySelector('.prologue-line')?.getAttribute('data-line')).toBe('V03a');
   });
 });

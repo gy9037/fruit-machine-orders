@@ -20,7 +20,7 @@ describe('#39 isolated asset consumers', () => {
     expect(manifest!.assets[0]!.url).toContain('.mp3');
     expect(manifest!.cues.map(c => c.layer)).toEqual(['mus', 'mus', 'mus', 'mus', 'mus']);
     expect(manifest!.cues.map(c => c.shot)).toEqual(['01', '02', '03', '04', '05']);
-    for (const [shot, id] of [[0, 'prologue-shot-01'], [1, 'prologue-shot-02'], [2, 'prologue-shot-03'], [3, 'prologue-shot-04'], [4, 'prologue-shot-05'], [5, 'outlet-fruit-apple']] as const) {
+    for (const [shot, id] of [[0, 'prologue-shot-01'], [1, 'prologue-shot-02'], [2, 'prologue-shot-03'], [3, 'prologue-shot-04'], [4, 'prologue-shot-05'], [5, 'prologue-shot-06']] as const) {
       const url = assetUrl(id);
       expect(url).toBeTruthy();
       const html = renderPrologue({ mode: 'first', phase: 'play', shot, line: 0, playing: true, pause: null }, 'none', true);
