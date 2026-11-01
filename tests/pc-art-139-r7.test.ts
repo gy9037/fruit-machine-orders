@@ -60,13 +60,13 @@ describe('R7 27 件净件的消费契约', () => {
     expect(css).toContain('.shop-entry-narrow');
   });
 
-  it('大门与确认弹窗用 clean 净件', () => {
+  it('大门与确认弹窗：大门用 clean 净件，通用确认弹窗是 R18 舞台纸框', () => {
     const app = readFileSync('src/ui/app.ts', 'utf8');
-    expect(app).toContain('confirm-modal-clean');
+    expect(app).toContain('R18-CONFIRM-PAPER');
     expect(app).toContain('door-thumbnail-clean');
     const style = readFileSync('src/ui/style.css', 'utf8');
-    expect(style).toContain('aspect-ratio: 938 / 620');
-    expect(style).toContain('.paper-dialog .paper-close');
+    expect(style).toContain('min-height: calc(400px * var(--cd-u))');
+    expect(style).toContain('.confirm-dialog .dialog-body');
   });
 });
 
@@ -146,39 +146,37 @@ describe('R7 手机头像净件', () => {
   });
 });
 
-describe('R7 确认弹层完整纸面', () => {
-  it('有净件时出整页纸面（皮肤/关闭牌位/双键）；缺图回退纯色卡且语义不变', async () => {
+describe('R30 通用确认弹窗纸本结构', () => {
+  it('R18 原生框常驻：取消/确认双键、取消为默认焦点；局部纸纹缺图也不退回旧皮肤', async () => {
     const cfg = sampleConfig();
     const s = withBuybackRows(withItems(newState(cfg), cfg, [{ defId: 'ledger' }]), cfg, ['ledger']);
     const h = await mount({ config: cfg, state: s });
     h.app.navigate('shop');
     h.click('[data-testid=shop-buyback]');
     const real = assets.assetUrl;
-    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'confirm-modal-clean' ? '/confirm.png' : real(id)));
+    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'R18-CONFIRM-PAPER' ? '/confirm-paper.png' : real(id)));
     try {
       h.click('[data-action=buyback-sell]');
-      const dlg = h.root.querySelector<HTMLElement>('.dialog.paper-dialog')!;
+      const dlg = h.root.querySelector<HTMLElement>('.dialog.confirm-dialog')!;
       expect(dlg).not.toBeNull();
-      expect(dlg.querySelector('.dialog-skin')!.getAttribute('src')).toBe('/confirm.png');
-      expect(dlg.querySelector('.paper-close')!.getAttribute('data-action')).toBe('dialog-cancel');
+      expect(dlg.querySelector('.dialog-paper')!.getAttribute('src')).toBe('/confirm-paper.png');
       expect(dlg.querySelector('[data-testid=dialog-cancel]')).not.toBeNull();
       expect(dlg.querySelector('[data-testid=dialog-confirm]')).not.toBeNull();
-      // DOM 顺序仍是取消→确认，视觉槽位由 CSS 绝对定位。
+      // DOM 顺序仍是取消→确认；焦点默认落在取消。
       const actions = [...dlg.querySelectorAll('.dialog-actions button')].map((b) => b.getAttribute('data-action'));
       expect(actions).toEqual(['dialog-cancel', 'dialog-confirm']);
-      expect(dlg.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).toBe(dlg.querySelector('[data-testid=dialog-cancel]'));
       h.click('[data-testid=dialog-cancel]');
     } finally {
       spy.mockRestore();
     }
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
-    // 缺图：同一动作只出纯色卡。
-    const spy2 = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'confirm-modal-clean' || id === 'C01-L12-system-confirm-paper' ? null : real(id)));
+    // 缺纸纹：同一纸本框仍在，不出现旧整页净件。
+    const spy2 = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'R18-CONFIRM-PAPER' ? null : real(id)));
     try {
       h.click('[data-action=buyback-sell]');
-      expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
-      expect(h.root.querySelector('.dialog.paper-dialog')).toBeNull();
-      expect(h.root.querySelector('.dialog-skin')).toBeNull();
+      expect(h.root.querySelector('.dialog.confirm-dialog')).not.toBeNull();
+      expect(h.root.querySelector('.dialog-paper')).toBeNull();
       h.click('[data-testid=dialog-cancel]');
     } finally {
       spy2.mockRestore();
@@ -186,18 +184,20 @@ describe('R7 确认弹层完整纸面', () => {
     }
   });
 
-  it('危险键仍是 danger 类、单键提示层只有取消', async () => {
+  it('危险键仍是 danger 类、单键提示层只有取消，且没有误导性空槽', async () => {
     const real = assets.assetUrl;
     const h = await mount({ state: completed118().s() });
     if (h.root.querySelector('[data-action=prologue-skip]') !== null) h.click('[data-action=prologue-skip]');
     openMachine(h);
-    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'confirm-modal-clean' ? '/confirm.png' : real(id)));
+    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'R18-CONFIRM-PAPER' ? '/confirm-paper.png' : real(id)));
     try {
       h.click('[data-action=bet-rule]');
-      const dlg = h.root.querySelector<HTMLElement>('.dialog.paper-dialog')!;
+      const dlg = h.root.querySelector<HTMLElement>('.dialog.confirm-dialog')!;
       expect(dlg).not.toBeNull();
+      expect(dlg.classList.contains('is-single')).toBe(true);
       expect(dlg.querySelector('[data-testid=dialog-confirm]')).toBeNull();
       expect(dlg.querySelector('[data-testid=dialog-cancel]')!.getAttribute('data-action')).toBe('dialog-cancel');
+      expect(dlg.querySelectorAll('.dialog-actions button')).toHaveLength(1);
       h.click('[data-testid=dialog-cancel]');
       expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
     } finally {
@@ -205,8 +205,7 @@ describe('R7 确认弹层完整纸面', () => {
       h.game.close();
     }
     const css = readFileSync('src/ui/style.css', 'utf8');
-    expect(css).toContain(".paper-dialog .dialog-actions button.danger");
-    expect(css).toContain("button[data-action='dialog-confirm'] { left:");
-    expect(css).toContain("button[data-action='dialog-cancel'] { left:");
+    expect(css).toContain('.confirm-dialog .paper-btn.danger');
+    expect(css).toContain('.confirm-dialog .dialog-actions');
   });
 });

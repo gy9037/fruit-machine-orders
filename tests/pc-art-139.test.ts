@@ -256,24 +256,29 @@ describe('#139 引导指向设备', () => {
     h.game.close();
   });
 
-  it('R6/R7：通用确认弹窗接确认净件（R7 完整纸面，回退 C01-L12 横条），缺图仍回退纯色卡且确认/取消语义不变', async () => {
+  it('R30：通用确认弹窗是 R18 原生纸本框（局部纸纹可选），缺图仍保留同一结构与确认/取消语义', async () => {
     const real = assets.assetUrl;
     const h = await mount({ state: completed118().s() });
     skipStory(h);
     openMachine(h);
     h.click('[data-action=bet-rule][data-arg=apple]');
-    expect(h.root.querySelector('.dialog.paper-dialog')).toBeNull();
+    // R18-UI-22 由原生框实现：纸本结构常驻，不再依赖旧整页净件。
+    expect(h.root.querySelector('.dialog.confirm-dialog')).not.toBeNull();
+    expect(h.root.querySelector('.dialog-skin')).toBeNull();
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     h.click('[data-testid=dialog-cancel]');
-    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'confirm-modal-clean' ? '/test-paper.png' : id === 'C01-L12-system-confirm-paper' ? '/fallback-paper.png' : real(id)));
-    h.click('[data-action=bet-rule][data-arg=apple]');
-    const dlg = h.root.querySelector<HTMLElement>('.dialog.paper-dialog')!;
-    expect(dlg).not.toBeNull();
-    expect(dlg.querySelector('.dialog-skin')!.getAttribute('src')).toBe('/test-paper.png');
-    expect(dlg.querySelector('[data-testid=dialog-cancel]')).not.toBeNull();
-    h.click('[data-testid=dialog-cancel]');
-    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
-    spy.mockRestore();
-    h.game.close();
+    const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (id === 'R18-CONFIRM-PAPER' ? '/test-paper.png' : real(id)));
+    try {
+      h.click('[data-action=bet-rule][data-arg=apple]');
+      const dlg = h.root.querySelector<HTMLElement>('.dialog.confirm-dialog')!;
+      expect(dlg).not.toBeNull();
+      expect(dlg.querySelector('.dialog-paper')!.getAttribute('src')).toBe('/test-paper.png');
+      expect(dlg.querySelector('[data-testid=dialog-cancel]')).not.toBeNull();
+      h.click('[data-testid=dialog-cancel]');
+      expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+    } finally {
+      spy.mockRestore();
+      h.game.close();
+    }
   });
 });

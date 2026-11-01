@@ -55,6 +55,11 @@ export interface Dialog {
   focusAfterConfirm?: readonly string[];
   danger?: boolean;
   cancelLabel?: string;
+  /**
+   * 动作执行中：只改呈现（两端按钮禁用、aria-busy、状态行），不新增命令，也不改确认/取消语义。
+   * 执行中的重复点击在 App 内还有一次同步闸门，避免同一次确认被提交两次。
+   */
+  pending?: boolean;
 }
 
 export interface Toast {

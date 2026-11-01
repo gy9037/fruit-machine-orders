@@ -1292,79 +1292,128 @@ textarea {
 .door-stay:hover .door-stay-art { filter: brightness(1.06); }
 .door-stay:focus-visible { outline: 2px solid #6f4a22; outline-offset: calc(1 * var(--door-u)); }
 
-/* 通用确认弹窗：R7 完整净件 confirm-modal-clean（938×620：左绿书脊、标题槽、右侧关闭牌位、
-   左绿/右米双键槽）。文字与按钮实时，槽位由净件提供，语义不变。
-   1280×720 下按 min(820, 100vw-32) 收窄，等比高度不溢出。 */
-.dialog.paper-dialog {
-  --pd-w: min(820px, calc(100vw - 32px));
-  --pd-u: calc(var(--pd-w) / 938);
+/* 通用确认弹窗（R18-UI-22）：1586×992 舞台坐标 D[430,260,740,≥400] 的原生纸本框。
+   深绿 7px 边框 + 2px 金线，米色纸面；标题 42、正文 29、按钮 30 设计像素，随 --dlg-scale 缩放。
+   R18-SYSTEM-CLEAN 只取局部纸纹净件（R18-CONFIRM-PAPER），缺图用同色纸面。
+   正文区独立滚动，按钮区 flex 固定；长文只滚正文，不把按钮挤出框。 */
+.dialog.confirm-dialog {
+  --cd-u: var(--dlg-scale, 1);
   position: fixed;
   isolation: isolate;
-  width: var(--pd-w);
-  aspect-ratio: 938 / 620;
-  max-height: calc(100vh - 24px);
+  left: calc(var(--dlg-left, 0px) + 430px * var(--cd-u));
+  top: calc(var(--dlg-top, 0px) + 260px * var(--cd-u));
+  transform: none;
+  width: calc(740px * var(--cd-u));
+  min-height: calc(400px * var(--cd-u));
+  max-height: min(calc(700px * var(--cd-u)), calc(100vh - 24px));
+  margin: 0;
+  padding: calc(40px * var(--cd-u)) calc(45px * var(--cd-u));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: calc(7px * var(--cd-u)) solid #32463e;
+  outline: calc(2px * var(--cd-u)) solid #ac8e56;
+  border-radius: calc(6px * var(--cd-u));
+  background: #eddfc2;
+  box-shadow: 0 calc(15px * var(--cd-u)) calc(60px * var(--cd-u)) #0008;
+  color: #402d1d;
+  font: calc(29px * var(--cd-u)) / 1.6 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  overflow: hidden;
+}
+
+/* 纸纹只铺在框内（R18-SYSTEM-CLEAN 的局部裁片），不盖文字与按钮。 */
+.confirm-dialog .dialog-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.confirm-dialog > h2,
+.confirm-dialog > .dialog-body,
+.confirm-dialog > .reason,
+.confirm-dialog > .dialog-actions { position: relative; z-index: 1; }
+
+.confirm-dialog h2 {
+  flex: none;
+  margin: 0 0 calc(20px * var(--cd-u));
+  font: 600 calc(42px * var(--cd-u)) / 1.2 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0;
+  color: #402d1d;
+  outline: none;
+}
+
+.confirm-dialog .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
   padding: 0;
-  border: 0;
-  border-radius: calc(16 * var(--pd-u));
-  background: #1d3a36;
-  color: #3f3021;
-  box-shadow: 0 26px 80px #000b;
-  overflow: hidden;
+  color: #402d1d;
 }
+.confirm-dialog .dialog-body p { margin: 0 0 calc(14px * var(--cd-u)); }
+.confirm-dialog .dialog-body p:last-child { margin-bottom: 0; }
+.confirm-dialog .dialog-body small { font-size: calc(25px * var(--cd-u)); color: #6d583c; }
+.confirm-dialog .dialog-body .muted { color: #6d583c; }
 
-.paper-dialog .dialog-skin { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
-.paper-dialog h2 {
-  position: absolute; z-index: 2; left: calc(215 * var(--pd-u)); top: calc(38 * var(--pd-u));
-  width: calc(630 * var(--pd-u)); height: calc(62 * var(--pd-u)); margin: 0;
-  display: grid; place-items: center; text-align: center;
-  font: 700 calc(34 * var(--pd-u)) / 1.15 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
-  letter-spacing: .04em; color: #3a2a18; outline: none;
-  overflow: hidden;
+/* 禁用原因与执行中状态行都在按钮上方；长文只滚正文，不给状态行挤掉按钮。 */
+.confirm-dialog .reason {
+  flex: none;
+  margin: calc(12px * var(--cd-u)) 0 0;
+  font-size: calc(21px * var(--cd-u));
+  line-height: 1.35;
+  color: #8a3b22;
 }
-.paper-dialog .dialog-body {
-  position: absolute; z-index: 2; left: calc(186 * var(--pd-u)); top: calc(112 * var(--pd-u));
-  width: calc(716 * var(--pd-u)); height: calc(300 * var(--pd-u)); box-sizing: border-box;
-  overflow: auto; overscroll-behavior: contain; color: #3f3021;
-  font-size: calc(24 * var(--pd-u)); line-height: 1.35;
-}
-.paper-dialog .dialog-body p { margin: 0 0 calc(8 * var(--pd-u)); }
-.paper-dialog .reason {
-  position: absolute; z-index: 2; left: calc(186 * var(--pd-u)); top: calc(424 * var(--pd-u));
-  width: calc(716 * var(--pd-u)); height: calc(58 * var(--pd-u)); margin: 0; overflow: hidden;
-  font-size: calc(21 * var(--pd-u)); line-height: 1.3; color: #8a3b22;
-}
-/* 净件右上角的关闭牌位（设计留空）：做成真正的取消键，语义与页脚“取消”一致，
-   不新增命令，也不改页脚按钮的 testid/焦点顺序。 */
-.paper-dialog .paper-close {
-  position: absolute; z-index: 4; left: calc(858 * var(--pd-u)); top: calc(33 * var(--pd-u));
-  width: calc(47 * var(--pd-u)); height: calc(47 * var(--pd-u)); padding: 0;
-  display: grid; place-items: center; border: 0; border-radius: calc(7 * var(--pd-u));
-  background: transparent; color: #5a4026; cursor: pointer;
-  font: 700 calc(32 * var(--pd-u)) / 1 'Songti SC', 'STSong', serif;
-}
-.paper-dialog .paper-close:hover { background: #8a3b221f; }
-.paper-dialog .paper-close:focus-visible { outline: calc(3 * var(--pd-u)) solid #8a3b22; outline-offset: calc(-2 * var(--pd-u)); }
+.confirm-dialog .reason.is-busy { color: #5b4526; }
 
-/* 槽位在净件上：确认/危险在左绿牌，取消在右米牌；DOM 顺序仍是取消→确认，视觉用绝对定位。 */
-.paper-dialog .dialog-actions { position: absolute; inset: 0; z-index: 3; margin: 0; padding: 0; display: block; pointer-events: none; }
-.paper-dialog .dialog-actions button {
-  position: absolute; top: calc(492 * var(--pd-u)); height: calc(64 * var(--pd-u)); box-sizing: border-box;
-  padding: 0 calc(12 * var(--pd-u)); border: 0; border-radius: calc(6 * var(--pd-u));
-  background: transparent; color: #f6ecd4; pointer-events: auto; cursor: pointer;
-  font: 700 calc(27 * var(--pd-u)) / 1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; letter-spacing: .04em;
-  text-shadow: 0 1px 2px #0007; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.confirm-dialog .dialog-actions {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(26px * var(--cd-u));
+  margin: calc(35px * var(--cd-u)) 0 0;
+  padding: 0;
 }
-.paper-dialog .dialog-actions button[data-action='dialog-confirm'] { left: calc(292 * var(--pd-u)); width: calc(224 * var(--pd-u)); }
-.paper-dialog .dialog-actions button[data-action='dialog-cancel'] { left: calc(546 * var(--pd-u)); width: calc(219 * var(--pd-u)); color: #3a2a18; text-shadow: none; }
-/* 只有“关闭”一个键的提示层：放在右米牌槽（取消/关闭的常规位置），左绿牌槽留空，
-   不用深字压在绿漆上看不清。 */
-.paper-dialog .dialog-actions button:only-child { left: calc(546 * var(--pd-u)); width: calc(219 * var(--pd-u)); color: #3a2a18; text-shadow: none; }
-.paper-dialog .dialog-actions button.primary { background: #20564a8c; }
-.paper-dialog .dialog-actions button.danger { background: #8d2f22d9; box-shadow: inset 0 0 0 calc(2 * var(--pd-u)) #5d1a12; }
-.paper-dialog .dialog-actions button:not([disabled]):hover { background: #ffd08a2e; }
-.paper-dialog .dialog-actions button.danger:not([disabled]):hover { background: #a63a29e6; }
-.paper-dialog .dialog-actions button:focus-visible { outline: calc(3 * var(--pd-u)) solid #ffd08a; outline-offset: calc(2 * var(--pd-u)); }
-.paper-dialog .dialog-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.confirm-dialog .paper-btn {
+  box-sizing: border-box;
+  padding: calc(14px * var(--cd-u)) calc(27px * var(--cd-u));
+  border: calc(2px * var(--cd-u)) solid #9d8052;
+  border-radius: calc(5px * var(--cd-u));
+  color: #f6e7c8;
+  font: calc(30px * var(--cd-u)) / 1.15 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 calc(2px * var(--cd-u)) #c0a36955, 0 calc(2px * var(--cd-u)) calc(4px * var(--cd-u)) #452e2126;
+}
+.confirm-dialog .paper-btn.secondary { background: #eaddbf; color: #4a331c; }
+.confirm-dialog .paper-btn.primary { background: linear-gradient(115deg, #294343, #33463c); }
+.confirm-dialog .paper-btn.danger { background: #8b352a; }
+.confirm-dialog .paper-btn:not([disabled]):hover { filter: brightness(1.07); }
+.confirm-dialog .paper-btn:active:not([disabled]) { transform: none; filter: brightness(.96); }
+.confirm-dialog .paper-btn:focus-visible {
+  outline: calc(3px * var(--cd-u)) solid #ffcf7a;
+  outline-offset: calc(2px * var(--cd-u));
+}
+.confirm-dialog .paper-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 舞台遮罩（设计 77%）与全屏点击拦截分离：遮罩按当前页舞台铺满，上下 56px 画外栏保持原亮度；
+   但整页仍被透明拦截层挡住，避免确认期间误触导航。 */
+.dialog-shade {
+  position: fixed;
+  z-index: 90;
+  left: var(--shade-left, 0px);
+  top: var(--shade-top, 0px);
+  width: calc(1586px * var(--shade-scale, 1));
+  height: calc(992px * var(--shade-scale, 1));
+  background: #080b0bc4;
+  pointer-events: none;
+}
+.dialog-blocker { position: fixed; inset: 0; z-index: 90; background: transparent; }
 
 .dialog:not(.door-dialog) .door-destination {
   display: flex;

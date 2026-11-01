@@ -257,6 +257,8 @@ export class App {
   /** 打开抽屉的场景热点；关闭时把焦点还回去。 */
   private drawerReturn: HTMLElement | null = null;
   private focusDialog = false;
+  /** 一次确认动作正在执行：同一时刻只允许提交一次，防止重复点击/重复回车再执行一遍。 */
+  private confirming = false;
   private focusHeading = false;
   private focusPhoneTab = false;
   private hiddenAt: number | null = null;
@@ -400,6 +402,25 @@ export class App {
     for (const fn of this.cleanup.splice(0)) fn();
   }
 
+  /**
+   * 当前页 1586×992 舞台的可视矩形（视口坐标）。通用确认弹窗按它定位与缩放，
+   * 切页时坐标系只跟当前舞台；同页残留的隐藏舞台宽度为 0，不参与。
+   */
+  private pageStageRect(): DOMRect | null {
+    if (this.ui.page === 'scene') {
+      const r = this.regions.scene.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    }
+    const stages = this.regions.drawer.querySelectorAll<HTMLElement>(
+      '.sys-stage, .ws-stage, .search-stage, .shop-stage, .visit-stage, .phone-stage, .mc-board, .inv-stage',
+    );
+    for (const el of stages) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return r;
+    }
+    return null;
+  }
+
   /** 画面与热区共享变换；导航留在未缩放的布局行。 */
   private fitScene(): void {
     const doc = this.opts.root.ownerDocument;
@@ -421,6 +442,8 @@ export class App {
       el.style.setProperty('--scene-scale', String(Math.min(1.25, raw)));
       el.style.setProperty('--scene-shift', '0px');
     }
+    const vw = doc.defaultView?.innerWidth || width;
+    const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight);
     // 大门 L02 与其他弹窗不同：它是 1586×992 舞台上的原位层，随场景一起缩放/平移，
     // 不按视口固定居中。设计坐标（532,249,706,475）来自 R18/L02 原图，弹窗中心因此比舞台中心右 91、上 20 设计像素。
     const sceneRect = this.regions.scene.getBoundingClientRect();
@@ -429,9 +452,23 @@ export class App {
       el.style.setProperty('--door-left', `${sceneRect.left}px`);
       el.style.setProperty('--door-top', `${sceneRect.top}px`);
     }
+    // R30 通用确认弹窗：固定 1586×992 设计舞台（设计框 D[430,260,740,≥400]）。弹窗尺寸与系统页一致，
+    // 不随各页 contain 规则改变；遮罩另按当前页舞台铺满 77% 黑。
+    const dlgScale = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
+    el.style.setProperty('--dlg-scale', String(dlgScale));
+    el.style.setProperty('--dlg-left', `${(vw - 1586 * dlgScale) / 2}px`);
+    el.style.setProperty('--dlg-top', `${56 + (vh - 112 - 992 * dlgScale) / 2}px`);
+    const dlgStage = this.pageStageRect();
+    if (dlgStage !== null) {
+      el.style.setProperty('--shade-scale', String(dlgStage.width / 1586));
+      el.style.setProperty('--shade-left', `${dlgStage.left}px`);
+      el.style.setProperty('--shade-top', `${dlgStage.top}px`);
+    } else {
+      el.style.setProperty('--shade-scale', String(dlgScale));
+      el.style.setProperty('--shade-left', `${(vw - 1586 * dlgScale) / 2}px`);
+      el.style.setProperty('--shade-top', `${56 + (vh - 112 - 992 * dlgScale) / 2}px`);
+    }
     // 水果机页同为 1586×992 舞台：整幅 contain（1280×720 与 1440×900 都不裁控件），左右余量交给 .mc-band。
-    const vw = doc.defaultView?.innerWidth || width;
-    const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight);
     const board = containFit(vw, vh);
     el.style.setProperty('--board-scale', String(board.scale));
     el.style.setProperty('--board-shift', `${board.shift}px`);
@@ -697,10 +734,6 @@ export class App {
     const d = this.ui.dialog;
     if (d === null) return '';
     const blocked = d.blocked?.() ?? null;
-    const confirm =
-      d.confirmLabel === null
-        ? ''
-        : `<button type="button" class="${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
     void ctx;
     // 大门 L02：真实目的地弹层。R20 按 R18 设计去掉画内 X（R18-DOOR-CLEAN 的净底身份），
     // 只保留目的地卡与“留在店里”；标题/店名/副标题仍为实时文字。框架、缩略图、留店键取 R12 原位层，
@@ -715,18 +748,51 @@ export class App {
         <div class="dialog-actions door-actions"><button type="button" class="door-stay" data-action="dialog-cancel" data-testid="dialog-cancel" aria-label="${esc(d.cancelLabel ?? '留在店里')}">${pageArt('door-stay', 'door-stay-art')}</button></div>
       </div>`;
     }
-    const coinSkin = d.id === 'credit-insert' ? assetUrl('coin-panel-skin') : null;
-    // 通用确认弹窗：R7 完整纸面（938×620：标题槽/正文区/左绿右米双键槽），缺图回退纯色卡，
-    // 不改确认/取消/危险语义。
-    const paperSkin = d.id === 'credit-insert' ? null : (assetUrl('confirm-modal-clean') ?? assetUrl('C01-L12-system-confirm-paper'));
+    // 投币面板保持硬币净件与金额输入的原语义，不并入通用确认纸框。
+    if (d.id === 'credit-insert') {
+      return this.renderCoinDialog(d, blocked);
+    }
+    // 通用确认弹窗（R18-UI-22）：1586×992 舞台坐标 D[430,260,740,≥400] 的原生纸本框。
+    // 标题 42 / 正文 29 / 按钮 30 设计像素；长文在正文区滚动，按钮固定在框底。
+    // R18-SYSTEM-CLEAN 只取局部纸纹净件（R18-CONFIRM-PAPER），缺图回退同色纸面。
+    const busy = d.pending === true;
+    const paper = assetUrl('R18-CONFIRM-PAPER');
+    const state = busy ? 'busy' : blocked === null ? 'default' : 'blocked';
+    const cancelLabel = d.cancelLabel ?? (d.confirmLabel === null ? '关闭' : '取消');
+    const cancel = `<button type="button" class="paper-btn secondary" data-action="dialog-cancel" data-testid="dialog-cancel"${busy ? ' disabled' : ''}>${esc(cancelLabel)}</button>`;
+    const confirm =
+      d.confirmLabel === null
+        ? ''
+        : `<button type="button" class="paper-btn ${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null && !busy ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
+    const note = busy
+      ? '<p class="reason is-busy" role="status">正在执行，请稍候…</p>'
+      : blocked === null
+        ? ''
+        : `<p class="reason" role="status">${esc(blocked)}</p>`;
+    return `<div class="dialog-blocker" data-action="dialog-backdrop"></div>
+      <div class="dialog-shade" aria-hidden="true"></div>
+      <div class="dialog confirm-dialog${d.danger ? ' is-danger' : ''}${d.confirmLabel === null ? ' is-single' : ' is-double'}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-body" data-testid="dialog" data-state="${state}" data-key="dlg-${esc(d.id)}"${busy ? ' aria-busy="true"' : ''}>
+        ${paper === null ? '' : `<img class="dialog-paper" src="${esc(paper)}" alt="" aria-hidden="true">`}
+        <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
+        <div class="dialog-body" id="dialog-body">${d.body()}</div>
+        ${note}
+        <div class="dialog-actions">${cancel}${confirm}</div>
+      </div>`;
+  }
+
+  /** 投币面板：保留硬币净件、金额输入与“完成”语义；不套通用确认纸框。 */
+  private renderCoinDialog(d: Dialog, blocked: string | null): string {
+    const coinSkin = assetUrl('coin-panel-skin');
+    const confirm =
+      d.confirmLabel === null
+        ? ''
+        : `<button type="button" class="${d.danger ? 'danger' : 'primary'}" data-action="dialog-confirm" data-testid="dialog-confirm"${blocked === null ? '' : ' disabled'}>${esc(d.confirmLabel)}</button>`;
     return `<div class="backdrop" data-action="dialog-backdrop"></div>
-      <div class="dialog${d.id === 'credit-insert' ? ' coin-dialog' : paperSkin === null ? '' : ' paper-dialog'}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
+      <div class="dialog coin-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog" data-key="dlg-${esc(d.id)}">
         ${coinSkin === null ? '' : `<img class="coin-dialog-skin" src="${esc(coinSkin)}" alt="" aria-hidden="true">`}
-        ${paperSkin === null ? '' : `<img class="dialog-skin" src="${esc(paperSkin)}" alt="" aria-hidden="true">`}
-        ${paperSkin === null ? '' : '<button type="button" class="paper-close" data-action="dialog-cancel" aria-label="关闭弹窗">×</button>'}
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body">${d.body()}</div>
-        ${blocked === null || d.id === 'credit-insert' ? '' : `<p class="reason">${esc(blocked)}</p>`}
+        ${blocked === null ? '' : `<p class="reason">${esc(blocked)}</p>`}
         <div class="dialog-actions"><button type="button" data-action="dialog-cancel" data-testid="dialog-cancel">${esc(d.cancelLabel ?? '取消')}</button>${confirm}</div>
       </div>`;
   }
@@ -779,8 +845,14 @@ export class App {
     if (this.focusDialog) {
       this.focusDialog = false;
       const dlg = this.regions.dialog.querySelector<HTMLElement>('.dialog');
-      // 覆盖类（导入、新开、罚没）确认层先聚焦取消，避免回车直接执行不可撤销操作。
-      const first = this.ui.dialog?.id === 'credit-insert' ? '[data-action="credit-one"]:not([disabled]), [data-testid="credit-amount"]' : this.ui.dialog?.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-confirm"]:not([disabled])';
+      // 通用确认层（R18-UI-22）：取消优先——覆盖、替换、罚没与普通确认都先落在“取消”，
+      // 回车不会直接执行不可撤销操作。投币面板保留金额输入的首焦点；大门是导航层，焦点落在标题。
+      const id = this.ui.dialog?.id ?? '';
+      const first = id === 'credit-insert'
+        ? '[data-action="credit-one"]:not([disabled]), [data-testid="credit-amount"]'
+        : id === 'door'
+          ? '#dialog-title'
+          : '[data-action="dialog-cancel"]';
       (dlg?.querySelector<HTMLElement>(first) ?? dlg?.querySelector<HTMLElement>('#dialog-title'))?.focus();
     }
     if (this.focusHeading) {
@@ -1392,7 +1464,17 @@ export class App {
 
   private confirmDialog(): void {
     const d = this.ui.dialog;
-    if (d === null || (d.blocked?.() ?? null) !== null) return;
+    if (d === null || this.confirming || (d.blocked?.() ?? null) !== null) return;
+    // R30：确认提交只有一次。动作期间即使收到第二次点击/回车（或动作内部再次进入），也不会重复执行。
+    this.confirming = true;
+    try {
+      this.runConfirm(d);
+    } finally {
+      this.confirming = false;
+    }
+  }
+
+  private runConfirm(d: Dialog): void {
     const run = d.onConfirm;
     const page = this.ui.page;
     const shopView = this.ui.shopView;
