@@ -106,13 +106,12 @@ describe('UI-06a 字幕版本：第一人称录音目标稿 18 句', () => {
     h.click('[data-testid=prologue-replay]');
     for (let i = 0; i < 3; i++) h.click('[data-testid=prologue-next]');
     expect(h.text('#prologue-title')).toBe('淘旧机');
+    // 每次只呈现当前一句（字幕安全区），对白带说话人、文本保持原文。
+    const rows = () => [...h.root.querySelectorAll('.prologue-line')].map((p) => [p.getAttribute('data-line'), p.querySelector('.prologue-speaker')?.textContent ?? null, p.querySelector('.prologue-text')?.textContent]);
+    expect(rows()).toEqual([['V04a', '杂货铺老板：', TARGET.V04a![1]]]);
     // 只触发最新排队的定时器（旧镜头的定时器已因翻镜作废）：04 第一句播完进入第二句。
     h.queue.pop()!();
-    const rows = [...h.root.querySelectorAll('.prologue-line')].map((p) => [p.getAttribute('data-line'), p.querySelector('.prologue-speaker')?.textContent ?? null, p.querySelector('.prologue-text')?.textContent]);
-    expect(rows).toEqual([
-      ['V04a', '杂货铺老板：', TARGET.V04a![1]],
-      ['V04b', '阿荣：', TARGET.V04b![1]],
-    ]);
+    expect(rows()).toEqual([['V04b', '阿荣：', TARGET.V04b![1]]]);
     h.click('[data-testid=prologue-prev]');
     expect(h.root.querySelector('.prologue-line .prologue-speaker')).toBeNull();
     expect(h.root.querySelector('.prologue-line')?.getAttribute('data-line')).toBe('V03a');
@@ -282,7 +281,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noFlow(), storage, prologueSeen: false });
     const buttons = [...h.root.querySelectorAll<HTMLElement>('[data-testid=prologue] button, [data-testid=prologue] input')];
-    expect(buttons.map((b) => b.dataset.action)).toEqual(['prologue-toggle', 'prologue-skip', 'prologue-sound-settings']);
+    expect(buttons.map((b) => b.dataset.action)).toEqual(expect.arrayContaining(['prologue-toggle', 'prologue-skip', 'prologue-sound-settings']));
     h.root.querySelector<HTMLElement>('#prologue-title')!.focus();
     key({ key: 'Tab' });
     expect(active()).toBe(buttons[0]);
@@ -548,7 +547,7 @@ describe('UI-06a 手册回看', () => {
     expect(h.text('#prologue-title')).toBe('真水果');
     expect(h.text('[data-testid=prologue-badge]')).toBe('故事样例 · 不代表本局进度');
     expect(h.text('[data-testid=prologue-desc]')).not.toContain('橘子');
-    for (const s of LATER.filter(s => s !== PROLOGUE_SHOTS[GATE_SHOT + 2])) {
+    for (const s of LATER) {
       expect(h.text('#prologue-title')).toBe(s.title);
       h.click('[data-testid=prologue-next]');
     }

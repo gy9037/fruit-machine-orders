@@ -156,8 +156,8 @@ export class StoryPlayer {
 
   /** 跳到某镜开头，并保持“正在播放”或“已暂停”的原状态。 */
   private goto(shot: number): void {
-    // 前后翻镜、回看也不能绕过07未启用条件。
-    if (shot === GATE_SHOT + 2 && this.deps.facts && !this.deps.facts()?.selfTasted) shot = shot < this.v.shot ? GATE_SHOT + 1 : GATE_SHOT + 3;
+    // 首次演出不呈现 07 自食（未启用）；手册回看可看 07 故事样例，但不写 selfTasted、不启用试吃玩法。
+    if (shot === GATE_SHOT + 2 && this.v.mode === 'first' && this.deps.facts && !this.deps.facts()?.selfTasted) shot = shot < this.v.shot ? GATE_SHOT + 1 : GATE_SHOT + 3;
     const wasPlaying = this.v.playing || this.v.phase !== 'play';
     this.gen++;
     this.elapsed = 0;
@@ -171,9 +171,8 @@ export class StoryPlayer {
 
   private advanceShot(): void {
     if (this.v.shot === GATE_SHOT && this.deps.facts?.()?.fruitLanded) return this.goto(GATE_SHOT + 1);
-    // 07消费未批准，真实接线不呈现已吃；独立旧回看样例保持兼容。
-    if (this.v.shot === GATE_SHOT + 1 && this.deps.facts && !this.deps.facts()?.selfTasted) {
-      if (this.v.mode === 'replay') return this.goto(GATE_SHOT + 3);
+    // 07消费未批准，首次演出不呈现已吃；手册回看保留故事样例，翻镜不写业务。
+    if (this.v.shot === GATE_SHOT + 1 && this.v.mode === 'first' && this.deps.facts && !this.deps.facts()?.selfTasted) {
       this.gen++;
       this.v = { ...this.v, phase: 'end', line: 0, playing: false, pause: null };
       return;

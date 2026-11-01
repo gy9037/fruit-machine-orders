@@ -489,6 +489,8 @@ export class App {
     // #139 R29 改装 L06：R18 上下各 56 屏幕像素画外栏，舞台在中间 1586×992 等比 contain。
     const ws = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--ws-scale', String(ws));
+    // #141 R31 开场序章：与改装同构，上下 56 屏幕像素画外栏，1586×992 舞台 contain。
+    el.style.setProperty('--prologue-scale', String(Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992)));
     // #139 R24 搜箱 L05：活动/完成/无任务共用同一 1586×992 桌面与箱壳；R18 起上下各留 56 屏幕像素画外栏。
     const search = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--search-scale', String(search));
@@ -564,7 +566,7 @@ export class App {
     patch(this.regions.guide, this.story === null && this.guideEnabled ? renderGuide(ctx) : '');
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block));
+    patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), this.storyReady, ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block, hudWallet(ctx, { cls: 'pg-wallet', testid: 'prologue-wallet', compact: true }), this.prefs.reducedMotion));
     patch(this.regions.music, this.story === null ? this.musicView() : '');
     this.measureOverlays();
     this.fitScene();
@@ -1917,6 +1919,20 @@ export class App {
         case 'prologue-more':
           story.more();
           return;
+        case 'prologue-motion': {
+          const saved = this.opts.prefs.set({ reducedMotion: !this.prefs.reducedMotion });
+          this.prefs = this.opts.prefs.get();
+          this.applyPrefs();
+          if (!saved) this.audioNotice = '显示偏好无法写入本地存储，仅本页有效';
+          return this.render();
+        }
+        case 'prologue-leave': {
+          // 画外底栏是真实导航：离开即结束演出（等同跳过，不写经营数据），再前往目标页。
+          if (story.view().mode === 'first') this.skipOpening();
+          this.finishPrologue('exit');
+          if (arg !== '' && arg !== 'scene') this.handle('nav', arg);
+          return;
+        }
         default:
           return;
       }

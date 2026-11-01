@@ -71,6 +71,8 @@ describe('#118 R2 ongoing first-fruit presentation', () => {
     const p = new StoryPlayer('replay', { facts: () => null, now: () => 0, timer: () => {}, onChange: () => {} });
     for (let i = 0; i <= GATE_SHOT; i++) p.next();
     p.more(); expect(p.view()).toMatchObject({ mode: 'replay', shot: GATE_SHOT + 1, phase: 'play' });
+    // 回看保留 07 故事样例，但不因播放启用试吃、不写 selfTasted。
+    p.next(); expect(p.view().shot).toBe(GATE_SHOT + 2);
     p.next(); expect(p.view().shot).toBe(GATE_SHOT + 3); p.dispose();
   });
 });

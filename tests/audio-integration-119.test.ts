@@ -212,7 +212,7 @@ describe('#119 real audio consumer', () => {
     h.app.dispose(); h.game.close();
   });
 
-  it('readonly completed state provides no success facts; 06/08 replay held and07 skipped; replay does not consume', async () => {
+  it('readonly completed state provides no success facts; 06/07/08 replay held and replay does not consume', async () => {
     const s = sound(); const h = await mount({ state: completed118().s(), locks: null, audio: s.audio });
     const before = h.game.exportSave();
     expect(internals(h).audioFacts()).toEqual(NO_FACTS);
@@ -221,8 +221,9 @@ describe('#119 real audio consumer', () => {
     h.click('[data-action=prologue-more]'); input(h); await settle();
     expect(internals(h).audio?.status()).toMatchObject({ active: 0, held: ['technical-V06a'] });
     h.click('[data-action=prologue-next]');
-    expect(internals(h).story?.audioCursor()?.shot).toBe('08');
-    expect(internals(h).audio?.status().held).toHaveLength(3);
+    // 07 只是回看样例：画面可看，但 selfTasted 未成立，声音仍被事实门扣住。
+    expect(internals(h).story?.audioCursor()?.shot).toBe('07');
+    expect(internals(h).audio?.status().held).toHaveLength(2);
     expect(internals(h).audio?.status().active).toBe(0);
     expect(h.text()).toContain('故事样例'); expect(h.game.exportSave()).toEqual(before);
     h.app.dispose(); h.game.close();
