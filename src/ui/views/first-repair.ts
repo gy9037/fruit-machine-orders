@@ -111,7 +111,7 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
   const saleRecord = sold === null
     ? ''
     : `<p data-testid="tutorial-sale-done">第一笔生意已完成：散卖 ${sold.qty} 个苹果，到账 ${money(sold.amountMinor, ctx.scale)} 币。</p>`;
-  const body = `<h2>修理机器</h2><p class="repair-explain">维修＝修好坏件；改装＝换更好的件。这台水果机先缺一件供电配件。</p>
+  const body = `<h2>修理机器</h2><p class="repair-explain">维修＝修好坏件；改装＝换更好的件。${v.complete ? '这台水果机已经修好，可以投币试机。' : '这台水果机先缺一件供电配件。'}</p>
     <ul class="repair-parts">${row}</ul>${box}${trialRecord}${saleRecord}
     <p class="muted">教程只买这一次配件箱；正常经营后箱子随机产出。</p>`;
   const title = sold !== null ? '修理机器已完成' : progress >= 4 ? '第一笔生意 4/4' : `修理机器 ${progress}/3`;

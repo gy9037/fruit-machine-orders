@@ -639,6 +639,8 @@ export class App {
     const p = placeGuideCard({ cardW, cardH, safe, target: targetRect, blockers });
     card.style.left = `${p.left}px`;
     card.style.top = `${p.top}px`;
+    // 找不到零交叠位置时宁可只保留聚光与“跳过”，也不让纸卡压住真实按钮。
+    card.style.visibility = p.clean ? 'visible' : 'hidden';
     layer.dataset.guideClean = String(p.clean);
   }
 
@@ -2594,7 +2596,10 @@ export class App {
         this.regions.drawer.querySelector<HTMLElement>(`[data-action=ws-tab][data-arg="${arg}"]`)?.focus();
         return;
       case 'ws-select':
-        this.ui.selectedComponent = this.ui.selectedComponent === arg ? null : arg;
+        // 首次进入改装时上游可能已留下一个未显示预览的选中态；这里始终选中被点的件，
+        // 同时切到“待装零件”，避免第一次点击先取消、第二次才出现预览。
+        this.ui.workshopTab = 'parts';
+        this.ui.selectedComponent = arg;
         return this.render();
       case 'ws-install': {
         const itemId = this.ui.selectedComponent;

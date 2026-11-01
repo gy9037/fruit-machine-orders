@@ -136,7 +136,7 @@ const mk = (
 
 /** 场景页卡片要避开柜台对话、钱包与底栏；读数/按钮属于玩家正在看的真实信息。 */
 const SCENE_KEEP = '.sc-dialogue, [data-testid=scene-wallet], [data-testid=scene-chrome-bottom]';
-const MACHINE_KEEP = '.mc-top, [data-testid=credit-panel], [data-testid=mc-record], [data-testid=machine-start], .mc-deck .bets, [data-testid=repair-goal]';
+const MACHINE_KEEP = '.mc-top, [data-testid=credit-panel], [data-testid=mc-record], [data-testid=mc-result-luck], [data-testid=mc-count-erase], [data-testid=machine-start], .mc-deck .bets, [data-testid=repair-goal]';
 const WORKSHOP_KEEP = '.ws-clip-tabs, .ws-cost, .ws-slot-controls, .ws-confirm-hold, .ws-slot-hit, .ws-chrome-bottom';
 const SEARCH_KEEP = '.search-side-type, .search-side-reveal, .search-side-notes, .search-side-actions, [data-testid=search-status], [data-testid=search-size], [data-testid=search-chrome-top], [data-testid=search-chrome-bottom]';
 const SHOP_KEEP = '.shop-rail, .shop-chrome-top, .shop-chrome-bottom, .shop-box-reason, .shop-tag';
@@ -256,6 +256,11 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   const stored = state.session === s.sessionId ? state.reached ?? 0 : 0;
   const progress = Math.max(tutorialProgress(s), stored);
   const page = ctx.ui.page;
+  // 引导只在有真实目标的流程页出现。来访/手机等页面没有对应步骤，不能用兜底
+  // “先回店铺”卡片压住页面；系统页也不打断玩家。库存只在 4/4 卖苹果步骤出现，
+  // 之前没有库存引导目标，不能拿 backTarget 的兜底卡片遮住四果。
+  if (isSystemPage(page) || page === 'visit' || page === 'orders') return null;
+  if (page === 'inventory' && progress < 4) return null;
 
   // 0/3：点机器页真实“改装”按钮；进改装台后先讲清缺件与箱子机制，再由真实“返回店铺”离开。
   if (progress < 1) {

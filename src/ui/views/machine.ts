@@ -726,6 +726,8 @@ export function renderMachine(ctx: Ctx): string {
   const coinOk = credit !== null && coinTrial.ok && !ui.spinning;
   const frame = assetUrl(FRAME_ID) !== null;
   const last = s.machine.lastSpin;
+  // 有 pending/last 时，结果纸是主信息；开台准备的“第一笔生意”大卡不能再压住它。
+  const hasResult = last !== null || s.machine.pendingSpin !== null;
   // 8.2 / #141 R8：左读数=上局水果（个），右读数=机台积分（creditBalance）；左侧结果纸只显示水果个数与得分。
   const harvest = last === null ? 0 : Object.values(last.fruitGrant).reduce((a, b) => a + b, 0);
   // 缺件不冒充生产件：减分键三态与独立灯面底材本轮无 PNG，使用现行净件/CSS 面并标 ID。
@@ -737,7 +739,7 @@ export function renderMachine(ctx: Ctx): string {
   return `<div class="machine-page">
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>💰 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
-    <div class="mc-board m35-board${frame ? ' has-backdrop has-frame' : ''}" data-testid="machine-board">
+    <div class="mc-board m35-board${frame ? ' has-backdrop has-frame' : ''}${hasResult ? ' m35-has-result' : ''}" data-testid="machine-board">
     ${frame ? layer(FRAME_ID, [0, 0, 1586, 992], 'mc-backdrop m35-frame') : '<span class="m35-frame-fallback" aria-hidden="true"></span>'}
     <header class="mc-top">
       <button type="button" class="mc-back at" data-action="drawer-close" data-testid="machine-back" ${at([15, 10, 180, 56])}><span>← 返回店铺</span></button>

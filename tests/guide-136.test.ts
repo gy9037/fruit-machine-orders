@@ -45,7 +45,7 @@ describe('#141 修理机器 first-run guide', () => {
     expect(step(h)).toBe('go-shop');
     expect(kicker(h)).toContain('修理机器 · 1/3');
     expect(target(h)).toBe('[data-testid=hs-door] || [data-testid=quick-door]');
-    h.click('[data-testid=quick-door]');
+    (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');
     expect(step(h)).toBe('go-boxes');
     expect(target(h)).toBe('[data-testid=shop-browse]');
@@ -65,7 +65,7 @@ describe('#141 修理机器 first-run guide', () => {
     openMachine(h);
     h.click('[data-testid=machine-workshop]');
     h.click('.ws-nav-back');
-    h.click('[data-testid=quick-door]');
+    (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');
     h.click('[data-testid=shop-browse]');
     expect(step(h)).toBe('buy-box');

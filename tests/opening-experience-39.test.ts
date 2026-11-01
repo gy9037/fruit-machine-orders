@@ -67,7 +67,7 @@ describe('#39 first opening experience', () => {
     expect(h.text('[data-testid=first-repair]')).toContain('配件箱');
     expect(h.root.querySelector('[data-testid=repair-go-shop]')).toBeNull();
     h.click('.ws-nav-back');
-    h.click('[data-testid=quick-door]');
+    (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');
     h.click('[data-testid=shop-browse]');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');

@@ -82,7 +82,9 @@
 /* R8：旧水果机提示改在“校准”详情里查看，不再压住机台顶沿。 */
 .mc-board > [data-testid=repair-legacy] { display: none; }
 .mc-board .repair-details { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 720px; max-height: 640px; overflow: auto; padding: 18px; font-size: 20px; color: var(--ink); background: #f3e4c3; border: 2px solid #b79868; box-shadow: 0 8px 28px #000b; }
-.mc-board:has(> .repair-current) .mc-record { visibility: hidden; }
+/* 开台准备卡只在还没有开奖记录时占结果纸位置；一旦有 pending/last，收起它，保住结果纸和 LUCK 明细。 */
+.mc-board:has(> .repair-current):not(.m35-has-result) .mc-record { visibility: hidden; }
+.mc-board.m35-has-result > .repair-current { display: none; }
 
 /* ── 柜体：读数标签用原画“本局收获/可用资金”（实时语义已按标签对齐）；无原画时同坐标回退文字。 ── */
 .mc-board .mc-readout-label { z-index: 2; display: grid; place-items: center; padding: 0; background: linear-gradient(#4a1c14, #36130d); color: #f3d8a7; font: 700 18px/1 sans-serif; letter-spacing: .25em; border-radius: 3px; }
@@ -574,8 +576,19 @@
 .m35-lamp-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 2; pointer-events: none; }
 .m35-lamp-mult { position: absolute; left: 0; right: 0; bottom: 1px; z-index: 3; text-align: center; color: #3a2412; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; }
 .mc-board .m35-lamp.is-bet .m35-lamp-face { box-shadow: inset 0 0 0 2px #ffd98a, inset 0 0 14px #ffb34766, 0 0 8px #ffb34755; }
-.mc-board .m35-lamp.running .m35-lamp-symbol { animation: lamp-run-pulse .19s ease-in-out infinite alternate; }
-.mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: lamp-hit-pop .38s cubic-bezier(.2, 1.6, .4, 1) both; }
+/* m35 的符号用 translate(-50%,-50%) 定位；跑灯/停灯 animation 必须把 translate 一起写回，
+   否则动画的 transform:scale() 会覆盖居中，苹果停灯时只剩左下角一圈。 */
+@keyframes m35-lamp-run-pulse {
+  from { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * .94)); filter: drop-shadow(0 0 3px #ffdf8a) drop-shadow(0 2px 3px #0007); }
+  to { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * 1.04)); filter: drop-shadow(0 0 10px #ffe6a0) drop-shadow(0 2px 4px #0007); }
+}
+@keyframes m35-lamp-hit-pop {
+  0% { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * .9)); }
+  55% { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * 1.08)); }
+  100% { transform: translate(-50%, -50%) scale(var(--lamp-scale, 1)); }
+}
+.mc-board .m35-lamp.running .m35-lamp-symbol { animation: m35-lamp-run-pulse .19s ease-in-out infinite alternate; }
+.mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: m35-lamp-hit-pop .38s cubic-bezier(.2, 1.6, .4, 1) both; }
 .reduce-motion .mc-board .m35-lamp.running .m35-lamp-symbol,
 .reduce-motion .mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mc-board .m35-lamp.running .m35-lamp-symbol, .mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: none; } }
@@ -708,7 +721,7 @@
 .mc-board .m35-panel { display: block; }
 
 /* 结果纸左侧的重复得分只留读屏（测试仍读 DOM），画面上只在右侧显示一次得分。 */
-.mc-board .m35-record .mc-result-luck { margin: 2px 0 0; color: #4a2f1b; font: 700 13px/1.25 sans-serif; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mc-board .m35-record .mc-result-luck { margin: 2px 0 0; color: #4a2f1b; font: 700 12px/1.22 sans-serif; white-space: normal; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .mc-board .m35-record .mc-result-line.points { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* R35A 顶栏设置：整框净件没有烘焙齿轮，给一个可见的实时按钮。 */
 .mc-board.m35-board .mc-settings { color: #f4dfb4; font-size: 34px; text-shadow: 0 2px 3px #000c; }
