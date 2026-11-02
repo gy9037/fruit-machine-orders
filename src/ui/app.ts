@@ -2870,12 +2870,19 @@ export class App {
     }, 0);
   }
 
-  /** #142：淡出标记只写覆盖层属性，不改布局、字幕和焦点；重绘后由 render 补回。 */
+  /**
+   * #142：淡出标记只写覆盖层属性，不改布局、字幕和焦点；重绘后由 render 补回。
+   * 内容层单独标记：画外栏与舞台先快速撤掉，只留下不透明底，避免双顶栏/双底栏和 gate 卡在半透明层里闪现。
+   */
   private markLeaving(leaving: boolean): void {
     const el = this.regions.prologue.querySelector<HTMLElement>('[data-testid=prologue]');
     if (el === null) return;
     if (leaving) el.setAttribute('data-leaving', 'true');
     else el.removeAttribute('data-leaving');
+    for (const node of el.querySelectorAll<HTMLElement>('.prologue-chrome, .prologue-stage-wrap')) {
+      if (leaving) node.setAttribute('data-leaving-content', 'true');
+      else node.removeAttribute('data-leaving-content');
+    }
   }
 
   /** 作废尚未提交的淡出；排队中的定时器靠代次失效，不需要 clearTimeout。 */

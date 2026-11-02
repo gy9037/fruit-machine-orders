@@ -11,11 +11,32 @@
 }
 
 /* #142：05 播完自动回店铺的短过渡（260ms，与 app.ts PROLOGUE_LEAVE_MS 对齐）。
-   只淡出覆盖层；跳过／返回店铺／Esc 不走这里，减少动态时直接切换。 */
+   两层收尾：先约 100ms 撤掉画外栏与舞台内容（gate/note/badge 立即隐藏），只留不透明底；
+   剩余时间再把底淡到 0 露出场景，避免双顶栏/双底栏和 gate 卡在半透明层里闪现。
+   跳过／返回店铺／Esc 不走这里，减少动态时直接切换。 */
 .prologue[data-leaving='true'] {
-  opacity: 0;
-  transition: opacity 260ms ease-out;
   pointer-events: none;
+  animation: prologue-cover-out 260ms linear both;
+}
+.prologue [data-leaving-content='true'] {
+  animation: prologue-content-out 100ms ease-out both;
+}
+/* gate 卡是这次自动交接“不该被看到”的中间态：内容层一开始淡出就立即撤掉，不跟随淡出。 */
+.prologue[data-leaving='true'] .prologue-gate,
+.prologue[data-leaving='true'] .prologue-note,
+.prologue[data-leaving='true'] .prologue-badge,
+.prologue[data-leaving='true'] .prologue-captions {
+  opacity: 0;
+  animation: none;
+}
+@keyframes prologue-content-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* 前 38%（约 99ms）保持不透明黑，之后在剩余约 161ms 淡出。 */
+@keyframes prologue-cover-out {
+  0%, 38% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* ── 画外栏（屏幕像素，不随舞台缩放） ──────────────── */
@@ -350,10 +371,12 @@
 
 /* 减少动态：不做镜头漂移与淡入；字幕与翻镜照常。 */
 .reduce-motion .prologue-picture { animation: none !important; }
-.reduce-motion .prologue[data-leaving='true'] { transition: none; }
+.reduce-motion .prologue[data-leaving='true'],
+.reduce-motion .prologue [data-leaving-content='true'] { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .prologue-picture { animation: none; }
-  .prologue[data-leaving='true'] { transition: none; }
+  .prologue[data-leaving='true'],
+  .prologue [data-leaving-content='true'] { animation: none; }
 }
 
 @keyframes prologue-drift { from { transform: scale(1); } to { transform: scale(1.022); } }

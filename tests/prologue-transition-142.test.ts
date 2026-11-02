@@ -92,6 +92,11 @@ describe('#142 序章回店铺的过渡', () => {
     expect(h.root.querySelector('[data-testid=guide]')).toBeNull();
     expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(true);
     expect(prologue(h)?.contains(active())).toBe(true);
+    // 画外栏与舞台内容层被标记为先行撤出；gate 卡属于该层，不能再半透明地压在场景上。
+    const content = [...h.root.querySelectorAll<HTMLElement>('[data-testid=prologue] .prologue-chrome, [data-testid=prologue] .prologue-stage-wrap')];
+    expect(content).toHaveLength(3);
+    expect(content.every((node) => node.getAttribute('data-leaving-content') === 'true')).toBe(true);
+    expect(h.root.querySelector('[data-testid=prologue-gate]')?.closest('[data-leaving-content="true"]')).not.toBeNull();
     expect(seenWrites()).toBe(0);
 
     settleLeave(h);
