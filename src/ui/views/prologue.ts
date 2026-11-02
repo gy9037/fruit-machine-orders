@@ -184,7 +184,7 @@ function gate(v: StoryView, hasState: boolean, completed: boolean, availableWhol
     card = `<h1 id="prologue-title" tabindex="-1">开台准备已完成</h1><p>${esc(stock)}。${block ? `暂不能续接06：${esc(block)}。` : ''}历史校准仍保留，可以返回经营界面，无需重新修理或校准。</p>`;
   } else {
     card = `<h1 id="prologue-title" tabindex="-1">轮到你亲手修机了</h1>
-      <p>接下来${hasState ? '：去水果机完成供电配件教程——到杂货铺买 12 币配件箱、搜出供电配件、在改装台修好，再真实投币、押苹果 1 分试机' : '可进入水果机查看真实进度'}。</p>
+      <p>接下来${hasState ? '：去水果机完成供电配件教程——到杂货铺买 12 币旧货箱、搜出供电配件、在改装台修好，再真实投币、押苹果 1 分试机' : '可进入水果机查看真实进度'}。</p>
       <p class="prologue-small">后面的故事可以随时在“经营手册”里点“重看序章”回看。</p>`;
   }
   return `<figure class="prologue-stage prologue-stage-gate" data-testid="prologue-stage" data-key="gate-${shot.id}">

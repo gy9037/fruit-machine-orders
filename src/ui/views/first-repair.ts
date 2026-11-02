@@ -81,7 +81,7 @@ export function repairGoal(ctx: Ctx): RepairGoal | null {
   const part = v.parts.find(p => p.status !== 'consumed');
   if (part?.reclaim) return commandGoal(part.reclaim, `按原实收取回${part.label}原件`, 'repair-reclaim', part.role);
   if (part?.repair) return commandGoal(part.repair, `用仓库原件修好${part.label}`, 'repair-part', part.role);
-  if (!v.boxBought) return commandGoal({ type: 'BuyFirstRepairBox' }, '购买唯一配件箱 · 12币', 'repair-box');
+  if (!v.boxBought) return commandGoal({ type: 'BuyFirstRepairBox' }, '购买教学旧货箱 · 12币', 'repair-box');
   if (!v.complete) return goal('核对开台准备原件位置，继续完成修理', '.first-repair h2');
   const calibration = trial(ctx, { type: 'StartCalibration' });
   if (!s.firstRepair.teachingInsert || (!calibration.ok && calibration.code === 'E_INSUFFICIENT_CREDITS')) return commandGoal({ type: 'InsertCoins', amountMinor: 100 }, '向水果机投入1币，可退回；满足条件后确认校准', 'repair-insert');
@@ -104,7 +104,7 @@ function action(ctx: Ctx, body: CommandBody, name: string, label: string, arg = 
 }
 
 function detailOf(ctx: Ctx, status: string, location: string): string {
-  return status === 'unissued' ? '配件箱尚未购买' : status === 'consumed' ? '原件已消耗，修理完成' : location === 'custody' ? '原件在杂货铺保管' : location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
+  return status === 'unissued' ? '旧货箱尚未购买' : status === 'consumed' ? '原件已消耗，修理完成' : location === 'custody' ? '原件在杂货铺保管' : location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
 }
 
 /** 首修教程：运转旧马达 + 供电两行；0/2 起按阶段显示真实进度、教学首抽与第一笔生意。 */
@@ -123,10 +123,22 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
     ${drive.repair && opts.allowRepair === true ? action(ctx, drive.repair, 'repair-part', '装上旧马达（消耗原件）', 'drive') : ''}</li>`;
   const powerArt = power.origin === null ? itemVisual({ kind: 'unknown', size: 48 }) : knownItemVisual(power.origin.defId, power.origin.quality, 'material', 48);
   const requirement = `${esc(itemName(ctx.config, REPAIR_PARTS.power.defId))}（${qualityBadge(REPAIR_PARTS.power.quality)}）`;
-  const powerRow = `<li data-testid="repair-row-power" data-repair-status="${power.status}"><h3>供电</h3><div class="repair-art">${powerArt}</div>
+  // 供电还不可装时给同位的真实禁用键：引导能贴住这一行，并把“为什么”读给玩家。
+  const powerMissingReason = power.hidden
+    ? '供电配件还在箱里，先到搜箱页揭晓'
+    : power.location === 'box'
+      ? '供电配件还在箱里，先到搜箱页揭晓'
+      : power.origin === null
+        ? '供电还缺一件：先回店铺，出门去杂货铺买旧货箱'
+        : '供电配件现在还装不上，先看看本行原因';
+  const powerPlaceholder = power.status !== 'consumed' && power.repair === null && power.reclaim === null
+    ? `<button type="button" data-testid="repair-part-power" disabled title="${esc(powerMissingReason)}">${power.origin === null ? '缺供电配件' : '供电未入库'}</button>`
+    : '';
+  const powerRow = `<li data-testid="repair-row-power" data-repair-status="${power.status}"${powerPlaceholder === '' ? '' : ` aria-disabled="true" title="${esc(powerMissingReason)}"`}><h3>供电</h3><div class="repair-art">${powerArt}</div>
     <p>所需：${requirement}</p><p>${esc(detailOf(ctx, power.status, power.location))}${power.origin ? ` · ${esc(power.origin.itemId)}` : ''}</p>
     ${power.repair && opts.allowRepair === true ? action(ctx, power.repair, 'repair-part', '修理供电（消耗原件）', 'power') : ''}
-    ${power.reclaim && opts.allowRepair === true ? action(ctx, power.reclaim, 'repair-reclaim', `原物取回 ${money(power.reclaimMinor!, ctx.scale)} 币`, 'power') : ''}</li>`;
+    ${power.reclaim && opts.allowRepair === true ? action(ctx, power.reclaim, 'repair-reclaim', `原物取回 ${money(power.reclaimMinor!, ctx.scale)} 币`, 'power') : ''}
+    ${opts.allowRepair === true ? powerPlaceholder : ''}</li>`;
   const box = v.boxBought
     ? `<p>旧货箱已购${v.boxCompleted ? '，供电配件与可分隔零件盒已整箱入库' : '，搜箱进行中；到搜箱页继续揭晓'}。</p>`
     : '<p>12 币旧货箱在杂货铺“淘货”页；箱子里固定有一件供电配件和一件可分隔零件盒，只此一次。</p>';
@@ -164,15 +176,15 @@ export function renderFirstRepair(ctx: Ctx, opts: { omitCurrentAction?: boolean;
     opts.hideGoalAction === true && goal !== null && goal.selector === `[data-testid=${name}${arg === '' ? '' : `-${arg}`}]`;
   const act = (name: string, body: CommandBody, label: string, arg = ''): string => (suppressed(name, arg) ? '' : action(ctx, body, name, label, arg));
   const rows = v.parts.map(p => {
-    const detail = p.hidden ? '箱内尚未揭晓' : p.status === 'unissued' ? '配件箱尚未购买' : p.status === 'consumed' ? '原件已消耗，维修完成' : p.location === 'custody' ? '原件在杂货铺保管' : p.location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
+    const detail = p.hidden ? '箱内尚未揭晓' : p.status === 'unissued' ? '旧货箱尚未购买' : p.status === 'consumed' ? '原件已消耗，维修完成' : p.location === 'custody' ? '原件在杂货铺保管' : p.location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
     const art = p.origin === null ? itemVisual({ kind: 'unknown', size: 48 }) : knownItemVisual(p.origin.defId, p.origin.quality, 'material', 48);
     const requirement = p.hidden ? '箱内尚未揭晓' : `${esc(itemName(ctx.config, REPAIR_PARTS[p.role].defId))}（${qualityBadge(REPAIR_PARTS[p.role].quality)}）`;
     return `<li data-testid="repair-row-${p.role}" data-repair-status="${p.status}"><h3>${esc(p.label)}</h3><div class="repair-art">${art}</div><p>所需：${requirement}</p><p>${detail}${p.origin ? ` · ${esc(p.origin.itemId)}` : ''}</p>
       ${p.repair ? act('repair-part', p.repair, `免费修理${p.label}（消耗原件）`, p.role) : ''}
       ${p.reclaim ? act('repair-reclaim', p.reclaim, `原物取回 ${money(p.reclaimMinor!, ctx.scale)} 币`, p.role) : ''}</li>`;
   }).join('');
-  const box = v.boxBought ? `<p>唯一配件箱已购${v.boxCompleted ? '，两件已入库' : '，搜箱进行中'}。</p>${!v.boxCompleted && !suppressed('repair-search') ? '<button type="button" data-action="nav" data-arg="search" data-testid="repair-search">继续搜箱</button>' : ''}`
-    : act('repair-box', { type: 'BuyFirstRepairBox' }, '购买唯一配件箱 · 12 币');
+  const box = v.boxBought ? `<p>教学旧货箱已购${v.boxCompleted ? '，两件已入库' : '，搜箱进行中'}。</p>${!v.boxCompleted && !suppressed('repair-search') ? '<button type="button" data-action="nav" data-arg="search" data-testid="repair-search">继续搜箱</button>' : ''}`
+    : act('repair-box', { type: 'BuyFirstRepairBox' }, '购买教学旧货箱 · 12 币');
   const f = s.firstRepair;
   if (f.mode !== 'required' || f.version !== 1) return '';
   const c = f.calibration;

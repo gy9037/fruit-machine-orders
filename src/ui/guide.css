@@ -32,6 +32,73 @@
   transition: left 0.16s ease, top 0.16s ease, width 0.16s ease, height 0.16s ease;
 }
 
+/* 目标类型光效：聚光仍贴真实 bbox，但机器/门不再共用一只冷硬方框。 */
+.guide[data-guide-kind=machine] .guide-spot {
+  border: 2px solid rgba(255, 208, 138, 0.92);
+  border-radius: 14px;
+  background:
+    radial-gradient(80% 55% at 50% 22%, rgba(95, 224, 214, 0.12), transparent 68%),
+    radial-gradient(70% 45% at 50% 80%, rgba(255, 108, 74, 0.12), transparent 72%);
+  box-shadow:
+    0 0 0 9999px rgba(8, 6, 4, 0.72),
+    inset 0 0 0 1px rgba(255, 232, 180, 0.5),
+    inset 0 0 46px rgba(95, 224, 214, 0.28),
+    inset 0 0 18px rgba(255, 120, 76, 0.2),
+    0 0 34px rgba(255, 190, 116, 0.4);
+}
+
+.guide[data-guide-kind=door] .guide-spot {
+  border: 0;
+  border-radius: 90px 90px 12px 12px;
+  background:
+    linear-gradient(90deg, rgba(255, 194, 118, 0.34), rgba(255, 214, 150, 0.06) 24%, transparent 50%, rgba(255, 214, 150, 0.06) 76%, rgba(255, 194, 118, 0.34)),
+    radial-gradient(120% 55% at 50% 88%, rgba(255, 172, 86, 0.3), transparent 72%);
+  box-shadow:
+    0 0 0 9999px rgba(8, 6, 4, 0.72),
+    inset 0 0 54px rgba(255, 184, 100, 0.34),
+    0 0 48px rgba(255, 170, 82, 0.34);
+}
+
+.guide[data-guide-kind=workshop] .guide-spot {
+  border-color: #f0c477;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 9999px rgba(8, 6, 4, 0.72),
+    inset 0 0 0 1px rgba(255, 231, 178, 0.45),
+    inset 0 0 30px rgba(255, 181, 88, 0.2),
+    0 0 30px rgba(240, 180, 100, 0.34);
+}
+
+.guide[data-guide-kind=box] .guide-spot {
+  border-color: #e8bd78;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 9999px rgba(8, 6, 4, 0.72),
+    inset 0 0 0 1px rgba(255, 229, 173, 0.4),
+    inset 0 0 26px rgba(196, 130, 62, 0.22),
+    0 0 26px rgba(232, 189, 120, 0.32);
+}
+
+.guide[data-guide-kind=shop] .guide-spot {
+  border-color: #ffd08a;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 9999px rgba(8, 6, 4, 0.72),
+    inset 0 0 0 1px rgba(255, 239, 202, 0.42),
+    inset 0 0 30px rgba(255, 168, 86, 0.2),
+    0 0 28px rgba(255, 190, 110, 0.36);
+}
+
+.guide[data-guide-kind=coin] .guide-spot {
+  border-color: #d99b5b;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 9999px rgba(8, 6, 4, 0.72),
+    inset 0 0 0 1px rgba(255, 220, 166, 0.42),
+    inset 0 0 24px rgba(196, 104, 48, 0.24),
+    0 0 26px rgba(217, 155, 91, 0.36);
+}
+
 .guide-card {
   position: fixed;
   box-sizing: border-box;
@@ -88,6 +155,132 @@
   font-size: 15px;
   line-height: 1.65;
   color: #4a3620;
+}
+
+/* 老板介绍：头像用现有 shop-boss 资产；构建里没有该图时退回老板名字圆牌，不新造整页图。 */
+.guide-speaker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.guide-speaker-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid #b58b50;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #fff6dc, #ddb773 68%, #9a6a35);
+  box-shadow: inset 0 0 0 2px rgba(255, 250, 235, 0.55);
+}
+
+.guide-speaker-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+
+.guide-speaker-fallback {
+  color: #5a2d15;
+  font: 700 16px/1 'Songti SC', 'STSong', serif;
+}
+
+.guide-speaker-name {
+  color: #6a2a16;
+  font: 700 16px/1.2 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.08em;
+}
+
+/* 多步介绍才有的“继续”：按钮自己接点击，卡片其余区域仍不挡目标。 */
+.guide-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  pointer-events: auto;
+}
+
+.guide-next {
+  min-height: 40px;
+  padding: 0 18px;
+  color: #fff3dd;
+  background: linear-gradient(#8a5a33, #5d3a21);
+  border: 2px solid #3f2717;
+  border-radius: 5px;
+  font: 700 16px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.guide-next:hover,
+.guide-next:focus-visible {
+  border-color: #ffd08a;
+  outline: 2px solid #ffd08a99;
+  box-shadow: 0 0 0 2px #ffd08a55;
+}
+
+/* 不在序章恢复“开始故事”：只留一个不阻塞的开声入口。 */
+.guide-audio {
+  position: fixed;
+  top: 126px;
+  right: 12px;
+  z-index: 82;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.guide-music {
+  min-height: 38px;
+  padding: 7px 12px;
+  color: #ffe8bd;
+  background: #1d1812e6;
+  border: 1px solid #b98f57;
+  border-radius: 999px;
+  font: 700 13px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.guide-music:hover,
+.guide-music:focus-visible {
+  color: #fff6e0;
+  border-color: #ffd08a;
+  outline: 2px solid #ffd08a99;
+}
+
+.guide-audio-note {
+  color: #e8d6b4;
+  font: 500 11px/1.3 'Songti SC', 'STSong', serif;
+  text-shadow: 0 1px 2px #000c;
+  pointer-events: none;
+}
+
+/* “先按一下启动”的透明命中区：只记录已试过并换下一步，不提交 StartSpin。 */
+.guide-target-hit {
+  position: fixed;
+  z-index: 81;
+  display: none;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.guide-target-hit:focus-visible {
+  outline: 3px solid #ffd08a;
+  outline-offset: 4px;
+}
+
+.guide-target-hit[data-pressed=true] {
+  background: rgba(255, 208, 138, 0.08);
 }
 
 /* 目标缺失或按钮真的禁用时，把真实原因放在同一张纸上；不挡住目标，也不伪造进度。 */
@@ -177,6 +370,27 @@
   .guide-skip-fixed {
     top: 64px;
   }
+
+  .guide-audio {
+    top: 112px;
+  }
+}
+
+.high-contrast .guide-speaker-name,
+.high-contrast .guide-audio-note {
+  color: #1b1209;
+}
+
+.high-contrast .guide-next {
+  color: #fff;
+  background: #000;
+  border-color: #fff;
+}
+
+.high-contrast .guide-music {
+  color: #fff;
+  background: #000;
+  border-color: #fff;
 }
 
 .high-contrast .guide-card {

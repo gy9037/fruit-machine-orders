@@ -1018,6 +1018,19 @@
 .coin-dialog .dialog-body { padding-top: 18px; }
 .coin-operation { display: grid; gap: 18px; }
 .coin-tip { padding: 8px 12px; border: 1px solid #9f825188; border-radius: 5px; background: #0b2027cc; color: #f0dcae; font-size: 13px; line-height: 1.45; }
+/* 新手投币引导：投币弹窗内的静态说明，不另起遮罩；铜槽与“投 1 币”键同时加亮。 */
+.coin-guide { position: relative; display: grid; gap: 6px; padding: 12px 14px 16px; border: 1px solid #d8a24a; border-radius: 7px; background: linear-gradient(160deg, #2b1c0d, #14100b 60%); box-shadow: inset 0 0 0 1px #ffdc9a33, 0 4px 12px #0007; color: #f3dfb3; }
+.coin-guide-title { color: #ffe0a1; font: 700 18px/1.1 'Songti SC', 'STSong', serif; letter-spacing: .06em; }
+.coin-guide p { margin: 0; font-size: 13px; line-height: 1.45; color: #e7d3a9; }
+.coin-guide strong { color: #ffe0a1; }
+.coin-guide-steps { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.coin-guide-steps > span { display: inline-flex; align-items: baseline; gap: 5px; }
+.coin-guide-steps i { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid #c9964c; border-radius: 50%; color: #ffe4b0; font: 700 11px/1 ui-monospace, monospace; font-style: normal; }
+.coin-guide-pointer { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); padding: 1px 8px; border: 1px solid #d8a24a; border-radius: 999px; background: #2b1c0d; color: #ffdc9a; font: 700 11px/1.3 'Songti SC', serif; white-space: nowrap; }
+.coin-quick-feeder.is-guided { outline: 2px solid #d8a24a; outline-offset: 4px; border-radius: 9px; background: radial-gradient(60% 70% at 50% 46%, #d8a24a1a, transparent 72%); }
+.coin-guide-tag { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); z-index: 2; padding: 1px 8px; border-radius: 999px; background: #d8a24a; color: #2b1c0d; font: 700 11px/1.4 'Songti SC', serif; white-space: nowrap; }
+.high-contrast .coin-guide { background: #000; border-color: #fff; color: #fff; }
+.high-contrast .coin-guide p, .high-contrast .coin-guide-title { color: #fff; }
 .coin-operation h3, .coin-operation p { margin: 0; }
 .coin-operation h3 { font-size: 18px; color: #f5e1b8; letter-spacing: .08em; }
 .coin-operation .muted { color: #c1c6b8; font-size: 12px; }
@@ -1064,6 +1077,11 @@
 
 /* #139 R4：左端入口的长条导币槽，空槽进入；点击后竖币紧挨排列。 */
 .dialog.coin-dialog { padding: 24px 30px 20px; }
+/* #147：新手说明加高后，正文区自己滚动，底部“完成”始终可见。 */
+.dialog.coin-dialog { display: flex; flex-direction: column; overflow: hidden; }
+.coin-dialog > h2 { flex: none; }
+.coin-dialog > .dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.coin-dialog > .dialog-actions { flex: none; }
 .coin-dialog > h2 { padding-bottom: 12px; }
 .coin-dialog .dialog-body { padding-top: 12px; }
 /* R11：1280×720 下投币弹窗新增引导后仍需完整露出兑换说明与底部取消；短视口收紧间距。 */

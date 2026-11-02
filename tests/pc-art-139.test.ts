@@ -145,17 +145,25 @@ describe('#139 Round2：校准入口与舞台适配', () => {
 describe('#139 引导指向设备', () => {
   beforeEach(() => resetGuide());
 
-  it('打开水果机先指场景水果机热点，回退顶部“水果机”；进机台后指改装', async () => {
+  it('打开水果机先指场景水果机热点；进机台后先试启动，再指常驻改装入口', async () => {
     const h = await mount({ state: freshV2(), guide: true });
     expect(step(h)).toBe('open-machine');
     expect(target(h).split(' || ')).toEqual(['[data-testid=hs-machine]', '[data-testid=quick-machine]']);
     h.click('[data-testid=hs-machine]');
-    expect(step(h)).toBe('open-workshop');
-    h.click('[data-action=nav][data-arg=workshop]');
-    expect(step(h)).toBe('open-workshop');
-    expect(target(h)).toBe('.ws-nav-back');
+    expect(step(h)).toBe('machine-start-try');
+    expect(target(h)).toBe('[data-testid=spin]');
+    h.click('[data-action=guide-try-start]');
+    expect(step(h)).toBe('repair-go-workshop');
+    expect(target(h).split(' || ')[0]).toBe('[data-testid=repair-go-workshop]');
+    h.click('[data-testid=repair-go-workshop]');
+    expect(step(h)).toBe('install-drive');
+    expect(target(h)).toBe('[data-testid=repair-part-drive]');
+    h.click('[data-testid=repair-part-drive]');
+    expect(step(h)).toBe('workshop-needs-power');
+    expect(target(h)).toContain('[data-testid=repair-part-power]');
     h.click('.ws-nav-back');
     expect(step(h)).toBe('go-shop');
+    expect(target(h)).toBe('[data-testid=hs-door] || [data-testid=quick-door]');
     h.game.close();
   });
 

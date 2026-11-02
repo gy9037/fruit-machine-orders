@@ -15,8 +15,8 @@ const overlap = (a: Box, b: Box): boolean => hit(a, b);
 describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
   beforeEach(() => resetGuide());
 
-  it('登记六类真实目标；每类只由页面已有热点/按钮组成', () => {
-    expect(Object.keys(GUIDE_TARGETS).sort()).toEqual(['box', 'door', 'machine', 'phone', 'repair', 'search']);
+  it('登记真实目标；每类只由页面已有热点/按钮组成', () => {
+    expect(Object.keys(GUIDE_TARGETS).sort()).toEqual(['boss', 'box', 'door', 'machine', 'phone', 'power', 'powerRow', 'repair', 'search', 'searchDone', 'workshopToMachine']);
     for (const target of Object.values(GUIDE_TARGETS)) {
       expect(target.includes(GUIDE_FALLBACK)).toBe(true);
       for (const selector of target.split(GUIDE_FALLBACK)) {
@@ -29,6 +29,9 @@ describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
     expect(GUIDE_TARGETS.repair).toContain('[data-testid=hs-workshop]');
     expect(GUIDE_TARGETS.search).toContain('[data-testid=box-board]');
     expect(GUIDE_TARGETS.box).toContain('[data-testid=repair-box]');
+    expect(GUIDE_TARGETS.searchDone).toContain('[data-testid=search-go-workshop]');
+    expect(GUIDE_TARGETS.workshopToMachine).toContain('[data-testid=workshop-to-machine]');
+    expect(GUIDE_TARGETS.boss).toContain('[data-testid=shop-home-rail]');
   });
 
   it('卡片在舞台安全区内选零交叠落点，不压目标/跳过/音乐', () => {
@@ -95,18 +98,20 @@ describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
     box.remove();
   });
 
-  it('卡片是纸本说明 + 隐藏原因行；除跳过外不生成动作', async () => {
+  it('卡片是纸本说明 + 隐藏原因行；除引导自身动作外不生成经营动作', async () => {
     const h = await mount({ state: freshV2(), guide: true });
     const layer = h.root.querySelector<HTMLElement>('[data-testid=guide]')!;
     expect(layer.dataset.guideTarget).toBe(GUIDE_TARGETS.machine);
+    expect(layer.dataset.guideKind).toBe('machine');
     expect(layer.dataset.guideState === 'ok' || layer.dataset.guideState === 'missing').toBe(true);
     expect(h.text('[data-testid=guide] .guide-kicker')).toContain('操作引导');
-    expect(h.text('[data-testid=guide] .guide-kicker')).toContain('修理机器 · 0/3');
+    expect(h.text('[data-testid=guide] .guide-kicker')).toContain('修理机器 · 运转');
     const reason = layer.querySelector<HTMLElement>('[data-guide-reason]')!;
     expect(reason.hidden).toBe(true);
     expect(reason.getAttribute('aria-live')).toBe('polite');
-    expect([...layer.querySelectorAll('[data-action]')].map((el) => el.getAttribute('data-action'))).toEqual(['guide-skip']);
-    expect(layer.querySelector('[data-guide-card] [data-action]')).toBeNull();
+    const actions = [...layer.querySelectorAll('[data-action]')].map((el) => el.getAttribute('data-action'));
+    expect(actions.every((action) => ['guide-skip', 'guide-next', 'guide-try-start', 'music-play'].includes(action!))).toBe(true);
+    expect(layer.querySelector('[data-guide-card] [data-action]:not([data-action=guide-next])')).toBeNull();
     h.game.close();
   });
 
@@ -134,5 +139,10 @@ describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
     expect(css).toMatch(/\.guide-card \{[^}]*linear-gradient\(160deg, #f6ecd4/);
     expect(css).toMatch(/\.reduce-motion \.guide-spot \{[^}]*transition:\s*none/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+    // #147：机器/门各自有光效，不再只靠通用方框。
+    expect(css).toContain('.guide[data-guide-kind=machine] .guide-spot');
+    expect(css).toContain('.guide[data-guide-kind=door] .guide-spot');
+    expect(css).toContain('inset 0 0 46px rgba(95, 224, 214, 0.28)');
+    expect(css).toContain('radial-gradient(120% 55% at 50% 88%');
   });
 });

@@ -10,7 +10,7 @@
 // 搜箱页 L05 仍由本文件的 renderSearch 负责。
 
 import type { BoxSession, GameState } from '../../domain';
-import { tutorialState } from '../../domain';
+import { REPAIR_BOX_ID, TUTORIAL_BOX_PRICE, TUTORIAL_EXTRA_DEF, TUTORIAL_POWER_DEF, tutorialPhase, tutorialState } from '../../domain';
 import { crateAsset, img } from '../assets';
 import { instanceVisual } from '../item-visual';
 import { available, trial } from '../ctx';
@@ -25,20 +25,46 @@ import { SHOP_LAYOUT, SHOP_PAGE_ART, shopPx } from '../shop-art';
 import { hudWallet } from '../hud';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
-  if (boxTypeId === 'first-repair') return '配件箱';
+  if (boxTypeId === 'first-repair') return '教学旧货箱';
   return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
 }
 
-/** R5A：淘货页的教程配件箱。真实 BuyFirstRepairBox 命令；只在未买箱时出现，卖完/旧档不显示。 */
-function tutorialBoxRow(ctx: Ctx, state: GameState): string {
-  const f = state.firstRepair;
-  if (f.mode !== 'required' || f.version !== 2 || f.box !== null) return '';
+const TUTORIAL_BOX_NAME = '购买旧货箱';
+
+/** 教程期判定：新 v2 档、旧货箱还没买。只影响展示，不改 BuyFirstRepairBox 规则。 */
+function tutorialBoxPending(state: GameState): boolean {
+  return tutorialState(state) !== null && state.firstRepair.mode === 'required' && state.firstRepair.version === 2 && state.firstRepair.box === null;
+}
+
+/** 教学旧货箱按普通箱卡呈现：价格/件数/保底说明在价签上，购买键在箱卡上。 */
+function tutorialBoxCard(ctx: Ctx, state: GameState, slot: number): string {
+  const tag = SHOP_LAYOUT.boxesTags[slot] ?? SHOP_LAYOUT.boxesTags[0]!;
+  const btn = SHOP_LAYOUT.boxesButtons[slot] ?? SHOP_LAYOUT.boxesButtons[0]!;
+  const reason = SHOP_LAYOUT.boxesReasons[slot] ?? SHOP_LAYOUT.boxesReasons[0]!;
+  const card: [number, number, number, number] = [
+    Math.min(tag[0], btn[0], reason[0]),
+    tag[1],
+    Math.max(tag[0] + tag[2], btn[0] + btn[2], reason[0] + reason[2]) - Math.min(tag[0], btn[0], reason[0]),
+    reason[1] + reason[3] - tag[1],
+  ];
+  const rel = ([x, y, w, h]: readonly [number, number, number, number]): [number, number, number, number] => [x - card[0], y - card[1], w, h];
   const t = trial(ctx, { type: 'BuyFirstRepairBox' });
-  const reason = t.ok ? '' : `<span class="shop-tutorial-reason">${esc(t.reason)}</span>`;
-  return `<div class="shop-tutorial-box" data-testid="shop-tutorial-box">
-    <b>修理机器 · 配件箱</b><span>12 币 · 教学箱只保底这次修理所需的一件供电配件</span>
-    <button type="button" class="shop-small primary" data-action="repair-box" data-testid="repair-box"${t.ok ? '' : ' disabled'}>购买</button>${reason}
-  </div>`;
+  const reasonHtml = t.ok ? '' : `<span class="shop-reason-line shop-reason-line-wrap" title="${esc(t.reason)}">${esc(t.reason)}</span>`;
+  return `<article class="shop-card shop-card-tutorial" style="${shopPx(card)}" data-key="box-first-repair" data-testid="shop-first-repair">
+    <div class="shop-tag" style="${shopPx(rel(tag))}">
+      ${pageArt('L04b-price-paper-blank', 'shop-tag-art')}
+      <div class="shop-tag-text">
+        <b class="shop-price"><span class="num">${money(TUTORIAL_BOX_PRICE, ctx.scale)}</span> 币</b>
+        <span class="shop-tag-count" title="件数 2 件"><span class="shop-tag-grid" aria-hidden="true"></span><span class="num">2</span> 件</span>
+        <span class="shop-tag-line" data-testid="shop-first-repair-size">保底供电配件</span>
+        <span class="shop-tag-qual">另 1 件材料</span>
+      </div>
+    </div>
+    <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="repair-box" data-testid="repair-box"${t.ok ? '' : ' disabled'}>
+      ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>购买旧货箱</span>
+    </button>
+    <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-first-repair-reason">${reasonHtml}</p>
+  </article>`;
 }
 
 /** 杂货铺内的搜箱状态：只读真实 state.boxes，不启动搜索，也不复制进度。 */
@@ -238,14 +264,18 @@ function boxReason(ctx: Ctx, price: number, t: ReturnType<typeof trial>): string
 }
 
 function shopCards(ctx: Ctx, state: GameState): string {
-  const tutorialLocked = tutorialState(state) !== null && state.firstRepair.mode === 'required' && state.firstRepair.box === null;
-  return ctx.config.boxes.types
+  const tutorial = tutorialBoxPending(state);
+  // 教程期把教学旧货箱放进第一只箱位；普通箱顺延到后两只箱位，规则仍由领域拒绝，不抢位置。
+  const boxes = tutorial ? ctx.config.boxes.types.slice(0, 2) : ctx.config.boxes.types;
+  const tutorialCard = tutorial ? tutorialBoxCard(ctx, state, 0) : '';
+  return tutorialCard + boxes
     .map((box, i) => {
+      const slot = tutorial ? i + 1 : i;
       const facts = boxFacts(ctx, box);
       const t = trial(ctx, { type: 'BuyBox', boxTypeId: box.id });
-      const tag = SHOP_LAYOUT.boxesTags[i] ?? SHOP_LAYOUT.boxesTags[0]!;
-      const btn = SHOP_LAYOUT.boxesButtons[i] ?? SHOP_LAYOUT.boxesButtons[0]!;
-      const reason = SHOP_LAYOUT.boxesReasons[i] ?? SHOP_LAYOUT.boxesReasons[0]!;
+      const tag = SHOP_LAYOUT.boxesTags[slot] ?? SHOP_LAYOUT.boxesTags[0]!;
+      const btn = SHOP_LAYOUT.boxesButtons[slot] ?? SHOP_LAYOUT.boxesButtons[0]!;
+      const reason = SHOP_LAYOUT.boxesReasons[slot] ?? SHOP_LAYOUT.boxesReasons[0]!;
       // 8.2：每张卡是固定矩形（价签 → 按钮 → 原因预留位），子项相对卡片定位；原因换行不挤动中/右卡。
       const card: [number, number, number, number] = [
         Math.min(tag[0], btn[0], reason[0]),
@@ -265,7 +295,7 @@ function shopCards(ctx: Ctx, state: GameState): string {
           </div>
         </div>
         <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="buy-box" data-arg="${box.id}"${t.ok ? '' : ' disabled'}>
-          ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>${tutorialLocked ? '先修好机器' : '购买'}</span>
+          ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>${tutorial ? '先修好机器' : '购买'}</span>
         </button>
         <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-${box.id}-reason">${boxReason(ctx, box.priceMinor, t)}</p>
       </article>`;
@@ -277,24 +307,26 @@ function renderShopBoxes(ctx: Ctx): string {
   const state = ctx.state;
   if (state === null) return '<p>进度未加载</p>';
   if (ctx.config.boxes.types.length === 0) return '<p class="empty">箱子暂不可购买</p>';
-  const tutorial = tutorialBoxRow(ctx, state);
+  const tutorial = tutorialBoxPending(state);
   // R8：干净整页底没有烘焙店招与箱面字，实时文字按原牌位/箱面位置压回去。
-  const boxNames = ctx.config.boxes.types
+  const names = (tutorial ? [{ label: TUTORIAL_BOX_NAME }, ...ctx.config.boxes.types.slice(0, 2)] : ctx.config.boxes.types)
     .map((box, i) => {
       const rect = SHOP_LAYOUT.boxesNames[i];
       return rect === undefined ? '' : `<span class="shop-box-name" style="${shopPx(rect)}" aria-hidden="true">${esc(box.label)}</span>`;
     })
     .join('');
+  const railNote = tutorial
+    ? '<p class="shop-rail-note" data-testid="shop-tutorial-note">教学旧货箱只此一次：12 币 · 2 件 · 保底供电配件</p>'
+    : '<p class="shop-rail-note">购买时定件数、品质、分类与随机内容 · 整箱揭晓后入库 · 同时只搜一箱</p>';
   const inner = `<h1 class="shop-sr-title" tabindex="-1">淘货 · 旧货箱</h1>
     <span class="shop-sign-live shop-sign-boxes" style="${shopPx(SHOP_LAYOUT.boxesSign)}" data-testid="shop-sign" aria-hidden="true"><span class="shop-sign-text">淘货</span></span>
-    ${boxNames}
+    ${names}
     ${shopBack(ctx, 'home', SHOP_LAYOUT.back)}${shopClose()}
     ${shopFunds(ctx, SHOP_LAYOUT.boxesFunds)}
     <div class="shop-cards">${shopCards(ctx, state)}</div>
     <section class="shop-rail shop-rail-boxes" style="${shopPx(SHOP_LAYOUT.boxesRail)}">
-      ${tutorial}
       ${searchStatus(ctx)}
-      ${tutorial === '' ? '<p class="shop-rail-note">购买时定件数、品质、分类与随机内容 · 整箱揭晓后入库 · 同时只搜一箱</p>' : ''}
+      ${railNote}
       <div class="shop-rail-row">${repairMore(ctx, true)}</div>
     </section>`;
   return shopShell('boxes', '淘货', inner);
@@ -470,16 +502,30 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
   if (layout === undefined || cells === undefined) return searchEmpty(ctx);
   const rows = layout.h;
   const count = last.itemIds.length;
+  const items = last.itemIds.map((id) => s.inventory.items[id]);
+  const tutorialBox = last.boxTypeId === REPAIR_BOX_ID && s.firstRepair.mode === 'required' && s.firstRepair.version === 2;
+  const tutorialSummary = tutorialBox
+    ? `<div class="search-tutorial-summary" data-testid="search-tutorial-summary">
+        <b>教学旧货箱 · 箱内 2 件</b>
+        <ul>${items.map((item) => item === undefined ? '' : `<li>${esc(itemName(ctx.config, item.defId))} ${qualityBadge(item.quality)}<span>${esc(item.defId === TUTORIAL_POWER_DEF ? '供电配件 · 这次修理要用的原件' : item.defId === TUTORIAL_EXTRA_DEF ? '可分隔零件盒 · 材料，可留用或出售' : `${kindName(item.kind)} · 已入库`)}</span></li>`).join('')}</ul>
+      </div>`
+    : '';
+  const needPower = tutorialBox && tutorialPhase(s) === 'install-power';
+  const workshopAction = needPower
+    ? '<button type="button" class="search-act primary" data-action="nav" data-arg="workshop" data-testid="search-go-workshop">去改装台装供电</button>'
+    : '<button type="button" class="search-act" data-action="nav" data-arg="workshop">去改装</button>';
   const actions = `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.doneActions)}">
       <button type="button" class="search-act" data-action="nav" data-arg="inventory">去库存</button>
-      <button type="button" class="search-act" data-action="nav" data-arg="workshop">去改装</button>
+      ${workshopAction}
       <button type="button" class="search-act" data-action="go-buyback">去收购清单</button>
       <button type="button" class="search-act primary" data-action="nav" data-arg="shop" data-testid="search-buy-again">再买一箱</button>
     </div>`;
-  const notes = `<div class="search-side-notes" style="${searchPx(SEARCH_LAYOUT.doneNotes)}">
+  const notes = tutorialSummary === ''
+    ? `<div class="search-side-notes" style="${searchPx(SEARCH_LAYOUT.doneNotes)}">
     <p class="search-side-note">整箱已入库；结果留在原格盘。</p>
     <p class="search-side-fine">暂停的履约、补单与收购刷新已恢复。</p>
-  </div>`;
+  </div>`
+    : `<div class="search-side-notes is-tutorial" style="${searchPx(SEARCH_LAYOUT.doneNotes)}">${tutorialSummary}</div>`;
   const plate = pageArt('search-empty-grid', 'search-grid-art');
   const gridCells = Array.from({ length: layout.w * rows }, (_, i) => {
     const col = (i % layout.w) + 1;

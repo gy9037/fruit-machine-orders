@@ -1,8 +1,8 @@
-// #141 R5A：剧情后直入“修理机器”单配件教程；引导只高亮真实设备/控件，不替玩家执行命令。
+// #141 R5A / #147 新手引导返工：phase 驱动、启动失败铺垫、常驻改装入口、老板介绍、教学箱与搜箱总结。
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GUIDE_TARGETS, resetGuide } from '../src/ui/guide';
-import { tutorialFacts, tutorialSpin } from '../src/domain';
+import { tutorialFacts, tutorialPhase, tutorialSpin } from '../src/domain';
 import { freshV2 } from './first-repair-helpers';
 import { mount, openMachine } from './t6-helpers';
 
@@ -15,119 +15,173 @@ function expectTarget(h: H): void {
   const hits = target(h).split(' || ').flatMap((sel) => [...h.root.querySelectorAll(sel)]);
   expect(hits.length).toBeGreaterThan(0);
 }
-/** 引导层除右上跳过外不得有 data-action；卡片内没有任何动作。 */
-function expectNoGuideAction(h: H): void {
+/** 引导层只允许引导自己的动作；不得出现经营命令。 */
+function expectGuideActionsOnly(h: H): void {
   const layer = h.root.querySelector<HTMLElement>('[data-testid=guide]')!;
-  expect([...layer.querySelectorAll('[data-action]')].map((el) => el.getAttribute('data-action'))).toEqual(['guide-skip']);
-  expect(layer.querySelector('[data-guide-card] [data-action]')).toBeNull();
+  const allowed = new Set(['guide-skip', 'guide-next', 'guide-try-start', 'music-play']);
+  const actions = [...layer.querySelectorAll('[data-action]')].map((el) => el.getAttribute('data-action')!);
+  expect(actions.every((action) => allowed.has(action))).toBe(true);
+  const card = layer.querySelector('[data-guide-card]')!;
+  expect([...card.querySelectorAll('[data-action]')].map((el) => el.getAttribute('data-action'))).toEqual(
+    card.querySelector('[data-action=guide-next]') === null ? [] : ['guide-next'],
+  );
 }
 
-describe('#141 修理机器 first-run guide', () => {
+function openShopFromScene(h: H): void {
+  (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
+  h.click('[data-testid=door-destination-shop]');
+}
+
+function firstRepairToWorkshop(h: H): void {
+  openMachine(h);
+  expect(step(h)).toBe('machine-start-try');
+  h.click('[data-action=guide-try-start]');
+  expect(step(h)).toBe('repair-go-workshop');
+  h.click('[data-testid=repair-go-workshop]');
+  expect(step(h)).toBe('install-drive');
+  h.click('[data-testid=repair-part-drive]');
+  expect(step(h)).toBe('workshop-needs-power');
+}
+
+describe('#147 修理机器 first-run guide（phase 驱动）', () => {
   beforeEach(() => resetGuide());
 
-  it('0/3 highlights real workshop; 1/3 walks real 返回店铺→出门→杂货铺→淘货 and keeps 1/3 after returning', async () => {
+  it('启动失败 → 常驻改装入口 → 先装旧马达 → 供电缺件 → 门光 → 老板三步 → 淘货', async () => {
     const h = await mount({ state: freshV2(), guide: true });
     expect(step(h)).toBe('open-machine');
-    expect(kicker(h)).toContain('修理机器 · 0/3');
+    expect(kicker(h)).toContain('修理机器 · 运转');
+    expect(target(h)).toBe(GUIDE_TARGETS.machine);
     expectTarget(h);
-    expectNoGuideAction(h);
+    expectGuideActionsOnly(h);
+    const cash = h.state().wallet.cash;
     h.click('[data-testid=quick-machine]');
-    expect(step(h)).toBe('open-workshop');
-    expect(target(h)).toBe('[data-testid=repair-go-workshop] || [data-testid=machine-workshop] || [data-testid=quick-workshop] || [data-action="nav"][data-arg="workshop"]');
-    expect(h.root.querySelector('[data-testid=repair-go-workshop]')).not.toBeNull();
-    expectTarget(h);
+    expect(step(h)).toBe('machine-start-try');
+    expect(target(h)).toBe('[data-testid=spin]');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-kind')).toBe('machine');
+    expect(h.root.querySelector('[data-action=guide-try-start]')).not.toBeNull();
+    // 透明命中区只记录“试过”，不提交 StartSpin、不扣款、不产生 pending。
+    h.click('[data-action=guide-try-start]');
+    expect(h.state().machine.pendingSpin).toBeNull();
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.state().machine.credit?.value.num ?? 0).toBe(0);
+    expect(h.text('.toast')).toContain('缺供电配件');
+    expect(step(h)).toBe('repair-go-workshop');
+    expect(target(h)).toContain('[data-testid=repair-go-workshop]');
+    expect(h.text('[data-testid=repair-go-workshop]')).toBe('改装工作台 ›');
+    expect(h.text('[data-testid=guide]')).toContain('以后修机器');
     h.click('[data-testid=repair-go-workshop]');
-    expect(step(h)).toBe('open-workshop');
-    expect(kicker(h)).toContain('修理机器 · 0/3');
-    expect(target(h)).toBe('.ws-nav-back');
-    expect(h.text('[data-testid=guide]')).toContain('供电配件');
-    expectNoGuideAction(h);
-    // 下一阶段 guide Agent 会把旧马达接进引导；本阶段测试按真实首修顺序手动装好再离开。
+    expect(step(h)).toBe('install-drive');
+    expect(target(h)).toBe('[data-testid=repair-part-drive]');
+    expect(h.text('[data-testid=guide]')).toContain('旧马达');
     h.click('[data-testid=repair-part-drive]');
+    expect(tutorialPhase(h.state())).toBe('buy-box');
+    expect(step(h)).toBe('workshop-needs-power');
+    expect(target(h)).toBe(GUIDE_TARGETS.powerRow);
+    const power = h.root.querySelector<HTMLButtonElement>('[data-testid=repair-part-power]')!;
+    expect(power.disabled).toBe(true);
+    expect(power.title).toContain('供电还缺一件');
+    expect(h.root.querySelector<HTMLElement>('[data-testid=guide]')?.getAttribute('data-guide-state')).toBe('disabled');
+    expect(h.text('[data-guide-reason]')).toContain('供电还缺一件');
     h.click('.ws-nav-back');
     expect(step(h)).toBe('go-shop');
-    expect(kicker(h)).toContain('修理机器 · 1/3');
-    expect(target(h)).toBe('[data-testid=hs-door] || [data-testid=quick-door]');
-    (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
-    h.click('[data-testid=door-destination-shop]');
+    expect(target(h)).toBe(GUIDE_TARGETS.door);
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-kind')).toBe('door');
+    openShopFromScene(h);
+    expect(step(h)).toBe('shop-intro-1');
+    expect(h.text('[data-testid=guide-speaker]')).toContain('老板');
+    expect(kicker(h)).toContain('老板介绍 · 1/3');
+    expect(h.root.querySelector('[data-testid=guide-next]')).not.toBeNull();
+    h.click('[data-testid=guide-next]');
+    expect(step(h)).toBe('shop-intro-2');
+    expect(h.text('[data-testid=guide]')).toContain('周期收购');
+    h.click('[data-testid=guide-next]');
+    expect(step(h)).toBe('shop-intro-3');
+    expect(h.text('[data-testid=guide]')).toContain('60%');
+    h.click('[data-testid=guide-next]');
     expect(step(h)).toBe('go-boxes');
     expect(target(h)).toBe('[data-testid=shop-browse]');
+    expect(h.root.querySelector('[data-testid=guide-next]')).toBeNull();
     h.click('[data-testid=shop-browse]');
     expect(step(h)).toBe('buy-box');
-    expect(target(h)).toBe(GUIDE_TARGETS.box);
-    // 教程未买箱时三只普通箱的按钮不再显示“购买并搜箱”；只剩配件箱一个“购买”真实按钮。
-    expect([...h.root.querySelectorAll('.shop-stage button')].filter((b) => (b.textContent ?? '').trim() === '购买')).toHaveLength(1);
-    h.click('[data-action=nav][data-arg=scene]');
-    expect(step(h)).toBe('go-shop');
-    expect(kicker(h)).toContain('修理机器 · 1/3');
+    expect(target(h)).toBe('[data-testid=repair-box]');
+    expectGuideActionsOnly(h);
     h.game.close();
   });
 
-  it('walks 1/3 buy+search → 2/3 real repair → 3/3 real coin/bet/spin 20 apples → 4/4 real sell 20', async () => {
+  it('教学箱卡 → 搜箱总结 → 去改装台装供电 → 返回水果机 → 投币弹窗 → 首抽 → 散卖 20', async () => {
     const h = await mount({ state: freshV2(), guide: true });
-    openMachine(h);
-    h.click('[data-testid=repair-go-workshop]');
-    h.click('[data-testid=repair-part-drive]');
+    firstRepairToWorkshop(h);
     h.click('.ws-nav-back');
-    (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
-    h.click('[data-testid=door-destination-shop]');
+    openShopFromScene(h);
+    h.click('[data-testid=guide-next]');
+    h.click('[data-testid=guide-next]');
+    h.click('[data-testid=guide-next]');
     h.click('[data-testid=shop-browse]');
     expect(step(h)).toBe('buy-box');
-    expect(kicker(h)).toContain('修理机器 · 1/3');
+    // 教学旧货箱是普通箱卡：价格/件数/购买键都在卡上，底部旧教程行已移除。
+    const card = h.root.querySelector<HTMLElement>('[data-testid=shop-first-repair]')!;
+    expect(card).not.toBeNull();
+    expect(card.className).toContain('shop-card');
+    expect(card.textContent).toContain('12');
+    expect(card.textContent).toContain('2 件');
+    expect(card.textContent).toContain('保底供电配件');
+    expect(card.querySelector('[data-testid=repair-box]')?.textContent?.trim()).toBe('购买旧货箱');
+    expect(h.root.querySelector('[data-testid=shop-tutorial-box]')).toBeNull();
     h.click('[data-testid=repair-box]');
-    expect(h.text('[data-testid=dialog]')).toContain('供电配件');
+    expect(h.text('[data-testid=dialog]')).toContain('箱内固定 2 件');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet.cash).toBe(6800);
     h.click('[data-testid=shop-continue-search]');
     while (h.state().boxes !== null) h.advance(1000);
-    expect(h.text('[data-testid=box-done]')).toContain('封闭式开关电源');
-    expect(step(h)).toBe('go-workshop');
-    expect(kicker(h)).toContain('修理机器 · 2/3');
+    // 搜索完成仍停在搜箱页：先介绍两件，再由玩家点“去改装台装供电”。
+    expect(h.app.ui.page).toBe('search');
+    expect(step(h)).toBe('search-summary');
+    expect(h.text('[data-testid=search-tutorial-summary]')).toContain('封闭式开关电源');
+    expect(h.text('[data-testid=search-tutorial-summary]')).toContain('可分隔零件盒');
+    expect(h.text('[data-testid=search-tutorial-summary]')).toContain('供电配件 · 这次修理要用的原件');
+    expect(h.root.querySelector('[data-testid=search-go-workshop]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toContain('[data-testid=search-go-workshop]');
     expectTarget(h);
-    h.click('[data-action=nav][data-arg=workshop]');
-    expect(step(h)).toBe('repair-part');
-    expect(target(h)).toBe('[data-testid=repair-part-power]');
-    // 夹板主按钮位不再复制同一个修理命中区；页内真实控件只有一处。
-    expect(h.root.querySelectorAll('[data-testid=repair-part-power]')).toHaveLength(1);
-    expectNoGuideAction(h);
+    h.click('[data-testid=search-go-workshop]');
+    expect(h.app.ui.page).toBe('workshop');
+    expect(step(h)).toBe('install-power');
+    expect(target(h)).toContain('[data-testid=repair-part-power]');
+    expect(h.text('[data-testid=guide]')).toContain('买旧货箱');
     h.click('[data-testid=repair-part-power]');
-    expect(h.state().firstRepair.mode).toBe('required');
-    const f = h.state().firstRepair;
-    if (f.mode !== 'required' || f.version !== 2) throw new Error('required');
-    expect(f.parts.power.holding.status).toBe('consumed');
-    expect(kicker(h)).toContain('修理机器 · 3/3');
-    expect(target(h)).toBe('.ws-nav-back');
-    h.click('.ws-nav-back');
-    h.click('[data-testid=quick-machine]');
+    expect(tutorialPhase(h.state())).toBe('spin');
+    expect(step(h)).toBe('workshop-to-machine');
+    const back = h.root.querySelector<HTMLElement>('[data-testid=workshop-to-machine]')!;
+    expect(back.getAttribute('data-action')).toBe('nav');
+    expect(back.getAttribute('data-arg')).toBe('machine');
+    expect(back.textContent).toContain('返回水果机');
+    expect(h.text('[data-testid=guide]')).toContain('搜出供电');
+    h.click('[data-testid=workshop-to-machine]');
+    expect(h.app.ui.page).toBe('machine');
     expect(step(h)).toBe('insert');
-    expect(target(h)).toMatch(/machine-coin-slot/);
-    expectTarget(h);
+    // 投币弹窗内静态引导：先投 1 币，说明机台分与可退。
     h.click('[data-testid=machine-coin-slot]');
-    h.click('[data-testid=dialog-confirm]');
-    expect(h.state().machine.credit!.value).toEqual({ num: 100, den: 1 });
+    expect(h.text('[data-testid=coin-guide]')).toContain('先投 1 币');
+    expect(h.text('[data-testid=coin-guide]')).toContain('机台分');
+    expect(h.text('[data-testid=coin-guide]')).toContain('可以退');
+    expect(h.root.querySelector('[data-testid=coin-guide]')).not.toBeNull();
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(6700);
+    expect(h.root.querySelector('[data-testid=coin-guide]')).toBeNull();
+    h.click('[data-testid=dialog-cancel]');
     expect(step(h)).toBe('bet');
-    expect(target(h)).toContain('[data-action="bet-inc"][data-arg="apple"]');
     h.click('[data-action=bet-inc][data-arg=apple]');
     expect(step(h)).toBe('spin');
-    expect(target(h)).toBe('[data-testid=spin]');
-    const rng = structuredClone(h.state().rng);
     h.click('[data-testid=spin]');
     h.runTimers();
     expect(h.state().inventory.fruits.apple).toBe(20);
-    expect(h.state().rng).toEqual(rng);
     expect(tutorialFacts(h.state())).toMatchObject({ paid: true, completed: false, fruitLanded: true, grantQty: 20 });
     expect(tutorialSpin(h.state())?.complete).not.toBeNull();
     expect(step(h)).toBe('go-inventory');
-    expect(kicker(h)).toContain('第一笔生意 · 4/4');
-    expect(target(h)).toContain('[data-testid=repair-go-inventory]');
-    expect(h.root.querySelector('[data-testid=repair-go-inventory]')).not.toBeNull();
     h.click('[data-testid=repair-go-inventory]');
     expect(step(h)).toBe('pick-apples');
-    expect(target(h)).toBe('[data-testid=inv-fruit-apple]');
     h.click('[data-testid=inv-fruit-apple]');
     expect(h.text('[data-testid=inv-qty]')).toBe('20');
     expect(step(h)).toBe('sell-apples');
-    expect(target(h)).toBe('[data-action="sell-fruit"][data-arg="apple"]');
     h.click('[data-action=sell-fruit][data-arg=apple]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().inventory.fruits.apple).toBe(0);
@@ -137,18 +191,19 @@ describe('#141 修理机器 first-run guide', () => {
     h.game.close();
   });
 
-  it('skip sits outside the card in the top-right and never executes a command', async () => {
+  it('skip sits outside the card and never executes a command', async () => {
     const h = await mount({ state: freshV2(), guide: true });
     const skip = h.root.querySelector<HTMLElement>('[data-action=guide-skip]')!;
     expect(skip).not.toBeNull();
     expect(skip.closest('[data-guide-card]')).toBeNull();
     expect(skip.parentElement?.getAttribute('data-testid')).toBe('guide');
-    expectNoGuideAction(h);
+    expectGuideActionsOnly(h);
     const before = h.state().wallet.cash;
     h.click('[data-action=guide-skip]');
     expect(step(h)).toBeNull();
     expect(h.state().wallet.cash).toBe(before);
     expect(h.state().boxes).toBeNull();
+    expect(h.state().machine.pendingSpin).toBeNull();
     h.game.close();
   });
 

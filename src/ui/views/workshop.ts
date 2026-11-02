@@ -4,7 +4,7 @@
 // #139 Page2：L06 固定 1586×992 舞台。净底整页，右侧夹板按源坐标承载待装零件／开台准备／教程三栏；
 // 候选、预览、升级配方各自固定内部滚动，主按钮与三槽卡不再追加到页底。
 
-import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, tutorialProgress, tutorialState, upgradePlan } from '../../domain';
+import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, tutorialPhase, tutorialProgress, tutorialState, upgradePlan } from '../../domain';
 import type { GameState, ItemInstance, Modifiers } from '../../domain';
 import { assetUrl, icon, img } from '../assets';
 import { trial } from '../ctx';
@@ -326,10 +326,14 @@ function workshopNav(): string {
     .join('');
 }
 
-/** R18-UI-08：画内返回/X 移到画外；上栏返回店铺／改装 / 升级／余额／设置，下栏四入口。 */
+/** R18-UI-08：画内返回/X 移到画外；上栏返回店铺／改装 / 升级／余额／设置，下栏四入口。
+ *  教程装好供电后，左上返回改为“返回水果机”，一步回机台试机，不再绕店铺首页。 */
 function workshopChrome(ctx: Ctx): string {
+  const s = ctx.state;
+  const phase = s === null ? null : tutorialPhase(s);
+  const toMachine = s !== null && s.firstRepair.mode === 'required' && s.firstRepair.version === 2 && (phase === 'spin' || phase === 'sell');
   return `<header class="ws-chrome ws-chrome-top" data-testid="workshop-chrome-top">
-      <button type="button" class="ws-nav-back ws-chrome-back" data-action="nav" data-arg="scene" data-testid="drawer-close" aria-label="返回店铺"><span aria-hidden="true">←</span><span>返回店铺</span></button>
+      <button type="button" class="ws-nav-back ws-chrome-back" data-action="nav" data-arg="${toMachine ? 'machine' : 'scene'}"${toMachine ? ' data-testid="workshop-to-machine"' : ' data-testid="drawer-close"'} aria-label="${toMachine ? '返回水果机' : '返回店铺'}"><span aria-hidden="true">←</span><span>${toMachine ? '返回水果机' : '返回店铺'}</span></button>
       <span class="ws-chrome-rule" aria-hidden="true"></span>
       <span class="ws-chrome-title">改装 / 升级</span>
       <div class="ws-chrome-right">

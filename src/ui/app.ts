@@ -8,13 +8,13 @@ import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult }
 import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { isMusicChoice } from '../app/music';
 import { localDate } from '../app/local-date';
-import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
+import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialPhase, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
 import { GameAudio, browserGameAudioDeps } from './game-audio';
 import type { GameAudioDeps, MusicAsset } from './game-audio';
 import { gameMusicAssets } from './game-music-assets';
-import { finishGuide, GUIDE_FALLBACK, guideDisabledReason, guideTargetState, noteGuidePage, placeGuideCard, renderGuide, resetGuide, skipGuide } from './guide';
+import { advanceGuideIntro, finishGuide, GUIDE_FALLBACK, guideDisabledReason, guideTargetState, markCoinIntroSeen, markMachineStartTried, placeGuideCard, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import { CoinFeeder } from './coin-feeder';
 import { pageArt } from './page-art';
@@ -305,7 +305,11 @@ export class App {
     this.coinFeeder = new CoinFeeder({
       root,
       allowed: () => !this.disposed && this.ui.dialog?.id === 'credit-insert' && this.reason({ type: 'InsertCoins', amountMinor: this.config.currency.moneyScale }) === null,
-      insert: () => this.act({ type: 'InsertCoins', amountMinor: this.config.currency.moneyScale }),
+      insert: () => {
+        const ok = this.act({ type: 'InsertCoins', amountMinor: this.config.currency.moneyScale });
+        if (ok) this.noteTutorialCoinInserted();
+        return ok;
+      },
       reducedMotion: () => this.prefs.reducedMotion,
     });
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
@@ -542,10 +546,9 @@ export class App {
     patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
     this.regions.session.toggleAttribute('inert', drawerOpen);
     patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
-    noteGuidePage(ctx);
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
-    patch(this.regions.guide, this.story === null && this.guideEnabled ? renderGuide(ctx) : '');
+    patch(this.regions.guide, this.story === null && this.guideEnabled ? renderGuide(ctx, this.musicReady()) : '');
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block, hudWallet(ctx, { cls: 'pg-wallet', testid: 'prologue-wallet', compact: true }), this.prefs.reducedMotion));
@@ -626,6 +629,19 @@ export class App {
     } else {
       spot.style.display = 'none';
     }
+    // “先按一下启动”的透明命中区与聚光贴同一真实 bbox；缺目标时不铺一块隐形可点区。
+    const hit = layer.querySelector<HTMLElement>('[data-guide-hit]');
+    if (hit !== null) {
+      if (targetRect === null) {
+        hit.style.display = 'none';
+      } else {
+        hit.style.display = 'block';
+        hit.style.left = `${targetRect.left}px`;
+        hit.style.top = `${targetRect.top}px`;
+        hit.style.width = `${targetRect.width}px`;
+        hit.style.height = `${targetRect.height}px`;
+      }
+    }
     const blockers: Array<{ left: number; top: number; width: number; height: number }> = [];
     const addBlocker = (el: Element | null | undefined): void => {
       if (el === null || el === undefined) return;
@@ -636,8 +652,9 @@ export class App {
       if (r.width <= 0 || r.height <= 0) return;
       blockers.push({ left: r.left, top: r.top, width: r.width, height: r.height });
     };
-    // R11：跳过键与右下音乐在引导之上可见可点；卡片与它们保持间距。
+    // R11：跳过键、开声入口与右下音乐在引导之上可见可点；卡片与它们保持间距。
     addBlocker(layer.querySelector<HTMLElement>('.guide-skip-fixed'));
+    addBlocker(layer.querySelector<HTMLElement>('.guide-audio'));
     addBlocker(this.regions.music.querySelector<HTMLElement>('.music-dock'));
     const keep = layer.dataset.guideKeep;
     if (keep !== undefined && keep !== '') {
@@ -866,6 +883,12 @@ export class App {
   /** 音乐控件只读引擎状态；无资源时返回空串（公开构建）。 */
   private musicView(): string {
     return renderMusicDock({ status: this.music.status(), expanded: this.musicExpanded });
+  }
+
+  /** 引导只在不阻塞时提供开声入口：无资源、已选关闭、已经 ready 或浏览器不可用时都不再显示。 */
+  private musicReady(): boolean {
+    const status = this.music.status();
+    return !status.available || status.choice === 'off' || status.state === 'ready' || status.state === 'unavailable';
   }
 
   /** 音频状态变化只局部更新控件，不触发整页 render → 再次 sync 的循环。 */
@@ -1355,6 +1378,12 @@ export class App {
     }
     this.invalidate();
     return true;
+  }
+
+  /** 第一枚教学币真正到账后，弹窗内的“先投 1 币”说明不再重复。只写本地引导状态。 */
+  private noteTutorialCoinInserted(): void {
+    const s = this.game.getState();
+    if (s !== null && tutorialPhase(s) === 'spin') markCoinIntroSeen(s.sessionId);
   }
 
   /**
@@ -1926,7 +1955,7 @@ export class App {
         this.musicExpanded = false;
         return this.render();
       case 'music-play':
-        void this.music.unlock();
+        void this.music.unlock().then(() => this.render());
         return;
       case 'music-choice':
         this.musicExpanded = true;
@@ -1936,6 +1965,26 @@ export class App {
         this.render();
         (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
         return;
+      case 'guide-next': {
+        const cur = this.game.getState();
+        if (cur === null) return;
+        if (arg === 'shop-intro') advanceGuideIntro(cur.sessionId);
+        else if (arg === 'coin-intro') markCoinIntroSeen(cur.sessionId);
+        this.render();
+        // 换步后旧按钮被替换；键盘玩家继续停在“继续”或右上跳过上。
+        (this.regions.guide.querySelector<HTMLElement>('[data-action=guide-next]')
+          ?? this.regions.guide.querySelector<HTMLElement>('[data-action=guide-skip]'))?.focus();
+        return;
+      }
+      case 'guide-try-start': {
+        const cur = this.game.getState();
+        if (cur === null) return;
+        // 只记录“玩家试过启动”，不提交 StartSpin、不扣机台分、不改变开奖结果。
+        markMachineStartTried(cur.sessionId);
+        this.toast('warn', '机器还缺供电配件，启动不了。先去改装工作台修好它。');
+        this.render();
+        return;
+      }
       case 'guide-done':
         finishGuide();
         this.render();
@@ -1993,9 +2042,15 @@ export class App {
           confirmLabel: '确认取回', blocked: () => this.reason(body), onConfirm: () => this.act(body) }, trigger);
       }
       case 'repair-box':
-        return this.openDialog({ id: 'repair-box', title: '配件箱 · 12币',
+        return this.openDialog({ id: 'repair-box', title: '旧货箱（教学） · 12币',
           focusAfterConfirm: ['[data-testid=shop-continue-search]'],
-          body: () => '<p>教学配件箱只保底这次修理所需的一件供电配件。购买时一次定下箱内件数、品质与分类，内容随机，不预告具体物品；按真实尺寸与品质耗时搜箱，整箱揭晓后自动入库。教程只可购买一次。</p>',
+          body: () => {
+            const cur = this.game.getState();
+            const v2 = cur !== null && cur.firstRepair.mode === 'required' && cur.firstRepair.version === 2;
+            return v2
+              ? '<p>买下教学旧货箱，钱包扣 <b>12 币</b>。箱内固定 2 件：一件供电配件，一件可分隔零件盒；买好后到淘货页点“继续搜箱”，整箱揭晓后自动入库。</p><p>这是教程唯一一次旧货箱；正常经营的箱子随机产出。</p>'
+              : '<p>教学旧货箱只保底这次修理所需的一件供电配件。购买时一次定下箱内件数、品质与分类，内容随机，不预告具体物品；按真实尺寸与品质耗时搜箱，整箱揭晓后自动入库。教程只可购买一次。</p>';
+          },
           confirmLabel: '确认购买', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
           onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.ui.shopView = 'boxes'; } }, trigger);
       case 'repair-insert': this.act({ type: 'InsertCoins', amountMinor: 100 }); return;
@@ -2351,7 +2406,10 @@ export class App {
             cancelLabel: '完成',
             blocked: () => (this.ui.creditAmount > 0 ? this.reason({ type: 'InsertCoins', amountMinor: this.ui.creditAmount }) : '请输入大于 0 的金额'),
             onConfirm: () => {
-              if (this.act({ type: 'InsertCoins', amountMinor: this.ui.creditAmount })) this.toast('ok', `已投入 ${money(this.ui.creditAmount, sc)} 币`);
+              if (this.act({ type: 'InsertCoins', amountMinor: this.ui.creditAmount })) {
+                this.noteTutorialCoinInserted();
+                this.toast('ok', `已投入 ${money(this.ui.creditAmount, sc)} 币`);
+              }
             },
           },
           trigger,
@@ -2368,7 +2426,10 @@ export class App {
         const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
         const need = bal === null ? 0 : coinsNeeded(bal.value, bal.rate, units);
         if (need <= 0) return;
-        if (this.act({ type: 'InsertCoins', amountMinor: need })) this.toast('ok', `已投入 ${money(need, sc)} 币，够押 ${units} 分`);
+        if (this.act({ type: 'InsertCoins', amountMinor: need })) {
+          this.noteTutorialCoinInserted();
+          this.toast('ok', `已投入 ${money(need, sc)} 币，够押 ${units} 分`);
+        }
         return;
       }
       case 'credit-withdraw': {

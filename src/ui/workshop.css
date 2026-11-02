@@ -293,6 +293,15 @@
 .search-side-notes::-webkit-scrollbar-thumb { background: #b08a4a88; border-radius: 5px; }
 .search-side-note { margin: 0 0 12px; font: 400 24px/1.5 'Songti SC', serif; color: #efe0c4; }
 .search-side-fine { margin: 10px 0 0; font-size: 19px; line-height: 1.5; color: #c7b696; }
+/* 教学旧货箱完成态：只列箱内两件、品质与用途；按钮仍在右纸，不自动跳改装。 */
+.search-side-notes.is-tutorial { overflow: hidden; }
+.search-tutorial-summary { color: #efe0c4; }
+.search-tutorial-summary > b { display: block; margin: 0 0 7px; font: 700 23px/1.2 'Songti SC', serif; color: #ffe4b0; }
+.search-tutorial-summary ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.search-tutorial-summary li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: 19px; line-height: 1.25; }
+.search-tutorial-summary li > span:last-child { flex-basis: 100%; color: #c9b795; font-size: 15px; line-height: 1.3; }
+.search-tutorial-summary .quality { font-size: 12px; }
+.high-contrast .search-tutorial-summary, .high-contrast .search-tutorial-summary > b, .high-contrast .search-tutorial-summary li > span:last-child { color: #fff; }
 .search-stage .search-notes { margin-top: 14px; font-size: 19px; color: #c7b696; }
 .search-stage .search-notes summary { cursor: pointer; color: #d9c7a6; }
 .search-stage .search-notes-body p { margin: 6px 0; font-size: 19px; line-height: 1.45; color: #c7b696; }

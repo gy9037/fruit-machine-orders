@@ -564,7 +564,19 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
   const spinning = ctx.ui.spin !== null || s.machine.pendingSpin !== null;
   const withdrawReason = withdraw.ok ? '' : withdraw.code === 'E_CREDIT_EMPTY' ? '没有可退的整分币' : withdraw.reason;
   const fillReason = spinning ? '正在开奖，停灯后再操作' : fill !== null && !fill.ok ? fill.reason : '';
+  // 新手投币说明：只在教学首抽前出现，讲清机台分、可退与“先投 1 币”，不新增命令。
+  const tut = tutorialState(s);
+  const teachingCoin = tut !== null && tutorialPhase(s) === 'spin' && tut.teachingInsert === null;
+  const guideBlock = teachingCoin
+    ? `<section class="coin-guide" data-testid="coin-guide" aria-label="新手投币引导">
+        <b class="coin-guide-title">新手引导 · 先投 1 币</b>
+        <p>投币换的是<strong>机台分</strong>，押分只扣机台分，不动机台外的钱。整分币可以退；不足 0.01 币的尾数会留在水果机。</p>
+        <p class="coin-guide-steps"><span><i aria-hidden="true">1</i>点下面铜槽“投入 1 币”</span><span><i aria-hidden="true">2</i>点“完成”关掉弹窗</span><span><i aria-hidden="true">3</i>回机台押苹果 1 分</span></p>
+        <span class="coin-guide-pointer" aria-hidden="true">↓ 先投这里 ↓</span>
+      </section>`
+    : '';
   return `<div class="coin-operation">
+    ${guideBlock}
     <p class="coin-tip" data-testid="coin-tip">点铜槽“投入 1 币”，每点一次进 1 币，可连续点击；也可在下面手动输入数量，或在这里补够/退币，或点“取消”。</p>
     <div class="coin-balances" aria-live="polite"><span><small>钱包可用</small><strong><b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> <em>币</em></strong></span><span><small>机台可押</small><strong><b class="num" data-testid="coin-credits">${credit.whole}</b> <em>分</em></strong></span></div>
     <section class="coin-credit-actions" data-testid="coin-credit-actions" aria-labelledby="coin-credit-actions-title">
@@ -575,8 +587,9 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
       </div>
       <p class="coin-credit-note" data-testid="coin-credit-note">${esc(withdrawReason !== '' ? withdrawReason : fillReason !== '' ? fillReason : '补够只投入本次押注缺口；退币只退整分币。')}</p>
     </section>
-    <section class="coin-quick coin-quick-feeder" aria-labelledby="coin-quick-title">
+    <section class="coin-quick coin-quick-feeder${teachingCoin ? ' is-guided' : ''}" aria-labelledby="coin-quick-title">
       <h3 id="coin-quick-title">投入金币</h3>
+      ${teachingCoin ? '<span class="coin-guide-tag" aria-hidden="true">先投这里</span>' : ''}
       <button type="button" class="coin-feeder" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-label="投币：每次点击放入1币，可连续点击" aria-describedby="coin-one-help">
         ${coinChute('coin-chute-scene', '<span class="coin-fx-stage" data-coin-fx data-key="coin-fx" data-keep></span>')}
         <span class="coin-feeder-label">投 入 1 币</span>
@@ -774,11 +787,10 @@ export function renderMachine(ctx: Ctx): string {
   const missing = [
     'G-LUCK 特殊奖为候选规则，待用户确认；不是原厂参数',
   ];
-  // 首修上下文入口：隐藏的 legacy 按钮仍在 DOM 供测试/读屏，但引导与玩家用这块可见小按钮。
+  // 首修上下文入口：维修/换件都从这块常驻的“改装工作台”进；教程只是高亮它，不造一次性按钮。
   const tut = tutorialState(s);
   const tutPhase = tut === null ? null : tutorialPhase(s);
   const tutActive = tut !== null && tutorialSale(s) === null;
-  const goWorkshop = tutActive && (tutPhase === 'install-drive' || tutPhase === 'install-power');
   const goInventory = tutActive && tutPhase === 'sell';
   return `<div class="machine-page">
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
@@ -793,8 +805,9 @@ export function renderMachine(ctx: Ctx): string {
       <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1524, 8, 62, 62])}><span class="m35-gear" aria-hidden="true">⚙</span></button>
     </header>
     ${renderFirstRepair(ctx)}
-    ${goWorkshop ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="workshop" data-key="repair-go-workshop" data-testid="repair-go-workshop" ${at([508, 212, 188, 34])}>去改装 ›</button>` : ''}
-    ${goInventory ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>` : ''}
+    ${goInventory
+      ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>`
+      : `<button type="button" class="repair-context-go at" data-action="nav" data-arg="workshop" data-key="repair-go-workshop" data-testid="repair-go-workshop" ${at([508, 212, 188, 34])}>改装工作台 ›</button>`}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
          <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) || tutorialDriveRepaired(s) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
