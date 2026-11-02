@@ -621,7 +621,7 @@
 .mc-board .m35-bet-panel-art { z-index: 1; }
 .mc-board .m35-bet { z-index: 3; background: none; border: 0; overflow: visible; }
 .mc-board .m35-bet.bet-on { border: 0; }
-.mc-board .m35-minus { position: absolute; left: 0; top: 6px; width: 72px; height: 29px; z-index: 4; display: grid; place-items: center; padding: 0; border: 1px solid #8a6034; border-radius: 4px; background: linear-gradient(#f6e7c3, #d8bd8d); color: #4a2d14; font: 900 24px/1 var(--mono); box-shadow: inset 0 2px 0 #fff8e6, 0 2px 3px #0008; cursor: pointer; overflow: hidden; }
+.mc-board .m35-minus { position: absolute; left: 0; top: 6px; width: 72px; height: 29px; min-height: 0; box-sizing: border-box; z-index: 4; display: grid; place-items: center; padding: 0; border: 1px solid #8a6034; border-radius: 4px; background: linear-gradient(#f6e7c3, #d8bd8d); color: #4a2d14; font: 900 24px/1 var(--mono); box-shadow: inset 0 2px 0 #fff8e6, 0 2px 3px #0008; cursor: pointer; overflow: hidden; }
 .mc-board .m35-minus-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; transition: opacity .04s linear; }
 .mc-board .m35-minus-pressed, .mc-board .m35-minus-disabled { opacity: 0; }
 .mc-board .m35-minus:has(.m35-minus-art) { border: 0; background: transparent; box-shadow: none; }
