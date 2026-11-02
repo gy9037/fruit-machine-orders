@@ -7,19 +7,53 @@ import type { GameState } from './types';
 
 export const TUTORIAL_POWER_DEF = 'enclosed_switching_psu';
 export const TUTORIAL_POWER_QUALITY = 'blue';
+/** 教学旧货箱第二件：灰品质 2×2 收纳材料，不是首修原件，入库后可正常收购/低价出售。 */
+export const TUTORIAL_EXTRA_DEF = 'compartment_organizer';
+export const TUTORIAL_EXTRA_QUALITY = 'gray';
 export const TUTORIAL_BOX_PRICE = 1200;
 export const TUTORIAL_APPLE_QTY = 20;
 
 type Tutorial = Extract<FirstRepair, { mode: 'required'; version: 2 }>;
+
+export type TutorialPhase = 'install-drive' | 'buy-box' | 'search' | 'install-power' | 'spin' | 'sell' | 'done';
 
 export function tutorialState(state: GameState): Tutorial | null {
   const f = state.firstRepair;
   return f.mode === 'required' && f.version === 2 ? f : null;
 }
 
+/** 新档教学旧马达已登记；旧 v2 存档没有该实例时继续走单供电兼容路径。 */
+export function tutorialHasDrive(state: GameState): boolean {
+  const f = tutorialState(state);
+  return f !== null && f.parts.drive.origin !== null;
+}
+
+export function tutorialDriveRepaired(state: GameState): boolean {
+  const f = tutorialState(state);
+  return f !== null && f.parts.drive.holding.status === 'consumed';
+}
+
 export function tutorialPowerRepaired(state: GameState): boolean {
   const f = tutorialState(state);
   return f !== null && f.parts.power.holding.status === 'consumed';
+}
+
+/**
+ * 首修阶段只读判定。顺序固定：完成 → 已试机 → 已修好 → 供电可装/待取回 → 搜箱 → 装旧马达 → 买箱。
+ * 旧 v2 存档没有旧马达（origin=null）时跳过 install-drive，保留单供电教程。
+ */
+export function tutorialPhase(state: GameState): TutorialPhase | null {
+  const f = tutorialState(state);
+  if (f === null) return null;
+  if (f.teachingSale !== null) return 'done';
+  if (f.teachingSpin?.complete != null) return 'sell';
+  const power = f.parts.power;
+  if (power.holding.status === 'consumed') return 'spin';
+  const powerItem = power.origin === null ? undefined : state.inventory.items[power.origin.itemId];
+  if (power.holding.status === 'custody' || powerItem?.location === 'warehouse') return 'install-power';
+  if (f.box !== null) return 'search';
+  if (f.parts.drive.origin !== null && f.parts.drive.holding.status !== 'consumed') return 'install-drive';
+  return 'buy-box';
 }
 
 export function tutorialSpin(state: GameState): TutorialSpin | null {

@@ -88,9 +88,13 @@ export const SEED = [20261019, 1, 2, 3] as const;
 /** #118 前的教程档夹具：保留 recycler，明确历史资格；生产 createInitialState 仍是 required。 */
 export function historicalInitialState(options: Parameters<typeof createInitialState>[0]): GameState {
   const state = createInitialState(options);
-  if (state.firstRepair.mode === 'required') {
-    const id = state.firstRepair.parts.power.origin?.itemId;
-    if (id !== undefined) { delete state.inventory.items[id]; state.counters.item--; }
+  // v2 新档会发教学旧马达；历史档夹具明确不领取本轮教程资产，只保留 recycler。
+  if (state.firstRepair.mode === 'required' && state.firstRepair.version === 2) {
+    for (const role of ['drive', 'power'] as const) {
+      const id = state.firstRepair.parts[role].origin?.itemId;
+      if (id !== undefined) delete state.inventory.items[id];
+    }
+    state.counters.item = 1;
   }
   state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: options.config.key, atSeq: 0 };
   return state;

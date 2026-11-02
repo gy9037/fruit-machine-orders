@@ -10,7 +10,7 @@ import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
 import { addLedger } from './machine';
 import type { HandlerResult } from './machine';
-import { tutorialProgress, tutorialPowerRepaired, tutorialState, TUTORIAL_APPLE_QTY, TUTORIAL_BOX_PRICE, TUTORIAL_POWER_DEF, TUTORIAL_POWER_QUALITY } from './tutorial';
+import { tutorialHasDrive, tutorialPhase, tutorialProgress, tutorialPowerRepaired, tutorialState, TUTORIAL_APPLE_QTY, TUTORIAL_BOX_PRICE, TUTORIAL_EXTRA_DEF, TUTORIAL_EXTRA_QUALITY, TUTORIAL_POWER_DEF, TUTORIAL_POWER_QUALITY } from './tutorial';
 import type { FirstRepair, GameState, ItemInstance, RepairOrigin, RepairPart, RepairRef, RepairRole, TutorialSale, TutorialSpin } from './types';
 
 export const REPAIR_BOX_ID = 'first-repair';
@@ -26,9 +26,17 @@ const reference = (state: GameState, cmd: Command, prefix: string): RepairRef =>
 const originOf = (item: ItemInstance): RepairOrigin => ({ itemId: item.id, defId: item.defId, quality: item.quality, source: { ...item.source } });
 const part = (item: ItemInstance | null): RepairPart => ({ origin: item === null ? null : originOf(item), holding: item === null ? { status: 'unissued' } : { status: 'owned' }, sales: 0, reclaims: 0, soldMinor: 0, reclaimedMinor: 0, lastReclaim: null });
 
-/** 新档（R5A）：单供电配件教程，配件从 12 币配件箱里固定开出。 */
-export function initialFirstRepair(): Extract<FirstRepair, { mode: 'required'; version: 2 }> {
-  return { mode: 'required', version: 2, parts: { power: part(null), drive: part(null), dispense: part(null) }, box: null, teachingInsert: null, teachingSpin: null, teachingSale: null, selfTaste: 'not-enabled' };
+/**
+ * 新档：教学旧马达已发到仓库，供电配件从 12 币旧货箱里固定开出（箱内另有可分隔零件盒）。
+ * 不传 drive 时保持未生成，供旧 v2 测试/兼容路径使用。
+ */
+export function initialFirstRepair(drive: ItemInstance | null = null): Extract<FirstRepair, { mode: 'required'; version: 2 }> {
+  return { mode: 'required', version: 2, parts: { power: part(null), drive: part(drive), dispense: part(null) }, box: null, teachingInsert: null, teachingSpin: null, teachingSale: null, selfTaste: 'not-enabled' };
+}
+
+/** 新档 v2 的安装顺序：有旧马达时先运转后供电；旧 v2 存档没有旧马达时仍只装供电。 */
+function v2Roles(state: GameState): readonly RepairRole[] {
+  return tutorialHasDrive(state) ? ['drive', 'power'] : ['power'];
 }
 
 /** 旧三部位流程的初始状态，供读取/测试既有 v1 存档；生产新档不调用。 */
@@ -52,10 +60,13 @@ export function firstFruitUnlocked(state: GameState): boolean {
 }
 
 /** reducer 和 UI 共用；身份检查之后执行，不依赖字幕或页面。 */
-export function firstRepairCommandBlock(state: GameState, cmd: Pick<Command, 'type'>): RejectReason | null {
+export function firstRepairCommandBlock(state: GameState, cmd: Pick<Command, 'type'> & { readonly itemIds?: readonly string[] }): RejectReason | null {
   const f = state.firstRepair;
   if (f.mode === 'legacy') return null;
   if (f.version === 2) {
+    // 教学旧马达是绑定教程的永久原件：任何出售入口都整笔拒绝，给出真实原因而不是静默移除。
+    const driveId = f.parts.drive.origin?.itemId;
+    if (driveId !== undefined && ['SellItem', 'SellBuyback', 'SellLowPrice'].includes(cmd.type) && cmd.itemIds?.includes(driveId) === true) return 'E_REPAIR_UNAVAILABLE';
     // 修理完成前只允许查看/调押分与计时；买箱、安装、接单等可选支出仍须教程先完成。
     if (!tutorialPowerRepaired(state)) {
       return ['Tick', 'Noop', 'Debug', 'SetBet', 'ClearBets', 'BuyFirstRepairBox', 'RepairPart', 'ReclaimRepairItem', 'GrantDailyIncome', 'ClaimRecovery', 'SellItem', 'SellBuyback', 'SellLowPrice', 'SellFruit', 'SellRemainder'].includes(cmd.type) ? null : 'E_FIRST_REPAIR_REQUIRED';
@@ -88,7 +99,8 @@ export function buyFirstRepairBox(state: GameState, cmd: Cmd<'BuyFirstRepairBox'
   const f = state.firstRepair;
   if (f.mode !== 'required' || f.box !== null) return fail('E_REPAIR_UNAVAILABLE');
   if (state.wallet.cash - state.wallet.frozen < TUTORIAL_BOX_PRICE) return fail('E_INSUFFICIENT_FUNDS');
-  const specs = f.version === 2 ? [REPAIR_PARTS.power] : [REPAIR_PARTS.drive, REPAIR_PARTS.dispense];
+  // 新 v2 旧货箱两件：供电配件 + 可分隔零件盒；后者不是首修原件，入库后按普通材料处理。
+  const specs = f.version === 2 ? [REPAIR_PARTS.power, { defId: TUTORIAL_EXTRA_DEF, quality: TUTORIAL_EXTRA_QUALITY }] : [REPAIR_PARTS.drive, REPAIR_PARTS.dispense];
   if (![state.counters.box + 1, state.counters.item + specs.length, state.stats.boxesOpened + 1].every(Number.isSafeInteger)) return fail('E_COUNTER_EXHAUSTED');
   const defs = specs.map(p => config.items.find(d => d.id === p.defId && d.qualityId === p.quality));
   if (defs.some(d => !d?.footprint)) return fail('E_CONFIG_MISMATCH');
@@ -103,7 +115,7 @@ export function buyFirstRepairBox(state: GameState, cmd: Cmd<'BuyFirstRepairBox'
     items[id] = { id, defId: def!.id, kind: def!.kind, quality: def!.qualityId, source: { kind: 'box', boxId }, location: 'box', slot: null, upgrade: null };
     return { itemId: id, cells: placed.cells[i]!, revealMs: config.qualities.find(q => q.id === def!.qualityId)!.revealMs };
   });
-  // 单配件教程只把供电件登记为首修原件；旧三部位档仍登记运转/出果。
+  // v2 只把供电件登记为首修原件，第二件零件盒留在库存；旧三部位档仍登记运转/出果。
   const parts = f.version === 2
     ? { ...f.parts, power: part(items[ids[0]!]!) }
     : { ...f.parts, drive: part(items[ids[0]!]!), dispense: part(items[ids[1]!]!) };
@@ -126,7 +138,7 @@ export function repairPart(state: GameState, cmd: Cmd<'RepairPart'>, config: Gam
   if (locked !== null) return fail(locked);
   const f = state.firstRepair;
   if (f.mode !== 'required') return fail('E_REPAIR_UNAVAILABLE');
-  const roles: readonly RepairRole[] = f.version === 2 ? ['power'] : REPAIR_ROLES;
+  const roles: readonly RepairRole[] = f.version === 2 ? v2Roles(state) : REPAIR_ROLES;
   if (!roles.includes(cmd.role)) return fail('E_REPAIR_UNAVAILABLE');
   const p = f.parts[cmd.role];
   const preceding = roles.slice(0, roles.indexOf(cmd.role));
@@ -145,6 +157,9 @@ export function repairPart(state: GameState, cmd: Cmd<'RepairPart'>, config: Gam
 export function protectRepairSale(before: GameState, result: HandlerResult, cmd: Cmd<'SellLowPrice'> | Cmd<'SellBuyback'>, prices: ReadonlyMap<string, number>): HandlerResult {
   const f = before.firstRepair;
   if (!result.ok || f.mode !== 'required') return result;
+  // 教学旧马达不可转卖；即便出售处理器先算出成交，也整笔拒绝并保留原实例。
+  const driveId = f.version === 2 ? f.parts.drive.origin?.itemId : undefined;
+  if (driveId !== undefined && cmd.itemIds.includes(driveId)) return fail('E_REPAIR_UNAVAILABLE');
   const parts = { ...f.parts };
   const roles = f.version === 2 ? (['power'] as const) : REPAIR_ROLES;
   const sale = reference(before, cmd, cmd.type === 'SellLowPrice' ? 'lowprice' : 'buyback');
@@ -283,7 +298,7 @@ export function repairSalePreview(state: GameState, ids: readonly string[], unit
 /** 未揭晓物不向资源消费者暴露 origin；必要材料配方说明可独立显示。 */
 export function firstRepairView(state: GameState) {
   const f = state.firstRepair;
-  const roles: readonly RepairRole[] = f.mode === 'required' && f.version === 2 ? ['power'] : REPAIR_ROLES;
+  const roles: readonly RepairRole[] = f.mode === 'required' && f.version === 2 ? v2Roles(state) : REPAIR_ROLES;
   const parts = f.mode === 'legacy' ? [] : roles.map(role => {
     const p = f.parts[role];
     const item = p.origin ? state.inventory.items[p.origin.itemId] : undefined;
@@ -300,6 +315,7 @@ export function firstRepairView(state: GameState) {
       reclaimMinor: p.holding.status === 'custody' ? p.holding.receipt.receivedMinor : null };
   });
   const progress = f.mode === 'required' && f.version === 2 ? tutorialProgress(state) : parts.filter(p => p.status === 'consumed').length;
-  return { mode: f.mode, version: f.version, parts, progress, boxBought: f.mode === 'required' && f.box !== null, boxCompleted: f.mode === 'required' && f.box?.completedSeq != null,
+  return { mode: f.mode, version: f.version, parts, progress, phase: f.mode === 'required' && f.version === 2 ? tutorialPhase(state) : null,
+    boxBought: f.mode === 'required' && f.box !== null, boxCompleted: f.mode === 'required' && f.box?.completedSeq != null,
     complete: firstRepairComplete(state), unlocked: firstFruitUnlocked(state), ...tutorialFacts(state) };
 }

@@ -2,7 +2,7 @@
 // 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
 // #120 机台分账：投币换机台分、押分只扣整数分；余额、可押整数分、还差金额都读领域 creditBalance／coinsNeeded，UI 不另算。
 
-import { betCost, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, tutorialProgress, tutorialSale, tutorialState } from '../../domain';
+import { betCost, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState } from '../../domain';
 import type { CreditBalance, GameState, PendingSpin, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, inventoryFruitIcon, symbolDrawAsset, symbolDrawId } from '../assets';
 import { betPresetTarget } from '../bets';
@@ -11,7 +11,6 @@ import type { Ctx } from '../ctx';
 import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioText, SLOT_NAMES, symbolName } from '../format';
 import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolIsPoint, symbolRewardName, visibleFruits } from '../fruits';
 import { iconTier, symbolIconTier, topMultiplier } from '../lamp-size';
-import { guideReached } from '../guide';
 import { renderFirstRepair } from './first-repair';
 import { artDigits, coinChute, pageArt } from '../page-art';
 
@@ -777,10 +776,10 @@ export function renderMachine(ctx: Ctx): string {
   ];
   // 首修上下文入口：隐藏的 legacy 按钮仍在 DOM 供测试/读屏，但引导与玩家用这块可见小按钮。
   const tut = tutorialState(s);
-  const tutProgress = tut === null ? -1 : Math.max(tutorialProgress(s), guideReached(s.sessionId));
+  const tutPhase = tut === null ? null : tutorialPhase(s);
   const tutActive = tut !== null && tutorialSale(s) === null;
-  const goWorkshop = tutActive && (tutProgress === 0 || tutProgress === 2);
-  const goInventory = tutActive && tutProgress >= 4;
+  const goWorkshop = tutActive && (tutPhase === 'install-drive' || tutPhase === 'install-power');
+  const goInventory = tutActive && tutPhase === 'sell';
   return `<div class="machine-page">
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>余额 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
@@ -798,7 +797,7 @@ export function renderMachine(ctx: Ctx): string {
     ${goInventory ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>` : ''}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
-         <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
+         <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) || tutorialDriveRepaired(s) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
           ${layer(BET_PANEL_ID, [785, 800, 616, 169], 'm35-bet-panel-art')}
           <span class="mc-expansion-cover m35-cover at" ${at([964, 718, 74, 74])} aria-hidden="true"></span><span class="mc-expansion-cover m35-cover at" ${at([1050, 718, 74, 74])} aria-hidden="true"></span>
           <div class="mc-marquee">

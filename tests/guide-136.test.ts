@@ -42,6 +42,8 @@ describe('#141 修理机器 first-run guide', () => {
     expect(target(h)).toBe('.ws-nav-back');
     expect(h.text('[data-testid=guide]')).toContain('供电配件');
     expectNoGuideAction(h);
+    // 下一阶段 guide Agent 会把旧马达接进引导；本阶段测试按真实首修顺序手动装好再离开。
+    h.click('[data-testid=repair-part-drive]');
     h.click('.ws-nav-back');
     expect(step(h)).toBe('go-shop');
     expect(kicker(h)).toContain('修理机器 · 1/3');
@@ -65,6 +67,7 @@ describe('#141 修理机器 first-run guide', () => {
     const h = await mount({ state: freshV2(), guide: true });
     openMachine(h);
     h.click('[data-testid=repair-go-workshop]');
+    h.click('[data-testid=repair-part-drive]');
     h.click('.ws-nav-back');
     (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');

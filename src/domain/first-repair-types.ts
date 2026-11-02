@@ -56,7 +56,8 @@ export interface TutorialSale {
  * 首修状态：
  * - legacy：历史资格，不要求本次教程。
  * - version 1：旧的三部位 + 校准流程，只用于读取既存存档；新档不再创建。
- * - version 2（R5A）：单供电配件教程；买 12 币配件箱 → 搜箱 → 真实修理 → 真实投币押苹果1分 → 固定苹果20 → 散卖 20。
+ * - version 2（R5A + 教程旧马达）：先装教学旧马达 → 买 12 币旧货箱（供电 + 可分隔零件盒）→ 搜箱 → 真实修理供电
+ *   → 真实投币押苹果1分 → 固定苹果20 → 散卖 20。旧 v2 存档没有旧马达时仍按原单供电路径读取。
  */
 export type FirstRepair =
   | { mode: 'legacy'; version: 1; fromSchema: number; fromConfigId: string; atSeq: number }
@@ -70,7 +71,7 @@ export type FirstRepair =
   }
   | {
     mode: 'required'; version: 2;
-    /** 只有 power 有意义；drive/dispense 恒为未生成，保留旧字段以复用保管/售回读模型。 */
+    /** power 为首修供电件；drive 为新档教学旧马达（旧 v2 存档可为未生成）；dispense 恒未生成。 */
     parts: Record<RepairRole, RepairPart>;
     box: null | { boxId: string; purchase: RepairRef; paidMinor: 1200; itemIds: string[]; completedSeq: number | null };
     teachingInsert: null | { transaction: RepairRef; amountMinor: number };

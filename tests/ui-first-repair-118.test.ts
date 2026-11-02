@@ -33,9 +33,10 @@ describe('#118 native first repair UI', () => {
     expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')?.split(' || ')[0]).toBe('[data-testid=hs-machine]');
     h.click('[data-testid=hs-machine]');
     expect(h.app.ui.page).toBe('machine');
-    expect(h.text('[data-testid=first-repair]')).toContain('修理机器 0/3');
+    expect(h.text('[data-testid=first-repair]')).toContain('修理机器 · 运转 0/2');
     expect(h.state().customers.started).toBe(false);
     h.click('[data-testid=machine-workshop]');
+    h.click('[data-testid=repair-part-drive]');
     h.click('.ws-nav-back');
     (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');

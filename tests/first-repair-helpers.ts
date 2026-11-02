@@ -9,6 +9,7 @@ const config = sampleConfig();
 export function fresh118(): GameState {
   const state = createInitialState({ sessionId: 'repair-test', seed: SEED, config, createdOn: localDate() });
   const power: ItemInstance = { id: 'it_000002', defId: 'enclosed_switching_psu', kind: 'material', quality: 'blue', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: null };
+  // v1 夹具沿用旧教程的供电 ID；覆盖掉新档教学旧马达，保持旧三部位语义。
   state.inventory.items[power.id] = power;
   state.counters.item = 2;
   state.firstRepair = initialFirstRepairV1(power);
@@ -21,9 +22,10 @@ export function v2Driver() { return driver(config, freshV2()); }
 /** R5A：已买箱、搜完、修好；尚未投币。 */
 export function v2Repaired(): GameState {
   const d = v2Driver();
+  d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'drive')!.repair!);
   d.ok({ type: 'BuyFirstRepairBox' });
   while (d.s().boxes !== null) d.ok({ type: 'Tick', online: true, deltaMs: 10000 });
-  d.ok(firstRepairView(d.s()).parts[0]!.repair!);
+  d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'power')!.repair!);
   return d.s();
 }
 /** R5A：修好后已真实投 1 币。 */

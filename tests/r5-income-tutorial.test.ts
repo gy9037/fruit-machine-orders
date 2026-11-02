@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { localDate } from '../src/app/local-date';
-import { apply, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriveRng, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../src/domain';
+import { apply, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriveRng, firstRepairView, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../src/domain';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { fnv1a32 } from '../src/persistence/checksum';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
@@ -66,13 +66,16 @@ describe('R5 自然日修理收入', () => {
 });
 
 describe('R5 教程件与旧档迁移', () => {
-  it('新档保留绿色 recycler；蓝色供电配件从 12 币配件箱固定开出，不占用教程件 ID', () => {
+  it('新档保留绿色 recycler；教学旧马达与蓝色供电配件各自占用单调实例 ID，旧货箱固定开两件', () => {
     const d = driver(config, fresh());
     expect(d.s().inventory.items.it_000001).toEqual({ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } });
-    expect(d.s().counters.item).toBe(1);
-    expect(d.s().inventory.items.it_000002).toBeUndefined();
+    expect(d.s().inventory.items.it_000002).toMatchObject({ defId: 'brushed_dc_gearmotor', quality: 'gold', kind: 'material', location: 'warehouse', source: { kind: 'tutorial' } });
+    expect(d.s().counters.item).toBe(2);
+    expect(d.s().inventory.items.it_000003).toBeUndefined();
+    d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'drive')!.repair!);
     d.ok({ type: 'BuyFirstRepairBox' });
-    expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001')).toBe(true);
+    expect(d.s().boxes!.entries.map((e) => e.itemId)).toEqual(['it_000003', 'it_000004']);
+    expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001' && e.itemId !== 'it_000002')).toBe(true);
     expect(d.s().inventory.items.it_000001?.source).toEqual({ kind: 'tutorial' });
   });
 
@@ -100,7 +103,7 @@ describe('R5 教程件与旧档迁移', () => {
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.detail);
     expect(decoded.state.inventory.items.it_000001).toBeUndefined();
-    expect(decoded.state.inventory.items.it_000002).toBeUndefined();
+    expect(decoded.state.inventory.items.it_000002).toMatchObject({ defId: 'brushed_dc_gearmotor', source: { kind: 'tutorial' } });
     expect(decoded.state.firstRepair).toMatchObject({ mode: 'required', version: 2 });
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });

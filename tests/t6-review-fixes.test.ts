@@ -134,12 +134,15 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
         expect(h.game.importSave(exported).ok).toBe(true);
       } else {
         expect(h.game.startNewGame({ confirmed: true }).ok).toBe(true);
-        // 新档走 R5A 单配件教程：买箱→搜箱→修理→投币→押苹果1分→真实首抽；新档 spin 从 1 开始。
-        expect(h.game.dispatch({ type: 'BuyFirstRepairBox' }).ok).toBe(true);
-        while (h.state().boxes) h.advance(1000);
+        // 新档走教学旧马达＋单供电教程：装运转→买箱→搜箱→修供电→投币→押苹果1分→真实首抽。
         const f0 = h.state().firstRepair;
         if (f0.mode !== 'required' || f0.version !== 2) throw new Error('v2');
-        expect(h.game.dispatch({ type: 'RepairPart', role: 'power', itemId: f0.parts.power.origin!.itemId }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'RepairPart', role: 'drive', itemId: f0.parts.drive.origin!.itemId }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'BuyFirstRepairBox' }).ok).toBe(true);
+        while (h.state().boxes) h.advance(1000);
+        const f1 = h.state().firstRepair;
+        if (f1.mode !== 'required' || f1.version !== 2) throw new Error('v2');
+        expect(h.game.dispatch({ type: 'RepairPart', role: 'power', itemId: f1.parts.power.origin!.itemId }).ok).toBe(true);
         expect(h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }).ok).toBe(true);
         expect(h.game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 }).ok).toBe(true);
         expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true);

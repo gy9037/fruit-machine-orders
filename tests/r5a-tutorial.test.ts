@@ -8,35 +8,43 @@ import { sampleConfig } from './helpers';
 const config = sampleConfig();
 
 describe('#141 R5A 修理机器单配件教程', () => {
-  it('new game starts at 0/3 with no free power part; the 12-coin box fixes exactly one blue PSU without touching RNG', () => {
+  it('new game starts with the tutorial drive; the 12-coin box fixes a blue PSU plus a gray organizer without touching RNG', () => {
     const d = v2Driver();
     expect(d.s().firstRepair).toMatchObject({ mode: 'required', version: 2, box: null, teachingSpin: null, teachingSale: null });
-    expect(d.s().inventory.items.it_000002).toBeUndefined();
-    expect(d.s().counters.item).toBe(1);
+    expect(d.s().inventory.items.it_000002).toMatchObject({ defId: 'brushed_dc_gearmotor', quality: 'gold', kind: 'material', location: 'warehouse', source: { kind: 'tutorial' } });
+    expect(d.s().counters.item).toBe(2);
     expect(tutorialProgress(d.s())).toBe(0);
     expect(checkInvariants(d.s(), config)).toEqual([]);
     const state = d.s();
-    expect(firstRepairView(state).parts).toHaveLength(1);
-    const rng = structuredClone(state.rng);
+    expect(firstRepairView(state).parts.map(p => p.role)).toEqual(['drive', 'power']);
+    d.ok(firstRepairView(state).parts.find(p => p.role === 'drive')!.repair!);
+    expect(tutorialProgress(d.s())).toBe(0);
+    expect(checkInvariants(d.s(), config)).toEqual([]);
+    const rng = structuredClone(d.s().rng);
     d.ok({ type: 'BuyFirstRepairBox' });
     expect(d.s().rng).toEqual(rng);
     expect(d.s().wallet.cash).toBe(6800);
-    expect(d.s().boxes!.entries).toHaveLength(1);
+    expect(d.s().boxes!.entries).toHaveLength(2);
     expect(d.s().boxes!.pricePaid).toBe(1200);
-    expect(d.s().inventory.items[d.s().boxes!.entries[0]!.itemId]).toMatchObject({ defId: TUTORIAL_POWER_DEF, quality: 'blue', kind: 'material', location: 'box' });
+    const [powerId, extraId] = d.s().boxes!.entries.map(e => e.itemId);
+    expect(d.s().inventory.items[powerId!]).toMatchObject({ defId: TUTORIAL_POWER_DEF, quality: 'blue', kind: 'material', location: 'box' });
+    expect(d.s().inventory.items[extraId!]).toMatchObject({ defId: 'compartment_organizer', quality: 'gray', kind: 'material', location: 'box' });
+    expect(d.s().counters.item).toBe(4);
     expect(tutorialProgress(d.s())).toBe(1);
     expect(checkInvariants(d.s(), config)).toEqual([]);
     while (d.s().boxes !== null) d.ok({ type: 'Tick', online: true, deltaMs: 1000 });
     expect(tutorialProgress(d.s())).toBe(2);
-    expect(d.s().inventory.items.it_000002).toMatchObject({ defId: TUTORIAL_POWER_DEF, location: 'warehouse' });
+    expect(d.s().inventory.items[powerId!]).toMatchObject({ defId: TUTORIAL_POWER_DEF, location: 'warehouse' });
+    expect(d.s().inventory.items[extraId!]).toMatchObject({ defId: 'compartment_organizer', location: 'warehouse' });
     expect(checkInvariants(d.s(), config)).toEqual([]);
   });
 
   it('repair unlocks the real coin/bet/spin loop; wrong bet is rejected; first spin lands apple 20 without consuming RNG', () => {
     const d = v2Driver();
+    d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'drive')!.repair!);
     d.ok({ type: 'BuyFirstRepairBox' });
     while (d.s().boxes !== null) d.ok({ type: 'Tick', online: true, deltaMs: 1000 });
-    d.ok(firstRepairView(d.s()).parts[0]!.repair!);
+    d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'power')!.repair!);
     expect(tutorialProgress(d.s())).toBe(3);
     expect(d.s().flags.firstUpgradeCompleted).toBe(true);
     expect(checkInvariants(d.s(), config)).toEqual([]);
@@ -70,9 +78,10 @@ describe('#141 R5A 修理机器单配件教程', () => {
 
   it('selling 20 apples records the first sale, credits the wallet, and round-trips through the save envelope', () => {
     const d = v2Driver();
+    d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'drive')!.repair!);
     d.ok({ type: 'BuyFirstRepairBox' });
     while (d.s().boxes !== null) d.ok({ type: 'Tick', online: true, deltaMs: 1000 });
-    d.ok(firstRepairView(d.s()).parts[0]!.repair!);
+    d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'power')!.repair!);
     d.ok({ type: 'InsertCoins', amountMinor: 100 });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
     d.ok({ type: 'StartSpin' });

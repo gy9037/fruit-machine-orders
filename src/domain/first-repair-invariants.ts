@@ -1,4 +1,5 @@
 import { REPAIR_BOX_ID, REPAIR_PARTS, REPAIR_ROLES } from './first-repair';
+import { TUTORIAL_EXTRA_DEF, TUTORIAL_EXTRA_QUALITY } from './tutorial';
 import type { GameConfig } from './config';
 import type { GameState, LedgerReason, RepairRef } from './types';
 import { layoutBoxV2 } from './box-layout';
@@ -35,12 +36,37 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
     if (entries.length > 1 || entries.some(e => e.refId !== r.ref || e.seq !== r.seq || e.reason !== reason || !amount(e.delta))) bad('永久引用与保留账本矛盾');
   };
   if (f.version === 2) {
-    for (const role of ['drive', 'dispense'] as const) {
-      const p = f.parts[role];
-      if (p.origin !== null || p.holding.status !== 'unissued' || p.sales !== 0 || p.reclaims !== 0 || p.soldMinor !== 0 || p.reclaimedMinor !== 0 || p.lastReclaim !== null) bad(`${role} 不应存在于单配件教程`);
+    const dispense = f.parts.dispense;
+    if (dispense.origin !== null || dispense.holding.status !== 'unissued' || dispense.sales !== 0 || dispense.reclaims !== 0 || dispense.soldMinor !== 0 || dispense.reclaimedMinor !== 0 || dispense.lastReclaim !== null) bad('出果 不应存在于当前教程');
+    // 运转：新档为教程旧马达；旧 v2 存档 origin=null 保持未生成。不可出售/保管，只可安装一次。
+    const d = f.parts.drive;
+    if (![d.sales, d.reclaims, d.soldMinor, d.reclaimedMinor].every(safe)) bad('运转累计金额/计数越界');
+    if (d.reclaims !== 0 || d.lastReclaim !== null) bad('运转不可售回');
+    if (d.origin === null) {
+      if (d.holding.status !== 'unissued' || d.sales !== 0 || d.soldMinor !== 0) bad('运转未生成状态矛盾');
+    } else {
+      const o = d.origin;
+      const serial = /^it_(\d+)$/.exec(o.itemId);
+      if (!serial || !safe(Number(serial[1])) || Number(serial[1]) < 1 || Number(serial[1]) > state.counters.item || o.itemId !== `it_${String(Number(serial[1])).padStart(6, '0')}`) bad('运转 ID 越界');
+      if (o.itemId === state.flags.tutorialItemId || o.defId !== REPAIR_PARTS.drive.defId || o.quality !== REPAIR_PARTS.drive.quality || o.source.kind !== 'tutorial') bad('运转原件身份矛盾');
+      const inventory = state.inventory.items[o.itemId];
+      const held = d.holding;
+      const item = held.status === 'owned' ? inventory : null;
+      if (held.status === 'unissued') bad('运转有身份却未生成');
+      if (held.status === 'custody') bad('运转原件不可售回');
+      if (held.status !== 'owned' && inventory) bad('运转重复持有/已耗还在库存');
+      if (held.status === 'owned' && !item) bad('运转缺失原件');
+      if (item && (item.id !== o.itemId || item.defId !== o.defId || item.quality !== o.quality || item.kind !== 'material' || item.upgrade !== null || item.slot !== null || item.location === 'installed' || item.location === 'box' || item.source.kind !== 'tutorial')) bad('运转原件快照漂移');
+      if (held.status === 'consumed') {
+        ref(held.repair, 'repair');
+        ledger(held.repair, null, () => false);
+        if (f.parts.power.holding.status === 'consumed' && f.parts.power.holding.repair.seq <= held.repair.seq) bad('供电修理早于运转');
+      }
     }
     const p = f.parts.power;
     const o = p.origin;
+    // 新档有运转旧马达时，供电只能在运转消耗后修理；旧 v2 无旧马达时保持单供电路径。
+    if (d.origin !== null && p.holding.status === 'consumed' && d.holding.status !== 'consumed') bad('供电修理早于运转');
     if (![p.sales, p.reclaims, p.soldMinor, p.reclaimedMinor].every(safe)) bad('供电累计金额/计数越界');
     if ((p.reclaims === 0) !== (p.lastReclaim === null)) bad('供电最近取回缺失');
     if (p.lastReclaim) { ref(p.lastReclaim, 'repair-reclaim'); ledger(p.lastReclaim, 'repair_reclaim', n => n < 0 && -n <= p.reclaimedMinor); }
@@ -80,8 +106,18 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
       ledger(f.box.purchase, 'box_purchase', n => n === -f.box!.paidMinor);
       const serial = /^bx_(\d+)$/.exec(f.box.boxId);
       if (!serial || !safe(Number(serial[1])) || Number(serial[1]) < 1 || Number(serial[1]) > state.counters.box || f.box.boxId !== `bx_${String(Number(serial[1])).padStart(6, '0')}`) bad('配件箱 ID 越界');
-      if (f.box.paidMinor !== 1200 || f.box.itemIds.length !== 1) bad('配件箱内容/付款错误');
-      if (o !== null && (o.source.kind !== 'box' || o.source.boxId !== f.box.boxId)) bad('供电来源不是本次配件箱');
+      if (f.box.paidMinor !== 1200 || f.box.itemIds.length < 1 || f.box.itemIds.length > 2 || new Set(f.box.itemIds).size !== f.box.itemIds.length) bad('配件箱内容/付款错误');
+      if (o !== null && (o.source.kind !== 'box' || o.source.boxId !== f.box.boxId || o.itemId !== f.box.itemIds[0])) bad('供电来源不是本次配件箱');
+      // 新箱第二件是可分隔零件盒：只校验来源与实例快照；入库后允许被收购/低价出售，售出后不再存在。
+      if (f.box.itemIds.length === 2) {
+        const extraId = f.box.itemIds[1]!;
+        const extra = state.inventory.items[extraId];
+        if (f.box.completedSeq === null) {
+          if (!extra || extra.defId !== TUTORIAL_EXTRA_DEF || extra.quality !== TUTORIAL_EXTRA_QUALITY || extra.kind !== 'material' || extra.location !== 'box' || extra.source.kind !== 'box' || extra.source.boxId !== f.box.boxId) bad('教学箱第二件缺失/漂移');
+        } else if (extra) {
+          if (extra.defId !== TUTORIAL_EXTRA_DEF || extra.quality !== TUTORIAL_EXTRA_QUALITY || extra.kind !== 'material' || extra.location !== 'warehouse' || extra.source.kind !== 'box' || extra.source.boxId !== f.box.boxId) bad('教学箱第二件入库快照漂移');
+        }
+      }
       if (f.box.completedSeq === null) {
         const active = state.boxes;
         if (!active || active.boxId !== f.box.boxId || active.boxTypeId !== REPAIR_BOX_ID || active.pricePaid !== 1200 || active.entries.map(e => e.itemId).join() !== f.box.itemIds.join()) bad('配件箱会话缺失/漂移');
@@ -90,6 +126,13 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
           const item = state.inventory.items[entry.itemId];
           const def = config.items.find(d => d.id === item?.defId);
           if (!def || entry.cells.w !== def.footprint?.w || entry.cells.h !== def.footprint?.h || entry.revealMs !== config.qualities.find(q => q.id === def.qualityId)?.revealMs) bad('配件箱尺寸/品质耗时漂移');
+        }
+        if (active && config) {
+          const defs = f.box.itemIds.map(id => config.items.find(d => d.id === state.inventory.items[id]?.defId));
+          if (defs.every(d => d?.footprint)) {
+            const layout = layoutBoxV2(defs.map(d => d!.footprint!), 3);
+            if (!layout.ok || JSON.stringify(layout.layout) !== JSON.stringify(active.layout) || JSON.stringify(layout.cells) !== JSON.stringify(active.entries.map(e => e.cells))) bad('配件箱布局漂移');
+          }
         }
       } else if (!safe(f.box.completedSeq) || f.box.completedSeq <= f.box.purchase.seq || f.box.completedSeq > state.seq || state.boxes?.boxId === f.box.boxId || (o !== null && state.inventory.items[o.itemId]?.location === 'box')) bad('配件箱完成引用错误');
     } else if (state.boxes?.boxTypeId === REPAIR_BOX_ID) bad('无凭据配件箱');

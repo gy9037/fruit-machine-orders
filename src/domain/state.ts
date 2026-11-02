@@ -10,7 +10,7 @@ import { createShop, SHOP_RNG_LABEL } from './shop';
 import { newInstanceUpgrade } from './upgrade-rules';
 import { initialFirstRepair } from './first-repair';
 import { SCHEMA_VERSION } from './types';
-import type { GameState } from './types';
+import type { GameState, ItemInstance } from './types';
 
 export interface NewGameInput {
   sessionId: string;
@@ -27,10 +27,12 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
   const zeroBy = (ids: readonly string[]): Record<string, number> => Object.fromEntries(ids.map((id) => [id, 0]));
   const fruitIds = config.fruits.map((f) => f.id);
   const rng = createRng(seed);
-  // 旧配置仅用于历史校验/迁移；当前机台分账配置的新档必须走真实首修（R5A 单供电配件教程）。
+  // 旧配置仅用于历史校验/迁移；当前机台分账配置的新档必须走真实首修（教学旧马达 + 单供电配件教程）。
   const required = config.upgrades !== null;
+  // 教学旧马达：绑定教程的仓库旧件，只用于运转槽修理；不参与 RTP、不可转卖、不可卸下。
+  const drive: ItemInstance | null = required ? { id: 'it_000002', defId: 'brushed_dc_gearmotor', kind: 'material', quality: 'gold', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: null } : null;
   const blank: GameState = {
-    firstRepair: required ? initialFirstRepair() : { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 },
+    firstRepair: required ? initialFirstRepair(drive) : { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 },
     schemaVersion: SCHEMA_VERSION,
     sessionId,
     configId: config.key,
@@ -40,6 +42,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
     wallet: { cash: config.startingState.cash, frozen: 0, recoveryOutstanding: 0 },
     inventory: { fruits: zeroBy(fruitIds), remainders: zeroBy(fruitIds), items: {
       it_000001: { id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: newInstanceUpgrade(config, 'recycler') },
+      ...(drive === null ? {} : { [drive.id]: drive }),
     } },
     machine: {
       machineId: BASE_MACHINE_ID,
@@ -60,7 +63,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
     ledgerOpeningCash: config.startingState.cash,
     ledger: [],
     processedCommands: [],
-    counters: { item: 1, spin: 0, box: 0, order: 0, customer: 0, visit: 0 },
+    counters: { item: drive === null ? 1 : 2, spin: 0, box: 0, order: 0, customer: 0, visit: 0 },
     stats: {
       commandsApplied: 0,
       commandsRejected: 0,

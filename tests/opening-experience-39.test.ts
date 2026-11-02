@@ -67,8 +67,9 @@ describe('#39 first opening experience', () => {
     h.click('[data-testid=hs-machine]');
     expect(h.app.ui.page).toBe('machine');
     h.click('[data-testid=machine-workshop]');
-    expect(h.text('[data-testid=first-repair]')).toContain('配件箱');
+    expect(h.text('[data-testid=first-repair]')).toContain('旧货箱');
     expect(h.root.querySelector('[data-testid=repair-go-shop]')).toBeNull();
+    h.click('[data-testid=repair-part-drive]');
     h.click('.ws-nav-back');
     (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');
@@ -77,7 +78,7 @@ describe('#39 first opening experience', () => {
     h.click('[data-testid=shop-continue-search]');
     while (h.state().boxes) h.advance(1000);
     h.click('.search-side-actions [data-action=nav][data-arg=workshop]');
-    expect(h.text('[data-testid=first-repair]')).toContain('供电配件已入库');
+    expect(h.text('[data-testid=first-repair]')).toContain('可分隔零件盒已整箱入库');
     expect(h.root.querySelectorAll('[data-testid=repair-part-power]')).toHaveLength(1);
     h.click('[data-testid=repair-part-power]');
     expect(h.text('[data-testid=first-repair]')).toContain('投 1 币');
