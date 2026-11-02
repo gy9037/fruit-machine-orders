@@ -14,6 +14,14 @@ function experience(h: Harness) {
   h.click('[data-action=prologue-experience]');
   expect(h.text('#prologue-title')).toBe('挂招牌');
 }
+/** 推进到 05 停点即停：自动交接会在短淡出后回店铺，停点卡片仍按真实事实核对。 */
+function toGate(h: Harness) {
+  for (let i = 0; i < 500; i++) {
+    if (h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase') === 'gate') return;
+    if (h.queue.length === 0) break;
+    h.queue.shift()!();
+  }
+}
 async function manual() {
   const h = await mount({ state: completed118().s(), config: config() });
   h.runTimers(); absent(h); // 已播自动06，再走真实手动按钮。
@@ -49,7 +57,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
   });
   it('replacement story owns the next presentation; returning from its gate cannot revive older manual06', async () => {
     const h = await manual(); const before = structuredClone(h.state()); fail(h);
-    experience(h); h.runTimers();
+    experience(h); toGate(h);
     expect(h.text('#prologue-title')).toBe('开台准备已完成');
     h.click('[data-action=prologue-exit]'); recover(h); absent(h);
     expect(h.state()).toEqual(before); h.game.close();
@@ -84,7 +92,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
       h.game.dispatch({ type: 'Noop' });
     }
     expect(h.game.status().mode).toBe(mode); const before = structuredClone(h.state());
-    experience(h); h.runTimers();
+    experience(h); toGate(h);
     expect(h.text('#prologue-title')).toBe('开台准备已完成');
     expect(h.text('[data-testid=prologue-gate]')).toContain('20');
     expect(h.text('[data-testid=prologue-gate]')).toContain(h.ctx().block);
@@ -97,7 +105,11 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
     const d = completed118(); if (!apples) d.ok({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
     const h = await mount({ state: d.s(), config: config() }); h.runTimers();
     const before = structuredClone(h.state()); experience(h);
-    for (let i = 0; i < 200 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot') !== '06' && h.queue.length; i++) h.queue.shift()!();
+    for (let i = 0; i < 200; i++) {
+      const p = h.root.querySelector<HTMLElement>('[data-testid=prologue]');
+      if (p === null || p.getAttribute('data-shot') === '06' || p.getAttribute('data-phase') === 'gate' || h.queue.length === 0) break;
+      h.queue.shift()!();
+    }
     if (apples) expect(h.text('#prologue-title')).toBe('真水果');
     else {
       expect(h.text('#prologue-title')).toBe('开台准备已完成');

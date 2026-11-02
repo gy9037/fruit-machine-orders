@@ -10,6 +10,14 @@
   overflow: hidden;
 }
 
+/* #142：05 播完自动回店铺的短过渡（260ms，与 app.ts PROLOGUE_LEAVE_MS 对齐）。
+   只淡出覆盖层；跳过／返回店铺／Esc 不走这里，减少动态时直接切换。 */
+.prologue[data-leaving='true'] {
+  opacity: 0;
+  transition: opacity 260ms ease-out;
+  pointer-events: none;
+}
+
 /* ── 画外栏（屏幕像素，不随舞台缩放） ──────────────── */
 .prologue-chrome {
   position: relative;
@@ -342,8 +350,10 @@
 
 /* 减少动态：不做镜头漂移与淡入；字幕与翻镜照常。 */
 .reduce-motion .prologue-picture { animation: none !important; }
+.reduce-motion .prologue[data-leaving='true'] { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .prologue-picture { animation: none; }
+  .prologue[data-leaving='true'] { transition: none; }
 }
 
 @keyframes prologue-drift { from { transform: scale(1); } to { transform: scale(1.022); } }

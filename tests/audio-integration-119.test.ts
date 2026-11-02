@@ -159,7 +159,9 @@ describe('#119 real audio consumer', () => {
     h.tick(lineMs(0, 1)); h.queue.pop()!();
     expect(story.audioCursor()).toMatchObject({ shot: '02', t: 0, take });
     expect(sync).toHaveBeenCalled();
-    h.runTimers(); expect(story.audioCursor()).toBeNull();
+    // 逐条推进到停点，不把自动交接的淡出和撤层一起排空；到停点时游标已清空、音频仍可查。
+    for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase') !== 'gate' && h.queue.length; i++) h.queue.shift()!();
+    expect(story.audioCursor()).toBeNull();
     expect(internals(h).audio?.status().active).toBe(0);
     expect(story.view().phase).toBe('gate');
     h.app.dispose(); h.game.close();

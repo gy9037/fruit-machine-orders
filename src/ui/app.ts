@@ -93,6 +93,11 @@ export const SPIN_FAST_MS = 1600;
 export const SPIN_SLOW_STEPS = [120, 140, 160, 180, 200, 220, 240, 260, 280, 300];
 export const LAND_EMPHASIS_MS = 180;
 export const LAND_HOLD_MS = 700;
+/**
+ * #142：首次序章 05 自动播完回店铺的覆盖层淡出。跳过／返回店铺／Esc 不等这段；
+ * 时长与 prologue.css 的 `[data-leaving='true']` 过渡一致。
+ */
+export const PROLOGUE_LEAVE_MS = 260;
 const MIN_HOPS = 30;
 
 /** 跑灯路径：从 from 顺时针走到 to，至少 MIN_HOPS 跳；返回每跳的格位与停留时长。 */
@@ -187,6 +192,9 @@ export class App {
   private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session' | 'sceneblur' | 'guide' | 'music', HTMLElement>;
   /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
   private story: StoryPlayer | null = null;
+  /** #142：淡出中的退出意图。gen 作废旧定时器；target 供页面隐藏时按原意图立即收尾。 */
+  private leave: { story: StoryPlayer; target: 'exit' | 'machine'; gen: number } | null = null;
+  private leaveSeq = 0;
   private audio: PrologueAudio | null = null;
   /** 游戏过程 BGM／机台音效；切页和重绘都不重建。 */
   private readonly music: GameAudio;
@@ -364,6 +372,7 @@ export class App {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.cancelLeave();
     this.coinFeeder.dispose();
     this.animGen++;
     this.importReadSeq++;
@@ -540,6 +549,8 @@ export class App {
     patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
     patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block, hudWallet(ctx, { cls: 'pg-wallet', testid: 'prologue-wallet', compact: true }), this.prefs.reducedMotion));
+    // #142：淡出态由 App 持有，重绘时补回属性，不让经营刷新打断过渡。
+    this.markLeaving(this.leave !== null);
     patch(this.regions.music, this.story === null ? this.musicView() : '');
     this.measureOverlays();
     this.fitScene();
@@ -1720,6 +1731,12 @@ export class App {
     // 序章随页面隐藏暂停、可见后续播，只影响演出；经营计时照旧由 Game 按既有规则处理。
     if (doc.visibilityState === 'hidden') {
       this.hiddenAt = now;
+      // #142：淡出中页面隐藏，过渡已不可见；按原意图立即收尾，避免留下半透明覆盖层或等到回来才导航。
+      if (this.leave !== null) {
+        const target = this.leave.target;
+        this.cancelLeave();
+        this.commitPrologueLeave(target);
+      }
       this.story?.pause('hidden');
       this.audio?.sync();
       this.music.suspend('hidden');
@@ -2788,6 +2805,8 @@ export class App {
     // 新的主动／自动呈现替代旧呈现，不能继承一次已经撤层的恢复意图。
     this.fruitResume = null;
     this.fruitPresentation = null;
+    // 新一轮演出作废尚未提交的淡出，旧定时器只按代次失效，不会补写偏好或导航。
+    this.cancelLeave();
     this.musicExpanded = false;
     this.music.suspend('prologue');
     this.story?.dispose();
@@ -2834,17 +2853,37 @@ export class App {
       candidate: manifest?.status === 'candidate', musicOnly, diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded };
   }
 
-  /** R5A：05 播完自动回店铺并交给聚光引导；06—09 只在回看/首果后播放。 */
+  /**
+   * R5A：05 播完自动回店铺并交给聚光引导；06—09 只在回看/首果后播放。
+   * #142：自动交接先让覆盖层淡出再切场景；定时器代次与 story 身份双重校验，重复触发不二次收尾。
+   */
   private maybeAutoFinishOpening(): void {
     const story = this.story;
-    if (story === null || this.fruitPresentation !== null) return;
+    if (story === null || this.fruitPresentation !== null || this.leave !== null) return;
     const v = story.view();
     if (v.mode !== 'first' || v.phase !== 'gate') return;
-    queueMicrotask(() => {
-      if (this.disposed || this.story !== story) return;
+    // 走 App 定时器而不是微任务：不在游戏通知回调里重入提交，也让“过渡态→场景”在测试时钟下可核对。
+    this.timer(() => {
+      if (this.disposed || this.story !== story || this.leave !== null) return;
       const now = story.view();
-      if (now.mode === 'first' && now.phase === 'gate') this.finishPrologue('exit');
-    });
+      if (now.mode === 'first' && now.phase === 'gate') this.finishPrologue('exit', 'auto');
+    }, 0);
+  }
+
+  /** #142：淡出标记只写覆盖层属性，不改布局、字幕和焦点；重绘后由 render 补回。 */
+  private markLeaving(leaving: boolean): void {
+    const el = this.regions.prologue.querySelector<HTMLElement>('[data-testid=prologue]');
+    if (el === null) return;
+    if (leaving) el.setAttribute('data-leaving', 'true');
+    else el.removeAttribute('data-leaving');
+  }
+
+  /** 作废尚未提交的淡出；排队中的定时器靠代次失效，不需要 clearTimeout。 */
+  private cancelLeave(): void {
+    if (this.leave === null) return;
+    this.leave = null;
+    this.leaveSeq++;
+    this.markLeaving(false);
   }
 
   private skipOpening(): void {
@@ -2915,8 +2954,36 @@ export class App {
   /**
    * 退出序章：只写“已看过”界面偏好（不是试机、试吃或任何教学完成凭证），不提交领域命令。
    * 首次开场退出回店铺，或经“去水果机”打开既有水果机（不代押分、不开奖）；手册回看退回手册并回焦“重看序章”，不写偏好。
+   * #142：只有 05 播完的自动交接（mode='auto'）先做短淡出；跳过、返回店铺、Esc 和显式按钮都立即切换。
+   * 淡出期间再次退出由新的意图接管并立即收尾；重复的自动回调不再二次提交。
    */
-  private finishPrologue(target: 'exit' | 'machine'): void {
+  private finishPrologue(target: 'exit' | 'machine', mode: 'now' | 'auto' = 'now'): void {
+    this.fruitResume = null;
+    const story = this.story;
+    if (story === null) return;
+    if (this.leave !== null) {
+      if (mode === 'auto') return;
+      this.cancelLeave();
+      this.commitPrologueLeave(target);
+      return;
+    }
+    if (mode !== 'auto' || this.prefs.reducedMotion || this.opts.root.ownerDocument.visibilityState === 'hidden') {
+      this.commitPrologueLeave(target);
+      return;
+    }
+    const gen = ++this.leaveSeq;
+    this.leave = { story, target, gen };
+    this.markLeaving(true);
+    this.timer(() => {
+      if (this.disposed || this.leave?.gen !== gen || this.leave.story !== story || this.story !== story) return;
+      this.leave = null;
+      this.markLeaving(false);
+      this.commitPrologueLeave(target);
+    }, PROLOGUE_LEAVE_MS);
+  }
+
+  /** 真正撤层、写偏好与导航；只由 finishPrologue（或页面隐藏时的立即收尾）调用一次。 */
+  private commitPrologueLeave(target: 'exit' | 'machine'): void {
     this.fruitResume = null;
     const story = this.story;
     if (story === null) return;

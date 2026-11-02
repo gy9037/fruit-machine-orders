@@ -33,7 +33,8 @@ describe('R5 开场与临时修理铺', () => {
       expect(h.text('#prologue-title')).toBe(shot.title);
       while (h.text('#prologue-title') === shot.title && h.queue.length) h.queue.pop()!();
     }
-    // 05 播完自动回店铺，由聚光引导指向机台；资产不变。
+    // 05 播完自动回店铺，由聚光引导指向机台；资产不变。05 后先走短淡出，再撤层导航。
+    h.runTimers();
     await Promise.resolve();
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.app.ui.page).toBe('scene');
@@ -161,7 +162,8 @@ describe('R5 开场与临时修理铺', () => {
     const state = newState();
     state.flags.dailyIncomeDate = null;
     const h = await mount({ state, prologueSeen: false });
-    h.runTimers();
+    // 只推进到覆盖层撤层；提示自己的展示计时留给后续断言，不被一次排空。
+    for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]') !== null && h.queue.length > 0; i++) h.queue.shift()!();
     await Promise.resolve();
     // 05 播完自动回店铺，收入提示在覆盖层结束后展示。
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();

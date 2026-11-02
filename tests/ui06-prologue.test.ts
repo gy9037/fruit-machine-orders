@@ -349,7 +349,8 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     const h = await mount({ config: noFlow(), storage, prologueSeen: false });
     const raw = slots(storage);
     storage.onWrite = (k) => (k === UI_PREFS_KEY ? 'fail' : 'ok');
-    h.runTimers();
+    // 只推进到覆盖层撤层，保留“偏好无法保存”提示自己的展示计时给点击后的断言。
+    for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]') !== null && h.queue.length > 0; i++) h.queue.shift()!();
     await Promise.resolve();
     expect(visible(h, '[data-testid=prologue]')).toBe(false);
     h.click('[data-testid=hs-machine]');
@@ -427,7 +428,12 @@ describe('UI-06a 演出与经营计时分离', () => {
     setHidden(false);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
     h.click('[data-testid=prologue-toggle]');
-    h.runTimers();
+    // 逐条推进到停点就停，不把自动交接的淡出和导航一起排空。
+    for (let i = 0; i < 500; i++) {
+      if (h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase') === 'gate') break;
+      if (h.queue.length === 0) break;
+      h.queue.shift()!();
+    }
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
   });
 
