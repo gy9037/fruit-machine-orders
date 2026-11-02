@@ -1028,3 +1028,19 @@
 
 .high-contrast .ws-tuned-badge { background: #000; border-color: #fff; box-shadow: none; }
 .high-contrast .ws-tuned-badge b, .high-contrast .ws-tuned-badge span:last-child { color: #fff; }
+
+/* #148：刷新后 lastBox 丢失时，教学箱完成页只保留下方可恢复的入库摘要。 */
+.search-board-reset {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: #f1e1c2;
+  text-align: center;
+  font: 500 24px/1.5 'Songti SC', 'STSong', serif;
+  text-shadow: 0 2px 4px #000a;
+  pointer-events: none;
+}

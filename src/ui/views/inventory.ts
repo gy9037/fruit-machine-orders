@@ -7,13 +7,14 @@
 // 设计里的 30/12/6/4 等示例数量、0.50 单价、8 果与空槽都不进入实现。
 
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
+import { tutorialPhase, tutorialState } from '../../domain';
 import { assetUrl, icon, inventoryFruitAsset, inventoryFruitIcon } from '../assets';
 import { instanceVisual, knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, fruitName, instanceEffectText, instanceLabel, itemDef, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
 import { fruitList, heldLegacyFruits, legacyFruits, mainFruits } from '../fruits';
-import { buybackRow, refreshText } from './buyback';
+import { buybackRow, isTutorialDriveItem, refreshText } from './buyback';
 import { orderTitle } from './shell';
 import { pageArt } from '../page-art';
 import { hudWallet } from '../hud';
@@ -72,8 +73,17 @@ function tabBtn(tab: Ctx['ui']['invTab'], id: Ctx['ui']['invTab'], label: string
  * 有任务时在页头留白处显示真实进度与“查看搜箱”，不压标题/钱包。
  */
 function taskChip(ctx: Ctx): string {
-  const box = ctx.state?.boxes ?? null;
-  if (box === null) return '';
+  const s = ctx.state;
+  const box = s?.boxes ?? null;
+  if (box === null) {
+    const saved = s === null ? null : tutorialState(s)?.box ?? null;
+    if (saved !== null && saved.completedSeq !== null && s !== null && tutorialPhase(s) === 'install-power') {
+      return `<button type="button" class="at inv-task-chip" style="${at(680, 26, 130, 70)}" data-action="nav" data-arg="search" aria-label="查看上一箱结果" data-testid="inventory-last-box" data-role="inventory-task">
+        <span class="inv-task-line">教学箱 2 件已入库</span><span class="inv-task-go-label">查看上一箱结果 ›</span>
+      </button>`;
+    }
+    return '';
+  }
   const status =
     box.status === 'opening'
       ? '开箱中 · 正在入场'
@@ -175,6 +185,9 @@ function materialDetail(ctx: Ctx, s: GameState, g: { defId: string; ids: string[
   const def = itemDef(ctx.config, g.defId);
   const first = s.inventory.items[g.ids[0] ?? ''];
   const source = first === undefined ? '' : first.source.kind === 'tutorial' ? '教程' : '箱子';
+  const protectedDrive = g.ids.some((id) => isTutorialDriveItem(s, id));
+  const sellableCount = g.ids.filter((id) => !isTutorialDriveItem(s, id)).length;
+  const onlyProtected = protectedDrive && sellableCount === 0;
   const fact = def === undefined ? '' : `<p class="inv-item-fact">基础价 <b class="num">${money(def.basePriceMinor, ctx.scale)}</b> 币${def.purchaseQuota === null ? '' : ` · 每轮额度 <b class="num">${def.purchaseQuota}</b> 件`}</p>${source === '' ? '' : `<p class="inv-item-fact">来源：${source}</p>`}`;
   return `<div class="inv-detail-item" data-testid="mat-${esc(g.defId)}">
     <h2 class="inv-item-title" data-quality="${esc(g.quality)}">${esc(itemName(ctx.config, g.defId))}</h2>
@@ -183,12 +196,16 @@ function materialDetail(ctx: Ctx, s: GameState, g: { defId: string; ids: string[
     <div class="inv-item-body">
       ${fact}
       ${need}
-      ${buybackHint(ctx, s, g.defId)}
+      ${protectedDrive
+        ? '<p class="reason" data-testid="tutorial-drive-not-sellable">教学旧马达不能出售：它是本次修理的运转件。</p>'
+        : ''}
+      ${onlyProtected ? '' : buybackHint(ctx, s, g.defId)}
       <p class="inv-item-note">物品回收按基础价 60% 成交，不看收购清单、不占收购额度；升级材料不返还。</p>
     </div>
-    <p class="inv-item-quote">${row === null ? '本轮未上榜 · 可物品回收' : `本轮收购 <b class="num">${money(row.unitPrice, ctx.scale)}</b> 币/件 · 还收 <b class="num">${row.remaining}</b> 件`}</p>
-    ${GO_BUYBACK_GO}
-    ${lowPriceButton(ctx, g.defId)}
+    <p class="inv-item-quote">${onlyProtected ? '教学件 · 不可卖' : row === null ? '本轮未上榜 · 可物品回收' : `本轮收购 <b class="num">${money(row.unitPrice, ctx.scale)}</b> 币/件 · 还收 <b class="num">${row.remaining}</b> 件`}</p>
+    ${onlyProtected
+      ? '<button type="button" class="inv-act inv-act-alt" disabled title="教学旧马达不能出售"><span>教学件 · 不可卖</span></button>'
+      : `${GO_BUYBACK_GO}${lowPriceButton(ctx, g.defId)}`}
   </div>`;
 }
 

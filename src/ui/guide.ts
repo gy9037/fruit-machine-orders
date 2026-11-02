@@ -117,6 +117,8 @@ export interface GuideStep {
   next?: boolean;
   /** 引导层透明命中动作：目前只用于“试着启动”，不执行领域命令。 */
   hit?: 'guide-try-start';
+  /** 点击前不显示禁用原因，保留“先试试看”的发现感（试启动步骤）。 */
+  muteReason?: boolean;
 }
 
 /** 目标按优先级排列（` || ` 分隔）：先指玩家正常操作用到的设备/实物，不可见或过小时由 syncGuide 回退到后面的等价控件。 */
@@ -165,7 +167,7 @@ const mk = (
   target: string,
   title: string,
   body: string,
-  extra: Partial<Pick<GuideStep, 'keepClear' | 'missing' | 'speaker' | 'kind' | 'next' | 'hit' | 'kicker' | 'total'>> = {},
+  extra: Partial<Pick<GuideStep, 'keepClear' | 'missing' | 'speaker' | 'kind' | 'next' | 'hit' | 'kicker' | 'total' | 'muteReason'>> = {},
 ): GuideStep => ({
   id,
   step,
@@ -317,8 +319,8 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   if (phase === 'install-drive') {
     if (page === 'machine') {
       if (!ui.machineStartTried) {
-        return mk('machine-start-try', 1, '[data-testid=spin]', '先按一下“启动”', '按红色启动键试试。机器还没通电，启动不了是正常的；看完提示就知道下一步。', {
-          kicker: '修理机器 · 运转', kind: 'machine', keepClear: MACHINE_KEEP, hit: 'guide-try-start',
+        return mk('machine-start-try', 1, '[data-testid=spin]', '按一下“启动”试试', '按红色启动键试试，看看能不能开起来。', {
+          kicker: '修理机器 · 运转', kind: 'machine', keepClear: MACHINE_KEEP, hit: 'guide-try-start', muteReason: true,
           missing: '机台没有启动键；先回到水果机操作页。',
         });
       }
@@ -328,7 +330,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       });
     }
     if (page === 'workshop') {
-      return mk('install-drive', 1, '[data-testid=repair-part-drive]', '先装上旧马达', '点“装上旧马达（消耗原件）”。它是运转件；装好后机器外观和调校灯会变，但供电还缺一件。', {
+      return mk('install-drive', 1, '[data-testid=repair-part-drive]', '先装上旧马达', '点“装上旧马达（消耗原件）”。它是运转件；装好后机器外观和调校灯会变。', {
         kicker: '修理机器 · 运转', kind: 'workshop', keepClear: WORKSHOP_KEEP,
         missing: '改装台没有渲染旧马达行；点上方“修理机器”页签。',
       });
@@ -532,7 +534,13 @@ export function guideStep(ctx: Ctx): GuideStep | null {
 
   // sell：高亮真实库存入口、苹果卡与“散卖水果”。
   if (page === 'inventory') {
-    if (ctx.ui.invTab === 'fruits' && ctx.ui.invSelected === 'apple') {
+    if (ctx.ui.invTab !== 'fruits') {
+      return mk('choose-fruits-tab', 4, '[data-testid=inv-tab-fruits]', '先切到水果页签', '点库存上方的“水果”页签，再选中苹果。散卖不扣额度，也不影响订单需求。', {
+        kicker: '第一笔生意 · 4/4', keepClear: INV_KEEP,
+        missing: '库存页没有“水果”页签；按 Esc 回店铺再进库存。',
+      });
+    }
+    if (ctx.ui.invSelected === 'apple') {
       return mk('sell-apples', 4, '[data-action="sell-fruit"][data-arg="apple"]', '散卖 20 个苹果', '出售数量已按教程填 20。点“散卖水果”，在确认层确认，钱包即刻到账。', {
         kicker: '第一笔生意 · 4/4', keepClear: INV_KEEP,
         missing: '库存页没有“散卖水果”；先选中苹果 20 个。',
@@ -586,7 +594,7 @@ export function renderGuide(ctx: Ctx, musicReady = false): string {
   const music = musicReady
     ? ''
     : `<div class="guide-audio" data-testid="guide-audio"><button type="button" class="guide-music" data-action="music-play" data-testid="guide-music" title="浏览器需要一次点击才能开声">♪ 开启背景音乐</button><span class="guide-audio-note">浏览器需要一次点击才能开声</span></div>`;
-  return `<div class="guide" data-testid="guide" data-guide-step="${esc(step.id)}" data-guide-kind="${esc(step.kind ?? 'generic')}" data-guide-target="${esc(step.target)}"${step.keepClear === undefined ? '' : ` data-guide-keep="${esc(step.keepClear)}"`}${step.missing === undefined ? '' : ` data-guide-missing="${esc(step.missing)}"`} data-guide-state="ok">
+  return `<div class="guide" data-testid="guide" data-guide-step="${esc(step.id)}" data-guide-kind="${esc(step.kind ?? 'generic')}" data-guide-target="${esc(step.target)}"${step.keepClear === undefined ? '' : ` data-guide-keep="${esc(step.keepClear)}"`}${step.missing === undefined ? '' : ` data-guide-missing="${esc(step.missing)}"`}${step.muteReason === true ? ' data-guide-mute-reason="true"' : ''} data-guide-state="ok">
     <div class="guide-spot" data-guide-spot data-guide-kind="${esc(step.kind ?? 'generic')}" aria-hidden="true"></div>
     ${hit}
     <div class="guide-card" data-guide-card role="dialog" aria-label="新手引导">

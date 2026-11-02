@@ -21,13 +21,29 @@ const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.le
 /** 强化等级（#120）：未升级与旧版为 1；非组件为 0。只用于出售顺序。 */
 const levelOf = (it: ItemInstance): number => it.upgrade?.level ?? 0;
 
+/** 教学旧马达是本次修理的运转件，任何出售入口都不应把它当成可售库存。 */
+export function isTutorialDriveItem(s: GameState, itemId: string): boolean {
+  const f = s.firstRepair;
+  if (f.mode !== 'required' || f.version !== 2 || f.parts.drive.origin?.itemId !== itemId) return false;
+  return s.inventory.items[itemId]?.location === 'warehouse';
+}
+
+/** 品种级判断：仅当仓库里同品种只剩教学旧马达时才从收购清单/低价列表整行隐藏；同名普通件不受影响。 */
+export function isTutorialDriveDef(s: GameState, defId: string): boolean {
+  const f = s.firstRepair;
+  if (f.mode !== 'required' || f.version !== 2 || f.parts.drive.origin?.defId !== defId) return false;
+  const originId = f.parts.drive.origin.itemId;
+  if (s.inventory.items[originId]?.location !== 'warehouse') return false;
+  return !Object.values(s.inventory.items).some((it) => it.id !== originId && it.defId === defId && it.location === 'warehouse');
+}
+
 /**
  * 仓库中某品种的实例；箱内与已安装的不计，它们不能出售。按等级从低到高、同级按获得顺序：
  * 按数量卖同一品种时先卖未升级的，避免误卖已投入材料的高等级件（#120）；确认层逐件写明将卖出的等级。
  */
 export function sellableIds(s: GameState, defId: string): string[] {
   return Object.values(s.inventory.items)
-    .filter((it) => it.defId === defId && it.location === 'warehouse')
+    .filter((it) => it.defId === defId && it.location === 'warehouse' && !isTutorialDriveItem(s, it.id))
     .sort((a, b) => levelOf(a) - levelOf(b) || byId(a, b))
     .map((it) => it.id);
 }
@@ -104,8 +120,7 @@ function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow, selected: boolean): st
 }
 
 /** 选中行：优先 UI 选择，否则第一行有货的，再否则首行；App 渲染后会把选中行滚入清单视窗。 */
-function selectedRow(ctx: Ctx, s: GameState): BuybackRow | null {
-  const rows = s.shop?.rows ?? [];
+function selectedRow(ctx: Ctx, s: GameState, rows: readonly BuybackRow[]): BuybackRow | null {
   if (ctx.ui.shopSelected !== null) {
     const chosen = rows.find((r) => r.defId === ctx.ui.shopSelected);
     if (chosen !== undefined) return chosen;
@@ -205,14 +220,16 @@ export function renderShopBuyback(ctx: Ctx): string {
     return ledgerShell(ctx, s, { view: 'buyback', title, inner: `<p class="shop-list-empty" style="${shopPx(SHOP_LAYOUT.ledgerList)}">当前存档没有收购清单。</p>`, bottom, pageTestId: 'shop-buyback-page' });
   }
   const poolSize = (shop.pool === 'compat' ? ctx.config.shop.compatPool : ctx.config.shop.activePool).length;
-  const selected = selectedRow(ctx, s);
+  // 教学旧马达是修理原件，不该出现在收购清单里；普通同名件不受影响。
+  const rows = shop.rows.filter((row) => !isTutorialDriveDef(s, row.defId));
+  const selected = selectedRow(ctx, s, rows);
   const inner = `<div class="shop-round" style="${shopPx(SHOP_LAYOUT.ledgerRound)}" data-testid="buyback-round">
       <b>第 <span class="num">${shop.round}</span> 轮 · 本店收购清单</b>
       <span data-testid="buyback-refresh">有对应物品即可出售 · ${esc(refreshText(ctx, s))}</span>
-      <span class="sr" data-testid="buyback-round-meta">本轮 ${shop.rows.length} 种 · 只计正常经营时间，离线与搜箱时暂停</span>
+      <span class="sr" data-testid="buyback-round-meta">本轮 ${rows.length} 种 · 只计正常经营时间，离线与搜箱时暂停</span>
     </div>
     <div class="shop-list" data-testid="shop-list">
-      <ul class="buyback-list shop-list-scroll" data-testid="buyback-list">${shop.rows.map((row) => rowHtml(ctx, s, row, selected?.defId === row.defId)).join('')}</ul>
+      <ul class="buyback-list shop-list-scroll" data-testid="buyback-list">${rows.map((row) => rowHtml(ctx, s, row, selected?.defId === row.defId)).join('')}</ul>
     </div>
     <div class="shop-detail" data-testid="shop-buyback-detail">
       <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail-clean', 'shop-paper-tile')}</span>

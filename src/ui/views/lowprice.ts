@@ -11,7 +11,7 @@ import { knownItemVisual } from '../item-visual';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, money } from '../format';
-import { kindBadge, ledgerShell, saleItemVisuals, saleLossNote, sellableIds } from './buyback';
+import { kindBadge, ledgerShell, saleItemVisuals, saleLossNote, sellableIds, isTutorialDriveItem } from './buyback';
 import { repairSaleNote } from './first-repair';
 import { SHOP_LAYOUT, shopPx } from '../shop-art';
 
@@ -21,6 +21,7 @@ const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.le
 export function lowPriceGroups(s: GameState): Array<{ defId: string; kind: ItemInstance['kind']; quality: string; held: number }> {
   const groups = new Map<string, { defId: string; kind: ItemInstance['kind']; quality: string; held: number }>();
   for (const it of Object.values(s.inventory.items).filter((i) => i.location === 'warehouse').sort(byId)) {
+    if (isTutorialDriveItem(s, it.id)) continue;
     const g = groups.get(it.defId) ?? { defId: it.defId, kind: it.kind, quality: it.quality, held: 0 };
     groups.set(it.defId, { ...g, held: g.held + 1 });
   }

@@ -139,9 +139,16 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
     ${power.repair && opts.allowRepair === true ? action(ctx, power.repair, 'repair-part', '修理供电（消耗原件）', 'power') : ''}
     ${power.reclaim && opts.allowRepair === true ? action(ctx, power.reclaim, 'repair-reclaim', `原物取回 ${money(power.reclaimMinor!, ctx.scale)} 币`, 'power') : ''}
     ${opts.allowRepair === true ? powerPlaceholder : ''}</li>`;
-  const box = v.boxBought
-    ? `<p>旧货箱已购${v.boxCompleted ? '，供电配件与可分隔零件盒已整箱入库' : '，搜箱进行中；到搜箱页继续揭晓'}。</p>`
-    : '<p>12 币旧货箱在杂货铺“淘货”页；箱子里固定有一件供电配件和一件可分隔零件盒，只此一次。</p>';
+  // 先装运转件，再发现供电缺件：install-drive 阶段只留“待检查”，不提前显示红色缺件。
+  const hidePower = tutorialPhase(s) === 'install-drive';
+  const powerDisplay = hidePower
+    ? '<li data-testid="repair-row-power" data-repair-status="pending"><h3>供电</h3><p class="muted">待检查：先装好运转旧马达，再确认供电。</p></li>'
+    : powerRow;
+  const box = hidePower
+    ? ''
+    : v.boxBought
+      ? `<p>旧货箱已购${v.boxCompleted ? '，供电配件与可分隔零件盒已整箱入库' : '，搜箱进行中；到搜箱页继续揭晓'}。</p>`
+      : '<p>12 币旧货箱在杂货铺“淘货”页；箱子里固定有一件供电配件和一件可分隔零件盒，只此一次。</p>';
   const spin = s.firstRepair.mode === 'required' && s.firstRepair.version === 2 ? s.firstRepair.teachingSpin : null;
   const trialRecord = spin === null
     ? '<p>教学首抽尚未开始：修好后投 1 币、只押苹果 1 分、按启动，固定苹果 20。</p>'
@@ -154,7 +161,7 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
   const driveDone = drive === undefined || drive.status === 'consumed';
   const intro = v.complete ? '这台水果机已经修好，可以投币试机。' : driveDone ? '这台水果机还缺一件供电配件。' : '这台水果机先缺一件运转旧马达。';
   const body = `<h2>修理机器</h2><p class="repair-explain">维修＝修好坏件；改装＝换更好的件。${intro}</p>
-    <ul class="repair-parts">${driveRow}${powerRow}</ul>${box}${trialRecord}${saleRecord}
+    <ul class="repair-parts">${driveRow}${powerDisplay}</ul>${box}${trialRecord}${saleRecord}
     <p class="muted">教程只买这一次旧货箱；正常经营后箱子随机产出。</p>`;
   const title = sold !== null ? '修理机器已完成' : tutorialPhaseLabel(ctx);
   if (sold !== null) {

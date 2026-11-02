@@ -590,11 +590,11 @@ export class App {
     const doc = this.opts.root.ownerDocument;
     const vw = doc.defaultView?.innerWidth ?? 0;
     const vh = doc.defaultView?.innerHeight ?? 0;
-    // 目标缺失/禁用：卡片仍给说明与真实原因，不把“找不到”当成已完成，也不挡住页面。
+    // 目标缺失/禁用：卡片仍给说明与真实原因；试启动步骤在点击前隐藏禁用原因，保留发现感。
     const state = guideTargetState(target);
     const missingText = layer.dataset.guideMissing ?? '这一步的目标现在不在页面上；按提示回到上一页。';
     const disabledText = state === 'disabled' && target !== null ? guideDisabledReason(target) : '';
-    const reasonText = state === 'missing' ? missingText : disabledText;
+    const reasonText = state === 'missing' ? missingText : layer.dataset.guideMuteReason === 'true' ? '' : disabledText;
     layer.dataset.guideState = state;
     layer.dataset.guideReason = reasonText;
     if (reason !== null) {
@@ -668,6 +668,20 @@ export class App {
     layer.dataset.guideClean = String(p.clean);
   }
 
+  /** 把焦点送到当前引导的真实目标；老板最后一步“继续”后应落在“淘货”，不是跳过。 */
+  private focusGuideTarget(): boolean {
+    const layer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
+    if (layer === null) return false;
+    for (const selector of (layer.dataset.guideTarget ?? '').split(GUIDE_FALLBACK).filter((sel) => sel !== '')) {
+      for (const el of this.opts.root.querySelectorAll<HTMLElement>(selector)) {
+        if (!shown(el) || el.closest('[inert], [aria-hidden="true"]') !== null) continue;
+        el.focus();
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * 系统资料夹夹在异常横幅与提示栈之间：横幅、提示不遮挡标题、“返回店铺”与底部动作。
    * 渲染后、窗口尺寸变化及横幅／提示自身尺寸变化（换行变高）时重测；只写 CSS 变量，不重绘、不提交。
@@ -690,10 +704,11 @@ export class App {
       coin === null
         ? ''
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
+    const barHidden = isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' || page === 'search' || page === 'shop';
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
       <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : page === 'search' ? ' drawer-search' : page === 'shop' ? ' drawer-shop' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
-        <div class="drawer-bar"${isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' || page === 'search' || page === 'shop' ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
-          <button type="button" class="drawer-close" data-action="drawer-close" data-testid="drawer-close">返回场景 <kbd>Esc</kbd></button></div>
+        <div class="drawer-bar"${barHidden ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
+          <button type="button" class="drawer-close" data-action="drawer-close"${page === 'workshop' ? '' : ' data-testid="drawer-close"'}>返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' || page === 'workshop' || page === 'shop' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
       </section>`;
   }
@@ -1024,6 +1039,9 @@ export class App {
     if (!this.config.features.customerFlow) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.customers.started) return;
+    // 教程（含散卖阶段）不启动客户流；教学完成后再交一次 StartCustomerFlow。
+    const phase = tutorialPhase(state);
+    if (phase !== null && phase !== 'done') return;
     if (firstRepairCommandBlock(state, { type: 'StartCustomerFlow' }) !== null) return;
     // 一次会话只尝试一次：保存未知时 Game 会核对，但旧档仍可能 started=false；
     // 自动重试会形成微任务循环，改为等待显式恢复或重载后重试。
@@ -1081,6 +1099,11 @@ export class App {
   private onEvent(e: DomainEvent, prev: GameState | null): void {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
+    // 教程（含散卖）期间不弹来客/接待提示；领域事件仍照常记录，教学完成后恢复。
+    if (s !== null && ['VisitArrived', 'PreferenceDiscovered', 'GiftSettled', 'RecommendSettled', 'PurchaseSettled', 'CustomerJoined', 'VisitLeft'].includes(e.type)) {
+      const phase = tutorialPhase(s);
+      if (phase !== null && phase !== 'done') return;
+    }
     switch (e.type) {
       case 'DailyIncomeGranted':
         if (this.story !== null) this.pendingIncomeNotice = `修理铺收入 +${money(e.amount, sc)} 币`;
@@ -1553,6 +1576,14 @@ export class App {
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; this.ui.giftResult = null; this.ui.selectedPurchase = null; this.ui.purchaseResult = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
+    // 教学散卖：进库存先把页签和选中项拉回水果，避免停在材料/增强件后引导目标缺失。
+    if (page === 'inventory') {
+      const s = this.game.getState();
+      if (s !== null && tutorialPhase(s) === 'sell') {
+        this.ui.invTab = 'fruits';
+        delete this.ui.invSelected;
+      }
+    }
     // R5A：教程未完成时先看“修理机器”夹板；玩家仍可手动切其它栏。
     if (page === 'workshop') {
       const s = this.game.getState();
@@ -1975,9 +2006,10 @@ export class App {
         if (arg === 'shop-intro') advanceGuideIntro(cur.sessionId);
         else if (arg === 'coin-intro') markCoinIntroSeen(cur.sessionId);
         this.render();
-        // 换步后旧按钮被替换；键盘玩家继续停在“继续”或右上跳过上。
-        (this.regions.guide.querySelector<HTMLElement>('[data-action=guide-next]')
-          ?? this.regions.guide.querySelector<HTMLElement>('[data-action=guide-skip]'))?.focus();
+        // 换步后旧按钮被替换；有下一条继续时留在“继续”，最后一步落到真实目标（如“淘货”）。
+        const next = this.regions.guide.querySelector<HTMLElement>('[data-action=guide-next]');
+        if (next !== null) next.focus();
+        else if (!this.focusGuideTarget()) this.regions.guide.querySelector<HTMLElement>('[data-action=guide-skip]')?.focus();
         return;
       }
       case 'guide-try-start': {
@@ -2045,18 +2077,25 @@ export class App {
           body: () => `<p>扣钱包 ${money(p!.reclaimMinor!, sc)} 币，取回同一实例 ${esc(body.itemId)}。不补收购额度。</p>`,
           confirmLabel: '确认取回', blocked: () => this.reason(body), onConfirm: () => this.act(body) }, trigger);
       }
-      case 'repair-box':
+      case 'repair-box': {
+        const v2 = s !== null && s.firstRepair.mode === 'required' && s.firstRepair.version === 2;
         return this.openDialog({ id: 'repair-box', title: '旧货箱（教学） · 12币',
           focusAfterConfirm: ['[data-testid=shop-continue-search]'],
           body: () => {
             const cur = this.game.getState();
-            const v2 = cur !== null && cur.firstRepair.mode === 'required' && cur.firstRepair.version === 2;
-            return v2
-              ? '<p>买下教学旧货箱，钱包扣 <b>12 币</b>。箱内固定 2 件：一件供电配件，一件可分隔零件盒；买好后到淘货页点“继续搜箱”，整箱揭晓后自动入库。</p><p>这是教程唯一一次旧货箱；正常经营的箱子随机产出。</p>'
+            const currentV2 = cur !== null && cur.firstRepair.mode === 'required' && cur.firstRepair.version === 2;
+            return currentV2
+              ? '<p>买下教学旧货箱，钱包扣 <b>12 币</b>。箱内固定 2 件：一件供电配件，一件可分隔零件盒；确认后直接进入搜箱页，整箱揭晓后自动入库。</p><p>这是教程唯一一次旧货箱；正常经营的箱子随机产出。</p>'
               : '<p>教学旧货箱只保底这次修理所需的一件供电配件。购买时一次定下箱内件数、品质与分类，内容随机，不预告具体物品；按真实尺寸与品质耗时搜箱，整箱揭晓后自动入库。教程只可购买一次。</p>';
           },
-          confirmLabel: '确认购买', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
-          onConfirm: () => { if (this.act({ type: 'BuyFirstRepairBox' })) this.ui.shopView = 'boxes'; } }, trigger);
+          confirmLabel: v2 ? '确认购买并搜箱' : '确认购买', blocked: () => this.reason({ type: 'BuyFirstRepairBox' }),
+          onConfirm: () => {
+            if (!this.act({ type: 'BuyFirstRepairBox' })) return;
+            this.ui.shopView = 'boxes';
+            // 教学箱买下即进搜箱，不把总结绑在玩家是否及时点“继续搜箱”上；普通箱路径不变。
+            if (v2) this.navigate('search', true, trigger);
+          } }, trigger);
+      }
       case 'repair-insert': this.act({ type: 'InsertCoins', amountMinor: 100 }); return;
       case 'repair-withdraw': this.act({ type: 'WithdrawCoins' }); return;
       case 'repair-calibrate':

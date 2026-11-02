@@ -13,6 +13,7 @@ import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolIsPoint, symbol
 import { iconTier, symbolIconTier, topMultiplier } from '../lamp-size';
 import { renderFirstRepair } from './first-repair';
 import { artDigits, coinChute, pageArt } from '../page-art';
+import { guideUiState } from '../guide';
 
 /** 格位序号 → 7×7 外环坐标（顺时针：上 7、右 5、下 7、左 5）。格位排列是项目配置顺序，不代表原机布局。 */
 export function ringPosition(i: number): { row: number; col: number } {
@@ -793,6 +794,8 @@ export function renderMachine(ctx: Ctx): string {
   const tutActive = tut !== null && tutorialSale(s) === null;
   const goInventory = tutActive && tutPhase === 'sell';
   const tunedDrive = tutActive && tutorialDriveRepaired(s);
+  // 试启动步骤在点击前不把“请先完成修理任务”当作可见失败原因。
+  const startTryQuiet = tutActive && tutPhase === 'install-drive' && !guideUiState(s.sessionId).machineStartTried;
   return `<div class="machine-page">
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>余额 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
@@ -829,7 +832,7 @@ export function renderMachine(ctx: Ctx): string {
             </div>
             <div class="bets" role="group" aria-label="下注">${betCards(ctx, s)}</div>
           </div>
-          <p class="mc-deck-status m35-deck-status at${ui.reason === '' ? '' : ' is-reason'}" id="mc-deck-status" data-testid="mc-deck-status" aria-live="polite" title="${esc(ui.reason === '' ? deckStatusText(ui, ctx) : ui.reason)}" ${at([790, 972, 600, 18])}>${esc(ui.reason === '' ? deckStatusText(ui, ctx) : ui.reason)}</p>
+          <p class="mc-deck-status m35-deck-status at${ui.reason === '' || startTryQuiet ? '' : ' is-reason'}" id="mc-deck-status" data-testid="mc-deck-status" aria-live="polite" title="${esc(startTryQuiet ? '按一下启动，看看能不能开起来' : ui.reason === '' ? deckStatusText(ui, ctx) : ui.reason)}" ${at([790, 972, 600, 18])}>${esc(startTryQuiet ? '按一下启动，看看能不能开起来' : ui.reason === '' ? deckStatusText(ui, ctx) : ui.reason)}</p>
         </div>
         ${credit ? creditPanel(ctx, s, ui, credit) : ''}
       </section>

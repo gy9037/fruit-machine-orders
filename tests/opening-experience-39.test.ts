@@ -75,7 +75,7 @@ describe('#39 first opening experience', () => {
     h.click('[data-testid=door-destination-shop]');
     h.click('[data-testid=shop-browse]');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
-    h.click('[data-testid=shop-continue-search]');
+    expect(h.app.ui.page).toBe('search');
     while (h.state().boxes) h.advance(1000);
     h.click('.search-side-actions [data-action=nav][data-arg=workshop]');
     expect(h.text('[data-testid=first-repair]')).toContain('可分隔零件盒已整箱入库');

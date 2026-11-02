@@ -78,12 +78,25 @@ function searchLine(ctx: Ctx): string {
   return `已揭晓 ${box.revealIndex}/${box.entries.length} 件；离开也能继续。`;
 }
 
-/** 实时搜箱条：状态与“继续搜箱”同源，缺箱时不输出假按钮。 */
+/** 实时搜箱条：状态与“继续搜箱”同源；教学箱入库后保留“查看上一箱结果”，不把总结吞掉。 */
 function searchStatus(ctx: Ctx, cls = ''): string {
-  const box = ctx.state?.boxes ?? null;
+  const state = ctx.state;
+  const box = state?.boxes ?? null;
+  if (box === null) {
+    const saved = state === null ? null : tutorialState(state)?.box ?? null;
+    if (saved !== null && saved.completedSeq !== null && state !== null && tutorialPhase(state) === 'install-power') {
+      return `<div class="shop-search${cls === '' ? '' : ` ${cls}`}" data-testid="shop-search-status" aria-label="上一箱结果">
+        <b>上一箱</b><span>教学旧货箱 2 件已入库</span>
+        <button type="button" class="shop-small primary" data-action="nav" data-arg="search" data-testid="shop-last-box">查看上一箱结果</button>
+      </div>`;
+    }
+    return `<div class="shop-search${cls === '' ? '' : ` ${cls}`}" data-testid="shop-search-status" aria-label="当前搜箱状态">
+      <b>搜箱</b><span>当前没有搜箱任务。</span>
+    </div>`;
+  }
   return `<div class="shop-search${cls === '' ? '' : ` ${cls}`}" data-testid="shop-search-status" aria-label="当前搜箱状态">
     <b>搜箱</b><span>${esc(searchLine(ctx))}</span>
-    ${box === null ? '' : '<button type="button" class="shop-small primary" data-action="nav" data-arg="search" data-testid="shop-continue-search">继续搜箱</button>'}
+    <button type="button" class="shop-small primary" data-action="nav" data-arg="search" data-testid="shop-continue-search">继续搜箱</button>
   </div>`;
 }
 
@@ -495,11 +508,9 @@ function doneCell(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox']
     <b class="item-name">${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '空位'} · 占 ${cells.w}×${cells.h} 格</span></div>`;
 }
 
-/** 完成态：同一桌面与箱壳，结果留在原格盘；右纸真实件数与后续动作。没有快照时回到空态，不反推格位。 */
+/** 完成态：同一桌面与箱壳，结果留在原格盘；右纸真实件数与后续动作。没有快照时保留可恢复的入库摘要。 */
 function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox']>): string {
-  const layout = last.layout;
-  const cells = last.cells;
-  if (layout === undefined || cells === undefined) return searchEmpty(ctx);
+  const layout = last.layout ?? { w: 4, h: 3 };
   const rows = layout.h;
   const count = last.itemIds.length;
   const items = last.itemIds.map((id) => s.inventory.items[id]);
@@ -532,7 +543,9 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
     const row = Math.floor(i / layout.w) + 1;
     return `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${col};grid-row:${row}"></span>`;
   }).join('');
-  const entries = last.itemIds.map((_, i) => doneCell(ctx, s, last, i)).join('');
+  const entries = last.cells === undefined
+    ? '<p class="search-board-reset" data-testid="search-board-reset">刷新后只保留入库摘要；两件都已在仓库。</p>'
+    : last.itemIds.map((_, i) => doneCell(ctx, s, last, i)).join('');
   return searchShell(ctx, `<div data-testid="physical-box"><div class="search-board search-board-done" data-testid="box-done">
       <span class="sr">${count} 件已揭晓 · 已入库</span>
       <div class="search-board-scroll" style="${searchPx(SEARCH_LAYOUT.grid)}">
@@ -540,7 +553,7 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
         <div class="box-board" style="--box-cols:${layout.w};--box-rows:${rows};--board-h:${SEARCH_LAYOUT.grid[3]}px" data-testid="box-board">${gridCells}${entries}</div>
       </div>
     </div></div>
-    ${searchSide(`${searchSideHead(ctx, last.boxTypeId, `共 <b class="num">${count}</b> 件已入库`, '整箱已自动入库，无需领取', `箱内 ${layout.w} 列 × ${rows} 行`)}${notes}`, actions)}`, 'done');
+    ${searchSide(`${searchSideHead(ctx, last.boxTypeId, `共 <b class="num">${count}</b> 件已入库`, '整箱已自动入库，无需领取', last.layout === undefined ? '刷新后保留入库摘要' : `箱内 ${layout.w} 列 × ${rows} 行`)}${notes}`, actions)}`, 'done');
 }
 
 /** 无任务：同一桌面与空箱壳，空格盘 + 空态说明；不冒称上一箱仍在。 */
@@ -564,6 +577,11 @@ export function renderSearch(ctx: Ctx): string {
   const box = s.boxes;
   if (box !== null) return searchActive(ctx, s, box);
   const last = ctx.ui.lastBox;
-  if (last === null) return searchEmpty(ctx);
-  return searchDone(ctx, s, last);
+  if (last !== null) return searchDone(ctx, s, last);
+  // 刷新/离开后 lastBox 会丢；教学箱从存档里的箱购买记录恢复总结与 CTA，避免整段吞掉。
+  const saved = tutorialState(s)?.box ?? null;
+  if (saved !== null && saved.completedSeq !== null) {
+    return searchDone(ctx, s, { boxId: saved.boxId, boxTypeId: REPAIR_BOX_ID, itemIds: saved.itemIds });
+  }
+  return searchEmpty(ctx);
 }

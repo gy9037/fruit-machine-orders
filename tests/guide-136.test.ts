@@ -59,6 +59,12 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(target(h)).toBe('[data-testid=spin]');
     expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-kind')).toBe('machine');
     expect(h.root.querySelector('[data-action=guide-try-start]')).not.toBeNull();
+    // 点击前不显示禁用原因，也不提前说“启动不了”。
+    expect(h.text('[data-testid=guide] .guide-reason')).toBe('');
+    expect(h.text('[data-testid=guide]')).not.toContain('启动不了');
+    expect(h.text('[data-testid=guide]')).not.toContain('还没通电');
+    expect(h.text('[data-testid=mc-deck-status]')).toBe('按一下启动，看看能不能开起来');
+    expect(h.text('[data-testid=mc-deck-status]')).not.toContain('请先完成修理任务');
     // 透明命中区只记录“试过”，不提交 StartSpin、不扣款、不产生 pending。
     h.click('[data-action=guide-try-start]');
     expect(h.state().machine.pendingSpin).toBeNull();
@@ -73,15 +79,23 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(step(h)).toBe('install-drive');
     expect(target(h)).toBe('[data-testid=repair-part-drive]');
     expect(h.text('[data-testid=guide]')).toContain('旧马达');
+    expect(h.text('[data-testid=guide]')).not.toContain('供电');
+    // 先装旧马达，供电行只显示“待检查”，不提前出现缺件红字。
+    expect(h.text('[data-testid=repair-row-power]')).toContain('待检查');
+    expect(h.text('[data-testid=repair-row-power]')).not.toContain('缺供电配件');
+    expect(h.root.querySelector('[data-testid=repair-part-power]')).toBeNull();
+    expect(h.root.querySelectorAll('[data-testid=drawer-close]')).toHaveLength(1);
     h.click('[data-testid=repair-part-drive]');
     expect(tutorialPhase(h.state())).toBe('buy-box');
     expect(step(h)).toBe('workshop-needs-power');
     expect(target(h)).toBe(GUIDE_TARGETS.powerRow);
+    expect(h.text('[data-testid=repair-row-power]')).toContain('旧货箱尚未购买');
     const power = h.root.querySelector<HTMLButtonElement>('[data-testid=repair-part-power]')!;
     expect(power.disabled).toBe(true);
     expect(power.title).toContain('供电还缺一件');
     expect(h.root.querySelector<HTMLElement>('[data-testid=guide]')?.getAttribute('data-guide-state')).toBe('disabled');
-    expect(h.text('[data-guide-reason]')).toContain('供电还缺一件');
+    expect(h.text('[data-testid=guide] .guide-reason')).toContain('供电还缺一件');
+    expect(h.root.querySelectorAll('[data-testid=drawer-close]')).toHaveLength(1);
     h.click('.ws-nav-back');
     expect(step(h)).toBe('go-shop');
     expect(target(h)).toBe(GUIDE_TARGETS.door);
@@ -101,6 +115,8 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(step(h)).toBe('go-boxes');
     expect(target(h)).toBe('[data-testid=shop-browse]');
     expect(h.root.querySelector('[data-testid=guide-next]')).toBeNull();
+    // 最后一步介绍后焦点落到真实“淘货”，不再落到“跳过引导”。
+    expect(document.activeElement).toBe(h.root.querySelector('[data-testid=shop-browse]'));
     h.click('[data-testid=shop-browse]');
     expect(step(h)).toBe('buy-box');
     expect(target(h)).toBe('[data-testid=repair-box]');
@@ -131,7 +147,9 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.text('[data-testid=dialog]')).toContain('箱内固定 2 件');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet.cash).toBe(6800);
-    h.click('[data-testid=shop-continue-search]');
+    // 教学箱购买确认后直接进入搜箱页，不依赖玩家及时点“继续搜箱”。
+    expect(h.app.ui.page).toBe('search');
+    expect(step(h)).toBe('search-box');
     while (h.state().boxes !== null) h.advance(1000);
     // 搜索完成仍停在搜箱页：先介绍两件，再由玩家点“去改装台装供电”。
     expect(h.app.ui.page).toBe('search');
