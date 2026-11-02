@@ -25,7 +25,7 @@ export const SEARCH_LAYOUT = {
   notes: [1240, 548, 322, 168] as Rect,
   actions: [1245, 520, 316, 300] as Rect,
   // R11 完成态：结果留在原格盘，右纸说明与四个后续动作分区，互不叠压。
-  doneNotes: [1240, 474, 322, 146] as Rect,
+  doneNotes: [1240, 474, 322, 156] as Rect,
   doneActions: [1245, 636, 316, 284] as Rect,
   leave: [1250, 730, 309, 66] as Rect,
 } as const;

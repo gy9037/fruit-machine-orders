@@ -160,6 +160,7 @@
   letter-spacing: .08em; text-indent: .08em; color: #2b2230;
   text-shadow: 0 1px 0 #ffffffb0, 0 0 8px #fff5dcc0, 0 2px 3px #00000055;
 }
+.shop-box-name.is-tutorial { font-size: 48px; letter-spacing: .04em; text-indent: .04em; }
 .shop-stage:not(:has(.shop-page-art)) .shop-box-name { display: none; }
 .shop-stage:not(:has(.shop-page-art)) .shop-sign-live { display: none; }
 /* R27：三入口按 R18 D[175,717,380,125] 起，步长 425/470；牌面无烘焙字，文案实时。

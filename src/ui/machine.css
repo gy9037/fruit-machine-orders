@@ -1132,3 +1132,20 @@
 .coin-dialog .dialog-actions { margin-top: 12px; }
 .reduce-motion .coin-token-upright { display: none; animation: none; }
 @media (prefers-reduced-motion: reduce) { .coin-token-upright { display: none; animation: none; } }
+
+/* #150：旧马达装好后，机柜顶沿一条可见的青→红调校灯带，不只靠小字。 */
+.mc-board > .mc-tuned-band {
+  z-index: 7;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5fe0d6 0%, #fff3c4 50%, #ff6c4a 100%);
+  box-shadow: 0 0 18px #5fe0d6, 0 0 34px #ff6c4a;
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* #150：投 1 币后保留完成提示，不整块消失。 */
+.coin-guide.coin-guide-done {
+  border-color: rgba(95, 224, 214, 0.7);
+  background: linear-gradient(160deg, #102b2a, #0c1513 72%);
+}
+.coin-guide-done .coin-guide-title { color: #bff7ef; }

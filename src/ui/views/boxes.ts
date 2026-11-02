@@ -16,6 +16,7 @@ import { instanceVisual } from '../item-visual';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, kindName, money, qualityBadge, qualityText } from '../format';
+import { guideStep, SHOP_INTRO } from '../guide';
 import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 import { renderFirstRepair, renderRepairCustody } from './first-repair';
@@ -29,7 +30,7 @@ function boxLabel(ctx: Ctx, boxTypeId: string): string {
   return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
 }
 
-const TUTORIAL_BOX_NAME = '购买旧货箱';
+const TUTORIAL_BOX_NAME = '旧货箱（教学）';
 
 /** 教程期判定：新 v2 档、旧货箱还没买。只影响展示，不改 BuyFirstRepairBox 规则。 */
 function tutorialBoxPending(state: GameState): boolean {
@@ -61,7 +62,7 @@ function tutorialBoxCard(ctx: Ctx, state: GameState, slot: number): string {
       </div>
     </div>
     <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="repair-box" data-testid="repair-box"${t.ok ? '' : ' disabled'}>
-      ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>购买旧货箱</span>
+      ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>购买</span>
     </button>
     <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-first-repair-reason">${reasonHtml}</p>
   </article>`;
@@ -223,6 +224,16 @@ function renderShopHome(ctx: Ctx): string {
     { rect: e2, to: 'buyback', title: '周期收购', actionLine: '查看收购清单', testid: 'shop-buyback', state: shopState, disabledReason: shopMissing ? shopState : undefined },
     { rect: e3, to: 'lowprice', title: '低价兜售', actionLine: '按基础价60%出售', testid: 'shop-lowprice', state: lowState, plain: true, disabledReason: ctx.config.lowPriceSale === null ? '当前配置没有低价兜售' : undefined },
   ];
+  // 老板对白与当前介绍同步；没在介绍时保持日常招呼，不伪造教程状态。
+  const guide = guideStep(ctx);
+  const introIndex = guide?.id.startsWith('shop-intro-') === true
+    ? Number(guide.id.slice('shop-intro-'.length)) - 1
+    : -1;
+  const bossLine = introIndex >= 0 && SHOP_INTRO[introIndex] !== undefined
+    ? SHOP_INTRO[introIndex]!.bossLine
+    : guide?.id === 'go-boxes'
+      ? '介绍完了，点“淘货”吧。'
+      : '箱子都收拾好了。想淘点什么，还是卖些闲置？';
   return `<div class="shop-bench shop-home-page" data-testid="shop-home">
     <div class="shop-home-stage-wrap">
       <section class="shop-stage" data-testid="shop-stage" data-view="home" aria-label="旧货铺">
@@ -233,7 +244,7 @@ function renderShopHome(ctx: Ctx): string {
         <section class="shop-boss-paper" style="${shopPx(SHOP_LAYOUT.homeRail)}" data-testid="shop-home-rail">
           <span class="shop-boss-name" data-testid="shop-owner"><b>老板</b></span>
           <span class="shop-boss-rule" aria-hidden="true"></span>
-          <p class="shop-boss-line">箱子都收拾好了。想淘点什么，还是卖些闲置？</p>
+          <p class="shop-boss-line" data-testid="shop-boss-line">${esc(bossLine)}</p>
         </section>
       </section>
     </div>
@@ -325,7 +336,7 @@ function renderShopBoxes(ctx: Ctx): string {
   const names = (tutorial ? [{ label: TUTORIAL_BOX_NAME }, ...ctx.config.boxes.types.slice(0, 2)] : ctx.config.boxes.types)
     .map((box, i) => {
       const rect = SHOP_LAYOUT.boxesNames[i];
-      return rect === undefined ? '' : `<span class="shop-box-name" style="${shopPx(rect)}" aria-hidden="true">${esc(box.label)}</span>`;
+      return rect === undefined ? '' : `<span class="shop-box-name${tutorial && i === 0 ? ' is-tutorial' : ''}" style="${shopPx(rect)}" aria-hidden="true">${esc(box.label)}</span>`;
     })
     .join('');
   const railNote = tutorial

@@ -565,9 +565,11 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
   const spinning = ctx.ui.spin !== null || s.machine.pendingSpin !== null;
   const withdrawReason = withdraw.ok ? '' : withdraw.code === 'E_CREDIT_EMPTY' ? '没有可退的整分币' : withdraw.reason;
   const fillReason = spinning ? '正在开奖，停灯后再操作' : fill !== null && !fill.ok ? fill.reason : '';
-  // 新手投币说明：只在教学首抽前出现，讲清机台分、可退与“先投 1 币”，不新增命令。
+  // 新手投币说明：投币前讲清机台分、可退与“先投 1 币”；投完后保留“点完成”提示。
   const tut = tutorialState(s);
-  const teachingCoin = tut !== null && tutorialPhase(s) === 'spin' && tut.teachingInsert === null;
+  const teachingPhase = tut !== null && tutorialPhase(s) === 'spin';
+  const coinInserted = teachingPhase && tut.teachingInsert !== null;
+  const teachingCoin = teachingPhase && !coinInserted;
   const guideBlock = teachingCoin
     ? `<section class="coin-guide" data-testid="coin-guide" aria-label="新手投币引导">
         <b class="coin-guide-title">新手引导 · 先投 1 币</b>
@@ -576,8 +578,14 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
         <span class="coin-guide-pointer" aria-hidden="true">↓ 先投这里 ↓</span>
       </section>`
     : '';
+  const doneBlock = coinInserted
+    ? `<section class="coin-guide coin-guide-done" data-testid="coin-guide-done" aria-label="投币完成提示">
+        <b class="coin-guide-title">已投 1 币</b>
+        <p>点底部“完成”关掉弹窗，再去押苹果 1 分。</p>
+      </section>`
+    : '';
   return `<div class="coin-operation">
-    ${guideBlock}
+    ${guideBlock}${doneBlock}
     <p class="coin-tip" data-testid="coin-tip">点铜槽“投入 1 币”，每点一次进 1 币，可连续点击；也可在下面手动输入数量，或在这里补够/退币，或点“取消”。</p>
     <div class="coin-balances" aria-live="polite"><span><small>钱包可用</small><strong><b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> <em>币</em></strong></span><span><small>机台可押</small><strong><b class="num" data-testid="coin-credits">${credit.whole}</b> <em>分</em></strong></span></div>
     <section class="coin-credit-actions" data-testid="coin-credit-actions" aria-labelledby="coin-credit-actions-title">
@@ -808,7 +816,7 @@ export function renderMachine(ctx: Ctx): string {
       <p class="mc-funds at" data-testid="machine-funds" ${at([1360, 12, 158, 54])} aria-label="${esc(`余额 ${money(available(s), ctx.scale)} 币，冻结 ${money(s.wallet.frozen, ctx.scale)}，总 ${money(s.wallet.cash, ctx.scale)}`)}"><span class="mc-funds-amount">${icon('coin', 'mc-funds-coin')}<span class="mc-funds-label">余额</span> <b class="num">${esc(money(available(s), ctx.scale))}</b><small>币</small></span><span class="mc-funds-sub" aria-hidden="true">冻结 ${esc(money(s.wallet.frozen, ctx.scale))} · 总 ${esc(money(s.wallet.cash, ctx.scale))}</span></p>
       <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1524, 8, 62, 62])}><span class="m35-gear" aria-hidden="true">⚙</span></button>
     </header>
-    ${tunedDrive ? `<p class="mc-tuned-note at" data-testid="machine-tuned-note" ${at([536, 64, 196, 26])}>运转已装 · 调校灯亮</p>` : ''}
+    ${tunedDrive ? `<p class="mc-tuned-note at" data-testid="machine-tuned-note" ${at([520, 64, 220, 26])}>运转已装 · 调校灯亮</p><span class="mc-tuned-band at" data-testid="machine-tuned-band" ${at([760, 190, 18, 600])} aria-hidden="true"></span>` : ''}
     ${renderFirstRepair(ctx)}
     ${goInventory
       ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>`

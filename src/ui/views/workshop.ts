@@ -400,6 +400,7 @@ export function renderWorkshop(ctx: Ctx): string {
     <section class="open-machine l06-machine ws-stage${tuned ? ' is-tuned' : ''}" aria-label="水果机改装：正面水果机整扇前门向左打开，右侧夹板上三个通用槽" data-testid="open-machine">
       <h1 class="sr" tabindex="-1">改装</h1>
       <div class="ws-art" aria-hidden="true">${art.html}</div>
+      ${tuned ? '<span class="ws-tuned-glow" aria-hidden="true"></span><span class="ws-tuned-band" aria-hidden="true"></span>' : ''}
       ${art.missing ? '<p class="ws-art-missing">机柜图暂不可用；夹板、三槽命中区与安装／开台准备动作仍可用。</p>' : ''}
       ${tuned ? `<p class="ws-tuned-badge" data-testid="workshop-tuned-badge" style="${workshopPx(WORKSHOP_LAYOUT.tunedBadge)}"><span class="ws-tuned-dot" aria-hidden="true"></span><b>调校灯已亮</b><span>运转件已装好</span></p>` : ''}
       <div class="ws-mounted">${slots.map(id => {

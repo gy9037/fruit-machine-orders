@@ -77,6 +77,7 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.text('[data-testid=guide]')).toContain('以后修机器');
     h.click('[data-testid=repair-go-workshop]');
     expect(step(h)).toBe('install-drive');
+    expect(h.text('.toast')).not.toContain('机器还缺供电配件');
     expect(target(h)).toBe('[data-testid=repair-part-drive]');
     expect(h.text('[data-testid=guide]')).toContain('旧马达');
     expect(h.text('[data-testid=guide]')).not.toContain('供电');
@@ -102,18 +103,28 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-kind')).toBe('door');
     openShopFromScene(h);
     expect(step(h)).toBe('shop-intro-1');
+    expect(target(h)).toBe('[data-testid=shop-browse]');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-keep')).toContain('.shop-entry');
     expect(h.text('[data-testid=guide-speaker]')).toContain('老板');
+    expect(h.text('[data-testid=shop-boss-line]')).toContain('淘货');
     expect(kicker(h)).toContain('老板介绍 · 1/3');
     expect(h.root.querySelector('[data-testid=guide-next]')).not.toBeNull();
     h.click('[data-testid=guide-next]');
     expect(step(h)).toBe('shop-intro-2');
+    expect(target(h)).toBe('[data-testid=shop-buyback]');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-keep')).toContain('.shop-entry');
+    expect(h.text('[data-testid=shop-boss-line]')).toContain('周期收购');
     expect(h.text('[data-testid=guide]')).toContain('周期收购');
     h.click('[data-testid=guide-next]');
     expect(step(h)).toBe('shop-intro-3');
+    expect(target(h)).toBe('[data-testid=shop-lowprice]');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-keep')).toContain('.shop-entry');
+    expect(h.text('[data-testid=shop-boss-line]')).toContain('低价兜售');
     expect(h.text('[data-testid=guide]')).toContain('60%');
     h.click('[data-testid=guide-next]');
     expect(step(h)).toBe('go-boxes');
     expect(target(h)).toBe('[data-testid=shop-browse]');
+    expect(h.text('[data-testid=shop-boss-line]')).toContain('介绍完了');
     expect(h.root.querySelector('[data-testid=guide-next]')).toBeNull();
     // 最后一步介绍后焦点落到真实“淘货”，不再落到“跳过引导”。
     expect(document.activeElement).toBe(h.root.querySelector('[data-testid=shop-browse]'));
@@ -141,7 +152,8 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(card.textContent).toContain('12');
     expect(card.textContent).toContain('2 件');
     expect(card.textContent).toContain('保底供电配件');
-    expect(card.querySelector('[data-testid=repair-box]')?.textContent?.trim()).toBe('购买旧货箱');
+    expect(h.text('.shop-box-name.is-tutorial')).toBe('旧货箱（教学）');
+    expect(card.querySelector('[data-testid=repair-box]')?.textContent?.trim()).toBe('购买');
     expect(h.root.querySelector('[data-testid=shop-tutorial-box]')).toBeNull();
     h.click('[data-testid=repair-box]');
     expect(h.text('[data-testid=dialog]')).toContain('箱内固定 2 件');
@@ -185,6 +197,7 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     h.click('[data-testid=credit-one]');
     expect(h.state().wallet.cash).toBe(6700);
     expect(h.root.querySelector('[data-testid=coin-guide]')).toBeNull();
+    expect(h.text('[data-testid=coin-guide-done]')).toContain('点底部“完成”');
     h.click('[data-testid=dialog-cancel]');
     expect(step(h)).toBe('bet');
     h.click('[data-action=bet-inc][data-arg=apple]');

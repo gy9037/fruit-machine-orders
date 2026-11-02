@@ -185,13 +185,15 @@ const MACHINE_KEEP = '.mc-top, [data-testid=credit-panel], [data-testid=mc-recor
 const WORKSHOP_KEEP = '.ws-clip-tabs, .ws-cost, .ws-slot-controls, .ws-confirm-hold, .ws-slot-hit, .ws-chrome-bottom';
 const SEARCH_KEEP = '.search-side-type, .search-side-reveal, .search-side-notes, .search-side-actions, [data-testid=search-status], [data-testid=search-size], [data-testid=search-chrome-top], [data-testid=search-chrome-bottom]';
 const SHOP_KEEP = '.shop-rail, .shop-chrome-top, .shop-chrome-bottom, .shop-box-reason, .shop-tag';
+/** 老板介绍三步要避让三个真实入口，不能把“淘货/周期收购/低价兜售”压住。 */
+const SHOP_HOME_KEEP = `${SHOP_KEEP}, .shop-entry`;
 const INV_KEEP = '[data-testid=inv-qty], .inv-detail, .inv-tabs';
 
-/** 老板逐项介绍：先讲清楚三个入口，再让玩家自己点“淘货”。 */
-const SHOP_INTRO: ReadonlyArray<{ title: string; body: string }> = [
-  { title: '淘货：买旧货箱', body: '旧货箱买下时定好件数和分类，里面随机装材料、零件。你这次修理要用的供电配件，就在教学旧货箱里。' },
-  { title: '周期收购：按清单卖回', body: '老板每轮有一张收购清单：清单上的旧货按报价卖回。修理要用的原件先留着，别急着卖。' },
-  { title: '低价兜售：随时换钱', body: '仓库里不想要的旧货，可以按基础价 60% 随时卖给老板；不占收购额度，也不用等清单。' },
+/** 老板逐项介绍：每步指向对应真实入口，对白条同步一句，再让玩家自己点“淘货”。 */
+export const SHOP_INTRO: ReadonlyArray<{ target: string; title: string; body: string; bossLine: string }> = [
+  { target: '[data-testid=shop-browse]', title: '淘货：买旧货箱', body: '旧货箱买下时定好件数和分类，里面随机装材料、零件。你这次修理要用的供电配件，就在教学旧货箱里。', bossLine: '先看淘货：旧货箱里能翻出材料和零件。' },
+  { target: '[data-testid=shop-buyback]', title: '周期收购：按清单卖回', body: '老板每轮有一张收购清单：清单上的旧货按报价卖回。修理要用的原件先留着，别急着卖。', bossLine: '周期收购：我每轮列一张清单，按清单卖给我。' },
+  { target: '[data-testid=shop-lowprice]', title: '低价兜售：随时换钱', body: '仓库里不想要的旧货，可以按基础价 60% 随时卖给老板；不占收购额度，也不用等清单。', bossLine: '低价兜售：不想要的旧货，按基础价六成随时收。' },
 ];
 
 /** 引导卡片落点：先保证不压目标、跳过、音乐和本步读数，再在零交叠候选里选离目标最近的。 */
@@ -364,18 +366,18 @@ export function guideStep(ctx: Ctx): GuideStep | null {
         const introIndex = ui.shopIntro ?? 0;
         if (introIndex < 3) {
           const intro = SHOP_INTRO[Math.min(introIndex, 2)]!;
-          return mk(`shop-intro-${introIndex + 1}`, 2, GUIDE_TARGETS.boss, intro.title, intro.body, {
-            kicker: `老板介绍 · ${introIndex + 1}/3`, total: 3, speaker: '老板', kind: 'shop', next: true, keepClear: SHOP_KEEP,
-            missing: '老板对话纸没有渲染；先回到杂货铺首页。',
+          return mk(`shop-intro-${introIndex + 1}`, 2, intro.target, intro.title, intro.body, {
+            kicker: `老板介绍 · ${introIndex + 1}/3`, total: 3, speaker: '老板', kind: 'shop', next: true, keepClear: SHOP_HOME_KEEP,
+            missing: '老板没有看到这个入口；先回到杂货铺首页。',
           });
         }
         return mk('go-boxes', 2, SHOP_ENTRY, '现在点“淘货”', '介绍完了。点“淘货”，买下 12 币旧货箱；箱卡上会写价格和件数。', {
-          kicker: '修理机器 · 供电', kind: 'shop', keepClear: SHOP_KEEP,
+          kicker: '修理机器 · 供电', kind: 'shop', keepClear: SHOP_HOME_KEEP,
           missing: '杂货铺首页没有“淘货”入口；按 Esc 回店铺重进。',
         });
       }
       if (ctx.ui.shopView === 'boxes') {
-        return mk('buy-box', 2, '[data-testid=repair-box]', '买下旧货箱', '箱卡上写着 12 币、2 件；点“购买旧货箱”。买下后回淘货页点“继续搜箱”。', {
+        return mk('buy-box', 2, '[data-testid=repair-box]', '购买旧货箱', '箱卡上写着 12 币、2 件；点箱卡上的“购买”。', {
           kicker: '修理机器 · 供电', kind: 'box', keepClear: SHOP_KEEP,
           missing: '淘货页没有旧货箱卡；先确认进入的是“淘货”页。',
         });

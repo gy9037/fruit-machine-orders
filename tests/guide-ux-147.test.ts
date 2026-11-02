@@ -194,10 +194,12 @@ describe('#147 引导 UI 状态与背景音乐', () => {
     expect(badge.textContent).toContain('调校灯已亮');
     expect(badge.textContent).toContain('运转件已装好');
     expect(h.root.querySelector('[data-testid=open-machine]')?.className).toContain('is-tuned');
+    expect(h.root.querySelector('.ws-tuned-band')).not.toBeNull();
     h.app.navigate('machine');
     expect(h.root.querySelector('[data-testid=machine-tuned-note]')).not.toBeNull();
     expect(h.text('[data-testid=machine-tuned-note]')).toContain('调校灯亮');
     expect(h.root.querySelector('[data-testid=machine]')?.className).toContain('is-tuned');
+    expect(h.root.querySelector('.mc-tuned-band')).not.toBeNull();
     h.game.close();
   });
 

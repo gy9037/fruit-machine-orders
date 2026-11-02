@@ -220,6 +220,8 @@ export class App {
   private scheduled = false;
   private seq = 0;
   private lastCell = 0;
+  /** 试启动的临时 toast；离开机台/进入下一步时清掉，避免带到改装页。 */
+  private tutorialToastId: number | null = null;
   /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
   private animGen = 0;
   private epoch: number;
@@ -1268,14 +1270,24 @@ export class App {
     (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(() => { if (!this.disposed) fn(); }, ms);
   }
 
-  toast(kind: UiState['toasts'][number]['kind'], text: string): void {
+  toast(kind: UiState['toasts'][number]['kind'], text: string): number {
     const id = ++this.seq;
     this.ui.toasts = [...this.ui.toasts, { id, kind, text }].slice(-4);
     this.timer(() => {
+      if (this.tutorialToastId === id) this.tutorialToastId = null;
       this.ui.toasts = this.ui.toasts.filter((t) => t.id !== id);
       this.invalidate();
     }, kind === 'error' ? 9000 : 5000);
     this.invalidate();
+    return id;
+  }
+
+  /** 只清试启动提示，不影响其它页面的普通 toast。 */
+  private clearTutorialToast(): void {
+    if (this.tutorialToastId === null) return;
+    const id = this.tutorialToastId;
+    this.tutorialToastId = null;
+    this.ui.toasts = this.ui.toasts.filter((t) => t.id !== id);
   }
 
   // ── 跑灯 ────────────────────────────────────────────
@@ -1552,6 +1564,8 @@ export class App {
       this.render();
       return;
     }
+    // 试启动 toast 不跨越机台页；去改装/回店铺时清掉。
+    if (isMachineView(this.ui.page) && (page === 'scene' || !isMachineView(page))) this.clearTutorialToast();
     if (page === 'scene') {
       this.closeDrawer(focus);
       return;
@@ -1609,6 +1623,7 @@ export class App {
   /** 关闭抽屉回到场景；焦点回到打开它的场景热点。 */
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
+    if (isMachineView(this.ui.page)) this.clearTutorialToast();
     this.ui.page = 'scene';
     this.resetImportPanel();
     this.ui.audioPanel = false;
@@ -2017,7 +2032,7 @@ export class App {
         if (cur === null) return;
         // 只记录“玩家试过启动”，不提交 StartSpin、不扣机台分、不改变开奖结果。
         markMachineStartTried(cur.sessionId);
-        this.toast('warn', '机器还缺供电配件，启动不了。先去改装工作台修好它。');
+        this.tutorialToastId = this.toast('warn', '机器还缺供电配件，启动不了。先去改装工作台修好它。');
         this.render();
         return;
       }
@@ -2380,7 +2395,8 @@ export class App {
       case 'backup-download':
         if (this.ui.replaceBackup === null) return;
         this.download(this.ui.replaceBackup.fileName, this.ui.replaceBackup.text);
-        return this.toast('ok', '已下载原存档备份');
+        this.toast('ok', '已下载原存档备份');
+        return;
       case 'backup-dismiss':
         this.ui.replaceBackup = null;
         return this.render();
@@ -2818,18 +2834,21 @@ export class App {
         return;
       case 'export-save': {
         const text = this.game.exportSave();
-        if (text === null) return this.toast('error', '没有可导出的进度');
+        if (text === null) { this.toast('error', '没有可导出的进度'); return; }
         this.download(`fruit-machine-save-${stamp()}.json`, text);
-        return this.toast('ok', '已导出存档文件');
+        this.toast('ok', '已导出存档文件');
+        return;
       }
       case 'export-raw':
         this.download('fruit-machine-raw-slots.json', this.game.exportRaw());
-        return this.toast('ok', '已导出两槽原文');
+        this.toast('ok', '已导出两槽原文');
+        return;
       case 'export-legacy-backup': {
         const text = this.game.exportLegacyBackup(arg);
-        if (text === null) return this.toast('error', '本机已找不到这份迁移前原档备份');
+        if (text === null) { this.toast('error', '本机已找不到这份迁移前原档备份'); return; }
         this.download(`fruit-machine-before-four-fruit-${stamp()}.json`, text);
-        return this.toast('ok', '已导出迁移前原档（可在“设置”中导入恢复）');
+        this.toast('ok', '已导出迁移前原档（可在“设置”中导入恢复）');
+        return;
       }
       case 'migration-backup-retry': {
         const corrupt = corruptHold(this.game.status());
@@ -2839,9 +2858,10 @@ export class App {
       }
       case 'export-corrupt': {
         const text = this.game.exportCorruptBackup();
-        if (text === null) return this.toast('error', '找不到损坏槽原文备份');
+        if (text === null) { this.toast('error', '找不到损坏槽原文备份'); return; }
         this.download(`fruit-machine-corrupt-${stamp()}.json`, text);
-        return this.toast('ok', '已导出损坏槽原文');
+        this.toast('ok', '已导出损坏槽原文');
+        return;
       }
       case 'import-save': {
         if (this.ui.importPanel.reading) return;

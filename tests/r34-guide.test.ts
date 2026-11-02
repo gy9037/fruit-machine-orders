@@ -142,7 +142,7 @@ describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
     // #147：机器/门各自有光效，不再只靠通用方框。
     expect(css).toContain('.guide[data-guide-kind=machine] .guide-spot');
     expect(css).toContain('.guide[data-guide-kind=door] .guide-spot');
-    expect(css).toContain('inset 0 0 46px rgba(95, 224, 214, 0.28)');
+    expect(css).toContain('inset 0 0 70px rgba(95, 224, 214, 0.78)');
     expect(css).toContain('radial-gradient(120% 55% at 50% 88%');
   });
 });
