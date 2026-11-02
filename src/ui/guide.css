@@ -9,6 +9,15 @@
   pointer-events: none;
 }
 
+/* #142：序章退出后引导首次出现：聚光暗场与纸卡轻微淡入；只在节点创建时播一次，换步不重播。 */
+.guide-spot { animation: guide-spot-reveal 240ms ease-out both; }
+.guide-card { animation: guide-card-reveal 240ms ease-out both; }
+@keyframes guide-spot-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes guide-card-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .guide-spot {
   position: fixed;
   box-sizing: border-box;
@@ -120,14 +129,22 @@
   outline: 2px solid #ffd08a99;
 }
 
-/* 减少动态：去掉位移过渡，金线与暗场保持静态可识别；不靠闪烁或位移动画传达目标。 */
+/* 减少动态：去掉位移过渡与淡入，金线与暗场保持静态可识别；不靠闪烁或位移动画传达目标。 */
 .reduce-motion .guide-spot {
   transition: none;
+  animation: none;
+}
+.reduce-motion .guide-card {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .guide-spot {
     transition: none;
+    animation: none;
+  }
+  .guide-card {
+    animation: none;
   }
 }
 
