@@ -224,6 +224,8 @@ function resultCard(ctx: Ctx, s: GameState): string {
   const sc = ctx.scale;
   const pending = s.machine.pendingSpin;
   const last = s.machine.lastSpin;
+  /** 无 pending/last 的干净空态：只保留标题、一处“尚无记录”和右侧“得分 —”。 */
+  const empty = pending === null && last === null;
   let tag = '尚无记录';
   let fruitLine = '尚无记录';
   /** 结果纸上的水果行 HTML：多种水果时每项单独不可断行，避免“西瓜／+12”被拆开。 */
@@ -300,11 +302,13 @@ function resultCard(ctx: Ctx, s: GameState): string {
   // 扣分说明拆成“本次扣 N 分”与“（每分 R 币）”两行，适配虚线右侧窄栏；交易号放在扣分下方。
   const cut = charge.indexOf('（');
   const chargeHtml = charge === '' ? '本次未扣分' : cut < 0 ? `本次${esc(charge)}` : `<span>本次${esc(charge.slice(0, cut))}</span><span>${esc(charge.slice(cut))}</span>`;
-  return `<section class="mc-record m35-record at" data-testid="mc-record" data-luck="${last?.luck === null || last?.luck === undefined ? 'none' : last.luck.giftCount === 0 ? 'ate' : String(last.luck.giftCount)}" aria-labelledby="result-h" ${at(PANEL_RECT.record)}>
+  return `<section class="mc-record m35-record at${empty ? ' is-zero' : ''}" data-testid="mc-record" data-luck="${last?.luck === null || last?.luck === undefined ? 'none' : last.luck.giftCount === 0 ? 'ate' : String(last.luck.giftCount)}" aria-labelledby="result-h" ${at(PANEL_RECT.record)}>
     <div class="mc-record-mark" aria-hidden="true">${mark}</div>
     <div class="mc-record-main">
       <h2 id="result-h" class="m35-panel-title">上局收获</h2>
-      <p class="mc-result-line fruits${fruitLine.includes(' · ') ? ' multi' : ''}" data-testid="mc-result-fruits"><span class="mc-line-label">${pending !== null ? '本局水果' : '上局水果'}</span><b data-testid="mc-result-summary">${fruitHtml}</b></p>
+      ${empty
+        ? `<p class="mc-result-line fruits is-empty" data-testid="mc-result-fruits"><b data-testid="mc-result-summary">尚无记录</b></p>`
+        : `<p class="mc-result-line fruits${fruitLine.includes(' · ') ? ' multi' : ''}" data-testid="mc-result-fruits"><span class="mc-line-label">${pending !== null ? '本局水果' : '上局水果'}</span><b data-testid="mc-result-summary">${fruitHtml}</b></p>`}
       ${lastLuckLine === '' ? '' : `<p class="mc-result-luck" data-testid="mc-result-luck">${esc(lastLuckLine)}</p>`}
       <p class="mc-result-line points" data-testid="mc-result-points"><span class="mc-line-label">${pending !== null ? '本局得分' : '上局得分'}</span><b data-testid="mc-result-point-value">${esc(pointLine)}</b></p>
       <p class="mc-tag mc-legacy-copy" data-tag="${esc(tag)}">${tag === '已入库' ? icon('check') : ''}${esc(tag)}</p>
@@ -315,9 +319,9 @@ function resultCard(ctx: Ctx, s: GameState): string {
       ${txn === '' ? '' : `<p class="mc-result-txn">交易 <span class="num">${esc(txn)}</span></p>`}
     </div>
     <div class="m35-record-side">
-      <span class="m35-record-tag" data-tag="${esc(tag)}">${tag === '已入库' ? icon('check') : ''}${esc(tag)}</span>
+      ${empty ? '' : `<span class="m35-record-tag" data-tag="${esc(tag)}">${tag === '已入库' ? icon('check') : ''}${esc(tag)}</span>`}
       <span class="m35-record-point"><small>得分</small><b class="num">${esc(pointLine)}</b></span>
-      <button type="button" class="mc-detail-btn" data-action="machine-detail" data-testid="machine-detail"${canDetail ? '' : ` disabled title="${esc(disabledReason)}"`}>查看明细 ›</button>
+      <button type="button" class="mc-detail-btn" data-action="machine-detail" data-testid="machine-detail"${empty ? ' hidden' : ''}${canDetail ? '' : ` disabled title="${esc(disabledReason)}"`}>查看明细 ›</button>
     </div>
   </section>`;
 }

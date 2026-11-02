@@ -42,8 +42,11 @@ describe('#141 R8 机台 UI', () => {
     skipStory(h);
     openMachine(h);
     const rec = h.root.querySelector('[data-testid=mc-record]')!;
-    expect(rec.querySelector('[data-testid=mc-result-fruits]')!.textContent).toContain('上局水果');
+    expect(rec.classList.contains('is-zero')).toBe(true);
+    expect(rec.querySelector('[data-testid=mc-result-fruits]')!.textContent).toBe('尚无记录');
+    expect(rec.querySelector('[data-testid=mc-result-fruits] .mc-line-label')).toBeNull();
     expect(rec.querySelector('[data-testid=mc-result-points]')!.textContent).toContain('上局得分');
+    expect(rec.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!.hidden).toBe(true);
     expect(rec.querySelector('[data-testid=machine-detail]')!.closest('.m35-record-side')).not.toBeNull();
     expect(rec.querySelector('[data-testid=mc-result-meta]')!.closest('.mc-legacy-copy')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=machine-last-points]')).toBeNull();

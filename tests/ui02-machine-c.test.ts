@@ -68,7 +68,13 @@ describe('UI-02 水果机 C 布局', () => {
     expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
     expect(h.text('[data-testid=mc-result-summary]')).toBe('尚无记录');
     expect(h.text('[data-testid=mc-result-points]')).toContain('—');
+    // R38 零态：不再重复“上局水果”标签/第二处“尚无记录”，明细键隐藏。
+    const rec = h.root.querySelector<HTMLElement>('[data-testid=mc-record]')!;
+    expect(rec.classList.contains('is-zero')).toBe(true);
+    expect(rec.querySelector('.mc-result-fruits .mc-line-label')).toBeNull();
+    expect(rec.querySelector('.m35-record-tag')).toBeNull();
     const disabled = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
+    expect(disabled.hidden).toBe(true);
     expect(disabled.disabled).toBe(true);
     expect(disabled.getAttribute('title')).toContain('尚无开奖记录');
 

@@ -745,6 +745,13 @@
 /* 结果纸左侧的重复得分只留读屏（测试仍读 DOM），画面上只在右侧显示一次得分。 */
 .mc-board .m35-record .mc-result-luck { margin: 2px 0 0; color: #4a2f1b; font: 700 12px/1.22 sans-serif; white-space: normal; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .mc-board .m35-record .mc-result-line.points { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* R38 零态：标题 + 一处“尚无记录” + 右侧“得分 —”；不显示水果标签、重复标签与不可用明细键。 */
+.mc-board .m35-record.is-zero { grid-template-columns: 0 minmax(0, 1fr) 128px; }
+.mc-board .m35-record.is-zero .mc-record-mark { visibility: hidden; }
+.mc-board .m35-record.is-zero .mc-result-line.fruits { align-items: center; margin-top: 2px; }
+.mc-board .m35-record.is-zero .mc-result-line.fruits > b { color: #6b5536; font: 800 26px/1.2 'Songti SC', serif; }
+.mc-board .m35-record.is-zero .m35-record-tag { display: none; }
+.mc-board .m35-record.is-zero .mc-detail-btn { display: none; }
 /* R35A 顶栏设置：整框净件没有烘焙齿轮，给一个可见的实时按钮。 */
 .mc-board.m35-board .mc-settings { color: #f4dfb4; font-size: 34px; text-shadow: 0 2px 3px #000c; }
 .mc-board.m35-board .mc-settings .m35-gear { display: grid; place-items: center; width: 100%; height: 100%; }
