@@ -68,7 +68,7 @@ describe('#141 R11 投币引导与图标', () => {
     openMachine(h);
     h.click('[data-testid=machine-coin-slot]');
     expect(h.text('[data-testid=coin-tip]')).toContain('每点一次进 1 币');
-    expect(h.text('[data-testid=coin-tip]')).toContain('取消');
+    expect(h.text('[data-testid=coin-tip]')).toContain('完成');
     const before = h.state().wallet.cash;
     h.click('[data-testid=credit-one]');
     h.click('[data-testid=credit-one]');

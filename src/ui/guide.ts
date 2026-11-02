@@ -327,7 +327,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
         });
       }
       return mk('repair-go-workshop', 1, WORKSHOP_NAV, '去改装工作台', '机器还缺供电配件。点左栏“改装工作台”进去修；以后修机器、换件都从这里进。', {
-        kicker: '修理机器 · 运转', kind: 'machine', keepClear: MACHINE_KEEP,
+        kicker: '修理机器 · 运转', kind: 'workshop', keepClear: MACHINE_KEEP,
         missing: '这一页看不到“改装工作台”；先回到水果机操作页。',
       });
     }
@@ -389,7 +389,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     if (page === 'machine') {
       return mk('go-shop', 2, '[data-testid=machine-back]', '先回店铺', '点左上“返回店铺”，再出门去杂货铺买旧货箱。', {
-        kicker: '修理机器 · 供电', kind: 'machine', keepClear: MACHINE_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
@@ -425,7 +425,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     if (page === 'machine') {
       return mk('go-search', 2, '[data-testid=machine-back]', '先回店铺', '箱子还没搜完。点左上“返回店铺”，再出门去杂货铺继续搜箱。', {
-        kicker: '修理机器 · 供电', kind: 'machine', keepClear: MACHINE_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
@@ -467,7 +467,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     if (page === 'machine') {
       return mk('go-workshop', 2, WORKSHOP_NAV, '去改装台装上供电', '供电配件已入库。点左栏“改装工作台”→“修理机器”，用这件配件修好水果机。', {
-        kicker: '修理机器 · 供电', kind: 'machine', keepClear: MACHINE_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: MACHINE_KEEP,
         missing: '这一页看不到“改装工作台”；先回到水果机操作页。',
       });
     }

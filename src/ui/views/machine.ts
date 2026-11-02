@@ -586,7 +586,7 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
     : '';
   return `<div class="coin-operation">
     ${guideBlock}${doneBlock}
-    <p class="coin-tip" data-testid="coin-tip">点铜槽“投入 1 币”，每点一次进 1 币，可连续点击；也可在下面手动输入数量，或在这里补够/退币，或点“取消”。</p>
+    <p class="coin-tip" data-testid="coin-tip">点铜槽“投入 1 币”，每点一次进 1 币，可连续点击；也可在下面手动输入数量，或在这里补够/退币，或点“完成”。</p>
     <div class="coin-balances" aria-live="polite"><span><small>钱包可用</small><strong><b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> <em>币</em></strong></span><span><small>机台可押</small><strong><b class="num" data-testid="coin-credits">${credit.whole}</b> <em>分</em></strong></span></div>
     <section class="coin-credit-actions" data-testid="coin-credit-actions" aria-labelledby="coin-credit-actions-title">
       <h3 id="coin-credit-actions-title">机台分操作</h3>

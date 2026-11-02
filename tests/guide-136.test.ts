@@ -72,6 +72,7 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.state().machine.credit?.value.num ?? 0).toBe(0);
     expect(h.text('.toast')).toContain('缺供电配件');
     expect(step(h)).toBe('repair-go-workshop');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-kind')).toBe('workshop');
     expect(target(h)).toContain('[data-testid=repair-go-workshop]');
     expect(h.text('[data-testid=repair-go-workshop]')).toBe('改装工作台 ›');
     expect(h.text('[data-testid=guide]')).toContain('以后修机器');
@@ -170,10 +171,12 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.text('[data-testid=search-tutorial-summary]')).toContain('可分隔零件盒');
     expect(h.text('[data-testid=search-tutorial-summary]')).toContain('供电配件 · 这次修理要用的原件');
     expect(h.root.querySelector('[data-testid=search-go-workshop]')).not.toBeNull();
+    expect(h.text('.toast')).toContain('整箱 2 件已揭晓并入库');
     expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toContain('[data-testid=search-go-workshop]');
     expectTarget(h);
     h.click('[data-testid=search-go-workshop]');
     expect(h.app.ui.page).toBe('workshop');
+    expect(h.text('.toast')).not.toContain('整箱 2 件已揭晓并入库');
     expect(step(h)).toBe('install-power');
     expect(target(h)).toContain('[data-testid=repair-part-power]');
     expect(h.text('[data-testid=guide]')).toContain('买旧货箱');
@@ -193,6 +196,8 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.text('[data-testid=coin-guide]')).toContain('先投 1 币');
     expect(h.text('[data-testid=coin-guide]')).toContain('机台分');
     expect(h.text('[data-testid=coin-guide]')).toContain('可以退');
+    expect(h.text('[data-testid=coin-tip]')).toContain('或点“完成”');
+    expect(h.text('[data-testid=coin-tip]')).not.toContain('取消');
     expect(h.root.querySelector('[data-testid=coin-guide]')).not.toBeNull();
     h.click('[data-testid=credit-one]');
     expect(h.state().wallet.cash).toBe(6700);

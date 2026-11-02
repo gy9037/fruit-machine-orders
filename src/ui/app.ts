@@ -222,6 +222,8 @@ export class App {
   private lastCell = 0;
   /** 试启动的临时 toast；离开机台/进入下一步时清掉，避免带到改装页。 */
   private tutorialToastId: number | null = null;
+  /** 搜箱完成提示；离开搜箱/进改装时清掉，避免跨页残留。 */
+  private boxToastId: number | null = null;
   /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
   private animGen = 0;
   private epoch: number;
@@ -1163,7 +1165,9 @@ export class App {
           itemIds: e.itemIds,
           ...(b === null ? {} : { layout: b.layout, cells: b.entries.map((entry) => entry.cells) }),
         };
-        this.toast('ok', `整箱 ${e.itemIds.length} 件已揭晓并入库`);
+        this.clearBoxToast();
+        // 只在搜箱页提示；离开后在淘货/库存的“查看上一箱结果”里看，不把 toast 带到别的页。
+        if (this.ui.page === 'search') this.boxToastId = this.toast('ok', `整箱 ${e.itemIds.length} 件已揭晓并入库`);
         break;
       }
       case 'ComponentInstalled':
@@ -1275,11 +1279,20 @@ export class App {
     this.ui.toasts = [...this.ui.toasts, { id, kind, text }].slice(-4);
     this.timer(() => {
       if (this.tutorialToastId === id) this.tutorialToastId = null;
+      if (this.boxToastId === id) this.boxToastId = null;
       this.ui.toasts = this.ui.toasts.filter((t) => t.id !== id);
       this.invalidate();
     }, kind === 'error' ? 9000 : 5000);
     this.invalidate();
     return id;
+  }
+
+  /** 只清搜箱完成提示，不影响其它页面的普通 toast。 */
+  private clearBoxToast(): void {
+    if (this.boxToastId === null) return;
+    const id = this.boxToastId;
+    this.boxToastId = null;
+    this.ui.toasts = this.ui.toasts.filter((t) => t.id !== id);
   }
 
   /** 只清试启动提示，不影响其它页面的普通 toast。 */
@@ -1564,8 +1577,9 @@ export class App {
       this.render();
       return;
     }
-    // 试启动 toast 不跨越机台页；去改装/回店铺时清掉。
+    // 试启动 toast 不跨越机台页；搜箱完成 toast 不跨越搜箱页。
     if (isMachineView(this.ui.page) && (page === 'scene' || !isMachineView(page))) this.clearTutorialToast();
+    if (this.ui.page === 'search' && page !== 'search') this.clearBoxToast();
     if (page === 'scene') {
       this.closeDrawer(focus);
       return;
@@ -1624,6 +1638,7 @@ export class App {
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
     if (isMachineView(this.ui.page)) this.clearTutorialToast();
+    if (this.ui.page === 'search') this.clearBoxToast();
     this.ui.page = 'scene';
     this.resetImportPanel();
     this.ui.audioPanel = false;
