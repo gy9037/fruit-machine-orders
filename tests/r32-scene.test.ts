@@ -21,6 +21,7 @@ const R38_ART = [
   'R18-PROD-SYMBOL-APPLE-DRAW', 'R18-PROD-SYMBOL-ORANGE-DRAW', 'R18-PROD-SYMBOL-PAPAYA-DRAW',
   'R18-PROD-SYMBOL-BELL-DRAW', 'R18-PROD-SYMBOL-WATERMELON-DRAW', 'R18-PROD-SYMBOL-STAR-DRAW',
   'R18-PROD-SYMBOL-SEVEN-DRAW', 'R18-PROD-SYMBOL-BAR-DRAW',
+  'R18-PROD-LUCK-LEFT-NORMAL', 'R18-PROD-LUCK-RIGHT-NORMAL',
   'R18-PROD-BET-MINUS-NORMAL', 'R18-PROD-BET-READOUT-BEZEL',
   'R18-PROD-BET-BAR-NORMAL', 'R18-PROD-BET-SEVEN-NORMAL', 'R18-PROD-BET-STAR-NORMAL',
   'R18-PROD-BET-WATERMELON-NORMAL', 'R18-PROD-BET-BELL-NORMAL', 'R18-PROD-BET-PAPAYA-NORMAL',
@@ -104,6 +105,37 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
     } finally {
       spy.mockRestore();
       h.game.close();
+    }
+  });
+
+  it('远景 LUCK 格用 R18/R20 放射图：9=右中 RIGHT、21=左中 LEFT，公开构建才回退文字', async () => {
+    const { h, spy } = await mountScene([...R21_LAYERS, ...R38_ART, ...R12_ART]);
+    try {
+      const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
+      const right = scene.querySelector<HTMLElement>('[data-cell-index="9"]')!;
+      const left = scene.querySelector<HTMLElement>('[data-cell-index="21"]')!;
+      expect(right.getAttribute('data-luck-side')).toBe('RIGHT');
+      expect(left.getAttribute('data-luck-side')).toBe('LEFT');
+      expect(right.querySelector('.sc-lamp-luck-art')?.getAttribute('data-asset-id')).toBe('R18-PROD-LUCK-RIGHT-NORMAL');
+      expect(left.querySelector('.sc-lamp-luck-art')?.getAttribute('data-asset-id')).toBe('R18-PROD-LUCK-LEFT-NORMAL');
+      expect(right.querySelector('.sc-lamp-fallback')).toBeNull();
+      expect(left.querySelector('.sc-lamp-fallback')).toBeNull();
+      const css = readFileSync('src/ui/stage.css', 'utf8');
+      expect(css).toContain('.scene-illustrated .scene-live-lamps .sc-lamp-luck-art { position: absolute; left: 5%; top: 5%; width: 90%; height: 90%;');
+    } finally {
+      spy.mockRestore();
+      h.game.close();
+    }
+    // 公开构建缺 LUCK 生产件时仍保留可辨认的 LUCK 文字。
+    const spy2 = mockArt(['R18-PROD-SCENE-BG']);
+    const h2 = await mount({ state: newState(sampleConfig(), 'r32-luck-fallback') });
+    try {
+      const left = h2.root.querySelector<HTMLElement>('[data-testid=scene] [data-cell-index="21"]')!;
+      expect(left.querySelector('.sc-lamp-luck-art')).toBeNull();
+      expect(left.querySelector('.sc-lamp-fallback')?.textContent).toBe('LUCK');
+    } finally {
+      spy2.mockRestore();
+      h2.game.close();
     }
   });
 

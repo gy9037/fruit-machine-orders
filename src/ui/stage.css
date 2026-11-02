@@ -338,6 +338,7 @@
 .scene-illustrated .scene-live-lamps { position: absolute; left: 993px; top: 162px; width: 203px; height: 201px; min-height: 0; background: none; display: grid; grid-template: repeat(7, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: 0; transform: none; }
 .scene-illustrated .scene-live-lamps .sc-lamp { position: relative; min-width: 0; min-height: 0; border-radius: 1px; background: none; box-shadow: none; filter: none; }
 .scene-illustrated .scene-live-lamps .sc-lamp-img { position: absolute; left: 10%; top: 10%; width: 80%; height: 80%; min-width: 0; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 1px #0008); }
+.scene-illustrated .scene-live-lamps .sc-lamp-luck-art { position: absolute; left: 5%; top: 5%; width: 90%; height: 90%; min-width: 0; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 1px #0008); }
 .scene-illustrated .scene-live-lamps .sc-lamp.on { box-shadow: inset 0 0 0 1.5px #2e9f5a; filter: brightness(1.02) saturate(1); }
 .scene-illustrated .scene-live-lamps .sc-lamp.hot, .scene-illustrated .scene-live-lamps .sc-lamp.run { box-shadow: 0 0 0 1.5px #ff3b22, 0 0 8px 2px #ff6a3dcc; filter: brightness(1.15); z-index: 1; }
 .scene-illustrated .scene-live-lamps .sc-lamp-dot { display: none; }

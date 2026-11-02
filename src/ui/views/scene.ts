@@ -56,6 +56,9 @@ function sceneVisitor(ctx: Ctx): string {
 const rectStyle = ([x, y, w, h]: readonly [number, number, number, number]): string =>
   `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
 
+/** 远景 24 格里的两个 LUCK 中位：9=右中、21=左中；只做显示，不接 LUCK 规则。 */
+const SCENE_LUCK_SIDE: Record<number, 'LEFT' | 'RIGHT'> = { 9: 'RIGHT', 21: 'LEFT' };
+
 function sceneLamps(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
   const pending = s.machine.pendingSpin;
@@ -68,11 +71,20 @@ function sceneLamps(ctx: Ctx, s: GameState): string {
       const running = anim?.phase === 'run' && anim.cell === cell.index;
       const hit = landed === cell.index;
       const cls = ['sc-lamp', bet > 0 ? 'on' : '', hit ? 'hot' : '', running ? 'run' : '', cell.symbolId === null ? 'luck' : ''].filter(Boolean).join(' ');
-      const art =
-        cell.symbolId === null
+      let art: string;
+      let luckSide = '';
+      if (cell.symbolId === null) {
+        luckSide = SCENE_LUCK_SIDE[cell.index] ?? 'LEFT';
+        const artId = `R18-PROD-LUCK-${luckSide}-NORMAL`;
+        const url = assetUrl(artId);
+        art = url === null
           ? '<span class="sc-lamp-fallback">LUCK</span>'
-          : img(symbolDrawAsset(cell.symbolId, assetUrl), 'sc-lamp-img') || `<span class="sc-lamp-fallback">${esc(symbolName(cell.symbolId).slice(0, 1))}</span>`;
-      return `<i class="${cls}" style="grid-area:${pos.row}/${pos.col}" data-cell-index="${cell.index}"${cell.symbolId === null ? ' data-symbol=""' : ` data-symbol="${esc(cell.symbolId)}"`}>${art}${bet > 0 ? '<b class="sc-lamp-dot"></b>' : ''}</i>`;
+          : `<img src="${esc(url)}" class="sc-lamp-luck-art" data-asset-id="${esc(artId)}" alt="" aria-hidden="true" draggable="false">`;
+      } else {
+        art = img(symbolDrawAsset(cell.symbolId, assetUrl), 'sc-lamp-img') || `<span class="sc-lamp-fallback">${esc(symbolName(cell.symbolId).slice(0, 1))}</span>`;
+      }
+      const sideAttr = luckSide === '' ? '' : ` data-luck-side="${luckSide}"`;
+      return `<i class="${cls}" style="grid-area:${pos.row}/${pos.col}" data-cell-index="${cell.index}"${cell.symbolId === null ? ' data-symbol=""' : ` data-symbol="${esc(cell.symbolId)}"`}${sideAttr}>${art}${bet > 0 ? '<b class="sc-lamp-dot"></b>' : ''}</i>`;
     })
     .join('');
 }
