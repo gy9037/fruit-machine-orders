@@ -22,14 +22,17 @@ describe('#118 native first repair UI', () => {
     h.game.close();
   });
 
-  it('natural new game → 05 auto machine → 12币配件箱 → 修理供电 → real coin/bet/spin 20 apples, no auto 06', async () => {
-    const h = await mount({ prologueSeen: false });
+  it('natural new game → 05 auto scene guide → machine → 12币配件箱 → 修理供电 → real coin/bet/spin 20 apples, no auto 06', async () => {
+    const h = await mount({ prologueSeen: false, guide: true });
     expect(h.state().firstRepair.mode).toBe('required');
-    h.click('[data-testid=prologue-start]');
     h.runTimers();
     await Promise.resolve();
-    // R5A：05 播完不再停黑屏卡，直接进水果机显示修理机器 0/3。
+    // 05 播完自动回店铺，聚光引导指向机台；玩家点机台后再显示修理机器 0/3。
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')?.split(' || ')[0]).toBe('[data-testid=hs-machine]');
+    h.click('[data-testid=hs-machine]');
+    expect(h.app.ui.page).toBe('machine');
     expect(h.text('[data-testid=first-repair]')).toContain('修理机器 0/3');
     expect(h.state().customers.started).toBe(false);
     h.click('[data-testid=machine-workshop]');

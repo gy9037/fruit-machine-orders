@@ -663,7 +663,7 @@ function audioPanel(ctx: Ctx): string {
     <p class="sysp-small" data-testid="audio-deferred">本轮暂缓接入新的声音内容：这里保留偏好读写与现有说明，不新增配音，也不改变序章的声音结论。</p>
     <p class="sysp-small" data-testid="settings-music-current">背景音乐：<b>${current === null ? '已关闭' : `${esc(current.title)} · ${esc(current.author)} · CC0 1.0`}</b>（四首候选均 CC0；完整署名见经营手册）</p>
     <label class="sysp-audio-row" data-testid="pref-muted">
-      <span class="sysp-audio-text"><b id="pref-muted-label">静音</b><small id="pref-muted-desc">字幕与无声玩法始终可用；提供声音时，在序章内点击开始故事或开启声音。</small></span>
+      <span class="sysp-audio-text"><b id="pref-muted-label">静音</b><small id="pref-muted-desc">字幕与无声玩法始终可用；提供声音时，在序章内打开声音设置开启声音。</small></span>
       <input type="checkbox" role="switch" class="sys-switch-input sysp-audio-input" data-action="pref-muted" aria-labelledby="pref-muted-label" aria-describedby="pref-muted-desc"${p.muted ? ' checked' : ''}>
       <span class="sysp-audio-track" aria-hidden="true"><span class="sysp-audio-knob"></span><span class="sys-switch-state">${p.muted ? '开' : '关'}</span></span>
     </label>

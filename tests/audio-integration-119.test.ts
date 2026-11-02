@@ -87,7 +87,6 @@ afterEach(() => { setHidden(false); vi.restoreAllMocks(); });
 // 技术夹具只由本测试显式注入；首次需先开始。翻镜生命周期在回看入口验证。
 async function mount(opts: MountOptions = {}) {
   const h = await mountApp({ ...opts, audio: opts.audio ?? sound().audio });
-  h.root.querySelector<HTMLElement>('[data-action=prologue-start]')?.click();
   h.root.querySelector<HTMLElement>('[data-action=prologue-sound-settings]')?.click();
   return h;
 }

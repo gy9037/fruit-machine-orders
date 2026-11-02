@@ -59,11 +59,9 @@ const assets = (h: Harness) => {
 const visible = (h: Harness, sel: string) => h.root.querySelector(sel) !== null;
 const active = () => document.activeElement as HTMLElement | null;
 
-// 旧容器的运行期断言在玩家点击开始后继续；开始前状态另在#39测试覆盖。
+// 首次序章自动播放；隐藏启动时由播放器保持暂停，可见后续播。
 async function mount(opts: MountOptions = {}) {
-  const h = await mountHistorical(opts);
-  if (document.visibilityState !== 'hidden') h.root.querySelector<HTMLElement>('[data-action=prologue-start]')?.click();
-  return h;
+  return mountHistorical(opts);
 }
 
 describe('UI-06a 字幕版本：第一人称录音目标稿 18 句', () => {
@@ -248,7 +246,7 @@ describe('UI-06a 演出时钟（StoryPlayer）', () => {
 });
 
 describe('UI-06a 首次开场：停点、焦点与交接', () => {
-  it('九镜内容来自交接；自动播放全程不出现 06—09，也不提交任何事务', async () => {
+  it('九镜内容来自交接；自动播放全程不出现 06—09，播完回店铺并由引导指向机台，不提交任何事务', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noFlow(), storage, prologueSeen: false });
     const before = assets(h);
@@ -256,23 +254,22 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(PROLOGUE_SHOTS.map((s) => s.title)).toEqual(['挂招牌', '修电扇', '空凳子', '淘旧机', '夜里修', '真水果', '先尝尝', '面对客人', '未发草稿']);
     expect(PROLOGUE_SHOTS.reduce((t, s) => t + s.duration, 0)).toBe(86);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-mode')).toBe('first');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    expect(h.root.querySelector('[data-testid=prologue-start]')).toBeNull();
     expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe(PROLOGUE_SHOTS[0]!.captions[0]!.text);
     expect(visible(h, '[data-testid=prologue-badge]')).toBe(false);
+    expect(h.text('[data-testid=prologue-note]')).toContain('按自己的节奏阅读，可随时跳过或从经营手册重看');
     for (let i = 0; i < 400 && h.queue.length > 0; i++) {
       h.queue.shift()!();
       const text = h.text('[data-testid=prologue]');
       for (const s of LATER) expect(text).not.toContain(s.captions.at(-1)!.text);
     }
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
-    // 停点保留真实代价说明，不写开发进度。
-    // 押分（SetBet）本身不扣款，开始（StartSpin）才扣。
-    expect(h.text('[data-testid=prologue-gate]')).toContain('供电配件教程');
-    expect(h.text('[data-testid=prologue-gate]')).not.toContain('押分照常扣币');
-    expect(h.text('[data-testid=prologue]')).not.toMatch(/暂时没有|引导|教学|不改变资金或库存/);
-    expect(h.text('[data-testid=prologue-note]')).toContain('按自己的节奏阅读，可随时跳过或从经营手册重看');
-    expect(h.text('[data-testid=prologue]')).not.toMatch(/橘子|已入库|试机完成|教学完成/);
+    await Promise.resolve();
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.text()).not.toMatch(/橘子|已入库|试机完成|教学完成|开始故事/);
     expect(visible(h, '[data-testid=prologue-more]')).toBe(false);
-    expect(h.root.querySelector('[data-testid=prologue]')?.contains(active())).toBe(true);
+    expect(h.root.querySelector('[data-region=scene]')?.contains(active())).toBe(true);
     expect(assets(h)).toEqual(before);
     expect(slots(storage)).toEqual(raw);
   });
@@ -303,28 +300,31 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(createPrefs(storage, false).get().prologueSeen).toBe(true);
   });
 
-  it('首次自动到05停点，焦点留在故事内，翻镜仅回看可用', async () => {
+  it('首次自动播完05回店铺，焦点落在店铺标题；首播不暴露翻镜', async () => {
     const h = await mount({ config: noFlow(), prologueSeen: false });
     expect(h.root.querySelector('[data-testid=prologue-next]')).toBeNull();
     h.runTimers();
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
-    expect(h.root.querySelector('[data-testid=prologue]')?.contains(active())).toBe(true);
-    expect(h.text('#prologue-title')).toBe('轮到你亲手修机了');
-    expect(h.root.querySelector('[data-testid=prologue-prev]')).toBeNull();
+    await Promise.resolve();
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(h.app.ui.page).toBe('scene');
+    expect(active()?.tagName).toBe('H1');
+    expect(h.root.querySelector('[data-region=scene]')?.contains(active())).toBe(true);
   });
 
-  it('“去水果机”解除 inert、打开既有水果机且不代押分/开奖；之后玩家真实操作才走 StartSpin', async () => {
+  it('播完回店铺后从真实机台热点打开既有水果机，不代押分/开奖；之后玩家真实操作才走 StartSpin', async () => {
     const config = forceStop(noFlow(), 'apple_big_1');
     const storage = new MemoryStorage();
     const h = await mount({ config, storage, prologueSeen: false });
     const before = assets(h);
     const raw = slots(storage);
     h.runTimers();
-    h.click('[data-testid=prologue-to-machine]');
+    await Promise.resolve();
     expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(h.app.ui.page).toBe('scene');
+    h.click('[data-testid=hs-machine]');
+    expect(h.app.ui.page).toBe('machine');
     expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
     expect(h.root.querySelector('.game-content')?.getAttribute('aria-hidden')).toBe('false');
-    expect(h.app.ui.page).toBe('machine');
     expect(active()?.tagName).toBe('H1');
     expect(h.root.querySelector('[data-region=drawer]')?.contains(active())).toBe(true);
     expect(assets(h)).toEqual(before);
@@ -344,35 +344,37 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(['hs-machine', 'quick-machine']).toContain(active()?.getAttribute('data-testid'));
   });
 
-  it('偏好写入失败：仍可去水果机，提示仅本页有效，游戏档原文不变', async () => {
+  it('偏好写入失败：自动回店铺后仍可进入机台，提示仅本页有效，游戏档原文不变', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noFlow(), storage, prologueSeen: false });
     const raw = slots(storage);
     storage.onWrite = (k) => (k === UI_PREFS_KEY ? 'fail' : 'ok');
     h.runTimers();
-    h.click('[data-testid=prologue-to-machine]');
+    await Promise.resolve();
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    h.click('[data-testid=hs-machine]');
     expect(h.app.ui.page).toBe('machine');
     expect(h.text()).toContain('本地偏好无法保存');
     expect(slots(storage)).toEqual(raw);
     expect(storage.peek(UI_PREFS_KEY)).toBeNull();
   });
 
-  it('无可用进度（两槽损坏）：停点不给“去水果机”，仍能回到店里且不写槽', async () => {
+  it('无可用进度（两槽损坏）：自动播完回到无存档店铺，不写槽', async () => {
     const storage = new MemoryStorage();
     storage.put(SAVE_KEYS.slotA, '{broken');
     storage.put(SAVE_KEYS.slotB, '{broken-b');
     const h = await mount({ storage, prologueSeen: false });
     expect(h.game.getState()).toBeNull();
     h.runTimers();
-    expect(visible(h, '[data-testid=prologue-to-machine]')).toBe(false);
-    expect(h.text('[data-testid=prologue-gate]')).not.toContain('去水果机押分');
-    h.click('[data-testid=prologue-exit]');
+    await Promise.resolve();
     expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    expect(h.app.ui.page).toBe('scene');
+    expect(visible(h, '[data-testid=prologue-to-machine]')).toBe(false);
     expect(storage.peek(SAVE_KEYS.slotA)).toBe('{broken');
     expect(storage.peek(SAVE_KEYS.slotB)).toBe('{broken-b');
   });
 
-  it('只读页：去水果机只看不提交，原文不变', async () => {
+  it('只读页：自动回店铺后进入机台只看不提交，原文不变', async () => {
     const storage = new MemoryStorage();
     const locks = new MockLockManager();
     // 已看标记是跨标签共享的界面偏好：两页都未看过才都显示序章。
@@ -382,7 +384,9 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     const raw = slots(storage);
     expect(reader.text('[data-testid=prologue-note]')).not.toContain('正在计时');
     reader.runTimers();
-    reader.click('[data-testid=prologue-to-machine]');
+    await Promise.resolve();
+    expect(visible(reader, '[data-testid=prologue]')).toBe(false);
+    reader.click('[data-testid=hs-machine]');
     expect(reader.app.ui.page).toBe('machine');
     expect(slots(storage)).toEqual(raw);
   });
@@ -427,27 +431,28 @@ describe('UI-06a 演出与经营计时分离', () => {
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
   });
 
-  it('启动前页面已隐藏：首次序章不自动播放、不漏过 01—05；可见后从 01 同句续播', async () => {
+  it('启动前页面已隐藏：首次序章保持暂停、不漏过 01—05；可见后从 01 首句自动续播', async () => {
     setHidden(true);
     try {
       const h = await mount({ config: noFlow(), prologueSeen: false });
       const first = PROLOGUE_SHOTS[0]!.captions[0]!.text;
       expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
-      expect(h.root.querySelector('[data-testid=prologue-start]')).not.toBeNull();
+      expect(h.root.querySelector('[data-testid=prologue-start]')).toBeNull();
       h.advance(70_000);
       h.runTimers();
       expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('play');
       expect(h.text('#prologue-title')).toBe('挂招牌');
       expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe(first);
       setHidden(false);
-      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
-      h.click('[data-testid=prologue-start]');
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
       expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe(first);
-      // 续播后正常推进到第二句，再到停点为止。
+      // 续播后正常推进到第二句，再到 05 后自动回店铺。
       h.queue.pop()!();
       expect(h.text('[data-testid=prologue-captions] .prologue-text')).toContain(PROLOGUE_SHOTS[0]!.captions[1]!.text);
       h.runTimers();
-      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+      await Promise.resolve();
+      expect(visible(h, '[data-testid=prologue]')).toBe(false);
+      expect(h.app.ui.page).toBe('scene');
     } finally {
       setHidden(false);
     }
@@ -488,7 +493,7 @@ describe('UI-06a 演出与经营计时分离', () => {
     const h = await mount({ config, storage, prologueSeen: false });
     h.runTimers();
     await Promise.resolve();
-    // R5A：05 播完自动进水果机，等于首次开场结束，允许启动客户流程一次。
+    // 05 播完自动回店铺并交引导，等于首次开场结束，允许启动客户流程一次。
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.state().customers.started).toBe(true);
     const once = starts;
@@ -521,7 +526,9 @@ describe('UI-06a 演出与经营计时分离', () => {
     const done = assets(h);
     expect(done.wallet.cash).toBeGreaterThanOrEqual(charged);
     h.runTimers();
-    h.click('[data-testid=prologue-to-machine]');
+    await Promise.resolve();
+    expect(visible(h, '[data-testid=prologue]')).toBe(false);
+    h.click('[data-testid=hs-machine]');
     h.runTimers();
     expect(assets(h)).toEqual(done);
   });

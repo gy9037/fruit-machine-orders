@@ -23,16 +23,16 @@ function complete(h: Awaited<ReturnType<typeof mount>>) {
 }
 
 describe('#39 first opening experience', () => {
-  it('waits for one start; public entry has no technical audio; current subtitle and no first-mode seek', async () => {
+  it('first opening auto-plays without start; public entry has no technical audio; current subtitle and no first-mode seek', async () => {
     const h = await mount({ prologueSeen: false });
     const before = h.game.exportSave();
-    h.runTimers();
     expect(h.text('#prologue-title')).toBe('挂招牌');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     expect(privateApp(h.app).audio).toBeNull();
+    expect(h.root.querySelector('[data-action=prologue-start]')).toBeNull();
     expect(h.root.querySelector('[data-action=prologue-next]')).toBeNull();
     expect(h.root.querySelector('[data-action=prologue-prev]')).toBeNull();
-    h.click('[data-action=prologue-start]');
-    expect(document.activeElement?.getAttribute('data-action')).toBe('prologue-toggle');
+    expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe('三年前，我在江边租下了一间小铺。');
     h.queue.pop()!();
     expect(h.root.querySelectorAll('.prologue-line')).toHaveLength(1);
     expect(h.root.querySelector('.prologue-line')?.getAttribute('data-line')).toBe('V01b');
@@ -43,26 +43,29 @@ describe('#39 first opening experience', () => {
     h.game.close();
   });
 
-  it('start unlock is called synchronously only in supplied trusted click; no second start required', async () => {
+  it('auto-play does not auto-unlock audio; trusted sound control still unlocks once without blocking subtitles', async () => {
     const h = await mount({ prologueSeen: false, audio: { manifest: TECHNICAL_AUDIO } });
-    const unlock = vi.spyOn(privateApp(h.app).audio!, 'unlock').mockResolvedValue(privateApp(h.app).audio!.status());
-    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-start]')!;
+    const audio = privateApp(h.app).audio!;
+    const unlock = vi.spyOn(audio, 'unlock').mockResolvedValue(audio.status());
+    expect(h.root.querySelector('[data-action=prologue-start]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    expect(unlock).not.toHaveBeenCalled();
+    h.click('[data-action=prologue-sound-settings]');
+    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
     privateApp(h.app).onClick({ target, isTrusted: true } as unknown as MouseEvent);
     expect(unlock).toHaveBeenCalledTimes(1);
-    // 该stub没有实际decode；首句等待由正耗时解码入口回归覆盖。
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     h.game.close();
-    const other = await mount({ prologueSeen: false, audio: { manifest: TECHNICAL_AUDIO } });
-    const synthetic = vi.spyOn(privateApp(other.app).audio!, 'unlock');
-    other.click('[data-action=prologue-start]');
-    expect(synthetic).not.toHaveBeenCalled(); other.game.close();
   });
 
-  it('05 auto-hands off to the real machine, then real 改装/返回店铺/出门/淘货/修理 controls', async () => {
-    const h = await mount({ prologueSeen: false });
-    h.click('[data-action=prologue-start]'); h.runTimers(); await Promise.resolve();
+  it('05 auto-returns to the scene with machine guide, then real 改装/返回店铺/出门/淘货/修理 controls', async () => {
+    const h = await mount({ prologueSeen: false, guide: true });
+    h.runTimers(); await Promise.resolve();
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')?.split(' || ')[0]).toBe('[data-testid=hs-machine]');
+    h.click('[data-testid=hs-machine]');
     expect(h.app.ui.page).toBe('machine');
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('machine-workshop');
     h.click('[data-testid=machine-workshop]');
     expect(h.text('[data-testid=first-repair]')).toContain('配件箱');
     expect(h.root.querySelector('[data-testid=repair-go-shop]')).toBeNull();

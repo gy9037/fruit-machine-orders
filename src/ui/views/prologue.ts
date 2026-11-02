@@ -13,7 +13,6 @@ export interface PrologueSoundView {
   musicOnly?: boolean;
   diagnostics?: boolean;
   expanded?: boolean;
-  preparing?: boolean;
 }
 
 export function renderPrologueSound(sound: PrologueSoundView): string {
@@ -25,7 +24,6 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
     const failure = sound.error || (s && (s.state === 'blocked' || s.state === 'unavailable' || Object.keys(s.failed).length > 0));
     return `${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
       <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
-      ${sound.preparing ? `<p role="status">正在准备首句声音…${button('prologue-silent-start', '先看字幕')}</p>` : ''}
       <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-label="声音与显示设置" title="声音与显示设置" aria-expanded="${sound.expanded === true}">${prologueIcon('prologue-sound-settings', '声音与显示设置')}</button><div class="prologue-sound-panel"${sound.expanded ? '' : ' hidden'}>
       <p>${sound.candidate ? candidateText : s?.manifest.status === 'fixture' ? '开发测试音 · 非正式配音' : '此版本暂无背景音乐或配音，安静阅读。'}</p>
       ${s ? `<p data-testid="prologue-audio-status" role="status">${esc(audioStatusText(s))}</p>
@@ -196,10 +194,9 @@ function gate(v: StoryView, hasState: boolean, completed: boolean, availableWhol
     </figure>`;
 }
 
-function actions(v: StoryView, hasState: boolean, ready: boolean, completed: boolean): string {
+function actions(v: StoryView, hasState: boolean, completed: boolean): string {
   if (v.mode === 'first') {
     if (v.phase === 'play') {
-      if (ready) return textButton('prologue-start', '开始故事', { primary: true, icon: 'prologue-start' });
       return textButton('prologue-toggle', v.playing ? '暂停' : '继续播放', { icon: 'prologue-toggle' });
     }
     if (v.phase === 'end') return textButton('prologue-exit', '继续经营', { primary: true });
@@ -240,7 +237,7 @@ function prologueNavIcon(id: string): string {
  * 画外上下栏沿用 R18 系统／改装页；中间是 1586×992 设计舞台，镜头层用现有开篇位图，字幕压在安全区。
  * 只渲染演出与控制，不含任何经营动作；“去水果机”只是导航。
  */
-export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean, sound?: PrologueSoundView, ready = false, availableWhole?: number, completed = false, block: string | null = null, wallet = '', reduced = false): string {
+export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasState: boolean, sound?: PrologueSoundView, availableWhole?: number, completed = false, block: string | null = null, wallet = '', reduced = false): string {
   if (v === null) return '';
   const shot = PROLOGUE_SHOTS[v.phase === 'play' ? v.shot : v.phase === 'gate' ? GATE_SHOT : (v.mode === 'first' ? v.shot : PROLOGUE_SHOTS.length - 1)]!;
   const sample = v.mode === 'replay' && (v.phase === 'end' || (v.phase === 'play' && v.shot > GATE_SHOT));
@@ -267,7 +264,7 @@ export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasSta
     </div>
     <footer class="prologue-chrome prologue-chrome-bottom" data-testid="prologue-chrome-bottom">
       <div class="pg-controls">
-        ${actions(v, hasState, ready, completed)}
+        ${actions(v, hasState, completed)}
         <span class="pg-progress" data-testid="prologue-progress">${progressText(v)}</span>
         <span class="prologue-state" data-testid="prologue-state">${state === '' ? '' : ` · ${state}`}</span>
       </div>

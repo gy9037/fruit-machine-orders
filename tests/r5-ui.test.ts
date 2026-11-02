@@ -29,15 +29,14 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.app.ui.page).toBe('scene');
     key({ key: 'Tab' });
     expect(h.root.querySelector('[data-testid=prologue]')?.contains(document.activeElement)).toBe(true);
-    h.click('[data-action=prologue-start]');
     for (const shot of PROLOGUE_SHOTS.slice(0, GATE_SHOT + 1)) {
       expect(h.text('#prologue-title')).toBe(shot.title);
       while (h.text('#prologue-title') === shot.title && h.queue.length) h.queue.pop()!();
     }
-    // R5A：05 播完不停黑屏 gate，直接到水果机页；资产不变。
+    // 05 播完自动回店铺，由聚光引导指向机台；资产不变。
     await Promise.resolve();
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
-    expect(h.app.ui.page).toBe('machine');
+    expect(h.app.ui.page).toBe('scene');
     expect(h.state()).toEqual(state);
     expect(createPrefs(storage, false).get().prologueSeen).toBe(true);
     expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
@@ -162,11 +161,10 @@ describe('R5 开场与临时修理铺', () => {
     const state = newState();
     state.flags.dailyIncomeDate = null;
     const h = await mount({ state, prologueSeen: false });
-    h.click('[data-action=prologue-start]');
     h.runTimers();
-    // 计时器跑完只播到 05 后停点，不会自行结束序章。
-    expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
-    h.click('[data-action=prologue-exit]');
+    await Promise.resolve();
+    // 05 播完自动回店铺，收入提示在覆盖层结束后展示。
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.text()).toContain('修理铺收入 +20 币');
     expect(h.state().wallet.cash).toBe(10000);
   });

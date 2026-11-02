@@ -49,7 +49,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
   });
   it('replacement story owns the next presentation; returning from its gate cannot revive older manual06', async () => {
     const h = await manual(); const before = structuredClone(h.state()); fail(h);
-    experience(h); h.click('[data-action=prologue-start]'); h.runTimers();
+    experience(h); h.runTimers();
     expect(h.text('#prologue-title')).toBe('开台准备已完成');
     h.click('[data-action=prologue-exit]'); recover(h); absent(h);
     expect(h.state()).toEqual(before); h.game.close();
@@ -84,7 +84,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
       h.game.dispatch({ type: 'Noop' });
     }
     expect(h.game.status().mode).toBe(mode); const before = structuredClone(h.state());
-    experience(h); h.click('[data-action=prologue-start]'); h.runTimers();
+    experience(h); h.runTimers();
     expect(h.text('#prologue-title')).toBe('开台准备已完成');
     expect(h.text('[data-testid=prologue-gate]')).toContain('20');
     expect(h.text('[data-testid=prologue-gate]')).toContain(h.ctx().block);
@@ -96,7 +96,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
   it.each([0, 20])('writer with %i apples distinguishes empty stock from eligible06', async apples => {
     const d = completed118(); if (!apples) d.ok({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
     const h = await mount({ state: d.s(), config: config() }); h.runTimers();
-    const before = structuredClone(h.state()); experience(h); h.click('[data-action=prologue-start]');
+    const before = structuredClone(h.state()); experience(h);
     for (let i = 0; i < 200 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot') !== '06' && h.queue.length; i++) h.queue.shift()!();
     if (apples) expect(h.text('#prologue-title')).toBe('真水果');
     else {
