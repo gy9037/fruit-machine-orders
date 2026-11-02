@@ -320,6 +320,7 @@ export function renderScene(ctx: Ctx): string {
   const sceneStatus = display.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (assetUrl('R18-PROD-SCENE-BG') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
     ${pageArt('R18-PROD-SCENE-BG', 'scene-backdrop')}
+    <span class="scene-door-sign" style="left:721px;top:21px;width:99px;height:40px" aria-hidden="true">仓库</span>
     ${stageSeat('scene')}
     ${sceneOwner(activity, poseLabel)}
     ${stageTable('scene')}
@@ -333,6 +334,8 @@ export function renderScene(ctx: Ctx): string {
       <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1105;--y:135;--w:85;--h:20" aria-label="${esc(`机台积分 ${credit?.whole ?? 0} 分`)}"><b class="num">${artDigits(String(credit?.whole ?? 0).padStart(4, '0'))}</b></span>
       <div class="scene-live-lamps" data-testid="scene-lamps">${lamps}</div>
       <div class="scene-live-deck" data-testid="scene-live-deck">${s === null ? '' : sceneDeck(ctx, s)}</div>
+      <span class="scene-fn-label sc-at" style="--x:1104;--y:370;--w:33;--h:33" aria-hidden="true">上次</span>
+      <span class="scene-fn-label is-start sc-at" style="--x:1140;--y:370;--w:36;--h:33" aria-hidden="true">启动</span>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
     <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开水果机操作"><span class="sc-hit-tag">水果机 · ${pending ? '开奖中' : '投币开台'}</span></button>

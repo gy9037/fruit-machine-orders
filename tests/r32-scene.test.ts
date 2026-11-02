@@ -81,6 +81,13 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
       // 本体 → 电机抠件 → 前臂 → 工具（DOM 顺序保证电机在围裙前、前臂/工具压电机）。
       const order = [...owner.querySelectorAll('img')].map((i) => i.getAttribute('data-asset-id'));
       expect(order).toEqual(layers);
+      // R22 净底清掉的仓库门牌与下注排由实时 DOM 补回；下注顺序仍按投注键 BAR→苹果。
+      expect(scene.querySelector('.scene-door-sign')?.textContent).toBe('仓库');
+      expect(scene.querySelectorAll('.sc-deck-col')).toHaveLength(8);
+      expect([...scene.querySelectorAll<HTMLElement>('.sc-deck-col')].map((el) => el.getAttribute('data-symbol'))).toEqual([
+        'bar', 'seven', 'star', 'watermelon', 'bell', 'papaya', 'orange', 'apple',
+      ]);
+      expect(scene.querySelectorAll('.scene-fn-label')).toHaveLength(2);
       // 桌沿与道具都在阿荣之后绘制（DOM 顺序 + z-index 双重保证前臂不穿桌沿、不遮手机/码牌）。
       const table = byId(scene, 'TABLE-FRONT')!;
       const phone = byId(scene, 'PHONE-PROP')!;
