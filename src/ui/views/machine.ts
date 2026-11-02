@@ -792,6 +792,7 @@ export function renderMachine(ctx: Ctx): string {
   const tutPhase = tut === null ? null : tutorialPhase(s);
   const tutActive = tut !== null && tutorialSale(s) === null;
   const goInventory = tutActive && tutPhase === 'sell';
+  const tunedDrive = tutActive && tutorialDriveRepaired(s);
   return `<div class="machine-page">
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>余额 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
@@ -804,6 +805,7 @@ export function renderMachine(ctx: Ctx): string {
       <p class="mc-funds at" data-testid="machine-funds" ${at([1360, 12, 158, 54])} aria-label="${esc(`余额 ${money(available(s), ctx.scale)} 币，冻结 ${money(s.wallet.frozen, ctx.scale)}，总 ${money(s.wallet.cash, ctx.scale)}`)}"><span class="mc-funds-amount">${icon('coin', 'mc-funds-coin')}<span class="mc-funds-label">余额</span> <b class="num">${esc(money(available(s), ctx.scale))}</b><small>币</small></span><span class="mc-funds-sub" aria-hidden="true">冻结 ${esc(money(s.wallet.frozen, ctx.scale))} · 总 ${esc(money(s.wallet.cash, ctx.scale))}</span></p>
       <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1524, 8, 62, 62])}><span class="m35-gear" aria-hidden="true">⚙</span></button>
     </header>
+    ${tunedDrive ? `<p class="mc-tuned-note at" data-testid="machine-tuned-note" ${at([536, 64, 196, 26])}>运转已装 · 调校灯亮</p>` : ''}
     ${renderFirstRepair(ctx)}
     ${goInventory
       ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>`

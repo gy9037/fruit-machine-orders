@@ -769,3 +769,34 @@
 /* 公开构建缺 LUCK 生产件时保留可辨认的抽奖格底，不出现空灯位；有生产件时不叠底。 */
 .m35-luck::before { content: ''; position: absolute; inset: 3px; border-radius: 4px; border: 1px solid #b98a2a; background: radial-gradient(circle at 45% 40%, #6fc0ff 0 18%, #1a4c9a 42%, #f08a2e 70%, #8a3a12 100%); box-shadow: inset 0 0 8px #0008; }
 .m35-luck:has(.m35-luck-art)::before { display: none; }
+
+/* #148：旧马达装好后，机台顶沿给一条克制的调校状态；与青绿 LED/柜体光同步。 */
+.mc-board > .mc-tuned-note {
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  overflow: hidden;
+  border: 1px solid rgba(95, 224, 214, 0.62);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0d2728e8, #123433dd);
+  color: #d6fff9;
+  font: 700 16px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 12px rgba(95, 224, 214, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.mc-board > .mc-tuned-note::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5fe0d6;
+  box-shadow: 0 0 8px #5fe0d6, 0 0 16px rgba(95, 224, 214, 0.55);
+}
+
+.high-contrast .mc-board > .mc-tuned-note { color: #fff; background: #000; border-color: #fff; box-shadow: none; }

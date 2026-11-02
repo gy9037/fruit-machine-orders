@@ -4,7 +4,7 @@
 // #139 Page2：L06 固定 1586×992 舞台。净底整页，右侧夹板按源坐标承载待装零件／开台准备／教程三栏；
 // 候选、预览、升级配方各自固定内部滚动，主按钮与三槽卡不再追加到页底。
 
-import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, tutorialPhase, tutorialProgress, tutorialState, upgradePlan } from '../../domain';
+import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, tutorialDriveRepaired, tutorialPhase, tutorialProgress, tutorialSale, tutorialState, upgradePlan } from '../../domain';
 import type { GameState, ItemInstance, Modifiers } from '../../domain';
 import { assetUrl, icon, img } from '../assets';
 import { trial } from '../ctx';
@@ -380,6 +380,8 @@ export function renderWorkshop(ctx: Ctx): string {
   const selected = candidates.find((c) => c.id === ctx.ui.selectedComponent) ?? null;
   const tab: WorkshopTab = ctx.ui.workshopTab;
   const showPreview = tab === 'parts' && selected !== null;
+  // 旧马达装好后立刻给一个可见的调校反馈：夹板纸上的小徽标 + 机柜前的轻微青绿光。
+  const tuned = tutorialState(s) !== null && tutorialSale(s) === null && tutorialDriveRepaired(s);
   const views = new Map(slots.map((id) => [id, slotView(ctx, s, id, selected, showPreview && id === slotId)]));
   const list = candidates.length === 0
     ? '<p class="ws-empty">尚无可安装组件，箱子随机产出。</p>'
@@ -395,10 +397,11 @@ export function renderWorkshop(ctx: Ctx): string {
   return `<div class="workshop-bench" data-testid="workshop-bench">
     ${workshopChrome(ctx)}
     <div class="ws-stage-wrap">
-    <section class="open-machine l06-machine ws-stage" aria-label="水果机改装：正面水果机整扇前门向左打开，右侧夹板上三个通用槽" data-testid="open-machine">
+    <section class="open-machine l06-machine ws-stage${tuned ? ' is-tuned' : ''}" aria-label="水果机改装：正面水果机整扇前门向左打开，右侧夹板上三个通用槽" data-testid="open-machine">
       <h1 class="sr" tabindex="-1">改装</h1>
       <div class="ws-art" aria-hidden="true">${art.html}</div>
       ${art.missing ? '<p class="ws-art-missing">机柜图暂不可用；夹板、三槽命中区与安装／开台准备动作仍可用。</p>' : ''}
+      ${tuned ? `<p class="ws-tuned-badge" data-testid="workshop-tuned-badge" style="${workshopPx(WORKSHOP_LAYOUT.tunedBadge)}"><span class="ws-tuned-dot" aria-hidden="true"></span><b>调校灯已亮</b><span>运转件已装好</span></p>` : ''}
       <div class="ws-mounted">${slots.map(id => {
         const geometry = WORKSHOP_SLOTS[id];
         const view = views.get(id)!;

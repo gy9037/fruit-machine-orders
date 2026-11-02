@@ -971,3 +971,60 @@
   min-height: 44px;
   min-width: 44px;
 }
+
+/* #148：旧马达装好后立刻可见的调校反馈；只做状态提示，不改机台/规则。 */
+.ws-stage.is-tuned::after {
+  content: '';
+  position: absolute;
+  left: 150px;
+  top: 120px;
+  width: 656px;
+  height: 702px;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 48px;
+  background: radial-gradient(62% 48% at 48% 46%, rgba(95, 224, 214, 0.18), transparent 72%);
+  box-shadow: inset 0 0 100px rgba(95, 224, 214, 0.14), 0 0 42px rgba(95, 224, 214, 0.14);
+}
+
+.ws-tuned-badge {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 13px;
+  overflow: hidden;
+  border: 1px solid #5fe0d6aa;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0d2728f2, #123433e8);
+  color: #d6fff9;
+  pointer-events: none;
+  box-shadow: 0 0 18px #5fe0d633, inset 0 0 0 1px #ffffff14;
+}
+
+.ws-tuned-badge b {
+  color: #bff7ef;
+  font: 700 19px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.ws-tuned-badge span:last-child {
+  color: #9fd6d0;
+  font: 500 14px/1 'Songti SC', 'STSong', serif;
+  white-space: nowrap;
+}
+
+.ws-tuned-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #5fe0d6;
+  box-shadow: 0 0 10px #5fe0d6, 0 0 20px #5fe0d688;
+}
+
+.high-contrast .ws-tuned-badge { background: #000; border-color: #fff; box-shadow: none; }
+.high-contrast .ws-tuned-badge b, .high-contrast .ws-tuned-badge span:last-child { color: #fff; }

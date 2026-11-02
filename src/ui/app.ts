@@ -885,16 +885,20 @@ export class App {
     return renderMusicDock({ status: this.music.status(), expanded: this.musicExpanded });
   }
 
-  /** 引导只在不阻塞时提供开声入口：无资源、已选关闭、已经 ready 或浏览器不可用时都不再显示。 */
+  /** 引导只在真的已经在播时隐藏开声入口；ready 但仍在加载/未播放时必须保留入口。 */
   private musicReady(): boolean {
     const status = this.music.status();
-    return !status.available || status.choice === 'off' || status.state === 'ready' || status.state === 'unavailable';
+    return !status.available || status.choice === 'off' || status.muted || status.state === 'unavailable' || status.playing === true;
   }
 
-  /** 音频状态变化只局部更新控件，不触发整页 render → 再次 sync 的循环。 */
+  /** 音频状态变化只局部更新控件，不触发整页 render；但引导入口会随 playing/loading 变化，需同步刷新。 */
   private updateMusic(): void {
     if (this.disposed) return;
     patch(this.regions.music, this.story === null ? this.musicView() : '');
+    if (this.story === null && this.guideEnabled) {
+      patch(this.regions.guide, renderGuide(this.ctx(), this.musicReady()));
+      this.syncGuide();
+    }
   }
 
   private setMusic(arg: string): void {

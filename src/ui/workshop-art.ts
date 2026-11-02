@@ -38,6 +38,8 @@ export const WORKSHOP_LAYOUT = {
   // 开台准备／教程栏目止于主按钮说明行之上，不压住 [731,804] 的绿色主按钮。
   repairPanel: [1182, 193, 366, 486] as Rect,
   tutorialPanel: [1182, 193, 366, 486] as Rect,
+  // #148：旧马达装好后的克制的调校反馈；放在夹板页签上方的空白处，不挤动三栏。
+  tunedBadge: [1182, 104, 366, 34] as Rect,
   navBack: [1285, 16, 208, 64] as Rect,
   navClose: [1502, 16, 70, 66] as Rect,
 } as const;
