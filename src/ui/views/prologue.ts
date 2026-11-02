@@ -45,7 +45,7 @@ export interface PrologueCaption {
   at: number;
   /** 录音目标稿台词 ID；留白段为 null。 */
   id: string | null;
-  /** R18 设计：旁白也显示金色“旁白”标签；对白显示说话人。 */
+  /** 旁白是第一人称回忆，不显示标签；对白显示说话人。 */
   speaker: PrologueSpeaker | null;
   text: string;
 }
@@ -144,9 +144,9 @@ function stage(v: StoryView): string {
   const imageId = OPENING_IMAGE_IDS[shot.id];
   const hasArt = imageId !== undefined && assetUrl(imageId) !== null;
   const cap = shot.captions[v.line];
-  const who = cap === undefined || cap.text === '' || cap.speaker === null
+  const who = cap === undefined || cap.text === '' || cap.speaker === null || cap.speaker === '旁白'
     ? ''
-    : `<span class="prologue-speaker">${esc(cap.speaker)}${cap.speaker === '旁白' ? '' : '：'}</span>`;
+    : `<span class="prologue-speaker">${esc(cap.speaker)}：</span>`;
   const lines = cap === undefined || cap.text === '' ? '' : `<p class="prologue-line current" data-key="line-${shot.id}-${cap.id ?? v.line}" data-line="${cap.id ?? ''}">${who}<span class="prologue-text">${esc(cap.text)}</span></p>`;
   const desc = shot.alt;
   return `<figure class="prologue-stage" data-testid="prologue-stage" data-key="stage-${shot.id}">

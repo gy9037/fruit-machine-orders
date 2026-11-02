@@ -303,8 +303,8 @@ export class App {
       reducedMotion: () => this.prefs.reducedMotion,
     });
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
-      this.story = this.newStory('first', false, true);
-      this.storyReady = true;
+      this.story = this.newStory('first', false, false);
+      this.storyReady = false;
     }
     if (this.story !== null) this.music.suspend('prologue');
     // 第一次可信点击/按键补开声音（浏览器自动播放策略）；序章内由序章自己的控件开声。
@@ -1871,7 +1871,7 @@ export class App {
           this.skipOpening();
           // 首次开场跳过直接进水果机，不再留 06 的序章音频；主动“去水果机”仍保留 Context。
           if (mode === 'first' && this.fruitPresentation === null) { this.audio?.dispose(); this.audio = null; }
-          return this.finishPrologue(mode === 'first' && this.fruitPresentation === null ? 'machine' : 'exit');
+          return this.finishPrologue('exit');
         }
         case 'prologue-exit':
           return this.finishPrologue('exit');
@@ -2906,7 +2906,7 @@ export class App {
     queueMicrotask(() => {
       if (this.disposed || this.story !== story) return;
       const now = story.view();
-      if (now.mode === 'first' && now.phase === 'gate') this.finishPrologue('machine');
+      if (now.mode === 'first' && now.phase === 'gate') this.finishPrologue('exit');
     });
   }
 
