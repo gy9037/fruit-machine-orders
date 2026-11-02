@@ -33,9 +33,10 @@ describe('#141 修理机器 first-run guide', () => {
     expectNoGuideAction(h);
     h.click('[data-testid=quick-machine]');
     expect(step(h)).toBe('open-workshop');
-    expect(target(h)).toBe('[data-testid=machine-workshop]');
+    expect(target(h)).toBe('[data-testid=repair-go-workshop] || [data-testid=machine-workshop] || [data-testid=quick-workshop] || [data-action="nav"][data-arg="workshop"]');
+    expect(h.root.querySelector('[data-testid=repair-go-workshop]')).not.toBeNull();
     expectTarget(h);
-    h.click('[data-testid=machine-workshop]');
+    h.click('[data-testid=repair-go-workshop]');
     expect(step(h)).toBe('open-workshop');
     expect(kicker(h)).toContain('修理机器 · 0/3');
     expect(target(h)).toBe('.ws-nav-back');
@@ -63,7 +64,7 @@ describe('#141 修理机器 first-run guide', () => {
   it('walks 1/3 buy+search → 2/3 real repair → 3/3 real coin/bet/spin 20 apples → 4/4 real sell 20', async () => {
     const h = await mount({ state: freshV2(), guide: true });
     openMachine(h);
-    h.click('[data-testid=machine-workshop]');
+    h.click('[data-testid=repair-go-workshop]');
     h.click('.ws-nav-back');
     (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');
@@ -115,8 +116,9 @@ describe('#141 修理机器 first-run guide', () => {
     expect(tutorialSpin(h.state())?.complete).not.toBeNull();
     expect(step(h)).toBe('go-inventory');
     expect(kicker(h)).toContain('第一笔生意 · 4/4');
-    expect(target(h)).toContain('[data-testid=machine-inventory]');
-    h.click('[data-testid=machine-inventory]');
+    expect(target(h)).toContain('[data-testid=repair-go-inventory]');
+    expect(h.root.querySelector('[data-testid=repair-go-inventory]')).not.toBeNull();
+    h.click('[data-testid=repair-go-inventory]');
     expect(step(h)).toBe('pick-apples');
     expect(target(h)).toBe('[data-testid=inv-fruit-apple]');
     h.click('[data-testid=inv-fruit-apple]');

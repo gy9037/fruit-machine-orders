@@ -2,7 +2,7 @@
 // 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
 // #120 机台分账：投币换机台分、押分只扣整数分；余额、可押整数分、还差金额都读领域 creditBalance／coinsNeeded，UI 不另算。
 
-import { betCost, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor } from '../../domain';
+import { betCost, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, tutorialProgress, tutorialSale, tutorialState } from '../../domain';
 import type { CreditBalance, GameState, PendingSpin, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, inventoryFruitIcon, symbolDrawAsset, symbolDrawId } from '../assets';
 import { betPresetTarget } from '../bets';
@@ -11,6 +11,7 @@ import type { Ctx } from '../ctx';
 import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioText, SLOT_NAMES, symbolName } from '../format';
 import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolIsPoint, symbolRewardName, visibleFruits } from '../fruits';
 import { iconTier, symbolIconTier, topMultiplier } from '../lamp-size';
+import { guideReached } from '../guide';
 import { renderFirstRepair } from './first-repair';
 import { artDigits, coinChute, pageArt } from '../page-art';
 
@@ -556,9 +557,25 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
   const t = amountMinor > 0 ? trial(ctx, { type: 'InsertCoins', amountMinor }) : null;
   const after = t?.ok ? creditBalance(t.state, ctx.config) : null;
   const one = trial(ctx, { type: 'InsertCoins', amountMinor: sc });
+  // R40：隐藏的 creditPanel 之外，在投币弹窗里给出可见的补够/退币路径；动作仍复用同一领域命令。
+  const units = Object.values(s.machine.bets).reduce((a, b) => a + b, 0);
+  const need = coinsNeeded(credit.value, credit.rate, units);
+  const fill = need > 0 ? trial(ctx, { type: 'InsertCoins', amountMinor: need }) : null;
+  const withdraw = trial(ctx, { type: 'WithdrawCoins' });
+  const spinning = ctx.ui.spin !== null || s.machine.pendingSpin !== null;
+  const withdrawReason = withdraw.ok ? '' : withdraw.code === 'E_CREDIT_EMPTY' ? '没有可退的整分币' : withdraw.reason;
+  const fillReason = spinning ? '正在开奖，停灯后再操作' : fill !== null && !fill.ok ? fill.reason : '';
   return `<div class="coin-operation">
-    <p class="coin-tip" data-testid="coin-tip">点铜槽“投入 1 币”，每点一次进 1 币，可连续点击；也可在下面手动输入数量，或点“取消”。</p>
+    <p class="coin-tip" data-testid="coin-tip">点铜槽“投入 1 币”，每点一次进 1 币，可连续点击；也可在下面手动输入数量，或在这里补够/退币，或点“取消”。</p>
     <div class="coin-balances" aria-live="polite"><span><small>钱包可用</small><strong><b class="num" data-testid="coin-wallet">${money(available(s), sc)}</b> <em>币</em></strong></span><span><small>机台可押</small><strong><b class="num" data-testid="coin-credits">${credit.whole}</b> <em>分</em></strong></span></div>
+    <section class="coin-credit-actions" data-testid="coin-credit-actions" aria-labelledby="coin-credit-actions-title">
+      <h3 id="coin-credit-actions-title">机台分操作</h3>
+      <div class="coin-credit-row">
+        ${need > 0 ? `<button type="button" class="primary" data-action="credit-fill" data-testid="credit-fill-visible"${fill?.ok && !spinning ? '' : ' disabled'}${fillReason === '' ? '' : ` title="${esc(fillReason)}"`}>补够本次押分 ${money(need, sc)} 币</button>` : ''}
+        <button type="button" data-action="credit-withdraw" data-testid="credit-withdraw-visible"${withdraw.ok && !spinning ? '' : ' disabled'}${withdrawReason === '' ? '' : ` title="${esc(withdrawReason)}"`}>${withdraw.ok ? `退币，退回 ${money(credit.refundable, sc)} 币` : '退币'}</button>
+      </div>
+      <p class="coin-credit-note" data-testid="coin-credit-note">${esc(withdrawReason !== '' ? withdrawReason : fillReason !== '' ? fillReason : '补够只投入本次押注缺口；退币只退整分币。')}</p>
+    </section>
     <section class="coin-quick coin-quick-feeder" aria-labelledby="coin-quick-title">
       <h3 id="coin-quick-title">投入金币</h3>
       <button type="button" class="coin-feeder" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-label="投币：每次点击放入1币，可连续点击" aria-describedby="coin-one-help">
@@ -758,6 +775,12 @@ export function renderMachine(ctx: Ctx): string {
   const missing = [
     'G-LUCK 特殊奖为候选规则，待用户确认；不是原厂参数',
   ];
+  // 首修上下文入口：隐藏的 legacy 按钮仍在 DOM 供测试/读屏，但引导与玩家用这块可见小按钮。
+  const tut = tutorialState(s);
+  const tutProgress = tut === null ? -1 : Math.max(tutorialProgress(s), guideReached(s.sessionId));
+  const tutActive = tut !== null && tutorialSale(s) === null;
+  const goWorkshop = tutActive && (tutProgress === 0 || tutProgress === 2);
+  const goInventory = tutActive && tutProgress >= 4;
   return `<div class="machine-page">
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>余额 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
@@ -771,6 +794,8 @@ export function renderMachine(ctx: Ctx): string {
       <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1524, 8, 62, 62])}><span class="m35-gear" aria-hidden="true">⚙</span></button>
     </header>
     ${renderFirstRepair(ctx)}
+    ${goWorkshop ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="workshop" data-key="repair-go-workshop" data-testid="repair-go-workshop" ${at([508, 212, 188, 34])}>去改装 ›</button>` : ''}
+    ${goInventory ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>` : ''}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
          <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>

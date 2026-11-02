@@ -98,17 +98,17 @@ export const GUIDE_TARGETS = {
   machine: `[data-testid=hs-machine]${GUIDE_FALLBACK}[data-testid=quick-machine]`,
   door: `[data-testid=hs-door]${GUIDE_FALLBACK}[data-testid=quick-door]`,
   phone: `[data-testid=scene-order-note]${GUIDE_FALLBACK}[data-testid=quick-orders]`,
-  repair: `[data-testid=hs-workshop]${GUIDE_FALLBACK}[data-testid=machine-workshop]${GUIDE_FALLBACK}[data-testid=quick-workshop]${GUIDE_FALLBACK}[data-action="nav"][data-arg="workshop"]`,
+  repair: `[data-testid=repair-go-workshop]${GUIDE_FALLBACK}[data-testid=hs-workshop]${GUIDE_FALLBACK}[data-testid=machine-workshop]${GUIDE_FALLBACK}[data-testid=quick-workshop]${GUIDE_FALLBACK}[data-action="nav"][data-arg="workshop"]`,
   search: `[data-testid=physical-box] .box-item.searching${GUIDE_FALLBACK}[data-testid=box-board] .box-item${GUIDE_FALLBACK}[data-testid=shop-continue-search]${GUIDE_FALLBACK}[data-testid=inventory-search]${GUIDE_FALLBACK}[data-testid=box-board]${GUIDE_FALLBACK}[data-testid=physical-box]`,
   box: `[data-testid=repair-box]${GUIDE_FALLBACK}[data-action="buy-box"]`,
 } as const;
 
 const MACHINE_HOTSPOT = GUIDE_TARGETS.machine;
 const COIN_SLOT = `[data-testid=machine-coin-slot]${GUIDE_FALLBACK}[data-testid=credit-insert]`;
-const WORKSHOP_NAV = '[data-testid=machine-workshop]';
+const WORKSHOP_NAV = `[data-testid=repair-go-workshop]${GUIDE_FALLBACK}[data-testid=machine-workshop]${GUIDE_FALLBACK}[data-testid=quick-workshop]${GUIDE_FALLBACK}[data-action="nav"][data-arg="workshop"]`;
 const WORKSHOP_BACK = '.ws-nav-back';
 const SHOP_ENTRY = '[data-testid=shop-browse]';
-const INVENTORY_NAV = `[data-testid=machine-inventory]${GUIDE_FALLBACK}[data-testid=quick-inventory]${GUIDE_FALLBACK}[data-testid=hs-warehouse]`;
+const INVENTORY_NAV = `[data-testid=repair-go-inventory]${GUIDE_FALLBACK}[data-testid=quick-inventory]${GUIDE_FALLBACK}[data-testid=machine-inventory]${GUIDE_FALLBACK}[data-testid=hs-warehouse]`;
 /** R32：插画主场景的画外栏只留四个入口，出门走画面里的门（hs-door），旧快捷按钮只在灰盒里存在。 */
 const DOOR_HOTSPOT = GUIDE_TARGETS.door;
 const TO_SCENE = '[data-action="nav"][data-arg="scene"]';
@@ -264,7 +264,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
 
   // 0/3：点机器页真实“改装”按钮；进改装台后先讲清缺件与箱子机制，再由真实“返回店铺”离开。
   if (progress < 1) {
-    if (page === 'machine') return mk('open-workshop', 0, WORKSHOP_NAV, '先看看水果机缺什么', '点下方金属牌上的“改装”，打开改装台。维修＝修好坏件，改装＝换更好的件。', undefined, { keepClear: MACHINE_KEEP, missing: '这一页看不到“改装”入口；先回到水果机操作页。' });
+    if (page === 'machine') return mk('open-workshop', 0, WORKSHOP_NAV, '先看看水果机缺什么', '点左栏“去改装”按钮，打开改装台。维修＝修好坏件，改装＝换更好的件。', undefined, { keepClear: MACHINE_KEEP, missing: '这一页看不到“去改装”按钮；先回到水果机操作页。' });
     if (page === 'workshop') return mk('open-workshop', 0, WORKSHOP_BACK, '缺一件供电配件', '机器缺一件供电配件。配件要从杂货铺买箱子获得：箱子在购买时定下件数、品质和分类，内容随机，不预告具体物品，整箱揭晓后自动入库。看明白后按“返回店铺”出门。', undefined, { keepClear: WORKSHOP_KEEP, missing: '改装台没有渲染“返回店铺”；按 Esc 回店铺，再走一次“改装”。' });
     if (page === 'scene') return mk('open-machine', 0, MACHINE_HOTSPOT, '先打开水果机', '点店里右边那台水果机，看看它缺什么。', undefined, { keepClear: SCENE_KEEP, missing: '画面里没有水果机热点；先回到店铺主场景。' });
     return mk('open-machine', 0, backTarget(page), '先回水果机', '按提示回到水果机，继续修理机器。', undefined, { missing: '找不到返回按钮；按 Esc 关闭当前页面后回水果机。' });
@@ -297,7 +297,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     const custody = tutorialState(s)?.parts.power.holding.status === 'custody';
     const partTarget = custody ? '[data-testid=repair-reclaim-power]' : '[data-testid=repair-part-power]';
     if (page === 'workshop') return mk('repair-part', 2, partTarget, custody ? '按原实收取回供电配件' : '用供电配件修好水果机', custody ? '供电配件在杂货铺保管。点“原物取回”扣回本次实收，取回同一件再修理。' : '点“修理供电（消耗原件）”。修理是修好坏件；改装是换更好的件。', undefined, { keepClear: WORKSHOP_KEEP, missing: custody ? '修理页没有“原物取回”；确认配件箱已在杂货铺揭晓。' : '修理页没有“修理供电”；确认供电配件已整箱入库。' });
-    if (page === 'machine') return mk('go-workshop', 2, WORKSHOP_NAV, custody ? '去改装台取回供电配件' : '去改装台装上配件', custody ? '供电配件在杂货铺保管。点“改装”→“修理机器”，按原实收取回后再修。' : '供电配件已入库。点“改装”→“修理机器”，用这件配件修好。', undefined, { keepClear: MACHINE_KEEP, missing: '这一页看不到“改装”入口；先回到水果机操作页。' });
+    if (page === 'machine') return mk('go-workshop', 2, WORKSHOP_NAV, custody ? '去改装台取回供电配件' : '去改装台装上配件', custody ? '供电配件在杂货铺保管。点左栏“去改装”→“修理机器”，按原实收取回后再修。' : '供电配件已入库。点左栏“去改装”→“修理机器”，用这件配件修好。', undefined, { keepClear: MACHINE_KEEP, missing: '这一页看不到“去改装”按钮；先回到水果机操作页。' });
     if (page === 'scene') return mk('go-workshop', 2, GUIDE_TARGETS.repair, custody ? '去改装台取回供电配件' : '去改装台装上配件', custody ? '点改装工作台，按原实收取回供电配件后再修。' : '点改装工作台，用刚入库的供电配件修好水果机。', undefined, { keepClear: SCENE_KEEP, missing: '画面里没有改装工作台热点；先回到店铺主场景。' });
     if (page === 'search') return mk('go-workshop', 2, '[data-action="nav"][data-arg="workshop"]', '去改装台装上配件', '供电配件已入库。点“去改装”，用这件配件修好水果机。', undefined, { keepClear: SEARCH_KEEP });
     if (page === 'shop') return mk('go-workshop', 2, TO_SCENE, '先回店铺', custody ? '回店里去改装台取回供电配件。' : '回店里去改装台，用供电配件修好水果机。', undefined, { keepClear: SHOP_KEEP });
@@ -337,7 +337,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     return mk('pick-apples', 4, '[data-testid=inv-fruit-apple]', '选中苹果', '点苹果那一格，出售数量会自动填 20。', '第一笔生意 · 4/4', { keepClear: INV_KEEP, missing: '库存页没有苹果格；先确认教学首抽的苹果已入库。' });
   }
   if (page === 'scene') return mk('go-inventory', 4, '[data-testid=quick-inventory]', '去库存卖苹果', '点“库存”进入库存，选中苹果，散卖 20 个。', '第一笔生意 · 4/4', { keepClear: SCENE_KEEP, missing: '画面里没有库存入口；先回到店铺主场景。' });
-  if (page === 'machine') return mk('go-inventory', 4, INVENTORY_NAV, '去库存卖苹果', '点下方“库存”，选中苹果，散卖 20 个。', '第一笔生意 · 4/4', { keepClear: MACHINE_KEEP, missing: '机台没有库存入口；按 Esc 回店铺再进库存。' });
+  if (page === 'machine') return mk('go-inventory', 4, INVENTORY_NAV, '去库存卖苹果', '点左栏“去库存”，选中苹果，散卖 20 个。', '第一笔生意 · 4/4', { keepClear: MACHINE_KEEP, missing: '机台没有“去库存”按钮；按 Esc 回店铺再进库存。' });
   return mk('go-inventory', 4, backTarget(page), '去库存卖苹果', '回店铺后到库存页选中苹果，散卖 20 个，完成第一笔生意。', '第一笔生意 · 4/4', { missing: '找不到返回按钮；按 Esc 关闭当前页面。' });
 }
 

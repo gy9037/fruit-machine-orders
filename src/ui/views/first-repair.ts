@@ -19,7 +19,7 @@ function repairGoalV2(ctx: Ctx): RepairGoal | null {
   const goal = (text: string, selector: string, page: PageId): RepairGoal => ({ text, selector, page, control: '', progress });
   if (tutorialSale(s) !== null) return null;
   if (ctx.block) return goal(ctx.block, '.first-repair h2', 'machine');
-  if (progress < 1) return goal('缺一件供电配件：点下方“改装”打开改装台，再去杂货铺买 12 币配件箱', '[data-testid=machine-workshop]', 'machine');
+  if (progress < 1) return goal('缺一件供电配件：点“去改装”打开改装台，再去杂货铺买 12 币配件箱', '[data-testid=repair-go-workshop]', 'machine');
   if (progress < 2) {
     if (s.boxes !== null) return goal('配件箱已买：到搜箱页继续，整箱揭晓后供电配件入库', '[data-testid=inventory-search]', 'search');
     return goal('缺一件供电配件：去杂货铺淘货，买 12 币配件箱', '[data-testid=shop-browse]', 'shop');
@@ -31,7 +31,7 @@ function repairGoalV2(ctx: Ctx): RepairGoal | null {
       : goal('供电配件已入库：到改装台“修理机器”页把它装上去，修好水果机', '[data-testid=repair-part-power]', 'workshop');
   }
   if (progress < 4) return goal('水果机已修好：去投币口投 1 币，押苹果 1 分，按启动试机', '[data-testid=machine-coin-slot]', 'machine');
-  return goal('苹果已入库：去库存散卖 20 个，完成第一笔生意', '[data-testid=quick-inventory]', 'inventory');
+  return goal('苹果已入库：点“去库存”散卖 20 个，完成第一笔生意', '[data-testid=quick-inventory]', 'inventory');
 }
 
 /** 一条可操作目标；原动作准入与失败原因仍由trial和领域负责。 */

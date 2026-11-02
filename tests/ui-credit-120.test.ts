@@ -323,6 +323,32 @@ describe('#139 双方式投币操作', () => {
     expect(h.state().wallet.cash).toBe(0);
     expect(h.state().machine.credit?.value).toEqual({ num: 100, den: 1 });
   });
+
+  it('投币弹窗提供可见补够/退币；补够到本次押分，退币只退一次并刷新余额', async () => {
+    const cfg = forceStop(config, 'apple_big_1');
+    const h = await mount({ config: cfg, state: newState(cfg) });
+    openMachine(h);
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    expect(h.state().machine.bets.apple).toBe(1);
+    h.click('[data-testid=machine-coin-slot]');
+    const fill = h.root.querySelector<HTMLButtonElement>('[data-testid=credit-fill-visible]')!;
+    expect(fill).not.toBeNull();
+    expect(fill.disabled).toBe(false);
+    const cash = h.state().wallet.cash;
+    h.click('[data-testid=credit-fill-visible]');
+    expect(h.state().wallet.cash).toBe(cash - 100);
+    expect(h.state().machine.credit?.value).toEqual({ num: 100, den: 1 });
+    expect(h.text('[data-testid=coin-credits]')).toBe('1');
+    // 补够后不再显示补够键；退币可见且只退一次。
+    expect(h.root.querySelector('[data-testid=credit-fill-visible]')).toBeNull();
+    const withdraw = h.root.querySelector<HTMLButtonElement>('[data-testid=credit-withdraw-visible]')!;
+    expect(withdraw.disabled).toBe(false);
+    expect(withdraw.textContent).toContain('退回 1 币');
+    h.click('[data-testid=credit-withdraw-visible]');
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.state().machine.credit?.value).toEqual({ num: 0, den: 1 });
+    expect(h.root.querySelector<HTMLButtonElement>('[data-testid=credit-withdraw-visible]')!.disabled).toBe(true);
+  });
 });
 
 
