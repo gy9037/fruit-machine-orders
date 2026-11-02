@@ -6,6 +6,7 @@
   "description": "水果机订单经营与开箱升级 M1 原型（纯静态）",
   "scripts": {
     "dev": "vite",
+    "art:c2": "node scripts/coin-c2-overlay.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

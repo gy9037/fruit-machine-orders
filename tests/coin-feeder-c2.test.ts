@@ -1,0 +1,115 @@
+// @vitest-environment happy-dom
+// C2 接入：成功事件才排入视觉队列；失败不排、减少动态不排、关闭重开不重放。
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as assets from '../src/ui/assets';
+import type { CoinFeeder } from '../src/ui/coin-feeder';
+import { mount, newState, openMachine, setHidden, type Harness } from './t6-helpers';
+
+const feederOf = (h: Harness): CoinFeeder => (h.app as unknown as { coinFeeder: CoinFeeder }).coinFeeder;
+
+function fakeCanvasContext(): CanvasRenderingContext2D {
+  const noop = (): void => {};
+  return {
+    clearRect: noop, save: noop, restore: noop, scale: noop, translate: noop, rotate: noop,
+    beginPath: noop, ellipse: noop, fill: noop, clip: noop, drawImage: noop,
+    globalAlpha: 1, fillStyle: '', filter: '',
+  } as unknown as CanvasRenderingContext2D;
+}
+
+async function setup(cash = 8000, reducedMotion = false): Promise<Harness> {
+  const state = newState();
+  state.wallet.cash = state.ledgerOpeningCash = cash;
+  const h = await mount({ state, reducedMotion });
+  openMachine(h);
+  h.click('[data-testid=machine-coin-slot]');
+  return h;
+}
+
+beforeEach(() => {
+  vi.stubEnv('VITE_C2_COIN', '1');
+  const real = assets.assetUrl;
+  vi.spyOn(assets, 'assetUrl').mockImplementation((id) =>
+    id === 'C2-COIN-TRAY' ? '/test-c2-tray.png' : id === 'C2-COIN-TOKEN' ? '/test-c2-token.png' : real(id),
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    (() => fakeCanvasContext()) as unknown as typeof HTMLCanvasElement.prototype.getContext,
+  );
+  setHidden(false);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  setHidden(false);
+});
+
+describe('C2 投币接入', () => {
+  it('启用本地 C2 时渲染大铜槽 stage，单枚成功只排一次', async () => {
+    const h = await setup();
+    expect(h.root.querySelector('[data-coin-c2]')).not.toBeNull();
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(7900);
+    expect(feederOf(h).stats()).toMatchObject({ accepted: 1, visible: 1, pending: 0 });
+    expect(h.text('[data-coin-receipt]')).toBe('本次已投入 1 币');
+  });
+
+  it('同一稳定事件 ID 只播放一次', async () => {
+    const h = await setup();
+    const feeder = feederOf(h);
+    feeder.accept({ id: 'session:coins:1:100', coins: 1 });
+    feeder.accept({ id: 'session:coins:1:100', coins: 1 });
+    expect(feeder.stats()).toMatchObject({ accepted: 1, visible: 1 });
+  });
+
+  it('连续成功 20 枚：8 枚可见、12 枚排队，不替换已开始的动作', async () => {
+    const h = await setup();
+    const feeder = feederOf(h);
+    for (let n = 0; n < 20; n++) feeder.accept({ id: `evt-${n}`, coins: 1 });
+    const stats = feeder.stats();
+    expect(stats).toMatchObject({ accepted: 20, visible: 8, pending: 12 });
+    expect(stats.accepted).toBe(stats.completed + stats.visible + stats.pending);
+  });
+
+  it('保存失败导致投币未成功时不入视觉队列', async () => {
+    const h = await setup();
+    h.storage.failWrites = true;
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(8000);
+    expect(feederOf(h).stats().accepted).toBe(0);
+    h.storage.failWrites = false;
+    h.game.retrySave();
+    h.click('[data-testid=credit-one]');
+    expect(feederOf(h).stats().accepted).toBe(1);
+  });
+
+  it('减少动态仍到账并更新回执，但不排 C2 队列', async () => {
+    const h = await setup(8000, true);
+    h.click('[data-testid=credit-one]');
+    h.click('[data-testid=credit-one]');
+    expect(h.state().wallet.cash).toBe(7800);
+    expect(feederOf(h).stats().accepted).toBe(0);
+    expect(h.text('[data-coin-receipt]')).toBe('本次已投入 2 币');
+    expect(h.root.querySelectorAll('.coin-token-upright')).toHaveLength(0);
+  });
+
+  it('关闭弹窗清空队列；重开为空，只接收新成功事件', async () => {
+    const h = await setup();
+    h.click('[data-testid=credit-one]');
+    expect(feederOf(h).stats().accepted).toBe(1);
+    h.click('[data-testid=dialog-cancel]');
+    expect(feederOf(h).stats()).toMatchObject({ accepted: 0, completed: 0, pending: 0, visible: 0, busy: false });
+    h.click('[data-testid=machine-coin-slot]');
+    expect(feederOf(h).stats()).toMatchObject({ accepted: 0, completed: 0, pending: 0, visible: 0, busy: false });
+    h.click('[data-testid=credit-one]');
+    expect(feederOf(h).stats().accepted).toBe(1);
+  });
+
+  it('隐藏/切走时清空展示，不撤销已到账的机台分', async () => {
+    const h = await setup();
+    h.click('[data-testid=credit-one]');
+    setHidden(true);
+    expect(feederOf(h).stats().accepted).toBe(0);
+    expect(h.state().machine.credit?.value).toEqual({ num: 100, den: 1 });
+    setHidden(false);
+  });
+});

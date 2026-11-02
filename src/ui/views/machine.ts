@@ -12,7 +12,7 @@ import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioTe
 import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolIsPoint, symbolRewardName, visibleFruits } from '../fruits';
 import { iconTier, symbolIconTier, topMultiplier } from '../lamp-size';
 import { renderFirstRepair } from './first-repair';
-import { artDigits, coinChute, pageArt } from '../page-art';
+import { artDigits, coinC2Chute, coinChute, pageArt } from '../page-art';
 import { guideUiState } from '../guide';
 
 /** 格位序号 → 7×7 外环坐标（顺时针：上 7、右 5、下 7、左 5）。格位排列是项目配置顺序，不代表原机布局。 */
@@ -599,8 +599,8 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
     <section class="coin-quick coin-quick-feeder${teachingCoin ? ' is-guided' : ''}" aria-labelledby="coin-quick-title">
       <h3 id="coin-quick-title">投入金币</h3>
       ${teachingCoin ? '<span class="coin-guide-tag" aria-hidden="true">先投这里</span>' : ''}
-      <button type="button" class="coin-feeder" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-label="投币：每次点击放入1币，可连续点击" aria-describedby="coin-one-help">
-        ${coinChute('coin-chute-scene', '<span class="coin-fx-stage" data-coin-fx data-key="coin-fx" data-keep></span>')}
+      <button type="button" class="coin-feeder" data-key="coin-feeder" data-action="credit-one" data-testid="credit-one"${one.ok ? '' : ' disabled'} aria-label="投币：每次点击放入1币，可连续点击" aria-describedby="coin-one-help">
+        ${coinC2Chute('coin-chute-scene') ?? coinChute('coin-chute-scene', '<span class="coin-fx-stage" data-coin-fx data-key="coin-fx" data-keep></span>')}
         <span class="coin-feeder-label">投 入 1 币</span>
       </button>
       <p class="coin-receipt" data-coin-receipt data-key="coin-receipt" data-keep role="status">每点一次放入 1 币 · 可连续点击</p>

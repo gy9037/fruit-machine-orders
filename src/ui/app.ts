@@ -1428,8 +1428,27 @@ export class App {
       this.reportFailure(r);
       return false;
     }
+    // C2 只消费本次真实提交成功的 CoinsInserted；失败/重放没有事件，不会排入视觉队列。
+    if (body.type === 'InsertCoins') this.acceptInsertedCoins(r);
     this.invalidate();
     return true;
+  }
+
+  /** 用本次成功事件的稳定身份（sessionId + 账本序号 + 金额）驱动投币视觉；不参与结算。 */
+  private acceptInsertedCoins(r: Extract<GameDispatchResult, { ok: true }>): void {
+    const event = r.events.find((e): e is Extract<DomainEvent, { type: 'CoinsInserted' }> => e.type === 'CoinsInserted');
+    if (event === undefined) return;
+    const unit = this.config.currency.moneyScale;
+    // 物理硬币只表达整币；不足 1 币的手动金额仍正常到账，但不伪造半枚/多枚硬币。
+    if (!Number.isSafeInteger(event.amount) || event.amount <= 0 || event.amount % unit !== 0) return;
+    try {
+      this.coinFeeder.accept({
+        id: `${r.state.sessionId}:coins:${event.seq}:${event.amount}`,
+        coins: event.amount / unit,
+      });
+    } catch {
+      // 表现层失败不能影响已提交的投币；下一次重绘会重新同步静态槽。
+    }
   }
 
   /** 第一枚教学币真正到账后，弹窗内的“先投 1 币”说明不再重复。只写本地引导状态。 */

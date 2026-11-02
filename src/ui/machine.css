@@ -1133,6 +1133,18 @@
 .reduce-motion .coin-token-upright { display: none; animation: none; }
 @media (prefers-reduced-motion: reduce) { .coin-token-upright { display: none; animation: none; } }
 
+/* C2 大铜槽：托盘是静态图，canvas 只画硬币层；失败/缺件时回退到旧静态槽。 */
+.coin-chute-visual.has-c2 { overflow: hidden; }
+.coin-c2-tray { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.coin-c2-canvas-host { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.coin-c2-canvas { display: block; width: 100%; height: 100%; }
+.coin-chute-visual.has-c2 > .coin-guide-tray,
+.coin-chute-visual.has-c2 > .coin-tray-fallback { display: none; }
+.coin-chute-visual.has-c2.c2-failed > .coin-guide-tray,
+.coin-chute-visual.has-c2.c2-failed > .coin-tray-fallback { display: block; }
+.coin-chute-visual.has-c2.c2-failed > .coin-c2-tray,
+.coin-chute-visual.has-c2.c2-failed > .coin-c2-canvas-host { display: none; }
+
 /* #150：旧马达装好后，机柜顶沿一条可见的青→红调校灯带，不只靠小字。 */
 .mc-board > .mc-tuned-band {
   z-index: 7;

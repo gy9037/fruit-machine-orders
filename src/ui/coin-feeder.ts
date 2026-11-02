@@ -1,12 +1,23 @@
 import { assetUrl } from './assets';
+import { CoinC2Renderer, c2CoinAssets } from './coin-c2';
+import type { CoinQueueSnapshot } from './coin-queue';
 
-/** 每次点击保存一枚投币；队列只播放已到账的竖币滑入，不自动发起交易。 */
+/** 一次已确认的 InsertCoins 成功事件：id 来自本次提交，coins 只表示要播放的整币数量。 */
+export interface CoinFeederSuccess {
+  id: string;
+  coins: number;
+}
+
+/** 每次点击保存一枚投币；队列只播放已到账的硬币，不自动发起交易。 */
 export interface CoinFeederOptions {
   root: HTMLElement;
   allowed: () => boolean;
   insert: () => boolean;
   reducedMotion: () => boolean;
+  /** 测试或宿主可注入单调时钟；默认 performance.now。 */
+  now?: () => number;
 }
+
 export class CoinFeeder {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private coins: HTMLElement[] = [];
@@ -14,6 +25,9 @@ export class CoinFeeder {
   private disposed = false;
   private key: string | null = null;
   private cleanup: Array<() => void> = [];
+  private c2: CoinC2Renderer | null = null;
+  private c2Stage: HTMLElement | null = null;
+  private c2Failed = false;
 
   constructor(private readonly opts: CoinFeederOptions) {
     const doc = opts.root.ownerDocument;
@@ -39,15 +53,39 @@ export class CoinFeeder {
     listen(doc.defaultView, 'pagehide', () => this.stop());
   }
 
+  private now(): number {
+    return this.opts.now?.() ?? this.opts.root.ownerDocument.defaultView?.performance.now() ?? Date.now();
+  }
+
   private canInsert(): boolean {
     return !this.disposed && this.opts.root.ownerDocument.visibilityState !== 'hidden' && this.opts.allowed();
   }
+
   click(): void {
     if (!this.canInsert() || !this.opts.insert()) return;
     this.total++;
     this.sync();
+    if (this.opts.reducedMotion()) return;
+    // C2 由成功事件 accept() 排入视觉队列；没有 C2 时保留旧单币滑入回退。
+    if (this.c2Stage !== null && !this.c2Failed) return;
+    this.addFallbackCoin();
+  }
+
+  /** 只接成功 InsertCoins：失败、重放或关闭后的迟到回调不得进入视觉队列。 */
+  accept(event: CoinFeederSuccess): void {
+    if (this.disposed || event.coins <= 0 || this.opts.reducedMotion()) return;
+    if (!this.ensureC2()) return;
+    this.c2?.enqueue(event.id, event.coins, this.now());
+  }
+
+  /** 当前展示队列计数；仅用于测试/QA，不参与玩法结算。 */
+  stats(): CoinQueueSnapshot {
+    return this.c2?.stats() ?? { accepted: 0, completed: 0, pending: 0, visible: 0, busy: false };
+  }
+
+  private addFallbackCoin(): void {
     const stage = this.opts.root.querySelector<HTMLElement>('[data-coin-fx]');
-    if (!stage || this.opts.reducedMotion()) return;
+    if (!stage) return;
     const coin = stage.ownerDocument.createElement('span');
     coin.className = 'coin-token-upright';
     const fallback = () => {
@@ -67,6 +105,7 @@ export class CoinFeeder {
     // 初枚稍停便于看清放入；后续点击紧贴前币排列，不生成预置币。R11 加快起滑与入槽节奏。
     if (this.timer === null) this.timer = setTimeout(() => this.slide(), 220);
   }
+
   private arrange(): void {
     this.coins.forEach((coin, i) => {
       coin.style.setProperty('--coin-x', `${18 + i * 1.4}%`);
@@ -74,6 +113,7 @@ export class CoinFeeder {
       coin.style.zIndex = String(i + 1);
     });
   }
+
   private slide(): void {
     this.timer = null;
     const first = this.coins[0];
@@ -84,25 +124,68 @@ export class CoinFeeder {
       if (this.coins.length) this.timer = setTimeout(() => this.slide(), 90);
     }, 360);
   }
+
   sync(): void {
     if (!this.canInsert()) this.key = null;
     if (this.opts.reducedMotion()) this.clearVisuals();
+    if (this.c2Stage !== null && !this.c2Stage.isConnected) this.releaseC2();
+    if (!this.disposed && !this.opts.reducedMotion()) this.ensureC2();
+    if (this.c2Failed) this.c2Stage?.closest('.coin-chute-visual')?.classList.add('c2-failed');
+    this.c2?.refresh();
     const receipt = this.opts.root.querySelector<HTMLElement>('[data-coin-receipt]');
     if (receipt) receipt.textContent = this.total > 0 ? `本次已投入 ${this.total} 币` : '每点一次放入 1 币 · 可连续点击';
   }
-  /** 仅清演出和待释放按键；绝无未结算的自动扣款。 */
+
+  /** 只清演出和待释放按键；绝无未结算的自动扣款。 */
   stop(): void {
     this.key = null; this.clearVisuals();
   }
+
   private clearVisuals(): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     for (const coin of this.coins) coin.remove();
     this.coins = [];
+    this.c2?.clear();
   }
-  reset(): void { this.stop(); this.total = 0; }
+
+  private ensureC2(): boolean {
+    if (this.disposed || this.opts.reducedMotion()) return false;
+    const stage = this.opts.root.querySelector<HTMLElement>('[data-coin-c2]');
+    if (stage === null) {
+      if (this.c2Stage !== null) this.releaseC2();
+      return false;
+    }
+    if (this.c2 !== null && this.c2Stage === stage) return !this.c2Failed;
+    this.releaseC2();
+    const assets = c2CoinAssets();
+    if (assets === null) return false;
+    this.c2Stage = stage;
+    this.c2 = new CoinC2Renderer({
+      stage,
+      assets,
+      now: () => this.now(),
+      onFail: () => { this.c2Failed = true; },
+    });
+    return true;
+  }
+
+  private releaseC2(): void {
+    this.c2?.dispose();
+    this.c2 = null;
+    this.c2Stage = null;
+    this.c2Failed = false;
+  }
+
+  reset(): void {
+    this.stop();
+    this.total = 0;
+    this.releaseC2();
+  }
+
   dispose(): void {
-    this.reset(); this.disposed = true;
+    this.reset();
+    this.disposed = true;
     for (const fn of this.cleanup.splice(0)) fn();
   }
 }

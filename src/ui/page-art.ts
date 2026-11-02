@@ -1,4 +1,5 @@
 import { assetUrl } from './assets';
+import { c2CoinAssets } from './coin-c2';
 import { esc } from './format';
 
 /** 单件成功消费者。净底和材质保持等比，真实文字与命中区由页面布局负责。 */
@@ -24,6 +25,22 @@ export function artLayer(
 /** 由获认可机台槽口提取的正视旧金属件，两处共用同样的形体与材质。 */
 export function coinChute(cls: string, contents = ''): string {
   return `<span class="coin-chute-visual ${esc(cls)}" aria-hidden="true">${pageArt('coin-guide-bronze', 'coin-guide-tray') || '<span class="coin-tray-fallback"></span>'}${contents}</span>`;
+}
+
+/**
+ * C2 大铜槽（私有/本地构建）：托盘用 C2-COIN-TRAY，canvas 只画硬币层。
+ * 未启用 VITE_C2_COIN 或缺 C2 图时返回 null，调用方继续使用旧的 coinChute 静态回退。
+ */
+export function coinC2Chute(cls: string): string | null {
+  const c2 = c2CoinAssets();
+  if (c2 === null) return null;
+  const fallback = pageArt('coin-guide-bronze', 'coin-guide-tray') || '<span class="coin-tray-fallback"></span>';
+  return `<span class="coin-chute-visual ${esc(cls)} has-c2" aria-hidden="true">
+    <img src="${esc(c2.tray)}" class="coin-c2-tray" data-asset-id="C2-COIN-TRAY" alt="" draggable="false">
+    <span class="coin-c2-canvas-host" data-coin-c2 data-key="coin-c2" data-keep></span>
+    <span class="coin-fx-stage" data-coin-fx data-key="coin-fx" data-keep></span>
+    ${fallback}
+  </span>`;
 }
 
 const PEOPLE = new Set(['lao_chen', 'xiao_man', 'liang_shu', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai']);
