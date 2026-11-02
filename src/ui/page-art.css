@@ -39,11 +39,14 @@
    前臂压在桌沿与手机/码牌之下，所以修理时不会穿出桌沿，也不会盖住手机屏与码牌。 */
 .scene-layer { position: absolute; pointer-events: none; }
 .scene-owner-art.scene-owner-layered { inset: 0; width: auto; height: auto; }
-.scene-owner-arm, .scene-owner-tool { z-index: 3; }
+.scene-owner-motor, .scene-owner-arm, .scene-owner-tool { z-index: 3; }
+/* R22 量化：刀尖 T=[414,422]、最近铜端子 C=[412,422]，先按纯平移 dx=-2 微调；握点 G=[394,391] 为原点。 */
+.scene-illustrated .stage-owner-tool { transform: translateX(-2px); transform-origin: 394px 391px; }
 .scene-stool-shadow { z-index: 2; opacity: 0.28; }
-/* 桌沿窄条按 R18 原像素取 [81,488,730,580]；本场景柜体左沿在 x≈181（R12 柜体窄一截），
-   裁掉窄条左侧伸出柜体外的部分，避免在门口上方多出一条悬空木沿。 */
-.scene-table-front { z-index: 4; clip-path: inset(488px 856px 412px 181px); }
+/* R38：主场景层序 BG → 凳影/凳 → 阿荣本体 → 电机抠件 → 前臂/工具 → 桌沿/手机/码牌。
+   凳是前景静物但层序在阿荣之前；R22 净底保留 R18 原柜体，桌沿不再按 R12 窄柜裁左沿。 */
+.scene-illustrated .scene-stool-art { z-index: 2; }
+.scene-table-front { z-index: 4; }
 .scene-phone-art { z-index: 5; }
 .scene-machine-face { position: absolute; left: 61.1%; top: 9%; width: 14.8%; height: 36.8%; padding: 7px; display: grid; grid-template-rows: 32px minmax(0, 1fr) 42px; gap: 4px; background: #163c50; border: 5px ridge #9f784b; transform: skew(-4deg, -1deg); }
 .scene-live-readout { display: flex; justify-content: space-around; align-items: center; background: #1c100b; color: #ffb183; font-size: 12px; }

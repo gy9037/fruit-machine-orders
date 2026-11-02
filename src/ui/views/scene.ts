@@ -8,7 +8,7 @@
 
 import { creditBalance, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order } from '../../domain';
-import { assetUrl, icon, img, symbolAsset } from '../assets';
+import { assetUrl, icon, img, symbolDrawAsset } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money, signedMoney, symbolName } from '../format';
@@ -17,8 +17,8 @@ import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
 import { currentVisit, preferenceText } from './visit';
-import { artDigits, artLayer, pageArt, SCENE_PROP } from '../page-art';
-import { STAGE_LAYER, stageGuestFigure, stageOwnerFigure, stageProps } from '../stage-art';
+import { artDigits, pageArt, SCENE_PROP } from '../page-art';
+import { STAGE_LAYER, stageGuestFigure, stageOwnerFigure, stageSeat, stageTable } from '../stage-art';
 
 /** DR-009 概念角色资产（非像素、平滑背身，无正脸）；R6 替换为最终三视图前沿用。 */
 function rongArt(cls: string, opts: { size?: number; label?: string; decorative?: boolean } = {}): string {
@@ -71,8 +71,26 @@ function sceneLamps(ctx: Ctx, s: GameState): string {
       const art =
         cell.symbolId === null
           ? '<span class="sc-lamp-fallback">LUCK</span>'
-          : img(symbolAsset(cell.symbolId), 'sc-lamp-img') || `<span class="sc-lamp-fallback">${esc(symbolName(cell.symbolId).slice(0, 1))}</span>`;
-      return `<i class="${cls}" style="grid-area:${pos.row}/${pos.col}">${art}${bet > 0 ? '<b class="sc-lamp-dot"></b>' : ''}</i>`;
+          : img(symbolDrawAsset(cell.symbolId, assetUrl), 'sc-lamp-img') || `<span class="sc-lamp-fallback">${esc(symbolName(cell.symbolId).slice(0, 1))}</span>`;
+      return `<i class="${cls}" style="grid-area:${pos.row}/${pos.col}" data-cell-index="${cell.index}"${cell.symbolId === null ? ' data-symbol=""' : ` data-symbol="${esc(cell.symbolId)}"`}>${art}${bet > 0 ? '<b class="sc-lamp-dot"></b>' : ''}</i>`;
+    })
+    .join('');
+}
+
+/** 远景机台底部下注排：R22 空底已清掉烘焙键面，按 R20/R22 同批资产重建实时八组（BAR→苹果）。 */
+function sceneDeck(ctx: Ctx, s: GameState): string {
+  const minus = assetUrl('R18-PROD-BET-MINUS-NORMAL');
+  const bezel = assetUrl('R18-PROD-BET-READOUT-BEZEL');
+  return betOrder(ctx)
+    .map((id, i) => {
+      const bet = s.machine.bets[id] ?? 0;
+      const keyId = `R18-PROD-BET-${id.toUpperCase()}-${bet > 0 ? 'PRESSED' : 'NORMAL'}`;
+      const key = assetUrl(keyId);
+      return `<span class="sc-deck-col" style="--i:${i}" data-symbol="${esc(id)}" data-bet="${bet}">
+        ${img(minus, 'sc-deck-minus')}
+        <span class="sc-deck-window">${img(bezel, 'sc-deck-bezel')}<b class="num">${artDigits(String(bet).padStart(2, '0'))}</b></span>
+        ${img(key, 'sc-deck-key')}
+      </span>`;
     })
     .join('');
 }
@@ -201,7 +219,7 @@ export function renderSceneQuickNav(ctx: Ctx): string {
   ];
   const button = (it: (typeof items)[number]) =>
     `<button type="button" data-action="${esc(it.action)}"${it.arg === '' ? '' : ` data-arg="${esc(it.arg)}"`} data-key="${esc(it.key)}" data-testid="${esc(it.key)}">${esc(it.label)}</button>`;
-  if (assetUrl('scene-counter-fanless') === null) return items.map(button).join('');
+  if (assetUrl('R18-PROD-SCENE-BG') === null) return items.map(button).join('');
   // R32／R18-UI-01：主场景改为画外上下栏（各 56 屏幕像素）＋中间 1586×992 contain 舞台。
   // 顶栏：当前位置／页面名／余额／设置；底栏：店铺／机台／手机／库存四个真实导航。
   // 场景内的接待、出门、改装仍走画面热点（hs-*），不在画外栏重复一遍。
@@ -300,22 +318,21 @@ export function renderScene(ctx: Ctx): string {
   const insert = s === null ? null : trial(ctx, { type: 'InsertCoins', amountMinor: 1 });
   const coinOk = credit !== null && insert?.ok && ctx.ui.spin === null && pending === null;
   const sceneStatus = display.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (assetUrl('scene-counter-fanless') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
-    ${pageArt('scene-counter-fanless', 'scene-backdrop')}
-    ${artLayer('scene-door-patch', 'scene-fix-layer scene-door-patch', [0, 0, 184, 992])}
-    ${artLayer('scene-counter-phone-clear-patch', 'scene-fix-layer scene-counter-patch', [578, 419, 142, 125])}
+  if (assetUrl('R18-PROD-SCENE-BG') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
+    ${pageArt('R18-PROD-SCENE-BG', 'scene-backdrop')}
+    ${stageSeat('scene')}
     ${sceneOwner(activity, poseLabel)}
-    ${stageProps('scene')}
+    ${stageTable('scene')}
     ${visitorView ? (() => {
       // R33：8 位来客用 R21 BODY／FOREARM（R7 背向源补缝）原位落座；缺层退回 R7 净件。
       const fig = stageGuestFigure(visitorView.customer.candidateKey, 'scene', 'scene-customer-art');
       return fig === null ? '' : fig.html;
     })() : ''}
     <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
-      <span class="scene-live-readout sc-at" style="--x:998;--y:136;--w:85;--h:24" aria-label="${esc(`上局收获 ${harvest} 个水果`)}">${pageArt('C03-L01-readout-left', 'scene-glass')}<b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
-      <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1099;--y:134;--w:87;--h:24" aria-label="${esc(`机台积分 ${credit?.whole ?? 0} 分`)}">${pageArt('C03-L01-readout-right', 'scene-glass')}<b class="num">${artDigits(String(credit?.whole ?? 0).padStart(4, '0'))}</b></span>
+      <span class="scene-live-readout sc-at" style="--x:1000;--y:135;--w:84;--h:20" aria-label="${esc(`上局收获 ${harvest} 个水果`)}"><b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
+      <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1105;--y:135;--w:85;--h:20" aria-label="${esc(`机台积分 ${credit?.whole ?? 0} 分`)}"><b class="num">${artDigits(String(credit?.whole ?? 0).padStart(4, '0'))}</b></span>
       <div class="scene-live-lamps" data-testid="scene-lamps">${lamps}</div>
-      <div class="scene-live-bets sc-at" style="--x:968;--y:399;--w:206;--h:16">${betOrder(ctx).map(id => `<b class="num">${pageArt(`F02-L01-bet-glass-${id}`, 'scene-glass')}${artDigits(String(s?.machine.bets[id] ?? 0))}</b>`).join('')}</div>
+      <div class="scene-live-deck" data-testid="scene-live-deck">${s === null ? '' : sceneDeck(ctx, s)}</div>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
     <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开水果机操作"><span class="sc-hit-tag">水果机 · ${pending ? '开奖中' : '投币开台'}</span></button>

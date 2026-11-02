@@ -36,7 +36,8 @@ describe('#139 水果机整页舞台', () => {
     expect(board).not.toBeNull();
     expect(h.root.querySelector('.drawer-bar')!.hasAttribute('hidden')).toBe(true);
     expect(board.querySelector('[data-testid=machine-back]')!.getAttribute('data-action')).toBe('drawer-close');
-    expect(h.text('[data-testid=machine-funds]')).toContain('💰');
+    expect(h.text('[data-testid=machine-funds]')).toContain('余额');
+    expect(h.text('[data-testid=machine-funds]')).not.toContain('💰');
     expect(board.querySelector('[data-testid=machine-coin-slot]')!.getAttribute('data-action')).toBe('credit-insert');
     expect(board.querySelector('[data-testid=machine-start] [data-testid=spin]')).not.toBeNull();
     const cards = [...board.querySelectorAll('.bet-card')];

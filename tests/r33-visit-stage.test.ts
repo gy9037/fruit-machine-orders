@@ -14,7 +14,7 @@ import type { GameConfig, GameState } from '../src/domain';
 const R21 = [
   'STOOL', 'STOOL-SHADOW', 'PHONE-PROP', 'QR-PLATE', 'QR-FACE', 'TABLE-FRONT', 'SCENE-FG-RIGHT',
   'ARONG-BASE', 'ARONG-APRON', 'ARONG-FACE', 'ARONG-EYES-OPEN', 'ARONG-ARMS-RECEIVE',
-  'ARONG-BASE-REPAIR', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR',
+  'ARONG-BASE-REPAIR', 'R18-PROD-REPAIR-MOTOR-CUT', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR',
 ];
 const R12 = [
   'scene-counter-fanless', 'reception-empty-scene-fanless', 'reception-dialog-clean',
@@ -248,12 +248,12 @@ describe('R33 接待左舞台：与主场景同源、三视图不重排', () => 
       expect(root.getAttribute('data-view')).toBe('empty');
       const owner = root.querySelector<HTMLElement>('.visit-owner')!;
       expect(owner.getAttribute('data-activity')).toBe('repair');
-      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
+      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+R18-PROD-REPAIR-MOTOR-CUT+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
       expect(root.querySelector('.visit-guest')).toBeNull();
       const table = root.querySelector('.visit-table-front')!;
       expect(owner.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const order = [...owner.querySelectorAll('[data-asset-id]')].map((el) => el.getAttribute('data-asset-id'));
-      expect(order).toEqual(['ARONG-BASE-REPAIR', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR']);
+      expect(order).toEqual(['ARONG-BASE-REPAIR', 'R18-PROD-REPAIR-MOTOR-CUT', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR']);
     } finally {
       spy.mockRestore();
       h.game.close();

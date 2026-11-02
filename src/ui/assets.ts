@@ -62,6 +62,23 @@ const CRATE_ASSET: Record<string, string> = {
 };
 
 export const symbolAsset = (symbolId: string): string | null => assetUrl(`symbol-tile-${symbolId}`) ?? assetUrl(SYMBOL_ASSET[symbolId] ?? '');
+
+/** R18/R19 八符号生产图（同一 ID 用于灯格／计数／奖励表／规则入口）；公开构建缺件时回退旧透明符号。 */
+const PROD_SYMBOL: Record<string, string> = {
+  apple: 'APPLE', orange: 'ORANGE', papaya: 'PAPAYA', bell: 'BELL',
+  watermelon: 'WATERMELON', star: 'STAR', seven: 'SEVEN', bar: 'BAR',
+};
+export const symbolDrawAsset = (symbolId: string, resolve: (id: string) => string | null = assetUrl): string | null => {
+  const prod = PROD_SYMBOL[symbolId];
+  const art = prod === undefined ? null : resolve(`R18-PROD-SYMBOL-${prod}-DRAW`);
+  return art ?? resolve(`lamp-symbol-${symbolId}`) ?? resolve(SYMBOL_ASSET[symbolId] ?? '');
+};
+/** 当前实际消费的生产符号 ID；缺件时为 null（调用方回退旧件并保留旧 ID）。 */
+export const symbolDrawId = (symbolId: string, resolve: (id: string) => string | null = assetUrl): string | null => {
+  const prod = PROD_SYMBOL[symbolId];
+  return prod !== undefined && resolve(`R18-PROD-SYMBOL-${prod}-DRAW`) !== null ? `R18-PROD-SYMBOL-${prod}-DRAW` : null;
+};
+
 /** 木瓜统一（R11）：库存与机台灯格/下注都用机台同一套绿色整木瓜，不再混用橙色切开写实图。 */
 export const fruitAsset = (fruitId: string): string | null => fruitId === 'papaya'
   ? assetUrl(SYMBOL_ASSET.papaya ?? '')

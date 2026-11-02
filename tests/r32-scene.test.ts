@@ -13,11 +13,20 @@ import { newState, sampleConfig } from './helpers';
 
 /** 第三批（R21）角色／道具层 + R12 场景净件；其余资源在 happy-dom 里没有真文件，走缺件回退。 */
 const R21_LAYERS = [
-  'ARONG-BASE-REPAIR', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR',
+  'ARONG-BASE-REPAIR', 'R18-PROD-REPAIR-MOTOR-CUT', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR',
   'STOOL', 'STOOL-SHADOW', 'PHONE-PROP', 'QR-PLATE', 'QR-FACE', 'TABLE-FRONT',
 ];
+const R38_ART = [
+  'R18-PROD-SCENE-BG', 'R18-PROD-LAMP-FACE',
+  'R18-PROD-SYMBOL-APPLE-DRAW', 'R18-PROD-SYMBOL-ORANGE-DRAW', 'R18-PROD-SYMBOL-PAPAYA-DRAW',
+  'R18-PROD-SYMBOL-BELL-DRAW', 'R18-PROD-SYMBOL-WATERMELON-DRAW', 'R18-PROD-SYMBOL-STAR-DRAW',
+  'R18-PROD-SYMBOL-SEVEN-DRAW', 'R18-PROD-SYMBOL-BAR-DRAW',
+  'R18-PROD-BET-MINUS-NORMAL', 'R18-PROD-BET-READOUT-BEZEL',
+  'R18-PROD-BET-BAR-NORMAL', 'R18-PROD-BET-SEVEN-NORMAL', 'R18-PROD-BET-STAR-NORMAL',
+  'R18-PROD-BET-WATERMELON-NORMAL', 'R18-PROD-BET-BELL-NORMAL', 'R18-PROD-BET-PAPAYA-NORMAL',
+  'R18-PROD-BET-ORANGE-NORMAL', 'R18-PROD-BET-APPLE-NORMAL',
+];
 const R12_ART = [
-  'scene-counter-fanless', 'scene-door-patch', 'scene-counter-phone-clear-patch',
   'arong-repair-v2', 'arong-reception', 'stool-correct', 'payment-qr',
 ];
 
@@ -57,19 +66,19 @@ function withVisit() {
 
 describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌沿按完整画布原位叠加', () => {
   it('修理态用 R21 本体／前臂／螺丝刀三层，同坐标 (0,0,1586,992)，前臂在桌沿与道具之下', async () => {
-    const { h, spy } = await mountScene([...R21_LAYERS, ...R12_ART]);
+    const { h, spy } = await mountScene([...R21_LAYERS, ...R38_ART, ...R12_ART]);
     try {
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const owner = scene.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner.getAttribute('data-activity')).toBe('repair');
-      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
-      const layers = ['ARONG-BASE-REPAIR', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR'];
+      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+R18-PROD-REPAIR-MOTOR-CUT+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
+      const layers = ['ARONG-BASE-REPAIR', 'R18-PROD-REPAIR-MOTOR-CUT', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR'];
       for (const id of layers) {
         const img = byId(owner, id)!;
         expect(img, id).not.toBeNull();
         expect(inline(img), id).toBe('left:0px;top:0px;width:1586px;height:992px');
       }
-      // 本体 → 前臂 → 工具（DOM 顺序保证同 z-index 内先本后臂）。
+      // 本体 → 电机抠件 → 前臂 → 工具（DOM 顺序保证电机在围裙前、前臂/工具压电机）。
       const order = [...owner.querySelectorAll('img')].map((i) => i.getAttribute('data-asset-id'));
       expect(order).toEqual(layers);
       // 桌沿与道具都在阿荣之后绘制（DOM 顺序 + z-index 双重保证前臂不穿桌沿、不遮手机/码牌）。
@@ -81,9 +90,10 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
       }
       const css = readFileSync('src/ui/page-art.css', 'utf8');
       expect(css).toContain('.scene-owner-art.scene-owner-layered { inset: 0; width: auto; height: auto; }');
-      expect(css).toContain('.scene-owner-arm, .scene-owner-tool { z-index: 3; }');
-      expect(css).toContain('.scene-table-front { z-index: 4; clip-path: inset(488px 856px 412px 181px); }');
+      expect(css).toContain('.scene-owner-motor, .scene-owner-arm, .scene-owner-tool { z-index: 3; }');
+      expect(css).toContain('.scene-table-front { z-index: 4; }');
       expect(css).toContain('.scene-phone-art { z-index: 5; }');
+      expect(css).toContain('.scene-illustrated .stage-owner-tool { transform: translateX(-2px); transform-origin: 394px 391px; }');
     } finally {
       spy.mockRestore();
       h.game.close();
@@ -91,7 +101,7 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
   });
 
   it('凳、软影、手机、码牌、桌沿都是 1586×992 原位层；凳与码牌仍是装饰件', async () => {
-    const { h, spy } = await mountScene([...R21_LAYERS, ...R12_ART]);
+    const { h, spy } = await mountScene([...R21_LAYERS, ...R38_ART, ...R12_ART]);
     try {
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const stool = scene.querySelector<HTMLElement>('[data-testid=scene-stool]')!;
@@ -125,12 +135,12 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
   });
 
   it('缺任一修理层：整组退回 R12 修理净件并标出缺的三个 ID', async () => {
-    const { h, spy } = await mountScene(R12_ART);
+    const { h, spy } = await mountScene([...R38_ART, ...R12_ART]);
     try {
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const owner = scene.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner.getAttribute('data-activity')).toBe('repair');
-      expect(owner.getAttribute('data-missing')).toBe('ARONG-BASE-REPAIR,ARONG-ARMS-REPAIR,ARONG-TOOL-REPAIR');
+      expect(owner.getAttribute('data-missing')).toBe('ARONG-BASE-REPAIR,R18-PROD-REPAIR-MOTOR-CUT,ARONG-ARMS-REPAIR,ARONG-TOOL-REPAIR');
       expect(byId(owner, 'arong-repair-v2')).not.toBeNull();
       expect(owner.classList.contains('scene-owner-layered')).toBe(false);
     } finally {
@@ -140,7 +150,7 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
   });
 
   it('交谈态用 R21 阿荣五层，R12 接待净件同源补缝，眼层统一 ARONG-EYES-OPEN', async () => {
-    const spy = mockArt([...R21_LAYERS, 'ARONG-BASE', 'ARONG-APRON', 'ARONG-FACE', 'ARONG-EYES-OPEN', 'ARONG-ARMS-RECEIVE', ...R12_ART]);
+    const spy = mockArt([...R21_LAYERS, 'ARONG-BASE', 'ARONG-APRON', 'ARONG-FACE', 'ARONG-EYES-OPEN', 'ARONG-ARMS-RECEIVE', ...R38_ART, ...R12_ART]);
     const h = await mount(withVisit());
     try {
       // 直接渲染带真实来访的场景（跳过可能出现的开场序章）。
@@ -165,7 +175,7 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
 
 describe('R32 缺层回退：第三批层缺失时退回 R12 净件并标出缺的 ID', () => {
   it('无 R21 层：凳/手机/码牌回退 R12 坐标，缺件 ID 落在 data-missing 上', async () => {
-    const { h, spy } = await mountScene(R12_ART);
+    const { h, spy } = await mountScene([...R38_ART, ...R12_ART]);
     try {
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const stool = scene.querySelector<HTMLElement>('[data-testid=scene-stool]')!;
@@ -193,7 +203,7 @@ describe('R32 缺层回退：第三批层缺失时退回 R12 净件并标出缺�
 
 describe('R32 画外栏与舞台：固定 1586×992 contain，上下各 56 屏幕像素', () => {
   it('插画场景顶栏是店铺／主场景／余额／设置，底栏是店铺／机台／手机／库存四个真实入口', async () => {
-    const { h, spy } = await mountScene([...R21_LAYERS, ...R12_ART]);
+    const { h, spy } = await mountScene([...R21_LAYERS, ...R38_ART, ...R12_ART]);
     try {
       const nav = h.root.querySelector<HTMLElement>('[data-testid=scene-quicknav]')!;
       const top = nav.querySelector<HTMLElement>('[data-testid=scene-chrome-top]')!;

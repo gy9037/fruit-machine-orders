@@ -18,6 +18,7 @@ export const STAGE_LAYER = {
   tableFront: 'TABLE-FRONT',
   fgRight: 'SCENE-FG-RIGHT',
   repairBase: 'ARONG-BASE-REPAIR',
+  repairMotor: 'R18-PROD-REPAIR-MOTOR-CUT',
   repairArms: 'ARONG-ARMS-REPAIR',
   repairTool: 'ARONG-TOOL-REPAIR',
   talkBase: 'ARONG-BASE',
@@ -37,6 +38,7 @@ export const TALK_LAYERS = [
 
 export const REPAIR_LAYERS = [
   STAGE_LAYER.repairBase,
+  STAGE_LAYER.repairMotor,
   STAGE_LAYER.repairArms,
   STAGE_LAYER.repairTool,
 ] as const;
@@ -125,6 +127,7 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
     if (hasLayers(...REPAIR_LAYERS)) {
       return `<div ${base} data-source="${REPAIR_LAYERS.join('+')}">
         ${stageLayer(STAGE_LAYER.repairBase, 'stage-owner-base')}
+        ${stageLayer(STAGE_LAYER.repairMotor, 'stage-owner-motor')}
         ${stageLayer(STAGE_LAYER.repairArms, 'stage-owner-arm')}
         ${stageLayer(STAGE_LAYER.repairTool, 'stage-owner-tool')}
       </div>`;
@@ -154,11 +157,11 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
  * 柜台道具：软影／桌沿／手机／码牌／凳。
  * 有 R21 透明层就按完整画布原位叠加；缺层退回 R12 净件或空位并在 DOM 上标 ID。
  * 收款码只是装饰“游戏道具”，不是支付入口；手机只是打开街坊预定的装饰入口。
+ * 主场景按设计层序拆成 seat（凳影/凳）与 table（桌沿/手机/码牌）两段，
+ * 让阿荣本体与电机抠件夹在二者之间；接待页仍用合并版。
  */
-export function stageProps(prefix: StagePrefix): string {
+export function stageSeat(prefix: StagePrefix): string {
   const shadow = stageLayer(STAGE_LAYER.stoolShadow, `${prefix}-stool-shadow`);
-  const table = stageLayer(STAGE_LAYER.tableFront, `${prefix}-table-front`);
-  const phoneArt = stageLayer(STAGE_LAYER.phone, `${prefix}-phone-art`);
 
   // 凳：R21 用完整画布 STOOL；缺件退回 R12 stool-correct 原位。
   const [sx, sy, sw, sh] = SCENE_PROP.stool;
@@ -170,6 +173,13 @@ export function stageProps(prefix: StagePrefix): string {
       : stoolFallbackArt === ''
         ? ''
         : `<span class="${prefix}-stool-art ${prefix}-stool${atClass(prefix)}" data-testid="${prefix}-stool" data-missing="${STAGE_LAYER.stool}" style="${propFallbackStyle(prefix, [sx, sy, sw, sh])}" aria-hidden="true">${stoolFallbackArt}</span>`;
+
+  return shadow + stool;
+}
+
+export function stageTable(prefix: StagePrefix): string {
+  const table = stageLayer(STAGE_LAYER.tableFront, `${prefix}-table-front`);
+  const phoneArt = stageLayer(STAGE_LAYER.phone, `${prefix}-phone-art`);
 
   // 码牌：空白牌 + 虚构码面两层；缺件退回 R12 payment-qr。
   const qrAttrs = ` data-testid="${prefix}-payment-qr" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付" title="游戏道具，不能真实支付"`;
@@ -191,7 +201,11 @@ export function stageProps(prefix: StagePrefix): string {
       ? phoneArt
       : `<span class="${prefix}-phone-slot${atClass(prefix)}" data-testid="${prefix}-phone-slot" data-missing="${STAGE_LAYER.phone}" style="${propFallbackStyle(prefix, [px, py, pw, ph])}" aria-hidden="true"></span>`;
 
-  return shadow + table + phone + qr + stool;
+  return table + phone + qr;
+}
+
+export function stageProps(prefix: StagePrefix): string {
+  return stageSeat(prefix) + stageTable(prefix);
 }
 
 /** R21 层缺失时，来客退回 R7 背向净件；未知候选键不出人物。 */

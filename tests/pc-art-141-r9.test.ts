@@ -10,7 +10,7 @@ import { mount } from './t6-helpers';
 import { newState, sampleConfig } from './helpers';
 
 const R9_ART = new Set([
-  'scene-counter-fanless', 'stool-correct', 'payment-qr',
+  'R18-PROD-SCENE-BG', 'stool-correct', 'payment-qr',
   'reception-empty-scene-fanless', 'reception-dialog-clean', 'customer-lao_chen-back',
 ]);
 
@@ -48,7 +48,8 @@ describe('R9 主场景：整景去风扇/旧凳，独立凳与收款码在来客
     try {
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       expect(scene.getAttribute('data-layout')).toBe('main-approved-art');
-      expect(scene.querySelector('.scene-backdrop')?.getAttribute('data-asset-id')).toBe('scene-counter-fanless');
+      expect(scene.querySelector('.scene-backdrop')?.getAttribute('data-asset-id')).toBe('R18-PROD-SCENE-BG');
+      expect(scene.querySelector('[data-asset-id=scene-counter-fanless]')).toBeNull();
       // 旧整景/旧柜台裁片不再作为主场景消费者出现。
       expect(scene.querySelector('[data-asset-id=scene-clean]')).toBeNull();
       expect(scene.querySelector('.scene-counter-art')).toBeNull();
@@ -68,10 +69,10 @@ describe('R9 主场景：整景去风扇/旧凳，独立凳与收款码在来客
       expect(qr.closest('button, a')).toBeNull();
       expect(scene.querySelector('[data-testid=scene-payment-qr] [data-action]')).toBeNull();
 
-      // R32 层序按第三批 manifest：码牌 5 → 凳 4（DOM 在后）→ 来客 6；来客仍压在凳之后、码牌之上画。
+      // R38 层序：凳影/凳 → 阿荣 → 桌沿 → 手机/码牌 → 来客；来客仍在最前。
       const order = [...scene.querySelectorAll('[data-testid=scene-stool], [data-testid=scene-payment-qr], .scene-customer-art')]
         .map((el) => el.getAttribute('data-testid') ?? (el.classList.contains('scene-customer-art') ? 'guest' : '?'));
-      expect(order).toEqual(['scene-payment-qr', 'scene-stool', 'guest']);
+      expect(order).toEqual(['scene-stool', 'scene-payment-qr', 'guest']);
       // R12 共用落点：凳心对齐来客臀心，可见脚底仍在 1280×720 安全区（975）内。
       expect(SCENE_PROP.stool).toEqual([281, 747, 166, 221]);
       expect(SCENE_PROP.stool[1] + SCENE_PROP.stool[3] * 1391 / 1448).toBeLessThan(975);

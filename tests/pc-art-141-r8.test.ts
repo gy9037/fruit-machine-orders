@@ -65,7 +65,8 @@ describe('#141 R8 机台 UI', () => {
     expect(funds.textContent).toContain('币');
     const settings = h.root.querySelector<HTMLElement>('.mc-settings')!;
     expect(settings.style.getPropertyValue('--x')).toBe('1524');
-    expect(settings.querySelector('span')!.className).toBe('sr-only');
+    expect(settings.querySelector('span')!.className).toBe('m35-gear');
+    expect(settings.textContent).toBe('⚙');
     h.game.close();
   });
 

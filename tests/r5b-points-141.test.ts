@@ -377,8 +377,8 @@ describe('#141 R5B 界面', () => {
     openMachine(fruit);
     expect(fruit.text('[data-testid=mc-result-fruits]')).toBe('上局水果苹果 +40');
     expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
-    // 机台读数：左“上局水果（个）”，右“机台积分”；R8 起顶部不再重复“上局得分”。
-    expect(fruit.text('.mc-harvest-label')).toBe('上局收获（个）');
+    // 机台读数：左“本局收获”，右“可用机台分”；R8 起顶部不再重复“上局得分”。
+    expect(fruit.text('.mc-harvest-label')).toBe('本局收获');
     expect(fruit.text('.mc-credit-label')).toBe('可用机台分');
     fruit.game.close();
 
@@ -387,7 +387,7 @@ describe('#141 R5B 界面', () => {
     openMachine(point);
     expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局水果无（积分局）');
     expect(point.text('[data-testid=mc-result-point-value]')).toBe('+60 分');
-    expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('上局水果 0 个');
+    expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局收获 0 个');
     expect(point.root.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('aria-label')).toBe(
       `机台积分 ${creditBalance(pointState, config)!.whole} 分`,
     );

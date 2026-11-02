@@ -33,9 +33,9 @@ describe('#141 R5E2 顶栏/底栏共用外壳', () => {
     if (h.root.querySelector('[data-action=prologue-skip]')) h.click('[data-action=prologue-skip]');
     openMachine(h);
     expect(h.root.querySelector('[data-testid=machine-back]')?.textContent).toContain('返回店铺');
-    expect(h.text('[data-testid=machine-funds]')).toContain('💰');
+    expect(h.text('[data-testid=machine-funds]')).toContain('余额');
     expect(h.text('[data-testid=machine-funds]')).toContain('冻结');
-    expect(h.text('.mc-settings')).toContain('设置');
+    expect(h.root.querySelector('.mc-settings')?.getAttribute('aria-label')).toBe('设置');
     h.click('[data-testid=machine-back]');
 
     h.click('[data-testid=scene-order-note]');

@@ -13,16 +13,29 @@ import { newState, sampleConfig } from './helpers';
 import { completed118 } from './first-repair-helpers';
 
 const R12_ART = new Set([
-  'scene-counter-fanless', 'scene-door-patch', 'scene-counter-phone-clear-patch',
+  'R18-PROD-SCENE-BG', 'R18-PROD-REPAIR-MOTOR-CUT', 'scene-counter-phone-clear-patch',
   'arong-repair-v2', 'arong-reception', 'stool-correct', 'payment-qr',
   'reception-scene-clean', 'reception-empty-scene-fanless', 'reception-dialog-clean',
   'reception-counter-phone-clear-patch', 'customer-lao_chen-back',
+]);
+const R38_ART = new Set([
+  'R18-PROD-SCENE-BG', 'R18-PROD-REPAIR-MOTOR-CUT',
+  'ARONG-BASE-REPAIR', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR',
+  'STOOL', 'STOOL-SHADOW', 'PHONE-PROP', 'QR-PLATE', 'QR-FACE', 'TABLE-FRONT',
 ]);
 
 function mockR12() {
   const real = assets.assetUrl;
   return vi.spyOn(assets, 'assetUrl').mockImplementation((id) =>
     R12_ART.has(id) || id === 'machine-clean' || id === 'machine-top-left-patch-v2' || id === 'R18-PROD-MACHINE-FRAME-CLEAN'
+      ? `/mock/${id}.png`
+      : real(id),
+  );
+}
+function mockR38() {
+  const real = assets.assetUrl;
+  return vi.spyOn(assets, 'assetUrl').mockImplementation((id) =>
+    R38_ART.has(id) || id.includes('R18-PROD-SYMBOL-') || id.includes('R18-PROD-BET-') || id === 'R18-PROD-LAMP-FACE'
       ? `/mock/${id}.png`
       : real(id),
   );
@@ -50,40 +63,46 @@ const inline = (el: Element | null): string => el?.getAttribute('style') ?? '';
 const assetId = (el: Element | null): string | null => el?.getAttribute('data-asset-id') ?? null;
 
 describe('#141 R12 主场景补片与人物', () => {
-  it('门框补片 [0,0,184,992] 与桌面净位 [578,419,142,125] 依次盖在背景上、人物之下，不叠整图', async () => {
-    const spy = mockR12();
+  it('R38 净底整幅铺开，旧门框/桌面补片退出；凳→本体→电机→前臂→工具→桌沿/手机/码牌', async () => {
+    const spy = mockR38();
     const h = await mount({ state: newState(sampleConfig(), 'r12-scene') });
     try {
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const backdrop = scene.querySelector('.scene-backdrop')!;
-      const door = scene.querySelector('.scene-door-patch')!;
-      const counter = scene.querySelector('.scene-counter-patch')!;
-      expect(assetId(door)).toBe('scene-door-patch');
-      expect(inline(door)).toBe('left:0px;top:0px;width:184px;height:992px');
-      expect(assetId(counter)).toBe('scene-counter-phone-clear-patch');
-      expect(inline(counter)).toBe('left:578px;top:419px;width:142px;height:125px');
-      // 用补片组合，不消费整图替代形式，也不把旧桌面图再铺一层。
-      expect(scene.querySelector('[data-asset-id=scene-door-frame-clean]')).toBeNull();
-      expect(scene.querySelector('[data-asset-id=scene-counter-phone-clear]')).toBeNull();
-      // 背景 → 门/桌面补片 → 阿荣（DOM 顺序与 z-index 双重保证）。
-      expect(backdrop.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(door.compareDocumentPosition(counter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(counter.compareDocumentPosition(scene.querySelector('.scene-owner-art')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(assetId(backdrop)).toBe('R18-PROD-SCENE-BG');
+      expect(inline(backdrop)).toBe('');
+      expect(scene.querySelector('.scene-door-patch')).toBeNull();
+      expect(scene.querySelector('.scene-counter-patch')).toBeNull();
+      expect(scene.querySelector('[data-asset-id=scene-counter-fanless]')).toBeNull();
+      const seat = scene.querySelector('[data-testid=scene-stool]')!;
+      const owner = scene.querySelector('.scene-owner-art')!;
+      const table = scene.querySelector('.scene-table-front')!;
+      const phone = scene.querySelector('.scene-phone-art')!;
+      const qr = scene.querySelector('[data-testid=scene-payment-qr]')!;
+      expect(assetId(seat)).toBe('STOOL');
+      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+R18-PROD-REPAIR-MOTOR-CUT+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
+      for (const [a, b] of [[backdrop, seat], [seat, owner], [owner, table], [table, phone], [phone, qr]] as const) {
+        expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
       const css = readFileSync('src/ui/page-art.css', 'utf8');
-      expect(css).toContain('.scene-fix-layer { position: absolute; z-index: 2;');
-      expect(css).toContain('.scene-owner-art { position: absolute; left: 290px; top: 243px; width: 348px; height: 247px; overflow: visible; z-index: 3;');
+      expect(css).toContain('.scene-illustrated .scene-stool-art { z-index: 2; }');
+      expect(css).toContain('.scene-owner-motor, .scene-owner-arm, .scene-owner-tool { z-index: 3; }');
+      expect(css).toContain('.scene-table-front { z-index: 4; }');
+      expect(css).toContain('.scene-phone-art { z-index: 5; }');
+      expect(css).not.toContain('clip-path: inset(488px 856px 412px 181px)');
     } finally {
       spy.mockRestore();
       h.game.close();
     }
   });
 
-  it('无来客用 arong-repair-v2 修理态；有来客沿用 arong-reception 交谈表情', async () => {
+  it('缺 R21 修理层退回 arong-repair-v2；有来客仍用 arong-reception 补缝并标缺层', async () => {
     const spy = mockR12();
     const h = await mount({ state: newState(sampleConfig(), 'r12-owner') });
     try {
       const owner = () => h.root.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner().getAttribute('data-activity')).toBe('repair');
+      expect(owner().getAttribute('data-missing')).toBe('ARONG-BASE-REPAIR,R18-PROD-REPAIR-MOTOR-CUT,ARONG-ARMS-REPAIR,ARONG-TOOL-REPAIR');
       expect(assetId(owner().querySelector('img'))).toBe('arong-repair-v2');
       expect(owner().querySelector('img')?.getAttribute('src')).toBe('/mock/arong-repair-v2.png');
     } finally {
@@ -96,6 +115,7 @@ describe('#141 R12 主场景补片与人物', () => {
       if (h2.root.querySelector('[data-action=prologue-skip]') !== null) h2.click('[data-action=prologue-skip]');
       const owner = h2.root.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner.getAttribute('data-activity')).toBe('greeting');
+      expect(owner.getAttribute('data-missing')).toBe('ARONG-BASE,ARONG-APRON,ARONG-FACE,ARONG-EYES-OPEN,ARONG-ARMS-RECEIVE');
       expect(assetId(owner.querySelector('img'))).toBe('arong-reception');
       expect(owner.classList.contains('is-greeting')).toBe(true);
     } finally {

@@ -386,8 +386,8 @@
 
 .mc-deck .bet-card.bet-on {
   padding: 2px 1px;
-  border: 2px solid #d9342b;
-  box-shadow: 0 0 0 1px rgba(255, 240, 190, 0.6), 0 0 8px rgba(217, 52, 43, 0.28);
+  border: 2px solid #d6b06a;
+  box-shadow: inset 0 0 0 2px #f9e0a7;
 }
 
 .mc-deck .bet-head {

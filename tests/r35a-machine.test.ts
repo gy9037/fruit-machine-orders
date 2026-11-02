@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// R35A：机台视觉壳按 R17/R18 的 1586×992 整框、24 灯 22 普通 + 2 LUCK、8 组三态键与左栏顺序。
+// R38：机台视觉壳按 R17/R18 的 1586×992 整框、24 灯 22 普通 + 2 LUCK、8 组三态键与左栏顺序。
 // 只验证结构/资源 ID/禁用语义；真实几何与设计并排见 .local 截图，不在 happy-dom 断言。
 import { describe, expect, it, vi } from 'vitest';
 import * as assets from '../src/ui/assets';
@@ -7,7 +7,7 @@ import { mount, openMachine } from './t6-helpers';
 
 const x = (el: Element) => Number((el as HTMLElement).style.getPropertyValue('--x'));
 
-describe('R35A 机台视觉壳', () => {
+describe('R38 机台视觉壳', () => {
   it('1586×992 整框、键座与 24 灯位：22 普通 + 2 LUCK，LUCK 只 normal', async () => {
     const real = assets.assetUrl;
     const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => {
@@ -15,7 +15,7 @@ describe('R35A 机台视觉壳', () => {
       if (id === 'R18-PROD-BET-PANEL-CLEAN') return '/panel.png';
       if (id.startsWith('R18-PROD-LUCK-')) return `/mock/${id}.png`;
       if (id.startsWith('R18-PROD-LAMP-')) return `/mock/${id}.png`;
-      if (id.startsWith('lamp-symbol-')) return `/mock/${id}.png`;
+      if (id.startsWith('R18-PROD-SYMBOL-')) return `/mock/${id}.png`;
       return real(id);
     });
     const h = await mount();
@@ -45,17 +45,23 @@ describe('R35A 机台视觉壳', () => {
       const lampIds = [...board.querySelectorAll<HTMLElement>('.m35-lamp-frame')].map((el) => el.getAttribute('src') ?? '');
       expect(lampIds.every((src) => /R18-PROD-LAMP-(NORMAL|RUN|STOP)\.png/.test(src))).toBe(true);
       expect(board.querySelectorAll('.m35-luck .m35-luck-symbol')).toHaveLength(0);
+      // R22 灯面 + R19 符号生产件：22 普通格不再标缺件。
+      expect(board.querySelectorAll('.m35-lamp-face[data-asset-id="R18-PROD-LAMP-FACE"]')).toHaveLength(22);
+      expect(board.querySelectorAll('.m35-lamp-face[data-missing-id]')).toHaveLength(0);
+      const symbols = [...board.querySelectorAll<HTMLElement>('.lamp:not(.m35-luck) .lamp-symbol-cut')].map((el) => el.getAttribute('data-asset-id'));
+      expect(symbols.every((id) => id?.startsWith('R18-PROD-SYMBOL-') && id.endsWith('-DRAW'))).toBe(true);
     } finally {
       spy.mockRestore();
       h.game.close();
     }
   });
 
-  it('8 组押分按 BAR→APPLE、每组 1 加 1 减；三态键同锚点，减分/灯面缺件标 ID', async () => {
+  it('8 组押分按 BAR→APPLE、坐标 R17；R22 减分/押分框三态与灯面 ID 真实接入', async () => {
     const real = assets.assetUrl;
     const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => {
-      if (id.startsWith('R18-PROD-BET-') && id !== 'R18-PROD-BET-PANEL-CLEAN') return `/mock/${id}.png`;
-      if (id.startsWith('lamp-symbol-')) return `/mock/${id}.png`;
+      if (id.startsWith('R18-PROD-BET-')) return `/mock/${id}.png`;
+      if (id === 'R18-PROD-LAMP-FACE') return '/mock/R18-PROD-LAMP-FACE.png';
+      if (id.startsWith('R18-PROD-SYMBOL-')) return `/mock/${id}.png`;
       return real(id);
     });
     const h = await mount();
@@ -66,7 +72,8 @@ describe('R35A 机台视觉壳', () => {
       expect(cards.map((el) => el.getAttribute('data-testid'))).toEqual([
         'bet-bar', 'bet-seven', 'bet-star', 'bet-watermelon', 'bet-bell', 'bet-papaya', 'bet-orange', 'bet-apple',
       ]);
-      expect(cards.map(x)).toEqual([...cards.map(x)].sort((a, b) => a - b));
+      expect(cards.map(x)).toEqual([790, 865.5, 941, 1016.5, 1092, 1167.5, 1243, 1318.5]);
+      expect(cards.every((el) => el.style.getPropertyValue('--y') === '800')).toBe(true);
       expect(board.querySelectorAll('.m35-plus')).toHaveLength(8);
       expect(board.querySelectorAll('.m35-minus')).toHaveLength(8);
       for (const card of cards) {
@@ -77,19 +84,27 @@ describe('R35A 机台视觉壳', () => {
           expect(art.style.getPropertyValue('left')).toBe('');
           expect(art.getAttribute('style')).toBeNull();
         }
-        expect(card.querySelector('.m35-minus')?.getAttribute('data-missing-id')).toContain('R18-PROD-BET-MINUS');
+        const minus = [...card.querySelectorAll<HTMLElement>('.m35-minus-art')].map((el) => el.getAttribute('data-asset-id'));
+        expect(minus).toEqual(['R18-PROD-BET-MINUS-NORMAL', 'R18-PROD-BET-MINUS-PRESSED', 'R18-PROD-BET-MINUS-DISABLED']);
+        expect(card.querySelector('.m35-minus')?.getAttribute('data-missing-id')).toBeNull();
+        expect(card.querySelector('.m35-bezel-art')?.getAttribute('data-asset-id')).toBe('R18-PROD-BET-READOUT-BEZEL');
         expect(card.querySelector('[data-action=bet-dec]')).not.toBeNull();
         expect(card.querySelector('[data-action=bet-inc]')).not.toBeNull();
         expect(card.querySelector('[data-action=bet-set]')).not.toBeNull();
       }
-      expect(board.querySelectorAll('.m35-lamp-face[data-missing-id="R18-PROD-LAMP-FACE(缺件)"]')).toHaveLength(22);
+      expect(board.querySelectorAll('.m35-lamp-face[data-missing-id="R18-PROD-LAMP-FACE(缺件)"]')).toHaveLength(0);
+      const css = await import('node:fs').then((fs) => fs.readFileSync('src/ui/stage.css', 'utf8'));
+      expect(css).toContain('.mc-board .m35-minus { position: absolute; left: 0; top: 6px; width: 72px; height: 29px;');
+      expect(css).toContain('.mc-board .m35-bet-input { position: absolute; left: 3px; top: 41px; width: 67px; height: 36px;');
+      expect(css).toContain('.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 40px; width: 72px; height: 38px;');
+      expect(css).toContain('.mc-board .m35-bet.bet-on .m35-plus:not([disabled]) { box-shadow: inset 0 0 0 4px #f9e0a7; }');
     } finally {
       spy.mockRestore();
       h.game.close();
     }
   });
 
-  it('左栏顺序上局收获→存货→中奖次数→奖励表；8 奖类恒显，未中为 0，LUCK 触发 0', async () => {
+  it('左栏顺序上局收获→存货→中奖次数→奖励表；计数/奖励顺序铃铛在西瓜前，奖励只图标+倍率', async () => {
     const h = await mount();
     openMachine(h);
     const side = h.root.querySelector<HTMLElement>('.mc-side')!;
@@ -102,12 +117,20 @@ describe('R35A 机台视觉壳', () => {
       'm35-panel m35-counts at',
       'm35-panel m35-rewards at',
     ]);
+    const record = h.root.querySelector<HTMLElement>('[data-testid=mc-record]')!;
+    expect([x(record), record.style.getPropertyValue('--y'), record.style.getPropertyValue('--w'), record.style.getPropertyValue('--h')]).toEqual([129, '88', '568', '112']);
     const cards = [...h.root.querySelectorAll<HTMLElement>('.m35-count-card')];
     expect(cards).toHaveLength(8);
-    expect(cards.map((el) => el.getAttribute('data-award'))).toEqual(['bar', 'seven', 'star', 'watermelon', 'bell', 'papaya', 'orange', 'apple']);
+    expect(cards.map((el) => el.getAttribute('data-award'))).toEqual(['bar', 'seven', 'star', 'bell', 'watermelon', 'papaya', 'orange', 'apple']);
     for (const card of cards) expect(card.textContent).toContain('0次');
+    const rewardOrder = [...h.root.querySelectorAll<HTMLElement>('.m35-reward-cell')].map((el) => el.getAttribute('data-award'));
+    expect(rewardOrder).toEqual(['bar', 'seven', 'star', 'bell', 'watermelon', 'papaya', 'orange', 'apple']);
+    const rewards = h.text('[data-testid=mc-rewards]');
+    expect(rewards).toContain('奖品奖励一览');
+    expect(rewards).not.toContain('苹果');
+    expect(rewards).not.toContain('BAR');
+    expect(rewards).toMatch(/×60\s*×120/);
     expect(h.text('[data-testid=mc-luck-count]')).toContain('LUCK 触发 0 次');
-    expect(h.text('[data-testid=mc-rewards]')).toContain('奖品奖励一览');
     h.game.close();
   });
 });
