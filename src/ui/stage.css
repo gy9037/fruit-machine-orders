@@ -61,6 +61,8 @@
 .mc-board.has-backdrop .mc-funds { padding: 0 6px; border: 0; border-radius: 2px; background: radial-gradient(ellipse 60% 70% at 50% 45%, #241d17, #1c1612); color: #efe6d4; font: 500 23px/1 sans-serif; letter-spacing: 0; white-space: nowrap; -webkit-mask-image: linear-gradient(to right, transparent, #000 3px, #000 calc(100% - 3px), transparent); mask-image: linear-gradient(to right, transparent, #000 3px, #000 calc(100% - 3px), transparent); }
 .mc-board.has-backdrop .mc-funds b { font-size: 23px; font-weight: 600; }
 .mc-board .mc-funds-label { color: #d8c8a6; font: 600 18px/1 sans-serif; letter-spacing: .08em; }
+.mc-board .mc-funds .mc-funds-amount { align-items: center; gap: 4px; }
+.mc-board .mc-funds-coin { width: 17px; height: 17px; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px #0008); }
 .mc-board .mc-funds small { color: #d8c8a6; font-size: 16px; }
 .mc-board.has-backdrop .mc-funds.long, .mc-board.has-backdrop .mc-funds.long b { font-size: 19px; }
 .mc-board .mc-settings { padding: 0; border: 3px solid #6b5536; border-radius: 8px; background: #1f1a14; color: #f6e8c8; font-size: 30px; cursor: pointer; }
@@ -703,14 +705,14 @@
 .mc-board .m35-rewards { padding: 2px 8px 0; }
 .m35-rewards .m35-panel-head h2 { color: #533a23; font-size: 22px; letter-spacing: .06em; }
 .m35-rewards .m35-panel-head > span { color: #837051; font-size: 12px; }
-.m35-reward-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); height: 92px; margin-top: 4px; }
-.m35-reward-cell { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 2px 4px; border-right: 1px solid #b5a78b70; border-bottom: 1px solid #b5a78b70; color: #463725; }
+.m35-reward-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 47px); height: 94px; margin-top: 4px; }
+.m35-reward-cell { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 1px 4px; border-right: 1px solid #b5a78b70; border-bottom: 1px solid #b5a78b70; color: #463725; }
 .m35-reward-cell:nth-child(4n) { border-right: 0; }
 .m35-reward-cell:nth-child(n+5) { border-bottom: 0; }
 .m35-reward-symbol-img { width: 40px; height: 40px; object-fit: contain; }
 .m35-reward-mult { display: grid; text-align: left; }
-.m35-reward-mult b { color: #773c24; font: 700 22px/1.1 var(--mono); }
-.m35-reward-mult small { color: #7d6a50; font: 600 17px/1.1 sans-serif; white-space: nowrap; }
+.m35-reward-mult b { color: #773c24; font: 700 22px/1 var(--mono); }
+.m35-reward-mult small { color: #7d6a50; font: 600 17px/1 sans-serif; white-space: nowrap; }
 
 /* 上局收获：纸面右上角得分、右侧明细键；旧扣分/交易号留在 DOM（测试与读屏）但不上屏。 */
 .mc-board .m35-record { display: grid; grid-template-columns: 80px minmax(0, 1fr) 128px; align-items: center; gap: 0; padding: 4px 8px; overflow: hidden; }

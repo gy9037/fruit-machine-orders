@@ -98,6 +98,12 @@ describe('R38 机台视觉壳', () => {
       expect(css).toContain('.mc-board .m35-bet-input { position: absolute; left: 3px; top: 41px; width: 67px; height: 36px;');
       expect(css).toContain('.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 40px; width: 72px; height: 38px;');
       expect(css).toContain('.mc-board .m35-bet.bet-on .m35-plus:not([disabled]) { box-shadow: inset 0 0 0 4px #f9e0a7; }');
+      // R40：奖励表 2×47，完整落在 125 高纸面内；钱包金币图标不产生第二金额。
+      expect(css).toContain('.m35-reward-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 47px); height: 94px;');
+      const funds = board.querySelector<HTMLElement>('[data-testid=machine-funds]')!;
+      expect(funds.querySelector('img.mc-funds-coin')).not.toBeNull();
+      expect(funds.textContent).toContain('余额');
+      expect(funds.textContent).not.toContain('💰');
     } finally {
       spy.mockRestore();
       h.game.close();
@@ -117,6 +123,8 @@ describe('R38 机台视觉壳', () => {
       'm35-panel m35-counts at',
       'm35-panel m35-rewards at',
     ]);
+    const rewardsPanel = panels[2]!;
+    expect([x(rewardsPanel), rewardsPanel.style.getPropertyValue('--y'), rewardsPanel.style.getPropertyValue('--w'), rewardsPanel.style.getPropertyValue('--h')]).toEqual([111, '823', '596', '125']);
     const record = h.root.querySelector<HTMLElement>('[data-testid=mc-record]')!;
     expect([x(record), record.style.getPropertyValue('--y'), record.style.getPropertyValue('--w'), record.style.getPropertyValue('--h')]).toEqual([129, '88', '568', '112']);
     const cards = [...h.root.querySelectorAll<HTMLElement>('.m35-count-card')];
