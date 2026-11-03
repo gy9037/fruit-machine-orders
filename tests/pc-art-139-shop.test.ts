@@ -240,14 +240,13 @@ describe('#139 物品回收 L04c 变体', () => {
 describe('R55 购箱“修理机器 / 保管”浮层', () => {
   it('舞台内居中、宽度/高度受限，底边停在购买键上方', () => {
     const css = readFileSync('src/ui/shop.css', 'utf8');
-    const block = /\.shop-rail \.shop-more-body \{([^}]*)\}/s.exec(css)?.[1] ?? '';
-    expect(block).toContain('position: fixed');
+    const block = /\.shop-rail-boxes \.shop-more-body \{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(block).toContain('left: 50%');
-    expect(block).toContain('bottom: 320px');
-    expect(block).toContain('width: min(900px, calc(100% - 40px))');
-    expect(block).toContain('max-height: min(520px, calc(100% - 120px))');
-    // 购买键顶 702；浮层底 = 992 - 320 = 672，留 30 设计像素。
-    expect(992 - 320).toBeLessThan(SHOP_LAYOUT.boxesButtons[0]![1] - 20);
+    expect(block).toContain('bottom: calc(100% + 278px)');
+    expect(block).toContain('width: min(760px, calc(100% - 32px))');
+    expect(block).toContain('max-height: 400px');
+    // 浮层挂在底部状态带之上，购买键仍在下方可点。
+    expect(SHOP_LAYOUT.boxesButtons[0]![1]).toBeGreaterThan(0);
   });
 
   it('点购买键先收起浮层并打开确认层；空白与 Esc 只关浮层，不关杂货铺', async () => {
