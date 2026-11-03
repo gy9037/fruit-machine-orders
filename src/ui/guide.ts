@@ -329,7 +329,7 @@ function workshopRepairStep(ctx: Ctx, role: 'drive' | 'power', step: number, kic
     });
   }
   return mk(`${role}-confirm`, step, '[data-testid=ws-confirm]', '确认安装', `按夹板下方“确认安装”，在弹出的确认里再点一次。装好后${role === 'drive' ? '机器会亮起调校灯' : '水果机就修好了'}。`, {
-    ...extra, missing: '夹板没有“确认安装”；先选中修理件和机芯修理位。',
+    ...extra, outline: 'button', missing: '夹板没有“确认安装”；先选中修理件和机芯修理位。',
   });
 }
 
@@ -362,7 +362,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
         });
       }
       return mk('machine-needs-open', 1, '[data-testid=machine-back]', '还有些问题，需要再拆开看看', '点左上“返回店铺”，到店里右边挂着“机台改装”牌的工作台，把机器拆开看看。', {
-        kicker, kind: 'workshop', keepClear: MACHINE_KEEP,
+        kicker, kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
@@ -387,7 +387,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   if (phase === 'buy-box') {
     if (page === 'workshop') {
       return mk('workshop-needs-power', 2, GUIDE_TARGETS.workshopToScene, '供电还缺一件', '旧马达装好了，但启动还得有供电。供电在杂货铺 12 币旧货箱里：点左上“返回店铺”，再出门去杂货铺。', {
-        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: WORKSHOP_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: WORKSHOP_KEEP,
         missing: '改装台没有“返回店铺”；按 Esc 回店铺。',
       });
     }
@@ -425,7 +425,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     if (page === 'machine') {
       return mk('go-shop', 2, '[data-testid=machine-back]', '先回店铺', '点左上“返回店铺”，再出门去杂货铺买旧货箱。', {
-        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: MACHINE_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
@@ -461,13 +461,13 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     if (page === 'machine') {
       return mk('go-search', 2, '[data-testid=machine-back]', '先回店铺', '箱子还没搜完。点左上“返回店铺”，再出门去杂货铺继续搜箱。', {
-        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: MACHINE_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
     if (page === 'workshop') {
       return mk('go-search', 2, '.ws-nav-back', '先回店铺', '箱子还没搜完。点左上“返回店铺”，再出门去杂货铺点“继续搜箱”。', {
-        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: WORKSHOP_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: WORKSHOP_KEEP,
         missing: '改装台没有“返回店铺”；按 Esc 回店铺。',
       });
     }
@@ -498,7 +498,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       return mk('search-summary', 2, GUIDE_TARGETS.searchDone, tutorial ? '箱里两件：供电 + 可分隔零件盒' : '去装供电', tutorial
         ? '供电配件是这次修理要用的原件；可分隔零件盒是材料，入库后能留用、收购或低价卖。看明白后点“去装供电”，到机台改装把它装上。'
         : '供电配件已入库。点“去装供电”，到机台改装把它装上。', {
-        kicker: '修理机器 · 供电', kind: 'box', keepClear: SEARCH_KEEP,
+        kicker: '修理机器 · 供电', kind: 'box', outline: 'button', keepClear: SEARCH_KEEP,
         missing: '搜箱完成页没有“去装供电”；回淘货页点“继续搜箱”。',
       });
     }
@@ -510,7 +510,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     }
     if (page === 'machine') {
       return mk('go-workshop', 2, '[data-testid=machine-back]', '先回店铺', '供电配件已入库。点左上“返回店铺”，再去“机台改装”工作台装上它。', {
-        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: MACHINE_KEEP,
+        kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }

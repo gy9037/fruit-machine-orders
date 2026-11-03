@@ -16,6 +16,8 @@ export interface GuideOutlineMeta {
 export const GUIDE_OUTLINES = {
   machine: { id: 'R18-PROD-GUIDE-MACHINE', mode: 'canvas' },
   start: { id: 'R18-PROD-GUIDE-BUTTON-START', mode: 'target', bbox: [1229, 710, 1400, 810] },
+  /** 同一 R25 按钮光圈按真实控件缩放；用于返回/确认等常驻按钮，不再自绘方框。 */
+  button: { id: 'R18-PROD-GUIDE-BUTTON-START', mode: 'target', bbox: [1229, 710, 1400, 810] },
   door: { id: 'R18-PROD-GUIDE-DOOR', mode: 'canvas' },
   workbench: { id: 'R18-PROD-GUIDE-WORKBENCH', mode: 'canvas' },
   workshop: { id: 'R18-PROD-GUIDE-WORKSHOP-SLOT', mode: 'target', bbox: [662, 236, 931, 428] },
