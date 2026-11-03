@@ -78,8 +78,16 @@ export function renderBanner(ctx: Ctx): string {
   const parts: string[] = [];
   const detail = status.lastError ? `<span class="detail">${esc(status.lastError)}</span>` : '';
   if (status.mode === 'save-failed') {
-    parts.push(`<div class="banner error" role="alert" data-testid="banner-save-failed">
-      <b>进度尚未保存，请保持页面打开。</b> 经营操作已暂停，仍可浏览。${detail}
+    // #172: keep the global alert compact; the recovery page retains the complete error.
+    // Count Unicode code points so truncation cannot split a surrogate pair.
+    const errorChars = Array.from(status.lastError ?? '');
+    const summarized = errorChars.length > 60;
+    const saveDetail = summarized
+      ? `<span class="detail">${esc(errorChars.slice(0, 60).join(''))}… 完整错误请查看恢复页。</span>`
+      : detail;
+    const message = '<b>进度尚未保存，请保持页面打开。</b> 经营操作已暂停，仍可浏览。';
+    parts.push(`<div class="banner error${summarized ? ' has-error-summary' : ''}" role="alert" data-testid="banner-save-failed">
+      ${summarized ? `<span class="banner-message">${message}</span>` : message}${saveDetail}
       <span class="banner-actions"><button type="button" class="primary" data-action="save-retry">重试保存</button>
       <button type="button" data-action="nav" data-arg="recovery">查看恢复</button></span></div>`);
   } else if (status.mode === 'verify') {

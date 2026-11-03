@@ -351,6 +351,49 @@ describe('恢复、保存失败与只读', () => {
     expect(h.root.querySelector('[data-testid=banner-save-failed]')).toBeNull();
   });
 
+  it.each([['短错误', '存储已满'], ['Unicode 长错误', '😀'.repeat(160) + '<QA末尾>'], ['连续长串', 'Q'.repeat(4000) + '<QA末尾>']])('保存错误摘要：完整详情与真实重试保留（%s）', async (_label, message) => {
+    const h = await mount();
+    openMachine(h);
+    const write = h.storage.write.bind(h.storage);
+    let failed = true;
+    h.storage.write = (key, value) => failed && /^fmo:v1:slot[AB]$/.test(key) ? { ok: false, error: message } : write(key, value);
+    h.click('[data-action=bet-inc][data-arg=apple]');
+    const error = h.game.status().lastError;
+    expect(error).toContain(message);
+    expect(h.game.status().mode).toBe('save-failed');
+    const banner = h.root.querySelector('[data-testid=banner-save-failed]')!;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(banner.textContent).toContain('经营操作已暂停');
+    const detail = banner.querySelector('.detail')!.textContent!;
+    if (message === '存储已满') expect(detail).toBe(error);
+    else {
+      expect(Array.from(detail).length).toBeLessThan(160);
+      expect(detail).toContain('完整错误请查看恢复页');
+      expect(detail).not.toContain('<QA末尾>');
+      expect(detail).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u);
+    }
+    h.click('[data-testid=banner-save-failed] [data-action=nav][data-arg=recovery]');
+    const facts = h.root.querySelector('.sysp-save-facts')!;
+    expect(facts.getAttribute('tabindex')).toBe('0');
+    expect(facts.textContent).toContain(error);
+    // Dismiss the original failed-command feedback before checking the retry's visible feedback.
+    while (h.root.querySelector('[data-action=toast-dismiss]')) h.click('[data-action=toast-dismiss]');
+    h.click('.sysp-actions [data-action=save-retry]');
+    expect(h.game.status().mode).toBe('save-failed');
+    expect(h.game.status().lastError).toBe(error);
+    expect(h.text('.toast')).toContain('仍未保存');
+    if (message === '存储已满') expect(h.text('.toast')).toContain(error);
+    else {
+      expect(h.text('.toast').length).toBeLessThan(100);
+      expect(h.text('.toast')).toContain('完整错误请查看恢复页');
+      expect(h.root.querySelector('.sysp-save-facts')!.textContent).toContain(error);
+    }
+    failed = false;
+    h.click('.sysp-actions [data-action=save-retry]');
+    expect(h.game.status().mode).toBe('writer');
+    expect(h.root.querySelector('[data-testid=banner-save-failed]')).toBeNull();
+  });
+
   it('只读副本：横幅说明、操作禁用、可请求接管', async () => {
     const storage = new MemoryStorage();
     const locks = new MockLockManager();
