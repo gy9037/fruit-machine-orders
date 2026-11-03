@@ -12,7 +12,7 @@
 import type { BoxSession, GameState } from '../../domain';
 import { REPAIR_BOX_ID, TUTORIAL_BOX_PRICE, TUTORIAL_EXTRA_DEF, TUTORIAL_POWER_DEF, tutorialPhase, tutorialSpinDone, tutorialState } from '../../domain';
 import { assetUrl, crateAsset, img } from '../assets';
-import { instanceVisual } from '../item-visual';
+import { itemVisualWithRecycler } from '../recycler-art';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, kindName, money, qualityBadge, qualityText } from '../format';
@@ -419,7 +419,7 @@ function revealedCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): s
   const cellH = SEARCH_LAYOUT.grid[3] / Math.max(1, box.layout.h);
   const size = Math.round(Math.min(SEARCH_CELL_W * w, cellH * h) * 0.92);
   return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-w="${w}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
-    <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? instanceVisual(item, size) : ''}
+    <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? itemVisualWithRecycler(item, size) : ''}
     <b class="item-name">${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '物品'} · 占 ${w}×${h} 格</span></div>`;
 }
 
@@ -564,7 +564,7 @@ function doneCell(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox']
   const size = Math.round(Math.min(SEARCH_CELL_W * cells.w, cellH * cells.h) * 0.92);
   const name = item ? itemName(ctx.config, item.defId) : '已出售或已交付';
   return `<div class="box-item revealed done"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-w="${cells.w}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
-    <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? instanceVisual(item, size) : ''}
+    <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? itemVisualWithRecycler(item, size) : ''}
     <b class="item-name">${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '空位'} · 占 ${cells.w}×${cells.h} 格</span></div>`;
 }
 
