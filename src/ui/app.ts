@@ -334,11 +334,31 @@ export class App {
     this.listen(root.ownerDocument, 'pointerdown', (e) => { if (e.isTrusted) wake(); }, true);
     this.listen(root.ownerDocument, 'keydown', (e) => {
       if ((e as KeyboardEvent).isTrusted) wake();
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes((e as KeyboardEvent).key)) root.setAttribute('data-contour-input', 'keyboard');
     }, true);
+    root.setAttribute('data-contour-input', 'pointer');
+    let contourPointer: { x: number; y: number } | null = null;
     this.listen(root, 'pointercancel', () => root.setAttribute('data-contour-inactive', ''));
     this.listen(root.ownerDocument.defaultView, 'blur', () => root.setAttribute('data-contour-inactive', ''));
-    this.listen(root, 'pointermove', () => root.removeAttribute('data-contour-inactive'));
-    this.listen(root, 'focusin', () => root.removeAttribute('data-contour-inactive'));
+    this.listen(root, 'pointerdown', (e) => {
+      const pointer = e as PointerEvent;
+      contourPointer = { x: pointer.clientX, y: pointer.clientY };
+      root.removeAttribute('data-contour-inactive');
+      root.setAttribute('data-contour-input', 'pointer');
+    });
+    this.listen(root, 'pointermove', (e) => {
+      const pointer = e as PointerEvent;
+      // Layout changes can retain :hover and emit a stationary pointer event.
+      // Only actual movement takes visual ownership back from the keyboard.
+      if (contourPointer?.x === pointer.clientX && contourPointer.y === pointer.clientY) return;
+      contourPointer = { x: pointer.clientX, y: pointer.clientY };
+      root.removeAttribute('data-contour-inactive');
+      root.setAttribute('data-contour-input', 'pointer');
+    });
+    this.listen(root, 'focusin', (e) => {
+      root.removeAttribute('data-contour-inactive');
+      if ((e.target as Element | null)?.matches(':focus-visible')) root.setAttribute('data-contour-input', 'keyboard');
+    });
     this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
     this.listen(root, 'change', (e) => this.onChange(e));
     // details 的 toggle 不冒泡，用捕获阶段记录展开态；重绘后仍保持手动投币区打开。

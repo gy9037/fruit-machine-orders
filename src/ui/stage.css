@@ -808,8 +808,8 @@
 
 /* #150：工作台日常悬停与引导共用唯一设计轮廓，绘制层不拦截点击。 */
 .scene-illustrated .scene-workbench-outline { position: absolute; inset: 0; width: 1586px; height: 992px; z-index: 30; pointer-events: none; opacity: 0; }
-.scene-illustrated:has(.art-workshop:hover) .scene-workbench-outline,
-.scene-illustrated:has(.art-workshop:focus-visible) .scene-workbench-outline { opacity: 1; }
+[data-contour-input="pointer"] .scene-illustrated:has(.art-workshop:hover) .scene-workbench-outline,
+[data-contour-input="keyboard"] .scene-illustrated:has(.art-workshop:focus-visible) .scene-workbench-outline { opacity: 1; }
 [data-guide-workbench] .scene-workbench-outline { visibility: hidden; }
 .scene-illustrated .art-workshop.has-design-glow,
 .scene-illustrated .art-workshop.has-design-glow:hover,
@@ -828,9 +828,8 @@
 .scene-illustrated [data-scene-contour]::after { display:none; }
 .scene-contour-outline { position:absolute; inset:0; width:1586px; height:992px; pointer-events:none; opacity:0; }
 .scene-contour-measure { position:absolute; width:1586px; height:992px; visibility:hidden; pointer-events:none; }
-.scene-contour-target:has(button:hover) .scene-contour-outline,
-.scene-contour-target:has(button:focus-visible) .scene-contour-outline { opacity:1; }
-.scene-illustrated:has(.art-hotspot:hover) .scene-contour-target:not(:has(button:hover)) .scene-contour-outline { opacity:0; }
+[data-contour-input="pointer"] .scene-contour-target:has(button:hover) .scene-contour-outline,
+[data-contour-input="keyboard"] .scene-contour-target:has(button:focus-visible) .scene-contour-outline { opacity:1; }
 [data-guide-contour="machine"] [data-contour-target="machine"] .scene-contour-outline { visibility:hidden; }
 [data-guide-contour="door"] [data-contour-target="door"] .scene-contour-outline { visibility:hidden; }
 [data-guide-contour="warehouse"] [data-contour-target="warehouse"] .scene-contour-outline { visibility:hidden; }
@@ -841,9 +840,10 @@
 .scene-guest-outline { width:1586px; height:992px; pointer-events:none; }
 .scene-guest-outline .stage-guest { pointer-events:none; }
 
-.scene-illustrated:has(.art-hotspot:not(.art-workshop):hover) .scene-workbench-outline,
-.scene-illustrated:has(.scene-coin-slot:hover) .scene-workbench-outline,
-.scene-illustrated:has(.scene-coin-slot:hover) .scene-contour-outline { opacity:0; }
+/* The native coin control shares the same modality ownership as H5/workbench.
+   A retained hover must not compete with Tab, nor retained focus with movement. */
+[data-contour-input="keyboard"] .scene-illustrated .scene-coin-slot:not(:focus-visible),
+[data-contour-input="pointer"] .scene-illustrated .scene-coin-slot:not(:hover) { border-color:transparent; box-shadow:none; }
 
 /* Lost pointer/window ownership clears even a browser's retained :hover. */
 [data-contour-inactive] .scene-contour-outline,
