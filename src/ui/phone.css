@@ -1,6 +1,7 @@
 /* #139 Page2 L07/L09 · R23：手机四页签共用 1586×992 舞台与同一部手机。
    环境来自 R12 phone-clean 净景；R18 phone-stock-clean 只取左库存板局部（R23-PHONE-BOARD）。
-   屏内页头/内容/四签全部实时 DOM；不使用 R18 整页效果图，也不烘焙 9:41／72 币／8 果示例。 */
+   屏内页头/内容/四签全部实时 DOM；不使用 R18 整页效果图，也不烘焙 9:41／72 币／8 果示例。
+   R54：画外上下各 56 屏幕像素 chrome，舞台在中间 contain，屏体回到 D[706,90,478,777]。 */
 
 .drawer.drawer-phone {
   width: 100vw;
@@ -36,6 +37,22 @@
   padding: 0 !important;
 }
 
+/* 画外栏：上下各 56 屏幕像素，舞台在中间按 R18 屏 D[706,90,478,777] contain。 */
+.phone-page {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr) 56px;
+  background: #0d0e0d;
+}
+.phone-stage-wrap {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.phone-page .sys-chrome-top { border-bottom: 1px solid #3a2f22; }
+.phone-page .sys-chrome-bottom { border-top: 1px solid #3a2f22; }
+.phone-close { font-size: 24px; }
 .phone-stage {
   position: absolute;
   left: 50%;
@@ -52,6 +69,7 @@
   font-size: 21px;
   line-height: 1.35;
 }
+.phone-tab-filters { position: absolute; width: 0; height: 0; overflow: hidden; }
 .phone-stage .num { font-variant-numeric: tabular-nums; }
 .phone-stage button:active:not(:disabled) { transform: none; }
 .phone-stage-art {
@@ -153,8 +171,16 @@
 .phone-tab:focus-visible { outline: 3px solid #1d5c46; outline-offset: -3px; }
 .phone-tab[aria-selected='true'] { color: #10804b; background: transparent; box-shadow: none; }
 .phone-tab[aria-selected='true']::after { display: none; }
-.phone-tab-icon { width: 29px; height: 29px; flex: none; object-fit: contain; filter: grayscale(1) brightness(0.55); opacity: 0.9; }
-.phone-tab[aria-selected='true'] .phone-tab-icon { filter: none; opacity: 1; }
+/* R54：四个签图标统一去底、统一 29px，未选用墨色、选用绿色；滤镜同时去掉裁片自带的米色方底。 */
+.phone-tab-icon {
+  width: 29px;
+  height: 29px;
+  flex: none;
+  object-fit: contain;
+  clip-path: inset(3px);
+  filter: url(#phone-tab-ink);
+}
+.phone-tab[aria-selected='true'] .phone-tab-icon { filter: url(#phone-tab-green); }
 
 /* 屏内内容：页头下 77、四签上 83，只有列表内部滚动。 */
 .phone-content {
@@ -190,14 +216,14 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin: 14px 2px 4px;
+  margin: 10px 2px 2px;
 }
 .phone-section-head h2 {
   margin: 0;
   color: #2f2518;
-  font: 700 22px/1.15 'Songti SC', serif;
+  font: 700 20px/1.15 'Songti SC', serif;
 }
-.phone-section-head span { color: #8b7a5c; font-size: 14px; text-align: right; }
+.phone-section-head span { color: #8b7a5c; font-size: 13px; text-align: right; }
 .phone-card { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .phone-card h2 { margin: 0; }
 .phone-card h3 { margin: 8px 0 5px; color: #3b2a19; font-size: 20px; }
@@ -222,6 +248,36 @@
   padding: 0 18px;
 }
 .phone-chat > .phone-progress { flex: none; margin: 6px 0 0; }
+/* 成员与熟客进度收进顶部一条，默认折叠；聊天主区只留真实消息。 */
+.phone-chat-people {
+  flex: none;
+  margin: 8px 0 4px;
+  border: 1px solid #d6d4ca;
+  border-radius: 8px;
+  background: #f6f5ef;
+  overflow: hidden;
+}
+.phone-chat-people > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  color: #5f625a;
+  font-size: 16px;
+  line-height: 1.2;
+  list-style: none;
+  cursor: pointer;
+}
+.phone-chat-people > summary::-webkit-details-marker { display: none; }
+.phone-chat-people > summary::after { content: '▾'; color: #8b8a81; font-size: 13px; }
+.phone-chat-people[open] > summary::after { transform: rotate(180deg); }
+.phone-chat-people .phone-chat-people-hint { margin-left: auto; color: #99968b; font-size: 13px; }
+.phone-chat-people .phone-progress { margin: 2px 10px 2px; font-size: 14px; text-align: left; }
+.phone-chat-people .phone-members { padding: 2px 10px 6px; }
+.phone-chat-joins { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 8px; }
+.phone-chat-joins .chat-system { margin: 0; justify-content: flex-start; text-align: left; font-size: 14px; }
 .phone-chat-members,
 .phone-members {
   flex: none;
@@ -239,7 +295,7 @@
   width: 58px;
   flex: none;
   color: #3b2a19;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .phone-member i {
@@ -257,7 +313,7 @@
 .phone-member i img,
 .phone-member i .customer-avatar { width: 100%; height: 100%; object-fit: cover; }
 .phone-member-name { max-width: 58px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.phone-member small { color: #8a2f1f; font-size: 10px; font-weight: 700; }
+.phone-member small { color: #8a2f1f; font-size: 11px; font-weight: 700; }
 .phone-chat-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -273,7 +329,7 @@
   text-align: center;
 }
 .phone-chat > .phone-empty {
-  margin: 30px 4px;
+  margin: 96px 8px 0;
   padding: 0 14px;
   border: 0;
   background: none;
@@ -287,15 +343,15 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 2px 7px;
-  margin: 2px 4px 10px;
+  gap: 2px 6px;
+  margin: 3px 4px 8px;
   color: #8b8a81;
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.35;
   text-align: center;
 }
 .chat-system b { color: #6b573a; font-weight: 600; }
-.chat-system small { display: block; width: 100%; color: #9a9588; font-size: 13px; }
+.chat-system small { display: inline; width: auto; color: #9a9588; font-size: 13px; }
 .chat-visit-link {
   min-height: 28px;
   padding: 0 8px;
@@ -331,7 +387,7 @@
   max-width: calc(100% - 60px);
   min-width: 0;
 }
-.message .name { margin: 0 0 6px; color: #888; font-size: 18px; font-weight: 400; line-height: 1.2; }
+.message .name { margin: 0 0 5px; color: #888; font-size: 17px; font-weight: 400; line-height: 1.2; overflow-wrap: anywhere; word-break: break-word; }
 .message .bubble {
   width: fit-content;
   max-width: 100%;
@@ -343,6 +399,7 @@
   font-size: 21px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  word-break: break-word;
   white-space: normal;
 }
 .message .msg:has(.inline-request) { flex: 0 1 auto; width: fit-content; }
@@ -368,7 +425,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   border-top: 1px solid #e6e6df;
   padding-top: 12px;
   margin-top: 11px;
@@ -412,26 +469,26 @@
   flex: none;
   display: flex;
   justify-content: space-between;
-  margin: 14px 4px 9px;
+  margin: 10px 4px 6px;
   color: #7b7f6f;
-  font-size: 18px;
+  font-size: 15px;
 }
 .phone-order-sheet .order-tabs {
   flex: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  margin: 0 0 10px;
+  margin: 0 0 6px;
 }
 .phone-order-sheet .order-tabs button {
-  min-height: 34px;
+  min-height: 32px;
   margin: 0;
   padding: 0 4px;
   border: 1px solid #cdb58b;
   border-radius: 7px;
   background: #f7ecd6;
   color: #4a3622;
-  font: 700 15px/1.2 'Songti SC', serif;
+  font: 700 14px/1.2 'Songti SC', serif;
   white-space: normal;
 }
 .phone-order-sheet .order-tabs button[aria-selected='true'] {
@@ -445,7 +502,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 4px 12px 0;
@@ -455,9 +512,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 77px;
   grid-template-rows: auto auto auto;
-  gap: 6px 10px;
+  gap: 5px 10px;
   margin: 0;
-  padding: 14px 15px;
+  padding: 12px 13px;
   border: 1px solid #dcd1b5;
   border-radius: 8px;
   background: #fffbef;
@@ -487,7 +544,7 @@
   min-width: 0;
   overflow: hidden;
   color: #3b2a19;
-  font-size: 23px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -504,7 +561,7 @@
 }
 .phone-order-sheet .order-card.status-active .status-tag { border-color: #1d5c46; color: #1d5c46; }
 .phone-order-sheet .order-card.status-offered .status-tag { border-color: #8a2f1f; color: #8a2f1f; }
-.phone-order-sheet .timer { margin-left: auto; color: #94723d; font-size: 18px; white-space: nowrap; }
+.phone-order-sheet .timer { margin-left: auto; color: #94723d; font-size: 17px; white-space: nowrap; }
 .phone-order-sheet .timer.near { color: #8a2f1f; font-weight: 700; }
 .phone-order-sheet .requirements {
   grid-column: 1;
@@ -513,15 +570,15 @@
   flex-wrap: wrap;
   gap: 3px 11px;
   min-width: 0;
-  font-size: 20px;
-  line-height: 1.5;
+  font-size: 19px;
+  line-height: 1.45;
 }
 .phone-order-sheet .req { white-space: nowrap; }
 .phone-order-sheet .req b { color: #3b2a19; font-weight: 500; }
 .phone-order-sheet .req .enough { color: #30674a; }
 .phone-order-sheet .req .short { color: #a56d27; }
 .phone-order-sheet .req .need { color: #3b2a19; }
-.phone-order-sheet .order-pay { grid-column: 1; grid-row: 3; color: #8c6a30; font-size: 18px; }
+.phone-order-sheet .order-pay { grid-column: 1; grid-row: 3; color: #8c6a30; font-size: 17px; }
 .phone-order-sheet .order-pay b { color: #7a4a18; font-size: 20px; }
 .phone-order-sheet .reward-mod { color: #6b573a; font-size: 13px; font-weight: 400; }
 .phone-order-sheet .submit-cell {
@@ -536,14 +593,14 @@
 }
 .phone-order-sheet .submit {
   width: 100%;
-  height: 48px;
-  min-height: 48px;
+  height: 46px;
+  min-height: 46px;
   padding: 0 4px;
   border: 1px solid #0e623d;
   border-radius: 6px;
   background: #116f48;
   color: #fff9e7;
-  font: 700 20px/1 'Songti SC', serif;
+  font: 700 19px/1 'Songti SC', serif;
   cursor: pointer;
 }
 .phone-order-sheet .submit.primary {
@@ -575,7 +632,7 @@
 .phone-order-sheet .order-card.is-history .requirements,
 .phone-order-sheet .order-card.is-history .order-pay { grid-column: 1 / -1; }
 .phone-order-sheet .requirements-history { margin: 0; color: #6b573a; font-size: 18px; line-height: 1.4; }
-.phone-order-sheet .pool-line { flex: none; margin: 4px 4px 10px; color: #7b7f6f; font-size: 13px; line-height: 1.4; }
+.phone-order-sheet .pool-line { flex: none; margin: 0 4px 6px; color: #7b7f6f; font-size: 15px; line-height: 1.35; }
 .phone-order-sheet .rule-note { display: none; }
 .phone-order-sheet .empty { margin: 6px 0; color: #6b573a; font-size: 17px; }
 
@@ -590,98 +647,88 @@
 .phone-customers-card > .phone-section-head,
 .phone-customers-card > .phone-progress,
 .phone-customers-card > .phone-note { flex: none; }
-.phone-customers-card > .phone-progress { margin: 0 0 8px; }
+.phone-customers-card > .phone-progress { margin: 0 0 6px; font-size: 14px; text-align: left; padding-left: 2px; }
 .phone-customer-list {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 11px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 4px 12px 0;
+  padding: 0 4px 10px 0;
 }
 .phone-customer {
   flex: none;
-  padding: 19px;
+  padding: 13px 15px;
   border: 1px solid #ddd0af;
   border-radius: 7px;
   background: #fffbef;
 }
-.phone-customer header { display: flex; align-items: center; gap: 14px; }
+.phone-customer header { display: flex; align-items: center; gap: 12px; }
 .phone-avatar {
   display: grid;
   place-items: center;
   flex: none;
-  width: 60px;
-  height: 60px;
+  width: 54px;
+  height: 54px;
   overflow: hidden;
   border-radius: 6px;
   background: #e9ddc6;
   color: #7a2a12;
-  font: 700 22px/1 'Songti SC', serif;
+  font: 700 20px/1 'Songti SC', serif;
 }
 .phone-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .phone-customer header > div { min-width: 0; }
-.phone-customer h3 { margin: 0; color: #3b2a19; font-size: 25px; line-height: 1.15; }
-.phone-customer header p { margin: 2px 0 0; color: #818878; font-size: 18px; font-weight: 400; }
-.phone-customer header .phone-customer-join { display: block; margin-top: 1px; color: #9a8b70; font-size: 12px; font-weight: 400; }
-.phone-tag {
-  margin-left: auto;
-  padding: 1px 6px;
-  border: 1px solid #3e6b45;
-  border-radius: 4px;
-  color: #3e6b45;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
+.phone-customer h3 { margin: 0; color: #3b2a19; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; word-break: break-word; }
+.phone-customer header p { margin: 2px 0 0; color: #818878; font-size: 17px; font-weight: 400; }
 .phone-customer-stats {
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
   gap: 8px;
-  margin-top: 15px;
+  margin-top: 10px;
   color: #6b573a;
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.35;
 }
 .phone-customer-stats b { color: #3b2a19; font-weight: 600; }
 .phone-customer-stats .phone-pref-note { display: block; margin-top: 2px; color: #6b573a; font-size: 12px; font-weight: 400; }
-.phone-customer-join { margin: 5px 0 0; color: #8a7a5e; font-size: 13px; }
 .phone-income {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin-top: 15px;
-  padding-top: 11px;
+  margin-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid #e2d6bb;
   color: #776643;
-  font-size: 20px;
+  font-size: 19px;
 }
 .phone-income span { flex: none; }
-.phone-income b { margin-left: auto; color: #886322; font-size: 26px; font-weight: 700; }
-.phone-income small { color: #93917e; font-size: 18px; }
-.phone-income[data-income-state='none'] b { color: #93917e; font-size: 20px; font-weight: 400; }
+.phone-income b { margin-left: auto; color: #886322; font-size: 25px; font-weight: 700; }
+.phone-income small { color: #93917e; font-size: 17px; }
+.phone-income[data-income-state='none'] b { color: #93917e; font-size: 19px; font-weight: 400; }
 .phone-income[data-income-state='lower'] b { color: #8a6a30; }
-.phone-customer .phone-note { margin-top: 6px; }
-.phone-customers-card > .phone-note { margin: 6px 2px 10px; }
+.phone-customer .phone-note { margin-top: 5px; }
+.phone-customers-card > .phone-note { margin: 5px 2px 8px; }
 
 /* ── 价目：R18 两张表；四果 + 六个道具；无箱子、无尾数；未收购用破折号。 ── */
 .phone-prices {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 14px 18px 18px;
+  overflow: hidden;
+  padding: 8px 16px 8px;
 }
 .phone-price-title {
-  margin: 3px 2px 10px;
+  flex: none;
+  margin: 2px 2px 7px;
   color: #3b2a19;
-  font: 600 24px/1.15 'Songti SC', serif;
+  font: 600 22px/1.15 'Songti SC', serif;
 }
 .phone-price-table {
   width: 100%;
-  margin: 0 0 18px;
+  margin: 0 0 10px;
   border: 1px solid #ded4bb;
   border-radius: 8px;
   border-collapse: separate;
@@ -689,18 +736,27 @@
   overflow: hidden;
   background: #fff9eb;
   table-layout: fixed;
-  font-size: 20px;
+  font-size: 19px;
 }
+.phone-fruit-table { flex: none; }
+.phone-item-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+.phone-item-scroll .phone-item-table { margin-bottom: 6px; }
 .phone-price-table th {
-  padding: 8px 7px;
+  padding: 7px 6px;
   background: #e9e5d5;
   color: #5e6559;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
   text-align: center;
 }
 .phone-price-table td {
-  padding: 10px 7px;
+  padding: 8px 6px;
   border-top: 1px solid #e5dcc7;
   color: #3b2a19;
   text-align: center;
@@ -708,16 +764,16 @@
   font-variant-numeric: tabular-nums;
 }
 .phone-price-table th:first-child,
-.phone-price-table td:first-child { width: 50%; padding-left: 12px; text-align: left; }
+.phone-price-table td:first-child { width: 49%; padding-left: 10px; text-align: left; }
 .phone-item-table th:first-child,
-.phone-item-table td:first-child { width: 49%; }
-.phone-price-name { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 600; }
+.phone-item-table td:first-child { width: 46%; }
+.phone-price-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
 .phone-price-name .fruit-img,
-.phone-price-name .fruit-chip { flex: none; width: 32px; height: 32px; object-fit: contain; }
-.phone-item-name { line-height: 1.3; overflow-wrap: anywhere; }
-.phone-price-note { margin: 0 2px 8px; color: #89846e; font-size: 15px; line-height: 1.45; }
+.phone-price-name .fruit-chip { flex: none; width: 30px; height: 30px; object-fit: contain; }
+.phone-item-name { line-height: 1.3; overflow-wrap: anywhere; word-break: break-word; }
+.phone-price-note { flex: none; margin: 0 2px; color: #89846e; font-size: 14px; line-height: 1.4; }
 
-/* ── 左库存板：R18 局部净底纸面；标题与横线烘焙，四果名称/数量实时。 ── */
+/* ── 左库存板：phone-clean 空纸板 + 实时“当前库存”标题；R23-PHONE-BOARD 到货时优先整板（标题随资产烘焙）。 ── */
 .phone-stage > .phone-stock {
   position: absolute;
   left: 300px;
@@ -729,15 +785,39 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  padding: 55px 22px 0;
+  padding: 8px 22px 0;
   color: #3b2a19;
+}
+.phone-stock-title {
+  flex: none;
+  width: fit-content;
+  margin: 0 auto 4px;
+  padding: 0 22px 7px;
+  border-bottom: 2px solid #5a4329;
+  color: #2b2118;
+  font: 600 34px/1.1 'Songti SC', 'STSong', serif;
+  letter-spacing: 2px;
+  text-align: center;
+  white-space: nowrap;
+}
+.phone-stage.has-stock-board > .phone-stock { padding-top: 72px; }
+.phone-stage.has-stock-board .phone-stock-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 .phone-stock-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .phone-stock-list {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-auto-rows: 53px;
+  grid-auto-rows: 58px;
   align-content: start;
   margin: 0;
   padding: 0;
@@ -750,7 +830,8 @@
   grid-template-columns: 38px minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 8px;
-  min-height: 53px;
+  min-height: 58px;
+  border-bottom: 1px solid #c7b28a66;
   color: #3b2a19;
   font-size: 24px;
 }
@@ -759,25 +840,6 @@
 .phone-stock-list li b { font-weight: 600; }
 .phone-stock-list li > span { font-size: 24px; white-space: nowrap; }
 .phone-stock-toggle { display: none; }
-
-/* 外圈返回/关闭：原画牌面在底，透明命中区同框；缺底片时同位置显示原生字。 */
-.phone-hit {
-  position: absolute;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-}
-.phone-hit-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
-.phone-hit-label { color: transparent; font: 700 24px/1 'Songti SC', serif; }
-.phone-stage:not(:has(.phone-stage-art)) .phone-hit-label { color: #f5e5c6; }
-.phone-close .phone-hit-label { font-size: 34px; }
-.phone-hit:hover,
-.phone-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
 
 /* 公开构建缺少净景时：不画假手机，只留同尺寸空白屏与纸板，文字和控件保持可用。 */
 .phone-stage:not(:has(.phone-stage-art)) .phone-shell {

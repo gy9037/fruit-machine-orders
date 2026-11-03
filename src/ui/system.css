@@ -317,7 +317,8 @@
   cursor: pointer;
 }
 .sys-chrome-nav-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
-.sys-chrome-nav-item.is-home { border-color: #7a633e; background: #1c1812; color: #f1dfb4; }
+.sys-chrome-nav-item.is-home,
+.sys-chrome-nav-item.is-current { border-color: #7a633e; background: #1c1812; color: #f1dfb4; }
 .sys-chrome-nav-item:hover,
 .sys-chrome-nav-item:focus-visible {
   color: #ffe9bb;

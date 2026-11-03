@@ -226,3 +226,63 @@ describe('R23 手机价目：四果 + 六道具', () => {
     expect(readFileSync('src/ui/views/phone.ts', 'utf8')).not.toContain("pageArt('phone-stock-clean'");
   });
 });
+
+describe('R54 手机四页美术/布局：共用壳、库存板与密度', () => {
+  it('左库存板标题可见（不是 sr-only），四果行仍在；上下画外栏与钱包/四签齐备', async () => {
+    const spec = scenario();
+    const h = await phone(spec);
+    const title = h.root.querySelector<HTMLElement>('[data-testid=phone-stock] #phone-stock-title')!;
+    expect(title.textContent).toBe('当前库存');
+    expect(title.classList.contains('sr-only')).toBe(false);
+    expect(h.root.querySelectorAll('[data-testid=phone-stock] .phone-stock-list li')).toHaveLength(4);
+    expect(h.root.querySelector('[data-testid=phone-chrome-top] [data-testid=phone-hud-wallet]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=phone-chrome-bottom] [data-testid=sys-nav-orders]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=phone-shell] .phone-tabs')).not.toBeNull();
+  });
+
+  it('群聊成员/熟客进度/入群记录收进折叠区；聊天主区保留请求与自消息', async () => {
+    const spec = scenario();
+    const h = await phone(spec);
+    h.click('#phone-tab-chat');
+    const people = h.root.querySelector<HTMLDetailsElement>('[data-testid=phone-chat-people]')!;
+    expect(people.open).toBe(false);
+    expect(people.querySelector('[data-testid=phone-regular-progress-chat]')).not.toBeNull();
+    expect(people.querySelector('[data-testid=phone-chat-members]')).not.toBeNull();
+    expect(people.textContent).toContain('加入了街坊群');
+    const feed = h.root.querySelector<HTMLElement>('[data-testid=phone-chat-feed]')!;
+    expect(feed.textContent).not.toContain('加入了街坊群');
+    const self = h.root.querySelector<HTMLElement>(`[data-testid=chat-reply-accepted-${spec.activeId}]`)!;
+    expect(self.classList.contains('self')).toBe(true);
+    expect(self.querySelector('.name')).toBeNull();
+    expect(self.querySelector('.self-avatar')).not.toBeNull();
+    expect(self.querySelector('.bubble')?.textContent).toContain('这单我接了');
+    expect(feed.textContent).toContain('想订西瓜8个、木瓜24个');
+  });
+
+  it('订单保留三状态，摘要不再重复钱包；客户卡去掉入群方法与在店标签', async () => {
+    const spec = scenario();
+    const h = await phone(spec);
+    expect(h.root.querySelectorAll('.phone-order-sheet .order-tabs [role=tab]')).toHaveLength(3);
+    const ledger = h.text('[data-testid=order-ledger]');
+    expect(ledger).toContain('已有 / 需求');
+    expect(ledger).not.toContain('可用资金');
+    h.click('#phone-tab-customers');
+    const card = h.root.querySelector<HTMLElement>(`[data-testid=phone-customer-${cid(1)}]`)!;
+    expect(card.querySelector('.phone-customer-join')).toBeNull();
+    expect(card.querySelector('.phone-tag')).toBeNull();
+    expect(card.textContent).not.toContain('请他尝果');
+    expect(card.textContent).toContain('累计收入');
+    expect(card.textContent).toContain('32.50');
+  });
+
+  it('价目道具表有独立滚动容器，六行与破折号保留', async () => {
+    const spec = scenario();
+    const h = await phone(spec);
+    h.click('#phone-tab-prices');
+    const scroll = h.root.querySelector<HTMLElement>('[data-testid=phone-item-scroll]')!;
+    expect(scroll.querySelectorAll('.phone-item-table tbody tr')).toHaveLength(6);
+    expect(h.root.querySelector('[data-testid=phone-price-item-no_clean_flux] td:last-child')?.textContent).toBe('—');
+    expect(h.text('[data-testid=phone-prices]')).toContain('水果售价');
+    expect(h.text('[data-testid=phone-prices]')).toContain('道具售价');
+  });
+});

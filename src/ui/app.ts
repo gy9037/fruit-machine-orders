@@ -468,7 +468,8 @@ export class App {
     const inv = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
     el.style.setProperty('--inv-scale', String(inv));
     // #139 手机 L07/L09：四页签共用同一 1586×992 舞台，切签不跳框。
-    const phone = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    // R54：与 R18 系统/改装页一致，上下各留 56 屏幕像素画外栏，屏体回到 D[706,90,478,777] 的参考尺度。
+    const phone = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--phone-scale', String(phone));
     // #139 系统 L11：三页共用同一 1586×992 舞台；R19 起上下各留 56 屏幕像素画外栏，舞台在中间 contain，切页不跳框。
     const sys = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);

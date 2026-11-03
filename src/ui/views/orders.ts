@@ -108,10 +108,11 @@ export function orderBoard(ctx: Ctx): string {
         ? '<p class="empty">暂无履约订单。接取后计时开始，可用已有库存一次交齐。</p>'
         : '<p class="empty">尚无订单记录</p>';
   const head = tab === 'offered' ? '待接' : tab === 'active' ? '进行中' : '已完成';
-  return `<p class="orders-head"><span>${head}</span><span>已有 / 需求</span></p>
+  const headRight = tab === 'history' ? '结果' : '已有 / 需求';
+  return `<p class="orders-head"><span>${head}</span><span>${headRight}</span></p>
     <div class="tabs order-tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '进行中', s.orders.active.length)}${tabBtn('history', '已完成', s.orders.history.length)}</div>
+    <p class="pool-line">待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约 <b class="num">${s.orders.active.length}/${activeCap}</b></p>
     <div class="card-grid" role="tabpanel" id="order-panel" aria-labelledby="order-tab-${tab}">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o)).join('')}</div>
-    <p class="pool-line">街坊预定 · 待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约中 <b class="num">${s.orders.active.length}/${activeCap}</b> · 可用资金 <b class="num">${money(available(s), ctx.scale)}</b> 币</p>
     <p class="muted rule-note">拒绝未接订单不受惩罚。接单后冻结赔偿；一次交齐才算完成，离线、搜箱与逐件揭晓时履约计时暂停。</p>`;
 }
 
