@@ -443,7 +443,7 @@ export class PrologueAudio {
     // 自动播放尝试可能仍在等待浏览器放行；新的可信手势必须再次同步 resume。
     // 保留原解锁事务负责加载与排程，避免第二次请求重复创建音源。
     if (this.state === 'unlocking') {
-      void this.ctx?.resume().catch(() => undefined);
+      if (this.ctx?.state !== 'running') void this.ctx?.resume().catch(() => undefined);
       return this.status();
     }
     // 已开声时再点只重试失败资源：不切到 unlocking（否则期间 sync 会按“未开声”停掉正在说的台词）。
