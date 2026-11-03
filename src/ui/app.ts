@@ -612,8 +612,12 @@ export class App {
       reason.hidden = reasonText === '';
       reason.textContent = reasonText === '' ? '' : state === 'disabled' ? `暂时不可用：${reasonText}` : reasonText;
     }
-    // 安全区优先取固定 1586×992 舞台的可见范围；抽屉页没有舞台时退回视口内 12px。
-    const stage = this.opts.root.querySelector<HTMLElement>('.scene-scale, .shop-stage, .search-stage, .ws-stage, .mc-board, .inv-stage, .visit-stage, .phone-stage');
+    // 安全区/设计光效只跟当前页舞台：场景取 .scene-scale；抽屉只看当前抽屉里宽度非 0 的舞台。
+    // 不能 root.querySelector 全页第一个 .scene-scale，否则后台场景会抢到购箱/改装等页的坐标。
+    const stage = this.ui.page === 'scene'
+      ? this.opts.root.querySelector<HTMLElement>('.scene-scale')
+      : [...this.regions.drawer.querySelectorAll<HTMLElement>('.sys-stage, .ws-stage, .search-stage, .shop-stage, .visit-stage, .phone-stage, .mc-board, .inv-stage')]
+        .find((el) => el.getBoundingClientRect().width > 0) ?? null;
     let safe = { left: 12, top: 12, width: Math.max(0, vw - 24), height: Math.max(0, vh - 24) };
     if (stage !== null) {
       const s = stage.getBoundingClientRect();
@@ -637,13 +641,15 @@ export class App {
     const targetBbox = outlineBbox.length === 4 && outlineBbox.every((n) => Number.isFinite(n) && n >= 0)
       ? outlineBbox as [number, number, number, number]
       : null;
+    const targetSize = targetBbox === null ? null : [targetBbox[2] - targetBbox[0], targetBbox[3] - targetBbox[1]] as const;
     const useOutline = targetRect !== null && art !== null
-      && (outlineMode === 'canvas' ? stage !== null : targetBbox !== null && targetBbox[2]! > 0 && targetBbox[3]! > 0);
+      && (outlineMode === 'canvas' ? stage !== null : targetSize !== null && targetSize[0] > 0 && targetSize[1] > 0);
     if (art !== null) {
       const img = art.querySelector<HTMLImageElement>('img');
       if (useOutline) {
-        if (outlineMode === 'target' && targetBbox !== null) {
-          const [bx, by, bw, bh] = targetBbox;
+        if (outlineMode === 'target' && targetBbox !== null && targetSize !== null) {
+          const [bx, by] = targetBbox;
+          const [bw, bh] = targetSize;
           const sx = targetRect!.width / bw;
           const sy = targetRect!.height / bh;
           art.style.display = 'block';

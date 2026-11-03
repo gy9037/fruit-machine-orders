@@ -395,14 +395,24 @@ function previewLink(slotId: string, candidateIndex: number): string {
  * 机芯修理位：机柜顶部那一层机架（不是三个增强槽）。有待装修理件时常显，玩家点它选位；
  * 选中修理件且已选位时，在位里预览原件本体。只是 UI 选位，提交仍走确认层 + RepairPart。
  */
-function repairBay(s: GameState, show: boolean, picked: boolean, repair: RepairCandidate | null): string {
-  if (!show) return '';
+function repairBay(s: GameState, picked: boolean, repair: RepairCandidate | null): string {
   const f = tutorialState(s);
   const fixed = f === null ? 0 : (['drive', 'power'] as const).filter((r) => f.parts[r].holding.status === 'consumed').length;
   const total = f !== null && f.parts.drive.origin !== null ? 2 : 1;
-  return `<button type="button" class="ws-repair-bay${picked ? ' selected' : ''}${repair !== null && picked ? ' preview' : ''}" style="${workshopPx(WORKSHOP_REPAIR_BAY)}" data-action="ws-repair-bay" data-testid="ws-repair-bay" aria-pressed="${picked}" aria-label="机芯修理位，已修 ${fixed}/${total}">
-      <span class="ws-repair-bay-body" aria-hidden="true">${repair !== null && picked ? repairVisual(repair.item, 84) : ''}</span>
-      <span class="ws-repair-bay-tag">机芯修理位 · 已修 ${fixed}/${total}</span></button>`;
+  const empty = repair === null;
+  const label = empty
+    ? (f === null ? '机芯修理位 · 空' : `机芯修理位 · 已修 ${fixed}/${total}`)
+    : `机芯修理位 · 已修 ${fixed}/${total}`;
+  const installed = f === null
+    ? ''
+    : (['drive', 'power'] as const)
+      .filter((role) => f.parts[role].holding.status === 'consumed' && f.parts[role].origin !== null)
+      .map((role) => f.parts[role].origin!)
+      .map((item) => knownItemVisual(item.defId, item.quality, 'material', 44))
+      .join('');
+  return `<button type="button" class="ws-repair-bay${empty ? ' empty' : ''}${picked ? ' selected' : ''}${repair !== null && picked ? ' preview' : ''}" style="${workshopPx(WORKSHOP_REPAIR_BAY)}" data-action="ws-repair-bay" data-testid="ws-repair-bay" aria-pressed="${picked}" aria-label="${esc(label)}"${empty ? ' disabled aria-disabled="true"' : ''}>
+      <span class="ws-repair-bay-body" aria-hidden="true">${repair !== null && picked ? repairVisual(repair.item, 84) : installed}</span>
+      <span class="ws-repair-bay-tag">${esc(label)}</span></button>`;
 }
 
 export function renderWorkshop(ctx: Ctx): string {
@@ -466,7 +476,7 @@ export function renderWorkshop(ctx: Ctx): string {
         return `<div class="ws-mounted-body${view.preview ? ' preview' : ''}${view.blocked ? ' blocked' : ''}${view.item === undefined ? ' empty' : ' installed'}" data-testid="slot-body-${esc(id)}" data-state="${view.preview ? (view.blocked ? 'blocked' : 'preview') : view.item === undefined ? 'empty' : 'installed'}" style="${workshopPx(geometry.body)}" aria-hidden="true"><span>${view.item === undefined ? '' : workshopVisual(view.item, size)}</span>${view.preview ? `<span class="ws-slot-tag${view.blocked ? ' blocked' : ''}">${view.blocked ? '不可安装' : view.replacing ? '替换预览' : '待安装'}</span>` : ''}</div>
           <button type="button" class="ws-slot-hit${id === slotId ? ' selected' : ''}${view.blocked ? ' blocked' : ''}" style="${workshopPx(geometry.hit)}" data-key="hit-${esc(id)}" data-action="ws-slot" data-arg="${esc(id)}" aria-pressed="${id === slotId}" aria-label="选择${esc(names[id] ?? id)}，${esc(label)}${view.state === label ? '' : `，${esc(view.state)}`}"></button>`;
       }).join('')}</div>
-      ${repairBay(s, repairs.length > 0 || repair !== null, bayPicked, repair)}
+      ${repairBay(s, bayPicked, repair)}
       ${link}
       <aside class="ws-clipboard" aria-label="改装夹板">
         <div class="ws-clip-tabs" role="tablist" aria-label="夹板栏目" style="${workshopPx(WORKSHOP_LAYOUT.tabs)}">

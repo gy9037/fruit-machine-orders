@@ -9,7 +9,7 @@ import { assetUrl } from './assets';
 export interface GuideOutlineMeta {
   id: string;
   mode: 'canvas' | 'target';
-  /** 设计件可见 bbox（1586×992 设计像素，右下不含）；target 模式必填。 */
+  /** 设计件可见边界 [left, top, right, bottom]（1586×992 设计像素，右下不含）；target 模式必填。 */
   bbox?: readonly [number, number, number, number];
 }
 

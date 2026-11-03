@@ -310,7 +310,7 @@ export function guideTargetState(el: Element | null): 'ok' | 'missing' | 'disabl
  * 每一步都指玩家以后修/改装同样会点的控件。
  */
 function workshopRepairStep(ctx: Ctx, role: 'drive' | 'power', step: number, kicker: string, name: string): GuideStep {
-  const extra = { kicker, kind: 'workshop' as const, keepClear: WORKSHOP_KEEP };
+  const extra = { kicker, kind: 'workshop' as const, outline: 'button' as const, keepClear: WORKSHOP_KEEP };
   if (ctx.ui.workshopTab !== 'parts') {
     return mk(`${role}-open-parts`, step, '#ws-tab-parts', '打开“待装零件”', `修机器和换零件用同一张夹板。点上方“待装零件”，找到${name}。`, {
       ...extra, missing: '夹板没有“待装零件”页签；按 Esc 回店铺再进机台改装。',
