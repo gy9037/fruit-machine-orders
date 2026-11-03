@@ -15,7 +15,19 @@ const config = sampleConfig();
 const EFF2 = { pathId: 'efficiency', level: 2 };
 const LEGACY = { pathId: 'efficiency_legacy', level: 1 };
 
+/** R55：手动输入区默认折叠；输入前先展开，模拟真实玩家操作。 */
+function openManual(h: Awaited<ReturnType<typeof mount>>): HTMLDetailsElement {
+  const details = h.root.querySelector<HTMLDetailsElement>('[data-testid=coin-manual]')!;
+  if (!details.open) {
+    details.open = true;
+    // 浏览器会在用户展开时派发 toggle；happy-dom 不自动派发，这里按真实事件路径补上。
+    details.dispatchEvent(new Event('toggle'));
+  }
+  return details;
+}
+
 function setAmount(h: Awaited<ReturnType<typeof mount>>, text: string): void {
+  openManual(h);
   const input = h.root.querySelector<HTMLInputElement>('[data-testid=credit-amount]')!;
   input.value = text;
   input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -266,6 +278,36 @@ describe('#120 迁移横幅与存档记录 [happy-dom＋合法前置档]', () =>
 
 
 describe('#139 双方式投币操作', () => {
+  it('手动输入区默认折叠；展开后输入并确认，重绘后仍保持展开', async () => {
+    const h = await mount({ config, state: newState(config) });
+    openMachine(h);
+    h.click('[data-testid=machine-coin-slot]');
+    expect(h.root.ownerDocument.activeElement?.getAttribute('data-testid')).toBe('credit-one');
+    const closed = h.root.querySelector<HTMLDetailsElement>('[data-testid=coin-manual]')!;
+    expect(closed.open).toBe(false);
+    expect(closed.querySelector('[data-testid=credit-amount]')).not.toBeNull();
+    expect(closed.querySelector('[data-testid=dialog-confirm]')).not.toBeNull();
+    openManual(h);
+    setAmount(h, '2.50');
+    const opened = h.root.querySelector<HTMLDetailsElement>('[data-testid=coin-manual]')!;
+    expect(opened.open).toBe(true);
+    expect(h.text('[data-testid=credit-after]')).toContain('可押 2 分');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().machine.credit?.value).toEqual({ num: 250, den: 1 });
+  });
+
+  it('减少动态下折叠/展开与手动确认同样可用', async () => {
+    const h = await mount({ config, state: newState(config), reducedMotion: true });
+    openMachine(h);
+    h.click('[data-testid=machine-coin-slot]');
+    expect(h.root.querySelector<HTMLDetailsElement>('[data-testid=coin-manual]')!.open).toBe(false);
+    openManual(h);
+    setAmount(h, '1.25');
+    expect(h.root.querySelector<HTMLDetailsElement>('[data-testid=coin-manual]')!.open).toBe(true);
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().machine.credit?.value).toEqual({ num: 125, den: 1 });
+  });
+
   it('每次单枚直接投 1 币，保留弹窗与手动数量；刷新恢复真实余额', async () => {
     const h = await mount({ config, state: newState(config) });
     openMachine(h);
@@ -295,7 +337,7 @@ describe('#139 双方式投币操作', () => {
     openMachine(h);
     h.click('[data-testid=machine-coin-slot]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-testid=credit-one]')!.disabled).toBe(true);
-    expect(h.root.ownerDocument.activeElement?.getAttribute('data-testid')).toBe('credit-amount');
+    expect(h.root.ownerDocument.activeElement?.getAttribute('data-testid')).toBe('coin-manual-summary');
     h.click('[data-testid=credit-one]');
     expect(h.state().wallet.cash).toBe(50);
     setAmount(h, '0.50');

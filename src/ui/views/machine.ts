@@ -606,16 +606,18 @@ export function insertCoinsBody(ctx: Ctx, amountMinor: number): string {
       <p class="coin-receipt" data-coin-receipt data-key="coin-receipt" data-keep role="status">每点一次放入 1 币 · 可连续点击</p>
       <p id="coin-one-help" class="${one.ok ? 'muted' : 'reason'}">${one.ok ? '游戏币竖放入槽，依次滑入左侧开口' : esc(one.reason)}</p>
     </section>
-    <section class="coin-manual" aria-labelledby="coin-manual-title">
-      <h3 id="coin-manual-title">手动投币</h3>
-      <label class="coin-input" for="coin-amount">投币数量（币）</label>
-      <div class="coin-manual-row"><input id="coin-amount" class="num" type="text" inputmode="decimal" autocomplete="off" data-action="credit-amount" data-testid="credit-amount" value="${amountMinor > 0 ? money(amountMinor, sc).replace(/,/g, '') : ''}" aria-describedby="credit-amount-help"${t?.ok ? '' : ' aria-invalid="true"'}>
-      <button type="button" class="primary" data-action="dialog-confirm" data-testid="dialog-confirm"${t?.ok ? '' : ' disabled'}>确认投币</button></div>
-      <p id="credit-amount-help" class="muted">输入大于 0 的数量，最多两位小数。</p>
-      <div class="coin-manual-feedback" aria-live="polite">${after === null ? '' : `<p class="coin-preview" data-testid="credit-after">投入后：可押 <b class="num">${after.whole}</b> 分${after.fraction.num === 0 ? '' : `（余 ${fractionText(after.fraction)} 分）`}，机台金币 ${exactMoney(after.value, sc)} 币</p>`}
-      ${t !== null && !t.ok ? `<p class="reason" data-testid="credit-amount-reason">${esc(t.reason)}</p>` : ''}
-      ${amountMinor <= 0 ? '<p class="reason" data-testid="credit-amount-reason">请输入大于 0 的金额（最多两位小数）</p>' : ''}</div>
-    </section>
+    <details class="coin-manual" data-testid="coin-manual" aria-labelledby="coin-manual-title"${ctx.ui.creditManualOpen ? ' open' : ''}>
+      <summary class="coin-manual-summary" data-testid="coin-manual-summary"><span class="coin-manual-title" id="coin-manual-title">手动输入数量</span><span class="coin-manual-hint" aria-hidden="true">${ctx.ui.creditManualOpen ? '收起' : '展开'}</span></summary>
+      <div class="coin-manual-body">
+        <label class="coin-input" for="coin-amount">投币数量（币）</label>
+        <div class="coin-manual-row"><input id="coin-amount" class="num" type="text" inputmode="decimal" autocomplete="off" data-action="credit-amount" data-testid="credit-amount" value="${amountMinor > 0 ? money(amountMinor, sc).replace(/,/g, '') : ''}" aria-describedby="credit-amount-help"${t?.ok ? '' : ' aria-invalid="true"'}>
+        <button type="button" class="primary" data-action="dialog-confirm" data-testid="dialog-confirm"${t?.ok ? '' : ' disabled'}>确认投币</button></div>
+        <p id="credit-amount-help" class="muted">输入大于 0 的数量，最多两位小数。</p>
+        <div class="coin-manual-feedback" aria-live="polite">${after === null ? '' : `<p class="coin-preview" data-testid="credit-after">投入后：可押 <b class="num">${after.whole}</b> 分${after.fraction.num === 0 ? '' : `（余 ${fractionText(after.fraction)} 分）`}，机台金币 ${exactMoney(after.value, sc)} 币</p>`}
+        ${t !== null && !t.ok ? `<p class="reason" data-testid="credit-amount-reason">${esc(t.reason)}</p>` : ''}
+        ${amountMinor <= 0 ? '<p class="reason" data-testid="credit-amount-reason">请输入大于 0 的金额（最多两位小数）</p>' : ''}</div>
+      </div>
+    </details>
     <p class="coin-exchange muted">兑换：${exactMoney(credit.rate, sc)} 币 / 分 · 余分保留，冻结资金不可用。</p>
   </div>`;
 }

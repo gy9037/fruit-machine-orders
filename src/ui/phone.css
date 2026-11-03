@@ -469,7 +469,7 @@
   flex: none;
   display: flex;
   justify-content: space-between;
-  margin: 10px 4px 6px;
+  margin: 4px 4px 2px;
   color: #7b7f6f;
   font-size: 15px;
 }
@@ -478,10 +478,10 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  margin: 0 0 6px;
+  margin: 0 0 4px;
 }
 .phone-order-sheet .order-tabs button {
-  min-height: 32px;
+  min-height: 30px;
   margin: 0;
   padding: 0 4px;
   border: 1px solid #cdb58b;
@@ -502,19 +502,20 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 4px 12px 0;
+  scroll-padding-bottom: 12px;
 }
 .phone-order-sheet .order-card {
   flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 77px;
   grid-template-rows: auto auto auto;
-  gap: 5px 10px;
+  gap: 3px 10px;
   margin: 0;
-  padding: 12px 13px;
+  padding: 6px 13px;
   border: 1px solid #dcd1b5;
   border-radius: 8px;
   background: #fffbef;
@@ -632,7 +633,7 @@
 .phone-order-sheet .order-card.is-history .requirements,
 .phone-order-sheet .order-card.is-history .order-pay { grid-column: 1 / -1; }
 .phone-order-sheet .requirements-history { margin: 0; color: #6b573a; font-size: 18px; line-height: 1.4; }
-.phone-order-sheet .pool-line { flex: none; margin: 0 4px 6px; color: #7b7f6f; font-size: 15px; line-height: 1.35; }
+.phone-order-sheet .pool-line { flex: none; margin: 0 4px 2px; color: #7b7f6f; font-size: 15px; line-height: 1.35; }
 .phone-order-sheet .rule-note { display: none; }
 .phone-order-sheet .empty { margin: 6px 0; color: #6b573a; font-size: 17px; }
 
@@ -838,7 +839,8 @@
 .phone-stock-list li .fruit-img,
 .phone-stock-list li .fruit-chip { width: 34px; height: 34px; object-fit: contain; }
 .phone-stock-list li b { font-weight: 600; }
-.phone-stock-list li > span { font-size: 24px; white-space: nowrap; }
+/* R55：1280 下“个”贴右框；只把数量列向内收，纸面分隔线仍到框沿。 */
+.phone-stock-list li > span { padding-right: 12px; font-size: 24px; white-space: nowrap; }
 .phone-stock-toggle { display: none; }
 
 /* 公开构建缺少净景时：不画假手机，只留同尺寸空白屏与纸板，文字和控件保持可用。 */

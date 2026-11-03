@@ -377,10 +377,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
-  padding: 0 16px;
+  height: 44px;
+  padding: 0 18px;
   border: 1px solid #8a7253;
-  border-radius: 18px;
+  border-radius: 22px;
   background: #f7ecd5;
   color: #4a3622;
   font: 700 18px/1 'Songti SC', 'STSong', serif;

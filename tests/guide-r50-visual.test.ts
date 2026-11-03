@@ -22,7 +22,7 @@ describe('R50 视觉 QA 修复', () => {
     expect(guideCss).toMatch(/\.guide-audio-note \{[^}]*border: 1px solid rgba\(255, 208, 138, 0\.34\)/);
     expect(workshopCss).toMatch(/\.search-tutorial-summary li \{[^}]*font-size: 21px/);
     expect(workshopCss).toMatch(/\.search-tutorial-summary li > span:last-child \{[^}]*font-size: 16\.5px/);
-    expect(workshopCss).toMatch(/\.search-side-notes\.is-tutorial \{[^}]*background: rgba\(8, 18, 16, 0\.56\)/);
+    expect(workshopCss).toMatch(/\.search-side-notes\.is-tutorial \{[^}]*background: linear-gradient\(180deg, #f6e9cc, #e9d6ae\)/);
   });
 
   it('改装工作台入口用 188×34 设计矩形，并有更清晰的字体/金边', () => {

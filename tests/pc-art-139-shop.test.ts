@@ -9,7 +9,7 @@ import { localDate } from '../src/app/local-date';
 import { sampleConfig, SEED } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { fixedBox, withItems } from './t4-helpers';
-import { mountHistorical as mount, openShop, openShopBoxes } from './t6-helpers';
+import { key, mountHistorical as mount, openShop, openShopBoxes } from './t6-helpers';
 
 const config = sampleConfig();
 
@@ -234,6 +234,42 @@ describe('#139 物品回收 L04c 变体', () => {
     h.click('[data-action=shop-detail-sell]');
     expect(h.text('[data-testid=dialog]')).toContain('基础价 1 币 × 60% = 0.60 币／件');
     expect(h.text('[data-testid=lowprice-qty]')).toBe('2');
+  });
+});
+
+describe('R55 购箱“修理机器 / 保管”浮层', () => {
+  it('舞台内居中、宽度/高度受限，底边停在购买键上方', () => {
+    const css = readFileSync('src/ui/shop.css', 'utf8');
+    const block = /\.shop-rail \.shop-more-body \{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(block).toContain('position: fixed');
+    expect(block).toContain('left: 50%');
+    expect(block).toContain('bottom: 320px');
+    expect(block).toContain('width: min(900px, calc(100% - 40px))');
+    expect(block).toContain('max-height: min(520px, calc(100% - 120px))');
+    // 购买键顶 702；浮层底 = 992 - 320 = 672，留 30 设计像素。
+    expect(992 - 320).toBeLessThan(SHOP_LAYOUT.boxesButtons[0]![1] - 20);
+  });
+
+  it('点购买键先收起浮层并打开确认层；空白与 Esc 只关浮层，不关杂货铺', async () => {
+    const h = await mount({ config });
+    openShopBoxes(h);
+    const more = (): HTMLDetailsElement => h.root.querySelector<HTMLDetailsElement>('.shop-more')!;
+    more().open = true;
+    h.click('[data-action=buy-box][data-arg=scrap]');
+    expect(more().open).toBe(false);
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+    h.click('[data-testid=dialog-cancel]');
+    expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
+
+    more().open = true;
+    h.click('[data-testid=shop-stage]');
+    expect(more().open).toBe(false);
+    expect(h.root.querySelector('[data-testid=shop-stage]')).not.toBeNull();
+
+    more().open = true;
+    key({ key: 'Escape' });
+    expect(more().open).toBe(false);
+    expect(h.root.querySelector('[data-testid=shop-stage]')).not.toBeNull();
   });
 });
 
