@@ -9,7 +9,8 @@
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
 import { tutorialPhase, tutorialState } from '../../domain';
 import { assetUrl, icon, inventoryFruitAsset, inventoryFruitIcon } from '../assets';
-import { instanceVisual, knownItemVisual } from '../item-visual';
+import { knownItemVisual } from '../item-visual';
+import { itemVisualWithRecycler } from '../recycler-art';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, fruitName, instanceEffectText, instanceLabel, itemDef, itemName, kindName, money, qualityBadge, ratioText, SLOT_NAMES } from '../format';
@@ -132,7 +133,7 @@ function componentListCards(ctx: Ctx, s: GameState, selected: string | undefined
       const on = it.id === selected;
       const where = it.location === 'installed' ? '已安装' : '仓库';
       return `<button type="button" class="inv-card component-shelf${on ? ' is-selected' : ''}" data-quality="${esc(it.quality)}" data-action="inv-select" data-arg="${esc(it.id)}" data-testid="inv-comp-${esc(it.id)}" aria-pressed="${on}">
-        <span class="inv-card-art">${instanceVisual(it, 100)}</span>
+        <span class="inv-card-art">${itemVisualWithRecycler(it, 100)}</span>
         <b class="inv-card-name">${esc(instanceLabel(ctx.config, it))}${qualityBadge(it.quality)}</b>
         <span class="inv-card-sub">${esc(where)}</span>
       </button>`;
@@ -221,7 +222,7 @@ function componentDetail(ctx: Ctx, s: GameState, it: ItemInstance): string {
   const lowprice = installed ? '' : `<button type="button" class="inv-link" data-action="lowprice-sell" data-arg="${esc(it.defId)}">物品回收（基础价 60%）</button>`;
   return `<div class="inv-detail-item" data-testid="comp-${esc(it.id)}">
     <h2 class="inv-item-title" data-quality="${esc(it.quality)}">${esc(instanceLabel(ctx.config, it))}</h2>
-    <div class="inv-item-icon">${instanceVisual(it, 110)}</div>
+    <div class="inv-item-icon">${itemVisualWithRecycler(it, 110)}</div>
     <div class="inv-item-meta">${qualityBadge(it.quality)}<span>${esc(where)}</span><span>${installed ? '不可出售' : '可出售'}</span></div>
     <div class="inv-item-body">
       <ul class="effects">${instanceEffectText(ctx.config, it).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
