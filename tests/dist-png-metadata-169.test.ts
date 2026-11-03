@@ -68,6 +68,21 @@ describe('#169 PNG metadata at the actual checker entrypoint', () => {
     const compressed = deflateSync(Buffer.from([0, 12, 34, 56]));
     expect(externalRefs('a.PNG', withChunks(chunk('IHDR', rgbHeader), m(), chunk('IDAT', compressed.subarray(0, 3)), chunk('IDAT', compressed.subarray(3)), e()))).toEqual([]);
   });
+  it('exempts caBX URL A but still rejects distinct literal IDAT URL B in an eligible valid PNG', () => {
+    const otherUrl = 'https://example.invalid/pixel-bytes';
+    const wideHeader = Buffer.from(header); wideHeader.writeUInt32BE(32);
+    const scanline = Buffer.alloc(1 + 32 * 4, 32); scanline[0] = 0;
+    Buffer.from(otherUrl).copy(scanline, 1);
+    const stored = deflateSync(scanline, { level: 0 });
+    expect(stored.includes(Buffer.from(otherUrl))).toBe(true);
+    const image = withChunks(chunk('IHDR', wideHeader), m(), chunk('IDAT', stored), e());
+    // A disappears only on the validated exception path, while B remains outside its byte range.
+    expect(externalRefs('a.png', image)).toEqual([otherUrl]);
+    const result = runChecker(image);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(otherUrl);
+    expect(result.stderr).not.toContain(URL);
+  });
   it.each([
     ['javascript', 'a.js', `fetch("${URL}")`],
     ['css', 'a.css', `p{background:url("${URL}")}`],
