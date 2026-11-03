@@ -269,7 +269,7 @@ describe('库存、商店与搜箱', () => {
     expect(h.root.querySelector('[data-testid=shop-home]')).not.toBeNull();
     h.click('[data-testid=shop-browse]');
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);
-    expect(h.text('[data-testid=shop-scrap]')).toContain('已有搜箱任务');
+    expect(h.text('[data-testid=shop-search-status]')).toContain('整箱入库后才能再买');
     key({ key: '1', code: 'Digit1', altKey: true });
     h.advance(config.boxes.openMs + 2500);
     expect(h.state().boxes?.revealIndex).toBe(1);

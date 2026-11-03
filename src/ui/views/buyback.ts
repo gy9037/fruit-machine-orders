@@ -7,7 +7,7 @@ import type { BuybackRow, GameState, ItemInstance } from '../../domain';
 import { buybackRemainingMs } from '../../domain';
 import { icon } from '../assets';
 import { pageArt } from '../page-art';
-import { instanceVisual, knownItemVisual } from '../item-visual';
+import { itemVisualWithRecycler, knownVisualWithRecycler } from '../recycler-art';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { QUALITY_LABELS, duration, esc, instanceLabel, itemName, kindName, money, ratioText, upgradeLabel } from '../format';
@@ -102,18 +102,19 @@ function rowHtml(ctx: Ctx, s: GameState, row: BuybackRow, selected: boolean): st
   const reason = reasonOf(ctx, s, row);
   const name = itemName(ctx.config, row.defId);
   const avail = row.remaining === 0 ? '本轮额度已收满' : held === 0 ? '暂不可售 · 未持有' : `可售 ${sellable} 件`;
-  return `<li class="buyback-row${selected ? ' is-selected' : ''}" data-key="bb-${esc(row.defId)}" data-testid="buyback-${esc(row.defId)}"${def ? ` data-quality="${esc(def.qualityId)}"` : ''} data-sellable="${t?.ok ? '1' : '0'}">
+  const availState = row.remaining === 0 ? 'quota' : held === 0 ? 'held' : 'ok';
+  return `<li class="buyback-row${selected ? ' is-selected' : ''}" data-key="bb-${esc(row.defId)}" data-testid="buyback-${esc(row.defId)}"${def ? ` data-quality="${esc(def.qualityId)}"` : ''} data-sellable="${t?.ok ? '1' : '0'}" data-avail="${availState}">
       ${pageArt('L04c-buyback-row', 'bb-row-art')}
       <div class="bb-action"><button type="button" class="shop-sell-mini" data-action="buyback-sell" data-arg="${esc(row.defId)}"${t?.ok ? '' : ' disabled'} title="${esc(t?.ok ? '卖给老板' : reason || '暂不可售')}" aria-label="卖给老板：${esc(name)}"><span aria-hidden="true">卖</span><span class="sr">卖给老板</span></button></div>
       <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(row.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(name)} 的收购详情">
-        <span class="bb-thumb">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 112) : ''}</span>
+        <span class="bb-thumb">${def ? knownVisualWithRecycler(def.id, def.qualityId, def.kind, 112) : ''}</span>
         <span class="bb-main">
           <span class="bb-name"${def ? ` data-quality="${esc(def.qualityId)}"` : ''}><b>${esc(name)}</b>${def ? kindBadge(def.qualityId, def.kind) : ''}</span>
           <span class="bb-facts">
             <span class="bb-price"><i>收购价</i><b class="num" data-testid="bb-price">${money(row.unitPrice, ctx.scale)}</b> 币/件</span>
             <span class="bb-avail" data-testid="bb-sellable">${esc(avail)}</span>
           </span>
-          <span class="bb-quota"><i>本轮还收</i><b class="num" data-testid="bb-remaining">${row.remaining}</b>/<span class="num" data-testid="bb-quota">${row.quota}</span> 件 · <i>仓库</i><b class="num" data-testid="bb-held">${held}</b> 件<span class="sr">系数 <span data-testid="bb-factor">${ratioText(row.factor)}</span></span></span>
+          <span class="bb-quota is-sr"><i>本轮还收</i><b class="num" data-testid="bb-remaining">${row.remaining}</b>/<span class="num" data-testid="bb-quota">${row.quota}</span> 件 · <i>仓库</i><b class="num" data-testid="bb-held">${held}</b> 件<span class="sr">系数 <span data-testid="bb-factor">${ratioText(row.factor)}</span></span></span>
         </span>
       </button>
       ${selected ? `<span class="bb-current" data-testid="bb-current">查看中</span>` : ''}</li>`;
@@ -162,7 +163,7 @@ function detailHtml(ctx: Ctx, s: GameState, row: BuybackRow | null): string {
   const reason = row.remaining === 0 ? '本轮额度已收满，下一轮重新定额度' : held === 0 ? '仓库里没有这件，不能卖' : !t.ok ? t.reason : '';
   return `<div class="shop-detail-inner" data-testid="shop-detail" data-def="${esc(row.defId)}">
     <h2 class="shop-detail-title" style="${shopPx(SHOP_LAYOUT.detailTitle)}"${def ? ` data-quality="${esc(def.qualityId)}"` : ''}>${esc(itemName(ctx.config, row.defId))}${def ? kindBadge(def.qualityId, def.kind) : ''}</h2>
-    <div class="shop-detail-art" style="${shopPx(SHOP_LAYOUT.detailArt)}">${def ? knownItemVisual(def.id, def.qualityId, def.kind, 118) : ''}</div>
+    <div class="shop-detail-art" style="${shopPx(SHOP_LAYOUT.detailArt)}">${def ? knownVisualWithRecycler(def.id, def.qualityId, def.kind, 126) : ''}</div>
     <dl class="shop-detail-facts" style="${shopPx(SHOP_LAYOUT.detailFacts)}">
       <div><dt>可售</dt><dd><b class="num" data-testid="shop-buyback-sellable">${cap}</b> 件</dd></div>
       <div><dt>收购单价</dt><dd><b class="num">${money(row.unitPrice, ctx.scale)}</b> 币</dd></div>
@@ -186,7 +187,7 @@ export function channelNote(ctx: Ctx): string {
   const sale = ctx.config.lowPriceSale;
   if (sale === null) return '物品不设常驻回收；';
   const pct = (sale.ratio.num * 100) / sale.ratio.den;
-  return `未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 ${pct}% 随时成交、不占额度；没有原价常驻出售。`;
+  return `未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 ${pct}% 随时成交、不占额度；没有原价常驻出售，也没有单独的物品回收页。`;
 }
 
 /** 收购/低价共用 L04c 舞台：标题、清单、详情、底部纸面由各页传入。 */
@@ -271,6 +272,6 @@ export function buybackSellBody(ctx: Ctx, defId: string, round: number): string 
 export function saleItemVisuals(ctx: Ctx, s: GameState, ids: readonly string[]): string {
   return `<ul class="sale-items">${ids.map(id => {
     const item = s.inventory.items[id];
-    return item ? `<li data-key="sale-${esc(id)}">${instanceVisual(item, 36)}<span>${esc(instanceLabel(ctx.config, item))} · ${esc(id)}</span></li>` : '';
+    return item ? `<li data-key="sale-${esc(id)}">${itemVisualWithRecycler(item, 36)}<span>${esc(instanceLabel(ctx.config, item))} · ${esc(id)}</span></li>` : '';
   }).join('')}</ul>`;
 }

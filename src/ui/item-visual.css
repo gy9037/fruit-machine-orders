@@ -11,6 +11,14 @@
 .item-level { white-space: nowrap; }
 .item-visual .item-level { position: absolute; right: 1px; bottom: 1px; padding: 0 3px; border-radius: 3px; background: #2a2230d9; color: #fff8e6; font-size: 10px; font-weight: 700; line-height: 1.4; }
 .item-visual.unknown .item-frame { border-style: dashed; border-color: #b1afa3; background: #6d706d; }
+/* recycler 缺私有净件时的原生剪影：料斗/机身/出料口，不用扳手充当正式道具。 */
+.recycler-visual .recycler-glyph { position: absolute; inset: 12%; width: 76%; height: 76%; fill: rgba(247, 241, 225, 0.72); stroke: #4d6b50; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.recycler-visual[data-quality='gray'] .recycler-glyph { stroke: #6d6a63; fill: rgba(238, 236, 229, 0.8); }
+.recycler-visual[data-quality='green'] .recycler-glyph { stroke: #356b3d; fill: rgba(223, 242, 211, 0.78); }
+.recycler-visual[data-quality='blue'] .recycler-glyph { stroke: #3a628f; fill: rgba(219, 234, 246, 0.78); }
+.recycler-visual[data-quality='purple'] .recycler-glyph { stroke: #6d4a85; fill: rgba(238, 228, 245, 0.78); }
+.recycler-visual[data-quality='gold'] .recycler-glyph { stroke: #9a711b; fill: rgba(249, 238, 206, 0.8); }
+.recycler-visual[data-quality='red'] .recycler-glyph { stroke: #8f3a33; fill: rgba(246, 224, 219, 0.8); }
 .workshop-bench .ws-detail-art > .item-visual { display: block; margin: 0 0 6px; }
 .installed-detail .item-visual, .done-list .item-visual { margin-right: 6px; }
 .search-bench .box-item.revealed .item-visual { width: min(var(--iv-size), 100%); height: auto; aspect-ratio: 1; }

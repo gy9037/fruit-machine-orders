@@ -6,12 +6,12 @@
 
 import { computeModifiers, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, tutorialDriveRepaired, tutorialPhase, tutorialProgress, tutorialSale, tutorialState, upgradePlan } from '../../domain';
 import type { GameState, ItemInstance, Modifiers } from '../../domain';
-import { assetUrl, icon, img } from '../assets';
+import { icon } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx, Trial, WorkshopTab } from '../ctx';
 import { effectsText, esc, exactMoney, instanceEffectText, instanceLabel, itemName, money, qualityBadge, ratioText, SLOT_NAMES, symbolName } from '../format';
 import { renderFirstRepair, repairGoal } from './first-repair';
-import { bodyPlacement, instanceVisual } from '../item-visual';
+import { itemVisualWithRecycler } from '../recycler-art';
 import { SEARCH_NAV_ICON } from '../search-art';
 import { workshopArt, workshopPx, WORKSHOP_LAYOUT, WORKSHOP_SLOTS } from '../workshop-art';
 import { hudWallet } from '../hud';
@@ -25,22 +25,11 @@ function share(ctx: Ctx, mods: Modifiers, symbolId: string): number {
 const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
 
 /**
- * 回收分拣器已有 1586×992 RGBA 净件（R18-PROD-ITEM-RECYCLER 的现行来源），但 item-art 的全局表
- * 明确不含 recycler。这里只在改装页消费该净件并沿用同一 alpha 外接框，其他页面维持原回退，
- * 避免为了本页把未验收的道具图扩散到库存/开箱。
+ * recycler 的净件、alpha 外接框与缺图剪影统一由 recycler-art 消费：
+ * 候选行、预览、三槽本体、槽卡圆点和升级/转换详情都走同一 helper，确保同 ID 同造型。
+ * 其他组件仍用 item-visual 的既有合同，不为本页扩散未验收的组件图。
  */
-const RECYCLER_BODY = { px: [1586, 992], bounds: [159, 144, 1535, 893] } as const;
-function workshopVisual(item: ItemInstance, size: number): string {
-  if (item.defId !== 'recycler') return instanceVisual(item, size);
-  const url = assetUrl('component-recycler');
-  if (url === null) return instanceVisual(item, size);
-  const p = bodyPlacement(RECYCLER_BODY);
-  const level = item.upgrade?.level;
-  const levelTag = level === undefined || !Number.isSafeInteger(level) || level < 1
-    ? ''
-    : `<span class="item-level"><span aria-hidden="true">Lv${esc(level)}</span><span class="sr">等级 ${esc(level)}</span></span>`;
-  return `<span class="item-visual" data-quality="${esc(item.quality)}" style="--iv-size:${Math.round(size)}px"><span class="item-frame" aria-hidden="true"></span><img class="item-body" src="${esc(url)}" alt="" draggable="false" style="left:${p.left.toFixed(3)}%;top:${p.top.toFixed(3)}%;width:${p.width.toFixed(3)}%;height:${p.height.toFixed(3)}%">${levelTag}</span>`;
-}
+const workshopVisual = (item: ItemInstance, size: number): string => itemVisualWithRecycler(item, size);
 
 interface CompareRow { label: string; a: string; b: string; note: string; same: boolean }
 
@@ -109,8 +98,8 @@ function slotView(ctx: Ctx, s: GameState, slotId: string, selected: ItemInstance
   let state = instanceLabel(ctx.config, installed);
   if (plan !== null) {
     if (plan.legacy) state = '旧版';
-    else if (plan.next === null) state = '满级';
-    else if (plan.materialIds !== null) state = '可升级';
+    else if (plan.next === null) state = `满级 · Lv${plan.level}`;
+    else if (plan.materialIds !== null) state = `可升级 · Lv${plan.level}`;
   }
   return { item: installed, preview: false, blocked: false, replacing: false, state };
 }
@@ -121,7 +110,7 @@ function slotCard(ctx: Ctx, s: GameState, slotId: string, name: string, selected
   const base = view.item !== undefined ? instanceLabel(ctx.config, view.item) : view.state;
   const label = view.state === '旧版' && !base.includes('旧版') ? `${base}（旧版）` : base;
   const state = view.state === label ? label : `${label} · ${view.state}`;
-  const kind = view.preview ? (view.blocked ? 'blocked' : 'preview') : view.item === undefined ? 'empty' : view.state === '可升级' ? 'upgrade' : 'installed';
+  const kind = view.preview ? (view.blocked ? 'blocked' : 'preview') : view.item === undefined ? 'empty' : view.state.startsWith('可升级') ? 'upgrade' : 'installed';
   return `<article class="slot-card${view.item === undefined ? ' empty' : ''}${view.preview ? ' preview' : ''}${view.blocked ? ' blocked' : ''}${selected ? ' selected' : ''}" data-key="slot-${esc(slotId)}" data-testid="slot-${esc(slotId)}" data-state="${esc(kind)}" style="${workshopPx([x + offset, y, w, h])}">
     <button type="button" class="slot-pick" data-action="ws-slot" data-arg="${esc(slotId)}" aria-pressed="${selected}" aria-label="选择${esc(name)}，${esc(state)}">
       <span class="slot-chip-top"><b>${esc(name)}</b><i class="slot-dot" aria-hidden="true">${view.item === undefined ? '' : workshopVisual(view.item, 24)}</i></span>
@@ -219,7 +208,9 @@ export function convertBody(ctx: Ctx, itemId: string): string {
 function installedBlock(ctx: Ctx, s: GameState, replaced: ItemInstance | undefined, name: string, slotId: string, open = false): string {
   if (replaced === undefined) return `<p class="muted">${esc(name)}为空槽。</p>`;
   const un = trial(ctx, { type: 'UninstallComponent', slotId });
-  return `<details class="ws-installed" data-testid="installed-${esc(slotId)}"${open ? ' open' : ''}><summary><span>当前${esc(name)}：<b>${esc(instanceLabel(ctx.config, replaced))}</b></span>${qualityBadge(replaced.quality)}</summary>
+  const plan = upgradePlan(s, ctx.config, replaced.id);
+  const upgradeMark = plan !== null && plan.next !== null && plan.materialIds !== null ? ' · 可升级' : plan !== null && plan.legacy ? ' · 旧版' : '';
+  return `<details class="ws-installed" data-testid="installed-${esc(slotId)}"${open ? ' open' : ''}><summary><span>当前${esc(name)}：<b>${esc(instanceLabel(ctx.config, replaced))}</b>${upgradeMark}</span>${qualityBadge(replaced.quality)}</summary>
     <div class="installed-detail"><div class="ws-detail-art">${workshopVisual(replaced, 48)}</div>
     <ul class="effects">${instanceEffectText(ctx.config, replaced).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <button type="button" data-action="ws-uninstall" data-arg="${esc(slotId)}"${un.ok ? '' : ' disabled'}>卸下回仓</button>
@@ -228,11 +219,11 @@ function installedBlock(ctx: Ctx, s: GameState, replaced: ItemInstance | undefin
 }
 
 /** 预览区（固定内部滚动）：标题、本体、效果、已装件、安装前后对比、升级配方（配方自身再滚动）。 */
-function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, slotId: string, name: string): string {
+function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, slotId: string, name: string, blockedReason: string | null): string {
   const replacedId = s.machine.slots[slotId] ?? null;
   const replaced = replacedId === null ? undefined : s.inventory.items[replacedId];
   if (selected === null) {
-    return `<h2>${esc(name)} · 通用槽</h2>${installedBlock(ctx, s, replaced, name, slotId, true)}<p class="muted">选择上方待装零件，查看安装前后变化。</p>`;
+    return `<h2>${esc(name)} · 通用槽</h2>${installedBlock(ctx, s, replaced, name, slotId, true)}<p class="muted">选择上方待装零件，查看安装前后变化。</p>${blockedReason === null ? '' : `<p class="ws-lock-note" data-testid="ws-install-lock">${esc(blockedReason)}</p>`}`;
   }
   const before = computeModifiers(installedComponents(s.machine.slots, s.inventory.items, ctx.config), ctx.config);
   const t = trial(ctx, { type: 'InstallComponent', itemId: selected.id, slotId });
@@ -383,14 +374,20 @@ export function renderWorkshop(ctx: Ctx): string {
   // 旧马达装好后立刻给一个可见的调校反馈：夹板纸上的小徽标 + 机柜前的轻微青绿光。
   const tuned = tutorialState(s) !== null && tutorialSale(s) === null && tutorialDriveRepaired(s);
   const views = new Map(slots.map((id) => [id, slotView(ctx, s, id, selected, showPreview && id === slotId)]));
+  const anyInstalled = slots.some((id) => s.machine.slots[id] !== null);
   const list = candidates.length === 0
-    ? '<p class="ws-empty">尚无可安装组件，箱子随机产出。</p>'
+    ? `<p class="ws-empty">${anyInstalled ? '没有待装组件；已装件可在右侧查看与升级。' : '尚无可安装组件，箱子随机产出。'}</p>`
     : `<ul class="cand-list">${candidates.map((c) => {
       const blocked = !trial(ctx, { type: 'InstallComponent', itemId: c.id, slotId }).ok;
       return `<li data-key="${esc(c.id)}"><button type="button" class="cand${blocked ? ' is-blocked' : ''}" data-action="ws-select" data-arg="${esc(c.id)}" aria-pressed="${c.id === selected?.id}">
       <span class="cand-art">${workshopVisual(c, 54)}</span><span class="cand-text"><b>${esc(instanceLabel(ctx.config, c))}</b> ${qualityBadge(c.quality)}${blocked ? '<span class="cand-flag">当前槽不可安装</span>' : ''}</span><span class="cand-go" aria-hidden="true">›</span></button></li>`;
     }).join('')}</ul>`;
   const trialOk = selected !== null && trial(ctx, { type: 'InstallComponent', itemId: selected.id, slotId }).ok;
+  // 未选中时也给出“为什么都不能装”的唯一原因：候选行的禁用标记只说明结果，原因在预览纸说一次。
+  const blockedReasons = selected === null
+    ? candidates.flatMap((c) => { const t = trial(ctx, { type: 'InstallComponent', itemId: c.id, slotId }); return t.ok ? [] : [t.reason]; })
+    : [];
+  const blockedReason = selected === null && candidates.length > 0 && blockedReasons.length === candidates.length ? blockedReasons[0]! : null;
   const cost = costLineText(ctx, s, tab, slotId, selected);
   const chips = slots.map((id, i) => slotCard(ctx, s, id, names[id] ?? id, id === slotId, i * (WORKSHOP_LAYOUT.chip[2] + WORKSHOP_LAYOUT.chipGap), views.get(id)!)).join('');
   const link = showPreview ? previewLink(slotId, candidates.findIndex((c) => c.id === selected.id)) : '';
@@ -421,7 +418,7 @@ export function renderWorkshop(ctx: Ctx): string {
           <section class="cand-col" aria-labelledby="cand-h" style="${workshopPx(WORKSHOP_LAYOUT.candidates)}">
             <h2 id="cand-h" class="sr">待装组件</h2>${list}
           </section>
-          <section class="preview-col" aria-label="安装对比" style="${workshopPx(WORKSHOP_LAYOUT.preview)}">${installPreview(ctx, s, selected, slotId, names[slotId] ?? slotId)}</section>
+          <section class="preview-col" aria-label="安装对比" style="${workshopPx(WORKSHOP_LAYOUT.preview)}">${installPreview(ctx, s, selected, slotId, names[slotId] ?? slotId, blockedReason)}</section>
         </div>
         <div class="ws-panel ws-panel-repair" role="tabpanel" id="ws-panel-repair" aria-labelledby="ws-tab-repair"${tab === 'repair' ? '' : ' hidden'}>
           <div class="ws-paper-scroll ws-repair-panel" style="${workshopPx(WORKSHOP_LAYOUT.repairPanel)}">${renderFirstRepair(ctx, s.firstRepair.mode === 'required' && s.firstRepair.version === 1 ? { omitCurrentAction: true, openHistory: true, hideGoalAction: true } : { openHistory: true, allowRepair: true })}</div>
