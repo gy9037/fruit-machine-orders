@@ -114,9 +114,13 @@
 .mc-board .mc-memory > span { color: #3e2c1d; font-size: 25px; }
 .mc-board .mc-coin-slot { z-index: 4; padding: 0; background: transparent; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
 .mc-board .mc-coin-chute { position: absolute; width: 100%; left: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
+/* 小投币口只做 C2 静态入口：同托盘材质，不加 canvas/动画舞台；等比内缩，裁切留在圆角内。 */
+.mc-board .mc-coin-chute.coin-c2-slot { border-radius: 4px; overflow: hidden; }
+.mc-board .mc-coin-chute.coin-c2-slot .coin-c2-tray { object-fit: contain; border-radius: 3px; }
 .mc-board .mc-coin-slot:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 18px #ffd08a88; outline: none; }
 .mc-board .mc-coin-slot:hover:not(:focus-visible) { border-color: transparent; box-shadow: none; }
-.mc-board .mc-coin-slot:hover:not([disabled]) .coin-guide-tray { filter: brightness(1.12); }
+.mc-board .mc-coin-slot:hover:not([disabled]) .coin-guide-tray,
+.mc-board .mc-coin-slot:hover:not([disabled]) .coin-c2-tray { filter: brightness(1.12); }
 .mc-board .mc-coin-slot[disabled] { cursor: not-allowed; filter: brightness(.6) saturate(.6); }
 
 /* #141 R5B：上局积分单独一条读数（红灯光牌中央），与左右两个读数并列但不混用单位。 */

@@ -12,7 +12,7 @@ import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioTe
 import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolIsPoint, symbolRewardName, visibleFruits } from '../fruits';
 import { iconTier, symbolIconTier, topMultiplier } from '../lamp-size';
 import { renderFirstRepair } from './first-repair';
-import { artDigits, coinC2Chute, coinChute, pageArt } from '../page-art';
+import { artDigits, coinC2Chute, coinC2Slot, coinChute, pageArt } from '../page-art';
 import { guideUiState } from '../guide';
 
 /** 格位序号 → 7×7 外环坐标（顺时针：上 7、右 5、下 7、左 5）。格位排列是项目配置顺序，不代表原机布局。 */
@@ -831,7 +831,7 @@ export function renderMachine(ctx: Ctx): string {
             <span class="mc-readout-label mc-credit-label m35-readout-label at" aria-hidden="true" ${at(READOUT_BOX.rightLabel)}>可用机台分</span>
             <div class="mc-credit m35-readout at" ${at(READOUT_BOX.left)}><b class="num" role="img" data-testid="machine-harvest-readout" aria-label="本局收获 ${harvest} 个"><span aria-hidden="true">${artDigits(String(harvest).padStart(4, '0'))}</span></b></div>
             <div class="mc-credit m35-readout at" ${at(READOUT_BOX.right)}><b class="num" data-testid="machine-credit-readout" aria-label="${esc(`机台积分 ${credit === null ? 0 : credit.whole} 分`)}">${artDigits(String(credit === null ? 0 : credit.whole).padStart(4, '0'))}</b></div>
-            ${credit === null ? '' : `<button type="button" class="mc-coin-slot m35-coin-slot at" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinChute('mc-coin-chute')}</button>`}
+            ${credit === null ? '' : `<button type="button" class="mc-coin-slot m35-coin-slot at" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinC2Slot('mc-coin-chute') ?? coinChute('mc-coin-chute')}</button>`}
           </div>
           <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
           <div class="mc-deck" aria-label="操作区">

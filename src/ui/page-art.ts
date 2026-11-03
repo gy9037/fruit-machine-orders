@@ -43,6 +43,18 @@ export function coinC2Chute(cls: string): string | null {
   </span>`;
 }
 
+/**
+ * 机台页小投币口的 C2 静态入口：同一张 C2 托盘图、同一五金语言，但没有 canvas／动画舞台。
+ * 只负责外观；点击仍由外层 button 打开投币弹窗。缺图/未启用时调用方回退 coinChute。
+ */
+export function coinC2Slot(cls: string): string | null {
+  const c2 = c2CoinAssets();
+  if (c2 === null) return null;
+  return `<span class="coin-chute-visual ${esc(cls)} has-c2 coin-c2-slot" aria-hidden="true">
+    <img src="${esc(c2.tray)}" class="coin-c2-tray" data-asset-id="C2-COIN-TRAY" alt="" draggable="false">
+  </span>`;
+}
+
 const PEOPLE = new Set(['lao_chen', 'xiao_man', 'liang_shu', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai']);
 const PERSON_BOUNDS: Record<string, readonly number[]> = {
   lao_chen: [176, 25, 894, 1475], xiao_man: [205, 42, 849, 1476], liang_shu: [149, 32, 904, 1476], wan_li: [189, 25, 838, 1487],
