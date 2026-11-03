@@ -21,7 +21,7 @@
   position: relative;
   display: block;
   min-width: 0;
-  height: 132px;
+  height: 156px;
   overflow: hidden;
   padding: 0;
   border: 1px solid #c8b48d;
@@ -62,13 +62,13 @@
 .visit-gift-card-art {
   display: grid;
   place-items: center;
-  width: 74px;
-  height: 74px;
+  width: 84px;
+  height: 84px;
   flex: none;
 }
 .visit-gift-card-art .gift-fruit-img {
-  width: 64px;
-  height: 64px;
+  width: 78px;
+  height: 78px;
   object-fit: contain;
   filter: drop-shadow(0 3px 3px #0002);
 }
@@ -84,7 +84,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #2b2117;
-  font: 700 18px/1.15 var(--hud-font, 'Songti SC', serif);
+  font: 700 20px/1.15 var(--hud-font, 'Songti SC', serif);
 }
 .visit-gift-card-meta {
   max-width: 100%;
@@ -92,7 +92,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #6b573a;
-  font: 400 13px/1.25 'Songti SC', serif;
+  font: 400 14px/1.25 'Songti SC', serif;
 }
 .visit-gift-card-meta.is-blocked { color: #8a2f1f; }
 .visit-gift-card .visit-pref-tag { padding: 0 3px; font-size: 10px; line-height: 1.35; }
@@ -106,40 +106,7 @@
   font-size: 24px;
 }
 
-/* 大果盘：四个生产母版整果/切面，只作装饰，不表示库存；空库存时卡片会变灰。 */
-.visit-gift-hero {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  pointer-events: none;
-}
-.visit-gift-plate {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 17px;
-  height: 54px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 50% 38%, #f6e9cb 0 44%, #d8b98a 45% 62%, #8c6438 63% 72%, #4b321d 73% 100%);
-  box-shadow: 0 7px 12px #2a180b44, inset 0 2px 3px #fff6dc99;
-}
-.visit-gift-hero-fruit {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 98px;
-  height: 98px;
-  transform: translateY(calc(var(--i) * -3px)) rotate(calc((var(--i) - 1.5) * 3deg));
-}
-.visit-gift-hero-fruit .gift-fruit-img {
-  width: 88px;
-  height: 88px;
-  object-fit: contain;
-  filter: drop-shadow(0 5px 5px #2a180b4d);
-}
+/* 大果盘由 fruit-plate.css 统一承载：R24 空盘 + R19 四果，聚成前后两排。 */
 
 /* 选中行与说明：左边“已选… · 1 枚”，右边同品种实时整果库存。 */
 .visit-gift-summary {

@@ -3,6 +3,7 @@
 // 无来访只看空态，不留假客人；赠尝只列主四果（历史果持有才追加），不出现设计示例库存。
 
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { bpRatio } from '../src/domain';
 import { fruitName, money } from '../src/ui/format';
 import { renderVisit } from '../src/ui/views/visit';
@@ -148,4 +149,38 @@ describe('#139 接待三视图共用舞台', () => {
     known.click('[data-testid=hs-reception]');
     expect(known.text('[data-testid=visit-pref]')).toContain(fruitName(pref.fruitId));
   });
+  it('R54 画外栏与 R24 果盘：舞台 contain、右板落到舞台底缘，赠尝/推介共用写实盘', async () => {
+    const h = await mount(fixture(true));
+    h.click('[data-testid=hs-reception]');
+    expect(h.root.querySelector('.visit-bench')).not.toBeNull();
+    expect(h.root.querySelector('.visit-stage-wrap')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=visit-chrome-top]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=visit-chrome-bottom]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=visit-back-shop]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=visit-wallet]')).not.toBeNull();
+    const panel = h.root.querySelector<HTMLElement>('.visit-panel-wrap')!;
+    expect(panel.getAttribute('style')).toContain('--x:900;--y:67;--w:620;--h:944');
+    const css = readFileSync('src/ui/visit.css', 'utf8');
+    expect(css).toContain('grid-template-rows: 56px minmax(0, 1fr) 56px');
+    expect(css).toContain('.visit-stage-wrap { position: relative; min-height: 0; overflow: hidden; }');
+    const app = readFileSync('src/ui/app.ts', 'utf8');
+    const visitScale = /const visit = Math\.min\([^;]+;/.exec(app)?.[0] ?? '';
+    expect(visitScale).toContain('vh - 112');
+
+    h.click('[data-testid=visit-open-gift]');
+    const giftPlate = h.root.querySelector('[data-testid=visit-gift-hero]')!;
+    expect(giftPlate.classList.contains('fruit-plate-hero')).toBe(true);
+    expect(giftPlate.querySelectorAll('.fruit-plate-fruit')).toHaveLength(4);
+    // 私有构建有 R24 盘件时输出盘沿裁片；公开构建缺件走显式 fallback，不用旧椭圆盘冒充。
+    expect(giftPlate.querySelector('.fruit-plate-front') !== null || giftPlate.classList.contains('is-fallback')).toBe(true);
+    h.click('[data-testid=visit-back]');
+    h.click('[data-testid=visit-open-recommend]');
+    const purchasePlate = h.root.querySelector('[data-testid=visit-purchase-hero]')!;
+    expect(purchasePlate.classList.contains('fruit-plate-hero')).toBe(true);
+    expect(purchasePlate.querySelectorAll('.fruit-plate-fruit')).toHaveLength(4);
+    const plateCss = readFileSync('src/ui/fruit-plate.css', 'utf8');
+    expect(plateCss).toContain('clip-path: inset(60% 0 0 0)');
+    expect(plateCss).toContain('.fruit-plate-hero.is-fallback');
+  });
+
 });

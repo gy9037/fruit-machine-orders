@@ -118,11 +118,12 @@ describe('#139 搜箱 L05 舞台', () => {
   it('坐标事实源与舞台缩放：箱壳/格盘/信息面/按键与 4×4 基准格', () => {
     expect(SEARCH_SIZE).toEqual([1586, 992]);
     expect(SEARCH_LAYOUT.shell).toEqual([250, 0, 938, 984]);
-    expect(SEARCH_LAYOUT.grid).toEqual([361, 212, 717, 643]);
+    // R54：格盘对齐 R24 箱内衬布 [357,208,718,626]，底行不再压到箱前壁。
+    expect(SEARCH_LAYOUT.grid).toEqual([357, 208, 718, 626]);
     expect(SEARCH_LAYOUT.title).toEqual([1252, 88, 320, 84]);
     expect(SEARCH_LAYOUT.leave).toEqual([1250, 730, 309, 66]);
-    expect(SEARCH_CELL_W).toBeCloseTo(179.25, 5);
-    expect(SEARCH_CELL_H).toBeCloseTo(160.75, 5);
+    expect(SEARCH_CELL_W).toBeCloseTo(179.5, 5);
+    expect(SEARCH_CELL_H).toBeCloseTo(156.5, 5);
     const css = readFileSync('src/ui/workshop.css', 'utf8');
     expect(css).toContain('.drawer.drawer-search');
     expect(css).toContain('width: 1586px; height: 992px');

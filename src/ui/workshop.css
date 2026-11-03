@@ -116,9 +116,11 @@
 .search-stage button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
 .search-stage:not(:has(.search-desk-art)) { background: radial-gradient(1100px 680px at 36% 42%, #4b3320, #17100b 76%); }
 
-/* 桌面 / 箱壳：净件原坐标，不裁切、不重采样。 */
+/* 桌面 / 箱壳：净件原坐标，不裁切、不重采样。
+   R54：R23-SEARCH-DESK 是整张舞台（桌面＋打开的箱壳＋衬布＋右栏暗部），不再叠箱壳净件。 */
 .search-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .search-desk-art { position: absolute; left: 0; top: 0; width: 1586px; height: 992px; object-fit: fill; display: block; }
+.search-desk-stage { object-fit: fill; }
 /* 缺整张净底时：从左/右补箱外台面，箱壳与格盘仍由独立净件覆盖。 */
 .search-desk-left-art { position: absolute; left: 0; top: 0; width: 250px; height: 992px; object-fit: fill; display: block; }
 .search-desk-right-art { position: absolute; left: 1188px; top: 0; width: 22px; height: 992px; object-fit: fill; display: block; }
@@ -143,7 +145,8 @@
   width: 100%; height: var(--board-h, 643px); gap: 0; padding: 0; margin: 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
 }
-.search-stage .box-grid-cell { position: relative; min-width: 0; min-height: 0; border: 1px solid #ffffff1f; border-radius: 6px; background: #232422; }
+.search-stage .box-grid-cell { position: relative; min-width: 0; min-height: 0; border: 1px solid #ffffff38; border-radius: 5px; background: #1a1b18a6; box-shadow: inset 0 0 0 1px #00000040; }
+.search-stage.is-r24-desk .box-grid-cell { background: #1718158c; border-color: #ffffff42; }
 .cell-art { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: fill; display: block; }
 .search-board.is-opening .search-board-scroll { filter: brightness(.84); }
 
@@ -154,12 +157,23 @@
   font-size: 20px; line-height: 1.2; text-align: center;
 }
 .search-stage .box-item.revealed { background: #241c15; border: 2px solid #ffffff26; box-shadow: inset 0 0 0 1px #00000059; }
-.search-stage .box-item.revealed .item-visual { filter: drop-shadow(0 6px 10px #0009); background: transparent; }
+.search-stage .box-item.revealed .item-visual { filter: drop-shadow(0 6px 10px #0009); background: transparent; transform: translateY(-5%); }
 .search-stage .box-item.revealed .item-visual .item-frame { border: 0; background: none; }
 .search-stage .box-item.revealed .item-name {
-  position: absolute; left: 0; right: 0; bottom: 0; display: block; padding: 24px 8px 8px;
-  font: 700 22px/1.2 'Songti SC', serif; color: #fdf4e2; text-shadow: 0 1px 3px #000, 0 0 6px #000;
-  background: linear-gradient(#0000, #000000b3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  position: absolute; left: 0; right: 0; bottom: 0; display: block; padding: 26px 8px 9px;
+  font: 700 23px/1.2 'Songti SC', serif; color: #fdf4e2; text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  background: linear-gradient(#0000, #000000b8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 单列格较窄：名称最多两行，避免“封闭式开关电源”被截成半截。 */
+.search-stage .box-item.revealed[data-w='1'] .item-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 20px;
+  line-height: 1.18;
+  max-height: 3.1em;
+  padding-top: 18px;
 }
 .search-stage .box-item.revealed .quality { position: absolute; right: 7px; top: 7px; z-index: 2; font-size: 14px; box-shadow: 0 1px 3px #0008; }
 .search-stage .box-item .ordinal { position: absolute; left: 7px; top: 5px; z-index: 2; font: 600 15px/1 'Songti SC', serif; color: #f6ecd6aa; text-shadow: 0 1px 2px #000; }
@@ -269,6 +283,11 @@
   content: ''; position: absolute; left: 1210px; top: 0; width: 376px; height: 992px; pointer-events: none;
   background: linear-gradient(90deg, #0b0806cc, #0b080600 46px), linear-gradient(180deg, #00000000 62%, #00000073);
 }
+/* R24 底图自带右栏暗部与箱口投影：只加一层很轻的左缘过渡，不再平涂第二块黑板。 */
+.search-stage.is-r24-desk .search-side::before {
+  background: linear-gradient(90deg, #0b0806a6, #0b080612 42px), linear-gradient(180deg, #00000000 68%, #0000002e);
+}
+.search-stage.is-r24-desk .search-side::after { display: none; }
 .search-side-material-hold { position: absolute; z-index: 0; pointer-events: none; overflow: hidden; }
 .search-side-material { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .9; }
 .search-side-head { display: contents; }
@@ -322,6 +341,19 @@
 .search-stage .search-leave { height: 100%; }
 /* 活动态离开键本身即完整木牌，不再套一层纸/木外框。 */
 .search-stage .search-side-actions:has(> .search-leave) { padding: 0; border: 0; background: none; box-shadow: none; }
+/* R54 完成态：四个后续动作收成 2×2 次键，主键只在“再买一箱”，中段留白。 */
+.search-stage .search-side-actions.is-done-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 58px;
+  align-content: end; gap: 8px 10px; padding: 0; border: 0; background: none; box-shadow: none;
+}
+.search-stage .search-side-actions.is-done-grid .search-act {
+  height: 58px; padding: 0 8px; border-width: 1px; border-color: #7d6644;
+  background: linear-gradient(180deg, #241c16cc, #17110dcc); color: #e6d3b2;
+  font-size: 22px; letter-spacing: .02em;
+}
+.search-stage .search-side-actions.is-done-grid .search-act.primary {
+  border-color: #b07a3e; background: linear-gradient(180deg, #4a2f18, #2a1a0e); color: #ffe9c2;
+}
 
 /* 完成态：同一空箱壳，中央视窗改为已入库清单；不重建原格位。 */
 .search-done {

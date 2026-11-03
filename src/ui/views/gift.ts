@@ -10,7 +10,8 @@ import type { Ctx, GiftResult } from '../ctx';
 import { trial } from '../ctx';
 import { giftFruitIcon, icon } from '../assets';
 import { duration, esc, fruitName } from '../format';
-import { mainFruits, preferenceUpdateNote, visibleFruits } from '../fruits';
+import { fruitPlate } from '../fruit-plate';
+import { preferenceUpdateNote, visibleFruits } from '../fruits';
 
 export interface GiftView {
   visit: Visit;
@@ -65,16 +66,7 @@ function giftCards(ctx: Ctx, view: GiftView, selectedId: string | null): string 
 }
 
 function hero(ctx: Ctx): string {
-  const fruits = mainFruits(ctx.config);
-  return `<div class="visit-gift-hero at" style="${at(948, 300, 514, 200)}" data-testid="visit-gift-hero" aria-hidden="true">
-    <span class="visit-gift-plate"></span>
-    ${fruits
-      .map(
-        (fruit, index) =>
-          `<span class="visit-gift-hero-fruit" style="--i:${index}">${giftFruitIcon(fruit.id, fruitName(fruit.id), 88)}</span>`,
-      )
-      .join('')}
-  </div>`;
+  return fruitPlate(ctx, { className: 'visit-gift-hero at', testid: 'visit-gift-hero', style: at(948, 336, 514, 200) });
 }
 
 /** 赠尝选择页：身份、四果、选中行、说明与主键。全部读真实状态与试算结果。 */
@@ -121,14 +113,14 @@ export function giftPaper(ctx: Ctx, view: GiftView): string {
   const summaryRight = selected === null ? (allBlocked ? '没有可赠整果' : `可赠 ${available} 种`) : `库存 ${selectedQty}`;
   const showReason = giftReason !== null && !allBlocked && (selected !== null || ctx.block !== null);
   return `<div class="visit-identity-wrap" data-testid="visit-identity">
-      <p class="visit-gift-line at" style="${at(955, 220, 505, 32)}"><b>${esc(customer.name)}</b> · 在店等候<span class="visit-gift-wait">剩余等候 <b class="num" data-testid="visit-wait">${duration(visit.remainingMs ?? 0)}</b></span></p>
-      <p class="visit-gift-pref at" style="${at(955, 262, 505, 32)}" data-testid="visit-pref">${discovered ? `已了解偏好：${esc(preferenceValue(customer))}` : '偏好：还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</p>
+      <p class="visit-gift-line at" style="${at(955, 262, 505, 32)}"><b>${esc(customer.name)}</b> · 在店等候<span class="visit-gift-wait">剩余等候 <b class="num" data-testid="visit-wait">${duration(visit.remainingMs ?? 0)}</b></span></p>
+      <p class="visit-gift-pref at" style="${at(955, 300, 505, 32)}" data-testid="visit-pref">${discovered ? `已了解偏好：${esc(preferenceValue(customer))}` : '偏好：还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</p>
     </div>
     ${hero(ctx)}
-    <div class="visit-fruit-grid visit-gift-cards at" style="${at(948, 512, 514, 132)}" data-testid="visit-gifts">${giftCards(ctx, view, ctx.ui.selectedGift)}</div>
-    <p class="visit-gift-summary at" style="${at(955, 656, 501, 34)}" data-testid="visit-gift-summary"><span>${esc(summaryLeft)}</span><span>${esc(summaryRight)}</span></p>
-    <span class="visit-gift-rule at" style="${at(955, 704, 501, 1)}" aria-hidden="true"></span>
-    ${allBlocked ? reasonLine(noFruitReason, 'visit-gift-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note at" style="${at(955, 756, 501, 24)}">每次消耗 1 枚整果；未入群不返还。赠尝不收费。</p>`}
+    <div class="visit-fruit-grid visit-gift-cards at" style="${at(948, 520, 514, 156)}" data-testid="visit-gifts">${giftCards(ctx, view, ctx.ui.selectedGift)}</div>
+    <p class="visit-gift-summary at" style="${at(955, 686, 501, 34)}" data-testid="visit-gift-summary"><span>${esc(summaryLeft)}</span><span>${esc(summaryRight)}</span></p>
+    <span class="visit-gift-rule at" style="${at(955, 730, 501, 1)}" aria-hidden="true"></span>
+    ${allBlocked ? reasonLine(noFruitReason, 'visit-gift-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note at" style="${at(955, 744, 501, 24)}">每次消耗 1 枚整果；未入群不返还。赠尝不收费。</p>`}
     <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
       <button type="button" class="primary" data-action="visit-gift" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-gift-confirm"${giftReason === null ? '' : ' disabled'}>${esc(cta)}</button>
     </div>
@@ -154,7 +146,7 @@ export function giftResultPaper(ctx: Ctx): string | null {
   const response = result.converted && joined
     ? `${customer.name}尝了${fruit}，聊得不错，加入了街坊群（${joinedTotal}/${capacity}）。`
     : `${customer.name}尝了${fruit}，这次没多聊，没有入群。`;
-  return `<div class="visit-gift-result at" style="${at(948, 220, 514, 650)}" data-testid="visit-gift-result" data-gift-state="result">
+  return `<div class="visit-gift-result at" style="${at(948, 268, 514, 700)}" data-testid="visit-gift-result" data-gift-state="result">
     <p class="visit-gift-line"><b>${esc(customer.name)}</b> · 已结束接待<span class="visit-gift-wait"><i class="visit-gift-done">已赠尝</i></span></p>
     <div class="visit-gift-result-hero">
       <span class="visit-gift-result-art">${giftFruitIcon(result.fruitId, fruit, 132)}</span>
@@ -173,7 +165,6 @@ export function giftResultPaper(ctx: Ctx): string | null {
     <div class="visit-submit">
       <button type="button" class="primary" disabled data-testid="visit-gift-done">已赠尝</button>
     </div>
-    <p class="visit-gift-result-repeat">同一来访只处理一次；本次结果已写入，重复点击不会再次扣果。</p>
     <button type="button" class="visit-back" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回接待</button>
   </div>`;
 }

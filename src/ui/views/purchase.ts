@@ -11,7 +11,8 @@ import type { Ctx, PurchaseResult } from '../ctx';
 import { trial } from '../ctx';
 import { giftFruitIcon, icon } from '../assets';
 import { duration, esc, fruitName, money } from '../format';
-import { mainFruits, visibleFruits } from '../fruits';
+import { fruitPlate } from '../fruit-plate';
+import { visibleFruits } from '../fruits';
 
 export interface PurchaseView {
   visit: Visit;
@@ -75,16 +76,7 @@ function purchaseCards(ctx: Ctx, view: PurchaseView, selectedId: string | null):
 
 /** 果盘沿用接待舞台同一组生产母版四果，只作装饰；库存真假由卡片与主键决定。 */
 function hero(ctx: Ctx): string {
-  const fruits = mainFruits(ctx.config);
-  return `<div class="visit-purchase-hero at" style="${at(948, 298, 514, 196)}" data-testid="visit-purchase-hero" aria-hidden="true">
-    <span class="visit-purchase-plate"></span>
-    ${fruits
-      .map(
-        (fruit, index) =>
-          `<span class="visit-purchase-hero-fruit" style="--i:${index}">${giftFruitIcon(fruit.id, fruitName(fruit.id), 86)}</span>`,
-      )
-      .join('')}
-  </div>`;
+  return fruitPlate(ctx, { className: 'visit-purchase-hero at', testid: 'visit-purchase-hero', style: at(948, 352, 514, 200) });
 }
 
 /** 推荐购买选择页：身份、四果、价格、选中行、说明与主键。全部读真实状态与试算结果。 */
@@ -129,21 +121,27 @@ export function purchasePaper(ctx: Ctx, view: PurchaseView): string {
   const showReason = purchaseReason !== null && !allBlocked && (selected !== null || ctx.block !== null);
   const joinedText = customer.joined === null ? '尚未入群' : '已入群';
   return `<div class="visit-identity-wrap" data-testid="visit-identity">
-      <div class="visit-purchase-id at" style="${at(948, 206, 514, 84)}" data-testid="visit-purchase-id">
+      <div class="visit-purchase-id at" style="${at(948, 252, 514, 84)}" data-testid="visit-purchase-id">
         <div class="visit-purchase-cell is-name"><span class="visit-purchase-label">来访街坊</span><b class="visit-purchase-name">${esc(customer.name)}</b></div>
         <div class="visit-purchase-cell"><span class="visit-purchase-label">剩余等候</span><b class="visit-purchase-wait num" data-testid="visit-wait">${duration(visit.remainingMs ?? 0)}</b></div>
         <div class="visit-purchase-cell"><span class="visit-purchase-label">社群</span><b class="visit-purchase-social" data-testid="visit-purchase-joined">${joinedText}</b></div>
       </div>
     </div>
     ${hero(ctx)}
-    <div class="visit-fruit-grid visit-purchase-cards at" style="${at(948, 502, 514, 142)}" data-testid="visit-purchases">${purchaseCards(ctx, view, selectedId)}</div>
-    <p class="visit-purchase-summary at" style="${at(955, 656, 501, 34)}" data-testid="visit-purchase-summary"><span>${esc(summaryLeft)}</span><span>${esc(summaryRight)}</span></p>
-    <span class="visit-purchase-rule-line at" style="${at(955, 704, 501, 1)}" aria-hidden="true"></span>
+    <div class="visit-fruit-grid visit-purchase-cards at" style="${at(948, 520, 514, 156)}" data-testid="visit-purchases">${purchaseCards(ctx, view, selectedId)}</div>
+    <p class="visit-purchase-summary at" style="${at(955, 686, 501, 34)}" data-testid="visit-purchase-summary"><span>${esc(summaryLeft)}</span><span>${esc(summaryRight)}</span></p>
+    <span class="visit-purchase-rule-line at" style="${at(955, 730, 501, 1)}" aria-hidden="true"></span>
     ${allBlocked
       ? reasonLine('没有整果可卖', 'visit-purchase-empty', 'visit-at-reason visit-purchase-empty')
       : capReached
-        ? `<p class="visit-foot-note visit-purchase-note at" style="${at(955, 754, 501, 26)}" data-testid="visit-purchase-cap">社群已满 ${joined}/${capacity}：按整果成交并收款，本次不会入群。</p>`
-        : `<p class="visit-foot-note visit-purchase-note at" style="${at(955, 754, 501, 26)}">按整果成交：成交扣 1 枚整果并按目录价收款；不成交不扣果、不加钱。</p>`}
+        ? `<p class="visit-foot-note visit-purchase-note at" style="${at(955, 744, 501, 26)}" data-testid="visit-purchase-cap">社群已满 ${joined}/${capacity}：按整果成交并收款，本次不会入群。</p>`
+        : `<details class="visit-purchase-more at" style="${at(955, 742, 501, 28)}" data-testid="visit-purchase-more">
+            <summary>按整果成交 · 收费与入群说明</summary>
+            <div class="visit-purchase-more-body">
+              <p>按整果成交：成交扣 1 枚整果并按目录价收款；不成交不扣果、不加钱。</p>
+              <p>成交不产生订单、预定或收购额度；社群已满时仍可成交，但本次不会入群。</p>
+            </div>
+          </details>`}
     <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
       <button type="button" class="primary" data-action="visit-purchase" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-purchase-confirm"${purchaseReason === null ? '' : ' disabled'}>${esc(cta)}</button>
     </div>
@@ -186,7 +184,7 @@ export function purchaseResultPaper(ctx: Ctx): string | null {
         : result.bought
           ? '未入群'
           : '未入群 · 未成交';
-  return `<div class="visit-purchase-result at" style="${at(948, 220, 514, 650)}" data-testid="visit-purchase-result" data-purchase-state="result">
+  return `<div class="visit-purchase-result at" style="${at(948, 268, 514, 700)}" data-testid="visit-purchase-result" data-purchase-state="result">
     <p class="visit-purchase-result-line"><b>${esc(customer.name)}</b> · 已结束接待<span><i class="visit-purchase-done">${result.bought ? '已成交' : '未成交'}</i></span></p>
     <div class="visit-purchase-result-hero">
       <span class="visit-purchase-result-art">${giftFruitIcon(result.fruitId, fruit, 128)}</span>
@@ -206,7 +204,6 @@ export function purchaseResultPaper(ctx: Ctx): string | null {
     <div class="visit-submit">
       <button type="button" class="primary" disabled data-testid="visit-purchase-done">${result.bought ? '已成交' : '未成交'}</button>
     </div>
-    <p class="visit-purchase-result-repeat">同一来访只处理一次；本次结果已写入，重复点击不会再次扣果或收款。</p>
     <button type="button" class="visit-back" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回场景</button>
   </div>`;
 }

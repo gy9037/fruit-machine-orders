@@ -12,6 +12,7 @@ import type { Ctx } from '../ctx';
 import { duration, esc, fruitName } from '../format';
 import { preferenceUpdateNote } from '../fruits';
 import { artLayer, pageArt } from '../page-art';
+import { SEARCH_NAV_ICON } from '../search-art';
 import { stageForeground, stageGuestFigure, stageOwnerFigure, stageProps } from '../stage-art';
 import { hudWallet } from '../hud';
 import { giftPaper, giftResultPaper } from './gift';
@@ -56,9 +57,43 @@ function reasonLine(reason: string | null, testid?: string, cls = ''): string {
   return `<p class="visit-reason${cls === '' ? '' : ` ${cls}`}"${testid === undefined ? '' : ` data-testid="${testid}"`}>${icon('info')}<span>${esc(reason)}</span></p>`;
 }
 
+/** 画外底栏四入口：与搜箱/系统页同一组线条图标，只导航，不新增功能。 */
+function visitNav(): string {
+  const items = [
+    { id: 'scene', label: '店铺', icon: SEARCH_NAV_ICON.shop, testid: 'visit-nav-scene' },
+    { id: 'machine', label: '机台', icon: SEARCH_NAV_ICON.machine, testid: 'visit-nav-machine' },
+    { id: 'orders', label: '手机', icon: SEARCH_NAV_ICON.phone, testid: 'visit-nav-orders' },
+    { id: 'inventory', label: '库存', icon: SEARCH_NAV_ICON.inventory, testid: 'visit-nav-inventory' },
+  ];
+  return items
+    .map((it) => `<button type="button" class="visit-chrome-nav-item${it.id === 'scene' ? ' is-home' : ''}" data-action="nav" data-arg="${it.id}" data-testid="${it.testid}">${it.icon}<span>${it.label}</span></button>`)
+    .join('');
+}
+
+/**
+ * R54：恢复 R18 的 56px 画外上/下栏，舞台在中间 1586×992 等比 contain。
+ * 返回/页面名/钱包固定在顶栏；舞台内只留纸张自己的标题与关闭，避免整页放大后右板被视口切边。
+ */
+function visitPage(ctx: Ctx, title: string, stage: string): string {
+  return `<div class="visit-bench" data-testid="visit-bench">
+    <div class="visit-stage-wrap">
+      ${stage}
+    </div>
+    <header class="visit-chrome visit-chrome-top" data-testid="visit-chrome-top">
+      <button type="button" class="visit-chrome-back" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺"><span aria-hidden="true">‹</span><span>返回店铺</span></button>
+      <span class="visit-chrome-rule" aria-hidden="true"></span>
+      <span class="visit-chrome-title">${esc(title)}</span>
+      <div class="visit-chrome-right">
+        <span class="visit-chrome-wallet-wrap"><span class="visit-chrome-wallet-label" aria-hidden="true">余额</span>${hudWallet(ctx, { cls: 'visit-chrome-wallet', testid: 'visit-wallet', compact: true })}<span class="visit-chrome-wallet-unit" aria-hidden="true">币</span></span>
+      </div>
+    </header>
+    <nav class="visit-chrome visit-chrome-bottom" data-testid="visit-chrome-bottom" aria-label="快捷入口"><div class="visit-chrome-nav">${visitNav()}</div></nav>
+  </div>`;
+}
+
 /** 右板抬头：关闭固定在设计坐标；子页另给原位返回箭头，底部“返回接待”仍是主入口。
  *  owner='repair' 只用于无来客的忙修空态；有街坊交谈/接待时沿用原接待表情。 */
-function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recommend', owner: 'talk' | 'repair'): string {
+function stageFrame(title: string, subpage: 'home' | 'gift' | 'recommend', owner: 'talk' | 'repair'): string {
   const back =
     subpage === 'home'
       ? ''
@@ -82,12 +117,10 @@ function stageFrame(ctx: Ctx, title: string, subpage: 'home' | 'gift' | 'recomme
     ${ownerArt}
     ${stageProps('visit')}
     ${stageForeground('visit')}
-    <span class="visit-panel-wrap at" style="${at(878, 99, 652, 870)}">${panelArt}</span>
-    <button type="button" class="visit-hit visit-back-shop at" style="${at(25, 17, 200, 64)}" data-action="drawer-close" data-testid="visit-back-shop" aria-label="返回店铺"><span class="visit-back-label"><span aria-hidden="true">←</span>返回店铺</span></button>
-    ${hudWallet(ctx, { cls: 'at', style: at(1218, 17, 180, 64), testid: 'visit-wallet' })}
+    <span class="visit-panel-wrap at" style="${at(900, 67, 620, 944)}">${panelArt}</span>
     ${back}
-    <h1 class="visit-title at" style="${at(963, 146, 440, 63)}" tabindex="-1">${esc(title)}</h1>
-    <button type="button" class="visit-hit visit-close at" style="${at(1409, 136, 77, 77)}" data-action="drawer-close" data-testid="visit-close" aria-label="关闭接待">${closeInner}</button>
+    <h1 class="visit-title at" style="${at(963, 184, 440, 60)}" tabindex="-1">${esc(title)}</h1>
+    <button type="button" class="visit-hit visit-close at" style="${at(1409, 184, 64, 64)}" data-action="drawer-close" data-testid="visit-close" aria-label="关闭接待">${closeInner}</button>
     <div class="visit-action-band at" style="${at(948, 804, 508, 133)}" aria-hidden="true"></div>`;
 }
 
@@ -106,34 +139,34 @@ export function renderVisit(ctx: Ctx): string {
     if (resultPaper !== null && ctx.ui.giftResult !== null) {
       const customer = state.customers.byId[ctx.ui.giftResult.customerId];
       if (customer !== undefined) {
-        return `<div class="visit-stage" data-testid="visit-page" data-view="gift" data-gift-state="result">
-          ${stageFrame(ctx, '请他尝果', 'gift', 'talk')}
+        return visitPage(ctx, '请他尝果', `<div class="visit-stage" data-testid="visit-page" data-view="gift" data-gift-state="result">
+          ${stageFrame('请他尝果', 'gift', 'talk')}
           ${guestFigure(customer)}
           ${resultPaper}
-        </div>`;
+        </div>`);
       }
     }
     const purchaseResult = purchaseResultPaper(ctx);
     if (purchaseResult !== null && ctx.ui.purchaseResult !== null) {
       const customer = state.customers.byId[ctx.ui.purchaseResult.customerId];
       if (customer !== undefined) {
-        return `<div class="visit-stage" data-testid="visit-page" data-view="recommend" data-purchase-state="result">
-          ${stageFrame(ctx, '推荐购买', 'recommend', 'talk')}
+        return visitPage(ctx, '推荐购买', `<div class="visit-stage" data-testid="visit-page" data-view="recommend" data-purchase-state="result">
+          ${stageFrame('推荐购买', 'recommend', 'talk')}
           ${guestFigure(customer)}
           ${purchaseResult}
-        </div>`;
+        </div>`);
       }
     }
   }
   const view = currentVisit(ctx);
   if (state === null || view === null) {
-    return `<div class="visit-stage" data-testid="visit-page" data-view="empty">
-      ${stageFrame(ctx, '接待来访', 'home', 'repair')}
-      <section class="visit-empty at" style="${at(948, 236, 520, 650)}" data-testid="visit-empty">
+    return visitPage(ctx, '接待来访', `<div class="visit-stage" data-testid="visit-page" data-view="empty">
+      ${stageFrame('接待来访', 'home', 'repair')}
+      <section class="visit-empty at" style="${at(948, 262, 520, 650)}" data-testid="visit-empty">
         <h2>门前没有正在等候的街坊</h2>
         <p>门口有客时，这里会显示他们的等候时间、社群状态与偏好。</p>
       </section>
-    </div>`;
+    </div>`);
   }
 
   const { visit, customer } = view;
@@ -201,9 +234,9 @@ export function renderVisit(ctx: Ctx): string {
       <p class="visit-auto-leave at" style="${at(1070, 880, 260, 26)}">等候结束后自动离店</p>`;
   }
 
-  return `<div class="visit-stage" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
-    ${stageFrame(ctx, title, subpage, 'talk')}
+  return visitPage(ctx, title, `<div class="visit-stage" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
+    ${stageFrame(title, subpage, 'talk')}
     ${guestFigure(customer)}
     ${paper}
-  </div>`;
+  </div>`);
 }
