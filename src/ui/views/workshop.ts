@@ -9,7 +9,7 @@ import type { GameState, ItemInstance, Modifiers, RepairRole } from '../../domai
 import { icon } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx, Trial, WorkshopTab } from '../ctx';
-import { effectsText, esc, exactMoney, instanceEffectText, instanceLabel, itemName, money, qualityBadge, ratioText, SLOT_NAMES, symbolName } from '../format';
+import { effectsText, esc, exactMoney, instanceEffectText, instanceLabel, itemName, money, qualityBadge, ratioText, rejectText, SLOT_NAMES, symbolName } from '../format';
 import { renderFirstRepair, repairGoal } from './first-repair';
 import { itemVisualWithRecycler } from '../recycler-art';
 import { knownItemVisual } from '../item-visual';
@@ -455,6 +455,10 @@ export function renderWorkshop(ctx: Ctx): string {
     ? candidates.flatMap((c) => { const t = trial(ctx, { type: 'InstallComponent', itemId: c.id, slotId }); return t.ok ? [] : [t.reason]; })
     : [];
   const blockedReason = selected === null && candidates.length > 0 && blockedReasons.length === candidates.length ? blockedReasons[0]! : null;
+  // 供电已装、只等首次试机时，不再说“装好配件”；保留同一条真实阻断，只换成当前下一步。
+  const lockReason = blockedReason === rejectText('E_FIRST_REPAIR_REQUIRED') && tutorialPhase(s) === 'spin'
+    ? '请先完成首次试机：回水果机投 1 币、押苹果 1 分、按启动'
+    : blockedReason;
   const cost = costLineText(ctx, s, tab, slotId, selected, repair, bayPicked);
   const chips = slots.map((id, i) => slotCard(ctx, s, id, names[id] ?? id, id === slotId && !bayPicked, i * (WORKSHOP_LAYOUT.chip[2] + WORKSHOP_LAYOUT.chipGap), views.get(id)!)).join('');
   const link = showPreview ? previewLink(slotId, candidates.findIndex((c) => c.id === selected.id)) : '';
@@ -486,7 +490,7 @@ export function renderWorkshop(ctx: Ctx): string {
           <section class="cand-col" aria-labelledby="cand-h" style="${workshopPx(WORKSHOP_LAYOUT.candidates)}">
             <h2 id="cand-h" class="sr">待装组件</h2>${list}
           </section>
-          <section class="preview-col" aria-label="安装对比" style="${workshopPx(WORKSHOP_LAYOUT.preview)}">${repair !== null ? repairPreview(repair, bayPicked, itemName(ctx.config, repair.item.defId)) : installPreview(ctx, s, selected, slotId, names[slotId] ?? slotId, blockedReason)}</section>
+          <section class="preview-col" aria-label="安装对比" style="${workshopPx(WORKSHOP_LAYOUT.preview)}">${repair !== null ? repairPreview(repair, bayPicked, itemName(ctx.config, repair.item.defId)) : installPreview(ctx, s, selected, slotId, names[slotId] ?? slotId, lockReason)}</section>
         </div>
         <div class="ws-panel ws-panel-repair" role="tabpanel" id="ws-panel-repair" aria-labelledby="ws-tab-repair"${tab === 'repair' ? '' : ' hidden'}>
           <div class="ws-paper-scroll ws-repair-panel" style="${workshopPx(WORKSHOP_LAYOUT.repairPanel)}">${renderFirstRepair(ctx, s.firstRepair.mode === 'required' && s.firstRepair.version === 1 ? { omitCurrentAction: true, openHistory: true, hideGoalAction: true } : { openHistory: true, allowRepair: true })}</div>
