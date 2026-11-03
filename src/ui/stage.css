@@ -445,6 +445,8 @@
 .inv-list { position: absolute; inset: 0; z-index: 1; overflow: auto; overscroll-behavior: contain; padding: 36px 27px 0 30px; color: #3b2a19; scrollbar-width: thin; scrollbar-color: #b08a4a88 transparent; }
 /* #174: keep the materials footer inside the paper when scrolled to the end. */
 .inv-list:has(> [data-testid="inv-legacy-materials"]) { padding-bottom: 24px; }
+/* #176: legacy fruit notes need the same safe inset; normal four-fruit lists do not. */
+.inv-list:has(> .inv-fruit-foot > [data-testid="inv-legacy-fruits"]) { padding-bottom: 24px; }
 .inv-list::-webkit-scrollbar { width: 10px; }
 .inv-list::-webkit-scrollbar-thumb { background: #b08a4a88; border-radius: 5px; }
 .inv-list::-webkit-scrollbar-track { background: #00000012; }
