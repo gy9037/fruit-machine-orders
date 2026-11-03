@@ -189,6 +189,7 @@ describe('场景访客层与接待入口', () => {
     h.click('[data-testid=hs-reception]');
     expect(h.app.ui.page).toBe('scene');
     expect(h.text()).toContain('门口现在没有街坊在等');
+    h.click('[data-action=toast-dismiss]');
     expect(h.root.querySelector('[data-testid=page-visit]')).toBeNull();
 
     h.app.navigate('visit');
@@ -315,6 +316,7 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.app.ui.page).toBe('scene');
     expect(h.root.querySelector('[data-testid=scene-visitor]')).toBeNull();
     expect(h.text()).toContain('老陈尝了苹果，聊得不错');
+    h.click('[data-action=toast-dismiss]');
     expect(h.text()).toContain('老陈加入了街坊群（1/8）');
   });
 
@@ -411,6 +413,7 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.text('[data-testid=visit-purchase-facts]')).toContain('2 → 1');
     expect(h.text()).toContain(`买了 1 枚苹果，付 ${money(price, config.currency.moneyScale)} 币`);
     expect(h.text()).toContain('也加入了街坊群');
+    h.click('[data-action=toast-dismiss]');
     expect(h.text()).toContain('老陈加入了街坊群（1/8）');
 
     // 手机同步真实入群方式与群动态，不写额外关系；R54 起入群方法收进群聊折叠区，客户卡不再重复。

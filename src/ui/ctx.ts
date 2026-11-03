@@ -66,6 +66,8 @@ export interface Toast {
   id: number;
   kind: 'info' | 'warn' | 'error' | 'ok';
   text: string;
+  /** A live deadline warning must not wait behind ordinary result messages. */
+  urgent?: boolean;
 }
 
 export interface SpinAnim {

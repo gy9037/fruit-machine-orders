@@ -226,6 +226,9 @@ export class App {
   private lastCell = 0;
   /** 试启动的临时 toast；离开机台/进入下一步时清掉，避免带到改装页。 */
   private tutorialToastId: number | null = null;
+  private teachingSaleToastId: number | null = null;
+  private activeToastId: number | null = null;
+  private toastGeneration = 0;
   /** 搜箱完成提示；离开搜箱/进改装时清掉，避免跨页残留。 */
   private boxToastId: number | null = null;
   /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
@@ -447,7 +450,8 @@ export class App {
       el.style.setProperty('--scene-shift', '0px');
     }
     const vw = doc.defaultView?.innerWidth || width;
-    const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight);
+    const toastH = this.opts.root.querySelector<HTMLElement>('.toast-stack')?.offsetHeight ?? 0;
+    const vh = Math.max(1, (doc.defaultView?.innerHeight || height) - this.regions.banner.offsetHeight - toastH);
     // 大门 L02 与其他弹窗不同：它是 1586×992 舞台上的原位层，随场景一起缩放/平移，
     // 不按视口固定居中。设计坐标（532,249,706,475）来自 R18/L02 原图，弹窗中心因此比舞台中心右 91、上 20 设计像素。
     const sceneRect = this.regions.scene.getBoundingClientRect();
@@ -544,6 +548,7 @@ export class App {
 
   render(): void {
     if (this.disposed) return;
+    const toastHadFocus = !!this.opts.root.ownerDocument.activeElement?.closest('.toast [data-action=toast-dismiss]');
     this.maybeAutoFinishOpening();
     this.maybePresentFruit();
     this.audio?.sync();
@@ -568,8 +573,9 @@ export class App {
     patch(this.regions.drawer, this.renderDrawer(ctx));
     patch(this.regions.dialog, this.renderDialog(ctx));
     patch(this.regions.guide, this.story === null && this.guideEnabled ? renderGuide(ctx, this.musicReady()) : '');
-    patch(this.regions.status, this.ui.toasts.filter((t) => t.kind !== 'error').map((t) => this.toastHtml(t)).join(''));
-    patch(this.regions.alert, this.ui.toasts.filter((t) => t.kind === 'error').map((t) => this.toastHtml(t)).join(''));
+    const notice = this.currentToast();
+    patch(this.regions.status, notice && notice.kind !== 'error' ? this.toastHtml(notice) : '');
+    patch(this.regions.alert, notice?.kind === 'error' ? this.toastHtml(notice) : '');
     patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block, hudWallet(ctx, { cls: 'pg-wallet', testid: 'prologue-wallet', compact: true }), this.prefs.reducedMotion));
     // #142：淡出态由 App 持有，重绘时补回属性，不让经营刷新打断过渡。
     this.markLeaving(this.leave !== null);
@@ -578,6 +584,9 @@ export class App {
     this.fitScene();
     this.syncGuide();
     this.afterRender();
+    if (toastHadFocus && !this.opts.root.ownerDocument.activeElement?.closest('[data-testid=dialog], [data-testid=prologue]')) {
+      this.opts.root.querySelector<HTMLElement>('.toast [data-action=toast-dismiss]')?.focus();
+    }
   }
 
   /**
@@ -796,7 +805,7 @@ export class App {
     if (app === null) return;
     const toastH = this.opts.root.querySelector<HTMLElement>('.toast-stack')?.offsetHeight ?? 0;
     const banner = `${this.regions.banner.offsetHeight}px`;
-    const toast = `${toastH > 0 ? toastH + 16 : 0}px`;
+    const toast = `${toastH}px`;
     if (app.style.getPropertyValue('--banner-h') !== banner) app.style.setProperty('--banner-h', banner);
     if (app.style.getPropertyValue('--toast-h') !== toast) app.style.setProperty('--toast-h', toast);
   }
@@ -819,7 +828,8 @@ export class App {
   }
 
   private toastHtml(t: UiState['toasts'][number]): string {
-    return `<div class="toast ${t.kind}" data-key="t${t.id}">${esc(t.text)}<button type="button" class="link" data-action="toast-dismiss" data-arg="${t.id}" aria-label="关闭提示">×</button></div>`;
+    const remaining = this.ui.toasts.length - 1;
+    return `<div class="toast ${t.kind}" data-key="t${t.id}"><span class="toast-text">${esc(t.text)}</span>${remaining > 0 ? `<span class="toast-remaining">还有 ${remaining} 条</span>` : ''}<button type="button" class="link" data-action="toast-dismiss" data-arg="${t.id}" aria-label="关闭提示">×</button></div>`;
   }
 
   private renderPage(ctx: Ctx): string {
@@ -1078,6 +1088,10 @@ export class App {
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
+    if (this.teachingSaleToastId !== null && (state === null || tutorialPhase(state) !== 'sell' || state.sessionId !== prev?.sessionId)) {
+      this.ui.toasts = this.ui.toasts.filter(t => t.id !== this.teachingSaleToastId);
+      this.teachingSaleToastId = null;
+    }
     // 来访在抽屉打开期间结束（赠送／推荐／送客／到期）时立即回场景，避免停留在空的接待页。
     // R25 赠尝、R26 推荐购买例外：刚提交的一次动作在结果页保留真实结果，直到玩家自己返回；
     // 重复点击／后续状态发布都不会再写一次，也不会把结果页替成空接待。
@@ -1233,12 +1247,12 @@ export class App {
         if (e.pointGrant > 0) this.music.playOnce(`spin-result:${e.spinId}`, 'point-win');
         else if (e.won && fruit !== undefined) this.music.playOnce(`spin-result:${e.spinId}`, 'fruit-win');
         if (e.won && fruit !== undefined && (e.fruitGrant[fruit] ?? 0) > 0) this.flash('pop', { spinId: e.spinId, key: ++this.seq }, 600);
-        if (s !== null && tutorialSpin(s)?.spinId === e.spinId && (e.fruitGrant.apple ?? 0) === 20) this.toast('ok', '教学首抽：苹果 +20 已入库；接着去库存散卖 20 个');
+        if (s !== null && tutorialSpin(s)?.spinId === e.spinId && (e.fruitGrant.apple ?? 0) === 20) this.teachingSaleToastId = this.toast('ok', '教学首抽：苹果 +20 已入库；接着去库存散卖 20 个');
         break;
       }
       case 'OrderNearDeadline': {
         const o = s?.orders.byId[e.orderId];
-        this.toast('warn', `${o ? orderTitle(o, s) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`);
+        this.toast('warn', `${o ? orderTitle(o, s) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`, true);
         break;
       }
       case 'OrderExpired': {
@@ -1375,17 +1389,34 @@ export class App {
     (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(() => { if (!this.disposed) fn(); }, ms);
   }
 
-  toast(kind: UiState['toasts'][number]['kind'], text: string): number {
+  toast(kind: UiState['toasts'][number]['kind'], text: string, urgent = false): number {
     const id = ++this.seq;
-    this.ui.toasts = [...this.ui.toasts, { id, kind, text }].slice(-4);
-    this.timer(() => {
-      if (this.tutorialToastId === id) this.tutorialToastId = null;
-      if (this.boxToastId === id) this.boxToastId = null;
-      this.ui.toasts = this.ui.toasts.filter((t) => t.id !== id);
-      this.invalidate();
-    }, kind === 'error' ? 9000 : 5000);
+    // Feedback is queued, never dropped by a fixed-length slice. Errors and warnings preempt
+    // ordinary messages; interrupted messages retain their turn and reading time.
+    this.ui.toasts = [...this.ui.toasts, { id, kind, text, urgent }];
     this.invalidate();
     return id;
+  }
+
+  private currentToast(): UiState['toasts'][number] | null {
+    const next = this.ui.toasts.find(t => t.kind === 'error') ?? this.ui.toasts.find(t => t.urgent) ?? this.ui.toasts.find(t => t.kind === 'warn') ?? this.ui.toasts[0] ?? null;
+    if ((next?.id ?? null) === this.activeToastId) return next;
+    this.activeToastId = next?.id ?? null;
+    const generation = ++this.toastGeneration;
+    if (next) {
+      const ms = Math.max(next.kind === 'error' ? 9000 : 5000, Math.min(20000, next.text.length * 70));
+      this.timer(() => {
+        if (generation !== this.toastGeneration || this.activeToastId !== next.id) return;
+        // Never remove the close button while a keyboard user is on it.
+        if (this.opts.root.ownerDocument.activeElement?.closest(`[data-key="t${next.id}"]`)) return;
+        this.ui.toasts = this.ui.toasts.filter(t => t.id !== next.id);
+        if (this.tutorialToastId === next.id) this.tutorialToastId = null;
+        if (this.teachingSaleToastId === next.id) this.teachingSaleToastId = null;
+        if (this.boxToastId === next.id) this.boxToastId = null;
+        this.invalidate();
+      }, ms);
+    }
+    return next;
   }
 
   /** 只清搜箱完成提示，不影响其它页面的普通 toast。 */
@@ -1918,7 +1949,8 @@ export class App {
     const guideLayer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
     const guideItems = guideLayer === null ? [] : [...guideLayer.querySelectorAll<HTMLElement>(FOCUSABLE)];
     // CSS 隐藏的控件（如宽屏 display:none 的手机库存按钮）浏览器 Tab 会跳过，不能当首尾，否则焦点漏到 BODY。
-    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE), ...guideItems].filter(
+    const toastItems = root === this.regions.drawer ? [...this.opts.root.querySelectorAll<HTMLElement>('.toast [data-action=toast-dismiss]')] : [];
+    const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE), ...toastItems, ...guideItems].filter(
       (el) => el.closest('[hidden]') === null && el.tabIndex >= 0 && shown(el),
     );
     if (items.length === 0) return;
@@ -2553,9 +2585,14 @@ export class App {
         (same ?? this.regions.drawer.querySelector<HTMLElement>('[data-action=sell-fruit]:not([disabled])') ?? this.regions.drawer.querySelector<HTMLElement>('[data-action=inv-qty-dec]:not([disabled])'))?.focus();
         return;
       }
-      case 'toast-dismiss':
+      case 'toast-dismiss': {
+        const focused = !!this.opts.root.ownerDocument.activeElement?.closest(`[data-key="t${arg}"]`);
         this.ui.toasts = this.ui.toasts.filter((t) => String(t.id) !== arg);
-        return this.render();
+        if (focused && this.ui.toasts.length === 0) this.focusHeading = true;
+        this.render();
+        if (focused) this.opts.root.querySelector<HTMLElement>('.toast [data-action=toast-dismiss]')?.focus();
+        return;
+      }
       case 'offline-dismiss':
         this.ui.offline = null;
         return this.render();

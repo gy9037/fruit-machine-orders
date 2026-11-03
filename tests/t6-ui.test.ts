@@ -410,6 +410,9 @@ describe('设置与存档', () => {
     contrast.checked = true;
     contrast.dispatchEvent(new Event('change', { bubbles: true }));
     expect(h.root.querySelector('.app')!.classList.contains('high-contrast')).toBe(true);
+    // #152: ordinary feedback is read one at a time, without dropping either change.
+    expect(h.text('.toast')).toContain('减少动态');
+    h.click('[data-action=toast-dismiss]');
     expect(h.text()).toContain('高对比已开启');
     expect(h.root.querySelector('[data-action=pref-sound]')).toBeNull();
 
