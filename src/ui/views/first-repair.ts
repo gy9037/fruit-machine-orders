@@ -17,9 +17,10 @@ function tutorialPhaseLabel(ctx: Ctx): string {
   const tracksDrive = f.parts.drive.origin !== null;
   const repaired = (tracksDrive && f.parts.drive.holding.status === 'consumed' ? 1 : 0) + (f.parts.power.holding.status === 'consumed' ? 1 : 0);
   const total = tracksDrive ? 2 : 1;
+  // #147：数字是“已修几件/共几件”，后面写当前缺哪一件；不再把“供电 1/2”读成供电装了一半。
   switch (phase) {
-    case 'install-drive': return `修理机器 · 运转 ${repaired}/${total}`;
-    case 'buy-box': case 'search': case 'install-power': return `修理机器 · 供电 ${repaired}/${total}`;
+    case 'install-drive': return `修理机器 · 已修 ${repaired}/${total} · 待装运转`;
+    case 'buy-box': case 'search': case 'install-power': return `修理机器 · 已修 ${repaired}/${total} · 缺供电`;
     case 'spin': return '试机';
     case 'sell': return '第一笔生意';
     case 'done': return '修理机器已完成';
@@ -40,7 +41,7 @@ function repairGoalV2(ctx: Ctx): RepairGoal | null {
   const power = firstRepairView(s).parts.find(p => p.role === 'power');
   switch (phase) {
     case 'install-drive':
-      return goal('去改装台把教学旧马达装进运转槽；装好后机器会亮起调校灯', '[data-testid=repair-part-drive]', 'workshop');
+      return goal('还有些问题，需要拆开看看：去店里的“机台改装”工作台，把教学旧马达装进机芯修理位', '[data-testid=ws-repair-cand-drive]', 'workshop');
     case 'buy-box':
       return goal('供电还缺一件：去杂货铺淘货，买 12 币旧货箱', '[data-testid=shop-browse]', 'shop');
     case 'search':
@@ -48,7 +49,7 @@ function repairGoalV2(ctx: Ctx): RepairGoal | null {
     case 'install-power':
       return power?.reclaim
         ? goal('供电配件在杂货铺保管：按原实收取回同一件，再到改装台修好水果机', '[data-testid=repair-reclaim-power]', 'workshop')
-        : goal('供电配件已入库：到改装台“修理机器”页把它装上去，修好水果机', '[data-testid=repair-part-power]', 'workshop');
+        : goal('供电配件已入库：到“机台改装”工作台的待装零件里选中它，装进机芯修理位', '[data-testid=ws-repair-cand-power]', 'workshop');
     case 'spin':
       return goal('水果机已修好：去投币口投 1 币，押苹果 1 分，按启动试机', '[data-testid=machine-coin-slot]', 'machine');
     case 'sell':
@@ -103,6 +104,11 @@ function action(ctx: Ctx, body: CommandBody, name: string, label: string, arg = 
   return `<button type="button" data-action="${name}" data-arg="${esc(arg)}" data-testid="${name}${arg ? `-${esc(arg)}` : ''}"${t.ok ? '' : ' disabled'}>${esc(label)}</button>${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
 }
 
+/** #147：修理页不再放一次性修理键；指向与普通组件相同的真实安装路径。 */
+function repairHowTo(_ctx: Ctx): string {
+  return '<p class="repair-howto" data-testid="repair-howto">去“待装零件”选中这件 → 点机柜顶部“机芯修理位” → 确认安装。</p>';
+}
+
 function detailOf(ctx: Ctx, status: string, location: string): string {
   return status === 'unissued' ? '旧货箱尚未购买' : status === 'consumed' ? '原件已消耗，修理完成' : location === 'custody' ? '原件在杂货铺保管' : location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
 }
@@ -120,7 +126,7 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
   const driveArt = drive?.origin == null ? '' : knownItemVisual(drive.origin.defId, drive.origin.quality, 'material', 48);
   const driveRow = drive === undefined ? '' : `<li data-testid="repair-row-drive" data-repair-status="${drive.status}"><h3>运转</h3><div class="repair-art">${driveArt}</div>
     <p>所需：${esc(itemName(ctx.config, REPAIR_PARTS.drive.defId))}（${qualityBadge(REPAIR_PARTS.drive.quality)}）</p><p>${esc(detailOf(ctx, drive.status, drive.location))}${drive.origin ? ` · ${esc(drive.origin.itemId)}` : ''}</p>
-    ${drive.repair && opts.allowRepair === true ? action(ctx, drive.repair, 'repair-part', '装上旧马达（消耗原件）', 'drive') : ''}</li>`;
+    ${drive.repair && opts.allowRepair === true ? repairHowTo(ctx) : ''}</li>`;
   const powerArt = power.origin === null ? itemVisual({ kind: 'unknown', size: 48 }) : knownItemVisual(power.origin.defId, power.origin.quality, 'material', 48);
   const requirement = `${esc(itemName(ctx.config, REPAIR_PARTS.power.defId))}（${qualityBadge(REPAIR_PARTS.power.quality)}）`;
   // 供电还不可装时给同位的真实禁用键：引导能贴住这一行，并把“为什么”读给玩家。
@@ -132,11 +138,11 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
         ? '供电还缺一件：先回店铺，出门去杂货铺买旧货箱'
         : '供电配件现在还装不上，先看看本行原因';
   const powerPlaceholder = power.status !== 'consumed' && power.repair === null && power.reclaim === null
-    ? `<button type="button" data-testid="repair-part-power" disabled title="${esc(powerMissingReason)}">${power.origin === null ? '缺供电配件' : '供电未入库'}</button>`
+    ? `<p class="reason" data-testid="repair-power-missing">${esc(powerMissingReason)}</p>`
     : '';
   const powerRow = `<li data-testid="repair-row-power" data-repair-status="${power.status}"${powerPlaceholder === '' ? '' : ` aria-disabled="true" title="${esc(powerMissingReason)}"`}><h3>供电</h3><div class="repair-art">${powerArt}</div>
     <p>所需：${requirement}</p><p>${esc(detailOf(ctx, power.status, power.location))}${power.origin ? ` · ${esc(power.origin.itemId)}` : ''}</p>
-    ${power.repair && opts.allowRepair === true ? action(ctx, power.repair, 'repair-part', '修理供电（消耗原件）', 'power') : ''}
+    ${power.repair && opts.allowRepair === true ? repairHowTo(ctx) : ''}
     ${power.reclaim && opts.allowRepair === true ? action(ctx, power.reclaim, 'repair-reclaim', `原物取回 ${money(power.reclaimMinor!, ctx.scale)} 币`, 'power') : ''}
     ${opts.allowRepair === true ? powerPlaceholder : ''}</li>`;
   // 先装运转件，再发现供电缺件：install-drive 阶段只留“待检查”，不提前显示红色缺件。

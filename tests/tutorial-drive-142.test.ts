@@ -193,16 +193,18 @@ describe('教学旧马达与两件旧货箱', () => {
 
   it('first-repair view shows 运转/供电 rows and the phase labels match real state', async () => {
     const h = await mount({ state: freshV2() });
-    expect(h.text('[data-testid=repair-goal]')).toContain('修理机器 · 运转 0/2');
+    expect(h.text('[data-testid=repair-goal]')).toContain('修理机器 · 已修 0/2 · 待装运转');
     h.app.navigate('workshop');
     expect(h.root.querySelector('[data-testid=repair-row-drive]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=repair-row-power]')).not.toBeNull();
-    expect(h.root.querySelector('[data-testid=repair-part-drive]')).not.toBeNull();
+    // #147：没有一次性修理键；运转件出现在待装零件里，走普通安装路径。
+    expect(h.root.querySelector('[data-testid=repair-part-drive]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=ws-repair-cand-drive]')).not.toBeNull();
     h.game.close();
 
     const driveDone = driveRepaired();
     const h2 = await mount({ state: driveDone });
-    expect(h2.text('[data-testid=repair-goal]')).toContain('修理机器 · 供电 1/2');
+    expect(h2.text('[data-testid=repair-goal]')).toContain('修理机器 · 已修 1/2 · 缺供电');
     h2.app.navigate('machine');
     expect(h2.root.querySelector('.mc-cabinet.is-tuned')).not.toBeNull();
     h2.game.close();

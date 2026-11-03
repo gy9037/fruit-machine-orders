@@ -148,6 +148,14 @@ export function openShopBoxes(h: Harness): void {
   h.click('[data-testid=shop-browse]');
 }
 
+/** #147 改装页真实安装修理件：待装零件候选 → 机芯修理位 → 确认安装 → 确认层。 */
+export function installRepairPart(h: Pick<Harness, 'click'>, role: 'drive' | 'power'): void {
+  h.click(`[data-testid=ws-repair-cand-${role}]`);
+  h.click('[data-testid=ws-repair-bay]');
+  h.click('[data-testid=ws-confirm]');
+  h.click('[data-testid=dialog-confirm]');
+}
+
 /** 模拟页面隐藏／显示（visibilityState + visibilitychange）。 */
 export function setHidden(hidden: boolean): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });

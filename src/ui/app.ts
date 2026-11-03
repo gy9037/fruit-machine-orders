@@ -34,7 +34,8 @@ import { renderMusicDock } from './views/music';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
 import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
-import { convertBody, renderWorkshop, upgradeBody } from './views/workshop';
+import { convertBody, renderWorkshop, repairCandidates, upgradeBody } from './views/workshop';
+import { REPAIR_BAY } from './workshop-art';
 import { currentVisit, defaultPurchaseFruit, renderVisit } from './views/visit';
 import { renderPrologue, renderPrologueSound } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
@@ -1642,7 +1643,8 @@ export class App {
     // R5A：教程未完成时先看“修理机器”夹板；玩家仍可手动切其它栏。
     if (page === 'workshop') {
       const s = this.game.getState();
-      if (s !== null && tutorialState(s) !== null && tutorialProgress(s) < 4) this.ui.workshopTab = 'repair';
+      // #147：有可装修理件时直接停在“待装零件”（真实安装路径），否则看“修理机器”说明。
+      if (s !== null && tutorialState(s) !== null && tutorialProgress(s) < 4) this.ui.workshopTab = repairCandidates(s).length > 0 ? 'parts' : 'repair';
     }
     // 导入面板与声音面板只属于“显示”页本次打开；离开即收起。
     if (page !== 'settings') {
@@ -2095,7 +2097,7 @@ export class App {
         if (cur === null) return;
         // 只记录“玩家试过启动”，不提交 StartSpin、不扣机台分、不改变开奖结果。
         markMachineStartTried(cur.sessionId);
-        this.tutorialToastId = this.toast('warn', '机器还缺供电配件，启动不了。先去改装工作台修好它。');
+        this.tutorialToastId = this.toast('warn', '启动不了。还有些问题，需要再拆开看看。');
         this.render();
         return;
       }
@@ -2769,6 +2771,35 @@ export class App {
       case 'ws-details':
         this.ui.workshopDetails = !this.ui.workshopDetails;
         return this.render();
+      case 'ws-repair-bay':
+        // #147：机芯修理位只是 UI 选位；真正修理在“确认安装”确认层里提交 RepairPart。
+        this.ui.selectedSlot = REPAIR_BAY;
+        this.ui.workshopTab = 'parts';
+        return this.render();
+      case 'ws-repair-install': {
+        const cur = this.game.getState();
+        const cand = cur === null ? undefined : repairCandidates(cur).find((r) => r.role === arg);
+        if (cand === undefined || this.ui.selectedSlot !== REPAIR_BAY) return;
+        const body = { type: 'RepairPart' as const, role: cand.role, itemId: cand.item.id };
+        return this.openDialog(
+          {
+            id: `repair-install-${arg}`,
+            title: '安装修理件',
+            body: () => `<p>把 <b>${esc(itemName(this.config, cand.item.defId))}</b> 装进机芯修理位（${esc(cand.label)}）。修理免费；修理件装进机芯后不能卸下或出售，不占三个增强槽，不改变奖励。</p>`,
+            confirmLabel: '确认安装',
+            blocked: () => this.reason(body),
+            onConfirm: () => {
+              if (this.act(body)) {
+                this.ui.selectedComponent = null;
+                this.ui.selectedSlot = null;
+                this.render();
+                this.regions.drawer.querySelector<HTMLElement>('[data-testid=ws-repair-bay], .ws-nav-back')?.focus();
+              }
+            },
+          },
+          trigger,
+        );
+      }
       case 'ws-slot':
         if (!this.config.components.slots.includes(arg)) return;
         this.ui.selectedSlot = arg;
@@ -2784,6 +2815,8 @@ export class App {
         // 同时切到“待装零件”，避免第一次点击先取消、第二次才出现预览。
         this.ui.workshopTab = 'parts';
         this.ui.selectedComponent = arg;
+        // 普通组件只装三个增强槽：从修理位切回时回到槽 1；修理件则保留玩家已选的修理位。
+        if (this.ui.selectedSlot === REPAIR_BAY && s !== null && !repairCandidates(s).some((r) => r.item.id === arg)) this.ui.selectedSlot = null;
         return this.render();
       case 'ws-install': {
         const itemId = this.ui.selectedComponent;

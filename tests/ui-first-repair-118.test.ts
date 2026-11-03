@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { tutorialFacts } from '../src/domain';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { fresh118, bought118, ready118 } from './first-repair-helpers';
-import { mount, openMachine } from './t6-helpers';
+import { installRepairPart, mount, openMachine } from './t6-helpers';
 
 describe('#118 native first repair UI', () => {
   it('refunded teaching coin exposes reinsertion in the current card and preserves calibration cancellation', async () => {
@@ -33,10 +33,10 @@ describe('#118 native first repair UI', () => {
     expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')?.split(' || ')[0]).toBe('[data-testid=hs-machine]');
     h.click('[data-testid=hs-machine]');
     expect(h.app.ui.page).toBe('machine');
-    expect(h.text('[data-testid=first-repair]')).toContain('修理机器 · 运转 0/2');
+    expect(h.text('[data-testid=first-repair]')).toContain('修理机器 · 已修 0/2 · 待装运转');
     expect(h.state().customers.started).toBe(false);
     h.click('[data-testid=machine-workshop]');
-    h.click('[data-testid=repair-part-drive]');
+    installRepairPart(h, 'drive');
     h.click('.ws-nav-back');
     (h.root.querySelector<HTMLElement>('[data-testid=hs-door]') ?? h.root.querySelector<HTMLElement>('[data-testid=quick-door]'))!.click();
     h.click('[data-testid=door-destination-shop]');
@@ -48,7 +48,7 @@ describe('#118 native first repair UI', () => {
     expect(h.app.ui.page).toBe('search');
     while (h.state().boxes) h.advance(1000);
     h.click('.search-side-actions [data-action=nav][data-arg=workshop]');
-    h.click('button[data-testid=repair-part-power]');
+    installRepairPart(h, 'power');
     expect(h.state().inventory.fruits.apple).toBe(0);
     h.click('.ws-nav-back');
     h.click('[data-testid=quick-machine]');

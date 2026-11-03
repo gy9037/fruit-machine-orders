@@ -798,7 +798,7 @@ export function renderMachine(ctx: Ctx): string {
   const missing = [
     'G-LUCK 特殊奖为候选规则，待用户确认；不是原厂参数',
   ];
-  // 首修上下文入口：维修/换件都从这块常驻的“改装工作台”进；教程只是高亮它，不造一次性按钮。
+  // #147：机台页不再浮一个“改装工作台”一次性入口；改装统一从店铺场景里的真实工作台（hs-workshop）进。
   const tut = tutorialState(s);
   const tutPhase = tut === null ? null : tutorialPhase(s);
   const tutActive = tut !== null && tutorialSale(s) === null;
@@ -822,7 +822,7 @@ export function renderMachine(ctx: Ctx): string {
     ${renderFirstRepair(ctx)}
     ${goInventory
       ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>`
-      : `<button type="button" class="repair-context-go at" data-action="nav" data-arg="workshop" data-key="repair-go-workshop" data-testid="repair-go-workshop" ${at([508, 212, 188, 34])}>改装工作台 ›</button>`}
+      : ''}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
          <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) || tutorialDriveRepaired(s) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>

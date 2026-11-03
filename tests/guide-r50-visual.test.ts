@@ -8,13 +8,13 @@ const workshopCss = readFileSync('src/ui/workshop.css', 'utf8');
 const stageCss = readFileSync('src/ui/stage.css', 'utf8');
 
 describe('R50 视觉 QA 修复', () => {
-  it('机台聚光带青/红调校光与顶部灯带，不再是单一金框', () => {
-    expect(guideCss).toContain('.guide[data-guide-kind=machine] .guide-spot');
-    expect(guideCss).toContain('inset 0 0 70px rgba(95, 224, 214, 0.78)');
-    expect(guideCss).toContain('inset 0 0 50px rgba(255, 96, 58, 0.58)');
-    expect(guideCss).toContain('.guide[data-guide-kind=machine] .guide-spot::before');
-    expect(guideCss).toContain('#5fe0d6 30%, #fff3c4 50%, #ff6c4a 70%');
-    expect(guideCss).toContain('border: 1px solid rgba(255, 208, 138, 0.38)');
+  it('#147 机台聚光只描金色轮廓 + 青色外光，不往机台里填色块、不压暗场（临时 CSS）', () => {
+    const rule = /\.guide\[data-guide-kind=machine\] \.guide-spot \{([^}]*)\}/.exec(guideCss)?.[1] ?? '';
+    expect(rule).toContain('border-color: #ffd28a');
+    expect(rule).toContain('0 0 34px rgba(95, 224, 214, 0.38)');
+    expect(rule).not.toContain('background');
+    expect(rule).not.toContain('9999px');
+    expect(guideCss).not.toContain('.guide[data-guide-kind=machine] .guide-spot::before');
   });
 
   it('BGM 说明小字有可见底板；搜箱总结提高字号和对比', () => {
@@ -25,7 +25,7 @@ describe('R50 视觉 QA 修复', () => {
     expect(workshopCss).toMatch(/\.search-side-notes\.is-tutorial \{[^}]*background: linear-gradient\(180deg, #f6e9cc, #e9d6ae\)/);
   });
 
-  it('改装工作台入口用 188×34 设计矩形，并有更清晰的字体/金边', () => {
+  it('机台上下文入口（现为“去库存”）沿用 188×34 设计矩形与金边字体', () => {
     expect(stageCss).toContain('.mc-board > .repair-context-go {');
     expect(stageCss).toMatch(/\.mc-board > \.repair-context-go \{[^}]*border: 3px solid #b98a2a/);
     expect(stageCss).toMatch(/\.mc-board > \.repair-context-go \{[^}]*font: 700 20px\/1/);

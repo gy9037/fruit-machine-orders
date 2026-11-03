@@ -220,7 +220,10 @@ describe('#147 引导 UI 状态与背景音乐', () => {
     h.app.navigate('workshop');
     expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-step')).toBe('workshop-needs-power');
     expect(h.root.querySelector('[data-testid=repair-part-drive]')).toBeNull();
-    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toContain('[data-testid=repair-row-power]');
+    expect(h.root.querySelector('[data-testid=ws-repair-cand-drive]')).toBeNull();
+    // #147：缺供电时指向真实可点的返回店铺，不贴禁用的供电行。
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-target')).toContain('[data-testid=drawer-close]');
+    expect(h.root.querySelector('[data-testid=guide]')?.getAttribute('data-guide-state')).toBe('ok');
     h.game.close();
   });
 });

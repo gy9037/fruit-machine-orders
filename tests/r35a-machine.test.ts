@@ -125,12 +125,8 @@ describe('R38 机台视觉壳', () => {
     ]);
     const rewardsPanel = panels[2]!;
     expect([x(rewardsPanel), rewardsPanel.style.getPropertyValue('--y'), rewardsPanel.style.getPropertyValue('--w'), rewardsPanel.style.getPropertyValue('--h')]).toEqual([111, '823', '596', '125']);
-    // R40：首修上下文入口可见；隐藏的 legacy 按钮仍在 DOM，但不再作为唯一入口。
-    const goWorkshop = h.root.querySelector<HTMLElement>('[data-testid=repair-go-workshop]')!;
-    expect(goWorkshop).not.toBeNull();
-    expect([x(goWorkshop), goWorkshop.style.getPropertyValue('--y'), goWorkshop.style.getPropertyValue('--w'), goWorkshop.style.getPropertyValue('--h')]).toEqual([508, '212', '188', '34']);
-    expect(goWorkshop.getAttribute('data-action')).toBe('nav');
-    expect(goWorkshop.getAttribute('data-arg')).toBe('workshop');
+    // #147：机台页不再浮一次性“改装工作台”入口；改装从场景 hs-workshop 进，底部“改装”导航保留。
+    expect(h.root.querySelector('[data-testid=repair-go-workshop]')).toBeNull();
     expect(h.root.querySelector('[data-testid=machine-workshop]')).not.toBeNull();
     const record = h.root.querySelector<HTMLElement>('[data-testid=mc-record]')!;
     expect([x(record), record.style.getPropertyValue('--y'), record.style.getPropertyValue('--w'), record.style.getPropertyValue('--h')]).toEqual([129, '88', '568', '112']);

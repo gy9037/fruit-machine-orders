@@ -16,7 +16,7 @@ describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
   beforeEach(() => resetGuide());
 
   it('登记真实目标；每类只由页面已有热点/按钮组成', () => {
-    expect(Object.keys(GUIDE_TARGETS).sort()).toEqual(['boss', 'box', 'door', 'machine', 'phone', 'power', 'powerRow', 'repair', 'search', 'searchDone', 'workshopToMachine']);
+    expect(Object.keys(GUIDE_TARGETS).sort()).toEqual(['boss', 'box', 'door', 'machine', 'phone', 'powerReclaim', 'repair', 'search', 'searchDone', 'workshopToMachine', 'workshopToScene']);
     for (const target of Object.values(GUIDE_TARGETS)) {
       expect(target.includes(GUIDE_FALLBACK)).toBe(true);
       for (const selector of target.split(GUIDE_FALLBACK)) {
@@ -130,19 +130,20 @@ describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
     h.game.close();
   });
 
-  it('CSS 固定 72% 暗场、3px 金线、纸本卡片，减少动态可识别', () => {
+  it('#147 CSS 不压暗场（无 9999px 遮罩）、3px 金线轮廓光、纸本卡片，减少动态可识别', () => {
     const css = readFileSync('src/ui/guide.css', 'utf8');
     const guideZ = Number(/\.guide \{[^}]*z-index:\s*(\d+)/.exec(css)?.[1]);
     expect(guideZ).toBe(80);
-    expect(css).toMatch(/rgba\(8, 6, 4, 0\.72\)/);
+    expect(css).not.toMatch(/9999px/);
+    expect(css).not.toMatch(/rgba\(8, 6, 4, 0\.7\d\)/);
     expect(css).toMatch(/border:\s*3px solid #ffd28a/);
+    expect(css).toMatch(/\.guide-spot \{[^}]*background:\s*transparent/);
     expect(css).toMatch(/\.guide-card \{[^}]*linear-gradient\(160deg, #f6ecd4/);
     expect(css).toMatch(/\.reduce-motion \.guide-spot \{[^}]*transition:\s*none/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
-    // #147：机器/门各自有光效，不再只靠通用方框。
+    // 机器/门仍按类型区分轮廓形状/光色；样式为临时 CSS，待 R25 定稿替换。
     expect(css).toContain('.guide[data-guide-kind=machine] .guide-spot');
     expect(css).toContain('.guide[data-guide-kind=door] .guide-spot');
-    expect(css).toContain('inset 0 0 70px rgba(95, 224, 214, 0.78)');
-    expect(css).toContain('radial-gradient(120% 55% at 50% 88%');
+    expect(css).toContain('临时 CSS');
   });
 });

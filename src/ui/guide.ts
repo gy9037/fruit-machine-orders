@@ -1,5 +1,6 @@
 import { creditBalance, tutorialPhase, tutorialSale, tutorialSpinDone, tutorialState } from '../domain';
 import { assetUrl } from './assets';
+import { REPAIR_BAY } from './workshop-art';
 import { isSystemPage } from './ctx';
 import type { Ctx, PageId } from './ctx';
 import { esc } from './format';
@@ -132,14 +133,16 @@ export const GUIDE_TARGETS = {
   machine: `[data-testid=hs-machine]${GUIDE_FALLBACK}[data-testid=quick-machine]`,
   door: `[data-testid=hs-door]${GUIDE_FALLBACK}[data-testid=quick-door]`,
   phone: `[data-testid=scene-order-note]${GUIDE_FALLBACK}[data-testid=quick-orders]`,
-  repair: `[data-testid=repair-go-workshop]${GUIDE_FALLBACK}[data-testid=hs-workshop]${GUIDE_FALLBACK}[data-testid=machine-workshop]${GUIDE_FALLBACK}[data-testid=quick-workshop]${GUIDE_FALLBACK}[data-action="nav"][data-arg="workshop"]`,
+  /** #147：改装只从店铺场景里的真实工作台（常显“机台改装”牌）进，不再指机台页的一次性浮动入口。 */
+  repair: `[data-testid=hs-workshop]${GUIDE_FALLBACK}[data-testid=quick-workshop]`,
   search: `[data-testid=physical-box] .box-item.searching${GUIDE_FALLBACK}[data-testid=box-board] .box-item${GUIDE_FALLBACK}[data-testid=shop-continue-search]${GUIDE_FALLBACK}[data-testid=inventory-search]${GUIDE_FALLBACK}[data-testid=box-board]${GUIDE_FALLBACK}[data-testid=physical-box]`,
   box: `[data-testid=repair-box]${GUIDE_FALLBACK}[data-action="buy-box"]`,
   /** 搜箱完成页的总结按钮；缺按钮时回退到画外“机台”入口，仍是一条真实可走的路。 */
   searchDone: `[data-testid=search-go-workshop]${GUIDE_FALLBACK}[data-testid=search-nav-machine]`,
-  /** 供电行：未买箱时指整行（禁用说明在行上）；有可装原件时指修理键，保管中指取回键。 */
-  powerRow: `[data-testid=repair-row-power]${GUIDE_FALLBACK}[data-testid=repair-part-power]`,
-  power: `[data-testid=repair-part-power]${GUIDE_FALLBACK}[data-testid=repair-reclaim-power]${GUIDE_FALLBACK}[data-testid=repair-row-power]`,
+  /** 供电配件在杂货铺保管时的取回键（修理页真实控件）。 */
+  powerReclaim: `[data-testid=repair-reclaim-power]${GUIDE_FALLBACK}[data-testid=repair-row-power]`,
+  /** 改装页左上“返回店铺”（真实、常驻）。 */
+  workshopToScene: `[data-testid=drawer-close]${GUIDE_FALLBACK}.ws-nav-back`,
   /** 装好供电后改装页左上“返回水果机”，一步回机台。 */
   workshopToMachine: `[data-testid=workshop-to-machine]${GUIDE_FALLBACK}.ws-nav-back`,
   /** 杂货铺老板对话纸（现有 shop-boss-paper）。 */
@@ -148,7 +151,6 @@ export const GUIDE_TARGETS = {
 
 const MACHINE_HOTSPOT = GUIDE_TARGETS.machine;
 const COIN_SLOT = `[data-testid=machine-coin-slot]${GUIDE_FALLBACK}[data-testid=credit-insert]`;
-const WORKSHOP_NAV = `[data-testid=repair-go-workshop]${GUIDE_FALLBACK}[data-testid=machine-workshop]${GUIDE_FALLBACK}[data-testid=quick-workshop]${GUIDE_FALLBACK}[data-action="nav"][data-arg="workshop"]`;
 const SHOP_ENTRY = '[data-testid=shop-browse]';
 const INVENTORY_NAV = `[data-testid=repair-go-inventory]${GUIDE_FALLBACK}[data-testid=quick-inventory]${GUIDE_FALLBACK}[data-testid=machine-inventory]${GUIDE_FALLBACK}[data-testid=hs-warehouse]`;
 /** R32：插画主场景的画外栏只留四个入口，出门走画面里的门（hs-door），旧快捷按钮只在灰盒里存在。 */
@@ -182,7 +184,7 @@ const mk = (
 /** 场景页卡片要避开柜台对话、钱包与底栏；读数/按钮属于玩家正在看的真实信息。 */
 const SCENE_KEEP = '.sc-dialogue, [data-testid=scene-wallet], [data-testid=scene-chrome-bottom]';
 const MACHINE_KEEP = '.mc-top, [data-testid=credit-panel], [data-testid=mc-record], [data-testid=mc-result-luck], [data-testid=mc-count-erase], [data-testid=machine-start], .mc-deck .bets, [data-testid=repair-goal]';
-const WORKSHOP_KEEP = '.ws-clip-tabs, .ws-cost, .ws-slot-controls, .ws-confirm-hold, .ws-slot-hit, .ws-chrome-bottom';
+const WORKSHOP_KEEP = '.ws-clip-tabs, .ws-cost, .ws-slot-controls, .ws-confirm-hold, .ws-confirm, .ws-slot-hit, .ws-repair-bay, .ws-chrome-bottom';
 const SEARCH_KEEP = '.search-side-type, .search-side-reveal, .search-side-notes, .search-side-actions, [data-testid=search-status], [data-testid=search-size], [data-testid=search-chrome-top], [data-testid=search-chrome-bottom]';
 const SHOP_KEEP = '.shop-rail, .shop-chrome-top, .shop-chrome-bottom, .shop-box-reason, .shop-tag';
 /** 老板介绍三步要避让三个真实入口，不能把“淘货/周期收购/低价兜售”压住。 */
@@ -300,6 +302,34 @@ export function guideTargetState(el: Element | null): 'ok' | 'missing' | 'disabl
 }
 
 /**
+ * #147：首修原件在改装台走真实安装路径：待装零件选中 → 点机芯修理位 → 主按钮“确认安装”。
+ * 每一步都指玩家以后修/改装同样会点的控件。
+ */
+function workshopRepairStep(ctx: Ctx, role: 'drive' | 'power', step: number, kicker: string, name: string): GuideStep {
+  const extra = { kicker, kind: 'workshop' as const, keepClear: WORKSHOP_KEEP };
+  if (ctx.ui.workshopTab !== 'parts') {
+    return mk(`${role}-open-parts`, step, '#ws-tab-parts', '打开“待装零件”', `修机器和换零件用同一张夹板。点上方“待装零件”，找到${name}。`, {
+      ...extra, missing: '夹板没有“待装零件”页签；按 Esc 回店铺再进机台改装。',
+    });
+  }
+  const tut = ctx.state === null ? null : tutorialState(ctx.state);
+  const itemId = tut?.parts[role].origin?.itemId;
+  if (itemId === undefined || ctx.ui.selectedComponent !== itemId) {
+    return mk(`${role}-pick`, step, `[data-testid=ws-repair-cand-${role}]`, `选中${name}`, `在“待装零件”里点${name}。它是修理件，装进机芯，不占三个增强槽。`, {
+      ...extra, missing: `待装零件里没有${name}；确认它已在仓库。`,
+    });
+  }
+  if (ctx.ui.selectedSlot !== REPAIR_BAY) {
+    return mk(`${role}-bay`, step, '[data-testid=ws-repair-bay]', '点机芯修理位', '点机柜顶部虚线框的“机芯修理位”，选好安装位置。', {
+      ...extra, missing: '机柜上没有机芯修理位；先在待装零件里选中修理件。',
+    });
+  }
+  return mk(`${role}-confirm`, step, '[data-testid=ws-confirm]', '确认安装', `按夹板下方“确认安装”，在弹出的确认里再点一次。装好后${role === 'drive' ? '机器会亮起调校灯' : '水果机就修好了'}。`, {
+    ...extra, missing: '夹板没有“确认安装”；先选中修理件和机芯修理位。',
+  });
+}
+
+/**
  * 只读领域状态，按 `tutorialPhase` 给出“现在该点哪个真实控件”的下一步。
  * 不写存档、不替玩家执行命令；多步介绍只推进本地 UI 引导状态。
  */
@@ -319,40 +349,42 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   const ui = readFor(s.sessionId);
 
   if (phase === 'install-drive') {
+    const kicker = '修理机器 · 运转';
     if (page === 'machine') {
       if (!ui.machineStartTried) {
-        return mk('machine-start-try', 1, '[data-testid=spin]', '按一下“启动”试试', '按红色启动键试试，看看能不能开起来。', {
-          kicker: '修理机器 · 运转', kind: 'machine', keepClear: MACHINE_KEEP, hit: 'guide-try-start', muteReason: true,
+        return mk('machine-start-try', 1, '[data-testid=spin]', '启动一下试试', '按红色启动键，看看这台旧机器能不能开起来。', {
+          kicker, kind: 'machine', keepClear: MACHINE_KEEP, hit: 'guide-try-start', muteReason: true,
           missing: '机台没有启动键；先回到水果机操作页。',
         });
       }
-      return mk('repair-go-workshop', 1, WORKSHOP_NAV, '去改装工作台', '机器还缺供电配件。点左栏“改装工作台”进去修；以后修机器、换件都从这里进。', {
-        kicker: '修理机器 · 运转', kind: 'workshop', keepClear: MACHINE_KEEP,
-        missing: '这一页看不到“改装工作台”；先回到水果机操作页。',
+      return mk('machine-needs-open', 1, '[data-testid=machine-back]', '还有些问题，需要再拆开看看', '点左上“返回店铺”，到店里右边挂着“机台改装”牌的工作台，把机器拆开看看。', {
+        kicker, kind: 'workshop', keepClear: MACHINE_KEEP,
+        missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
-    if (page === 'workshop') {
-      return mk('install-drive', 1, '[data-testid=repair-part-drive]', '先装上旧马达', '点“装上旧马达（消耗原件）”。它是运转件；装好后机器外观和调校灯会变。', {
-        kicker: '修理机器 · 运转', kind: 'workshop', keepClear: WORKSHOP_KEEP,
-        missing: '改装台没有渲染旧马达行；点上方“修理机器”页签。',
-      });
-    }
+    if (page === 'workshop') return workshopRepairStep(ctx, 'drive', 1, kicker, '教学旧马达');
     if (page === 'scene') {
+      if (ui.machineStartTried) {
+        return mk('open-workshop', 1, GUIDE_TARGETS.repair, '去“机台改装”拆开看看', '点店里右边挂着“机台改装”牌的工作台。以后修机器、换零件都从这里进。', {
+          kicker, kind: 'workshop', keepClear: SCENE_KEEP,
+          missing: '画面里没有改装工作台；先回到店铺主场景。',
+        });
+      }
       return mk('open-machine', 1, MACHINE_HOTSPOT, '先打开水果机', '点店里右边那台水果机，看看它缺什么。', {
-        kicker: '修理机器 · 运转', kind: 'machine', keepClear: SCENE_KEEP,
+        kicker, kind: 'machine', keepClear: SCENE_KEEP,
         missing: '画面里没有水果机热点；先回到店铺主场景。',
       });
     }
-    return mk('back-to-machine', 1, backTarget(page), '先回水果机', '按提示回到水果机，继续修理机器。', {
-      kicker: '修理机器 · 运转', missing: '找不到返回按钮；按 Esc 关闭当前页面后回水果机。',
+    return mk('back-to-scene', 1, backTarget(page), '先回店铺', '回到店铺，再去“机台改装”工作台继续修理机器。', {
+      kicker, missing: '找不到返回按钮；按 Esc 关闭当前页面后回店铺。',
     });
   }
 
   if (phase === 'buy-box') {
     if (page === 'workshop') {
-      return mk('workshop-needs-power', 2, GUIDE_TARGETS.powerRow, '供电还缺一件', '旧马达只是运转件，启动还得有供电。供电在杂货铺 12 币旧货箱里；先点左上“返回店铺”，再出门去杂货铺。', {
+      return mk('workshop-needs-power', 2, GUIDE_TARGETS.workshopToScene, '供电还缺一件', '旧马达装好了，但启动还得有供电。供电在杂货铺 12 币旧货箱里：点左上“返回店铺”，再出门去杂货铺。', {
         kicker: '修理机器 · 供电', kind: 'workshop', keepClear: WORKSHOP_KEEP,
-        missing: '修理机器页没有供电行；点上方“修理机器”页签。',
+        missing: '改装台没有“返回店铺”；按 Esc 回店铺。',
       });
     }
     if (page === 'scene') {
@@ -443,43 +475,50 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   if (phase === 'install-power') {
     if (page === 'workshop') {
       const custody = tutorialState(s)?.parts.power.holding.status === 'custody';
-      return mk('install-power', 2, GUIDE_TARGETS.power, custody ? '按原实收取回供电配件' : '用供电配件修好水果机', custody
-        ? '供电配件在杂货铺保管。点“原物取回”扣回本次实收，取回同一件再修理。'
-        : '点“修理供电（消耗原件）”。这条链是：买旧货箱 → 搜箱 → 拿到供电 → 装上；装好就能启动。', {
-        kicker: '修理机器 · 供电', kind: 'workshop', keepClear: WORKSHOP_KEEP,
-        missing: custody ? '修理页没有“原物取回”；确认旧货箱已在杂货铺揭晓。' : '修理页没有“修理供电”；确认供电配件已整箱入库。',
-      });
+      if (custody) {
+        if (ctx.ui.workshopTab !== 'repair') {
+          return mk('power-open-repair', 2, '#ws-tab-repair', '打开“修理机器”', '供电配件被卖到了杂货铺保管处。点上方“修理机器”，按原实收取回同一件。', {
+            kicker: '修理机器 · 供电', kind: 'workshop', keepClear: WORKSHOP_KEEP,
+            missing: '夹板没有“修理机器”页签；按 Esc 回店铺再进机台改装。',
+          });
+        }
+        return mk('reclaim-power', 2, GUIDE_TARGETS.powerReclaim, '按原实收取回供电配件', '点“原物取回”扣回本次实收，取回同一件，再到“待装零件”装上。', {
+          kicker: '修理机器 · 供电', kind: 'workshop', keepClear: WORKSHOP_KEEP,
+          missing: '修理页没有“原物取回”；确认旧货箱已在杂货铺揭晓。',
+        });
+      }
+      return workshopRepairStep(ctx, 'power', 2, '修理机器 · 供电', '供电配件');
     }
     if (page === 'search') {
       const tutorial = ctx.ui.lastBox?.boxTypeId === 'first-repair' && ctx.ui.lastBox.itemIds.length === 2;
-      return mk('search-summary', 2, GUIDE_TARGETS.searchDone, tutorial ? '箱里两件：供电 + 可分隔零件盒' : '去改装台装供电', tutorial
-        ? '供电配件是这次修理要用的原件；可分隔零件盒是材料，入库后能留用、收购或低价卖。看明白后点“去改装台装供电”，不要直接跳页。'
-        : '供电配件已入库。点“去改装台装供电”，把它装上。', {
+      return mk('search-summary', 2, GUIDE_TARGETS.searchDone, tutorial ? '箱里两件：供电 + 可分隔零件盒' : '去装供电', tutorial
+        ? '供电配件是这次修理要用的原件；可分隔零件盒是材料，入库后能留用、收购或低价卖。看明白后点“去装供电”，到机台改装把它装上。'
+        : '供电配件已入库。点“去装供电”，到机台改装把它装上。', {
         kicker: '修理机器 · 供电', kind: 'box', keepClear: SEARCH_KEEP,
-        missing: '搜箱完成页没有“去改装台装供电”；回淘货页点“继续搜箱”。',
+        missing: '搜箱完成页没有“去装供电”；回淘货页点“继续搜箱”。',
       });
     }
     if (page === 'scene') {
-      return mk('go-workshop', 2, GUIDE_TARGETS.repair, '去改装工作台装供电', '点画面里的改装工作台，打开“修理机器”，用刚入库的供电配件把机器修好。', {
+      return mk('go-workshop', 2, GUIDE_TARGETS.repair, '去“机台改装”装供电', '点店里右边挂着“机台改装”牌的工作台，在待装零件里把供电配件装进机芯修理位。', {
         kicker: '修理机器 · 供电', kind: 'workshop', keepClear: SCENE_KEEP,
         missing: '画面里没有改装工作台热点；先回到店铺主场景。',
       });
     }
     if (page === 'machine') {
-      return mk('go-workshop', 2, WORKSHOP_NAV, '去改装台装上供电', '供电配件已入库。点左栏“改装工作台”→“修理机器”，用这件配件修好水果机。', {
+      return mk('go-workshop', 2, '[data-testid=machine-back]', '先回店铺', '供电配件已入库。点左上“返回店铺”，再去“机台改装”工作台装上它。', {
         kicker: '修理机器 · 供电', kind: 'workshop', keepClear: MACHINE_KEEP,
-        missing: '这一页看不到“改装工作台”；先回到水果机操作页。',
+        missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
     if (page === 'shop') {
-      return mk('go-workshop', 2, shopToMachine(ctx.ui.shopView), '回机台去改装', ctx.ui.shopView === 'home'
-        ? '点底部“机台”，再从左侧“改装工作台”进“修理机器”，装上供电配件。'
-        : '先回杂货铺首页，再点底部“机台”，从改装工作台进“修理机器”装供电。', {
+      return mk('go-workshop', 2, ctx.ui.shopView === 'home' ? '[data-testid=shop-nav-scene]' : `[data-testid=back-shop-home]${GUIDE_FALLBACK}[data-testid=drawer-close]`, '回店铺去改装', ctx.ui.shopView === 'home'
+        ? '点底部“店铺”回店里，再点“机台改装”工作台装上供电配件。'
+        : '先回杂货铺首页，再点底部“店铺”，到“机台改装”工作台装供电。', {
         kicker: '修理机器 · 供电', kind: 'shop', keepClear: SHOP_KEEP,
-        missing: '杂货铺没有回机台的入口；按 Esc 回店铺再进机台。',
+        missing: '杂货铺没有回店铺的入口；按 Esc 回店铺。',
       });
     }
-    return mk('go-workshop', 2, backTarget(page), '先回店铺', '回店铺后去改装工作台装上供电配件。', {
+    return mk('go-workshop', 2, backTarget(page), '先回店铺', '回店铺后去“机台改装”工作台装上供电配件。', {
       kicker: '修理机器 · 供电', missing: '找不到返回按钮；按 Esc 关闭当前页面。',
     });
   }

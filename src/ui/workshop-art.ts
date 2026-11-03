@@ -20,6 +20,10 @@ export const WORKSHOP_SLOTS: Readonly<Record<string, { body: Rect; hit: Rect }>>
   slot_3: { body: [713, 649, 145, 92], hit: [700, 635, 187, 122] },
 };
 
+/** #147：机芯修理位（机柜顶层机架，槽 1 之上），首修原件装这里，不占三个增强槽。仅 UI 选位，ID 不进领域槽表。 */
+export const REPAIR_BAY = 'repair-bay';
+export const WORKSHOP_REPAIR_BAY: Rect = [650, 140, 270, 108];
+
 /**
  * L06 版面（设计像素）：右夹板 M [1153,105,422,845]；纸面可用列 1182–1548。
  * 三段固定内部滚动：候选 193–375、预览 381–679、（预览内的）升级配方；主按钮保持在 731–804，
