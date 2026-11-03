@@ -252,7 +252,9 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.text('[data-testid=guide]')).toContain('第一笔生意完成了');
     h.click('[data-testid=inventory-back]');
     expect(step(h)).toBe('finish-welcome');
+    h.root.querySelector<HTMLElement>('[data-testid=guide-next]')!.focus();
     h.click('[data-testid=guide-next]');
+    expect(document.activeElement).toBe(h.root.querySelector('[data-testid=hs-machine]'));
     expect(step(h)).toBeNull();
     expect(h.app.ui.page).toBe('scene');
     h.game.close();

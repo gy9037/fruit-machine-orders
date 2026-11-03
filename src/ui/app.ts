@@ -2161,7 +2161,12 @@ export class App {
       case 'guide-next': {
         const cur = this.game.getState();
         if (cur === null) return;
-        if (arg === 'finish' && this.ui.page === 'scene' && tutorialSale(cur) !== null) finishGuide();
+        if (arg === 'finish' && this.ui.page === 'scene' && tutorialSale(cur) !== null) {
+          finishGuide();
+          this.render();
+          (this.regions.scene.querySelector<HTMLElement>('[data-testid=hs-machine]') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+          return;
+        }
         else if (arg === 'shop-intro') advanceGuideIntro(cur.sessionId);
         else if (arg === 'coin-intro') markCoinIntroSeen(cur.sessionId);
         this.render();
