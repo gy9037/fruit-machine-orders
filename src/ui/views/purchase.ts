@@ -161,6 +161,7 @@ export function purchaseResultPaper(ctx: Ctx): string | null {
   if (interaction === null || interaction.kind !== 'purchase') return null;
   const fruit = fruitName(result.fruitId);
   const price = money(result.priceMinor, ctx.scale);
+  const soldQty = result.bought ? 1 : 0;
   const total = joinedCount(state);
   const capacity = ctx.config.customers.capacity;
   // 用提交时记下的真实结果；已入群可能是本次成交后的首次入群，也可能是旧街坊再成交。
@@ -189,13 +190,13 @@ export function purchaseResultPaper(ctx: Ctx): string | null {
     <div class="visit-purchase-result-hero">
       <span class="visit-purchase-result-art">${giftFruitIcon(result.fruitId, fruit, 128)}</span>
       <div class="visit-purchase-result-copy">
-        <h2>${result.bought ? '已成交' : '未成交'} · ${esc(fruit)} 1 枚</h2>
+        <h2>${result.bought ? '已成交' : '未成交'} · ${esc(fruit)} ${soldQty} 枚</h2>
         <p data-testid="visit-purchase-response">${esc(response)}</p>
         <p class="visit-purchase-result-social">社群：${esc(social)} · 本次收款 ${result.bought ? esc(price) : '0'} 币</p>
       </div>
     </div>
     <dl class="visit-purchase-facts" data-testid="visit-purchase-facts">
-      <div><dt>卖出</dt><dd>${esc(fruit)} · <b class="num">1</b> 枚</dd></div>
+      <div><dt>卖出</dt><dd>${esc(fruit)} · <b class="num">${soldQty}</b> 枚</dd></div>
       <div><dt>库存</dt><dd><b class="num">${result.before}</b> → <b class="num">${result.after}</b></dd></div>
       <div><dt>目录价</dt><dd><b class="num">${esc(price)}</b> 币</dd></div>
       <div><dt>收款</dt><dd><b class="num">${result.bought ? esc(price) : '0'}</b> 币</dd></div>
