@@ -125,7 +125,7 @@ export function giftPaper(ctx: Ctx, view: GiftView): string {
       <button type="button" class="primary" data-action="visit-gift" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-gift-confirm"${giftReason === null ? '' : ' disabled'}>${esc(cta)}</button>
     </div>
     ${showReason ? `<p class="visit-submit-reason at" style="${at(955, 786, 501, 20)}"${ctx.block === null ? '' : ' data-testid="visit-block"'}>${icon('info')}<span>${esc(giftReason)}</span></p>` : ''}
-    <button type="button" class="visit-back at" style="${at(1070, 884, 260, 34)}" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回接待</button>`;
+    <button type="button" class="visit-back at" style="${at(1070, 882, 260, 40)}" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回接待</button>`;
 }
 
 /** 赠尝结果页：只读一次真实成交/拒绝；对象、数量、库存前后与入群结果都来自领域状态。 */
@@ -146,7 +146,7 @@ export function giftResultPaper(ctx: Ctx): string | null {
   const response = result.converted && joined
     ? `${customer.name}尝了${fruit}，聊得不错，加入了街坊群（${joinedTotal}/${capacity}）。`
     : `${customer.name}尝了${fruit}，这次没多聊，没有入群。`;
-  return `<div class="visit-gift-result at" style="${at(948, 268, 514, 700)}" data-testid="visit-gift-result" data-gift-state="result">
+  return `<div class="visit-gift-result at" style="${at(948, 268, 514, 650)}" data-testid="visit-gift-result" data-gift-state="result">
     <p class="visit-gift-line"><b>${esc(customer.name)}</b> · 已结束接待<span class="visit-gift-wait"><i class="visit-gift-done">已赠尝</i></span></p>
     <div class="visit-gift-result-hero">
       <span class="visit-gift-result-art">${giftFruitIcon(result.fruitId, fruit, 132)}</span>

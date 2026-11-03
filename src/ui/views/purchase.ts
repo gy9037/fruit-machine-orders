@@ -146,7 +146,7 @@ export function purchasePaper(ctx: Ctx, view: PurchaseView): string {
       <button type="button" class="primary" data-action="visit-purchase" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-purchase-confirm"${purchaseReason === null ? '' : ' disabled'}>${esc(cta)}</button>
     </div>
     ${showReason ? `<p class="visit-submit-reason at" style="${at(955, 786, 501, 20)}"${ctx.block === null ? '' : ' data-testid="visit-block"'}>${icon('info')}<span>${esc(purchaseReason)}</span></p>` : ''}
-    <button type="button" class="visit-back at" style="${at(1070, 884, 260, 34)}" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回接待</button>`;
+    <button type="button" class="visit-back at" style="${at(1070, 882, 260, 40)}" data-action="visit-view" data-arg="home" data-testid="visit-back"><span aria-hidden="true">↩</span>返回接待</button>`;
 }
 
 /** 推荐购买结果页：只读一次真实成交/拒绝；对象、数量、单价、库存前后、收款与入群都来自领域状态。 */
@@ -184,7 +184,7 @@ export function purchaseResultPaper(ctx: Ctx): string | null {
         : result.bought
           ? '未入群'
           : '未入群 · 未成交';
-  return `<div class="visit-purchase-result at" style="${at(948, 268, 514, 700)}" data-testid="visit-purchase-result" data-purchase-state="result">
+  return `<div class="visit-purchase-result at" style="${at(948, 268, 514, 650)}" data-testid="visit-purchase-result" data-purchase-state="result">
     <p class="visit-purchase-result-line"><b>${esc(customer.name)}</b> · 已结束接待<span><i class="visit-purchase-done">${result.bought ? '已成交' : '未成交'}</i></span></p>
     <div class="visit-purchase-result-hero">
       <span class="visit-purchase-result-art">${giftFruitIcon(result.fruitId, fruit, 128)}</span>

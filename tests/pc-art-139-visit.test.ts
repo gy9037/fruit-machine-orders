@@ -149,7 +149,7 @@ describe('#139 接待三视图共用舞台', () => {
     known.click('[data-testid=hs-reception]');
     expect(known.text('[data-testid=visit-pref]')).toContain(fruitName(pref.fruitId));
   });
-  it('R54 画外栏与 R24 果盘：舞台 contain、右板落到舞台底缘，赠尝/推介共用写实盘', async () => {
+  it('画外栏与 R24 果盘：舞台 contain、右板按批准纸面注册，赠尝/推介共用写实盘', async () => {
     const h = await mount(fixture(true));
     h.click('[data-testid=hs-reception]');
     expect(h.root.querySelector('.visit-bench')).not.toBeNull();
@@ -159,7 +159,7 @@ describe('#139 接待三视图共用舞台', () => {
     expect(h.root.querySelector('[data-testid=visit-back-shop]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=visit-wallet]')).not.toBeNull();
     const panel = h.root.querySelector<HTMLElement>('.visit-panel-wrap')!;
-    expect(panel.getAttribute('style')).toContain('--x:900;--y:67;--w:620;--h:944');
+    expect(panel.getAttribute('style')).toContain('--x:870;--y:92;--w:661;--h:882');
     const css = readFileSync('src/ui/visit.css', 'utf8');
     expect(css).toContain('grid-template-rows: 56px minmax(0, 1fr) 56px');
     expect(css).toContain('.visit-stage-wrap { position: relative; min-height: 0; overflow: hidden; }');

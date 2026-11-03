@@ -291,16 +291,6 @@
 .visit-stage .hud-wallet-amount { font-size: 24px; }
 .visit-stage .hud-wallet-amount > span[aria-hidden='true'] { font-size: 24px; }
 .visit-stage .hud-wallet-sub { font-size: 14px; }
-.visit-stage .visit-panel-wrap { z-index: 0; }
-.visit-stage .visit-action-band {
-  position: absolute;
-  z-index: 1;
-  border-radius: 6px;
-  background: #2a1a0e var(--mat-wood, none) center / 260px auto;
-  border: 2px solid var(--hud-paper-line);
-  box-shadow: inset 0 0 0 1px #c89a5c55, 0 6px 16px #0007;
-  pointer-events: none;
-}
 .visit-stage .visit-submit { z-index: 3; height: 68px; }
 .visit-stage .visit-dismiss {
   z-index: 3;
@@ -318,9 +308,8 @@
 .visit-stage .visit-dismiss[disabled] { color: #8a7a64; background: #e2d6bc; border-color: #b6a281; }
 .visit-stage .visit-back {
   z-index: 3;
-  top: 875px;
-  min-height: 62px;
-  height: 62px;
+  min-height: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -333,7 +322,7 @@
   box-shadow: inset 0 0 10px #6b4a2a33;
   font: 700 22px/1 var(--hud-font);
 }
-.visit-stage .visit-auto-leave { top: 884px; color: #e2d3b6; text-shadow: 0 1px 2px #0008; }
+.visit-stage .visit-auto-leave { top: 884px; }
 .visit-stage .visit-back:hover,
 .visit-stage .visit-back:focus-visible { border-color: var(--hud-focus); box-shadow: 0 0 0 2px #ffd08a99; outline: none; }
 

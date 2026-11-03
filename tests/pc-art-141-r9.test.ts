@@ -84,7 +84,7 @@ describe('R9 主场景：整景去风扇/旧凳，独立凳与收款码在来客
 });
 
 describe('R9 接待：左净景/对话整板/凳/码 + 原有按钮与焦点', () => {
-  it('整板换 reception-dialog-clean 并按 R54 [900,67,620,944] 落到舞台底缘；凳与码用主场景同坐标', async () => {
+  it('整板用 reception-dialog-clean 并按批准纸面注册；凳与码用主场景同坐标', async () => {
     const spy = mockR9();
     const h = await mount(withVisit());
     try {
@@ -94,7 +94,7 @@ describe('R9 接待：左净景/对话整板/凳/码 + 原有按钮与焦点', (
       expect(stage.querySelector('.visit-scene-left-art')?.getAttribute('data-asset-id')).toBe('reception-empty-scene-fanless');
       const panel = stage.querySelector('.visit-panel-wrap')!;
       expect(panel.querySelector('img')?.getAttribute('data-asset-id')).toBe('reception-dialog-clean');
-      expect(inline(panel)).toBe('--x:900;--y:67;--w:620;--h:944');
+      expect(inline(panel)).toBe('--x:870;--y:92;--w:661;--h:882');
       // 旧整板不再消费。
       expect(stage.querySelector('[data-asset-id=reception-panel]')).toBeNull();
 
