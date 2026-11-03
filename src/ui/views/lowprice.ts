@@ -7,7 +7,7 @@ import type { GameState, ItemInstance } from '../../domain';
 import { lowPriceQuote } from '../../domain';
 import { icon } from '../assets';
 import { pageArt } from '../page-art';
-import { knownItemVisual } from '../item-visual';
+import { knownVisualWithRecycler } from '../recycler-art';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, itemName, money } from '../format';
@@ -47,14 +47,14 @@ function rowHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>[nu
       ${pageArt('L04c-buyback-row', 'bb-row-art')}
       <div class="bb-action"><button type="button" class="shop-sell-mini" data-action="lowprice-sell" data-arg="${esc(g.defId)}"${t.ok ? '' : ' disabled'} title="${esc(t.ok ? '低价兜售' : reason)}" aria-label="低价兜售：${esc(name)}"><span aria-hidden="true">卖</span><span class="sr">低价兜售</span></button></div>
       <button type="button" class="bb-select" data-action="shop-select" data-arg="${esc(g.defId)}" aria-pressed="${selected}" aria-label="查看 ${esc(name)} 的低价兜售详情">
-        <span class="bb-thumb">${knownItemVisual(g.defId, g.quality, g.kind, 112)}</span>
+        <span class="bb-thumb">${knownVisualWithRecycler(g.defId, g.quality, g.kind, 112)}</span>
         <span class="bb-main">
           <span class="bb-name" data-quality="${esc(g.quality)}"><b>${esc(name)}</b>${kindBadge(g.quality, g.kind)}</span>
           <span class="bb-facts">
             <span class="bb-price"><i>售出价</i><b class="num" data-testid="lp-price">${quote ? money(quote.unitPrice, ctx.scale) : '—'}</b> 币/件</span>
             <span class="bb-avail">可售 <b class="num" data-testid="lp-held">${g.held}</b> 件</span>
           </span>
-          <span class="bb-quota"><i>基础价</i><b class="num" data-testid="lp-base">${quote ? money(quote.basePrice, ctx.scale) : '—'}</b> 币 · 按基础价 ${quote ? Math.round((quote.unitPrice / quote.basePrice) * 100) : 60}% 出售</span>
+          <span class="bb-quota is-sr"><i>基础价</i><b class="num" data-testid="lp-base">${quote ? money(quote.basePrice, ctx.scale) : '—'}</b> 币 · 按基础价 ${quote ? Math.round((quote.unitPrice / quote.basePrice) * 100) : 60}% 出售</span>
         </span>
       </button>
       ${selected ? `<span class="bb-current" data-testid="lp-current">查看中</span>` : ''}</li>`;
@@ -92,7 +92,7 @@ function detailHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>
   const reason = held === 0 ? '仓库里没有这件，不能卖' : !t.ok ? t.reason : '';
   return `<div class="shop-detail-inner" data-testid="shop-detail" data-def="${esc(g.defId)}">
     <h2 class="shop-detail-title" style="${shopPx(SHOP_LAYOUT.detailTitle)}" data-quality="${esc(g.quality)}">${esc(itemName(ctx.config, g.defId))}${kindBadge(g.quality, g.kind)}</h2>
-    <div class="shop-detail-art" style="${shopPx(SHOP_LAYOUT.detailArt)}">${knownItemVisual(g.defId, g.quality, g.kind, 118)}</div>
+    <div class="shop-detail-art" style="${shopPx(SHOP_LAYOUT.detailArt)}">${knownVisualWithRecycler(g.defId, g.quality, g.kind, 126)}</div>
     <dl class="shop-detail-facts" style="${shopPx(SHOP_LAYOUT.detailFacts)}">
       <div><dt>可售</dt><dd><b class="num" data-testid="shop-lowprice-sellable">${held}</b> 件</dd></div>
       <div><dt>基础价</dt><dd><b class="num" data-testid="shop-lowprice-base">${quote ? money(quote.basePrice, ctx.scale) : '—'}</b> 币</dd></div>
@@ -114,7 +114,7 @@ function detailHtml(ctx: Ctx, s: GameState, g: ReturnType<typeof lowPriceGroups>
 export function renderShopLowPrice(ctx: Ctx): string {
   const s = ctx.state;
   const title = '低价兜售';
-  const bottom = '基础价 60% · 不占收购额度、不叠回收 · 仅仓库物品；水果与尾数回库存 · 已安装件先卸下';
+  const bottom = '物品回收：低价兜售/周期收购 · 无独立回收页 · 基础价60% · 不占额度 · 仅仓库物品';
   if (s === null) {
     return ledgerShell(ctx, null, { view: 'lowprice', title, inner: `<p class="shop-list-empty">进度未加载</p>`, bottom, pageTestId: 'shop-lowprice-page' });
   }
@@ -125,7 +125,7 @@ export function renderShopLowPrice(ctx: Ctx): string {
   const selected = selectedGroup(ctx, s);
   const inner = `<div class="shop-round" style="${shopPx(SHOP_LAYOUT.ledgerRound)}" data-testid="lowprice-round">
       <b>按基础价60%出售 · 不占收购额度</b>
-      <span>仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 随时成交，不看本轮清单</span>
+      <span>仓库 ${groups.length} 种 ${groups.reduce((a, g) => a + g.held, 0)} 件 · 随时成交，不看收购清单</span>
     </div>
     <div class="shop-list" data-testid="lowprice-list-wrap">
       ${groups.length === 0 ? '<p class="shop-list-empty" data-testid="lowprice-empty">仓库里没有可回收的物品。</p>' : `<ul class="buyback-list shop-list-scroll" data-testid="lowprice-list">${groups.map((g) => rowHtml(ctx, s, g, selected?.defId === g.defId)).join('')}</ul>`}
@@ -134,7 +134,7 @@ export function renderShopLowPrice(ctx: Ctx): string {
       <span class="shop-paper-hold shop-detail-hold" style="${shopPx(SHOP_LAYOUT.ledgerDetailPaper)}" aria-hidden="true">${pageArt('L04c-buyback-detail-clean', 'shop-paper-tile')}</span>
       ${detailHtml(ctx, s, selected)}
     </div>
-    <p class="shop-fine sr">不占也不补周期额度；不叠加回收修正；上榜时“周期收购”可能出价更高。</p>`;
+    <p class="shop-fine sr">物品回收由低价兜售与周期收购承接，不另设第四页。不占也不补周期额度；不叠加回收修正；已安装件需先卸下；水果与尾数回库存；上榜时“周期收购”可能出价更高。</p>`;
   return ledgerShell(ctx, s, { view: 'lowprice', title, inner, bottom, pageTestId: 'shop-lowprice-page' });
 }
 

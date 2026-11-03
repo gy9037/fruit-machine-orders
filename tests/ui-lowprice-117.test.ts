@@ -160,7 +160,7 @@ describe('#117 周期收购页渠道说明 [happy-dom]', () => {
     openShop(h);
     h.click('[data-testid=shop-buyback]');
     const page = h.text('[data-testid=shop-buyback-page]');
-    expect(page).toContain('未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 60% 随时成交、不占额度；没有原价常驻出售。');
+    expect(page).toContain('未上榜或额度已满的物品可回老板处“低价兜售”，按基础价 60% 随时成交、不占额度；没有原价常驻出售，也没有单独的物品回收页。');
     expect(page).not.toContain('物品不设常驻回收');
     // 无兜售配置（旧口径）时才保留原句。
     expect(renderShopBuyback({ ...h.ctx(), config: { ...h.ctx().config, lowPriceSale: null } })).toContain('物品不设常驻回收');

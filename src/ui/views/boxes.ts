@@ -50,18 +50,23 @@ function tutorialBoxCard(ctx: Ctx, state: GameState, slot: number): string {
   ];
   const rel = ([x, y, w, h]: readonly [number, number, number, number]): [number, number, number, number] => [x - card[0], y - card[1], w, h];
   const t = trial(ctx, { type: 'BuyFirstRepairBox' });
-  const reasonHtml = t.ok ? '' : `<span class="shop-reason-line shop-reason-line-wrap" title="${esc(t.reason)}">${esc(t.reason)}</span>`;
+  const centralReason = !t.ok && (t.code === 'E_FIRST_REPAIR_REQUIRED' || t.code === 'E_BOX_ACTIVE');
+  const reasonHtml = t.ok || centralReason ? '' : `<span class="shop-reason-line shop-reason-line-wrap" title="${esc(t.reason)}">${esc(t.reason)}</span>`;
+  const describedBy = centralReason ? ' aria-describedby="shop-buy-lock"' : '';
   return `<article class="shop-card shop-card-tutorial" style="${shopPx(card)}" data-key="box-first-repair" data-testid="shop-first-repair">
     <div class="shop-tag" style="${shopPx(rel(tag))}">
       ${pageArt('L04b-price-paper-blank', 'shop-tag-art')}
       <div class="shop-tag-text">
         <b class="shop-price"><span class="num">${money(TUTORIAL_BOX_PRICE, ctx.scale)}</span> 币</b>
-        <span class="shop-tag-count" title="件数 2 件"><span class="shop-tag-grid" aria-hidden="true"></span><span class="num">2</span> 件</span>
-        <span class="shop-tag-line" data-testid="shop-first-repair-size">保底供电配件</span>
-        <span class="shop-tag-qual">另 1 件材料</span>
+        <span class="shop-tag-facts">
+          <span class="shop-tag-count" title="件数 2 件"><span class="shop-tag-grid" aria-hidden="true"></span><span class="num">2</span> 件</span>
+          <span class="shop-tag-sep" aria-hidden="true">·</span>
+          <span class="shop-tag-line" data-testid="shop-first-repair-size">保底供电配件</span>
+        </span>
+        <span class="shop-tag-line shop-tag-material">另 1 件材料</span>
       </div>
     </div>
-    <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="repair-box" data-testid="repair-box"${t.ok ? '' : ' disabled'}>
+    <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="repair-box" data-testid="repair-box"${t.ok ? '' : ' disabled'}${describedBy} title="${esc(t.ok ? '购买教学旧货箱' : t.reason)}">
       ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>购买</span>
     </button>
     <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-first-repair-reason">${reasonHtml}</p>
@@ -79,24 +84,32 @@ function searchLine(ctx: Ctx): string {
   return `已揭晓 ${box.revealIndex}/${box.entries.length} 件；离开也能继续。`;
 }
 
-/** 实时搜箱条：状态与“继续搜箱”同源；教学箱入库后保留“查看上一箱结果”，不把总结吞掉。 */
+/** 实时搜箱条：状态与“继续搜箱”同源；首修锁定只在这里说一次，卡内不再重复。
+ *  `shop-buy-lock` 是卡片按钮 aria-describedby 的落点，三态共用同一位置，不挤动箱卡。 */
 function searchStatus(ctx: Ctx, cls = ''): string {
   const state = ctx.state;
   const box = state?.boxes ?? null;
+  const klass = `shop-search${cls === '' ? '' : ` ${cls}`}`;
   if (box === null) {
+    if (state !== null && tutorialBoxPending(state)) {
+      return `<div class="${klass} shop-search-lock" id="shop-buy-lock" data-testid="shop-search-status" aria-label="购箱锁定">
+        <b>未解锁</b><span>先买下教学旧货箱并完成修理，才能买其它箱子。</span>
+        <button type="button" class="shop-small" data-action="nav" data-arg="machine" data-testid="shop-lock-repair">去修理机器</button>
+      </div>`;
+    }
     const saved = state === null ? null : tutorialState(state)?.box ?? null;
     if (saved !== null && saved.completedSeq !== null && state !== null && tutorialPhase(state) === 'install-power') {
-      return `<div class="shop-search${cls === '' ? '' : ` ${cls}`}" data-testid="shop-search-status" aria-label="上一箱结果">
+      return `<div class="${klass}" data-testid="shop-search-status" aria-label="上一箱结果">
         <b>上一箱</b><span>教学旧货箱 2 件已入库</span>
         <button type="button" class="shop-small primary" data-action="nav" data-arg="search" data-testid="shop-last-box">查看上一箱结果</button>
       </div>`;
     }
-    return `<div class="shop-search${cls === '' ? '' : ` ${cls}`}" data-testid="shop-search-status" aria-label="当前搜箱状态">
+    return `<div class="${klass}" data-testid="shop-search-status" aria-label="当前搜箱状态">
       <b>搜箱</b><span>当前没有搜箱任务。</span>
     </div>`;
   }
-  return `<div class="shop-search${cls === '' ? '' : ` ${cls}`}" data-testid="shop-search-status" aria-label="当前搜箱状态">
-    <b>搜箱</b><span>${esc(searchLine(ctx))}</span>
+  return `<div class="${klass} shop-search-active" id="shop-buy-lock" data-testid="shop-search-status" aria-label="当前搜箱状态">
+    <b>搜箱</b><span>${esc(searchLine(ctx))} 整箱入库后才能再买。</span>
     <button type="button" class="shop-small primary" data-action="nav" data-arg="search" data-testid="shop-continue-search">继续搜箱</button>
   </div>`;
 }
@@ -297,6 +310,9 @@ function shopCards(ctx: Ctx, state: GameState): string {
       const slot = tutorial ? i + 1 : i;
       const facts = boxFacts(ctx, box);
       const t = trial(ctx, { type: 'BuyBox', boxTypeId: box.id });
+      const centralReason = !t.ok && (t.code === 'E_FIRST_REPAIR_REQUIRED' || t.code === 'E_BOX_ACTIVE');
+      const reasonHtml = t.ok || centralReason ? '' : boxReason(ctx, box.priceMinor, t);
+      const describedBy = centralReason ? ' aria-describedby="shop-buy-lock"' : '';
       const tag = SHOP_LAYOUT.boxesTags[slot] ?? SHOP_LAYOUT.boxesTags[0]!;
       const btn = SHOP_LAYOUT.boxesButtons[slot] ?? SHOP_LAYOUT.boxesButtons[0]!;
       const reason = SHOP_LAYOUT.boxesReasons[slot] ?? SHOP_LAYOUT.boxesReasons[0]!;
@@ -313,15 +329,18 @@ function shopCards(ctx: Ctx, state: GameState): string {
           ${pageArt('L04b-price-paper-blank', 'shop-tag-art')}
           <div class="shop-tag-text">
             <b class="shop-price"><span class="num">${money(box.priceMinor, ctx.scale)}</span> 币</b>
-            <span class="shop-tag-count" title="件数 ${facts.range}"><span class="shop-tag-grid" aria-hidden="true"></span><span class="num">${facts.count}</span> 件</span>
-            <span class="shop-tag-line" data-testid="shop-${box.id}-size" title="件数 ${facts.range} · ${facts.size}">${facts.size}</span>
-            <span class="shop-tag-qual" title="可能品质：${facts.qualities}">品质 ${facts.qualities}</span>
+            <span class="shop-tag-facts">
+              <span class="shop-tag-count" title="件数 ${facts.range}"><span class="shop-tag-grid" aria-hidden="true"></span><span class="num">${facts.count}</span> 件</span>
+              <span class="shop-tag-sep" aria-hidden="true">·</span>
+              <span class="shop-tag-line" data-testid="shop-${box.id}-size" title="件数 ${facts.range} · ${facts.size}">${facts.size}</span>
+            </span>
+            <span class="shop-tag-qual is-sr" title="可能品质：${facts.qualities}">品质 ${facts.qualities}</span>
           </div>
         </div>
-        <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="buy-box" data-arg="${box.id}"${t.ok ? '' : ' disabled'}>
-          ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>${tutorial ? '先修好机器' : '购买'}</span>
+        <button type="button" class="shop-buy" style="${shopPx(rel(btn))}" data-action="buy-box" data-arg="${box.id}"${t.ok ? '' : ' disabled'}${describedBy} title="${esc(t.ok ? `购买${box.label}` : t.reason)}">
+          ${pageArt('L04b-purchase-button-blank', 'shop-buy-art')}<span>购买</span>
         </button>
-        <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-${box.id}-reason">${boxReason(ctx, box.priceMinor, t)}</p>
+        <p class="shop-box-reason" style="${shopPx(rel(reason))}" data-testid="shop-${box.id}-reason">${reasonHtml}</p>
       </article>`;
     })
     .join('');
@@ -339,9 +358,11 @@ function renderShopBoxes(ctx: Ctx): string {
       return rect === undefined ? '' : `<span class="shop-box-name${tutorial && i === 0 ? ' is-tutorial' : ''}" style="${shopPx(rect)}" aria-hidden="true">${esc(box.label)}</span>`;
     })
     .join('');
-  const railNote = tutorial
-    ? '<p class="shop-rail-note" data-testid="shop-tutorial-note">教学旧货箱只此一次：12 币 · 2 件 · 保底供电配件</p>'
-    : '<p class="shop-rail-note">购买时定件数、品质、分类与随机内容 · 整箱揭晓后入库 · 同时只搜一箱</p>';
+  const railNote = state.boxes !== null
+    ? ''
+    : tutorial
+      ? '<p class="shop-rail-note" data-testid="shop-tutorial-note">教学旧货箱只此一次：12 币 · 2 件 · 保底供电配件</p>'
+      : '<p class="shop-rail-note">购买时定件数、品质、分类与随机内容 · 整箱揭晓后入库 · 同时只搜一箱</p>';
   const inner = `<h1 class="shop-sr-title" tabindex="-1">淘货 · 旧货箱</h1>
     <span class="shop-sign-live shop-sign-boxes" style="${shopPx(SHOP_LAYOUT.boxesSign)}" data-testid="shop-sign" aria-hidden="true"><span class="shop-sign-text">淘货</span></span>
     ${names}

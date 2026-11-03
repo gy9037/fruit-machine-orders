@@ -149,8 +149,11 @@ describe('#139 购箱 L04b', () => {
     expect(h.state().boxes).not.toBeNull();
     expect(h.root.querySelector('[data-testid=shop-yard]')).not.toBeNull();
     expect(h.text('[data-testid=shop-search-status]')).toMatch(/开箱中|已揭晓/);
-    expect(h.text('[data-testid=shop-scrap-reason]')).toContain('已有搜箱任务');
-    expect(h.root.querySelector('[data-testid=shop-scrap-reason] [data-action=nav][data-arg=search]')).not.toBeNull();
+    // R54：购买与“继续搜箱”分开，已有箱原因集中在底部状态带一次；卡内不再重复三份。
+    expect(h.text('[data-testid=shop-scrap-reason]')).toBe('');
+    expect(h.root.querySelector('[data-testid=shop-search-status]')).not.toBeNull();
+    expect(h.text('[data-testid=shop-search-status]')).toContain('整箱入库后才能再买');
+    expect(h.root.querySelector('[data-testid=shop-search-status] [data-action=nav][data-arg=search]')).not.toBeNull();
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);
   });
 });
