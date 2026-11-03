@@ -141,6 +141,7 @@ describe('#139 购箱 L04b', () => {
     expect(poor.text('[data-testid=shop-scrap-reason]')).toContain('还差');
     expect(poor.root.querySelector('[data-testid=shop-scrap-reason] [data-action=nav][data-arg=inventory]')).not.toBeNull();
     expect(poor.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);
+    expect(poor.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.getAttribute('aria-describedby')).toBeNull();
 
     const h = await mount({ config: cfg, state: fresh(cfg, [], 20000) });
     openShopBoxes(h);
@@ -154,7 +155,10 @@ describe('#139 购箱 L04b', () => {
     expect(h.root.querySelector('[data-testid=shop-search-status]')).not.toBeNull();
     expect(h.text('[data-testid=shop-search-status]')).toContain('整箱入库后才能再买');
     expect(h.root.querySelector('[data-testid=shop-search-status] [data-action=nav][data-arg=search]')).not.toBeNull();
-    expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);
+    const activeBtn = h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!;
+    expect(activeBtn.disabled).toBe(true);
+    expect(activeBtn.getAttribute('aria-describedby')).toBe('shop-buy-lock');
+    expect(document.getElementById('shop-buy-lock')).not.toBeNull();
   });
 });
 

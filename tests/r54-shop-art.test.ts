@@ -12,7 +12,7 @@ import { sampleConfig, SEED } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { withItems } from './t4-helpers';
 import { mountHistorical as mount, openShop, openShopBoxes } from './t6-helpers';
-import { freshV2 } from './first-repair-helpers';
+import { freshV2, v2Repaired } from './first-repair-helpers';
 import { knownVisualWithRecycler, recyclerFallback, recyclerVisual } from '../src/ui/recycler-art';
 import { newState } from './helpers';
 import { mount as mountModern } from './t6-helpers';
@@ -86,11 +86,42 @@ describe('R54 06 购箱：价签压缩与锁定集中', () => {
     const h = await mount({ config, state: freshV2() });
     openShopBoxes(h);
     expect(h.root.querySelectorAll('.shop-search-lock')).toHaveLength(1);
-    expect(h.text('[data-testid=shop-search-status]')).toContain('先买下教学旧货箱并完成修理');
+    expect(h.text('[data-testid=shop-search-status]')).toContain('先买下教学旧货箱');
+    expect(h.text('[data-testid=shop-search-status]')).toContain('首次试机');
     expect(h.text('[data-testid=shop-scrap-reason]')).toBe('');
     expect(h.text('[data-testid=shop-workshop-reason]')).toBe('');
     expect(h.root.querySelectorAll('[data-testid=shop-yard] [data-action=nav][data-arg=machine]')).toHaveLength(1);
     expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.disabled).toBe(true);
+    expect(h.root.querySelector<HTMLButtonElement>('[data-action=buy-box][data-arg=scrap]')!.getAttribute('aria-describedby')).toBe('shop-buy-lock');
+  });
+
+  it('教学箱已入库、首次试机前：锁定条仍可见，aria-describedby 目标存在，上一箱入口保留', async () => {
+    const h = await mount({ config, state: v2Repaired() });
+    openShopBoxes(h);
+    const lock = h.root.querySelector<HTMLElement>('#shop-buy-lock');
+    expect(lock).not.toBeNull();
+    expect(lock!.textContent).toContain('教学旧货箱已入库');
+    expect(lock!.textContent).toContain('首次试机');
+    expect(lock!.querySelector('[data-testid=shop-lock-repair]')).not.toBeNull();
+    expect(lock!.querySelector('[data-testid=shop-last-box]')).not.toBeNull();
+    for (const id of ['scrap', 'workshop', 'premium']) {
+      const btn = h.root.querySelector<HTMLButtonElement>(`[data-action=buy-box][data-arg=${id}]`)!;
+      expect(btn.disabled).toBe(true);
+      expect(btn.getAttribute('aria-describedby')).toBe('shop-buy-lock');
+      expect(document.getElementById(btn.getAttribute('aria-describedby')!)).not.toBeNull();
+      expect(h.text(`[data-testid=shop-${id}-reason]`)).toBe('');
+    }
+  });
+
+  it('普通阶段没有锁定条，购买按钮不指向不存在的 aria-describedby', async () => {
+    const h = await mount({ config, state: newState(config) });
+    openShopBoxes(h);
+    expect(h.root.querySelector('#shop-buy-lock')).toBeNull();
+    for (const id of ['scrap', 'workshop', 'premium']) {
+      const btn = h.root.querySelector<HTMLButtonElement>(`[data-action=buy-box][data-arg=${id}]`)!;
+      expect(btn.disabled).toBe(false);
+      expect(btn.getAttribute('aria-describedby')).toBeNull();
+    }
   });
 
   it('已有搜箱：继续搜箱只在底部状态带，卡内不出现第二个入口', async () => {
