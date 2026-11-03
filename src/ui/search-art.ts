@@ -1,17 +1,19 @@
 // #139 Page2：搜箱 L05 固定 1586×992 设计舞台的坐标事实源。
-// 设计图 `.local/art-l05-round6/L05.png`（1586×992）给出箱壳、内部格盘、右信息面与三枚按键；
-// 净底 `search-clean-table`（1586×992，无箱桌面）只负责桌面/台灯/工具，箱壳与格盘是独立净件，
-// 右信息面没有整块净纸（缺 L05-info-blank），因此侧栏用 `search-panel-material` 材质 + 原生文字，
-// 不把带“已揭晓 2/4”示例的整页合成图当背景。
+// R54：优先 R24 `R23-SEARCH-DESK`（1586×992 私有净件）作为整张舞台：桌面、打开的箱壳、
+// 箱内深色衬布与右栏暗部都在源坐标上；此时不再叠加旧 `search-shell` / `search-empty-grid`，
+// 格盘对齐 R24 实测衬布 [357,208,718,626]。缺该件时仍走 R12 分离净件回退。
+// 右信息面没有整块净纸（缺 L05-info-blank），R24 底图自带暗部；旧回退才用材质片 + 原生文字。
 import { assetUrl, img } from './assets';
 
 export const SEARCH_SIZE = [1586, 992] as const;
+export const SEARCH_DESK_ID = 'R23-SEARCH-DESK';
 type Rect = readonly [number, number, number, number];
 
 /** 源坐标 M（manifest）与派生版面 V（本实现；L05 未给完成态/无任务坐标）。 */
 export const SEARCH_LAYOUT = {
   shell: [250, 0, 938, 984] as Rect,
-  grid: [361, 212, 717, 643] as Rect,
+  // R24 箱内衬布实测 x352—1077 / y207—839；四周各留 5px 衬布，避免格线压到箱壁。
+  grid: [357, 208, 718, 626] as Rect,
   side: [1210, 0, 376, 992] as Rect,
   // 以下为右信息面的派生版面：按 R18 07 行把标题/类型/已揭晓整体上移，说明留在下方，
   // 离开键固定在页脚；均落在 V [1215,110,371,835] 内，不压箱口。
@@ -24,9 +26,10 @@ export const SEARCH_LAYOUT = {
   size: [1252, 390, 306, 26] as Rect,
   notes: [1240, 548, 322, 168] as Rect,
   actions: [1245, 520, 316, 300] as Rect,
-  // R11 完成态：结果留在原格盘，右纸说明与四个后续动作分区，互不叠压。
-  doneNotes: [1240, 474, 322, 156] as Rect,
-  doneActions: [1245, 636, 316, 284] as Rect,
+  // R54 完成态：说明留在上段；四个后续动作收成 2×2 紧凑次键 + 一个主键，
+  // 不占满整张右纸，保留 R18 的中段留白。
+  doneNotes: [1240, 474, 322, 250] as Rect,
+  doneActions: [1245, 790, 316, 128] as Rect,
   leave: [1250, 730, 309, 66] as Rect,
 } as const;
 
@@ -41,17 +44,20 @@ export function searchPx([x, y, w, h]: Rect): string {
 }
 
 /**
- * 桌面净底：优先 L05 原画去掉箱体后的整张台面（1586×992）。
- * 缺整页净底时，用 R12 箱壳同源图裁出箱体两侧的台面（左 0—250、右 1188—1210），
- * 补上台灯/工具与木料过渡；不铺 R18 效果整页，也不伪造格子里的物品。
+ * 桌面净底：优先 R24 整张舞台（桌面 + 打开的箱壳 + 箱内衬布 + 右栏暗部，1586×992）。
+ * 此时箱壳和格盘已经烘焙在同一张净件里，调用方不再叠 `search-shell` / `search-empty-grid`。
+ * 缺 R24 时退回旧链路：L05 去箱桌面，或用 R12 箱壳同源图裁出左右台面；
+ * 不铺 R18 效果整页，也不伪造格子里的物品。
  */
-export function searchDesk(): { html: string; missing: boolean } {
+export function searchDesk(): { html: string; missing: boolean; usesStage: boolean } {
+  const stage = assetUrl(SEARCH_DESK_ID);
+  if (stage !== null) return { html: img(stage, 'search-desk-art search-desk-stage'), missing: false, usesStage: true };
   const full = assetUrl('search-clean-table');
-  if (full !== null) return { html: img(full, 'search-desk-art'), missing: false };
+  if (full !== null) return { html: img(full, 'search-desk-art'), missing: false, usesStage: false };
   const left = assetUrl('search-desk-left');
   const right = assetUrl('search-desk-right');
   const html = `${left === null ? '' : img(left, 'search-desk-left-art')}${right === null ? '' : img(right, 'search-desk-right-art')}`;
-  return { html, missing: left === null && right === null };
+  return { html, missing: left === null && right === null, usesStage: false };
 }
 
 /**

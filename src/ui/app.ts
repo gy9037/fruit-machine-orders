@@ -475,7 +475,8 @@ export class App {
     const sys = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--sys-scale', String(sys));
     // #139 接待 L08：三视图共用同一 1586×992 舞台，切视图不重排左景/人物/右板。
-    const visit = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    // R54：恢复 R18 上下各 56 屏幕像素画外栏，舞台在中间 contain；右板不再被 1440 视口切边。
+    const visit = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--visit-scale', String(visit));
     // #139 R29 改装 L06：R18 上下各 56 屏幕像素画外栏，舞台在中间 1586×992 等比 contain。
     const ws = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);

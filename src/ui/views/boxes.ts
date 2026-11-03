@@ -11,7 +11,7 @@
 
 import type { BoxSession, GameState } from '../../domain';
 import { REPAIR_BOX_ID, TUTORIAL_BOX_PRICE, TUTORIAL_EXTRA_DEF, TUTORIAL_POWER_DEF, tutorialPhase, tutorialState } from '../../domain';
-import { crateAsset, img } from '../assets';
+import { assetUrl, crateAsset, img } from '../assets';
 import { instanceVisual } from '../item-visual';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
@@ -21,7 +21,7 @@ import { renderShopBuyback } from './buyback';
 import { lowPriceGroups, renderShopLowPrice } from './lowprice';
 import { renderFirstRepair, renderRepairCustody } from './first-repair';
 import { pageArt } from '../page-art';
-import { SEARCH_CELL_W, SEARCH_LAYOUT, SEARCH_LENS_SVG, SEARCH_NAV_ICON, searchDesk, searchPx } from '../search-art';
+import { SEARCH_CELL_W, SEARCH_DESK_ID, SEARCH_LAYOUT, SEARCH_LENS_SVG, SEARCH_NAV_ICON, searchDesk, searchPx } from '../search-art';
 import { SHOP_LAYOUT, SHOP_PAGE_ART, shopPx } from '../shop-art';
 import { hudWallet } from '../hud';
 
@@ -394,10 +394,11 @@ function revealedCell(ctx: Ctx, s: GameState, box: BoxSession, index: number): s
   const item = s.inventory.items[entry.itemId];
   const fresh = ctx.ui.revealed?.boxId === box.boxId && ctx.ui.revealed.index === index;
   const name = item ? itemName(ctx.config, item.defId) : '已揭晓';
-  // R8：格盘始终铺满 717×643 视窗（4×5 等长箱不再局部滚动），图标按实际行高缩放，避免越界。
+  // R54：格盘铺满 R24 衬布视窗；物件按实际占格取最大内接方形，0.92 留出格线，
+  // 名称压底、品质角标不遮主体，多格件不越出原 cells。
   const cellH = SEARCH_LAYOUT.grid[3] / Math.max(1, box.layout.h);
-  const size = Math.round(Math.min(SEARCH_CELL_W * w, cellH * h) * 0.82);
-  return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
+  const size = Math.round(Math.min(SEARCH_CELL_W * w, cellH * h) * 0.92);
+  return `<div class="box-item revealed${fresh ? ' fresh' : ''}"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-w="${w}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
     <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? instanceVisual(item, size) : ''}
     <b class="item-name">${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '物品'} · 占 ${w}×${h} 格</span></div>`;
 }
@@ -460,20 +461,27 @@ function searchSideHead(ctx: Ctx, boxTypeId: string | null, revealHtml: string |
 }
 
 function searchSide(inner: string, actions: string, extraClass = ''): string {
+  // R24 整张净件已带右栏暗部时不再铺平涂黑板/材质片；旧链路才用材质片承载。
+  const material = usesSearchStage()
+    ? ''
+    : `<span class="search-side-material-hold" style="${searchPx(SEARCH_LAYOUT.side)}" aria-hidden="true">${pageArt('search-panel-material', 'search-side-material')}</span>`;
   return `<aside class="search-side${extraClass}" data-testid="search-info" aria-label="搜箱信息">
-    <span class="search-side-material-hold" style="${searchPx(SEARCH_LAYOUT.side)}" aria-hidden="true">${pageArt('search-panel-material', 'search-side-material')}</span>
-    ${inner}${actions}</aside>`;
+    ${material}${inner}${actions}</aside>`;
 }
 
 /**
  * R18 07 搜箱页壳：画外上下栏各 56 屏幕像素，中间 1586×992 舞台等比 contain；
  * 返回/页面名/钱包/关闭固定在顶栏，底栏只放真实页间入口。舞台内保留桌面、箱壳、格盘与右信息面。
  */
+const usesSearchStage = (): boolean => assetUrl(SEARCH_DESK_ID) !== null;
+
 function searchShell(ctx: Ctx, inner: string, stateName: 'active' | 'done' | 'empty'): string {
+  const stageArt = usesSearchStage();
+  const shell = stageArt ? '' : pageArt('search-shell', 'search-shell-art');
   return `<div class="search-bench search-page" data-testid="search-bench">
     <div class="search-stage-wrap">
-      <section class="search-stage" data-testid="search-stage" data-search-state="${stateName}" aria-label="搜箱">
-        <div class="search-art" aria-hidden="true">${searchDesk().html}${pageArt('search-shell', 'search-shell-art')}</div>
+      <section class="search-stage${stageArt ? ' is-r24-desk' : ''}" data-testid="search-stage" data-search-state="${stateName}" aria-label="搜箱">
+        <div class="search-art" aria-hidden="true">${searchDesk().html}${shell}</div>
         ${inner}
       </section>
     </div>
@@ -496,7 +504,7 @@ function searchActive(ctx: Ctx, s: GameState, box: BoxSession): string {
   const rows = box.layout.h;
   // R8：所有行一次铺满视窗（5 行及以上不再出现半截卡片/内部滚动），格位仍按真实 cells 排。
   const boardHeight = SEARCH_LAYOUT.grid[3];
-  const plate = pageArt('search-empty-grid', 'search-grid-art');
+  const plate = usesSearchStage() ? '' : pageArt('search-empty-grid', 'search-grid-art');
   const gridCells = Array.from({ length: box.layout.w * rows }, (_, i) => {
     const col = (i % box.layout.w) + 1;
     const row = Math.floor(i / box.layout.w) + 1;
@@ -533,9 +541,9 @@ function doneCell(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox']
   const style = `grid-column:${cells.x + 1} / span ${cells.w};grid-row:${cells.y + 1} / span ${cells.h}`;
   const item = s.inventory.items[last.itemIds[index]!];
   const cellH = SEARCH_LAYOUT.grid[3] / Math.max(1, layout.h);
-  const size = Math.round(Math.min(SEARCH_CELL_W * cells.w, cellH * cells.h) * 0.82);
+  const size = Math.round(Math.min(SEARCH_CELL_W * cells.w, cellH * cells.h) * 0.92);
   const name = item ? itemName(ctx.config, item.defId) : '已出售或已交付';
-  return `<div class="box-item revealed done"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
+  return `<div class="box-item revealed done"${item ? ` data-quality="${esc(item.quality)}"` : ''} data-w="${cells.w}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}">
     <span class="ordinal" aria-hidden="true">#${index + 1}</span>${item ? instanceVisual(item, size) : ''}
     <b class="item-name">${esc(name)}</b>${item ? qualityBadge(item.quality) : ''}<span class="sr">${item ? kindName(item.kind) : '空位'} · 占 ${cells.w}×${cells.h} 格</span></div>`;
 }
@@ -555,12 +563,12 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
     : '';
   const needPower = tutorialBox && tutorialPhase(s) === 'install-power';
   const workshopAction = needPower
-    ? '<button type="button" class="search-act primary" data-action="nav" data-arg="workshop" data-testid="search-go-workshop">去改装台装供电</button>'
+    ? '<button type="button" class="search-act" data-action="nav" data-arg="workshop" data-testid="search-go-workshop">去装供电</button>'
     : '<button type="button" class="search-act" data-action="nav" data-arg="workshop">去改装</button>';
-  const actions = `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.doneActions)}">
+  const actions = `<div class="search-side-actions is-done-grid" style="${searchPx(SEARCH_LAYOUT.doneActions)}">
       <button type="button" class="search-act" data-action="nav" data-arg="inventory">去库存</button>
-      ${workshopAction}
       <button type="button" class="search-act" data-action="go-buyback">去收购清单</button>
+      ${workshopAction}
       <button type="button" class="search-act primary" data-action="nav" data-arg="shop" data-testid="search-buy-again">再买一箱</button>
     </div>`;
   const notes = tutorialSummary === ''
@@ -569,7 +577,7 @@ function searchDone(ctx: Ctx, s: GameState, last: NonNullable<Ctx['ui']['lastBox
     <p class="search-side-fine">暂停的履约、补单与收购刷新已恢复。</p>
   </div>`
     : `<div class="search-side-notes is-tutorial" style="${searchPx(SEARCH_LAYOUT.doneNotes)}">${tutorialSummary}</div>`;
-  const plate = pageArt('search-empty-grid', 'search-grid-art');
+  const plate = usesSearchStage() ? '' : pageArt('search-empty-grid', 'search-grid-art');
   const gridCells = Array.from({ length: layout.w * rows }, (_, i) => {
     const col = (i % layout.w) + 1;
     const row = Math.floor(i / layout.w) + 1;
@@ -597,8 +605,9 @@ function searchEmpty(ctx: Ctx): string {
   const actions = `<div class="search-side-actions" style="${searchPx(SEARCH_LAYOUT.leave)}">
     <button type="button" class="search-act primary" data-action="nav" data-arg="shop" data-testid="search-go-shop">去杂货铺淘货</button>
   </div>`;
+  const emptyPlate = usesSearchStage() ? '' : pageArt('search-empty-grid', 'search-grid-art');
   return searchShell(ctx, `<div class="search-board search-board-empty">
-      <div class="search-board-scroll" style="${searchPx(SEARCH_LAYOUT.grid)}">${pageArt('search-empty-grid', 'search-grid-art')}</div>
+      <div class="search-board-scroll" style="${searchPx(SEARCH_LAYOUT.grid)}">${emptyPlate}</div>
     </div>
     ${searchSide(`${searchSideHead(ctx, null, null, '搜箱任务空闲', '整箱揭晓后自动入库，无需领取')}${notes}`, actions)}`, 'empty');
 }

@@ -44,40 +44,7 @@
 .visit-purchase-cell.is-name { gap: 4px; }
 .visit-purchase-name { font-size: 34px; }
 
-/* 果盘：四个生产母版整果/切面，只作装饰，不表示库存。 */
-.visit-purchase-hero {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  pointer-events: none;
-}
-.visit-purchase-plate {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 15px;
-  height: 52px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 50% 38%, #f6e9cb 0 44%, #d8b98a 45% 62%, #8c6438 63% 72%, #4b321d 73% 100%);
-  box-shadow: 0 7px 12px #2a180b44, inset 0 2px 3px #fff6dc99;
-}
-.visit-purchase-hero-fruit {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  transform: translateY(calc(var(--i) * -3px)) rotate(calc((var(--i) - 1.5) * 3deg));
-}
-.visit-purchase-hero-fruit .gift-fruit-img {
-  width: 86px;
-  height: 86px;
-  object-fit: contain;
-  filter: drop-shadow(0 5px 5px #2a180b4d);
-}
+/* 果盘由 fruit-plate.css 统一承载，与赠尝同盘同四果；价格/库存仍由卡片实时给出。 */
 
 /* 四果价格卡：容器固定 514×142，按真实可见果数等分；四果各约 122 宽，历史果持有才追加。
    卡片高亮与主键同源；缺货卡禁用并写“缺货 · 0 枚”。 */
@@ -97,7 +64,7 @@
   position: relative;
   display: block;
   min-width: 0;
-  height: 142px;
+  height: 156px;
   overflow: hidden;
   padding: 0;
   border: 1px solid #c8b48d;
@@ -139,13 +106,13 @@
 .visit-purchase-card-art {
   display: grid;
   place-items: center;
-  width: 66px;
-  height: 66px;
+  width: 84px;
+  height: 84px;
   flex: none;
 }
 .visit-purchase-card-art .gift-fruit-img {
-  width: 58px;
-  height: 58px;
+  width: 78px;
+  height: 78px;
   object-fit: contain;
   filter: drop-shadow(0 3px 3px #0002);
 }
@@ -161,13 +128,13 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #2b2117;
-  font: 700 19px/1.15 var(--hud-font, 'Songti SC', serif);
+  font: 700 20px/1.15 var(--hud-font, 'Songti SC', serif);
 }
 .visit-purchase-card-price {
   max-width: 100%;
   overflow: hidden;
   color: #33502c;
-  font: 700 15px/1.25 'Songti SC', serif;
+  font: 700 17px/1.25 'Songti SC', serif;
   white-space: nowrap;
 }
 .visit-purchase-card-meta {
@@ -176,7 +143,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #6b573a;
-  font: 400 13px/1.25 'Songti SC', serif;
+  font: 400 14px/1.25 'Songti SC', serif;
 }
 .visit-purchase-card-meta.is-blocked { color: #8a2f1f; }
 .visit-purchase-card .visit-pref-tag { padding: 0 3px; font-size: 10px; line-height: 1.35; }
@@ -205,7 +172,52 @@
 .visit-purchase-summary span:last-child { flex: none; color: #33502c; font-size: 21px; }
 .visit-purchase-rule-line { background: #c6b18c; }
 .visit-purchase-note { margin: 0; }
-.visit-purchase-empty { left: 955px; top: 744px; width: 501px; height: 26px; font-size: 16px; }
+.visit-purchase-empty { left: 955px; top: 740px; width: 501px; height: 26px; font-size: 16px; }
+/* 长收费说明收进辅助折叠条：闭合只占一行，不挤压主 CTA；展开时向上浮在摘要区。 */
+.visit-purchase-more {
+  position: absolute;
+  z-index: 3;
+  color: #5f4d35;
+  font: 400 16px/1.3 'Songti SC', serif;
+}
+.visit-purchase-more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  overflow: hidden;
+  color: #5f4d35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  list-style: none;
+}
+.visit-purchase-more summary::-webkit-details-marker { display: none; }
+.visit-purchase-more summary::before {
+  content: 'i';
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #9d8154;
+  border-radius: 50%;
+  color: #6b573a;
+  font: 700 12px/1 'Songti SC', serif;
+}
+.visit-purchase-more-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 32px;
+  padding: 10px 12px;
+  border: 1px solid #bda57e;
+  border-radius: 6px;
+  background: #f4e8ce;
+  box-shadow: 0 6px 16px #2a180b33;
+}
+.visit-purchase-more-body p { margin: 0 0 5px; font: 400 15px/1.4 'Songti SC', serif; }
+.visit-purchase-more-body p:last-child { margin-bottom: 0; }
 
 /* ── 结果态：只读一次真实成交/拒绝 ────────────────── */
 
