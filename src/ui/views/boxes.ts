@@ -10,7 +10,7 @@
 // 搜箱页 L05 仍由本文件的 renderSearch 负责。
 
 import type { BoxSession, GameState } from '../../domain';
-import { REPAIR_BOX_ID, TUTORIAL_BOX_PRICE, TUTORIAL_EXTRA_DEF, TUTORIAL_POWER_DEF, tutorialPhase, tutorialState } from '../../domain';
+import { REPAIR_BOX_ID, TUTORIAL_BOX_PRICE, TUTORIAL_EXTRA_DEF, TUTORIAL_POWER_DEF, tutorialPhase, tutorialSpinDone, tutorialState } from '../../domain';
 import { crateAsset, img } from '../assets';
 import { instanceVisual } from '../item-visual';
 import { available, trial } from '../ctx';
@@ -37,6 +37,11 @@ function tutorialBoxPending(state: GameState): boolean {
   return tutorialState(state) !== null && state.firstRepair.mode === 'required' && state.firstRepair.version === 2 && state.firstRepair.box === null;
 }
 
+/** 教学尚未完成首次试机：普通箱购买被领域拒绝，购箱页必须给出可见的集中锁定原因。 */
+function tutorialLocked(state: GameState): boolean {
+  return tutorialState(state) !== null && !tutorialSpinDone(state);
+}
+
 /** 教学旧货箱按普通箱卡呈现：价格/件数/保底说明在价签上，购买键在箱卡上。 */
 function tutorialBoxCard(ctx: Ctx, state: GameState, slot: number): string {
   const tag = SHOP_LAYOUT.boxesTags[slot] ?? SHOP_LAYOUT.boxesTags[0]!;
@@ -50,7 +55,8 @@ function tutorialBoxCard(ctx: Ctx, state: GameState, slot: number): string {
   ];
   const rel = ([x, y, w, h]: readonly [number, number, number, number]): [number, number, number, number] => [x - card[0], y - card[1], w, h];
   const t = trial(ctx, { type: 'BuyFirstRepairBox' });
-  const centralReason = !t.ok && (t.code === 'E_FIRST_REPAIR_REQUIRED' || t.code === 'E_BOX_ACTIVE');
+  const lockPresent = state.boxes !== null || tutorialLocked(state);
+  const centralReason = !t.ok && (t.code === 'E_FIRST_REPAIR_REQUIRED' || t.code === 'E_BOX_ACTIVE') && lockPresent;
   const reasonHtml = t.ok || centralReason ? '' : `<span class="shop-reason-line shop-reason-line-wrap" title="${esc(t.reason)}">${esc(t.reason)}</span>`;
   const describedBy = centralReason ? ' aria-describedby="shop-buy-lock"' : '';
   return `<article class="shop-card shop-card-tutorial" style="${shopPx(card)}" data-key="box-first-repair" data-testid="shop-first-repair">
@@ -91,9 +97,19 @@ function searchStatus(ctx: Ctx, cls = ''): string {
   const box = state?.boxes ?? null;
   const klass = `shop-search${cls === '' ? '' : ` ${cls}`}`;
   if (box === null) {
-    if (state !== null && tutorialBoxPending(state)) {
+    if (state !== null && tutorialLocked(state)) {
+      const lastBox = tutorialState(state)?.box?.completedSeq != null;
+      const phase = tutorialPhase(state);
+      const message = tutorialBoxPending(state)
+        ? '先买下教学旧货箱，并完成修理与首次试机，才能买其它箱子。'
+        : phase === 'spin'
+          ? '教学旧货箱已入库，水果机已修好；完成首次试机后才能买其它箱子。'
+          : lastBox
+            ? '教学旧货箱已入库；先完成修理与首次试机，才能买其它箱子。'
+            : '先完成修理机器教程与首次试机，才能买其它箱子。';
       return `<div class="${klass} shop-search-lock" id="shop-buy-lock" data-testid="shop-search-status" aria-label="购箱锁定">
-        <b>未解锁</b><span>先买下教学旧货箱并完成修理，才能买其它箱子。</span>
+        <b>未解锁</b><span>${esc(message)}</span>
+        ${lastBox ? '<button type="button" class="shop-small" data-action="nav" data-arg="search" data-testid="shop-last-box">看上一箱</button>' : ''}
         <button type="button" class="shop-small" data-action="nav" data-arg="machine" data-testid="shop-lock-repair">去修理机器</button>
       </div>`;
     }
@@ -310,7 +326,8 @@ function shopCards(ctx: Ctx, state: GameState): string {
       const slot = tutorial ? i + 1 : i;
       const facts = boxFacts(ctx, box);
       const t = trial(ctx, { type: 'BuyBox', boxTypeId: box.id });
-      const centralReason = !t.ok && (t.code === 'E_FIRST_REPAIR_REQUIRED' || t.code === 'E_BOX_ACTIVE');
+      const lockPresent = state.boxes !== null || tutorialLocked(state);
+      const centralReason = !t.ok && (t.code === 'E_FIRST_REPAIR_REQUIRED' || t.code === 'E_BOX_ACTIVE') && lockPresent;
       const reasonHtml = t.ok || centralReason ? '' : boxReason(ctx, box.priceMinor, t);
       const describedBy = centralReason ? ' aria-describedby="shop-buy-lock"' : '';
       const tag = SHOP_LAYOUT.boxesTags[slot] ?? SHOP_LAYOUT.boxesTags[0]!;
@@ -358,11 +375,14 @@ function renderShopBoxes(ctx: Ctx): string {
       return rect === undefined ? '' : `<span class="shop-box-name${tutorial && i === 0 ? ' is-tutorial' : ''}" style="${shopPx(rect)}" aria-hidden="true">${esc(box.label)}</span>`;
     })
     .join('');
+  const locked = tutorialLocked(state);
   const railNote = state.boxes !== null
     ? ''
     : tutorial
       ? '<p class="shop-rail-note" data-testid="shop-tutorial-note">教学旧货箱只此一次：12 币 · 2 件 · 保底供电配件</p>'
-      : '<p class="shop-rail-note">购买时定件数、品质、分类与随机内容 · 整箱揭晓后入库 · 同时只搜一箱</p>';
+      : locked
+        ? ''
+        : '<p class="shop-rail-note">购买时定件数、品质、分类与随机内容 · 整箱揭晓后入库 · 同时只搜一箱</p>';
   const inner = `<h1 class="shop-sr-title" tabindex="-1">淘货 · 旧货箱</h1>
     <span class="shop-sign-live shop-sign-boxes" style="${shopPx(SHOP_LAYOUT.boxesSign)}" data-testid="shop-sign" aria-hidden="true"><span class="shop-sign-text">淘货</span></span>
     ${names}
