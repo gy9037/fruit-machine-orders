@@ -203,6 +203,14 @@
 .visit-stage .visit-guest { z-index: 6; }
 .visit-stage .visit-stool-shadow { z-index: 2; opacity: .28; }
 .visit-stage .visit-table-front { z-index: 4; object-fit: fill; }
+/* #157: the reception background's counter starts around x170, while the old
+   full-canvas table edge starts at x81 in the window. Keep its registration and
+   foreground occlusion; feather only that surplus left end into the real edge.
+   The main scene uses a different counter background and retains its own edge. */
+.visit-stage .visit-table-front {
+  -webkit-mask-image: linear-gradient(90deg, transparent 170px, #000 178px);
+  mask-image: linear-gradient(90deg, transparent 170px, #000 178px);
+}
 .visit-stage .visit-phone-art { z-index: 5; object-fit: fill; }
 .visit-stage .visit-fg-right { z-index: 1; object-fit: fill; }
 .visit-phone-slot { pointer-events: none; }
