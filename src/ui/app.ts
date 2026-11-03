@@ -1,3 +1,4 @@
+import { sceneContourForTestId } from './scene-contours';
 import { workbenchGeometry } from './workbench-glow';
 // 界面控制器：订阅 Game，事件驱动表现（跑灯、弹出、提示），委托点击／键盘，确认层与焦点管理。
 // 所有资产变化都经 Game.dispatch 提交领域命令；表现层的动画只决定“何时展示”，不决定结果。
@@ -334,6 +335,10 @@ export class App {
     this.listen(root.ownerDocument, 'keydown', (e) => {
       if ((e as KeyboardEvent).isTrusted) wake();
     }, true);
+    this.listen(root, 'pointercancel', () => root.setAttribute('data-contour-inactive', ''));
+    this.listen(root.ownerDocument.defaultView, 'blur', () => root.setAttribute('data-contour-inactive', ''));
+    this.listen(root, 'pointermove', () => root.removeAttribute('data-contour-inactive'));
+    this.listen(root, 'focusin', () => root.removeAttribute('data-contour-inactive'));
     this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
     this.listen(root, 'change', (e) => this.onChange(e));
     // details 的 toggle 不冒泡，用捕获阶段记录展开态；重绘后仍保持手动投币区打开。
@@ -583,6 +588,7 @@ export class App {
     if (!this.guideEnabled) return;
     const layer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
     this.opts.root.toggleAttribute('data-guide-workbench', layer?.dataset.guideTarget?.includes('hs-workshop') ?? false);
+    this.opts.root.removeAttribute('data-guide-contour');
     if (layer === null) return;
     const spot = layer.querySelector<HTMLElement>('[data-guide-spot]');
     const art = layer.querySelector<HTMLElement>('[data-guide-outline]');
@@ -640,18 +646,28 @@ export class App {
       const r = target.getBoundingClientRect();
       targetRect = { left: r.left, top: r.top, width: r.width, height: r.height };
     }
-    // 目标开口与光效独立：工作台使用设计给定的场景路径，其余控件保留完整内容框。
+    const contour = target?.dataset.sceneContour ? sceneContourForTestId(target.dataset.testid) : null;
+    if (contour) this.opts.root.dataset.guideContour = contour.id;
+    // 按真实路径边界定位卡片，不能拿全画布 button 的 DOM 框当物体框。
+    if (contour && stage) {
+      const bounds = target?.closest('[data-contour-target]')?.querySelector<SVGPathElement>('[data-contour-bounds]')?.getBBox();
+      const r = stage.getBoundingClientRect();
+      if (bounds) targetRect = { left:r.left+bounds.x*r.width/1586, top:r.top+bounds.y*r.height/992,
+        width:bounds.width*r.width/1586, height:bounds.height*r.height/992 };
+    }
+    // 开口与描边分别消费设计路径，保持工作台 #150 契约。
+
     const dim = layer.querySelector<SVGElement>('[data-guide-dim]');
     const hole = layer.querySelector<SVGPathElement>('[data-guide-dim-path]');
     if (dim !== null && hole !== null) {
       dim.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
-      const geometry = target?.dataset.testid === 'hs-workshop' ? workbenchGeometry() : null;
+      const geometry = contour ? { spotD: contour.spotD ?? contour.d } : target?.dataset.testid === 'hs-workshop' ? workbenchGeometry() : null;
       if (geometry !== null && stage !== null) {
         const r = stage.getBoundingClientRect();
         hole.setAttribute('d', geometry.spotD);
         hole.setAttribute('transform', `translate(${r.left} ${r.top}) scale(${r.width / 1586} ${r.height / 992})`);
         // 全画布裁切热点的 DOM 框不能用作卡片定位框，改用桌沿的可见中心。
-        targetRect = { left: r.left + 1260 * r.width / 1586, top: r.top + 437 * r.height / 992, width: 326 * r.width / 1586, height: 300 * r.height / 992 };
+        if (!contour) targetRect = { left: r.left + 1260 * r.width / 1586, top: r.top + 437 * r.height / 992, width: 326 * r.width / 1586, height: 300 * r.height / 992 };
       } else {
         hole.removeAttribute('transform');
         const r = targetRect;

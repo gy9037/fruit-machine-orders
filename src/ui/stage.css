@@ -816,3 +816,35 @@
 .scene-illustrated .art-workshop.has-design-glow:focus-visible { background: transparent; border: 0; outline: 0; box-shadow: none; }
 .scene-illustrated .art-workshop.has-design-glow::before,
 .scene-illustrated .art-workshop.has-design-glow::after { display: none; }
+
+/* #149 H5 contours use scene coordinates; hit clips never crop the visible art. */
+.scene-contour-target, .scene-contour-clip { position:absolute; inset:0; width:1586px; height:992px; pointer-events:none; }
+.scene-contour-target { z-index:60; }
+.scene-contour-target button { pointer-events:auto; }
+.scene-illustrated [data-scene-contour],
+.scene-illustrated [data-scene-contour]:hover,
+.scene-illustrated [data-scene-contour]:focus-visible { background:transparent; border:0; outline:0; box-shadow:none; animation:none; }
+.scene-illustrated [data-scene-contour]::before,
+.scene-illustrated [data-scene-contour]::after { display:none; }
+.scene-contour-outline { position:absolute; inset:0; width:1586px; height:992px; pointer-events:none; opacity:0; }
+.scene-contour-measure { position:absolute; width:1586px; height:992px; visibility:hidden; pointer-events:none; }
+.scene-contour-target:has(button:hover) .scene-contour-outline,
+.scene-contour-target:has(button:focus-visible) .scene-contour-outline { opacity:1; }
+.scene-illustrated:has(.art-hotspot:hover) .scene-contour-target:not(:has(button:hover)) .scene-contour-outline { opacity:0; }
+[data-guide-contour="machine"] [data-contour-target="machine"] .scene-contour-outline { visibility:hidden; }
+[data-guide-contour="door"] [data-contour-target="door"] .scene-contour-outline { visibility:hidden; }
+[data-guide-contour="warehouse"] [data-contour-target="warehouse"] .scene-contour-outline { visibility:hidden; }
+[data-guide-contour="phone"] [data-contour-target="phone"] .scene-contour-outline { visibility:hidden; }
+[data-guide-contour="reception"] [data-contour-target="reception"] .scene-contour-outline { visibility:hidden; }
+
+.scene-guest-filter { position:absolute; width:0; height:0; pointer-events:none; }
+.scene-guest-outline { width:1586px; height:992px; pointer-events:none; }
+.scene-guest-outline .stage-guest { pointer-events:none; }
+
+.scene-illustrated:has(.art-hotspot:not(.art-workshop):hover) .scene-workbench-outline,
+.scene-illustrated:has(.scene-coin-slot:hover) .scene-workbench-outline,
+.scene-illustrated:has(.scene-coin-slot:hover) .scene-contour-outline { opacity:0; }
+
+/* Lost pointer/window ownership clears even a browser's retained :hover. */
+[data-contour-inactive] .scene-contour-outline,
+[data-contour-inactive] .scene-workbench-outline { opacity:0 !important; }

@@ -1,3 +1,5 @@
+import { sceneGuestContour } from '../scene-guest-contour';
+import { sceneContourButton } from '../scene-contours';
 import { workbenchGeometry } from '../workbench-glow';
 // 主界面 A 开发灰盒：左接待柜台、右内墙水果机、后方仓库、左侧大门、单果盘。
 // 布局来源：PR #56 / 分支 docs/issue-55-main-a-graybox 的 docs/art/main-a-graybox/layout.json；
@@ -351,14 +353,19 @@ export function renderScene(ctx: Ctx): string {
       <span class="scene-fn-label is-start sc-at" style="--x:1140;--y:370;--w:36;--h:33" aria-hidden="true">启动</span>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
-    <button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开水果机操作"><span class="sc-hit-tag">水果机 · ${pending ? '开奖中' : '投币开台'}</span></button>
+    ${sceneContourButton('machine', `<button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开水果机操作"><span class="sc-hit-tag">水果机 · ${pending ? '开奖中' : '投币开台'}</span></button>`)}
     ${credit === null ? '' : `<button type="button" class="scene-coin-slot sc-at" style="--x:1108;--y:470;--w:51;--h:84" data-action="credit-insert" data-testid="scene-coin-slot" aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(insert?.ok ? '投币口' : insert?.reason ?? '进度未加载')}"${coinOk ? '' : ' disabled'}></button>`}
-    <button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去杂货铺"><span class="sc-hit-tag">大门 · 杂货铺</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-phone" style="${rectStyle(phoneHit)}" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>
+    ${sceneContourButton('door', `<button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去杂货铺"><span class="sc-hit-tag">大门 · 杂货铺</span></button>`)}
+    ${sceneContourButton('warehouse', `<button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>`)}
+    ${sceneContourButton('reception', `<button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>`)}
+    ${sceneContourButton('phone', `<button type="button" class="sc-hotspot art-hotspot art-phone" style="${rectStyle(phoneHit)}" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>`)}
     <button type="button" class="sc-hotspot art-hotspot art-workshop${workbenchGeometry() === null ? '' : ' has-design-glow'}"${workbenchGeometry() === null ? '' : ` style="left:0;top:0;width:1586px;height:992px;clip-path:path('${esc(workbenchGeometry()!.hitD)}')"`} data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop" aria-label="机台改装：打开改装工作台"><span class="sc-hit-tag">改装工作台</span></button>
     ${workbenchGeometry() === null ? '' : img(assetUrl('R18-PROD-GUIDE-WORKBENCH'), 'scene-workbench-outline')}
+    ${visitorView === null ? '' : (() => {
+      const key = visitorView.customer.candidateKey;
+      const figure = stageGuestFigure(key, 'scene', 'scene-customer-art');
+      return key && figure ? sceneGuestContour(key, figure.html, `<button type="button" class="sc-hotspot art-hotspot art-guest" data-action="scene-visit" data-arg="${esc(visitorView.visit.id)}" data-testid="hs-visit" data-key="hs-visit" aria-label="${esc(receptionAria)}"></button>`) : '';
+    })()}
     ${visitorView === null ? '' : '<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · 去接待</span>'}
     ${session}
   </div>`;

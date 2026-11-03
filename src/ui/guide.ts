@@ -1,3 +1,4 @@
+import { sceneContourForTestId } from './scene-contours';
 import { creditBalance, tutorialPhase, tutorialSale, tutorialSpinDone, tutorialState } from '../domain';
 import { assetUrl } from './assets';
 import { guideOutlineMeta, guideOutlineUrl } from './guide-art';
@@ -643,13 +644,14 @@ export function renderGuide(ctx: Ctx, musicReady = false): string {
   const music = musicReady
     ? ''
     : `<div class="guide-audio" data-testid="guide-audio"><button type="button" class="guide-music" data-action="music-play" data-testid="guide-music" title="浏览器需要一次点击才能开声">♪ 开启背景音乐</button><span class="guide-audio-note">浏览器需要一次点击才能开声</span></div>`;
-  const outlineMeta = guideOutlineMeta(step.outline);
-  const outline = guideOutlineUrl(step.outline);
+  const contour = ctx.ui.page === 'scene' ? sceneContourForTestId(/\[data-testid=([^\]]+)\]/.exec(step.target)?.[1]) : null;
+  const outlineMeta = contour ? { mode: 'canvas' as const, bbox: undefined } : guideOutlineMeta(step.outline);
+  const outline = contour ? assetUrl(contour.assetId) : guideOutlineUrl(step.outline);
   const outlineHtml = outline === null || outlineMeta === null
     ? ''
     : `<div class="guide-outline" data-guide-outline data-guide-outline-mode="${esc(outlineMeta.mode)}"${outlineMeta.bbox === undefined ? '' : ` data-guide-outline-bbox="${outlineMeta.bbox.join(',')}"`} aria-hidden="true"><img src="${esc(outline)}" alt="" draggable="false"></div>`;
   return `<div class="guide" data-testid="guide" data-guide-step="${esc(step.id)}" data-guide-kind="${esc(step.kind ?? 'generic')}" data-guide-target="${esc(step.target)}"${step.keepClear === undefined ? '' : ` data-guide-keep="${esc(step.keepClear)}"`}${step.missing === undefined ? '' : ` data-guide-missing="${esc(step.missing)}"`}${step.muteReason === true ? ' data-guide-mute-reason="true"' : ''} data-guide-state="ok">
-    <svg class="guide-dim" data-guide-dim aria-hidden="true"><defs><mask id="guide-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="white"/><path data-guide-dim-path fill="black"/></mask></defs><rect width="100%" height="100%" fill="rgba(9,14,16,.58)" mask="url(#guide-spot-mask)"/></svg>
+    <svg class="guide-dim" data-guide-dim aria-hidden="true"><defs><mask id="guide-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="white"/><path data-guide-dim-path fill="black" fill-rule="evenodd"/></mask></defs><rect width="100%" height="100%" fill="rgba(9,14,16,.58)" mask="url(#guide-spot-mask)"/></svg>
     ${outlineHtml}
     <div class="guide-spot" data-guide-spot data-guide-kind="${esc(step.kind ?? 'generic')}" aria-hidden="true"></div>
     ${hit}
