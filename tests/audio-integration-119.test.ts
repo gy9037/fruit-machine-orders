@@ -93,6 +93,27 @@ async function mount(opts: MountOptions = {}) {
 }
 
 describe('#119 real audio consumer', () => {
+  it('#148 a trusted click retries resume while the initial music autoplay attempt is pending', async () => {
+    const rig = sound();
+    let release!: () => void;
+    const resume = vi.fn(() => {
+      if (resume.mock.calls.length === 1) return new Promise<void>((resolve) => { release = resolve; });
+      rig.ctx.state = 'running';
+      return Promise.resolve();
+    });
+    rig.ctx.resume = resume;
+    const h = await mountApp({ prologueSeen: false, audio: { ...rig.audio, manifest: openingMusicManifest('./music.mp3') } });
+    expect(internals(h).audio?.status().state).toBe('unlocking');
+    input(h);
+    expect(resume).toHaveBeenCalledTimes(2);
+    release();
+    await settle();
+    expect(internals(h).audio?.status().state).toBe('ready');
+    expect(internals(h).audio!.status().active).toBeGreaterThan(0);
+    expect(rig.calls.filter(call => call === 'context')).toHaveLength(1);
+    h.app.dispose(); h.game.close();
+  });
+
   it('#148 music-only opening creates its audio source during the animation and pauses with the story', async () => {
     const rig = sound();
     const h = await mountApp({ prologueSeen: false, audio: { ...rig.audio, manifest: openingMusicManifest('./music.mp3') } });
