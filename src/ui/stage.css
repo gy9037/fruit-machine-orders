@@ -522,8 +522,8 @@
 .inv-stage .inv-detail-fruit .inv-sell:has(.inv-control-art img) { border-radius: 11px; font-size: 30px; color: #fff4da; text-shadow: 0 1px 2px #102d20; }
 .inv-stage .inv-detail-fruit .inv-sell:has(.inv-control-art img) > span:not(.inv-control-art) { max-width: 245px; line-height: 1.1; }
 .inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):hover:not(:disabled) { filter: brightness(1.09); outline: none; box-shadow: none; }
-.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
-.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):active:not(:disabled) { filter: brightness(.88); transform: translateY(2px); }
+.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):focus-visible:not(:disabled) { outline: 3px solid #ffd08a; outline-offset: 3px; }
+.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):active:is(:hover,:focus-visible):not(:disabled) { filter: brightness(.88); transform: translateY(2px); }
 .inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):disabled { filter: saturate(.25) brightness(.92); opacity: .65; box-shadow: none; outline: none; cursor: not-allowed; }
 .inv-tail { position: absolute; left: 46px; top: 730px; width: 285px; height: 26px; z-index: 3; padding: 0; border: 0; background: transparent; color: #315f39; font: 700 18px/26px 'Songti SC', serif; text-decoration: underline; cursor: pointer; }
 .inv-tail b { color: #8a2f1f; font-size: 19px; }
