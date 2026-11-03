@@ -1,3 +1,4 @@
+import { workbenchGeometry } from './workbench-glow';
 // 界面控制器：订阅 Game，事件驱动表现（跑灯、弹出、提示），委托点击／键盘，确认层与焦点管理。
 // 所有资产变化都经 Game.dispatch 提交领域命令；表现层的动画只决定“何时展示”，不决定结果。
 // 跑灯：StartSpin 成功（领域已定落点、已扣款）→ 播放路径到 pendingSpin.stops → 停灯时提交 CompleteSpin。
@@ -320,13 +321,16 @@ export class App {
     });
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
       this.story = this.newStory('first', false, false);
+      this.tryOpeningMusic();
     }
     if (this.story !== null) this.music.suspend('prologue');
-    // 第一次可信点击/按键补开声音（浏览器自动播放策略）；序章内由序章自己的控件开声。
+    // 首次可信点击/按键补开当前页面的音频；序章和经营音乐各自持有生命周期。
     const wake = (): void => {
-      if (!this.disposed && this.story === null) void this.music.unlock();
+      if (this.disposed) return;
+      if (this.story === null) void this.music.unlock();
+      else void this.audio?.unlock();
     };
-    this.listen(root.ownerDocument, 'pointerdown', wake, true);
+    this.listen(root.ownerDocument, 'pointerdown', (e) => { if (e.isTrusted) wake(); }, true);
     this.listen(root.ownerDocument, 'keydown', (e) => {
       if ((e as KeyboardEvent).isTrusted) wake();
     }, true);
@@ -578,6 +582,7 @@ export class App {
   private syncGuide(): void {
     if (!this.guideEnabled) return;
     const layer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
+    this.opts.root.toggleAttribute('data-guide-workbench', layer?.dataset.guideTarget?.includes('hs-workshop') ?? false);
     if (layer === null) return;
     const spot = layer.querySelector<HTMLElement>('[data-guide-spot]');
     const art = layer.querySelector<HTMLElement>('[data-guide-outline]');
@@ -634,6 +639,25 @@ export class App {
     if (target !== null) {
       const r = target.getBoundingClientRect();
       targetRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+    }
+    // 目标开口与光效独立：工作台使用设计给定的场景路径，其余控件保留完整内容框。
+    const dim = layer.querySelector<SVGElement>('[data-guide-dim]');
+    const hole = layer.querySelector<SVGPathElement>('[data-guide-dim-path]');
+    if (dim !== null && hole !== null) {
+      dim.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+      const geometry = target?.dataset.testid === 'hs-workshop' ? workbenchGeometry() : null;
+      if (geometry !== null && stage !== null) {
+        const r = stage.getBoundingClientRect();
+        hole.setAttribute('d', geometry.spotD);
+        hole.setAttribute('transform', `translate(${r.left} ${r.top}) scale(${r.width / 1586} ${r.height / 992})`);
+        // 全画布裁切热点的 DOM 框不能用作卡片定位框，改用桌沿的可见中心。
+        targetRect = { left: r.left + 1260 * r.width / 1586, top: r.top + 437 * r.height / 992, width: 326 * r.width / 1586, height: 300 * r.height / 992 };
+      } else {
+        hole.removeAttribute('transform');
+        const r = targetRect;
+        const pad = 9;
+        hole.setAttribute('d', r === null ? '' : `M${r.left - pad},${r.top - pad}h${r.width + pad * 2}v${r.height + pad * 2}h${-r.width - pad * 2}Z`);
+      }
     }
     // R25：有设计轮廓件时按 1586×992 舞台整页贴图；没有设计件才退回细金线 focus ring。
     const outlineMode = art?.dataset.guideOutlineMode ?? 'canvas';
@@ -1243,7 +1267,6 @@ export class App {
       case 'FruitSold':
         this.ui.invSold = { fruitId: e.fruitId, qty: e.qty, amount: e.amount };
         this.toast('ok', `散卖 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
-        if (s !== null && e.fruitId === 'apple' && e.qty >= 20 && tutorialSale(s) !== null) finishGuide();
         break;
       case 'RemainderSold':
         this.ui.invSold = { fruitId: e.fruitId, qty: 0, amount: e.amount };
@@ -2138,7 +2161,8 @@ export class App {
       case 'guide-next': {
         const cur = this.game.getState();
         if (cur === null) return;
-        if (arg === 'shop-intro') advanceGuideIntro(cur.sessionId);
+        if (arg === 'finish' && this.ui.page === 'scene' && tutorialSale(cur) !== null) finishGuide();
+        else if (arg === 'shop-intro') advanceGuideIntro(cur.sessionId);
         else if (arg === 'coin-intro') markCoinIntroSeen(cur.sessionId);
         this.render();
         // 换步后旧按钮被替换；有下一条继续时留在“继续”，最后一步落到真实目标（如“淘货”）。
@@ -2184,11 +2208,13 @@ export class App {
         return this.focusRepairGoal();
       case 'prologue-experience':
         this.story = this.newStory('first', false, false);
+      this.tryOpeningMusic();
         this.focusPrologue = true;
         return this.render();
       case 'prologue-replay':
         this.completePendingNow();
         this.story = this.newStory('replay');
+        this.tryOpeningMusic();
         this.focusPrologue = true;
         this.render();
         return;
@@ -3117,6 +3143,14 @@ export class App {
     if (state === null || this.game.status().mode !== 'writer') return { ...NO_FACTS };
     const facts = tutorialFacts(state);
     return { fruitLanded: facts.fruitLanded, fruit: facts.fruit, selfTasted: false, visitOpen: facts.visitOpen };
+  }
+
+  /** 音乐版开场可尝试自动开声；浏览器阻止时仍由可信手势恢复，不改用户静音偏好。 */
+  private tryOpeningMusic(): void {
+    const manifest = this.opts.audio?.manifest;
+    const checked = validateAudioManifest(manifest);
+    if (!this.prefs.muted && checked.ok && checked.manifest.cues.length > 0
+      && checked.manifest.cues.every((cue) => cue.layer === 'mus')) void this.audio?.unlock();
   }
 
   private soundView() {

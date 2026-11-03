@@ -2,6 +2,7 @@
 import { PROLOGUE_SHOTS } from './views/prologue';
 import { lineMs } from './prologue-player';
 import type { AudioManifest } from './prologue-audio';
+import { gameMusicAssets } from './game-music-assets';
 import { localAudioAssetUrl } from './audio-asset-url';
 
 const files = import.meta.glob('../../assets/opening-music/003_Vaporware_2.mp3', {
@@ -24,6 +25,7 @@ export function openingMusicManifest(url: string): AudioManifest {
 }
 
 export function openingCandidate(): AudioManifest | null {
-  const url = files['../../assets/opening-music/003_Vaporware_2.mp3'];
+  const url = files['../../assets/opening-music/003_Vaporware_2.mp3']
+    ?? gameMusicAssets().find((asset) => asset.id === 'vaporware')?.url;
   return url ? openingMusicManifest(url) : null;
 }

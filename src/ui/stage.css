@@ -805,7 +805,14 @@
 .high-contrast .mc-board > .mc-tuned-note { color: #fff; background: #000; border-color: #fff; box-shadow: none; }
 
 /* #147：场景工作台常显“机台改装”牌（DOM/CSS；R25 未交招牌图）。随热点一起可点，玩家随时可重进改装台。 */
-.scene .sc-hotspot .sc-workshop-sign { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; white-space: nowrap; border: 2px solid #b8873f; border-radius: 6px; background: linear-gradient(180deg, #2a4a44, #173430); color: #ffe2a8; font: 700 20px/1.2 inherit; letter-spacing: 0.12em; box-shadow: 0 2px 0 #0b1a18, 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 226, 168, 0.25); pointer-events: none; }
-.scene-illustrated .art-workshop .sc-workshop-sign { top: 64px; font-size: 22px; }
-.scene .sc-hotspot:hover .sc-workshop-sign, .scene .sc-hotspot:focus-visible .sc-workshop-sign { border-color: #ffd08a; color: #fff3d0; }
-.high-contrast .scene .sc-workshop-sign { background: #000; color: #fff; border-color: #fff; }
+
+/* #150：工作台日常悬停与引导共用唯一设计轮廓，绘制层不拦截点击。 */
+.scene-illustrated .scene-workbench-outline { position: absolute; inset: 0; width: 1586px; height: 992px; z-index: 30; pointer-events: none; opacity: 0; }
+.scene-illustrated:has(.art-workshop:hover) .scene-workbench-outline,
+.scene-illustrated:has(.art-workshop:focus-visible) .scene-workbench-outline { opacity: 1; }
+[data-guide-workbench] .scene-workbench-outline { visibility: hidden; }
+.scene-illustrated .art-workshop.has-design-glow,
+.scene-illustrated .art-workshop.has-design-glow:hover,
+.scene-illustrated .art-workshop.has-design-glow:focus-visible { background: transparent; border: 0; outline: 0; box-shadow: none; }
+.scene-illustrated .art-workshop.has-design-glow::before,
+.scene-illustrated .art-workshop.has-design-glow::after { display: none; }

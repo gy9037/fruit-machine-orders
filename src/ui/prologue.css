@@ -407,3 +407,5 @@
 .repair-goal { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px; background: #30271d; color: #ffe4b2; border-bottom: 1px solid #947342; }
 .repair-goal strong { flex: 1; }
 .repair-goal button { min-height: 44px; }
+
+.prologue-enable-music { background: #f5dfac; color: #332410; border: 1px solid #b68a46; border-radius: 5px; padding: 8px 12px; font: inherit; cursor: pointer; }

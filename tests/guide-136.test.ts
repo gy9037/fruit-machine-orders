@@ -99,7 +99,7 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.app.ui.page).toBe('scene');
     expect(step(h)).toBe('open-workshop');
     expect(target(h)).toBe(GUIDE_TARGETS.repair);
-    expect(h.text('[data-testid=scene-workshop-sign]')).toBe('机台改装');
+    expect(h.root.querySelector('[data-testid=scene-workshop-sign]')).toBeNull();
     expect(h.text('[data-testid=guide]')).toContain('以后修机器');
     h.click('[data-testid=hs-workshop]');
     expect(h.app.ui.page).toBe('workshop');
@@ -248,7 +248,13 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.state().inventory.fruits.apple).toBe(0);
     expect(h.state().wallet.cash).toBe(7200);
     expect(tutorialFacts(h.state()).completed).toBe(true);
+    expect(step(h)).toBe('finish-return');
+    expect(h.text('[data-testid=guide]')).toContain('第一笔生意完成了');
+    h.click('[data-testid=inventory-back]');
+    expect(step(h)).toBe('finish-welcome');
+    h.click('[data-testid=guide-next]');
     expect(step(h)).toBeNull();
+    expect(h.app.ui.page).toBe('scene');
     h.game.close();
   });
 
@@ -273,7 +279,7 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     h.click('[data-action=guide-skip]');
     expect(step(h)).toBeNull();
     expect(h.root.querySelector('[data-testid=guide]')).toBeNull();
-    expect(h.text('[data-testid=scene-workshop-sign]')).toBe('机台改装');
+    expect(h.root.querySelector('[data-testid=scene-workshop-sign]')).toBeNull();
     expect(h.root.querySelector('[data-testid=hs-workshop]')?.getAttribute('aria-label')).toContain('机台改装');
     const cash = h.state().wallet.cash;
     const slots = { ...h.state().machine.slots };

@@ -1,3 +1,4 @@
+import { workbenchGeometry } from '../workbench-glow';
 // 主界面 A 开发灰盒：左接待柜台、右内墙水果机、后方仓库、左侧大门、单果盘。
 // 布局来源：PR #56 / 分支 docs/issue-55-main-a-graybox 的 docs/art/main-a-graybox/layout.json；
 // 本地交接副本：.local/art-main-handoff-a/layout.json（不入 Git）。
@@ -356,7 +357,8 @@ export function renderScene(ctx: Ctx): string {
     <button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>
     <button type="button" class="sc-hotspot art-hotspot art-phone" style="${rectStyle(phoneHit)}" data-action="nav" data-arg="orders" data-testid="scene-order-note" data-key="hs-orders" aria-label="${esc(note.aria)}"><span class="sc-hit-tag">手机 · ${orderCount}单</span></button>
-    <button type="button" class="sc-hotspot art-hotspot art-workshop" data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop" aria-label="机台改装：打开改装工作台"><span class="sc-hit-tag">改装工作台</span><span class="sc-workshop-sign" data-testid="scene-workshop-sign" aria-hidden="true">机台改装</span></button>
+    <button type="button" class="sc-hotspot art-hotspot art-workshop${workbenchGeometry() === null ? '' : ' has-design-glow'}"${workbenchGeometry() === null ? '' : ` style="left:0;top:0;width:1586px;height:992px;clip-path:path('${esc(workbenchGeometry()!.hitD)}')"`} data-action="nav" data-arg="workshop" data-testid="hs-workshop" data-key="hs-workshop" aria-label="机台改装：打开改装工作台"><span class="sc-hit-tag">改装工作台</span></button>
+    ${workbenchGeometry() === null ? '' : img(assetUrl('R18-PROD-GUIDE-WORKBENCH'), 'scene-workbench-outline')}
     ${visitorView === null ? '' : '<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · 去接待</span>'}
     ${session}
   </div>`;
@@ -510,7 +512,7 @@ export function renderScene(ctx: Ctx): string {
     </button>
 
     <button type="button" class="sc-hotspot sc-workshop-hit" data-action="nav" data-arg="workshop" data-key="hs-workshop" data-testid="hs-workshop" data-rect="1110,288,144,260" aria-label="机台改装：打开改装工作台">
-      <span class="sc-hit-tag">05 改装</span><span class="sc-workshop-sign" data-testid="scene-workshop-sign" aria-hidden="true">机台改装</span>
+      <span class="sc-hit-tag">05 改装</span>
       <span class="sc-hit-sub">${icon('wrench')}修理台</span>
     </button>
 

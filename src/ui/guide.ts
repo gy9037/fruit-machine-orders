@@ -320,7 +320,7 @@ function workshopRepairStep(ctx: Ctx, role: 'drive' | 'power', step: number, kic
   const itemId = tut?.parts[role].origin?.itemId;
   if (itemId === undefined || ctx.ui.selectedComponent !== itemId) {
     return mk(`${role}-pick`, step, `[data-testid=ws-repair-cand-${role}]`, `选中${name}`, `在“待装零件”里点${name}。它是修理件，装进机芯，不占三个增强槽。`, {
-      ...extra, missing: `待装零件里没有${name}；确认它已在仓库。`,
+      kicker, kind: 'workshop', keepClear: WORKSHOP_KEEP, missing: `待装零件里没有${name}；确认它已在仓库。`,
     });
   }
   if (ctx.ui.selectedSlot !== REPAIR_BAY) {
@@ -343,7 +343,11 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   const state = read();
   if (state.skipped === true || state.done === true) return null;
   if (tutorialState(s) === null) return null;
-  if (tutorialSale(s) !== null) return null;
+  if (tutorialSale(s) !== null) {
+    if (isSystemPage(ctx.ui.page) || ctx.ui.page === 'visit' || ctx.ui.page === 'orders') return null;
+    if (ctx.ui.page !== 'scene') return mk('finish-return', 4, ctx.ui.page === 'inventory' ? '[data-testid=inventory-back]' : backTarget(ctx.ui.page), '第一笔生意完成了！', '机器修好了，也赚到了第一笔钱。点“返回店铺”，回去看看自己的小店吧。', { kicker: '新手引导 · 完成', outline: 'button' });
+    return mk('finish-welcome', 4, GUIDE_TARGETS.machine, '小店可以开张了', '接下来，可以开机出果、去淘货找零件，也可以接待街坊。按自己的节奏经营吧。', { kicker: '新手引导 · 完成', next: true, keepClear: SCENE_KEEP });
+  }
   const phase = tutorialPhase(s);
   if (phase === null || phase === 'done') return null;
   const page = ctx.ui.page;
@@ -361,15 +365,15 @@ export function guideStep(ctx: Ctx): GuideStep | null {
           missing: '机台没有启动键；先回到水果机操作页。',
         });
       }
-      return mk('machine-needs-open', 1, '[data-testid=machine-back]', '还有些问题，需要再拆开看看', '点左上“返回店铺”，到店里右边挂着“机台改装”牌的工作台，把机器拆开看看。', {
-        kicker, kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
+      return mk('machine-needs-open', 1, '[data-testid=machine-back]', '还有些问题，需要再拆开看看', '点左上“返回店铺”，到店里右边亮起轮廓光的工作台，把机器拆开看看。', {
+        kicker, outline: 'button',
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
     }
     if (page === 'workshop') return workshopRepairStep(ctx, 'drive', 1, kicker, '教学旧马达');
     if (page === 'scene') {
       if (ui.machineStartTried) {
-        return mk('open-workshop', 1, GUIDE_TARGETS.repair, '去“机台改装”拆开看看', '点店里右边挂着“机台改装”牌的工作台。以后修机器、换零件都从这里进。', {
+        return mk('open-workshop', 1, GUIDE_TARGETS.repair, '去“机台改装”拆开看看', '点店里右边亮起轮廓光的工作台。以后修机器、换零件都从这里进。', {
           kicker, kind: 'workshop', outline: 'workbench', keepClear: SCENE_KEEP,
           missing: '画面里没有改装工作台；先回到店铺主场景。',
         });
@@ -503,7 +507,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       });
     }
     if (page === 'scene') {
-      return mk('go-workshop', 2, GUIDE_TARGETS.repair, '去“机台改装”装供电', '点店里右边挂着“机台改装”牌的工作台，在待装零件里把供电配件装进机芯修理位。', {
+      return mk('go-workshop', 2, GUIDE_TARGETS.repair, '去“机台改装”装供电', '点店里右边亮起轮廓光的工作台，在待装零件里把供电配件装进机芯修理位。', {
         kicker: '修理机器 · 供电', kind: 'workshop', outline: 'workbench', keepClear: SCENE_KEEP,
         missing: '画面里没有改装工作台热点；先回到店铺主场景。',
       });
@@ -629,9 +633,9 @@ function speakerAvatar(name: string): string {
 export function renderGuide(ctx: Ctx, musicReady = false): string {
   const step = guideStep(ctx);
   if (step === null) return '';
-  const nextArg = step.id.startsWith('shop-intro') ? 'shop-intro' : step.id.startsWith('coin-intro') ? 'coin-intro' : '';
+  const nextArg = step.id === 'finish-welcome' ? 'finish' : step.id.startsWith('shop-intro') ? 'shop-intro' : step.id.startsWith('coin-intro') ? 'coin-intro' : '';
   const next = step.next === true
-    ? `<div class="guide-actions"><button type="button" class="guide-next" data-action="guide-next" data-arg="${esc(nextArg)}" data-testid="guide-next">继续</button></div>`
+    ? `<div class="guide-actions"><button type="button" class="guide-next" data-action="guide-next" data-arg="${esc(nextArg)}" data-testid="guide-next">${step.id === 'finish-welcome' ? '开始经营' : '继续'}</button></div>`
     : '';
   const hit = step.hit === 'guide-try-start'
     ? '<button type="button" class="guide-target-hit" data-guide-hit data-action="guide-try-start" aria-label="按启动试试（引导，不会真的开奖）"></button>'
@@ -645,6 +649,7 @@ export function renderGuide(ctx: Ctx, musicReady = false): string {
     ? ''
     : `<div class="guide-outline" data-guide-outline data-guide-outline-mode="${esc(outlineMeta.mode)}"${outlineMeta.bbox === undefined ? '' : ` data-guide-outline-bbox="${outlineMeta.bbox.join(',')}"`} aria-hidden="true"><img src="${esc(outline)}" alt="" draggable="false"></div>`;
   return `<div class="guide" data-testid="guide" data-guide-step="${esc(step.id)}" data-guide-kind="${esc(step.kind ?? 'generic')}" data-guide-target="${esc(step.target)}"${step.keepClear === undefined ? '' : ` data-guide-keep="${esc(step.keepClear)}"`}${step.missing === undefined ? '' : ` data-guide-missing="${esc(step.missing)}"`}${step.muteReason === true ? ' data-guide-mute-reason="true"' : ''} data-guide-state="ok">
+    <svg class="guide-dim" data-guide-dim aria-hidden="true"><defs><mask id="guide-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="white"/><path data-guide-dim-path fill="black"/></mask></defs><rect width="100%" height="100%" fill="rgba(9,14,16,.58)" mask="url(#guide-spot-mask)"/></svg>
     ${outlineHtml}
     <div class="guide-spot" data-guide-spot data-guide-kind="${esc(step.kind ?? 'generic')}" aria-hidden="true"></div>
     ${hit}

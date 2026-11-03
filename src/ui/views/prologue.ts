@@ -22,7 +22,7 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
     : '本地原声候选 · 未最终试听；字幕照常。';
   {
     const failure = sound.error || (s && (s.state === 'blocked' || s.state === 'unavailable' || Object.keys(s.failed).length > 0));
-    return `${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
+    return `<button type="button" class="prologue-enable-music" data-key="prologue-enable-music" data-action="prologue-audio-unlock" data-testid="prologue-enable-music"${s && !s.muted && (s.state === 'locked' || s.state === 'blocked') ? '' : ' hidden'}>♪ 点画面开启背景音乐</button>${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
       <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
       <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-label="声音与显示设置" title="声音与显示设置" aria-expanded="${sound.expanded === true}">${prologueIcon('prologue-sound-settings', '声音与显示设置')}</button><div class="prologue-sound-panel"${sound.expanded ? '' : ' hidden'}>
       <p>${sound.candidate ? candidateText : s?.manifest.status === 'fixture' ? '开发测试音 · 非正式配音' : '此版本暂无背景音乐或配音，安静阅读。'}</p>

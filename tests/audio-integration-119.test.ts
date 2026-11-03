@@ -1,3 +1,4 @@
+import { openingMusicManifest } from '../src/ui/opening-candidate';
 // @vitest-environment happy-dom
 // Real App/Game/StoryPlayer + fake audio nodes. isTrusted is supplied to the handler explicitly;
 // this checks synchronous call order, NOT native browser activation or audible PCM.
@@ -92,6 +93,20 @@ async function mount(opts: MountOptions = {}) {
 }
 
 describe('#119 real audio consumer', () => {
+  it('#148 music-only opening creates its audio source during the animation and pauses with the story', async () => {
+    const rig = sound();
+    const h = await mountApp({ prologueSeen: false, audio: { ...rig.audio, manifest: openingMusicManifest('./music.mp3') } });
+    await settle();
+    expect(h.root.querySelector('[data-testid=prologue]')).not.toBeNull();
+    expect(rig.calls).toContain('context');
+    expect(rig.calls).toContain('load');
+    expect(internals(h).audio?.status()).toMatchObject({ state: 'ready' });
+    expect(internals(h).audio!.status().active).toBeGreaterThan(0);
+    h.app.handle('prologue-toggle', '');
+    expect(internals(h).audio!.status().active).toBe(0);
+    h.app.dispose(); h.game.close();
+  });
+
   it('validates the public manifest; supplied trusted click creates Context before any await/load; synthetic input does not unlock', async () => {
     expect(validateAudioManifest(TECHNICAL_AUDIO).ok).toBe(true);
     const s = sound(); const h = await mount({ prologueSeen: false, audio: s.audio });
