@@ -512,6 +512,19 @@
 .inv-stage .inv-act-go[disabled], .inv-stage .inv-sell[disabled] { background: linear-gradient(#557765, #3c5a49); color: #efe3ca; }
 .inv-stage .inv-step[disabled] { background: #d8c9a8; opacity: .5; }
 .inv-stage .inv-act-go[disabled] { color: #e9dfcb; }
+/* #154: material only for fruit quantity/sale controls. Removing a failed img
+   immediately restores the native surface and symbols through :has(). */
+.inv-detail-fruit .inv-control-art { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.inv-detail-fruit .inv-control-art img { position: absolute; max-width: none; object-fit: fill; pointer-events: none; }
+.inv-detail-fruit .inv-qty-value > span:not(.inv-control-art) { position: relative; z-index: 1; }
+.inv-stage .inv-detail-fruit :is(.inv-step,.inv-qty-value,.inv-sell):has(.inv-control-art img) { border: 0; box-shadow: none; background: transparent; }
+.inv-stage .inv-detail-fruit .inv-step:has(.inv-control-art img) > span:not(.inv-control-art) { opacity: 0; }
+.inv-stage .inv-detail-fruit .inv-sell:has(.inv-control-art img) { border-radius: 11px; font-size: 30px; color: #fff4da; text-shadow: 0 1px 2px #102d20; }
+.inv-stage .inv-detail-fruit .inv-sell:has(.inv-control-art img) > span:not(.inv-control-art) { max-width: 245px; line-height: 1.1; }
+.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):hover:not(:disabled) { filter: brightness(1.09); outline: none; box-shadow: none; }
+.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
+.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):active:not(:disabled) { filter: brightness(.88); transform: translateY(2px); }
+.inv-stage .inv-detail-fruit :is(.inv-step,.inv-sell):has(.inv-control-art img):disabled { filter: saturate(.25) brightness(.92); opacity: .65; box-shadow: none; outline: none; cursor: not-allowed; }
 .inv-tail { position: absolute; left: 46px; top: 730px; width: 285px; height: 26px; z-index: 3; padding: 0; border: 0; background: transparent; color: #315f39; font: 700 18px/26px 'Songti SC', serif; text-decoration: underline; cursor: pointer; }
 .inv-tail b { color: #8a2f1f; font-size: 19px; }
 .inv-tail:hover:not([disabled]), .inv-tail:focus-visible { color: #1d4d2b; outline: 2px solid #ffd08a; outline-offset: 2px; }
