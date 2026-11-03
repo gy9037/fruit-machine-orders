@@ -9,6 +9,18 @@
   pointer-events: none;
 }
 
+/* R25 设计轮廓光：整张 1586×992 透明件贴到当前页舞台，不铺黑、不裁目标。 */
+.guide-outline {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+}
+.guide-outline img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* #142：序章退出后引导首次出现：轮廓光与纸卡轻微淡入；只在节点创建时播一次，换步不重播。 */
 .guide-spot { animation: guide-spot-reveal 240ms ease-out both; }
 .guide-card { animation: guide-card-reveal 240ms ease-out both; }
@@ -22,6 +34,7 @@
    临时 CSS：R25 候选轮廓 PNG（R18-PROD-GUIDE-*）待设计确认后替换，本样式不是终版。 */
 .guide-spot {
   position: fixed;
+  z-index: 1;
   box-sizing: border-box;
   border: 3px solid #ffd28a;
   border-radius: 10px;
@@ -74,6 +87,7 @@
 
 .guide-card {
   position: fixed;
+  z-index: 2;
   box-sizing: border-box;
   width: min(460px, 27.5vw);
   padding: 15px 20px 17px;

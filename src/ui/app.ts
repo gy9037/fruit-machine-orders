@@ -580,6 +580,7 @@ export class App {
     const layer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
     if (layer === null) return;
     const spot = layer.querySelector<HTMLElement>('[data-guide-spot]');
+    const art = layer.querySelector<HTMLElement>('[data-guide-outline]');
     const card = layer.querySelector<HTMLElement>('[data-guide-card]');
     const reason = layer.querySelector<HTMLElement>('[data-guide-reason]');
     if (spot === null || card === null) return;
@@ -629,13 +630,61 @@ export class App {
     if (target !== null) {
       const r = target.getBoundingClientRect();
       targetRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+    }
+    // R25：有设计轮廓件时按 1586×992 舞台整页贴图；没有设计件才退回细金线 focus ring。
+    const outlineMode = art?.dataset.guideOutlineMode ?? 'canvas';
+    const outlineBbox = (art?.dataset.guideOutlineBbox ?? '').split(',').map(Number);
+    const targetBbox = outlineBbox.length === 4 && outlineBbox.every((n) => Number.isFinite(n) && n >= 0)
+      ? outlineBbox as [number, number, number, number]
+      : null;
+    const useOutline = targetRect !== null && art !== null
+      && (outlineMode === 'canvas' ? stage !== null : targetBbox !== null && targetBbox[2]! > 0 && targetBbox[3]! > 0);
+    if (art !== null) {
+      const img = art.querySelector<HTMLImageElement>('img');
+      if (useOutline) {
+        if (outlineMode === 'target' && targetBbox !== null) {
+          const [bx, by, bw, bh] = targetBbox;
+          const sx = targetRect!.width / bw;
+          const sy = targetRect!.height / bh;
+          art.style.display = 'block';
+          art.style.left = `${targetRect!.left}px`;
+          art.style.top = `${targetRect!.top}px`;
+          art.style.width = `${targetRect!.width}px`;
+          art.style.height = `${targetRect!.height}px`;
+          if (img !== null) {
+            img.style.position = 'absolute';
+            img.style.left = `${-bx * sx}px`;
+            img.style.top = `${-by * sy}px`;
+            img.style.width = `${1586 * sx}px`;
+            img.style.height = `${992 * sy}px`;
+          }
+        } else {
+          const s = stage!.getBoundingClientRect();
+          art.style.display = 'block';
+          art.style.left = `${s.left}px`;
+          art.style.top = `${s.top}px`;
+          art.style.width = `${s.width}px`;
+          art.style.height = `${s.height}px`;
+          if (img !== null) {
+            img.style.position = 'absolute';
+            img.style.left = '0';
+            img.style.top = '0';
+            img.style.width = '100%';
+            img.style.height = '100%';
+          }
+        }
+      } else {
+        art.style.display = 'none';
+      }
+    }
+    if (targetRect !== null && !useOutline) {
       // 5px 余量 + 3px 金线全部画在框内；框只贴目标本身，不把相邻热点一起圈进来。
       const pad = 5;
       spot.style.display = 'block';
-      spot.style.left = `${Math.max(0, r.left - pad)}px`;
-      spot.style.top = `${Math.max(0, r.top - pad)}px`;
-      spot.style.width = `${Math.max(4, r.width + pad * 2)}px`;
-      spot.style.height = `${Math.max(4, r.height + pad * 2)}px`;
+      spot.style.left = `${Math.max(0, targetRect.left - pad)}px`;
+      spot.style.top = `${Math.max(0, targetRect.top - pad)}px`;
+      spot.style.width = `${Math.max(4, targetRect.width + pad * 2)}px`;
+      spot.style.height = `${Math.max(4, targetRect.height + pad * 2)}px`;
     } else {
       spot.style.display = 'none';
     }
