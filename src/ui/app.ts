@@ -1746,15 +1746,13 @@ export class App {
       this.render();
       return;
     }
-    // R55：购箱页浮层开着时，Esc 只收起浮层，不关闭整个杂货铺抽屉。
-    if (e.key === 'Escape') {
-      const openMore = this.regions.drawer.querySelector<HTMLDetailsElement>('.shop-more[open]');
-      if (openMore !== null) {
-        e.preventDefault();
-        openMore.open = false;
-        openMore.querySelector<HTMLElement>('summary')?.focus();
-        return;
-      }
+    // 06 购箱的“修理机器 / 保管”浮层：Esc 只收起浮层，不关闭整个抽屉。
+    const openShopMore = this.regions.drawer.querySelector<HTMLDetailsElement>('.shop-rail-boxes .shop-more[open]');
+    if (openShopMore !== null && e.key === 'Escape') {
+      e.preventDefault();
+      openShopMore.open = false;
+      openShopMore.querySelector<HTMLElement>('summary')?.focus();
+      return;
     }
     // 显示开关是原生复选框（Space 切换）；按 role=switch 约定补 Enter。
     if (e.key === 'Enter' && target instanceof HTMLInputElement && target.getAttribute('role') === 'switch' && this.regions.drawer.contains(target)) {
@@ -1981,13 +1979,10 @@ export class App {
   }
 
   private onClick(e: MouseEvent): void {
-    const target = e.target as HTMLElement | null;
-    // R55：购箱页“修理机器 / 保管”浮层是原生 details；点浮层外任意位置先收起，
-    // 再去执行被点中的购买/返回等动作。这样浮层即使临时盖住画面，也不会把按钮锁死。
-    if (target === null || target.closest('.shop-more') === null) {
-      for (const open of this.regions.drawer.querySelectorAll<HTMLDetailsElement>('.shop-more[open]')) open.open = false;
-    }
-    const el = target?.closest<HTMLElement>('[data-action]');
+    // 06 购箱浮层：点浮层外空白收起，不影响随后交给按钮的购买/修理动作。
+    const openShopMore = this.regions.drawer.querySelector<HTMLDetailsElement>('.shop-rail-boxes .shop-more[open]');
+    if (openShopMore !== null && !(e.target instanceof Node && openShopMore.contains(e.target))) openShopMore.open = false;
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;
     // 共用键一次双击只执行当前动作，避免第二次click反向恢复；投币连点不受影响。
