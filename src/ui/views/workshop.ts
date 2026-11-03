@@ -296,6 +296,13 @@ function primaryAction(ctx: Ctx, s: GameState, tab: WorkshopTab, slotId: string,
   return `<button type="button" class="ws-confirm${replaced !== undefined ? ' replace' : ''}" style="${rect}" data-action="ws-install" data-arg="${esc(slotId)}" data-testid="ws-confirm"${hasTrial ? '' : ' disabled'}>${label}</button>`;
 }
 
+/** 首修供电已装、只等首次试机时，领域仍返回同一个阻断码；展示层换成当前下一步。 */
+function firstRepairLockText(s: GameState, text: string): string {
+  return text === rejectText('E_FIRST_REPAIR_REQUIRED') && tutorialPhase(s) === 'spin'
+    ? '请先完成首次试机：回水果机投 1 币、押苹果 1 分、按启动'
+    : text;
+}
+
 /** 主按钮上方一行：安装免费事实，或当前不可安装的真实原因（领域试算）。 */
 function costLineText(ctx: Ctx, s: GameState, tab: WorkshopTab, slotId: string, selected: ItemInstance | null, repair: RepairCandidate | null = null, bayPicked = false): { text: string; reason: boolean; testid?: string } {
   if (tab !== 'parts') return { text: tab === 'tutorial' ? '0 币安装 · 教程备件只发一次' : '', reason: false };
@@ -313,7 +320,7 @@ function costLineText(ctx: Ctx, s: GameState, tab: WorkshopTab, slotId: string, 
     const replacing = s.machine.slots[slotId] !== null;
     return { text: replacing ? '替换免费；旧件回仓并保留等级' : '安装／卸下免费', reason: false };
   }
-  return { text: t.reason, reason: true, testid: `install-reason-${slotId}` };
+  return { text: firstRepairLockText(s, t.reason), reason: true, testid: `install-reason-${slotId}` };
 }
 
 function tutorialPanel(ctx: Ctx, s: GameState, tutorialId: string | null): string {
@@ -456,9 +463,7 @@ export function renderWorkshop(ctx: Ctx): string {
     : [];
   const blockedReason = selected === null && candidates.length > 0 && blockedReasons.length === candidates.length ? blockedReasons[0]! : null;
   // 供电已装、只等首次试机时，不再说“装好配件”；保留同一条真实阻断，只换成当前下一步。
-  const lockReason = blockedReason === rejectText('E_FIRST_REPAIR_REQUIRED') && tutorialPhase(s) === 'spin'
-    ? '请先完成首次试机：回水果机投 1 币、押苹果 1 分、按启动'
-    : blockedReason;
+  const lockReason = blockedReason === null ? null : firstRepairLockText(s, blockedReason);
   const cost = costLineText(ctx, s, tab, slotId, selected, repair, bayPicked);
   const chips = slots.map((id, i) => slotCard(ctx, s, id, names[id] ?? id, id === slotId && !bayPicked, i * (WORKSHOP_LAYOUT.chip[2] + WORKSHOP_LAYOUT.chipGap), views.get(id)!)).join('');
   const link = showPreview ? previewLink(slotId, candidates.findIndex((c) => c.id === selected.id)) : '';
