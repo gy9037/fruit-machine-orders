@@ -16,6 +16,7 @@ import { customerArt, pageArt, selfAvatarArt } from '../page-art';
 import { hudWallet } from '../hud';
 import { demandLabel, demandOwned, orderCustomer, orderTitle } from './shell';
 import { orderBoard } from './orders';
+import { systemNav } from './system';
 import { currentVisit, joinedCount, preferenceText, preferenceValue } from './visit';
 
 const TABS: ReadonlyArray<{ id: PhoneTab; label: string; art: string }> = [
@@ -27,6 +28,14 @@ const TABS: ReadonlyArray<{ id: PhoneTab; label: string; art: string }> = [
 
 const TITLES: Record<PhoneTab, string> = {
   chat: '街坊水果群',
+  orders: '订单',
+  customers: '客户',
+  prices: '价目',
+};
+
+/** 画外栏页名沿用 R18“手机 · 群聊”口径；屏内 h1 仍是完整页名。 */
+const PAGE_NAMES: Record<PhoneTab, string> = {
+  chat: '群聊',
   orders: '订单',
   customers: '客户',
   prices: '价目',
@@ -135,11 +144,14 @@ function chatTab(ctx: Ctx, s: GameState): string {
   const joinedIds = new Set(joined.map((c) => c.id));
 
   // 只用真实记录：入群证据、归属预定、当前来访。没有事件时间戳，不补“今天/昨天”或聊天时间。
+  // R54：入群记录与成员/熟客进度一起收进折叠区，聊天主区只保留订单与当前来访等实时动作。
+  const joinRows = joined
+    .map((customer) => {
+      const method = customer.joined === null ? '' : JOIN_METHOD[customer.joined.method];
+      return systemLine(`<b>${esc(customer.name)}</b> 加入了街坊群${method === '' ? '' : `<small>${method}</small>`}`);
+    })
+    .join('');
   const blocks: string[] = [];
-  for (const customer of joined) {
-    const method = customer.joined === null ? '' : JOIN_METHOD[customer.joined.method];
-    blocks.push(systemLine(`<b>${esc(customer.name)}</b> 加入了街坊群${method === '' ? '' : `<small>${method}</small>`}`));
-  }
 
   // 当前可处理/履约中的请求先出现，已完成的历史留在后面；没有事件时间戳，不编造“今天/昨天”。
   const orderRank = (o: Order): number =>
@@ -180,10 +192,15 @@ function chatTab(ctx: Ctx, s: GameState): string {
   const body = blocks.length === 0
     ? '<p class="phone-chat-quiet">群里还没有新消息。街坊入群、来访和预定会记录在这里。</p>'
     : blocks.join('');
+  // R54：成员头像/熟客进度/入群记录收进默认折叠的一条，聊天主区不再被它们压缩。
+  const rp = regularProgress(s);
   return `<section class="phone-card phone-chat" data-testid="phone-chat">
-    <span class="sr-only">${joined.length} 位成员</span>
-    ${progressLine(s, 'chat')}
-    ${memberStrip(joined)}
+    <details class="phone-chat-people" data-testid="phone-chat-people">
+      <summary><span>${joined.length} 位成员</span><span class="phone-chat-people-hint">熟客 ${rp.regulars}/${rp.goal}</span></summary>
+      ${progressLine(s, 'chat')}
+      ${memberStrip(joined)}
+      ${joinRows === '' ? '' : `<div class="phone-chat-joins">${joinRows}</div>`}
+    </details>
     <div class="phone-chat-scroll" data-testid="phone-chat-feed">${body}</div>
   </section>`;
 }
@@ -234,7 +251,7 @@ function customerIncome(ctx: Ctx, s: GameState, customer: Customer): { text: str
 
 function customersTab(ctx: Ctx, s: GameState): string {
   if (!ctx.config.features.customerFlow) {
-    return `<section class="phone-card" data-testid="phone-customers">
+    return `<section class="phone-card phone-customers-card" data-testid="phone-customers">
       <header class="phone-section-head"><h2>0 位 · 0 已入群</h2><span>街坊档案</span></header>
       <p class="phone-empty" data-testid="phone-customers-empty">客户来访尚未开启。当前不会产生新的街坊记录。</p>
     </section>`;
@@ -242,7 +259,7 @@ function customersTab(ctx: Ctx, s: GameState): string {
   const all = Object.values(s.customers.byId);
   const joined = joinedCount(s);
   if (all.length === 0) {
-    return `<section class="phone-card" data-testid="phone-customers">
+    return `<section class="phone-card phone-customers-card" data-testid="phone-customers">
       <header class="phone-section-head"><h2>0 位 · 0 已入群</h2><span>街坊档案</span></header>
       ${progressLine(s, 'customers')}
       <p class="phone-empty" data-testid="phone-customers-empty">还没有街坊客户。门口来客并完成一次成功互动后，会在这里留下人物记录。</p>
@@ -258,11 +275,9 @@ function customersTab(ctx: Ctx, s: GameState): string {
       const onSite = active?.customer.id === c.id;
       const cooldown = Math.max(0, c.cooldownUntilMs - s.timers.visitElapsedMs);
       const income = customerIncome(ctx, s, c);
-      const joinNote = c.joined === null ? '' : ` <small class="phone-customer-join">${esc(`${JOIN_METHOD[c.joined.method]}入群`)}</small>`;
       return `<article class="phone-customer" data-key="customer-${esc(c.id)}" data-testid="phone-customer-${esc(c.id)}">
         <header><span class="phone-avatar" aria-hidden="true">${customerArt(c.candidateKey, true) || esc(c.name.slice(0, 1))}</span>
-          <div><h3>${esc(c.name)}</h3><p>${esc(status)}${onSite ? ' · 正在门口' : ''}</p>${joinNote}</div>
-          ${onSite ? '<span class="phone-tag">在店</span>' : ''}</header>
+          <div><h3>${esc(c.name)}</h3><p>${esc(status)}${onSite ? ' · 正在门口' : ''}</p></div></header>
         <div class="phone-customer-stats">
           <span>偏好 <b>${esc(preferenceValue(c))}</b>${prefNote(s, c)}</span>
           <span>履约 <b>${c.fulfillment.deliveredOrders} 单</b>${regular ? ' · 已是回头客' : ''}</span>
@@ -309,18 +324,19 @@ function pricesTab(ctx: Ctx, s: GameState): string {
       <td class="num" data-buyback="${row === null ? 'none' : 'listed'}">${row === null ? '—' : fixed2(row.unitPrice, ctx.scale)}</td>
     </tr>`;
   }).join('');
-  return `<section class="phone-card phone-prices" data-testid="phone-prices">
+  return `<section class="phone-card phone-prices" data-testid="phone-prices" title="单位：币；低价兜售＝目录基础价×60%；本轮收购未列入时用破折号。">
     <h2 class="phone-price-title">水果售价</h2>
     <table class="phone-price-table phone-fruit-table">
       <thead><tr><th scope="col">水果</th><th scope="col">币/个</th><th scope="col">库存</th></tr></thead>
       <tbody>${fruits}</tbody>
     </table>
     <h2 class="phone-price-title">道具售价</h2>
-    <table class="phone-price-table phone-item-table">
-      <thead><tr><th scope="col">道具</th><th scope="col">低价兜售</th><th scope="col">本轮收购</th></tr></thead>
-      <tbody>${items}</tbody>
-    </table>
-    <p class="phone-price-note">单位：币 · 低价兜售＝目录基础价×60%；本轮收购为当前收购轮报价，未列入本轮用破折号。</p>
+    <div class="phone-item-scroll" data-testid="phone-item-scroll">
+      <table class="phone-price-table phone-item-table">
+        <thead><tr><th scope="col">道具</th><th scope="col">低价兜售</th><th scope="col">本轮收购</th></tr></thead>
+        <tbody>${items}</tbody>
+      </table>
+    </div>
   </section>`;
 }
 
@@ -334,7 +350,7 @@ function stockNote(ctx: Ctx, s: GameState): string {
     )
     .join('');
   return `<aside class="phone-stock" data-testid="phone-stock" aria-labelledby="phone-stock-title">
-    <h2 id="phone-stock-title" class="sr-only">当前库存</h2>
+    <h2 id="phone-stock-title" class="phone-stock-title">当前库存</h2>
     <button type="button" class="phone-stock-toggle" data-action="phone-stock" aria-expanded="${ctx.ui.phoneStockExpanded}" aria-controls="phone-stock-list">${ctx.ui.phoneStockExpanded ? '收起' : '查看'}水果</button>
     <div id="phone-stock-list" class="phone-stock-body${ctx.ui.phoneStockExpanded ? ' is-expanded' : ''}">
       <ul class="phone-stock-list">${rows}</ul>
@@ -348,10 +364,8 @@ export function renderPhone(ctx: Ctx): string {
   const active = ctx.ui.phoneTab;
   // flag 关闭时客户/群聊内容统一为空，页签与页头计数也不能显示旧档人数。
   const joined = ctx.config.features.customerFlow ? joinedCount(s) : 0;
-  const customers = ctx.config.features.customerFlow ? Object.values(s.customers.byId).length : 0;
-  const headMeta =
-    active === 'chat' ? `${joined} 位街坊` :
-    active === 'customers' ? `${customers} 位` : '';
+  // 屏内页头只保留群聊人数；客户页人数已由分区标题承载，不再重复一遍。
+  const headMeta = active === 'chat' ? `${joined} 位街坊` : '';
   const bodyFor = (tab: PhoneTab): string =>
     tab === 'chat'
       ? chatTab(ctx, s)
@@ -364,27 +378,43 @@ export function renderPhone(ctx: Ctx): string {
     (t) =>
       `<div class="phone-panel phone-panel-${t.id}" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
   ).join('');
-  const backArt = pageArt('phone-back', 'phone-hit-art');
-  const closeArt = pageArt('phone-close', 'phone-hit-art');
-  // 分层：R12 phone-clean 提供桌面/房内环境；R18 phone-stock-clean 只取左库存板局部；
-  // 机身框沿用 R12 原位净件；屏内页头/内容/四签全部实时 DOM。
+  // 分层：R12 phone-clean 提供桌面/房内环境；机身框沿用 R12 原位净件；
+  // 库存板优先 R23-PHONE-BOARD（到货时含烘焙标题），缺件时由 phone-clean 的空纸板 + 实时标题兜底。
   const net = (cls: string, rect: readonly [number, number, number, number], art: string): string =>
     art === '' ? '' : `<span class="phone-net ${cls}" style="${at(...rect)}" aria-hidden="true">${art}</span>`;
-  return `<div class="phone-stage" data-testid="phone-desk">
-    ${pageArt('phone-clean', 'phone-stage-art')}
-    ${net('phone-net-stock-board', [237, 370, 462, 560], pageArt('R23-PHONE-BOARD', 'phone-net-art'))}
-    ${net('phone-net-frame', [687, 13, 543, 955], pageArt('phone-frame', 'phone-net-art'))}
-    <button type="button" class="phone-hit phone-back" style="${at(15, 12, 210, 72)}" data-action="nav" data-arg="scene" aria-label="返回店铺" data-testid="phone-back">${backArt}<span class="phone-hit-label">← 返回店铺</span></button>
-    <button type="button" class="phone-hit phone-close" style="${at(1504, 13, 68, 68)}" data-action="drawer-close" aria-label="关闭手机" data-testid="phone-close">${closeArt}<span class="phone-hit-label">×</span></button>
-    ${hudWallet(ctx, { style: at(1230, 14, 260, 72), testid: 'phone-hud-wallet' })}
-    <div class="phone-shell" data-testid="phone-shell">
-      <div class="phone-head">
-        <h1 tabindex="-1">${esc(TITLES[active])}</h1>
-        ${headMeta === '' ? '' : `<p class="phone-head-meta">${esc(headMeta)}</p>`}
+  const boardArt = pageArt('R23-PHONE-BOARD', 'phone-net-art');
+  return `<div class="phone-page" data-testid="phone-page">
+    <header class="sys-chrome sys-chrome-top phone-chrome-top" data-testid="phone-chrome-top">
+      <button type="button" class="sys-chrome-back phone-back" data-action="nav" data-arg="scene" aria-label="返回店铺" data-testid="phone-back"><span aria-hidden="true">‹</span> 返回店铺</button>
+      <span class="sys-chrome-rule" aria-hidden="true"></span>
+      <span class="sys-chrome-title" aria-hidden="true">手机 · ${esc(PAGE_NAMES[active])}</span>
+      <div class="sys-chrome-right">
+        <div class="sys-chrome-wallet-wrap"><span class="sys-chrome-wallet-label" aria-hidden="true">余额</span>${hudWallet(ctx, { cls: 'sys-chrome-wallet', testid: 'phone-hud-wallet', compact: true })}<span class="sys-chrome-wallet-unit" aria-hidden="true">币</span></div>
+        <button type="button" class="sys-chrome-gear phone-close" data-action="drawer-close" aria-label="关闭手机" data-testid="phone-close"><span aria-hidden="true">×</span></button>
       </div>
-      <div class="phone-content">${panels}</div>
-      <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, active)).join('')}</div>
+    </header>
+    <div class="phone-stage-wrap">
+      <div class="phone-stage${boardArt === '' ? '' : ' has-stock-board'}" data-testid="phone-desk">
+        <svg class="phone-tab-filters" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+          <filter id="phone-tab-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.29 0 0 0 0 0.30 0 0 0 0 0.27 -0.5 -0.5 -0.5 0 1.35"/></filter>
+          <filter id="phone-tab-green" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.06 0 0 0 0 0.5 0 0 0 0 0.29 -0.5 -0.5 -0.5 0 1.35"/></filter>
+        </defs></svg>
+        ${pageArt('phone-clean', 'phone-stage-art')}
+        ${boardArt === '' ? '' : `<span class="phone-net phone-net-stock-board" style="${at(237, 370, 462, 560)}" aria-hidden="true">${boardArt}</span>`}
+        ${net('phone-net-frame', [687, 13, 543, 955], pageArt('phone-frame', 'phone-net-art'))}
+        <div class="phone-shell" data-testid="phone-shell">
+          <div class="phone-head">
+            <h1 tabindex="-1">${esc(TITLES[active])}</h1>
+            ${headMeta === '' ? '' : `<p class="phone-head-meta">${esc(headMeta)}</p>`}
+          </div>
+          <div class="phone-content">${panels}</div>
+          <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, active)).join('')}</div>
+        </div>
+        ${stockNote(ctx, s)}
+      </div>
     </div>
-    ${stockNote(ctx, s)}
+    <footer class="sys-chrome sys-chrome-bottom phone-chrome-bottom" data-testid="phone-chrome-bottom">
+      <nav class="sys-chrome-nav" aria-label="快捷入口">${systemNav('orders')}</nav>
+    </footer>
   </div>`;
 }

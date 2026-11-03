@@ -180,8 +180,8 @@ const NAV_ICON = {
   inventory: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5V19l-8 1.5L4 19z"/><path d="M4 8.5 12 10l8-1.5M12 10v10"/></svg>',
 } as const;
 
-/** 底栏四入口：与 R18 系统页一致，只做页间导航，不新增功能。 */
-function systemNav(): string {
+/** 底栏四入口：与 R18 系统页一致，只做页间导航，不新增功能。current 只标当前页，不改动作。 */
+export function systemNav(current: string | null = null): string {
   const items = [
     { id: 'scene', label: '店铺', icon: NAV_ICON.shop, testid: 'sys-nav-scene' },
     { id: 'machine', label: '机台', icon: NAV_ICON.machine, testid: 'sys-nav-machine' },
@@ -190,7 +190,7 @@ function systemNav(): string {
   ];
   return items
     .map(
-      (it) => `<button type="button" class="sys-chrome-nav-item${it.id === 'scene' ? ' is-home' : ''}" data-action="nav" data-arg="${it.id}" data-testid="${it.testid}">${it.icon}<span>${it.label}</span></button>`,
+      (it) => `<button type="button" class="sys-chrome-nav-item${it.id === 'scene' ? ' is-home' : ''}${it.id === current ? ' is-current' : ''}" data-action="nav" data-arg="${it.id}" data-testid="${it.testid}"${it.id === current ? ' aria-current="page"' : ''}>${it.icon}<span>${it.label}</span></button>`,
     )
     .join('');
 }

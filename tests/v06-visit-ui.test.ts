@@ -413,11 +413,15 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
     expect(h.text()).toContain('也加入了街坊群');
     expect(h.text()).toContain('老陈加入了街坊群（1/8）');
 
-    // 手机同步真实入群方式与群动态，不写额外关系。
+    // 手机同步真实入群方式与群动态，不写额外关系；R54 起入群方法收进群聊折叠区，客户卡不再重复。
     h.app.navigate('orders');
     h.click('#phone-tab-customers');
-    expect(h.text(`[data-testid=phone-customer-${customerId}]`)).toContain('推荐购买入群');
+    const card = h.text(`[data-testid=phone-customer-${customerId}]`);
+    expect(card).toContain('累计收入');
+    expect(card).not.toContain('推荐购买入群');
     h.click('#phone-tab-chat');
+    const people = h.text('[data-testid=phone-chat-people]');
+    expect(people).toContain('推荐购买');
     const feed = h.text('[data-testid=phone-chat]');
     expect(feed).toContain('加入了街坊群');
     expect(feed).toContain('推荐购买');
