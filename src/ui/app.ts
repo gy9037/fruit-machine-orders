@@ -229,6 +229,7 @@ export class App {
   private teachingSaleToastId: number | null = null;
   private activeToastId: number | null = null;
   private toastGeneration = 0;
+  private toastAwaitingBlur: number | null = null;
   /** 搜箱完成提示；离开搜箱/进改装时清掉，避免跨页残留。 */
   private boxToastId: number | null = null;
   /** 动画代次：每次开始／作废跑灯加一，计时回调只在代次与会话都未变时生效。 */
@@ -342,6 +343,15 @@ export class App {
     this.listen(root.ownerDocument.defaultView, 'blur', () => root.setAttribute('data-contour-inactive', ''));
     this.listen(root, 'pointermove', () => root.removeAttribute('data-contour-inactive'));
     this.listen(root, 'focusin', () => root.removeAttribute('data-contour-inactive'));
+    this.listen(root, 'focusout', (e) => {
+      const id = this.toastAwaitingBlur;
+      if (id === null || !(e.target as Element | null)?.closest(`[data-key="t${id}"]`)) return;
+      this.toastAwaitingBlur = null;
+      const generation = this.toastGeneration;
+      // Let the browser finish transferring focus before expiring the protected
+      // message. Repeated renders/focusout events cannot enqueue another retry.
+      this.timer(() => this.expireToast(id, generation), 0);
+    });
     this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
     this.listen(root, 'change', (e) => this.onChange(e));
     // details 的 toggle 不冒泡，用捕获阶段记录展开态；重绘后仍保持手动投币区打开。
@@ -1088,6 +1098,7 @@ export class App {
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();
     for (const e of events) this.onEvent(e, prev);
+    this.retireDeadlineToasts(state);
     if (this.teachingSaleToastId !== null && (state === null || tutorialPhase(state) !== 'sell' || state.sessionId !== prev?.sessionId)) {
       this.ui.toasts = this.ui.toasts.filter(t => t.id !== this.teachingSaleToastId);
       this.teachingSaleToastId = null;
@@ -1252,7 +1263,7 @@ export class App {
       }
       case 'OrderNearDeadline': {
         const o = s?.orders.byId[e.orderId];
-        this.toast('warn', `${o ? orderTitle(o, s) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`, true);
+        if (s !== null) this.toast('warn', `${o ? orderTitle(o, s) : e.orderId} 即将超时 · 剩余 ${ORDER_WARNING_MS / 1000} 秒内`, true, { sessionId: s.sessionId, orderId: e.orderId });
         break;
       }
       case 'OrderExpired': {
@@ -1389,34 +1400,50 @@ export class App {
     (this.opts.setTimer ?? ((f, t) => setTimeout(f, t)))(() => { if (!this.disposed) fn(); }, ms);
   }
 
-  toast(kind: UiState['toasts'][number]['kind'], text: string, urgent = false): number {
+  toast(kind: UiState['toasts'][number]['kind'], text: string, urgent = false, deadline?: UiState['toasts'][number]['deadline']): number {
     const id = ++this.seq;
     // Feedback is queued, never dropped by a fixed-length slice. Errors and warnings preempt
     // ordinary messages; interrupted messages retain their turn and reading time.
-    this.ui.toasts = [...this.ui.toasts, { id, kind, text, urgent }];
+    this.ui.toasts = [...this.ui.toasts, { id, kind, text, urgent, ...(deadline ? { deadline } : {}) }];
     this.invalidate();
     return id;
   }
 
   private currentToast(): UiState['toasts'][number] | null {
+    this.retireDeadlineToasts(this.game.getState());
     const next = this.ui.toasts.find(t => t.kind === 'error') ?? this.ui.toasts.find(t => t.urgent) ?? this.ui.toasts.find(t => t.kind === 'warn') ?? this.ui.toasts[0] ?? null;
     if ((next?.id ?? null) === this.activeToastId) return next;
     this.activeToastId = next?.id ?? null;
+    this.toastAwaitingBlur = null;
     const generation = ++this.toastGeneration;
     if (next) {
       const ms = Math.max(next.kind === 'error' ? 9000 : 5000, Math.min(20000, next.text.length * 70));
-      this.timer(() => {
-        if (generation !== this.toastGeneration || this.activeToastId !== next.id) return;
-        // Never remove the close button while a keyboard user is on it.
-        if (this.opts.root.ownerDocument.activeElement?.closest(`[data-key="t${next.id}"]`)) return;
-        this.ui.toasts = this.ui.toasts.filter(t => t.id !== next.id);
-        if (this.tutorialToastId === next.id) this.tutorialToastId = null;
-        if (this.teachingSaleToastId === next.id) this.teachingSaleToastId = null;
-        if (this.boxToastId === next.id) this.boxToastId = null;
-        this.invalidate();
-      }, ms);
+      this.timer(() => this.expireToast(next.id, generation), ms);
     }
     return next;
+  }
+
+  private expireToast(id: number, generation: number): void {
+    if (generation !== this.toastGeneration || this.activeToastId !== id) return;
+    if (this.opts.root.ownerDocument.activeElement?.closest(`[data-key="t${id}"]`)) {
+      this.toastAwaitingBlur = id;
+      return;
+    }
+    this.toastAwaitingBlur = null;
+    this.ui.toasts = this.ui.toasts.filter(t => t.id !== id);
+    if (this.tutorialToastId === id) this.tutorialToastId = null;
+    if (this.teachingSaleToastId === id) this.teachingSaleToastId = null;
+    if (this.boxToastId === id) this.boxToastId = null;
+    this.invalidate();
+  }
+
+  private retireDeadlineToasts(state: GameState | null): void {
+    this.ui.toasts = this.ui.toasts.filter(t => {
+      if (!t.deadline) return true;
+      if (state?.sessionId !== t.deadline.sessionId) return false;
+      const order = state.orders.byId[t.deadline.orderId];
+      return order?.status === 'active' && order.remainingMs !== null && order.remainingMs > 0 && order.remainingMs <= ORDER_WARNING_MS;
+    });
   }
 
   /** 只清搜箱完成提示，不影响其它页面的普通 toast。 */

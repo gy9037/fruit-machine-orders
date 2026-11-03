@@ -68,6 +68,8 @@ export interface Toast {
   text: string;
   /** A live deadline warning must not wait behind ordinary result messages. */
   urgent?: boolean;
+  /** Deadline guidance is valid only for this live order in this session. */
+  deadline?: { sessionId: string; orderId: string };
 }
 
 export interface SpinAnim {
