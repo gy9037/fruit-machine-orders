@@ -156,7 +156,7 @@ export const GUIDE_TARGETS = {
 const MACHINE_HOTSPOT = GUIDE_TARGETS.machine;
 const COIN_SLOT = `[data-testid=machine-coin-slot]${GUIDE_FALLBACK}[data-testid=credit-insert]`;
 const SHOP_ENTRY = '[data-testid=shop-browse]';
-const INVENTORY_NAV = `[data-testid=quick-inventory]${GUIDE_FALLBACK}[data-testid=machine-inventory]${GUIDE_FALLBACK}[data-testid=hs-warehouse]`;
+
 /** R32：插画主场景的画外栏只留四个入口，出门走画面里的门（hs-door），旧快捷按钮只在灰盒里存在。 */
 const DOOR_HOTSPOT = GUIDE_TARGETS.door;
 const TO_SCENE = '[data-action="nav"][data-arg="scene"]';
@@ -603,9 +603,9 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     });
   }
   if (page === 'machine') {
-    return mk('go-inventory', 4, INVENTORY_NAV, '去库存卖苹果', '点左栏“去库存”，选中苹果，散卖 20 个。', {
-      kicker: '第一笔生意 · 4/4', keepClear: MACHINE_KEEP,
-      missing: '机台没有“去库存”按钮；按 Esc 回店铺再进库存。',
+    return mk('go-inventory', 4, '[data-testid=machine-back]', '先回店铺', '点左上“返回店铺”，再从底部“库存”进库存，选中苹果，散卖 20 个。', {
+      kicker: '第一笔生意 · 4/4', outline: 'button', keepClear: MACHINE_KEEP,
+      missing: '机台没有“返回店铺”；按 Esc 回店铺再进库存。',
     });
   }
   return mk('go-inventory', 4, backTarget(page), '去库存卖苹果', '回店铺后到库存页选中苹果，散卖 20 个，完成第一笔生意。', {

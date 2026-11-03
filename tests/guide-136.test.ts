@@ -236,6 +236,8 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(tutorialFacts(h.state())).toMatchObject({ paid: true, completed: false, fruitLanded: true, grantQty: 20 });
     expect(tutorialSpin(h.state())?.complete).not.toBeNull();
     expect(step(h)).toBe('go-inventory');
+    h.click('[data-testid=machine-back]');
+    expect(step(h)).toBe('go-inventory');
     h.click('[data-testid=quick-inventory]');
     expect(step(h)).toBe('pick-apples');
     h.click('[data-testid=inv-fruit-apple]');
