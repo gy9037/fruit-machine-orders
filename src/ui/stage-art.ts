@@ -163,6 +163,14 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
 export function stageSeat(prefix: StagePrefix): string {
   const shadow = stageLayer(STAGE_LAYER.stoolShadow, `${prefix}-stool-shadow`);
 
+  // #161：独立资源集合显式提供注册凳；缺件或加载失败仍沿用下方旧件回退。
+  // 完整 1560×1008 原图先注册到 R18 1584×993，再映射舞台 1586×992。
+  // 沿用原父层及凳/影层级，不按可见框裁剪，也不另加阴影。
+  const registered = assetUrl('STOOL-REGISTERED');
+  if (registered !== null) {
+    return shadow + `<img src="${esc(registered)}" class="page-art stage-layer ${prefix}-stool-art ${prefix}-stool" data-testid="${prefix}-stool" data-asset-id="STOOL-REGISTERED" data-source="STOOL-REGISTERED" style="left:0;top:0;width:1560px;height:1008px;transform-origin:0 0;transform:matrix(1.0058475537880625,0,0,1.0035674850045455,8.497113478013695,-5.9960454147444135)" alt="" aria-hidden="true" draggable="false">`;
+  }
+
   // 凳：R21 用完整画布 STOOL；缺件退回 R12 stool-correct 原位。
   const [sx, sy, sw, sh] = SCENE_PROP.stool;
   const stoolR21 = stageLayer(STAGE_LAYER.stool, `${prefix}-stool-art ${prefix}-stool`, ` data-testid="${prefix}-stool" data-source="${STAGE_LAYER.stool}"`);
