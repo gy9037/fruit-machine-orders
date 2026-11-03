@@ -32,7 +32,9 @@ async function setup(c2: boolean): Promise<Harness> {
 }
 
 beforeEach(() => {
+  // 测试必须自己决定 C2 开关，不能依赖 shell 的 VITE_C2_COIN。
   vi.unstubAllEnvs();
+  vi.stubEnv('VITE_C2_COIN', '0');
 });
 
 afterEach(() => {
