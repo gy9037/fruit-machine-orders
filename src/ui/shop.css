@@ -241,6 +241,13 @@
   position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20; width: 760px; max-height: 560px; overflow: auto;
   padding: 14px 16px; color: #3b2a19; background: #f3e4c3; border: 2px solid #b79868; border-radius: 4px; box-shadow: 0 10px 34px #000b;
 }
+/* 06 购箱：弹层挂到整条底部状态带，居中浮在三只价签上方，不盖购买键。
+   760×400 设计像素在 1280/1440 的 contain 舞台内均完整可见；内容超高时在纸内滚动。 */
+.shop-rail-boxes .shop-more { position: static; }
+.shop-rail-boxes .shop-more-body {
+  left: 50%; right: auto; bottom: calc(100% + 278px); transform: translateX(-50%);
+  width: min(760px, calc(100% - 32px)); max-height: 400px;
+}
 .shop-more-body .first-repair { margin: 0; padding: 0; }
 .shop-more-body .repair-details { position: static; width: auto; max-height: none; padding: 8px 0 0; background: none; border: 0; box-shadow: none; }
 .shop-more-body .repair-current { display: block; }

@@ -1738,6 +1738,14 @@ export class App {
       this.render();
       return;
     }
+    // 06 购箱的“修理机器 / 保管”浮层：Esc 只收起浮层，不关闭整个抽屉。
+    const openShopMore = this.regions.drawer.querySelector<HTMLDetailsElement>('.shop-rail-boxes .shop-more[open]');
+    if (openShopMore !== null && e.key === 'Escape') {
+      e.preventDefault();
+      openShopMore.open = false;
+      openShopMore.querySelector<HTMLElement>('summary')?.focus();
+      return;
+    }
     // 显示开关是原生复选框（Space 切换）；按 role=switch 约定补 Enter。
     if (e.key === 'Enter' && target instanceof HTMLInputElement && target.getAttribute('role') === 'switch' && this.regions.drawer.contains(target)) {
       e.preventDefault();
@@ -1953,6 +1961,9 @@ export class App {
   }
 
   private onClick(e: MouseEvent): void {
+    // 06 购箱浮层：点浮层外空白收起，不影响随后交给按钮的购买/修理动作。
+    const openShopMore = this.regions.drawer.querySelector<HTMLDetailsElement>('.shop-rail-boxes .shop-more[open]');
+    if (openShopMore !== null && !(e.target instanceof Node && openShopMore.contains(e.target))) openShopMore.open = false;
     const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;

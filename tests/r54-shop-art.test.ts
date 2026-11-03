@@ -124,6 +124,33 @@ describe('R54 06 购箱：价签压缩与锁定集中', () => {
     }
   });
 
+  it('修理机器/保管浮层：点空白或 Esc 收起，收起后购买按钮仍可点', async () => {
+    const h = await mount({ config, state: newState(config) });
+    openShopBoxes(h);
+    const more = h.root.querySelector<HTMLDetailsElement>('.shop-rail-boxes .shop-more')!;
+    const summary = more.querySelector<HTMLElement>('summary')!;
+    expect(more.open).toBe(false);
+
+    h.click('.shop-rail-boxes summary');
+    expect(more.open).toBe(true);
+    h.click('[data-testid=shop-stage]');
+    expect(more.open).toBe(false);
+
+    h.click('.shop-rail-boxes summary');
+    expect(more.open).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(more.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+
+    h.click('[data-action=buy-box][data-arg=scrap]');
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().boxes).not.toBeNull();
+    const css = readFileSync('src/ui/shop.css', 'utf8');
+    expect(css).toContain('.shop-rail-boxes .shop-more { position: static; }');
+    expect(css).toContain('bottom: calc(100% + 278px)');
+    expect(css).toContain('max-height: 400px');
+  });
+
   it('已有搜箱：继续搜箱只在底部状态带，卡内不出现第二个入口', async () => {
     const s = withItems(fresh(), config, [], { cash: 20000 });
     const h = await mount({ state: s, config });
