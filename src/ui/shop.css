@@ -241,6 +241,14 @@
   position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20; width: 760px; max-height: 560px; overflow: auto;
   padding: 14px 16px; color: #3b2a19; background: #f3e4c3; border: 2px solid #b79868; border-radius: 4px; box-shadow: 0 10px 34px #000b;
 }
+/* R55 06：购箱页浮层改成舞台内居中的上浮面板。
+   - 不再以窄摘要为右锚点向左溢出；宽度/左右由舞台约束。
+   - 底边停在购买键上方（键 702..772），打开时仍能直接点三只箱子的购买键。
+   - fixed 在已 transform 的 .shop-stage 内以舞台为包含块，随舞台一起缩放。 */
+.shop-rail .shop-more-body {
+  position: fixed; left: 50%; right: auto; bottom: 320px; transform: translateX(-50%);
+  box-sizing: border-box; width: min(900px, calc(100% - 40px)); max-height: min(520px, calc(100% - 120px));
+}
 .shop-more-body .first-repair { margin: 0; padding: 0; }
 .shop-more-body .repair-details { position: static; width: auto; max-height: none; padding: 8px 0 0; background: none; border: 0; box-shadow: none; }
 .shop-more-body .repair-current { display: block; }

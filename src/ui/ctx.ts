@@ -191,6 +191,8 @@ export interface UiState {
   betNote: string | null;
   /** 投币确认层的金额（最小单位，#120）；0 表示未填或无效。只属本页，不写存档。 */
   creditAmount: number;
+  /** 手动投币区是否展开（R55）；只属本页 UI，不写存档。打开弹窗时默认收起。 */
+  creditManualOpen: boolean;
   /** 离线（页面隐藏）返回摘要。 */
   offline: { hiddenMs: number; lines: string[] } | null;
   /**

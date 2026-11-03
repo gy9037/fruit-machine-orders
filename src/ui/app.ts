@@ -174,6 +174,7 @@ export class App {
     workshopTab: 'parts',
     betNote: null,
     creditAmount: 0,
+    creditManualOpen: false,
     offline: null,
     replaceBackup: null,
     fruitNoticeDismissed: false,
@@ -330,6 +331,8 @@ export class App {
     }, true);
     this.listen(root, 'click', (e) => this.onClick(e as MouseEvent));
     this.listen(root, 'change', (e) => this.onChange(e));
+    // details 的 toggle 不冒泡，用捕获阶段记录展开态；重绘后仍保持手动投币区打开。
+    this.listen(root, 'toggle', (e) => this.onToggle(e), true);
     this.listen(root, 'error', (e) => this.onAssetError(e), true);
     this.listen(root.ownerDocument, 'keydown', (e) => this.onKey(e as KeyboardEvent));
     this.listen(root.ownerDocument, 'visibilitychange', () => this.onVisibility());
@@ -869,7 +872,8 @@ export class App {
       // 回车不会直接执行不可撤销操作。投币面板保留金额输入的首焦点；大门是导航层，焦点落在标题。
       const id = this.ui.dialog?.id ?? '';
       const first = id === 'credit-insert'
-        ? '[data-action="credit-one"]:not([disabled]), [data-testid="credit-amount"]'
+        // R55：手动输入默认折叠，不再把焦点送进不可见内容；投 1 币不可用时落在折叠摘要。
+        ? '[data-action="credit-one"]:not([disabled]), [data-testid="coin-manual"] > summary'
         : id === 'door'
           ? '#dialog-title'
           : '[data-action="dialog-cancel"]';
@@ -1518,6 +1522,8 @@ export class App {
 
   openDialog(d: Dialog, trigger: HTMLElement | null = null): void {
     this.coinFeeder.reset();
+    // R55：每次打开投币弹窗都从收起态开始，首屏优先 C2 铜槽与“投入 1 币”。
+    if (d.id === 'credit-insert') this.ui.creditManualOpen = false;
     const doc = this.opts.root.ownerDocument;
     this.dialogReturn = trigger ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
     const ret = this.dialogReturn;
@@ -1740,6 +1746,16 @@ export class App {
       this.render();
       return;
     }
+    // R55：购箱页浮层开着时，Esc 只收起浮层，不关闭整个杂货铺抽屉。
+    if (e.key === 'Escape') {
+      const openMore = this.regions.drawer.querySelector<HTMLDetailsElement>('.shop-more[open]');
+      if (openMore !== null) {
+        e.preventDefault();
+        openMore.open = false;
+        openMore.querySelector<HTMLElement>('summary')?.focus();
+        return;
+      }
+    }
     // 显示开关是原生复选框（Space 切换）；按 role=switch 约定补 Enter。
     if (e.key === 'Enter' && target instanceof HTMLInputElement && target.getAttribute('role') === 'switch' && this.regions.drawer.contains(target)) {
       e.preventDefault();
@@ -1883,6 +1899,16 @@ export class App {
     this.invalidate();
   }
 
+  /** R55：只记录投币弹窗手动输入区的展开态；不提交领域状态，也不触发重绘。 */
+  private onToggle(e: Event): void {
+    const el = e.target;
+    if (el instanceof HTMLDetailsElement && el.getAttribute('data-testid') === 'coin-manual') {
+      this.ui.creditManualOpen = el.open;
+      // R55：1280 下摘要贴近正文区底缘，展开后把整块手动输入滚进视口，避免“展开了却看不到输入”。
+      if (el.open && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   private onChange(e: Event): void {
     const el = e.target as HTMLElement;
     const action = el.getAttribute('data-action');
@@ -1955,7 +1981,13 @@ export class App {
   }
 
   private onClick(e: MouseEvent): void {
-    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
+    const target = e.target as HTMLElement | null;
+    // R55：购箱页“修理机器 / 保管”浮层是原生 details；点浮层外任意位置先收起，
+    // 再去执行被点中的购买/返回等动作。这样浮层即使临时盖住画面，也不会把按钮锁死。
+    if (target === null || target.closest('.shop-more') === null) {
+      for (const open of this.regions.drawer.querySelectorAll<HTMLDetailsElement>('.shop-more[open]')) open.open = false;
+    }
+    const el = target?.closest<HTMLElement>('[data-action]');
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.tagName === 'INPUT') return;
     // 共用键一次双击只执行当前动作，避免第二次click反向恢复；投币连点不受影响。
@@ -2934,7 +2966,7 @@ export class App {
             id: 'new-1',
             title: '开始新游戏？',
             body: () => newGameBody(this.ctx(), 1),
-            confirmLabel: '继续',
+            confirmLabel: '确认开始新游戏',
             danger: true,
             onConfirm: () =>
               this.openDialog({

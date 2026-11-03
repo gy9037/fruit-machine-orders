@@ -1059,8 +1059,14 @@
 .coin-operation button:focus-visible, .coin-manual input:focus-visible { outline: 3px solid #ffdf8b; outline-offset: 4px; }
 .coin-operation .coin-one { display: inline-flex; min-height: 66px; align-items: center; justify-content: center; gap: 10px; font-size: 20px; }
 .coin-one .icon { width: 29px; height: 29px; filter: drop-shadow(0 1px 1px #79521a); }
-.coin-manual { display: grid; gap: 10px; }
-.coin-manual > h3 { margin-bottom: 3px; }
+/* R55：手动输入默认折叠，首屏优先铜槽与“投入 1 币”；展开后金额输入/确认仍在原 DOM。 */
+.coin-manual { border: 1px solid #9f825166; border-radius: 7px; background: #0b202766; }
+.coin-manual-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; list-style: none; cursor: pointer; color: #f0dcae; }
+.coin-manual-summary::-webkit-details-marker { display: none; }
+.coin-manual-title { font: 700 17px/1.2 'Songti SC', 'STSong', serif; letter-spacing: .06em; }
+.coin-manual-hint { color: #c1c6b8; font-size: 12px; }
+.coin-manual[open] .coin-manual-summary { border-bottom: 1px solid #ac8b5655; }
+.coin-manual-body { display: grid; gap: 10px; padding: 10px 12px 12px; }
 .coin-manual .coin-input { font-size: 13px; color: #d1c6ac; }
 .coin-manual-row { display: flex; gap: 14px; }
 .coin-manual-row input { width: 0; flex: 1; min-width: 0; min-height: 54px; border: 2px solid #9a7d4a; border-radius: 6px; padding: 8px 14px; background: #f2e7ca; box-shadow: inset 0 3px 8px #58442e44; color: #35271d; font-size: 24px; }
@@ -1095,7 +1101,8 @@
   .coin-balances b { font-size: 24px; }
   .coin-operation .coin-feeder { height: 122px; min-height: 122px; }
   .coin-feeder-label { font-size: 11px; }
-  .coin-manual { gap: 6px; }
+  .coin-manual-summary { min-height: 38px; }
+  .coin-manual-body { gap: 6px; padding: 8px 10px 10px; }
   .coin-manual-row input { min-height: 46px; font-size: 21px; }
   .coin-manual-feedback { min-height: 30px; }
   .coin-exchange { padding-top: 7px; font-size: 12px; }
@@ -1161,3 +1168,12 @@
   background: linear-gradient(160deg, #102b2a, #0c1513 72%);
 }
 .coin-guide-done .coin-guide-title { color: #bff7ef; }
+
+/* R55：1280×720 首屏同时露出 C2 铜槽、投 1 币、余额/机台分、手动输入摘要与“完成”。
+   旧短视口规则被后面的全局 12px gap / 142px feeder 覆盖，这里在文件末尾重新声明。 */
+@media (max-height: 800px) {
+  .coin-operation { gap: 6px; }
+  .coin-operation .coin-feeder { height: 122px; min-height: 122px; }
+  .coin-chute-scene { width: 290px; }
+  .coin-manual-summary { min-height: 36px; }
+}

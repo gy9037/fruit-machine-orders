@@ -386,6 +386,8 @@
 .banners > .repair-goal button { min-height: 34px; }
 /* 水果机页右下角是押分圆键（苹果键在最右）：提示改到左下桌面，不挡押分/引导目标。 */
 .app:has(.drawer-wide) .toast-stack { right: auto; left: 12px; bottom: 6px; width: 420px; }
+/* R55：库存右详情纸一直落到舞台底，“结算尾数/散卖”在右下；提示移到左下装饰区，避免压按钮。 */
+.app:has(.drawer-inventory) .toast-stack { right: auto; left: 12px; bottom: 12px; width: min(420px, calc(100vw - 24px)); }
 /* 纸面弹层（开台准备记录/存货详情）里的品质徽记改墨色，不在浅纸上消失。 */
 .mc-board .repair-details .quality, .mc-board .mc-stock-detail .quality { font-size: 16px; }
 

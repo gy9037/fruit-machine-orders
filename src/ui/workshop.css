@@ -288,6 +288,10 @@
   background: linear-gradient(90deg, #0b0806a6, #0b080612 42px), linear-gradient(180deg, #00000000 68%, #0000002e);
 }
 .search-stage.is-r24-desk .search-side::after { display: none; }
+/* R55：完成态右栏不再叠底部暗罩；保留左缘过渡，避免第二块黑板把摘要压暗。 */
+.search-stage.is-r24-desk[data-search-state="done"] .search-side::before {
+  background: linear-gradient(90deg, #0b080680, #0b08060a 42px);
+}
 .search-side-material-hold { position: absolute; z-index: 0; pointer-events: none; overflow: hidden; }
 .search-side-material { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .9; }
 .search-side-head { display: contents; }
@@ -303,7 +307,7 @@
 .search-side-reveal { position: absolute; margin: 0; display: flex; align-items: center; gap: 10px; font: 400 38px/1 'Songti SC', serif; color: #f1e1c2; }
 .search-side-reveal b { color: #d8392e; font-size: 44px; }
 .search-side-status { position: absolute; margin: 0; font: 400 22px/1.2 'Songti SC', serif; color: #d9c7a6; }
-.search-side-size { position: absolute; margin: 0; font: 400 20px/1.2 'Songti SC', serif; color: #b9a888; }
+.search-side-size { position: absolute; margin: 0; font: 400 20px/1.2 'Songti SC', serif; color: #cdbb98; }
 .search-side-notes {
   position: absolute; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b08a4a88 transparent;
   color: #e8d8bb; pointer-events: auto;
@@ -315,18 +319,21 @@
 /* 教学旧货箱完成态：只列箱内两件、品质与用途；按钮仍在右纸，不自动跳改装。 */
 .search-side-notes.is-tutorial {
   overflow: hidden;
-  padding: 5px 7px;
-  border: 1px solid rgba(255, 224, 160, 0.24);
+  padding: 8px 10px;
+  border: 1px solid #b79868;
   border-radius: 5px;
-  background: rgba(8, 18, 16, 0.56);
+  background: linear-gradient(180deg, #f6e9cc, #e9d6ae);
+  box-shadow: 0 3px 10px #0007, inset 0 1px 0 #fff8e2;
+  color: #3b2a19;
 }
-.search-tutorial-summary { color: #f6e7c6; }
-.search-tutorial-summary > b { display: block; margin: 0 0 7px; font: 700 25px/1.2 'Songti SC', serif; color: #ffe4b0; }
+.search-tutorial-summary { color: #3b2a19; }
+.search-tutorial-summary > b { display: block; margin: 0 0 7px; font: 700 25px/1.2 'Songti SC', serif; color: #6a2a16; }
 .search-tutorial-summary ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .search-tutorial-summary li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: 21px; line-height: 1.22; }
-.search-tutorial-summary li > span:last-child { flex-basis: 100%; color: #e2d0ad; font-size: 16.5px; line-height: 1.28; }
+.search-tutorial-summary li > span:last-child { flex-basis: 100%; color: #5a4430; font-size: 16.5px; line-height: 1.28; }
 .search-tutorial-summary .quality { font-size: 12px; }
-.high-contrast .search-tutorial-summary, .high-contrast .search-tutorial-summary > b, .high-contrast .search-tutorial-summary li > span:last-child { color: #fff; }
+.high-contrast .search-side-notes.is-tutorial { background: #fff; color: #000; }
+.high-contrast .search-tutorial-summary, .high-contrast .search-tutorial-summary > b, .high-contrast .search-tutorial-summary li > span:last-child { color: #000; }
 .search-stage .search-notes { margin-top: 14px; font-size: 19px; color: #c7b696; }
 .search-stage .search-notes summary { cursor: pointer; color: #d9c7a6; }
 .search-stage .search-notes-body p { margin: 6px 0; font-size: 19px; line-height: 1.45; color: #c7b696; }

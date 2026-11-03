@@ -49,6 +49,8 @@ describe('R30 通用确认弹窗（R18-UI-22）', () => {
     const d = dlg(h);
     expect(d.classList.contains('is-danger')).toBe(true);
     expect(d.querySelector('[data-testid=dialog-confirm]')!.className).toContain('danger');
+    // R55：危险的新游戏确认写明动作，不用泛化的“继续”。
+    expect(d.querySelector('[data-testid=dialog-confirm]')!.textContent).toBe('确认开始新游戏');
     expect(active()).toBe(d.querySelector('[data-testid=dialog-cancel]'));
     key({ key: 'Escape' });
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
