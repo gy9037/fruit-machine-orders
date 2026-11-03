@@ -25,10 +25,9 @@ describe('R50 视觉 QA 修复', () => {
     expect(workshopCss).toMatch(/\.search-side-notes\.is-tutorial \{[^}]*background: linear-gradient\(180deg, #f6e9cc, #e9d6ae\)/);
   });
 
-  it('机台上下文入口（现为“去库存”）沿用 188×34 设计矩形与金边字体', () => {
-    expect(stageCss).toContain('.mc-board > .repair-context-go {');
-    expect(stageCss).toMatch(/\.mc-board > \.repair-context-go \{[^}]*border: 3px solid #b98a2a/);
-    expect(stageCss).toMatch(/\.mc-board > \.repair-context-go \{[^}]*font: 700 20px\/1/);
+  it('#147 机台不再有一次性“去库存”浮钮；卖苹果走真实底部库存入口', () => {
+    expect(stageCss).not.toContain('.repair-context-go');
+    expect(readFileSync('src/ui/guide.ts', 'utf8')).not.toContain('repair-go-inventory');
   });
 
   it('旧马达装好后改装页/机台页都有可见灯带', () => {

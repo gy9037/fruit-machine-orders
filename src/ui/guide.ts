@@ -156,7 +156,7 @@ export const GUIDE_TARGETS = {
 const MACHINE_HOTSPOT = GUIDE_TARGETS.machine;
 const COIN_SLOT = `[data-testid=machine-coin-slot]${GUIDE_FALLBACK}[data-testid=credit-insert]`;
 const SHOP_ENTRY = '[data-testid=shop-browse]';
-const INVENTORY_NAV = `[data-testid=repair-go-inventory]${GUIDE_FALLBACK}[data-testid=quick-inventory]${GUIDE_FALLBACK}[data-testid=machine-inventory]${GUIDE_FALLBACK}[data-testid=hs-warehouse]`;
+const INVENTORY_NAV = `[data-testid=quick-inventory]${GUIDE_FALLBACK}[data-testid=machine-inventory]${GUIDE_FALLBACK}[data-testid=hs-warehouse]`;
 /** R32：插画主场景的画外栏只留四个入口，出门走画面里的门（hs-door），旧快捷按钮只在灰盒里存在。 */
 const DOOR_HOTSPOT = GUIDE_TARGETS.door;
 const TO_SCENE = '[data-action="nav"][data-arg="scene"]';

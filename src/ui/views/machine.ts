@@ -802,7 +802,6 @@ export function renderMachine(ctx: Ctx): string {
   const tut = tutorialState(s);
   const tutPhase = tut === null ? null : tutorialPhase(s);
   const tutActive = tut !== null && tutorialSale(s) === null;
-  const goInventory = tutActive && tutPhase === 'sell';
   const tunedDrive = tutActive && tutorialDriveRepaired(s);
   // 试启动步骤在点击前不把“请先完成修理任务”当作可见失败原因。
   const startTryQuiet = tutActive && tutPhase === 'install-drive' && !guideUiState(s.sessionId).machineStartTried;
@@ -820,9 +819,6 @@ export function renderMachine(ctx: Ctx): string {
     </header>
     ${tunedDrive ? `<p class="mc-tuned-note at" data-testid="machine-tuned-note" ${at([520, 64, 220, 26])}>运转已装 · 调校灯亮</p><span class="mc-tuned-band at" data-testid="machine-tuned-band" ${at([760, 190, 18, 600])} aria-hidden="true"></span>` : ''}
     ${renderFirstRepair(ctx)}
-    ${goInventory
-      ? `<button type="button" class="repair-context-go at" data-action="nav" data-arg="inventory" data-key="repair-go-inventory" data-testid="repair-go-inventory" ${at([508, 212, 188, 34])}>去库存 ›</button>`
-      : ''}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
          <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) || tutorialDriveRepaired(s) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>

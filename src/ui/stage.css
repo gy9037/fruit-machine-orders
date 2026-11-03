@@ -78,9 +78,6 @@
 .mc-board > .repair-current > .repair-current-action { flex: 0 0 auto; display: flex; gap: 4px; align-items: center; }
 .mc-board > .repair-current .repair-current-action button { min-height: 24px; height: 24px; padding: 2px 8px; font-size: 12px; font-weight: 700; color: #fff7e3; background: #8e2f26; border: 1px solid #5a1a12; border-radius: 4px; }
 .mc-board > .repair-current .repair-current-action .reason { margin: 0; font-size: 11px; color: #8e2f26; }
-/* R40：首修上下文入口，落在上局收获与存货之间的空墙；引导可聚光，不再指向 0×0 legacy 按钮。 */
-.mc-board > .repair-context-go { z-index: 6; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 7px; border: 3px solid #b98a2a; border-radius: 5px; background: linear-gradient(#fff0c8, #e3c589); color: #3a1c06; font: 700 20px/1 'Songti SC', serif; letter-spacing: .04em; box-shadow: 0 0 0 1px #6b4a2a66, 0 3px 9px #0009, inset 0 1px 0 #fff8e6; cursor: pointer; }
-.mc-board > .repair-context-go:hover, .mc-board > .repair-context-go:focus-visible { border-color: #e0a63a; color: #5a1c0a; box-shadow: 0 0 0 3px #ffd08a99, 0 3px 10px #0009, inset 0 1px 0 #fff8e6; outline: none; }
 .mc-board > .repair-current > .repair-history { position: static; margin-left: auto; }
 .mc-board > .repair-current > .repair-history > summary, .mc-board > .repair-history > summary { min-height: 0; padding: 2px 6px; font-size: 12px; color: #4a3622; background: #e7d4ad; border: 1px solid #a88a5c; border-radius: 3px; cursor: pointer; }
 .mc-board > .repair-current > .repair-history > summary:focus-visible, .mc-board > .repair-history > summary:focus-visible { outline: 2px solid #ffd08a; outline-offset: 1px; }
