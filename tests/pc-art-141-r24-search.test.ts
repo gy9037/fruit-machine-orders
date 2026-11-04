@@ -97,9 +97,8 @@ describe('#141 R24 搜箱画外栏与放大镜', () => {
       'animation: search-lens-r14 1300ms linear infinite',
       '@keyframes search-lens-r14',
       'translate(0, -7px)',
-      'translate(7px, 0)',
-      'translate(0, 7px)',
-      'translate(-7px, 0)',
+      'rotate(0deg) translateY(-7px) rotate(0deg)',
+      'rotate(360deg) translateY(-7px) rotate(-360deg)',
       '.is-page-hidden .search-lens { animation-play-state: paused; }',
       '.reduce-motion .search-lens { animation: none; transform: translate(0, -7px); }',
     ]) expect(css).toContain(token);
