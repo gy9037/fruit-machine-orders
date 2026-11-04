@@ -143,13 +143,13 @@ export const GUIDE_TARGETS = {
   search: `[data-testid=physical-box] .box-item.searching${GUIDE_FALLBACK}[data-testid=box-board] .box-item${GUIDE_FALLBACK}[data-testid=shop-continue-search]${GUIDE_FALLBACK}[data-testid=inventory-search]${GUIDE_FALLBACK}[data-testid=box-board]${GUIDE_FALLBACK}[data-testid=physical-box]`,
   box: `[data-testid=repair-box]${GUIDE_FALLBACK}[data-action="buy-box"]`,
   /** 搜箱完成页的总结按钮；缺按钮时回退到画外“机台”入口，仍是一条真实可走的路。 */
-  searchDone: `[data-testid=search-go-workshop]${GUIDE_FALLBACK}[data-testid=search-nav-machine]`,
+  searchDone: `[data-testid=search-go-workshop]${GUIDE_FALLBACK}[data-testid=search-nav-machine]${GUIDE_FALLBACK}[data-testid=quick-machine]`,
   /** 供电配件在杂货铺保管时的取回键（修理页真实控件）。 */
   powerReclaim: `[data-testid=repair-reclaim-power]${GUIDE_FALLBACK}[data-testid=repair-row-power]`,
   /** 改装页左上“返回店铺”（真实、常驻）。 */
-  workshopToScene: `[data-testid=drawer-close]${GUIDE_FALLBACK}.ws-nav-back`,
+  workshopToScene: `[data-testid=drawer-close]${GUIDE_FALLBACK}.ws-nav-back${GUIDE_FALLBACK}[data-testid=global-back]`,
   /** 装好供电后改装页左上“返回水果机”，一步回机台。 */
-  workshopToMachine: `[data-testid=workshop-to-machine]${GUIDE_FALLBACK}.ws-nav-back`,
+  workshopToMachine: `[data-testid=workshop-to-machine]${GUIDE_FALLBACK}.ws-nav-back${GUIDE_FALLBACK}[data-testid=quick-machine]`,
   /** 杂货铺老板对话纸（现有 shop-boss-paper）。 */
   boss: `[data-testid=shop-home-rail]${GUIDE_FALLBACK}[data-testid=shop-owner]`,
 } as const;
@@ -162,11 +162,11 @@ const SHOP_ENTRY = '[data-testid=shop-browse]';
 const DOOR_HOTSPOT = GUIDE_TARGETS.door;
 const TO_SCENE = '[data-action="nav"][data-arg="scene"]';
 const backTarget = (page: PageId): string =>
-  isSystemPage(page) ? TO_SCENE : page === 'machine' ? '[data-testid=global-back]' : page === 'shop' || page === 'search' || page === 'workshop' ? TO_SCENE : '[data-testid=drawer-close]';
+  isSystemPage(page) ? TO_SCENE : page === 'machine' ? '[data-testid=global-back]' : page === 'shop' || page === 'search' || page === 'workshop' ? TO_SCENE : '[data-testid=global-back]';
 
 /** 杂货铺画外栏：首页有机台入口；淘货/收购页先回首页。 */
 const shopToMachine = (shopView: Ctx['ui']['shopView']): string =>
-  shopView === 'home' ? '[data-testid=shop-nav-machine]' : `[data-testid=back-shop-home]${GUIDE_FALLBACK}[data-testid=drawer-close]`;
+  shopView === 'home' ? `[data-testid=shop-nav-machine]${GUIDE_FALLBACK}[data-testid=quick-machine]` : `[data-testid=back-shop-home]${GUIDE_FALLBACK}[data-testid=drawer-close]`;
 
 const mk = (
   id: string,
@@ -346,7 +346,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   if (tutorialState(s) === null) return null;
   if (tutorialSale(s) !== null) {
     if (isSystemPage(ctx.ui.page) || ctx.ui.page === 'visit' || ctx.ui.page === 'orders') return null;
-    if (ctx.ui.page !== 'scene') return mk('finish-return', 4, ctx.ui.page === 'inventory' ? '[data-testid=inventory-back]' : backTarget(ctx.ui.page), '第一笔生意完成了！', '机器修好了，也赚到了第一笔钱。点“返回店铺”，回去看看自己的小店吧。', { kicker: '新手引导 · 完成', outline: 'button' });
+    if (ctx.ui.page !== 'scene') return mk('finish-return', 4, ctx.ui.page === 'inventory' ? '[data-testid=global-back]' : backTarget(ctx.ui.page), '第一笔生意完成了！', '机器修好了，也赚到了第一笔钱。点“返回店铺”，回去看看自己的小店吧。', { kicker: '新手引导 · 完成', outline: 'button' });
     return mk('finish-welcome', 4, GUIDE_TARGETS.machine, '小店可以开张了', '接下来，可以开机出果、去淘货找零件，也可以接待街坊。按自己的节奏经营吧。', { kicker: '新手引导 · 完成', next: true, keepClear: SCENE_KEEP });
   }
   const phase = tutorialPhase(s);
@@ -520,7 +520,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       });
     }
     if (page === 'shop') {
-      return mk('go-workshop', 2, ctx.ui.shopView === 'home' ? '[data-testid=shop-nav-scene]' : `[data-testid=back-shop-home]${GUIDE_FALLBACK}[data-testid=drawer-close]`, '回店铺去改装', ctx.ui.shopView === 'home'
+      return mk('go-workshop', 2, ctx.ui.shopView === 'home' ? '[data-testid=quick-scene]' : `[data-testid=back-shop-home]${GUIDE_FALLBACK}[data-testid=drawer-close]`, '回店铺去改装', ctx.ui.shopView === 'home'
         ? '点底部“店铺”回店里，再点“机台改装”工作台装上供电配件。'
         : '先回杂货铺首页，再点底部“店铺”，到“机台改装”工作台装供电。', {
         kicker: '修理机器 · 供电', kind: 'shop', keepClear: SHOP_KEEP,
@@ -540,7 +540,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       });
     }
     if (page !== 'machine') {
-      const target = page === 'scene' ? MACHINE_HOTSPOT : page === 'search' ? '[data-testid=search-nav-machine]' : page === 'shop' ? shopToMachine(ctx.ui.shopView) : backTarget(page);
+      const target = page === 'scene' ? MACHINE_HOTSPOT : page === 'search' ? '[data-testid=quick-machine]' : page === 'shop' ? shopToMachine(ctx.ui.shopView) : backTarget(page);
       const extra: Parameters<typeof mk>[5] = { kicker: '投币试机', missing: '找不到回水果机的按钮；按 Esc 回店铺再进机台。' };
       if (page === 'scene') { extra.kind = 'machine'; extra.outline = 'machine'; extra.keepClear = SCENE_KEEP; }
       else if (page === 'shop') { extra.kind = 'shop'; extra.keepClear = SHOP_KEEP; }
