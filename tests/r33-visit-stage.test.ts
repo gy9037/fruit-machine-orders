@@ -29,7 +29,8 @@ const GUESTS = (config: GameConfig): string[] =>
 function mockArt(ids: readonly string[]) {
   const set = new Set(ids);
   const real = assets.assetUrl;
-  return vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (set.has(id) ? `/mock/${id}.png` : real(id)));
+  // This suite verifies the legacy R21 fallback profile; R59 group behavior has its own suite.
+  return vi.spyOn(assets, 'assetUrl').mockImplementation((id) => id.startsWith('R59-') ? null : (set.has(id) ? `/mock/${id}.png` : real(id)));
 }
 
 const inline = (el: Element | null): string => el?.getAttribute('style') ?? '';

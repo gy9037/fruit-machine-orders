@@ -13,7 +13,7 @@ import { duration, esc, fruitName } from '../format';
 import { preferenceUpdateNote } from '../fruits';
 import { artLayer, pageArt } from '../page-art';
 import { SEARCH_NAV_ICON } from '../search-art';
-import { stageForeground, stageGuestFigure, stageOwnerFigure, stageProps } from '../stage-art';
+import { counterOverlayReady, stageForeground, stageGuestFigure, stageOwnerFigure, stageProps } from '../stage-art';
 import { hudWallet } from '../hud';
 import { giftPaper, giftResultPaper } from './gift';
 import { purchasePaper, purchaseResultPaper } from './purchase';
@@ -122,6 +122,9 @@ function stageFrame(owner: 'talk' | 'repair'): string {
     className: owner === 'repair' ? 'visit-owner visit-owner-repair' : 'visit-owner',
     testid: 'visit-owner',
   });
+  if (counterOverlayReady()) return `${pageArt('R18-PROD-SCENE-BG', 'visit-scene-art')}
+    <span class="scene-door-sign" style="left:721px;top:21px;width:99px;height:40px" aria-hidden="true">仓库</span>
+    ${ownerArt}${stageProps('visit')}`;
   return `${pageArt('scene-counter-fanless', 'visit-scene-art')}
     <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene-fanless', 'visit-scene-left-art')}</span>
     ${artLayer('scene-door-patch', 'visit-fix-layer visit-door-patch', [0, 0, 184, 992])}
@@ -135,7 +138,7 @@ function stageFrame(owner: 'talk' | 'repair'): string {
  *  未知键不出人物，也不冒用其他街坊的外观。身份/头像 ID 记在 data-customer-key / data-avatar-id。 */
 function guestFigure(customer: Customer): string {
   const fig = stageGuestFigure(customer.candidateKey, 'visit', 'visit-guest', 'visit-guest');
-  return fig === null ? '' : fig.html;
+  return fig === null ? '' : (fig.shadow ?? '') + fig.html;
 }
 
 export function renderVisit(ctx: Ctx): string {

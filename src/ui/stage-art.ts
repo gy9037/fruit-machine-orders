@@ -87,6 +87,27 @@ export function hasLayers(...ids: string[]): boolean {
   return ids.every((id) => assetUrl(id) !== null);
 }
 
+const COUNTER_GROUP = ['R18-PROD-SCENE-BG', 'R59-TALK-COUNTER-OVERLAY', 'R59-REPAIR-COUNTER-OVERLAY'] as const;
+/** Background and both poses switch as one registered group, including on image-load failure. */
+export function counterOverlayReady(): boolean {
+  return hasLayers(...COUNTER_GROUP);
+}
+
+interface GuestContact {
+  customerKey: string; assetId: string; hitD: string;
+  rimDesignPx: number; blurDesignPx: number;
+}
+const contactFiles = import.meta.glob('../../assets/plan-art/local-r25/h5/guest-contact-geometry.json', { import: 'default', eager: true }) as Record<string, { entries?: GuestContact[] }>;
+const contactEntries = Object.values(contactFiles)[0]?.entries ?? [];
+/** A re-registered guest and its matching hit geometry are one presentation group. */
+export function stageGuestContact(key: string): GuestContact | null {
+  const item = contactEntries.find(t => t.customerKey === key);
+  return counterOverlayReady() && PEOPLE.has(key) && item?.assetId === `R59-GUEST-${key.toUpperCase()}-CONTACT`
+    && typeof item.hitD === 'string' && item.hitD.length > 0
+    && Number.isFinite(item.rimDesignPx) && Number.isFinite(item.blurDesignPx)
+    && assetUrl(item.assetId) !== null ? item : null;
+}
+
 /** 设计像素矩形 → 内联 left/top/width/height（R21 层与补缝用）。 */
 const num = (n: number): string => String(Number(n.toFixed(1)));
 const rectStyle = ([x, y, w, h]: readonly [number, number, number, number]): string =>
@@ -122,7 +143,13 @@ export interface StageOwnerOptions {
 export function stageOwnerFigure({ activity, label, className, testid, dataActivity }: StageOwnerOptions): string {
   const test = testid === undefined ? '' : ` data-testid="${esc(testid)}"`;
   const activityValue = dataActivity ?? activity;
-  const base = `class="${esc(className)} stage-owner"${test} data-activity="${activityValue}" role="img" aria-label="${esc(label)}" style="left:0;top:0;width:1586px;height:992px"`;
+  const ready = counterOverlayReady();
+  const missing = COUNTER_GROUP.filter(id => assetUrl(id) === null);
+  const base = `class="${esc(className)} stage-owner${ready ? ' stage-counter-overlay' : ''}"${test} data-activity="${activityValue}"${ready ? '' : ` data-counter-missing="${missing.join(',')}"`} role="img" aria-label="${esc(label)}" style="left:0;top:0;width:1586px;height:992px"`;
+  if (ready) {
+    const id = activity === 'repair' ? 'R59-REPAIR-COUNTER-OVERLAY' : 'R59-TALK-COUNTER-OVERLAY';
+    return `<div ${base} data-source="${id}">${pageArt(id, 'stage-counter-image')}</div>`;
+  }
   if (activity === 'repair') {
     if (hasLayers(...REPAIR_LAYERS)) {
       return `<div ${base} data-source="${REPAIR_LAYERS.join('+')}">
@@ -186,6 +213,7 @@ export function stageSeat(prefix: StagePrefix): string {
 }
 
 export function stageTable(prefix: StagePrefix): string {
+  if (counterOverlayReady()) return `<span class="sr-only" data-testid="${prefix}-payment-qr" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付"></span>`;
   const table = stageLayer(STAGE_LAYER.tableFront, `${prefix}-table-front`);
   const phoneArt = stageLayer(STAGE_LAYER.phone, `${prefix}-phone-art`);
 
@@ -219,6 +247,7 @@ export function stageProps(prefix: StagePrefix): string {
 /** R21 层缺失时，来客退回 R7 背向净件；未知候选键不出人物。 */
 export interface StageGuest {
   html: string;
+  shadow?: string;
   key: string;
   source: string | null;
   missing: string | null;
@@ -245,6 +274,12 @@ export function stageGuestFigure(
   const avatarId = stageAvatarId(key);
   const test = testid === undefined ? '' : ` data-testid="${esc(testid)}"`;
   const keyAttr = ` data-customer-key="${esc(key)}"${avatarId === null ? '' : ` data-avatar-id="${esc(avatarId)}"`}`;
+  const contact = stageGuestContact(key);
+  if (contact) {
+    const html = `<div class="${esc(className)} stage-guest is-contact"${test}${keyAttr} data-source="${esc(contact.assetId)}" style="left:0;top:0;width:1586px;height:992px">${stageLayer(contact.assetId, 'stage-guest-body')}</div>`;
+    const shadow = stageLayer(`R59-GUEST-${key.toUpperCase()}-SHADOW`, 'stage-guest-contact-shadow');
+    return { html, shadow, key, source: contact.assetId, missing: null, avatarId };
+  }
   if (hasLayers(bodyId, armId)) {
     const reg = GUEST_REGISTER[key]!;
     const underlayUrl = assetUrl(`customer-${key}-back`);
