@@ -731,6 +731,9 @@
 .m35-rewards .m35-panel-head > span { color: #837051; font-size: 12px; }
 .m35-reward-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 47px); height: 94px; margin-top: 4px; }
 .m35-reward-cell { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 1px 4px; border-right: 1px solid #b5a78b70; border-bottom: 1px solid #b5a78b70; color: #463725; }
+.mc-board button.m35-reward-cell { min-height: 0; border-top: 0; border-left: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: pointer; }
+.mc-board button.m35-reward-cell:hover { background: #fff2ce; }
+.mc-board button.m35-reward-cell:focus-visible { outline: 2px solid #67431f; outline-offset: -3px; }
 .m35-reward-cell:nth-child(4n) { border-right: 0; }
 .m35-reward-cell:nth-child(n+5) { border-bottom: 0; }
 .m35-reward-symbol-img { width: 40px; height: 40px; object-fit: contain; }

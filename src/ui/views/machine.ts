@@ -2,7 +2,7 @@
 // 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
 // #120 机台分账：投币换机台分、押分只扣整数分；余额、可押整数分、还差金额都读领域 creditBalance／coinsNeeded，UI 不另算。
 
-import { betCost, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState } from '../../domain';
+import { betCost, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, settle, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState } from '../../domain';
 import type { CreditBalance, GameState, PendingSpin, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, inventoryFruitIcon, symbolDrawAsset, symbolDrawId } from '../assets';
 import { betPresetTarget } from '../bets';
@@ -111,15 +111,22 @@ function multipliersOf(ctx: Ctx, symbolId: string): number[] {
   return [...new Set(ctx.config.machine.cells.filter((c) => c.symbolId === symbolId).map((c) => c.multiplier))].sort((a, b) => a - b);
 }
 
-/** 单格 1 分注可得：积分局为机台金币积分，四果局为整果数（不足 1 个的部分另记尾数）。 */
-function cellReward(ctx: Ctx, symbolId: string, multiplier: number): string {
-  const value = multiplier * ctx.config.machine.scoreToFruit.scoreValueMinor;
-  if (symbolIsPoint(ctx.config, symbolId)) return `1 分注 +${money(value, ctx.scale)} 币积分`;
-  const first = ctx.config.machine.symbols.find((s) => s.id === symbolId)?.fruits[0] ?? '';
-  const price = ctx.config.fruits.find((f) => f.id === first)?.priceMinor ?? 1;
-  return `1 分注 +${Math.floor(value / price)} 个${fruitName(first)}`;
+/** 展示只格式化领域结算结果；基础示例与当前条件试算都复用 settle。 */
+function rewardText(ctx: Ctx, result: ReturnType<typeof settle>): string {
+  if (result.pointGrant > 0) return `+${money(result.pointGrant, ctx.scale)} 币机台积分`;
+  const fruits = Object.entries(result.fruitGrant).map(([id, qty]) => {
+    const rem = result.newRemainders[id] ?? 0;
+    return `+${qty} 个${fruitName(id)}${rem > 0 ? `（余 ${money(rem, ctx.scale)} 币）` : ''}`;
+  });
+  return fruits.length > 0 ? fruits.join('、') : '0 个水果、0 币积分';
 }
 
+/** 基础 1 分注示例：不含组件及旧尾数，不表示本局实际入库。 */
+function cellReward(ctx: Ctx, cellIndex: number): string {
+  const cell = ctx.config.machine.cells[cellIndex]!;
+  if (cell.symbolId === null) return 'LUCK 按送灯结果结算';
+  return `基础1分注 ${rewardText(ctx, settle(ctx.config, { [cell.symbolId]: 1 }, {}, cellIndex))}`;
+}
 
 /** R18/R19 生产符号优先；公开构建缺件时回退旧透明灯格符号／方形 tile。 */
 function symbolCut(symbolId: string): string | null {
@@ -163,7 +170,7 @@ function lamps(ctx: Ctx, s: GameState): string {
       const state = frameState.toLowerCase();
       const name = symbolName(symbolId);
       const tier = iconTier(cell.multiplier);
-      const reward = cellReward(ctx, symbolId, cell.multiplier);
+      const reward = cellReward(ctx, cell.index);
       const giftText = gift === undefined ? '' : gift === 'payout' ? '，送灯中奖' : gift === 'empty' ? '，送灯空灯' : '，送灯被吃';
       const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}（${tier.label}图标）：${reward}${bet > 0 ? '，已押' : ''}${hit ? '，本局落点' : ''}${giftText}`;
       const cutId = symbolDrawId(cell.symbolId, assetUrl) ?? (assetUrl(`lamp-symbol-${cell.symbolId}`) === null ? null : `lamp-symbol-${cell.symbolId}`);
@@ -181,7 +188,7 @@ function lamps(ctx: Ctx, s: GameState): string {
         <span class="m35-lamp-face"${faceAttrs} aria-hidden="true">${faceArt}</span>
         ${symbol}
         ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
-        ${tier.id === 'sm' ? `<span class="m35-lamp-mult num" aria-hidden="true">×${cell.multiplier}</span>` : ''}
+        <span class="m35-lamp-mult num" aria-hidden="true">×${cell.multiplier}</span>
       </div>`;
     })
     .join('');
@@ -364,6 +371,8 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
       rows.push(`<dt>送灯 ${i + 1}</dt><dd data-testid="settle-gift-${i}">${esc(luckLampText(ctx, lamp.cellIndex, lamp.result))}</dd>`);
     }
   }
+  const teaching = tutorialState(s)?.teachingSpin;
+  if (teaching?.spinId === last.spinId && teaching.complete !== null) rows.push(`<dt>来源</dt><dd data-testid="settle-source">教学首抽：固定苹果落点，使用本局押分与真实结算；不是额外赠果或旧版校准。</dd>`);
   // 逐个命中格展示（多格时按记录顺序列出，结果仍只读 lastSpin）。
   for (const [i, hit] of last.base.entries()) {
     const tag = last.base.length > 1 ? ` ${i + 1}` : '';
@@ -406,12 +415,13 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
     }
   }
   for (const fruit of fruits) {
-    const price = ctx.config.fruits.find((f) => f.id === fruit)?.priceMinor ?? 0;
     const grant = last.fruitGrant[fruit] ?? 0;
     const value = last.valueAfterModifiers[fruit] ?? 0;
     const remainder = last.newRemainders[fruit] ?? 0;
     const name = esc(fruitName(fruit));
-    rows.push(`<dt>奖励价值</dt><dd data-testid="settle-value-${esc(fruit)}">${name} <span class="num">${money(value, sc)}</span> 币（本局所得＋该水果旧尾数），单价 ${money(price, sc)} 币</dd>`);
+    const price = grant > 0 ? (value - remainder) / grant : null;
+    rows.push(`<dt>奖励价值</dt><dd data-testid="settle-value-${esc(fruit)}">${name} <span class="num">${money(value, sc)}</span> 币（本局所得＋该水果旧尾数）${price === null ? '' : `，当局单价 ${money(price, sc)} 币`}</dd>`);
+    if (price !== null) rows.push(`<dt>换算入库</dt><dd data-testid="settle-conversion-${esc(fruit)}">${remainder > 0 ? `⌊${money(value, sc)} ÷ ${money(price, sc)}⌋` : `${money(value, sc)} ÷ ${money(price, sc)}`} = ${grant} 个${name}${remainder > 0 ? `，余 ${money(remainder, sc)} 币（向下取整）` : ''}（按当局结算记录）</dd>`);
     rows.push(`<dt>整数处理</dt><dd><span class="num">${grant}</span> 个 ${name} ＋ 尾数 <span class="num">${money(remainder, sc)}</span> 币（尾数可单独回收，不能交订单）</dd>`);
     rows.push(`<dt>入库</dt><dd>+${grant} 个，当前 ${name} <span class="num">${s.inventory.fruits[fruit] ?? 0}</span> 个</dd>`);
   }
@@ -742,10 +752,10 @@ function stockOverview(ctx: Ctx, s: GameState): string {
       const low = mults[0] ?? 0;
       const high = mults[mults.length - 1] ?? 0;
       const bar = id === 'bar';
-      return `<div class="m35-reward-cell" data-award="${esc(id)}">
+      return `<button type="button" class="m35-reward-cell" data-award="${esc(id)}" data-action="bet-rule" data-arg="${esc(id)}" aria-label="${esc(symbolName(id))}得分倍率与水果换算">
         <span class="m35-reward-symbol">${img(symbolCut(id), 'm35-reward-symbol-img', 40)}</span>
         <span class="m35-reward-mult num"><b>${bar ? `×${low}` : `大 ×${high}`}</b><small>${bar ? `×${high}` : `小 ×${low}`}</small></span>
-      </div>`;
+      </button>`;
     })
     .join('');
   return `<section class="mc-stock-overview m35-left" aria-labelledby="mc-stock-h">
@@ -759,7 +769,7 @@ function stockOverview(ctx: Ctx, s: GameState): string {
       <div class="m35-count-foot"><span data-testid="mc-luck-count">LUCK 触发 <b class="num">${counts.luck}</b> 次 <small>候选规则</small></span><span>中奖次数 · 未中为 0</span></div>
     </div>
     <div class="m35-panel m35-rewards at" ${at(PANEL_RECT.rewards)} data-testid="mc-rewards">
-      <div class="m35-panel-head"><h2>奖品奖励一览</h2><span>每押 1 分 · 倍率</span></div>
+      <div class="m35-panel-head"><h2>奖品得分倍率</h2><span>不是水果个数 · 点图案看换算</span></div>
       <div class="m35-reward-grid">${rewardCards}</div>
     </div>
     <div class="mc-legacy-copy">
@@ -864,9 +874,20 @@ export function betRuleBody(ctx: Ctx, symbolId: string): string {
     : fruits.length > 1
       ? `<p>得分 = 押分 × 该格倍率；按每分价值换算后，把本局价值四等分给 ${esc(fruitList(fruits))}（不能整除时余数按此顺序各补 ${money(1, ctx.scale)} 币），每种水果再加上自己的旧尾数换成整果，不足一个的部分记为该水果尾数。果篮与单果同价值，不代表同样容易凑齐订单。</p>`
       : `<p>得分 = 押分 × 该格倍率；按每分价值换算成 ${esc(reward)}，不足一个的部分记为尾数。</p>`;
+  const examples = [...new Map(cells.map(c => [c.multiplier, c])).values()];
+  const state = ctx.state;
+  const preview = examples.map(c => {
+    const base = settle(ctx.config, { [symbolId]: 1 }, {}, c.index);
+    const live = state === null ? null : settle(ctx.config, state.machine.bets, state.inventory.remainders, c.index, currentModifiers(state, ctx.config).yield);
+    return `<li>1 分注 × ${c.multiplier} = ${base.base[0]!.rawScore} 分 → ${esc(rewardText(ctx, base))}${live === null ? '' : `<br>本轮押 ${state!.machine.bets[symbolId] ?? 0} 分，若单独命中此格：${esc(rewardText(ctx, live))}`}</li>`;
+  }).join('');
   const fruitNote = symbolIsPoint(ctx.config, symbolId) ? '' : fruits.length > 1 ? `（${esc(fruitList(fruits))}）` : '';
   return `<p>押 <b>${esc(symbolName(symbolId))}</b>：灯停在该图案的格上才计奖；奖励为 <b>${esc(reward)}</b>${fruitNote}。</p>
-    <ul>${cells.map((c) => `<li>第 ${c.index + 1} 格 · ×${c.multiplier}（${iconTier(c.multiplier).label}图标）</li>`).join('')}</ul>
+    <h3>基础换算与本轮条件试算</h3>
+    <ul data-testid="reward-conversions">${preview}</ul>
+    <p>×倍率表示得分，不是水果个数。基础示例不计组件和尾数；本轮试算含当前组件和旧尾数，仅说明命中该格的结果，不是中奖承诺。LUCK 多灯按整局合计，最终以入库明细为准。</p>
+    <p>每得分价值 ${money(ctx.config.machine.scoreToFruit.scoreValueMinor, ctx.scale)} 币${fruits.length === 0 ? '' : `；${fruits.map(id => `${esc(fruitName(id))}单价 ${money(ctx.config.fruits.find(f => f.id === id)!.priceMinor, ctx.scale)} 币`).join('，')}`}。</p>
     ${convert}
+    <ul>${cells.map((c) => `<li>第 ${c.index + 1} 格 · ×${c.multiplier}（${iconTier(c.multiplier).label}图标）</li>`).join('')}</ul>
     <p class="muted">图标大小按倍率分档（${esc(tiers)}），只影响显示，不改变概率；倍率不是命中概率，24 格不代表等概率。格位排列与权重是项目设定，不是原厂参数。</p>`;
 }

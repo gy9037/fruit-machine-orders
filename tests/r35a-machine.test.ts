@@ -137,7 +137,8 @@ describe('R38 机台视觉壳', () => {
     const rewardOrder = [...h.root.querySelectorAll<HTMLElement>('.m35-reward-cell')].map((el) => el.getAttribute('data-award'));
     expect(rewardOrder).toEqual(['bar', 'seven', 'star', 'bell', 'watermelon', 'papaya', 'orange', 'apple']);
     const rewards = h.text('[data-testid=mc-rewards]');
-    expect(rewards).toContain('奖品奖励一览');
+    expect(rewards).toContain('奖品得分倍率');
+    expect(rewards).toContain('不是水果个数');
     expect(rewards).not.toContain('苹果');
     expect(rewards).not.toContain('BAR');
     expect(rewards).toMatch(/×60\s*×120/);
