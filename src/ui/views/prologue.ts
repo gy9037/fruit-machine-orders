@@ -115,7 +115,8 @@ function iconButton(action: string, label: string): string {
 function shotArt(shot: PrologueShot): string {
   const imageId = OPENING_IMAGE_IDS[shot.id];
   const url = imageId ? assetUrl(imageId) : null;
-  return `<div class="prologue-art" data-resource-id="${imageId ?? ''}" aria-hidden="true">${url ? img(url, 'prologue-picture') : `<span class="prologue-art-glyph">${esc(shot.glyph)}</span>`}</div>`;
+  const isApple = shot.id === '06';
+  return `<div class="prologue-art" data-resource-id="${imageId ?? ''}" aria-hidden="true">${url ? img(url, isApple ? 'prologue-apple' : 'prologue-picture') : `<span class="prologue-art-glyph">${esc(isApple ? '苹果' : shot.glyph)}</span>`}</div>`;
 }
 
 /** 18 句中的当前位置：留白段不计编号；用于底栏 V05a · 9/18。 */
@@ -150,7 +151,7 @@ function stage(v: StoryView): string {
     ? ''
     : `<span class="prologue-speaker">${esc(cap.speaker)}：</span>`;
   const lines = cap === undefined || cap.text === '' ? '' : `<p class="prologue-line current" data-key="line-${shot.id}-${cap.id ?? v.line}" data-line="${cap.id ?? ''}">${who}<span class="prologue-text">${esc(cap.text)}</span></p>`;
-  const desc = shot.alt;
+  const desc = shot.id === '06' ? (v.mode === 'first' ? '首次校准的真实苹果已入库' : '苹果出果口样例，不代表本局进度') : shot.alt;
   return `<figure class="prologue-stage" data-testid="prologue-stage" data-key="stage-${shot.id}">
       ${shotArt(shot)}
       <figcaption class="prologue-desc${hasArt ? ' prologue-sr' : ''}" data-testid="prologue-desc">画面：${esc(desc)}</figcaption>
@@ -165,7 +166,7 @@ export const PROLOGUE_IMAGE_IDS = ['prologue-shot-01', 'prologue-shot-02', 'prol
 // 07 只在手册回看出现并带“故事样例”标；首播/首果演出不走 07，也不写 selfTasted。
 const OPENING_IMAGE_IDS: Record<string, string> = {
   '01': PROLOGUE_IMAGE_IDS[0], '02': PROLOGUE_IMAGE_IDS[1], '03': PROLOGUE_IMAGE_IDS[2],
-  '04': PROLOGUE_IMAGE_IDS[3], '05': PROLOGUE_IMAGE_IDS[4], '06': PROLOGUE_IMAGE_IDS[5],
+  '04': PROLOGUE_IMAGE_IDS[3], '05': PROLOGUE_IMAGE_IDS[4], '06': 'outlet-fruit-apple',
   '07': PROLOGUE_IMAGE_IDS[6], '08': PROLOGUE_IMAGE_IDS[7], '09': PROLOGUE_IMAGE_IDS[8],
 };
 
