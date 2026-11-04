@@ -93,6 +93,21 @@ export function counterOverlayReady(): boolean {
   return hasLayers(...COUNTER_GROUP);
 }
 
+interface GuestContact {
+  customerKey: string; assetId: string; hitD: string;
+  rimDesignPx: number; blurDesignPx: number;
+}
+const contactFiles = import.meta.glob('../../assets/plan-art/local-r25/h5/guest-contact-geometry.json', { import: 'default', eager: true }) as Record<string, { entries?: GuestContact[] }>;
+const contactEntries = Object.values(contactFiles)[0]?.entries ?? [];
+/** A re-registered guest and its matching hit geometry are one presentation group. */
+export function stageGuestContact(key: string): GuestContact | null {
+  const item = contactEntries.find(t => t.customerKey === key);
+  return counterOverlayReady() && PEOPLE.has(key) && item?.assetId === `R59-GUEST-${key.toUpperCase()}-CONTACT`
+    && typeof item.hitD === 'string' && item.hitD.length > 0
+    && Number.isFinite(item.rimDesignPx) && Number.isFinite(item.blurDesignPx)
+    && assetUrl(item.assetId) !== null ? item : null;
+}
+
 /** 设计像素矩形 → 内联 left/top/width/height（R21 层与补缝用）。 */
 const num = (n: number): string => String(Number(n.toFixed(1)));
 const rectStyle = ([x, y, w, h]: readonly [number, number, number, number]): string =>
@@ -258,6 +273,11 @@ export function stageGuestFigure(
   const avatarId = stageAvatarId(key);
   const test = testid === undefined ? '' : ` data-testid="${esc(testid)}"`;
   const keyAttr = ` data-customer-key="${esc(key)}"${avatarId === null ? '' : ` data-avatar-id="${esc(avatarId)}"`}`;
+  const contact = stageGuestContact(key);
+  if (contact) {
+    const html = `<div class="${esc(className)} stage-guest is-contact"${test}${keyAttr} data-source="${esc(contact.assetId)}" style="left:0;top:0;width:1586px;height:992px">${stageLayer(contact.assetId, 'stage-guest-body')}</div>`;
+    return { html, key, source: contact.assetId, missing: null, avatarId };
+  }
   if (hasLayers(bodyId, armId)) {
     const reg = GUEST_REGISTER[key]!;
     const underlayUrl = assetUrl(`customer-${key}-back`);
