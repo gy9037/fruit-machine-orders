@@ -11,6 +11,7 @@
 
 /* R25 设计轮廓光：整张 1586×992 透明件贴到当前页舞台，不铺黑、不裁目标。 */
 .guide-dim { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; fill: rgba(9, 14, 16, 0.58); }
+.guide[data-guide-step="open-workshop"] [data-guide-dim-path] { filter: blur(9px); }
 .guide-outline {
   position: fixed;
   z-index: 0;
