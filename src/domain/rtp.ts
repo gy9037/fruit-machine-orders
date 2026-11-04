@@ -1,7 +1,7 @@
 // Exact expected stop counts, including LUCK's independent weighted draws without replacement.
 import type { GameConfig } from './config/types';
 import type { Ratio } from './math';
-import { scaleFloor } from './math';
+import { isRatio, scaleFloor } from './math';
 
 interface Fraction { num: bigint; den: bigint }
 const gcd = (a: bigint, b: bigint): bigint => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
@@ -86,19 +86,24 @@ function gifts(config: GameConfig): GiftMass | null {
  */
 export function singleBetExpectedValue(config: GameConfig, weights: readonly number[], symbol: string, bet: number,
   yieldRatio: Ratio = { num: 1, den: 1 }, recycle: Ratio = { num: 1, den: 1 }): Fraction | null {
+  if (!Number.isSafeInteger(bet) || bet < 0 || !Number.isSafeInteger(config.machine.scoreToFruit.scoreValueMinor) || config.machine.scoreToFruit.scoreValueMinor <= 0 || !isRatio(yieldRatio) || !isRatio(recycle)) return null;
   if (weights.length !== config.machine.cells.length || weights.some(w => !Number.isSafeInteger(w) || w < 0)) return null;
   const total = weights.reduce((a, w) => a + BigInt(w), 0n);
   if (total === 0n) return null;
   const gift = gifts(config);
   if (!gift) return null;
   let numerator = 0n;
-  config.machine.cells.forEach((cell, i) => {
-    if (cell.symbolId !== symbol) return;
+  for (const [i, cell] of config.machine.cells.entries()) {
+    if (cell.symbolId !== symbol) continue;
+    if (!Number.isSafeInteger(cell.multiplier) || cell.multiplier < 0) return null;
+    // Preserve settlement's safe-integer preconditions without first multiplying in Number.
+    const raw = BigInt(bet) * BigInt(cell.multiplier) * BigInt(config.machine.scoreToFruit.scoreValueMinor);
+    if (raw > BigInt(Number.MAX_SAFE_INTEGER) || raw * BigInt(yieldRatio.num) > BigInt(Number.MAX_SAFE_INTEGER)) return null;
     let mass = BigInt(weights[i]!) * gift.denominator;
     for (const [main, row] of gift.byMain) mass += BigInt(weights[main]!) * row[i]!;
-    const value = BigInt(scaleFloor(bet * cell.multiplier * config.machine.scoreToFruit.scoreValueMinor, yieldRatio));
+    const value = BigInt(scaleFloor(Number(raw), yieldRatio));
     const direct = config.machine.pointSymbols.includes(symbol);
     numerator += mass * value * BigInt(direct ? recycle.den : recycle.num);
-  });
+  }
   return { num: numerator, den: total * gift.denominator * BigInt(recycle.den) };
 }

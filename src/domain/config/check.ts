@@ -73,6 +73,9 @@ export function checkGameConfig(config: GameConfig): string[] {
   if (machine.bet.max < machine.bet.min) err('params.MAX_BET_PER_SYMBOL', '不得小于 MIN_BET');
   if (!isPositiveInt(machine.bet.coinMinor)) err('params.BET_COIN_MINOR', '必须为正');
   if (!isPositiveInt(machine.scoreToFruit.scoreValueMinor)) err('params.SCORE_VALUE_MINOR', '必须为正');
+  if (isPositiveInt(machine.scoreToFruit.scoreValueMinor) && isPositiveInt(machine.bet.max) && machine.cells.some(cell => isPositiveInt(cell.multiplier) && BigInt(machine.bet.max) * BigInt(cell.multiplier) * BigInt(machine.scoreToFruit.scoreValueMinor) > BigInt(Number.MAX_SAFE_INTEGER))) {
+    err('params.SCORE_VALUE_MINOR', '最大押分与格位倍率的奖励乘积超出安全整数，无法安全结算');
+  }
   const luckMode = machine.specialsEnabled;
   const multipliers = luckMode ? LUCK_S1_MULTIPLIERS : S1_MULTIPLIERS;
 

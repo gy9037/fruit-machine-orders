@@ -7,11 +7,12 @@ import { startSpin, completeSpin } from '../src/domain/machine';
 import { installComponent, uninstallComponent } from '../src/domain/boxes';
 import { insertCoins, withdrawCoins } from '../src/domain/credit';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createStore } from '../src/app/store';
 import { mount } from './t6-helpers';
 import { performance } from 'node:perf_hooks';
 import { dryRun } from '../src/ui/ctx';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
-import { apply, settleStops, checkInvariants } from '../src/domain';
+import { createRng, apply, settleStops, checkInvariants } from '../src/domain';
 import { newState, sampleConfig, economy3Config } from './helpers';
 import type { GameConfig, GameState } from '../src/domain';
 
@@ -213,6 +214,34 @@ it('#208 imports old over-cap items and locked pending without rewriting either'
   expect(done.state.rng).toEqual(started.state.rng);
   expect(done.state.wallet).toEqual(started.state.wallet);
   expect(startSpin(done.state, cfg)).toMatchObject({ ok: false, reason: 'E_RTP_CAP' });
+  // Explicit synthetic preboot seed search, never an injected pending/result or changed probability.
+  let rewarding: GameState | null = null, rewardSeed = 0;
+  for (let seed = 1; seed <= 10_000; seed++) {
+    const candidate = { ...funded.state, rng: createRng([20261019, seed, 2, 3]) };
+    const trial = apply(candidate, { type: 'StartSpin', meta: { sessionId: old.sessionId, seq: 2 } }, { config: previous });
+    if (!trial.ok) throw new Error(trial.reason);
+    const pending = trial.state.machine.pendingSpin!;
+    if (pending.stops.length > 1 && Object.values(pending.fruitGrant).some(qty => qty > 0)) { rewarding = trial.state; rewardSeed = seed; break; }
+  }
+  expect(rewarding).not.toBeNull(); if (!rewarding) return;
+  const rewardEnvelope = buildEnvelope(rewarding, { seq: rewarding.seq, savedAt: 1793721600000, gameVersion: 'synthetic-rtp208', writer: { writerId: 'fictional-rtp208', writerGeneration: 1 } });
+  const decodedReward = decodeEnvelope(JSON.stringify(rewardEnvelope), { config: cfg });
+  expect(decodedReward).toMatchObject({ ok: true, state: rewarding });
+  const pendingReward = rewarding.machine.pendingSpin!;
+  const completeCommand = { type: 'CompleteSpin' as const, spinId: pendingReward.spinId, meta: { sessionId: old.sessionId, seq: 3 } };
+  const rewardStore = createStore({ initial: rewarding, config: cfg, assertInvariants: true });
+  const paid = rewardStore.dispatch(completeCommand);
+  expect(paid.ok).toBe(true); if (!paid.ok) return;
+  for (const [fruit, qty] of Object.entries(pendingReward.fruitGrant)) expect((paid.state.inventory.fruits[fruit] ?? 0) - (rewarding.inventory.fruits[fruit] ?? 0)).toBe(qty);
+  expect(paid.state.wallet).toEqual(rewarding.wallet);
+  expect(paid.state.rng).toEqual(rewarding.rng);
+  expect(paid.state.machine.lastSpin).toMatchObject(pendingReward);
+  expect(rewardStore.dispatch(completeCommand)).toMatchObject({ ok: true, replayed: true, state: paid.state });
   const out = process.env.RTP208_FIXTURE_DIR;
-  if (out) { mkdirSync(out, { recursive: true }); ['overcap-installed.json', 'overcap-pending.json'].forEach((name, i) => writeFileSync(`${out}/${name}`, JSON.stringify(envelopes[i], null, 2))); }
+  if (out) {
+    mkdirSync(out, { recursive: true });
+    ['overcap-installed.json', 'overcap-pending.json'].forEach((name, i) => writeFileSync(`${out}/${name}`, JSON.stringify(envelopes[i], null, 2)));
+    writeFileSync(`${out}/overcap-pending-reward.json`, JSON.stringify(rewardEnvelope, null, 2));
+    writeFileSync(`${out}/overcap-pending-reward-source.json`, JSON.stringify({ seed: [20261019, rewardSeed, 2, 3], source: 'synthetic preboot; actual apply StartSpin; test-only cap bypass recreates old no-gate policy; original weights/cost/settlement', pending: pendingReward, before: { wallet: rewarding.wallet, credit: rewarding.machine.credit, inventory: rewarding.inventory.fruits, rng: rewarding.rng }, after: { wallet: paid.state.wallet, credit: paid.state.machine.credit, inventory: paid.state.inventory.fruits, rng: paid.state.rng } }, null, 2));
+  }
 });

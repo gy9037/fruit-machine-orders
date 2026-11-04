@@ -293,3 +293,19 @@ describe('组件效果校验抽取回归', () => {
     expect(itemErrors(errorsAfter(mutate, rawEconomy3Config))).toEqual(expected);
   });
 });
+
+// #208 abnormal but adapter-accepted safe integers must be diagnosed, never escape validation.
+it('#208 reports an unsafe payout product instead of throwing from validateConfig', () => {
+  const raw = rawSampleConfig();
+  (raw.params as Raw).SCORE_VALUE_MINOR = Number.MAX_SAFE_INTEGER;
+  expect(() => validateConfig(raw)).not.toThrow();
+  const result = validateConfig(raw);
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.errors.some(e => e.includes('SCORE_VALUE_MINOR') && e.includes('安全整数'))).toBe(true);
+});
+
+it('#208 safely rejects unsafe yield products in the shared expectation kernel', async () => {
+  const { singleBetExpectedValue } = await import('../src/domain/rtp');
+  const c = sampleConfig();
+  expect(singleBetExpectedValue(c, c.machine.stopWeights.weights, 'apple', 1, { num: Number.MAX_SAFE_INTEGER, den: Number.MAX_SAFE_INTEGER })).toBeNull();
+});
