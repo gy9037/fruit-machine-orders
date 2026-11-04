@@ -7,7 +7,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { installRepairPart, mount, openMachine, setHidden } from './t6-helpers';
 import { completed118, ready118 } from './first-repair-helpers';
 import { settle } from './t5-helpers';
-import { renderPrologue } from '../src/ui/views/prologue';
+import { preparePrologueFruit, renderPrologue } from '../src/ui/views/prologue';
 import { TECHNICAL_AUDIO } from '../src/ui/prologue-audio-fixture';
 import { sampleConfig } from './helpers';
 import type { App } from '../src/ui/app';
@@ -174,9 +174,26 @@ describe('#39 first opening experience', () => {
     expect(b.text('#prologue-title')).toBe('真水果'); expect(b.state().inventory.fruits.apple).toBe(20); b.game.close();
   });
 
+  it.each([false, true])('06 layers stay hidden until all images decode; failure=%s', async failure => {
+    const root = document.createElement('div');
+    root.innerHTML = '<div class="prologue-06-layers"><img><img><img></div>';
+    document.body.append(root);
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const images = [...root.querySelectorAll('img')];
+    images[0]!.decode = () => Promise.resolve();
+    images[1]!.decode = () => pending;
+    images[2]!.decode = () => failure ? Promise.reject(new Error('decode')) : Promise.resolve();
+    preparePrologueFruit(root);
+    expect(root.firstElementChild!.classList.contains('ready')).toBe(false);
+    finish(); await settle();
+    expect(root.firstElementChild!.classList.contains('ready')).toBe(!failure);
+    root.remove();
+  });
+
   it.each(['first', 'replay'] as const)('06 %s uses the apple result and distinguishes its meaning', mode => {
     const html = renderPrologue({ mode, phase: 'play', shot: 5, line: 1, playing: true, pause: null }, 'none', true);
-    expect(html).toContain('outlet-fruit-apple'); expect(html).not.toContain('prologue-shot-06');
+    expect(html).toContain('data-resource-id="outlet-fruit-apple"');
     expect(html).toContain(mode === 'first' ? '本次首果的苹果已入库' : '苹果出果口样例，不代表本局进度');
   });
 });

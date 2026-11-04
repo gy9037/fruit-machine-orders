@@ -115,8 +115,29 @@ function iconButton(action: string, label: string): string {
 function shotArt(shot: PrologueShot): string {
   const imageId = OPENING_IMAGE_IDS[shot.id];
   const url = imageId ? assetUrl(imageId) : null;
-  const isApple = shot.id === '06';
-  return `<div class="prologue-art" data-resource-id="${imageId ?? ''}" aria-hidden="true">${url ? img(url, isApple ? 'prologue-apple' : 'prologue-picture') : `<span class="prologue-art-glyph">${esc(isApple ? '苹果' : shot.glyph)}</span>`}</div>`;
+  if (shot.id === '06') {
+    const background = assetUrl(PROLOGUE_IMAGE_IDS[5]);
+    // Never expose the orange while either source is missing or decoding.
+    const layers = url && background ? `<div class="prologue-06-layers">
+      ${img(background, 'prologue-06-background')}${img(url, 'prologue-06-apple')}
+      ${img(background, 'prologue-06-front')}
+    </div>` : '';
+    return `<div class="prologue-art" data-resource-id="outlet-fruit-apple" data-keep aria-hidden="true">${layers}</div>`;
+  }
+  return `<div class="prologue-art" data-resource-id="${imageId ?? ''}" aria-hidden="true">${url ? img(url, 'prologue-picture') : `<span class="prologue-art-glyph">${esc(shot.glyph)}</span>`}</div>`;
+}
+
+const loadingFruitLayers = new WeakSet<Element>();
+/** Show the composite atomically only after both actual images decode. */
+export function preparePrologueFruit(root: Element): void {
+  const layers = root.querySelector<HTMLElement>('.prologue-06-layers');
+  if (!layers || loadingFruitLayers.has(layers)) return;
+  loadingFruitLayers.add(layers);
+  const images = [...layers.querySelectorAll<HTMLImageElement>('img')];
+  if (images.length !== 3) return;
+  void Promise.all(images.map(image => image.decode())).then(() => {
+    if (layers.isConnected) layers.classList.add('ready');
+  }).catch(() => { /* Description remains visible on failure. */ });
 }
 
 /** 18 句中的当前位置：留白段不计编号；用于底栏 V05a · 9/18。 */
@@ -145,7 +166,7 @@ function progressText(v: StoryView): string {
 function stage(v: StoryView): string {
   const shot = PROLOGUE_SHOTS[v.shot]!;
   const imageId = OPENING_IMAGE_IDS[shot.id];
-  const hasArt = imageId !== undefined && assetUrl(imageId) !== null;
+  const hasArt = shot.id !== '06' && imageId !== undefined && assetUrl(imageId) !== null;
   const cap = shot.captions[v.line];
   const who = cap === undefined || cap.text === '' || cap.speaker === null || cap.speaker === '旁白'
     ? ''
