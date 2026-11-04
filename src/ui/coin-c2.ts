@@ -238,6 +238,8 @@ export class CoinC2Renderer {
     this.publish(this.queue.snapshot());
   }
 
+  resetSequence(): void { this.queue.resetSequence(); }
+
   dispose(): void {
     this.clear();
     this.cancelFrame();

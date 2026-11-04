@@ -41,8 +41,7 @@ interface Active {
   slot: number;
   born: number;
   release: number;
-  position: number;
-  step: number;
+  precedingReleases: number[];
 }
 
 function validNow(now: number): boolean {
@@ -95,9 +94,9 @@ export class CoinQueue {
       if (batch === undefined) break;
       const step = batch.nextOrdinal > COIN_FAST_AFTER ? COIN_C2_FAST_STEP_MS : COIN_C2_STEP_MS;
       const release = Math.max(now + COIN_C2_RELEASE_DELAY_MS, this.lastRelease + step);
-      const position = this.active.filter((coin) => now < coin.release).length;
+      const precedingReleases = this.active.filter((coin) => coin.release > now - 100).map((coin) => coin.release);
       this.lastRelease = release;
-      this.active.push({ id: batch.id, slot, born: now, release, position, step });
+      this.active.push({ id: batch.id, slot, born: now, release, precedingReleases });
       batch.nextOrdinal++;
       batch.left--;
       this.pending--;
@@ -113,7 +112,10 @@ export class CoinQueue {
       const age = now - coin.born;
       const localMs = age < 220 ? age : now < coin.release ? 250 : now - coin.release + 280 + coin.slot * COIN_C2_STEP_MS;
       // 等待币沿同一排向前补位；到释放时位于队首，入槽/下落仍走原 C2 曲线。
-      const position = Math.min(coin.position, Math.max(0, (coin.release - now) / coin.step));
+      const position = coin.precedingReleases.reduce((sum, release) => {
+        const t = Math.max(0, Math.min(1, (Math.min(now, coin.release) - release) / 100));
+        return sum + 1 - t * t * (3 - 2 * t);
+      }, 0);
       return { slot: coin.slot, position, localMs, id: coin.id, born: coin.born, release: coin.release };
     });
   }
@@ -137,9 +139,11 @@ export class CoinQueue {
     this.completed = 0;
     this.pending = 0;
     this.lastRelease = -Infinity;
-    this.lastSuccessAt = -Infinity;
-    this.sequenceCount = 0;
+    this.resetSequence();
   }
+
+  /** 失败只重开后续成功序列；已到账的可见/待排币和计数完整保留。 */
+  resetSequence(): void { this.lastSuccessAt = -Infinity; this.sequenceCount = 0; }
 
   /** 图片就绪晚于入队时，把已经生成的出生/释放时间整体后移，保证从可见首帧完整播放。 */
   shift(ms: number): void {
@@ -147,6 +151,7 @@ export class CoinQueue {
     for (const coin of this.active) {
       coin.born += ms;
       coin.release += ms;
+      coin.precedingReleases = coin.precedingReleases.map((time) => time + ms);
     }
     if (this.lastRelease !== -Infinity) this.lastRelease += ms;
   }
