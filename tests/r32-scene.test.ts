@@ -246,20 +246,20 @@ describe('R32 画外栏与舞台：固定 1586×992 contain，上下各 56 屏�
     const { h, spy } = await mountScene([...R21_LAYERS, ...R38_ART, ...R12_ART]);
     try {
       const nav = h.root.querySelector<HTMLElement>('[data-testid=scene-quicknav]')!;
-      const top = nav.querySelector<HTMLElement>('[data-testid=scene-chrome-top]')!;
-      const bottom = nav.querySelector<HTMLElement>('[data-testid=scene-chrome-bottom]')!;
+      const top = nav.querySelector<HTMLElement>('[data-testid=global-chrome-top]')!;
+      const bottom = nav.querySelector<HTMLElement>('[data-testid=global-chrome-bottom]')!;
       expect(top).not.toBeNull();
       expect(bottom).not.toBeNull();
-      expect(top.querySelector('.scene-chrome-crumb')?.getAttribute('aria-current')).toBe('page');
-      expect(top.querySelector('.scene-chrome-title')?.textContent).toBe('主场景');
-      expect(top.querySelector('[data-testid=scene-wallet]')).not.toBeNull();
+      expect(top.querySelector('[data-testid=global-back]')?.hasAttribute('disabled')).toBe(true);
+      expect(top.querySelector('.global-title')?.textContent).toBe('荣记修理铺');
+      expect(top.querySelector('[data-testid=global-wallet]')).not.toBeNull();
       expect(top.querySelector('[data-testid=quick-settings]')).not.toBeNull();
-      const items = [...bottom.querySelectorAll('.scene-chrome-nav-item')].map((b) => b.textContent?.trim());
-      expect(items).toEqual(['店铺', '机台', '手机', '库存']);
+      const items = [...bottom.querySelectorAll('[data-action=nav]')].map((b) => b.getAttribute('data-arg'));
+      expect(items).toEqual(['scene', 'machine', 'orders', 'inventory', 'shop', 'search', 'workshop']);
       const links = [...bottom.querySelectorAll('[data-action=nav]')].map((b) => b.getAttribute('data-arg'));
-      expect(links).toEqual(['machine', 'orders', 'inventory']);
+      expect(links).toEqual(['scene', 'machine', 'orders', 'inventory', 'shop', 'search', 'workshop']);
       // 场景里的接待、出门、改装仍走画面热点，不在画外栏重复。
-      expect(nav.querySelector('[data-testid=quick-door]')).toBeNull();
+      expect(nav.querySelector('[data-testid=quick-door]')).not.toBeNull();
       expect(h.root.querySelector('[data-testid=hs-door]')).not.toBeNull();
       expect(h.root.querySelector('[data-testid=hs-workshop]')).not.toBeNull();
       expect(h.root.querySelector('[data-testid=hs-reception]')).not.toBeNull();
@@ -284,7 +284,7 @@ describe('R32 画外栏与舞台：固定 1586×992 contain，上下各 56 屏�
     const h = await mount({ state: newState(sampleConfig(), 'r32-graybox') });
     try {
       const nav = h.root.querySelector<HTMLElement>('[data-testid=scene-quicknav]')!;
-      expect(nav.querySelector('[data-testid=scene-chrome-top]')).toBeNull();
+      expect(nav.querySelector('[data-testid=global-chrome-top]')).not.toBeNull();
       expect(nav.querySelectorAll('button').length).toBeGreaterThanOrEqual(9);
       expect(nav.querySelector('[data-testid=quick-door]')).not.toBeNull();
     } finally {

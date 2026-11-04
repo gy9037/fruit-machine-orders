@@ -35,7 +35,7 @@ describe('#139 水果机整页舞台', () => {
     const board = h.root.querySelector('[data-testid=machine-board]')!;
     expect(board).not.toBeNull();
     expect(h.root.querySelector('.drawer-bar')!.hasAttribute('hidden')).toBe(true);
-    expect(board.querySelector('[data-testid=machine-back]')!.getAttribute('data-action')).toBe('drawer-close');
+    expect(h.root.querySelector('[data-testid=global-back]')!.getAttribute('data-action')).toBe('chrome-back');
     expect(h.text('[data-testid=machine-funds]')).toContain('余额');
     expect(h.text('[data-testid=machine-funds]')).not.toContain('💰');
     expect(board.querySelector('[data-testid=machine-coin-slot]')!.getAttribute('data-action')).toBe('credit-insert');
@@ -154,8 +154,8 @@ describe('#139 引导指向设备', () => {
     expect(target(h)).toBe('[data-testid=spin]');
     h.click('[data-action=guide-try-start]');
     expect(step(h)).toBe('machine-needs-open');
-    expect(target(h)).toBe('[data-testid=machine-back]');
-    h.click('[data-testid=machine-back]');
+    expect(target(h)).toBe('[data-testid=global-back]');
+    h.click('[data-testid=global-back]');
     expect(step(h)).toBe('open-workshop');
     expect(target(h).split(' || ')[0]).toBe('[data-testid=hs-workshop]');
     h.click('[data-testid=hs-workshop]');

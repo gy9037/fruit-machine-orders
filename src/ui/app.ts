@@ -244,6 +244,7 @@ export class App {
   private quickOrdersReturn: HTMLElement | null = null;
   private quickOrdersPreviousTab: UiState['orderTab'] = 'offered';
   private chromeHtml = '';
+  private sceneDirty = true;
   private dialogReturn: HTMLElement | null = null;
   /**
    * 赠尝确认提交期间的一次性凭据。领域发布结束来访时，onGame 用它把同一页切到结果，
@@ -602,13 +603,15 @@ export class App {
     content?.setAttribute('aria-hidden', String(this.story !== null));
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
     const drawerOpen = this.ui.page !== 'scene';
+    this.opts.root.querySelector<HTMLElement>('.skip')?.toggleAttribute('hidden', drawerOpen || this.quickOrdersOpen);
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
     shell?.toggleAttribute('inert', drawerOpen || this.quickOrdersOpen);
     shell?.setAttribute('aria-hidden', String(drawerOpen || this.quickOrdersOpen));
     const sceneArt = assetUrl('scene-counter-fanless');
     this.regions.sceneblur.style.backgroundImage = sceneArt === null ? '' : `url("${sceneArt}")`;
-    patch(this.regions.scene, renderScene(ctx));
-    const chrome = this.story === null ? renderGlobalChrome(ctx) : '';
+    // 近景页的背景舞台不可交互；返回时再按最新领域状态绘制，避免后台反复重排。
+    if (!drawerOpen || this.sceneDirty) { patch(this.regions.scene, renderScene(ctx)); this.sceneDirty = false; }
+    const chrome = renderGlobalChrome(ctx);
     if (chrome !== this.chromeHtml) { patch(this.regions.quicknav, chrome); this.chromeHtml = chrome; }
     this.regions.quicknav.toggleAttribute('inert', this.quickOrdersOpen || this.ui.dialog !== null);
     this.regions.quicknav.setAttribute('aria-hidden', String(this.quickOrdersOpen || this.ui.dialog !== null));
@@ -617,6 +620,11 @@ export class App {
     this.regions.session.toggleAttribute('inert', drawerOpen || this.quickOrdersOpen);
     patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
     patch(this.regions.drawer, this.renderDrawer(ctx));
+    for (const legacy of this.regions.drawer.querySelectorAll<HTMLElement>('.sys-chrome,.visit-chrome,.ws-chrome,.search-chrome,.shop-chrome,.drawer-bar,.mc-back,.mc-settings,.mc-funds,.inv-back,.inv-close,[data-testid="inventory-wallet"]')) {
+      legacy.hidden = true;
+      legacy.setAttribute('inert', '');
+      legacy.setAttribute('aria-hidden', 'true');
+    }
     this.regions.drawer.toggleAttribute('inert', this.quickOrdersOpen);
     this.regions.drawer.setAttribute('aria-hidden', String(this.quickOrdersOpen));
     patch(this.regions.quickorders, this.quickOrdersOpen ? renderQuickOrders(ctx) : '');
@@ -1114,6 +1122,7 @@ export class App {
   // ── 游戏事件 → 表现 ─────────────────────────────────
 
   private onGame(state: GameState | null, events: DomainEvent[], _status: GameStatus): void {
+    if (events.length > 0) this.sceneDirty = true;
     if (this.disposed) return;
     // 撤层后的意图属于原会话；换档后即失效，即使之后重新导入旧档也不复活。
     if (this.fruitResume && state?.sessionId !== this.fruitResume.session) this.fruitResume = null;
@@ -1449,11 +1458,13 @@ export class App {
   }
 
   private flash<K extends 'coin' | 'pop' | 'revealed' | 'installed'>(key: K, value: NonNullable<UiState[K]>, ms: number): void {
+    this.sceneDirty = true;
     (this.ui as unknown as Record<string, unknown>)[key] = value;
     const token = (value as { key: number }).key;
     this.timer(() => {
       const cur = this.ui[key] as { key: number } | null;
       if (cur !== null && cur.key === token) {
+        this.sceneDirty = true;
         (this.ui as unknown as Record<string, unknown>)[key] = null;
         this.invalidate();
       }
@@ -1836,6 +1847,7 @@ export class App {
 
   /** 切页后焦点移到新页主标题；离开场景／水果机时立即完成已定结果的开奖。 */
   navigate(page: PageId, focus = true, opener: HTMLElement | null = null, fromShortcut = false): void {
+    this.sceneDirty = true;
     if (this.quickOrdersOpen) this.closeQuickOrders(false);
     if (page === 'visit' && currentVisit(this.ctx()) === null) {
       this.ui.rongPose = 'reception';
@@ -2075,7 +2087,7 @@ export class App {
     // 新手引导卡在抽屉外；把它可见的按钮并入当前焦点环，纯键盘也能跳过/完成引导。
     // 8.2：跳过按钮固定在右上角、在卡片外；焦点环收整个引导层的可见控件。
     const guideLayer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
-    const guideItems = guideLayer === null ? [] : [...guideLayer.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const guideItems = guideLayer === null || root.contains(guideLayer) ? [] : [...guideLayer.querySelectorAll<HTMLElement>(FOCUSABLE)];
     // CSS 隐藏的控件（如宽屏 display:none 的手机库存按钮）浏览器 Tab 会跳过，不能当首尾，否则焦点漏到 BODY。
     const toastItems = root === this.regions.drawer ? [...this.opts.root.querySelectorAll<HTMLElement>('.toast [data-action=toast-dismiss]')] : [];
     const items = [...dlg.querySelectorAll<HTMLElement>(FOCUSABLE), ...toastItems, ...guideItems].filter(
@@ -2256,6 +2268,7 @@ export class App {
 
   /** 动作分派（点击委托与测试共用）。 */
   handle(action: string, arg: string, trigger: HTMLElement | null = null): void {
+    this.sceneDirty = true;
     if (this.disposed) return;
     if (this.story !== null) {
       // 序章显示期间只响应演出控制；任何经营动作都不穿透覆盖层。

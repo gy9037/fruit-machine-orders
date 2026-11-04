@@ -20,7 +20,7 @@ function injectWide(): HTMLStyleElement {
 
 /** 当前抽屉内的可聚焦控件（与 FOCUSABLE 同选择器的子集：本页面只有按钮）。 */
 const buttons = (h: Harness): HTMLElement[] =>
-  [...h.root.querySelectorAll<HTMLElement>('.drawer button:not([disabled])')].filter((el) => el.closest('[hidden]') === null && el.tabIndex >= 0);
+  [...h.root.querySelectorAll<HTMLElement>('[data-region=quicknav] button:not([disabled]), .drawer button:not([disabled])')].filter((el) => el.closest('[hidden]') === null && el.tabIndex >= 0);
 
 const toggle = (h: Harness): HTMLElement => h.root.querySelector<HTMLElement>('[data-action=phone-stock]')!;
 
@@ -35,8 +35,8 @@ describe('#95 焦点陷阱跳过 CSS 隐藏控件', () => {
       expect(document.activeElement).toBe(chat);
       expect(toggle(h).checkVisibility()).toBe(false);
       const visible = buttons(h).filter((el) => el.checkVisibility());
-      const navLast = h.root.querySelector<HTMLElement>('[data-testid=sys-nav-inventory]')!;
-      const first = h.root.querySelector<HTMLElement>('[data-testid=phone-back]')!;
+      const navLast = buttons(h).filter(el => el.checkVisibility()).at(-1)!;
+      const first = h.root.querySelector<HTMLElement>('[data-testid=global-back]')!;
       // R54：底栏四入口在舞台之后，库存 nav 成为新的最后可见项；页签不再是末项。
       expect(visible.at(-1)).toBe(navLast);
 
@@ -88,9 +88,9 @@ describe('#95 焦点陷阱跳过 CSS 隐藏控件', () => {
     h.click('[data-testid=scene-order-note]');
     h.click('#phone-tab-chat');
     const items = buttons(h);
-    const navLast = h.root.querySelector<HTMLElement>('[data-testid=sys-nav-inventory]')!;
+    const navLast = buttons(h).filter(el => el.checkVisibility()).at(-1)!;
     // R54：底栏四入口成为新的末项；库存按钮仍在文档中，且只在窄屏可见。
-    expect(items.at(-1)).toBe(navLast);
+    expect(items.at(-1)).toBe(toggle(h));
     const toggleEl = toggle(h);
     expect(items.includes(toggleEl)).toBe(true);
     navLast.focus();

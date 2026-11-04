@@ -4,6 +4,7 @@ import { PAGE_TITLES } from './ctx';
 import { esc } from './format';
 import { hudWallet } from './hud';
 import { orderBoard } from './views/orders';
+import { currentVisit } from './views/visit';
 
 /** #219 消费的机台余额/显示设置插槽；不在壳内猜测“X分”的指向。 */
 export interface GlobalChromeSlots { balance?: string; settings?: string }
@@ -11,6 +12,8 @@ export interface GlobalChromeSlots { balance?: string; settings?: string }
 export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): string {
   const pages = [['scene', '店铺'], ['machine', '机台'], ['orders', '手机'], ['inventory', '库存'], ['shop', '旧货铺'], ['search', '搜箱'], ['workshop', '改装']] as const;
   const nav = pages.map(([page, label], n) => `<button type="button" data-action="nav" data-arg="${page}" data-key="quick-${page}" data-testid="quick-${page}"${ctx.ui.page === page ? ' aria-current="page"' : ''} title="${label} · Alt+${n}">${label}<kbd>${n}</kbd></button>`).join('');
+  const visit = currentVisit(ctx);
+  const sceneLinks = `<button type="button" data-action="${visit === null ? 'scene-reception' : 'scene-visit'}" data-arg="${esc(visit?.visit.id ?? '')}" data-key="quick-reception" data-testid="quick-reception">接待${visit === null ? '' : `·${esc(visit.customer.name)}`}</button><button type="button" data-action="door-open" data-key="quick-door" data-testid="quick-door">出门</button>`;
   return `<header class="global-chrome global-chrome-top" data-testid="global-chrome-top">
     <button type="button" data-action="chrome-back" data-testid="global-back"${ctx.ui.page === 'scene' ? ' disabled' : ''}>返回${ctx.ui.page === 'search' && ctx.ui.searchReturn === 'shop' ? '旧货铺' : '店铺'}</button>
     <span class="global-title" data-testid="global-title">${esc(PAGE_TITLES[ctx.ui.page])}</span>
@@ -21,7 +24,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
     <button type="button" data-action="nav" data-arg="settings" data-testid="quick-settings" aria-label="设置">设置</button>
     <button type="button" data-action="nav" data-arg="recovery" data-testid="quick-recovery" aria-label="恢复与存档">存档</button>
     <button type="button" data-action="nav" data-arg="help" data-testid="quick-help" aria-label="帮助">?</button>
-  </header><footer class="global-chrome global-chrome-bottom" data-testid="global-chrome-bottom" aria-label="全局快捷入口">${nav}</footer>`;
+  </header><footer class="global-chrome global-chrome-bottom" data-testid="global-chrome-bottom" aria-label="全局快捷入口">${nav}${sceneLinks}</footer>`;
 }
 
 /** #223 的订单事实/真实拒因共用 orderBoard；无需切页或强制完成机台流程。 */

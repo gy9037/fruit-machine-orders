@@ -62,7 +62,7 @@ describe('R1 场景主画面（E）', () => {
     const drawer = h.root.querySelector<HTMLElement>('[data-testid=drawer]')!;
     expect(h.root.querySelector('.scene-shell')?.getAttribute('aria-hidden')).toBe('true');
     expect(h.root.querySelector('.scene-shell')?.hasAttribute('inert')).toBe(true);
-    const items = [...drawer.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+    const items = [...h.root.querySelectorAll<HTMLElement>('.game-content button:not([disabled]), .game-content [href], .game-content input:not([disabled]), .game-content select:not([disabled]), .game-content textarea:not([disabled]), .game-content [tabindex]:not([tabindex="-1"])')].filter(el => el.closest('[hidden], [inert]') === null && el.tabIndex >= 0);
     expect(items.length).toBeGreaterThan(1);
     const h1 = drawer.querySelector<HTMLElement>('h1')!;
     expect(document.activeElement).toBe(h1);
