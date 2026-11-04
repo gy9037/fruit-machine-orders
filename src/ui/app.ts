@@ -1175,6 +1175,16 @@ export class App {
       this.ui.giftResult = null;
       this.ui.selectedPurchase = null;
       this.ui.purchaseResult = null;
+      // 旧状态上的选择确认也随临时暂停一起撤销，避免对新采纳状态沿用旧意图。
+      if (this.ui.dialog?.id.startsWith('gift-') || this.ui.dialog?.id.startsWith('purchase-')) {
+        this.ui.dialog = null;
+        this.dialogReturn = null;
+        this.dialogReturnSel = null;
+        this.focusDialog = false;
+        this.focusHeading = true;
+      }
+      this.pendingGift = null;
+      this.pendingPurchase = null;
     }
     // 重新采纳状态（导入、新开、核对、接管、刷新）：旧局跑灯回调全部作废，必要时按新状态补播。
     if (replaced || state === null || (prev !== null && prev.sessionId !== state.sessionId)) this.cancelSpinAnim();

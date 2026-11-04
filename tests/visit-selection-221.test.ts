@@ -21,6 +21,19 @@ async function setup(remaining?: number) {
 }
 
 describe('#221 选择状态只冻结当前访客', () => {
+  it.each(['gift', 'recommend'] as const)('reconcile也撤销%s的旧确认层，恢复计时不保留旧提交意图', async view => {
+    const { h, remaining } = await setup();
+    h.app.handle('visit-view', view);
+    h.app.handle(view === 'gift' ? 'visit-select' : 'visit-purchase-select', 'apple');
+    h.app.handle(view === 'gift' ? 'visit-gift' : 'visit-purchase', 'apple');
+    expect(h.app.ui.dialog).not.toBeNull();
+    const frozen = remaining()!; h.game.flush();
+    expect(h.game.reconcile().mode).toBe('writer');
+    expect(h.app.ui.visitView).toBe('home'); expect(h.app.ui.dialog).toBeNull();
+    expect(h.root.querySelector('[data-testid=dialog-confirm]')).toBeNull();
+    h.advance(500); expect(remaining()).toBe(frozen - 500);
+    h.app.handle('dialog-confirm', ''); expect(h.state().inventory.fruits.apple).toBe(4);
+  });
   it.each(['gift', 'recommend'] as const)('同会话reconcile采纳新状态后%s选择回home，与临时暂停清除一致', async view => {
     const { h, remaining } = await setup();
     h.app.handle('visit-view', view); h.advance(1000);
