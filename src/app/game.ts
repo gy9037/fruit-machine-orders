@@ -172,6 +172,7 @@ export class Game {
   };
   private lastReport: SaveReport | null = null;
   private lastFrameAt: number | null = null;
+  private visitSelectionId: string | null = null;
   private frameCarry = 0;
   private clockNow = 0;
   private lastSaveAt = 0;
@@ -351,6 +352,7 @@ export class Game {
   }
 
   private setStore(state: GameState | null): void {
+    this.visitSelectionId = null;
     this.storeEpoch++;
     this.store =
       state === null
@@ -361,6 +363,7 @@ export class Game {
             persist: (candidate) => this.persist(candidate),
             persistPolicy: tickPersistPolicy,
             advancePolicy: advancePersistPolicy,
+            pausedVisitId: () => this.visitSelectionId,
             assertInvariants: this.opts.assertInvariants ?? false,
           });
     this.store?.subscribe((s, events) => this.emit(s, events));
@@ -537,6 +540,21 @@ export class Game {
     const pending = this.getState()?.machine.pendingSpin ?? null;
     if (pending === null || this.st.mode !== 'writer') return;
     this.dispatch({ type: 'CompleteSpin', spinId: pending.spinId });
+  }
+
+  /**
+   * #221：先结清旧上下文，再切换选择状态；只认仍在等候的同一来访。
+   * UI关闭/换页清除，换档/接管由setStore清除，不进入存档或刷新后续用。
+   */
+  setVisitSelection(visitId: string | null): boolean {
+    const settled = this.settle(null);
+    if (visitId === null) { this.visitSelectionId = null; return true; }
+    if (settled !== null && !settled.ok) return false;
+    const state = this.getState();
+    const visit = state?.customers.visits[visitId];
+    const valid = state?.customers.activeVisitId === visitId && visit?.status === 'waiting';
+    this.visitSelectionId = valid ? visitId : null;
+    return valid;
   }
 
   // ── 计时 ────────────────────────────────────────────

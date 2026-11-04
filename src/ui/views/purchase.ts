@@ -123,7 +123,7 @@ export function purchasePaper(ctx: Ctx, view: PurchaseView): string {
   return `<div class="visit-identity-wrap" data-testid="visit-identity">
       <div class="visit-purchase-id at" style="${at(948, 252, 514, 84)}" data-testid="visit-purchase-id">
         <div class="visit-purchase-cell is-name"><span class="visit-purchase-label">来访街坊</span><b class="visit-purchase-name">${esc(customer.name)}</b></div>
-        <div class="visit-purchase-cell"><span class="visit-purchase-label">剩余等候</span><b class="visit-purchase-wait num" data-testid="visit-wait">${duration(visit.remainingMs ?? 0)}</b></div>
+        <div class="visit-purchase-cell"><span class="visit-purchase-label" data-testid="visit-timer-paused">选择中·已暂停</span><b class="visit-purchase-wait num" data-testid="visit-wait">${duration(visit.remainingMs ?? 0)}</b></div>
         <div class="visit-purchase-cell"><span class="visit-purchase-label">社群</span><b class="visit-purchase-social" data-testid="visit-purchase-joined">${joinedText}</b></div>
       </div>
     </div>

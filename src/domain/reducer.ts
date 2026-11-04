@@ -24,6 +24,8 @@ import { convertLegacyComponent, upgradeComponent } from './workshop';
 
 export interface ApplyContext {
   config: GameConfig;
+  /** 当前选择界面的临时访客上下文，不保存到领域状态。 */
+  pausedVisitId?: string | null;
 }
 
 export type RejectStage = 'identity' | 'rule' | 'capacity';
@@ -98,7 +100,7 @@ function wrap(cmd: Command, result: HandlerResult): ApplyResult {
 export function advanceClock(state: GameState, deltaMs: number, online: boolean, ctx: ApplyContext): ApplyResult {
   if (!Number.isSafeInteger(state.seq + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'seq');
   const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
-  const result = tick(state, cmd, ctx.config);
+  const result = tick(state, cmd, ctx.config, ctx.pausedVisitId ?? null);
   if (!result.ok) return reject('rule', result.reason, result.detail);
   return { ok: true, state: { ...result.state, seq: result.state.seq + 1 }, events: result.events };
 }
@@ -207,7 +209,7 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
     case 'GrantDailyIncome':
       return wrap(cmd, grantDailyIncome(state, cmd.date, config));
     case 'Tick':
-      return wrap(cmd, tick(state, cmd, config));
+      return wrap(cmd, tick(state, cmd, config, ctx.pausedVisitId ?? null));
     default: {
       // 来自导入或外部输入的命令类型；已定义但未实现的玩法命令与未知类型分开报告。
       const type = (cmd as { type?: unknown }).type;

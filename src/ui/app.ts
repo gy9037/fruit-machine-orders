@@ -71,6 +71,7 @@ export type GameLike = Pick<
   | 'startNewGame'
   | 'hasUnsavedProgress'
   | 'writerLock'
+  | 'setVisitSelection'
 >;
 
 export interface AppOptions {
@@ -440,6 +441,7 @@ export class App {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.ui.page === 'visit' && this.ui.visitView !== 'home') this.game.setVisitSelection(null);
     this.cancelLeave();
     this.coinFeeder.dispose();
     this.animGen++;
@@ -1854,6 +1856,7 @@ export class App {
   /** 切页后焦点移到新页主标题；离开场景／水果机时立即完成已定结果的开奖。 */
   navigate(page: PageId, focus = true, opener: HTMLElement | null = null, fromShortcut = false): void {
     this.sceneDirty = true;
+    if (this.ui.page === 'visit' && page !== 'visit') this.game.setVisitSelection(null);
     if (this.quickOrdersOpen) this.closeQuickOrders(false);
     if (page === 'visit' && currentVisit(this.ctx()) === null) {
       this.ui.rongPose = 'reception';
@@ -1924,6 +1927,7 @@ export class App {
   /** 关闭抽屉回到场景；焦点回到打开它的场景热点。 */
   closeDrawer(focus = true): void {
     if (this.ui.page === 'scene') return;
+    if (this.ui.page === 'visit') this.game.setVisitSelection(null);
     if (isMachineView(this.ui.page)) this.clearTutorialToast();
     if (this.ui.page === 'search') this.clearBoxToast();
     this.ui.page = 'scene';
@@ -2618,7 +2622,10 @@ export class App {
           return this.visitGone();
         }
         const previous = this.ui.visitView;
-        this.ui.visitView = arg === 'gift' || arg === 'recommend' ? arg : 'home';
+        const next = arg === 'gift' || arg === 'recommend' ? arg : 'home';
+        const visitId = currentVisit(this.ctx())!.visit.id;
+        if (!this.game.setVisitSelection(next === 'home' ? null : visitId)) return this.visitGone();
+        this.ui.visitView = next;
         this.ui.selectedGift = null;
         this.ui.giftResult = null;
         this.ui.selectedPurchase = null;

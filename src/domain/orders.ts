@@ -376,7 +376,7 @@ export function timerContext(state: GameState, online: boolean): PauseContext | 
  * 开奖动画不暂停；离线时搜箱与经营计时均按 timerPolicy 暂停。deltaMs 超过 MAX_TICK_MS 的部分视为离线，不计入。
  * R4 A 冷却只在正常上下文段递减。
  */
-export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): HandlerResult {
+export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig, pausedVisitId: string | null = null): HandlerResult {
   if (!isSafeNonNegative(cmd.deltaMs)) return fail('E_INVALID_PARAMS', `deltaMs ${String(cmd.deltaMs)}`);
   if (typeof cmd.online !== 'boolean') return fail('E_INVALID_PARAMS', `online ${String(cmd.online)}`);
   const delta = Math.min(cmd.deltaMs, MAX_TICK_MS);
@@ -401,7 +401,9 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig): Ha
   for (const segment of segments) {
     next = advanceOrderTimers(next, segment.ms, segment.context, config, seq, events);
     // 来访调度只计正常经营时间；离线、搜箱入场与逐件揭晓暂停（NS §2.5）。
-    if (segment.context === null && segment.ms > 0) {
+    const selectionPaused = pausedVisitId !== null && next.customers.activeVisitId === pausedVisitId
+      && next.customers.visits[pausedVisitId]?.status === 'waiting';
+    if (segment.context === null && segment.ms > 0 && !selectionPaused) {
       const visitors = advanceVisitors(next, segment.ms, config, seq);
       next = visitors.state;
       events.push(...visitors.events);

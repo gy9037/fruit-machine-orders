@@ -113,7 +113,7 @@ export function giftPaper(ctx: Ctx, view: GiftView): string {
   const summaryRight = selected === null ? (allBlocked ? '没有可赠整果' : `可赠 ${available} 种`) : `库存 ${selectedQty}`;
   const showReason = giftReason !== null && !allBlocked && (selected !== null || ctx.block !== null);
   return `<div class="visit-identity-wrap" data-testid="visit-identity">
-      <p class="visit-gift-line at" style="${at(955, 262, 505, 32)}"><b>${esc(customer.name)}</b> · 在店等候<span class="visit-gift-wait">剩余等候 <b class="num" data-testid="visit-wait">${duration(visit.remainingMs ?? 0)}</b></span></p>
+      <p class="visit-gift-line at" style="${at(955, 262, 505, 32)}"><b>${esc(customer.name)}</b> · 在店等候<span class="visit-gift-wait" data-testid="visit-timer-paused">选择中·已暂停 <b class="num" data-testid="visit-wait">${duration(visit.remainingMs ?? 0)}</b></span></p>
       <p class="visit-gift-pref at" style="${at(955, 300, 505, 32)}" data-testid="visit-pref">${discovered ? `已了解偏好：${esc(preferenceValue(customer))}` : '偏好：还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</p>
     </div>
     ${hero(ctx)}
