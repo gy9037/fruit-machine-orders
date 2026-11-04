@@ -20,6 +20,30 @@ async function openSearch(type: 'workshop' | 'scrap' = 'workshop', count = 3) {
 }
 
 describe('#141 R24 搜箱画外栏与放大镜', () => {
+  it('#185 买箱后立即进入搜索反馈，后台暂停及逐件揭晓仍按锁定计时', async () => {
+    const h = await openSearch('scrap', 2);
+    const box = h.state().boxes!;
+    const first = box.entries[0]!;
+    expect(box.status).toBe('opening');
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
+    expect(h.root.querySelector('[data-testid=box-entry-0] .search-lens')).not.toBeNull();
+    expect(h.root.querySelectorAll('.box-item.revealed')).toHaveLength(0);
+    setHidden(true);
+    const hiddenMs = h.config.boxes.openMs + first.revealMs + 1000;
+    // advance() 固定传 visible=true；隐藏场景使用实际 frame 的 false 参数。
+    h.game.frame(0, false);
+    h.tick(hiddenMs);
+    h.game.frame(hiddenMs, false);
+    expect(h.state().boxes!.status).toBe('opening');
+    expect(h.state().boxes!.revealIndex).toBe(0);
+    setHidden(false);
+    h.advance(h.config.boxes.openMs + first.revealMs - 1);
+    expect(h.state().boxes!.revealIndex).toBe(0);
+    h.advance(1);
+    expect(h.state().boxes!.revealIndex).toBe(1);
+    expect(h.root.querySelector('[data-testid=box-entry-1] .search-lens')).not.toBeNull();
+  });
+
   it('固定 1586×992 舞台 + 上下 56px 画外栏；返回/页面名/钱包/关闭固定顶栏', async () => {
     const h = await openSearch();
     expect(h.root.querySelector('.search-stage')).not.toBeNull();
@@ -37,10 +61,10 @@ describe('#141 R24 搜箱画外栏与放大镜', () => {
     expect(app).toContain('is-page-hidden');
   });
 
-  it('0/n：未知格不回显名称/品质/❓/物品图，也不提前输出放大镜', async () => {
+  it('0/n：立即有搜寻反馈，未知格不回显名称/品质/❓/物品图', async () => {
     const h = await openSearch();
     const box = h.state().boxes!;
-    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(h.root.querySelectorAll('.box-item.masked')).toHaveLength(box.entries.length);
     for (const [i, entry] of box.entries.entries()) {
       const el = h.root.querySelector<HTMLElement>(`[data-testid=box-entry-${i}]`)!;
@@ -59,7 +83,7 @@ describe('#141 R24 搜箱画外栏与放大镜', () => {
     expect(h.text('[data-testid=search-status]')).not.toMatch(/%|秒/);
   });
 
-  it('R14 扫描：放大镜锚当前格中心，1600ms 半径 7px/±8°循环；暂停冻结、恢复续播', async () => {
+  it('R59 扫描：放大镜锚当前格中心，1300ms 半径7px平移、手柄不自转；暂停冻结', async () => {
     const h = await openSearch();
     h.advance(h.config.boxes.openMs + 250);
     const current = h.root.querySelector('[data-testid=box-entry-0]')!;
@@ -70,14 +94,14 @@ describe('#141 R24 搜箱画外栏与放大镜', () => {
     expect(current.classList.contains('searching')).toBe(true);
     const css = readFileSync('src/ui/workshop.css', 'utf8');
     for (const token of [
-      'animation: search-lens-r14 1600ms linear infinite',
+      'animation: search-lens-r14 1300ms linear infinite',
       '@keyframes search-lens-r14',
-      'translate(0, -7px) rotate(-8deg)',
-      'translate(7px, 0) rotate(0deg)',
-      'translate(0, 7px) rotate(8deg)',
-      'translate(-7px, 0) rotate(0deg)',
+      'translate(0, -7px)',
+      'translate(7px, 0)',
+      'translate(0, 7px)',
+      'translate(-7px, 0)',
       '.is-page-hidden .search-lens { animation-play-state: paused; }',
-      '.reduce-motion .search-lens { animation: none; transform: translate(0, -7px) rotate(-8deg); }',
+      '.reduce-motion .search-lens { animation: none; transform: translate(0, -7px); }',
     ]) expect(css).toContain(token);
     setHidden(true);
     expect(h.root.querySelector('.app')?.classList.contains('is-page-hidden')).toBe(true);

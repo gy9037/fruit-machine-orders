@@ -432,9 +432,10 @@ function maskedCell(box: BoxSession, index: number): string {
   const entry = box.entries[index]!;
   const { x, y, w, h } = entry.cells;
   const style = `grid-column:${x + 1} / span ${w};grid-row:${y + 1} / span ${h}`;
-  const current = index === box.revealIndex && box.status === 'revealing';
+  // 开箱即显示当前件搜寻反馈；这里只改演出，不提前揭晓或跳过领域计时。
+  const current = index === box.revealIndex;
   const tiles = Array.from({ length: w * h }, () => `<span class="mask-tile">${pageArt('search-unknown-cell', 'mask-cell-art')}</span>`).join('');
-  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${index + 1} 件，${current ? '搜寻中' : '未揭晓'}，占 ${w}×${h} 格">
+  return `<div class="box-item masked ${current ? 'searching' : 'unknown'}" data-key="e${index}" style="${style}" data-testid="box-entry-${index}" role="img" aria-label="第 ${index + 1} 件，${current ? '搜寻中，未揭晓' : '未揭晓'}，占 ${w}×${h} 格">
     <span class="mask-tiles" style="--mw:${w};--mh:${h}" aria-hidden="true">${tiles}</span>
     ${current ? `<span class="search-lens" aria-hidden="true">${SEARCH_LENS_SVG}</span>` : ''}</div>`;
 }
@@ -531,7 +532,7 @@ function searchActive(ctx: Ctx, s: GameState, box: BoxSession): string {
     return `<span class="box-grid-cell" aria-hidden="true" style="grid-column:${col};grid-row:${row}"></span>`;
   }).join('');
   const entries = box.entries.map((entry, i) => (i < box.revealIndex ? revealedCell(ctx, s, box, i) : maskedCell(box, i))).join('');
-  const status = opening ? '正在开箱' : `第 ${box.revealIndex + 1} 件搜寻中`;
+  const status = opening ? '正在开箱 · 搜寻中' : `第 ${box.revealIndex + 1} 件搜寻中`;
   const size = `箱内 ${box.layout.w} 列 × ${rows} 行`;
   const reveal = `已揭晓 <b class="num">${box.revealIndex}/${box.entries.length}</b>`;
   const notes = `<div class="search-side-notes" style="${searchPx(SEARCH_LAYOUT.notes)}">

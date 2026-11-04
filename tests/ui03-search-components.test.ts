@@ -42,7 +42,7 @@ describe('UI-03 淘货与实体搜箱', () => {
     h.click('[data-testid=shop-continue-search]');
     const box = h.state().boxes!;
     expect(h.text('[data-testid=search-status]')).not.toMatch(/%|秒/);
-    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(h.root.querySelectorAll('.box-grid-cell')).toHaveLength(box.layout.w * box.layout.h);
     for (const [i, entry] of box.entries.entries()) {
       const el = h.root.querySelector<HTMLElement>(`[data-testid=box-entry-${i}]`)!;
@@ -68,8 +68,8 @@ describe('UI-03 淘货与实体搜箱', () => {
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(h.root.querySelector('[data-testid=box-entry-1]')?.getAttribute('data-quality')).toBeNull();
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-lens-r14 1600ms linear infinite');
-    expect(css).toContain('translate(0, -7px) rotate(-8deg)');
+    expect(css).toContain('animation: search-lens-r14 1300ms linear infinite');
+    expect(css).toContain('translate(0, -7px)');
     expect(css).toContain('.is-page-hidden .search-lens');
     expect(css).toContain('.reduce-motion .search-lens');
   });
