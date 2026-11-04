@@ -42,7 +42,7 @@
 - 独占文件锁保证只有一个 worker。只排除日志里有确切 ID 和正文 hash 的自身评论；别人引用旧回执、自己修改旧评论仍会作为变化。
 - GitHub 发送前写 attempt，恢复时查 marker 核对已有评论；结果不明则暂停。飞书在已记录 attempt 后没有成功回执时也暂停，不能仅靠一小时 idempotency key 盲重发。
 - `python3 scripts/ash_coordinator.py stop --config <配置>` 先写 STOP，再等待 worker 退出（最多 15 秒）。STOP 每次启动子进程前及运行中检查。已在途的远端请求可能已送达，停止不能撤回消息，需核对回执。`start` 只解除 STOP，不解除故障熔断。
-- 模型超时、额度不足、无效 JSON、超过 40 项/80KB 的积压、API 失败都会保存待处理状态并熔断。不自动重试模型。尽力发送一次固定故障提示；提示失败仍保留本地日志。后续定时 tick 不调用模型或发送。
+- 模型超时、额度不足、无效 JSON、超过 40 项/80KB 的积压、API 失败都会保存待处理状态并熔断。不自动重试模型。尽力发送一次固定故障提示；提示失败仍保留本地日志。后续定时 tick 不调用模型或发送。启动期配置格式、scope 或 state 文件错误会直接退出，不触发群告警，需查看定时任务 stderr 日志。
 - `status --config <配置>` 查看状态。人工恢复前先 stop、保存 state 副本，核对 GitHub marker 和飞书回执。只在证实某次发送从未成功后才能移除其 attempt；已送达必须填入真实 receipt，不重发。模型失败可将 pending.model 改回 waiting，清除 halted/旧 halt_alert_* 后 start。不得把不确定发送当作失败直接重置。
 
 ## 验证与回退
