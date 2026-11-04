@@ -1151,11 +1151,12 @@
 .ws-parts-tray .cand-list { display: flex; gap: 10px; height: 140px; margin: 0; padding: 0 0 8px; overflow-x: auto; overflow-y: hidden; list-style: none; mask-image: none; }
 .ws-parts-tray .ws-part-card { flex: 0 0 360px; height: 126px; padding: 4px; box-sizing: border-box; background: #efe1c4; border: 2px solid #947449; border-radius: 5px; }
 .ws-parts-tray .ws-part-card.selected { border-color: #397b44; box-shadow: inset 0 0 0 1px #397b44; }
-.ws-parts-tray .ws-part-info { display: flex; align-items: center; width: 100%; height: 65px; padding: 0; border: 0; background: transparent; color: inherit; box-shadow: none; text-align: left; }
-.ws-parts-tray .cand-art { flex: 0 0 64px; width: 64px; height: 62px; }
+.ws-parts-tray .ws-part-info { display: flex; align-items: center; gap: 8px; width: 100%; height: 78px; padding: 0; border: 0; background: transparent; color: inherit; box-shadow: none; text-align: left; }
+/* 容纳既有 76px 品质框及 Lv 徽标，图文各占独立列，不缩小原图。 */
+.ws-parts-tray .cand-art { flex: 0 0 84px; width: 84px; height: 78px; }
 .ws-parts-tray .cand-text { font-size: 24px; }
 .ws-parts-tray .cand-text small { font-size: 18px; font-weight: 400; }
-.ws-parts-tray .ws-part-actions { display: flex; align-items: center; gap: 8px; height: 42px; }
+.ws-parts-tray .ws-part-actions { display: flex; align-items: center; gap: 8px; height: 34px; }
 .ws-parts-tray .ws-part-actions button { flex: none; width: auto; min-height: 34px; padding: 3px 9px; font-size: 19px; }
 .ws-parts-tray .ws-part-actions .muted { font-size: 15px; line-height: 1.2; }
 .ws-parts-tray button:focus-visible { outline: 3px solid #67431f; outline-offset: -2px; }
