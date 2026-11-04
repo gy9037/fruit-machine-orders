@@ -58,6 +58,9 @@ const FUNC_RECT: Record<string, Rect> = {
 };
 /** 押分模块的图案烘焙在原画上，模块位置跟随美术顺序（左→右），不是配置顺序。 */
 const BET_ORDER = ['bar', 'seven', 'star', 'watermelon', 'bell', 'papaya', 'orange', 'apple'];
+/** R20 净键座八个实体槽的中心（1586×992 设计坐标）。
+ * 净件的内槽节距不同于早期整图；减分、输入、窗框、加分必须一起对齐同一槽。 */
+export const BET_COLUMN_CENTERS = [838.25, 910.5, 982.75, 1055.25, 1127.75, 1199.75, 1272.25, 1345] as const;
 /** 押分模块与场景押分数码的左→右顺序：美术烘焙顺序优先，配置里新增的图案排在后面。 */
 export function betOrder(ctx: Ctx): string[] {
   const rank = (id: string) => (BET_ORDER.includes(id) ? BET_ORDER.indexOf(id) : BET_ORDER.length);
@@ -451,7 +454,9 @@ function betCards(ctx: Ctx, s: GameState): string {
       };
       const bezelUrl = assetUrl('R18-PROD-BET-READOUT-BEZEL');
       const bezel = bezelUrl === null ? '' : `<img src="${esc(bezelUrl)}" class="m35-bezel-art" alt="" aria-hidden="true" draggable="false" data-asset-id="R18-PROD-BET-READOUT-BEZEL">`;
-      return `<div class="bet-card m35-bet at${bet > 0 ? ' bet-on' : ''}${keyArt('NORMAL') === '' ? '' : ' has-module'}" data-key="bet-${sym.id}" data-testid="bet-${sym.id}" data-icon-tier="${tier.id}" data-top-multiplier="${top}" data-key-state="${state}" ${at([790 + 75.5 * betOrder(ctx).indexOf(sym.id), 800, 72, 169])}>
+      const index = betOrder(ctx).indexOf(sym.id);
+      const x = assetUrl(BET_PANEL_ID) === null ? 790 + 75.5 * index : (BET_COLUMN_CENTERS[index] ?? 826 + 75.5 * index) - 36;
+      return `<div class="bet-card m35-bet at${bet > 0 ? ' bet-on' : ''}${keyArt('NORMAL') === '' ? '' : ' has-module'}" data-key="bet-${sym.id}" data-testid="bet-${sym.id}" data-icon-tier="${tier.id}" data-top-multiplier="${top}" data-key-state="${state}" ${at([x, 800, 72, 169])}>
         <button type="button" class="m35-minus" data-action="bet-dec" data-arg="${sym.id}" aria-label="${esc(name)}减少押分" title="${esc(name)}减少押分"${decOff ? ' disabled' : ''}>
           ${minusArt('NORMAL')}${minusArt('PRESSED')}${minusArt('DISABLED')}<span class="m35-minus-glyph" aria-hidden="true">−</span>
         </button>

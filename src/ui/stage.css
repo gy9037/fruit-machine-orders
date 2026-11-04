@@ -339,7 +339,9 @@
 .scene-illustrated .scene-live-readout { display: flex; align-items: center; justify-content: center; padding: 0; overflow: hidden; background: transparent; border-radius: 0; color: #ff3b22; font: 700 15px/1 monospace; transform: rotate(-.35deg); filter: brightness(.95); }
 .scene-illustrated .scene-live-readout > b { position: relative; display: flex; align-items: center; justify-content: center; height: 18px; }
 .scene-illustrated .scene-live-readout .art-digits { height: 18px; gap: 1px; }
-.scene-illustrated .scene-live-lamps { position: absolute; left: 993px; top: 162px; width: 203px; height: 201px; min-height: 0; background: none; display: grid; grid-template: repeat(7, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: 0; transform: none; }
+/* R22 灯盘四角 (993,162),(1196,160),(1191,369),(989,363)。
+   所有灯格共用一个面变换，不能逐格用屏幕轴对齐框覆盖倾斜底图。 */
+.scene-illustrated .scene-live-lamps { position: absolute; left: 993px; top: 162px; width: 203px; height: 201px; min-height: 0; background: none; display: grid; grid-template: repeat(7, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: 0; transform-origin: 0 0; transform: matrix3d(.9616076501,-.009473967,0,-.0001891249,-.0199801033,1.0040001894,0,.0000199014,0,0,1,0,0,0,0,1); }
 .scene-illustrated .scene-live-lamps .sc-lamp { position: relative; min-width: 0; min-height: 0; border-radius: 1px; background: none; box-shadow: none; filter: none; }
 .scene-illustrated .scene-live-lamps .sc-lamp-img { position: absolute; left: 10%; top: 10%; width: 80%; height: 80%; min-width: 0; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 1px #0008); }
 .scene-illustrated .scene-live-lamps .sc-lamp-luck-art { position: absolute; left: 5%; top: 5%; width: 90%; height: 90%; min-width: 0; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 1px #0008); }
@@ -348,14 +350,16 @@
 .scene-illustrated .scene-live-lamps .sc-lamp-dot { display: none; }
 .scene-illustrated .sc-lamp-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: #ff3b22; font: 700 8px/1 var(--mono); }
 /* 下注排：BG 清掉了烘焙键面，用 R20 三态键图与 R22 减分条/押分框按同一图案顺序重建。 */
-.scene-illustrated .scene-live-deck { position: absolute; left: 945px; top: 404px; width: 242px; height: 62px; display: grid; grid-template-columns: repeat(8, 30.25px); }
-.scene-illustrated .sc-deck-col { position: relative; height: 62px; min-width: 0; }
-.scene-illustrated .sc-deck-minus { position: absolute; left: 1px; top: 0; width: 28px; height: 11px; object-fit: fill; filter: brightness(.82) saturate(.9); }
-.scene-illustrated .sc-deck-window { position: absolute; left: 1px; top: 12px; width: 28px; height: 16px; display: grid; place-items: center; overflow: hidden; background: #160806; }
+/* 操作斜面四角 (979,401),(1197,410),(1180,463),(945,452)。
+   用与近景一致的 616×169 坐标，减号、数字、键帽同父变换。 */
+.scene-illustrated .scene-live-deck { position: absolute; left: 979px; top: 401px; width: 616px; height: 169px; transform-origin: 0 0; transform: matrix3d(.3459738924,.0142833258,0,-.0000363404,-.1863039422,.2794559134,0,-.0004376321,0,0,1,0,0,0,0,1); }
+.scene-illustrated .sc-deck-col { position: absolute; left: calc(var(--deck-x) * 1px); top: 0; width: 72px; height: 169px; }
+.scene-illustrated .sc-deck-minus { position: absolute; left: 0; top: 6px; width: 72px; height: 29px; object-fit: fill; filter: brightness(.82) saturate(.9); }
+.scene-illustrated .sc-deck-window { position: absolute; left: .5px; top: 40px; width: 72px; height: 38px; display: grid; place-items: center; overflow: hidden; background: #160806; }
 .scene-illustrated .sc-deck-bezel { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
-.scene-illustrated .sc-deck-window > b { position: relative; z-index: 1; color: #ff3b22; font: 700 10px/1 var(--mono); text-shadow: 0 0 4px #ff2a0099; }
-.scene-illustrated .sc-deck-window .art-digits { height: 10px; gap: 0; }
-.scene-illustrated .sc-deck-key { position: absolute; left: 1px; top: 30px; width: 28px; height: 28px; object-fit: contain; filter: brightness(.82) saturate(.92) drop-shadow(0 1px 1px #0008); }
+.scene-illustrated .sc-deck-window > b { position: relative; z-index: 1; color: #ff3b22; font: 700 26px/1 var(--mono); text-shadow: 0 0 4px #ff2a0099; }
+.scene-illustrated .sc-deck-window .art-digits { height: 26px; gap: 0; }
+.scene-illustrated .sc-deck-key { position: absolute; left: 0; top: 84px; width: 72px; height: 73px; object-fit: contain; filter: brightness(.82) saturate(.92) drop-shadow(0 1px 1px #0008); }
 .scene-door-sign { position: absolute; z-index: 1; display: grid; place-items: center; color: #3b2417; font: 700 24px/1 'Songti SC', 'STKaiti', serif; letter-spacing: .18em; text-indent: .18em; text-shadow: 0 1px 0 #ffffff22; pointer-events: none; }
 .scene-fn-label { display: grid; place-items: center; color: #3a1d12; font: 700 11px/1 'Songti SC', serif; letter-spacing: .05em; pointer-events: none; }
 .scene-fn-label.is-start { color: #ffe9c3; text-shadow: 0 1px 1px #0008; }
@@ -659,7 +663,7 @@
 .mc-board .m35-minus[disabled] .m35-minus-disabled { opacity: 1; }
 .mc-board .m35-minus[disabled] { color: #8d785f; background: linear-gradient(#cdbd9f, #ac9878); box-shadow: inset 0 2px 4px #0006; cursor: not-allowed; }
 .mc-board .m35-minus[disabled]:has(.m35-minus-art) { background: transparent; box-shadow: none; filter: brightness(.78) saturate(.72); }
-.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 40px; width: 72px; height: 38px; z-index: 3; object-fit: fill; pointer-events: none; }
+.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 40px; width: 72px; height: 38px; z-index: 5; object-fit: fill; pointer-events: none; }
 .mc-board .m35-bet-input { position: absolute; left: 3px; top: 41px; width: 67px; height: 36px; z-index: 4; padding: 0; border: 0; border-radius: 4px; background: #170907; color: #ff4326; font: 700 26px/36px var(--mono); text-align: center; box-shadow: inset 0 0 6px #000, 0 0 0 1px #4a2017; text-shadow: 0 0 7px #ff2a0099; -moz-appearance: textfield; }
 .mc-board .m35-bet-input::-webkit-inner-spin-button, .mc-board .m35-bet-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .mc-board .m35-bet-input:focus-visible { outline: 2px solid #ffd28a; outline-offset: 1px; }
@@ -765,7 +769,10 @@
 .mc-board .m35-details > summary::-webkit-details-marker { display: none; }
 
 .m35-missing { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.mc-board .m35-lamp .m35-lamp-symbol, .mc-board .m35-lamp .m35-lamp-tile { position: absolute; inset: auto; left: 50%; top: 50%; width: calc(26px + 42px * var(--lamp-scale, 1)); height: calc(26px + 42px * var(--lamp-scale, 1)); transform: translate(-50%, -50%); object-fit: contain; z-index: 1; filter: drop-shadow(0 2px 2px #0007); }
+/* 普通符号清除旧灰盒 -8px margin。R19 原图的可见长边占画布约90%，
+   62.222/40 对应 R18 的可见大56/小36；小格独留下面一行倍率，LUCK 不受此规则。 */
+.mc-board .m35-lamp .m35-lamp-symbol, .mc-board .m35-lamp .m35-lamp-tile { position: absolute; inset: auto; left: 50%; top: 50%; width: 62.222px; height: 62.222px; margin: 0; transform: translate(-50%, -50%); object-fit: contain; z-index: 1; filter: drop-shadow(0 2px 2px #0007); }
+.mc-board .m35-lamp.icon-sm .m35-lamp-symbol, .mc-board .m35-lamp.icon-sm .m35-lamp-tile { top: 23px; width: 40px; height: 40px; }
 .mc-board .m35-panel { display: block; }
 
 /* 结果纸左侧的重复得分只留读屏（测试仍读 DOM），画面上只在右侧显示一次得分。 */

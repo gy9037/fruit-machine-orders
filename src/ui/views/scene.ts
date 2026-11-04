@@ -17,7 +17,7 @@ import type { Ctx } from '../ctx';
 import { duration, esc, fruitName, money, signedMoney, symbolName } from '../format';
 import { hudWallet } from '../hud';
 import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
-import { betOrder, ringPosition } from './machine';
+import { BET_COLUMN_CENTERS, betOrder, ringPosition } from './machine';
 import { renderSessionPage } from './system';
 import { currentVisit, preferenceText } from './visit';
 import { artDigits, pageArt, SCENE_PROP } from '../page-art';
@@ -101,7 +101,7 @@ function sceneDeck(ctx: Ctx, s: GameState): string {
       const bet = s.machine.bets[id] ?? 0;
       const keyId = `R18-PROD-BET-${id.toUpperCase()}-${bet > 0 ? 'PRESSED' : 'NORMAL'}`;
       const key = assetUrl(keyId);
-      return `<span class="sc-deck-col" style="--i:${i}" data-symbol="${esc(id)}" data-bet="${bet}">
+      return `<span class="sc-deck-col" style="--deck-x:${(BET_COLUMN_CENTERS[i] ?? 826 + 75.5 * i) - 785 - 36}" data-symbol="${esc(id)}" data-bet="${bet}">
         ${img(minus, 'sc-deck-minus')}
         <span class="sc-deck-window">${img(bezel, 'sc-deck-bezel')}<b class="num">${artDigits(String(bet).padStart(2, '0'))}</b></span>
         ${img(key, 'sc-deck-key')}
@@ -349,12 +349,12 @@ export function renderScene(ctx: Ctx): string {
       <span class="scene-live-readout sc-at" data-testid="scene-funds-readout" style="--x:1105;--y:135;--w:85;--h:20" aria-label="${esc(`机台积分 ${credit?.whole ?? 0} 分`)}"><b class="num">${artDigits(String(credit?.whole ?? 0).padStart(4, '0'))}</b></span>
       <div class="scene-live-lamps" data-testid="scene-lamps">${lamps}</div>
       <div class="scene-live-deck" data-testid="scene-live-deck">${s === null ? '' : sceneDeck(ctx, s)}</div>
-      <span class="scene-fn-label sc-at" style="--x:1104;--y:370;--w:33;--h:33" aria-hidden="true">上次</span>
-      <span class="scene-fn-label is-start sc-at" style="--x:1140;--y:370;--w:36;--h:33" aria-hidden="true">启动</span>
+      <span class="scene-fn-label sc-at" style="--x:1116;--y:373;--w:33;--h:28" aria-hidden="true">上次</span>
+      <span class="scene-fn-label is-start sc-at" style="--x:1154;--y:375;--w:36;--h:28" aria-hidden="true">启动</span>
     </div>
     <h1 class="sr-only" tabindex="-1">荣记修理铺 · 店内</h1>
     ${sceneContourButton('machine', `<button type="button" class="sc-hotspot art-hotspot art-machine" data-action="nav" data-arg="machine" data-testid="hs-machine" data-key="hs-machine" aria-label="打开水果机操作"><span class="sc-hit-tag">水果机 · ${pending ? '开奖中' : '投币开台'}</span></button>`)}
-    ${credit === null ? '' : `<button type="button" class="scene-coin-slot sc-at" style="--x:1108;--y:470;--w:51;--h:84" data-action="credit-insert" data-testid="scene-coin-slot" aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(insert?.ok ? '投币口' : insert?.reason ?? '进度未加载')}"${coinOk ? '' : ' disabled'}></button>`}
+    ${credit === null ? '' : `<button type="button" class="scene-coin-slot sc-at" style="--x:982;--y:372;--w:61;--h:24" data-action="credit-insert" data-testid="scene-coin-slot" aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(insert?.ok ? '投币口' : insert?.reason ?? '进度未加载')}"${coinOk ? '' : ' disabled'}></button>`}
     ${sceneContourButton('door', `<button type="button" class="sc-hotspot art-hotspot art-door" data-action="door-open" data-testid="hs-door" data-key="hs-door" aria-label="打开大门，去杂货铺"><span class="sc-hit-tag">大门 · 杂货铺</span></button>`)}
     ${sceneContourButton('warehouse', `<button type="button" class="sc-hotspot art-hotspot art-warehouse" data-action="nav" data-arg="inventory" data-testid="hs-warehouse" data-key="hs-warehouse" aria-label="打开仓库，查看库存与搜箱状态"><span class="sc-hit-tag">仓库 · ${esc(inventoryStatus)}</span></button>`)}
     ${sceneContourButton('reception', `<button type="button" class="sc-hotspot art-hotspot art-reception" data-action="${receptionAction}"${receptionArg} data-testid="hs-reception" data-key="hs-reception" aria-label="${esc(receptionAria)}"><span class="sc-hit-tag">接待 · ${esc(receptionSub)}</span></button>`)}

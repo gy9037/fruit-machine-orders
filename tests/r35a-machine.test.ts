@@ -56,7 +56,7 @@ describe('R38 机台视觉壳', () => {
     }
   });
 
-  it('8 组押分按 BAR→APPLE、坐标 R17；R22 减分/押分框三态与灯面 ID 真实接入', async () => {
+  it('8 组押分按 BAR→APPLE、整组注册到净键座；R22 减分/押分框三态与灯面 ID 真实接入', async () => {
     const real = assets.assetUrl;
     const spy = vi.spyOn(assets, 'assetUrl').mockImplementation((id) => {
       if (id.startsWith('R18-PROD-BET-')) return `/mock/${id}.png`;
@@ -72,7 +72,8 @@ describe('R38 机台视觉壳', () => {
       expect(cards.map((el) => el.getAttribute('data-testid'))).toEqual([
         'bet-bar', 'bet-seven', 'bet-star', 'bet-watermelon', 'bet-bell', 'bet-papaya', 'bet-orange', 'bet-apple',
       ]);
-      expect(cards.map(x)).toEqual([790, 865.5, 941, 1016.5, 1092, 1167.5, 1243, 1318.5]);
+      // #188：R20 净件实体槽距与早期整图不同；整组控件共享槽中心，不只挪键帽。
+      expect(cards.map(x)).toEqual([802.25, 874.5, 946.75, 1019.25, 1091.75, 1163.75, 1236.25, 1309]);
       expect(cards.every((el) => el.style.getPropertyValue('--y') === '800')).toBe(true);
       expect(board.querySelectorAll('.m35-plus')).toHaveLength(8);
       expect(board.querySelectorAll('.m35-minus')).toHaveLength(8);
