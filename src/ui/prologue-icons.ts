@@ -13,7 +13,7 @@ export function prologueIcon(action: string, label: string): string {
     'prologue-to-machine': '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8v7H8Zm0 11h1m3 0h4"/>',
     'prologue-sound-settings': '<path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6M10 15v6"/>',
     'prologue-audio-unlock': '<path d="M10 6 5 10H2v4h3l5 4Zm4 3a5 5 0 0 1 0 6m3-10a10 10 0 0 1 0 14"/>',
-    'prologue-audio-mute': label === '静音'
+    'prologue-audio-mute': label === '静音' || label === '全部静音'
       ? '<path d="M10 6 5 10H2v4h3l5 4Zm4 3a5 5 0 0 1 0 6m3-10a10 10 0 0 1 0 14"/>'
       : '<path d="M10 6 5 10H2v4h3l5 4Zm5 3 6 6m0-6-6 6"/>',
   };

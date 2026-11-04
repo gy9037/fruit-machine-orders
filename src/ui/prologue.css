@@ -102,6 +102,12 @@
 }
 .prologue-sound > button:hover, .prologue-sound > button:focus-visible { border-color: #d9b36a; color: #ffe9b8; outline: none; }
 .prologue-sound > button[aria-expanded='true'] { border-color: #d9b36a; color: #ffe9b8; background: #211a11; }
+.prologue-sound > button { width: auto; padding: 0 10px; gap: 5px; border-radius: 18px; }
+.prologue-sound > button span { font-size: 13px; white-space: nowrap; }
+.prologue-music-choices { display: grid; gap: 4px; }
+.prologue-music-choices button { text-align: left; padding: 7px 10px; color: #f4e2c1; background: #33291e; border: 1px solid #806846; }
+.prologue-music-choices button[aria-pressed='true'] { background: #365b49; border-color: #c7dca6; }
+.prologue-music-choices button:focus-visible { outline: 2px solid #ffe2a0; outline-offset: -2px; }
 .prologue-sound > button svg { width: 19px; height: 19px; }
 .prologue-sound-panel {
   position: absolute;
