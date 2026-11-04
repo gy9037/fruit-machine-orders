@@ -138,7 +138,7 @@ function stageFrame(owner: 'talk' | 'repair'): string {
  *  未知键不出人物，也不冒用其他街坊的外观。身份/头像 ID 记在 data-customer-key / data-avatar-id。 */
 function guestFigure(customer: Customer): string {
   const fig = stageGuestFigure(customer.candidateKey, 'visit', 'visit-guest', 'visit-guest');
-  return fig === null ? '' : fig.html;
+  return fig === null ? '' : (fig.shadow ?? '') + fig.html;
 }
 
 export function renderVisit(ctx: Ctx): string {

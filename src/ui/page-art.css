@@ -20,6 +20,7 @@
 .scene-customer-art { position: absolute; left: 126px; top: 279px; width: 320px; height: 646px; display: grid; align-items: end; justify-items: center; z-index: 6; pointer-events: none; }
 .scene-customer-art .bounded-person { width: 100%; height: auto; max-height: 100%; }
 .stage-guest { position: absolute; z-index: 6; pointer-events: none; display: block; }
+.stage-guest-contact-shadow { position: absolute; z-index: 1; pointer-events: none; }
 .stage-guest-underlay { position: absolute; display: block; overflow: hidden; }
 .stage-guest-underlay > img { display: block; width: 100%; height: 100%; object-fit: fill; }
 .stage-guest-body, .stage-guest-forearm { position: absolute; }

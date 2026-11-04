@@ -247,6 +247,7 @@ export function stageProps(prefix: StagePrefix): string {
 /** R21 层缺失时，来客退回 R7 背向净件；未知候选键不出人物。 */
 export interface StageGuest {
   html: string;
+  shadow?: string;
   key: string;
   source: string | null;
   missing: string | null;
@@ -276,7 +277,8 @@ export function stageGuestFigure(
   const contact = stageGuestContact(key);
   if (contact) {
     const html = `<div class="${esc(className)} stage-guest is-contact"${test}${keyAttr} data-source="${esc(contact.assetId)}" style="left:0;top:0;width:1586px;height:992px">${stageLayer(contact.assetId, 'stage-guest-body')}</div>`;
-    return { html, key, source: contact.assetId, missing: null, avatarId };
+    const shadow = stageLayer(`R59-GUEST-${key.toUpperCase()}-SHADOW`, 'stage-guest-contact-shadow');
+    return { html, shadow, key, source: contact.assetId, missing: null, avatarId };
   }
   if (hasLayers(bodyId, armId)) {
     const reg = GUEST_REGISTER[key]!;
