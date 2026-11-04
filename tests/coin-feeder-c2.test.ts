@@ -44,6 +44,22 @@ afterEach(() => {
 });
 
 describe('C2 投币接入', () => {
+  it('#187 持续按住21枚只按真实成功数追加队列，释放不重复', async () => {
+    vi.useFakeTimers();
+    const h = await setup();
+    try {
+      const button=()=>h.root.querySelector<HTMLButtonElement>('[data-testid=credit-one]')!;
+      button().dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:1,pointerType:'mouse'}));
+      vi.advanceTimersByTime(4000);
+      expect(h.state().wallet.cash).toBe(5900);
+      expect(feederOf(h).stats()).toMatchObject({accepted:21});
+      const stats=feederOf(h).stats();expect(stats.visible).toBeLessThanOrEqual(8);
+      expect(stats.accepted).toBe(stats.completed+stats.visible+stats.pending);
+      button().dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'mouse'}));
+      button().dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+      vi.advanceTimersByTime(2000);expect(h.state().wallet.cash).toBe(5900);expect(feederOf(h).stats().accepted).toBe(21);
+    } finally {h.app.dispose();vi.useRealTimers();}
+  });
   it('启用本地 C2 时渲染大铜槽 stage，单枚成功只排一次', async () => {
     const h = await setup();
     expect(h.root.querySelector('[data-coin-c2]')).not.toBeNull();

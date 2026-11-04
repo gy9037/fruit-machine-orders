@@ -8,7 +8,7 @@ export interface CoinFeederSuccess {
   coins: number;
 }
 
-/** 每次点击保存一枚投币；队列只播放已到账的硬币，不自动发起交易。 */
+/** 单击或鼠标持续按住逐枚投币；视觉队列只播放已到账的硬币。 */
 export interface CoinFeederOptions {
   root: HTMLElement;
   allowed: () => boolean;
@@ -24,6 +24,9 @@ export class CoinFeeder {
   private total = 0;
   private disposed = false;
   private key: string | null = null;
+  private held: { id: number; button: HTMLElement } | null = null;
+  private holdTimer: ReturnType<typeof setTimeout> | null = null;
+  private suppressMouseClick = false;
   private cleanup: Array<() => void> = [];
   private c2: CoinC2Renderer | null = null;
   private c2Stage: HTMLElement | null = null;
@@ -31,10 +34,37 @@ export class CoinFeeder {
 
   constructor(private readonly opts: CoinFeederOptions) {
     const doc = opts.root.ownerDocument;
-    const listen = (target: EventTarget | null, type: string, fn: EventListener) => {
-      target?.addEventListener(type, fn);
-      this.cleanup.push(() => target?.removeEventListener(type, fn));
+    const listen = (target: EventTarget | null, type: string, fn: EventListener, capture = false) => {
+      target?.addEventListener(type, fn, capture);
+      this.cleanup.push(() => target?.removeEventListener(type, fn, capture));
     };
+    listen(opts.root, 'pointerdown', e => {
+      const p = e as PointerEvent;
+      if (p.pointerType !== 'mouse' || p.button !== 0 || !p.isPrimary) return;
+      this.cancelHold();
+      this.suppressMouseClick = false;
+      const button = p.target instanceof Element ? p.target.closest<HTMLElement>('[data-action="credit-one"]') : null;
+      if (button === null || !opts.root.contains(button) || !this.canInsert()) return;
+      this.held = { id: p.pointerId, button };
+      this.holdTimer = setTimeout(() => this.repeatHeld(), 400);
+    });
+    // 子元素之间移动仍在同一投币键内；真正离开后必须重新按下才会续投。
+    listen(opts.root, 'pointerout', e => {
+      const p = e as PointerEvent;
+      if (this.held?.id === p.pointerId && p.target instanceof Node && this.held.button.contains(p.target)
+        && !(p.relatedTarget instanceof Node && this.held.button.contains(p.relatedTarget))) this.cancelHold();
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(doc, type, e => {
+      if (this.held?.id === (e as PointerEvent).pointerId) this.cancelHold();
+    });
+    // 长按已逐枚结算，释放合成的鼠标 click 不能再算一枚。键盘 click 不受影响。
+    listen(opts.root, 'click', e => {
+      const m = e as MouseEvent;
+      if (!this.suppressMouseClick || m.detail === 0 || !(m.target instanceof Element)
+        || !m.target.closest('[data-action="credit-one"]')) return;
+      this.suppressMouseClick = false;
+      m.preventDefault(); m.stopImmediatePropagation();
+    }, true);
     // 屏蔽系统按键重复；Space/Enter 的一次完整按放与鼠标单击一致。
     listen(opts.root, 'keydown', e => {
       const k = e as KeyboardEvent;
@@ -47,7 +77,10 @@ export class CoinFeeder {
       if (this.key !== k.key) return;
       k.preventDefault(); this.key = null; this.click();
     });
-    listen(opts.root, 'focusout', () => { this.key = null; });
+    listen(opts.root, 'focusout', e => {
+      this.key = null;
+      if (this.held !== null && e.target instanceof Node && this.held.button.contains(e.target)) this.cancelHold();
+    });
     listen(doc.defaultView, 'blur', () => this.stop());
     listen(doc, 'visibilitychange', () => { if (doc.visibilityState === 'hidden') this.stop(); });
     listen(doc.defaultView, 'pagehide', () => this.stop());
@@ -62,13 +95,33 @@ export class CoinFeeder {
   }
 
   click(): void {
-    if (!this.canInsert() || !this.opts.insert()) return;
+    this.insertOne();
+  }
+
+  private cancelHold(): void {
+    if (this.holdTimer !== null) clearTimeout(this.holdTimer);
+    this.holdTimer = null;
+    this.held = null;
+  }
+
+  private repeatHeld(): void {
+    this.holdTimer = null;
+    if (this.held === null || !this.held.button.isConnected || !this.canInsert()) { this.cancelHold(); return; }
+    this.suppressMouseClick = true;
+    if (!this.insertOne()) { this.cancelHold(); return; }
+    if (this.held !== null && this.canInsert()) this.holdTimer = setTimeout(() => this.repeatHeld(), 180);
+    else this.cancelHold();
+  }
+
+  private insertOne(): boolean {
+    if (!this.canInsert() || !this.opts.insert()) return false;
     this.total++;
     this.sync();
-    if (this.opts.reducedMotion()) return;
+    if (this.opts.reducedMotion()) return true;
     // C2 由成功事件 accept() 排入视觉队列；没有 C2 时保留旧单币滑入回退。
-    if (this.c2Stage !== null && !this.c2Failed) return;
+    if (this.c2Stage !== null && !this.c2Failed) return true;
     this.addFallbackCoin();
+    return true;
   }
 
   /** 只接成功 InsertCoins：失败、重放或关闭后的迟到回调不得进入视觉队列。 */
@@ -126,19 +179,19 @@ export class CoinFeeder {
   }
 
   sync(): void {
-    if (!this.canInsert()) this.key = null;
+    if (!this.canInsert()) { this.key = null; this.cancelHold(); }
     if (this.opts.reducedMotion()) this.clearVisuals();
     if (this.c2Stage !== null && !this.c2Stage.isConnected) this.releaseC2();
     if (!this.disposed && !this.opts.reducedMotion()) this.ensureC2();
     if (this.c2Failed) this.c2Stage?.closest('.coin-chute-visual')?.classList.add('c2-failed');
     this.c2?.refresh();
     const receipt = this.opts.root.querySelector<HTMLElement>('[data-coin-receipt]');
-    if (receipt) receipt.textContent = this.total > 0 ? `本次已投入 ${this.total} 币` : '每点一次放入 1 币 · 可连续点击';
+    if (receipt) receipt.textContent = this.total > 0 ? `本次已投入 ${this.total} 币` : '每点一次放入 1 币 · 按住鼠标连续投币';
   }
 
-  /** 只清演出和待释放按键；绝无未结算的自动扣款。 */
+  /** 停止持续输入并清演出；已成功的投币不撤销。 */
   stop(): void {
-    this.key = null; this.clearVisuals();
+    this.key = null; this.cancelHold(); this.clearVisuals();
   }
 
   private clearVisuals(): void {

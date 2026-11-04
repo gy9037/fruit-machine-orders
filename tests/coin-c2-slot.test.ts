@@ -14,12 +14,11 @@ function fakeCanvasContext(): CanvasRenderingContext2D {
 }
 
 async function setup(c2: boolean): Promise<Harness> {
+  const real = assets.assetUrl;
+  vi.spyOn(assets, 'assetUrl').mockImplementation((id) =>
+    id === 'C2-COIN-TRAY' ? (c2 ? '/test-c2-tray.png' : null) : id === 'C2-COIN-TOKEN' ? (c2 ? '/test-c2-token.png' : null) : real(id),
+  );
   if (c2) {
-    vi.stubEnv('VITE_C2_COIN', '1');
-    const real = assets.assetUrl;
-    vi.spyOn(assets, 'assetUrl').mockImplementation((id) =>
-      id === 'C2-COIN-TRAY' ? '/test-c2-tray.png' : id === 'C2-COIN-TOKEN' ? '/test-c2-token.png' : real(id),
-    );
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       (() => fakeCanvasContext()) as unknown as typeof HTMLCanvasElement.prototype.getContext,
     );
@@ -32,7 +31,7 @@ async function setup(c2: boolean): Promise<Harness> {
 }
 
 beforeEach(() => {
-  // 测试必须自己决定 C2 开关，不能依赖 shell 的 VITE_C2_COIN。
+  // 即使旧开关为0，只要已交资源存在也要启用；缺资源由测试自己控制。
   vi.unstubAllEnvs();
   vi.stubEnv('VITE_C2_COIN', '0');
 });
@@ -43,7 +42,7 @@ afterEach(() => {
 });
 
 describe('C2 小投币口静态入口', () => {
-  it('C2 启用时小口只渲染 C2 托盘图，无 canvas/动画舞台', async () => {
+  it('#187 已交 C2 资源存在时不依赖构建开关，小口渲染托盘图', async () => {
     const h = await setup(true);
     const slot = h.root.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
     expect(slot.querySelector('.coin-c2-slot')).not.toBeNull();
@@ -68,7 +67,7 @@ describe('C2 小投币口静态入口', () => {
     expect(small.querySelector('[data-coin-c2]')).toBeNull();
   });
 
-  it('C2 未启用时小口回退旧静态槽，仍可打开弹窗', async () => {
+  it('C2 缺图时小口回退旧静态槽，仍可打开弹窗', async () => {
     const h = await setup(false);
     const slot = h.root.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
     expect(slot.querySelector('.coin-c2-slot')).toBeNull();
