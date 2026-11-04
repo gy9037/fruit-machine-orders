@@ -9,7 +9,7 @@ import type { Command, GameConfig, GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { affectedLegacyState, asV3Text, asV5Text, buildLegacy } from './fruit-103-helpers';
-import { bundledLegacyConfigs, economy2Config, economy3Config, economy4Config, forceStop, newState, sampleConfig, SEED, withoutMachineMigration } from './helpers';
+import { bundledLegacyConfigs, economy2Config, economy3Config, economy4Config, forceStop, seedNextStop, newState, sampleConfig, SEED, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager } from './t5-helpers';
 import { driver, fixedBox, itemId, withItems } from './t4-helpers';
 
@@ -117,7 +117,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     const after = decoded.state;
     expect(after.machine.pendingSpin).toEqual({ ...before.machine.pendingSpin, credit: null });
     expect(after.machine.credit).toEqual({ value: { num: 0, den: 1 } });
-    const store = createStore({ initial: after, config: forceStop(config, 'apple_big_1'), assertInvariants: true });
+    const store = createStore({ initial: seedNextStop(after, config, 'apple_big_1'), config, assertInvariants: true });
     const send = (body: Body) => store.dispatch({ ...body, meta: store.nextMeta()! } as Command);
     expect(send({ type: 'CompleteSpin', spinId: after.machine.pendingSpin!.spinId }).ok).toBe(true);
     const done = store.getState();

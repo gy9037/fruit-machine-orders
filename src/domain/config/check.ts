@@ -3,6 +3,7 @@
 
 import { BOX_ITEM_SIZES } from '../box-layout';
 import { ratioLe } from '../math';
+import { singleBetExpectedValue } from '../rtp';
 import type { Ratio } from '../math';
 import type { ComponentEffect, GameConfig } from './types';
 import { POINT_REWARD_KEY } from './types';
@@ -512,20 +513,8 @@ function isRatioWithin(r: Ratio, cap: Ratio): boolean {
   return BigInt(r.num) * BigInt(cap.den) <= BigInt(cap.num) * BigInt(r.den);
 }
 
-/**
- * 单押某图案的基础 RTP = Σ(该图案格权重×倍率)/总权重 × SCORE_VALUE_MINOR / BET_COIN_MINOR。
- * 按基础回收价计价（尾数可独立回收，价值守恒）；BigInt 精确比较，不做浮点舍入。
- */
+/** Main and LUCK gifts share the same exact expectation as runtime loadout checks. */
 export function singleBetRtpWithin(config: GameConfig, weights: readonly number[], symbolId: string, cap: Ratio): boolean {
-  const { cells, scoreToFruit, bet } = config.machine;
-  let hit = 0n;
-  let total = 0n;
-  cells.forEach((c, i) => {
-    const w = BigInt(weights[i] ?? 0);
-    total += w;
-    if (c.symbolId === symbolId) hit += w * BigInt(c.multiplier);
-  });
-  return (
-    hit * BigInt(scoreToFruit.scoreValueMinor) * BigInt(cap.den) <= BigInt(cap.num) * total * BigInt(bet.coinMinor)
-  );
+  const payout = singleBetExpectedValue(config, weights, symbolId, 1);
+  return payout !== null && payout.num * BigInt(cap.den) <= BigInt(cap.num) * payout.den * BigInt(config.machine.bet.coinMinor);
 }

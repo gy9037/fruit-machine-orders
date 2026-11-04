@@ -14,18 +14,20 @@ const assets = (s: GameState) => ({ wallet: s.wallet, machine: s.machine, invent
 const part = (defId: string, level: number, slot?: string) => ({ defId, upgrade: { pathId: defId, level }, ...(slot ? { slot } : {}) });
 
 describe('#120 既有合同的具体装拆路径 [Store＋合法前置档]', () => {
-  it('A：增产→节能→苹果；同槽替换成功；逆序拆空保级与尾数（G-LUCK 权重下不触发 cap）', () => {
+  it('A：合法父组合不可卸为超限子集；逆序拆空保级与尾数', () => {
     const start = withItems(newState(config), config, [part('bulk', 1), part('efficiency', 2), part('apple_focus', 3), part('bulk', 2)]);
     start.machine.credit = { value: { num: 291, den: 5 } }; // 定向尾数前态，非投币来源证明。
     const d = driver(config, start);
     const total = start.wallet.cash * 5 + 291;
     for (const n of [1, 2, 3]) d.ok({ type: 'InstallComponent', itemId: itemId(n), slotId: `slot_${n}` });
-    // G-LUCK 权重把苹果主停 RTP 降到约 0.845，本组合现在仍在 0.99 上限内，可正常卸下。
-    d.ok({ type: 'UninstallComponent', slotId: 'slot_1' });
+    // Total gift expectation now exposes the unsafe subset; keep assets intact.
+    const before = structuredClone(d.s());
+    expect(d.send({ type: 'UninstallComponent', slotId: 'slot_1' })).toMatchObject({ ok: false, reason: 'E_RTP_CAP' });
+    expect(assets(d.s())).toEqual(assets(before));
     d.ok({ type: 'InstallComponent', itemId: itemId(4), slotId: 'slot_1' });
     expect(d.s().inventory.items[itemId(1)]).toMatchObject({ location: 'warehouse', upgrade: { pathId: 'bulk', level: 1 } });
-    // 替回原父组合，再沿合法逆序逐件拆空。
     d.ok({ type: 'InstallComponent', itemId: itemId(1), slotId: 'slot_1' });
+    // Remove focus before cost/yield support so each remaining state is legal.
     for (const slotId of ['slot_3', 'slot_2', 'slot_1']) d.ok({ type: 'UninstallComponent', slotId });
     expect(Object.values(d.s().machine.slots)).toEqual([null, null, null]);
     expect(Object.values(d.s().inventory.items).map((i) => [i.location, i.upgrade!.level])).toEqual([['warehouse', 1], ['warehouse', 2], ['warehouse', 3], ['warehouse', 2]]);
@@ -36,20 +38,22 @@ describe('#120 既有合同的具体装拆路径 [Store＋合法前置档]', () 
   it('B：苹果→西瓜→节能；G-LUCK 权重下可逆序拆空', () => {
     const d = driver(config, withItems(newState(config), config, [part('apple_focus', 3), part('watermelon_focus', 3), part('efficiency', 2)]));
     for (const n of [1, 2, 3]) d.ok({ type: 'InstallComponent', itemId: itemId(n), slotId: `slot_${n}` });
-    // G-LUCK 权重下苹果／西瓜单押主停 RTP 约 0.845，本组合仍在 0.99 内，可逆序拆空。
+    // Total main-plus-gift expectation of this combination stays within 0.99.
     for (const slotId of ['slot_3', 'slot_2', 'slot_1']) d.ok({ type: 'UninstallComponent', slotId });
     expect(Object.values(d.s().machine.slots)).toEqual([null, null, null]);
     expect(Object.values(d.s().inventory.items).map((i) => i.upgrade!.level)).toEqual([3, 3, 2]);
   });
 
-  it('C：增产3＋旧节能＋西瓜3；G-LUCK 权重下可转换并拆空', () => {
+  it('C：含赠灯后拒绝超限转换；先拆导向可恢复转换', () => {
     const start = withItems(newState(config), config, [part('bulk', 3, 'slot_1'), { defId: 'efficiency', slot: 'slot_2', upgrade: { pathId: 'efficiency_legacy', level: 1 } }, part('watermelon_focus', 3, 'slot_3')]);
     const d = driver(config, start);
     d.ok({ type: 'InsertCoins', amountMinor: 333 });
-    // G-LUCK 权重下西瓜主停 RTP 约 0.846，增产3＋旧节能＋西瓜3 仍在 0.99 内：可先转换旧件，再拆空。
+    const before = structuredClone(d.s());
+    expect(d.send({ type: 'ConvertLegacyComponent', itemId: itemId(2) })).toMatchObject({ ok: false, reason: 'E_RTP_CAP' });
+    expect(assets(d.s())).toEqual(assets(before));
+    d.ok({ type: 'UninstallComponent', slotId: 'slot_3' });
     d.ok({ type: 'ConvertLegacyComponent', itemId: itemId(2) });
     expect(d.s().inventory.items[itemId(2)]!.upgrade).toEqual({ pathId: 'efficiency', level: 1 });
-    d.ok({ type: 'UninstallComponent', slotId: 'slot_3' });
     d.ok({ type: 'UninstallComponent', slotId: 'slot_2' });
     expect(Object.values(d.s().machine.slots)).toEqual([itemId(1), null, null]);
   });

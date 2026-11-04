@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { settle, currentModifiers } from '../src/domain';
 import { betRuleBody, settlementDetail } from '../src/ui/views/machine';
-import { sampleConfig, newState, forceStop } from './helpers';
+import { sampleConfig, newState, seedNextStop } from './helpers';
 import { mount, openMachine } from './t6-helpers';
 import { driver, withItems } from './t4-helpers';
 import { v2Repaired } from './first-repair-helpers';
@@ -26,13 +26,13 @@ describe('#186 reward displays use settlement units and sources', () => {
   it.each([false, true])('previews current bet, modifiers and remainder through the same settlement; changed config=%s', async changed => {
     const original = sampleConfig();
     const appleIndex = original.machine.cells.find(c => c.symbolId === 'apple' && c.multiplier === 5)!.index;
-    const config = forceStop(original, original.machine.cells[appleIndex]!.id);
+    const config = structuredClone(original);
     if (changed) {
       config.machine.cells[appleIndex]!.multiplier = 7;
       config.machine.scoreToFruit.scoreValueMinor = 80;
       config.fruits.find(f => f.id === 'apple')!.priceMinor = 30;
     }
-    const state = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency_legacy', level: 1 } }]);
+    const state = seedNextStop(withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency_legacy', level: 1 } }]), config, config.machine.cells[appleIndex]!.id);
     state.machine.bets.apple = 2;
     state.inventory.remainders.apple = 20;
     const d = driver(config, state);

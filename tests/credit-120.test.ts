@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { apply, balanceAt, coinsNeeded, creditBalance, legacyConversion } from '../src/domain';
 import type { Command, GameState, Ratio } from '../src/domain';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { forceStop, seedNextStop, newState, sampleConfig } from './helpers';
 import { driver, itemId, types, withItems } from './t4-helpers';
 
 const config = sampleConfig();
@@ -151,9 +151,9 @@ describe('每分成本与投币换分 [单元]', () => {
 
 describe('奖励与旧节能 [单元]', () => {
   it('奖励仍按本局押分 × 倍率 × yield：新节能不减产；旧节能 0.90 每分成本、0.85 奖励（投 9 币得 10 分）', () => {
-    const cfg = forceStop(config, 'apple_big_1');
+    const cfg = config;
     const run = (spec: Parameters<typeof withItems>[2], coins: number) => {
-      const d = driver(cfg, withItems(newState(cfg), cfg, spec));
+      const d = driver(cfg, seedNextStop(withItems(newState(cfg), cfg, spec), cfg, 'apple_big_1'));
       d.ok({ type: 'InsertCoins', amountMinor: coins });
       d.ok({ type: 'SetBet', symbolId: 'apple', amount: 10 });
       d.ok({ type: 'StartSpin' });

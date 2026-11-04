@@ -4,7 +4,7 @@ import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
 import rawLegacyEconomy3 from '../config/legacy/m1-economy-3.config.json';
 import rawLegacyEconomy4 from '../config/legacy/m1-economy-4.config.json';
 import rawLegacyEconomy5 from '../config/legacy/m1-economy-5.config.json';
-import { createInitialState, validateConfig } from '../src/domain';
+import { createInitialState, validateConfig, currentModifiers, pickWeighted } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
 import { loadBundledLegacyConfigs } from '../src/app/config';
@@ -130,4 +130,18 @@ export function forceStop(config: GameConfig, cellId: string): GameConfig {
 export function withoutMachineMigration<T extends Pick<GameState, 'inventory' | 'machine'>>(s: T): Pick<GameState, 'inventory' | 'machine'> {
   const items = Object.fromEntries(Object.entries(s.inventory.items).map(([id, it]) => [id, { ...it, upgrade: null }]));
   return { inventory: { ...s.inventory, items }, machine: { ...s.machine, credit: null } };
+}
+
+/** Deterministic unit-test precondition under real probabilities; never replaces weights or bypasses RTP. */
+export function seedNextStop(state: GameState, config: GameConfig, cellId: string): GameState {
+  const weights = currentModifiers(state, config).weights;
+  const index = config.machine.cells.findIndex(c => c.id === cellId);
+  if (index < 0) throw new Error(`Unknown test cell ${cellId}`);
+  let rng = state.rng;
+  for (let i = 0; i < 100_000; i++) {
+    const draw = pickWeighted(rng, weights);
+    if (draw.value === index) return { ...state, rng };
+    rng = draw.rng;
+  }
+  throw new Error(`No deterministic seed found for ${cellId}`);
 }
