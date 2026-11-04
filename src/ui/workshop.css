@@ -204,23 +204,23 @@
 .mask-tile:only-child { border: 0; }
 .mask-cell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
 
-/* R14：放大镜锚在当前件占格中心，半径 7 设计 px、自转 ±8°、1600ms 一圈。
-   圆心在 128 视图的 (52,50)，119 显示时距盒左上 (48.3,46.5)，所以偏移与旋转中心都按圆心算。
-   未开始/已揭晓/完成不输出节点；暂停冻结、恢复续播；减少动态静止在 0ms 位。 */
+/* R59：放大镜从开箱开始锚在当前件占格中心，半径 7 设计 px、1300ms 一圈。
+   镜柄保持固定朝向，只平移、不自转；圆心在 128 视图的 (52,50)。
+   已揭晓/完成不输出节点；暂停冻结、恢复续播；减少动态静止在 0ms 位。 */
 .search-lens {
   position: absolute; left: 50%; top: 50%; width: 119px; height: 119px;
   margin: -46.5px 0 0 -48.3px; pointer-events: none;
   transform-origin: 48.3px 46.5px;
-  animation: search-lens-r14 1600ms linear infinite;
+  animation: search-lens-r14 1300ms linear infinite;
   filter: drop-shadow(0 2px 6px #000c);
 }
 .search-lens svg { display: block; width: 100%; height: 100%; }
 @keyframes search-lens-r14 {
-  0% { transform: translate(0, -7px) rotate(-8deg); }
-  25% { transform: translate(7px, 0) rotate(0deg); }
-  50% { transform: translate(0, 7px) rotate(8deg); }
-  75% { transform: translate(-7px, 0) rotate(0deg); }
-  100% { transform: translate(0, -7px) rotate(-8deg); }
+  0% { transform: translate(0, -7px); }
+  25% { transform: translate(7px, 0); }
+  50% { transform: translate(0, 7px); }
+  75% { transform: translate(-7px, 0); }
+  100% { transform: translate(0, -7px); }
 }
 .is-page-hidden .search-lens { animation-play-state: paused; }
 
@@ -390,8 +390,8 @@
 .high-contrast .search-side-note, .high-contrast .search-side-fine, .high-contrast .search-notes-body p { color: #fff; }
 
 /* 减少动态：保持静止放大镜（0ms 位），不循环、不闪；暂停由页面隐藏类冻结。 */
-.reduce-motion .search-lens { animation: none; transform: translate(0, -7px) rotate(-8deg); }
-@media (prefers-reduced-motion: reduce) { .search-lens { animation: none; transform: translate(0, -7px) rotate(-8deg); } }
+.reduce-motion .search-lens { animation: none; transform: translate(0, -7px); }
+@media (prefers-reduced-motion: reduce) { .search-lens { animation: none; transform: translate(0, -7px); } }
 
 /* ── 改装 L06：固定 1586×992 设计舞台（#139 Page2） ──
    workshop-clean.png 已是整页净底：招牌、门背灯板与电路、三槽与槽铭牌、空白夹板、绿色主按钮

@@ -50,7 +50,7 @@ describe('#141 R11 引导与购买/搜箱分离', () => {
     expect(current.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(current.querySelector('.search-lens svg')).not.toBeNull();
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-lens-r14 1600ms linear infinite');
+    expect(css).toContain('animation: search-lens-r14 1300ms linear infinite');
     expect(css).toContain('@keyframes search-lens-r14');
     expect(css).not.toContain('animation: search-spin');
     h.advance(30000);

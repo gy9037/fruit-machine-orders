@@ -28,11 +28,11 @@ describe('#139 搜箱 L05 舞台', () => {
     expect(h.root.querySelectorAll('.box-grid-cell')).toHaveLength(h.state().boxes!.layout.w * h.state().boxes!.layout.h);
     // 当前件只有一个固定弧长圈；正文不写倒计时/百分比。
     expect(h.text('[data-testid=search-status]')).not.toMatch(/%|秒/);
-    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(0);
+    expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     h.advance(h.config.boxes.openMs + 250);
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     const css = readFileSync('src/ui/workshop.css', 'utf8');
-    expect(css).toContain('animation: search-lens-r14 1600ms linear infinite');
+    expect(css).toContain('animation: search-lens-r14 1300ms linear infinite');
     expect(css).toContain('.is-page-hidden .search-lens');
     expect(css).toContain('.reduce-motion .search-lens');
   });
