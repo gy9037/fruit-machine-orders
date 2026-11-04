@@ -173,6 +173,7 @@ function lamps(ctx: Ctx, s: GameState): string {
       const state = frameState.toLowerCase();
       const name = symbolName(symbolId);
       const tier = iconTier(cell.multiplier);
+      const labelEdge = pos.row === 1 ? 'top' : pos.row === 7 ? 'bottom' : pos.col === 1 ? 'left' : 'right';
       const reward = cellReward(ctx, cell.index);
       const giftText = gift === undefined ? '' : gift === 'payout' ? '，送灯中奖' : gift === 'empty' ? '，送灯空灯' : '，送灯被吃';
       const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}（${tier.label}图标）：${reward}${bet > 0 ? '，已押' : ''}${hit ? '，本局落点' : ''}${giftText}`;
@@ -191,7 +192,7 @@ function lamps(ctx: Ctx, s: GameState): string {
         <span class="m35-lamp-face"${faceAttrs} aria-hidden="true">${faceArt}</span>
         ${symbol}
         ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
-        <span class="m35-lamp-mult num" aria-hidden="true">×${cell.multiplier}</span>
+        <span class="m35-lamp-mult num" data-edge="${labelEdge}" aria-hidden="true">×${cell.multiplier}</span>
       </div>`;
     })
     .join('');
