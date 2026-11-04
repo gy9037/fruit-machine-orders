@@ -36,4 +36,10 @@ describe('C2 硬币状态曲线', () => {
     expect(second.release - first.release).toBe(240);
     expect(second.x - first.x).toBe(56);
   });
+
+  it('#218 等待币同高度同朝向，显示次序不取决于复用槽位', () => {
+    const a=c2CoinState(250,7,0)!,b=c2CoinState(250,0,1)!;
+    expect(a.y).toBe(b.y);expect(a.angle).toBe(b.angle);
+    expect(b.x-a.x).toBe(56);
+  });
 });

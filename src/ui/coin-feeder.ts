@@ -1,6 +1,7 @@
 import { assetUrl } from './assets';
 import { CoinC2Renderer, c2CoinAssets } from './coin-c2';
 import type { CoinQueueSnapshot } from './coin-queue';
+import { COIN_CONTINUOUS_GAP_MS } from './coin-queue';
 
 /** 一次已确认的 InsertCoins 成功事件：id 来自本次提交，coins 只表示要播放的整币数量。 */
 export interface CoinFeederSuccess {
@@ -22,6 +23,8 @@ export class CoinFeeder {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private coins: HTMLElement[] = [];
   private total = 0;
+  private consecutive = 0;
+  private lastInsertAt = -Infinity;
   private disposed = false;
   private key: string | null = null;
   private held: { id: number; button: HTMLElement } | null = null;
@@ -109,12 +112,17 @@ export class CoinFeeder {
     if (this.held === null || !this.held.button.isConnected || !this.canInsert()) { this.cancelHold(); return; }
     this.suppressMouseClick = true;
     if (!this.insertOne()) { this.cancelHold(); return; }
-    if (this.held !== null && this.canInsert()) this.holdTimer = setTimeout(() => this.repeatHeld(), 180);
+    if (this.held !== null && this.canInsert()) this.holdTimer = setTimeout(() => this.repeatHeld(), this.consecutive >= 10 ? 90 : 180);
     else this.cancelHold();
   }
 
   private insertOne(): boolean {
-    if (!this.canInsert() || !this.opts.insert()) return false;
+    if (!this.canInsert() || !this.opts.insert()) {
+      this.consecutive = 0; this.lastInsertAt = -Infinity; this.c2?.resetCadence(); return false;
+    }
+    const now = this.now();
+    this.consecutive = now - this.lastInsertAt > COIN_CONTINUOUS_GAP_MS ? 1 : this.consecutive + 1;
+    this.lastInsertAt = now;
     this.total++;
     this.sync();
     if (this.opts.reducedMotion()) return true;
@@ -191,6 +199,7 @@ export class CoinFeeder {
 
   /** 停止持续输入并清演出；已成功的投币不撤销。 */
   stop(): void {
+    this.consecutive = 0; this.lastInsertAt = -Infinity;
     this.key = null; this.cancelHold(); this.clearVisuals();
   }
 

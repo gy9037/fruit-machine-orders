@@ -3,6 +3,8 @@
 // 队列只保存计数与时间，不按数量创建 DOM/图片；draw 端再把可见槽位映射到 C2 状态曲线。
 
 export const COIN_C2_STEP_MS = 240;
+export const COIN_C2_FAST_STEP_MS = 120;
+export const COIN_CONTINUOUS_GAP_MS = 600;
 export const COIN_C2_MAX_VISIBLE = 8;
 export const COIN_C2_RELEASE_DELAY_MS = 280;
 export const COIN_C2_VISIBLE_MS = 1000;
@@ -23,11 +25,14 @@ export interface CoinQueueVisual {
   id: string;
   born: number;
   release: number;
+  /** 等待列的连续位置；独立于复用的绘制槽位，释放后固定在推进起点。 */
+  queueIndex: number;
 }
 
 interface Batch {
   id: string;
   left: number;
+  ordinal: number;
 }
 
 interface Active {
@@ -35,6 +40,7 @@ interface Active {
   slot: number;
   born: number;
   release: number;
+  precedingReleases: number[];
 }
 
 function validNow(now: number): boolean {
@@ -49,6 +55,8 @@ export class CoinQueue {
   private completed = 0;
   private pending = 0;
   private lastRelease = -Infinity;
+  private burstAccepted = 0;
+  private lastAcceptedAt = -Infinity;
 
   /**
    * 追加一笔已确认的成功事件。同一稳定 ID 只接收一次；count 是本次事件的整币数量。
@@ -61,7 +69,10 @@ export class CoinQueue {
     if (!Number.isSafeInteger(this.accepted + count)) throw new RangeError('投币计数溢出');
     if (this.seen.has(id)) return false;
     this.seen.add(id);
-    this.batches.push({ id, left: count });
+    if (now - this.lastAcceptedAt > COIN_CONTINUOUS_GAP_MS) this.burstAccepted = 0;
+    this.batches.push({ id, left: count, ordinal: this.burstAccepted + 1 });
+    this.burstAccepted += count;
+    this.lastAcceptedAt = now;
     this.pending += count;
     this.accepted += count;
     this.update(now);
@@ -80,10 +91,13 @@ export class CoinQueue {
       while (used.has(slot)) slot++;
       const batch = this.batches[0];
       if (batch === undefined) break;
-      const release = Math.max(now + COIN_C2_RELEASE_DELAY_MS, this.lastRelease + COIN_C2_STEP_MS);
+      const step = batch.ordinal > 10 ? COIN_C2_FAST_STEP_MS : COIN_C2_STEP_MS;
+      const release = Math.max(now + COIN_C2_RELEASE_DELAY_MS, this.lastRelease + step);
+      const precedingReleases = this.active.filter(coin => coin.release > now - 100).map(coin => coin.release);
       this.lastRelease = release;
-      this.active.push({ id: batch.id, slot, born: now, release });
+      this.active.push({ id: batch.id, slot, born: now, release, precedingReleases });
       batch.left--;
+      batch.ordinal++;
       this.pending--;
       if (batch.left === 0) this.batches.shift();
     }
@@ -96,7 +110,12 @@ export class CoinQueue {
     return this.active.map((coin) => {
       const age = now - coin.born;
       const localMs = age < 220 ? age : now < coin.release ? 250 : now - coin.release + 280 + coin.slot * COIN_C2_STEP_MS;
-      return { slot: coin.slot, localMs, id: coin.id, born: coin.born, release: coin.release };
+      // 前币离队后用100ms补齐一个位置；推进币锁在列首起点，不因新币占槽改变轨迹。
+      const queueIndex = coin.precedingReleases.reduce((sum, release) => {
+        const t = Math.max(0, Math.min(1, (Math.min(now, coin.release) - release) / 100));
+        return sum + 1 - t * t * (3 - 2 * t);
+      }, 0);
+      return { slot: coin.slot, localMs, id: coin.id, born: coin.born, release: coin.release, queueIndex };
     });
   }
 
@@ -119,7 +138,11 @@ export class CoinQueue {
     this.completed = 0;
     this.pending = 0;
     this.lastRelease = -Infinity;
+    this.resetCadence();
   }
+
+  /** 只重置后续输入节奏，已成功排队的硬币仍完整播放。 */
+  resetCadence(): void { this.burstAccepted = 0; this.lastAcceptedAt = -Infinity; }
 
   /** 图片就绪晚于入队时，把已经生成的出生/释放时间整体后移，保证从可见首帧完整播放。 */
   shift(ms: number): void {
@@ -127,6 +150,7 @@ export class CoinQueue {
     for (const coin of this.active) {
       coin.born += ms;
       coin.release += ms;
+      coin.precedingReleases = coin.precedingReleases.map(time => time + ms);
     }
     if (this.lastRelease !== -Infinity) this.lastRelease += ms;
   }
