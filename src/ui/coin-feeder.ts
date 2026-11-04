@@ -101,6 +101,12 @@ export class CoinFeeder {
     this.insertOne();
   }
 
+  private resetSequence(): void {
+    this.sequenceCount = 0;
+    this.lastSuccessAt = -Infinity;
+    this.c2?.resetSequence();
+  }
+
   private cancelHold(): void {
     if (this.holdTimer !== null) clearTimeout(this.holdTimer);
     this.holdTimer = null;
@@ -109,7 +115,7 @@ export class CoinFeeder {
 
   private repeatHeld(): void {
     this.holdTimer = null;
-    if (this.held === null || !this.held.button.isConnected || !this.canInsert()) { this.cancelHold(); return; }
+    if (this.held === null || !this.held.button.isConnected || !this.canInsert()) { this.resetSequence(); this.cancelHold(); return; }
     this.suppressMouseClick = true;
     if (!this.insertOne()) { this.cancelHold(); return; }
     if (this.held !== null && this.canInsert()) this.holdTimer = setTimeout(() => this.repeatHeld(), this.sequenceCount >= COIN_FAST_AFTER ? 90 : 180);
@@ -117,7 +123,10 @@ export class CoinFeeder {
   }
 
   private insertOne(): boolean {
-    if (!this.canInsert() || !this.opts.insert()) return false;
+    if (!this.canInsert() || !this.opts.insert()) {
+      this.resetSequence();
+      return false;
+    }
     const now = this.now();
     if (now - this.lastSuccessAt > COIN_SEQUENCE_GAP_MS) this.sequenceCount = 0;
     this.sequenceCount++;

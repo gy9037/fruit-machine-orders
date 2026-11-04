@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as assets from '../src/ui/assets';
 import type { CoinFeeder } from '../src/ui/coin-feeder';
+import type { CoinQueue } from '../src/ui/coin-queue';
 import { mount, newState, openMachine, setHidden, type Harness } from './t6-helpers';
 
 const feederOf = (h: Harness): CoinFeeder => (h.app as unknown as { coinFeeder: CoinFeeder }).coinFeeder;
@@ -44,6 +45,25 @@ afterEach(() => {
 });
 
 describe('C2 投币接入', () => {
+  it('#218 十币后保存拒绝再短间隔恢复：输入与C2都回原速，保留全部成功币', async () => {
+    vi.useFakeTimers();
+    const h = await setup();
+    try {
+      for (let n = 0; n < 10; n++) h.click('[data-testid=credit-one]');
+      h.storage.failWrites = true; h.click('[data-testid=credit-one]');
+      expect(h.state().wallet.cash).toBe(7000);
+      expect(feederOf(h).stats().accepted).toBe(10);
+      h.storage.failWrites = false; h.game.retrySave(); h.click('[data-testid=credit-one]');
+      expect(h.state().wallet.cash).toBe(6900);
+      const q = (feederOf(h) as unknown as { c2: { queue: CoinQueue } }).c2.queue;
+      const releases = new Set<number>();
+      for (let now = 0; now < 10000; now += 20) for (const c of q.visuals(now)) releases.add(c.release);
+      const times = [...releases].sort((a, b) => a - b);
+      expect(times).toHaveLength(11);
+      expect(times[10]! - times[9]!).toBe(240);
+      expect(q.snapshot()).toMatchObject({ accepted: 11, completed: 11, busy: false });
+    } finally { h.app.dispose(); vi.useRealTimers(); }
+  });
   it('#218 持续按住前10枚后加速，只按32枚真实成功数追加队列，释放不重复', async () => {
     vi.useFakeTimers();
     const h = await setup();

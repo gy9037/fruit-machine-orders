@@ -4,6 +4,26 @@ import { CoinFeeder } from '../src/ui/coin-feeder';
 import { CoinQueue, COIN_C2_FAST_STEP_MS, COIN_C2_MAX_VISIBLE, COIN_C2_STEP_MS, COIN_SEQUENCE_GAP_MS } from '../src/ui/coin-queue';
 
 describe('#218 成功事件 FIFO 与连续序列', () => {
+  it('混合240/120ms、槽复用及补位中途入列：每一帧等待列相邻差一位', () => {
+    const q = new CoinQueue(); q.enqueue('burst', 40, 0);
+    let recycled = false;
+    for (let now = 0; now < 14000; now += 20) {
+      if (now === 1320) q.enqueue('during-reflow', 2, now);
+      const waiting = q.visuals(now).filter(c => now >= c.born + 220 && now < c.release);
+      for (let n = 1; n < waiting.length; n++) expect(waiting[n]!.position - waiting[n-1]!.position).toBeCloseTo(1, 8);
+      recycled ||= q.visuals(now).some(c => c.born > 0 && c.slot === 0);
+    }
+    expect(recycled).toBe(true); expect(q.snapshot().completed).toBe(42);
+  });
+
+  it('失败复位不清已成功队列，第11枚重新按240ms追加', () => {
+    const q = new CoinQueue(); q.enqueue('first-ten', 10, 0); q.resetSequence(); q.enqueue('after-failure', 1, 1);
+    expect(q.snapshot().accepted).toBe(11);
+    const releases = new Set<number>();
+    for (let now = 1; now < 10000; now += 20) for (const c of q.visuals(now)) releases.add(c.release);
+    const times = [...releases].sort((a,b) => a-b);
+    expect(times).toHaveLength(11); expect(times[10]! - times[9]!).toBe(240); expect(q.snapshot().completed).toBe(11);
+  });
   it('批量与快点逐枚事件的前10币原速，第11币才改120ms，计数守恒并全部收尾', () => {
     for (const batch of [true, false]) {
       const q = new CoinQueue();
@@ -75,22 +95,33 @@ function fixture(reducedMotion = false, limit = Infinity) {
   root.innerHTML = '<button data-action="credit-one">投币</button><div data-coin-fx></div><p data-coin-receipt></p>';
   document.body.append(root);
   let successful = 0;
+  let reject = false;
   const feeder = new CoinFeeder({
     root, now: () => Date.now(), reducedMotion: () => reducedMotion,
     allowed: () => successful < limit,
-    insert: () => { successful++; return true; },
+    insert: () => { if (reject) { reject = false; return false; } successful++; return true; },
   });
   feeders.push(feeder);
   root.addEventListener('click', () => feeder.click());
   const button = root.querySelector('button')!;
   const pointer = (type: string) => button.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' }));
-  return { root, feeder, pointer, successful: () => successful, release: () => {
+  return { root, feeder, pointer, rejectNext: () => { reject = true; }, successful: () => successful, release: () => {
     pointer('pointerup');
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
   } };
 }
 
 describe('#218 长按与缺图回退', () => {
+  it('10次成功→拒绝一次→短间隔再投，从原速重新开始，旧币仍完整收尾', () => {
+    const h = fixture();
+    for (let n = 0; n < 10; n++) h.feeder.click();
+    h.rejectNext(); h.feeder.click(); expect(h.successful()).toBe(10);
+    expect(h.root.querySelectorAll('.coin-token-upright')).toHaveLength(10);
+    h.pointer('pointerdown'); vi.advanceTimersByTime(400); expect(h.successful()).toBe(11);
+    vi.advanceTimersByTime(179); expect(h.successful()).toBe(11);
+    vi.advanceTimersByTime(1); expect(h.successful()).toBe(12); h.release();
+    vi.advanceTimersByTime(10000); expect(h.root.querySelectorAll('.coin-token-upright')).toHaveLength(0);
+  });
   it('第10次成功后，下一枚等待90ms；松开合成click不多投，停顿后恢复180ms', () => {
     const h = fixture();
     h.pointer('pointerdown');
