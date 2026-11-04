@@ -16,6 +16,7 @@ export interface PrologueSoundView {
   diagnostics?: boolean;
   expanded?: boolean;
   musicChoice?: MusicChoice;
+  waitingForMusic?: boolean;
 }
 
 export function renderPrologueSound(sound: PrologueSoundView): string {
@@ -25,7 +26,7 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
     : '本地原声候选 · 未最终试听；字幕照常。';
   {
     const failure = sound.error || (s && (s.state === 'blocked' || s.state === 'unavailable' || Object.keys(s.failed).length > 0));
-    return `<button type="button" class="prologue-enable-music" data-key="prologue-enable-music" data-action="prologue-audio-unlock" data-testid="prologue-enable-music"${s && !s.muted && (s.state === 'locked' || s.state === 'blocked') ? '' : ' hidden'}>♪ 点画面开启背景音乐</button>${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
+    return `<button type="button" class="prologue-enable-music" data-key="prologue-enable-music" data-action="prologue-audio-unlock" data-testid="prologue-enable-music"${!sound.waitingForMusic && s && !s.muted && (s.state === 'locked' || s.state === 'blocked') ? '' : ' hidden'}>♪ 点画面开启背景音乐</button>${failure && !sound.waitingForMusic ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
       <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
       <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-label="声音与显示设置" title="声音与显示设置" aria-expanded="${sound.expanded === true}">${prologueIcon('prologue-sound-settings', '声音与显示设置')}<span>${sound.musicChoice === 'off' ? '音乐关' : '音乐'}</span></button><div class="prologue-sound-panel"${sound.expanded ? '' : ' hidden'}>
       <p>${sound.musicOnly && sound.musicChoice === 'off' ? '背景音乐已关闭。' : sound.musicOnly && !s ? '所选背景音乐暂不可用，字幕照常。' : sound.candidate ? candidateText : s?.manifest.status === 'fixture' ? '开发测试音 · 非正式配音' : '此版本暂无背景音乐或配音，安静阅读。'}</p>
@@ -34,6 +35,18 @@ export function renderPrologueSound(sound: PrologueSoundView): string {
       ${s.state === 'blocked' || s.state === 'locked' ? button('prologue-audio-unlock', '开启声音 / 重试') : ''}${button('prologue-audio-mute', sound.musicOnly ? (s.muted ? '取消全部静音' : '全部静音') : (s.muted ? '取消静音' : '静音'))}
       <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-testid="prologue-volume" data-action="pref-volume" aria-label="音量"></label>` : sound.error ? '<p data-testid="prologue-audio-status">声音清单无效，字幕照常</p>' : ''}</div></div>`;
   }
+}
+
+/** A blocked browser must not consume the story before its music starts. */
+export function renderPrologueStart(sound: PrologueSoundView): string {
+  const failed = sound.status?.state === 'unavailable' || Object.keys(sound.status?.failed ?? {}).length > 0;
+  const note = failed ? '音乐暂不可用，可重试或关闭音乐继续。'
+    : sound.status?.state === 'blocked' ? '背景音乐已选好，点击开始播放。'
+    : '正在准备背景音乐，画面尚未开始。';
+  return `<h2>开始开场</h2><p id="prologue-start-note" role="status">${note}</p><div class="prologue-start-actions">
+    ${textButton('prologue-start', failed ? '重试并开始' : '开始开场（含音乐）', { primary: true })}
+    ${textButton('prologue-start-silent', '关闭音乐并继续')}
+  </div>`;
 }
 
 // 开篇九镜：镜头结构、时长与字幕时刻沿开篇动态漫画交接（样片排布，秒），不是游戏已验时长；字幕展示另有阅读下限（prologue-player）。
@@ -272,6 +285,7 @@ export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasSta
   const state = v.phase !== 'play' || v.playing ? '' : v.pause === 'hidden' ? '页面离开，已暂停' : '已暂停';
   const note = `按自己的节奏阅读，可随时跳过或从经营手册重看${TIMER_NOTE[timer]}`;
   const noteLive = timer !== 'none';
+  const waiting = sound?.waitingForMusic === true;
   const skip = v.phase === 'play' ? textButton('prologue-skip', v.mode === 'replay' ? '结束回看' : '跳过', { testid: 'prologue-skip' }) : '';
   return `<section class="prologue" role="dialog" aria-modal="true" aria-labelledby="prologue-title" data-testid="prologue" data-mode="${v.mode}" data-phase="${v.phase}" data-shot="${shot.id}" data-playing="${v.playing}" data-reduced="${reduced}">
     <header class="prologue-chrome prologue-chrome-top" data-testid="prologue-chrome-top">
@@ -285,14 +299,15 @@ export function renderPrologue(v: StoryView | null, timer: PrologueTimer, hasSta
     </header>
     <div class="prologue-stage-wrap">
       ${v.phase === 'play' ? stage(v) : gate(v, hasState, completed, availableWhole, block)}
+      ${waiting && sound ? `<div class="prologue-start-card" data-prologue-start data-key="music-start" aria-describedby="prologue-start-note">${renderPrologueStart(sound)}</div>` : ''}
       ${badge}
       <p class="prologue-note${noteLive ? ' is-live' : ' prologue-sr'}" data-testid="prologue-note">${esc(note)}</p>
     </div>
     <footer class="prologue-chrome prologue-chrome-bottom" data-testid="prologue-chrome-bottom">
       <div class="pg-controls">
-        ${actions(v, hasState, completed)}
+        ${waiting ? '' : actions(v, hasState, completed)}
         <span class="pg-progress" data-testid="prologue-progress">${progressText(v)}</span>
-        <span class="prologue-state" data-testid="prologue-state">${state === '' ? '' : ` · ${state}`}</span>
+        <span class="prologue-state" data-testid="prologue-state">${waiting ? ' · 等待音乐' : state === '' ? '' : ` · ${state}`}</span>
       </div>
       <nav class="pg-nav" aria-label="快捷入口">${navBar()}</nav>
       <div class="pg-extras">

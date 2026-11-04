@@ -140,6 +140,10 @@
 
 /* ── 1586×992 舞台 ───────────────────────────────── */
 .prologue-stage-wrap { position: relative; min-height: 0; overflow: hidden; display: grid; place-items: center; background: #060807; }
+.prologue-start-card { position: absolute; z-index: 3; box-sizing: border-box; width: min(480px, calc(100% - 32px)); max-height: calc(100% - 24px); overflow: auto; padding: 22px; border: 1px solid #b68a46; border-radius: 8px; background: #17130ff5; color: #f1dfbf; text-align: center; font-size: 17px; line-height: 1.5; }
+.prologue-start-card h2 { margin: 0 0 10px; font-size: 24px; }
+.prologue-start-card p { margin: 0 0 16px; }
+.prologue-start-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .prologue-stage {
   position: absolute;
   left: 50%;
