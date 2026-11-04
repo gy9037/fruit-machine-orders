@@ -255,7 +255,7 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
   E_SLOT_EMPTY: '该槽为空',
   E_COMPONENT_DUPLICATE: '已安装同名组件，只能替换原槽',
   E_COMPONENT_BOUNDS: '组合后的费用／奖励系数超出允许范围',
-  E_RTP_CAP: '最终组合回收率超过上限，本次操作不能执行',
+  E_RTP_CAP: '组件组合回收率超过上限，请到改装工作台卸下或调整组件',
   E_INSUFFICIENT_CREDITS: '机台分不足本次押分，请先投币',
   E_CREDIT_EMPTY: '水果机没有可退的整分币（不足 0.01 币的尾数留在水果机）',
   E_COMPONENT_FAMILY: '同族组件只能装一件（旧版与新版节能电路互斥）',

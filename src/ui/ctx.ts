@@ -275,6 +275,7 @@ export function dryRun(state: GameState, config: GameConfig, body: CommandBody):
   }
   if (result.ok) return { ok: true, state: result.state, events: result.events };
   if (result.reason === 'E_RTP_CAP') {
+    if (body.type === 'StartSpin') return { ok: false, reason: `不能启动：组件组合回收率超过配置上限 ${ratioText(config.components.rtpCap).replace(/^×/, '')}，请到改装工作台卸下或调整组件；原装配与资产保留。`, code: result.reason };
     const operation = body.type === 'UninstallComponent' ? '卸下'
       : body.type === 'UpgradeComponent' ? '升级'
       : body.type === 'ConvertLegacyComponent' ? '转换'

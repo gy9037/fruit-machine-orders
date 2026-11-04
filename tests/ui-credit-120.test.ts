@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import type { GameState } from '../src/domain';
-import { economy3Config, forceStop, newState, sampleConfig } from './helpers';
+import { economy3Config, forceStop, seedNextStop, newState, sampleConfig } from './helpers';
 import { withItems } from './t4-helpers';
 import { dryRun } from '../src/ui/ctx';
 import { mount, openMachine } from './t6-helpers';
@@ -35,8 +35,8 @@ function setAmount(h: Awaited<ReturnType<typeof mount>>, text: string): void {
 
 describe('#120 水果机投币、整数押分与退币 [happy-dom＋合法前置档]', () => {
   it('节能 Lv2＋增产：每分 1.164 币；投 11.64 币得 10 分整，可押 10；改押 11 分时提示还需投 1.17 币', async () => {
-    const cfg = forceStop(config, 'apple_big_1');
-    const seeded = withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
+    const cfg = config;
+    const seeded = seedNextStop(withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]), cfg, 'apple_big_1');
     const h = await mount({ config: cfg, state: seeded });
     openMachine(h);
     expect(h.text('[data-testid=credit-rate]')).toBe('1.164');
@@ -83,8 +83,8 @@ describe('#120 水果机投币、整数押分与退币 [happy-dom＋合法前置
   });
 
   it('0.5 分 × 1.164：退币退 0.58 币，0.002 币尾数留水果机并如实显示；再退按钮禁用', async () => {
-    const cfg = forceStop(config, 'bar_60');
-    const seeded = withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]);
+    const cfg = config;
+    const seeded = seedNextStop(withItems(newState(cfg), cfg, [{ defId: 'efficiency', upgrade: EFF2, slot: 'slot_1' }, { defId: 'bulk', slot: 'slot_2' }]), cfg, 'bar_60');
     const h = await mount({ config: cfg, state: seeded });
     openMachine(h);
     h.click('[data-testid=credit-insert]');
@@ -179,7 +179,7 @@ describe('#120 改装：材料升级与旧件转换 [happy-dom＋合法前置档
 });
 
 describe('#120 收尾提示与取消 [happy-dom；非浏览器]', () => {
-  it('卸件拒绝显示当前操作、中文图案、押分及实际配置 cap，资产保持', async () => {
+  it('既有超限装配允许纯卸件恢复，预览不扣资产', async () => {
     const seeded = withItems(newState(config), config, [
       { defId: 'bulk', slot: 'slot_1' },
       { defId: 'efficiency', upgrade: EFF2, slot: 'slot_2' },
@@ -189,15 +189,15 @@ describe('#120 收尾提示与取消 [happy-dom；非浏览器]', () => {
     const h = await mount({ config: tight, state: seeded });
     h.app.navigate('workshop');
     const before = structuredClone(h.state());
-    expect(h.text('.installed-detail')).toContain('不能卸下：最终组合回收率超过配置上限 0.88（触发：苹果押 1 分）');
-    expect(h.root.querySelector<HTMLButtonElement>('[data-action=ws-uninstall]')!.disabled).toBe(true);
+    expect(h.text('.installed-detail')).not.toContain('不能卸下');
+    expect(h.root.querySelector<HTMLButtonElement>('[data-action=ws-uninstall]')!.disabled).toBe(false);
     expect(h.state()).toEqual(before);
     const cfg = structuredClone(tight);
     const t = dryRun(seeded, cfg, { type: 'UninstallComponent', slotId: 'slot_1' });
-    expect(t).toMatchObject({ ok: false, reason: expect.stringContaining('配置上限 0.88') });
+    expect(t).toMatchObject({ ok: true });
   });
 
-  it('转换拒绝显示转换与西瓜，不误称安装', async () => {
+  it('转换拒绝显示转换与首个超限图案，不误称安装', async () => {
     const seeded = withItems(newState(config), config, [
       { defId: 'bulk', upgrade: { pathId: 'bulk', level: 3 }, slot: 'slot_1' },
       { defId: 'efficiency', upgrade: LEGACY, slot: 'slot_2' },
@@ -208,7 +208,7 @@ describe('#120 收尾提示与取消 [happy-dom；非浏览器]', () => {
     h.app.navigate('workshop');
     h.click('[data-action=ws-slot][data-arg=slot_2]');
     h.click('[data-action=ws-part-info][data-arg=it_000002]');
-    expect(h.text('[data-testid=ws-part-detail]')).toContain('不能转换：最终组合回收率超过配置上限 0.88（触发：西瓜押 1 分）');
+    expect(h.text('[data-testid=ws-part-detail]')).toContain('不能转换：最终组合回收率超过配置上限 0.88（触发：苹果押 1 分）');
   });
 
   it('升级拒绝显示升级与图案押分，不误称安装', () => {
@@ -414,4 +414,27 @@ describe('#139 单枚投币保存失败', () => {
     h.click('[data-testid=credit-one]');
     expect(h.state().wallet.cash).toBe(cash);
   });
+});
+
+// #208 visible recovery instruction is sourced from real StartSpin rejection, never a title-only hint.
+it('#208 shows a central recovery reason only while the old loadout is RTP blocked', async () => {
+  const state = withItems(newState(config), config, [
+    { defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency', level: 3 } },
+    { defId: 'apple_focus', slot: 'slot_2', upgrade: { pathId: 'apple_focus', level: 3 } },
+  ]);
+  const h = await mount({ config, state }); openMachine(h);
+  const notice = h.root.querySelector('[data-testid=machine-rtp-reason]');
+  expect(notice?.textContent).toContain('暂不能启动');
+  expect(notice?.textContent).toContain('0.99');
+  expect(notice?.textContent).toContain('原装配与资产保留');
+  expect(notice?.textContent).toContain('返回店铺 → 改装台，卸下或调整组件');
+  expect(notice?.querySelector('button')).toBeNull(); // #147: retain the real shop/workbench route.
+  expect(h.root.querySelector('[data-testid=spin]')?.getAttribute('aria-describedby')).toBe('machine-rtp-reason');
+  const before = structuredClone(h.state()); h.app.render();
+  expect(h.state()).toEqual(before);
+  expect(h.game.dispatch({ type: 'UninstallComponent', slotId: 'slot_2' }).ok).toBe(true);
+  h.app.render();
+  expect(h.root.querySelector('[data-testid=machine-rtp-reason]')).toBeNull();
+  expect(h.root.querySelector('[data-testid=machine-display]')).not.toBeNull();
+  h.app.dispose(); h.game.close();
 });

@@ -4,7 +4,7 @@
 // #120 升级模式：开奖从机台余额扣 Σ押分 × 每分成本（整数分），不动钱包、不再二次折扣；旧配置仍从钱包扣注。
 
 import type { Command } from './commands';
-import { appliedFor, componentSnapshot, currentModifiers } from './components';
+import { appliedFor, checkLoadout, componentSnapshot, currentModifiers, installedComponents } from './components';
 import { addValue, afterBet } from './credit';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
@@ -229,6 +229,10 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   if (machine.pendingSpin !== null) return fail('E_PENDING_SPIN', machine.pendingSpin.spinId);
   if (boxBusy(state)) return fail('E_BOX_ACTIVE');
   if (state.configId !== config.key) return fail('E_CONFIG_MISMATCH', `${state.configId} ≠ ${config.key}`);
+  // This LUCK expectation correction gates affected LUCK configurations, including zero-gift profiles.
+  // No-LUCK legacy configurations retain their pre-existing StartSpin policy. Existing items are never removed.
+  // Pending completion is intentionally handled separately using its locked snapshot.
+  if (config.machine.luck !== null && Object.values(machine.slots).some(id => id !== null) && checkLoadout(installedComponents(machine.slots, state.inventory.items, config), config)?.kind === 'rtp') return fail('E_RTP_CAP', '请到改装工作台卸下或调整组件');
   // 特殊奖开启由 checkGameConfig 保证 LUCK 格与赠送表完整；这里不再拒绝，按锁定结果一次抽完。
 
   for (const s of config.machine.symbols) {

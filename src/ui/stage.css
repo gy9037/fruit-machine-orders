@@ -645,6 +645,12 @@
 .mc-board .m35-display { z-index: 4; display: grid; place-items: center; padding: 0 10px; background: linear-gradient(180deg, #180b06dd, #0c0503dd); border-top: 1px solid #d4a04a66; color: #ffe2a6; font: 700 18px/1 'Songti SC', serif; letter-spacing: .08em; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; }
 .mc-board .m35-display .display-big { padding: 0; background: none; font: inherit; color: inherit; }
 .mc-board .m35-display .display-small { display: none; }
+/* #208: only an actual RTP-blocked new spin expands the existing centre status area. */
+.mc-board .m35-display.m35-rtp-notice { display: block; box-sizing: border-box; padding: 12px; border: 1px solid #d4a04a99; border-radius: 6px; background: #180b06f5; font: 700 22px/30px 'Songti SC', serif; letter-spacing: 0; text-align: left; white-space: normal; overflow: visible; }
+.mc-board .m35-rtp-notice strong { display: block; margin: 0 0 8px; font-size: 26px; line-height: 32px; color: #ffe2a6; }
+.mc-board .m35-rtp-notice p { margin: 0 0 6px; }
+.mc-board .m35-rtp-notice p:last-child { margin-bottom: 0; }
+
 
 .mc-board .m35-memory { z-index: 4; background: linear-gradient(#f2e1bb, #cfb382); border: 2px solid #8b6033; color: #4a2d14; font: 800 24px/1 'Songti SC', serif; box-shadow: inset 0 2px 0 #fff6dd, 0 3px 5px #0008; }
 .mc-board .m35-memory > span { color: #4a2d14; text-shadow: 0 1px 0 #fff8dc; }

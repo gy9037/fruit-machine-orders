@@ -198,7 +198,13 @@ function lamps(ctx: Ctx, s: GameState): string {
     .join('');
 }
 
-function centerDisplay(ctx: Ctx, s: GameState): string {
+function centerDisplay(ctx: Ctx, s: GameState, ui: SpinUi): string {
+  if (ui.rtpBlocked) return `<div class="display m35-display m35-rtp-notice at" id="machine-rtp-reason" data-testid="machine-rtp-reason" aria-live="polite" ${at([902, 330, 382, 230])}>
+    <strong>暂不能启动</strong>
+    <p>当前装配回收率超过上限 ${esc(ratioText(ctx.config.components.rtpCap).replace(/^×/, ''))}</p>
+    <p>原装配与资产保留</p>
+    <p>返回店铺 → 改装台，卸下或调整组件</p>
+  </div>`;
   const anim = ctx.ui.spin;
   const pending = s.machine.pendingSpin;
   const last = s.machine.lastSpin;
@@ -492,6 +498,7 @@ interface SpinUi {
   modText: string;
   spinning: boolean;
   reason: string;
+  rtpBlocked: boolean;
   extra: string;
   ok: boolean;
   clearReason: string | null;
@@ -536,7 +543,7 @@ function spinUi(ctx: Ctx, s: GameState): SpinUi {
   const clearReason = units === 0 ? '尚未押分' : spinning ? '正在开奖，结果入库后可清空' : clear.ok ? null : clear.reason;
   // 清空原因与启动原因相同（如搜箱中）时不重复显示，按钮指向同一行说明。
   const clearShared = clearReason !== null && clearReason === reason && !ctx.ui.betNote;
-  return { units, base, cost, modText, spinning, reason, extra, ok, clearReason, clearShared, credit, need };
+  return { units, base, cost, modText, spinning, reason, rtpBlocked: !spinning && !can.ok && can.code === 'E_RTP_CAP', extra, ok, clearReason, clearShared, credit, need };
 }
 
 /** 机台余额区（#120）：可押整数分、不足 1 分的余分、机台金币（可退整分币与不足 0.01 币尾数），以及投币／补够／退币。 */
@@ -669,7 +676,7 @@ function machineActions(ui: SpinUi, ctx: Ctx): string {
   const desc = clearing && reason !== null ? (ui.clearShared ? 'spin-reason' : 'clear-reason') : '';
   const title = reason ?? (clearing ? '清空当前押分；清空后可恢复上次' : '恢复上一次开奖前的押分');
   return `<button type="button" class="mc-func mc-memory m35-memory at" data-key="bet-memory" data-action="${clearing ? 'bets-clear' : 'bets-preset'}"${clearing ? '' : ' data-arg="last"'} data-testid="${clearing ? 'bets-clear' : 'preset-last'}" aria-label="${clearing ? '清空' : '上次'}：${esc(title)}" title="${esc(title)}" ${at(FUNC_RECT.memory!)}${reason === null ? '' : ' disabled'}${desc === '' ? '' : ` aria-describedby="${desc}"`}><span>${clearing ? '清空' : '上次'}</span></button>
-    <div class="mc-start m35-start at" data-testid="machine-start" ${at(FUNC_RECT.spin!)}><button type="button" class="primary spin-btn mc-func" data-action="spin" data-testid="spin" aria-label="${ui.credit === null ? `启动，扣款 ${money(ui.cost, ctx.scale)} 币` : `启动，扣水果机 ${ui.units} 分`}"${ui.ok ? '' : ' disabled'}${ui.reason === '' ? '' : ' aria-describedby="mc-deck-status"'}><span>启动</span></button></div>`;
+    <div class="mc-start m35-start at" data-testid="machine-start" ${at(FUNC_RECT.spin!)}><button type="button" class="primary spin-btn mc-func" data-action="spin" data-testid="spin" aria-label="${ui.credit === null ? `启动，扣款 ${money(ui.cost, ctx.scale)} 币` : `启动，扣水果机 ${ui.units} 分`}"${ui.ok ? '' : ' disabled'}${ui.reason === '' ? '' : ` aria-describedby="${ui.rtpBlocked ? 'machine-rtp-reason' : 'mc-deck-status'}"`}><span>启动</span></button></div>`;
 }
 
 /** 左下存货栏：只读库存与已装组件；操作仍走库存/改装页。 */
@@ -847,7 +854,7 @@ export function renderMachine(ctx: Ctx): string {
             <div class="mc-credit m35-readout at" ${at(READOUT_BOX.right)}><b class="num" data-testid="machine-credit-readout" aria-label="${esc(`机台积分 ${credit === null ? 0 : credit.whole} 分`)}">${artDigits(String(credit === null ? 0 : credit.whole).padStart(4, '0'))}</b></div>
             ${credit === null ? '' : `<button type="button" class="mc-coin-slot m35-coin-slot at" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinC2Slot('mc-coin-chute') ?? coinChute('mc-coin-chute')}</button>`}
           </div>
-          <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s)}</div></div>
+          <div class="lamp-grid">${lamps(ctx, s)}<div class="lamp-center">${centerDisplay(ctx, s, ui)}</div></div>
           <div class="mc-deck" aria-label="操作区">
             <div class="mc-funcs" role="group" aria-label="投注与开奖">
               ${machineActions(ui, ctx)}

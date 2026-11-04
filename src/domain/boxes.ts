@@ -303,9 +303,14 @@ export function commitLoadout(
   ref: string,
 ): HandlerResult | LoadoutCommit {
   const violation = checkLoadout(installedComponents(slots, items, config), config);
-  if (violation?.kind === 'family') return fail('E_COMPONENT_FAMILY', `${violation.familyId}: ${violation.itemIds.join(' / ')}`);
-  if (violation?.kind === 'bounds') return fail('E_COMPONENT_BOUNDS', `${violation.layer} ${violation.ratio.num}/${violation.ratio.den}`);
-  if (violation?.kind === 'rtp') return fail('E_RTP_CAP', `${violation.symbolId} × ${violation.bet}`);
+  // Only removal from an already-invalid saved loadout may be intermediate-invalid.
+  // No new item can enter; StartSpin stays gated until the final loadout is legal.
+  const removal = Object.keys(slots).some(slot => state.machine.slots[slot] !== null && slots[slot] === null)
+    && Object.keys(slots).every(slot => slots[slot] === null || slots[slot] === state.machine.slots[slot]);
+  const recoveryRemoval = removal && checkLoadout(installedComponents(state.machine.slots, state.inventory.items, config), config) !== null;
+  if (!recoveryRemoval && violation?.kind === 'family') return fail('E_COMPONENT_FAMILY', `${violation.familyId}: ${violation.itemIds.join(' / ')}`);
+  if (!recoveryRemoval && violation?.kind === 'bounds') return fail('E_COMPONENT_BOUNDS', `${violation.layer} ${violation.ratio.num}/${violation.ratio.den}`);
+  if (!recoveryRemoval && violation?.kind === 'rtp') return fail('E_RTP_CAP', `${violation.symbolId} × ${violation.bet}`);
   const candidate = { ...state, inventory: { ...state.inventory, items }, machine: { ...state.machine, slots } };
   const settled = settleOnRateChange(state, candidate, config, ref);
   if (!settled.ok) return settled.result;

@@ -6,6 +6,7 @@
 import type { ComponentEffect, GameConfig, ItemDef } from './config';
 import { BP_DEN, bpRatio, scaleFloor } from './math';
 import { componentEffects, familyOf } from './upgrade-rules';
+import { singleBetExpectedValue } from './rtp';
 import type { Ratio } from './math';
 import type { AppliedModifier, GameState, ItemId, ItemInstance, ModifierLayer, SlotId, SymbolId } from './types';
 
@@ -178,29 +179,17 @@ function within(r: Ratio, b: { min: Ratio; max: Ratio }): boolean {
   return BigInt(b.min.num) * BigInt(r.den) <= BigInt(r.num) * BigInt(b.min.den) && BigInt(r.num) * BigInt(b.max.den) <= BigInt(b.max.num) * BigInt(r.den);
 }
 
-/**
- * 单押 symbolId、押分 bet 的普通回收理论 RTP ≤ cap：
- *   Σ_格 w×floor(bet×倍率×SCORE_VALUE_MINOR×Y) × R ／ (W × 本局成本) ≤ cap。
- * 本局成本：旧配置为 floor(bet×BET_COIN_MINOR×C)；升级模式（#120）为 bet × 每分成本（精确有理数，两边同乘其分母）。
- * 奖励价值按铸造前（含尾数，尾数可独立回收）计；回收系数 R 不取整，作保守上界（经济 §6；系统 §7.3）。BigInt 精确比较。
- */
+/** Exact main + LUCK gift payout against the unchanged cap and exact credit cost. */
 export function singleBetRtpOk(config: GameConfig, mods: Modifiers, symbolId: SymbolId, bet: number): boolean {
-  const { cells, scoreToFruit, bet: betCfg } = config.machine;
-  let hit = 0n;
-  let total = 0n;
-  cells.forEach((cell, i) => {
-    const w = BigInt(mods.weights[i] ?? 0);
-    total += w;
-    if (cell.symbolId === symbolId) hit += w * BigInt(scaleFloor(bet * cell.multiplier * scoreToFruit.scoreValueMinor, mods.yield));
-  });
-  const { rtpCap: cap } = config.components;
-  const r = mods.recycle;
+  const payout = singleBetExpectedValue(config, mods.weights, symbolId, bet, mods.yield, mods.recycle);
+  if (payout === null) return false;
+  const cap = config.components.rtpCap;
   if (mods.creditRate !== null) {
     const rate = mods.creditRate;
-    return hit * BigInt(r.num) * BigInt(cap.den) * BigInt(rate.den) <= BigInt(cap.num) * total * BigInt(bet) * BigInt(rate.num) * BigInt(r.den);
+    return payout.num * BigInt(cap.den) * BigInt(rate.den) <= BigInt(cap.num) * payout.den * BigInt(bet) * BigInt(rate.num);
   }
-  const cost = BigInt(scaleFloor(bet * betCfg.coinMinor, mods.cost));
-  return hit * BigInt(r.num) * BigInt(cap.den) <= BigInt(cap.num) * total * cost * BigInt(r.den);
+  const cost = BigInt(scaleFloor(bet * config.machine.bet.coinMinor, mods.cost));
+  return payout.num * BigInt(cap.den) <= BigInt(cap.num) * payout.den * cost;
 }
 
 /** 升级模式（#120）：按顺序找第一对同族组件；旧配置只按 defId 去重，返回 null。 */
@@ -220,7 +209,7 @@ export function familyConflict(installed: readonly InstalledComponent[], config:
 /**
  * 最终组合校验：同族互斥（升级模式），费用／奖励系数在边界内（越界拒绝，不截断），且所有图案、MIN_BET—MAX_BET 每档单押 RTP ≤ 上限。
  *
- * 多押不另枚举：一局只停一格，多押期望回收 = Σ_s 单押 s 的期望回收(b_s) ≤ cap × Σ_s floor(b_s×coin×C)
+ * 多押不另枚举：含赠灯的每个格位期望次数与押分无关，多押期望回收 = Σ_s 单押 s 的期望回收(b_s) ≤ cap × Σ_s floor(b_s×coin×C)
  * ≤ cap × floor(Σ_s b_s×coin×C) = cap × 多押实际费用（floor 超可加：Σfloor ≤ floor(Σ)）。故单押全档通过即多押通过。
  * 升级模式的成本 Σ_s b_s×每分成本 精确可加，同一论证成立；成本边界按每分成本乘数 Π credit_cost 判。
  */
