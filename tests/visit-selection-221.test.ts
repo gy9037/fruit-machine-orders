@@ -21,6 +21,15 @@ async function setup(remaining?: number) {
 }
 
 describe('#221 选择状态只冻结当前访客', () => {
+  it.each(['gift', 'recommend'] as const)('同会话reconcile采纳新状态后%s选择回home，与临时暂停清除一致', async view => {
+    const { h, remaining } = await setup();
+    h.app.handle('visit-view', view); h.advance(1000);
+    const frozen = remaining()!; h.game.flush();
+    expect(h.game.reconcile().mode).toBe('writer');
+    expect(h.app.ui.visitView).toBe('home');
+    expect(h.root.querySelector('[data-testid=visit-timer-paused]')).toBeNull();
+    h.advance(500); expect(remaining()).toBe(frozen - 500);
+  });
   it('从选择页打开订单弹层不解除暂停，关闭回原选择后才按返回恢复', async () => {
     const { h, remaining } = await setup();
     h.app.handle('visit-view', 'gift'); const frozen = remaining()!;

@@ -1167,7 +1167,7 @@ export class App {
       this.ui.orderTab = this.quickOrdersPreviousTab;
     }
     this.epoch = epoch;
-    if (state !== null && prev !== null && prev.sessionId !== state.sessionId) {
+    if (replaced || (state !== null && prev !== null && prev.sessionId !== state.sessionId)) {
       this.ui.lastBox = null;
       this.ui.selectedComponent = null;
       this.ui.visitView = 'home';
