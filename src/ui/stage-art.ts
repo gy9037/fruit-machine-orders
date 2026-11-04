@@ -87,6 +87,12 @@ export function hasLayers(...ids: string[]): boolean {
   return ids.every((id) => assetUrl(id) !== null);
 }
 
+const COUNTER_GROUP = ['R18-PROD-SCENE-BG', 'R59-TALK-COUNTER-OVERLAY', 'R59-REPAIR-COUNTER-OVERLAY'] as const;
+/** Background and both poses switch as one registered group, including on image-load failure. */
+export function counterOverlayReady(): boolean {
+  return hasLayers(...COUNTER_GROUP);
+}
+
 /** 设计像素矩形 → 内联 left/top/width/height（R21 层与补缝用）。 */
 const num = (n: number): string => String(Number(n.toFixed(1)));
 const rectStyle = ([x, y, w, h]: readonly [number, number, number, number]): string =>
@@ -122,7 +128,13 @@ export interface StageOwnerOptions {
 export function stageOwnerFigure({ activity, label, className, testid, dataActivity }: StageOwnerOptions): string {
   const test = testid === undefined ? '' : ` data-testid="${esc(testid)}"`;
   const activityValue = dataActivity ?? activity;
-  const base = `class="${esc(className)} stage-owner"${test} data-activity="${activityValue}" role="img" aria-label="${esc(label)}" style="left:0;top:0;width:1586px;height:992px"`;
+  const ready = counterOverlayReady();
+  const missing = COUNTER_GROUP.filter(id => assetUrl(id) === null);
+  const base = `class="${esc(className)} stage-owner${ready ? ' stage-counter-overlay' : ''}"${test} data-activity="${activityValue}"${ready ? '' : ` data-counter-missing="${missing.join(',')}"`} role="img" aria-label="${esc(label)}" style="left:0;top:0;width:1586px;height:992px"`;
+  if (ready) {
+    const id = activity === 'repair' ? 'R59-REPAIR-COUNTER-OVERLAY' : 'R59-TALK-COUNTER-OVERLAY';
+    return `<div ${base} data-source="${id}">${pageArt(id, 'stage-counter-image')}</div>`;
+  }
   if (activity === 'repair') {
     if (hasLayers(...REPAIR_LAYERS)) {
       return `<div ${base} data-source="${REPAIR_LAYERS.join('+')}">
@@ -186,6 +198,7 @@ export function stageSeat(prefix: StagePrefix): string {
 }
 
 export function stageTable(prefix: StagePrefix): string {
+  if (counterOverlayReady()) return `<span class="sr-only" data-testid="${prefix}-payment-qr" role="img" aria-label="柜台上的收款码小牌：游戏装饰道具，不能真实支付"></span>`;
   const table = stageLayer(STAGE_LAYER.tableFront, `${prefix}-table-front`);
   const phoneArt = stageLayer(STAGE_LAYER.phone, `${prefix}-phone-art`);
 
