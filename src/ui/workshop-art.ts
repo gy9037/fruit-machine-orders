@@ -26,14 +26,14 @@ export const WORKSHOP_REPAIR_BAY: Rect = [650, 140, 270, 108];
 
 /**
  * L06 版面（设计像素）：右夹板 M [1153,105,422,845]；纸面可用列 1182–1548。
- * 三段固定内部滚动：候选 193–375、预览 381–679、（预览内的）升级配方；主按钮保持在 731–804，
+ * #191 候选移至机柜下工作面，纸面193–679只作综合预览；主按钮保持在731–804，
  * 三槽卡 825–913；底部不再追加第二个三槽卡/教程/进度块。
  */
 export const WORKSHOP_LAYOUT = {
   clipboard: [1153, 105, 422, 845] as Rect,
   tabs: [1182, 146, 366, 40] as Rect,
-  candidates: [1182, 193, 366, 182] as Rect,
-  preview: [1182, 381, 366, 298] as Rect,
+  candidates: [40, 810, 1060, 170] as Rect,
+  preview: [1182, 193, 366, 486] as Rect,
   cost: [1182, 684, 366, 26] as Rect,
   confirm: [1203, 731, 321, 73] as Rect,
   chips: [1180, 825, 368, 88] as Rect,

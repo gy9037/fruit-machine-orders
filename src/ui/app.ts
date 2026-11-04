@@ -36,7 +36,7 @@ import { renderMusicDock } from './views/music';
 import { orderTitle, renderBanner } from './views/shell';
 import { renderScene, renderSceneQuickNav } from './views/scene';
 import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
-import { convertBody, renderWorkshop, repairCandidates, upgradeBody } from './views/workshop';
+import { convertBody, partDetailBody, renderWorkshop, repairCandidates, upgradeBody } from './views/workshop';
 import { REPAIR_BAY } from './workshop-art';
 import { currentVisit, defaultPurchaseFruit, renderVisit } from './views/visit';
 import { renderPrologue, renderPrologueSound } from './views/prologue';
@@ -966,16 +966,18 @@ export class App {
     if (cand === null || body === null) return;
     const sr = stage.getBoundingClientRect();
     if (sr.width <= 0) return;
-    const cr = cand.getBoundingClientRect();
+    const cr = (cand.closest('.ws-part-card') ?? cand).getBoundingClientRect();
+    const tray = stage.querySelector('.cand-list')?.getBoundingClientRect();
+    svg.style.visibility = tray && (cr.right <= tray.left || cr.left >= tray.right) ? 'hidden' : 'visible';
     const br = body.getBoundingClientRect();
     const k = sr.width / 1586;
-    const sx = (cr.left - sr.left) / k;
-    const sy = (cr.top - sr.top + cr.height / 2) / k;
+    const sx = (Math.max(tray?.left ?? cr.left, Math.min(tray?.right ?? cr.right, cr.left + cr.width / 2)) - sr.left) / k;
+    const sy = (cr.top - sr.top) / k;
     const ex = (br.right - sr.left) / k - 10;
     const ey = (br.top - sr.top + br.height / 2) / k;
     const path = svg.querySelector<SVGPathElement>('.ws-preview-path');
     const dot = svg.querySelector<SVGCircleElement>('.ws-preview-dot');
-    path?.setAttribute('d', `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${(sx - 110).toFixed(1)} ${sy.toFixed(1)}, ${(ex + 105).toFixed(1)} ${ey.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+    path?.setAttribute('d', `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${sx.toFixed(1)} ${(sy - 90).toFixed(1)}, ${(ex + 105).toFixed(1)} ${ey.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`);
     dot?.setAttribute('cx', ex.toFixed(1));
     dot?.setAttribute('cy', ey.toFixed(1));
   }
@@ -2949,6 +2951,9 @@ export class App {
       }
 
       // 工作台
+      case 'ws-part-info':
+        if (s?.inventory.items[arg] === undefined) return;
+        return this.openDialog({ id: `part-${arg}`, title: '零件详情', body: () => partDetailBody(this.ctx(), arg), confirmLabel: null, cancelLabel: '关闭详情' }, trigger);
       case 'ws-pick':
         // 教程备件选中后回到“待装零件”栏，主按钮直接是安装，不用再切栏。
         this.ui.selectedComponent = arg;

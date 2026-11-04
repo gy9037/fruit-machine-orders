@@ -142,7 +142,9 @@ describe('#113 B geometry and disclosure contract', () => {
     expect(h.text('[data-testid=dialog] .item-level')).toContain('Lv1');
     expect(src(h.root.querySelector('[data-testid=dialog]'))).toContain('ledger');
     h.click('[data-testid=dialog-confirm]');
-    expect(h.text('.preview-col > .ws-detail-art .item-level')).toContain('Lv2');
+    h.click(`[data-action=ws-part-info][data-arg=${id}]`);
+    expect(h.text('[data-testid=ws-part-detail] .item-level')).toContain('Lv2');
+    h.click('[data-testid=dialog-cancel]');
     h.click('[data-action=ws-install][data-arg=slot_1]'); h.click('[data-testid=dialog-confirm]');
     expect(h.state().machine.slots.slot_1).toBe(id);
     expect(h.text('[data-testid=slot-slot_1] .item-level')).toContain('Lv2');
@@ -167,7 +169,7 @@ describe('#113 B geometry and disclosure contract', () => {
     h.click(`[data-action=ws-select][data-arg=${chosen.id}]`);
     const button = h.root.querySelector<HTMLButtonElement>('[data-action=ws-uninstall][data-arg=slot_1]')!;
     button.focus();
-    h.root.querySelector('.preview-col .ws-detail-art img')!.dispatchEvent(new Event('error'));
+    h.root.querySelector('.ws-mounted-body.preview img')!.dispatchEvent(new Event('error'));
     expect(h.root.querySelector('[data-action=ws-uninstall][data-arg=slot_1]')).toBe(button);
     expect(document.activeElement).toBe(button);
     h.root.querySelector('.ws-art-base')!.dispatchEvent(new Event('error'));

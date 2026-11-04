@@ -171,11 +171,13 @@ describe('R54 08 改装：recycler 候选/预览/槽位同一身份', () => {
     const h = await mountModern({ config, state: s });
     h.app.navigate('workshop');
     const id = Object.values(s.inventory.items).find((i) => i.defId === 'recycler' && i.location === 'warehouse')!.id;
-    const cand = h.root.querySelector(`[data-action=ws-select][data-arg=${id}]`)!;
+    const cand = h.root.querySelector(`[data-action=ws-part-info][data-arg=${id}]`)!;
     expect(cand.querySelector('.recycler-visual')).not.toBeNull();
     expect(cand.querySelector('img.thumb')).toBeNull();
     h.click(`[data-action=ws-select][data-arg=${id}]`);
-    expect(h.root.querySelector('.preview-col .ws-detail-art .recycler-visual')).not.toBeNull();
+    h.click(`[data-action=ws-part-info][data-arg=${id}]`);
+    expect(h.root.querySelector('[data-testid=ws-part-detail] .recycler-visual')).not.toBeNull();
+    h.click('[data-testid=dialog-cancel]');
     expect(h.root.querySelector('[data-testid=slot-body-slot_1] .recycler-visual')).not.toBeNull();
   });
 

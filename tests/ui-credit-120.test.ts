@@ -117,8 +117,10 @@ describe('#120 改装：材料升级与旧件转换 [happy-dom＋合法前置档
     const ledger = Object.values(h.state().inventory.items).find((it) => it.defId === 'ledger')!.id;
     h.app.navigate('workshop');
     h.click(`[data-action=ws-select][data-arg=${ledger}]`);
+    h.click(`[data-action=ws-part-info][data-arg=${ledger}]`);
     expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('自锁扎带 × 3（仓库 3）');
     expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('不扣金币');
+    h.click('[data-testid=dialog-cancel]');
     h.click(`[data-testid=ws-upgrade-${ledger}]`);
     expect(h.text('[data-testid=dialog]')).toContain('不扣金币');
     const cash = h.state().wallet.cash;
@@ -131,7 +133,9 @@ describe('#120 改装：材料升级与旧件转换 [happy-dom＋合法前置档
     expect(Object.keys(h.state().inventory.items)).toEqual([ledger]);
     expect(h.state().wallet.cash).toBe(cash);
     expect(h.text('.cand-list')).toContain('履约账本 Lv2');
+    h.click(`[data-action=ws-part-info][data-arg=${ledger}]`);
     expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('自锁扎带 × 4（仓库 0）');
+    h.click('[data-testid=dialog-cancel]');
     expect(h.root.querySelector<HTMLButtonElement>(`[data-testid=ws-upgrade-${ledger}]`)!.disabled).toBe(true);
   });
 
@@ -203,7 +207,8 @@ describe('#120 收尾提示与取消 [happy-dom；非浏览器]', () => {
     const h = await mount({ config: tight, state: seeded });
     h.app.navigate('workshop');
     h.click('[data-action=ws-slot][data-arg=slot_2]');
-    expect(h.text('[data-testid=upgrade-it_000002]')).toContain('不能转换：最终组合回收率超过配置上限 0.88（触发：西瓜押 1 分）');
+    h.click('[data-action=ws-part-info][data-arg=it_000002]');
+    expect(h.text('[data-testid=ws-part-detail]')).toContain('不能转换：最终组合回收率超过配置上限 0.88（触发：西瓜押 1 分）');
   });
 
   it('升级拒绝显示升级与图案押分，不误称安装', () => {

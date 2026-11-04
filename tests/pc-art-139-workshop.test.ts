@@ -89,7 +89,7 @@ describe('#139 改装 L06：待装零件、预览与配方', () => {
     expect(install.textContent).toBe('确认安装');
   });
 
-  it('选中候选后预览展示真实对比；升级配方在自己的滚动区内，不撑高舞台', async () => {
+  it('选中候选后预览展示真实对比；升级配方在只读详情内，不撑高舞台', async () => {
     const cfg = sampleConfig();
     const s = withItems(newState(cfg), cfg, [
       { defId: 'ledger' }, { defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'cable_tie' }, { defId: 'pvc_insulating_tape' },
@@ -100,8 +100,10 @@ describe('#139 改装 L06：待装零件、预览与配方', () => {
     h.click(`[data-action=ws-select][data-arg=${ledger.id}]`);
     expect(h.text('.ws-delta')).toContain('接单报酬');
     expect(h.text('.ws-delta')).toContain('×1.03');
-    expect(h.root.querySelector('[data-testid=upgrade-' + ledger.id + ']')?.closest('.upgrade-box')).not.toBeNull();
+    h.click(`[data-action=ws-part-info][data-arg=${ledger.id}]`);
+    expect(h.root.querySelector('[data-testid=upgrade-' + ledger.id + ']')?.closest('[data-testid=ws-part-detail]')).not.toBeNull();
     expect(h.text('[data-testid=upgrade-' + ledger.id + ']')).toContain('不扣金币');
+    h.click('[data-testid=dialog-cancel]');
     h.click('[data-action=ws-details]');
     expect(h.text('.all-effects')).toContain('每分成本');
     expect(h.root.querySelector('.all-effects .compare')).not.toBeNull();
