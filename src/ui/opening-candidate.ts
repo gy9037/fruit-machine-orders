@@ -14,12 +14,13 @@ export function openingMusicManifest(url: string): AudioManifest {
   return {
     version: 'opening-music-39-v1', status: 'candidate',
     assets: [{ id: 'music-vaporware', url: localAudioAssetUrl(url) }],
-    cues: PROLOGUE_SHOTS.slice(0, 5).map((shot, index) => ({
+    // 05 preserves the interactive gate's fade-out; 06 starts a new bed for the story continuation.
+    cues: PROLOGUE_SHOTS.map((shot, index) => ({
       id: `music-${shot.id}`, asset: 'music-vaporware', layer: 'mus', shot: shot.id,
-      start: 0, end: shot.captions.reduce((ms, _, line) => ms + lineMs(index, line), 0) / 1000 - (index === 4 ? 0.5 : 0),
+      start: 0, end: shot.captions.reduce((ms, _, line) => ms + lineMs(index, line), 0) / 1000 - (index === 4 || index === 8 ? 0.5 : 0),
       offset: 0, loop: false, gain: 0.18,
-      ...(index === 0 ? { fadeIn: 0.5 } : {}),
-      ...(index === 4 ? { fadeOut: 0.7 } : {}),
+      ...(index === 0 || index === 5 ? { fadeIn: 0.5 } : {}),
+      ...(index === 4 || index === 8 ? { fadeOut: 0.7 } : {}),
     })),
   };
 }

@@ -9,7 +9,7 @@ describe('#148 开场音乐资源沿用本地入包资源', () => {
     mock.tracks = [{ id: 'happy-vibes', url: './happy.mp3' }, { id: 'vaporware', url: './vaporware.mp3' }];
     const manifest = openingCandidate();
     expect(manifest?.assets[0]?.url).toBe('./vaporware.mp3');
-    expect(manifest?.cues.map(c => c.shot)).toEqual(['01', '02', '03', '04', '05']);
+    expect(manifest?.cues.map(c => c.shot)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09']);
     expect(manifest?.cues.every(c => c.layer === 'mus')).toBe(true);
   });
   it('公开无资源构建保持无音乐，不选择未指定曲目', () => {

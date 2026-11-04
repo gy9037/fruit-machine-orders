@@ -43,9 +43,39 @@ const manifest = () => openingCandidate() ?? openingMusicManifest('./003_Vaporwa
 const config = () => { const c = sampleConfig(); c.features.customerFlow = false; return c; };
 
 describe('#39 music-only candidate', () => {
-  it('uses the real cue windows and one carried music node to 47.58, then gate and06 are silent', async () => {
+  it('#181 replay continues a single music bed through06–09 after the real gate', async () => {
+    const ctx = new Context(); let now = 0;
+    const queue: Array<{ at: number; fn: () => void }> = [];
+    const story = new StoryPlayer('replay', {
+      now: () => now, timer: (fn, ms) => queue.push({ at: now + ms, fn }),
+      onChange: () => audio.sync(), facts: () => ({ fruitLanded: false, selfTasted: false }),
+    }, false, true);
+    const audio = new PrologueAudio(manifest(), createPrefs(new MemoryStorage(), false).get(), {
+      cursor: () => story.audioCursor(), facts: () => NO_FACTS,
+      createContext: () => ctx, load: async () => new ArrayBuffer(1),
+    });
+    const step = () => { const event = queue.shift()!; now = event.at; ctx.currentTime = now / 1000; event.fn(); };
+    try {
+      story.play(); await audio.unlock(); await settle();
+      while (story.view().phase === 'play') step();
+      expect(story.view().phase).toBe('gate'); expect(audio.status().active).toBe(0);
+      const beforeContinue = ctx.sources.length; story.more();
+      expect(story.audioCursor()?.shot).toBe('06');
+      expect(audio.status().active).toBe(1); expect(ctx.sources).toHaveLength(beforeContinue + 1);
+      const bed = ctx.sources.at(-1)!;
+      while (story.view().phase === 'play') {
+        expect(audio.status().active).toBe(1);
+        expect(ctx.sources.at(-1)).toBe(bed); // Adjacent mirrors carry one source, not stacked starts.
+        step();
+      }
+      expect(story.view()).toMatchObject({ phase: 'end', shot: 8, playing: false });
+      expect(audio.status().active).toBe(0);
+    } finally { audio.dispose(); story.dispose(); }
+  });
+
+  it('keeps the original first-segment windows and silent gate, then starts music on real06', async () => {
     const m = manifest(); expect(validateAudioManifest(m).ok).toBe(true);
-    expect(m.cues.map(c => c.end)).toEqual([9, 8.08, 9, 12, 9.5]);
+    expect(m.cues.slice(0, 5).map(c => c.end)).toEqual([9, 8.08, 9, 12, 9.5]);
     expect(m.assets).toHaveLength(1);
     expect(m.cues.every(c => c.layer === 'mus' && c.offset === 0 && c.loop === false && !c.line)).toBe(true);
     if (import.meta.env.VITE_OPENING_CANDIDATE === '1') expect(openingCandidate()).not.toBeNull();
@@ -78,7 +108,8 @@ describe('#39 music-only candidate', () => {
     while (story.view().phase === 'play') step();
     expect(now).toBe(48080); expect(audio.status().active).toBe(0);
     landed = true; story.resumeFruit(); audio.sync();
-    expect(story.audioCursor()?.shot).toBe('06'); expect(ctx.sources).toHaveLength(1);
+    expect(story.audioCursor()?.shot).toBe('06'); expect(ctx.sources).toHaveLength(2);
+    expect(audio.status().active).toBe(1);
     audio.dispose(); story.dispose();
   });
 
@@ -116,15 +147,20 @@ describe('#39 music-only candidate', () => {
     expect(h.game.exportSave()).toEqual(before); h.game.close();
   });
 
-  it('manual real06 has no music source or misleading unlock invitation; VO copy still applies to VO mode', async () => {
+  it('manual real06 uses the same music on a trusted unlock without changing the committed fact', async () => {
     const ctx = new Context(); const requests: string[] = [];
     const h = await mount({ config: config(), state: completed118().s(), audio: { manifest: manifest(), deps: {
       createContext: () => ctx, load: async url => { requests.push(url); return new ArrayBuffer(1); },
     } } });
     h.runTimers(); openMachine(h); h.click('[data-action=repair-story]');
     expect(h.text('#prologue-title')).toBe('真水果');
-    expect(h.text()).not.toContain('恢复故事后，点一次开启声音');
     expect(requests).toEqual([]); expect(ctx.sources).toHaveLength(0);
+    const before = h.game.exportSave();
+    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
+    (h.app as unknown as { onClick(e: MouseEvent): void }).onClick({ target, isTrusted: true } as unknown as MouseEvent);
+    await settle();
+    expect(requests).toEqual([manifest().assets[0]!.url]); expect(ctx.sources).toHaveLength(1);
+    expect(h.game.exportSave()).toEqual(before);
     expect(renderPrologueSound({ status: null, error: null, notice: null, candidate: true })).toContain('本地原声候选');
     h.game.close();
   });
