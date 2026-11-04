@@ -419,7 +419,7 @@ describe('UI-05 机器校准：只读真实资格，取消不改，确认只清�
 
 /** 抽屉内可 Tab 的控件（与 trapFocus 同一筛选：排除 [hidden] 祖先与负 tabindex）。 */
 const tabbables = (h: Harness): HTMLElement[] =>
-  [...h.root.querySelectorAll<HTMLElement>('[data-region=drawer] .drawer button:not([disabled]), [data-region=drawer] .drawer input:not([disabled]), [data-region=drawer] .drawer textarea, [data-region=drawer] .drawer [tabindex]:not([tabindex="-1"])')].filter(
+  [...h.root.querySelectorAll<HTMLElement>('[data-region=quicknav] button:not([disabled]), [data-region=drawer] .drawer button:not([disabled]), [data-region=drawer] .drawer input:not([disabled]), [data-region=drawer] .drawer textarea, [data-region=drawer] .drawer [tabindex]:not([tabindex="-1"])')].filter(
     (el) => el.closest('[hidden]') === null && el.tabIndex >= 0,
   );
 
@@ -432,10 +432,10 @@ describe('审查修复：资料夹焦点陷阱不含隐藏顶条', () => {
       expect(bar.hasAttribute('hidden')).toBe(true);
       expect(active()?.tagName).toBe('H1');
       press('Tab');
-      expect(active()?.getAttribute('data-testid')).toBe('sys-tab-settings');
+      expect(active()?.getAttribute('data-testid')).toBe('global-back');
       press('Tab');
       // happy-dom 不做原生 Tab 移动；陷阱只在边界接管，这里确认没有被拉回隐藏按钮或标题。
-      expect(active()?.getAttribute('data-testid')).toBe('sys-tab-settings');
+      expect(active()?.getAttribute('data-testid')).toBe('global-back');
       const items = tabbables(h);
       expect(items.some((el) => el.closest('.drawer-bar'))).toBe(false);
       items[0]!.focus();

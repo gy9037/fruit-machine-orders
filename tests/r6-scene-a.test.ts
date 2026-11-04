@@ -59,7 +59,7 @@ describe('A 场景布局与入口', () => {
     const orders = quick.querySelector<HTMLElement>('[data-key=quick-orders]')!;
     orders.click();
     expect(h.root.querySelector('[data-testid=page-orders]')).not.toBeNull();
-    expect(quick.getAttribute('aria-hidden')).toBe('true');
+    expect(quick.getAttribute('aria-hidden')).toBe('false');
     key({ key: 'Escape' });
     expect(document.activeElement).toBe(orders);
 

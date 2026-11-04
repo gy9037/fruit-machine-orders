@@ -555,3 +555,5 @@
 .global-chrome [data-action="orders-quick"] { display: inline-flex; align-items: center; gap: 4px; }
 .global-chrome [data-action="orders-quick"] svg { width: 20px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .global-chrome .hud-wallet-amount > span[aria-hidden="true"] { display: none; }
+
+@media (max-width: 800px) { .global-chrome-bottom { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; } .global-chrome-bottom button { flex-shrink: 0; } }
