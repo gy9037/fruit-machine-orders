@@ -40,7 +40,7 @@ import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGame
 import { convertBody, partDetailBody, renderWorkshop, repairCandidates, upgradeBody } from './views/workshop';
 import { REPAIR_BAY } from './workshop-art';
 import { currentVisit, defaultPurchaseFruit, renderVisit } from './views/visit';
-import { renderPrologue, renderPrologueSound } from './views/prologue';
+import { preparePrologueFruit, renderPrologue, renderPrologueSound } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
 import { hudWallet } from './hud';
 import { StoryPlayer } from './prologue-player';
@@ -608,6 +608,7 @@ export class App {
     patch(this.regions.status, notice && notice.kind !== 'error' ? this.toastHtml(notice) : '');
     patch(this.regions.alert, notice?.kind === 'error' ? this.toastHtml(notice) : '');
     patch(this.regions.prologue, renderPrologue(this.story?.view() ?? null, this.prologueTimer(ctx.status, ctx.state), ctx.state !== null, this.soundView(), ctx.state ? tutorialFacts(ctx.state).availableWhole : undefined, ctx.state ? tutorialFacts(ctx.state).completed : false, ctx.block, hudWallet(ctx, { cls: 'pg-wallet', testid: 'prologue-wallet', compact: true }), this.prefs.reducedMotion));
+    preparePrologueFruit(this.regions.prologue);
     // #142：淡出态由 App 持有，重绘时补回属性，不让经营刷新打断过渡。
     this.markLeaving(this.leave !== null);
     patch(this.regions.music, this.story === null ? this.musicView() : '');

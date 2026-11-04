@@ -163,17 +163,13 @@
   will-change: transform;
 }
 .prologue[data-playing='false'] .prologue-picture { animation-play-state: paused; }
-.prologue[data-shot='06'] .prologue-art { background: radial-gradient(ellipse at 50% 45%, #7a5226, #2a1d12 72%); }
-.prologue-apple {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 46%;
-  height: 68%;
-  transform: translate(-50%, -50%);
-  object-fit: contain;
-  filter: drop-shadow(0 18px 30px #000a);
-}
+.prologue-06-layers { position: absolute; inset: 0; visibility: hidden; animation: prologue-drift 14s ease-in-out infinite alternate; will-change: transform; }
+.prologue-06-layers.ready { visibility: visible; }
+.prologue[data-playing='false'] .prologue-06-layers { animation-play-state: paused; }
+.prologue-06-background, .prologue-06-front { position: absolute; inset: 0; width: 1586px; height: 992px; }
+.prologue-06-front { clip-path: path("M380 685 L400 690 L420 695 L450 703 L480 711 L510 719 L540 727 L570 734 L600 742 L620 749 L640 754 L640 840 L380 840 Z"); }
+.prologue-06-apple { position: absolute; left: 354px; top: 504px; width: 308.945px; height: 305.515px; }
+.prologue-stage:has(.prologue-06-layers.ready) .prologue-desc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .prologue-art-glyph {
   position: absolute;
   inset: 0;
@@ -376,11 +372,11 @@
 .high-contrast .prologue-note { background: #000; border-color: #fff; color: #fff; }
 
 /* 减少动态：不做镜头漂移与淡入；字幕与翻镜照常。 */
-.reduce-motion .prologue-picture { animation: none !important; }
+.reduce-motion .prologue-06-layers, .reduce-motion .prologue-picture { animation: none !important; }
 .reduce-motion .prologue[data-leaving='true'],
 .reduce-motion .prologue [data-leaving-content='true'] { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .prologue-picture { animation: none; }
+  .prologue-06-layers, .prologue-picture { animation: none; }
   .prologue[data-leaving='true'],
   .prologue [data-leaving-content='true'] { animation: none; }
 }
