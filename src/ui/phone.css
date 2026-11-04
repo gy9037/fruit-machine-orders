@@ -895,3 +895,9 @@
   .phone-head h1 { font-size: 25px; }
   .phone-head-meta { font-size: 15px; }
 }
+
+/* #223: visible acceptance explanation, shared by order cards and inline chat requests. */
+.phone-order-sheet .order-accept-note, .inline-request .order-accept-note { margin: 4px 0 0; min-width: 0; color: #49634a; font: 400 18px/1.4 'Songti SC', serif; overflow-wrap: anywhere; white-space: normal; }
+.phone-order-sheet .order-accept-note { grid-column: 1 / -1; padding-top: 4px; border-top: 1px solid #e7dfcb; }
+.inline-request .order-accept-note { flex: 0 0 100%; }
+.phone-order-sheet .order-accept-note.is-blocked, .inline-request .order-accept-note.is-blocked { color: #8a2f1f; }
