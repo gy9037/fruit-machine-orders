@@ -435,6 +435,13 @@ export class PrologueAudio {
     };
   }
 
+  /** Music-only startup may advance its clock only after resume and decoding have succeeded.
+   * `ready` alone is emitted before loadAll, so loading===0 is not sufficient. */
+  musicReady(): boolean {
+    return this.state === 'ready' && this.ctx?.state === 'running' && this.manifest.cues.length > 0
+      && this.manifest.cues.every(c => c.layer === 'mus' && this.buffers.has(c.asset));
+  }
+
   /**
    * 开声：须在点击等用户手势的处理函数内同步调用。可重复调用以重试被拒绝的播放或失败资源；不重复任何业务。
    */
