@@ -479,7 +479,8 @@
 .sys-stage .sys-switch-input:checked ~ .sysp-switch-fallback .sysp-switch-knob { left: 60px; }
 /* 焦点画在可见皮肤上；透明原生 input 的 outline 不会显示。 */
 .sys-stage .sys-switch-input:focus-visible ~ .sysp-switch-face,
-.sys-stage .sys-switch-input:focus-visible ~ .sysp-switch-fallback {
+.sys-stage .sys-switch-input:focus-visible ~ .sysp-switch-fallback,
+.sys-stage .sys-switch-input:focus-visible ~ .sysp-audio-track {
   outline: max(3px, calc(2px / var(--sys-scale, 1))) solid var(--sys-ink);
   outline-offset: max(3px, calc(2px / var(--sys-scale, 1)));
   border-radius: 29px;
