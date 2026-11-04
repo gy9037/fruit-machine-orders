@@ -47,12 +47,20 @@ describe('UI-04 接待子页的事务和焦点', () => {
     expect(h.state()).toEqual(original);
   });
 
-  it('确认期间过期会撤销旧确认、回接待热点；旧按钮不能扣果或转化', async () => {
+  it('选择确认期间暂停；返回后过期回接待热点，旧按钮不能扣果或转化', async () => {
     const h = await mount(fixture());
     h.click('[data-testid=hs-visit]');h.click('[data-testid=visit-open-gift]');h.click('[data-testid=visit-gift-btn-apple]');h.click('[data-testid=visit-gift-confirm]');
     const confirm = h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
     const rng = structuredClone(h.state().customers.rng.conversion);
+    const visitId = h.state().customers.activeVisitId!;
+    const remaining = h.state().customers.visits[visitId]!.remainingMs!;
     h.advance(h.config.customers.waitMs);
+    expect(h.state().customers.visits[visitId]!.remainingMs).toBe(remaining);
+    expect(h.root.querySelector('[data-testid=dialog-confirm]')).toBe(confirm);
+    key({ key: 'Escape' }); // 关确认仍在选择中，第二次Esc返回接待后续原剩余。
+    key({ key: 'Escape' });
+    expect(h.app.ui.visitView).toBe('home');
+    h.advance(remaining);
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
     expect(h.app.ui.page).toBe('scene');
     expect(h.text()).toContain('等不到招呼');
