@@ -602,18 +602,19 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     });
   }
   if (page === 'scene') {
-    return mk('go-inventory', 4, '[data-testid=quick-inventory]', '去库存卖苹果', '点“库存”进入库存，选中苹果，散卖 20 个。', {
+    return mk('go-inventory', 4, '[data-testid=hs-warehouse]', '去仓库卖苹果', '点场景仓库进入库存，选中苹果，散卖 20 个。', {
       kicker: '第一笔生意 · 4/4', keepClear: SCENE_KEEP,
-      missing: '画面里没有库存入口；先回到店铺主场景。',
+      missing: '画面里没有仓库入口；先回到店铺主场景。',
     });
   }
   if (page === 'machine') {
-    return mk('go-inventory', 4, '[data-testid=machine-back]', '先回店铺', '点左上“返回店铺”，再从底部“库存”进库存，选中苹果，散卖 20 个。', {
-      kicker: '第一笔生意 · 4/4', outline: 'button', keepClear: MACHINE_KEEP,
+    return mk('go-inventory', 4, '[data-testid=machine-back]', '先回店铺', '点左上“返回店铺”，再点场景仓库，选中苹果，散卖 20 个。', {
+      // 当前动作是离开机台；沿用试启动后的返回卡，不用整块机台内容把卡片推到底部。
+      kicker: '第一笔生意 · 4/4', outline: 'button',
       missing: '机台没有“返回店铺”；按 Esc 回店铺再进库存。',
     });
   }
-  return mk('go-inventory', 4, backTarget(page), '去库存卖苹果', '回店铺后到库存页选中苹果，散卖 20 个，完成第一笔生意。', {
+  return mk('go-inventory', 4, backTarget(page), '去仓库卖苹果', '回店铺后点场景仓库，选中苹果，散卖 20 个，完成第一笔生意。', {
     kicker: '第一笔生意 · 4/4', missing: '找不到返回按钮；按 Esc 关闭当前页面。',
   });
 }
