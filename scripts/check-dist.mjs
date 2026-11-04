@@ -1,10 +1,15 @@
 // 扫描 dist/ 中的 http(s):// 外部引用（docs/plan/08-implementation.md T0）。
-// 只放行 SVG／HTML 中的 xmlns 命名空间声明属性（见 check-dist-lib.mjs）；其他任何 http(s) 地址都视为外部引用。
+// 精确例外：真实 SVG/HTML xmlns 属性，以及严格识别的 PNG caBX 元数据范围（见 check-dist-lib.mjs）。
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { externalRefs } from './check-dist-lib.mjs';
 
-const DIST = 'dist';
+const args = process.argv.slice(2);
+if (args.length !== 0 && (args.length !== 2 || args[0] !== '--dir' || !args[1] || args[1].startsWith('--'))) {
+  console.error('Usage: node scripts/check-dist.mjs [--dir <path>]');
+  process.exit(1);
+}
+const DIST = args[1] ?? 'dist';
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -27,7 +32,7 @@ if (!files.some((f) => f.endsWith('index.html'))) {
 
 const hits = [];
 for (const file of files) {
-  for (const url of externalRefs(file, readFileSync(file, 'utf8'))) hits.push(`${file}: ${url}`);
+  for (const url of externalRefs(file, readFileSync(file))) hits.push(`${file}: ${url}`);
 }
 
 if (hits.length > 0) {
