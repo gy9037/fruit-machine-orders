@@ -32,7 +32,7 @@ export const WORKSHOP_REPAIR_BAY: Rect = [650, 140, 270, 108];
 export const WORKSHOP_LAYOUT = {
   clipboard: [1153, 105, 422, 845] as Rect,
   tabs: [1182, 146, 366, 40] as Rect,
-  candidates: [40, 810, 1060, 170] as Rect,
+  candidates: [40, 790, 1060, 190] as Rect,
   preview: [1182, 193, 366, 486] as Rect,
   cost: [1182, 684, 366, 26] as Rect,
   confirm: [1203, 731, 321, 73] as Rect,

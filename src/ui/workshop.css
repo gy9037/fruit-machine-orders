@@ -1146,17 +1146,22 @@
 .cand-flag.repair { color: #7a4d0c; background: #ffe2a8; }
 
 /* #191：待装件留在工作面；图/名称只读，选择安装另有明确按钮。 */
-.ws-parts-tray { box-sizing: border-box; padding: 8px 12px; background: #e6d3adaf; border: 2px solid #735434; border-radius: 6px; color: #322414; }
-.ws-parts-tray h2 { margin: 0 0 5px; font: 700 20px/1.2 'Songti SC', serif; }
-.ws-parts-tray .cand-list { display: flex; gap: 10px; height: 126px; margin: 0; padding: 0 0 8px; overflow-x: auto; overflow-y: hidden; list-style: none; mask-image: none; }
-.ws-parts-tray .ws-part-card { flex: 0 0 324px; height: 112px; padding: 4px; box-sizing: border-box; background: #efe1c4; border: 2px solid #947449; border-radius: 5px; }
+.drawer .ws-parts-tray { box-sizing: border-box; padding: 8px 12px; background: #e6d3adf2; border: 2px solid #735434; border-radius: 6px; color: #322414; }
+.ws-parts-tray h2 { margin: 0 0 5px; font: 700 24px/1.2 'Songti SC', serif; }
+.ws-parts-tray .cand-list { display: flex; gap: 10px; height: 140px; margin: 0; padding: 0 0 8px; overflow-x: auto; overflow-y: hidden; list-style: none; mask-image: none; }
+.ws-parts-tray .ws-part-card { flex: 0 0 360px; height: 126px; padding: 4px; box-sizing: border-box; background: #efe1c4; border: 2px solid #947449; border-radius: 5px; }
 .ws-parts-tray .ws-part-card.selected { border-color: #397b44; box-shadow: inset 0 0 0 1px #397b44; }
 .ws-parts-tray .ws-part-info { display: flex; align-items: center; width: 100%; height: 65px; padding: 0; border: 0; background: transparent; color: inherit; box-shadow: none; text-align: left; }
 .ws-parts-tray .cand-art { flex: 0 0 64px; width: 64px; height: 62px; }
-.ws-parts-tray .cand-text { font-size: 20px; }
-.ws-parts-tray .cand-text small { font-size: 15px; font-weight: 400; }
-.ws-parts-tray .ws-part-actions { display: flex; align-items: center; gap: 5px; height: 32px; }
-.ws-parts-tray .ws-part-actions button { min-height: 28px; padding: 2px 7px; font-size: 16px; }
-.ws-parts-tray .ws-part-actions .muted { font-size: 12px; line-height: 1.1; }
+.ws-parts-tray .cand-text { font-size: 24px; }
+.ws-parts-tray .cand-text small { font-size: 18px; font-weight: 400; }
+.ws-parts-tray .ws-part-actions { display: flex; align-items: center; gap: 8px; height: 42px; }
+.ws-parts-tray .ws-part-actions button { flex: none; width: auto; min-height: 34px; padding: 3px 9px; font-size: 19px; }
+.ws-parts-tray .ws-part-actions .muted { font-size: 15px; line-height: 1.2; }
 .ws-parts-tray button:focus-visible { outline: 3px solid #67431f; outline-offset: -2px; }
 .high-contrast .ws-parts-tray, .high-contrast .ws-parts-tray .ws-part-card { background: #fff; color: #000; border-color: #000; }
+
+.dialog[data-key^='dlg-part-'] .ws-component-detail-art { height: 100px; }
+.dialog[data-key^='dlg-part-'] .ws-component-detail-art > .ws-body-visual { width: 180px; height: 96px; }
+.dialog[data-key^='dlg-part-'] h3 { margin: 8px 0; font-size: calc(29px * var(--cd-u)); }
+.dialog[data-key^='dlg-part-'] .dialog-body > div > .muted { font-size: calc(22px * var(--cd-u)); }

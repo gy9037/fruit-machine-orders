@@ -201,11 +201,11 @@ function maintenanceActions(ctx: Ctx, s: GameState, item: ItemInstance): string 
   if (plan.legacy) {
     if (legacyConversion(s, ctx.config, item.id) === null) return '';
     const t = trial(ctx, { type: 'ConvertLegacyComponent', itemId: item.id });
-    return `<button type="button" data-action="ws-convert" data-arg="${esc(item.id)}" data-testid="ws-convert-${esc(item.id)}"${t.ok ? '' : ` disabled title="${esc(t.reason)}"`}>查看转换代价</button>${t.ok ? '' : '<span class="muted">当前不可转换，详情可查原因</span>'}`;
+    return `<button type="button" data-action="ws-convert" data-arg="${esc(item.id)}" data-testid="ws-convert-${esc(item.id)}"${t.ok ? '' : ` disabled title="${esc(t.reason)}"`}>查看转换代价</button>${t.ok ? '' : '<span class="muted">不可转换</span>'}`;
   }
   if (plan.next === null) return '<span class="muted">已满级</span>';
   const t = plan.materialIds === null ? null : trial(ctx, { type: 'UpgradeComponent', itemId: item.id, materialIds: plan.materialIds });
-  return `<button type="button" data-action="ws-upgrade" data-arg="${esc(item.id)}" data-testid="ws-upgrade-${esc(item.id)}"${t?.ok ? '' : ` disabled title="${esc(t?.reason ?? '材料不足')}"`}>升级 Lv${plan.next}</button>${t?.ok ? '' : `<span class="muted" data-testid="upgrade-reason-${esc(item.id)}">${t === null ? '材料不足，详情可查配方' : '当前不可升级，详情可查原因'}</span>`}`;
+  return `<button type="button" data-action="ws-upgrade" data-arg="${esc(item.id)}" data-testid="ws-upgrade-${esc(item.id)}"${t?.ok ? '' : ` disabled title="${esc(t?.reason ?? '材料不足')}"`}>升级 Lv${plan.next}</button>${t?.ok ? '' : `<span class="muted" data-testid="upgrade-reason-${esc(item.id)}">${t === null ? '材料不足' : '不可升级'}</span>`}`;
 }
 
 /** 纯阅读：不含安装、维修、升级或选择动作。 */
@@ -218,7 +218,7 @@ export function partDetailBody(ctx: Ctx, itemId: string): string {
   const actionTrial = plan?.legacy ? trial(ctx, { type: 'ConvertLegacyComponent', itemId }) : plan?.materialIds ? trial(ctx, { type: 'UpgradeComponent', itemId, materialIds: plan.materialIds }) : null;
   const reason = actionTrial !== null && !actionTrial.ok ? `<p class="reason">${esc(actionTrial.reason)}</p>` : '';
   const recipe = plan === null ? '' : plan.legacy ? '<p>旧版组件不能升级；可用转换入口查看单向转换代价。</p>' : plan.next === null ? '<p>已达最高等级。</p>' : `<section data-testid="upgrade-${esc(item.id)}"><h3>升级 Lv${plan.level} → Lv${plan.next}</h3><ul>${plan.lines.map(l => `<li>${esc(itemName(ctx.config, l.itemId))} × ${l.qty}（仓库 ${l.owned}）</li>`).join('')}</ul><p>只消耗材料，不扣金币；材料不返还，等级随物品保留。</p><p data-testid="upgrade-result-${esc(item.id)}">升级后：${esc(effectsText(pathRule(ctx.config, plan.pathId)?.levels.find(l => l.level === plan.next)?.effects ?? []).join('；'))}</p></section>`;
-  return `<div data-testid="ws-part-detail"><p class="muted">只读详情 · 关闭后继续选择安装</p><div class="ws-detail-art ws-component-detail-art">${repair ? repairVisual(item, 92) : workshopBody(item)}</div><h3>${esc(instanceLabel(ctx.config, item))} ${qualityBadge(item.quality)}</h3><p>数量：1 件 · ${repair ? `修理件 · 机芯修理位（${esc(repair.label)}）` : '增强组件 · 三个通用增强槽'}</p>${repair ? '<p>修理免费，装入机芯后不能卸下或出售；不占增强槽，不改变奖励、倍率和回收。</p>' : `<ul>${instanceEffectText(ctx.config, item).map(t => `<li>${esc(t)}</li>`).join('')}</ul><p>安装／卸下免费；替换时旧件回仓并保留等级。可否安装以当前槽位试算与安装确认层为准。</p>`}${recipe}${reason}</div>`;
+  return `<div data-testid="ws-part-detail"><p class="muted">只读详情 · 关闭后继续选择安装</p><div class="ws-detail-art ws-component-detail-art">${repair ? repairVisual(item, 92) : workshopBody(item, 180, 96, 170, 90)}</div><h3>${esc(instanceLabel(ctx.config, item))} ${qualityBadge(item.quality)}</h3><p>数量：1 件 · ${repair ? `修理件 · 机芯修理位（${esc(repair.label)}）` : '增强组件 · 三个通用增强槽'}</p>${repair ? '<p>修理免费，装入机芯后不能卸下或出售；不占增强槽，不改变奖励、倍率和回收。</p>' : `<ul>${instanceEffectText(ctx.config, item).map(t => `<li>${esc(t)}</li>`).join('')}</ul><p>安装／卸下免费；替换时旧件回仓并保留等级。可否安装以当前槽位试算与安装确认层为准。</p>`}${recipe}${reason}</div>`;
 }
 
 /** 记事本只留已装件短名称与明确维护入口，长说明在详情。 */
@@ -233,7 +233,7 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
   const replacedId = s.machine.slots[slotId] ?? null;
   const replaced = replacedId === null ? undefined : s.inventory.items[replacedId];
   if (selected === null) {
-    return `<h2>机台总览</h2><p>${esc(name)} · 通用槽</p>${installedBlock(ctx, s, replaced, name, slotId, true)}<p class="muted">选择上方待装零件，查看安装前后变化。</p>${blockedReason === null ? '' : `<p class="ws-lock-note" data-testid="ws-install-lock">${esc(blockedReason)}</p>`}`;
+    return `<h2>机台总览</h2><p>${esc(name)} · 通用槽</p>${installedBlock(ctx, s, replaced, name, slotId, true)}<p class="muted">选择工作面上的待装零件，查看安装前后变化。</p>${blockedReason === null ? '' : `<p class="ws-lock-note" data-testid="ws-install-lock">${esc(blockedReason)}</p>`}`;
   }
   const before = computeModifiers(installedComponents(s.machine.slots, s.inventory.items, ctx.config), ctx.config);
   const t = trial(ctx, { type: 'InstallComponent', itemId: selected.id, slotId });
