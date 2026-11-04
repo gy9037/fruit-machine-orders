@@ -1163,6 +1163,7 @@
 .high-contrast .ws-parts-tray, .high-contrast .ws-parts-tray .ws-part-card { background: #fff; color: #000; border-color: #000; }
 
 .dialog[data-key^='dlg-part-'] .ws-component-detail-art { height: 100px; }
+.dialog[data-key^='dlg-part-'] .ws-component-detail-art > .item-visual { width: 92px; height: 92px; }
 .dialog[data-key^='dlg-part-'] .ws-component-detail-art > .ws-body-visual { width: 180px; height: 96px; }
 .dialog[data-key^='dlg-part-'] h3 { margin: 8px 0; font-size: calc(29px * var(--cd-u)); }
 .dialog[data-key^='dlg-part-'] .dialog-body > div > .muted { font-size: calc(22px * var(--cd-u)); }
