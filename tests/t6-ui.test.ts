@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // T6 UI 冒烟：真实 Game（内存双槽 + 模拟 Web Locks）挂载 App，经点击／键盘走通导航、下注、开奖完成、订单、
 // 买箱搜箱、组件、恢复与保存失败／只读状态。断言以 GameState 为准；不替代真实浏览器布局与动画验收。
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as assets from '../src/ui/assets';
 import { MemoryStorage } from '../src/persistence/storage';
 import { spinPath, SPIN_FAST_MS, SPIN_SLOW_STEPS } from '../src/ui/app';
 import { money } from '../src/ui/format';
@@ -10,6 +11,13 @@ import { forceStop, newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { MockLockManager, settle } from './t5-helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine, openShopBoxes } from './t6-helpers';
+
+// 这些断言针对回退场景的 HUD 和导航；其他素材仍使用真实解析。
+beforeEach(() => {
+  const real = assets.assetUrl;
+  vi.spyOn(assets, 'assetUrl').mockImplementation((id) => id === 'R18-PROD-SCENE-BG' ? null : real(id));
+});
+afterEach(() => vi.restoreAllMocks());
 
 describe('场景壳与导航', () => {
   it('主画面是荣记场景；资金／保存状态可读；场景热点与 Alt+数字可到达全部页面', async () => {

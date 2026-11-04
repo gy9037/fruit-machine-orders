@@ -35,8 +35,8 @@ function withVisit() {
 }
 
 function mockR9() {
-  const real = assets.assetUrl;
-  return vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (R9_ART.has(id) ? `/mock/${id}.png` : real(id)));
+  // R9 回退合同只提供列出的资源，不受本地新素材（包括注册凳）影响。
+  return vi.spyOn(assets, 'assetUrl').mockImplementation((id) => (R9_ART.has(id) ? `/mock/${id}.png` : null));
 }
 
 const inline = (el: Element | null): string => el?.getAttribute('style') ?? '';
