@@ -40,7 +40,7 @@ describe('#39 music round1 invalid manifest and settings copy', () => {
   }
 
   it.each([
-    ['music', openingMusicManifest('./music.mp3'), '背景音乐试听 · 未最终定稿'],
+    ['music', openingMusicManifest('./music.mp3'), '选择背景音乐'],
     ['VO', vo, '本地原声候选'],
     ['fixture', TECHNICAL_AUDIO, '开发测试音'],
     ['none', null, '暂无背景音乐或配音'],

@@ -10,7 +10,7 @@ const files = import.meta.glob('../../assets/opening-music/003_Vaporware_2.mp3',
 }) as Record<string, string>;
 
 /** 本地试听：原曲不处理；连续选段由现有声床衔接，响度尚未听审。 */
-export function openingMusicManifest(url: string): AudioManifest {
+export function openingMusicManifest(url: string, loop = false): AudioManifest {
   return {
     version: 'opening-music-39-v1', status: 'candidate',
     assets: [{ id: 'music-vaporware', url: localAudioAssetUrl(url) }],
@@ -18,7 +18,7 @@ export function openingMusicManifest(url: string): AudioManifest {
     cues: PROLOGUE_SHOTS.map((shot, index) => ({
       id: `music-${shot.id}`, asset: 'music-vaporware', layer: 'mus', shot: shot.id,
       start: 0, end: shot.captions.reduce((ms, _, line) => ms + lineMs(index, line), 0) / 1000 - (index === 4 || index === 8 ? 0.5 : 0),
-      offset: 0, loop: false, gain: 0.18,
+      offset: 0, loop, gain: 0.18,
       ...(index === 0 || index === 5 ? { fadeIn: 0.5 } : {}),
       ...(index === 4 || index === 8 ? { fadeOut: 0.7 } : {}),
     })),

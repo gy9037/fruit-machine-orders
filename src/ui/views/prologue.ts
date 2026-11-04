@@ -4,6 +4,8 @@ import { assetUrl, img } from '../assets';
 import type { StoryView } from '../prologue-player';
 import { audioStatusText } from '../prologue-audio';
 import type { AudioStatus } from '../prologue-audio';
+import { MUSIC_TRACKS } from '../../app/music';
+import type { MusicChoice } from '../../app/music';
 
 export interface PrologueSoundView {
   status: AudioStatus | null;
@@ -13,21 +15,23 @@ export interface PrologueSoundView {
   musicOnly?: boolean;
   diagnostics?: boolean;
   expanded?: boolean;
+  musicChoice?: MusicChoice;
 }
 
 export function renderPrologueSound(sound: PrologueSoundView): string {
   const s = sound.status;
   const candidateText = sound.musicOnly
-    ? '背景音乐试听 · 未最终定稿。音量仅本页试听；完整 CC0 署名见帮助／制作名单。'
+    ? '选择背景音乐；完整署名见帮助／制作名单。'
     : '本地原声候选 · 未最终试听；字幕照常。';
   {
     const failure = sound.error || (s && (s.state === 'blocked' || s.state === 'unavailable' || Object.keys(s.failed).length > 0));
     return `<button type="button" class="prologue-enable-music" data-key="prologue-enable-music" data-action="prologue-audio-unlock" data-testid="prologue-enable-music"${s && !s.muted && (s.state === 'locked' || s.state === 'blocked') ? '' : ' hidden'}>♪ 点画面开启背景音乐</button>${failure ? `<p role="status">${sound.musicOnly ? '背景音乐' : '声音'}暂不可用，字幕照常。${s ? button('prologue-audio-unlock', '重试声音') : ''}</p>` : ''}
       <p role="status" data-testid="prologue-audio-notice"${sound.notice ? '' : ' hidden'}>${esc(sound.notice ?? '')}</p>
-      <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-label="声音与显示设置" title="声音与显示设置" aria-expanded="${sound.expanded === true}">${prologueIcon('prologue-sound-settings', '声音与显示设置')}</button><div class="prologue-sound-panel"${sound.expanded ? '' : ' hidden'}>
-      <p>${sound.candidate ? candidateText : s?.manifest.status === 'fixture' ? '开发测试音 · 非正式配音' : '此版本暂无背景音乐或配音，安静阅读。'}</p>
-      ${s ? `<p data-testid="prologue-audio-status" role="status">${esc(audioStatusText(s))}</p>
-      ${button('prologue-audio-unlock', '开启声音 / 重试')}${button('prologue-audio-mute', s.muted ? '取消静音' : '静音')}
+      <div class="prologue-sound" data-key="sound-settings"><button type="button" data-action="prologue-sound-settings" aria-label="声音与显示设置" title="声音与显示设置" aria-expanded="${sound.expanded === true}">${prologueIcon('prologue-sound-settings', '声音与显示设置')}<span>${sound.musicChoice === 'off' ? '音乐关' : '音乐'}</span></button><div class="prologue-sound-panel"${sound.expanded ? '' : ' hidden'}>
+      <p>${sound.musicOnly && sound.musicChoice === 'off' ? '背景音乐已关闭。' : sound.musicOnly && !s ? '所选背景音乐暂不可用，字幕照常。' : sound.candidate ? candidateText : s?.manifest.status === 'fixture' ? '开发测试音 · 非正式配音' : '此版本暂无背景音乐或配音，安静阅读。'}</p>
+      ${sound.musicOnly ? `<div class="prologue-music-choices" role="group" aria-label="背景音乐选择"><b>背景音乐</b><button type="button" data-action="prologue-music-choice" data-arg="off" data-testid="prologue-music-off" aria-pressed="${sound.musicChoice === 'off'}">关闭音乐</button>${MUSIC_TRACKS.map(t => `<button type="button" data-action="prologue-music-choice" data-arg="${esc(t.id)}" data-testid="prologue-music-${esc(t.id)}" aria-pressed="${sound.musicChoice === t.id}">${esc(t.title)} · ${esc(t.style)}</button>`).join('')}</div>` : ''}
+      ${s ? `<p data-testid="prologue-audio-status" role="status">${esc(sound.musicOnly ? audioStatusText(s).replace('（未听审候选，非最终）', '') : audioStatusText(s))}</p>
+      ${s.state === 'blocked' || s.state === 'locked' ? button('prologue-audio-unlock', '开启声音 / 重试') : ''}${button('prologue-audio-mute', sound.musicOnly ? (s.muted ? '取消全部静音' : '全部静音') : (s.muted ? '取消静音' : '静音'))}
       <label>音量 <input type="range" min="0" max="100" step="1" value="${s.volume}" data-testid="prologue-volume" data-action="pref-volume" aria-label="音量"></label>` : sound.error ? '<p data-testid="prologue-audio-status">声音清单无效，字幕照常</p>' : ''}</div></div>`;
   }
 }

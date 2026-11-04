@@ -31,10 +31,10 @@ class Source {
 }
 class Context implements ContextLike {
   state = 'suspended'; currentTime = 0; destination = {}; resumes = 0; decodes = 0;
-  onstatechange: ((ev: Event) => unknown) | null = null; sources: Source[] = [];
+  onstatechange: ((ev: Event) => unknown) | null = null; sources: Source[] = []; gains: Gain[] = [];
   async resume() { this.resumes++; this.state = 'running'; }
   async close() { this.state = 'closed'; }
-  createGain() { return new Gain(); }
+  createGain() { const g = new Gain(); this.gains.push(g); return g; }
   createBufferSource() { const s = new Source(); this.sources.push(s); return s; }
   async decodeAudioData() { this.decodes++; return { duration: 164.989388 }; }
 }
@@ -43,6 +43,34 @@ const manifest = () => openingCandidate() ?? openingMusicManifest('./003_Vaporwa
 const config = () => { const c = sampleConfig(); c.features.customerFlow = false; return c; };
 
 describe('#39 music-only candidate', () => {
+  it('#205 honors the saved opening choice, switches without overlapping, and keeps off on replay', async () => {
+    const storage = new MemoryStorage();
+    const contexts: Context[] = [];
+    const requests: string[] = [];
+    const h = await mount({ config: config(), storage, prologueSeen: false,
+      music: { assets: [{ id: 'vaporware', url: './vapor.mp3' }, { id: 'happy-vibes', url: './happy.mp3' }] },
+      audio: { manifest: openingMusicManifest('./vapor.mp3'), deps: {
+        createContext: () => { const c = new Context(); contexts.push(c); return c; },
+        load: async url => { requests.push(url); return new ArrayBuffer(1); },
+      } },
+    });
+    await settle();
+    expect(requests).toContain('./vapor.mp3');
+    h.click('[data-action=prologue-sound-settings]');
+    h.click('[data-testid=prologue-music-happy-vibes]'); await settle();
+    expect(createPrefs(storage, false).get().music).toBe('happy-vibes');
+    expect(requests).toContain('./happy.mp3');
+    expect(contexts[1]!.sources.some(s => s.loop)).toBe(true);
+    expect(contexts[0]!.sources.every(s => s.stops.length > 0)).toBe(true);
+    h.click('[data-testid=prologue-music-off]'); await settle();
+    expect(createPrefs(storage, false).get().music).toBe('off');
+    expect(contexts[1]!.sources.every(s => s.stops.length > 0)).toBe(true);
+    h.click('[data-action=prologue-skip]');
+    h.app.handle('prologue-replay', ''); await settle();
+    expect(h.root.querySelector('[data-testid=prologue-music-off]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(contexts).toHaveLength(2);
+    h.game.close();
+  });
   it('#181 replay continues a single music bed through06–09 after the real gate', async () => {
     const ctx = new Context(); let now = 0;
     const queue: Array<{ at: number; fn: () => void }> = [];
@@ -132,7 +160,7 @@ describe('#39 music-only candidate', () => {
     if (failure) reject(new Error('music unavailable')); else resolve(new ArrayBuffer(1));
     await settle();
     expect(requests).toEqual([m.assets[0]!.url]);
-    expect(h.text()).toContain('背景音乐试听 · 未最终定稿');
+    expect(h.text()).toContain('选择背景音乐');
     expect(h.text()).not.toContain('本地原声候选'); expect(h.text()).not.toContain('待对时');
     if (failure) {
       expect(ctx.sources).toHaveLength(0); expect(h.text()).toContain('背景音乐暂不可用，字幕照常');
@@ -147,19 +175,24 @@ describe('#39 music-only candidate', () => {
     expect(h.game.exportSave()).toEqual(before); h.game.close();
   });
 
-  it('manual real06 uses the same music on a trusted unlock without changing the committed fact', async () => {
-    const ctx = new Context(); const requests: string[] = [];
-    const h = await mount({ config: config(), state: completed118().s(), audio: { manifest: manifest(), deps: {
+  it.each([
+    { name: 'default', prefs: {}, loads: true, gain: 1 },
+    { name: 'off', prefs: { music: 'off' as const }, loads: false, gain: 1 },
+    { name: 'muted', prefs: { muted: true }, loads: false, gain: 1 },
+    { name: 'zero volume', prefs: { volume: 0 }, loads: true, gain: 0 },
+  ])('real06 automatically honors $name without changing the committed fact', async ({ prefs, loads, gain }) => {
+    const ctx = new Context(); const requests: string[] = []; const storage = new MemoryStorage();
+    createPrefs(storage, false).set(prefs);
+    const h = await mount({ config: config(), storage, state: completed118().s(), audio: { manifest: manifest(), deps: {
       createContext: () => ctx, load: async url => { requests.push(url); return new ArrayBuffer(1); },
     } } });
-    h.runTimers(); openMachine(h); h.click('[data-action=repair-story]');
-    expect(h.text('#prologue-title')).toBe('真水果');
-    expect(requests).toEqual([]); expect(ctx.sources).toHaveLength(0);
+    h.runTimers(); openMachine(h);
     const before = h.game.exportSave();
-    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
-    (h.app as unknown as { onClick(e: MouseEvent): void }).onClick({ target, isTrusted: true } as unknown as MouseEvent);
-    await settle();
-    expect(requests).toEqual([manifest().assets[0]!.url]); expect(ctx.sources).toHaveLength(1);
+    h.click('[data-action=repair-story]'); await settle();
+    expect(h.text('#prologue-title')).toBe('真水果');
+    expect(requests).toEqual(loads ? [manifest().assets[0]!.url] : []);
+    expect(ctx.sources).toHaveLength(loads ? 1 : 0);
+    if (loads && gain === 0) expect(ctx.gains[0]!.gain.value).toBe(0);
     expect(h.game.exportSave()).toEqual(before);
     expect(renderPrologueSound({ status: null, error: null, notice: null, candidate: true })).toContain('本地原声候选');
     h.game.close();

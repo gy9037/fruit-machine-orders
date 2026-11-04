@@ -16,6 +16,7 @@ import { assetUrl, markAssetFailed } from './assets';
 import { GameAudio, browserGameAudioDeps } from './game-audio';
 import type { GameAudioDeps, MusicAsset } from './game-audio';
 import { gameMusicAssets } from './game-music-assets';
+import { openingMusicManifest } from './opening-candidate';
 import { advanceGuideIntro, finishGuide, GUIDE_FALLBACK, guideDisabledReason, guideTargetState, markCoinIntroSeen, markMachineStartTried, placeGuideCard, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import { CoinFeeder } from './coin-feeder';
@@ -1073,7 +1074,7 @@ export class App {
     const saved = this.opts.prefs.set({ music: arg });
     this.prefs = this.opts.prefs.get();
     this.music.setChoice(this.prefs.music);
-    if (arg !== 'off') void this.music.unlock();
+    if (arg !== 'off' && this.story === null) void this.music.unlock();
     if (!saved) this.toast('info', '背景音乐选择无法写入本地存储，仅本页有效');
     this.render();
   }
@@ -1902,6 +1903,13 @@ export class App {
     }
     if (this.story !== null) {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.prologue);
+      if (e.key === 'Escape' && this.soundExpanded) {
+        e.preventDefault();
+        this.soundExpanded = false;
+        this.render();
+        this.regions.prologue.querySelector<HTMLElement>('[data-action=prologue-sound-settings]')?.focus();
+        return;
+      }
       if (e.key === 'Escape') { e.preventDefault(); this.skipOpening(); this.finishPrologue('exit'); }
       return;
     }
@@ -2186,6 +2194,12 @@ export class App {
       // 序章显示期间只响应演出控制；任何经营动作都不穿透覆盖层。
       const story = this.story;
       switch (action) {
+        case 'prologue-music-choice':
+          if (!isMusicChoice(arg)) return;
+          this.setMusic(arg);
+          this.resetOpeningMusic();
+          if (arg !== 'off') void this.audio?.unlock();
+          return this.render();
         case 'prologue-audio-mute':
           return this.setPref({ muted: !this.prefs.muted }, this.prefs.muted ? '已取消静音' : '已静音');
         case 'prologue-sound-settings':
@@ -3231,7 +3245,7 @@ export class App {
     this.story?.dispose();
     if (!reuseAudio) { this.audio?.dispose(); this.audio = null; }
     this.audioError = null;
-    const checked = this.opts.audio ? validateAudioManifest(this.opts.audio.manifest) : null;
+    const checked = this.openingAudioManifest();
     if (checked?.ok && this.audio === null) {
       const deps = browserAudioDeps(() => this.story?.audioCursor() ?? null, () => this.audioFacts(), () => { this.updateSound(); });
       this.audio = new PrologueAudio(checked.manifest, this.prefs, { ...deps, ...this.opts.audio?.deps });
@@ -3263,6 +3277,26 @@ export class App {
     return { fruitLanded: facts.fruitLanded, fruit: facts.fruit, selfTasted: false, visitOpen: facts.visitOpen };
   }
 
+  /** Music-only openings follow the same saved choice as the game; other audio manifests remain unchanged. */
+  private openingAudioManifest() {
+    const checked = this.opts.audio ? validateAudioManifest(this.opts.audio.manifest) : null;
+    if (!checked?.ok || !checked.manifest.cues.length || !checked.manifest.cues.every(c => c.layer === 'mus')) return checked;
+    if (this.prefs.music === 'off') return null;
+    const selected = (this.opts.music?.assets ?? gameMusicAssets()).find(a => a.id === this.prefs.music);
+    if (selected) return validateAudioManifest(openingMusicManifest(selected.url, this.prefs.music !== 'vaporware'));
+    return this.prefs.music === 'vaporware' ? checked : null;
+  }
+
+  private resetOpeningMusic(): void {
+    this.audio?.dispose();
+    this.audio = null;
+    const checked = this.openingAudioManifest();
+    if (!checked?.ok) return;
+    const deps = browserAudioDeps(() => this.story?.audioCursor() ?? null, () => this.audioFacts(), () => { this.updateSound(); });
+    this.audio = new PrologueAudio(checked.manifest, this.prefs, { ...deps, ...this.opts.audio?.deps });
+    this.audio.sync();
+  }
+
   /** 音乐版开场可尝试自动开声；浏览器阻止时仍由可信手势恢复，不改用户静音偏好。 */
   private tryOpeningMusic(): void {
     const manifest = this.opts.audio?.manifest;
@@ -3277,7 +3311,7 @@ export class App {
     const manifest = checked.ok ? checked.manifest : undefined;
     const musicOnly = !!manifest?.cues?.length && manifest.cues.every(c => c.layer === 'mus');
     return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice,
-      candidate: manifest?.status === 'candidate', musicOnly, diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded };
+      candidate: manifest?.status === 'candidate', musicOnly, musicChoice: this.prefs.music, diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded };
   }
 
   /**
@@ -3357,6 +3391,7 @@ export class App {
     this.fruitPresentation = { session, ref };
     this.focusPrologue = true;
     this.story.resumeFruit();
+    this.tryOpeningMusic();
   }
 
   private focusRepairGoal(): void {
