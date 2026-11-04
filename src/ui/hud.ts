@@ -11,6 +11,8 @@ export interface HudWalletOptions {
   testid?: string;
   /** 手机屏内已有钱包时，顶栏钱包只作全局定位，不重复读屏。 */
   compact?: boolean;
+  /** Stage-local wallets also show the same balance label and unit as chrome. */
+  labelled?: boolean;
 }
 
 /** 统一钱包：`💰 可用` + 冻结/总；读屏与场景 HUD 同源。 */
@@ -23,7 +25,9 @@ export function hudWallet(ctx: Ctx, opts: HudWalletOptions = {}): string {
   const testid = opts.testid ?? 'hud-wallet';
   const cls = opts.cls === undefined ? '' : ` ${opts.cls}`;
   return `<p class="hud-wallet${cls}"${style} data-testid="${esc(testid)}" title="${esc(`钱包可用 ${amount} 币 · 冻结 ${frozen} · 总 ${cash}`)}">
+    ${opts.labelled ? '<span aria-hidden="true">余额</span>' : ''}
     <b class="hud-wallet-amount" aria-label="${esc(`钱包可用 ${amount} 币`)}"><span aria-hidden="true">💰</span><span class="num">${esc(amount)}</span></b>
+    ${opts.labelled ? '<span aria-hidden="true">币</span>' : ''}
     <span class="hud-wallet-sub"${opts.compact === true ? ' aria-hidden="true"' : ''}>冻结 <i>${esc(frozen)}</i> · 总 <i>${esc(cash)}</i></span>
   </p>`;
 }

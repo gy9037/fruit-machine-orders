@@ -378,8 +378,9 @@ export function renderPhone(ctx: Ctx): string {
     (t) =>
       `<div class="phone-panel phone-panel-${t.id}" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
   ).join('');
-  // 分层：R12 phone-clean 提供桌面/房内环境；机身框沿用 R12 原位净件；
-  // 库存板优先 R23-PHONE-BOARD（到货时含烘焙标题），缺件时由 phone-clean 的空纸板 + 实时标题兜底。
+  // #190：R18 的无数据净底与 [706,90,478,777] 屏体同源；不能再叠 R12
+  // 旧机身框，否则玻璃底部/右沿露出旧纸面。缺新净底时保留旧件回退。
+  const phoneBackground = pageArt('R18-PROD-PHONE-BG', 'phone-stage-art');
   const net = (cls: string, rect: readonly [number, number, number, number], art: string): string =>
     art === '' ? '' : `<span class="phone-net ${cls}" style="${at(...rect)}" aria-hidden="true">${art}</span>`;
   const boardArt = pageArt('R23-PHONE-BOARD', 'phone-net-art');
@@ -399,9 +400,9 @@ export function renderPhone(ctx: Ctx): string {
           <filter id="phone-tab-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.29 0 0 0 0 0.30 0 0 0 0 0.27 -0.5 -0.5 -0.5 0 1.35"/></filter>
           <filter id="phone-tab-green" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.06 0 0 0 0 0.5 0 0 0 0 0.29 -0.5 -0.5 -0.5 0 1.35"/></filter>
         </defs></svg>
-        ${pageArt('phone-clean', 'phone-stage-art')}
+        ${phoneBackground || pageArt('phone-clean', 'phone-stage-art')}
         ${boardArt === '' ? '' : `<span class="phone-net phone-net-stock-board" style="${at(237, 370, 462, 560)}" aria-hidden="true">${boardArt}</span>`}
-        ${net('phone-net-frame', [687, 13, 543, 955], pageArt('phone-frame', 'phone-net-art'))}
+        ${phoneBackground ? '' : net('phone-net-frame', [687, 13, 543, 955], pageArt('phone-frame', 'phone-net-art'))}
         <div class="phone-shell" data-testid="phone-shell">
           <div class="phone-head">
             <h1 tabindex="-1">${esc(TITLES[active])}</h1>
