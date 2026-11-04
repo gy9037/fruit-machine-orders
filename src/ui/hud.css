@@ -525,7 +525,7 @@
 .global-chrome button:hover, .global-chrome button:focus-visible, .global-chrome button[aria-current] { color: #fff1cc; border-color: #ffd08a; outline: 2px solid #ffd08a; outline-offset: -2px; }
 .global-chrome button:disabled { opacity: .55; cursor: default; }
 .global-chrome button kbd { margin-left: 6px; color: #b9ad97; font: 11px/1 sans-serif; }
-.global-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.global-title { margin: 0; font: inherit; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .global-chrome .global-wallet { display: flex; align-items: center; height: 44px; min-width: 90px; max-width: 200px; padding: 2px 7px; border: 0; background: transparent; box-shadow: none; }
 .global-chrome .global-wallet-amount, .global-chrome .hud-wallet-amount { color: #e9d7b0; font-size: 17px; }
 .global-machine-slot:empty { display: none; }

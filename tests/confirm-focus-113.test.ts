@@ -147,7 +147,7 @@ describe('QA-113-01 confirmation focus after committed render', () => {
     expect(h.state().boxes).not.toBeNull();
     focused(h, '[data-testid=shop-continue-search]');
     press(h, '[data-testid=shop-continue-search]');
-    focused(h, '[data-testid=page-search] h1');
+    focused(h, '[data-testid=global-title]');
     h.app.navigate('settings'); press(h, '[data-action=new-game]'); press(h, '[data-testid=dialog-confirm]');
     expect(h.text('[data-testid=dialog]')).toContain('再次确认'); focused(h, '[data-testid=dialog-cancel]');
   });
