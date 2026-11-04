@@ -3096,7 +3096,11 @@ export class App {
       case 'save-retry': {
         this.incomeAttempt = null;
         const st = this.game.retrySave();
-        this.toast(st.mode === 'writer' ? 'ok' : 'error', st.mode === 'writer' ? '已重新保存' : `仍未保存：${st.lastError ?? ''}`);
+        // #172: repeating a long error in the toast would shrink the recovery page again.
+        // The complete error remains in the focusable recovery facts, not in this transient notice.
+        const detail = st.lastError ?? '';
+        const failedText = Array.from(detail).length > 60 ? '仍未保存，经营操作继续暂停。完整错误请查看恢复页。' : `仍未保存：${detail}`;
+        this.toast(st.mode === 'writer' ? 'ok' : 'error', st.mode === 'writer' ? '已重新保存' : failedText);
         return this.render();
       }
       case 'save-reconcile': {

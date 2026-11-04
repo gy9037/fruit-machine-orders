@@ -141,6 +141,22 @@ function componentListCards(ctx: Ctx, s: GameState, selected: string | undefined
     .join('');
 }
 
+// #154: four delivered SVG windows share two byte-identical embedded PNGs.
+// Reuse those parent images without redrawing or shipping four full copies.
+const CONTROL_WINDOW = {
+  minus: ['keys', 1235, 650, 70, 56],
+  plus: ['keys', 1446, 650, 70, 56],
+  quantity: ['fields', 1304, 652, 145, 52],
+  confirm: ['fields', 1236, 749, 287, 65],
+} as const;
+
+function inventoryControlArt(kind: keyof typeof CONTROL_WINDOW): string {
+  const [parent, x, y, w, h] = CONTROL_WINDOW[kind];
+  const url = assetUrl(`inventory-control-${parent}`);
+  if (url === null) return '';
+  return `<span class="inv-control-art" aria-hidden="true"><img src="${esc(url)}" data-asset-id="inventory-${kind}" alt="" draggable="false" style="left:${-x / w * 100}%;top:${-y / h * 100}%;width:${1586 / w * 100}%;height:${992 / h * 100}%"></span>`;
+}
+
 function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
   const sc = ctx.scale;
   const owned = s.inventory.fruits[f.id] ?? 0;
@@ -166,15 +182,15 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
       <div><dt>奖励尾数</dt><dd><b class="num${rem === 0 ? ' zero' : ''}">${money(rem, sc)}</b> 币</dd></div>
     </dl>
     <p class="inv-qty-label">出售数量</p>
-    <button type="button" class="inv-step inv-step-dec" data-action="inv-qty-dec" aria-label="减少出售数量"${qty <= 1 ? ' disabled' : ''}><span>−</span></button>
-    <output class="inv-qty-value" data-testid="inv-qty">${qty}</output>
-    <button type="button" class="inv-step inv-step-inc" data-action="inv-qty-inc" aria-label="增加出售数量"${qty >= owned || owned === 0 ? ' disabled' : ''}><span>+</span></button>
+    <button type="button" class="inv-step inv-step-dec" data-action="inv-qty-dec" aria-label="减少出售数量"${qty <= 1 ? ' disabled' : ''}>${inventoryControlArt('minus')}<span>−</span></button>
+    <output class="inv-qty-value" data-testid="inv-qty">${inventoryControlArt('quantity')}<span>${qty}</span></output>
+    <button type="button" class="inv-step inv-step-inc" data-action="inv-qty-inc" aria-label="增加出售数量"${qty >= owned || owned === 0 ? ' disabled' : ''}>${inventoryControlArt('plus')}<span>+</span></button>
     <p class="inv-d-est">预计获得 <b class="num">${amount === null ? '—' : money(amount, sc)}</b> 币</p>
     <div class="inv-d-notes">
       ${reason === '' ? '' : `<p class="inv-d-reason" data-testid="inv-reason">${icon('info')}${esc(reason)}</p>`}
       ${hints}
     </div>
-    <button type="button" class="inv-act inv-act-go inv-sell" data-action="sell-fruit" data-arg="${esc(f.id)}"${t.ok && owned > 0 ? '' : ' disabled'}><span>散卖水果</span></button>
+    <button type="button" class="inv-act inv-act-go inv-sell" data-action="sell-fruit" data-arg="${esc(f.id)}"${t.ok && owned > 0 ? '' : ' disabled'}>${inventoryControlArt('confirm')}<span>散卖水果</span></button>
     <button type="button" class="inv-tail" data-action="sell-remainder" data-arg="${esc(f.id)}"${remT.ok ? '' : ' disabled'}${remT.ok ? '' : ` title="${esc(remT.reason)}"`}><span>结算尾数 <b class="num">${money(rem, sc)}</b> 币</span></button>
     <p class="inv-sold${owned === 0 ? ' is-empty' : ''}" data-testid="inv-sold">${esc(status)}</p>
   </div>`;
