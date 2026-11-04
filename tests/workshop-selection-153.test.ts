@@ -40,7 +40,8 @@ describe('#153 ordinary component placement', () => {
     const items = Object.values(s.inventory.items).filter(i => i.defId === 'ledger');
     const h = await mount({ state: s });h.app.navigate('workshop');
     h.click(`[data-action=ws-select][data-arg=${items[0]!.id}]`);
-    expect(h.root.querySelector('.ws-component-detail-art')).not.toBeNull();
+    expect(h.root.querySelector('.ws-clipboard .ws-component-detail-art')).toBeNull();
+    expect(h.root.querySelector('[data-testid=slot-body-slot_1]')?.getAttribute('data-state')).toBe('preview');
     h.click('[data-action=ws-install]');h.click('[data-testid=dialog-cancel]');
     expect(h.root.querySelector('[data-testid=slot-body-slot_1]')?.getAttribute('data-state')).toBe('preview');
     h.click('[data-action=ws-install]');h.click('[data-testid=dialog-confirm]');

@@ -91,11 +91,13 @@ describe('#141 R29 改装：画外栏与三槽同位', () => {
     expect(h.root.querySelector('[data-testid=slot-slot_1] .slot-pick')?.getAttribute('aria-label')).toContain('履约账本 Lv1');
     expect(h.text('[data-testid=slot-slot_1]')).toContain('可升级');
     const ledger = itemOf(s, 'ledger');
+    h.click(`[data-action=ws-part-info][data-arg=${ledger}]`);
     expect(h.root.querySelector(`[data-testid=upgrade-${ledger}]`)).not.toBeNull();
     expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('自锁扎带 × 3（仓库 3）');
     expect(h.text(`[data-testid=upgrade-${ledger}]`)).toContain('PVC 电气绝缘胶带 × 1（仓库 1）');
     expect(h.text(`[data-testid=upgrade-result-${ledger}]`)).toContain('接单报酬');
     expect(h.text(`[data-testid=upgrade-result-${ledger}]`)).toContain('×1.04');
+    h.click('[data-testid=dialog-cancel]');
     expect(h.root.querySelector(`[data-testid=ws-upgrade-${ledger}]`)?.hasAttribute('disabled')).toBe(false);
   });
 
