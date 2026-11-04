@@ -614,16 +614,16 @@
 .m35-lamp-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 2; pointer-events: none; }
 .m35-lamp-mult { position: absolute; left: 0; right: 0; bottom: 1px; z-index: 3; text-align: center; color: #3a2412; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; }
 .mc-board .m35-lamp.is-bet .m35-lamp-face { box-shadow: inset 0 0 0 2px #ffd98a, inset 0 0 14px #ffb34766, 0 0 8px #ffb34755; }
-/* m35 的符号用 translate(-50%,-50%) 定位；跑灯/停灯 animation 必须把 translate 一起写回，
-   否则动画的 transform:scale() 会覆盖居中，苹果停灯时只剩左下角一圈。 */
+/* m35 的固定宽高已表达大小档；动画只在该基准上脉冲，末帧回到 1。
+   保留 translate 居中，不能再乘旧 --lamp-scale 而把已定尺寸缩小第二次。 */
 @keyframes m35-lamp-run-pulse {
-  from { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * .94)); filter: drop-shadow(0 0 3px #ffdf8a) drop-shadow(0 2px 3px #0007); }
-  to { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * 1.04)); filter: drop-shadow(0 0 10px #ffe6a0) drop-shadow(0 2px 4px #0007); }
+  from { transform: translate(-50%, -50%) scale(.94); filter: drop-shadow(0 0 3px #ffdf8a) drop-shadow(0 2px 3px #0007); }
+  to { transform: translate(-50%, -50%) scale(1.04); filter: drop-shadow(0 0 10px #ffe6a0) drop-shadow(0 2px 4px #0007); }
 }
 @keyframes m35-lamp-hit-pop {
-  0% { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * .9)); }
-  55% { transform: translate(-50%, -50%) scale(calc(var(--lamp-scale, 1) * 1.08)); }
-  100% { transform: translate(-50%, -50%) scale(var(--lamp-scale, 1)); }
+  0% { transform: translate(-50%, -50%) scale(.9); }
+  55% { transform: translate(-50%, -50%) scale(1.08); }
+  100% { transform: translate(-50%, -50%) scale(1); }
 }
 .mc-board .m35-lamp.running .m35-lamp-symbol { animation: m35-lamp-run-pulse .19s ease-in-out infinite alternate; }
 .mc-board .m35-lamp.is-hit .m35-lamp-symbol { animation: m35-lamp-hit-pop .38s cubic-bezier(.2, 1.6, .4, 1) both; }
