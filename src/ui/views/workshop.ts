@@ -6,6 +6,7 @@
 
 import { computeModifiers, firstRepairView, installedComponents, legacyConversion, pathRule, scaleFloor, settlementPreview, tutorialDriveRepaired, tutorialPhase, tutorialProgress, tutorialSale, tutorialState, upgradePlan } from '../../domain';
 import type { GameState, ItemInstance, Modifiers, RepairRole } from '../../domain';
+import { workshopBody, workshopSelection } from '../workshop-body';
 import { icon } from '../assets';
 import { trial } from '../ctx';
 import type { Ctx, Trial, WorkshopTab } from '../ctx';
@@ -27,7 +28,7 @@ const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
 
 /**
  * recycler 的净件、alpha 外接框与缺图剪影统一由 recycler-art 消费：
- * 候选行、预览、三槽本体、槽卡圆点和升级/转换详情都走同一 helper，确保同 ID 同造型。
+ * 候选行、槽卡圆点与确认层沿用方形缩略图；普通槽/右详情通过 workshopBody 等比消费同一净件。
  * 其他组件仍用 item-visual 的既有合同，不为本页扩散未验收的组件图。
  */
 const workshopVisual = (item: ItemInstance, size: number): string => itemVisualWithRecycler(item, size);
@@ -228,7 +229,7 @@ function installedBlock(ctx: Ctx, s: GameState, replaced: ItemInstance | undefin
   const plan = upgradePlan(s, ctx.config, replaced.id);
   const upgradeMark = plan !== null && plan.next !== null && plan.materialIds !== null ? ' · 可升级' : plan !== null && plan.legacy ? ' · 旧版' : '';
   return `<details class="ws-installed" data-testid="installed-${esc(slotId)}"${open ? ' open' : ''}><summary><span>当前${esc(name)}：<b>${esc(instanceLabel(ctx.config, replaced))}</b>${upgradeMark}</span>${qualityBadge(replaced.quality)}</summary>
-    <div class="installed-detail"><div class="ws-detail-art">${workshopVisual(replaced, 48)}</div>
+    <div class="installed-detail"><div class="ws-detail-art ws-component-detail-art">${workshopBody(replaced)}</div>
     <ul class="effects">${instanceEffectText(ctx.config, replaced).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <button type="button" data-action="ws-uninstall" data-arg="${esc(slotId)}"${un.ok ? '' : ' disabled'}>卸下回仓</button>
     ${un.ok ? '' : `<p class="reason">${esc(un.reason)}</p>`}${settleNote(ctx, un)}
@@ -249,7 +250,7 @@ function installPreview(ctx: Ctx, s: GameState, selected: ItemInstance | null, s
     after = computeModifiers(installedComponents({ ...s.machine.slots, [slotId]: selected.id }, s.inventory.items, ctx.config), ctx.config);
   } catch { /* 无法组合时仍显示领域试算的真实拒绝原因。 */ }
   return `<h2>${esc(instanceLabel(ctx.config, selected))} ${qualityBadge(selected.quality)}</h2>
-    <div class="ws-detail-art">${workshopVisual(selected, 92)}</div>
+    <div class="ws-detail-art ws-component-detail-art">${workshopBody(selected)}</div>
     <section class="slot-preview" data-key="pv-${esc(slotId)}" data-testid="preview-${esc(slotId)}"><h3><span>装入${esc(name)}</span><em class="ws-swap-note">${replaced ? '旧件回仓 · 保留等级' : '空槽 · 无旧件'}</em></h3>
       ${after ? `<div class="compare-scroll" role="region" aria-label="安装前后效果对比" tabindex="0">${compareRows(ctx, before, after)}</div>` : ''}
       ${settleNote(ctx, t)}
@@ -480,10 +481,10 @@ export function renderWorkshop(ctx: Ctx): string {
         const geometry = WORKSHOP_SLOTS[id];
         const view = views.get(id)!;
         if (!geometry) return '';
-        const size = Math.min(geometry.body[2], geometry.body[3]);
+        const selection = view.preview && !view.blocked ? workshopSelection(id) : '';
         const label = view.item === undefined ? '空槽' : instanceLabel(ctx.config, view.item);
-        return `<div class="ws-mounted-body${view.preview ? ' preview' : ''}${view.blocked ? ' blocked' : ''}${view.item === undefined ? ' empty' : ' installed'}" data-testid="slot-body-${esc(id)}" data-state="${view.preview ? (view.blocked ? 'blocked' : 'preview') : view.item === undefined ? 'empty' : 'installed'}" style="${workshopPx(geometry.body)}" aria-hidden="true"><span>${view.item === undefined ? '' : workshopVisual(view.item, size)}</span>${view.preview ? `<span class="ws-slot-tag${view.blocked ? ' blocked' : ''}">${view.blocked ? '不可安装' : view.replacing ? '替换预览' : '待安装'}</span>` : ''}</div>
-          <button type="button" class="ws-slot-hit${id === slotId ? ' selected' : ''}${view.blocked ? ' blocked' : ''}" style="${workshopPx(geometry.hit)}" data-key="hit-${esc(id)}" data-action="ws-slot" data-arg="${esc(id)}" aria-pressed="${id === slotId}" aria-label="选择${esc(names[id] ?? id)}，${esc(label)}${view.state === label ? '' : `，${esc(view.state)}`}"></button>`;
+        return `${selection}<div class="ws-mounted-body${view.preview ? ' preview' : ''}${view.blocked ? ' blocked' : ''}${view.item === undefined ? ' empty' : ' installed'}" data-testid="slot-body-${esc(id)}" data-state="${view.preview ? (view.blocked ? 'blocked' : 'preview') : view.item === undefined ? 'empty' : 'installed'}" style="${workshopPx(geometry.body)}" aria-hidden="true"><span>${view.item === undefined ? '' : workshopBody(view.item, geometry.body[2], geometry.body[3], geometry.body[2] * .94, geometry.body[3] * .94)}</span>${view.preview ? `<span class="ws-slot-tag${view.blocked ? ' blocked' : ''}">${view.blocked ? '不可安装' : view.replacing ? '替换预览' : '待安装'}</span>` : ''}</div>
+          <button type="button" class="ws-slot-hit${selection ? ' has-selection-art' : view.preview && !view.blocked ? ' preview-fallback' : ''}${id === slotId ? ' selected' : ''}${view.blocked ? ' blocked' : ''}" style="${workshopPx(geometry.hit)}" data-key="hit-${esc(id)}" data-action="ws-slot" data-arg="${esc(id)}" aria-pressed="${id === slotId}" aria-label="选择${esc(names[id] ?? id)}，${esc(label)}${view.state === label ? '' : `，${esc(view.state)}`}"></button>`;
       }).join('')}</div>
       ${repairBay(s, bayPicked, repair)}
       ${link}
