@@ -532,6 +532,9 @@
 /* 旧页面栏继续保留给独立视图消费者；App只呈现唯一的全局栏。CSS隐藏同时从AX树移除。 */
 .app .scene-chrome, .app .sys-chrome, .app .visit-chrome, .app .ws-chrome, .app .search-chrome, .app .shop-chrome,
 .app .drawer-bar, .app .mc-back, .app .mc-settings, .app .mc-funds, .app [data-testid="inventory-wallet"], .app .sc-sys { display: none !important; }
+/* Hidden local chrome leaves empty outer rows; keep every page stage in the middle row. */
+.app .sys-stage-wrap, .app .phone-stage-wrap, .app .visit-stage-wrap,
+.app .ws-stage-wrap, .app .search-stage-wrap, .app .shop-home-stage-wrap { grid-row: 2; }
 .app .scene-viewport { grid-template-rows: 56px minmax(0, 1fr) 56px; }
 .app .scene-viewport > .scene-shell { grid-row: 2; height: auto; min-height: 0; }
 .quick-orders-backdrop { position: fixed; inset: 0; z-index: 80; background: #000b; }
