@@ -868,3 +868,6 @@
 /* Lost pointer/window ownership clears even a browser's retained :hover. */
 [data-contour-inactive] .scene-contour-outline,
 [data-contour-inactive] .scene-workbench-outline { opacity:0 !important; }
+
+/* #186：纸面结果明细行名使用说明文字色，不继承深色界面的浅 muted。 */
+.dialog[data-key^="dlg-detail-"] .settle dt { color: #5a4430; }
