@@ -177,6 +177,6 @@ describe('#39 first opening experience', () => {
   it.each(['first', 'replay'] as const)('06 %s uses the apple result and distinguishes its meaning', mode => {
     const html = renderPrologue({ mode, phase: 'play', shot: 5, line: 1, playing: true, pause: null }, 'none', true);
     expect(html).toContain('outlet-fruit-apple'); expect(html).not.toContain('prologue-shot-06');
-    expect(html).toContain(mode === 'first' ? '首次校准的真实苹果已入库' : '苹果出果口样例，不代表本局进度');
+    expect(html).toContain(mode === 'first' ? '本次首果的苹果已入库' : '苹果出果口样例，不代表本局进度');
   });
 });

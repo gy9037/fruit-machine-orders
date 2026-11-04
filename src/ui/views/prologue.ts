@@ -151,7 +151,7 @@ function stage(v: StoryView): string {
     ? ''
     : `<span class="prologue-speaker">${esc(cap.speaker)}：</span>`;
   const lines = cap === undefined || cap.text === '' ? '' : `<p class="prologue-line current" data-key="line-${shot.id}-${cap.id ?? v.line}" data-line="${cap.id ?? ''}">${who}<span class="prologue-text">${esc(cap.text)}</span></p>`;
-  const desc = shot.id === '06' ? (v.mode === 'first' ? '首次校准的真实苹果已入库' : '苹果出果口样例，不代表本局进度') : shot.alt;
+  const desc = shot.id === '06' ? (v.mode === 'first' ? '本次首果的苹果已入库' : '苹果出果口样例，不代表本局进度') : shot.alt;
   return `<figure class="prologue-stage" data-testid="prologue-stage" data-key="stage-${shot.id}">
       ${shotArt(shot)}
       <figcaption class="prologue-desc${hasArt ? ' prologue-sr' : ''}" data-testid="prologue-desc">画面：${esc(desc)}</figcaption>
