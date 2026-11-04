@@ -616,7 +616,22 @@
   color: #8e8c81;
   cursor: not-allowed;
 }
-.phone-order-sheet .order-reject-link,
+.phone-order-sheet .status-offered .submit-cell > button { flex-shrink: 0; }
+.phone-order-sheet .order-reject-link {
+  width: 100%;
+  min-height: 48px;
+  padding: 4px;
+  border: 1px solid #a5aa9a;
+  border-radius: 6px;
+  background: #f7f7f2;
+  color: #545c4e;
+  font: 400 19px/1.2 'Songti SC', serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.phone-order-sheet .order-reject-link:hover:not(:disabled) { border-color: #727d67; background: #e9eddf; }
+.phone-order-sheet .order-reject-link:active:not(:disabled) { background: #dce3d1; }
+.phone-order-sheet .order-reject-link:focus-visible { outline: 3px solid #1d5c46; outline-offset: 2px; }
 .phone-order-sheet .order-cancel-link {
   min-height: 20px;
   padding: 0;
