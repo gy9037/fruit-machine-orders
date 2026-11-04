@@ -418,7 +418,6 @@
 /* 返回 / 关闭：原画牌面在底，透明命中区严格同框；缺底片时同位置显示原生字。 */
 .inv-hit { z-index: 6; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; color: #3b2a19; }
 .inv-hit-label { color: #3b2a19; font: 700 24px/1 'Songti SC', serif; letter-spacing: .04em; }
-.inv-stage.has-art .inv-hit-label { color: transparent; }
 .inv-close .inv-hit-label { font-size: 38px; }
 .inv-hit:hover, .inv-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
 
@@ -568,7 +567,6 @@
 /* 公开构建缺局部净底时的原生回退：纸色承载、标题/返回/关闭文字可见，坐标不变。 */
 .inv-stage:not(.has-art) { background: #241a12; }
 .inv-stage:not(.has-art) > h1.sr { position: absolute; left: 817px; top: 22px; width: 388px; height: 85px; overflow: visible; clip: auto; display: grid; place-items: center; white-space: normal; color: #f5e5c6; font: 700 60px/1 'Songti SC', serif; letter-spacing: .08em; }
-.inv-stage:not(.has-art) .inv-hit-label { color: #3b2a19; }
 .inv-stage:not(.has-art) .inv-tab { background: #d9c39a; border-color: #8a6a43; }
 .inv-stage:not(.has-art) .inv-tab.is-on { background: #2f6b52; }
 .inv-stage:not(.has-art) .inv-list-wrap { background: #f2e4c6; border: 2px solid #8a6a43; }
