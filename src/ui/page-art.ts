@@ -29,7 +29,7 @@ export function coinChute(cls: string, contents = ''): string {
 
 /**
  * C2 大铜槽（私有/本地构建）：托盘用 C2-COIN-TRAY，canvas 只画硬币层。
- * 未启用 VITE_C2_COIN 或缺 C2 图时返回 null，调用方继续使用旧的 coinChute 静态回退。
+ * 缺 C2 图时返回 null，调用方继续使用旧的 coinChute 静态回退。
  */
 export function coinC2Chute(cls: string): string | null {
   const c2 = c2CoinAssets();
@@ -45,7 +45,7 @@ export function coinC2Chute(cls: string): string | null {
 
 /**
  * 机台页小投币口的 C2 静态入口：同一张 C2 托盘图、同一五金语言，但没有 canvas／动画舞台。
- * 只负责外观；点击仍由外层 button 打开投币弹窗。缺图/未启用时调用方回退 coinChute。
+ * 只负责外观；点击仍由外层 button 打开投币弹窗。缺图时调用方回退 coinChute。
  */
 export function coinC2Slot(cls: string): string | null {
   const c2 = c2CoinAssets();

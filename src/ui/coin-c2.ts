@@ -16,9 +16,8 @@ export interface CoinC2Assets {
   token: string;
 }
 
-/** 只在本机/私有构建的 `VITE_C2_COIN=1` 下启用；公开构建缺省走旧静态槽。 */
+/** 已交 C2 托盘/硬币均可用即启用；公开或缺图构建沿用旧静态槽。 */
 export function c2CoinAssets(): CoinC2Assets | null {
-  if (String(import.meta.env.VITE_C2_COIN ?? '') !== '1') return null;
   const tray = assetUrl(C2_COIN_ASSET.tray);
   const token = assetUrl(C2_COIN_ASSET.token);
   return tray === null || token === null ? null : { tray, token };

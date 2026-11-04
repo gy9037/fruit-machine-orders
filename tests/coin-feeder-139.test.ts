@@ -3,6 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as assets from '../src/ui/assets';
 import { mount, newState, openMachine, setHidden, type Harness } from './t6-helpers';
+// 这组验证旧静态回退，不随工作树是否附带私有 C2 资源改变分支。
+vi.mock('../src/ui/assets', async importOriginal => {
+  const real = await importOriginal<typeof import('../src/ui/assets')>();
+  return { ...real, assetUrl: (id: string) => id.startsWith('C2-COIN-') ? null : real.assetUrl(id) };
+});
 const button = (h: Harness) => h.root.querySelector<HTMLButtonElement>('[data-testid=credit-one]')!;
 async function setup(cash = 8000, reducedMotion = false) {
   const state = newState(); state.wallet.cash = state.ledgerOpeningCash = cash;
@@ -29,11 +34,55 @@ describe('#139 左侧入口与竖币队列', () => {
     vi.advanceTimersByTime(6000); expect(h.root.querySelectorAll('.coin-token-upright')).toHaveLength(0);
     expect(h.state().wallet.cash).toBe(7400);
   });
-  it('按住鼠标不自动投币，释放产生一次点击只投一枚', async () => {
-    const h = await setup(); button(h).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:1}));
-    vi.advanceTimersByTime(4000); expect(h.state().wallet.cash).toBe(8000);
-    button(h).dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1})); h.click('[data-testid=credit-one]');
-    vi.advanceTimersByTime(4000); expect(h.state().wallet.cash).toBe(7900);
+  it('#187 按住鼠标连续投币，释放后的click不多扣一枚', async () => {
+    const h = await setup(); button(h).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:1,pointerType:'mouse'}));
+    vi.advanceTimersByTime(650); expect(h.state().wallet.cash).toBe(7800);
+    button(h).dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'mouse'}));
+    button(h).dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+    vi.advanceTimersByTime(4000); expect(h.state().wallet.cash).toBe(7800);
+  });
+  it('#187 短鼠标单击仍一枚；touch/右键不产生长按交易', async () => {
+    const h=await setup();
+    button(h).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:1,pointerType:'mouse'}));
+    vi.advanceTimersByTime(150);
+    button(h).dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'mouse'}));
+    button(h).dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+    expect(h.state().wallet.cash).toBe(7900);
+    for(const pointerType of ['touch','mouse']) {
+      button(h).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:pointerType==='mouse'?2:0,isPrimary:true,pointerId:2,pointerType}));
+      vi.advanceTimersByTime(1000);expect(h.state().wallet.cash).toBe(7900);
+    }
+    h.app.dispose();
+  });
+  it('#187 子节点间移动不误停，离开再移入不自动续投', async () => {
+    const h=await setup(),b=button(h),child=b.ownerDocument.createElement('span');b.append(child);
+    b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:1,pointerType:'mouse'}));
+    b.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerId:1,relatedTarget:child}));
+    vi.advanceTimersByTime(650);expect(h.state().wallet.cash).toBe(7800);
+    button(h).dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerId:1,relatedTarget:h.root}));
+    button(h).dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerId:1,relatedTarget:h.root}));
+    vi.advanceTimersByTime(2000);expect(h.state().wallet.cash).toBe(7800);
+    button(h).dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'mouse'}));
+    button(h).dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+    expect(h.state().wallet.cash).toBe(7800);h.app.dispose();
+  });
+  it.each(['pointercancel','focusout','blur','hidden','close','dispose'])('#187 %s 停止正在持续投币且不恢复扣款', async cause=>{
+    const h=await setup();button(h).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:1,pointerType:'mouse'}));
+    vi.advanceTimersByTime(650);expect(h.state().wallet.cash).toBe(7800);
+    if(cause==='pointercancel')button(h).dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:1}));
+    if(cause==='focusout')button(h).dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:h.root}));
+    if(cause==='blur')window.dispatchEvent(new Event('blur'));
+    if(cause==='hidden'){setHidden(true);setHidden(false);}
+    if(cause==='close'){h.click('[data-testid=dialog-cancel]');h.click('[data-testid=machine-coin-slot]');}
+    if(cause==='dispose')h.app.dispose();
+    vi.advanceTimersByTime(2000);expect(h.state().wallet.cash).toBe(7800);h.app.dispose();
+  });
+  it('#187 长按余额不足或写入失败立即停止，恢复不会自动续投', async()=>{
+    const h=await setup(250);button(h).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:1,pointerType:'mouse'}));
+    vi.advanceTimersByTime(3000);expect(h.state().wallet.cash).toBe(50);expect(button(h).disabled).toBe(true);h.app.dispose();
+    const failed=await setup();button(failed).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:2,pointerType:'mouse'}));
+    failed.storage.failWrites=true;vi.advanceTimersByTime(1000);expect(failed.state().wallet.cash).toBe(8000);
+    failed.storage.failWrites=false;failed.game.retrySave();vi.advanceTimersByTime(2000);expect(failed.state().wallet.cash).toBe(8000);failed.app.dispose();
   });
   it.each(['close', 'blur', 'hidden', 'dispose'])('%s 清除演出，不追加或撤销已到账投币', async cause => {
     const h = await setup(); for(let n=0;n<3;n++)h.click('[data-testid=credit-one]');
