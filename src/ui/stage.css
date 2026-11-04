@@ -609,6 +609,13 @@
 .m35-lamp-face:has(.m35-lamp-face-art) { background: none; box-shadow: none; }
 .m35-lamp-symbol { position: absolute; left: 50%; top: 50%; width: calc(26px + 42px * var(--lamp-scale, 1)); height: calc(26px + 42px * var(--lamp-scale, 1)); transform: translate(-50%, -50%); object-fit: contain; z-index: 1; filter: drop-shadow(0 2px 2px #0007); }
 .m35-lamp-glyph { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; color: #5a2b12; font: 800 24px/1 'Songti SC', serif; }
+/* High-contrast frame remains distinct from the art and survives reduced motion. */
+.mc-board .m35-lamp.running::after, .mc-board .m35-lamp.is-hit::after, .mc-board .m35-lamp.is-gift::after {
+  content: ''; position: absolute; inset: 1px; z-index: 4; pointer-events: none;
+  border: 3px solid #fff2a1; box-shadow: inset 0 0 0 2px #573010, 0 0 0 2px #3c210b, 0 0 8px #ffcf63;
+}
+.mc-board .m35-lamp.is-gift::after { border-style: dashed; }
+.mc-board .m35-luck[data-gift='eaten']::after { border-style: dashed; }
 .m35-lamp-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 2; pointer-events: none; }
 .m35-lamp-mult { position: absolute; left: 0; right: 0; bottom: 1px; z-index: 3; text-align: center; color: #3a2412; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; }
 /* Large symbols keep their approved size and centre; their multiplier sits outside the cell. */
@@ -675,11 +682,11 @@
 .mc-board .m35-minus[disabled] .m35-minus-disabled { opacity: 1; }
 .mc-board .m35-minus[disabled] { color: #8d785f; background: linear-gradient(#cdbd9f, #ac9878); box-shadow: inset 0 2px 4px #0006; cursor: not-allowed; }
 .mc-board .m35-minus[disabled]:has(.m35-minus-art) { background: transparent; box-shadow: none; filter: brightness(.78) saturate(.72); }
-.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 40px; width: 72px; height: 38px; z-index: 5; object-fit: fill; pointer-events: none; }
-.mc-board .m35-bet-input { position: absolute; left: 3px; top: 41px; width: 67px; height: 36px; z-index: 4; padding: 0; border: 0; border-radius: 4px; background: #170907; color: #ff4326; font: 700 26px/36px var(--mono); text-align: center; box-shadow: inset 0 0 6px #000, 0 0 0 1px #4a2017; text-shadow: 0 0 7px #ff2a0099; -moz-appearance: textfield; }
+.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 36px; width: 72px; height: 38px; z-index: 5; object-fit: fill; pointer-events: none; }
+.mc-board .m35-bet-input { position: absolute; left: 3px; top: 37px; width: 67px; height: 36px; z-index: 4; padding: 0; border: 0; border-radius: 4px; background: #170907; color: #ff4326; font: 700 26px/36px var(--mono); text-align: center; box-shadow: inset 0 0 6px #000, 0 0 0 1px #4a2017; text-shadow: 0 0 7px #ff2a0099; -moz-appearance: textfield; }
 .mc-board .m35-bet-input::-webkit-inner-spin-button, .mc-board .m35-bet-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .mc-board .m35-bet-input:focus-visible { outline: 2px solid #ffd28a; outline-offset: 1px; }
-.mc-board .m35-plus { position: absolute; left: 0; top: 84px; width: 72px; height: 73px; z-index: 4; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; }
+.mc-board .m35-plus { position: absolute; left: 0; top: 77px; width: 72px; height: 73px; z-index: 4; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; }
 .mc-board .m35-plus .m35-key-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: opacity .04s linear; }
 .mc-board .m35-key-pressed, .mc-board .m35-key-disabled { opacity: 0; }
 .mc-board .m35-bet.bet-on .m35-plus:not([disabled]) { box-shadow: inset 0 0 0 4px #f9e0a7; }
@@ -770,14 +777,14 @@
 .mc-board .m35-record .mc-result-line > b { color: #2b1d12; font: 800 37px/1.05 'Songti SC', serif; overflow: hidden; text-overflow: ellipsis; }
 .mc-board .m35-record .mc-result-line.fruits.multi > b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 18px; line-height: 1.2; }
 .mc-board .m35-record .mc-result-line.points > b { color: #8e2f26; font: 800 24px/1.1 var(--mono); }
-.m35-record-side { display: grid; align-content: center; justify-items: end; gap: 3px; height: 100%; border-left: 1px solid #bca37f; padding-left: 10px; }
+.m35-record-side { display: grid; grid-template-rows: 19px 44px 26px; align-content: center; justify-items: end; gap: 2px; height: 100%; min-height: 0; box-sizing: border-box; border-left: 1px solid #bca37f; padding-left: 10px; }
 .m35-record-tag { display: inline-flex; align-items: center; gap: 4px; color: #2f6b3c; font: 700 19px/1 sans-serif; }
 .m35-record-tag[data-tag='待入库'] { color: #8e2f26; }
 .m35-record-tag[data-tag='尚无记录'] { color: #6b5536; }
 .m35-record-tag .icon { width: 16px; height: 16px; }
 .m35-record-point { display: grid; justify-items: end; }
-.m35-record-point small { color: #6b4a2a; font: 700 24px/1 sans-serif; }
-.m35-record-point b { color: #8e2f26; font: 800 37px/1 var(--mono); }
+.m35-record-point small { color: #6b4a2a; font: 700 16px/1 sans-serif; }
+.m35-record-point b { color: #8e2f26; font: 800 28px/1 var(--mono); }
 .mc-board .m35-record .mc-detail-btn { min-height: 0; height: 26px; padding: 0 8px; color: #8e2f26; background: transparent; border: 1px solid #8e2f26; border-radius: 3px; font: 700 13px/1 sans-serif; cursor: pointer; }
 .mc-board .m35-record .mc-detail-btn[disabled] { color: #8b7b66; border-color: #a99a83; cursor: not-allowed; }
 

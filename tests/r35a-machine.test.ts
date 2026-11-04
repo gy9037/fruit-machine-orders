@@ -96,8 +96,8 @@ describe('R38 机台视觉壳', () => {
       expect(board.querySelectorAll('.m35-lamp-face[data-missing-id="R18-PROD-LAMP-FACE(缺件)"]')).toHaveLength(0);
       const css = await import('node:fs').then((fs) => fs.readFileSync('src/ui/stage.css', 'utf8'));
       expect(css).toContain('.mc-board .m35-minus { position: absolute; left: 0; top: 6px; width: 72px; height: 29px; min-height: 0;');
-      expect(css).toContain('.mc-board .m35-bet-input { position: absolute; left: 3px; top: 41px; width: 67px; height: 36px;');
-      expect(css).toContain('.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 40px; width: 72px; height: 38px;');
+      expect(css).toContain('.mc-board .m35-bet-input { position: absolute; left: 3px; top: 37px; width: 67px; height: 36px;');
+      expect(css).toContain('.mc-board .m35-bezel-art { position: absolute; left: 0.5px; top: 36px; width: 72px; height: 38px;');
       expect(css).toContain('.mc-board .m35-bet.bet-on .m35-plus:not([disabled]) { box-shadow: inset 0 0 0 4px #f9e0a7; }');
       // R40：奖励表 2×47，完整落在 125 高纸面内；钱包金币图标不产生第二金额。
       expect(css).toContain('.m35-reward-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 47px); height: 94px;');
