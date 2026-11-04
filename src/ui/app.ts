@@ -682,7 +682,11 @@ export class App {
     const cardH = card.offsetHeight || 180;
     let targetRect: { left: number; top: number; width: number; height: number } | null = null;
     if (target !== null) {
-      const r = target.getBoundingClientRect();
+      // Selecting a repair part now uses a button inside its information card.
+      // Light and avoid the whole card while keeping the real button as the action/focus target.
+      const partPicking = layer.dataset.guideStep === 'drive-pick' || layer.dataset.guideStep === 'power-pick';
+      const visualTarget = partPicking ? target.closest<HTMLElement>('.ws-part-card') ?? target : target;
+      const r = visualTarget.getBoundingClientRect();
       targetRect = { left: r.left, top: r.top, width: r.width, height: r.height };
     }
     const contour = target?.dataset.sceneContour ? sceneContourForTestId(target.dataset.testid) : null;

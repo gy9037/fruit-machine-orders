@@ -189,7 +189,7 @@ const mk = (
 /** 场景页卡片要避开柜台对话、钱包与底栏；读数/按钮属于玩家正在看的真实信息。 */
 const SCENE_KEEP = '.sc-dialogue, [data-testid=scene-wallet], [data-testid=scene-chrome-bottom]';
 const MACHINE_KEEP = '.mc-top, [data-testid=credit-panel], [data-testid=mc-record], [data-testid=mc-result-luck], [data-testid=mc-count-erase], [data-testid=machine-start], .mc-deck .bets, [data-testid=repair-goal]';
-const WORKSHOP_KEEP = '.ws-clip-tabs, .ws-cost, .ws-slot-controls, .ws-confirm-hold, .ws-confirm, .ws-slot-hit, .ws-repair-bay, .ws-chrome-bottom';
+const WORKSHOP_KEEP = '.ws-clip-tabs, .ws-cost, .ws-slot-controls, .ws-confirm-hold, .ws-confirm, .ws-slot-hit, .ws-repair-bay, .ws-part-card, .ws-chrome-bottom';
 const SEARCH_KEEP = '.search-side-type, .search-side-reveal, .search-side-notes, .search-side-actions, [data-testid=search-status], [data-testid=search-size], [data-testid=search-chrome-top], [data-testid=search-chrome-bottom]';
 const SHOP_KEEP = '.shop-rail, .shop-chrome-top, .shop-chrome-bottom, .shop-box-reason, .shop-tag';
 /** 老板介绍三步要避让三个真实入口，不能把“淘货/周期收购/低价兜售”压住。 */
