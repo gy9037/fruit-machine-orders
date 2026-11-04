@@ -204,8 +204,9 @@
 .mask-tile:only-child { border: 0; }
 .mask-cell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
 
-/* R59：放大镜从开箱开始锚在当前件占格中心，半径 7 设计 px、1300ms 一圈。
-   镜柄保持固定朝向，只平移、不自转；圆心在 128 视图的 (52,50)。
+/* #217：放大镜从开箱开始锚在当前件占格中心，半径 7 设计 px、1300ms 一圈。
+   连续旋转平移向量，再反向旋转镜体；不能用四点直线插值冒充圆。
+   镜柄保持固定朝向；圆心在 128 视图的 (52,50)。
    已揭晓/完成不输出节点；暂停冻结、恢复续播；减少动态静止在 0ms 位。 */
 .search-lens {
   position: absolute; left: 50%; top: 50%; width: 119px; height: 119px;
@@ -216,11 +217,8 @@
 }
 .search-lens svg { display: block; width: 100%; height: 100%; }
 @keyframes search-lens-r14 {
-  0% { transform: translate(0, -7px); }
-  25% { transform: translate(7px, 0); }
-  50% { transform: translate(0, 7px); }
-  75% { transform: translate(-7px, 0); }
-  100% { transform: translate(0, -7px); }
+  from { transform: rotate(0deg) translateY(-7px) rotate(0deg); }
+  to { transform: rotate(360deg) translateY(-7px) rotate(-360deg); }
 }
 .is-page-hidden .search-lens { animation-play-state: paused; }
 
@@ -1158,6 +1156,17 @@
 .ws-parts-tray .cand-text small { font-size: 18px; font-weight: 400; }
 .ws-parts-tray .ws-part-actions { display: flex; align-items: center; gap: 8px; height: 34px; }
 .ws-parts-tray .ws-part-actions button { flex: none; width: auto; min-height: 34px; padding: 3px 9px; font-size: 19px; }
+.ws-parts-tray .ws-part-actions .cand {
+  min-width: 132px; border: 2px solid #315a35; border-radius: 5px;
+  background: linear-gradient(#477c4c, #2c5433); color: #fff7df;
+  box-shadow: inset 0 1px 0 #ffffff40, 0 2px 0 #243c26; font-weight: 700; cursor: pointer;
+}
+.ws-parts-tray .ws-part-actions .cand:hover { background: linear-gradient(#568e5b, #376840); }
+.ws-parts-tray .ws-part-actions .cand:active { box-shadow: inset 0 2px 3px #0006; }
+.ws-parts-tray .ws-part-actions .cand[aria-pressed='true'] { background: #e4d299; color: #283d27; border-color: #315a35; box-shadow: inset 0 0 0 1px #315a35; }
+.ws-parts-tray .ws-part-actions .cand.is-blocked { background: #ded2b9; color: #554a38; border-color: #8c7b5e; box-shadow: none; }
+.ws-parts-tray .ws-part-actions .cand:disabled { opacity: .65; cursor: not-allowed; box-shadow: none; }
+.ws-parts-tray .ws-part-actions .cand:focus-visible { outline: 3px solid #fff8d9; outline-offset: -5px; box-shadow: 0 0 0 2px #253b24; }
 .ws-parts-tray .ws-part-actions .muted { font-size: 15px; line-height: 1.2; }
 .ws-parts-tray button:focus-visible { outline: 3px solid #67431f; outline-offset: -2px; }
 .high-contrast .ws-parts-tray, .high-contrast .ws-parts-tray .ws-part-card { background: #fff; color: #000; border-color: #000; }
