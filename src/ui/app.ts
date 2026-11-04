@@ -1078,8 +1078,17 @@ export class App {
 
   private setMusic(arg: string): void {
     if (!isMusicChoice(arg)) return;
+    const previous = this.prefs.music;
     const saved = this.opts.prefs.set({ music: arg });
     this.prefs = this.opts.prefs.get();
+    // 05 may retain its unlocked audio while the player repairs the machine. A later
+    // music-only 06 must use the current choice, not that cached track (including Off).
+    const opening = validateAudioManifest(this.opts.audio?.manifest);
+    if (this.story === null && previous !== this.prefs.music && opening.ok
+      && opening.manifest.cues.length > 0 && opening.manifest.cues.every(cue => cue.layer === 'mus')) {
+      this.audio?.dispose();
+      this.audio = null;
+    }
     this.music.setChoice(this.prefs.music);
     if (arg !== 'off' && this.story === null) void this.music.unlock();
     if (!saved) this.toast('info', '背景音乐选择无法写入本地存储，仅本页有效');

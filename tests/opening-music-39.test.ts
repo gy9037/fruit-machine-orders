@@ -8,7 +8,8 @@ import { StoryPlayer } from '../src/ui/prologue-player';
 import { createPrefs } from '../src/app/prefs';
 import { MemoryStorage } from '../src/persistence/storage';
 import { mount, openMachine } from './t6-helpers';
-import { completed118 } from './first-repair-helpers';
+import { completed118, freshV2 } from './first-repair-helpers';
+import { firstRepairView } from '../src/domain';
 import { settle } from './t5-helpers';
 import { sampleConfig } from './helpers';
 import { renderPrologueSound } from '../src/ui/views/prologue';
@@ -49,6 +50,70 @@ function startGesture(h: Harness): void {
 }
 
 describe('#39 music-only candidate', () => {
+  it('#216 game music Off does not discard a retained non-music-only opening', async () => {
+    const ctx = new Context(), mixed = openingMusicManifest('./scene.mp3');
+    mixed.cues[0]!.layer = 'amb'; // An independent scene layer is not the game BGM choice.
+    const h = await mount({ config: config(), state: freshV2(), prologueSeen: false,
+      audio: { manifest: mixed, deps: { createContext: () => ctx, load: async () => new ArrayBuffer(1) } },
+    });
+    h.click('[data-action=prologue-sound-settings]');
+    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
+    (h.app as unknown as { onClick(e: MouseEvent): void }).onClick({ target, isTrusted: true } as unknown as MouseEvent);
+    await settle();
+    for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase') !== 'gate'; i++) h.queue.shift()?.();
+    h.click('[data-action=prologue-to-machine]');
+    h.app.handle('music-choice', 'off'); await settle();
+    expect(ctx.state).toBe('running');
+    expect(createPrefs(h.storage, false).get().music).toBe('off');
+    h.app.dispose(); expect(ctx.state).toBe('closed'); h.game.close();
+  });
+
+  it.each(['off', 'happy-vibes', 'vaporware'] as const)('#216 a music choice in the real 05 repair interval applies to the later real06: %s', async choice => {
+    const contexts: Context[] = [], requests: string[] = [];
+    const h = await mount({ config: config(), state: freshV2(), prologueSeen: false,
+      music: { assets: [{ id: 'vaporware', url: './vapor.mp3' }, { id: 'happy-vibes', url: './happy.mp3' }] },
+      audio: { manifest: openingMusicManifest('./vapor.mp3'), deps: {
+        createContext: () => { const ctx = new Context(); contexts.push(ctx); return ctx; },
+        load: async url => { requests.push(url); return new ArrayBuffer(1); },
+      } },
+    });
+    await settle();
+    // Reach the genuine 05 gate, then use its repair action before the automatic exit timer.
+    for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase') !== 'gate'; i++) h.queue.shift()?.();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase')).toBe('gate');
+    h.click('[data-action=prologue-to-machine]');
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    const old = contexts[0]!, starts = old.sources.length;
+    h.app.handle('music-choice', choice); await settle();
+    // Real fresh-v2 repair and first spin: no completed/fruit result is injected after boot.
+    expect(h.game.dispatch(firstRepairView(h.state()).parts.find(p => p.role === 'drive')!.repair!).ok).toBe(true);
+    expect(h.game.dispatch({ type: 'BuyFirstRepairBox' }).ok).toBe(true);
+    while (h.state().boxes !== null) expect(h.game.dispatch({ type: 'Tick', online: true, deltaMs: 10000 }).ok).toBe(true);
+    expect(h.game.dispatch(firstRepairView(h.state()).parts.find(p => p.role === 'power')!.repair!).ok).toBe(true);
+    expect(h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }).ok).toBe(true);
+    expect(h.game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 }).ok).toBe(true);
+    expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true); h.runTimers();
+    expect(h.state().inventory.fruits.apple).toBe(20);
+    h.app.ui.workshopTab = 'repair'; h.app.navigate('workshop');
+    const before = h.game.exportSave();
+    h.click('[data-action=repair-story]'); await settle();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot')).toBe('06');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    expect(createPrefs(h.storage, false).get().music).toBe(choice);
+    expect(h.game.exportSave()).toEqual(before);
+    if (choice === 'vaporware') {
+      expect(contexts).toHaveLength(1); expect(old.sources.length).toBeGreaterThan(starts);
+    } else {
+      expect(old.sources).toHaveLength(starts); expect(old.state).toBe('closed');
+      expect(contexts).toHaveLength(choice === 'off' ? 1 : 2);
+      if (choice === 'happy-vibes') {
+        expect(requests).toEqual(['./vapor.mp3', './happy.mp3']);
+        expect(contexts[1]!.sources).toHaveLength(1);
+      }
+    }
+    h.game.close();
+  });
+
   it('#216 holds the opening at its first line until a start gesture unlocks music', async () => {
     const ctx = new Context(); let allowed = false;
     ctx.resume = async () => { ctx.resumes++; if (allowed) ctx.state = 'running'; };
