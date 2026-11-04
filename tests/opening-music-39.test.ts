@@ -31,10 +31,10 @@ class Source {
 }
 class Context implements ContextLike {
   state = 'suspended'; currentTime = 0; destination = {}; resumes = 0; decodes = 0;
-  onstatechange: ((ev: Event) => unknown) | null = null; sources: Source[] = [];
+  onstatechange: ((ev: Event) => unknown) | null = null; sources: Source[] = []; gains: Gain[] = [];
   async resume() { this.resumes++; this.state = 'running'; }
   async close() { this.state = 'closed'; }
-  createGain() { return new Gain(); }
+  createGain() { const g = new Gain(); this.gains.push(g); return g; }
   createBufferSource() { const s = new Source(); this.sources.push(s); return s; }
   async decodeAudioData() { this.decodes++; return { duration: 164.989388 }; }
 }
@@ -175,19 +175,24 @@ describe('#39 music-only candidate', () => {
     expect(h.game.exportSave()).toEqual(before); h.game.close();
   });
 
-  it('manual real06 uses the same music on a trusted unlock without changing the committed fact', async () => {
-    const ctx = new Context(); const requests: string[] = [];
-    const h = await mount({ config: config(), state: completed118().s(), audio: { manifest: manifest(), deps: {
+  it.each([
+    { name: 'default', prefs: {}, loads: true, gain: 1 },
+    { name: 'off', prefs: { music: 'off' as const }, loads: false, gain: 1 },
+    { name: 'muted', prefs: { muted: true }, loads: false, gain: 1 },
+    { name: 'zero volume', prefs: { volume: 0 }, loads: true, gain: 0 },
+  ])('real06 automatically honors $name without changing the committed fact', async ({ prefs, loads, gain }) => {
+    const ctx = new Context(); const requests: string[] = []; const storage = new MemoryStorage();
+    createPrefs(storage, false).set(prefs);
+    const h = await mount({ config: config(), storage, state: completed118().s(), audio: { manifest: manifest(), deps: {
       createContext: () => ctx, load: async url => { requests.push(url); return new ArrayBuffer(1); },
     } } });
-    h.runTimers(); openMachine(h); h.click('[data-action=repair-story]');
-    expect(h.text('#prologue-title')).toBe('真水果');
-    expect(requests).toEqual([]); expect(ctx.sources).toHaveLength(0);
+    h.runTimers(); openMachine(h);
     const before = h.game.exportSave();
-    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
-    (h.app as unknown as { onClick(e: MouseEvent): void }).onClick({ target, isTrusted: true } as unknown as MouseEvent);
-    await settle();
-    expect(requests).toEqual([manifest().assets[0]!.url]); expect(ctx.sources).toHaveLength(1);
+    h.click('[data-action=repair-story]'); await settle();
+    expect(h.text('#prologue-title')).toBe('真水果');
+    expect(requests).toEqual(loads ? [manifest().assets[0]!.url] : []);
+    expect(ctx.sources).toHaveLength(loads ? 1 : 0);
+    if (loads && gain === 0) expect(ctx.gains[0]!.gain.value).toBe(0);
     expect(h.game.exportSave()).toEqual(before);
     expect(renderPrologueSound({ status: null, error: null, notice: null, candidate: true })).toContain('本地原声候选');
     h.game.close();

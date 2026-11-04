@@ -3391,6 +3391,7 @@ export class App {
     this.fruitPresentation = { session, ref };
     this.focusPrologue = true;
     this.story.resumeFruit();
+    this.tryOpeningMusic();
   }
 
   private focusRepairGoal(): void {
