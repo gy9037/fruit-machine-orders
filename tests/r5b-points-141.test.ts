@@ -11,6 +11,8 @@ import {
   coinsNeeded,
   creditBalance,
   createInitialState,
+  createRng,
+  startSpin,
   pointsFor,
   scaleFloor,
   SCHEMA_VERSION,
@@ -379,6 +381,8 @@ describe('#141 R5B 界面', () => {
     expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
     // 机台读数：左“本局收获”，右“可用机台分”；R8 起顶部不再重复“上局得分”。
     expect(fruit.text('.mc-harvest-label')).toBe('本局收获');
+    expect(fruit.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局无积分奖励');
+    expect(fruit.root.querySelector('[data-testid=machine-harvest-readout] .art-digits')).toBeNull();
     expect(fruit.text('.mc-credit-label')).toBe('可用机台分');
     fruit.game.close();
 
@@ -387,11 +391,34 @@ describe('#141 R5B 界面', () => {
     openMachine(point);
     expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局水果无（积分局）');
     expect(point.text('[data-testid=mc-result-point-value]')).toBe('+60 分');
-    expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局收获 0 个');
+    expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局收获 60 分');
     expect(point.root.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('aria-label')).toBe(
       `机台积分 ${creditBalance(pointState, config)!.whole} 分`,
     );
     point.game.close();
+  });
+
+  it('real mixed LUCK result displays only its locked point amount', async () => {
+    const base = createInitialState({ sessionId: 'mixed-219', seed: SEED, config, createdOn: localDate() });
+    base.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+    const d = driver(config, base);
+    d.ok({ type: 'InsertCoins', amountMinor: 1000 });
+    d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    d.ok({ type: 'SetBet', symbolId: 'bar', amount: 1 });
+    let selected: GameState | null = null;
+    for (let seed = 1; seed <= 20000; seed++) {
+      const r = startSpin({ ...d.s(), rng: createRng([20261104, seed, 3, 4]) }, config);
+      if (r.ok && r.state.machine.pendingSpin!.pointGrant > 0 && (r.state.machine.pendingSpin!.fruitGrant.apple ?? 0) > 0) { selected = r.state; break; }
+    }
+    expect(selected).not.toBeNull(); if (!selected) return;
+    const pending = selected.machine.pendingSpin!;
+    const store = createStore({ initial: selected, config, assertInvariants: true });
+    const done = store.dispatch({ type: 'CompleteSpin', spinId: pending.spinId, meta: store.nextMeta()! } as Command);
+    expect(done.ok).toBe(true); if (!done.ok) return;
+    const h = await mount({ state: done.state, config }); openMachine(h);
+    expect(h.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe(`本局收获 ${pointsFor(pending.pointGrant, pending.credit!.rate)} 分`);
+    expect(h.text('[data-testid=mc-result-fruits]')).toContain(`苹果 +${pending.fruitGrant.apple}`);
+    h.game.close();
   });
 
   it('明细：积分局只列上局得分，不列水果奖励；四果局没有积分奖励行', async () => {
