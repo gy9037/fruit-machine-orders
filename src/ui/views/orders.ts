@@ -4,7 +4,7 @@ import { acceptedReward, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order, OrderDemand } from '../../domain';
 import { icon } from '../assets';
 import { available, trial } from '../ctx';
-import type { Ctx } from '../ctx';
+import type { Ctx, Trial } from '../ctx';
 import { duration, esc, money } from '../format';
 import { customerArt } from '../page-art';
 import { demandLabel, demandLine, demandOwned, orderCustomer, orderTitle } from './shell';
@@ -32,6 +32,18 @@ function demandChip(ctx: Ctx, s: GameState, d: OrderDemand): string {
   return `<span class="req" title="已有 ${owned} / 需求 ${d.qty}"><b>${esc(demandLabel(ctx, d))}</b> <span class="num ${enough ? 'enough' : 'short'}">${owned}</span>/<span class="num need">${d.qty}</span></span>`;
 }
 
+/** Same real AcceptOrder trial explains both phone surfaces; stock is checked only at delivery. */
+export function orderAcceptNote(ctx: Ctx, order: Order, accept: Trial): string {
+  if (accept.ok) return '可先接单后备货；交付时须一次备齐。';
+  if (accept.code === 'E_INSUFFICIENT_FUNDS') {
+    return `暂不能接单：需冻结 ${money(order.penalty, ctx.scale)} 币，并保留 ${money(ctx.config.orders.acceptReserveMinor, ctx.scale)} 币；当前可用 ${money(available(ctx.state!), ctx.scale)} 币。`;
+  }
+  if (accept.code === 'E_ORDER_ACTIVE_CAP') {
+    return `暂不能接单：履约中订单已达上限（${ctx.state!.orders.active.length}/${ctx.config.orders.activeCap}），请先处理进行中的订单。`;
+  }
+  return `暂不能接单：${accept.reason}`;
+}
+
 function orderCard(ctx: Ctx, s: GameState, order: Order): string {
   const sc = ctx.scale;
   const customer = orderCustomer(order, s);
@@ -43,17 +55,17 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
   let pay = '';
   let actions = '';
   let history = false;
+  let acceptNote = '';
   if (order.status === 'offered') {
     const accept = trial(ctx, { type: 'AcceptOrder', orderId: order.id });
     const reject = trial(ctx, { type: 'RejectOrder', orderId: order.id });
-    let reason = accept.ok ? '' : accept.reason;
-    if (!accept.ok && accept.code === 'E_INSUFFICIENT_FUNDS') {
-      reason = `接单需可用资金 ≥ 冻结 ${money(order.penalty, sc)} + 保留 ${money(ctx.config.orders.acceptReserveMinor, sc)} 币`;
-    }
+    const reason = orderAcceptNote(ctx, order, accept);
+    const noteId = `order-accept-note-${order.id}`;
+    acceptNote = `<p class="order-accept-note${accept.ok ? '' : ' is-blocked'}" id="${esc(noteId)}" data-testid="${esc(noteId)}">${esc(reason)}</p>`;
     const reward = acceptedReward(s, order, ctx.config);
     const mod = reward === order.reward ? '' : ' <small class="reward-mod">含组件修正</small>';
     pay = `<span>报酬 <b class="num" data-testid="reward-${order.id}">${money(reward, sc)}</b> 币${mod}</span>`;
-    actions = `<button type="button" class="submit primary" data-action="order-accept" data-arg="${esc(order.id)}"${accept.ok ? '' : ' disabled'} title="${esc(accept.ok ? '接单后开始计时' : reason)}">接单</button>
+    actions = `<button type="button" class="submit primary" data-action="order-accept" data-arg="${esc(order.id)}" aria-describedby="${esc(noteId)}"${accept.ok ? '' : ' disabled'} title="${esc(accept.ok ? '接单后开始计时' : reason)}">接单</button>
       <button type="button" class="order-reject-link" data-action="order-reject" data-arg="${esc(order.id)}"${reject.ok ? '' : ' disabled'} title="${esc(reject.ok ? '拒绝不建单，也不罚没' : reject.reason)}">拒绝</button>`;
   } else if (order.status === 'active') {
     const remaining = order.remainingMs ?? 0;
@@ -83,6 +95,7 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
     ${requirements}
     <div class="order-pay" data-testid="order-source-${esc(order.id)}" data-source="${order.sourceKind}">${pay}</div>
     <div class="submit-cell">${actions}</div>
+    ${acceptNote}
   </article>`;
 }
 

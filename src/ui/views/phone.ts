@@ -15,7 +15,7 @@ import { isRegular, regularProgress, regularProgressText } from '../regular-prog
 import { customerArt, pageArt, selfAvatarArt } from '../page-art';
 import { hudWallet } from '../hud';
 import { demandLabel, demandOwned, orderCustomer, orderTitle } from './shell';
-import { orderBoard } from './orders';
+import { orderAcceptNote, orderBoard } from './orders';
 import { systemNav } from './system';
 import { currentVisit, joinedCount, preferenceText, preferenceValue } from './visit';
 
@@ -102,10 +102,13 @@ function chatInline(ctx: Ctx, order: Order): string {
   if (order.status === 'offered') {
     const accept = trial(ctx, { type: 'AcceptOrder', orderId: order.id });
     const reject = trial(ctx, { type: 'RejectOrder', orderId: order.id });
+    const note = orderAcceptNote(ctx, order, accept);
+    const noteId = `chat-accept-note-${order.id}`;
     return `<div class="inline-request" data-testid="chat-request-${esc(order.id)}">` +
       `<button type="button" class="decline" data-action="order-reject" data-arg="${esc(order.id)}"${reject.ok ? '' : ' disabled'} title="${esc(reject.ok ? '拒绝不建单，也不罚没' : reject.reason)}">拒绝</button>` +
-      `<button type="button" class="accept" data-action="order-accept" data-arg="${esc(order.id)}"${accept.ok ? '' : ' disabled'} title="${esc(accept.ok ? '接单后开始计时' : accept.reason)}">接单</button>` +
-      `<span class="pay">报酬 <b class="num">${money(acceptedReward(ctx.state!, order, ctx.config), scale)}</b> 币</span></div>`;
+      `<button type="button" class="accept" data-action="order-accept" data-arg="${esc(order.id)}" aria-describedby="${esc(noteId)}"${accept.ok ? '' : ' disabled'} title="${esc(accept.ok ? '接单后开始计时' : note)}">接单</button>` +
+      `<span class="pay">报酬 <b class="num">${money(acceptedReward(ctx.state!, order, ctx.config), scale)}</b> 币</span>` +
+      `<p class="order-accept-note${accept.ok ? '' : ' is-blocked'}" id="${esc(noteId)}" data-testid="${esc(noteId)}">${esc(note)}</p></div>`;
   }
   const label =
     order.status === 'active' ? '已接单' :
