@@ -415,3 +415,26 @@ describe('#139 单枚投币保存失败', () => {
     expect(h.state().wallet.cash).toBe(cash);
   });
 });
+
+// #208 visible recovery instruction is sourced from real StartSpin rejection, never a title-only hint.
+it('#208 shows a central recovery reason only while the old loadout is RTP blocked', async () => {
+  const state = withItems(newState(config), config, [
+    { defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency', level: 3 } },
+    { defId: 'apple_focus', slot: 'slot_2', upgrade: { pathId: 'apple_focus', level: 3 } },
+  ]);
+  const h = await mount({ config, state }); openMachine(h);
+  const notice = h.root.querySelector('[data-testid=machine-rtp-reason]');
+  expect(notice?.textContent).toContain('暂不能启动');
+  expect(notice?.textContent).toContain('0.99');
+  expect(notice?.textContent).toContain('原装配与资产保留');
+  expect(notice?.textContent).toContain('返回店铺 → 改装台，卸下或调整组件');
+  expect(notice?.querySelector('button')).toBeNull(); // #147: retain the real shop/workbench route.
+  expect(h.root.querySelector('[data-testid=spin]')?.getAttribute('aria-describedby')).toBe('machine-rtp-reason');
+  const before = structuredClone(h.state()); h.app.render();
+  expect(h.state()).toEqual(before);
+  expect(h.game.dispatch({ type: 'UninstallComponent', slotId: 'slot_2' }).ok).toBe(true);
+  h.app.render();
+  expect(h.root.querySelector('[data-testid=machine-rtp-reason]')).toBeNull();
+  expect(h.root.querySelector('[data-testid=machine-display]')).not.toBeNull();
+  h.app.dispose(); h.game.close();
+});
