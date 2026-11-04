@@ -16,7 +16,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
   const sceneLinks = `<button type="button" data-action="${visit === null ? 'scene-reception' : 'scene-visit'}" data-arg="${esc(visit?.visit.id ?? '')}" data-key="quick-reception" data-testid="quick-reception">接待${visit === null ? '' : `·${esc(visit.customer.name)}`}</button><button type="button" data-action="door-open" data-key="quick-door" data-testid="quick-door">出门</button>`;
   return `<header class="global-chrome global-chrome-top" data-testid="global-chrome-top">
     <button type="button" data-action="chrome-back" data-testid="global-back"${ctx.ui.page === 'scene' ? ' disabled' : ''}>返回${ctx.ui.page === 'search' && ctx.ui.searchReturn === 'shop' ? '旧货铺' : '店铺'}</button>
-    <span class="global-title" data-testid="global-title">${esc(PAGE_TITLES[ctx.ui.page])}</span>
+    <h1 class="global-title" data-testid="global-title" tabindex="-1">${esc(PAGE_TITLES[ctx.ui.page])}</h1>
     <span class="global-machine-slot" data-slot="machine-balance">${slots.balance ?? ''}</span>
     <span class="global-machine-slot" data-slot="machine-settings">${slots.settings ?? ''}</span>
     <span class="global-wallet-label">余额</span>${hudWallet(ctx, { cls: 'global-wallet', testid: 'global-wallet', compact: true })}<span class="global-wallet-unit">币</span>

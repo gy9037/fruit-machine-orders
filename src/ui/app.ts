@@ -1017,6 +1017,12 @@ export class App {
     dot?.setAttribute('cy', ey.toFixed(1));
   }
 
+  private pageHeading(): HTMLElement | null {
+    const region = this.ui.page === 'scene' ? this.regions.scene : this.regions.drawer;
+    return [...region.querySelectorAll<HTMLElement>('h1')].find(h => h.closest('[hidden], [inert], [aria-hidden="true"]') === null && shown(h))
+      ?? this.regions.quicknav.querySelector<HTMLElement>('[data-testid=global-title]');
+  }
+
   private afterRender(): void {
     this.coinFeeder.sync();
     // 收购/低价清单：选中行可能不在首屏（默认选第一行有货的品种），滚到可见，详情与选中行不脱节。
@@ -1054,7 +1060,7 @@ export class App {
     }
     if (this.focusHeading) {
       this.focusHeading = false;
-      const h = this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1');
+      const h = this.pageHeading();
       if (h) {
         h.tabIndex = -1;
         h.focus();
@@ -1777,7 +1783,7 @@ export class App {
       back = this.regions.quickorders.querySelector<HTMLElement>(sel) ?? this.regions.drawer.querySelector<HTMLElement>(sel) ?? (this.ui.page === 'scene' ? this.regions.scene.querySelector<HTMLElement>(sel) : null);
     }
     if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
-    else (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+    else (this.pageHeading())?.focus();
   }
 
   private confirmDialog(): void {
@@ -1811,7 +1817,7 @@ export class App {
       const region = recovery === null ? this.regions.drawer : this.regions.banner;
       const target = selectors.flatMap(sel => [...region.querySelectorAll<HTMLElement>(sel)])
         .find(el => el.closest('[hidden], [aria-hidden="true"]') === null && shown(el));
-      const heading = this.regions.drawer.querySelector<HTMLElement>('h1');
+      const heading = this.pageHeading();
       if (target) target.focus();
       else if (heading && shown(heading)) { heading.tabIndex = -1; heading.focus(); }
     }
@@ -2358,7 +2364,7 @@ export class App {
       case 'guide-skip':
         skipGuide();
         this.render();
-        (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+        (this.pageHeading())?.focus();
         return;
       case 'guide-next': {
         const cur = this.game.getState();
@@ -2390,7 +2396,7 @@ export class App {
       case 'guide-done':
         finishGuide();
         this.render();
-        (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
+        (this.pageHeading())?.focus();
         return;
       case 'machine-calibration': {
         // 水果机左下“校准”：打开开台准备/首次校准记录（进行中=开台准备卡的详情；已完成=顶部“开台准备已完成”记录），不是“恢复与存档”。
