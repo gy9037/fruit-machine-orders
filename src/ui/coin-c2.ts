@@ -1,6 +1,6 @@
 // C2 投币渲染（表现层）：托盘是本地/私有构建的静态图，canvas 只画硬币层。
 // 状态曲线、入口遮罩、阴影和叠放顺序来自 design-coin-c2-handoff-20261102/motion.js；
-// 队列按 coin-queue.ts 的 FIFO/240ms/8 枚上限运行，不把 count 直接摊开成大量 DOM 或图片。
+// 队列按 coin-queue.ts 的 FIFO/连续十币后加速/8 枚上限运行，不按 count 创建大量 DOM 或图片。
 import { assetUrl } from './assets';
 import { CoinQueue } from './coin-queue';
 import type { CoinQueueSnapshot } from './coin-queue';
@@ -45,6 +45,7 @@ const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 export interface CoinState {
   i: number;
+  position: number;
   x: number;
   y: number;
   angle: number;
@@ -57,22 +58,22 @@ export interface CoinState {
 }
 
 /** C2 原状态曲线；ms 是该槽位的本地时间，i 是可见槽位 0..7。 */
-export function c2CoinState(ms: number, i = 0): CoinState | null {
+export function c2CoinState(ms: number, i = 0, position = i): CoinState | null {
   if (ms < 0 || ms >= SINGLE + i * STEP) return null;
   const release = 280 + i * STEP;
   const atMouth = release + 500;
   const fallAt = atMouth + 80;
-  const x0 = 1000 + i * 56;
-  const y0 = 368 - i * 7;
+  const x0 = 1000 + position * 110;
+  const y0 = 368;
   let x = x0;
   let y = y0;
-  let angle = 2 - i * 0.7;
+  let angle = 2;
   let phase = '叠放等待';
   let fall = 0;
   if (ms < 220) {
     const t = clamp(ms / 220);
-    y = 238 - i * 7 + (y0 - (238 - i * 7)) * (1 - (1 - t) ** 3);
-    angle = 5 - (3 + i * 0.7) * smooth(t);
+    y = 238 + (y0 - 238) * (1 - (1 - t) ** 3);
+    angle = 5 - 3 * smooth(t);
     phase = '中段放入';
   } else if (ms < release) {
     phase = i ? '叠放等待' : '放稳';
@@ -80,7 +81,7 @@ export function c2CoinState(ms: number, i = 0): CoinState | null {
     const t = smooth((ms - release) / 500);
     x = x0 + (255 - x0) * t;
     y = y0 + (368 - y0) * t;
-    angle = 2 - i * 0.7 + (-7 + i * 0.7) * t;
+    angle = 2 - 7 * t;
     phase = '贴槽推进';
   } else if (ms < fallAt) {
     const t = smooth((ms - atMouth) / 80);
@@ -95,7 +96,7 @@ export function c2CoinState(ms: number, i = 0): CoinState | null {
     angle = -5 - 12 * fall;
     phase = '加速下落';
   }
-  return { i, x, y, angle, phase, fall, falling: ms >= fallAt, alpha: clamp(ms / 55), release, fallAt };
+  return { i, position, x, y, angle, phase, fall, falling: ms >= fallAt, alpha: clamp(ms / 55), release, fallAt };
 }
 
 interface CoinC2Options {
@@ -307,7 +308,7 @@ export class CoinC2Renderer {
     if (ctx === null) return;
     const states = this.queue
       .visuals(now)
-      .map((visual) => c2CoinState(visual.localMs, visual.slot))
+      .map((visual) => c2CoinState(visual.localMs, visual.slot, visual.position))
       .filter((state): state is CoinState => state !== null);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (states.length === 0 || this.tokenSprites.length === 0 || this.shadowSprite === null) return;
@@ -323,14 +324,14 @@ export class CoinC2Renderer {
       ctx.drawImage(
         this.shadowSprite,
         s.x + 4 - (rx + SHADOW_PAD),
-        575 - s.i * 2 - (ry + SHADOW_PAD),
+        575 - (ry + SHADOW_PAD),
         (rx + SHADOW_PAD) * 2,
         (ry + SHADOW_PAD) * 2,
       );
     }
     ctx.globalAlpha = 1;
     // 下落币在等待/推进币之后；同层按落点深浅排序。
-    const sorted = [...states].sort((a, b) => (a.falling !== b.falling ? (a.falling ? -1 : 1) : a.falling ? b.fall - a.fall : b.i - a.i));
+    const sorted = [...states].sort((a, b) => (a.falling !== b.falling ? (a.falling ? -1 : 1) : a.falling ? b.fall - a.fall : b.position - a.position));
     for (const s of sorted) {
       ctx.save();
       if (s.falling) {

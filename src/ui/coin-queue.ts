@@ -1,8 +1,11 @@
 // C2 投币视觉 FIFO（纯表现层）：只接收已到账的成功事件，不发起交易、不改余额。
-// 参考 design-coin-c2-handoff-20261102/queue.js：相邻 240ms 释放、同时最多 8 枚、其余按数量排队。
+// #218：前 10 币相邻 240ms，第 11 币起 120ms；同时最多 8 枚，其余按数量排队。
 // 队列只保存计数与时间，不按数量创建 DOM/图片；draw 端再把可见槽位映射到 C2 状态曲线。
 
 export const COIN_C2_STEP_MS = 240;
+export const COIN_C2_FAST_STEP_MS = 120;
+export const COIN_FAST_AFTER = 10;
+export const COIN_SEQUENCE_GAP_MS = 800;
 export const COIN_C2_MAX_VISIBLE = 8;
 export const COIN_C2_RELEASE_DELAY_MS = 280;
 export const COIN_C2_VISIBLE_MS = 1000;
@@ -18,6 +21,8 @@ export interface CoinQueueSnapshot {
 export interface CoinQueueVisual {
   /** 可见槽位 0..7；同一时刻不重复，槽位释放后可复用。 */
   slot: number;
+  /** 等高队列中的位置；与复用的动画槽位分开，避免后到的币插到队首。 */
+  position: number;
   /** 映射到 C2 state(ms, slot) 的本地时间。 */
   localMs: number;
   id: string;
@@ -28,6 +33,7 @@ export interface CoinQueueVisual {
 interface Batch {
   id: string;
   left: number;
+  nextOrdinal: number;
 }
 
 interface Active {
@@ -35,6 +41,8 @@ interface Active {
   slot: number;
   born: number;
   release: number;
+  position: number;
+  step: number;
 }
 
 function validNow(now: number): boolean {
@@ -49,6 +57,8 @@ export class CoinQueue {
   private completed = 0;
   private pending = 0;
   private lastRelease = -Infinity;
+  private lastSuccessAt = -Infinity;
+  private sequenceCount = 0;
 
   /**
    * 追加一笔已确认的成功事件。同一稳定 ID 只接收一次；count 是本次事件的整币数量。
@@ -61,7 +71,10 @@ export class CoinQueue {
     if (!Number.isSafeInteger(this.accepted + count)) throw new RangeError('投币计数溢出');
     if (this.seen.has(id)) return false;
     this.seen.add(id);
-    this.batches.push({ id, left: count });
+    if (now - this.lastSuccessAt > COIN_SEQUENCE_GAP_MS) this.sequenceCount = 0;
+    this.batches.push({ id, left: count, nextOrdinal: this.sequenceCount + 1 });
+    this.sequenceCount += count;
+    this.lastSuccessAt = now;
     this.pending += count;
     this.accepted += count;
     this.update(now);
@@ -80,9 +93,12 @@ export class CoinQueue {
       while (used.has(slot)) slot++;
       const batch = this.batches[0];
       if (batch === undefined) break;
-      const release = Math.max(now + COIN_C2_RELEASE_DELAY_MS, this.lastRelease + COIN_C2_STEP_MS);
+      const step = batch.nextOrdinal > COIN_FAST_AFTER ? COIN_C2_FAST_STEP_MS : COIN_C2_STEP_MS;
+      const release = Math.max(now + COIN_C2_RELEASE_DELAY_MS, this.lastRelease + step);
+      const position = this.active.filter((coin) => now < coin.release).length;
       this.lastRelease = release;
-      this.active.push({ id: batch.id, slot, born: now, release });
+      this.active.push({ id: batch.id, slot, born: now, release, position, step });
+      batch.nextOrdinal++;
       batch.left--;
       this.pending--;
       if (batch.left === 0) this.batches.shift();
@@ -96,7 +112,9 @@ export class CoinQueue {
     return this.active.map((coin) => {
       const age = now - coin.born;
       const localMs = age < 220 ? age : now < coin.release ? 250 : now - coin.release + 280 + coin.slot * COIN_C2_STEP_MS;
-      return { slot: coin.slot, localMs, id: coin.id, born: coin.born, release: coin.release };
+      // 等待币沿同一排向前补位；到释放时位于队首，入槽/下落仍走原 C2 曲线。
+      const position = Math.min(coin.position, Math.max(0, (coin.release - now) / coin.step));
+      return { slot: coin.slot, position, localMs, id: coin.id, born: coin.born, release: coin.release };
     });
   }
 
@@ -119,6 +137,8 @@ export class CoinQueue {
     this.completed = 0;
     this.pending = 0;
     this.lastRelease = -Infinity;
+    this.lastSuccessAt = -Infinity;
+    this.sequenceCount = 0;
   }
 
   /** 图片就绪晚于入队时，把已经生成的出生/释放时间整体后移，保证从可见首帧完整播放。 */

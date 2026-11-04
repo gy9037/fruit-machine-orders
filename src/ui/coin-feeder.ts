@@ -1,6 +1,7 @@
 import { assetUrl } from './assets';
 import { CoinC2Renderer, c2CoinAssets } from './coin-c2';
 import type { CoinQueueSnapshot } from './coin-queue';
+import { COIN_FAST_AFTER, COIN_SEQUENCE_GAP_MS } from './coin-queue';
 
 /** 一次已确认的 InsertCoins 成功事件：id 来自本次提交，coins 只表示要播放的整币数量。 */
 export interface CoinFeederSuccess {
@@ -22,6 +23,8 @@ export class CoinFeeder {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private coins: HTMLElement[] = [];
   private total = 0;
+  private sequenceCount = 0;
+  private lastSuccessAt = -Infinity;
   private disposed = false;
   private key: string | null = null;
   private held: { id: number; button: HTMLElement } | null = null;
@@ -109,12 +112,16 @@ export class CoinFeeder {
     if (this.held === null || !this.held.button.isConnected || !this.canInsert()) { this.cancelHold(); return; }
     this.suppressMouseClick = true;
     if (!this.insertOne()) { this.cancelHold(); return; }
-    if (this.held !== null && this.canInsert()) this.holdTimer = setTimeout(() => this.repeatHeld(), 180);
+    if (this.held !== null && this.canInsert()) this.holdTimer = setTimeout(() => this.repeatHeld(), this.sequenceCount >= COIN_FAST_AFTER ? 90 : 180);
     else this.cancelHold();
   }
 
   private insertOne(): boolean {
     if (!this.canInsert() || !this.opts.insert()) return false;
+    const now = this.now();
+    if (now - this.lastSuccessAt > COIN_SEQUENCE_GAP_MS) this.sequenceCount = 0;
+    this.sequenceCount++;
+    this.lastSuccessAt = now;
     this.total++;
     this.sync();
     if (this.opts.reducedMotion()) return true;
@@ -141,6 +148,7 @@ export class CoinFeeder {
     if (!stage) return;
     const coin = stage.ownerDocument.createElement('span');
     coin.className = 'coin-token-upright';
+    coin.dataset.fast = this.sequenceCount > COIN_FAST_AFTER ? '1' : '0';
     const fallback = () => {
       const face = stage.ownerDocument.createElement('span');
       face.className = 'coin-token-fallback'; coin.replaceChildren(face);
@@ -161,7 +169,8 @@ export class CoinFeeder {
 
   private arrange(): void {
     this.coins.forEach((coin, i) => {
-      coin.style.setProperty('--coin-x', `${18 + i * 1.4}%`);
+      coin.hidden = i >= 8;
+      coin.style.setProperty('--coin-x', `${18 + Math.min(i, 7) * 9}%`);
       coin.style.setProperty('--coin-y', '30%');
       coin.style.zIndex = String(i + 1);
     });
@@ -171,11 +180,14 @@ export class CoinFeeder {
     this.timer = null;
     const first = this.coins[0];
     if (!first || this.disposed) return;
+    const fast = first.dataset.fast === '1';
+    const duration = fast ? 180 : 360;
+    first.style.setProperty('--coin-slide-ms', `${duration}ms`);
     first.classList.add('coin-sliding');
     this.timer = setTimeout(() => {
       first.remove(); this.coins.shift(); this.arrange(); this.timer = null;
-      if (this.coins.length) this.timer = setTimeout(() => this.slide(), 90);
-    }, 360);
+      if (this.coins.length) this.timer = setTimeout(() => this.slide(), fast ? 45 : 90);
+    }, duration);
   }
 
   sync(): void {
@@ -192,6 +204,8 @@ export class CoinFeeder {
   /** 停止持续输入并清演出；已成功的投币不撤销。 */
   stop(): void {
     this.key = null; this.cancelHold(); this.clearVisuals();
+    this.sequenceCount = 0;
+    this.lastSuccessAt = -Infinity;
   }
 
   private clearVisuals(): void {

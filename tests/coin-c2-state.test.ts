@@ -34,6 +34,20 @@ describe('C2 硬币状态曲线', () => {
     const first = c2CoinState(280, 0)!;
     const second = c2CoinState(280, 1)!;
     expect(second.release - first.release).toBe(240);
-    expect(second.x - first.x).toBe(56);
+    expect(second.x - first.x).toBe(110);
+    expect(second.y).toBe(first.y);
+    expect(second.angle).toBe(first.angle);
+  });
+
+  it('#218 复用的动画槽位不决定排队位置；离开队首后的入槽曲线与单币一致', () => {
+    const waiting = c2CoinState(250, 0, 4)!;
+    expect(waiting.x).toBe(1440);
+    expect(waiting.y).toBe(368);
+    expect(waiting.angle).toBe(2);
+    const reused = c2CoinState(280 + 7 * 240 + 350, 7, 0)!;
+    const first = c2CoinState(280 + 350, 0, 0)!;
+    expect(reused.x).toBe(first.x);
+    expect(reused.y).toBe(first.y);
+    expect(reused.angle).toBe(first.angle);
   });
 });
