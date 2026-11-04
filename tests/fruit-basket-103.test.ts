@@ -443,7 +443,7 @@ describe('#103 加载与恢复 [合法虚构前置档＋注入]', () => {
 // ── 5. 界面（happy-dom 渲染，非浏览器验收） ─────────────────
 
 describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
-  it('迁移档：横幅说明撤单与释放；历史水果可散卖／结算尾数；主面板四果在前', async () => {
+  it('迁移档：横幅说明撤单与释放；历史水果可出售／结算尾数；主面板四果在前', async () => {
     const b = buildLegacy();
     const h = await mount({ storage: seededStorage(b.text) });
     expect(h.text('[data-testid=banner-fruit-rules]')).toContain('水果规则已更新为四果');

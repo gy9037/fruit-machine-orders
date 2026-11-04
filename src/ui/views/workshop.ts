@@ -269,7 +269,7 @@ function primaryAction(ctx: Ctx, s: GameState, tab: WorkshopTab, slotId: string,
     if (tutorialState(s) !== null) {
       const done = tutorialProgress(s) >= 4;
       if (!done && repairCandidates(s).length > 0) return `<button type="button" class="ws-confirm" style="${rect}" data-action="ws-tab" data-arg="parts">去待装零件安装</button>`;
-      return `<div class="ws-confirm-hold" style="${rect}"><p class="ws-confirm-status">${done ? '教学首抽已完成；下一笔生意去库存散卖 20 个苹果' : '按本页“修理机器”步骤操作真实控件'}</p></div>`;
+      return `<div class="ws-confirm-hold" style="${rect}"><p class="ws-confirm-status">${done ? '教学首抽已完成；下一笔生意去库存出售 20 个苹果' : '按本页“修理机器”步骤操作真实控件'}</p></div>`;
     }
     const goal = repairGoal(ctx);
     const idle = s.firstRepair.mode === 'legacy' ? '历史水果机无修理任务' : '修理机器已完成';

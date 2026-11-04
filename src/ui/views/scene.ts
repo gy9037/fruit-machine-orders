@@ -209,7 +209,7 @@ export function monologue(ctx: Ctx): Monologue {
   if (s.boxes !== null) return { who: '阿荣 · 修理铺老板', line: '箱子还开着，履约计时停着。', hint: '去库存看搜箱' };
   if (s.machine.pendingSpin !== null) return { who: '阿荣 · 修理铺老板', line: '灯还在转，等它停。', hint: '离开水果机也不会取消结算' };
   const fruits = Object.values(s.inventory.fruits).reduce((a, b) => a + b, 0);
-  if (fruits > 0 && s.orders.offered.length === 0) return { who: '阿荣 · 修理铺老板', line: `今天收了 ${fruits} 个水果。`, hint: '留着交预定，或去库存散卖' };
+  if (fruits > 0 && s.orders.offered.length === 0) return { who: '阿荣 · 修理铺老板', line: `今天收了 ${fruits} 个水果。`, hint: '留着交预定，或去库存出售' };
   return { who: '阿荣 · 修理铺老板', line: '店开着，果子也能卖。把这门小生意做起来。', hint: '先给水果机押分' };
 }
 

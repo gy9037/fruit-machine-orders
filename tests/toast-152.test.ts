@@ -75,12 +75,12 @@ describe('#152 feedback lifetime',()=>{
   expect(h.game.dispatch({type:'StartSpin'}).ok).toBe(true);
   expect(h.game.dispatch({type:'CompleteSpin',spinId:h.state().machine.pendingSpin!.spinId}).ok).toBe(true);
   await settle();
-  expect(h.app.ui.toasts.some(t=>t.text.includes('接着去库存散卖'))).toBe(true);
+  expect(h.app.ui.toasts.some(t=>t.text.includes('接着去库存出售'))).toBe(true);
   expect(h.game.dispatch({type:'SellFruit',fruitId:'apple',qty:20}).ok).toBe(true);
   await settle();
   expect(tutorialPhase(h.state())).toBe('done');
-  expect(h.app.ui.toasts.some(t=>t.text.includes('接着去库存散卖'))).toBe(false);
-  expect(h.app.ui.toasts.some(t=>t.text.includes('散卖 苹果 20'))).toBe(true);
+  expect(h.app.ui.toasts.some(t=>t.text.includes('接着去库存出售'))).toBe(false);
+  expect(h.app.ui.toasts.some(t=>t.text.includes('出售 苹果 20'))).toBe(true);
  });
  it('does not silently discard an error when more feedback arrives',async()=>{
   const h=await mount();h.app.ui.toasts=[];

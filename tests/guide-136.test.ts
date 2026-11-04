@@ -53,7 +53,7 @@ function firstRepairToWorkshop(h: H): void {
   expect(step(h)).toBe('machine-start-try');
   h.click('[data-action=guide-try-start]');
   expect(step(h)).toBe('machine-needs-open');
-  h.click('[data-testid=machine-back]');
+  h.click('[data-testid=global-back]');
   expect(step(h)).toBe('open-workshop');
   h.click('[data-testid=hs-workshop]');
   installRepair(h, 'drive');
@@ -92,10 +92,10 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(h.text('.toast')).not.toContain('供电');
     expect(step(h)).toBe('machine-needs-open');
     expect(h.text('[data-testid=guide] h2')).toBe('还有些问题，需要再拆开看看');
-    expect(target(h)).toBe('[data-testid=machine-back]');
+    expect(target(h)).toBe('[data-testid=global-back]');
     // 机台页没有一次性“改装工作台”浮动按钮。
     expect(h.root.querySelector('[data-testid=repair-go-workshop]')).toBeNull();
-    h.click('[data-testid=machine-back]');
+    h.click('[data-testid=global-back]');
     expect(h.app.ui.page).toBe('scene');
     expect(step(h)).toBe('open-workshop');
     expect(target(h)).toBe(GUIDE_TARGETS.repair);
@@ -161,7 +161,7 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     h.game.close();
   });
 
-  it('教学箱卡 → 搜箱总结 → 去改装台装供电 → 返回水果机 → 投币弹窗 → 首抽 → 散卖 20', async () => {
+  it('教学箱卡 → 搜箱总结 → 去改装台装供电 → 返回水果机 → 投币弹窗 → 首抽 → 出售 20', async () => {
     const h = await mount({ state: freshV2(), guide: true });
     firstRepairToWorkshop(h);
     h.click('.ws-nav-back');
@@ -236,9 +236,9 @@ describe('#147 修理机器 first-run guide（phase 驱动）', () => {
     expect(tutorialFacts(h.state())).toMatchObject({ paid: true, completed: false, fruitLanded: true, grantQty: 20 });
     expect(tutorialSpin(h.state())?.complete).not.toBeNull();
     expect(step(h)).toBe('go-inventory');
-    expect(target(h)).toBe('[data-testid=machine-back]');
+    expect(target(h)).toBe('[data-testid=global-back]');
     expect(h.text('[data-testid=guide]')).toContain('场景仓库');
-    h.click('[data-testid=machine-back]');
+    h.click('[data-testid=global-back]');
     expect(step(h)).toBe('go-inventory');
     expect(target(h)).toBe('[data-testid=hs-warehouse]');
     h.click('[data-testid=hs-warehouse]');

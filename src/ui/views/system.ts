@@ -595,7 +595,7 @@ function calibrationCard(ctx: Ctx, s: GameState): string {
         <dt>清算毛收入</dt><dd class="num" data-testid="recovery-gross">${money(quote.total, sc)} 币</dd>
         <dt>补助</dt><dd class="num" data-testid="recovery-grant">${check.eligible ? `${money(check.grant, sc)} 币` : '—'}</dd>
         <dt>冷却</dt><dd class="num">${s.timers.recoveryCooldownMs > 0 ? `剩余 ${duration(s.timers.recoveryCooldownMs)}` : '无'}</dd></dl>
-      <button type="button" class="sysp-inline" data-action="nav" data-arg="inventory">去库存散卖</button>
+      <button type="button" class="sysp-inline" data-action="nav" data-arg="inventory">去库存出售</button>
       <p class="muted sysp-small">条件：无履约中订单、无未入库箱子、不在开奖中、冷却结束，且可用资金 + 可回收资产${ctx.config.upgrades === null ? '' : ' + 机台可退金币'}低于 ${money(rc.threshold, sc)} 币。领取时一次清算上列可售物（已装组件${ctx.config.upgrades === null ? '' : '与机台余额'}不清算），再补足到 ${money(rc.target, sc)} 币（最低一注）。不记欠款；之后 ${seconds(rc.cooldownMs)}有效经营时间内不能再次领取。只有点击并确认后才清算。</p>
     </div>${claim}</section>`;
 }
@@ -832,7 +832,7 @@ function helpDetails(ctx: Ctx, topic: HelpTopic): string {
       return `<h3>履约细则</h3>
         <p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。</p>
         <p>离线、搜箱与逐件揭晓时履约计时暂停；开奖不推进经营轮次。</p>
-        <h3>低资金</h3><p>资金不足时先到库存散卖水果，或按杂货铺本轮收购清单出售物品${c.lowPriceSale === null ? '' : '、按基础价 60% 物品回收'}；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
+        <h3>低资金</h3><p>资金不足时先到库存出售，或按杂货铺本轮收购清单出售物品${c.lowPriceSale === null ? '' : '、按基础价 60% 物品回收'}；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
     case 'boxes':
       return `<h3>搜箱与收购</h3>
         <p>同时只能搜一个箱子；购买时即定内容，先显示件数与占格，再逐件揭晓，整箱揭晓后自动入库。每件物品占格固定，大件会让箱子按需加高。</p>

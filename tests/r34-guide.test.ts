@@ -85,9 +85,9 @@ describe('#141 R34 聚光引导：六目标、落位、状态与纸本', () => {
     expect(guideDisabledReason(title)).toBe('还差 3 币');
 
     const wrap = document.createElement('div');
-    wrap.innerHTML = '<button id="b" aria-describedby="r" disabled>购买</button><p id="r">余额不足，先散卖水果</p>';
+    wrap.innerHTML = '<button id="b" aria-describedby="r" disabled>购买</button><p id="r">余额不足，先出售</p>';
     document.body.append(wrap);
-    expect(guideDisabledReason(wrap.querySelector<HTMLButtonElement>('#b')!)).toBe('余额不足，先散卖水果');
+    expect(guideDisabledReason(wrap.querySelector<HTMLButtonElement>('#b')!)).toBe('余额不足，先出售');
 
     const box = document.createElement('div');
     box.setAttribute('data-testid', 'shop-tutorial-box');

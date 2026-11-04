@@ -529,13 +529,13 @@ function spinUi(ctx: Ctx, s: GameState): SpinUi {
     reason = can.reason;
     if (can.code === 'E_INSUFFICIENT_FUNDS') {
       reason = `还差 ${money(cost - available(s), ctx.scale)} 资金`;
-      extra = `<button type="button" data-action="nav" data-arg="inventory">去库存散卖</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
+      extra = `<button type="button" data-action="nav" data-arg="inventory">去库存出售</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
     } else if (can.code === 'E_INSUFFICIENT_CREDITS' && credit !== null) {
       reason = `机台分不足：本次押 ${units} 分，可押 ${credit.whole} 分，还需投 ${money(need, ctx.scale)} 币`;
       // 能补够时账单纸右侧已有“补够”键，这里不再放第二个同义按钮。
       extra = need <= available(s)
         ? ''
-        : `<button type="button" data-action="nav" data-arg="inventory">去库存散卖</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
+        : `<button type="button" data-action="nav" data-arg="inventory">去库存出售</button><button type="button" data-action="nav" data-arg="recovery">查看恢复方式</button>`;
     }
   }
   const ok = can.ok && !spinning;

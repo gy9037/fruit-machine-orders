@@ -515,3 +515,43 @@
 .drawer-workshop {
   background: #1b120b var(--mat-wood, none) center / cover no-repeat;
 }
+
+/* R60 #220：单一宿主、固定画外栏，页面 contain 不影响栏的大小/位置。 */
+.global-chrome-host { position: fixed; inset: 0; z-index: 75; pointer-events: none; }
+.global-chrome { position: absolute; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 8px; padding: 4px 12px; box-sizing: border-box; background: #0d0e0d; color: #e9d7b0; border-color: #3a2f22; font: 500 14px/1.2 var(--hud-font); pointer-events: auto; }
+.global-chrome-top { top: var(--banner-h, 0px); border-bottom: 1px solid #3a2f22; }
+.global-chrome-bottom { bottom: 0; justify-content: center; border-top: 1px solid #3a2f22; }
+.global-chrome button { min-width: 44px; min-height: 44px; padding: 5px 10px; color: inherit; background: #191713; border: 1px solid #655338; border-radius: 4px; font: inherit; cursor: pointer; white-space: nowrap; }
+.global-chrome button:hover, .global-chrome button:focus-visible, .global-chrome button[aria-current] { color: #fff1cc; border-color: #ffd08a; outline: 2px solid #ffd08a; outline-offset: -2px; }
+.global-chrome button:disabled { opacity: .55; cursor: default; }
+.global-chrome button kbd { margin-left: 6px; color: #b9ad97; font: 11px/1 sans-serif; }
+.global-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.global-chrome .global-wallet { display: flex; align-items: center; height: 44px; min-width: 90px; max-width: 200px; padding: 2px 7px; border: 0; background: transparent; box-shadow: none; }
+.global-chrome .global-wallet-amount, .global-chrome .hud-wallet-amount { color: #e9d7b0; font-size: 17px; }
+.global-machine-slot:empty { display: none; }
+/* 旧页面栏继续保留给独立视图消费者；App只呈现唯一的全局栏。CSS隐藏同时从AX树移除。 */
+.app .scene-chrome, .app .sys-chrome, .app .visit-chrome, .app .ws-chrome, .app .search-chrome, .app .shop-chrome,
+.app .drawer-bar, .app .mc-back, .app .mc-settings, .app .mc-funds, .app [data-testid="inventory-wallet"], .app .sc-sys { display: none !important; }
+.app .scene-viewport { grid-template-rows: 56px minmax(0, 1fr) 56px; }
+.app .scene-viewport > .scene-shell { grid-row: 2; height: auto; min-height: 0; }
+.quick-orders-backdrop { position: fixed; inset: 0; z-index: 80; background: #000b; }
+.quick-orders { position: fixed; z-index: 81; inset: 72px max(16px, calc((100vw - 860px) / 2)); max-height: calc(100dvh - 144px); overflow: auto; overscroll-behavior: contain; padding: 20px; border: 2px solid #b38c4a; border-radius: 8px; background: #142729; color: #f6e2b8; }
+.quick-orders > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quick-orders h2 { margin: 0; }
+.quick-orders .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.quick-orders .order-tabs { display: flex; flex-wrap: wrap; }
+@media (max-width: 800px) {
+  .global-chrome { gap: 3px; padding-inline: 4px; font-size: 12px; }
+  .global-chrome button { padding-inline: 5px; }
+  .global-chrome kbd, .global-wallet-label, .global-chrome [data-testid="quick-recovery"] { display: none; }
+  .global-chrome .global-wallet { min-width: 60px; padding: 0; }
+  .global-chrome .hud-wallet-amount { font-size: 14px; }
+  .quick-orders { inset: 64px 8px; max-height: calc(100dvh - 128px); padding: 12px; }
+}
+.high-contrast .global-chrome, .high-contrast .quick-orders { background: #000; color: #fff; border-color: #fff; }
+
+.app .inv-back, .app .inv-close { display: none !important; }
+
+.global-chrome [data-action="orders-quick"] { display: inline-flex; align-items: center; gap: 4px; }
+.global-chrome [data-action="orders-quick"] svg { width: 20px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.global-chrome .hud-wallet-amount > span[aria-hidden="true"] { display: none; }

@@ -162,7 +162,7 @@ const SHOP_ENTRY = '[data-testid=shop-browse]';
 const DOOR_HOTSPOT = GUIDE_TARGETS.door;
 const TO_SCENE = '[data-action="nav"][data-arg="scene"]';
 const backTarget = (page: PageId): string =>
-  isSystemPage(page) ? TO_SCENE : page === 'machine' ? '[data-testid=machine-back]' : page === 'shop' || page === 'search' || page === 'workshop' ? TO_SCENE : '[data-testid=drawer-close]';
+  isSystemPage(page) ? TO_SCENE : page === 'machine' ? '[data-testid=global-back]' : page === 'shop' || page === 'search' || page === 'workshop' ? TO_SCENE : '[data-testid=drawer-close]';
 
 /** 杂货铺画外栏：首页有机台入口；淘货/收购页先回首页。 */
 const shopToMachine = (shopView: Ctx['ui']['shopView']): string =>
@@ -352,7 +352,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   const phase = tutorialPhase(s);
   if (phase === null || phase === 'done') return null;
   const page = ctx.ui.page;
-  // 引导只在有真实目标的流程页出现。系统页、来访/手机不打断玩家；库存只在散卖步骤出现。
+  // 引导只在有真实目标的流程页出现。系统页、来访/手机不打断玩家；库存只在出售步骤出现。
   if (isSystemPage(page) || page === 'visit' || page === 'orders') return null;
   if (page === 'inventory' && phase !== 'sell') return null;
   const ui = readFor(s.sessionId);
@@ -366,7 +366,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
           missing: '机台没有启动键；先回到水果机操作页。',
         });
       }
-      return mk('machine-needs-open', 1, '[data-testid=machine-back]', '还有些问题，需要再拆开看看', '点左上“返回店铺”，到店里右边亮起轮廓光的工作台，把机器拆开看看。', {
+      return mk('machine-needs-open', 1, '[data-testid=global-back]', '还有些问题，需要再拆开看看', '点左上“返回店铺”，到店里右边亮起轮廓光的工作台，把机器拆开看看。', {
         kicker, outline: 'button',
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
@@ -429,7 +429,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       });
     }
     if (page === 'machine') {
-      return mk('go-shop', 2, '[data-testid=machine-back]', '先回店铺', '点左上“返回店铺”，再出门去杂货铺买旧货箱。', {
+      return mk('go-shop', 2, '[data-testid=global-back]', '先回店铺', '点左上“返回店铺”，再出门去杂货铺买旧货箱。', {
         kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
@@ -465,7 +465,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       });
     }
     if (page === 'machine') {
-      return mk('go-search', 2, '[data-testid=machine-back]', '先回店铺', '箱子还没搜完。点左上“返回店铺”，再出门去杂货铺继续搜箱。', {
+      return mk('go-search', 2, '[data-testid=global-back]', '先回店铺', '箱子还没搜完。点左上“返回店铺”，再出门去杂货铺继续搜箱。', {
         kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
@@ -514,7 +514,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
       });
     }
     if (page === 'machine') {
-      return mk('go-workshop', 2, '[data-testid=machine-back]', '先回店铺', '供电配件已入库。点左上“返回店铺”，再去“机台改装”工作台装上它。', {
+      return mk('go-workshop', 2, '[data-testid=global-back]', '先回店铺', '供电配件已入库。点左上“返回店铺”，再去“机台改装”工作台装上它。', {
         kicker: '修理机器 · 供电', kind: 'workshop', outline: 'button', keepClear: MACHINE_KEEP,
         missing: '水果机页没有“返回店铺”；按 Esc 回店铺。',
       });
@@ -582,18 +582,18 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     });
   }
 
-  // sell：高亮真实库存入口、苹果卡与“散卖水果”。
+  // sell：高亮真实库存入口、苹果卡与“出售”。
   if (page === 'inventory') {
     if (ctx.ui.invTab !== 'fruits') {
-      return mk('choose-fruits-tab', 4, '[data-testid=inv-tab-fruits]', '先切到水果页签', '点库存上方的“水果”页签，再选中苹果。散卖不扣额度，也不影响订单需求。', {
+      return mk('choose-fruits-tab', 4, '[data-testid=inv-tab-fruits]', '先切到水果页签', '点库存上方的“水果”页签，再选中苹果。出售不扣额度，也不影响订单需求。', {
         kicker: '第一笔生意 · 4/4', keepClear: INV_KEEP,
         missing: '库存页没有“水果”页签；按 Esc 回店铺再进库存。',
       });
     }
     if (ctx.ui.invSelected === 'apple') {
-      return mk('sell-apples', 4, '[data-action="sell-fruit"][data-arg="apple"]', '散卖 20 个苹果', '出售数量已按教程填 20。点“散卖水果”，在确认层确认，钱包即刻到账。', {
+      return mk('sell-apples', 4, '[data-action="sell-fruit"][data-arg="apple"]', '出售 20 个苹果', '出售数量已按教程填 20。点“出售”，在确认层确认，钱包即刻到账。', {
         kicker: '第一笔生意 · 4/4', keepClear: INV_KEEP,
-        missing: '库存页没有“散卖水果”；先选中苹果 20 个。',
+        missing: '库存页没有“出售”；先选中苹果 20 个。',
       });
     }
     return mk('pick-apples', 4, '[data-testid=inv-fruit-apple]', '选中苹果', '点苹果那一格，出售数量会自动填 20。', {
@@ -602,19 +602,19 @@ export function guideStep(ctx: Ctx): GuideStep | null {
     });
   }
   if (page === 'scene') {
-    return mk('go-inventory', 4, '[data-testid=hs-warehouse]', '去仓库卖苹果', '点场景仓库进入库存，选中苹果，散卖 20 个。', {
+    return mk('go-inventory', 4, '[data-testid=hs-warehouse]', '去仓库卖苹果', '点场景仓库进入库存，选中苹果，出售 20 个。', {
       kicker: '第一笔生意 · 4/4', keepClear: SCENE_KEEP,
       missing: '画面里没有仓库入口；先回到店铺主场景。',
     });
   }
   if (page === 'machine') {
-    return mk('go-inventory', 4, '[data-testid=machine-back]', '先回店铺', '点左上“返回店铺”，再点场景仓库，选中苹果，散卖 20 个。', {
+    return mk('go-inventory', 4, '[data-testid=global-back]', '先回店铺', '点左上“返回店铺”，再点场景仓库，选中苹果，出售 20 个。', {
       // 当前动作是离开机台；沿用试启动后的返回卡，不用整块机台内容把卡片推到底部。
       kicker: '第一笔生意 · 4/4', outline: 'button',
       missing: '机台没有“返回店铺”；按 Esc 回店铺再进库存。',
     });
   }
-  return mk('go-inventory', 4, backTarget(page), '去仓库卖苹果', '回店铺后点场景仓库，选中苹果，散卖 20 个，完成第一笔生意。', {
+  return mk('go-inventory', 4, backTarget(page), '去仓库卖苹果', '回店铺后点场景仓库，选中苹果，出售 20 个，完成第一笔生意。', {
     kicker: '第一笔生意 · 4/4', missing: '找不到返回按钮；按 Esc 关闭当前页面。',
   });
 }

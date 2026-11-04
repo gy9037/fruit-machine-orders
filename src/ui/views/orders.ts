@@ -44,7 +44,7 @@ export function orderAcceptNote(ctx: Ctx, order: Order, accept: Trial): string {
   return `暂不能接单：${accept.reason}`;
 }
 
-function orderCard(ctx: Ctx, s: GameState, order: Order): string {
+function orderCard(ctx: Ctx, s: GameState, order: Order, idPrefix: string): string {
   const sc = ctx.scale;
   const customer = orderCustomer(order, s);
   const who = customer?.name ?? '街坊预定';
@@ -60,7 +60,7 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
     const accept = trial(ctx, { type: 'AcceptOrder', orderId: order.id });
     const reject = trial(ctx, { type: 'RejectOrder', orderId: order.id });
     const reason = orderAcceptNote(ctx, order, accept);
-    const noteId = `order-accept-note-${order.id}`;
+    const noteId = `${idPrefix}-accept-note-${order.id}`;
     acceptNote = `<p class="order-accept-note${accept.ok ? '' : ' is-blocked'}" id="${esc(noteId)}" data-testid="${esc(noteId)}">${esc(reason)}</p>`;
     const reward = acceptedReward(s, order, ctx.config);
     const mod = reward === order.reward ? '' : ' <small class="reward-mod">含组件修正</small>';
@@ -100,13 +100,13 @@ function orderCard(ctx: Ctx, s: GameState, order: Order): string {
 }
 
 /** 订单板正文：手机“订单”页使用；已有/需求紧凑行，提交固定在右列，不足时禁用。 */
-export function orderBoard(ctx: Ctx): string {
+export function orderBoard(ctx: Ctx, idPrefix = 'order'): string {
   const s = ctx.state;
   if (s === null) return '<p class="empty">进度未加载</p>';
   const { poolCap, activeCap, refillIntervalMs } = ctx.config.orders;
   const tab = ctx.ui.orderTab;
   const tabBtn = (id: Ctx['ui']['orderTab'], label: string, n: number): string =>
-    `<button type="button" role="tab" id="order-tab-${id}" aria-controls="order-panel" tabindex="${tab === id ? 0 : -1}" data-action="order-tab" data-arg="${id}" aria-selected="${tab === id}">${label} <span class="num">${n}</span></button>`;
+    `<button type="button" role="tab" id="${esc(idPrefix)}-tab-${id}" aria-controls="${esc(idPrefix)}-panel" tabindex="${tab === id ? 0 : -1}" data-action="order-tab" data-arg="${id}" aria-selected="${tab === id}">${label} <span class="num">${n}</span></button>`;
   let refill: string;
   if (s.orders.offered.length >= poolCap) refill = '待接已满，补单暂停';
   else if (s.boxes !== null) refill = '搜箱中，补单计时暂停';
@@ -125,7 +125,7 @@ export function orderBoard(ctx: Ctx): string {
   return `<p class="orders-head"><span>${head}</span><span>${headRight}</span></p>
     <div class="tabs order-tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '进行中', s.orders.active.length)}${tabBtn('history', '已完成', s.orders.history.length)}</div>
     <p class="pool-line">待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约 <b class="num">${s.orders.active.length}/${activeCap}</b></p>
-    <div class="card-grid" role="tabpanel" id="order-panel" aria-labelledby="order-tab-${tab}">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o)).join('')}</div>
+    <div class="card-grid" role="tabpanel" id="${esc(idPrefix)}-panel" aria-labelledby="${esc(idPrefix)}-tab-${tab}">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o, idPrefix)).join('')}</div>
     <p class="muted rule-note">拒绝未接订单不受惩罚。接单后冻结赔偿；一次交齐才算完成，离线、搜箱与逐件揭晓时履约计时暂停。</p>`;
 }
 

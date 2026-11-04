@@ -26,7 +26,7 @@ describe('#141 R22 库存页四果与空态', () => {
     expect(h.root.querySelector('[data-testid=inv-qty]')?.textContent?.trim()).toBe('1');
   });
 
-  it('空库存数量为 0、散卖与尾数禁用，并给出真实原因', async () => {
+  it('空库存数量为 0、出售与尾数禁用，并给出真实原因', async () => {
     const h = await mount({ state: newState() });
     h.click('[data-testid=hs-warehouse]');
     expect(h.root.querySelector('[data-testid=inv-qty]')?.textContent?.trim()).toBe('0');

@@ -53,7 +53,7 @@ function repairGoalV2(ctx: Ctx): RepairGoal | null {
     case 'spin':
       return goal('水果机已修好：去投币口投 1 币，押苹果 1 分，按启动试机', '[data-testid=machine-coin-slot]', 'machine');
     case 'sell':
-      return goal('苹果已入库：点“去库存”散卖 20 个，完成第一笔生意', '[data-testid=quick-inventory]', 'inventory');
+      return goal('苹果已入库：点“去库存”出售 20 个，完成第一笔生意', '[data-testid=quick-inventory]', 'inventory');
   }
 }
 
@@ -163,7 +163,7 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
       : `<p data-testid="tutorial-spin-done">教学首抽已入库：1 分 → 苹果 20（真实投币、押分、跑灯与停格，不是校准确认）。当前可用 ${v.availableWhole} 苹果。</p><button type="button" data-action="repair-story"${v.fruitLanded ? '' : ' disabled'}>查看06 · 真苹果</button>`;
   const saleRecord = sold === null
     ? ''
-    : `<p data-testid="tutorial-sale-done">第一笔生意已完成：散卖 ${sold.qty} 个苹果，到账 ${money(sold.amountMinor, ctx.scale)} 币。</p>`;
+    : `<p data-testid="tutorial-sale-done">第一笔生意已完成：出售 ${sold.qty} 个苹果，到账 ${money(sold.amountMinor, ctx.scale)} 币。</p>`;
   const driveDone = drive === undefined || drive.status === 'consumed';
   const intro = v.complete ? '这台水果机已经修好，可以投币试机。' : driveDone ? '这台水果机还缺一件供电配件。' : '这台水果机先缺一件运转旧马达。';
   const body = `<h2>修理机器</h2><p class="repair-explain">维修＝修好坏件；改装＝换更好的件。${intro}</p>

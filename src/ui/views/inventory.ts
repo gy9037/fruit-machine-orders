@@ -190,7 +190,7 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
       ${reason === '' ? '' : `<p class="inv-d-reason" data-testid="inv-reason">${icon('info')}${esc(reason)}</p>`}
       ${hints}
     </div>
-    <button type="button" class="inv-act inv-act-go inv-sell" data-action="sell-fruit" data-arg="${esc(f.id)}"${t.ok && owned > 0 ? '' : ' disabled'}>${inventoryControlArt('confirm')}<span>散卖水果</span></button>
+    <button type="button" class="inv-act inv-act-go inv-sell" data-action="sell-fruit" data-arg="${esc(f.id)}"${t.ok && owned > 0 ? '' : ' disabled'}>${inventoryControlArt('confirm')}<span>出售</span></button>
     <button type="button" class="inv-tail" data-action="sell-remainder" data-arg="${esc(f.id)}"${remT.ok ? '' : ' disabled'}${remT.ok ? '' : ` title="${esc(remT.reason)}"`}><span>结算尾数 <b class="num">${money(rem, sc)}</b> 币</span></button>
     <p class="inv-sold${owned === 0 ? ' is-empty' : ''}" data-testid="inv-sold">${esc(status)}</p>
   </div>`;
@@ -300,7 +300,7 @@ export function renderInventory(ctx: Ctx): string {
     tab === 'fruits'
       ? heldFruits.length === 0
         ? ''
-        : `<p class="inv-note" data-testid="inv-legacy-fruits">${esc(fruitList(retired.map((f) => f.id)))}已不再由开奖产出；旧库存与尾数保留原价，可散卖或结算尾数。</p>`
+        : `<p class="inv-note" data-testid="inv-legacy-fruits">${esc(fruitList(retired.map((f) => f.id)))}已不再由开奖产出；旧库存与尾数保留原价，可出售或结算尾数。</p>`
       : tab === 'materials'
         ? '<p class="inv-note" data-testid="inv-legacy-materials">材料分类包含旧杂物；历史库存保留，可选择物品查看收购或物品回收。</p>'
         : '';

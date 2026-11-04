@@ -1,5 +1,5 @@
 // 四果主面板与历史水果（#103）：只做展示分组，不改规则。产出水果来自配置图案奖励列表；
-// 其余配置水果只为旧库存、尾数与记录保留，持有时在“历史水果”区可见、可散卖或结算尾数。
+// 其余配置水果只为旧库存、尾数与记录保留，持有时在“历史水果”区可见、可出售或结算尾数。
 
 import { producedFruitIds } from '../domain';
 import type { Customer, FruitDef, GameConfig, GameState } from '../domain';

@@ -24,7 +24,7 @@ function v2BoxDone() {
   return d.s();
 }
 
-/** 教学首抽已完成、尚未散卖（phase sell）。 */
+/** 教学首抽已完成、尚未出售（phase sell）。 */
 function v2SpinDone() {
   const d = driver(config, v2Repaired());
   d.ok({ type: 'InsertCoins', amountMinor: 100 });
@@ -64,7 +64,7 @@ describe('R48 功能 QA 修复', () => {
     h.game.close();
   });
 
-  it('散卖进库存强制水果页签；手动切走后 guide 先指“水果”页签', async () => {
+  it('出售进库存强制水果页签；手动切走后 guide 先指“水果”页签', async () => {
     const h = await mount({ state: v2SpinDone(), guide: true });
     h.app.ui.invTab = 'materials';
     h.app.navigate('inventory');
@@ -96,7 +96,7 @@ describe('R48 功能 QA 修复', () => {
     h.game.close();
   });
 
-  it('教程散卖完成前不启动客户流；散卖后才允许', async () => {
+  it('教程出售完成前不启动客户流；出售后才允许', async () => {
     const h = await mount({ state: v2SpinDone(), guide: true });
     await settle();
     await settle();

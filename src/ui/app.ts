@@ -20,6 +20,7 @@ import { openingMusicManifest } from './opening-candidate';
 import { advanceGuideIntro, finishGuide, GUIDE_FALLBACK, guideDisabledReason, guideTargetState, markCoinIntroSeen, markMachineStartTried, placeGuideCard, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import { CoinFeeder } from './coin-feeder';
+import { renderGlobalChrome, renderQuickOrders } from './global-chrome';
 import { pageArt } from './page-art';
 import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
@@ -35,7 +36,7 @@ import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { renderMusicDock } from './views/music';
 import { orderTitle, renderBanner } from './views/shell';
-import { renderScene, renderSceneQuickNav } from './views/scene';
+import { renderScene } from './views/scene';
 import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { convertBody, partDetailBody, renderWorkshop, repairCandidates, upgradeBody } from './views/workshop';
 import { REPAIR_BAY } from './workshop-art';
@@ -194,7 +195,7 @@ export class App {
   private readonly game: GameLike;
   private readonly config: GameConfig;
   private readonly guideEnabled: boolean;
-  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session' | 'sceneblur' | 'guide' | 'music', HTMLElement>;
+  private readonly regions: Record<'scene' | 'banner' | 'drawer' | 'dialog' | 'status' | 'alert' | 'prologue' | 'quicknav' | 'session' | 'sceneblur' | 'guide' | 'music' | 'quickorders', HTMLElement>;
   /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
   private story: StoryPlayer | null = null;
   /** Pending music belongs to this presentation only; it never changes business progress. */
@@ -239,6 +240,10 @@ export class App {
   private animGen = 0;
   private epoch: number;
   private readonly coinFeeder: CoinFeeder;
+  private quickOrdersOpen = false;
+  private quickOrdersReturn: HTMLElement | null = null;
+  private quickOrdersPreviousTab: UiState['orderTab'] = 'offered';
+  private chromeHtml = '';
   private dialogReturn: HTMLElement | null = null;
   /**
    * 赠尝确认提交期间的一次性凭据。领域发布结束来访时，onGame 用它把同一页切到结果，
@@ -277,9 +282,9 @@ export class App {
       <div class="game-content">
       <a class="skip" href="#scene-main">跳到主内容</a>
       <div class="banners" data-region="banner"></div>
+      <nav class="global-chrome-host" data-region="quicknav" data-testid="scene-quicknav" aria-label="全局入口"></nav>
       <div class="scene-viewport">
         <div class="scene-blur" data-region="sceneblur" aria-hidden="true"></div>
-        <nav class="scene-quicknav" data-region="quicknav" data-testid="scene-quicknav" aria-label="场景快捷入口"></nav>
         <div class="scene-shell" data-testid="page-scene">
           <div class="scene-scale" data-region="scene"></div>
         </div>
@@ -291,6 +296,7 @@ export class App {
         <div class="toasts alerts" role="alert" data-region="alert"></div>
         <div class="toasts" role="status" aria-live="polite" data-region="status"></div>
       </div>
+      <div data-region="quickorders"></div>
       <div data-region="dialog"></div>
       <div data-region="guide"></div>
       </div>
@@ -310,6 +316,7 @@ export class App {
       sceneblur: region('sceneblur'),
       guide: region('guide'),
       music: region('music'),
+      quickorders: region('quickorders'),
     };
     // 音频引擎在首次可信手势时创建 Context；无音乐资源时仍保留合成音效，只是不显示音乐控件。
     this.music = new GameAudio(opts.music?.assets ?? gameMusicAssets(), this.prefs, {
@@ -514,12 +521,12 @@ export class App {
       el.style.setProperty('--shade-top', `${56 + (vh - 112 - 992 * dlgScale) / 2}px`);
     }
     // 水果机页同为 1586×992 舞台：整幅 contain（1280×720 与 1440×900 都不裁控件），左右余量交给 .mc-band。
-    const board = containFit(vw, vh);
+    const board = containFit(vw, Math.max(1, vh - 112));
     el.style.setProperty('--board-scale', String(board.scale));
     el.style.setProperty('--board-shift', `${board.shift}px`);
     el.style.setProperty('--board-band', `${board.band}px`);
     // #139 库存 L03：整页 1586×992 舞台按视口等比 contain，左右余量由原画木料填满（不裁主要纸面/按钮）。
-    const inv = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    const inv = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--inv-scale', String(inv));
     // #139 手机 L07/L09：四页签共用同一 1586×992 舞台，切签不跳框。
     // R54：与 R18 系统/改装页一致，上下各留 56 屏幕像素画外栏，屏体回到 D[706,90,478,777] 的参考尺度。
@@ -541,7 +548,7 @@ export class App {
     const search = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--search-scale', String(search));
     // #139 商店 L04a/b/c：四页共用同一 1586×992 舞台，切页不跳框。
-    const shop = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh) / 992);
+    const shop = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
     el.style.setProperty('--shop-scale', String(shop));
     // R27 旧货铺首页：R18 上下各 56 屏幕像素画外栏，中间舞台 content 等比 contain。
     const shopHome = Math.min(Math.max(1, vw) / 1586, Math.max(1, vh - 112) / 992);
@@ -596,20 +603,27 @@ export class App {
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
     const drawerOpen = this.ui.page !== 'scene';
     shell?.setAttribute('aria-hidden', drawerOpen ? 'true' : 'false');
-    shell?.toggleAttribute('inert', drawerOpen);
+    shell?.toggleAttribute('inert', drawerOpen || this.quickOrdersOpen);
+    shell?.setAttribute('aria-hidden', String(drawerOpen || this.quickOrdersOpen));
     const sceneArt = assetUrl('scene-counter-fanless');
     this.regions.sceneblur.style.backgroundImage = sceneArt === null ? '' : `url("${sceneArt}")`;
     patch(this.regions.scene, renderScene(ctx));
-    patch(this.regions.quicknav, renderSceneQuickNav(ctx));
-    this.regions.quicknav.toggleAttribute('inert', drawerOpen);
-    this.regions.quicknav.setAttribute('aria-hidden', String(drawerOpen));
+    const chrome = this.story === null ? renderGlobalChrome(ctx) : '';
+    if (chrome !== this.chromeHtml) { patch(this.regions.quicknav, chrome); this.chromeHtml = chrome; }
+    this.regions.quicknav.toggleAttribute('inert', this.quickOrdersOpen || this.ui.dialog !== null);
+    this.regions.quicknav.setAttribute('aria-hidden', String(this.quickOrdersOpen || this.ui.dialog !== null));
     // 无进度会话页：窄屏时场景画布按比例缩小，按钮会低于 44px；在画布外以原尺寸再呈现一份（CSS 只显示其一）。
     patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
-    this.regions.session.toggleAttribute('inert', drawerOpen);
+    this.regions.session.toggleAttribute('inert', drawerOpen || this.quickOrdersOpen);
     patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
     patch(this.regions.drawer, this.renderDrawer(ctx));
+    this.regions.drawer.toggleAttribute('inert', this.quickOrdersOpen);
+    this.regions.drawer.setAttribute('aria-hidden', String(this.quickOrdersOpen));
+    patch(this.regions.quickorders, this.quickOrdersOpen ? renderQuickOrders(ctx) : '');
+    this.regions.quickorders.toggleAttribute('inert', this.ui.dialog !== null);
+    this.regions.quickorders.setAttribute('aria-hidden', String(this.ui.dialog !== null));
     patch(this.regions.dialog, this.renderDialog(ctx));
-    patch(this.regions.guide, this.story === null && this.guideEnabled ? renderGuide(ctx, this.musicReady()) : '');
+    patch(this.regions.guide, this.story === null && !this.quickOrdersOpen && this.guideEnabled ? renderGuide(ctx, this.musicReady()) : '');
     const notice = this.currentToast();
     patch(this.regions.status, notice && notice.kind !== 'error' ? this.toastHtml(notice) : '');
     patch(this.regions.alert, notice?.kind === 'error' ? this.toastHtml(notice) : '');
@@ -618,6 +632,7 @@ export class App {
     // #142：淡出态由 App 持有，重绘时补回属性，不让经营刷新打断过渡。
     this.markLeaving(this.leave !== null);
     patch(this.regions.music, this.story === null ? this.musicView() : '');
+    this.regions.music.toggleAttribute('inert', this.quickOrdersOpen || this.ui.dialog !== null);
     this.measureOverlays();
     this.fitScene();
     this.syncGuide();
@@ -862,7 +877,7 @@ export class App {
         : `<span class="drawer-coin ${coin.delta > 0 ? 'gain' : 'loss'}" data-key="drawer-coin-${coin.key}" aria-hidden="true">${esc(signedMoney(coin.delta, ctx.scale))}</span>`;
     const barHidden = isSystemPage(page) || page === 'machine' || page === 'inventory' || page === 'visit' || page === 'workshop' || page === 'search' || page === 'shop';
     return `<div class="drawer-backdrop" data-action="drawer-close" aria-hidden="true"></div>
-      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : page === 'search' ? ' drawer-search' : page === 'shop' ? ' drawer-shop' : isSystemPage(page) ? ' drawer-system' : ''}" role="dialog" aria-modal="true" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
+      <section class="drawer${page === 'machine' ? ' drawer-wide' : page === 'inventory' ? ' drawer-inventory' : page === 'orders' ? ' drawer-phone' : page === 'visit' ? ' drawer-visit' : page === 'workshop' ? ' drawer-workshop' : page === 'search' ? ' drawer-search' : page === 'shop' ? ' drawer-shop' : isSystemPage(page) ? ' drawer-system' : ''}" role="region" aria-label="${esc(PAGE_TITLES[page])}" data-testid="drawer">
         <div class="drawer-bar"${barHidden ? ' hidden' : ''}><span class="drawer-kicker">${esc(PAGE_TITLES[page])}</span>${coinFx}
           <button type="button" class="drawer-close" data-action="drawer-close"${page === 'workshop' ? '' : ' data-testid="drawer-close"'}>返回场景 <kbd>Esc</kbd></button></div>
         <div class="drawer-body drawer-body-${page}">${isSystemPage(page) || page === 'inventory' || page === 'workshop' || page === 'shop' ? '' : renderRepairGoal(ctx)}<div class="page page-${page}" data-testid="page-${page}">${this.renderPage(ctx)}</div></div>
@@ -1070,7 +1085,8 @@ export class App {
   private updateMusic(): void {
     if (this.disposed) return;
     patch(this.regions.music, this.story === null ? this.musicView() : '');
-    if (this.story === null && this.guideEnabled) {
+    this.regions.music.toggleAttribute('inert', this.quickOrdersOpen || this.ui.dialog !== null);
+    if (this.story === null && !this.quickOrdersOpen && this.guideEnabled) {
       patch(this.regions.guide, renderGuide(this.ctx(), this.musicReady()));
       this.syncGuide();
     }
@@ -1128,6 +1144,11 @@ export class App {
     const epoch = this.game.epoch();
     const replaced = epoch !== this.epoch;
     if (replaced || _status.mode !== 'writer') this.coinFeeder.stop();
+    if (replaced) {
+      this.quickOrdersOpen = false;
+      this.quickOrdersReturn = null;
+      this.ui.orderTab = this.quickOrdersPreviousTab;
+    }
     this.epoch = epoch;
     if (state !== null && prev !== null && prev.sessionId !== state.sessionId) {
       this.ui.lastBox = null;
@@ -1213,7 +1234,7 @@ export class App {
     if (!this.config.features.customerFlow) return;
     const state = this.game.getState();
     if (state === null || this.game.status().mode !== 'writer' || state.customers.started) return;
-    // 教程（含散卖阶段）不启动客户流；教学完成后再交一次 StartCustomerFlow。
+    // 教程（含出售阶段）不启动客户流；教学完成后再交一次 StartCustomerFlow。
     const phase = tutorialPhase(state);
     if (phase !== null && phase !== 'done') return;
     if (firstRepairCommandBlock(state, { type: 'StartCustomerFlow' }) !== null) return;
@@ -1273,7 +1294,7 @@ export class App {
   private onEvent(e: DomainEvent, prev: GameState | null): void {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
-    // 教程（含散卖）期间不弹来客/接待提示；领域事件仍照常记录，教学完成后恢复。
+    // 教程（含出售）期间不弹来客/接待提示；领域事件仍照常记录，教学完成后恢复。
     if (s !== null && ['VisitArrived', 'PreferenceDiscovered', 'GiftSettled', 'RecommendSettled', 'PurchaseSettled', 'CustomerJoined', 'VisitLeft'].includes(e.type)) {
       const phase = tutorialPhase(s);
       if (phase !== null && phase !== 'done') return;
@@ -1301,7 +1322,7 @@ export class App {
         if (e.pointGrant > 0) this.music.playOnce(`spin-result:${e.spinId}`, 'point-win');
         else if (e.won && fruit !== undefined) this.music.playOnce(`spin-result:${e.spinId}`, 'fruit-win');
         if (e.won && fruit !== undefined && (e.fruitGrant[fruit] ?? 0) > 0) this.flash('pop', { spinId: e.spinId, key: ++this.seq }, 600);
-        if (s !== null && tutorialSpin(s)?.spinId === e.spinId && (e.fruitGrant.apple ?? 0) === 20) this.teachingSaleToastId = this.toast('ok', '教学首抽：苹果 +20 已入库；接着去库存散卖 20 个');
+        if (s !== null && tutorialSpin(s)?.spinId === e.spinId && (e.fruitGrant.apple ?? 0) === 20) this.teachingSaleToastId = this.toast('ok', '教学首抽：苹果 +20 已入库；接着去库存出售 20 个');
         break;
       }
       case 'OrderNearDeadline': {
@@ -1350,7 +1371,7 @@ export class App {
         break;
       case 'FruitSold':
         this.ui.invSold = { fruitId: e.fruitId, qty: e.qty, amount: e.amount };
-        this.toast('ok', `散卖 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
+        this.toast('ok', `出售 ${fruitName(e.fruitId)} ${e.qty} 个，获得 ${money(e.amount, sc)} 币`);
         break;
       case 'RemainderSold':
         this.ui.invSold = { fruitId: e.fruitId, qty: 0, amount: e.amount };
@@ -1742,7 +1763,7 @@ export class App {
     this.dialogReturn = null;
     this.dialogReturnSel = null;
     if ((back === null || !back.isConnected) && sel !== null) {
-      back = this.regions.drawer.querySelector<HTMLElement>(sel) ?? (this.ui.page === 'scene' ? this.regions.scene.querySelector<HTMLElement>(sel) : null);
+      back = this.regions.quickorders.querySelector<HTMLElement>(sel) ?? this.regions.drawer.querySelector<HTMLElement>(sel) ?? (this.ui.page === 'scene' ? this.regions.scene.querySelector<HTMLElement>(sel) : null);
     }
     if (back !== null && back.isConnected && !(back as HTMLButtonElement).disabled) back.focus();
     else (this.regions.drawer.querySelector<HTMLElement>('h1') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();
@@ -1783,15 +1804,39 @@ export class App {
       if (target) target.focus();
       else if (heading && shown(heading)) { heading.tabIndex = -1; heading.focus(); }
     }
-    if (this.ui.page === 'orders' && /^(accept|reject|deliver|cancel)-/.test(d.id)) {
-      this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
+    if ((this.quickOrdersOpen || this.ui.page === 'orders') && /^(accept|reject|deliver|cancel)-/.test(d.id)) {
+      this.orderRegion().querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
     }
   }
+
+  // #220：订单弹层不调用 navigate，不强制结算当前机台，也不改来访/搜箱计时。
+  private openQuickOrders(trigger: HTMLElement | null): void {
+    if (this.quickOrdersOpen || this.ui.dialog !== null || this.story !== null) return;
+    this.quickOrdersPreviousTab = this.ui.orderTab;
+    this.quickOrdersReturn = trigger;
+    this.ui.orderTab = this.game.getState()?.orders.active.length ? 'active' : 'offered';
+    this.quickOrdersOpen = true;
+    this.render();
+    this.regions.quickorders.querySelector<HTMLElement>('#quick-orders-title')?.focus();
+  }
+
+  private closeQuickOrders(focus = true): void {
+    if (!this.quickOrdersOpen) return;
+    this.quickOrdersOpen = false;
+    this.ui.orderTab = this.quickOrdersPreviousTab;
+    const back = this.quickOrdersReturn;
+    this.quickOrdersReturn = null;
+    this.render();
+    if (focus) (back?.isConnected ? back : this.regions.quicknav.querySelector<HTMLElement>('[data-action=orders-quick]'))?.focus();
+  }
+
+  private orderRegion(): HTMLElement { return this.quickOrdersOpen ? this.regions.quickorders : this.regions.drawer; }
 
   // ── 导航 ────────────────────────────────────────────
 
   /** 切页后焦点移到新页主标题；离开场景／水果机时立即完成已定结果的开奖。 */
   navigate(page: PageId, focus = true, opener: HTMLElement | null = null, fromShortcut = false): void {
+    if (this.quickOrdersOpen) this.closeQuickOrders(false);
     if (page === 'visit' && currentVisit(this.ctx()) === null) {
       this.ui.rongPose = 'reception';
       this.ui.giftResult = null;
@@ -1827,7 +1872,7 @@ export class App {
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; this.ui.giftResult = null; this.ui.selectedPurchase = null; this.ui.purchaseResult = null; }
     if (page === 'machine') this.ui.rongPose = 'machine';
-    // 教学散卖：进库存先把页签和选中项拉回水果，避免停在材料/增强件后引导目标缺失。
+    // 教学出售：进库存先把页签和选中项拉回水果，避免停在材料/增强件后引导目标缺失。
     if (page === 'inventory') {
       const s = this.game.getState();
       if (s !== null && tutorialPhase(s) === 'sell') {
@@ -1944,6 +1989,11 @@ export class App {
       if (e.key === 'Tab') this.trapFocus(e, this.regions.dialog);
       return;
     }
+    if (this.quickOrdersOpen && (e.key === 'Escape' || e.key === 'Tab')) {
+      if (e.key === 'Escape') { e.preventDefault(); this.closeQuickOrders(); }
+      else this.trapFocus(e, this.regions.quickorders);
+      return;
+    }
     if (this.musicExpanded && e.key === 'Escape') {
       e.preventDefault();
       this.musicExpanded = false;
@@ -1974,7 +2024,7 @@ export class App {
       this.handle('help-topic', tabs[nextIndex]?.getAttribute('data-arg') ?? '');
       return;
     }
-    if ((this.ui.page === 'orders' || this.ui.page === 'workshop') && target instanceof HTMLElement) {
+    if ((this.quickOrdersOpen || this.ui.page === 'orders' || this.ui.page === 'workshop') && target instanceof HTMLElement) {
       const tab = target.closest<HTMLElement>('[role=tab]');
       const list = tab?.closest<HTMLElement>('[role=tablist]');
       if (tab && list && (list.classList.contains('phone-tabs') || list.classList.contains('order-tabs') || list.classList.contains('ws-clip-tabs')) &&
@@ -1991,6 +2041,7 @@ export class App {
         return;
       }
     }
+    if (this.quickOrdersOpen) return;
     if (this.ui.page !== 'scene') {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1999,7 +2050,7 @@ export class App {
         return;
       }
       if (e.key === 'Tab') {
-        this.trapFocus(e, this.regions.drawer);
+        this.trapFocus(e, this.opts.root.querySelector<HTMLElement>('.game-content')!);
         return;
       }
     }
@@ -2020,7 +2071,7 @@ export class App {
   }
 
   private trapFocus(e: KeyboardEvent, root: HTMLElement): void {
-    const dlg = root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
+    const dlg = root.classList.contains('game-content') ? root : root.querySelector<HTMLElement>('.dialog, .drawer') ?? root;
     // 新手引导卡在抽屉外；把它可见的按钮并入当前焦点环，纯键盘也能跳过/完成引导。
     // 8.2：跳过按钮固定在右上角、在卡片外；焦点环收整个引导层的可见控件。
     const guideLayer = this.regions.guide.querySelector<HTMLElement>('[data-testid=guide]');
@@ -2416,6 +2467,12 @@ export class App {
         if (!s || this.game.status().mode !== 'writer' || !tutorialFacts(s).fruitLanded) return;
         this.presentFruit(s.sessionId, tutorialFacts(s).calibrationRef!);
         return this.render();
+      case 'orders-quick': this.openQuickOrders(trigger); return;
+      case 'orders-quick-close': this.closeQuickOrders(); return;
+      case 'chrome-back':
+        if (this.ui.page === 'search' && this.ui.searchReturn === 'shop') this.navigate('shop');
+        else this.closeDrawer();
+        return;
       case 'nav':
         this.navigate(arg as PageId, true, trigger);
         return;
@@ -2647,7 +2704,7 @@ export class App {
       case 'order-tab':
         this.ui.orderTab = arg === 'active' || arg === 'history' ? arg : 'offered';
         this.render();
-        this.regions.drawer.querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
+        this.orderRegion().querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
         return;
       case 'inv-tab':
         delete this.ui.invSelected;
@@ -2888,9 +2945,9 @@ export class App {
         return this.openDialog(
           {
             id: `sell-${arg}`,
-            title: `散卖${fruitName(arg)}`,
+            title: `出售${fruitName(arg)}`,
             body: () => sellFruitBody(this.ctx(), arg),
-            confirmLabel: '确认散卖',
+            confirmLabel: '确认出售',
             blocked: () => this.reason({ type: 'SellFruit', fruitId: arg, qty: this.fruitQty(arg) }),
             onConfirm: () => this.act({ type: 'SellFruit', fruitId: arg, qty: this.fruitQty(arg) }),
           },
@@ -3415,7 +3472,7 @@ export class App {
     if (this.disposed || this.story || this.ui.dialog || this.opts.root.ownerDocument.visibilityState === 'hidden') return;
     const state = this.game.getState();
     if (!state || this.game.status().mode !== 'writer' || this.game.hasUnsavedProgress()) return;
-    // R5A：新教程的首果演出不自动打断 4/4 散卖闭环；玩家可在修理机器详情/经营手册主动回看 06。
+    // R5A：新教程的首果演出不自动打断 4/4 出售闭环；玩家可在修理机器详情/经营手册主动回看 06。
     if (tutorialState(state) !== null) return;
     const facts = tutorialFacts(state);
     if (!facts.fruitLanded || !facts.calibrationRef) return;

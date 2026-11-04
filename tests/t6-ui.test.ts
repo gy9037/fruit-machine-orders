@@ -156,10 +156,10 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     input.value = '5';
     input.dispatchEvent(new Event('change', { bubbles: true }));
     expect(h.state().machine.bets.apple).toBe(5);
-    // #120：机台分不足时写明还需投的金额；钱包只有 2 币、投不够时引导散卖／恢复，而不是给“补够”按钮。
+    // #120：机台分不足时写明还需投的金额；钱包只有 2 币、投不够时引导出售／恢复，而不是给“补够”按钮。
     expect(h.text('[data-testid=spin-reason]')).toContain('还需投 5 币');
     expect(h.root.querySelector('[data-testid=credit-fill-reason]')).toBeNull();
-    expect(h.text('[data-testid=spin-reason]')).toContain('去库存散卖');
+    expect(h.text('[data-testid=spin-reason]')).toContain('去库存出售');
   });
 
   it('跑灯路径终点为领域落点，总时长固定', () => {

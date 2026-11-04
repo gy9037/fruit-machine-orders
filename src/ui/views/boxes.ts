@@ -301,7 +301,7 @@ function boxReason(ctx: Ctx, price: number, t: ReturnType<typeof trial>): string
   const state = ctx.state!;
   // 8.2：原因固定为“提示行 + 动作行”两行，卡片内预留同位；内容再多也不改变三卡间距。
   if (t.code === 'E_INSUFFICIENT_FUNDS') {
-    return `<span class="shop-reason-line">还差 <b class="num">${money(price - available(state), ctx.scale)}</b> 币</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="nav" data-arg="inventory">去库存散卖</button><button type="button" class="shop-small" data-action="shop-view" data-arg="buyback">看收购</button></span>`;
+    return `<span class="shop-reason-line">还差 <b class="num">${money(price - available(state), ctx.scale)}</b> 币</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="nav" data-arg="inventory">去库存出售</button><button type="button" class="shop-small" data-action="shop-view" data-arg="buyback">看收购</button></span>`;
   }
   if (t.code === 'E_BOX_ACTIVE') {
     return `<span class="shop-reason-line">已有搜箱任务，整箱入库后才能再买</span><span class="shop-reason-actions"><button type="button" class="shop-small" data-action="nav" data-arg="search">去搜箱</button></span>`;
