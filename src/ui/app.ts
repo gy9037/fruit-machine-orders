@@ -31,7 +31,7 @@ import { renderSearch, renderShop } from './views/boxes';
 import { renderInventory, sellFruitBody } from './views/inventory';
 import { buybackQty, buybackSellBody, sellableIds } from './views/buyback';
 import { lowPriceQty, lowPriceSellBody } from './views/lowprice';
-import { betRuleBody, insertCoinsBody, renderMachine, settlementDetail } from './views/machine';
+import { betRuleBody, insertCoinsBody, renderMachine, renderMachineDisplaySettings, settlementDetail } from './views/machine';
 import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { renderMusicDock } from './views/music';
@@ -613,7 +613,7 @@ export class App {
     this.regions.sceneblur.style.backgroundImage = sceneArt === null ? '' : `url("${sceneArt}")`;
     // 近景页的背景舞台不可交互；返回时再按最新领域状态绘制，避免后台反复重排。
     if (!drawerOpen || this.sceneDirty) { patch(this.regions.scene, renderScene(ctx)); this.sceneDirty = false; }
-    const chrome = renderGlobalChrome(ctx);
+    const chrome = renderGlobalChrome(ctx, { settings: this.ui.page === 'machine' ? renderMachineDisplaySettings(ctx) : '' });
     if (chrome !== this.chromeHtml) { patch(this.regions.quicknav, chrome); this.chromeHtml = chrome; }
     this.regions.quicknav.toggleAttribute('inert', this.quickOrdersOpen || this.ui.dialog !== null);
     this.regions.quicknav.setAttribute('aria-hidden', String(this.quickOrdersOpen || this.ui.dialog !== null));
@@ -2359,6 +2359,8 @@ export class App {
     const s = this.game.getState();
     const sc = this.config.currency.moneyScale;
     switch (action) {
+      case 'lamp-multipliers-toggle':
+        return this.setPref({ showLampMultipliers: !this.prefs.showLampMultipliers }, this.prefs.showLampMultipliers ? '已隐藏图标倍率' : '已显示图标倍率');
       case 'music-toggle':
         if (this.music.available) {
           if (this.music.status().choice !== 'off' && this.music.status().state !== 'ready') void this.music.unlock();

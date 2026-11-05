@@ -522,7 +522,7 @@
 .global-chrome-top { top: var(--banner-h, 0px); border-bottom: 1px solid #3a2f22; }
 .global-chrome-bottom { bottom: 0; justify-content: center; border-top: 1px solid #3a2f22; }
 .global-chrome button { min-width: 44px; min-height: 44px; padding: 5px 10px; color: inherit; background: #191713; border: 1px solid #655338; border-radius: 4px; font: inherit; cursor: pointer; white-space: nowrap; }
-.global-chrome button:hover, .global-chrome button:focus-visible, .global-chrome button[aria-current] { color: #fff1cc; border-color: #ffd08a; outline: 2px solid #ffd08a; outline-offset: -2px; }
+.global-chrome button:hover, .global-chrome button:focus-visible, .global-chrome button[aria-current], .global-chrome button[aria-pressed=true] { color: #fff1cc; border-color: #ffd08a; outline: 2px solid #ffd08a; outline-offset: -2px; }
 .global-chrome button:disabled { opacity: .55; cursor: default; }
 .global-chrome button kbd { margin-left: 6px; color: #b9ad97; font: 11px/1 sans-serif; }
 .global-title { margin: 0; font: inherit; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

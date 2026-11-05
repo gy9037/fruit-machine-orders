@@ -13,6 +13,8 @@ export interface UiPrefs {
   muted: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
+  /** #219：只控制灯盘外围倍率标注，不参与游戏存档或结算。 */
+  showLampMultipliers: boolean;
   prologueSeen: boolean;
   /** 游戏过程背景音乐（#141 R5D）；关闭也持久化。 */
   music: MusicChoice;
@@ -28,7 +30,7 @@ export interface PrefsStore {
   set(next: Partial<UiPrefs>): boolean;
 }
 
-function readUiFlag(storage: StorageAdapter, key: 'highContrast' | 'prologueSeen'): boolean {
+function readUiFlag(storage: StorageAdapter, key: 'highContrast' | 'prologueSeen' | 'showLampMultipliers'): boolean {
   try {
     const raw = JSON.parse(storage.read(UI_PREFS_KEY) ?? 'null') as Record<string, unknown> | null;
     return raw?.[key] === true;
@@ -59,7 +61,7 @@ function readOpening(storage: StorageAdapter): UiPrefs['opening'] {
 
 export function createPrefs(storage: StorageAdapter | null, systemReducedMotion: boolean): PrefsStore {
   let hasSetting = false;
-  let current: UiPrefs = { ...DEFAULT_SETTINGS, reducedMotion: systemReducedMotion, highContrast: false, prologueSeen: false, music: DEFAULT_MUSIC };
+  let current: UiPrefs = { ...DEFAULT_SETTINGS, reducedMotion: systemReducedMotion, highContrast: false, showLampMultipliers: false, prologueSeen: false, music: DEFAULT_MUSIC };
   if (storage !== null) {
     try {
       hasSetting = storage.read(SAVE_KEYS.settings) !== null;
@@ -70,6 +72,7 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
       ...loadSettings(storage),
       reducedMotion: hasSetting ? loadSettings(storage).reducedMotion : systemReducedMotion,
       highContrast: readUiFlag(storage, 'highContrast'),
+      showLampMultipliers: readUiFlag(storage, 'showLampMultipliers'),
       prologueSeen: readUiFlag(storage, 'prologueSeen'),
       music: readMusic(storage),
       opening: readOpening(storage),
@@ -87,13 +90,13 @@ export function createPrefs(storage: StorageAdapter | null, systemReducedMotion:
         // 使用本页的完整设置快照：失败后再改另一项，也保留本页未落盘的音量/静音。
         ok = saveSettings(storage, { reducedMotion: current.reducedMotion, volume: current.volume, muted: current.muted }) && ok;
       }
-      if (next.highContrast !== undefined || next.prologueSeen !== undefined || next.opening !== undefined || next.music !== undefined) {
+      if (next.highContrast !== undefined || next.showLampMultipliers !== undefined || next.prologueSeen !== undefined || next.opening !== undefined || next.music !== undefined) {
         try {
           // 另一个标签页看过序章后，修改高对比也不能擦掉全局已看标记。
           current.prologueSeen ||= readUiFlag(storage, 'prologueSeen');
           // 改其他偏好时不抹去另一标签记录的呈现进度。
           if (next.opening === undefined) current.opening = readOpening(storage) ?? current.opening;
-          ok = storage.write(UI_PREFS_KEY, JSON.stringify({ highContrast: current.highContrast, prologueSeen: current.prologueSeen, music: current.music, opening: current.opening })).ok && ok;
+          ok = storage.write(UI_PREFS_KEY, JSON.stringify({ highContrast: current.highContrast, showLampMultipliers: current.showLampMultipliers, prologueSeen: current.prologueSeen, music: current.music, opening: current.opening })).ok && ok;
         } catch {
           ok = false;
         }

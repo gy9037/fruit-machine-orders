@@ -192,7 +192,7 @@ function lamps(ctx: Ctx, s: GameState): string {
         <span class="m35-lamp-face"${faceAttrs} aria-hidden="true">${faceArt}</span>
         ${symbol}
         ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
-        <span class="m35-lamp-mult num" data-edge="${labelEdge}" aria-hidden="true">×${cell.multiplier}</span>
+        ${ctx.prefs.showLampMultipliers ? `<span class="m35-lamp-mult num" data-edge="${labelEdge}" aria-hidden="true">×${cell.multiplier}</span>` : ''}
       </div>`;
     })
     .join('');
@@ -802,6 +802,11 @@ function deckStatusText(ui: SpinUi, ctx: Ctx): string {
   return ui.credit === null
     ? `本次押 ${ui.units} 注 · 扣 ${money(ui.cost, ctx.scale)} 币`
     : `本次押 ${ui.units} 注 · 扣机台 ${ui.units} 分`;
+}
+
+/** 画外黑栏的显示设置插槽；倍率事实仍由各灯格提供可访问描述。 */
+export function renderMachineDisplaySettings(ctx: Ctx): string {
+  return `<button type="button" data-action="lamp-multipliers-toggle" data-testid="lamp-multipliers-toggle" aria-pressed="${ctx.prefs.showLampMultipliers}" title="仅显示或隐藏灯盘图标外围倍率，不改变抽奖结果">显示图标倍率</button>`;
 }
 
 export function renderMachine(ctx: Ctx): string {
