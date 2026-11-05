@@ -440,6 +440,35 @@ class TestCoordinator(unittest.TestCase):
         self.assertEqual(path.read_text(), "null")
         self.assertEqual(len(calls.read_text().splitlines()), 1)
 
+    def test_health_nested_invalid_structures_preserve_journal(self):
+        self.worker.state["inbox"] = None
+        self.worker.persist()
+        self.assertIn("state_unreadable", coord.health(self.config))
+        self.worker.state["inbox"] = {}
+        self.worker.persist()
+        for invalid in [
+            {"incident": {"id": "x", "announced_reasons": None}},
+            {"incident": {"id": "x", "announced_reasons": [{}]}},
+            {"incident": {"id": "x", "alert_attempted": None}},
+            {"incident": {"id": None}},
+            {"incident": None, "history": None},
+        ]:
+            path = self.home / "health-state.json"
+            coord.save(path, invalid)
+            self.assertIn("health_journal_unreadable", coord.health(self.config))
+            self.assertEqual(json.loads(path.read_text()), invalid)
+
+    def test_partial_resource_gets_fresh_budget_next_time(self):
+        self.worker.cfg.update(pulls=[], discovery_issues=[])
+        self.worker.state.update(pulls=[], scan_next="issue:1")
+        def gh(endpoint, **kwargs):
+            self.worker.cycle_deadline = time.monotonic() - 1
+            raise coord.ReadUnavailable(endpoint, "cycle_budget")
+        self.worker.gh = gh
+        self.worker.cycle_deadline = time.monotonic() + 1
+        coord.Coordinator.snapshot(self.worker)
+        self.assertEqual(self.worker.state["scan_next"], "issue:1")
+
 
 if __name__ == "__main__":
     unittest.main()

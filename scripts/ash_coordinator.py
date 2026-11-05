@@ -339,8 +339,15 @@ class Coordinator:
                 self.state["scan_next"] = resource
                 self.read_errors.extend({"resource": key, "reason": "cycle_budget"} for key, _ in units[index:])
                 break
+            error_count = len(self.read_errors)
             with self.read_unit(resource):
                 collect()
+            if (len(self.read_errors) > error_count and self.cycle_deadline and
+                    time.monotonic() >= self.cycle_deadline):
+                # A resource interrupted mid-read gets a fresh budget first next time.
+                self.state["scan_next"] = resource
+                self.read_errors.extend({"resource": key, "reason": "cycle_budget"} for key, _ in units[index + 1:])
+                break
         else:
             self.state["scan_next"] = units[1 % len(units)][0]
         self.state["pulls"] = sorted(selected)
@@ -597,6 +604,8 @@ def health(config):
             state = json.loads((home / "state.json").read_text())
             if not isinstance(state, dict):
                 raise ValueError("worker state must be an object")
+            if not isinstance(state.get("inbox", {}), dict):
+                raise ValueError("inbox must be an object")
             heartbeat_path = home / "heartbeat.json"
             beat = json.loads(heartbeat_path.read_text()) if heartbeat_path.exists() else {}
             if not isinstance(beat, dict):
@@ -629,6 +638,18 @@ def health(config):
                 raise ValueError("invalid health journal")
             if value.get("incident") is not None and "id" not in value["incident"]:
                 raise ValueError("health incident missing identity")
+            if not isinstance(value.get("history", []), list):
+                raise ValueError("health history must be a list")
+            item = value.get("incident")
+            if item is not None:
+                if not isinstance(item["id"], str) or not item["id"]:
+                    raise ValueError("invalid incident identity")
+                announced = item.get("announced_reasons", [])
+                if not isinstance(announced, list) or any(not isinstance(r, str) for r in announced):
+                    raise ValueError("invalid announced reasons")
+                if any(not isinstance(v, str) for k, v in item.items()
+                       if k.endswith(("_attempted", "_receipt", "_uncertain"))):
+                    raise ValueError("invalid notification journal field")
             return value
         try:
             status = read_health(path)
