@@ -344,10 +344,15 @@ class Coordinator:
                 collect()
             if (len(self.read_errors) > error_count and self.cycle_deadline and
                     time.monotonic() >= self.cycle_deadline):
-                # A resource interrupted mid-read gets a fresh budget first next time.
-                self.state["scan_next"] = resource
+                # Give one fresh-budget retry, then yield to the next resource.
+                # A permanently slow resource must not monopolize every cycle.
+                retry = self.state.get("scan_budget_retry") != resource
+                self.state["scan_next"] = resource if retry else units[(index + 1) % len(units)][0]
+                self.state["scan_budget_retry"] = resource if retry else None
                 self.read_errors.extend({"resource": key, "reason": "cycle_budget"} for key, _ in units[index + 1:])
                 break
+            if self.state.get("scan_budget_retry") == resource:
+                self.state["scan_budget_retry"] = None
         else:
             self.state["scan_next"] = units[1 % len(units)][0]
         self.state["pulls"] = sorted(selected)

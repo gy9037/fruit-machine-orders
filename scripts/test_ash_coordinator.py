@@ -468,6 +468,9 @@ class TestCoordinator(unittest.TestCase):
         self.worker.cycle_deadline = time.monotonic() + 1
         coord.Coordinator.snapshot(self.worker)
         self.assertEqual(self.worker.state["scan_next"], "issue:1")
+        self.worker.cycle_deadline = time.monotonic() + 1
+        coord.Coordinator.snapshot(self.worker)
+        self.assertEqual(self.worker.state["scan_next"], "issue:2")
 
 
 if __name__ == "__main__":
