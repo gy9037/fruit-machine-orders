@@ -40,6 +40,7 @@ class Fake(coord.Coordinator):
     def summarize(self, pending):
         self.model_runs += 1
         pending["model"] = "running"
+        pending["model_attempts"] = pending.get("model_attempts", 0) + 1
         if self.fail_model:
             raise RuntimeError("quota exhausted")
         pending["result"] = {"category": "test", "summary": "测试回执，尚未验收。", "needs_human": False}
@@ -113,28 +114,24 @@ class TestCoordinator(unittest.TestCase):
     def test_quota_failure_preserves_pending_no_repeat(self):
         self.update()
         self.worker.fail_model = True
-        with self.assertRaises(RuntimeError):
-            self.worker.tick()
+        self.assertIn("model deferred", self.worker.tick())
         self.assertIsNotNone(self.worker.state["pending"])
-        self.assertIn("halted", self.worker.tick())
+        self.assertIn("cooling down", self.worker.tick())
         self.assertEqual((self.worker.model_runs, self.worker.posts, self.worker.sends), (1, 0, 0))
 
     def test_unknown_feishu_result_never_retries(self):
         self.update()
         self.worker.fail_send = True
-        with self.assertRaises(TimeoutError):
-            self.worker.tick()
-        self.assertIn("halted", self.worker.tick())
+        self.assertIn("uncertain", self.worker.tick())
+        self.assertIn("uncertain", self.worker.tick())
         self.worker.state["halted"] = None
-        with self.assertRaisesRegex(RuntimeError, "Feishu send outcome uncertain"):
-            self.worker.tick()
+        self.assertIn("uncertain", self.worker.tick())
         self.assertEqual((self.worker.posts, self.worker.sends), (1, 1))
 
     def test_github_interrupted_success_is_reconciled(self):
         self.update()
         self.worker.fail_send = True
-        with self.assertRaises(TimeoutError):
-            self.worker.tick()
+        self.assertIn("uncertain", self.worker.tick())
         pending = self.worker.state["pending"]
         pending.pop("github_receipt")
         pending.pop("feishu_attempted")  # test fixture: this first Feishu attempt was not accepted
@@ -146,13 +143,11 @@ class TestCoordinator(unittest.TestCase):
     def test_unknown_github_result_halts_without_resend(self):
         self.update()
         self.worker.fail_send = True
-        with self.assertRaises(TimeoutError):
-            self.worker.tick()
+        self.assertIn("uncertain", self.worker.tick())
         self.worker.remote_comments.clear()
         self.worker.state["pending"].pop("github_receipt")
         self.worker.state["halted"] = None
-        with self.assertRaisesRegex(RuntimeError, "GitHub send outcome uncertain"):
-            self.worker.tick()
+        self.assertIn("uncertain", self.worker.tick())
         self.assertEqual(self.worker.posts, 1)
 
     def test_edited_comment_detected(self):
@@ -164,10 +159,13 @@ class TestCoordinator(unittest.TestCase):
 
     def test_large_backlog_not_silently_dropped(self):
         self.worker.events = {str(n): dict(self.event, key=str(n)) for n in range(41)}
-        with self.assertRaisesRegex(ValueError, "backlog"):
-            self.worker.tick()
-        self.assertEqual(self.worker.model_runs, 0)
-        self.assertEqual(self.worker.state["seen"], {})
+        self.worker.tick()
+        self.assertEqual(self.worker.model_runs, 1)
+        self.assertEqual(len(self.worker.state["seen"]), 40)
+        self.assertEqual(len(self.worker.state["inbox"]), 1)
+        self.worker.tick()
+        self.assertEqual(len(self.worker.state["seen"]), 41)
+        self.assertFalse(self.worker.state["inbox"])
 
     def test_stop_terminates_running_child(self):
         thread = threading.Timer(0.25, lambda: (self.home / "STOP").touch())
@@ -232,6 +230,142 @@ class TestCoordinator(unittest.TestCase):
         self.assertIn("comment:20", events)
         comment["body"] += "edited after sending"
         self.assertIn("comment:10", coord.Coordinator.snapshot(self.worker))
+
+    def test_read_timeout_does_not_permanently_stop_next_tick(self):
+        with patch.object(self.worker, "snapshot", side_effect=TimeoutError("child timeout")):
+            self.assertIn("deferred", self.worker.tick())
+        self.assertIsNone(self.worker.state["halted"])
+        self.assertEqual(self.worker.state["read_failures"], 1)
+        self.assertIn("unchanged", self.worker.tick())
+        self.assertEqual(self.worker.state["read_failures"], 0)
+        records = [json.loads(line) for p in self.home.glob("events-*.jsonl") for line in p.read_text().splitlines()]
+        self.assertTrue(any(r["event"] == "reads_recovered" for r in records))
+
+    def test_get_retries_and_write_does_not_retry(self):
+        with patch.object(self.worker, "run", side_effect=[TimeoutError(), TimeoutError(), '[1]']) as run, \
+                patch.object(self.worker, "delay") as wait:
+            self.assertEqual(coord.Coordinator.gh(self.worker, "repos/example/game/issues"), [1])
+            self.assertEqual(run.call_count, 3)
+            self.assertEqual(wait.call_count, 2)
+        with patch.object(self.worker, "run", side_effect=TimeoutError()) as run, patch.object(self.worker, "delay"):
+            with self.assertRaises(coord.ReadUnavailable):
+                coord.Coordinator.gh(self.worker, "repos/example/game/issues")
+            self.assertEqual(run.call_count, 3)
+        with patch.object(self.worker, "run", side_effect=TimeoutError()) as run:
+            with self.assertRaises(TimeoutError):
+                coord.Coordinator.gh(self.worker, "repos/example/game/issues/1/comments", body={"body": "test"})
+            self.assertEqual(run.call_count, 1)
+
+    def test_auth_read_not_retried_in_same_tick(self):
+        with patch.object(self.worker, "run", side_effect=coord.CommandFailed("gh", 1, "HTTP 403")) as run:
+            with self.assertRaises(coord.ReadUnavailable):
+                coord.Coordinator.gh(self.worker, "repos/example/game/issues")
+            self.assertEqual(run.call_count, 1)
+
+    def test_stop_during_backoff_is_not_swallowed(self):
+        with patch.object(self.worker, "run", side_effect=TimeoutError()), \
+                patch.object(self.worker, "delay", side_effect=coord.Stopped()):
+            with self.assertRaises(coord.Stopped):
+                coord.Coordinator.gh(self.worker, "repos/example/game/issues")
+
+    def test_one_issue_failure_does_not_block_healthy_issue(self):
+        self.worker.cfg.update(pulls=[], discovery_issues=[])
+        self.worker.state["pulls"] = []
+        def gh(endpoint, **kwargs):
+            if endpoint.endswith("/issues/1"):
+                raise coord.ReadUnavailable(endpoint)
+            if endpoint.endswith("/issues/2"):
+                return {"title": "healthy", "state": "open", "body": "progress", "html_url": self.event["url"]}
+            if "/pulls?" in endpoint:
+                return []
+            raise AssertionError(endpoint)
+        self.worker.gh = gh
+        result = coord.Coordinator.snapshot(self.worker)
+        self.assertIn("issue:2", result)
+        self.assertNotIn("issue:1", result)
+        self.assertEqual(self.worker.read_errors[0]["resource"], "issue:1")
+
+    def test_model_failure_keeps_collecting_and_caps_attempts(self):
+        self.update()
+        self.worker.fail_model = True
+        for n in range(3):
+            if self.worker.state.get("pending"):
+                self.worker.state["pending"]["retry_after"] = 0
+            self.worker.events[str(n)] = dict(self.event, key=str(n))
+            self.worker.tick()
+        self.assertEqual(self.worker.model_runs, 3)
+        self.worker.events["new"] = dict(self.event, key="new")
+        self.worker.tick()
+        self.assertIn("new", self.worker.state["inbox"])
+        self.assertEqual(self.worker.model_runs, 3)
+        self.assertEqual(self.worker.state["pending"]["model"], "held")
+        self.assertIsNone(self.worker.state["halted"])
+
+    def test_outbox_unknown_keeps_collecting_without_new_write(self):
+        self.update()
+        self.worker.fail_send = True
+        self.worker.tick()
+        self.worker.events["new"] = dict(self.event, key="new")
+        self.worker.tick()
+        self.assertIn("new", self.worker.state["inbox"])
+        self.assertEqual((self.worker.posts, self.worker.sends), (1, 1))
+
+    def test_new_edit_survives_delivery_of_older_pending_snapshot(self):
+        self.update()
+        self.worker.fail_send = True
+        self.worker.tick()
+        self.worker.events = {"comment:42": dict(self.event, value={"body": "later edit"})}
+        self.worker.state["pending"]["feishu_receipt"] = {"message_id": "confirmed-outside"}
+        self.worker.fail_send = False
+        self.worker.tick()
+        self.assertEqual(self.worker.state["inbox"]["comment:42"]["value"]["body"], "later edit")
+        self.worker.tick()
+        self.assertEqual(self.worker.model_runs, 2)
+
+    def install_fake_notifier(self):
+        script = self.home / "notify"
+        script.write_text('#!/usr/bin/env python3\nfrom pathlib import Path\nimport json,sys\np=Path(__file__).with_suffix(".calls")\nwith p.open("a") as f:f.write(json.dumps(sys.argv)+"\\n")\nprint(json.dumps({"ok":True,"data":{"message_id":"fake"}}))\n')
+        script.chmod(0o700)
+        self.cfg.update(lark=str(script), owner_open_id="ou_owner")
+        coord.save(self.config, self.cfg)
+        return script.with_suffix(".calls")
+
+    def test_health_independent_of_worker_lock_alerts_once_and_recovers(self):
+        calls = self.install_fake_notifier()
+        self.worker.state["last_tick_started_at"] = "2000-01-01T00:00:00+00:00"
+        self.worker.persist()
+        with (self.home / "worker.lock").open("a") as lock:
+            coord.fcntl.flock(lock, coord.fcntl.LOCK_EX)
+            self.assertIn("degraded", coord.health(self.config))
+        coord.health(self.config)
+        self.assertEqual(len(calls.read_text().splitlines()), 1)
+        self.assertIn("ou_owner", calls.read_text())
+        self.worker.state["last_tick_started_at"] = coord.now()
+        self.worker.persist()
+        self.assertEqual(coord.health(self.config), "healthy")
+        self.assertEqual(len(calls.read_text().splitlines()), 2)
+        coord.health(self.config)
+        self.assertEqual(len(calls.read_text().splitlines()), 2)
+
+    def test_health_stop_suppresses_notification_and_broken_state_alerts(self):
+        calls = self.install_fake_notifier()
+        (self.home / "state.json").write_text('broken')
+        (self.home / "STOP").touch()
+        self.assertIn("stopped", coord.health(self.config))
+        self.assertFalse(calls.exists())
+        (self.home / "STOP").unlink()
+        self.assertIn("state_unreadable", coord.health(self.config))
+        self.assertTrue(calls.exists())
+
+    def test_health_notification_unknown_is_not_repeated(self):
+        calls = self.install_fake_notifier()
+        script = Path(self.cfg["lark"])
+        script.write_text(script.read_text().replace('print(json.dumps({"ok":True,"data":{"message_id":"fake"}}))', 'print("invalid json")'))
+        self.worker.state["halted"] = {"reason": "unknown"}
+        self.worker.persist()
+        coord.health(self.config)
+        coord.health(self.config)
+        self.assertEqual(len(calls.read_text().splitlines()), 1)
 
 
 if __name__ == "__main__":

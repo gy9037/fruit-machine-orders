@@ -30,7 +30,12 @@
   "lark": "/absolute/path/lark-cli",
   "codex": "/absolute/path/codex",
   "model": "CURRENT_CONFIGURED_MODEL",
-  "model_timeout_seconds": 240
+  "model_timeout_seconds": 240,
+  "owner_open_id": "ou_CONFIGURE_OWNER_LOCALLY",
+  "read_timeout_seconds": 45,
+  "scan_budget_seconds": 480,
+  "model_retry_seconds": 900,
+  "stale_after_seconds": 1800
 }
 ```
 
@@ -38,12 +43,15 @@
 
 ## 去重、停止与故障
 
-- `state.json` 原子替换并 fsync；保存内容指纹、当前批次、模型调用数及 GitHub/飞书独立回执。成功发送之后才推进基线。重复检查、重启和重复事件不会重新发送同批次。
+- `state.json` 原子替换并 fsync；保存内容指纹、当前批次、模型调用数及 GitHub/飞书独立回执。成功发送之后才推进本批次指纹，积压按40项/80KB分批；新编辑保留在inbox。重复检查、重启和重复事件不会重新发送同批次。
 - 独占文件锁保证只有一个 worker。只排除日志里有确切 ID 和正文 hash 的自身评论；别人引用旧回执、自己修改旧评论仍会作为变化。
 - GitHub 发送前写 attempt，恢复时查 marker 核对已有评论；结果不明则暂停。飞书在已记录 attempt 后没有成功回执时也暂停，不能仅靠一小时 idempotency key 盲重发。
 - `python3 scripts/ash_coordinator.py stop --config <配置>` 先写 STOP，再等待 worker 退出（最多 15 秒）。STOP 每次启动子进程前及运行中检查。已在途的远端请求可能已送达，停止不能撤回消息，需核对回执。`start` 只解除 STOP，不解除故障熔断。
-- 模型超时、额度不足、无效 JSON、超过 40 项/80KB 的积压、API 失败都会保存待处理状态并熔断。不自动重试模型。尽力发送一次固定故障提示；提示失败仍保留本地日志。后续定时 tick 不调用模型或发送。启动期配置格式、scope 或 state 文件错误会直接退出，不触发群告警，需查看定时任务 stderr 日志。
-- `status --config <配置>` 查看状态。人工恢复前先 stop、保存 state 副本，核对 GitHub marker 和飞书回执。只在证实某次发送从未成功后才能移除其 attempt；已送达必须填入真实 receipt，不重发。模型失败可将 pending.model 改回 waiting，清除 halted/旧 halt_alert_* 后 start。不得把不确定发送当作失败直接重置。
+- 只读请求最多3次，5/15秒加少量随机退避；403等授权错误当轮不重试。每个Issue/PR独立收集，失败项下轮补查；正常资源仍可处理。默认每个请求45秒、整轮读取预算480秒。
+- 模型失败保留固定批次，默认15分钟后重试；识别到额度错误则1小时后重试。每批次最多3次，达到上限或输出格式错误时暂停该批模型，仍收集新事件。发送未知仍待核对，不盲重发。
+- 独立 `health` 每5分钟检查调度逾期30分钟、心跳停滞、连续2轮读取失败、模型暂缓和发送待核对。使用本地 `owner_open_id` 真正@负责人；同故障只告警一次，恢复通知一次。告警自身结果未知不盲重发；断网时仍保留本地健康记录。配置损坏导致无法确定通知目标时只记录本地错误，不能保证群通知。
+- `events-YYYY-MM-DD.jsonl` 记录每次读取、重试、恢复、模型批次、发送attempt/receipt和健康检查；不含消息原文、命令输出或认证数据。`heartbeat.json`、`health-state.json` 分别记录worker心跳与独立告警。
+- `status --config <配置>` 查看状态。人工恢复前先 stop、保存 state 副本，核对 GitHub marker 和飞书回执。只在证实某次发送从未成功后才能移除其 attempt；已送达必须填入真实 receipt，不重发。模型重试耗尽后，由协调者核对原因及额度，再明确重置该批次尝试计数；不能通过定时脚本自动清空发送attempt。不得把不确定发送当作失败直接重置。
 
 ## 验证与回退
 
@@ -54,3 +62,9 @@
 回退先 stop，再禁用定时入口。保留 state 和所有消息回执供核对；不要重新启用原先面向开发线程的队列。协调器变更不涉及存档或产品运行候选。
 
 实现依据：[Codex 非交互模式](https://learn.chatgpt.com/docs/non-interactive-mode)、[配置参考](https://learn.chatgpt.com/docs/config-file/config-reference)。
+
+## 网络故障修复 #234
+
+已复现旧版：一次GitHub列表超时后，网络恢复仍永久halted。修复将收集、模型、外部写入和健康检查拆开；仅对读取自动重试，不扩大写权限。独立健康任务只告警，没有第二个协调worker。旧故障状态迁移前保存完整备份，确认故障发生在读取且pending为空；不能将未知发送按读取错误解锁。
+
+复用协作流程见 `skills/agent-collaboration/SKILL.md`。技能不携带本项目真实身份，也不授予其他项目权限。
