@@ -1,0 +1,139 @@
+// @vitest-environment happy-dom
+// 不mock资源；只有此模式消费实际私包。无私包时明确验证公开缺件变体，不跳过测试。
+import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { assetUrl } from '../src/ui/assets';
+import { buildAssetIndex } from '../src/ui/asset-index';
+import { gameMusicAssets } from '../src/ui/game-music-assets';
+import { openingCandidate } from '../src/ui/opening-candidate';
+import { createPrefs } from '../src/app/prefs';
+import { SAVE_KEYS } from '../src/persistence/envelope';
+import { mount, newState, openMachine, key } from './t6-helpers';
+import { sampleConfig } from './helpers';
+import { withItems } from './t4-helpers';
+import { withBuybackRows } from './shop-115-helpers';
+
+const hasArt = existsSync('assets/plan-art/local-private');
+const hasMusic = existsSync('.local/audio-r5');
+const files = import.meta.glob(['../assets/plan-art/**/*.svg', '../assets/plan-art/**/*.png', '../assets/plan-art/**/*.webp'], { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const music = '[data-testid=lamp-multipliers-toggle]';
+
+describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺件集成（没有私包）', () => {
+  it('实际glob同名同字节URL无歧义，各URL能解析；不同内容冲突由索引单测保留', () => {
+    expect(buildAssetIndex(files).ambiguous.size).toBe(0);
+    for (const url of Object.values(files)) expect(existsSync(resolve(decodeURIComponent(url.replace(/^\//, '').split('?')[0]!)))).toBe(true);
+    expect(assetUrl('crate-wood')).not.toBeNull();
+    expect(assetUrl('icon-coin')).not.toBeNull();
+    if (hasArt) {
+      for (const id of ['STOOL-REGISTERED', 'R59-TALK-COUNTER-OVERLAY', 'R59-REPAIR-COUNTER-OVERLAY', 'R23-GIFT-PLATE']) expect(assetUrl(id), id).not.toBeNull();
+      for (const guest of ['A_HAI', 'A_QIN', 'A_FEN', 'LAO_CHEN', 'LIANG_SHU', 'XIAO_MAN', 'WAN_LI', 'ZHOU_BO']) expect(assetUrl(`R59-GUEST-${guest}-CONTACT`)).not.toBeNull();
+    } else expect(assetUrl('STOOL-REGISTERED')).toBeNull();
+  });
+
+  it('实际经营四曲/开场索引与公开缺件分开验证，不以源路径相等要求代替媒体事实', () => {
+    const tracks = gameMusicAssets();
+    expect(tracks.map(x => x.id)).toEqual(hasMusic ? ['vaporware', 'head-in-the-sand', 'happy-vibes', 'jrpg-piano'] : []);
+    for (const track of tracks) expect(existsSync(resolve(track.url.replace(/^\//, '').split('?')[0]!))).toBe(true);
+    const opening = openingCandidate();
+    expect(opening !== null).toBe(hasMusic || existsSync('assets/opening-music/003_Vaporware_2.mp3'));
+    if (opening) {
+      expect(opening.cues.map(c => c.shot)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09']);
+      expect(opening.cues.every(c => c.layer === 'mus')).toBe(true);
+    }
+  });
+
+  it('真实图皮开关只写显示偏好，数字图/灯状态和实际结算不丢失', async () => {
+    const h = await mount({ state: newState() }); openMachine(h);
+    const before = structuredClone(h.state());
+    const save = [SAVE_KEYS.slotA, SAVE_KEYS.slotB].map(k => h.storage.peek(k));
+    expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
+    h.click(music);
+    expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    expect(h.state()).toEqual(before);
+    expect([SAVE_KEYS.slotA, SAVE_KEYS.slotB].map(k => h.storage.peek(k))).toEqual(save);
+    expect(createPrefs(h.storage, false).get().showLampMultipliers).toBe(true);
+    h.click('[data-testid=machine-coin-slot]'); h.click('[data-testid=credit-one]'); h.click('[data-testid=dialog-cancel]');
+    expect(h.state().wallet.cash).toBe(before.wallet.cash - 100);
+    expect(h.root.querySelector('[data-testid=machine-credit-readout]')!.getAttribute('aria-label')).toContain('1 分');
+    h.click('[data-action=bet-inc][data-arg=apple]'); h.click('[data-testid=spin]');
+    const pending = structuredClone(h.state().machine.pendingSpin)!;
+    expect(h.root.querySelector('.lamp.running')).not.toBeNull();
+    h.click(music);
+    expect(h.state().machine.pendingSpin).toEqual(pending);
+    h.runTimers();
+    expect(h.state().machine.lastSpin?.fruitGrant).toEqual(pending.fruitGrant);
+    expect(h.state().machine.lastSpin?.pointGrant).toBe(pending.pointGrant);
+    expect(h.root.querySelector('.lamp.is-hit')).not.toBeNull();
+  });
+
+  it('实际全局设置入口返回保留焦点，回库存不依赖旧灰盒selector', async () => {
+    const h = await mount({ state: newState() });
+    const button = h.root.querySelector<HTMLButtonElement>('[data-testid=quick-settings]')!;
+    button.focus(); button.click();
+    expect(h.app.ui.page).toBe('settings');
+    key({ key: 'Escape' });
+    expect(h.app.ui.page).toBe('scene');
+    expect(document.activeElement).toBe(button);
+    h.click('[data-testid=quick-inventory]');
+    expect(h.root.querySelector('[data-testid=page-inventory]')).not.toBeNull();
+  });
+
+  it('真实皮肤保存失败仍有可访问全局警告/恢复入口，资产不因浏览和显示偏好变化', async () => {
+    const h = await mount({ state: newState() });
+    h.storage.failWrites = true;
+    h.advance(1000); h.game.flush();
+    expect(h.game.status().mode).toBe('save-failed');
+    const before = structuredClone(h.state());
+    const banner = h.root.querySelector('[data-testid=banner-save-failed]')!;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(banner.textContent).toContain('进度尚未保存');
+    expect(banner.querySelector('[data-action=save-retry]')).not.toBeNull();
+    h.click('[data-testid=quick-inventory]');
+    expect(h.root.querySelector('[data-testid=page-inventory]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=banner-save-failed]')).not.toBeNull();
+    expect(h.state()).toEqual(before);
+  });
+
+  it('所有柜体候选加载失败后真实卸装节点/焦点与钱包保持', async () => {
+    const cfg = sampleConfig();
+    const s = withItems(newState(cfg), cfg, [{ defId: 'efficiency', slot: 'slot_1' }]);
+    const h = await mount({ state: s, config: cfg }); h.app.navigate('workshop');
+    const button = h.root.querySelector<HTMLButtonElement>('[data-action=ws-uninstall][data-arg=slot_1]')!;
+    button.focus();
+    const seen = new Set<string>();
+    for (let n = 0; n < 8; n++) {
+      const image = h.root.querySelector<HTMLImageElement>('.ws-art-base');
+      if (!image) break;
+      expect(seen.has(image.src)).toBe(false); seen.add(image.src);
+      image.dispatchEvent(new Event('error'));
+      expect(h.root.querySelector('[data-action=ws-uninstall][data-arg=slot_1]')).toBe(button);
+      expect(document.activeElement).toBe(button);
+    }
+    expect(h.root.querySelector('.ws-art-missing')).not.toBeNull();
+    const cash = h.state().wallet.cash;
+    button.click();
+    expect(h.state().machine.slots.slot_1).toBeNull();
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(document.activeElement?.getAttribute('data-arg')).toBe('slot_1');
+  });
+
+  it('实际皮肤收购确认跨刷新边界禁用/说明/无交易，使用短周期合成配置独立验证', async () => {
+    const cfg = structuredClone(sampleConfig());
+    cfg.shop!.refreshMs = 1000; // 测试输入，只缩短收购边界，产品配置/搜箱时长不改。
+    const s = withBuybackRows(withItems(newState(cfg), cfg, [{ defId: 'ledger' }]), cfg, ['ledger']);
+    const h = await mount({ config: cfg, state: s });
+    h.app.navigate('shop'); h.click('[data-testid=shop-buyback]'); h.click('[data-testid=buyback-ledger] [data-action=buyback-sell]');
+    const cash = h.state().wallet.cash;
+    h.advance(cfg.shop!.refreshMs);
+    const before = structuredClone(h.state());
+    const confirm = h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
+    expect(confirm.disabled).toBe(true);
+    expect(h.root.querySelector('.dialog.confirm-dialog')!.getAttribute('data-state')).toBe('blocked');
+    expect(h.root.querySelector('.dialog .reason')!.textContent!.trim()).not.toBe('');
+    confirm.click();
+    expect(h.state()).toEqual(before);
+    expect(h.state().wallet.cash).toBe(cash);
+    expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+  });
+});
