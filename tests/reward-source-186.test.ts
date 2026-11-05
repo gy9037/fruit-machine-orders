@@ -10,6 +10,9 @@ import { v2Repaired } from './first-repair-helpers';
 describe('#186 reward displays use settlement units and sources', () => {
   it('labels every ordinary lamp with its real multiplier and makes the award conversion reachable', async () => {
     const h = await mount(); openMachine(h);
+    // #219默认隐藏；玩家明确开启后，原逐格倍率/奖励来源合同继续成立。
+    expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
+    h.click('[data-testid=lamp-multipliers-toggle]');
     for (const cell of h.config.machine.cells.filter(c => c.symbolId !== null)) {
       const lamp = h.root.querySelector(`.mc-board [data-cell-index="${cell.index}"]`)!;
       expect(lamp.querySelector('.m35-lamp-mult')?.textContent).toBe(`×${cell.multiplier}`);
