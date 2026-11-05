@@ -2258,12 +2258,13 @@ export class App {
     }
   }
 
-  private setPref(next: Partial<UiPrefs>, message: string): void {
+  private setPref(next: Partial<UiPrefs>, message: string, notify = true): void {
     const saved = this.opts.prefs.set(next);
     this.prefs = this.opts.prefs.get();
     this.audioNotice = saved ? null : '声音与显示偏好无法写入本地存储，仅本页有效';
     this.applyPrefs();
-    this.toast('info', saved ? message : `${message}（无法写入本地存储，仅本页有效）`);
+    if (!saved || notify) this.toast('info', saved ? message : `${message}（无法写入本地存储，仅本页有效）`);
+    else this.render();
   }
 
   private onClick(e: MouseEvent): void {
@@ -2360,7 +2361,8 @@ export class App {
     const sc = this.config.currency.moneyScale;
     switch (action) {
       case 'lamp-multipliers-toggle':
-        return this.setPref({ showLampMultipliers: !this.prefs.showLampMultipliers }, this.prefs.showLampMultipliers ? '已隐藏图标倍率' : '已显示图标倍率');
+        // 实时开/关状态由按钮直接显示，不排队播报过时的成功提示。
+        return this.setPref({ showLampMultipliers: !this.prefs.showLampMultipliers }, this.prefs.showLampMultipliers ? '已隐藏图标倍率' : '已显示图标倍率', false);
       case 'music-toggle':
         if (this.music.available) {
           if (this.music.status().choice !== 'off' && this.music.status().state !== 'ready') void this.music.unlock();

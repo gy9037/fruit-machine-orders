@@ -33,6 +33,7 @@ describe('#219 灯盘外围倍率显示偏好', () => {
     expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
     h.click(toggle);
     expect(h.root.querySelector(toggle)!.getAttribute('aria-pressed')).toBe('true');
+    expect(h.root.querySelector(toggle)!.textContent).toBe('显示图标倍率 · 开');
     for (const cell of h.config.machine.cells.filter(c => c.symbolId !== null)) {
       const lamp = h.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"]`)!;
       expect(lamp.querySelector('.m35-lamp-mult')!.textContent).toBe(`×${cell.multiplier}`);
@@ -43,6 +44,8 @@ describe('#219 灯盘外围倍率显示偏好', () => {
     h.click(toggle);
     h.app.navigate('scene'); h.app.navigate('machine');
     expect(h.root.querySelector(toggle)!.getAttribute('aria-pressed')).toBe('false');
+    expect(h.root.querySelector(toggle)!.textContent).toBe('显示图标倍率 · 关');
+    expect(h.app.ui.toasts).toHaveLength(0);
     expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
     expect(h.state()).toEqual(state);
     expect([SAVE_KEYS.slotA, SAVE_KEYS.slotB].map(k => h.storage.peek(k))).toEqual(slots);

@@ -806,7 +806,7 @@ function deckStatusText(ui: SpinUi, ctx: Ctx): string {
 
 /** 画外黑栏的显示设置插槽；倍率事实仍由各灯格提供可访问描述。 */
 export function renderMachineDisplaySettings(ctx: Ctx): string {
-  return `<button type="button" data-action="lamp-multipliers-toggle" data-testid="lamp-multipliers-toggle" aria-pressed="${ctx.prefs.showLampMultipliers}" title="仅显示或隐藏灯盘图标外围倍率，不改变抽奖结果">显示图标倍率</button>`;
+  return `<button type="button" data-action="lamp-multipliers-toggle" data-testid="lamp-multipliers-toggle" aria-pressed="${ctx.prefs.showLampMultipliers}" title="仅显示或隐藏灯盘图标外围倍率，不改变抽奖结果">显示图标倍率 · ${ctx.prefs.showLampMultipliers ? '开' : '关'}</button>`;
 }
 
 export function renderMachine(ctx: Ctx): string {
