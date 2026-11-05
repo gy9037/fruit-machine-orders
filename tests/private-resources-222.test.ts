@@ -17,7 +17,7 @@ import { withBuybackRows } from './shop-115-helpers';
 const hasArt = existsSync('assets/plan-art/local-private');
 const hasMusic = existsSync('.local/audio-r5');
 const files = import.meta.glob(['../assets/plan-art/**/*.svg', '../assets/plan-art/**/*.png', '../assets/plan-art/**/*.webp'], { query: '?url', import: 'default', eager: true }) as Record<string, string>;
-const music = '[data-testid=lamp-multipliers-toggle]';
+const toggle = '[data-testid=lamp-multipliers-toggle]';
 
 describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺件集成（没有私包）', () => {
   it('实际glob同名同字节URL无歧义，各URL能解析；不同内容冲突由索引单测保留', () => {
@@ -48,7 +48,7 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     const before = structuredClone(h.state());
     const save = [SAVE_KEYS.slotA, SAVE_KEYS.slotB].map(k => h.storage.peek(k));
     expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
-    h.click(music);
+    h.click(toggle);
     expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
     expect(h.state()).toEqual(before);
     expect([SAVE_KEYS.slotA, SAVE_KEYS.slotB].map(k => h.storage.peek(k))).toEqual(save);
@@ -59,7 +59,7 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     h.click('[data-action=bet-inc][data-arg=apple]'); h.click('[data-testid=spin]');
     const pending = structuredClone(h.state().machine.pendingSpin)!;
     expect(h.root.querySelector('.lamp.running')).not.toBeNull();
-    h.click(music);
+    h.click(toggle);
     expect(h.state().machine.pendingSpin).toEqual(pending);
     h.runTimers();
     expect(h.state().machine.lastSpin?.fruitGrant).toEqual(pending.fruitGrant);
