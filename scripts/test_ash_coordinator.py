@@ -367,6 +367,79 @@ class TestCoordinator(unittest.TestCase):
         coord.health(self.config)
         self.assertEqual(len(calls.read_text().splitlines()), 1)
 
+    def test_pending_github_receipt_never_reenters_inbox(self):
+        self.update()
+        self.worker.fail_send = True
+        self.worker.tick()
+        receipt = self.worker.state["pending"]["github_receipt"]
+        echo = {"key": f"comment:{receipt['id']}", "issue": 1, "kind": "comment",
+                "value": {"body_hash": receipt["body_hash"], "author": "coordinator", "body": "echo"},
+                "url": receipt["html_url"]}
+        self.worker.events[echo["key"]] = echo
+        self.worker.tick()
+        self.assertNotIn(echo["key"], self.worker.state["inbox"])
+        self.worker.state["pending"]["feishu_receipt"] = {"message_id": "confirmed"}
+        self.worker.tick()
+        self.worker.tick()
+        self.assertEqual(self.worker.model_runs, 1)
+        self.assertEqual(self.worker.posts, 1)
+
+    def test_receipt_lookup_failure_becomes_health_alert(self):
+        self.update()
+        with patch.object(self.worker, "comments", side_effect=coord.ReadUnavailable("comments", "authorization")):
+            self.worker.tick()
+            self.worker.tick()
+        self.assertEqual(self.worker.state["outbox_lookup_failures"], 2)
+        self.assertIn("receipt_lookup_failing", coord.health(self.config))
+        self.worker.tick()
+        self.assertEqual(self.worker.state["outbox_lookup_failures"], 0)
+
+    def test_scan_budget_rotates_to_unvisited_resources(self):
+        self.worker.cfg.update(pulls=[], discovery_issues=[])
+        self.worker.state["pulls"] = []
+        visited = []
+        def gh(endpoint, **kwargs):
+            visited.append(endpoint)
+            self.worker.cycle_deadline = time.monotonic() - 1
+            if "/pulls?" in endpoint:
+                return []
+            return {"title": "task", "state": "open", "body": "", "html_url": self.event["url"]}
+        self.worker.gh = gh
+        for _ in range(3):
+            self.worker.cycle_deadline = time.monotonic() + 1
+            coord.Coordinator.snapshot(self.worker)
+        self.assertTrue(any(p.endswith("issues/1") for p in visited))
+        self.assertTrue(any(p.endswith("issues/2") for p in visited))
+
+    def test_health_new_failure_escalates_within_same_incident(self):
+        calls = self.install_fake_notifier()
+        self.worker.state.update(last_tick_started_at=coord.now(), read_failures=2)
+        self.worker.persist()
+        coord.health(self.config)
+        self.worker.state.update(read_failures=0, halted={"kind": "outbox"})
+        self.worker.persist()
+        coord.health(self.config)
+        coord.health(self.config)
+        self.assertEqual(len(calls.read_text().splitlines()), 2)
+
+    def test_health_nonobject_state_and_heartbeat_are_reported(self):
+        self.install_fake_notifier()
+        for value in [None, []]:
+            coord.save(self.home / "state.json", value)
+            self.assertIn("state_unreadable", coord.health(self.config))
+        self.worker.persist()
+        coord.save(self.home / "heartbeat.json", None)
+        self.assertIn("state_unreadable", coord.health(self.config))
+
+    def test_health_corrupt_journal_preserved_and_alert_deduplicated(self):
+        calls = self.install_fake_notifier()
+        path = self.home / "health-state.json"
+        path.write_text("null")
+        self.assertIn("health_journal_unreadable", coord.health(self.config))
+        coord.health(self.config)
+        self.assertEqual(path.read_text(), "null")
+        self.assertEqual(len(calls.read_text().splitlines()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

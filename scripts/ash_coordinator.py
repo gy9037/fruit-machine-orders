@@ -245,6 +245,23 @@ class Coordinator:
     def comments(self, number):
         return self.gh(f"repos/{self.cfg['repository']}/issues/{number}/comments?per_page=100", pages=True)
 
+    def own_receipts(self):
+        receipts = [r["github_receipt"] for r in self.state.get("receipts", [])]
+        pending = self.state.get("pending") or {}
+        if pending.get("github_receipt"):
+            receipts.append(pending["github_receipt"])
+        return {r["id"]: r.get("body_hash") for r in receipts}
+
+    def purge_own_inbox(self):
+        own = self.own_receipts()
+        inbox = self.state.setdefault("inbox", {})
+        for key, event in list(inbox.items()):
+            value = event.get("value", {})
+            if key.startswith("comment:") and value.get("author") == self.state["login"]:
+                ident = int(key.split(":", 1)[1])
+                if own.get(ident) and own[ident] == value.get("body_hash"):
+                    del inbox[key]
+
     def snapshot(self):
         repo = self.cfg["repository"]
         prefix = f"repos/{repo}"
@@ -254,8 +271,7 @@ class Coordinator:
             events[key] = {"key": key, "issue": issue, "kind": kind, "value": value, "url": url}
 
         def comments(number, items, kind):
-            receipts = [r["github_receipt"] for r in self.state.get("receipts", [])]
-            own = {r["id"]: r.get("body_hash") for r in receipts}
+            own = self.own_receipts()
             for item in items:
                 body = item.get("body") or ""
                 if (item["user"]["login"] == self.state["login"] and
@@ -265,49 +281,68 @@ class Coordinator:
                     {"body": body[:10000], "author": item["user"]["login"],
                      "body_hash": digest(body)}, item["html_url"])
 
-        for number in self.cfg["issues"]:
-            with self.read_unit(f"issue:{number}"):
-                item = self.gh(f"{prefix}/issues/{number}")
-                add(f"issue:{number}", number, "issue",
-                    {k: item.get(k) for k in ("title", "state", "body")}, item["html_url"])
-                comments(number, self.comments(number), "comment")
+        def collect_issue(number):
+            item = self.gh(f"{prefix}/issues/{number}")
+            add(f"issue:{number}", number, "issue",
+                {k: item.get(k) for k in ("title", "state", "body")}, item["html_url"])
+            comments(number, self.comments(number), "comment")
 
-        # Discover only PRs explicitly referring to this task set, or already tracked.
-        pulls = []
-        with self.read_unit("pr_discovery"):
-            pulls = self.gh(f"{prefix}/pulls?state=all&sort=updated&direction=desc&per_page=100", pages=True)
+
         numbers = "|".join(map(str, self.cfg["discovery_issues"]))
         issue_refs = re.compile(r"\b(?:refs?|fix(?:es)?|closes?|resolves?)\s*:?\s*(?:#|https://github\.com/" + re.escape(repo) +
                                 r"/issues/)(" + numbers + r")(?!\d)", re.I) if numbers else None
         selected = set(self.cfg.get("pulls", [])) | set(self.state.get("pulls", []))
-        for pr in pulls:
-            if issue_refs and issue_refs.search((pr.get("body") or "") + " " + pr["title"]):
-                selected.add(pr["number"])
-        for number in sorted(selected):
-            with self.read_unit(f"pr:{number}"):
-                pr = self.gh(f"{prefix}/pulls/{number}")
-                add(f"pr:{number}", number, "pr",
-                    {"title": pr["title"], "state": pr["state"], "draft": pr["draft"],
-                     "body": pr["body"], "head": pr["head"]["sha"],
-                     "base": pr["base"]["ref"], "merged": pr["merged"]}, pr["html_url"])
-                if pr["state"] == "open":
-                    checks = self.gh(f"{prefix}/commits/{pr['head']['sha']}/check-runs?per_page=100")
-                    status = self.gh(f"{prefix}/commits/{pr['head']['sha']}/status?per_page=100")
-                    add(f"checks:{number}", number, "checks", {
-                        "head": pr["head"]["sha"], "status": status["state"],
-                        "checks": sorted((c["id"], c["name"], c["status"], c["conclusion"]) for c in checks["check_runs"]),
-                        "contexts": sorted((c["context"], c["state"]) for c in status["statuses"]),
-                        "total_count": checks["total_count"]}, pr["html_url"])
-                    if checks["total_count"] > 100:
-                        raise ValueError("more than 100 checks; manual triage required")
-                comments(number, self.comments(number), "comment")
-                comments(number, self.gh(f"{prefix}/pulls/{number}/comments?per_page=100", pages=True), "inline")
-                reviews = self.gh(f"{prefix}/pulls/{number}/reviews?per_page=100", pages=True)
-                for review in reviews:
-                    if review.get("submitted_at"):
-                        add(f"review:{review['id']}", number, "review",
-                            {"author": review["user"]["login"], "body": review["body"],
-                             "state": review["state"], "commit": review["commit_id"]}, review["html_url"])
+
+        def discover():
+            pulls = self.gh(f"{prefix}/pulls?state=all&sort=updated&direction=desc&per_page=100", pages=True)
+            for item in pulls:
+                if issue_refs and issue_refs.search((item.get("body") or "") + " " + item["title"]):
+                    number = item["number"]
+                    if number not in selected:
+                        selected.add(number)
+                        units.append((f"pr:{number}", lambda n=number: collect_pr(n)))
+
+        def collect_pr(number):
+            pr = self.gh(f"{prefix}/pulls/{number}")
+            add(f"pr:{number}", number, "pr",
+                {"title": pr["title"], "state": pr["state"], "draft": pr["draft"],
+                 "body": pr["body"], "head": pr["head"]["sha"],
+                 "base": pr["base"]["ref"], "merged": pr["merged"]}, pr["html_url"])
+            if pr["state"] == "open":
+                checks = self.gh(f"{prefix}/commits/{pr['head']['sha']}/check-runs?per_page=100")
+                status = self.gh(f"{prefix}/commits/{pr['head']['sha']}/status?per_page=100")
+                add(f"checks:{number}", number, "checks", {
+                    "head": pr["head"]["sha"], "status": status["state"],
+                    "checks": sorted((c["id"], c["name"], c["status"], c["conclusion"]) for c in checks["check_runs"]),
+                    "contexts": sorted((c["context"], c["state"]) for c in status["statuses"]),
+                    "total_count": checks["total_count"]}, pr["html_url"])
+                if checks["total_count"] > 100:
+                    raise ValueError("more than 100 checks; manual triage required")
+            comments(number, self.comments(number), "comment")
+            comments(number, self.gh(f"{prefix}/pulls/{number}/comments?per_page=100", pages=True), "inline")
+            reviews = self.gh(f"{prefix}/pulls/{number}/reviews?per_page=100", pages=True)
+            for review in reviews:
+                if review.get("submitted_at"):
+                    add(f"review:{review['id']}", number, "review",
+                        {"author": review["user"]["login"], "body": review["body"],
+                         "state": review["state"], "commit": review["commit_id"]}, review["html_url"])
+
+        units = [("pr_discovery", discover)]
+        units += [(f"issue:{n}", lambda n=n: collect_issue(n)) for n in self.cfg["issues"]]
+        units += [(f"pr:{n}", lambda n=n: collect_pr(n)) for n in sorted(selected)]
+        keys = [key for key, _ in units]
+        cursor = self.state.get("scan_next", keys[0])
+        offset = keys.index(cursor) if cursor in keys else 0
+        units = units[offset:] + units[:offset]
+        for index, (resource, collect) in enumerate(units):
+            if self.cycle_deadline and time.monotonic() >= self.cycle_deadline:
+                self.state["scan_next"] = resource
+                self.read_errors.extend({"resource": key, "reason": "cycle_budget"} for key, _ in units[index:])
+                break
+            with self.read_unit(resource):
+                collect()
+        else:
+            self.state["scan_next"] = units[1 % len(units)][0]
         self.state["pulls"] = sorted(selected)
         return events
 
@@ -431,6 +466,7 @@ class Coordinator:
         self.state["receipts"].append({k: pending[k] for k in
             ("id", "github_receipt", "feishu_receipt", "result")})
         self.state["pending"] = None
+        self.purge_own_inbox()
         self.state["last_delivered_at"] = now()
         self.persist()
 
@@ -458,6 +494,7 @@ class Coordinator:
             for key, event in events.items():
                 if self.state["seen"].get(key) == digest(event):
                     inbox.pop(key, None)
+            self.purge_own_inbox()
             self.state["last_checked_at"] = now()
             previous_failures = self.state.get("read_failures", 0)
             self.state["read_failures"] = previous_failures + 1 if self.read_errors else 0
@@ -512,10 +549,12 @@ class Coordinator:
             try:
                 self.deliver(pending)
                 self.state["halted"] = None
+                self.state["outbox_lookup_failures"] = 0
                 self.persist()
             except Stopped:
                 raise
             except ReadUnavailable:
+                self.state["outbox_lookup_failures"] = self.state.get("outbox_lookup_failures", 0) + 1
                 audit(self.home, "outbox_lookup_deferred", batch=pending["id"])
                 return "receipt lookup unavailable; retry read next tick"
             except Exception as exc:
@@ -556,8 +595,12 @@ def health(config):
         reasons = []
         try:
             state = json.loads((home / "state.json").read_text())
+            if not isinstance(state, dict):
+                raise ValueError("worker state must be an object")
             heartbeat_path = home / "heartbeat.json"
             beat = json.loads(heartbeat_path.read_text()) if heartbeat_path.exists() else {}
+            if not isinstance(beat, dict):
+                raise ValueError("heartbeat must be an object")
             last_start = state.get("last_tick_started_at", state.get("initialized_at"))
             if not last_start or age(last_start) > cfg.get("stale_after_seconds", 1800):
                 reasons.append("scheduler_stale")
@@ -565,15 +608,41 @@ def health(config):
                 reasons.append("worker_stalled")
             if state.get("read_failures", 0) >= 2:
                 reasons.append("reads_failing")
+            if state.get("outbox_lookup_failures", 0) >= 2:
+                reasons.append("receipt_lookup_failing")
             if state.get("halted"):
                 reasons.append("delivery_held")
             pending = state.get("pending") or {}
+            if not isinstance(pending, dict):
+                raise ValueError("pending must be an object")
             if pending.get("model_error") or pending.get("model") == "held":
                 reasons.append("model_deferred")
+            if pending.get("model") == "held":
+                reasons.append("model_held")
         except (ValueError, OSError, TypeError):
             reasons.append("state_unreadable")
+            state = {}
         path = home / "health-state.json"
-        status = json.loads(path.read_text()) if path.exists() else {"incident": None}
+        def read_health(path):
+            value = json.loads(path.read_text()) if path.exists() else {"incident": None}
+            if not isinstance(value, dict) or not isinstance(value.get("incident"), (dict, type(None))):
+                raise ValueError("invalid health journal")
+            if value.get("incident") is not None and "id" not in value["incident"]:
+                raise ValueError("health incident missing identity")
+            return value
+        try:
+            status = read_health(path)
+        except (ValueError, OSError):
+            # Preserve damaged journal and unknown send attempts. A distinct, bounded
+            # corruption alert uses its own journal, never resets the damaged one.
+            audit(home, "health_journal_unreadable")
+            reasons.append("health_journal_unreadable")
+            path = home / "health-corruption-state.json"
+            try:
+                status = read_health(path)
+            except (ValueError, OSError):
+                audit(home, "health_alert_journal_unreadable")
+                return "degraded: health journals unreadable; no blind notification resend"
         # Notification routing is pinned to this configuration, independent of worker state.
         route = digest([cfg["repository"], cfg["chat_id"], cfg.get("owner_open_id")])
         if status.get("route", route) != route:
@@ -591,14 +660,20 @@ def health(config):
         if not incident:
             return "healthy"
         channel = "recovery" if recovering else "alert"
+        new_reasons = set(reasons) - set(incident.get("announced_reasons", []))
+        if not recovering and incident.get("alert_attempted") and new_reasons:
+            channel = "escalation-" + digest(sorted(new_reasons))[:8]
         if not incident.get(channel + "_attempted") and cfg.get("owner_open_id"):
             if (home / "STOP").exists() or not json.loads(Path(config).read_text())["enabled"]:
                 return "intentionally stopped"
             incident[channel + "_attempted"] = now()
+            incident["announced_reasons"] = sorted(set(incident.get("announced_reasons", [])) | set(reasons))
             save(path, status)
             labels = {"scheduler_stale": "定时检查逾期", "worker_stalled": "工作进程无心跳",
                       "reads_failing": "连续读取失败", "delivery_held": "发送或验证需核对",
-                      "model_deferred": "模型暂缓处理", "state_unreadable": "状态记录无法读取"}
+                      "receipt_lookup_failing": "发送回执查询持续失败",
+                      "model_deferred": "模型暂缓处理", "model_held": "模型重试耗尽或输出待核对",
+                      "state_unreadable": "状态记录无法读取", "health_journal_unreadable": "健康告警记录损坏"}
             message = ("自动协调已恢复正常检查。" if recovering else
                        "自动协调健康检查发现：" + "、".join(labels[r] for r in reasons) + "。")
             text = (f"{cfg.get('project_label', '[水果机M1]')} <at user_id=\"{cfg['owner_open_id']}\">负责人</at> "
