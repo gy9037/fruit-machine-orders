@@ -5,6 +5,7 @@
  */
 const CANDIDATES: Readonly<Record<string, { readonly scale: number; readonly x: number; readonly y: number }>> = {
   lao_chen: { scale: 1.08, x: -28, y: -53 },
+  liang_shu: { scale: 1.02, x: -16, y: -10 },
 };
 const UNCHANGED = { scale: 1, x: 0, y: 0 } as const;
 

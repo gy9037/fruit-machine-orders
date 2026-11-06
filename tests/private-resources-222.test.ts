@@ -29,7 +29,7 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
     const h = await mount({ config: cfg, state: d.s() }); const before = structuredClone(h.state());
     if (hasArt) {
-      const matrix = guest === 'lao_chen' ? 'matrix(1.08,0,0,1.08,-28,-53)' : 'matrix(1,0,0,1,0,0)';
+      const matrix = guest === 'lao_chen' ? 'matrix(1.08,0,0,1.08,-28,-53)' : guest === 'liang_shu' ? 'matrix(1.02,0,0,1.02,-16,-10)' : 'matrix(1,0,0,1,0,0)';
       const body = h.root.querySelector<HTMLElement>('.scene-customer-art.is-contact')!;
       expect(body).not.toBeNull(); expect(body.dataset.customerKey).toBe(guest);
       expect(body.querySelector('img')?.getAttribute('data-asset-id')).toBe(`R59-GUEST-${guest.toUpperCase()}-CONTACT`);

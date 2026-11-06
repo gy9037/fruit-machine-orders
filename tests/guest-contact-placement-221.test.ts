@@ -17,7 +17,16 @@ describe('#221 independent CONTACT runtime candidates', () => {
     expect(shoe[1]).toBeLessThan(992);
     expect(guestContactStyle('lao_chen')).toContain('transform-origin:0 0');
   });
-  it.each(['liang_shu', 'xiao_man', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai', 'unknown', '__proto__', 'constructor'])('%s does not inherit another guest registration', key => {
+  it('梁叔独立小幅向凳心/地面注册，不能继承老陈的变换', () => {
+    const hip = place('liang_shu', [225, 744]), shoe = place('liang_shu', [450, 970]);
+    expect(hip[0]).toBeGreaterThan(210); expect(hip[0]).toBeLessThan(220);
+    expect(hip[1]).toBeGreaterThan(744); expect(hip[1]).toBeLessThan(754);
+    expect(shoe[1]).toBeGreaterThan(976); expect(shoe[1]).toBeLessThan(984);
+    expect((shoe[0]! - hip[0]!) / 225).toBeCloseTo((shoe[1]! - hip[1]!) / 226);
+    expect(shoe[1]).toBeLessThan(992);
+    expect(guestContactMatrix('liang_shu')).not.toBe(guestContactMatrix('lao_chen'));
+  });
+  it.each(['xiao_man', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai', 'unknown', '__proto__', 'constructor'])('%s does not inherit another guest registration', key => {
     expect(place(key, [217, 743])).toEqual([217, 743]);
     expect(place(key, [410, 962])).toEqual([410, 962]);
   });
