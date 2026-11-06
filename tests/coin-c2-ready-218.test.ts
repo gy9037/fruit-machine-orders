@@ -30,12 +30,12 @@ it('#218图片未就绪时刷新、统计和继续投币都不能提前完成未
 });
 
 describe('#218图片冻结不改变真实成功序列',()=>{
-  it('真实停顿超过800ms的事件仍恢复原组内间隔，尽管视觉出生时间冻结',()=>{
+  it('真实停顿超过800ms的事件仍恢复原240ms间隔，尽管视觉出生时间冻结',()=>{
     const q=new CoinQueue();q.enqueue('nine',9,0,0);q.enqueue('new-sequence',2,2000,0);
     const seen=new Map<string,number>();
     for(let now=0;now<=10000;now+=2)for(const v of q.visuals(now))seen.set(`${v.id}:${v.slot}:${v.born}`,v.release);
     const releases=[...seen.values()].sort((a,b)=>a-b);
-    expect(releases).toHaveLength(11);expect(releases[10]!-releases[9]!).toBe(12);
+    expect(releases).toHaveLength(11);expect(releases[10]!-releases[9]!).toBe(240);
     expect(q.snapshot().completed).toBe(11);
   });
 });
