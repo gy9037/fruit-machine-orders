@@ -22,10 +22,18 @@ function toGate(h: Harness) {
     h.queue.shift()!();
   }
 }
+function manualFromRecord(h: Harness): void {
+  const detail = h.root.querySelector<HTMLDetailsElement>('.m35-details')!;
+  if (!detail.open) h.click('.m35-details > summary');
+  h.click('[data-testid=machine-calibration]');
+  expect(h.text('[data-testid=dialog]')).toContain('首次校准已提交');
+  h.click('[data-action=repair-story]');
+  expect(h.app.ui.dialog).toBeNull(); // No retained modal may block fact recovery after 06 withdraws.
+}
 async function manual() {
   const h = await mount({ state: completed118().s(), config: config() });
   h.runTimers(); absent(h); // 已播自动06，再走真实手动按钮。
-  openMachine(h); h.click('[data-action=repair-story]');
+  openMachine(h); manualFromRecord(h);
   expect(h.text('#prologue-title')).toBe('真水果');
   return h;
 }
@@ -46,7 +54,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
     if (how === 'button') h.click('[data-action=prologue-skip]'); else key({ key: 'Escape' });
     absent(h); recover(h); absent(h); h.runTimers(); absent(h);
     expect(h.state()).toEqual(before);
-    openMachine(h); h.click('[data-action=repair-story]');
+    openMachine(h); manualFromRecord(h);
     expect(h.text('#prologue-title')).toBe('真水果');
     h.runTimers(); absent(h); expect(h.state()).toEqual(before); h.game.close();
   });
@@ -65,7 +73,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
   it('a different session invalidates withdrawn intent even if the old save later returns', async () => {
     const locks = new MockLockManager();
     const h = await mount({ state: completed118().s(), config: config(), locks });
-    h.runTimers(); openMachine(h); h.click('[data-action=repair-story]');
+    h.runTimers(); openMachine(h); manualFromRecord(h);
     const old = h.game.exportSave()!;
     locks.crash(); const other = makeTab({ storage: h.storage, locks, config: h.config, tabId: 'replacement' });
     await other.start(); h.game.dispatch({ type: 'Noop' });
@@ -75,7 +83,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
     expect(other.importSave(old).outcome).toBe('committed'); h.game.refresh();
     expect(h.state().sessionId).toBe('repair-test');
     other.close(); await settle(); await h.game.requestTakeover(); absent(h);
-    openMachine(h); h.click('[data-action=repair-story]'); expect(h.text('#prologue-title')).toBe('真水果');
+    openMachine(h); manualFromRecord(h); expect(h.text('#prologue-title')).toBe('真水果');
     h.game.close();
   });
   it.each(['readonly', 'save-failed', 'verify'] as const)('20 apples with %s explains the session block, retains safe exit and never requests repair', async mode => {
