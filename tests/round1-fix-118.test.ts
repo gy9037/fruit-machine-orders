@@ -55,7 +55,8 @@ describe('#118 R1 retained evidence', () => {
     expect(saves.validateImport(encode(d.s())).ok).toBe(true);
   });
   it('schema8 pending plus frozen order and waiting customer migrate intact and settle original spin once', async () => {
-    const d = driver(config, historicalInitialState({ config, seed: SEED, sessionId: 'old-round1', createdOn: localDate() }));
+    const today = '2026-11-06';
+    const d = driver(config, historicalInitialState({ config, seed: SEED, sessionId: 'old-round1', createdOn: today }));
     d.ok({ type: 'StartCustomerFlow' });
     d.advance(d.s().customers.nextVisitAtMs - d.s().timers.visitElapsedMs);
     expect(d.s().customers.activeVisitId).not.toBeNull();
@@ -75,7 +76,7 @@ describe('#118 R1 retained evidence', () => {
     expect(decoded.state).toEqual({ ...pending, firstRepair: { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: pending.seq } });
     d.ok({ type: 'CompleteSpin', spinId: pending.machine.pendingSpin!.spinId });
     const storage = new MemoryStorage(); storage.put(SAVE_KEYS.slotA, raw); const locks = new MockLockManager();
-    const a = makeTab({ storage, locks, tabId: 'old-migration' }); await a.start();
+    const a = makeTab({ storage, locks, tabId: 'old-migration', today: () => today }); await a.start();
     // 真实Game注入本地日期，加载后完成历史pending也属于今天；纯Store oracle未注入墙钟。
     const fruits = Object.values(pending.machine.pendingSpin!.fruitGrant).reduce((n, qty) => n + qty, 0);
     expect(pending.tasks.daily.counters.spins).toBe(0);
@@ -85,7 +86,7 @@ describe('#118 R1 retained evidence', () => {
     expect(a.getState()!.orders).toEqual(pending.orders); expect(a.getState()!.customers).toEqual(pending.customers);
     expect(checkInvariants(a.getState()!, config)).toEqual([]);
     a.close();
-    const b = makeTab({ storage, locks, tabId: 'old-reload' }); await b.start();
+    const b = makeTab({ storage, locks, tabId: 'old-reload', today: () => today }); await b.start();
     expect(b.getState()).toEqual(expected); b.close();
   });
 });
