@@ -28,9 +28,18 @@ export function contourOccluders(t: SceneContour): string[][] {
 export function sceneContourButton(id: string, button: string): string {
   const t = sceneContour(id);
   if (!t) return button;
+  return sceneContourMarkup(t, button, assetUrl(t.assetId)!);
+}
+
+/** Geometry and action ownership stay intact when decorative stool feedback is removed. */
+export function sceneContourMarkup(t: SceneContour, button: string, outlineUrl: string): string {
+  const id = t.id;
   const shape = esc(t.hitD ?? t.d);
+  const feedback = id === 'reception'
+    ? '<span class="scene-reception-focus" aria-hidden="true">接待区</span>'
+    : `<img class="scene-contour-outline" src="${esc(outlineUrl)}" alt="" draggable="false" aria-hidden="true">`;
   const hit = clippedSceneButton(button, t.hitD ?? t.d, contourOccluders(t), id);
-  return `<div class="scene-contour-target" data-contour-target="${esc(id)}">${hit}<img class="scene-contour-outline" src="${esc(assetUrl(t.assetId)!)}" alt="" draggable="false" aria-hidden="true"><svg class="scene-contour-measure" aria-hidden="true"><path data-contour-bounds d="${shape}"/></svg></div>`;
+  return `<div class="scene-contour-target" data-contour-target="${esc(id)}">${hit}${feedback}<svg class="scene-contour-measure" aria-hidden="true"><path data-contour-bounds d="${shape}"/></svg></div>`;
 }
 export function clippedSceneButton(button: string, hitD: string, groups: readonly (readonly string[])[], id: string): string {
   const shape = esc(hitD);
