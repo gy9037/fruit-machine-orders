@@ -29,7 +29,7 @@ describe('C2 硬币状态曲线', () => {
     }
   });
 
-  it('#218真实8币FIFO整段每2ms核查：每枚等待币补位x不增加，紧叠相邻，全部按原释放/结束时间完成', () => {
+  it('#218真实8币FIFO整段每2ms核查：每枚等待币补位x不增加，紧叠相邻，原活动曲线不变且全部完成', () => {
     const q=new CoinQueue();q.enqueue('eight',8,0);const previous=new Map<string,number>();
     for(let now=0;now<=3000;now+=2) {
       const waiting=q.visuals(now).filter(v=>now<v.release);
