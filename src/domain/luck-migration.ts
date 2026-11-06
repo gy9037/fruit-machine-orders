@@ -38,6 +38,21 @@ function gameplay(c: GameConfig): unknown {
   };
 }
 
+/** #217 permits exactly the approved search-time update on the bundled 5→6 hop.
+ * Normalize only those seven time fields for comparison; every other rule stays strict.
+ * Purchased item times remain in state and are never recalculated here. */
+function comparisonTarget(legacy: GameConfig, next: GameConfig): GameConfig {
+  const oldMs: Record<string, number> = {gray:3000,green:2000,blue:4000,purple:3000,gold:5000,red:6000};
+  const approvedMs: Record<string, number> = {gray:1000,green:1500,blue:2000,purple:3000,gold:4000,red:5000};
+  if (legacy.key !== 'm1@m1-economy-5' || next.key !== 'm1@m1-economy-6'
+    || legacy.boxes.openMs !== 2000 || next.boxes.openMs !== 1000
+    || legacy.qualities.length !== 6 || next.qualities.length !== 6
+    || !legacy.qualities.every(q => q.revealMs === oldMs[q.id])
+    || !next.qualities.every(q => q.revealMs === approvedMs[q.id])) return next;
+  return {...next, boxes:{...next.boxes,openMs:legacy.boxes.openMs},
+    qualities:next.qualities.map(q=>({...q,revealMs:oldMs[q.id]!}))};
+}
+
 /**
  * 旧配置存档 → 打开 G-LUCK 的下一版配置。要求：来源 24 普通格且 specialsEnabled=false，
  * 目标 specialsEnabled=true 且有赠送表；除机台格位/权重/特殊奖外游戏数据逐项相同。失败返回原因，原档保留。
@@ -50,7 +65,7 @@ export function migrateLuckRules(state: GameState, legacy: GameConfig, next: Gam
   if (state.flags.luckRuleMigration !== null) return { ok: false, detail: '存档已有 G-LUCK 迁移记录' };
   if (legacy.machine.specialsEnabled) return { ok: false, detail: '旧配置不应已开启特殊奖' };
   if (!next.machine.specialsEnabled || next.machine.luck === null) return { ok: false, detail: '目标配置没有开启 G-LUCK 赠送表' };
-  if (!sameJson(gameplay(legacy), gameplay(next))) return { ok: false, detail: '两配置除机台格位/权重/特殊奖外的游戏数据不同，无法无损迁移' };
+  if (!sameJson(gameplay(legacy), gameplay(comparisonTarget(legacy, next)))) return { ok: false, detail: '两配置除机台格位/权重/特殊奖外的游戏数据不同，无法无损迁移' };
 
   const record: LuckRuleMigration = {
     fromConfigId: legacy.key,

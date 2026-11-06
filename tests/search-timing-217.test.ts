@@ -1,6 +1,7 @@
+import { migrateLuckRules } from '../src/domain/luck-migration';
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, firstRepairView, validateConfig } from '../src/domain';
-import { sampleConfig, rawSampleConfig, newState } from './helpers';
+import { sampleConfig, rawSampleConfig, newState, economy5Config } from './helpers';
 import { fresh118, freshV2 } from './first-repair-helpers';
 import { driver, fixedBox, withItems } from './t4-helpers';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
@@ -14,6 +15,24 @@ function oldConfig() {
 }
 
 describe('#217 用户批准的R5时间与历史购买快照', () => {
+  it('旧配置5→6真实解码仍可迁移，保留已买箱时长/资产/RNG；只豁免七个已批时长字段', () => {
+    const old = economy5Config(), next = sampleConfig();
+    const d = driver(old, newState(old)); d.ok({type:'BuyBox',boxTypeId:'scrap'}); d.advance(500);
+    const before = structuredClone(d.s());
+    const result = migrateLuckRules(before,old,next); expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.detail);
+    expect(result.state.boxes).toEqual(before.boxes); expect(result.state.wallet).toEqual(before.wallet);
+    expect(result.state.rng).toEqual(before.rng); expect(result.state.ledger).toEqual(before.ledger);
+    const envelope = buildEnvelope(before,{seq:5,savedAt:1,gameVersion:'synthetic',writer:{writerId:'synthetic',writerGeneration:1}});
+    const decoded = decodeEnvelope(JSON.stringify(envelope),{config:next,legacyConfigs:[old]});
+    expect(decoded.ok).toBe(true); if (!decoded.ok) throw new Error(decoded.detail);
+    expect(decoded.state.boxes).toEqual(before.boxes);
+    const changed = structuredClone(next); changed.startingState.cash += 1;
+    expect(migrateLuckRules(before,old,changed).ok).toBe(false);
+    const unapproved = structuredClone(next); unapproved.qualities.find(q=>q.id==='green')!.revealMs=1600;
+    expect(migrateLuckRules(before,old,unapproved).ok).toBe(false);
+  });
+
   it.each([1000, 1500, 1999])('旧入场%s毫秒的普通/v1/v2箱可实际解码，下一帧只转段不重写逐件快照', elapsed => {
     for (const version of [0, 1, 2]) {
       const old = oldConfig();
