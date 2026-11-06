@@ -112,7 +112,8 @@ describe('UI-02 水果机 C 布局', () => {
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     const dialog = h.text('[data-testid=dialog]');
     expect(dialog).toContain('最近一局 · 完整结算');
-    expect(dialog).toContain('交易编号');
+    expect(dialog).not.toContain('交易编号');
+    expect(dialog).not.toContain(h.state().machine.lastSpin!.spinId);
     expect(dialog).toContain('押分快照');
     expect(dialog).toContain('奖励价值');
     expect(dialog).toContain('入库');

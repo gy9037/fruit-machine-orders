@@ -108,7 +108,7 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     const detail = h.root.querySelector<HTMLButtonElement>('[data-testid=machine-detail]')!;
     expect(detail.disabled).toBe(false);
     detail.click();
-    expect(h.text('[data-testid=dialog]')).toContain(pending!.spinId);
+    expect(h.text('[data-testid=dialog]')).not.toContain(pending!.spinId); // #240 internal record retained above, never player text
     expect(h.text('[data-testid=dialog]')).toContain('3 × 5 = 15');
     key({ key: 'Escape' });
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();

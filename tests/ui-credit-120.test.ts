@@ -277,7 +277,9 @@ describe('#120 迁移横幅与存档记录 [happy-dom＋合法前置档]', () =>
     h.click('[data-action=machine-notice-dismiss]');
     expect(h.root.querySelector('[data-testid=banner-machine-rules]')).toBeNull();
     h.app.navigate('recovery');
-    expect(h.text('[data-testid=save-machine-migration]')).toContain('m1@m1-economy-3 → m1@m1-economy-4');
+    expect(h.text('[data-testid=save-machine-migration]')).toContain('已接入机台分账与三级升级');
+    expect(h.text('[data-testid=save-machine-migration]')).not.toContain('m1@');
+    expect(h.state().flags.machineMigration).toMatchObject({fromConfigId:'m1@m1-economy-3',toConfigId:'m1@m1-economy-4'});
   });
 });
 
