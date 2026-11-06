@@ -1807,3 +1807,22 @@ textarea {
     backdrop-filter: none;
   }
 }
+
+/* #240: outlined read-only part facts; only this dialog grows within the stage. */
+.dialog.confirm-dialog.part-detail-dialog {
+  left:calc(var(--dlg-left, 0px) + 218px * var(--cd-u));
+  top:calc(var(--dlg-top, 0px) + 70px * var(--cd-u));
+  width:calc(1150px * var(--cd-u));
+  min-height:calc(700px * var(--cd-u));
+  max-height:min(calc(850px * var(--cd-u)), calc(100vh - 24px));
+  padding:calc(28px * var(--cd-u));
+  font-size:calc(25px * var(--cd-u)); line-height:1.45;
+}
+.part-detail-grid { display:grid; grid-template-columns:minmax(0, .85fr) minmax(0, 1.5fr); gap:calc(16px * var(--cd-u)); }
+.part-detail-section { min-width:0; border:calc(2px * var(--cd-u)) solid #8b7656; border-radius:calc(4px * var(--cd-u)); padding:calc(16px * var(--cd-u)); }
+.part-detail-identity { grid-row:span 2; }
+.part-detail-upgrade { grid-column:1 / -1; }
+.part-detail-section h3, .part-detail-section h4 { margin:0 0 calc(10px * var(--cd-u)); font-size:1em; }
+.part-detail-section ul { margin:0 0 calc(8px * var(--cd-u)); padding-left:1.2em; }
+.part-detail-dialog .dialog-body p { margin-bottom:calc(8px * var(--cd-u)); }
+.part-detail-dialog .dialog-actions { margin-top:calc(16px * var(--cd-u)); }

@@ -45,7 +45,7 @@ describe('#240 玩家文字不暴露内部标识', () => {
     check(qualityBadge('quality_unknown'));
     const h = await mount(); const ctx = h.ctx();
     const raw = '存档 it_000002 / enclosed_switching_psu / m1@m1-economy-6 / fmo:save:bad 无法读取';
-    ctx.status = {...ctx.status,mode:'recovery',lastError:raw,corruptBackupKey:'fmo:save:bad',slots:[{slot:'A',raw:'{}',seq:null,failure:'invariants',detail:raw}]};
+    ctx.status = {...ctx.status,mode:'recovery',lastError:raw,headWarning:raw,corruptBackupKey:'fmo:save:bad',slots:[{slot:'A',raw:'{}',seq:null,failure:'invariants',detail:raw}]};
     const snapshot = structuredClone(ctx.status);
     check(renderSessionPage(ctx)); check(renderRecovery(ctx));
     check(renderBanner({...ctx,status:{...ctx.status,mode:'save-failed'}}));

@@ -511,7 +511,7 @@ function saveCard(ctx: Ctx): string {
       <p class="sysp-fact-value" data-testid="save-situation">${esc(situation(ctx))}</p>
       <dl class="sys-facts sysp-extra">
         ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(playerDiagnostic(st.lastError))}</dd>` : ''}
-        ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
+        ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(playerDiagnostic(st.headWarning))}</dd>` : ''}
         ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd data-testid="save-slot-backup">已从备份槽恢复，可能损失最近一次保存；${esc(slotBackupText(st))}</dd>` : ''}
         ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
         ${ctx.state?.flags.catalogMigration ? `<dt>收购迁移</dt><dd class="sys-long" data-testid="save-catalog-migration">${esc(catalogMigrationText(ctx, ctx.state.flags.catalogMigration))}</dd>` : ''}
