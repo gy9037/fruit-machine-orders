@@ -79,8 +79,8 @@ describe('配置校验骨架', () => {
       'params.BOX_TYPES[0].min_rows',
     ],
     [
-      '揭晓秒数为小数',
-      (p: Record<string, unknown>) => (((p.QUALITY_TABLE as Record<string, Record<string, unknown>>).gold!.reveal_seconds = 4.5)),
+      '揭晓时长不足整毫秒精度',
+      (p: Record<string, unknown>) => (((p.QUALITY_TABLE as Record<string, Record<string, unknown>>).gold!.reveal_seconds = 4.0001)),
       'params.QUALITY_TABLE.gold.reveal_seconds',
     ],
   ])('拒绝：%s', (_name, mutate, path) => {

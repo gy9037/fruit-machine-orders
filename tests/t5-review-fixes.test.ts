@@ -287,7 +287,7 @@ describe('P1-03 加载／导入嵌套结构校验', () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'gray' });
     const d = driver(cfg);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.advance(3500);
+    d.advance(1500);
     return d.s();
   }
 

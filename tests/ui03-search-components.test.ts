@@ -63,7 +63,8 @@ describe('UI-03 淘货与实体搜箱', () => {
     expect(current.textContent?.trim()).toBe('');
     expect(current.querySelector('.search-lens svg')).not.toBeNull();
     expect(current.querySelector('[aria-valuenow]')).toBeNull();
-    h.advance(2500);
+    // Advance just beyond the actual first-item boundary, keeping the second hidden.
+    h.advance(box.entries[0]!.revealMs - h.state().boxes!.revealElapsedMs + 1);
     expect(h.root.querySelector('[data-testid=box-entry-0]')?.getAttribute('data-quality')).toBe('green');
     expect(h.root.querySelectorAll('.search-lens')).toHaveLength(1);
     expect(h.root.querySelector('[data-testid=box-entry-1]')?.getAttribute('data-quality')).toBeNull();
