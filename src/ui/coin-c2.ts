@@ -230,7 +230,8 @@ export class CoinC2Renderer {
   enqueue(id: string, count: number, now: number): boolean {
     if (this.failed) return false;
     const wasEmpty = this.queue.snapshot().accepted === 0;
-    const added = this.queue.enqueue(id, count, now);
+    const visualNow = this.ready ? now : this.firstQueuedAt ?? now;
+    const added = this.queue.enqueue(id, count, now, visualNow);
     if (!added) return false;
     if (wasEmpty && this.firstQueuedAt === null) this.firstQueuedAt = now;
     this.publish(this.queue.snapshot());
@@ -239,12 +240,12 @@ export class CoinC2Renderer {
   }
 
   stats(): CoinQueueSnapshot {
-    return this.queue.update(this.now());
+    return this.ready ? this.queue.update(this.now()) : this.queue.snapshot();
   }
 
   /** 重绘会把静态 HTML 里没有的调试属性清掉；每次 render 后补回当前计数。 */
   refresh(): void {
-    this.publish(this.queue.update(this.now()));
+    this.publish(this.ready ? this.queue.update(this.now()) : this.queue.snapshot());
   }
 
   clear(): void {
