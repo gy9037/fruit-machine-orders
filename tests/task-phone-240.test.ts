@@ -32,6 +32,8 @@ describe('#240 左侧手机复用现有规则，实际可操作', () => {
     h.click(`${phone} [data-action=order-accept][data-arg=${f.orderId}]`);
     expect(h.app.ui.dialog?.id).toMatch(/^accept-/); h.click('[data-testid=dialog-confirm]');
     expect(h.state().orders.active).toContain(f.orderId);
+    expect(document.activeElement?.getAttribute('data-action')).toBe('phone-tab');
+    expect(document.activeElement?.getAttribute('data-arg')).toBe('chat');
     h.click(`${phone} [data-action=phone-tab][data-arg=orders]`);
     const before = h.state().wallet.cash;
     h.click(`${phone} [data-action=order-deliver][data-arg=${f.orderId}]`);
@@ -49,6 +51,16 @@ describe('#240 左侧手机复用现有规则，实际可操作', () => {
     expect(h.state().orders.byId[f.orderId]!.status).toBe('delivered');
     expect(h.app.ui.page).toBe('machine');
     expect(checkInvariants(h.state(), h.config)).toEqual([]);
+  });
+  it('群聊拒单确认后，焦点保持在可见群聊页签', async () => {
+    const f = fixture(), h = await mount(f); h.click('[data-testid=quick-order-overlay]');
+    h.click(`${phone} [data-action=phone-tab][data-arg=chat]`);
+    h.click(`${phone} [data-action=order-reject][data-arg=${f.orderId}]`);
+    h.click('[data-testid=dialog-confirm]');
+    expect(h.state().orders.byId[f.orderId]!.status).toBe('rejected');
+    expect(document.activeElement?.getAttribute('data-action')).toBe('phone-tab');
+    expect(document.activeElement?.getAttribute('data-arg')).toBe('chat');
+    expect(document.activeElement?.closest('[hidden]')).toBeNull();
   });
   it('手机整页背景与任务手机无重复ID或错位ARIA引用；文字和标签不泄内部编号', async () => {
     const h = await mount(fixture()); h.app.navigate('orders'); h.click('[data-testid=quick-order-overlay]');

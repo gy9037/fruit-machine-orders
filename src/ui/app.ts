@@ -1836,7 +1836,10 @@ export class App {
       else if (heading && shown(heading)) { heading.tabIndex = -1; heading.focus(); }
     }
     if ((this.quickOrdersOpen || this.ui.page === 'orders') && /^(accept|reject|deliver|cancel)-/.test(d.id)) {
-      this.orderRegion().querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
+      const region = this.orderRegion();
+      const selector = this.ui.phoneTab === 'orders' ? '.order-tabs [aria-selected=true]' : '.phone-tabs [aria-selected=true]';
+      const target = [...region.querySelectorAll<HTMLElement>(selector)].find(el => el.closest('[hidden], [aria-hidden=\"true\"]') === null && shown(el));
+      (target ?? region.querySelector<HTMLElement>('#quick-orders-title'))?.focus();
     }
   }
 
