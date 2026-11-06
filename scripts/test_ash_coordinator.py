@@ -68,7 +68,7 @@ class TestCoordinator(unittest.TestCase):
         self.cfg = {"enabled": True, "repository": "example/game", "issues": [1, 2],
                     "pulls": [3], "discovery_issues": [2], "handoff_issue": 1,
                     "chat_id": "oc_test", "ash_open_id": "ou_test",
-                    "gh": "/bin/gh", "lark": "/bin/lark", "codex": "/bin/codex"}
+                    "gh": "/bin/gh", "lark": "/bin/lark", "model": "test-model"}
         coord.save(self.config, self.cfg)
         self.worker = Fake(self.config)
         self.worker.initialize()
@@ -176,13 +176,166 @@ class TestCoordinator(unittest.TestCase):
         thread.join()
         self.assertLess(time.monotonic() - began, 5)
 
-    def test_scope_is_not_model_controlled(self):
-        args = coord.model_args(self.cfg, self.home, self.home / "schema", self.home / "output")
-        self.assertIn("read-only", args)
-        self.assertNotIn("resume", args)
-        self.assertNotIn("queue", args)
-        for feature in ("shell_tool", "apps", "plugins", "hooks", "multi_agent"):
-            self.assertIn(feature, args)
+    # ---- #239 OpenAI API backend: offline, fake transport only ----
+    def api_response(self, text=None, status="completed"):
+        text = text or json.dumps({"category": "test", "summary": "作者称已测试，待核验。", "needs_human": False},
+                                  ensure_ascii=False)
+        return {"id": "resp_1", "model": "test-model-2026", "status": status,
+                "output": [{"type": "reasoning"}, {"type": "message", "content": [{"type": "output_text", "text": text}]}],
+                "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15}}
+
+    class Opener:
+        def __init__(self, outcome):
+            self.outcome, self.requests = outcome, []
+        def open(self, request, timeout):
+            self.requests.append((request, timeout))
+            if isinstance(self.outcome, BaseException):
+                raise self.outcome
+            class Resp:
+                def __init__(s, body): s.body = body
+                def read(s): return json.dumps(s.body).encode()
+                def __enter__(s): return s
+                def __exit__(s, *a): return False
+            return Resp(self.outcome)
+
+    def http_error(self, code, kind, err_code, message="Incorrect API key provided: sk-abcd1234efgh"):
+        import io, urllib.error
+        body = json.dumps({"error": {"message": message, "type": kind, "code": err_code}}).encode()
+        return urllib.error.HTTPError("https://api.openai.com/v1/responses", code, "x", {}, io.BytesIO(body))
+
+    def real_model(self):
+        return patch.object(self.worker, "summarize", lambda pending: coord.Coordinator.summarize(self.worker, pending))
+
+    def test_api_request_fields_and_structured_output(self):
+        body = coord.api_request(dict(self.cfg, reasoning_effort="low"), "SYS", "DATA")
+        self.assertEqual(body["model"], "test-model")
+        self.assertIs(body["store"], False)
+        fmt = body["text"]["format"]
+        self.assertEqual((fmt["type"], fmt["strict"]), ("json_schema", True))
+        self.assertEqual(fmt["schema"], coord.SCHEMA)
+        self.assertEqual(body["reasoning"], {"effort": "low"})
+        self.assertNotIn("tools", body)
+        opener = self.Opener(self.api_response())
+        with patch.dict(coord.os.environ, {"OPENAI_API_KEY": "sk-test-secret"}):
+            response = coord.api_call(self.cfg, body, timeout=7, opener=opener)
+        request, timeout = opener.requests[0]
+        self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+        self.assertEqual(request.get_header("Authorization"), "Bearer sk-test-secret")
+        self.assertEqual(timeout, 7)
+        self.assertEqual(json.loads(coord.api_text(response))["category"], "test")
+
+    def test_api_incomplete_refusal_and_multi_output_are_held(self):
+        for response in (self.api_response(status="incomplete"),
+                         {"status": "completed", "output": [{"type": "message", "content": [{"type": "refusal", "refusal": "no"}]}]},
+                         {"status": "completed", "output": []}):
+            with self.assertRaises(coord.ModelRequestRejected):
+                coord.api_text(response)
+
+    def test_api_auth_failure_is_redacted_and_not_counted(self):
+        self.update()
+        with patch.dict(coord.os.environ, {"OPENAI_API_KEY": "sk-abcd1234efgh"}), \
+             patch.object(coord, "api_call", side_effect=lambda *a, **k: (_ for _ in ()).throw(
+                 coord.ModelApiError("authorization", 401, "invalid_request_error", "invalid_api_key"))), \
+             self.real_model():
+            for _ in range(5):
+                if self.worker.state.get("pending"):
+                    self.worker.state["pending"]["retry_after"] = 0
+                coord.Coordinator.tick(self.worker)
+        pending = self.worker.state["pending"]
+        self.assertEqual(pending["model"], "waiting")      # never held: fixed key resumes same batch
+        self.assertEqual(pending["model_attempts"], 0)
+        self.assertEqual(pending["model_error"]["reason"], "authorization")
+        self.assertEqual(self.worker.sends, 0)            # no fake summary, no Feishu/GitHub post
+        self.assertEqual(self.worker.posts, 0)
+        for name in ("model-last-run.json", "state.json"):
+            self.assertNotIn("sk-abcd", (self.home / name).read_text())
+        for log in self.home.glob("events-*.jsonl"):
+            self.assertNotIn("sk-abcd", log.read_text())
+        log = json.loads((self.home / "model-last-run.json").read_text())
+        self.assertEqual((log["status"], log["code"]), (401, "invalid_api_key"))
+
+    def test_api_http_error_mapping_keeps_no_message(self):
+        cases = [(401, "invalid_request_error", "invalid_api_key", "authorization", coord.ModelApiError),
+                 (429, "insufficient_quota", "insufficient_quota", "quota", coord.ModelApiError),
+                 (429, "requests", "rate_limit_exceeded", "rate_limited", coord.ModelApiError),
+                 (400, "invalid_request_error", "model_not_found", "request_rejected", coord.ModelRequestRejected),
+                 (503, "server_error", None, "transient", coord.ModelApiError)]
+        for status, kind, code, reason, cls in cases:
+            with patch.dict(coord.os.environ, {"OPENAI_API_KEY": "sk-abcd1234efgh"}):
+                with self.assertRaises(cls) as ctx:
+                    coord.api_call(self.cfg, {"model": "m"}, timeout=1, opener=self.Opener(self.http_error(status, kind, code)))
+            self.assertEqual(ctx.exception.reason, reason)
+            self.assertNotIn("sk-", repr(vars(ctx.exception)) + str(ctx.exception))
+
+    def test_api_timeout_and_network_errors(self):
+        import socket, urllib.error
+        with patch.dict(coord.os.environ, {"OPENAI_API_KEY": "k"}):
+            with self.assertRaises(TimeoutError):
+                coord.api_call(self.cfg, {}, timeout=1, opener=self.Opener(socket.timeout("timed out")))
+            with self.assertRaises(coord.ModelApiError) as ctx:
+                coord.api_call(self.cfg, {}, timeout=1, opener=self.Opener(urllib.error.URLError("refused")))
+            self.assertEqual(ctx.exception.reason, "transient")
+
+    def test_api_end_to_end_success_logs_model_and_usage(self):
+        self.update()
+        with patch.object(coord, "api_call", return_value=self.api_response()), self.real_model():
+            coord.Coordinator.tick(self.worker)
+        log = json.loads((self.home / "model-last-run.json").read_text())
+        self.assertEqual((log["backend"], log["model"], log["usage"]["total_tokens"]), ("openai_api", "test-model-2026", 15))
+        self.assertEqual(self.worker.sends, 1)
+        self.assertIsNone(self.worker.state["pending"])
+
+    def test_api_stop_abandons_inflight_request(self):
+        self.update()
+        def slow(*a, **k):
+            time.sleep(30)
+        threading.Timer(0.3, lambda: (self.home / "STOP").touch()).start()
+        began = time.monotonic()
+        with patch.object(coord, "api_call", side_effect=slow), self.real_model(), \
+             self.assertRaises(coord.Stopped):
+            coord.Coordinator.tick(self.worker)
+        self.assertLess(time.monotonic() - began, 5)
+
+    def test_no_codex_fallback_and_gateway_guard(self):
+        for bad in ({"codex": "/opt/homebrew/bin/codex"}, {"model_backend": "codex"}, {"model": ""},
+                    {"api_base": "https://gateway.example/v1"}, {"api_base": "http://api.openai.com/v1"}):
+            with self.assertRaises(ValueError):
+                coord.validate(dict(self.cfg, **bad))
+        coord.validate(dict(self.cfg, api_base="https://gateway.example/v1", api_gateway_approved="user 2026-11-06"))
+        self.assertFalse(hasattr(coord, "model_args"))
+        with patch.object(coord.subprocess, "Popen", side_effect=AssertionError("no CLI")), \
+             patch.object(coord, "api_call", return_value=self.api_response()):
+            pending = {"id": "b1", "events": [self.event], "model": "waiting"}
+            coord.Coordinator.summarize(self.worker, pending)
+            self.assertEqual(pending["model"], "done")
+
+    def test_api_key_file_permissions_and_format(self):
+        key = self.home / "openai.env"
+        key.write_text("# local only\nOPENAI_API_KEY=sk-from-file\n")
+        key.chmod(0o600)
+        cfg = dict(self.cfg, api_key_file=str(key))
+        with patch.dict(coord.os.environ, {}, clear=True):
+            self.assertEqual(coord.api_key(cfg), "sk-from-file")
+            key.chmod(0o644)
+            with self.assertRaises(coord.ModelApiError):
+                coord.api_key(cfg)
+            with self.assertRaises(coord.ModelApiError) as ctx:
+                coord.api_key(self.cfg)
+            self.assertEqual(ctx.exception.kind, "credential_missing")
+
+    def test_health_reports_model_auth(self):
+        self.update()
+        self.worker.state["pending"] = {"id": "b", "events": [], "model": "waiting",
+                                        "model_error": {"at": coord.now(), "reason": "authorization"}}
+        self.worker.state["last_tick_started_at"] = coord.now()
+        self.worker.persist()
+        cfg = dict(self.cfg, owner_open_id="ou_owner")
+        coord.save(self.config, cfg)
+        with patch.object(coord.subprocess, "Popen") as popen:
+            popen.return_value.wait.return_value = 0
+            popen.return_value.returncode = 0
+            result = coord.health(self.config)
+        self.assertIn("model_auth", result)
 
     def test_lock_prevents_second_worker(self):
         with (self.home / "worker.lock").open("a") as lock:
