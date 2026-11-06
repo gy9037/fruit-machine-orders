@@ -963,7 +963,7 @@ export class App {
         : `<p class="reason" role="status">${esc(blocked)}</p>`;
     return `<div class="dialog-blocker" data-action="dialog-backdrop"></div>
       <div class="dialog-shade" aria-hidden="true"></div>
-      <div class="dialog confirm-dialog${d.id.startsWith('part-') ? ' part-detail-dialog' : ''}${d.danger ? ' is-danger' : ''}${d.confirmLabel === null ? ' is-single' : ' is-double'}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-body" data-testid="dialog" data-state="${state}" data-key="dlg-${esc(d.id)}"${busy ? ' aria-busy="true"' : ''}>
+      <div class="dialog confirm-dialog${d.id.startsWith('part-') ? ' part-detail-dialog' : ''}${d.id === 'repair-history' ? ' repair-history-dialog' : ''}${d.danger ? ' is-danger' : ''}${d.confirmLabel === null ? ' is-single' : ' is-double'}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-body" data-testid="dialog" data-state="${state}" data-key="dlg-${esc(d.id)}"${busy ? ' aria-busy="true"' : ''}>
         ${paper === null ? '' : `<img class="dialog-paper" src="${esc(paper)}" alt="" aria-hidden="true">`}
         <h2 id="dialog-title" tabindex="-1">${esc(d.title)}</h2>
         <div class="dialog-body" id="dialog-body">${d.body()}</div>
