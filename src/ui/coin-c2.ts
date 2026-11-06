@@ -99,20 +99,21 @@ export function c2CoinState(ms: number, i = 0, position = i): CoinState | null {
   return { i, position, x, y, angle, phase, fall, falling: ms >= fallAt, alpha: clamp(ms / 55), release, fallAt };
 }
 
-/** 参考图的两叠竖币并排；仅等待层排布，队首/投入口和原C2动效不变。 */
+/** Queue order follows x: two front coins, then a tightly overlapping roll.
+ * Every gap is smaller than a token width; removing any predecessor only moves left. */
 export function c2WaitingX(position: number): number {
-  const at = (rank: number) => rank === 0 ? 1000 : 1200 + ((rank - 1) % 2) * 320 + Math.floor((rank - 1) / 2) * 24;
+  const at = (rank: number) => rank < 2 ? 1000 + rank * 22 : 1100 + (rank - 2) * 22;
   const rank = Math.max(0, Math.min(7, position));
   const low = Math.floor(rank), high = Math.ceil(rank);
   return at(low) + (at(high) - at(low)) * smooth(rank - low);
 }
 
-/** 中段放入、贴槽推进、口沿和下落原样返回；只在放稳等待时平滑排成两叠。 */
-export function c2RenderedCoinState(ms: number, i = 0, position = i, age = Infinity): CoinState | null {
+/** Only queued coins use the compact x, including their placement into the waiting roll.
+ * The head/single coin and every active push/rim/fall frame keep the original C2 curve. */
+export function c2RenderedCoinState(ms: number, i = 0, position = i): CoinState | null {
   const state = c2CoinState(ms, i, position);
-  if (state === null || position <= 0 || ms < 220 || ms >= state.release) return state;
-  const mix = smooth(clamp((age - 220) / 100));
-  return { ...state, x: state.x + (c2WaitingX(position) - state.x) * mix };
+  if (state === null || position <= 0 || ms >= state.release) return state;
+  return { ...state, x: c2WaitingX(position) };
 }
 
 interface CoinC2Options {
@@ -326,7 +327,7 @@ export class CoinC2Renderer {
     if (ctx === null) return;
     const states = this.queue
       .visuals(now)
-      .map((visual) => c2RenderedCoinState(visual.localMs, visual.slot, visual.position, now - visual.born))
+      .map((visual) => c2RenderedCoinState(visual.localMs, visual.slot, visual.position))
       .filter((state): state is CoinState => state !== null);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (states.length === 0 || this.tokenSprites.length === 0 || this.shadowSprite === null) return;

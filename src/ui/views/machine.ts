@@ -193,7 +193,7 @@ function lamps(ctx: Ctx, s: GameState): string {
         ${symbol}
         ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
         ${tier.id === 'sm' ? `<span class="m35-lamp-inner-mult num" aria-hidden="true">×${cell.multiplier}</span>` : ''}
-        ${ctx.prefs.showLampMultipliers ? `<span class="m35-lamp-mult num" data-edge="${labelEdge}" aria-hidden="true">×${cell.multiplier}</span>` : ''}
+        ${ctx.prefs.showLampMultipliers && tier.id !== 'sm' ? `<span class="m35-lamp-mult num" data-edge="${labelEdge}" aria-hidden="true">×${cell.multiplier}</span>` : ''}
       </div>`;
     })
     .join('');

@@ -49,7 +49,11 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     const save = [SAVE_KEYS.slotA, SAVE_KEYS.slotB].map(k => h.storage.peek(k));
     expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
     h.click(toggle);
-    expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(15);
+    for(const lamp of h.root.querySelectorAll('.m35-lamp.icon-sm:not(.m35-luck)')) {
+      expect(lamp.querySelector('.m35-lamp-inner-mult')?.textContent).toBe('×3');
+      expect(lamp.querySelector('.m35-lamp-mult')).toBeNull();
+    }
     expect(h.state()).toEqual(before);
     expect([SAVE_KEYS.slotA, SAVE_KEYS.slotB].map(k => h.storage.peek(k))).toEqual(save);
     expect(createPrefs(h.storage, false).get().showLampMultipliers).toBe(true);

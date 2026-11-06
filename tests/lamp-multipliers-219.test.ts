@@ -8,20 +8,23 @@ import { mount, newState, openMachine } from './t6-helpers';
 const toggle = '[data-testid=lamp-multipliers-toggle]';
 
 describe('#219 灯盘外围倍率显示偏好', () => {
-  it('小图标内×3常驻：默认仅内标，开启后内外都有，切页/刷新后保持', async () => {
+  it('小图标内×3常驻：默认仅内标，开启后仅大图标外围增加，切页/刷新后保持', async () => {
     const h = await mount({ state: newState() }); openMachine(h);
     const inside = (root: HTMLElement) => {
       const small = [...root.querySelectorAll('.m35-lamp.icon-sm:not(.m35-luck)')];
       expect(small.length).toBeGreaterThan(0);
-      for (const lamp of small) expect(lamp.querySelector('.m35-lamp-inner-mult')?.textContent).toBe('×3');
+      for (const lamp of small) {
+        expect(lamp.querySelector('.m35-lamp-inner-mult')?.textContent).toBe('×3');
+        expect(lamp.querySelector('.m35-lamp-mult')).toBeNull();
+      }
     };
     inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
-    h.click(toggle); inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    h.click(toggle); inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(15);
     h.app.navigate('inventory'); h.app.navigate('machine');
-    inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(15);
     h.app.dispose();
     const reload = await mount({ storage: h.storage }); openMachine(reload);
-    inside(reload.root); expect(reload.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    inside(reload.root); expect(reload.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(15);
     reload.click(toggle); reload.app.navigate('scene'); reload.app.navigate('machine');
     inside(reload.root); expect(reload.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
   });
@@ -61,7 +64,10 @@ describe('#219 灯盘外围倍率显示偏好', () => {
     expect(h.root.querySelector(toggle)!.textContent).toBe('显示图标倍率 · 开');
     for (const cell of h.config.machine.cells.filter(c => c.symbolId !== null)) {
       const lamp = h.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"]`)!;
-      expect(lamp.querySelector('.m35-lamp-mult')!.textContent).toBe(`×${cell.multiplier}`);
+      if(lamp.classList.contains('icon-sm')) {
+        expect(lamp.querySelector('.m35-lamp-mult')).toBeNull();
+        expect(lamp.querySelector('.m35-lamp-inner-mult')?.textContent).toBe(`×${cell.multiplier}`);
+      } else expect(lamp.querySelector('.m35-lamp-mult')!.textContent).toBe(`×${cell.multiplier}`);
       expect(lamp.getAttribute('aria-label')).toContain(`×${cell.multiplier}`);
     }
     h.app.navigate('inventory'); h.app.navigate('machine');
