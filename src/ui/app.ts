@@ -26,7 +26,7 @@ import type { BetPresetKind } from './bets';
 import { HOME_PAGE, isMachineView, isSystemPage, modeBlock, NAV_PAGES, PAGE_TITLES, trial, dryRun } from './ctx';
 import type { Ctx, Dialog, PageId, UiState } from './ctx';
 import { FOCUSABLE, patch } from './dom';
-import { esc, fruitName, instanceLabel, itemName, money, parseMoney, rejectText, signedMoney, symbolName } from './format';
+import { esc, fruitName, instanceLabel, itemName, money, parseMoney, playerDiagnostic, rejectText, signedMoney, symbolName } from './format';
 import { renderSearch, renderShop } from './views/boxes';
 import { renderInventory, sellFruitBody } from './views/inventory';
 import { buybackQty, buybackSellBody, sellableIds } from './views/buyback';
@@ -896,7 +896,7 @@ export class App {
 
   private toastHtml(t: UiState['toasts'][number]): string {
     const remaining = this.ui.toasts.length - 1;
-    return `<div class="toast ${t.kind}" data-key="t${t.id}"><span class="toast-text">${esc(t.text)}</span>${remaining > 0 ? `<span class="toast-remaining">还有 ${remaining} 条</span>` : ''}<button type="button" class="link" data-action="toast-dismiss" data-arg="${t.id}" aria-label="关闭提示">×</button></div>`;
+    return `<div class="toast ${t.kind}" data-key="t${t.id}"><span class="toast-text">${esc(playerDiagnostic(t.text))}</span>${remaining > 0 ? `<span class="toast-remaining">还有 ${remaining} 条</span>` : ''}<button type="button" class="link" data-action="toast-dismiss" data-arg="${t.id}" aria-label="关闭提示">×</button></div>`;
   }
 
   private renderPage(ctx: Ctx): string {
@@ -2466,7 +2466,7 @@ export class App {
         const body = p?.reclaim;
         if (!body) return;
         return this.openDialog({ id: 'repair-reclaim', title: '按实际实收价取回原件',
-          body: () => `<p>扣钱包 ${money(p!.reclaimMinor!, sc)} 币，取回同一实例 ${esc(body.itemId)}。不补收购额度。</p>`,
+          body: () => `<p>扣钱包 ${money(p!.reclaimMinor!, sc)} 币，取回同一件${esc(itemName(this.config, p!.origin!.defId))}。不补收购额度。</p>`,
           confirmLabel: '确认取回', blocked: () => this.reason(body), onConfirm: () => this.act(body) }, trigger);
       }
       case 'repair-box': {
@@ -3304,7 +3304,7 @@ export class App {
         // 先只读校验：失败只在面板内说明，不打开确认层、不触碰存储；确认时 importSave 仍会再次校验。
         const preview = this.game.previewImport(text);
         if (!preview.ok) {
-          this.ui.importPanel = { ...this.ui.importPanel, error: preview.detail };
+          this.ui.importPanel = { ...this.ui.importPanel, error: playerDiagnostic(preview.detail) };
           return this.render();
         }
         this.ui.importPanel = { ...this.ui.importPanel, error: null };

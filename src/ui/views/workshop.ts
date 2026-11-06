@@ -454,7 +454,7 @@ export function renderWorkshop(ctx: Ctx): string {
   const mods = computeModifiers(installedComponents(s.machine.slots, s.inventory.items, ctx.config), ctx.config);
   const overview = `<p class="ws-summary">当前综合：成本 ${ratioText(mods.creditFactor ?? mods.cost)} · 产出 ${ratioText(mods.yield)} · 回收 ${ratioText(mods.recycle)} · 接单 ${ratioText(mods.orderReward)} · 揭晓耗时 ${ratioText(mods.reveal)} · 已装 ${slots.filter(id => s.machine.slots[id] !== null).length}/${slots.length} 槽</p>`;
   const cost = costLineText(ctx, s, tab, slotId, selected, repair, bayPicked);
-  const chips = slots.map((id, i) => slotCard(ctx, s, id, names[id] ?? id, id === slotId && !bayPicked, i * (WORKSHOP_LAYOUT.chip[2] + WORKSHOP_LAYOUT.chipGap), views.get(id)!)).join('');
+  const chips = slots.map((id, i) => slotCard(ctx, s, id, names[id] ?? '增强槽', id === slotId && !bayPicked, i * (WORKSHOP_LAYOUT.chip[2] + WORKSHOP_LAYOUT.chipGap), views.get(id)!)).join('');
   const link = showPreview ? previewLink(slotId, candidates.findIndex((c) => c.id === selected.id)) : '';
   return `<div class="workshop-bench" data-testid="workshop-bench">
     ${workshopChrome(ctx)}
@@ -472,7 +472,7 @@ export function renderWorkshop(ctx: Ctx): string {
         const selection = view.preview && !view.blocked ? workshopSelection(id) : '';
         const label = view.item === undefined ? '空槽' : instanceLabel(ctx.config, view.item);
         return `${selection}<div class="ws-mounted-body${view.preview ? ' preview' : ''}${view.blocked ? ' blocked' : ''}${view.item === undefined ? ' empty' : ' installed'}" data-testid="slot-body-${esc(id)}" data-state="${view.preview ? (view.blocked ? 'blocked' : 'preview') : view.item === undefined ? 'empty' : 'installed'}" style="${workshopPx(geometry.body)}" aria-hidden="true"><span>${view.item === undefined ? '' : workshopBody(view.item, geometry.body[2], geometry.body[3], geometry.body[2] * .94, geometry.body[3] * .94)}</span>${view.preview ? `<span class="ws-slot-tag${view.blocked ? ' blocked' : ''}">${view.blocked ? '不可安装' : view.replacing ? '替换预览' : '待安装'}</span>` : ''}</div>
-          <button type="button" class="ws-slot-hit${selection ? ' has-selection-art' : view.preview && !view.blocked ? ' preview-fallback' : ''}${id === slotId ? ' selected' : ''}${view.blocked ? ' blocked' : ''}" style="${workshopPx(geometry.hit)}" data-key="hit-${esc(id)}" data-action="ws-slot" data-arg="${esc(id)}" aria-pressed="${id === slotId}" aria-label="选择${esc(names[id] ?? id)}，${esc(label)}${view.state === label ? '' : `，${esc(view.state)}`}"></button>`;
+          <button type="button" class="ws-slot-hit${selection ? ' has-selection-art' : view.preview && !view.blocked ? ' preview-fallback' : ''}${id === slotId ? ' selected' : ''}${view.blocked ? ' blocked' : ''}" style="${workshopPx(geometry.hit)}" data-key="hit-${esc(id)}" data-action="ws-slot" data-arg="${esc(id)}" aria-pressed="${id === slotId}" aria-label="选择${esc(names[id] ?? '增强槽')}，${esc(label)}${view.state === label ? '' : `，${esc(view.state)}`}"></button>`;
       }).join('')}</div>
       ${repairBay(s, bayPicked, repair)}
       ${link}
@@ -482,7 +482,7 @@ export function renderWorkshop(ctx: Ctx): string {
           ${tabButton('parts', tab, '待装零件')}${tabButton('repair', tab, '修理机器')}${tabButton('tutorial', tab, '教程')}
         </div>
         <div class="ws-panel ws-panel-parts" role="tabpanel" id="ws-panel-parts" aria-labelledby="ws-tab-parts"${tab === 'parts' ? '' : ' hidden'}>
-          <section class="preview-col" data-testid="ws-overview" aria-label="机台总览与安装对比" style="${workshopPx(WORKSHOP_LAYOUT.preview)}">${repair !== null ? repairPreview(repair, bayPicked, itemName(ctx.config, repair.item.defId)) : installPreview(ctx, s, selected, slotId, names[slotId] ?? slotId, lockReason)}${overview}</section>
+          <section class="preview-col" data-testid="ws-overview" aria-label="机台总览与安装对比" style="${workshopPx(WORKSHOP_LAYOUT.preview)}">${repair !== null ? repairPreview(repair, bayPicked, itemName(ctx.config, repair.item.defId)) : installPreview(ctx, s, selected, slotId, names[slotId] ?? '增强槽', lockReason)}${overview}</section>
         </div>
         <div class="ws-panel ws-panel-repair" role="tabpanel" id="ws-panel-repair" aria-labelledby="ws-tab-repair"${tab === 'repair' ? '' : ' hidden'}>
           <div class="ws-paper-scroll ws-repair-panel" style="${workshopPx(WORKSHOP_LAYOUT.repairPanel)}">${renderFirstRepair(ctx, s.firstRepair.mode === 'required' && s.firstRepair.version === 1 ? { omitCurrentAction: true, openHistory: true, hideGoalAction: true } : { openHistory: true, allowRepair: true })}</div>
@@ -491,7 +491,7 @@ export function renderWorkshop(ctx: Ctx): string {
           <div class="ws-paper-scroll ws-tutorial-panel" style="${workshopPx(WORKSHOP_LAYOUT.tutorialPanel)}">${tutorialPanel(ctx, s, tutorialId)}</div>
         </div>
         ${cost.text === '' ? '' : `<p class="ws-cost${cost.reason ? ' reason' : ''}" style="${workshopPx(WORKSHOP_LAYOUT.cost)}"${cost.testid === undefined ? '' : ` data-testid="${cost.testid}"`}>${esc(cost.text)}</p>`}
-        ${primaryAction(ctx, s, tab, slotId, names[slotId] ?? slotId, selected, tutorialId, trialOk, repair, bayPicked)}
+        ${primaryAction(ctx, s, tab, slotId, names[slotId] ?? '增强槽', selected, tutorialId, trialOk, repair, bayPicked)}
         <div class="ws-slot-controls" aria-label="三个通用增强槽">${chips}</div>
       </aside>
     </section>

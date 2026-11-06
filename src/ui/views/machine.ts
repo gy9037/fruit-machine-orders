@@ -372,7 +372,6 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
       ? `<dt>扣款</dt><dd><span class="num">${money(last.cost, sc)}</span> 币（从钱包扣注）</dd>`
       : `<dt>机台扣分</dt><dd data-testid="settle-credit"><span class="num">${last.credit.bet}</span> 分 × 每分 <span class="num">${exactMoney(last.credit.rate, sc)}</span> 币 = <span class="num">${exactMoney({ num: last.credit.bet * last.credit.rate.num, den: last.credit.rate.den }, sc)}</span> 币机台金币（钱包不变）</dd>`;
   const rows: string[] = [
-    `<dt>交易编号</dt><dd class="num">${esc(last.spinId)}</dd>`,
     `<dt>押分快照</dt><dd>${bets.length === 0 ? '无' : bets.map(([sym, v]) => `${esc(symbolName(sym))} ${v} 注`).join('、')}</dd>`,
     charge,
   ];
@@ -693,7 +692,7 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
     .map((slot) => {
       const id = s.machine.slots[slot] ?? null;
       const item = id === null ? undefined : s.inventory.items[id];
-      return `<li data-testid="mc-slot-${slot}"><span>${esc(names[slot] ?? slot)}</span><b>${item ? esc(instanceLabel(ctx.config, item)) : '空'}</b></li>`;
+      return `<li data-testid="mc-slot-${slot}"><span>${esc(names[slot] ?? '增强槽')}</span><b>${item ? esc(instanceLabel(ctx.config, item)) : '空'}</b></li>`;
     })
     .join('');
   const main = new Set(mainFruits(ctx.config).map((f) => f.id));
@@ -788,7 +787,7 @@ function stockOverview(ctx: Ctx, s: GameState): string {
     </div>
     <div class="mc-legacy-copy">
       <p data-testid="mc-stock-info">材料 <b>${materials}</b> · 未装 <b>${comps}</b></p>
-      ${ctx.config.components.slots.map((slot) => `<span title="${esc(`${names[slot] ?? slot} ${s.machine.slots[slot] ? '已装' : '空'}`)}">${esc(names[slot] ?? slot)}</span>`).join('')}
+      ${ctx.config.components.slots.map((slot) => `<span title="${esc(`${names[slot] ?? '增强槽'} ${s.machine.slots[slot] ? '已装' : '空'}`)}">${esc(names[slot] ?? '增强槽')}</span>`).join('')}
       <button type="button" data-action="nav" data-arg="inventory" data-testid="machine-inventory">库存</button>
       <button type="button" data-action="nav" data-arg="workshop" data-testid="machine-workshop">改装</button>
       <button type="button" data-action="machine-calibration" data-testid="machine-calibration">${s.firstRepair.mode === 'required' && s.firstRepair.version === 2 ? '修理机器' : '校准'}</button>

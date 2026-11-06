@@ -4,7 +4,7 @@
 import { demandAvailable } from '../../domain';
 import type { Customer, GameState, Order, OrderDemand } from '../../domain';
 import type { Ctx } from '../ctx';
-import { clock, duration, esc, fruitName, itemName } from '../format';
+import { clock, duration, esc, fruitName, itemName, playerDiagnostic } from '../format';
 import { catalogMigrationText, corruptHold, fruitMigrationText, machineMigrationText, migrationLabel, pointMigrationText, slotBackupText } from './system';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
@@ -24,10 +24,10 @@ export function orderSource(order: Order, state: GameState | null | undefined): 
 
 export function orderTitle(order: Order, state?: GameState | null): string {
   const n = Number(order.id.replace(/\D/g, ''));
-  const serial = Number.isFinite(n) ? n : order.id;
+  const serial = Number.isFinite(n) ? n : '待核对';
   const customer = order.sourceKind === 'customer' ? orderCustomer(order, state) : null;
   const who = order.sourceKind === 'customer' ? (customer === null ? '客户预定' : `${customer.name}的预定`) : '街坊预定';
-  return `${who} #${serial} · ${TEMPLATE_NAMES[order.templateId] ?? order.templateId}`;
+  return `${who} #${serial} · ${TEMPLATE_NAMES[order.templateId] ?? '预定'}`;
 }
 
 /** 需求“已有”数量：领域 demandAvailable（与交单校验同源），UI 不自行判断实例可用性。 */
@@ -76,11 +76,11 @@ export function saveStatus(ctx: Ctx): { text: string; cls: string } {
 export function renderBanner(ctx: Ctx): string {
   const { status } = ctx;
   const parts: string[] = [];
-  const detail = status.lastError ? `<span class="detail">${esc(status.lastError)}</span>` : '';
+  const detail = status.lastError ? `<span class="detail">${esc(playerDiagnostic(status.lastError))}</span>` : '';
   if (status.mode === 'save-failed') {
     // #172: keep the global alert compact; the recovery page retains the complete error.
     // Count Unicode code points so truncation cannot split a surrogate pair.
-    const errorChars = Array.from(status.lastError ?? '');
+    const errorChars = Array.from(playerDiagnostic(status.lastError ?? ''));
     const summarized = errorChars.length > 60;
     const saveDetail = summarized
       ? `<span class="detail">${esc(errorChars.slice(0, 60).join(''))}… 完整错误请查看恢复页。</span>`

@@ -15,7 +15,7 @@ import { pageArt } from '../page-art';
 import { hudWallet } from '../hud';
 import { available } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
-import { clock, duration, esc, fruitName, itemName, money, rejectText, seconds, symbolName } from '../format';
+import { clock, duration, esc, fruitName, itemName, money, playerDiagnostic, rejectText, seconds, symbolName } from '../format';
 import { BASKET_NAME, fruitList, symbolIsPoint, symbolRewardName } from '../fruits';
 
 const MODE_TEXT: Record<string, string> = {
@@ -350,7 +350,7 @@ export function fruitMigrationText(ctx: Ctx, record: FruitRuleMigration): string
       : `${will}免罚撤销含旧水果需求的订单 ${withdrawn.length} 份（待接 ${withdrawn.length - active}、履约 ${active}），${will}释放冻结 ${money(record.releasedFrozen, ctx.scale)} 币，现金不变、不发报酬`;
   const known = record.preferenceUpdates.filter((u) => u.discovered).length;
   const prefs = record.preferenceUpdates.length === 0 ? '' : `；${record.preferenceUpdates.length} 位客户偏好${will}按新规则同步${known > 0 ? `（${known} 位已了解的在客户卡说明）` : ''}`;
-  const head = unsaved ? `四果规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已按四果规则更新（${record.fromConfigId} → ${record.toConfigId}）`;
+  const head = unsaved ? `四果规则预览（尚未写入存档）` : `已按四果规则更新`;
   return `${head}：${orders}${prefs}；旧水果库存与尾数保留`;
 }
 
@@ -373,7 +373,7 @@ export function migrationLabel(status: Pick<GameStatus, 'notices'>): string {
  */
 export function machineMigrationText(ctx: Ctx, record: MachineMigration): string {
   const unsaved = ctx.status.fruitMigrationUnsaved;
-  const head = unsaved ? `机台分账与升级规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入机台分账与三级升级（${record.fromConfigId} → ${record.toConfigId}）`;
+  const head = unsaved ? `机台分账与升级规则预览（尚未写入存档）` : `已接入机台分账与三级升级`;
   const legacy = record.legacyComponents === 0 ? '' : `；其中旧版节能电路 ${record.legacyComponents} 件保留原效果（每分成本 ×0.9、奖励 ×0.85），可在改装页自愿单向转为新版一级`;
   return `${head}：${record.components} 件增强件按原效果定为一级${legacy}；现金、冻结、库存、订单与已购箱子保持原样，已扣款的待开奖按原快照完成；之后开奖先投币换机台分，机台余额从 0 开始`;
 }
@@ -384,8 +384,8 @@ export function machineMigrationText(ctx: Ctx, record: MachineMigration): string
 export function pointMigrationText(ctx: Ctx, record: PointRuleMigration): string {
   const unsaved = ctx.status.fruitMigrationUnsaved;
   const head = unsaved
-    ? `特殊符号积分规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）`
-    : `特殊符号奖励改为机台积分（${record.fromConfigId} → ${record.toConfigId}）`;
+    ? `特殊符号积分规则预览（尚未写入存档）`
+    : `特殊符号奖励改为机台积分`;
   const before = record.fromPointSymbols.length === 0 ? '原先按四果篮出果' : `原先积分符号 ${record.fromPointSymbols.map(symbolName).join('、')}`;
   return `${head}：${record.toPointSymbols.map(symbolName).join('、')} 现在把同一奖励价值直接加到机台积分（${before}）；旧局按当时结果完成、不重复发奖，四果单果、机台分账、资产与账本不变`;
 }
@@ -400,7 +400,7 @@ export function catalogMigrationText(ctx: Ctx, record: CatalogMigration): string
     record.pool === 'compat'
       ? `存档有旧杂物 ${record.legacyJunkItems} 件、需要旧杂物的订单 ${record.legacyJunkOrders} 份，收购池固定含旧杂物`
       : '存档没有旧杂物或旧杂物订单，收购池为目录品种';
-  const head = unsaved ? `目录收购规则预览（尚未写入存档，${record.fromConfigId} → ${record.toConfigId}）` : `已接入目录与周期收购（${record.fromConfigId} → ${record.toConfigId}）`;
+  const head = unsaved ? `目录收购规则预览（尚未写入存档）` : `已接入目录与周期收购`;
   return `${head}：${why}${pool === null ? '' : `（${pool} 种）`}；资产、订单、已购箱子与已装增强件保持原样，物品改为按本轮收购清单出售${ctx.config.lowPriceSale === null ? '' : '或物品回收'}`;
 }
 
@@ -410,7 +410,7 @@ export function catalogMigrationText(ctx: Ctx, record: CatalogMigration): string
  * corrupt：重试前是坏槽原文备份失败（corruptHold），按损坏备份去向表述，不说迁移。
  */
 export function migrationRetryOutcome(status: GameStatus, corrupt = false): { kind: 'ok' | 'warn' | 'error'; text: string } {
-  const why = status.lastError ? `（${status.lastError}）` : '';
+  const why = status.lastError ? `（${playerDiagnostic(status.lastError)}）` : '';
   if (corrupt) {
     const kept = slotBackupText(status);
     switch (status.mode) {
@@ -510,7 +510,7 @@ function saveCard(ctx: Ctx): string {
       <p class="sysp-fact-label gap">当前情况</p>
       <p class="sysp-fact-value" data-testid="save-situation">${esc(situation(ctx))}</p>
       <dl class="sys-facts sysp-extra">
-        ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(st.lastError)}</dd>` : ''}
+        ${st.lastError && st.mode !== 'recovery' ? `<dt>最近错误</dt><dd class="sys-long">${esc(playerDiagnostic(st.lastError))}</dd>` : ''}
         ${st.headWarning ? `<dt>提示</dt><dd class="sys-long">${esc(st.headWarning)}</dd>` : ''}
         ${st.notices.includes('backup-slot-used') ? `<dt>加载</dt><dd data-testid="save-slot-backup">已从备份槽恢复，可能损失最近一次保存；${esc(slotBackupText(st))}</dd>` : ''}
         ${ctx.state?.flags.fruitRuleMigration ? `<dt>规则迁移</dt><dd class="sys-long" data-testid="save-fruit-migration">${esc(fruitMigrationText(ctx, ctx.state.flags.fruitRuleMigration))}</dd>` : ''}
@@ -529,14 +529,14 @@ function saveCard(ctx: Ctx): string {
 function slotsCard(ctx: Ctx): string {
   const st = ctx.status;
   const slots = (st.slots ?? [])
-    .map((d) => `<li>槽 ${d.slot}：${d.raw === null ? '空' : d.failure === null ? `有效（序号 ${d.seq ?? '?'}）` : `无法加载（${esc(d.failure)}${d.detail ? `：${esc(d.detail)}` : ''}）`}</li>`)
+    .map((d) => `<li>槽 ${d.slot}：${d.raw === null ? '空' : d.failure === null ? `有效（序号 ${d.seq ?? '?'}）` : `无法加载（${esc(playerDiagnostic(d.failure))}${d.detail ? `：${esc(playerDiagnostic(d.detail))}` : ''}）`}</li>`)
     .join('');
   return `<section class="sysp-card sysp-cal" aria-labelledby="slots-h" data-testid="slots-card">
     <h2 id="slots-h" class="sysp-h at" style="${at(1010, 452, 280, 58)}">存档槽</h2>
     <p class="sysp-lead at" style="${at(1023, 536, 270, 30)}">两个槽的读取结果</p>
     <div class="sysp-scroll sysp-cal-body at" style="${at(1015, 600, 286, 140)}" tabindex="0" aria-label="存档槽诊断；可滚动查看">
       ${slots === '' ? `<p class="muted">${st.mode === 'starting' ? '正在读取两个存档槽…' : '没有可显示的槽位诊断。'}</p>` : `<ul class="sys-slots sys-long">${slots}</ul>`}
-      ${st.corruptBackupKey ? `<p class="sys-long">原文已备份到 <code>${esc(st.corruptBackupKey)}</code>。</p>` : ''}
+      ${st.corruptBackupKey ? `<p class="sys-long">损坏槽原文已在本地另行备份，可用导出原文保留。</p>` : ''}
       <p class="muted sysp-small">没有已加载的进度，因此不显示机器校准与报价。</p></div></section>`;
 }
 
@@ -553,7 +553,7 @@ function calibrationCard(ctx: Ctx, s: GameState): string {
     ...quote.remainders.map((r) => `${fruitName(r.fruitId)}尾数 → ${money(r.amount, sc)} 币`),
     ...quote.items.map((it) => {
       const item = s.inventory.items[it.itemId];
-      return `${item ? itemName(ctx.config, item.defId) : it.itemId} → ${money(it.amount, sc)} 币`;
+      return `${item ? itemName(ctx.config, item.defId) : '未知物品'} → ${money(it.amount, sc)} 币`;
     }),
   ];
   let state: string;
@@ -648,7 +648,7 @@ function importPanel(ctx: Ctx): string {
     <label class="sysp-field" for="import-text" data-key="imp-text-label">存档文本</label>
     <textarea id="import-text" rows="2" data-keep data-key="imp-text" placeholder="粘贴导出的存档文本"></textarea>
     ${reading ? '<p class="sysp-small" role="status" data-key="imp-reading" data-testid="import-reading">正在读取文件…</p>' : ''}
-    ${error === null ? '' : `<p class="reason sys-long" role="alert" data-key="imp-error" data-testid="import-error">${error.startsWith('读取文件失败') ? '' : '校验未通过，当前进度未改动：'}${esc(error)}</p>`}
+    ${error === null ? '' : `<p class="reason sys-long" role="alert" data-key="imp-error" data-testid="import-error">${error.startsWith('读取文件失败') ? '' : '校验未通过，当前进度未改动：'}${esc(playerDiagnostic(error))}</p>`}
     <div class="sysp-panel-actions" data-key="imp-actions"><button type="button" class="sysp-ink primary" data-action="import-save" data-testid="import-check"${reading ? ' disabled' : ''}>校验并导入</button>
     <button type="button" class="sysp-ink" data-action="import-close">收起</button></div></div>`;
 }
@@ -826,7 +826,7 @@ function helpDetails(ctx: Ctx, topic: HelpTopic): string {
         <p>为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），${c.upgrades === null ? '启动后先扣款' : '先投币换机台分（每分成本随已装组件变化），启动时只扣整数分'}，灯停在哪一格由系统决定；押中对应图案才会计算奖励。</p>
         <p>得分 = 押分 × 该格倍率。四种水果符号按每分价值换算成对应水果，不足一个的部分记为尾数。特殊符号（${esc(c.machine.pointSymbols.map(symbolName).join('、') || '无')}）不再出水果，按同一价值直接加到机台积分，可继续押分或退币；上局水果与上局得分分开显示，不互相折算。</p>
         <p>整果可以出售或用于完成订单。不足一个的价值按同种水果留作尾数，之后同种水果的奖励会与它累计，凑够即成整果；不同水果的尾数不混算。尾数不能直接交订单，也可以单独结算成币。</p>
-        <h3>规则来源</h3><p class="muted">玩法依据项目已确认需求与 S1 公开资料；概率、经济参数、箱子与组件为项目设定，配置 ${esc(c.key)}${c.isSample ? '（样例）' : ''}。未核实的原厂参数保持未知。</p>`;
+        <h3>规则来源</h3><p class="muted">玩法依据项目已确认需求与 S1 公开资料；概率、经济参数、箱子与组件为项目设定，随包配置${c.isSample ? '（样例）' : ''}。未核实的原厂参数保持未知。</p>`;
     }
     case 'orders':
       return `<h3>履约细则</h3>
@@ -915,12 +915,12 @@ export function renderSessionPage(ctx: Ctx): string {
   const st = ctx.status;
   if (st.mode === 'starting') return '<div class="session-page"><h1 tabindex="-1">正在加载进度…</h1></div>';
   const slots = (st.slots ?? [])
-    .map((d) => `<li>槽 ${d.slot}：${d.raw === null ? '空' : d.failure === null ? `有效（序号 ${d.seq ?? '?'}）` : `无法加载（${esc(d.failure)}${d.detail ? `：${esc(d.detail)}` : ''}）`}</li>`)
+    .map((d) => `<li>槽 ${d.slot}：${d.raw === null ? '空' : d.failure === null ? `有效（序号 ${d.seq ?? '?'}）` : `无法加载（${esc(playerDiagnostic(d.failure))}${d.detail ? `：${esc(playerDiagnostic(d.detail))}` : ''}）`}</li>`)
     .join('');
   if (st.mode === 'recovery') {
     const block = replaceBlock(ctx);
     return `<div class="session-page" role="alert" data-testid="session-recovery"><h1 tabindex="-1">无法读取当前进度，未覆盖原记录</h1>
-      <ul>${slots}</ul>${st.corruptBackupKey ? `<p>原文已备份到 <code>${esc(st.corruptBackupKey)}</code>。</p>` : ''}
+      <ul>${slots}</ul>${st.corruptBackupKey ? `<p>损坏槽原文已在本地另行备份，可用导出原文保留。</p>` : ''}
       <div class="card-actions"><button type="button" class="primary" data-action="export-raw">导出两槽原文</button>
       <button type="button" data-action="import-open"${block === null ? '' : ' disabled'}>导入存档</button>
       <button type="button" class="danger" data-action="new-game"${block === null ? '' : ' disabled'}>确认后新开游戏</button></div>
@@ -939,9 +939,9 @@ export function renderSessionPage(ctx: Ctx): string {
       <div class="card-actions"><button type="button" class="primary" data-action="export-raw" data-testid="paused-export-raw">导出两槽原文</button></div></div>`;
   }
   if (st.mode === 'verify') {
-    return `<div class="session-page" role="alert"><h1 tabindex="-1">正在核对进度…</h1><p>${esc(st.lastError ?? '')}</p>
+    return `<div class="session-page" role="alert"><h1 tabindex="-1">正在核对进度…</h1><p>${esc(playerDiagnostic(st.lastError ?? ''))}</p>
       <button type="button" class="primary" data-action="save-reconcile">核对存档</button></div>`;
   }
-  return `<div class="session-page"><h1 tabindex="-1">进度未加载</h1><p>${esc(st.lastError ?? '')}</p></div>`;
+  return `<div class="session-page"><h1 tabindex="-1">进度未加载</h1><p>${esc(playerDiagnostic(st.lastError ?? ''))}</p></div>`;
 }
 

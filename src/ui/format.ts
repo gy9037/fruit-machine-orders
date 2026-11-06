@@ -112,8 +112,8 @@ export const FRUIT_NAMES: Record<string, string> = {
   dragonfruit: '火龙果',
 };
 
-export const symbolName = (id: string): string => SYMBOL_NAMES[id] ?? id;
-export const fruitName = (id: string): string => FRUIT_NAMES[id] ?? id;
+export const symbolName = (id: string): string => SYMBOL_NAMES[id] ?? '未知图案';
+export const fruitName = (id: string): string => FRUIT_NAMES[id] ?? '未知水果';
 
 /**
  * 品质显示（首批美术无品质徽记，见 04-art.md §4.1）：序号＋中文＋形状；边框统一中性色，颜色不承载唯一信息。
@@ -131,14 +131,14 @@ export const QUALITY_LABELS: Record<string, { order: number; name: string; shape
 /** 品质区间文字：只写品质名，不写 “Q1” 序号（R8 玩家可见文案）。 */
 export function qualityText(id: string): string {
   const q = QUALITY_LABELS[id];
-  return q ? `${q.shape} ${q.name}` : `？ ${id}`;
+  return q ? `${q.shape} ${q.name}` : '？ 未知品质';
 }
 
 /** R8：品质不再写成 “Q3 蓝” 文本标签；只留品质色形状徽记，颜色与名称另行承担识别。 */
 export function qualityBadge(id: string): string {
   const q = QUALITY_LABELS[id];
   const shape = q ? q.shape : '◇';
-  const label = q ? `${q.order} ${q.name}` : id;
+  const label = q ? `${q.order} ${q.name}` : '未知品质';
   return `<span class="quality" data-quality="${esc(id)}" title="品质 ${esc(label)}"><span class="quality-shape" aria-hidden="true">${esc(shape)}</span><span class="sr">品质 ${esc(label)}</span></span>`;
 }
 
@@ -149,10 +149,10 @@ export function itemDef(config: GameConfig, defId: string): ItemDef | undefined 
 /** 物品名：材料与组件用配置 label；旧杂物按品质命名（旧配置 label 内含英文 ID，不直接显示）。 */
 export function itemName(config: GameConfig, defId: string): string {
   const def = itemDef(config, defId);
-  if (def === undefined) return defId;
+  if (def === undefined) return '未知物品';
   if (def.kind === 'junk') {
     const q = QUALITY_LABELS[def.qualityId];
-    return `旧杂物（${q ? q.name : def.qualityId}）`;
+    return `旧杂物（${q ? q.name : '未知品质'}）`;
   }
   return def.label;
 }
@@ -285,5 +285,14 @@ const REJECT_TEXT: Record<RejectReason | GameRejection | 'E_PERSIST_REJECTED' | 
 };
 
 export function rejectText(reason: string): string {
-  return (REJECT_TEXT as Record<string, string>)[reason] ?? reason;
+  return (REJECT_TEXT as Record<string, string>)[reason] ?? '当前无法执行，请查看操作条件';
+}
+
+/** Only player-facing diagnostics; raw persistence records and exported evidence stay intact. */
+export function playerDiagnostic(text: string): string {
+  return text
+    .replace(/\b(?:m\d+@|fmo:)[A-Za-z0-9_.:@/-]+/g, '本地记录')
+    .replace(/\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b/g, '内部记录')
+    .replace(/\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){2,}\b/g, '资源')
+    .replace(/(?:\.\/|assets\/|resource-tree\/)[A-Za-z0-9_./-]+/g, '本地资源');
 }

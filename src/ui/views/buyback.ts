@@ -83,7 +83,7 @@ export function refreshText(ctx: Ctx, s: GameState): string {
 /** 品质由底色、名称与类别标签共同表达；标签用品质色，不另加“Q3 蓝”文本。 */
 export function kindBadge(qualityId: string, kind: ItemInstance['kind']): string {
   const q = QUALITY_LABELS[qualityId];
-  return `<span class="quality bb-kind" data-quality="${esc(qualityId)}" title="品质 ${esc(q ? q.name : qualityId)}">${esc(kindName(kind))}<span class="sr"> · 品质 ${esc(q ? q.name : qualityId)}</span></span>`;
+  return `<span class="quality bb-kind" data-quality="${esc(qualityId)}" title="品质 ${esc(q ? q.name : '未知品质')}">${esc(kindName(kind))}<span class="sr"> · 品质 ${esc(q ? q.name : '未知品质')}</span></span>`;
 }
 
 function reasonOf(ctx: Ctx, s: GameState, row: BuybackRow): string {

@@ -27,7 +27,7 @@ import { hudWallet } from '../hud';
 
 function boxLabel(ctx: Ctx, boxTypeId: string): string {
   if (boxTypeId === 'first-repair') return '教学旧货箱';
-  return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? boxTypeId;
+  return ctx.config.boxes.types.find((b) => b.id === boxTypeId)?.label ?? '未知箱子';
 }
 
 const TUTORIAL_BOX_NAME = '旧货箱（教学）';

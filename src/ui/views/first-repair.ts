@@ -125,7 +125,7 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
   if (power === undefined) return '';
   const driveArt = drive?.origin == null ? '' : knownItemVisual(drive.origin.defId, drive.origin.quality, 'material', 48);
   const driveRow = drive === undefined ? '' : `<li data-testid="repair-row-drive" data-repair-status="${drive.status}"><h3>运转</h3><div class="repair-art">${driveArt}</div>
-    <p>所需：${esc(itemName(ctx.config, REPAIR_PARTS.drive.defId))}（${qualityBadge(REPAIR_PARTS.drive.quality)}）</p><p>${esc(detailOf(ctx, drive.status, drive.location))}${drive.origin ? ` · ${esc(drive.origin.itemId)}` : ''}</p>
+    <p>所需：${esc(itemName(ctx.config, REPAIR_PARTS.drive.defId))}（${qualityBadge(REPAIR_PARTS.drive.quality)}）</p><p>${esc(detailOf(ctx, drive.status, drive.location))}</p>
     ${drive.repair && opts.allowRepair === true ? repairHowTo(ctx) : ''}</li>`;
   const powerArt = power.origin === null ? itemVisual({ kind: 'unknown', size: 48 }) : knownItemVisual(power.origin.defId, power.origin.quality, 'material', 48);
   const requirement = `${esc(itemName(ctx.config, REPAIR_PARTS.power.defId))}（${qualityBadge(REPAIR_PARTS.power.quality)}）`;
@@ -141,7 +141,7 @@ function renderRepairV2(ctx: Ctx, opts: { openHistory?: boolean; allowRepair?: b
     ? `<p class="reason" data-testid="repair-power-missing">${esc(powerMissingReason)}</p>`
     : '';
   const powerRow = `<li data-testid="repair-row-power" data-repair-status="${power.status}"${powerPlaceholder === '' ? '' : ` aria-disabled="true" title="${esc(powerMissingReason)}"`}><h3>供电</h3><div class="repair-art">${powerArt}</div>
-    <p>所需：${requirement}</p><p>${esc(detailOf(ctx, power.status, power.location))}${power.origin ? ` · ${esc(power.origin.itemId)}` : ''}</p>
+    <p>所需：${requirement}</p><p>${esc(detailOf(ctx, power.status, power.location))}</p>
     ${power.repair && opts.allowRepair === true ? repairHowTo(ctx) : ''}
     ${power.reclaim && opts.allowRepair === true ? action(ctx, power.reclaim, 'repair-reclaim', `原物取回 ${money(power.reclaimMinor!, ctx.scale)} 币`, 'power') : ''}
     ${opts.allowRepair === true ? powerPlaceholder : ''}</li>`;
@@ -192,7 +192,7 @@ export function renderFirstRepair(ctx: Ctx, opts: { omitCurrentAction?: boolean;
     const detail = p.hidden ? '箱内尚未揭晓' : p.status === 'unissued' ? '旧货箱尚未购买' : p.status === 'consumed' ? '原件已消耗，维修完成' : p.location === 'custody' ? '原件在杂货铺保管' : p.location === 'box' ? '已揭晓，等待整箱入库' : '原件在仓库';
     const art = p.origin === null ? itemVisual({ kind: 'unknown', size: 48 }) : knownItemVisual(p.origin.defId, p.origin.quality, 'material', 48);
     const requirement = p.hidden ? '箱内尚未揭晓' : `${esc(itemName(ctx.config, REPAIR_PARTS[p.role].defId))}（${qualityBadge(REPAIR_PARTS[p.role].quality)}）`;
-    return `<li data-testid="repair-row-${p.role}" data-repair-status="${p.status}"><h3>${esc(p.label)}</h3><div class="repair-art">${art}</div><p>所需：${requirement}</p><p>${detail}${p.origin ? ` · ${esc(p.origin.itemId)}` : ''}</p>
+    return `<li data-testid="repair-row-${p.role}" data-repair-status="${p.status}"><h3>${esc(p.label)}</h3><div class="repair-art">${art}</div><p>所需：${requirement}</p><p>${detail}</p>
       ${p.repair ? act('repair-part', p.repair, `免费修理${p.label}（消耗原件）`, p.role) : ''}
       ${p.reclaim ? act('repair-reclaim', p.reclaim, `原物取回 ${money(p.reclaimMinor!, ctx.scale)} 币`, p.role) : ''}</li>`;
   }).join('');
@@ -225,5 +225,5 @@ export function renderRepairCustody(ctx: Ctx): string {
   const v = firstRepairView(ctx.state);
   const held = v.parts.filter(p => p.reclaim !== null);
   if (v.mode === 'legacy' || held.length === 0) return '';
-  return `<section data-testid="repair-custody"><h2>修理机器原件保管处</h2><p>不受本轮清单影响；取回不补额度、不重置轮次。</p>${held.length ? held.map(p => `<div data-key="custody-${esc(p.role)}"><div class="repair-art">${knownItemVisual(p.origin!.defId, p.origin!.quality, 'material', 48)}</div><p>${esc(itemName(ctx.config, p.origin!.defId))} · ${esc(p.origin!.itemId)} · 原实收 ${money(p.reclaimMinor!, ctx.scale)} 币</p>${action(ctx, p.reclaim!, 'repair-reclaim', '按原实收取回同一件', p.role)}</div>`).join('') : '<p>当前没有在店保管的修理机器原件。</p>'}</section>`;
+  return `<section data-testid="repair-custody"><h2>修理机器原件保管处</h2><p>不受本轮清单影响；取回不补额度、不重置轮次。</p>${held.length ? held.map(p => `<div data-key="custody-${esc(p.role)}"><div class="repair-art">${knownItemVisual(p.origin!.defId, p.origin!.quality, 'material', 48)}</div><p>${esc(itemName(ctx.config, p.origin!.defId))} · 原实收 ${money(p.reclaimMinor!, ctx.scale)} 币</p>${action(ctx, p.reclaim!, 'repair-reclaim', '按原实收取回同一件', p.role)}</div>`).join('') : '<p>当前没有在店保管的修理机器原件。</p>'}</section>`;
 }
