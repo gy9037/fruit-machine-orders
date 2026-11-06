@@ -66,10 +66,10 @@ export class CoinQueue {
    * 追加一笔已确认的成功事件。同一稳定 ID 只接收一次；count 是本次事件的整币数量。
    * 返回 false 表示重复事件，不改任何计数。
    */
-  enqueue(id: string, count: number, now: number): boolean {
+  enqueue(id: string, count: number, now: number, visualNow = now): boolean {
     if (typeof id !== 'string' || id === '') throw new TypeError('稳定成功事件 ID 不能为空');
     if (!Number.isSafeInteger(count) || count <= 0) throw new RangeError('投币数量必须是正安全整数');
-    if (!validNow(now)) throw new TypeError('需要单调时间戳');
+    if (!validNow(now) || !validNow(visualNow)) throw new TypeError('需要单调时间戳');
     if (!Number.isSafeInteger(this.accepted + count)) throw new RangeError('投币计数溢出');
     if (this.seen.has(id)) return false;
     this.seen.add(id);
@@ -79,7 +79,8 @@ export class CoinQueue {
     this.lastSuccessAt = now;
     this.pending += count;
     this.accepted += count;
-    this.update(now);
+    // 图片未就绪可冻结视觉时钟；800ms连续输入判断仍使用真实事件时间now。
+    this.update(visualNow);
     return true;
   }
 
