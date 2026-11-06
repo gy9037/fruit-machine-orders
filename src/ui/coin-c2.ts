@@ -99,6 +99,22 @@ export function c2CoinState(ms: number, i = 0, position = i): CoinState | null {
   return { i, position, x, y, angle, phase, fall, falling: ms >= fallAt, alpha: clamp(ms / 55), release, fallAt };
 }
 
+/** 参考图的两叠竖币并排；仅等待层排布，队首/投入口和原C2动效不变。 */
+export function c2WaitingX(position: number): number {
+  const at = (rank: number) => rank === 0 ? 1000 : 1200 + ((rank - 1) % 2) * 320 + Math.floor((rank - 1) / 2) * 24;
+  const rank = Math.max(0, Math.min(7, position));
+  const low = Math.floor(rank), high = Math.ceil(rank);
+  return at(low) + (at(high) - at(low)) * smooth(rank - low);
+}
+
+/** 中段放入、贴槽推进、口沿和下落原样返回；只在放稳等待时平滑排成两叠。 */
+export function c2RenderedCoinState(ms: number, i = 0, position = i, age = Infinity): CoinState | null {
+  const state = c2CoinState(ms, i, position);
+  if (state === null || position <= 0 || ms < 220 || ms >= state.release) return state;
+  const mix = smooth(clamp((age - 220) / 100));
+  return { ...state, x: state.x + (c2WaitingX(position) - state.x) * mix };
+}
+
 interface CoinC2Options {
   stage: HTMLElement;
   assets: CoinC2Assets;
@@ -310,7 +326,7 @@ export class CoinC2Renderer {
     if (ctx === null) return;
     const states = this.queue
       .visuals(now)
-      .map((visual) => c2CoinState(visual.localMs, visual.slot, visual.position))
+      .map((visual) => c2RenderedCoinState(visual.localMs, visual.slot, visual.position, now - visual.born))
       .filter((state): state is CoinState => state !== null);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (states.length === 0 || this.tokenSprites.length === 0 || this.shadowSprite === null) return;
