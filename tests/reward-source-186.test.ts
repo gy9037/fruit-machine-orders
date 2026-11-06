@@ -8,14 +8,20 @@ import { driver, withItems } from './t4-helpers';
 import { v2Repaired } from './first-repair-helpers';
 
 describe('#186 reward displays use settlement units and sources', () => {
-  it('labels every ordinary lamp with its real multiplier and makes the award conversion reachable', async () => {
+  it('keeps small inner and large outer real multipliers distinct and makes award conversion reachable', async () => {
     const h = await mount(); openMachine(h);
-    // #219默认隐藏；玩家明确开启后，原逐格倍率/奖励来源合同继续成立。
+    // #219小图标内部×3常驻；只有大图标外围受开关控制，逐格奖励来源不变。
     expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
     h.click('[data-testid=lamp-multipliers-toggle]');
     for (const cell of h.config.machine.cells.filter(c => c.symbolId !== null)) {
       const lamp = h.root.querySelector(`.mc-board [data-cell-index="${cell.index}"]`)!;
-      expect(lamp.querySelector('.m35-lamp-mult')?.textContent).toBe(`×${cell.multiplier}`);
+      if (lamp.classList.contains('icon-sm')) {
+        expect(lamp.querySelector('.m35-lamp-mult')).toBeNull();
+        expect(lamp.querySelector('.m35-lamp-inner-mult')?.textContent).toBe(`×${cell.multiplier}`);
+      } else {
+        expect(lamp.querySelector('.m35-lamp-mult')?.textContent).toBe(`×${cell.multiplier}`);
+        expect(lamp.querySelector('.m35-lamp-inner-mult')).toBeNull();
+      }
     }
     const table = h.root.querySelector('[data-testid=mc-rewards]')!;
     expect(table.textContent).toContain('得分倍率');
