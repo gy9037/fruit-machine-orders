@@ -45,7 +45,7 @@ describe('#139 水果机整页舞台', () => {
     expect(cards.map(x)).toEqual([...cards.map(x)].sort((a, b) => a - b));
     expect([...board.querySelectorAll('.mc-stock-overview [data-action=nav]')].map((b) => b.getAttribute('data-arg'))).toEqual(['inventory', 'workshop']);
     // 第三入口“校准”不再落到恢复与存档。
-    expect(board.querySelector('.mc-stock-overview [data-testid=machine-calibration]')!.getAttribute('data-action')).toBe('machine-calibration');
+    expect(board.querySelector('.mc-stock-detail [data-testid=machine-calibration]')!.getAttribute('data-action')).toBe('machine-calibration');
     // 投币口位于正面操作排左端，与启动键、押分区分开。
     const slot = board.querySelector<HTMLElement>('[data-testid=machine-coin-slot]')!;
     expect([x(slot), Number(slot.style.getPropertyValue('--y'))]).toEqual([802, 718]);
@@ -96,7 +96,7 @@ describe('#139 Round2：校准入口与舞台适配', () => {
     openMachine(h);
     h.click('[data-testid=machine-calibration]');
     expect(h.app['ui'].page).toBe('machine');
-    const rec = h.root.querySelector<HTMLDetailsElement>('[data-testid=first-repair]')!;
+    const rec = h.root.querySelector<HTMLDetailsElement>('[data-testid=dialog] [data-testid=first-repair]')!;
     expect(rec.tagName).toBe('DETAILS');
     expect(rec.open).toBe(true);
     expect(rec.textContent).toContain('首次校准已提交');

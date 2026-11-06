@@ -48,7 +48,7 @@ import { StoryPlayer } from './prologue-player';
 import type { StoryMode } from './prologue-player';
 import { browserAudioDeps, NO_FACTS, PrologueAudio, validateAudioManifest } from './prologue-audio';
 import type { AudioFacts, PrologueAudioDeps } from './prologue-audio';
-import { repairGoal, renderRepairGoal } from './views/first-repair';
+import { repairGoal, renderRepairGoal, renderFirstRepair } from './views/first-repair';
 
 export type GameLike = Pick<
   Game,
@@ -2417,7 +2417,13 @@ export class App {
         (this.pageHeading())?.focus();
         return;
       case 'machine-calibration': {
-        // 水果机左下“校准”：打开开台准备/首次校准记录（进行中=开台准备卡的详情；已完成=顶部“开台准备已完成”记录），不是“恢复与存档”。
+        if (s && tutorialFacts(s).completed) {
+          return this.openDialog({id:'repair-history',title:'修理与开台记录',
+            body:()=>renderFirstRepair(this.ctx(),{openHistory:true,allowRepair:false}),
+            confirmLabel:null,cancelLabel:'关闭记录'},trigger);
+        }
+
+        // 未完成仍展开当前修理详情；完成后仅由玩家主动打开独立记录，不在顶部常驻。
         const repair = this.regions.drawer.querySelector<HTMLElement>('[data-testid=first-repair]');
         const details = repair === null ? null : repair instanceof HTMLDetailsElement ? repair : repair.querySelector<HTMLDetailsElement>('details.repair-history');
         if (details === null) {

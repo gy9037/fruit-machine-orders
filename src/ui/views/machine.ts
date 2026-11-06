@@ -2,7 +2,7 @@
 // 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
 // #120 机台分账：投币换机台分、押分只扣整数分；余额、可押整数分、还差金额都读领域 creditBalance／coinsNeeded，UI 不另算。
 
-import { betCost, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, settle, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState } from '../../domain';
+import { betCost, tutorialFacts, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, settle, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState } from '../../domain';
 import type { CreditBalance, GameState, PendingSpin, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, inventoryFruitIcon, symbolDrawAsset, symbolDrawId } from '../assets';
 import { betPresetTarget } from '../bets';
@@ -713,6 +713,7 @@ function inventoryPanel(ctx: Ctx, s: GameState): string {
       <button type="button" data-action="nav" data-arg="inventory">${icon('inventory')}去库存</button>
       <button type="button" data-action="nav" data-arg="workshop">${icon('wrench')}去改装</button>
       <button type="button" data-action="nav" data-arg="recovery">${icon('recycle')}机器校准</button>
+      <button type="button" data-action="machine-calibration" data-testid="machine-calibration">查看修理记录</button>
     </div>
   </section>`;
 }
@@ -790,7 +791,6 @@ function stockOverview(ctx: Ctx, s: GameState): string {
       ${ctx.config.components.slots.map((slot) => `<span title="${esc(`${names[slot] ?? '增强槽'} ${s.machine.slots[slot] ? '已装' : '空'}`)}">${esc(names[slot] ?? '增强槽')}</span>`).join('')}
       <button type="button" data-action="nav" data-arg="inventory" data-testid="machine-inventory">库存</button>
       <button type="button" data-action="nav" data-arg="workshop" data-testid="machine-workshop">改装</button>
-      <button type="button" data-action="machine-calibration" data-testid="machine-calibration">${s.firstRepair.mode === 'required' && s.firstRepair.version === 2 ? '修理机器' : '校准'}</button>
     </div>
   </section>`;
 }
@@ -850,7 +850,7 @@ export function renderMachine(ctx: Ctx): string {
       <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1524, 8, 62, 62])}><span class="m35-gear" aria-hidden="true">⚙</span></button>
     </header>
     ${tunedDrive ? `<p class="mc-tuned-note at" data-testid="machine-tuned-note" ${at([520, 64, 220, 26])}>运转已装 · 调校灯亮</p><span class="mc-tuned-band at" data-testid="machine-tuned-band" ${at([760, 190, 18, 600])} aria-hidden="true"></span>` : ''}
-    ${tutorialSale(s) === null ? renderFirstRepair(ctx) : ''}
+    ${!tutorialFacts(s).completed ? renderFirstRepair(ctx) : ''}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
          <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) || tutorialDriveRepaired(s) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
@@ -878,7 +878,7 @@ export function renderMachine(ctx: Ctx): string {
         ${resultCard(ctx, s)}
         ${feedbackPanel(ctx, s, ui, null)}
         ${stockOverview(ctx, s)}
-        <details class="mc-side-details m35-details at" ${at([608, 263, 88, 20])}><summary aria-label="存货与组件详情">详情</summary><div class="mc-stock-detail">${s.firstRepair.mode === 'legacy' ? `<div class="mc-legacy-detail">${tutorialSale(s) === null ? renderFirstRepair(ctx) : ''}</div>` : ''}${inventoryPanel(ctx, s)}</div></details>
+        <details class="mc-side-details m35-details at" ${at([608, 263, 88, 20])}><summary aria-label="存货与组件详情">详情</summary><div class="mc-stock-detail">${s.firstRepair.mode === 'legacy' ? `<div class="mc-legacy-detail">${!tutorialFacts(s).completed ? renderFirstRepair(ctx) : ''}</div>` : ''}${inventoryPanel(ctx, s)}</div></details>
       </aside>
     </div>
     <p class="m35-missing" aria-hidden="true">${missing.map(esc).join(' · ')}</p>
