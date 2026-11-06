@@ -5,10 +5,6 @@ import type { AudioManifest } from './prologue-audio';
 import { gameMusicAssets } from './game-music-assets';
 import { localAudioAssetUrl } from './audio-asset-url';
 
-const files = import.meta.glob('../../assets/opening-music/003_Vaporware_2.mp3', {
-  query: '?url', import: 'default', eager: true,
-}) as Record<string, string>;
-
 /** 本地试听：原曲不处理；连续选段由现有声床衔接，响度尚未听审。 */
 export function openingMusicManifest(url: string, loop = false): AudioManifest {
   return {
@@ -26,7 +22,7 @@ export function openingMusicManifest(url: string, loop = false): AudioManifest {
 }
 
 export function openingCandidate(): AudioManifest | null {
-  const url = files['../../assets/opening-music/003_Vaporware_2.mp3']
-    ?? gameMusicAssets().find((asset) => asset.id === 'vaporware')?.url;
+  // r2 handoff: the separate opening original is provenance only; use the active music mapping.
+  const url = gameMusicAssets().find((asset) => asset.id === 'vaporware')?.url;
   return url ? openingMusicManifest(url) : null;
 }

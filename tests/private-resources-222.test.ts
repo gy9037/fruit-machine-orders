@@ -76,8 +76,10 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     expect(tracks.map(x => x.id)).toEqual(hasMusic ? ['vaporware', 'head-in-the-sand', 'happy-vibes', 'jrpg-piano'] : []);
     for (const track of tracks) expect(existsSync(resolve(track.url.replace(/^\//, '').split('?')[0]!))).toBe(true);
     const opening = openingCandidate();
-    expect(opening !== null).toBe(hasMusic || existsSync('assets/opening-music/003_Vaporware_2.mp3'));
+    expect(opening !== null).toBe(hasMusic);
     if (opening) {
+      expect(opening.assets[0]!.url).toBe(tracks.find(t => t.id === 'vaporware')!.url);
+      expect(opening.assets[0]!.url).not.toContain('/assets/opening-music/');
       expect(opening.cues.map(c => c.shot)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09']);
       expect(opening.cues.every(c => c.layer === 'mus')).toBe(true);
     }

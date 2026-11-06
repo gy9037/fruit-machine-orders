@@ -5,7 +5,7 @@ import { openingCandidate } from '../src/ui/opening-candidate';
 
 describe('#148 开场音乐资源沿用本地入包资源', () => {
   beforeEach(() => { mock.tracks = []; });
-  it('没有专用开场目录时仍使用入包的 Vaporware', () => {
+  it('r2开场沿用当前经营音乐Vaporware映射；不消费来源参考原件', () => {
     mock.tracks = [{ id: 'happy-vibes', url: './happy.mp3' }, { id: 'vaporware', url: './vaporware.mp3' }];
     const manifest = openingCandidate();
     expect(manifest?.assets[0]?.url).toBe('./vaporware.mp3');
