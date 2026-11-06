@@ -10,7 +10,7 @@
 |交付订单|OrderDelivered，成功交付1张算1次|接单、拒绝、取消、超时、失败交付|
 |搜完箱子|BoxCompleted，整箱原子入库1次|买箱、逐件揭晓、重复收取|
 |搜完工坊箱|BoxCompleted 且原箱型是 workshop|引导旧货箱和其他箱型|
-|接待客人|PreferenceDiscovered，成功询问喜好；新手目标只需1位|自动到店/离店、打开页面、无效来访|
+|接待客人|PreferenceDiscovered首次询问、GiftSettled实际赠果、PurchaseSettled.bought=true成交，或旧RecommendSettled.converted=true；新手目标只需1位|自动到店/离店、打开页面、无效来访、未成交购买|
 |完成引导|领域教学出售完成后，在引导欢迎页点继续；CompleteGuide 只确认已有事实|跳过、提前请求完成|
 |入群人数/等级/增强槽|当前真实入群人数、零件最高等级、已装增强槽数；保存已达到的最高值|未成交/未入群、失败升级/安装|
 

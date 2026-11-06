@@ -139,6 +139,43 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     expect(TASKS.filter(t => ['joined', 'reception'].includes(t.metric)).every(t => taskClaimed(r.s(), t))).toBe(true);
     expect(checkInvariants(r.s(), cfg)).toEqual([]);
   });
+  it.each(['gift', 'purchase'] as const)('旧档已知喜好客人的真实%s接待仍可完成；未成交与无效操作不计', (mode) => {
+    const cfg = sampleConfig(); cfg.features.customerFlow = true;
+    cfg.customers.candidates = cfg.customers.candidates.slice(0, 1);
+    cfg.customers.firstVisitMs = cfg.customers.repeatVisitMs = { min: 1, max: 1 };
+    cfg.customers.conversion.gift = cfg.customers.conversion.giftMatched = bpRatio(10000);
+    cfg.customers.conversion.purchase = cfg.customers.conversion.purchaseMatched = bpRatio(0);
+    const initial = newState(cfg);
+    for (const id of Object.keys(initial.inventory.fruits)) initial.inventory.fruits[id] = 1000;
+    const old = runner(cfg, initial); old.ok({ type: 'StartCustomerFlow' });
+    const arrive = (r: ReturnType<typeof runner>) => {
+      while (r.s().customers.activeVisitId === null) r.ok({ type: 'Tick', deltaMs: 1000, online: true });
+      return r.s().customers.activeVisitId!;
+    };
+    const first = arrive(old); old.ok({ type: 'DiscoverPreference', visitId: first });
+    const fruitId = cfg.customers.candidates[0]!.preferenceFruitId;
+    old.ok({ type: 'GiftTaste', visitId: first, fruitId });
+    const raw = JSON.parse(JSON.stringify(old.s())); delete raw.tasks; raw.schemaVersion = 12;
+    const migrated = migratePayload(raw, 12, 13); if (!migrated.ok) throw Error(migrated.detail);
+    const r = runner(cfg, migrated.value as GameState);
+    expect(r.s().tasks.lifetime.reception).toBe(0);
+    const known = arrive(r);
+    const discovered = r.ok({ type: 'DiscoverPreference', visitId: known });
+    expect(discovered.events.some(e => e.type === 'PreferenceDiscovered')).toBe(false);
+    expect(r.send({ type: 'GiftTaste', visitId: known, fruitId: 'unknown' }).ok).toBe(false);
+    expect(r.s().tasks.lifetime.reception).toBe(0);
+    const refused = r.ok({ type: 'RecommendPurchase', visitId: known, fruitId });
+    expect(refused.events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'PurchaseSettled', bought: false })]));
+    expect(r.s().tasks.lifetime.reception).toBe(0);
+    cfg.customers.conversion.purchase = cfg.customers.conversion.purchaseMatched = bpRatio(10000);
+    const next = arrive(r);
+    r.ok({ type: mode === 'gift' ? 'GiftTaste' : 'RecommendPurchase', visitId: next, fruitId });
+    expect(r.s().tasks.lifetime.reception).toBe(1);
+    claim(r, TASKS.find(t => t.id === 'beginner-visit')!, cfg);
+    expect(r.send({ type: 'GiftTaste', visitId: next, fruitId }).ok).toBe(false);
+    expect(r.s().tasks.lifetime.reception).toBe(1);
+    expect(checkInvariants(r.s(), cfg)).toEqual([]);
+  });
   it('真实升级Lv2/Lv3和安装三个不同增强槽，之后卸下不撤销已达成成就', () => {
     const cfg = sampleConfig();
     const recipes = cfg.upgrades!.edges.filter(p => p.pathId === 'ledger');
