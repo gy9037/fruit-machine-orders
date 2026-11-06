@@ -153,7 +153,7 @@ export function preparePrologueFruit(root: Element): void {
   }).catch(() => { /* Description remains visible on failure. */ });
 }
 
-/** 18 句中的当前位置：留白段不计编号；用于底栏 V05a · 9/18。 */
+/** 18 句中的当前位置：留白段不计编号；底栏只显示玩家字幕进度，不显示录音绑定编号。 */
 function linePosition(v: StoryView): { id: string | null; index: number; total: number } {
   let index = 0;
   let total = 0;
@@ -173,7 +173,7 @@ function progressText(v: StoryView): string {
   if (v.phase === 'gate') return `05 / 09 · ${v.mode === 'replay' ? '回看暂停' : '轮到你了'}`;
   if (v.phase === 'end') return v.mode === 'first' ? '06 / 09 · 首果已入库' : '09 / 09 · 完';
   const at = linePosition(v);
-  return at.id === null ? `${pad(v.shot)} / 09 · 静场` : `${at.id} · ${at.index}/${at.total}`;
+  return at.id === null ? `${pad(v.shot)} / 09 · 静场` : `字幕 ${at.index}/${at.total}`;
 }
 
 function stage(v: StoryView): string {

@@ -272,6 +272,6 @@ export function buybackSellBody(ctx: Ctx, defId: string, round: number): string 
 export function saleItemVisuals(ctx: Ctx, s: GameState, ids: readonly string[]): string {
   return `<ul class="sale-items">${ids.map(id => {
     const item = s.inventory.items[id];
-    return item ? `<li data-key="sale-${esc(id)}">${itemVisualWithRecycler(item, 36)}<span>${esc(instanceLabel(ctx.config, item))} · ${esc(id)}</span></li>` : '';
+    return item ? `<li data-key="sale-${esc(id)}">${itemVisualWithRecycler(item, 36)}<span>${esc(instanceLabel(ctx.config, item))}</span></li>` : '';
   }).join('')}</ul>`;
 }

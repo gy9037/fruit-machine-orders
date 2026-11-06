@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { fruitName, itemName, playerDiagnostic, qualityBadge, qualityText, symbolName } from '../src/ui/format';
 import { renderBanner } from '../src/ui/views/shell';
 import { renderRecovery, renderSessionPage } from '../src/ui/views/system';
+import { instanceLabel } from '../src/ui/format';
+import { withItems } from './t4-helpers';
+import { withBuybackRows } from './shop-115-helpers';
+import { renderPrologue } from '../src/ui/views/prologue';
+import { StoryPlayer } from '../src/ui/prologue-player';
 import { sampleConfig } from './helpers';
 import { bought118, freshV2 } from './first-repair-helpers';
 import { mount, newState, openMachine } from './t6-helpers';
@@ -38,6 +43,34 @@ describe('#240 玩家文字不暴露内部标识', () => {
     }
     expect(h.state()).toEqual(before);
     expect(h.root.querySelector('[data-action]')).not.toBeNull();
+  });
+  for (const channel of ['buyback','lowprice'] as const) {
+    for (const kind of ['component','junk'] as const) {
+      it(`真实打开${channel}的${kind}确认框：玩家只见名称/等级，取消不改实例与存档`, async () => {
+        const config=sampleConfig(), junk=config.items.find(d=>d.kind==='junk')!;
+        const state=withBuybackRows(withItems(newState(config),config,[{defId:'efficiency'},{defId:junk.id},{defId:'cable_tie'}]),config,['efficiency',junk.id],{pool:'compat'});
+        const item=Object.values(state.inventory.items).find(i=>i.defId===(kind==='component'?'efficiency':junk.id))!;
+        const h=await mount({config,state}); h.app.navigate('shop');
+        h.click(`[data-testid=shop-${channel}]`);
+        h.click(`[data-testid=${channel}-${item.defId}] [data-action=${channel}-sell]`);
+        const dialog=h.root.querySelector<HTMLElement>('[data-testid=dialog]')!;
+        expect(dialog).not.toBeNull();
+        expect(playerText(dialog)).toContain(instanceLabel(config,item));
+        expect(playerText(dialog)).not.toMatch(/\bit_\d+\b/);
+        for(const id of Object.keys(state.inventory.items)) expect(playerText(dialog)).not.toContain(id);
+        check(dialog.innerHTML);
+        expect(dialog.querySelector('.sale-items li')?.lastElementChild?.textContent?.trim()).toBe(instanceLabel(config,item));
+        const before=structuredClone(h.state());h.click('[data-testid=dialog-cancel]');expect(h.state()).toEqual(before);
+        expect(h.state().inventory.items[item.id]).toEqual(item);
+      });
+    }
+  }
+  it('开场实际进度文字只给字幕序号，不露录音绑定ID', () => {
+    const player=new StoryPlayer('replay',{now:()=>0,timer:()=>{},onChange:()=>{}});
+    const root=document.createElement('div');root.innerHTML=renderPrologue(player.view(),'none',true,{status:null,error:null,notice:null});
+    expect(root.querySelector('[data-testid=prologue-progress]')?.textContent).toBe('字幕 1/18');
+    expect(playerText(root)).not.toMatch(/\bV\d{2}[a-z]\b/);
+    expect(root.querySelector('[data-line]')?.getAttribute('data-line')).toBe('V01a'); // internal binding stays
   });
   it('未知字典项和品质提示不用原始ID；诊断仅在展示时脱敏，原始诊断不变', async () => {
     const config = sampleConfig();
