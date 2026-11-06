@@ -283,10 +283,10 @@ describe('暂停、等候与送客', () => {
     expect(d.s().customers.activeVisitId).toBeNull();
 
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.advance(1_000);
+    d.advance(500);
     expect(d.s().boxes?.status).toBe('opening');
     expect(d.s().timers.visitElapsedMs).toBe(500);
-    d.advance(1_500);
+    d.advance(1_000);
     expect(d.s().boxes?.status).toBe('revealing');
     expect(d.s().timers.visitElapsedMs).toBe(500);
     expect(d.s().customers.activeVisitId).toBeNull();

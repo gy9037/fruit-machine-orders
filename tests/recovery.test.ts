@@ -216,8 +216,8 @@ describe('冷却只计有效经营时间', () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'gray' });
     const d = driver(cfg, withCooldown(poor(1200, { cfg }), 30_000));
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    // 入场 2 秒 + 两件 gray 各 3 秒 = 8 秒。
-    d.advance(8_000);
+    // 已批入场 1 秒 + 两件 gray 各 1 秒 = 3 秒。
+    d.advance(3_000);
     expect(d.s().boxes).toBeNull();
     expect(d.s().timers.recoveryCooldownMs).toBe(30_000);
     d.advance(1_000);

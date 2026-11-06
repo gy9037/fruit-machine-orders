@@ -252,18 +252,18 @@ describe('搜箱会话恢复', () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'gray' });
     const d = driver(cfg);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.advance(3500);
+    d.advance(1500);
     const mid = d.s();
-    expect(mid.boxes).toMatchObject({ status: 'revealing', revealIndex: 0, revealElapsedMs: 1500 });
+    expect(mid.boxes).toMatchObject({ status: 'revealing', revealIndex: 0, revealElapsedMs: 500 });
     const storage = new MemoryStorage();
     seedStorage(storage, mid, undefined, cfg);
     const game = makeTab({ storage, locks: new MockLockManager(), config: cfg, tabId: 'g' });
     await game.start();
     expect(game.getState()?.boxes).toEqual(mid.boxes);
-    run(game, 0, 1500);
+    run(game, 0, 500);
     expect(game.getState()?.boxes).toMatchObject({ revealIndex: 1, revealElapsedMs: 0 });
     expect(stored(storage).boxes).toMatchObject({ revealIndex: 1 });
-    run(game, 10_000, 3000);
+    run(game, 10_000, 1000);
     expect(game.getState()?.boxes).toBeNull();
     expect(stored(storage).boxes).toBeNull();
     expect(Object.values(stored(storage).inventory.items).every((it) => it.location === 'warehouse')).toBe(true);
@@ -272,12 +272,12 @@ describe('搜箱会话恢复', () => {
   it('入场阶段刷新同样保持', async () => {
     const d = driver(config);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.advance(1000);
+    d.advance(500);
     const storage = new MemoryStorage();
     seedStorage(storage, d.s());
     const game = await writerTab(storage);
     expect(game.getState()?.boxes?.status).toBe('opening');
-    expect(game.getState()?.timers.boxOpenElapsedMs).toBe(1000);
+    expect(game.getState()?.timers.boxOpenElapsedMs).toBe(500);
   });
 });
 
@@ -327,7 +327,7 @@ describe('AC-026—AC-029 离线、隐藏与多上下文计时', () => {
     await game.start();
     const r0 = remainingOf(game.getState());
     game.dispatch({ type: 'BuyBox', boxTypeId: 'scrap' });
-    let t = run(game, 0, 7_000);
+    let t = run(game, 0, 2_000);
     expect(game.getState()?.boxes).not.toBeNull();
     expect(remainingOf(game.getState())).toBe(r0);
     t = run(game, t, 2_000);
