@@ -138,7 +138,9 @@ describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
     expect(h.root.querySelector('[data-testid=shop-buyback-page]')).not.toBeNull();
     expect(h.text('[data-testid=buyback-round]')).toContain('第 1 轮');
     h.click('[data-action=nav][data-arg=recovery]');
-    expect(h.text('[data-testid=save-catalog-migration]')).toContain('已接入目录与周期收购（m1@m1-economy-2 → m1@m1-economy-3）');
+    expect(h.text('[data-testid=save-catalog-migration]')).toContain('已接入目录与周期收购');
+    expect(h.text('[data-testid=save-catalog-migration]')).not.toContain('m1@');
+    expect(h.state().flags.catalogMigration).toMatchObject({fromConfigId:'m1@m1-economy-2',toConfigId:'m1@m1-economy-3'});
   });
 });
 
@@ -170,7 +172,9 @@ describe('#115 修复：两条迁移横幅各自关闭 [happy-dom＋合法前置
     expect(has('banner-fruit-rules')).toBe(false);
     expect(has('banner-catalog-rules')).toBe(false);
     h.click('[data-action=nav][data-arg=recovery]');
-    expect(h.text('[data-testid=save-catalog-migration]')).toContain('m1@m1-economy-2 → m1@m1-economy-3');
+    expect(h.text('[data-testid=save-catalog-migration]')).toContain('已接入目录与周期收购');
+    expect(h.text('[data-testid=save-catalog-migration]')).not.toContain('m1@');
+    expect(h.state().flags.catalogMigration).toMatchObject({fromConfigId:'m1@m1-economy-2',toConfigId:'m1@m1-economy-3'});
   });
 
   it('反向：先关四果横幅，目录横幅仍在', async () => {

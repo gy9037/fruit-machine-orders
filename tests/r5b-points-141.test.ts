@@ -665,7 +665,9 @@ describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
     expect(detail).toContain('迁移前规则，按当时结果');
     expect(h.text('[data-testid=banner-point-rules]')).toContain('特殊符号奖励改为机台积分');
     h.app.handle('nav', 'recovery');
-    expect(h.text('[data-testid=save-point-migration]')).toContain('m1@m1-economy-4 → m1@m1-economy-5');
+    expect(h.text('[data-testid=save-point-migration]')).toContain('特殊符号奖励改为机台积分');
+    expect(h.text('[data-testid=save-point-migration]')).not.toContain('m1@');
+    expect(h.state().flags.pointRuleMigration).toMatchObject({fromConfigId:'m1@m1-economy-4',toConfigId:'m1@m1-economy-5'});
     h.game.close();
   });
 

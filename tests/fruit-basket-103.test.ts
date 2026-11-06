@@ -525,7 +525,9 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     const h = await mount({ storage: seededStorage(buildLegacy().text) });
     h.app.handle('nav', 'recovery');
     const text = h.text('[data-testid=save-fruit-migration]');
-    expect(text).toContain('已按四果规则更新（m1@m1-economy-1 → m1@m1-economy-2）');
+    expect(text).toContain('已按四果规则更新');
+    expect(text).not.toContain('m1@');
+    expect(h.state().flags.fruitRuleMigration).toMatchObject({fromConfigId:'m1@m1-economy-1',toConfigId:'m1@m1-economy-2'});
     expect(text).toContain('现金不变、不发报酬');
     const list = h.text('[data-testid=legacy-backups]');
     expect(list).toContain('最多 3 份备份');
