@@ -4,6 +4,17 @@ import type { GameConfig } from './config';
 import type { GameState, LedgerReason, RepairRef } from './types';
 import { layoutBoxV2 } from './box-layout';
 
+// #217 R5前已购首修箱没有另存品质表版本；逐件revealMs本身就是锁定快照。
+// 只允许整箱匹配当前表或已知旧表，不接受混搭或任意时长，不改存档。
+const PRE_R5_REVEAL_MS: Readonly<Record<string, number>> = { gray: 3000, green: 2000, blue: 4000, purple: 3000, gold: 5000, red: 6000 };
+function repairBoxTimingMatches(state: GameState, config: GameConfig): boolean {
+  const entries = state.boxes?.entries ?? [];
+  const quality = (itemId: string) => config.items.find(d => d.id === state.inventory.items[itemId]?.defId)?.qualityId;
+  const current = entries.every(e => e.revealMs === config.qualities.find(q => q.id === quality(e.itemId))?.revealMs);
+  const historical = config.key === 'm1@m1-economy-6' && entries.every(e => e.revealMs === PRE_R5_REVEAL_MS[quality(e.itemId) ?? '']);
+  return current || historical;
+}
+
 /** 形状由 envelope 严格检查；这里核永久事实与所有权跨引用，不从裁剪窗口补造历史。 */
 export function checkFirstRepair(state: GameState, config?: GameConfig): string[] {
   const errors: string[] = [];
@@ -125,8 +136,9 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
         if (active && config) for (const entry of active.entries) {
           const item = state.inventory.items[entry.itemId];
           const def = config.items.find(d => d.id === item?.defId);
-          if (!def || entry.cells.w !== def.footprint?.w || entry.cells.h !== def.footprint?.h || entry.revealMs !== config.qualities.find(q => q.id === def.qualityId)?.revealMs) bad('配件箱尺寸/品质耗时漂移');
+          if (!def || entry.cells.w !== def.footprint?.w || entry.cells.h !== def.footprint?.h) bad('配件箱尺寸漂移');
         }
+        if (active && config && !repairBoxTimingMatches(state, config)) bad('配件箱品质耗时漂移');
         if (active && config) {
           const defs = f.box.itemIds.map(id => config.items.find(d => d.id === state.inventory.items[id]?.defId));
           if (defs.every(d => d?.footprint)) {
@@ -232,8 +244,9 @@ export function checkFirstRepair(state: GameState, config?: GameConfig): string[
       if (active && config) for (const entry of active.entries) {
         const item = state.inventory.items[entry.itemId];
         const def = config.items.find(d => d.id === item?.defId);
-        if (!def || entry.cells.w !== def.footprint?.w || entry.cells.h !== def.footprint?.h || entry.revealMs !== config.qualities.find(q => q.id === def.qualityId)?.revealMs) bad('固定箱尺寸/品质耗时漂移');
+        if (!def || entry.cells.w !== def.footprint?.w || entry.cells.h !== def.footprint?.h) bad('固定箱尺寸漂移');
       }
+      if (active && config && !repairBoxTimingMatches(state, config)) bad('固定箱品质耗时漂移');
       if (active && config) {
         const defs = [REPAIR_PARTS.drive, REPAIR_PARTS.dispense].map(p => config.items.find(d => d.id === p.defId));
         if (defs.every(d => d?.footprint)) {

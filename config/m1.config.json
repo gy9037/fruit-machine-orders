@@ -451,25 +451,25 @@
     ],
     "QUALITY_TABLE": {
       "gray": {
-        "reveal_seconds": 3
+        "reveal_seconds": 1
       },
       "green": {
-        "reveal_seconds": 2
+        "reveal_seconds": 1.5
       },
       "blue": {
-        "reveal_seconds": 4
+        "reveal_seconds": 2
       },
       "purple": {
         "reveal_seconds": 3
       },
       "gold": {
-        "reveal_seconds": 5
+        "reveal_seconds": 4
       },
       "red": {
-        "reveal_seconds": 6
+        "reveal_seconds": 5
       }
     },
-    "BOX_OPEN_SECONDS": 2,
+    "BOX_OPEN_SECONDS": 1,
     "COMPONENT_UPGRADES": {
       "catalog": "catalog-111",
       "source": "[已确认] #101 comment6384999971（R4 用户决定：三级效果表、纯材料零币费、初装只需本体、等级随物品、精确余分与旧节能自愿转换）；comment6385816165（APPROVED 第 1 项：16 条配方作首轮实现与验证基准）。效果与配方数据在 src/domain/catalog，不在本文件复制；[项目设定] 经济平衡未验收，不是原厂参数",

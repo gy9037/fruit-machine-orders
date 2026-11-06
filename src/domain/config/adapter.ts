@@ -81,6 +81,16 @@ class Reader {
     return 0;
   }
 
+  /** 品质揭晓秒数允许小数，领域仍只接受精确到整数毫秒的时长。 */
+  milliseconds(path: string, value: unknown): number {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      const ms = value * 1000, rounded = Math.round(ms);
+      if (Number.isSafeInteger(rounded) && Math.abs(ms - rounded) <= Number.EPSILON * Math.max(1, Math.abs(ms)) * 4) return rounded;
+    }
+    this.fail(path, '必须是非负、可换算为安全整数毫秒的秒数');
+    return 0;
+  }
+
   str(path: string, value: unknown): string {
     if (typeof value === 'string' && value !== '') return value;
     this.fail(path, `必须是非空字符串，实际为 ${JSON.stringify(value)}`);
@@ -298,7 +308,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
   const qualities: QualityDef[] = r.entries('params.QUALITY_TABLE', p('QUALITY_TABLE')).map(([qid, value]) => {
     const path = `params.QUALITY_TABLE.${qid}`;
     const q = r.obj(path, value);
-    const revealMs = r.int(`${path}.reveal_seconds`, q.reveal_seconds) * 1000;
+    const revealMs = r.milliseconds(`${path}.reveal_seconds`, q.reveal_seconds);
     if (catalogMode) {
       for (const key of Object.keys(q)) if (key !== 'reveal_seconds') r.fail(`${path}.${key}`, '目录版品质表只含 reveal_seconds');
       return { id: qid, revealMs, legacy: null };

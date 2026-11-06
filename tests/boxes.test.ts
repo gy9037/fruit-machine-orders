@@ -204,12 +204,12 @@ describe('AC-031 箱格与顺序（系统 §6.2）', () => {
 describe('AC-032 品质耗时与扫描器（经济 §5.1、§6）', () => {
   it.each([
     // 品质、无扫描器揭晓毫秒、扫描器 ×0.75 后（向下取整）
-    ['gray', 3000, 2250],
-    ['green', 2000, 1500],
-    ['blue', 4000, 3000],
+    ['gray', 1000, 750],
+    ['green', 1500, 1125],
+    ['blue', 2000, 1500],
     ['purple', 3000, 2250],
-    ['gold', 5000, 3750],
-    ['red', 6000, 4500],
+    ['gold', 4000, 3000],
+    ['red', 5000, 3750],
   ])('%s：入场与揭晓在阈值前 1ms 未完成、到阈值完成（%i／%i ms）', (quality, plain, scanned) => {
     for (const [withScanner, ms] of [
       [false, plain],
@@ -220,6 +220,7 @@ describe('AC-032 品质耗时与扫描器（经济 §5.1、§6）', () => {
       const d = driver(cfg, start);
       d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
       expect(box(d.s()).entries[0]!.revealMs).toBe(ms);
+      expect(openMs).toBe(1000);
       d.advance(openMs - 1);
       expect(box(d.s()).status).toBe('opening');
       expect(types(d.ok({ type: 'Tick', deltaMs: 1, online: true }))).toEqual(['BoxOpened']);
@@ -257,23 +258,23 @@ describe('跨 Tick 切段与订单暂停（系统 §9.3；技术 §6.2）', () =
   }
 
   it('入场余时进入第一件、逐件余时顺延下一件', () => {
-    const cfg = fixedBox(config, 'scrap', { count: 3, quality: 'green' }); // 每件 2000ms
+    const cfg = fixedBox(config, 'scrap', { count: 3, quality: 'green' }); // 每件 1500ms
     const d = driver(cfg);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.tick(700);
-    d.tick(700);
-    expect(d.s().timers.boxOpenElapsedMs).toBe(1400);
-    expect(types(d.ok({ type: 'Tick', deltaMs: 700, online: true }))).toEqual(['BoxOpened']);
+    d.tick(400);
+    d.tick(400);
+    expect(d.s().timers.boxOpenElapsedMs).toBe(800);
+    expect(types(d.ok({ type: 'Tick', deltaMs: 300, online: true }))).toEqual(['BoxOpened']);
     expect(box(d.s())).toMatchObject({ status: 'revealing', revealIndex: 0, revealElapsedMs: 100 });
     expect(d.s().timers.boxOpenElapsedMs).toBe(0);
-    d.tick(950);
-    expect(types(d.ok({ type: 'Tick', deltaMs: 950, online: true }))).toEqual(['BoxItemRevealed']);
+    d.tick(700);
+    expect(types(d.ok({ type: 'Tick', deltaMs: 700, online: true }))).toEqual(['BoxItemRevealed']);
     expect(box(d.s())).toMatchObject({ revealIndex: 1, revealElapsedMs: 0 });
-    d.tick(1000);
+    d.tick(750);
     d.tick(1);
-    expect(types(d.ok({ type: 'Tick', deltaMs: 1000, online: true }))).toEqual(['BoxItemRevealed']);
+    expect(types(d.ok({ type: 'Tick', deltaMs: 750, online: true }))).toEqual(['BoxItemRevealed']);
     expect(box(d.s())).toMatchObject({ revealIndex: 2, revealElapsedMs: 1 });
-    d.advance(1998);
+    d.advance(1498);
     expect(types(d.ok({ type: 'Tick', deltaMs: 1, online: true }))).toEqual(['BoxItemRevealed', 'BoxCompleted']);
   });
 
@@ -284,7 +285,7 @@ describe('跨 Tick 切段与订单暂停（系统 §9.3；技术 §6.2）', () =
     const before = d.s();
     const remaining0 = before.orders.byId[orderId]!.remainingMs!;
     const refill0 = before.timers.refillElapsedMs;
-    d.advance(openMs + 1600);
+    d.advance(openMs + 1100);
     expect(d.s().orders.byId[orderId]!.remainingMs).toBe(remaining0);
     expect(d.s().timers.refillElapsedMs).toBe(refill0);
     // 本 Tick 1000ms：400ms 揭晓完成并入库，余 600ms 归入正常上下文。
@@ -301,7 +302,7 @@ describe('跨 Tick 切段与订单暂停（系统 §9.3；技术 §6.2）', () =
     const { d, orderId } = withActiveOrder(cfg);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
     const remaining0 = d.s().orders.byId[orderId]!.remainingMs!;
-    d.advance(openMs + 2000);
+    d.advance(openMs + 1500);
     expect(d.s().boxes).toBeNull();
     expect(d.s().orders.byId[orderId]!.remainingMs).toBe(remaining0);
     d.tick(250);
@@ -323,11 +324,11 @@ describe('AC-033 离开搜箱与隐藏暂停（系统 §6.3）', () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'green' });
     const d = driver(cfg);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.advance(1500);
+    d.advance(500);
     d.advance(10_000, false);
-    expect(d.s().timers.boxOpenElapsedMs).toBe(1500);
+    expect(d.s().timers.boxOpenElapsedMs).toBe(500);
     expect(box(d.s()).status).toBe('opening');
-    d.advance(500 + 2000 + 300);
+    d.advance(500 + 1500 + 300);
     const mid = box(d.s());
     expect(mid).toMatchObject({ revealIndex: 1, revealElapsedMs: 300 });
     const offline = d.advance(30_000, false);
@@ -338,7 +339,7 @@ describe('AC-033 离开搜箱与隐藏暂停（系统 §6.3）', () => {
     expect(d.s().inventory.items[mid.entries[0]!.itemId]!.location).toBe('box');
     expect(d.send({ type: 'SellBuyback', round: d.s().shop!.round, itemIds: [mid.entries[0]!.itemId] })).toMatchObject({ ok: false, reason: 'E_ITEM_IN_BOX' });
     expect(d.send({ type: 'BuyBox', boxTypeId: 'scrap' })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
-    expect(types(d.advance(1700))).toEqual(['BoxItemRevealed', 'BoxCompleted']);
+    expect(types(d.advance(1200))).toEqual(['BoxItemRevealed', 'BoxCompleted']);
   });
 });
 
@@ -349,10 +350,10 @@ describe('AC-034 入库防重（系统 §6.3 例 K）', () => {
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
     expect(d.send({ type: 'CollectBox', boxId: 'bx_000001' })).toMatchObject({ ok: false, reason: 'E_BOX_ACTIVE' });
     // 揭晓第一件后库存仍无该件
-    d.advance(openMs + 2000);
+    d.advance(openMs + 1500);
     const firstId = itemId(1);
     expect(d.s().inventory.items[firstId]!.location).toBe('box');
-    const events = d.advance(2000);
+    const events = d.advance(1500);
     expect(types(events)).toEqual(['BoxItemRevealed', 'BoxCompleted']);
     const done = d.s();
     expect(events.at(-1)).toEqual({ type: 'BoxCompleted', seq: done.seq, boxId: 'bx_000001', itemIds: [itemId(1), itemId(2)] });

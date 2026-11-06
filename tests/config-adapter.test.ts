@@ -144,12 +144,12 @@ describe('配置适配器：箱子、品质、组件', () => {
       Object.entries(params.QUALITY_TABLE).map(([id, q]) => ({ id, revealMs: q.reveal_seconds * 1000, legacy: null })),
     );
     expect(config.qualities.map((q) => [q.id, q.revealMs])).toEqual([
-      ['gray', 3000],
-      ['green', 2000],
-      ['blue', 4000],
+      ['gray', 1000],
+      ['green', 1500],
+      ['blue', 2000],
       ['purple', 3000],
-      ['gold', 5000],
-      ['red', 6000],
+      ['gold', 4000],
+      ['red', 5000],
     ]);
   });
 
@@ -321,7 +321,7 @@ describe('配置适配器：快照锁定单位换算', () => {
         ],
         "items": 41,
         "key": "m1@m1-economy-6",
-        "openMs": 2000,
+        "openMs": 1000,
         "recovery": [
           100,
           100,
@@ -329,12 +329,12 @@ describe('配置适配器：快照锁定单位换算', () => {
         ],
         "refillIntervalMs": 90000,
         "revealMs": [
-          3000,
+          1000,
+          1500,
           2000,
-          4000,
           3000,
+          4000,
           5000,
-          6000,
         ],
         "shop": [
           600000,
