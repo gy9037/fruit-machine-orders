@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as assets from '../src/ui/assets';
 import type { CoinFeeder } from '../src/ui/coin-feeder';
-import type { CoinQueue } from '../src/ui/coin-queue';
+import { COIN_C2_STEP_MS, type CoinQueue } from '../src/ui/coin-queue';
 import { mount, newState, openMachine, setHidden, type Harness } from './t6-helpers';
 
 const feederOf = (h: Harness): CoinFeeder => (h.app as unknown as { coinFeeder: CoinFeeder }).coinFeeder;
@@ -61,7 +61,7 @@ describe('C2 投币接入', () => {
       for (let now = 0; now < 10000; now += 20) for (const c of q.visuals(now)) releases.add(c.release);
       const times = [...releases].sort((a, b) => a - b);
       expect(times).toHaveLength(11);
-      expect(times[10]! - times[9]!).toBe(240);
+      expect(times[10]! - times[9]!).toBe(COIN_C2_STEP_MS);
       expect(q.snapshot()).toMatchObject({ accepted: 11, completed: 11, busy: false });
     } finally { h.app.dispose(); vi.useRealTimers(); }
   });
