@@ -65,7 +65,8 @@ export function updateTasks(before: GameState, after: GameState, events: readonl
       gain.boxes++;
       if (before.boxes?.boxTypeId === 'workshop') gain.workshop++;
     }
-    if (e.type === 'PreferenceDiscovered') gain.reception = 1;
+    // 老档可能已了解所有人的喜好；实际赠果/成交同样是成功接待，未成交不计。
+    if (e.type === 'PreferenceDiscovered' || e.type === 'GiftSettled' || (e.type === 'PurchaseSettled' && e.bought) || (e.type === 'RecommendSettled' && e.converted)) gain.reception = 1;
   }
   tasks = { ...tasks, lifetime: plus(tasks.lifetime, gain) };
   // 回拨期间不把过去的操作记到最新日，也不开放旧日领取。长期任务仍正常累计。
