@@ -53,6 +53,8 @@ function completedOnce(pending: GameState, actual: GameState): GameState {
   const expected = structuredClone(pending);
   expected.inventory.fruits.apple = (pending.inventory.fruits.apple ?? 0) + 20;
   expected.stats.commandsApplied++;
+  // #240：旧v1真实校准完成即完成引导；仍不发任务奖励，原资产/重放断言全部保留。
+  expected.tasks.guide = true;
   expected.firstRepair = { ...f, calibration: { ...f.calibration, status: 'completed', complete: a.calibration.complete } };
   expect(a.calibration.complete.seq).toBe(pending.seq + 1);
   expect(a.calibration.complete.commandId).toBe(`${actual.sessionId}:${actual.lastCommandSeq}`);

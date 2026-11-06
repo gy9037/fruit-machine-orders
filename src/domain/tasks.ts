@@ -1,5 +1,5 @@
 // R60 #240：已批任务表。计数与领取跟随领域事务保存，事件重放不再进入 apply。
-import table from '../../config/tasks.r60.json';
+import table from './config/tasks.json';
 import type { GameConfig } from './config';
 import { isCalendarDate } from './daily-income';
 import type { DomainEvent } from './events';
