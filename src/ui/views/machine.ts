@@ -850,7 +850,7 @@ export function renderMachine(ctx: Ctx): string {
       <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1524, 8, 62, 62])}><span class="m35-gear" aria-hidden="true">⚙</span></button>
     </header>
     ${tunedDrive ? `<p class="mc-tuned-note at" data-testid="machine-tuned-note" ${at([520, 64, 220, 26])}>运转已装 · 调校灯亮</p><span class="mc-tuned-band at" data-testid="machine-tuned-band" ${at([760, 190, 18, 600])} aria-hidden="true"></span>` : ''}
-    ${renderFirstRepair(ctx)}
+    ${tutorialSale(s) === null ? renderFirstRepair(ctx) : ''}
     <div class="mc-layout">
       <section class="mc-stage" aria-label="水果机展示区">
          <div class="mc-cabinet m35-cabinet${Object.values(s.machine.slots).some((id) => id !== null) || tutorialDriveRepaired(s) ? ' is-tuned' : ''}" data-testid="machine"><span class="mc-tuned-led" aria-hidden="true"></span>
@@ -878,7 +878,7 @@ export function renderMachine(ctx: Ctx): string {
         ${resultCard(ctx, s)}
         ${feedbackPanel(ctx, s, ui, null)}
         ${stockOverview(ctx, s)}
-        <details class="mc-side-details m35-details at" ${at([608, 263, 88, 20])}><summary aria-label="存货与组件详情">详情</summary><div class="mc-stock-detail">${s.firstRepair.mode === 'legacy' ? `<div class="mc-legacy-detail">${renderFirstRepair(ctx)}</div>` : ''}${inventoryPanel(ctx, s)}</div></details>
+        <details class="mc-side-details m35-details at" ${at([608, 263, 88, 20])}><summary aria-label="存货与组件详情">详情</summary><div class="mc-stock-detail">${s.firstRepair.mode === 'legacy' ? `<div class="mc-legacy-detail">${tutorialSale(s) === null ? renderFirstRepair(ctx) : ''}</div>` : ''}${inventoryPanel(ctx, s)}</div></details>
       </aside>
     </div>
     <p class="m35-missing" aria-hidden="true">${missing.map(esc).join(' · ')}</p>
