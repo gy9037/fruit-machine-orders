@@ -25,5 +25,5 @@ export function renderTasks(ctx: Ctx): string {
   }).join('');
   return `<nav class="task-tabs" role="tablist" aria-label="任务分类">${tabs.map(([id, label]) => `<button type="button" id="task-tab-${id}" data-action="task-tab" data-arg="${id}" role="tab" aria-selected="${active === id}" aria-controls="task-list" tabindex="${active === id ? 0 : -1}">${label}</button>`).join('')}</nav>
     <p class="task-help" data-testid="task-help">${active === 'daily' ? `本地日期 ${esc(today)} · 0点刷新，未领取不保留。${rollback ? '日期已回拨，日常暂停；恢复日期后继续。' : '每档每天领一次。'}` : active === 'beginner' ? '新手任务只领一次；抽取水果按获得整果的开奖局数计算。' : '长期成就只领一次，达到过的状态会保留。'}</p>
-    <ul class="task-list" id="task-list" role="tabpanel" aria-labelledby="task-tab-${active}" data-testid="task-list">${rows}</ul>`;
+    <ul class="task-list" id="task-list" role="tabpanel" tabindex="0" aria-labelledby="task-tab-${active}" data-testid="task-list">${rows}</ul>`;
 }

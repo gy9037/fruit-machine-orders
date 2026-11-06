@@ -266,6 +266,7 @@ export class App {
   private confirming = false;
   private focusHeading = false;
   private focusPhoneTab = false;
+  private focusNextTaskClaim = false;
   private hiddenAt: number | null = null;
   /** 文件读取代次：收起面板、换文件或离页后，较早的异步读取结果作废，不回填文本框。 */
   private importReadSeq = 0;
@@ -1064,6 +1065,10 @@ export class App {
         h.tabIndex = -1;
         h.focus();
       } else this.regions.drawer.focus();
+    }
+    if (this.focusNextTaskClaim) {
+      this.focusNextTaskClaim = false;
+      (this.regions.quickorders.querySelector<HTMLElement>('[data-action=task-claim]:not([disabled])') ?? this.regions.quickorders.querySelector<HTMLElement>('[data-testid=task-list]'))?.focus();
     }
     if (this.focusPhoneTab) {
       this.focusPhoneTab = false;
@@ -2739,7 +2744,11 @@ export class App {
         this.regions.quickorders.querySelector<HTMLElement>('[data-action=task-tab][aria-selected=true]')?.focus();
         return;
       case 'task-claim':
-        if (this.act({ type: 'ClaimTask', taskId: arg })) this.toast('info', '任务奖励已放入钱包');
+        if (this.act({ type: 'ClaimTask', taskId: arg })) {
+          this.focusNextTaskClaim = true;
+          this.toast('info', '任务奖励已放入钱包');
+          this.render();
+        }
         return;
       case 'phone-stock':
         this.ui.phoneStockExpanded = !this.ui.phoneStockExpanded;

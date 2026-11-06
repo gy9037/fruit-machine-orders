@@ -50,6 +50,16 @@ describe('#240 任务框实际文字、领取与共享开关', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(document.activeElement?.getAttribute('data-testid')).toBe('quick-order-overlay');
   });
+  it('键盘领取后焦点落到下一可领取项；没有下一项时落到可滚动任务列表', async () => {
+    const s = newState(); s.tasks.guide = true; s.tasks.lifetime.fruitSpins = 10;
+    const h = await mount({ state: s }); h.click('[data-testid=quick-order-overlay]');
+    const first = h.root.querySelector<HTMLElement>('[data-task=beginner-guide] button')!;
+    first.focus(); first.click();
+    expect(document.activeElement?.getAttribute('data-arg')).toBe('beginner-fruit-spins');
+    h.click('[data-task=beginner-fruit-spins] button');
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('task-list');
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('0');
+  });
   it('日常回拨说明玩家可见并拒绝领奖，刷新后仍已领', async () => {
     const s = newState(); s.tasks.daily.day = '2026-11-07'; s.tasks.daily.counters.spins = 30;
     const h = await mount({ state: s, today: () => '2026-11-06' });
