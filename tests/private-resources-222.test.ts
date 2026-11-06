@@ -11,7 +11,7 @@ import { createPrefs } from '../src/app/prefs';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { mount, newState, openMachine, key } from './t6-helpers';
 import { sampleConfig } from './helpers';
-import { withItems } from './t4-helpers';
+import { withItems, driver } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 
 const hasArt = existsSync('assets/plan-art/local-private');
@@ -20,6 +20,46 @@ const files = import.meta.glob(['../assets/plan-art/**/*.svg', '../assets/plan-a
 const toggle = '[data-testid=lamp-multipliers-toggle]';
 
 describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺件集成（没有私包）', () => {
+  it.each(['lao_chen', 'liang_shu', 'xiao_man', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai'])('当前客人 %s 的主景/接待图、独立影和原生命中同步；送客清除', async guest => {
+    const cfg = sampleConfig(); cfg.features.customerFlow = true;
+    cfg.customers.candidates = cfg.customers.candidates.filter(c => c.key === guest);
+    expect(cfg.customers.candidates).toHaveLength(1);
+    cfg.customers.firstVisitMs = { min: 1000, max: 1000 }; // Test-only deterministic arrival.
+    const d = driver(cfg, newState(cfg, `contact-${guest}`));
+    d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
+    const h = await mount({ config: cfg, state: d.s() }); const before = structuredClone(h.state());
+    if (hasArt) {
+      const matrix = guest === 'lao_chen' ? 'matrix(1.08,0,0,1.08,-28,-53)' : 'matrix(1,0,0,1,0,0)';
+      const body = h.root.querySelector<HTMLElement>('.scene-customer-art.is-contact')!;
+      expect(body).not.toBeNull(); expect(body.dataset.customerKey).toBe(guest);
+      expect(body.querySelector('img')?.getAttribute('data-asset-id')).toBe(`R59-GUEST-${guest.toUpperCase()}-CONTACT`);
+      expect(body.style.transform).toBe(matrix); expect(body.style.transformOrigin).toBe('0 0');
+      const shadow = h.root.querySelector<HTMLElement>('.stage-guest-contact-shadow')!;
+      expect(shadow.style.transform).toBe(matrix);
+      expect(shadow.querySelector('img')?.getAttribute('data-asset-id')).toBe(`R59-GUEST-${guest.toUpperCase()}-SHADOW`);
+      const hit = h.root.querySelector<HTMLElement>('.scene-guest-hit-placement')!;
+      expect(hit.style.transform).toBe(matrix);
+      expect(hit.querySelectorAll('button')).toHaveLength(1);
+      expect(hit.querySelector('button')?.style.clipPath).toContain('path(evenodd,');
+      expect(h.root.querySelectorAll('.scene-guest-target button')).toHaveLength(1);
+      h.click('.scene-guest-hit-placement button');
+    } else {
+      expect(h.root.querySelector('[data-contact-transform]')).toBeNull();
+      h.click('[data-testid=quick-reception]');
+    }
+    expect(h.text('[data-testid=page-visit]')).toContain(cfg.customers.candidates[0]!.name);
+    if (hasArt) {
+      const stage = h.root.querySelector<HTMLElement>('.stage-guest.is-contact')!;
+      expect(stage.dataset.customerKey).toBe(guest);
+      expect(stage.style.transform).toBe(h.root.querySelector<HTMLElement>('.stage-guest-contact-shadow')!.style.transform);
+    }
+    expect(h.state()).toEqual(before); // Presentation and entry never settle or create a visitor.
+    h.click('[data-testid=visit-dismiss]');
+    expect(h.state().customers.activeVisitId).toBeNull();
+    expect(h.root.querySelector('.stage-guest.is-contact,.stage-guest-contact-shadow,.scene-guest-hit-placement')).toBeNull();
+    h.game.close();
+  });
+
   it('实际glob同名同字节URL无歧义，各URL能解析；不同内容冲突由索引单测保留', () => {
     expect(buildAssetIndex(files).ambiguous.size).toBe(0);
     for (const url of Object.values(files)) expect(existsSync(resolve(decodeURIComponent(url.replace(/^\//, '').split('?')[0]!)))).toBe(true);

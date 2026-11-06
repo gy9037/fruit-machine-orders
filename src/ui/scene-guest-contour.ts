@@ -1,6 +1,7 @@
 import { assetUrl } from './assets';
 import { esc } from './format';
 import { clippedSceneButton } from './scene-contours';
+import { guestContactMatrix, guestContactStyle } from './guest-contact-placement';
 import { stageGuestContact } from './stage-art';
 
 const files = import.meta.glob('../../assets/plan-art/local-r25/h5/guest-*.json', { import: 'default', eager: true }) as Record<string, unknown>;
@@ -21,10 +22,13 @@ export function sceneGuestContour(key: string, figure: string, button: string): 
   if (!t || !hit?.hitD || !Number.isFinite(t.rimDesignPx) || !Number.isFinite(t.blurDesignPx)
     || [...t.layers, t.underlay].some(id => assetUrl(id) === null)) return '';
   const id = `scene-guest-glow-${key}`;
+  const hitButton = clippedSceneButton(button, hit.hitD, 'hitOcclusionComponents' in hit ? hit.hitOcclusionComponents ?? [] : [], 'guest');
+  // CONTACT art and its hit path must move together; legacy/fallback geometry stays untouched.
+  const placedHit = contact ? `<div class="scene-contour-clip scene-guest-hit-placement" data-contact-transform="${guestContactMatrix(key)}" style="${guestContactStyle(key)}">${hitButton}</div>` : hitButton;
   // Filter one assembled alpha group, output only ring + halo. The original
   // figure remains in its existing layer; no duplicated coloured SourceGraphic.
   return `<div class="scene-contour-target scene-guest-target" data-contour-target="guest" data-customer-key="${esc(key)}">
-    ${clippedSceneButton(button, hit.hitD, 'hitOcclusionComponents' in hit ? hit.hitOcclusionComponents ?? [] : [], 'guest')}
+    ${placedHit}
     <svg class="scene-guest-filter" aria-hidden="true"><defs><filter id="${esc(id)}" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
       <feComponentTransfer in="SourceAlpha" result="alpha"><feFuncA type="discrete" tableValues="0 0 0 1"/></feComponentTransfer>
       <feMorphology in="alpha" operator="dilate" radius="${t.rimDesignPx}" result="expanded"/>

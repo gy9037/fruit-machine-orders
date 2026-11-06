@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { guestContactMatrix, guestContactStyle } from '../src/ui/guest-contact-placement';
+
+function place(key: string, [x, y]: [number, number]) {
+  const m = guestContactMatrix(key).slice(7, -1).split(',').map(Number);
+  return [m[0]! * x + m[2]! * y + m[4]!, m[1]! * x + m[3]! * y + m[5]!];
+}
+
+describe('#221 independent CONTACT runtime candidates', () => {
+  it('老陈保留凳面接触段，将前鞋下沿带回前景地面带；等比不拉长单独的腿', () => {
+    // Approximate visible landmarks in the supplied canvas, not a shared hip anchor.
+    const hip = place('lao_chen', [220, 750]), shoe = place('lao_chen', [400, 944]);
+    expect(hip[0]).toBeGreaterThan(200); expect(hip[0]).toBeLessThan(220);
+    expect(hip[1]).toBeGreaterThan(750); expect(hip[1]).toBeLessThan(762);
+    expect(shoe[1]).toBeGreaterThan(962); expect(shoe[1]).toBeLessThan(974);
+    expect((shoe[0]! - hip[0]!) / 180).toBeCloseTo((shoe[1]! - hip[1]!) / 194);
+    expect(shoe[1]).toBeLessThan(992);
+    expect(guestContactStyle('lao_chen')).toContain('transform-origin:0 0');
+  });
+  it.each(['liang_shu', 'xiao_man', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai', 'unknown', '__proto__', 'constructor'])('%s does not inherit another guest registration', key => {
+    expect(place(key, [217, 743])).toEqual([217, 743]);
+    expect(place(key, [410, 962])).toEqual([410, 962]);
+  });
+});

@@ -3,6 +3,7 @@
 // 全部按 1586×992 完整画布原位叠加，不按各自 bbox 再居中；缺层退回 R12 净件并在 DOM 上标 data-missing。
 // 不改好感、关系、经济、订单、LUCK、音频或规则。
 
+import { guestContactMatrix, guestContactStyle } from './guest-contact-placement';
 import type { BackPlace } from './page-art';
 import { assetUrl } from './assets';
 import { esc } from './format';
@@ -276,8 +277,9 @@ export function stageGuestFigure(
   const keyAttr = ` data-customer-key="${esc(key)}"${avatarId === null ? '' : ` data-avatar-id="${esc(avatarId)}"`}`;
   const contact = stageGuestContact(key);
   if (contact) {
-    const html = `<div class="${esc(className)} stage-guest is-contact"${test}${keyAttr} data-source="${esc(contact.assetId)}" style="left:0;top:0;width:1586px;height:992px">${stageLayer(contact.assetId, 'stage-guest-body')}</div>`;
-    const shadow = stageLayer(`R59-GUEST-${key.toUpperCase()}-SHADOW`, 'stage-guest-contact-shadow');
+    const html = `<div class="${esc(className)} stage-guest is-contact"${test}${keyAttr} data-source="${esc(contact.assetId)}" data-contact-transform="${guestContactMatrix(key)}" style="left:0;top:0;width:1586px;height:992px;${guestContactStyle(key)}">${stageLayer(contact.assetId, 'stage-guest-body')}</div>`;
+    const shadowLayer = stageLayer(`R59-GUEST-${key.toUpperCase()}-SHADOW`, 'stage-guest-shadow-image');
+    const shadow = shadowLayer ? `<div class="stage-guest-contact-shadow" data-contact-transform="${guestContactMatrix(key)}" style="left:0;top:0;width:1586px;height:992px;${guestContactStyle(key)}">${shadowLayer}</div>` : '';
     return { html, shadow, key, source: contact.assetId, missing: null, avatarId };
   }
   if (hasLayers(bodyId, armId)) {
