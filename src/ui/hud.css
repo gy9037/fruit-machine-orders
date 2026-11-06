@@ -560,3 +560,31 @@
 .global-chrome .hud-wallet-amount > span[aria-hidden="true"] { display: none; }
 
 @media (max-width: 800px) { .global-chrome-bottom { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; } .global-chrome-bottom button { flex-shrink: 0; } }
+
+/* #240：原860×(视窗高−144)订单框，宽高均取2/3；左侧手机同开同关。 */
+.quick-orders { inset: auto 16px auto auto; top: 50%; transform: translateY(-50%); width: calc(min(860px, 100vw - 32px) * 2 / 3); height: calc((100dvh - 144px) * 2 / 3); max-height: none; padding: 0; overflow: visible; box-sizing: border-box; }
+.task-panel-body { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 16px; }
+.task-panel-body > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
+.task-panel-body > header button { font-size: 13px; }
+.task-tabs { display: flex; gap: 8px; padding-top: 12px; flex: none; }
+.task-tabs button { flex: 1; }
+.task-tabs [aria-selected=true] { color: #18322c; background: #edd291; border-color: #f5dda5; }
+.task-help { font-size: 12px; line-height: 1.5; margin: 8px 0; flex: none; }
+.task-list { overflow: auto; overscroll-behavior: contain; padding: 0 8px 0 0; margin: 0; list-style: none; min-height: 0; flex: 1; scrollbar-gutter: stable; }
+.task-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 16px; padding: 12px 4px; border-top: 1px solid #8a805b; }
+.task-description h3 { font-size: 15px; line-height: 1.4; margin: 0 0 4px; }
+.task-description p { font-size: 12px; margin: 0 0 6px; }
+.task-description progress { width: 100%; height: 7px; accent-color: #e6bd70; }
+.task-reward { display: grid; gap: 5px; align-content: center; text-align: center; min-width: 72px; }
+.task-reward button { min-height: 32px; padding: 4px 12px; }
+.task-row.is-ready .task-status { color: #ffe59a; }
+.task-row.is-claimed .task-status { color: #a0d2b4; }
+.task-reason { grid-column: 1/-1; font-size: 12px; margin: 0; }
+.task-phone { position: absolute; right: calc(100% + 20px); top: 50%; transform: translateY(-50%); width: min(440px, calc(100vw - min(860px, 100vw - 32px) * 2 / 3 - 64px)); height: min(720px, calc(100dvh - 144px)); padding: 16px; overflow: auto; border: 3px solid #a7a59b; border-radius: 32px; background: #e9e3ce; color: #303b32; }
+@media (max-width: 760px) {
+  .quick-orders { right: 8px; width: calc((100vw - 40px) * .54); height: calc((100dvh - 128px) * 2 / 3); }
+  .task-panel-body { padding: 8px; }
+  .task-phone { right: calc(100% + 8px); width: calc((100vw - 40px) * .46); padding: 8px; }
+  .task-row { grid-template-columns: 1fr; gap: 6px; }
+  .task-reward { display: flex; justify-content: space-between; }
+}

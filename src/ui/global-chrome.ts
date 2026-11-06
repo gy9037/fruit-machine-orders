@@ -3,6 +3,7 @@ import type { Ctx } from './ctx';
 import { PAGE_TITLES } from './ctx';
 import { esc } from './format';
 import { hudWallet } from './hud';
+import { renderTasks } from './views/tasks';
 import { orderBoard } from './views/orders';
 import { currentVisit } from './views/visit';
 
@@ -20,7 +21,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
     <span class="global-machine-slot" data-slot="machine-balance">${slots.balance ?? ''}</span>
     <span class="global-machine-slot" data-slot="machine-settings">${slots.settings ?? ''}</span>
     <span class="global-wallet-label">余额</span>${hudWallet(ctx, { cls: 'global-wallet', testid: 'global-wallet', compact: true })}<span class="global-wallet-unit">币</span>
-    <button type="button" data-action="orders-quick" data-testid="quick-order-overlay" aria-label="手机：查看当前订单" title="当前订单"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>订单</span></button>
+    <button type="button" data-action="orders-quick" data-testid="quick-order-overlay" aria-label="任务：查看进度、奖励和手机" title="任务与手机"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>任务</span></button>
     <button type="button" data-action="nav" data-arg="settings" data-testid="quick-settings" aria-label="设置">设置</button>
     <button type="button" data-action="nav" data-arg="recovery" data-testid="quick-recovery" aria-label="恢复与存档">存档</button>
     <button type="button" data-action="nav" data-arg="help" data-testid="quick-help" aria-label="帮助">?</button>
@@ -31,7 +32,9 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
 export function renderQuickOrders(ctx: Ctx): string {
   return `<div class="quick-orders-backdrop" data-action="orders-quick-close" aria-hidden="true"></div>
     <section class="quick-orders" role="dialog" aria-modal="true" aria-labelledby="quick-orders-title" data-testid="quick-orders-dialog">
-      <header><h2 id="quick-orders-title" tabindex="-1">当前订单</h2><button type="button" data-action="orders-quick-close" data-testid="quick-orders-close">关闭订单</button></header>
-      ${orderBoard(ctx, 'quick-order')}
+      <div class="task-panel-body">
+      <header><h2 id="quick-orders-title" tabindex="-1">任务</h2><button type="button" data-action="orders-quick-close" data-testid="quick-orders-close">关闭任务与手机</button></header>
+      ${renderTasks(ctx)}</div>
+      <aside class="task-phone" aria-label="手机" data-testid="task-phone">${orderBoard(ctx, 'quick-order')}</aside>
     </section>`;
 }

@@ -151,6 +151,7 @@ export interface UiState {
   orderTab: 'offered' | 'active' | 'history';
   /** 手机社群四页签；默认“预定”兼容原有订单入口。 */
   phoneTab: PhoneTab;
+  taskTab?: import('../domain/tasks').TaskCategory;
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
@@ -221,6 +222,7 @@ export interface UiState {
 }
 
 export interface Ctx {
+  today?: string;
   config: GameConfig;
   state: GameState | null;
   status: GameStatus;
@@ -260,16 +262,16 @@ export function modeBlock(status: GameStatus, hasState: boolean): string | null 
 export function trial(ctx: Ctx, body: CommandBody): Trial {
   const { state } = ctx;
   if (ctx.block !== null || state === null) return { ok: false, reason: ctx.block ?? rejectText('E_NO_GAME'), code: 'E_SESSION' };
-  return dryRun(state, ctx.config, body);
+  return dryRun(state, ctx.config, body, ctx.today);
 }
 
-export function dryRun(state: GameState, config: GameConfig, body: CommandBody): Trial {
+export function dryRun(state: GameState, config: GameConfig, body: CommandBody, today?: string): Trial {
   // 下一身份已越出安全整数：真实提交也拿不到身份（#121），直接给容量提示，不让合成的非法序号进入领域身份校验。
   const seq = state.lastCommandSeq + 1;
   if (!Number.isSafeInteger(seq)) return { ok: false, reason: rejectText('E_COUNTER_EXHAUSTED'), code: 'E_COUNTER_EXHAUSTED' };
   let result: ApplyResult;
   try {
-    result = apply(state, { ...body, meta: { sessionId: state.sessionId, seq } } as Command, { config });
+    result = apply(state, { ...body, meta: { sessionId: state.sessionId, seq } } as Command, { config, ...(today === undefined ? {} : { today }) });
   } catch (e) {
     return { ok: false, reason: `无法试算：${e instanceof Error ? e.message : String(e)}`, code: 'E_THROW' };
   }

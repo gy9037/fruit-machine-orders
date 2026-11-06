@@ -152,6 +152,7 @@ export class App {
     page: HOME_PAGE,
     orderTab: 'offered',
     phoneTab: 'orders',
+    taskTab: 'beginner',
     phoneStockExpanded: false,
     visitView: 'home',
     selectedGift: null,
@@ -565,6 +566,7 @@ export class App {
     const status = this.game.status();
     return {
       config: this.config,
+      today: (this.opts.today ?? localDate)(),
       state,
       status,
       ui: this.ui,
@@ -2054,7 +2056,7 @@ export class App {
     if ((this.quickOrdersOpen || this.ui.page === 'orders' || this.ui.page === 'workshop') && target instanceof HTMLElement) {
       const tab = target.closest<HTMLElement>('[role=tab]');
       const list = tab?.closest<HTMLElement>('[role=tablist]');
-      if (tab && list && (list.classList.contains('phone-tabs') || list.classList.contains('order-tabs') || list.classList.contains('ws-clip-tabs')) &&
+      if (tab && list && (list.classList.contains('task-tabs') || list.classList.contains('phone-tabs') || list.classList.contains('order-tabs') || list.classList.contains('ws-clip-tabs')) &&
           ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
         const tabs = [...list.querySelectorAll<HTMLElement>('[role=tab]')];
         const index = tabs.indexOf(tab);
@@ -2062,7 +2064,7 @@ export class App {
         const next = tabs[nextIndex];
         if (next) {
           e.preventDefault();
-          const action = list.classList.contains('phone-tabs') ? 'phone-tab' : list.classList.contains('ws-clip-tabs') ? 'ws-tab' : 'order-tab';
+          const action = list.classList.contains('task-tabs') ? 'task-tab' : list.classList.contains('phone-tabs') ? 'phone-tab' : list.classList.contains('ws-clip-tabs') ? 'ws-tab' : 'order-tab';
           this.handle(action, next.getAttribute('data-arg') ?? '', next);
         }
         return;
@@ -2730,6 +2732,14 @@ export class App {
       }
       case 'drawer-close':
         this.closeDrawer();
+        return;
+      case 'task-tab':
+        this.ui.taskTab = arg === 'daily' || arg === 'lifetime' ? arg : 'beginner';
+        this.render();
+        this.regions.quickorders.querySelector<HTMLElement>('[data-action=task-tab][aria-selected=true]')?.focus();
+        return;
+      case 'task-claim':
+        if (this.act({ type: 'ClaimTask', taskId: arg })) this.toast('info', '任务奖励已放入钱包');
         return;
       case 'phone-stock':
         this.ui.phoneStockExpanded = !this.ui.phoneStockExpanded;
