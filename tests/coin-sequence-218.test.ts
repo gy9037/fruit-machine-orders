@@ -1,42 +1,39 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CoinFeeder } from '../src/ui/coin-feeder';
-import { c2RenderedCoinState } from '../src/ui/coin-c2';
 import { CoinQueue, COIN_C2_FAST_STEP_MS, COIN_C2_MAX_VISIBLE, COIN_C2_STEP_MS, COIN_SEQUENCE_GAP_MS } from '../src/ui/coin-queue';
 
 describe('#218 成功事件 FIFO 与连续序列', () => {
-  it('混合12/6ms组、槽复用及补位中途入列：真实等待图相邻始终紧叠', () => {
+  it('混合240/120ms、槽复用及补位中途入列：每一帧等待列相邻差一位', () => {
     const q = new CoinQueue(); q.enqueue('burst', 40, 0);
     let recycled = false;
     for (let now = 0; now < 14000; now += 20) {
       if (now === 1320) q.enqueue('during-reflow', 2, now);
       const waiting = q.visuals(now).filter(c => now >= c.born + 220 && now < c.release);
-      const xs=waiting.map(c=>c2RenderedCoinState(c.localMs,c.slot,c.position)!.x).sort((a,b)=>a-b);
-      for (let n=1;n<xs.length;n++) expect(xs[n]!-xs[n-1]!).toBeLessThan(80);
+      for (let n = 1; n < waiting.length; n++) expect(waiting[n]!.position - waiting[n-1]!.position).toBeCloseTo(1, 8);
       recycled ||= q.visuals(now).some(c => c.born > 0 && c.slot === 0);
     }
     expect(recycled).toBe(true); expect(q.snapshot().completed).toBe(42);
   });
 
-  it('失败复位不清已成功队列，同组第11枚按12ms原速追加', () => {
+  it('失败复位不清已成功队列，第11枚重新按240ms追加', () => {
     const q = new CoinQueue(); q.enqueue('first-ten', 10, 0); q.resetSequence(); q.enqueue('after-failure', 1, 1);
     expect(q.snapshot().accepted).toBe(11);
     const releases = new Set<number>();
     for (let now = 1; now < 10000; now += 20) for (const c of q.visuals(now)) releases.add(c.release);
     const times = [...releases].sort((a,b) => a-b);
-    expect(times).toHaveLength(11); expect(times[10]! - times[9]!).toBe(COIN_C2_STEP_MS); expect(q.snapshot().completed).toBe(11);
+    expect(times).toHaveLength(11); expect(times[10]! - times[9]!).toBe(240); expect(q.snapshot().completed).toBe(11);
   });
-  it('批量与快点逐枚前10币组内12ms、第11币6ms；组间等待完整收尾，计数守恒', () => {
+  it('批量与快点逐枚事件的前10币原速，第11币才改120ms，计数守恒并全部收尾', () => {
     for (const batch of [true, false]) {
       const q = new CoinQueue();
       if (batch) q.enqueue('batch', 30, 0);
       else for (let n = 0; n < 30; n++) q.enqueue(`click-${n}`, 1, n * 10);
       const releases = new Set<number>();
       const ids: string[] = [];
-      const slots: number[] = [];
       for (let now = 300; now <= 20000; now += 20) {
         for (const coin of q.visuals(now)) {
-          if (!releases.has(coin.release)) { ids.push(coin.id); slots.push(coin.slot); }
+          if (!releases.has(coin.release)) ids.push(coin.id);
           releases.add(coin.release);
           expect(coin.position).toBeGreaterThanOrEqual(0);
           expect(coin.position).toBeLessThan(COIN_C2_MAX_VISIBLE);
@@ -46,24 +43,23 @@ describe('#218 成功事件 FIFO 与连续序列', () => {
       }
       const times = [...releases].sort((a, b) => a - b);
       expect(times).toHaveLength(30);
-      for (let n=1;n<times.length;n++) {
-        if (slots[n]!==0) expect(times[n]!-times[n-1]!).toBe(n>=10?COIN_C2_FAST_STEP_MS:COIN_C2_STEP_MS);
-        else expect(times[n]!).toBeGreaterThanOrEqual(times[n-1]!+1280);
-      }
-      expect(times[10]!-times[9]!).toBe(COIN_C2_FAST_STEP_MS);
+      for (let n = 1; n < 10; n++) expect(times[n]! - times[n - 1]!).toBe(COIN_C2_STEP_MS);
+      expect(times[10]! - times[9]!).toBe(COIN_C2_FAST_STEP_MS);
       if (!batch) expect(ids).toEqual(Array.from({ length: 30 }, (_, n) => `click-${n}`));
       expect(q.snapshot()).toMatchObject({ accepted: 30, completed: 30, pending: 0, visible: 0 });
     }
   });
 
-  it('第9枚必须等整组结束后复用低编号槽；不会在旧组入槽时冒出新散币', () => {
-    const q=new CoinQueue(); q.enqueue('first',8,0); q.enqueue('next',1,100);
-    expect(q.snapshot()).toMatchObject({visible:8,pending:1});
-    expect(q.visuals(1280).map(c=>c.id)).not.toContain('next');
-    expect(q.visuals(1363).map(c=>c.id)).not.toContain('next');
-    const next=q.visuals(1364); expect(next).toHaveLength(1);
-    expect(next[0]).toMatchObject({id:'next',slot:0,position:0,born:1364,release:1644,localMs:0});
-    expect(q.snapshot()).toMatchObject({completed:8,visible:1,pending:0});
+  it('复用低编号槽位时，后来的币仍在先到的等待币后面', () => {
+    const q = new CoinQueue();
+    q.enqueue('first', 8, 0);
+    q.enqueue('next', 1, 100);
+    const coins = q.visuals(1280);
+    const next = coins.find(c => c.id === 'next')!;
+    expect(next.slot).toBe(0);
+    const waiting = coins.filter(c => c.id === 'first' && c.release > 1280);
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting.every(c => c.position < next.position)).toBe(true);
   });
 
   it('重复事件不会突破十币阈值，停顿超过800ms后恢复原速', () => {
