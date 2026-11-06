@@ -80,7 +80,7 @@ function accept(state: GameState, cmd: Command, resultRef: string | null = null)
 }
 
 /**
- * 规则拒绝的持久化记录：消耗序号、写入 resultCode:'rejected'，其他状态不变。
+ * 规则拒绝的持久化记录：消耗序号、写入 resultCode:'rejected'，经营资产不变；仅在跨日时同步任务日期高水位并清除过期日常进度。
  * 纯函数；只对已通过身份校验的命令调用。
  */
 export function recordRejection(state: GameState, cmd: Command, reason: RejectReason, today?: string): { state: GameState; events: DomainEvent[] } {

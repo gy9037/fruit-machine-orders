@@ -76,7 +76,10 @@ describe('#118 R1 retained evidence', () => {
     d.ok({ type: 'CompleteSpin', spinId: pending.machine.pendingSpin!.spinId });
     const storage = new MemoryStorage(); storage.put(SAVE_KEYS.slotA, raw); const locks = new MockLockManager();
     const a = makeTab({ storage, locks, tabId: 'old-migration' }); await a.start();
-    const expected = { ...d.s(), firstRepair: decoded.state.firstRepair };
+    // 真实Game注入本地日期，加载后完成历史pending也属于今天；纯Store oracle未注入墙钟。
+    const fruits = Object.values(pending.machine.pendingSpin!.fruitGrant).reduce((n, qty) => n + qty, 0);
+    expect(pending.tasks.daily.counters.spins).toBe(0);
+    const expected = { ...d.s(), firstRepair: decoded.state.firstRepair, tasks: { ...d.s().tasks, daily: { ...d.s().tasks.daily, counters: { ...d.s().tasks.daily.counters, spins: 1, fruits: Math.min(500, fruits), fruitSpins: fruits > 0 ? 1 : 0 } } } };
     expect(a.getState()).toEqual(expected);
     expect(a.getState()!.wallet).toEqual(pending.wallet);
     expect(a.getState()!.orders).toEqual(pending.orders); expect(a.getState()!.customers).toEqual(pending.customers);

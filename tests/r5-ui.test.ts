@@ -210,9 +210,17 @@ describe('R5 开场与临时修理铺', () => {
     let date = '2026-10-21';
     const h = await mount({ today: () => date });
     let writes = 0;
+    let rolloverWrites = 0;
+    let incomeWrites = 0;
     let unreadable: string | null = null;
-    h.storage.onWrite = (key) => {
-      if (key === SAVE_KEYS.slotA || key === SAVE_KEYS.slotB) { writes++; unreadable = key; return 'throw'; }
+    h.storage.onWrite = (key, text) => {
+      if (key === SAVE_KEYS.slotA || key === SAVE_KEYS.slotB) {
+        writes++;
+        const candidate = JSON.parse(JSON.parse(text).payload);
+        if (candidate.flags.dailyIncomeDate === date) incomeWrites++;
+        else rolloverWrites++;
+        unreadable = key; return 'throw';
+      }
       return 'ok';
     };
     h.storage.onRead = (key, stored) => {
@@ -222,7 +230,10 @@ describe('R5 开场与临时修理铺', () => {
     date = '2026-10-22';
     h.advance(250);
     for (let n = 0; n < 10; n++) await Promise.resolve();
-    expect(writes).toBe(2);
+    // #240：跨日高水位先单独尝试立即保存1次；日收入仍最多自动尝试2次。
+    expect(rolloverWrites).toBe(1);
+    expect(incomeWrites).toBe(2);
+    expect(writes).toBe(3);
     expect(h.state().wallet.cash).toBe(8000);
     h.storage.onWrite = null;
     h.app.act({ type: 'SetBet', symbolId: 'apple', amount: 1 });

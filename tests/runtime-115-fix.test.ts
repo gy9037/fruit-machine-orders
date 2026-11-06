@@ -206,7 +206,8 @@ describe('#115 修复 F2：收购换轮在真实 Game 保存策略下先提交�
   async function mounted(storage: MemoryStorage, initial: GameState) {
     seedStorage(storage, initial);
     const locks = new MockLockManager();
-    const game = makeTab({ storage, locks, tabId: 'f2-a' });
+    // 本测试只跨收购轮，墙钟固定在夹具创建日，不混入#240跨日刷新事件。
+    const game = makeTab({ storage, locks, tabId: 'f2-a', today: () => initial.tasks.daily.day! });
     await game.start();
     expect(game.status().mode).toBe('writer');
     const published: Array<{ round: number; storedRound: number | null; events: DomainEvent['type'][] }> = [];
