@@ -899,3 +899,7 @@
 
 /* #186：纸面结果明细行名使用说明文字色，不继承深色界面的浅 muted。 */
 .dialog[data-key^="dlg-detail-"] .settle dt { color: #5a4430; }
+
+/* #221: no luminous stool contour; keyboard users retain a plain location label. */
+.scene-reception-focus { display:none; position:absolute; left:170px; top:700px; color:#fff; background:#302c25; padding:4px 10px; font-size:24px; text-decoration:underline; pointer-events:none; }
+[data-contour-input="keyboard"] [data-contour-target="reception"]:has(button:focus-visible) .scene-reception-focus { display:block; }
