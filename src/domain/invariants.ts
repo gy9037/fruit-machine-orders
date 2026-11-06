@@ -674,7 +674,10 @@ function checkBox(state: GameState, config: GameConfig | undefined, v: string[],
   }
   if (box.status === 'opening') {
     if (box.revealIndex !== 0 || box.revealElapsedMs !== 0) v.push('boxes 入场阶段不应有揭晓进度');
-    if (config && state.timers.boxOpenElapsedMs >= config.boxes.openMs) v.push('boxes 入场进度已满却仍在 opening');
+    // #217同配置版本从2秒改为1秒：保留旧档1～2秒的合法进度，下一Tick按新阈值转段。
+    // 新命令不会产生此区间；仅兼容本次已知旧上限，不接受超出旧2秒或其他配置。
+    const openingLimit = config?.key === 'm1@m1-economy-6' && config.boxes.openMs === 1000 ? 2000 : config?.boxes.openMs;
+    if (openingLimit !== undefined && state.timers.boxOpenElapsedMs >= openingLimit) v.push('boxes 入场进度已满却仍在 opening');
   }
   if (box.status === 'revealing') {
     if (state.timers.boxOpenElapsedMs !== 0) v.push('boxes 揭晓阶段 timers.boxOpenElapsedMs 必须为 0');

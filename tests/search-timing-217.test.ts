@@ -3,6 +3,7 @@ import { checkInvariants, firstRepairView, validateConfig } from '../src/domain'
 import { sampleConfig, rawSampleConfig, newState } from './helpers';
 import { fresh118, freshV2 } from './first-repair-helpers';
 import { driver, fixedBox, withItems } from './t4-helpers';
+import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 
 const previous = { gray: 3000, green: 2000, blue: 4000, purple: 3000, gold: 5000, red: 6000 } as const;
 function oldConfig() {
@@ -13,6 +14,30 @@ function oldConfig() {
 }
 
 describe('#217 用户批准的R5时间与历史购买快照', () => {
+  it.each([1000, 1500, 1999])('旧入场%s毫秒的普通/v1/v2箱可实际解码，下一帧只转段不重写逐件快照', elapsed => {
+    for (const version of [0, 1, 2]) {
+      const old = oldConfig();
+      const d = driver(old, version === 0 ? newState(old) : version === 1 ? fresh118() : freshV2());
+      if (version === 2) d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'drive')!.repair!);
+      d.ok(version === 0 ? { type: 'BuyBox', boxTypeId: 'scrap' } : { type: 'BuyFirstRepairBox' });
+      d.advance(elapsed);
+      expect(d.s().boxes!.status).toBe('opening');
+      const before = structuredClone(d.s());
+      const envelope = buildEnvelope(before, { seq: 9, savedAt: 1, gameVersion: 'r5-old', writer: { writerId: 'synthetic', writerGeneration: 1 } });
+      const decoded = decodeEnvelope(JSON.stringify(envelope), { config: sampleConfig() });
+      expect(decoded.ok).toBe(true);
+      if (!decoded.ok) throw new Error(decoded.detail);
+      expect(decoded.state).toEqual(before);
+      const next = driver(sampleConfig(), decoded.state);
+      next.advance(1);
+      expect(next.s().boxes).toMatchObject({ status: 'revealing', revealIndex: 0, revealElapsedMs: 1 });
+      expect(next.s().boxes!.entries).toEqual(before.boxes!.entries);
+      expect(next.s().wallet).toEqual(before.wallet);
+      const invalid = structuredClone(before); invalid.timers.boxOpenElapsedMs = 2000;
+      expect(checkInvariants(invalid, sampleConfig()).some(e => e.includes('入场进度已满'))).toBe(true);
+    }
+  });
+
   it.each([1.5, 1.001])('品质秒数%s精确转整数毫秒，其他整数参数不放宽', seconds => {
     const raw = rawSampleConfig();
     const params = raw.params as Record<string, unknown>;
