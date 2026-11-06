@@ -38,7 +38,7 @@ describe('C2 投币视觉队列', () => {
     expect(snapshot.accepted).toBe(20);
   });
 
-  it('相邻释放严格错开 240ms，可见槽位不重复', () => {
+  it('同组相邻释放严格错开12ms，可见槽位不重复', () => {
     const q = new CoinQueue();
     q.enqueue('burst', 8, 0);
     const releases = q.visuals(0).map((v) => v.release).sort((a, b) => a - b);
