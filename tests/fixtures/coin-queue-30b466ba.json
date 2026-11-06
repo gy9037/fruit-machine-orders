@@ -1,0 +1,1014 @@
+{
+  "source": "30b466ba12a53a20ba805abf04223b78dd8e8431",
+  "method": "Unmodified historical CoinQueue, 1ms updates; at is first visuals() slot eligibility, original alpha fade is unchanged.",
+  "cases": [
+    {
+      "name": "click8-120ms",
+      "events": [
+        {
+          "id": "click-0",
+          "at": 0
+        },
+        {
+          "id": "click-1",
+          "at": 120
+        },
+        {
+          "id": "click-2",
+          "at": 240
+        },
+        {
+          "id": "click-3",
+          "at": 360
+        },
+        {
+          "id": "click-4",
+          "at": 480
+        },
+        {
+          "id": "click-5",
+          "at": 600
+        },
+        {
+          "id": "click-6",
+          "at": 720
+        },
+        {
+          "id": "click-7",
+          "at": 840
+        }
+      ],
+      "firstVisible": [
+        {
+          "id": "click-0",
+          "at": 0,
+          "born": 0,
+          "release": 280,
+          "slot": 0
+        },
+        {
+          "id": "click-1",
+          "at": 120,
+          "born": 120,
+          "release": 520,
+          "slot": 1
+        },
+        {
+          "id": "click-2",
+          "at": 240,
+          "born": 240,
+          "release": 760,
+          "slot": 2
+        },
+        {
+          "id": "click-3",
+          "at": 360,
+          "born": 360,
+          "release": 1000,
+          "slot": 3
+        },
+        {
+          "id": "click-4",
+          "at": 480,
+          "born": 480,
+          "release": 1240,
+          "slot": 4
+        },
+        {
+          "id": "click-5",
+          "at": 600,
+          "born": 600,
+          "release": 1480,
+          "slot": 5
+        },
+        {
+          "id": "click-6",
+          "at": 720,
+          "born": 720,
+          "release": 1720,
+          "slot": 6
+        },
+        {
+          "id": "click-7",
+          "at": 840,
+          "born": 840,
+          "release": 1960,
+          "slot": 7
+        }
+      ],
+      "final": {
+        "accepted": 8,
+        "completed": 8,
+        "pending": 0,
+        "visible": 0,
+        "busy": false
+      }
+    },
+    {
+      "name": "click8-180ms",
+      "events": [
+        {
+          "id": "click-0",
+          "at": 0
+        },
+        {
+          "id": "click-1",
+          "at": 180
+        },
+        {
+          "id": "click-2",
+          "at": 360
+        },
+        {
+          "id": "click-3",
+          "at": 540
+        },
+        {
+          "id": "click-4",
+          "at": 720
+        },
+        {
+          "id": "click-5",
+          "at": 900
+        },
+        {
+          "id": "click-6",
+          "at": 1080
+        },
+        {
+          "id": "click-7",
+          "at": 1260
+        }
+      ],
+      "firstVisible": [
+        {
+          "id": "click-0",
+          "at": 0,
+          "born": 0,
+          "release": 280,
+          "slot": 0
+        },
+        {
+          "id": "click-1",
+          "at": 180,
+          "born": 180,
+          "release": 520,
+          "slot": 1
+        },
+        {
+          "id": "click-2",
+          "at": 360,
+          "born": 360,
+          "release": 760,
+          "slot": 2
+        },
+        {
+          "id": "click-3",
+          "at": 540,
+          "born": 540,
+          "release": 1000,
+          "slot": 3
+        },
+        {
+          "id": "click-4",
+          "at": 720,
+          "born": 720,
+          "release": 1240,
+          "slot": 4
+        },
+        {
+          "id": "click-5",
+          "at": 900,
+          "born": 900,
+          "release": 1480,
+          "slot": 5
+        },
+        {
+          "id": "click-6",
+          "at": 1080,
+          "born": 1080,
+          "release": 1720,
+          "slot": 6
+        },
+        {
+          "id": "click-7",
+          "at": 1260,
+          "born": 1260,
+          "release": 1960,
+          "slot": 7
+        }
+      ],
+      "final": {
+        "accepted": 8,
+        "completed": 8,
+        "pending": 0,
+        "visible": 0,
+        "busy": false
+      }
+    },
+    {
+      "name": "click8-250ms",
+      "events": [
+        {
+          "id": "click-0",
+          "at": 0
+        },
+        {
+          "id": "click-1",
+          "at": 250
+        },
+        {
+          "id": "click-2",
+          "at": 500
+        },
+        {
+          "id": "click-3",
+          "at": 750
+        },
+        {
+          "id": "click-4",
+          "at": 1000
+        },
+        {
+          "id": "click-5",
+          "at": 1250
+        },
+        {
+          "id": "click-6",
+          "at": 1500
+        },
+        {
+          "id": "click-7",
+          "at": 1750
+        }
+      ],
+      "firstVisible": [
+        {
+          "id": "click-0",
+          "at": 0,
+          "born": 0,
+          "release": 280,
+          "slot": 0
+        },
+        {
+          "id": "click-1",
+          "at": 250,
+          "born": 250,
+          "release": 530,
+          "slot": 1
+        },
+        {
+          "id": "click-2",
+          "at": 500,
+          "born": 500,
+          "release": 780,
+          "slot": 2
+        },
+        {
+          "id": "click-3",
+          "at": 750,
+          "born": 750,
+          "release": 1030,
+          "slot": 3
+        },
+        {
+          "id": "click-4",
+          "at": 1000,
+          "born": 1000,
+          "release": 1280,
+          "slot": 4
+        },
+        {
+          "id": "click-5",
+          "at": 1250,
+          "born": 1250,
+          "release": 1530,
+          "slot": 5
+        },
+        {
+          "id": "click-6",
+          "at": 1500,
+          "born": 1500,
+          "release": 1780,
+          "slot": 0
+        },
+        {
+          "id": "click-7",
+          "at": 1750,
+          "born": 1750,
+          "release": 2030,
+          "slot": 1
+        }
+      ],
+      "final": {
+        "accepted": 8,
+        "completed": 8,
+        "pending": 0,
+        "visible": 0,
+        "busy": false
+      }
+    },
+    {
+      "name": "click8-300ms",
+      "events": [
+        {
+          "id": "click-0",
+          "at": 0
+        },
+        {
+          "id": "click-1",
+          "at": 300
+        },
+        {
+          "id": "click-2",
+          "at": 600
+        },
+        {
+          "id": "click-3",
+          "at": 900
+        },
+        {
+          "id": "click-4",
+          "at": 1200
+        },
+        {
+          "id": "click-5",
+          "at": 1500
+        },
+        {
+          "id": "click-6",
+          "at": 1800
+        },
+        {
+          "id": "click-7",
+          "at": 2100
+        }
+      ],
+      "firstVisible": [
+        {
+          "id": "click-0",
+          "at": 0,
+          "born": 0,
+          "release": 280,
+          "slot": 0
+        },
+        {
+          "id": "click-1",
+          "at": 300,
+          "born": 300,
+          "release": 580,
+          "slot": 1
+        },
+        {
+          "id": "click-2",
+          "at": 600,
+          "born": 600,
+          "release": 880,
+          "slot": 2
+        },
+        {
+          "id": "click-3",
+          "at": 900,
+          "born": 900,
+          "release": 1180,
+          "slot": 3
+        },
+        {
+          "id": "click-4",
+          "at": 1200,
+          "born": 1200,
+          "release": 1480,
+          "slot": 4
+        },
+        {
+          "id": "click-5",
+          "at": 1500,
+          "born": 1500,
+          "release": 1780,
+          "slot": 0
+        },
+        {
+          "id": "click-6",
+          "at": 1800,
+          "born": 1800,
+          "release": 2080,
+          "slot": 1
+        },
+        {
+          "id": "click-7",
+          "at": 2100,
+          "born": 2100,
+          "release": 2380,
+          "slot": 2
+        }
+      ],
+      "final": {
+        "accepted": 8,
+        "completed": 8,
+        "pending": 0,
+        "visible": 0,
+        "busy": false
+      }
+    },
+    {
+      "name": "hold4s-32",
+      "events": [
+        {
+          "id": "hold-0",
+          "at": 400
+        },
+        {
+          "id": "hold-1",
+          "at": 580
+        },
+        {
+          "id": "hold-2",
+          "at": 760
+        },
+        {
+          "id": "hold-3",
+          "at": 940
+        },
+        {
+          "id": "hold-4",
+          "at": 1120
+        },
+        {
+          "id": "hold-5",
+          "at": 1300
+        },
+        {
+          "id": "hold-6",
+          "at": 1480
+        },
+        {
+          "id": "hold-7",
+          "at": 1660
+        },
+        {
+          "id": "hold-8",
+          "at": 1840
+        },
+        {
+          "id": "hold-9",
+          "at": 2020
+        },
+        {
+          "id": "hold-10",
+          "at": 2110
+        },
+        {
+          "id": "hold-11",
+          "at": 2200
+        },
+        {
+          "id": "hold-12",
+          "at": 2290
+        },
+        {
+          "id": "hold-13",
+          "at": 2380
+        },
+        {
+          "id": "hold-14",
+          "at": 2470
+        },
+        {
+          "id": "hold-15",
+          "at": 2560
+        },
+        {
+          "id": "hold-16",
+          "at": 2650
+        },
+        {
+          "id": "hold-17",
+          "at": 2740
+        },
+        {
+          "id": "hold-18",
+          "at": 2830
+        },
+        {
+          "id": "hold-19",
+          "at": 2920
+        },
+        {
+          "id": "hold-20",
+          "at": 3010
+        },
+        {
+          "id": "hold-21",
+          "at": 3100
+        },
+        {
+          "id": "hold-22",
+          "at": 3190
+        },
+        {
+          "id": "hold-23",
+          "at": 3280
+        },
+        {
+          "id": "hold-24",
+          "at": 3370
+        },
+        {
+          "id": "hold-25",
+          "at": 3460
+        },
+        {
+          "id": "hold-26",
+          "at": 3550
+        },
+        {
+          "id": "hold-27",
+          "at": 3640
+        },
+        {
+          "id": "hold-28",
+          "at": 3730
+        },
+        {
+          "id": "hold-29",
+          "at": 3820
+        },
+        {
+          "id": "hold-30",
+          "at": 3910
+        },
+        {
+          "id": "hold-31",
+          "at": 4000
+        }
+      ],
+      "firstVisible": [
+        {
+          "id": "hold-0",
+          "at": 400,
+          "born": 400,
+          "release": 680,
+          "slot": 0
+        },
+        {
+          "id": "hold-1",
+          "at": 580,
+          "born": 580,
+          "release": 920,
+          "slot": 1
+        },
+        {
+          "id": "hold-2",
+          "at": 760,
+          "born": 760,
+          "release": 1160,
+          "slot": 2
+        },
+        {
+          "id": "hold-3",
+          "at": 940,
+          "born": 940,
+          "release": 1400,
+          "slot": 3
+        },
+        {
+          "id": "hold-4",
+          "at": 1120,
+          "born": 1120,
+          "release": 1640,
+          "slot": 4
+        },
+        {
+          "id": "hold-5",
+          "at": 1300,
+          "born": 1300,
+          "release": 1880,
+          "slot": 5
+        },
+        {
+          "id": "hold-6",
+          "at": 1480,
+          "born": 1480,
+          "release": 2120,
+          "slot": 6
+        },
+        {
+          "id": "hold-7",
+          "at": 1660,
+          "born": 1660,
+          "release": 2360,
+          "slot": 7
+        },
+        {
+          "id": "hold-8",
+          "at": 1840,
+          "born": 1840,
+          "release": 2600,
+          "slot": 0
+        },
+        {
+          "id": "hold-9",
+          "at": 2020,
+          "born": 2020,
+          "release": 2840,
+          "slot": 1
+        },
+        {
+          "id": "hold-10",
+          "at": 2160,
+          "born": 2160,
+          "release": 2960,
+          "slot": 2
+        },
+        {
+          "id": "hold-11",
+          "at": 2400,
+          "born": 2400,
+          "release": 3080,
+          "slot": 3
+        },
+        {
+          "id": "hold-12",
+          "at": 2640,
+          "born": 2640,
+          "release": 3200,
+          "slot": 4
+        },
+        {
+          "id": "hold-13",
+          "at": 2880,
+          "born": 2880,
+          "release": 3320,
+          "slot": 5
+        },
+        {
+          "id": "hold-14",
+          "at": 3120,
+          "born": 3120,
+          "release": 3440,
+          "slot": 6
+        },
+        {
+          "id": "hold-15",
+          "at": 3360,
+          "born": 3360,
+          "release": 3640,
+          "slot": 7
+        },
+        {
+          "id": "hold-16",
+          "at": 3600,
+          "born": 3600,
+          "release": 3880,
+          "slot": 0
+        },
+        {
+          "id": "hold-17",
+          "at": 3840,
+          "born": 3840,
+          "release": 4120,
+          "slot": 1
+        },
+        {
+          "id": "hold-18",
+          "at": 3960,
+          "born": 3960,
+          "release": 4240,
+          "slot": 2
+        },
+        {
+          "id": "hold-19",
+          "at": 4080,
+          "born": 4080,
+          "release": 4360,
+          "slot": 3
+        },
+        {
+          "id": "hold-20",
+          "at": 4200,
+          "born": 4200,
+          "release": 4480,
+          "slot": 4
+        },
+        {
+          "id": "hold-21",
+          "at": 4320,
+          "born": 4320,
+          "release": 4600,
+          "slot": 5
+        },
+        {
+          "id": "hold-22",
+          "at": 4440,
+          "born": 4440,
+          "release": 4720,
+          "slot": 6
+        },
+        {
+          "id": "hold-23",
+          "at": 4640,
+          "born": 4640,
+          "release": 4920,
+          "slot": 7
+        },
+        {
+          "id": "hold-24",
+          "at": 4880,
+          "born": 4880,
+          "release": 5160,
+          "slot": 0
+        },
+        {
+          "id": "hold-25",
+          "at": 5120,
+          "born": 5120,
+          "release": 5400,
+          "slot": 1
+        },
+        {
+          "id": "hold-26",
+          "at": 5240,
+          "born": 5240,
+          "release": 5520,
+          "slot": 2
+        },
+        {
+          "id": "hold-27",
+          "at": 5360,
+          "born": 5360,
+          "release": 5640,
+          "slot": 3
+        },
+        {
+          "id": "hold-28",
+          "at": 5480,
+          "born": 5480,
+          "release": 5760,
+          "slot": 4
+        },
+        {
+          "id": "hold-29",
+          "at": 5600,
+          "born": 5600,
+          "release": 5880,
+          "slot": 5
+        },
+        {
+          "id": "hold-30",
+          "at": 5720,
+          "born": 5720,
+          "release": 6000,
+          "slot": 6
+        },
+        {
+          "id": "hold-31",
+          "at": 5920,
+          "born": 5920,
+          "release": 6200,
+          "slot": 7
+        }
+      ],
+      "final": {
+        "accepted": 32,
+        "completed": 32,
+        "pending": 0,
+        "visible": 0,
+        "busy": false
+      }
+    },
+    {
+      "name": "click20-250ms",
+      "events": [
+        {
+          "id": "click-0",
+          "at": 0
+        },
+        {
+          "id": "click-1",
+          "at": 250
+        },
+        {
+          "id": "click-2",
+          "at": 500
+        },
+        {
+          "id": "click-3",
+          "at": 750
+        },
+        {
+          "id": "click-4",
+          "at": 1000
+        },
+        {
+          "id": "click-5",
+          "at": 1250
+        },
+        {
+          "id": "click-6",
+          "at": 1500
+        },
+        {
+          "id": "click-7",
+          "at": 1750
+        },
+        {
+          "id": "click-8",
+          "at": 2000
+        },
+        {
+          "id": "click-9",
+          "at": 2250
+        },
+        {
+          "id": "click-10",
+          "at": 2500
+        },
+        {
+          "id": "click-11",
+          "at": 2750
+        },
+        {
+          "id": "click-12",
+          "at": 3000
+        },
+        {
+          "id": "click-13",
+          "at": 3250
+        },
+        {
+          "id": "click-14",
+          "at": 3500
+        },
+        {
+          "id": "click-15",
+          "at": 3750
+        },
+        {
+          "id": "click-16",
+          "at": 4000
+        },
+        {
+          "id": "click-17",
+          "at": 4250
+        },
+        {
+          "id": "click-18",
+          "at": 4500
+        },
+        {
+          "id": "click-19",
+          "at": 4750
+        }
+      ],
+      "firstVisible": [
+        {
+          "id": "click-0",
+          "at": 0,
+          "born": 0,
+          "release": 280,
+          "slot": 0
+        },
+        {
+          "id": "click-1",
+          "at": 250,
+          "born": 250,
+          "release": 530,
+          "slot": 1
+        },
+        {
+          "id": "click-2",
+          "at": 500,
+          "born": 500,
+          "release": 780,
+          "slot": 2
+        },
+        {
+          "id": "click-3",
+          "at": 750,
+          "born": 750,
+          "release": 1030,
+          "slot": 3
+        },
+        {
+          "id": "click-4",
+          "at": 1000,
+          "born": 1000,
+          "release": 1280,
+          "slot": 4
+        },
+        {
+          "id": "click-5",
+          "at": 1250,
+          "born": 1250,
+          "release": 1530,
+          "slot": 5
+        },
+        {
+          "id": "click-6",
+          "at": 1500,
+          "born": 1500,
+          "release": 1780,
+          "slot": 0
+        },
+        {
+          "id": "click-7",
+          "at": 1750,
+          "born": 1750,
+          "release": 2030,
+          "slot": 1
+        },
+        {
+          "id": "click-8",
+          "at": 2000,
+          "born": 2000,
+          "release": 2280,
+          "slot": 2
+        },
+        {
+          "id": "click-9",
+          "at": 2250,
+          "born": 2250,
+          "release": 2530,
+          "slot": 3
+        },
+        {
+          "id": "click-10",
+          "at": 2500,
+          "born": 2500,
+          "release": 2780,
+          "slot": 4
+        },
+        {
+          "id": "click-11",
+          "at": 2750,
+          "born": 2750,
+          "release": 3030,
+          "slot": 5
+        },
+        {
+          "id": "click-12",
+          "at": 3000,
+          "born": 3000,
+          "release": 3280,
+          "slot": 0
+        },
+        {
+          "id": "click-13",
+          "at": 3250,
+          "born": 3250,
+          "release": 3530,
+          "slot": 1
+        },
+        {
+          "id": "click-14",
+          "at": 3500,
+          "born": 3500,
+          "release": 3780,
+          "slot": 2
+        },
+        {
+          "id": "click-15",
+          "at": 3750,
+          "born": 3750,
+          "release": 4030,
+          "slot": 3
+        },
+        {
+          "id": "click-16",
+          "at": 4000,
+          "born": 4000,
+          "release": 4280,
+          "slot": 4
+        },
+        {
+          "id": "click-17",
+          "at": 4250,
+          "born": 4250,
+          "release": 4530,
+          "slot": 5
+        },
+        {
+          "id": "click-18",
+          "at": 4500,
+          "born": 4500,
+          "release": 4780,
+          "slot": 0
+        },
+        {
+          "id": "click-19",
+          "at": 4750,
+          "born": 4750,
+          "release": 5030,
+          "slot": 1
+        }
+      ],
+      "final": {
+        "accepted": 20,
+        "completed": 20,
+        "pending": 0,
+        "visible": 0,
+        "busy": false
+      }
+    }
+  ]
+}

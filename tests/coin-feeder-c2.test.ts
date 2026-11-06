@@ -3,8 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as assets from '../src/ui/assets';
 import type { CoinFeeder } from '../src/ui/coin-feeder';
-import { COIN_C2_STEP_MS, type CoinQueue } from '../src/ui/coin-queue';
+import type { CoinQueue } from '../src/ui/coin-queue';
 import { mount, newState, openMachine, setHidden, type Harness } from './t6-helpers';
+import timingOracle from './fixtures/coin-queue-30b466ba.json';
 
 const feederOf = (h: Harness): CoinFeeder => (h.app as unknown as { coinFeeder: CoinFeeder }).coinFeeder;
 
@@ -61,7 +62,7 @@ describe('C2 投币接入', () => {
       for (let now = 0; now < 10000; now += 20) for (const c of q.visuals(now)) releases.add(c.release);
       const times = [...releases].sort((a, b) => a - b);
       expect(times).toHaveLength(11);
-      expect(times[10]! - times[9]!).toBe(COIN_C2_STEP_MS);
+      expect(times[10]! - times[9]!).toBe(240);
       expect(q.snapshot()).toMatchObject({ accepted: 11, completed: 11, busy: false });
     } finally { h.app.dispose(); vi.useRealTimers(); }
   });
@@ -149,4 +150,42 @@ describe('C2 投币接入', () => {
     expect(h.state().machine.credit?.value).toEqual({ num: 100, den: 1 });
     setHidden(false);
   });
+});
+
+
+describe('#218 actual player clicks preserve baseline appearance times',()=>{
+  for(const scenario of timingOracle.cases.filter(s=>s.events.length===8||s.name==='hold4s-32')) {
+    it(scenario.name+' via real App input, with images ready, matches baseline birth/release times and balances',async()=>{
+      vi.useFakeTimers();
+      vi.spyOn(window,'requestAnimationFrame').mockReturnValue(1);
+      vi.spyOn(window,'cancelAnimationFrame').mockImplementation(()=>{});
+      const create=document.createElement.bind(document),images:HTMLImageElement[]=[];
+      vi.spyOn(document,'createElement').mockImplementation(((tag:string,options?:ElementCreationOptions)=>{
+        const node=create(tag,options);if(tag==='img')images.push(node as HTMLImageElement);return node;
+      }) as typeof document.createElement);
+      const h=await setup();
+      try {
+        for(const img of images.filter(i=>i.src.includes('/test-c2-')))img.dispatchEvent(new Event('load'));
+        for(let n=0;n<5;n++)await Promise.resolve();
+        expect(h.root.querySelector<HTMLElement>('[data-coin-c2]')!.dataset.c2Ready).toBe('1');
+        const feeder=feederOf(h),q=(feeder as unknown as {c2:{queue:CoinQueue}}).c2.queue;
+        const started=performance.now(),seen=new Set<string>(),actual:Array<{at:number;born:number;release:number;slot:number}>=[];
+        const held=scenario.name==='hold4s-32';let next=0;
+        const pointer=(type:string)=>h.root.querySelector<HTMLButtonElement>('[data-testid=credit-one]')!.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,isPrimary:true,pointerId:1,pointerType:'mouse'}));
+        if(held)pointer('pointerdown');
+        for(let now=0;now<=12000;now++) {
+          if(now)vi.advanceTimersByTime(1);
+          if(!held&&next<scenario.events.length&&scenario.events[next]!.at===now){h.click('[data-testid=credit-one]');next++;}
+          if(held&&now===4000){pointer('pointerup');h.root.querySelector('[data-testid=credit-one]')!.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));}
+          for(const v of q.visuals(performance.now()))if(!seen.has(v.id)){
+            seen.add(v.id);actual.push({at:now,born:v.born-started,release:v.release-started,slot:v.slot});
+          }
+        }
+        expect(actual).toEqual(scenario.firstVisible.map(({at,born,release,slot})=>({at,born,release,slot})));
+        expect(feeder.stats()).toMatchObject({accepted:scenario.events.length,completed:scenario.events.length,busy:false});
+        expect(h.state().wallet.cash).toBe(8000-scenario.events.length*100);
+        expect(h.state().machine.credit?.value).toEqual({num:scenario.events.length*100,den:1});
+      } finally {h.app.dispose();vi.useRealTimers();}
+    });
+  }
 });
