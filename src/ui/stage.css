@@ -617,13 +617,13 @@
 .mc-board .m35-lamp.is-gift::after { border-style: dashed; }
 .mc-board .m35-luck[data-gift='eaten']::after { border-style: dashed; }
 .m35-lamp-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 2; pointer-events: none; }
-.m35-lamp-mult { position: absolute; left: 0; right: 0; bottom: 1px; z-index: 3; text-align: center; color: #3a2412; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; }
-/* Large symbols keep their approved size and centre; their multiplier sits outside the cell. */
-.mc-board .m35-lamp:not(.icon-sm) .m35-lamp-mult { left: auto; right: auto; bottom: auto; width: 38px; height: 14px; box-sizing: border-box; border: 1px solid #9d7943; border-radius: 2px; background: #f5e6bf; font-size: 12px; line-height: 12px; white-space: nowrap; pointer-events: none; }
-.mc-board .m35-lamp:not(.icon-sm) .m35-lamp-mult[data-edge='top'] { left: 50%; top: -15px; transform: translateX(-50%); }
-.mc-board .m35-lamp:not(.icon-sm) .m35-lamp-mult[data-edge='bottom'] { left: 50%; top: calc(100% + 1px); transform: translateX(-50%); }
-.mc-board .m35-lamp:not(.icon-sm) .m35-lamp-mult[data-edge='left'] { left: -40px; top: 50%; transform: translateY(-50%); }
-.mc-board .m35-lamp:not(.icon-sm) .m35-lamp-mult[data-edge='right'] { left: calc(100% + 2px); top: 50%; transform: translateY(-50%); }
+.m35-lamp-inner-mult, .m35-lamp-mult { position: absolute; left: 0; right: 0; bottom: 1px; z-index: 3; text-align: center; color: #3a2412; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; }
+/* 内标常驻；开关只控制所有普通格的外围倍率，图标大小和中心不变。 */
+.mc-board .m35-lamp .m35-lamp-mult { left: auto; right: auto; bottom: auto; width: 38px; height: 14px; box-sizing: border-box; border: 1px solid #9d7943; border-radius: 2px; background: #f5e6bf; font-size: 12px; line-height: 12px; white-space: nowrap; pointer-events: none; }
+.mc-board .m35-lamp .m35-lamp-mult[data-edge='top'] { left: 50%; top: -15px; transform: translateX(-50%); }
+.mc-board .m35-lamp .m35-lamp-mult[data-edge='bottom'] { left: 50%; top: calc(100% + 1px); transform: translateX(-50%); }
+.mc-board .m35-lamp .m35-lamp-mult[data-edge='left'] { left: -40px; top: 50%; transform: translateY(-50%); }
+.mc-board .m35-lamp .m35-lamp-mult[data-edge='right'] { left: calc(100% + 2px); top: 50%; transform: translateY(-50%); }
 .mc-board .m35-lamp.is-bet .m35-lamp-face { box-shadow: inset 0 0 0 2px #ffd98a, inset 0 0 14px #ffb34766, 0 0 8px #ffb34755; }
 /* m35 的固定宽高已表达大小档；动画只在该基准上脉冲，末帧回到 1。
    保留 translate 居中，不能再乘旧 --lamp-scale 而把已定尺寸缩小第二次。 */

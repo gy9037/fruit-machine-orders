@@ -383,6 +383,7 @@ describe('#141 R5B 界面', () => {
     expect(fruit.text('.mc-harvest-label')).toBe('本局收获');
     expect(fruit.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局无积分奖励');
     expect(fruit.root.querySelector('[data-testid=machine-harvest-readout] .art-digits')).toBeNull();
+    expect(fruit.text('[data-testid=machine-harvest-readout]')).toBe('0000');
     expect(fruit.text('.mc-credit-label')).toBe('可用机台分');
     fruit.game.close();
 
@@ -392,6 +393,7 @@ describe('#141 R5B 界面', () => {
     expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局水果无（积分局）');
     expect(point.text('[data-testid=mc-result-point-value]')).toBe('+60 分');
     expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局收获 60 分');
+    expect(point.text('[data-testid=machine-harvest-readout]')).toBe('0060');
     expect(point.root.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('aria-label')).toBe(
       `机台积分 ${creditBalance(pointState, config)!.whole} 分`,
     );

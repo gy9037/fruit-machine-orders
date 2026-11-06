@@ -192,6 +192,7 @@ function lamps(ctx: Ctx, s: GameState): string {
         <span class="m35-lamp-face"${faceAttrs} aria-hidden="true">${faceArt}</span>
         ${symbol}
         ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
+        ${tier.id === 'sm' ? `<span class="m35-lamp-inner-mult num" aria-hidden="true">×${cell.multiplier}</span>` : ''}
         ${ctx.prefs.showLampMultipliers ? `<span class="m35-lamp-mult num" data-edge="${labelEdge}" aria-hidden="true">×${cell.multiplier}</span>` : ''}
       </div>`;
     })
@@ -859,7 +860,7 @@ export function renderMachine(ctx: Ctx): string {
           <div class="mc-marquee">
             <span class="mc-readout-label mc-harvest-label m35-readout-label at" aria-hidden="true" ${at(READOUT_BOX.leftLabel)}>本局收获</span>
             <span class="mc-readout-label mc-credit-label m35-readout-label at" aria-hidden="true" ${at(READOUT_BOX.rightLabel)}>可用机台分</span>
-            <div class="mc-credit m35-readout at" ${at(READOUT_BOX.left)}><b class="num" role="img" data-testid="machine-harvest-readout" aria-label="${esc(harvestLabel)}">${harvest === null ? '' : `<span aria-hidden="true">${artDigits(String(harvest).padStart(4, '0'))}</span>`}</b></div>
+            <div class="mc-credit m35-readout at" ${at(READOUT_BOX.left)}><b class="num" role="img" data-testid="machine-harvest-readout" aria-label="${esc(harvestLabel)}"><span aria-hidden="true">${artDigits(String(harvest ?? 0).padStart(4, '0'))}</span></b></div>
             <div class="mc-credit m35-readout at" ${at(READOUT_BOX.right)}><b class="num" data-testid="machine-credit-readout" aria-label="${esc(`机台积分 ${credit === null ? 0 : credit.whole} 分`)}">${artDigits(String(credit === null ? 0 : credit.whole).padStart(4, '0'))}</b></div>
             ${credit === null ? '' : `<button type="button" class="mc-coin-slot m35-coin-slot at" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinC2Slot('mc-coin-chute') ?? coinChute('mc-coin-chute')}</button>`}
           </div>

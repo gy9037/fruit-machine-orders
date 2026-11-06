@@ -8,6 +8,31 @@ import { mount, newState, openMachine } from './t6-helpers';
 const toggle = '[data-testid=lamp-multipliers-toggle]';
 
 describe('#219 灯盘外围倍率显示偏好', () => {
+  it('小图标内×3常驻：默认仅内标，开启后内外都有，切页/刷新后保持', async () => {
+    const h = await mount({ state: newState() }); openMachine(h);
+    const inside = (root: HTMLElement) => {
+      const small = [...root.querySelectorAll('.m35-lamp.icon-sm:not(.m35-luck)')];
+      expect(small.length).toBeGreaterThan(0);
+      for (const lamp of small) expect(lamp.querySelector('.m35-lamp-inner-mult')?.textContent).toBe('×3');
+    };
+    inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
+    h.click(toggle); inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    h.app.navigate('inventory'); h.app.navigate('machine');
+    inside(h.root); expect(h.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    h.app.dispose();
+    const reload = await mount({ storage: h.storage }); openMachine(reload);
+    inside(reload.root); expect(reload.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(22);
+    reload.click(toggle); reload.app.navigate('scene'); reload.app.navigate('machine');
+    inside(reload.root); expect(reload.root.querySelectorAll('.m35-lamp-mult')).toHaveLength(0);
+  });
+
+  it('无收获记录时左读数为0000，显示操作不改游戏状态', async () => {
+    const h = await mount({ state: newState() }); openMachine(h);
+    const before = structuredClone(h.state());
+    expect(h.text('[data-testid=machine-harvest-readout]')).toBe('0000');
+    expect(h.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('尚无收获记录');
+    h.click(toggle); expect(h.state()).toEqual(before);
+  });
   it('旧/损坏偏好默认隐藏；显式布尔值持久化且不写业务存档', () => {
     for (const raw of [null, '{}', 'broken', '{"showLampMultipliers":"true"}']) {
       const storage = new MemoryStorage();
