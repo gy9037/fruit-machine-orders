@@ -43,8 +43,8 @@ class Context implements ContextLike {
 // Candidate build uses the real Vite consumer URL, public tests use the exact same factory.
 const manifest = () => openingCandidate() ?? openingMusicManifest('./003_Vaporware_2.mp3');
 const config = () => { const c = sampleConfig(); c.features.customerFlow = false; return c; };
-function startGesture(h: Harness): void {
-  const target = h.root.querySelector<HTMLElement>('[data-action=prologue-start]');
+function unlockGesture(h: Harness): void {
+  const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]');
   expect(target).not.toBeNull();
   (h.app as unknown as { onClick(e: MouseEvent): void }).onClick({ target, isTrusted: true } as unknown as MouseEvent);
 }
@@ -114,7 +114,7 @@ describe('#39 music-only candidate', () => {
     h.game.close();
   });
 
-  it('#216 holds the opening at its first line until a start gesture unlocks music', async () => {
+  it('#216 blocked music never gates the visible opening; a first trusted click starts the current line', async () => {
     const ctx = new Context(); let allowed = false;
     ctx.resume = async () => { ctx.resumes++; if (allowed) ctx.state = 'running'; };
     const h = await mount({ config: config(), prologueSeen: false, audio: { manifest: manifest(), deps: {
@@ -122,21 +122,20 @@ describe('#39 music-only candidate', () => {
     } } });
     await settle();
     const before = h.game.exportSave();
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
-    h.tick(20_000); h.runTimers();
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot')).toBe('01');
-    expect(h.root.querySelector('[data-line]')?.getAttribute('data-line')).toBe('V01a');
-    expect(ctx.sources).toHaveLength(0);
-    h.click('[data-action=prologue-start]'); // A synthetic click is not a trusted start gesture.
-    expect(ctx.resumes).toBe(1);
-    // Fake trusted input tests the App seam; only ordinary Chrome QA proves real activation.
-    allowed = true;
-    startGesture(h);
-    expect(ctx.resumes).toBe(2);
-    await settle();
+    expect(createPrefs(h.storage, false).get().music).toBe('vaporware');
+    expect(h.root.querySelector('[data-prologue-start]')).toBeNull();
+    expect(h.text()).not.toContain('开始开场');
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
-    expect(ctx.sources).toHaveLength(1);
-    expect(ctx.sources[0]!.starts[0]![1]).toBe(0);
+    expect(h.root.querySelector('[data-line]')?.getAttribute('data-line')).toBe('V01a');
+    h.tick(4500); h.queue.shift()!();
+    expect(h.root.querySelector('[data-line]')?.getAttribute('data-line')).toBe('V01b');
+    expect(ctx.sources).toHaveLength(0);
+    h.click('[data-action=prologue-audio-unlock]'); // Synthetic input cannot unlock audio.
+    expect(ctx.resumes).toBe(1);
+    allowed = true; unlockGesture(h); await settle();
+    expect(ctx.resumes).toBe(2); expect(ctx.sources).toHaveLength(1);
+    expect(ctx.sources[0]!.starts[0]![1]).toBe(4.5);
+    expect(h.root.querySelector('[data-line]')?.getAttribute('data-line')).toBe('V01b');
     expect(h.game.exportSave()).toEqual(before);
     h.game.close();
   });
@@ -151,7 +150,7 @@ describe('#39 music-only candidate', () => {
     const h = await mount({ config: config(), prologueSeen: false, audio: { manifest: manifest(), deps: {
       createContext: () => ctx, load: async () => new ArrayBuffer(1), wait: () => new Promise<void>(resolve => { timeout = resolve; }),
     } } });
-    allowed = true; startGesture(h); timeout(); await settle();
+    allowed = true; unlockGesture(h); timeout(); await settle();
     expect(ctx.resumes).toBe(2);
     expect(ctx.sources).toHaveLength(1);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
@@ -174,7 +173,7 @@ describe('#39 music-only candidate', () => {
     h.click('[data-testid=prologue-music-happy-vibes]'); await settle();
     expect(loads).toHaveLength(2);
     loads[0]!(new ArrayBuffer(1)); await settle();
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     expect(contexts[0]!.sources).toHaveLength(0);
     h.click('[data-action=prologue-skip]');
     loads[1]!(new ArrayBuffer(1)); await settle(); h.runTimers();
@@ -216,27 +215,29 @@ describe('#39 music-only candidate', () => {
     h.game.close();
   });
 
-  it('#216 unavailable audio can be retried with one keyboard start and keeps user pause thereafter', async () => {
+  it('#216 unavailable audio does not block animation and can be retried by keyboard and keeps user pause thereafter', async () => {
     const ctx = new Context(); let supported = false;
     const h = await mount({ config: config(), prologueSeen: false, audio: { manifest: manifest(), deps: {
       createContext: () => { if (!supported) throw new Error('audio unavailable'); return ctx; },
       load: async () => new ArrayBuffer(1),
     } } });
     await settle();
-    expect(h.text('[data-prologue-start]')).toContain('音乐暂不可用');
+    expect(h.root.querySelector('[data-prologue-start]')).toBeNull();
+    expect(h.text()).toContain('背景音乐暂不可用，字幕照常');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     supported = true;
-    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-start]')!;
+    const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
     target.focus();
     (h.app as unknown as { onKey(e: KeyboardEvent): void }).onKey({ target, isTrusted: true, key: 'Enter', repeat: false, preventDefault() {} } as unknown as KeyboardEvent);
     await settle();
     expect(ctx.resumes).toBe(1); expect(ctx.sources).toHaveLength(1);
-    expect(document.activeElement?.id).toBe('prologue-title');
+    expect(document.activeElement).toBe(target);
     h.click('[data-action=prologue-toggle]'); h.app.render(); await settle();
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
     h.game.close();
   });
 
-  it.each(['repair-story', 'prologue-replay'])('#216 %s also holds its entry until music starts without changing business state', async action => {
+  it.each(['repair-story', 'prologue-replay'])('#216 %s also advances without music and preserves business state', async action => {
     const state = completed118().s(), storage = new MemoryStorage(), contexts: Context[] = [];
     createPrefs(storage, false).set({ opening: { session: state.sessionId, skipped: true, fruitRef: null } });
     let allowed = false;
@@ -248,10 +249,10 @@ describe('#39 music-only candidate', () => {
     const before = h.game.exportSave();
     h.app.handle(action, ''); await settle();
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot')).toBe(action === 'repair-story' ? '06' : '01');
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
-    h.tick(20_000); h.runTimers();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    h.tick(2000);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot')).toBe(action === 'repair-story' ? '06' : '01');
-    allowed = true; startGesture(h); await settle();
+    allowed = true; unlockGesture(h); await settle();
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     expect(contexts.at(-1)!.sources).toHaveLength(1);
     expect(h.game.exportSave()).toEqual(before);
@@ -285,6 +286,28 @@ describe('#39 music-only candidate', () => {
     expect(contexts).toHaveLength(2);
     h.game.close();
   });
+  it('#216 the upper-right Off survives a new App, replay and skip without changing the save', async () => {
+    const storage = new MemoryStorage(); const state = freshV2(); let contexts = 0;
+    const audio = { manifest: manifest(), deps: { createContext: () => { contexts++; return new Context(); }, load: async () => new ArrayBuffer(1) } };
+    const h = await mount({ config: config(), storage, state, prologueSeen: false, audio });
+    await settle(); const before = h.game.exportSave();
+    h.click('[data-action=prologue-sound-settings]'); h.click('[data-testid=prologue-music-off]');
+    expect(h.root.querySelector('[data-testid=prologue-music-off]')?.getAttribute('aria-pressed')).toBe('true');
+    h.click('[data-action=prologue-skip]'); expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.game.exportSave()).toEqual(before); h.app.dispose(); h.game.close();
+    const count = contexts;
+    const reload = await mount({ config: config(), storage, audio });
+    const afterReload = reload.game.exportSave();
+    expect(JSON.parse(afterReload!).payload).toBe(JSON.parse(before!).payload); // Writer handoff updates envelope ownership only.
+    reload.app.handle('prologue-replay', ''); await settle();
+    expect(reload.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    expect(reload.root.querySelector('[data-testid=prologue-music-off]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(reload.root.querySelector('[data-prologue-start]')).toBeNull();
+    expect(contexts).toBe(count); expect(reload.game.exportSave()).toEqual(afterReload);
+    reload.click('[data-action=prologue-skip]'); expect(reload.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(reload.game.exportSave()).toEqual(afterReload); reload.game.close();
+  });
+
   it('#181 replay continues a single music bed through06–09 after the real gate', async () => {
     const ctx = new Context(); let now = 0;
     const queue: Array<{ at: number; fn: () => void }> = [];
@@ -355,7 +378,7 @@ describe('#39 music-only candidate', () => {
     audio.dispose(); story.dispose();
   });
 
-  it.each([false, true])('#216 waits at the opening for decode; failure=%s offers an explicit silent continuation', async failure => {
+  it.each([false, true])('#216 slow/failed decode never stops the opening; failure=%s can be switched off', async failure => {
     const ctx = new Context(); const m = manifest(); const requests: string[] = [];
     let resolve!: (data: ArrayBuffer) => void; let reject!: (e: Error) => void;
     const pending = new Promise<ArrayBuffer>((a, b) => { resolve = a; reject = b; });
@@ -363,13 +386,13 @@ describe('#39 music-only candidate', () => {
       createContext: () => ctx, load: url => { requests.push(url); return pending; },
     } } });
     const before = h.game.exportSave();
-    expect(h.root.querySelector('[data-action=prologue-start]')).not.toBeNull();
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+    expect(h.root.querySelector('[data-prologue-start]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     h.click('[data-action=prologue-sound-settings]');
     const target = h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
     (h.app as unknown as { onClick(e: MouseEvent): void }).onClick({ target, isTrusted: true } as unknown as MouseEvent);
     expect(ctx.resumes).toBe(1);
-    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
+    expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     await settle(); h.tick(600); ctx.currentTime = 0.6;
     if (failure) reject(new Error('music unavailable')); else resolve(new ArrayBuffer(1));
     await settle();
@@ -377,14 +400,14 @@ describe('#39 music-only candidate', () => {
     expect(h.text()).toContain('选择背景音乐');
     expect(h.text()).not.toContain('本地原声候选'); expect(h.text()).not.toContain('待对时');
     if (failure) {
-      expect(ctx.sources).toHaveLength(0); expect(h.text()).toContain('音乐暂不可用，可重试或关闭音乐继续');
-      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('false');
-      h.click('[data-testid=prologue-start-silent]');
+      expect(ctx.sources).toHaveLength(0); expect(h.text()).toContain('背景音乐暂不可用，字幕照常');
+      expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+      h.click('[data-testid=prologue-music-off]');
       expect(createPrefs(h.storage, false).get().music).toBe('off');
       expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     } else {
       expect(ctx.sources.length).toBeGreaterThan(0);
-      expect(ctx.sources[0]!.starts[0]![1]).toBe(0);
+      expect(ctx.sources[0]!.starts[0]![1]).toBeCloseTo(0.6);
       expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
       h.click('[data-action=prologue-toggle]'); h.tick(1000); ctx.currentTime = 1.6;
       h.click('[data-action=prologue-toggle]');
@@ -409,6 +432,8 @@ describe('#39 music-only candidate', () => {
       createContext: () => ctx, load: async url => { requests.push(url); return new ArrayBuffer(1); },
     } } });
     await settle(); h.runTimers(); openMachine(h);
+    h.root.querySelector<HTMLDetailsElement>('.m35-details')!.open = true;
+    h.click('[data-action=machine-calibration]');
     const before = h.game.exportSave();
     h.click('[data-action=repair-story]'); await settle();
     expect(h.text('#prologue-title')).toBe('真水果');

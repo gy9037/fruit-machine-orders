@@ -41,7 +41,7 @@ import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGame
 import { convertBody, partDetailBody, renderWorkshop, repairCandidates, upgradeBody } from './views/workshop';
 import { REPAIR_BAY } from './workshop-art';
 import { currentVisit, defaultPurchaseFruit, renderVisit } from './views/visit';
-import { preparePrologueFruit, renderPrologue, renderPrologueSound, renderPrologueStart } from './views/prologue';
+import { preparePrologueFruit, renderPrologue, renderPrologueSound } from './views/prologue';
 import type { PrologueTimer } from './views/prologue';
 import { hudWallet } from './hud';
 import { StoryPlayer } from './prologue-player';
@@ -200,7 +200,6 @@ export class App {
   /** 序章演出（纯呈现）：null 表示未显示。演出时钟与 Game 计时、订单计时无关。 */
   private story: StoryPlayer | null = null;
   /** Pending music belongs to this presentation only; it never changes business progress. */
-  private openingStart: StoryPlayer | null = null;
   /** #142：淡出中的退出意图。gen 作废旧定时器；target 供页面隐藏时按原意图立即收尾。 */
   private leave: { story: StoryPlayer; target: 'exit' | 'machine'; gen: number } | null = null;
   private leaveSeq = 0;
@@ -337,16 +336,13 @@ export class App {
       reducedMotion: () => this.prefs.reducedMotion,
     });
     if (!this.prefs.prologueSeen && !(this.prev && tutorialFacts(this.prev).completed)) {
-      this.story = this.newStory('first', false, false);
+      this.story = this.newStory('first');
       this.tryOpeningMusic();
     }
     if (this.story !== null) this.music.suspend('prologue');
     // 首次可信点击/按键补开当前页面的音频；序章和经营音乐各自持有生命周期。
     const wake = (): void => {
       if (this.disposed) return;
-      // The explicit start control owns this gesture. Waking on its pointerdown would
-      // replace it with Pause before the subsequent click and immediately pause again.
-      if (this.openingStart === this.story && this.story !== null) return;
       if (this.story === null) void this.music.unlock();
       else void this.audio?.unlock();
     };
@@ -448,7 +444,6 @@ export class App {
     this.importReadSeq++;
     this.story?.dispose();
     this.story = null;
-    this.openingStart = null;
     this.audio?.dispose();
     this.audio = null;
     this.music.dispose();
@@ -1988,7 +1983,7 @@ export class App {
   }
 
   private onKey(e: KeyboardEvent): void {
-    const audioButton = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-action=prologue-audio-unlock], [data-action=prologue-start]') : null;
+    const audioButton = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-action=prologue-audio-unlock]') : null;
     if (this.story !== null && audioButton && this.regions.prologue.contains(audioButton) && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       if (e.isTrusted && !e.repeat) void this.audio?.unlock();
@@ -2278,7 +2273,7 @@ export class App {
     if (el.classList.contains('mc-memory') && e.detail > 1) return;
     const action = el.getAttribute('data-action') ?? '';
     if (action === 'credit-one') { this.coinFeeder.click(); return; }
-    if (action === 'prologue-audio-unlock' || action === 'prologue-start') {
+    if (action === 'prologue-audio-unlock') {
       // 在可信输入处理栈内创建/恢复Context，不能先await资源，也不从handle或合成click解锁。
       if (e.isTrusted && this.story !== null && this.regions.prologue.contains(el)) void this.audio?.unlock();
       return;
@@ -2300,11 +2295,7 @@ export class App {
           this.setMusic(arg);
           this.resetOpeningMusic();
           if (arg !== 'off') void this.audio?.unlock();
-          this.resumeOpeningStart();
           return this.render();
-        case 'prologue-start-silent':
-          // This is an explicit choice, just like selecting Off in music settings.
-          return this.handle('prologue-music-choice', 'off');
         case 'prologue-audio-mute':
           return this.setPref({ muted: !this.prefs.muted }, this.prefs.muted ? '已取消静音' : '已静音');
         case 'prologue-sound-settings':
@@ -2322,17 +2313,14 @@ export class App {
         case 'prologue-to-machine':
           return this.finishPrologue('machine');
         case 'prologue-toggle':
-          if (this.openingStart === story) return;
           story.toggle();
           this.audio?.sync();
           return this.render();
         case 'prologue-next':
-          if (this.openingStart === story) return;
           if (story.view().mode === 'first') return;
           story.next();
           return;
         case 'prologue-prev':
-          if (this.openingStart === story) return;
           if (story.view().mode === 'first') return;
           story.prev();
           return;
@@ -2444,7 +2432,7 @@ export class App {
       case 'repair-goal':
         return this.focusRepairGoal();
       case 'prologue-experience':
-        this.story = this.newStory('first', false, false);
+        this.story = this.newStory('first');
       this.tryOpeningMusic();
         this.focusPrologue = true;
         return this.render();
@@ -3360,7 +3348,7 @@ export class App {
    * 演出时钟走 App 注入的定时器与单调时钟；每次进入都是新的播放器，旧播放器的迟到回调随 dispose 失效。
    * 创建时按当刻可见性初始化：页面已隐藏则以“隐藏暂停”开始，不依赖之后才会到来的 visibilitychange。
    */
-  private newStory(mode: StoryMode, reuseAudio = false, waitForStart = false): StoryPlayer {
+  private newStory(mode: StoryMode, reuseAudio = false): StoryPlayer {
     // 新的主动／自动呈现替代旧呈现，不能继承一次已经撤层的恢复意图。
     this.fruitResume = null;
     this.fruitPresentation = null;
@@ -3369,7 +3357,6 @@ export class App {
     this.musicExpanded = false;
     this.music.suspend('prologue');
     this.story?.dispose();
-    this.openingStart = null;
     if (!reuseAudio) { this.audio?.dispose(); this.audio = null; }
     this.audioError = null;
     const checked = this.openingAudioManifest();
@@ -3377,10 +3364,8 @@ export class App {
       const deps = browserAudioDeps(() => this.story?.audioCursor() ?? null, () => this.audioFacts(), () => { this.updateSound(); });
       this.audio = new PrologueAudio(checked.manifest, this.prefs, { ...deps, ...this.opts.audio?.deps });
     } else if (checked && !checked.ok) this.audioError = '声音清单不可用，字幕照常';
+    // #240 11-06: animation runs independently of blocked/loading music; trusted input retries audio.
     const hidden = this.opts.root.ownerDocument.visibilityState === 'hidden';
-    const waitForMusic = this.audio !== null && checked?.ok && checked.manifest.cues.length > 0
-      && checked.manifest.cues.every(c => c.layer === 'mus')
-      && this.prefs.music !== 'off' && !this.prefs.muted && this.prefs.volume > 0;
     const story = new StoryPlayer(mode, {
       now: () => this.opts.now?.() ?? performance.now(),
       timer: (fn, ms) => this.timer(fn, ms),
@@ -3397,8 +3382,7 @@ export class App {
         } else this.invalidate();
       },
       facts: () => { const s = this.game.getState(); return s === null || this.game.status().mode !== 'writer' ? null : tutorialFacts(s); },
-    }, hidden, waitForStart || !!waitForMusic);
-    if (waitForMusic) this.openingStart = story;
+    }, hidden);
     return story;
   }
 
@@ -3437,26 +3421,12 @@ export class App {
       && checked.manifest.cues.every((cue) => cue.layer === 'mus')) void this.audio?.unlock();
   }
 
-  private resumeOpeningStart(): void {
-    const story = this.openingStart;
-    if (story === null || this.disposed || this.story !== story || this.leave !== null) return;
-    if (this.opts.root.ownerDocument.visibilityState === 'hidden') return;
-    if (this.prefs.music === 'off' && this.audio !== null) return; // Off disposes the old voice before releasing the clock.
-    if (this.prefs.music !== 'off' && !this.prefs.muted && this.prefs.volume > 0 && this.audio !== null && !this.audio.musicReady()) return;
-    this.openingStart = null; // Clear before sync emits; user pauses after this point stay paused.
-    if (this.opts.root.ownerDocument.activeElement?.closest('[data-prologue-start]')) this.focusPrologue = true;
-    story.play();
-    this.audio?.sync();
-    this.invalidate();
-  }
-
   private soundView() {
     // 显示分类也必须走校验，不能在无声回退时重新解引用原始unknown结构。
     const checked = validateAudioManifest(this.opts.audio?.manifest);
     const manifest = checked.ok ? checked.manifest : undefined;
     const musicOnly = !!manifest?.cues?.length && manifest.cues.every(c => c.layer === 'mus');
     return { status: this.audio?.status() ?? null, error: this.audioError, notice: this.audioNotice,
-      waitingForMusic: this.story !== null && this.openingStart === this.story,
       candidate: manifest?.status === 'candidate', musicOnly, musicChoice: this.prefs.music, diagnostics: this.story?.view().mode === 'replay', expanded: this.soundExpanded };
   }
 
@@ -3561,12 +3531,9 @@ export class App {
 
   private updateSound(): void {
     if (this.disposed || this.story === null) return;
-    this.resumeOpeningStart();
     const region = this.regions.prologue.querySelector<HTMLElement>('[data-prologue-audio]');
     // 音频sync会发状态；只局部更新，不能递归render → sync。
     if (region) patch(region, renderPrologueSound(this.soundView()));
-    const start = this.regions.prologue.querySelector<HTMLElement>('[data-prologue-start]');
-    if (start) patch(start, renderPrologueStart(this.soundView()));
   }
 
   /**
@@ -3615,7 +3582,6 @@ export class App {
     }
     story.dispose();
     this.story = null;
-    this.openingStart = null;
     this.audio?.sync();
     this.music.resume('prologue');
     // 若“结束序章”本身来自可信点击，就地补开游戏 BGM；自动结束被浏览器拒绝时只显示“点 ♪ 播放”。
