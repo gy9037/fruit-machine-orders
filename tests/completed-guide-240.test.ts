@@ -14,7 +14,9 @@ function expectReadableHistory(h: Harness): void {
     expect(css.position).toBe('static'); expect(css.overflow).toBe('visible');
     expect(css.maxHeight).toBe('none'); expect(css.backgroundColor).toBe('transparent');
     expect(body.textContent).toContain('供电'); expect(body.textContent).toContain('运转');
-    expect(dialog.querySelector('[data-action=repair-story]')).not.toBeNull();
+    const replay = dialog.querySelector<HTMLElement>('[data-action=repair-story]')!; expect(replay).not.toBeNull();
+    expect(getComputedStyle(replay).color).toBe('#f6ebd2');
+    expect(getComputedStyle(replay).backgroundColor).toBe('#2a2432');
   } finally { style.remove(); }
 }
 

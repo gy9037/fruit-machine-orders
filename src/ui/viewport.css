@@ -281,3 +281,4 @@ html, body, #app { height: 100%; min-height: 0; }
    page dropdown's absolute dark popover must not escape/collapse this body. */
 .repair-history-dialog .repair-details { position:static; width:auto; max-height:none; overflow:visible; background:transparent; color:inherit; border:0; box-shadow:none; padding:0; }
 .repair-history-dialog .first-repair { margin:0; padding:0; }
+.repair-history-dialog .repair-details button { color:#f6ebd2; background:#2a2432; }
