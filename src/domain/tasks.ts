@@ -25,7 +25,7 @@ export function guideFactsComplete(s: Pick<GameState, 'firstRepair' | 'flags'>):
 
 function observe(s: GameState, tasks: TaskState): TaskState {
   const joined = Object.values(s.customers.byId).filter(c => c.joined !== null).length;
-  const level = Math.max(0, ...Object.values(s.inventory.items).filter(i => i.kind === 'component').map(i => i.upgrade?.level ?? 0));
+  const level = Object.values(s.inventory.items).reduce((n, i) => i.kind === 'component' ? Math.max(n, i.upgrade?.level ?? 0) : n, 0);
   const slots = Object.values(s.machine.slots).filter(id => id !== null).length;
   return { ...tasks, peaks: { joined: Math.max(tasks.peaks.joined, joined), level: Math.max(tasks.peaks.level, level), slots: Math.max(tasks.peaks.slots, slots) } };
 }
@@ -49,7 +49,9 @@ function plus(a: TaskCounters, b: TaskCounters): TaskCounters {
 }
 
 export function updateTasks(before: GameState, after: GameState, events: readonly DomainEvent[], today?: string): GameState {
-  let tasks = observe(after, tasksOnDate(after.tasks, today));
+  let tasks = tasksOnDate(after.tasks, today);
+  if (before.inventory.items !== after.inventory.items || before.machine.slots !== after.machine.slots || before.customers.byId !== after.customers.byId) tasks = observe(after, tasks);
+  if ((after.firstRepair.mode === 'legacy' || after.firstRepair.version === 1) && guideFactsComplete(after)) tasks = { ...tasks, guide: true };
   const gain = taskCounters();
   for (const e of events) {
     if (e.type === 'SpinCompleted') {
@@ -73,9 +75,8 @@ export function updateTasks(before: GameState, after: GameState, events: readonl
 
 export function taskProgress(s: GameState, task: TaskDefinition): number {
   if (task.metric === 'guide') return s.tasks.guide ? 1 : 0;
-  const tasks = observe(s, s.tasks);
-  if (task.metric === 'joined' || task.metric === 'level' || task.metric === 'slots') return Math.min(task.target, tasks.peaks[task.metric]);
-  const counters = task.category === 'daily' ? tasks.daily.counters : tasks.lifetime;
+  if (task.metric === 'joined' || task.metric === 'level' || task.metric === 'slots') return Math.min(task.target, observe(s, s.tasks).peaks[task.metric]);
+  const counters = task.category === 'daily' ? s.tasks.daily.counters : s.tasks.lifetime;
   return Math.min(task.target, counters[task.metric]);
 }
 export const taskClaimed = (s: GameState, task: TaskDefinition): boolean => (task.category === 'daily' ? s.tasks.daily.claimed : s.tasks.claimed).includes(task.id);

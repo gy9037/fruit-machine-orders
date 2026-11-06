@@ -4,8 +4,8 @@ import { TASKS, bpRatio, checkInvariants, firstRepairView, taskClaimed, taskProg
 import type { Command, GameConfig, GameState, TaskDefinition } from '../src/domain';
 import { migratePayload } from '../src/persistence/migrations';
 import { forceStop, newState, sampleConfig } from './helpers';
-import { withItems } from './t4-helpers';
-import { v2Driver } from './first-repair-helpers';
+import { driver, withItems } from './t4-helpers';
+import { ready118, v2Driver } from './first-repair-helpers';
 
 type Body = Command extends infer C ? C extends Command ? Omit<C, 'meta'> : never : never;
 function runner(cfg = sampleConfig(), initial = newState(cfg)) {
@@ -216,6 +216,29 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     const r = runner(cfg, migrated);
     claim(r, TASKS.find(t => t.id === 'beginner-guide')!, cfg);
     claimReady(r, cfg, ['level', 'slots']);
+  });
+  it('v1尚未校准的旧档迁移后完成旧校准，仍能领取引导奖励', () => {
+    const raw = JSON.parse(JSON.stringify(ready118().s())); delete raw.tasks; raw.schemaVersion = 12;
+    const migrated = migratePayload(raw, 12, 13); if (!migrated.ok) throw Error(migrated.detail);
+    const d = driver(sampleConfig(), migrated.value as GameState);
+    expect(d.s().tasks.guide).toBe(false);
+    d.ok({ type: 'StartCalibration' });
+    const f = d.s().firstRepair;
+    if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending') throw Error('v1 pending');
+    d.ok({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
+    d.ok({ type: 'ClaimTask', taskId: 'beginner-guide' });
+    expect(d.s().tasks.claimed).toContain('beginner-guide');
+  });
+  it('新日直接领取失败也立即保存高水位，重开回拨不能恢复前日未领奖励', () => {
+    const cfg = forceStop(sampleConfig(), sampleConfig().machine.cells.find(c => c.symbolId === 'apple')!.id);
+    const r = runner(cfg);
+    r.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 }); r.ok({ type: 'InsertCoins', amountMinor: 100000 });
+    for (let i = 0; i < 30; i++) spin(r);
+    r.date('2026-11-07');
+    expect(r.send({ type: 'ClaimTask', taskId: 'daily-spins-30' })).toMatchObject({ ok: false, reason: 'E_TASK_NOT_READY' });
+    r.reload(); r.date('2026-11-06');
+    expect(r.s().tasks.daily.day).toBe('2026-11-07');
+    expect(r.send({ type: 'ClaimTask', taskId: 'daily-spins-30' })).toMatchObject({ ok: false, reason: 'E_TASK_DATE_ROLLBACK' });
   });
   it('余额不足、未知任务、领奖落盘失败不改变任务或钱包；同身份重试只发一次', () => {
     const cfg = sampleConfig(); const initial = newState(cfg);

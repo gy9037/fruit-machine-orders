@@ -5,6 +5,7 @@ import type { Ratio } from './math';
 import type { BasePayout, BoxEntry, BoxId, CustomerId, CustomerJoinEvidence, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId, VisitEndReason, VisitId } from './types';
 
 export type DomainEvent =
+  | { type: 'TaskDayChanged'; seq: number; date: string }
   | { type: 'TaskRewardClaimed'; seq: number; taskId: string; amount: Money }
   | { type: 'GuideCompleted'; seq: number }
   | { type: 'RepairCompleted'; seq: number; role: import('./types').RepairRole; itemId: string }

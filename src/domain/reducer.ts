@@ -3,7 +3,7 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
-import { claimTask, completeGuide, updateTasks } from './tasks';
+import { claimTask, completeGuide, tasksOnDate, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
@@ -83,10 +83,12 @@ function accept(state: GameState, cmd: Command, resultRef: string | null = null)
  * 规则拒绝的持久化记录：消耗序号、写入 resultCode:'rejected'，其他状态不变。
  * 纯函数；只对已通过身份校验的命令调用。
  */
-export function recordRejection(state: GameState, cmd: Command, reason: RejectReason): { state: GameState; events: DomainEvent[] } {
+export function recordRejection(state: GameState, cmd: Command, reason: RejectReason, today?: string): { state: GameState; events: DomainEvent[] } {
   const next = consume(state, cmd, { resultCode: 'rejected', rejectReason: reason });
-  const recorded = { ...next, stats: { ...next.stats, commandsRejected: next.stats.commandsRejected + 1 } };
-  return { state: recorded, events: [{ type: 'CommandRejected', seq: recorded.seq, commandType: String(cmd.type), reason }] };
+  const recorded = { ...next, tasks: tasksOnDate(next.tasks, today), stats: { ...next.stats, commandsRejected: next.stats.commandsRejected + 1 } };
+  const events: DomainEvent[] = [{ type: 'CommandRejected', seq: recorded.seq, commandType: String(cmd.type), reason }];
+  if (recorded.tasks.daily.day !== null && recorded.tasks.daily.day !== state.tasks.daily.day) events.push({ type: 'TaskDayChanged', seq: recorded.seq, date: recorded.tasks.daily.day });
+  return { state: recorded, events };
 }
 
 /** 领域处理器结果 → ApplyResult：成功时在处理器产出的状态上消耗序号并写入命令表。 */
@@ -104,7 +106,7 @@ export function advanceClock(state: GameState, deltaMs: number, online: boolean,
   const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
   const result = tick(state, cmd, ctx.config, ctx.pausedVisitId ?? null);
   if (!result.ok) return reject('rule', result.reason, result.detail);
-  return { ok: true, state: updateTasks(state, { ...result.state, seq: result.state.seq + 1 }, result.events, ctx.today), events: result.events };
+  return { ok: true, ...trackTasks(state, { ...result.state, seq: result.state.seq + 1 }, result.events, ctx.today) };
 }
 
 /**
@@ -121,7 +123,13 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
   } else if (result.stage === 'rule' && !Number.isSafeInteger(state.stats.commandsRejected + 1)) {
     return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsRejected');
   }
-  return result.ok ? { ...result, state: updateTasks(state, result.state, result.events, ctx.today) } : result;
+  return result.ok ? { ...result, ...trackTasks(state, result.state, result.events, ctx.today) } : result;
+}
+
+function trackTasks(before: GameState, after: GameState, events: DomainEvent[], today?: string): { state: GameState; events: DomainEvent[] } {
+  const state = updateTasks(before, after, events, today);
+  const date = state.tasks.daily.day;
+  return { state, events: date !== null && date !== before.tasks.daily.day ? [...events, { type: 'TaskDayChanged', seq: state.seq, date }] : events };
 }
 
 function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
