@@ -23,8 +23,10 @@ function stableSerial(id: string, prefix: 'or' | 'cu' | 'vs'): number | null {
   return n;
 }
 
+import { taskErrors } from './tasks';
+
 export function checkInvariants(state: GameState, config?: GameConfig): string[] {
-  const v: string[] = [];
+  const v: string[] = taskErrors(state.tasks);
   const nonNeg = (path: string, n: unknown): void => {
     if (!isSafeNonNegative(n)) v.push(`${path} 必须是非负安全整数`);
   };

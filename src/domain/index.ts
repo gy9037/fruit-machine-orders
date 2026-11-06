@@ -1,6 +1,7 @@
 // 领域层公开入口。domain 不 import app／persistence／ui。
 
 export * from './types';
+export * from './tasks';
 export * from './first-repair';
 export * from './tutorial';
 export * from './commands';

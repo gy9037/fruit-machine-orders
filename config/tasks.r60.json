@@ -1,0 +1,269 @@
+{
+  "source": "#240 comment 6677175954; 用户2026-11-06 12:45批准",
+  "tasks": [
+    {
+      "id": "beginner-guide",
+      "category": "beginner",
+      "title": "完成操作引导",
+      "metric": "guide",
+      "target": 1,
+      "rewardCoins": 5
+    },
+    {
+      "id": "beginner-fruit-spins",
+      "category": "beginner",
+      "title": "抽取10次水果",
+      "metric": "fruitSpins",
+      "target": 10,
+      "rewardCoins": 5
+    },
+    {
+      "id": "beginner-workshop",
+      "category": "beginner",
+      "title": "搜完1个工坊箱",
+      "metric": "workshop",
+      "target": 1,
+      "rewardCoins": 6
+    },
+    {
+      "id": "beginner-order",
+      "category": "beginner",
+      "title": "交付1张订单",
+      "metric": "orders",
+      "target": 1,
+      "rewardCoins": 5
+    },
+    {
+      "id": "beginner-visit",
+      "category": "beginner",
+      "title": "接待1位客人",
+      "metric": "reception",
+      "target": 1,
+      "rewardCoins": 3
+    },
+    {
+      "id": "daily-spins-10",
+      "category": "daily",
+      "title": "抽奖 10次",
+      "metric": "spins",
+      "target": 10,
+      "rewardCoins": 2
+    },
+    {
+      "id": "daily-spins-30",
+      "category": "daily",
+      "title": "抽奖 30次",
+      "metric": "spins",
+      "target": 30,
+      "rewardCoins": 3
+    },
+    {
+      "id": "daily-spins-50",
+      "category": "daily",
+      "title": "抽奖 50次",
+      "metric": "spins",
+      "target": 50,
+      "rewardCoins": 5
+    },
+    {
+      "id": "daily-spins-100",
+      "category": "daily",
+      "title": "抽奖 100次",
+      "metric": "spins",
+      "target": 100,
+      "rewardCoins": 10
+    },
+    {
+      "id": "daily-fruits-50",
+      "category": "daily",
+      "title": "抽取水果 50个",
+      "metric": "fruits",
+      "target": 50,
+      "rewardCoins": 2
+    },
+    {
+      "id": "daily-fruits-100",
+      "category": "daily",
+      "title": "抽取水果 100个",
+      "metric": "fruits",
+      "target": 100,
+      "rewardCoins": 3
+    },
+    {
+      "id": "daily-fruits-300",
+      "category": "daily",
+      "title": "抽取水果 300个",
+      "metric": "fruits",
+      "target": 300,
+      "rewardCoins": 5
+    },
+    {
+      "id": "daily-fruits-500",
+      "category": "daily",
+      "title": "抽取水果 500个",
+      "metric": "fruits",
+      "target": 500,
+      "rewardCoins": 10
+    },
+    {
+      "id": "daily-orders-1",
+      "category": "daily",
+      "title": "完成订单 1张",
+      "metric": "orders",
+      "target": 1,
+      "rewardCoins": 3
+    },
+    {
+      "id": "daily-orders-3",
+      "category": "daily",
+      "title": "完成订单 3张",
+      "metric": "orders",
+      "target": 3,
+      "rewardCoins": 5
+    },
+    {
+      "id": "daily-orders-5",
+      "category": "daily",
+      "title": "完成订单 5张",
+      "metric": "orders",
+      "target": 5,
+      "rewardCoins": 10
+    },
+    {
+      "id": "daily-boxes-1",
+      "category": "daily",
+      "title": "搜完箱子 1个",
+      "metric": "boxes",
+      "target": 1,
+      "rewardCoins": 2
+    },
+    {
+      "id": "daily-boxes-3",
+      "category": "daily",
+      "title": "搜完箱子 3个",
+      "metric": "boxes",
+      "target": 3,
+      "rewardCoins": 3
+    },
+    {
+      "id": "daily-boxes-5",
+      "category": "daily",
+      "title": "搜完箱子 5个",
+      "metric": "boxes",
+      "target": 5,
+      "rewardCoins": 5
+    },
+    {
+      "id": "lifetime-joined-3",
+      "category": "lifetime",
+      "title": "客人入群 3",
+      "metric": "joined",
+      "target": 3,
+      "rewardCoins": 10
+    },
+    {
+      "id": "lifetime-joined-5",
+      "category": "lifetime",
+      "title": "客人入群 5",
+      "metric": "joined",
+      "target": 5,
+      "rewardCoins": 20
+    },
+    {
+      "id": "lifetime-joined-8",
+      "category": "lifetime",
+      "title": "客人入群 8",
+      "metric": "joined",
+      "target": 8,
+      "rewardCoins": 40
+    },
+    {
+      "id": "lifetime-spins-500",
+      "category": "lifetime",
+      "title": "累计抽奖 500",
+      "metric": "spins",
+      "target": 500,
+      "rewardCoins": 10
+    },
+    {
+      "id": "lifetime-spins-2000",
+      "category": "lifetime",
+      "title": "累计抽奖 2000",
+      "metric": "spins",
+      "target": 2000,
+      "rewardCoins": 30
+    },
+    {
+      "id": "lifetime-spins-5000",
+      "category": "lifetime",
+      "title": "累计抽奖 5000",
+      "metric": "spins",
+      "target": 5000,
+      "rewardCoins": 60
+    },
+    {
+      "id": "lifetime-orders-20",
+      "category": "lifetime",
+      "title": "累计交付订单 20",
+      "metric": "orders",
+      "target": 20,
+      "rewardCoins": 15
+    },
+    {
+      "id": "lifetime-orders-100",
+      "category": "lifetime",
+      "title": "累计交付订单 100",
+      "metric": "orders",
+      "target": 100,
+      "rewardCoins": 40
+    },
+    {
+      "id": "lifetime-orders-300",
+      "category": "lifetime",
+      "title": "累计交付订单 300",
+      "metric": "orders",
+      "target": 300,
+      "rewardCoins": 80
+    },
+    {
+      "id": "lifetime-boxes-20",
+      "category": "lifetime",
+      "title": "累计搜完箱子 20",
+      "metric": "boxes",
+      "target": 20,
+      "rewardCoins": 15
+    },
+    {
+      "id": "lifetime-boxes-100",
+      "category": "lifetime",
+      "title": "累计搜完箱子 100",
+      "metric": "boxes",
+      "target": 100,
+      "rewardCoins": 40
+    },
+    {
+      "id": "lifetime-level-2",
+      "category": "lifetime",
+      "title": "零件升级 Lv2",
+      "metric": "level",
+      "target": 2,
+      "rewardCoins": 10
+    },
+    {
+      "id": "lifetime-level-3",
+      "category": "lifetime",
+      "title": "零件升级 Lv3",
+      "metric": "level",
+      "target": 3,
+      "rewardCoins": 30
+    },
+    {
+      "id": "lifetime-slots-3",
+      "category": "lifetime",
+      "title": "装满 3 个增强槽",
+      "metric": "slots",
+      "target": 3,
+      "rewardCoins": 15
+    }
+  ]
+}

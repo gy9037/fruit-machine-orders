@@ -359,6 +359,7 @@ export class Game {
         ? null
         : createStore({
             initial: state,
+            today: this.opts.today ?? localDate,
             config: this.opts.config,
             persist: (candidate) => this.persist(candidate),
             persistPolicy: tickPersistPolicy,

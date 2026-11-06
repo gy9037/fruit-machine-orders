@@ -3,6 +3,7 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
+import { claimTask, completeGuide, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
@@ -24,6 +25,7 @@ import { convertLegacyComponent, upgradeComponent } from './workshop';
 
 export interface ApplyContext {
   config: GameConfig;
+  today?: string;
   /** 当前选择界面的临时访客上下文，不保存到领域状态。 */
   pausedVisitId?: string | null;
 }
@@ -102,7 +104,7 @@ export function advanceClock(state: GameState, deltaMs: number, online: boolean,
   const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
   const result = tick(state, cmd, ctx.config, ctx.pausedVisitId ?? null);
   if (!result.ok) return reject('rule', result.reason, result.detail);
-  return { ok: true, state: { ...result.state, seq: result.state.seq + 1 }, events: result.events };
+  return { ok: true, state: updateTasks(state, { ...result.state, seq: result.state.seq + 1 }, result.events, ctx.today), events: result.events };
 }
 
 /**
@@ -119,7 +121,7 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
   } else if (result.stage === 'rule' && !Number.isSafeInteger(state.stats.commandsRejected + 1)) {
     return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsRejected');
   }
-  return result;
+  return result.ok ? { ...result, state: updateTasks(state, result.state, result.events, ctx.today) } : result;
 }
 
 function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
@@ -133,6 +135,8 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
 
   const { config } = ctx;
   switch (cmd.type) {
+    case 'ClaimTask': return wrap(cmd, claimTask(state, cmd.taskId, ctx.today, config));
+    case 'CompleteGuide': return wrap(cmd, completeGuide(state));
     case 'BuyFirstRepairBox': return wrap(cmd, buyFirstRepairBox(state, cmd, config));
     case 'RepairPart': return wrap(cmd, repairPart(state, cmd, config));
     case 'ReclaimRepairItem': return wrap(cmd, reclaimRepairItem(state, cmd, config));

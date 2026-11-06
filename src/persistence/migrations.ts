@@ -15,6 +15,7 @@
 // v11→v12 补 pendingSpin／lastSpin 的 luck = null、machine.awardCounts = 0 与 flags.luckRuleMigration = null（G-LUCK，m1-economy-6）；
 // 旧局按无赠送完成，不补抽；中奖次数从迁移时起累计，不追溯历史。
 
+import { migrateTasks } from '../domain/tasks';
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
 export type Migration = (raw: unknown) => unknown;
@@ -23,6 +24,10 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  12: (raw) => {
+    if (!isObject(raw)) throw new Error('v12 状态无效');
+    return { ...raw, schemaVersion: 13, tasks: Object.hasOwn(raw, 'tasks') ? raw.tasks : migrateTasks(raw) };
+  },
   11: (raw) => {
     if (!isObject(raw) || !isObject(raw.machine) || !isObject(raw.flags)) throw new Error('v11 machine／flags 缺失或无效');
     const bets = isObject(raw.machine.bets) ? raw.machine.bets : {};

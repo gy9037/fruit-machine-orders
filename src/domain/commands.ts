@@ -7,6 +7,8 @@ export interface CommandMeta {
 }
 
 export type Command =
+  | { type: 'ClaimTask'; meta: CommandMeta; taskId: string }
+  | { type: 'CompleteGuide'; meta: CommandMeta }
   | { type: 'BuyFirstRepairBox'; meta: CommandMeta }
   | { type: 'RepairPart'; meta: CommandMeta; role: import('./first-repair-types').RepairRole; itemId: string }
   | { type: 'ReclaimRepairItem'; meta: CommandMeta; itemId: string; saleRef: string }
@@ -69,6 +71,8 @@ export type Command =
 export type CommandType = Command['type'];
 
 export const COMMAND_TYPES: readonly CommandType[] = [
+  'ClaimTask',
+  'CompleteGuide',
   'BuyFirstRepairBox', 'RepairPart', 'ReclaimRepairItem', 'StartCalibration', 'CompleteCalibration',
   'Noop',
   'Debug',

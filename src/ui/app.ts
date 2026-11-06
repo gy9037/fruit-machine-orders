@@ -2376,6 +2376,7 @@ export class App {
         const cur = this.game.getState();
         if (cur === null) return;
         if (arg === 'finish' && this.ui.page === 'scene' && tutorialSale(cur) !== null) {
+          if (!cur.tasks.guide && !this.game.dispatch({ type: 'CompleteGuide' }).ok) return;
           finishGuide();
           this.render();
           (this.regions.scene.querySelector<HTMLElement>('[data-testid=hs-machine]') ?? this.regions.scene.querySelector<HTMLElement>('h1'))?.focus();

@@ -385,6 +385,7 @@ export type LedgerReason =
   | 'box_purchase'
   | 'recovery'
   | 'daily_income'
+  | 'task_reward'
   /** 钱包投币进机台（#120）：delta 为负。 */
   | 'machine_insert'
   /** 机台退币或换装按原成本结清退回钱包（#120）：delta 为正，只退整分币。 */
@@ -540,7 +541,19 @@ export interface IdCounters {
   visit: number;
 }
 
+export interface TaskCounters {
+  spins: number; fruits: number; fruitSpins: number; orders: number; boxes: number; workshop: number; reception: number;
+}
+export interface TaskState {
+  lifetime: TaskCounters;
+  daily: { day: string | null; counters: TaskCounters; claimed: string[] };
+  claimed: string[];
+  guide: boolean;
+  peaks: { joined: number; level: number; slots: number };
+}
+
 export interface GameState {
+  tasks: TaskState;
   firstRepair: FirstRepair;
   schemaVersion: number;
   sessionId: string;
@@ -570,7 +583,7 @@ export interface GameState {
   flags: GameFlags;
 }
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

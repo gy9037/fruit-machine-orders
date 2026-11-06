@@ -430,6 +430,7 @@ const LEDGER_REASON: Record<LedgerReason, true> = {
   box_purchase: true,
   recovery: true,
   daily_income: true,
+  task_reward: true,
   machine_insert: true,
   machine_withdraw: true,
   customer_purchase: true,
@@ -516,7 +517,9 @@ const FIRST_REPAIR: Check = (x, p, o) => {
   }
   o.push(`${p}.version 取值 ${JSON.stringify(x.version)} 无效`);
 };
+const TASK_COUNTERS = obj({ spins: num, fruits: num, fruitSpins: num, orders: num, boxes: num, workshop: num, reception: num });
 const NESTED: Check = fields({
+  tasks: obj({ lifetime: TASK_COUNTERS, daily: obj({ day: nullable(str), counters: TASK_COUNTERS, claimed: arrayOf(str) }), claimed: arrayOf(str), guide: bool, peaks: obj({ joined: num, level: num, slots: num }) }),
   firstRepair: FIRST_REPAIR,
   inventory: fields({
     fruits: recordOf(num),

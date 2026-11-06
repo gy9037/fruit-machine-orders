@@ -50,6 +50,7 @@ export type PersistTiming = 'now' | 'defer';
 
 export interface StoreOptions {
   initial: GameState;
+  today?: () => string;
   config: GameConfig;
   /** 默认只在内存中提交。抛错视为结果未知。 */
   persist?: (candidate: GameState) => PersistOutcome;
@@ -79,6 +80,7 @@ export function createStore({
   persistPolicy = () => 'now',
   advancePolicy = () => 'now',
   pausedVisitId = () => null,
+  today,
 }: StoreOptions): Store {
   let state = initial;
   let allocated = initial.lastCommandSeq;
@@ -133,7 +135,7 @@ export function createStore({
       }
 
       // 2. 新命令：身份拒绝（含已淘汰的旧 ID → E_EXPIRED_COMMAND）与记账容量耗尽（#121）不消耗序号、不持久化、不发布。
-      const result = apply(state, cmd, { config, pausedVisitId: pausedVisitId() });
+      const result = apply(state, cmd, { config, pausedVisitId: pausedVisitId(), ...(today ? { today: today() } : {}) });
       if (!result.ok) {
         if (result.stage !== 'rule') return fail(result.reason, { detail: result.detail });
         // 3. 规则拒绝：消耗序号并把拒绝记录与状态一起提交。
@@ -148,7 +150,7 @@ export function createStore({
       return { ok: true, state: result.state, events: result.events, replayed: false };
     },
     advance(deltaMs, online) {
-      const result = advanceClock(state, deltaMs, online, { config, pausedVisitId: pausedVisitId() });
+      const result = advanceClock(state, deltaMs, online, { config, pausedVisitId: pausedVisitId(), ...(today ? { today: today() } : {}) });
       if (!result.ok) return fail(result.reason, { detail: result.detail });
       const failure = commit(result.state, result.events, advancePolicy(result.events));
       if (failure !== null) return fail(failure);
