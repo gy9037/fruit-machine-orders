@@ -4,7 +4,7 @@ import { PAGE_TITLES } from './ctx';
 import { esc } from './format';
 import { hudWallet } from './hud';
 import { renderTasks } from './views/tasks';
-import { orderBoard } from './views/orders';
+import { renderCompactPhone } from './views/phone';
 import { currentVisit } from './views/visit';
 
 /** #219 消费的机台余额/显示设置插槽；不在壳内猜测“X分”的指向。 */
@@ -35,6 +35,6 @@ export function renderQuickOrders(ctx: Ctx): string {
       <div class="task-panel-body">
       <header><h2 id="quick-orders-title" tabindex="-1">任务</h2><button type="button" data-action="orders-quick-close" data-testid="quick-orders-close">关闭任务与手机</button></header>
       ${renderTasks(ctx)}</div>
-      <aside class="task-phone" aria-label="手机" data-testid="task-phone">${orderBoard(ctx, 'quick-order')}</aside>
+      <aside class="task-phone" aria-label="手机" data-testid="task-phone">${renderCompactPhone(ctx)}</aside>
     </section>`;
 }

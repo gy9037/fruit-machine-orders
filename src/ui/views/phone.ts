@@ -361,9 +361,10 @@ function stockNote(ctx: Ctx, s: GameState): string {
   </aside>`;
 }
 
-export function renderPhone(ctx: Ctx): string {
+/** 与整页手机共用四页签内容、订单板与动作；只改变容器和HTML引用命名。 */
+function renderPhoneShell(ctx: Ctx, compact = false): string {
   const s = ctx.state;
-  if (s === null) return '<p class="empty">进度未加载</p>';
+  if (s === null) return '<p>进度未加载</p>';
   const active = ctx.ui.phoneTab;
   // flag 关闭时客户/群聊内容统一为空，页签与页头计数也不能显示旧档人数。
   const joined = ctx.config.features.customerFlow ? joinedCount(s) : 0;
@@ -373,7 +374,7 @@ export function renderPhone(ctx: Ctx): string {
     tab === 'chat'
       ? chatTab(ctx, s)
       : tab === 'orders'
-        ? `<div class="ledger order-ledger phone-order-sheet" data-testid="order-ledger">${orderBoard(ctx)}</div>`
+        ? `<div class="ledger order-ledger phone-order-sheet" data-testid="order-ledger">${orderBoard(ctx, compact ? 'quick-order' : 'order')}</div>`
         : tab === 'customers'
           ? customersTab(ctx, s)
           : pricesTab(ctx, s);
@@ -381,6 +382,26 @@ export function renderPhone(ctx: Ctx): string {
     (t) =>
       `<div class="phone-panel phone-panel-${t.id}" id="phone-panel-${t.id}" role="tabpanel" aria-labelledby="phone-tab-${t.id}"${active === t.id ? '' : ' hidden'}>${bodyFor(t.id)}</div>`,
   ).join('');
+  const html = `<div class="phone-shell" data-testid="phone-shell">
+          <div class="phone-head">
+            <h1 tabindex="-1">${esc(TITLES[active])}</h1>
+            ${headMeta === '' ? '' : `<p class="phone-head-meta">${esc(headMeta)}</p>`}
+          </div>
+          <div class="phone-content">${panels}</div>
+          <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, active)).join('')}</div>
+        </div>`;
+  if (!compact) return html;
+  // 整页手机可能仍在inert背景中，弹层内id/aria引用加前缀，避免重复ID。
+  const ids = new Set([...html.matchAll(/(?<![\w-])id="([^"]+)"/g)].map(m => m[1]!));
+  return html.replace(/(?<![\w-])(id|aria-controls|aria-labelledby|aria-describedby)="([^"]+)"/g, (_m, name: string, value: string) => `${name}="${value.split(' ').map(id => ids.has(id) ? `task-phone-${id}` : id).join(' ')}"`);
+}
+
+export function renderCompactPhone(ctx: Ctx): string { return renderPhoneShell(ctx, true); }
+
+export function renderPhone(ctx: Ctx): string {
+  const s = ctx.state;
+  if (s === null) return '<p class="empty">进度未加载</p>';
+  const active = ctx.ui.phoneTab;
   // #190：R18 的无数据净底与 [706,90,478,777] 屏体同源；不能再叠 R12
   // 旧机身框，否则玻璃底部/右沿露出旧纸面。缺新净底时保留旧件回退。
   const phoneBackground = pageArt('R18-PROD-PHONE-BG', 'phone-stage-art');
@@ -406,14 +427,7 @@ export function renderPhone(ctx: Ctx): string {
         ${phoneBackground || pageArt('phone-clean', 'phone-stage-art')}
         ${boardArt === '' ? '' : `<span class="phone-net phone-net-stock-board" style="${at(237, 370, 462, 560)}" aria-hidden="true">${boardArt}</span>`}
         ${phoneBackground ? '' : net('phone-net-frame', [687, 13, 543, 955], pageArt('phone-frame', 'phone-net-art'))}
-        <div class="phone-shell" data-testid="phone-shell">
-          <div class="phone-head">
-            <h1 tabindex="-1">${esc(TITLES[active])}</h1>
-            ${headMeta === '' ? '' : `<p class="phone-head-meta">${esc(headMeta)}</p>`}
-          </div>
-          <div class="phone-content">${panels}</div>
-          <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, active)).join('')}</div>
-        </div>
+        ${renderPhoneShell(ctx)}
         ${stockNote(ctx, s)}
       </div>
     </div>

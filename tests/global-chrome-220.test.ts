@@ -54,7 +54,7 @@ describe('#220 全局栏与订单快捷弹层', () => {
     const h = await mount({ state: newState() }); h.app.navigate('orders'); h.click('[data-testid=quick-order-overlay]');
     const ids = [...h.root.querySelectorAll('[id]')].map(e => e.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(h.root.querySelector('[id=quick-order-panel]')).not.toBeNull();
+    expect(h.root.querySelector('[id=task-phone-quick-order-panel]')).not.toBeNull();
     const quick = h.root.querySelector('[data-testid=quick-orders-dialog]')!;
     const accept = quick.querySelector<HTMLElement>('[data-action=order-accept]');
     expect(accept).not.toBeNull();

@@ -1072,7 +1072,7 @@ export class App {
     }
     if (this.focusPhoneTab) {
       this.focusPhoneTab = false;
-      this.regions.drawer.querySelector<HTMLElement>('.phone-tabs [role=tab][aria-selected=true]')?.focus();
+      this.orderRegion().querySelector<HTMLElement>('.phone-tabs [role=tab][aria-selected=true]')?.focus();
     }
     this.syncWorkshopLink();
   }

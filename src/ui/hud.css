@@ -588,3 +588,34 @@
   .task-row { grid-template-columns: 1fr; gap: 6px; }
   .task-reward { display: flex; justify-content: space-between; }
 }
+/* #240：手机复用现有内容，不缩放文字或另写订单规则。 */
+.task-phone { padding: 12px 7px 10px; overflow: hidden; border: 3px solid #96998b; background: #28352f; box-shadow: 0 6px 28px #0008, inset 0 0 0 3px #141e19; }
+.task-phone::before { content: ''; display: block; width: 64px; height: 5px; margin: -5px auto 7px; border-radius: 8px; background: #121b16; }
+.task-phone .phone-shell { display: flex; flex-direction: column; position: relative; height: calc(100% - 7px); width: 100%; overflow: hidden; border-radius: 20px; background: #f4efe4; color: #303b32; }
+.task-phone .phone-head { position: relative; flex: none; height: 48px; padding: 0 15px; }
+.task-phone .phone-head h1 { font-size: 20px; }
+.task-phone .phone-head-meta { font-size: 13px; }
+.task-phone .phone-content { position: relative; top: auto; flex: 1; height: auto; min-height: 0; }
+.task-phone .phone-tabs { position: relative; flex: none; height: 60px; }
+.task-phone .phone-tab { font-size: 14px; }
+.task-phone .phone-tab-icon { width: 24px; height: 24px; filter: none; }
+.task-phone .phone-tab[aria-selected=true] .phone-tab-icon { filter: none; }
+.task-phone .phone-order-sheet { padding-inline: 10px; }
+.task-phone .phone-order-sheet .order-card { padding: 8px; grid-template-columns: minmax(0,1fr) 70px; gap: 5px 8px; }
+.task-phone .phone-order-sheet .order-card.is-history { grid-template-columns: minmax(0,1fr); }
+.task-phone .phone-order-sheet .card-grid { display: flex; }
+.task-phone .order-who { font-size: 18px; white-space: normal; overflow-wrap: anywhere; }
+.task-phone .phone-order-sheet .requirements { font-size: 15px; gap: 6px; flex-wrap: wrap; }
+.task-phone .phone-order-sheet .req { white-space: normal; }
+.task-phone .phone-order-sheet .order-pay { font-size: 14px; }
+.task-phone .phone-order-sheet .order-pay b { font-size: 17px; }
+.task-phone .phone-order-sheet .timer { font-size: 13px; }
+.task-phone .phone-order-sheet .order-tabs button { font-size: 15px; }
+.task-phone .phone-order-sheet .order-accept-note { font-size: 12px; }
+.task-phone .phone-order-sheet .submit { font-size: 15px; }
+.task-phone .phone-chat { padding: 0 10px; }
+.task-phone .phone-chat-scroll { padding-inline: 4px; }
+.task-phone .phone-chat .bubble { font-size: 15px; }
+.task-phone .phone-customers { overflow: auto; }
+.task-phone .phone-prices { overflow: auto; }
+.task-phone button:focus-visible { outline: 3px solid #227056; outline-offset: -2px; }
