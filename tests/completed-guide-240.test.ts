@@ -1,5 +1,25 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+const viewportCss = readFileSync('src/ui/viewport.css', 'utf8');
+import type { Harness } from './t6-helpers';
+
+function expectReadableHistory(h: Harness): void {
+  const style = document.createElement('style'); style.textContent = viewportCss; document.head.append(style);
+  try {
+    const dialog = h.root.querySelector('.repair-history-dialog')!; expect(dialog).not.toBeNull();
+    expect(dialog.querySelector('details')?.open).toBe(true);
+    const body = dialog.querySelector<HTMLElement>('.repair-details')!;
+    const css = getComputedStyle(body);
+    expect(css.position).toBe('static'); expect(css.overflow).toBe('visible');
+    expect(css.maxHeight).toBe('none'); expect(css.backgroundColor).toBe('transparent');
+    expect(body.textContent).toContain('供电'); expect(body.textContent).toContain('运转');
+    const replay = dialog.querySelector<HTMLElement>('[data-action=repair-story]')!; expect(replay).not.toBeNull();
+    expect(getComputedStyle(replay).color).toBe('#f6ebd2');
+    expect(getComputedStyle(replay).backgroundColor).toBe('#2a2432');
+  } finally { style.remove(); }
+}
+
 import { tutorialFacts } from '../src/domain';
 import { renderFirstRepair } from '../src/ui/views/first-repair';
 import { v2Repaired, completed118, ready118 } from './first-repair-helpers';
@@ -19,7 +39,7 @@ describe('#240 完成引导后机台顶部不再显示修理下拉', () => {
     const opener=h.root.querySelector<HTMLElement>('[data-testid=machine-calibration]')!;
     expect(opener.closest('.mc-stock-detail')).not.toBeNull();expect(opener.closest('.mc-legacy-copy')).toBeNull();
     h.click('[data-testid=machine-calibration]');
-    expect(h.text('[data-testid=dialog]')).toContain('首次校准已提交');
+    expect(h.text('[data-testid=dialog]')).toContain('首次校准已提交');expectReadableHistory(h);
     expect(h.root.querySelector('[data-testid=dialog-confirm]')).toBeNull();
     h.click('[data-testid=dialog-cancel]');expect(h.state()).toEqual(before);
     expect(h.storage.keys().sort().map(k=>[k,h.storage.peek(k)])).toEqual(slots);
@@ -52,7 +72,7 @@ describe('#240 完成引导后机台顶部不再显示修理下拉', () => {
     const after = structuredClone(h.state());
     expect(renderFirstRepair(h.ctx())).toContain('修理机器已完成');
     h.click('.m35-details > summary');h.click('[data-testid=machine-calibration]');
-    expect(h.text('[data-testid=dialog]')).toContain('第一笔生意已完成');
+    expect(h.text('[data-testid=dialog]')).toContain('第一笔生意已完成');expectReadableHistory(h);
     expect(h.root.querySelector('[data-testid=dialog-confirm]')).toBeNull();h.click('[data-testid=dialog-cancel]');
     h.app.dispose(); const reloaded = await mount({storage:h.storage}); openMachine(reloaded);
     expect(reloaded.root.querySelector('[data-testid=first-repair]')).toBeNull();

@@ -107,7 +107,8 @@ describe('#39 round1 actual entry regressions',()=>{
   it.each(['save-failed','verify','readonly'] as const)('R3: actual manual06 after automatic completion withdraws on %s and recovers',async mode=>{
     const locks=new MockLockManager(); const h=await mount({state:completed118().s(),locks,config:noFlow()});
     h.runTimers(); expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
-    openMachine(h); h.click('[data-action=repair-story]'); expect(h.text('#prologue-title')).toBe('真水果');
+    openMachine(h); h.click('.m35-details > summary'); h.click('[data-testid=machine-calibration]');
+    h.click('[data-action=repair-story]'); expect(h.app.ui.dialog).toBeNull(); expect(h.text('#prologue-title')).toBe('真水果');
     const before=structuredClone(h.state().firstRepair); let broken=false; let other: ReturnType<typeof makeTab>|null=null;
     if(mode==='readonly') { locks.crash(); other=makeTab({storage:h.storage,locks,tabId:'other',config:h.config}); await other.start(); h.game.dispatch({type:'Noop'}); }
     else {

@@ -86,7 +86,10 @@ describe('#118 native first repair UI', () => {
     h.click('[data-testid=repair-calibrate]'); h.click('[data-testid=dialog-confirm]');
     const storage = h.storage; h.game.close();
     const b = await mount({ storage }); b.runTimers(); openMachine(b);
-    expect(b.state().inventory.fruits.apple).toBe(20); expect(b.text()).toContain('首次校准已提交'); b.game.close();
+    expect(b.state().inventory.fruits.apple).toBe(20);
+    expect(b.root.querySelector('.machine-page [data-testid=first-repair]')).toBeNull();
+    b.click('.m35-details > summary'); b.click('[data-testid=machine-calibration]');
+    expect(b.text('[data-testid=dialog]')).toContain('首次校准已提交'); b.game.close();
   });
 
   it('default fresh required blocks optional direct Game/customer actions', async () => {
