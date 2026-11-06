@@ -2508,6 +2508,8 @@ export class App {
       }
       case 'repair-story':
         if (!s || this.game.status().mode !== 'writer' || !tutorialFacts(s).fruitLanded) return;
+        // A retained history modal would block automatic 06 recovery after a save/session pause.
+        if (this.ui.dialog?.id === 'repair-history') this.closeDialog();
         this.presentFruit(s.sessionId, tutorialFacts(s).calibrationRef!);
         return this.render();
       case 'orders-quick': this.openQuickOrders(trigger); return;

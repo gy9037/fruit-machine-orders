@@ -24,7 +24,7 @@ describe('UI-02 水果机 C 布局', () => {
     expect(details.open).toBe(false);
   });
 
-  it('水果机在右、左侧依次为短结果卡／反馈／存货；存货含四果主面板（新档无历史水果）、3 槽与三个入口', async () => {
+  it('水果机在右、左侧依次为短结果卡／反馈／存货；存货含四果主面板（新档无历史水果）、3 槽与三个经营入口及记录入口', async () => {
     const h = await mount();
     openMachine(h);
     const stage = h.root.querySelector<HTMLElement>('.mc-stage')!;
@@ -52,7 +52,10 @@ describe('UI-02 水果机 C 布局', () => {
       'mc-fruit-watermelon',
     ]);
     expect(inventory.querySelectorAll('.mc-slots li')).toHaveLength(3);
-    expect(inventory.querySelectorAll('.mc-inv-actions button')).toHaveLength(3);
+    expect(inventory.querySelectorAll('.mc-inv-actions button')).toHaveLength(4);
+    const records = inventory.querySelector('[data-testid=machine-calibration]')!;
+    expect(records.textContent).toContain('查看修理记录');
+    expect([...inventory.querySelectorAll('.mc-inv-actions button')].filter(b => b !== records)).toHaveLength(3);
     expect(h.text('[data-testid=mc-inventory-counts]')).toContain('材料');
     expect(h.text('[data-testid=mc-inventory-counts]')).toContain('未装增强件');
     expect(h.text('[data-testid=mc-inventory-counts]')).toContain('水果');
