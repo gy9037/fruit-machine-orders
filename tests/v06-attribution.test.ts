@@ -8,7 +8,7 @@ import {
   offerOrders,
 } from '../src/domain';
 import type { Customer, DomainEvent, GameConfig, GameState, Order, Visit } from '../src/domain';
-import { driver } from './t4-helpers';
+import { driver, publicOrderDriver } from './t4-helpers';
 import { newState, sampleConfig, SEED } from './helpers';
 
 const base = sampleConfig();
@@ -309,7 +309,7 @@ describe('供给与归属不变量', () => {
 
   it('旧 offered／active／history 不变，不追认已有公开单', () => {
     const config = configFor({ poolCap: 10, initialCount: 4 });
-    const d = driver(config);
+    const d = publicOrderDriver(config); // Construct the original accepted public contracts.
     d.ok({ type: 'AcceptOrder', orderId: d.s().orders.offered[0]! });
     d.ok({ type: 'RejectOrder', orderId: d.s().orders.offered[0]! });
     const before = d.s();

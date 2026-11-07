@@ -171,3 +171,9 @@ export { newState };
 export function fillCredits(h: Pick<Harness, 'root' | 'click'>): void {
   if (h.root.querySelector('[data-testid=credit-fill]') !== null) h.click('[data-testid=credit-fill]');
 }
+
+/** Explicit historical public-contract UI; default mount() remains current/default-off. */
+export function mountPublicContract(opts: MountOptions = {}) {
+  const config = opts.config ?? sampleConfig();
+  return mount({ ...opts, config: { ...config, features: { ...config.features, publicOrders: true } } });
+}

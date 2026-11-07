@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { apply } from '../src/domain';
 import type { Command } from '../src/domain';
-import { newState, sampleConfig, withCustomerOffers } from './helpers';
+import { newState, publicOrderConfig as sampleConfig, withCustomerOffers } from './helpers';
 import { mount, key } from './t6-helpers';
 
 describe('R3 订单与库存场景化', () => {

@@ -217,6 +217,8 @@ function settleInteraction(
     // 入群证据只在首次成功转化时写入；已入群者再访成功不覆盖首次证据、不重复发 CustomerJoined。
     next = {
       ...next,
+      ...(!config.features.publicOrders && !Object.values(state.customers.byId).some(c => c.joined !== null)
+        ? { timers: { ...next.timers, refillElapsedMs: 0 } } : {}),
       customers: {
         ...next.customers,
         byId: {
@@ -364,6 +366,8 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
     if (after === undefined) throw new Error(`recommendPurchase: 未知客户 ${customer.id}`);
     next = {
       ...next,
+      ...(!config.features.publicOrders && !Object.values(state.customers.byId).some(c => c.joined !== null)
+        ? { timers: { ...next.timers, refillElapsedMs: 0 } } : {}),
       customers: {
         ...next.customers,
         byId: {

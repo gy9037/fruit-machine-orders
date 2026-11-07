@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, checkInvariants, apply, MAX_TICK_MS, demandValue, scaleFloor } from '../src/domain';
+import { createInitialState, checkInvariants, apply, MAX_TICK_MS, demandValue, scaleFloor, validateConfig } from '../src/domain';
 import type { GameState, GameConfig, Command } from '../src/domain';
-import { offerOrders } from '../src/domain/orders';
-import { sampleConfig, SEED, newState } from './helpers';
+import { offerOrders, offeredPoolSize } from '../src/domain/orders';
+import { sampleConfig, rawSampleConfig, SEED, newState } from './helpers';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -30,6 +30,34 @@ function oldEnvelope(s: GameState): string { return JSON.stringify(buildEnvelope
 const fresh = (config = sampleConfig()) => createInitialState({ sessionId: 'source255', seed: SEED, config });
 
 describe('#255 customer-only order generation, cadence and legacy preservation', () => {
+  it('public source is default-off, accepts explicit true, and rejects a malformed switch', () => {
+    const raw = rawSampleConfig(), params = raw.params as Record<string, unknown>;
+    delete params.PUBLIC_ORDERS_ENABLED;
+    const missing = validateConfig(raw); expect(missing.ok && missing.config.features.publicOrders).toBe(false);
+    params.PUBLIC_ORDERS_ENABLED = true;
+    const on = validateConfig(raw); expect(on.ok && on.config.features.publicOrders).toBe(true);
+    params.PUBLIC_ORDERS_ENABLED = 'true'; expect(validateConfig(raw).ok).toBe(false);
+  });
+  it('a full old public pool remains intact and never blocks customer refills or consumes their cap', () => {
+    const cfg = sampleConfig(), old = withJoined(newState(cfg), cfg), original = structuredClone(old.orders);
+    expect(old.orders.offered).toHaveLength(cfg.orders.poolCap);
+    const advanced = advance(old, cfg, cfg.orders.refillIntervalMs * 2);
+    expect(offeredPoolSize(advanced, cfg)).toBe(cfg.orders.poolCap);
+    expect(advanced.orders.offered).toHaveLength(cfg.orders.poolCap * 2);
+    for (const [id, order] of Object.entries(original.byId)) expect(advanced.orders.byId[id]).toEqual(order);
+    const added = Object.values(advanced.orders.byId).filter(o => !Object.hasOwn(original.byId, o.id));
+    expect(added).toHaveLength(cfg.orders.poolCap);
+    expect(added.every(o => o.sourceKind === 'customer' && o.customerId !== null)).toBe(true);
+    expect(checkInvariants(advanced, cfg)).toEqual([]);
+    const enabled = structuredClone(cfg); enabled.features.publicOrders = true;
+    expect(checkInvariants(advanced, enabled)).toEqual([]);
+    expect(offerOrders(advanced, enabled, 2, advanced.seq).state.orders).toEqual(advanced.orders);
+    const oldVersion = structuredClone(advanced); oldVersion.schemaVersion = 13;
+    const rejected = decodeEnvelope(oldEnvelope(oldVersion), { config: cfg });
+    expect(rejected).toMatchObject({ ok: false, failure: 'invariants' });
+    // The same legitimate retained archive is readable under its actual new version.
+    expect(decodeEnvelope(oldEnvelope(advanced), { config: cfg }).ok).toBe(true);
+  });
   it('new save has zero orders; no joined customers never refills, consumes no template RNG, even over many periods', () => {
     const cfg = sampleConfig(), start = fresh(cfg), rng = start.rng;
     expect(start.orders).toEqual({ byId: {}, offered: [], active: [], history: [] });
@@ -69,18 +97,24 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
       expect(checkInvariants(r.state, forced)).toEqual([]);
     }
   });
-  it('v13 removes only unaccepted public offers without penalty; keeps active public contract and all funds/RNG/tasks intact', () => {
+  it('v13 retains and hides unaccepted public offers without penalty; active public contract still delivers', () => {
     const cfg = sampleConfig(); let s = withJoined(fresh(cfg), cfg);
     s.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: cfg.key, atSeq: 0 };
     s.wallet.cash = s.ledgerOpeningCash = 100000;
     s = offerOrders(s, cfg, 3, s.seq).state;
     const [unaccepted, active, customer] = s.orders.offered;
     for (const id of [unaccepted!, active!]) { s.orders.byId[id]!.sourceKind = 'public'; s.orders.byId[id]!.customerId = null; }
-    s = send(s, cfg, { type: 'AcceptOrder', orderId: active! } as Omit<Command,'meta'>);
+    const oldConfig = structuredClone(cfg); oldConfig.features.publicOrders = true;
+    s = send(s, oldConfig, { type: 'AcceptOrder', orderId: active! } as Omit<Command,'meta'>);
     const raw = structuredClone(s) as unknown as Record<string, unknown>; raw.schemaVersion = 13;
     const migrated = decodeEnvelope(oldEnvelope(raw as unknown as GameState), { config: cfg }); if (!migrated.ok) throw Error(migrated.detail);
     const after = migrated.state;
-    expect(after.orders.byId[unaccepted!]).toBeUndefined(); expect(after.orders.offered).toContain(customer);
+    expect(after.orders).toEqual(s.orders);
+    for (const type of ['AcceptOrder', 'RejectOrder'] as const) {
+      const refused = apply(after, { type, orderId: unaccepted!, meta: { sessionId: after.sessionId, seq: after.lastCommandSeq + 1 } }, { config: cfg });
+      expect(refused).toMatchObject({ ok: false, reason: 'E_ORDER_NOT_OFFERED' });
+    }
+    expect(after.orders.offered).toContain(customer);
     expect(after.orders.active).toContain(active); expect(after.orders.byId[active!]).toEqual(s.orders.byId[active!]);
     for (const key of ['wallet','ledger','rng','tasks','inventory','counters'] as const) expect(after[key]).toEqual(s[key]);
     for (const d of after.orders.byId[active!]!.demands) if (d.kind === 'fruit') after.inventory.fruits[d.fruitId] = d.qty;
@@ -98,16 +132,18 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     storage.put(SAVE_KEYS.slotA, original); storage.put(SAVE_KEYS.head, JSON.stringify({ slot: 'A', seq: s.seq }));
     const sm = new SaveManager({ storage, config: cfg, gameVersion: 'test', now: () => 2 });
     const loaded = sm.load(); if (loaded.kind !== 'ok') throw Error(JSON.stringify(loaded));
-    expect(loaded.state.timers.refillElapsedMs).toBe(0); expect(loaded.state.orders.offered).toEqual([]);
+    expect(loaded.state.timers.refillElapsedMs).toBe(cfg.orders.refillIntervalMs - 1);
+    expect(loaded.state.orders).toEqual(s.orders); expect(offeredPoolSize(loaded.state, cfg)).toBe(0);
     s = send(loaded.state, cfg, { type: 'GiftTaste', visitId: 'vs_000001', fruitId: c.preference.fruitId } as Omit<Command,'meta'>);
     expect(s.customers.byId[c.id]!.joined).not.toBeNull();
-    s = advance(s, cfg, cfg.orders.refillIntervalMs - 1); expect(s.orders.offered).toEqual([]);
-    s = advance(s, cfg, 1); expect(s.orders.offered).toHaveLength(2);
+    expect(s.timers.refillElapsedMs).toBe(0);
+    s = advance(s, cfg, cfg.orders.refillIntervalMs - 1); expect(offeredPoolSize(s, cfg)).toBe(0);
+    s = advance(s, cfg, 1); expect(offeredPoolSize(s, cfg)).toBe(2);
     expect(sm.save(s, { writerId: 'test', writerGeneration: 2 }).outcome).toBe('committed');
     const reopened = sm.load(); if (reopened.kind !== 'ok') throw Error(JSON.stringify(reopened));
     expect(reopened.state.orders).toEqual(s.orders); expect(reopened.state.schemaVersion).toBe(14);
   });
-  it.each(['negative-reward', 'missing-demands', 'unknown-template'])('corrupt old public offer %s is rejected before cleanup and both raw slots remain intact', kind => {
+  it.each(['negative-reward', 'missing-demands', 'unknown-template'])('corrupt old public offer %s is rejected without hiding corruption and both raw slots remain intact', kind => {
     const cfg = sampleConfig(), s = newState(cfg); s.schemaVersion = 13;
     const o = s.orders.byId[s.orders.offered[0]!]!;
     if (kind === 'negative-reward') o.reward = -1;

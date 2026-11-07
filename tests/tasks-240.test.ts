@@ -94,8 +94,9 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     r.ok({ type: 'DiscoverPreference', visitId: v.id });
     r.ok({ type: 'GiftTaste', visitId: v.id, fruitId: r.s().customers.byId[v.customerId]!.preference.fruitId });
     for (let i = 1; i <= 300; i++) {
-      if (r.s().orders.offered.length === 0) r.ok({ type: 'Tick', deltaMs: 1, online: true });
-      const orderId = r.s().orders.offered[0]!;
+      const visible = () => r.s().orders.offered.filter(id => r.s().orders.byId[id]!.sourceKind === 'customer');
+      if (visible().length === 0) r.ok({ type: 'Tick', deltaMs: 1, online: true });
+      const orderId = visible()[0]!;
       const before = r.s().tasks.lifetime.orders;
       expect(r.send({ type: 'DeliverOrder', orderId }).ok).toBe(false);
       r.ok({ type: 'AcceptOrder', orderId });

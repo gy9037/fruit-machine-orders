@@ -48,13 +48,58 @@ export function demandValue(demands: readonly OrderDemand[], config: GameConfig)
 /** 归属流标签：从抽完模板后的主 RNG 稳定派生，只读不推进，因此不新增存档字段。 */
 const ATTRIBUTION_RNG_LABEL = 'customers.attribution';
 
-/** #255: preserve preference matching and joined weights, remove the public bucket.
+/** 只有全部需求都是水果的模板才可能归属客户；杂物／混合模板一律公开。 */
+function isFruitTemplate(template: OrderTemplate): boolean {
+  return template.demands.every((demand) => demand.kind === 'fruit');
+}
+
+/**
+ * 模板已抽出后决定来源（系统 §3.3；NS §2.5）：公开权重 1，每个兼容的已入群客户权重 4。
+ * 兼容＝模板水果需求包含客户偏好水果；只归属 joined !== null 的客户。
+ * 没有兼容客户时直接公开，不抽归属随机；feature 关闭时不读取客户。
+ * 本阶段没有熟客标记，regular 权重留 v0.7。
+ */
+function attributeOrderWithPublicSource(
+  state: GameState,
+  config: GameConfig,
+  template: OrderTemplate,
+  afterTemplate: RngState,
+): { sourceKind: OrderSourceKind; customerId: CustomerId | null } {
+  const publicOrder = { sourceKind: 'public' as const, customerId: null };
+  if (!config.features.customerFlow || !isFruitTemplate(template)) return publicOrder;
+
+  const demandedFruits = new Set(
+    template.demands.flatMap((demand) => (demand.kind === 'fruit' ? [demand.fruitId] : [])),
+  );
+  const candidates = Object.values(state.customers.byId)
+    .filter(
+      (customer) =>
+        customer.joined !== null &&
+        customer.preference.discovered &&
+        demandedFruits.has(customer.preference.fruitId),
+    )
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (candidates.length === 0) return publicOrder;
+
+  const weights = [
+    config.customers.attributionWeights.public,
+    ...candidates.map(() => config.customers.attributionWeights.joined),
+  ];
+  const draw = pickWeighted(deriveRng(afterTemplate, ATTRIBUTION_RNG_LABEL), weights);
+  if (draw.value === 0) return publicOrder;
+  const customer = candidates[draw.value - 1];
+  if (customer === undefined) throw new Error('attributeOrder: 客户下标越界');
+  return { sourceKind: 'customer', customerId: customer.id };
+}
+
+/** #255: public source is preserved behind a default-off configuration switch.
  * Mixed/item templates and no matching preference fall back to joined customers only.
  * Attribution uses a derived stream and does not advance the main template RNG.
  */
 function attributeOrder(
   state: GameState, config: GameConfig, template: OrderTemplate, afterTemplate: RngState,
 ): { sourceKind: OrderSourceKind; customerId: CustomerId | null } {
+  if (config.features.publicOrders) return attributeOrderWithPublicSource(state, config, template, afterTemplate);
   const joined = Object.values(state.customers.byId).filter(c => c.joined !== null)
     .sort((a, b) => a.id.localeCompare(b.id));
   const fruits = new Set(template.demands.flatMap(d => d.kind === 'fruit' ? [d.fruitId] : []));
@@ -104,10 +149,15 @@ function generateOrder(state: GameState, config: GameConfig): { state: GameState
   };
 }
 
+/** Retained hidden public records never consume current customer request capacity. */
+export function offeredPoolSize(state: GameState, config: GameConfig): number {
+  return state.orders.offered.filter(id => config.features.publicOrders || state.orders.byId[id]?.sourceKind !== 'public').length;
+}
+
 /** 补入至多 count 张，不超过池上限；每张先发 OrderOffered，归属客户时紧跟一次归属事件。 */
 export function offerOrders(state: GameState, config: GameConfig, count: number, seq: number): { state: GameState; events: DomainEvent[] } {
-  if (!config.features.customerFlow || !Object.values(state.customers.byId).some(c => c.joined !== null)) return { state, events: [] };
-  const n = Math.max(0, Math.min(count, config.orders.poolCap - state.orders.offered.length));
+  if (!config.features.publicOrders && (!config.features.customerFlow || !Object.values(state.customers.byId).some(c => c.joined !== null))) return { state, events: [] };
+  const n = Math.max(0, Math.min(count, config.orders.poolCap - offeredPoolSize(state, config)));
   const events: DomainEvent[] = [];
   let next = state;
   for (let i = 0; i < n; i++) {
@@ -178,7 +228,7 @@ export function acceptedReward(state: GameState, order: Order, config: GameConfi
 export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: GameConfig): HandlerResult {
   const order = lookup(state, cmd.orderId);
   if (order === null) return fail('E_ORDER_NOT_FOUND', String(cmd.orderId));
-  if (order.status !== 'offered') return fail('E_ORDER_NOT_OFFERED', `${order.id} ${order.status}`);
+  if (order.status !== 'offered' || (!config.features.publicOrders && order.sourceKind === 'public')) return fail('E_ORDER_NOT_OFFERED', `${order.id} ${order.status}`);
   if (state.orders.active.length >= config.orders.activeCap) {
     return fail('E_ORDER_ACTIVE_CAP', `${state.orders.active.length} ≥ ${config.orders.activeCap}`);
   }
@@ -213,10 +263,10 @@ export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: G
   };
 }
 
-export function rejectOrder(state: GameState, cmd: Cmd<'RejectOrder'>): HandlerResult {
+export function rejectOrder(state: GameState, cmd: Cmd<'RejectOrder'>, config: GameConfig): HandlerResult {
   const order = lookup(state, cmd.orderId);
   if (order === null) return fail('E_ORDER_NOT_FOUND', String(cmd.orderId));
-  if (order.status !== 'offered') return fail('E_ORDER_NOT_OFFERED', `${order.id} ${order.status}`);
+  if (order.status !== 'offered' || (!config.features.publicOrders && order.sourceKind === 'public')) return fail('E_ORDER_NOT_OFFERED', `${order.id} ${order.status}`);
   const seq = state.seq + 1;
   return {
     ok: true,
@@ -431,7 +481,7 @@ function advanceOrderTimers(
   // 2. 补单：池满清零停止；未满累计，到点消费一个周期并保留余时，补满即清零。
   if (context === null || !config.timerPolicy.refillPausedIn.includes(context)) {
     const { poolCap, refillIntervalMs, refillCount } = config.orders;
-    if (!config.features.customerFlow || !Object.values(next.customers.byId).some(c => c.joined !== null) || next.orders.offered.length >= poolCap) {
+    if ((!config.features.publicOrders && (!config.features.customerFlow || !Object.values(next.customers.byId).some(c => c.joined !== null))) || offeredPoolSize(next, config) >= poolCap) {
       next = { ...next, timers: { ...next.timers, refillElapsedMs: 0 } };
     } else {
       let elapsed = next.timers.refillElapsedMs + delta;
@@ -442,7 +492,7 @@ function advanceOrderTimers(
         // RefillTicked.offered 只表示本周期实际补入的订单数；归属事件不是订单。
         const added = offered.events.filter((event) => event.type === 'OrderOffered').length;
         events.push({ type: 'RefillTicked', seq, offered: added }, ...offered.events);
-        if (next.orders.offered.length >= poolCap) {
+        if (offeredPoolSize(next, config) >= poolCap) {
           elapsed = 0;
           break;
         }

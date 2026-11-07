@@ -7,7 +7,7 @@ import type { BoxSession, GameConfig, GameState } from '../src/domain';
 import { CATALOG } from '../src/domain/catalog';
 import { newState, sampleConfig, withOrderCustomer } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
-import { available, driver, fixedBox, itemId, types, withItems } from './t4-helpers';
+import { available, publicOrderDriver as driver, fixedBox, itemId, types, withItems } from './t4-helpers';
 
 const config = sampleConfig();
 const { openMs } = config.boxes;

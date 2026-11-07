@@ -9,7 +9,8 @@ import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { forceStop, legacyConfig, historicalInitialState as createInitialState } from './helpers';
 
-export const legacy: GameConfig = legacyConfig();
+// This driver recreates the pre-#255 program, whose public source was enabled.
+export const legacy: GameConfig = legacyConfig(); legacy.features.publicOrders = true;
 export const FOUR = ['apple', 'orange', 'papaya', 'watermelon'];
 export const RETIRED = ['pear', 'grape', 'peach', 'dragonfruit'];
 

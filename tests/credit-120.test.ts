@@ -7,7 +7,7 @@ import { createStore } from '../src/app/store';
 import { apply, balanceAt, coinsNeeded, creditBalance, legacyConversion } from '../src/domain';
 import type { Command, GameState, Ratio } from '../src/domain';
 import { forceStop, seedNextStop, newState, sampleConfig } from './helpers';
-import { driver, itemId, types, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, itemId, types, withItems } from './t4-helpers';
 
 const config = sampleConfig();
 const r = (num: number, den = 1): Ratio => ({ num, den });

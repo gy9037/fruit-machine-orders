@@ -12,7 +12,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { affectedLegacyState, asV3Text, asV5Text, buildLegacy } from './fruit-103-helpers';
 import { bundledLegacyConfigs, economy2Config, economy3Config, economy4Config, forceStop, seedNextStop, newState, sampleConfig, SEED, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager } from './t5-helpers';
-import { driver, fixedBox, itemId, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, fixedBox, itemId, withItems } from './t4-helpers';
 
 const config = sampleConfig();
 const e3 = economy3Config();

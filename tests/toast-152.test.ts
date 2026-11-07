@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import {describe,it,expect} from 'vitest';
-import {mount} from './t6-helpers';
+import {mountPublicContract as mount} from './t6-helpers';
 import {v2Repaired} from './first-repair-helpers';
 import {settle} from './t5-helpers';
 import {tutorialPhase, ORDER_WARNING_MS} from '../src/domain';

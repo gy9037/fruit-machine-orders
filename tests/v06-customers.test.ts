@@ -9,7 +9,7 @@ import { fnv1a32 } from '../src/persistence/checksum';
 import { migratePayload } from '../src/persistence/migrations';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
 import { legacyConfig, newState, rawSampleConfig, sampleConfig, SEED } from './helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 
 const config = sampleConfig();
 

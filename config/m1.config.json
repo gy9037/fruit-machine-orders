@@ -540,6 +540,7 @@
     "NORMAL_RECYCLE_ENABLED": true,
     "WAREHOUSE_CAP": null,
     "CUSTOMER_FLOW_ENABLED": true,
+    "PUBLIC_ORDERS_ENABLED": false,
     "CUSTOMERS": {
       "source": "[项目设定] NS §2.5 项目默认候选；[已确认 #141] 请他尝果 70%/85% 入群、推荐购买 60%/80% 成交、成交后沿用 40% 入群；[待验证] 来访节奏、容量与归属权重未经试玩或用户确认",
       "capacity": 8,

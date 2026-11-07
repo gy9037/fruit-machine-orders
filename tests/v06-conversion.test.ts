@@ -13,7 +13,7 @@ import {
 } from '../src/domain';
 import type { Customer, CustomerConfig, DomainEvent, GameConfig, GameState, Visit } from '../src/domain';
 import { migratePayload } from '../src/persistence/migrations';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { newState, sampleConfig, SEED } from './helpers';
 
 const base = sampleConfig();

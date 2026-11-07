@@ -7,7 +7,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { ready118, completed118 } from './first-repair-helpers';
 import { sampleConfig, historicalInitialState, SEED } from './helpers';
 import { makeTab, MockLockManager, saveManager } from './t5-helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { localDate } from '../src/app/local-date';
 
 const config = sampleConfig();

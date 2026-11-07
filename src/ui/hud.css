@@ -541,8 +541,8 @@
 .quick-orders { position: fixed; z-index: 81; inset: 72px max(16px, calc((100vw - 860px) / 2)); max-height: calc(100dvh - 144px); overflow: auto; overscroll-behavior: contain; padding: 20px; border: 2px solid #b38c4a; border-radius: 8px; background: #142729; color: #f6e2b8; }
 .quick-orders > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .quick-orders h2 { margin: 0; }
-.quick-orders .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
-.quick-orders .order-tabs { display: flex; flex-wrap: wrap; }
+.quick-orders > .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.quick-orders > .order-tabs { display: flex; flex-wrap: wrap; }
 @media (max-width: 800px) {
   .global-chrome { gap: 3px; padding-inline: 4px; font-size: 12px; }
   .global-chrome button { padding-inline: 5px; }
@@ -588,40 +588,14 @@
   .task-row { grid-template-columns: 1fr; gap: 6px; }
   .task-reward { display: flex; justify-content: space-between; }
 }
-/* #240：手机复用现有内容，不缩放文字或另写订单规则。 */
-/* #255: crop the very same R18 phone body used on the phone page. No new frame art. */
+/* #255: one design canvas matches the full phone page; source art stays intact. */
 .task-phone { width: min(calc(min(720px, 100dvh - 144px) * 543 / 955), calc(100vw - 100% - 56px)); height: auto; aspect-ratio: 543 / 955; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: hidden; box-shadow: none; }
-.task-phone .task-phone-original-art { position: absolute; max-width: none; width: calc(100% * 1586 / 543); height: calc(100% * 992 / 955); left: calc(-100% * 687 / 543); top: calc(-100% * 13 / 955); object-fit: fill; pointer-events: none; }
-.task-phone .phone-shell { display: flex; flex-direction: column; position: absolute; left: calc(100% * 19 / 543); top: calc(100% * 77 / 955); width: calc(100% * 478 / 543); height: calc(100% * 777 / 955); overflow: hidden; border-radius: 16px; background: #f4efe4; color: #303b32; }
+.task-phone-mask { position: absolute; pointer-events: none; }
+.task-phone-source { position: absolute; left: 0; top: 0; width: 543px; height: 955px; font: 21px/1.35 'Songti SC', serif; transform-origin: 0 0; transform: scale(var(--task-phone-scale, 1)); clip-path: url(#task-phone-device-clip); }
+.task-phone .task-phone-original-art { position: absolute; max-width: none; width: 1586px; height: 992px; left: -687px; top: -13px; object-fit: fill; pointer-events: none; }
+.task-phone .phone-shell { position: absolute; left: 19px; top: 77px; width: 478px; height: 777px; overflow: hidden; border-radius: 26px; background: #f4efe4; color: #303b32; }
 .task-phone:not(:has(.task-phone-original-art)) .phone-shell { border: 4px solid #302d26; }
-.task-phone .phone-head { position: relative; flex: none; height: 45px; padding: 0 10px; }
-.task-phone .phone-head h1 { font-size: 18px; }
-.task-phone .phone-head-meta { font-size: 12px; }
-.task-phone .phone-content { position: relative; top: auto; flex: 1; height: auto; min-height: 0; }
-.task-phone .phone-tabs { position: relative; flex: none; height: 50px; }
-.task-phone .phone-tab { font-size: 13px; }
-.task-phone .phone-tab-icon { width: 20px; height: 20px; filter: none; }
-.task-phone .phone-tab[aria-selected=true] .phone-tab-icon { filter: none; }
-.task-phone .phone-order-sheet { padding-inline: 8px; }
-.task-phone .phone-order-sheet .order-card { padding: 6px; grid-template-columns: minmax(0,1fr) 60px; gap: 4px 6px; }
-.task-phone .phone-order-sheet .order-card.is-history { grid-template-columns: minmax(0,1fr); }
-.task-phone .phone-order-sheet .card-grid { display: flex; }
-.task-phone .order-who { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
-.task-phone .phone-order-sheet .requirements { font-size: 14px; gap: 4px; flex-wrap: wrap; }
-.task-phone .phone-order-sheet .req { white-space: normal; }
-.task-phone .phone-order-sheet .order-pay { font-size: 13px; }
-.task-phone .phone-order-sheet .order-pay b { font-size: 16px; }
-.task-phone .phone-order-sheet .timer { font-size: 12px; }
-.task-phone .phone-order-sheet .order-tabs button { font-size: 13px; }
-.task-phone .phone-order-sheet .order-accept-note { font-size: 12px; }
-.task-phone .phone-order-sheet .submit { font-size: 14px; }
-.task-phone .phone-chat { padding: 0 8px; }
-.task-phone .phone-chat-scroll { padding-inline: 2px; }
-.task-phone .phone-chat .bubble { font-size: 14px; }
-.task-phone .phone-customers-card { padding-inline: 8px; }
-.task-phone .phone-customer h3 { font-size: 20px; }
-.task-phone .phone-prices { overflow: auto; padding-inline: 8px; }
-.task-phone .phone-price-table { font-size: 15px; }
+.task-phone .phone-tab-icon, .task-phone .phone-tab[aria-selected=true] .phone-tab-icon { filter: none; }
 .task-phone button:focus-visible { outline: 3px solid #227056; outline-offset: -2px; }
 .notification-dot { display: inline-block; flex: none; width: 9px; height: 9px; margin-left: 5px; border-radius: 50%; background: #ef3e3e; box-shadow: 0 0 0 1px #fff9; vertical-align: middle; }
 .task-row.is-claimable { background: #58451b; border: 1px solid #f2cf76; border-radius: 6px; margin-top: 4px; padding-inline: 8px; }

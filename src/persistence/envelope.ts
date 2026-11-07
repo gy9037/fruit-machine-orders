@@ -1,4 +1,3 @@
-import { migrateCustomerOrders } from '../domain/customer-orders-migration';
 // 存档信封：格式、校验和、版本、配置标识、保存序号与写者身份（docs/plan/06-tech.md §8.1—§8.2、§8.6）。
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
@@ -178,9 +177,9 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
   if (!isObj(value) || value.schemaVersion !== current) return bad('migration', '迁移后 schemaVersion 不是当前版本');
 
   if (env.configId === ctx.config.key && value.configId === ctx.config.key) {
-    const checked = checkState(value, ctx.config);
+    const checked = checkState(value, ctx.config, env.schemaVersion);
     if (!checked.ok) return bad(checked.failure, checked.detail);
-    return { ok: true, env, state: current >= 14 && env.schemaVersion < 14 ? migrateCustomerOrders(checked.state) : checked.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: null, configSteps: [] };
+    return { ok: true, env, state: checked.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: null, configSteps: [] };
   }
 
   // 配置变化不重算旧结果。只有当前配置声明可迁移、且随包带有沿途旧配置时，才按配置链逐跳迁移：
@@ -188,7 +187,7 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
   const chain = configChain(env.configId, value.configId, ctx);
   if (chain === null) return bad('config', `存档配置 ${env.configId} 与当前配置 ${ctx.config.key} 不一致`);
   const start = chain[0]!;
-  const before = checkState(value, start);
+  const before = checkState(value, start, env.schemaVersion);
   if (!before.ok) return bad(before.failure, `旧配置 ${start.key} 下原档无效：${before.detail}`);
   let state = before.state;
   const steps: ConfigMigrationStep[] = [];
@@ -247,7 +246,6 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
     state = after.state;
     steps.push(step);
   }
-  if (current >= 14 && env.schemaVersion < 14) state = migrateCustomerOrders(state);
   return { ok: true, env, state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: start.key, configSteps: steps };
 }
 
@@ -278,13 +276,15 @@ function configChain(envConfigId: string, payloadConfigId: unknown, ctx: DecodeC
 
 type StateCheck = { ok: true; state: GameState } | { ok: false; failure: 'shape' | 'invariants'; detail: string };
 
-function checkState(value: Record<string, unknown>, config: GameConfig): StateCheck {
+function checkState(value: Record<string, unknown>, config: GameConfig, sourceSchema?: number): StateCheck {
   const shape = stateShapeErrors(value, config);
   if (shape.length > 0) return { ok: false, failure: 'shape', detail: shape.slice(0, 5).join('；') };
   const state = value as unknown as GameState;
   let violations: string[];
   try {
     violations = checkInvariants(state, config);
+    // Validate the original pre-v14 pool contract before admitting the new retained archive semantics.
+    if (sourceSchema !== undefined && sourceSchema < 14 && state.orders.offered.length > config.orders.poolCap) violations.push('旧版本待接订单超过 ORDER_POOL_CAP');
   } catch (e) {
     violations = [`不变量检查异常：${e instanceof Error ? e.message : String(e)}`];
   }

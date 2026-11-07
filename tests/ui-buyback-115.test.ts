@@ -118,7 +118,7 @@ describe('#115 箱卡与搜箱 [happy-dom]', () => {
 
 describe('#115 目录迁移横幅 [happy-dom＋合法前置档]', () => {
   it('m1-economy-2 旧档加载：横幅说明收购池与原样保留，可直达收购清单；存档页常驻记录', async () => {
-    const e2 = economy2Config();
+    const e2 = economy2Config(); e2.features.publicOrders = true; // Historical accepted public contract.
     const old = withItems(createInitialState({ sessionId: 'ui-115-old', seed: SEED, config: e2, createdOn: localDate() }), e2, [{ defId: 'junk_gray' }]);
     const raw = structuredClone(old) as unknown as Record<string, any>;
     raw.schemaVersion = 6;
@@ -189,7 +189,7 @@ describe('#115 修复：两条迁移横幅各自关闭 [happy-dom＋合法前置
 
 describe('#115 修复：卖给老板确认层按卖后剩余写出订单缺口 [happy-dom＋合法前置档]', () => {
   it('已接旧杂物单：卖后仍够不提示；不够时逐单写“将缺 N 件”；只提示不拦截', async () => {
-    const e2 = economy2Config();
+    const e2 = economy2Config(); e2.features.publicOrders = true; // Historical accepted public contract.
     const salvageOnly = structuredClone(e2);
     for (const t of salvageOnly.orders.templates) t.weight = t.id === 'salvage' ? 1 : 0;
     const old = createInitialState({ sessionId: 'ui-115-short', seed: SEED, config: salvageOnly, createdOn: localDate() });

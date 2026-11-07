@@ -9,7 +9,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { StoryPlayer, lineMs, readingMs } from '../src/ui/prologue-player';
 import type { StoryMode } from '../src/ui/prologue-player';
 import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
-import { SEED, forceStop, sampleConfig } from './helpers';
+import { SEED, forceStop, publicOrderConfig as sampleConfig } from './helpers';
 import { MockLockManager, settle } from './t5-helpers';
 import { fillCredits, key, mountHistorical, setHidden } from './t6-helpers';
 import type { MountOptions } from './t6-helpers';

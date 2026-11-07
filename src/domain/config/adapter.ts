@@ -181,7 +181,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
 
   const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
   for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
-  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY, POINT_REWARD_KEY, LUCK_AWARDS_KEY]);
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY, POINT_REWARD_KEY, LUCK_AWARDS_KEY, 'PUBLIC_ORDERS_ENABLED']);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
   // 目录版：ITEM_CATALOG 与 SHOP_BUYBACK 同时出现；同时缺省为旧品质表配置。
   const catalogKeys = CATALOG_PARAM_KEYS.filter((key) => key in params);
@@ -653,6 +653,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
       sellItemChannel: normalRecycle && !catalogMode,
       warehouseCap,
       customerFlow,
+      publicOrders: params.PUBLIC_ORDERS_ENABLED === undefined ? false : r.bool('params.PUBLIC_ORDERS_ENABLED', params.PUBLIC_ORDERS_ENABLED),
     },
     recovery: {
       mode: 'A',

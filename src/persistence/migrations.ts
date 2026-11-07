@@ -24,6 +24,7 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  // v14 records the retained-hidden-public pool semantics; order data is untouched.
   13: (raw) => {
     if (!isObject(raw)) throw new Error('v13 状态无效');
     // Policy cleanup happens in decodeEnvelope AFTER old-shape/config invariants.

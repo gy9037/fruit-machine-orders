@@ -388,7 +388,7 @@ export interface GameConfig {
    * normalRecycle：水果与尾数普通回收（NORMAL_RECYCLE_ENABLED）。sellItemChannel：物品常驻出售（SellItem）；
    * 目录版关闭（不设 100% 常驻道具收购，物品经周期收购或低价兜售出售），旧配置随 normalRecycle。
    */
-  features: { normalRecycle: boolean; sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean };
+  features: { normalRecycle: boolean; sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean; publicOrders: boolean };
   recovery: {
     mode: 'A';
     threshold: number;

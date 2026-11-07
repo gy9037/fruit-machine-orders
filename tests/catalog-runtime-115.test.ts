@@ -31,7 +31,8 @@ import fixtureV1 from './fixtures/saves/v1-basic.json';
 
 // #115 迁移以其目标配置 m1-economy-3 为当前配置回归（#120 起它是迁往 m1-economy-4 的中间一跳，续跳见 machine-migration-120）。
 const config = economy3Config();
-const e2 = economy2Config();
+// This constructor executes the historical economy-2 public-order program.
+const e2 = economy2Config(); e2.features.publicOrders = true;
 const legacyConfigs = bundledLegacyConfigs(config);
 const ACTIVE = CATALOG.items.map((i) => i.id);
 const JUNK = ['junk_gray', 'junk_green', 'junk_blue', 'junk_purple'];

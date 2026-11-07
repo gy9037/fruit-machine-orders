@@ -9,7 +9,7 @@ import type { SaveEnvelope } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
 import { newState, sampleConfig } from './helpers';
-import { driver, fixedBox } from './t4-helpers';
+import { publicOrderDriver as driver, fixedBox } from './t4-helpers';
 import { MockLockManager, makeTab, saveManager, seedStorage, settle } from './t5-helpers';
 
 const config = sampleConfig();
