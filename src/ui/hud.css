@@ -591,7 +591,7 @@
 /* #255: one design canvas matches the full phone page; source art stays intact. */
 .task-phone { width: min(calc(min(720px, 100dvh - 144px) * 543 / 955), calc(100vw - 100% - 56px)); height: auto; aspect-ratio: 543 / 955; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: hidden; box-shadow: none; }
 .task-phone-mask { position: absolute; pointer-events: none; }
-.task-phone-source { position: absolute; left: 0; top: 0; width: 543px; height: 955px; font: 21px/1.35 'Songti SC', serif; transform-origin: 0 0; transform: scale(var(--task-phone-scale, 1)); clip-path: url(#task-phone-device-clip); }
+.task-phone-source { position: absolute; left: 0; top: 0; width: 543px; height: 955px; font: 21px/1.35 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; transform-origin: 0 0; transform: scale(var(--task-phone-scale, 1)); clip-path: url(#task-phone-device-clip); }
 .task-phone .task-phone-original-art { position: absolute; max-width: none; width: 1586px; height: 992px; left: -687px; top: -13px; object-fit: fill; pointer-events: none; }
 .task-phone .phone-shell { position: absolute; left: 19px; top: 77px; width: 478px; height: 777px; overflow: hidden; border-radius: 26px; background: #f4efe4; color: #303b32; }
 .task-phone:not(:has(.task-phone-original-art)) .phone-shell { border: 4px solid #302d26; }
