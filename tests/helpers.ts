@@ -1,3 +1,5 @@
+import { stateShapeErrors } from '../src/persistence/envelope';
+import { migratePayload } from '../src/persistence/migrations';
 import { createCustomerBoard } from '../src/domain/customers';
 import { createShop, SHOP_RNG_LABEL } from '../src/domain/shop';
 import rawConfig from '../config/m1.config.json';
@@ -6,7 +8,7 @@ import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
 import rawLegacyEconomy3 from '../config/legacy/m1-economy-3.config.json';
 import rawLegacyEconomy4 from '../config/legacy/m1-economy-4.config.json';
 import rawLegacyEconomy5 from '../config/legacy/m1-economy-5.config.json';
-import { createInitialState, validateConfig, currentModifiers, pickWeighted, demandValue, scaleFloor, deriveRng } from '../src/domain';
+import { createInitialState, validateConfig, currentModifiers, pickWeighted, demandValue, scaleFloor, deriveRng, SCHEMA_VERSION, checkInvariants } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
 import { loadBundledLegacyConfigs } from '../src/app/config';
@@ -133,6 +135,54 @@ export function newState(config = sampleConfig(), sessionId = 'test-session'): G
   state.counters.item = 0;
   state.flags.tutorialItemId = null;
   return state;
+}
+
+/** Synthetic already-joined customer prerequisite for order timer/settlement regressions.
+ * No funds, orders, RNG or durations change; use production createInitialState for empty-start tests.
+ */
+export function withOrderCustomer(state: GameState, config = sampleConfig()): GameState {
+  if (Object.values(state.customers.byId).some(c => c.joined !== null)) return state;
+  const existing = Object.values(state.customers.byId)[0];
+  const c = config.customers.candidates[0];
+  const id = existing?.id ?? `cu_${String(++state.counters.customer).padStart(6, '0')}`;
+  const visitId = `vs_${String(++state.counters.visit).padStart(6, '0')}`;
+  const fruitId = existing?.preference.fruitId ?? c?.preferenceFruitId ?? config.fruits[0]!.id;
+  state.seq = Math.max(1, state.seq);
+  state.customers.byId[id] = { id, candidateKey: existing?.candidateKey ?? c?.key ?? null, name: existing?.name ?? c?.name ?? '测试街坊',
+    preference: { fruitId, discovered: true, discoveredByVisitId: visitId },
+    joined: { visitId, seq: state.seq, method: 'gift' },
+    fulfillment: existing?.fulfillment ?? { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null }, cooldownUntilMs: 0 };
+  state.customers.visits[visitId] = { id: visitId, customerId: id, status: 'ended', remainingMs: null,
+    interaction: { kind: 'gift', fruitId, qty: 1, converted: true }, endReason: 'converted' };
+  return state;
+}
+
+/** Current customer request UI precondition, retaining the same financial snapshots. */
+export function withCustomerOffers(state: GameState, config = sampleConfig()): GameState {
+  state = withOrderCustomer(state, config);
+  const id = Object.values(state.customers.byId).find(c => c.joined !== null)!.id;
+  for (const orderId of state.orders.offered) Object.assign(state.orders.byId[orderId]!, { sourceKind: 'customer', customerId: id });
+  return state;
+}
+
+/** Independent legacy oracle: retain accepted contracts/history plus customer requests. */
+export function expectedMigratedOrders(orders: GameState['orders']): GameState['orders'] {
+  const offered = orders.offered.filter(id => orders.byId[id]!.sourceKind === 'customer');
+  const keep = [...orders.active, ...orders.history, ...offered];
+  return { offered, active: [...orders.active], history: [...orders.history], byId: Object.fromEntries(keep.map(id => [id, orders.byId[id]!])) };
+}
+
+/** Structure-only projection of a validated historical contract, BEFORE #255 cleanup.
+ * Used only for the expected intermediate config chain, never as an actual decoder result.
+ */
+export function legacyPayloadBeforeCustomerPolicy(text: string, config: GameConfig): GameState {
+  const env = JSON.parse(text);
+  const projected = migratePayload(JSON.parse(env.payload), env.schemaVersion, SCHEMA_VERSION);
+  if (!projected.ok) throw Error(projected.detail);
+  const s = projected.value as GameState;
+  const errors = [...stateShapeErrors(s, config), ...checkInvariants(s, config)];
+  if (errors.length) throw Error(errors.join('; '));
+  return s;
 }
 
 export function noop(state: GameState, seq: number): Command {

@@ -30,14 +30,14 @@ function affectedState(): GameState {
 // ── P1-1 受影响旧客户档暂缓迁移 ─────────────────────────
 
 describe('#103 修复 P1-1：已入群／已发现退役果偏好、无候选覆盖的旧客户档暂缓迁移 [合法虚构前置档]', () => {
-  it('对照：旧规则下该客户可获归属订单，新规则下为 0（不迁移的理由，不是自动有损迁移授权）', () => {
+  it('对照：订单来源允许已入群客户回退，仍不授权改写已知退役偏好或越过暂缓保护', () => {
     const s = affectedState();
     const count = (cfg: typeof config): number => {
       const made = offerOrders(s, { ...cfg, orders: { ...cfg.orders, poolCap: 200 } }, 200, s.seq + 1).state;
       return made.orders.offered.map((id) => made.orders.byId[id]!).filter((o: Order) => o.customerId === 'cu_000001').length;
     };
     expect(count(legacy)).toBeGreaterThan(0);
-    expect(count(config)).toBe(0);
+    expect(count(config)).toBeGreaterThan(0); // #255 falls back to joined customers; preference rewriting remains unauthorized.
     expect(fruitMigrationHolds(s, config)).toEqual([{ customerId: 'cu_000001', name: '街坊', fruitId: 'pear' }]);
     expect(migrateFruitRules(s, legacy, config)).toMatchObject({ ok: false });
   });
@@ -322,6 +322,10 @@ describe('#103 修复 P2 → #139：抽屉从横幅下沿开始，手机舞台�
 describe('#103 修复：真实已完成订单／客户履约历史在迁移中原样保留 [合法虚构前置档：真实命令]', () => {
   it('旧规则下真实交付公开单与梁叔客户单、拒绝、取消、到期后迁移：历史、履约摘要、统计、账本逐项不变', () => {
     const d = legacyDriver(legacySeed());
+    const publicSmall = d.s().orders.offered.map(id => d.s().orders.byId[id]!).find(o => o.templateId === 'small')!;
+    expect(publicSmall.sourceKind).toBe('public');
+    d.spin('apple', 'apple_1', true, 5); d.spin('orange', 'orange_2');
+    d.send({ type: 'AcceptOrder', orderId: publicSmall.id }); d.send({ type: 'DeliverOrder', orderId: publicSmall.id });
     d.replace(withCustomers(d.s(), true));
     // 只拒绝待接单、按真实补单节奏刷新，直到出现归属梁叔（梨偏好）的中单。
     let customerOrder: Order | undefined;
@@ -341,10 +345,7 @@ describe('#103 修复：真实已完成订单／客户履约历史在迁移中�
     d.spin('orange', 'orange_2');
     d.send({ type: 'AcceptOrder', orderId: customerOrder.id });
     d.send({ type: 'DeliverOrder', orderId: customerOrder.id });
-    if (small !== undefined) {
-      d.send({ type: 'AcceptOrder', orderId: small.id });
-      d.send({ type: 'DeliverOrder', orderId: small.id });
-    }
+    expect(d.s().orders.byId[publicSmall.id]!.status).toBe('delivered');
     // 取消一张、让一张到期（真实计时）。
     const next = (): Order => d.s().orders.byId[d.s().orders.offered[0]!]!;
     if (d.s().orders.offered.length === 0) d.tick(90_000);

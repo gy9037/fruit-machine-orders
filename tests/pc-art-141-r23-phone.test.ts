@@ -128,7 +128,7 @@ describe('R23 手机群聊：真气泡与接拒一次', () => {
     const h = await mount({ config, state });
     h.click('[data-testid=scene-order-note]');
     h.click('#phone-tab-chat');
-    expect(h.text('[data-testid=phone-chat]')).toContain('群里还没有人');
+    expect(h.text('[data-testid=phone-chat]')).toContain('群里还没有客户');
     expect(h.root.querySelectorAll('.message')).toHaveLength(0);
     expect(h.root.querySelector('[data-testid=phone-chat-members]')).toBeNull();
   });
@@ -151,14 +151,16 @@ describe('R23 手机订单：已有/需求、右侧提交与禁用', () => {
     expect(h.text('[data-testid=order-ledger]')).toContain('已有 / 需求');
   });
 
-  it('待接卡仍有接单/拒绝入口，长列表在卡容器内滚动', async () => {
-    const spec = scenario();
-    const h = await phone(spec);
-    const card = h.root.querySelector<HTMLElement>(`[data-testid=order-${spec.offeredId}]`)!;
-    expect(card.querySelector('[data-action=order-accept]')).not.toBeNull();
-    expect(card.querySelector('[data-action=order-reject]')).not.toBeNull();
+  it('待接请求只在群聊接拒，订单页无待接卡；已接长列表仍在卡容器滚动', async () => {
+    const spec = scenario(); const h = await phone(spec);
+    expect(h.root.querySelector(`[data-testid=order-${spec.offeredId}]`)).toBeNull();
+    expect(h.root.querySelector('[data-testid=order-ledger] [data-action=order-accept]')).toBeNull();
     expect(h.root.querySelector('[data-testid=order-ledger] .card-grid')).not.toBeNull();
+    h.click('#phone-tab-chat'); const request = h.root.querySelector(`[data-testid=chat-request-${spec.offeredId}]`)!;
+    expect(request.querySelector('[data-action=order-accept]')).not.toBeNull();
+    expect(request.querySelector('[data-action=order-reject]')).not.toBeNull();
   });
+
 });
 
 describe('R23 手机客户：真实累计收入与缺口', () => {
@@ -259,10 +261,10 @@ describe('R54 手机四页美术/布局：共用壳、库存板与密度', () =>
     expect(feed.textContent).toContain('想订西瓜8个、木瓜24个');
   });
 
-  it('订单保留三状态，摘要不再重复钱包；客户卡去掉入群方法与在店标签', async () => {
+  it('订单保留进行中/已完成两类，摘要不再重复钱包；客户卡去掉入群方法与在店标签', async () => {
     const spec = scenario();
     const h = await phone(spec);
-    expect(h.root.querySelectorAll('.phone-order-sheet .order-tabs [role=tab]')).toHaveLength(3);
+    expect(h.root.querySelectorAll('.phone-order-sheet .order-tabs [role=tab]')).toHaveLength(2);
     const ledger = h.text('[data-testid=order-ledger]');
     expect(ledger).toContain('已有 / 需求');
     expect(ledger).not.toContain('可用资金');

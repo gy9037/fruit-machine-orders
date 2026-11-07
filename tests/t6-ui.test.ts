@@ -7,7 +7,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { spinPath, SPIN_FAST_MS, SPIN_SLOW_STEPS } from '../src/ui/app';
 import { money } from '../src/ui/format';
 import { patch } from '../src/ui/dom';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { forceStop, newState, sampleConfig, withCustomerOffers } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { MockLockManager, settle } from './t5-helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine, openShopBoxes } from './t6-helpers';
@@ -173,8 +173,8 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
 
 describe('街坊预定', () => {
   it('接取（确认层）冻结赔偿；缺货时交单禁用并写明缺口；取消罚没；Esc 关闭确认层并回到触发按钮', async () => {
-    const h = await mount();
-    h.click('[data-action=nav][data-arg=orders]');
+    const h = await mount({ state: withCustomerOffers(newState()) });
+    h.click('[data-action=nav][data-arg=orders]'); h.click('#phone-tab-chat');
     const first = h.state().orders.offered[0]!;
     const btn = h.root.querySelector<HTMLButtonElement>(`[data-action=order-accept][data-arg=${first}]`)!;
     btn.focus();
@@ -190,6 +190,7 @@ describe('街坊预定', () => {
     expect(order.status).toBe('active');
     expect(h.state().wallet.frozen).toBe(order.penalty);
     expect(h.text('[data-testid=frozen]')).toBe(money(order.penalty));
+    h.click('#phone-tab-orders');
     const card = h.text(`[data-testid=order-${first}]`);
     expect(card).not.toContain('查看缺货');
     const submit = h.root.querySelector<HTMLButtonElement>(`[data-action=order-deliver][data-arg=${first}]`)!;
@@ -208,7 +209,7 @@ describe('街坊预定', () => {
   });
 
   it('库存足够时一次交齐；拒绝待接免罚', async () => {
-    const base = newState();
+    const base = withCustomerOffers(newState());
     const id = base.orders.offered[0]!;
     const order = base.orders.byId[id]!;
     const fruits = { ...base.inventory.fruits };
@@ -220,16 +221,17 @@ describe('街坊预定', () => {
     const config = sampleConfig();
     const seeded = withItems({ ...base, inventory: { ...base.inventory, fruits } }, config, items);
     const h = await mount({ state: seeded });
-    h.click('[data-action=nav][data-arg=orders]');
+    h.click('[data-action=nav][data-arg=orders]'); h.click('#phone-tab-chat');
     h.click(`[data-action=order-accept][data-arg=${id}]`);
     h.click('[data-testid=dialog-confirm]');
     const cash = h.state().wallet.cash;
+    h.click('#phone-tab-orders');
     h.click(`[data-action=order-deliver][data-arg=${id}]`);
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().orders.byId[id]!.status).toBe('delivered');
     expect(h.state().wallet.cash).toBe(cash + order.reward);
     const other = h.state().orders.offered[0]!;
-    h.click('[data-action=order-tab][data-arg=offered]');
+    h.click('#phone-tab-chat');
     h.click(`[data-action=order-reject][data-arg=${other}]`);
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().orders.byId[other]!.status).toBe('rejected');

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { bpRatio } from '../src/domain';
 import { fruitName } from '../src/ui/format';
-import { sampleConfig, newState } from './helpers';
+import { sampleConfig, newState, withCustomerOffers } from './helpers';
 import { driver } from './t4-helpers';
 import { key, mount } from './t6-helpers';
 
@@ -122,17 +122,18 @@ describe('UI-04 手机同源库存和嵌套页签', () => {
   });
 
   it('嵌套订单页签有独立键盘/ARIA；接单交付后库存和焦点同步', async () => {
-    const f=fixture(); const order=f.state.orders.byId[f.state.orders.offered[0]!]!;
+    const f=fixture(); f.state=withCustomerOffers(f.state, f.config); const order=f.state.orders.byId[f.state.orders.offered[0]!]!;
     for(const demand of order.demands) if(demand.kind==='fruit') f.state.inventory.fruits[demand.fruitId]=demand.qty+3;
     const h=await mount(f);h.app.navigate('orders');
-    const tab=h.root.querySelector('#order-tab-offered')!;arrow(tab,'ArrowRight');
+    const tab=h.root.querySelector('#order-tab-history')!;arrow(tab,'Home');
     expect(h.app.ui.orderTab).toBe('active');expect(h.app.ui.phoneTab).toBe('orders');
     expect(document.activeElement?.id).toBe('order-tab-active');
     expect(h.root.querySelector('#order-panel')?.getAttribute('aria-labelledby')).toBe('order-tab-active');
-    expect(h.root.querySelector('#order-tab-offered')?.getAttribute('tabindex')).toBe('-1');
+    expect(h.root.querySelector('#order-tab-offered')).toBeNull();
     arrow(h.root.querySelector('#order-tab-active')!,'Home');
+    h.click('#phone-tab-chat');
     h.click(`[data-action=order-accept][data-arg=${order.id}]`);h.click('[data-testid=dialog-confirm]');
-    expect(document.activeElement?.id).toBe('order-tab-active');
+    expect(document.activeElement?.id).toBe('phone-tab-chat'); h.click('#phone-tab-orders');
     h.click(`[data-action=order-deliver][data-arg=${order.id}]`);h.click('[data-testid=dialog-confirm]');
     expect(document.activeElement?.id).toBe('order-tab-history');
     for(const demand of order.demands) if(demand.kind==='fruit') expect(h.text(`[data-testid=phone-stock-${demand.fruitId}]`)).toContain('3 个');

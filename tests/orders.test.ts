@@ -7,7 +7,7 @@ import { apply, checkInvariants, demandValue, MAX_TICK_MS, ORDER_HISTORY_CAP, OR
 import type { BoxSession, Command, DomainEvent, GameConfig, GameState, ItemInstance, Order } from '../src/domain';
 import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
 import { MemoryStorage } from '../src/persistence/storage';
-import { newState, sampleConfig } from './helpers';
+import { newState, sampleConfig, withOrderCustomer } from './helpers';
 
 const config = sampleConfig();
 const KEY = 'fmo:t3';
@@ -51,7 +51,7 @@ const SMALL_STOCK = { apple: 24, orange: 10 };
 function board(cfg: GameConfig = config, initial?: GameState) {
   const storage = new MemoryStorage();
   const persist = snapshotPersister(storage, KEY);
-  const start = initial ?? newState(cfg);
+  const start = withOrderCustomer(initial ?? newState(cfg), cfg);
   persist(start);
   let store: Store = createStore({ initial: start, config: cfg, persist, assertInvariants: true });
   const d = {
@@ -134,7 +134,7 @@ describe('补单计时（AC-015／AC-016；技术 §6.4）', () => {
     d.advance(89_900);
     expect(d.s().orders.offered).toHaveLength(1);
     const r = d.tick(250);
-    expect(types(r.ok ? r.events : [])).toEqual(['RefillTicked', 'OrderOffered', 'OrderOffered']);
+    expect(types(r.ok ? r.events : [])).toEqual(['RefillTicked', 'OrderOffered', 'CustomerOrderAttributed', 'OrderOffered', 'CustomerOrderAttributed']);
     expect(d.s().orders.offered).toEqual(['or_000004', 'or_000005', 'or_000006']);
     expect(d.s().timers.refillElapsedMs).toBe(150);
     d.advance(refillIntervalMs - 150 - 1);

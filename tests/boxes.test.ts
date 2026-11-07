@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { apply, BOX_GRID_WIDTH, checkInvariants, COMMAND_TYPES, layoutBoxV2, MAX_TICK_MS } from '../src/domain';
 import type { BoxSession, GameConfig, GameState } from '../src/domain';
 import { CATALOG } from '../src/domain/catalog';
-import { newState, sampleConfig } from './helpers';
+import { newState, sampleConfig, withOrderCustomer } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { available, driver, fixedBox, itemId, types, withItems } from './t4-helpers';
 
@@ -251,7 +251,7 @@ describe('跨 Tick 切段与订单暂停（系统 §9.3；技术 §6.2）', () =
   function withActiveOrder(cfg: GameConfig) {
     const forced = structuredClone(cfg);
     for (const t of forced.orders.templates) t.weight = t.id === 'small' ? 1 : 0;
-    const d = driver(forced);
+    const d = driver(forced, withOrderCustomer(newState(forced), forced));
     const orderId = d.s().orders.offered[0]!;
     d.ok({ type: 'AcceptOrder', orderId });
     return { d, orderId };

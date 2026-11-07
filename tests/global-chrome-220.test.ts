@@ -1,3 +1,4 @@
+import { withCustomerOffers } from './helpers';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { mount, newState, openMachine } from './t6-helpers';
@@ -51,7 +52,7 @@ describe('#220 全局栏与订单快捷弹层', () => {
   });
 
   it('订单页上再打开快捷层没有重复HTML id，复用真实接单说明', async () => {
-    const h = await mount({ state: newState() }); h.app.navigate('orders'); h.click('[data-testid=quick-order-overlay]');
+    const h = await mount({ state: withCustomerOffers(newState()) }); h.app.navigate('orders'); h.click('[data-testid=quick-order-overlay]'); h.click('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]');
     const ids = [...h.root.querySelectorAll('[id]')].map(e => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(h.root.querySelector('[id=task-phone-quick-order-panel]')).not.toBeNull();

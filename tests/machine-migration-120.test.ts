@@ -1,3 +1,4 @@
+import { expectedMigratedOrders } from './helpers';
 // #120 迁移验收：m1-economy-3（及更早链）旧档 → m1-economy-4 机台分账与三级升级。
 // 证据分类：[合法前置档] 在旧配置下用真实命令（买箱、开奖）构造并先过旧配置不变量，再降为旧程序 v7 存档文本；
 // [注入] 改写旧配置副本或存储写失败（只改测试副本）。迁移矩阵：仓库／已装／未揭晓箱内旧节能 → efficiency_legacy 一级，
@@ -72,7 +73,7 @@ describe('#120 迁移矩阵 m1-economy-3 → m1-economy-4 [合法前置档]', ()
     expect(checkInvariants(after, config)).toEqual([]);
     expect(after.configId).toBe(config.key);
     expect(after.wallet).toEqual(before.wallet);
-    expect(after.orders).toEqual(before.orders);
+    expect(after.orders).toEqual(expectedMigratedOrders(before.orders));
     expect(after.boxes).toEqual(before.boxes);
     expect(after.shop).toEqual(before.shop);
     expect(after.ledger).toEqual(before.ledger);

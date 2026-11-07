@@ -11,7 +11,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { money } from '../src/ui/format';
 import { settlementDetail } from '../src/ui/views/machine';
 import { demandOwned } from '../src/ui/views/shell';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { forceStop, newState, sampleConfig, withCustomerOffers } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { saveManager } from './t5-helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine, openShopBoxes, setHidden } from './t6-helpers';
@@ -240,15 +240,16 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
 describe('P1 订单列表预计报酬含组件修正', () => {
   it('安装履约账本：列表、确认层与接取结果一致', async () => {
     const config = sampleConfig();
-    const seeded = withItems(newState(config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
+    const seeded = withItems(withCustomerOffers(newState(config), config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
     const h = await mount({ config, state: seeded });
     h.click('[data-action=nav][data-arg=orders]');
+    h.click('#phone-tab-chat');
     const id = h.state().orders.offered[0]!;
     const base = h.state().orders.byId[id]!.reward;
     const expected = Math.floor((base * 10300) / 10000);
     expect(expected).toBeGreaterThan(base);
-    expect(h.text(`[data-testid=reward-${id}]`)).toBe(money(expected));
-    expect(h.text(`[data-testid=order-${id}]`)).toContain('含组件修正');
+    expect(h.text(`[data-testid=chat-request-${id}] .pay b`)).toBe(money(expected));
+    expect(h.text(`[data-testid=chat-request-${id}]`)).toContain('报酬');
     h.click(`[data-action=order-accept][data-arg=${id}]`);
     expect(h.text('[data-testid=accept-reward]')).toBe(money(expected));
     h.click('[data-testid=dialog-confirm]');
@@ -257,7 +258,7 @@ describe('P1 订单列表预计报酬含组件修正', () => {
 
   it('14 → 14.42：领域预览与接取锁定同源', () => {
     const config = sampleConfig();
-    const s0 = withItems(newState(config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
+    const s0 = withItems(withCustomerOffers(newState(config), config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
     const id = s0.orders.offered[0]!;
     const s = { ...s0, orders: { ...s0.orders, byId: { ...s0.orders.byId, [id]: { ...s0.orders.byId[id]!, reward: 1400 } } } };
     expect(acceptedReward(s, s.orders.byId[id]!, config)).toBe(1442);
@@ -351,11 +352,13 @@ describe('P1 提醒阈值来自领域常量', () => {
       const src = readFileSync(file, 'utf8');
       expect(src, file).not.toMatch(/30_?000|30 秒/);
     }
-    const h = await mount();
+    const h = await mount({ state: withCustomerOffers(newState()) });
     h.click('[data-action=nav][data-arg=orders]');
+    h.click('#phone-tab-chat');
     const id = h.state().orders.offered[0]!;
     h.click(`[data-action=order-accept][data-arg=${id}]`);
     h.click('[data-testid=dialog-confirm]');
+    h.click('#phone-tab-orders');
     const duration = h.state().orders.byId[id]!.durationMs;
     h.advance(duration - ORDER_WARNING_MS - 1000);
     h.app.render();
@@ -384,7 +387,7 @@ describe('P1 离线横幅使用单调时钟', () => {
 
 describe('P1 路由切换焦点', () => {
   it('点击导航后焦点落到新页主标题；水果机页落到水果机标题；确认层关闭回到触发控件', async () => {
-    const h = await mount();
+    const h = await mount({ state: withCustomerOffers(newState()) });
     const opener = h.root.querySelector<HTMLElement>('[data-action=nav][data-arg=orders]')!;
     opener.focus();
     opener.click();
@@ -397,7 +400,8 @@ describe('P1 路由切换焦点', () => {
     h.click('[data-action=nav][data-arg=workshop]');
     expect(document.activeElement?.textContent).toBe('改装');
     h.click('[data-action=nav][data-arg=orders]');
-    const btn = h.root.querySelector<HTMLButtonElement>('[data-action=order-reject]')!;
+    h.click('#phone-tab-chat');
+    const btn = h.root.querySelector<HTMLButtonElement>('#phone-panel-chat [data-action=order-reject]')!;
     btn.focus();
     btn.click();
     h.click('[data-action=dialog-cancel]');

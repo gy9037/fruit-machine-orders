@@ -40,7 +40,7 @@ describe('#92 手机熟客进度：零态与空态', () => {
     tab(h, 'chat');
     expect(h.text(CHAT)).toBe('熟客 0/5 · 还差 5 位');
     expect(h.text('[data-testid=phone-chat]')).toContain('0 位成员');
-    expect(h.text('[data-testid=phone-chat]')).toContain('群里还没有人');
+    expect(h.text('[data-testid=phone-chat]')).toContain('群里还没有客户');
     tab(h, 'customers');
     expect(h.text(CUSTOMERS)).toBe('熟客 0/5 · 还差 5 位');
     expect(h.root.querySelector('[data-testid=phone-customers-empty]')).not.toBeNull();

@@ -347,7 +347,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
   it('偏好写入失败：自动回店铺后仍可进入机台，提示仅本页有效，游戏档原文不变', async () => {
     const storage = new MemoryStorage();
     const h = await mount({ config: noFlow(), storage, prologueSeen: false });
-    const raw = slots(storage);
+    const raw = slots(storage), readPrefs = storage.peek(UI_PREFS_KEY);
     storage.onWrite = (k) => (k === UI_PREFS_KEY ? 'fail' : 'ok');
     // 只推进到覆盖层撤层，保留“偏好无法保存”提示自己的展示计时给点击后的断言。
     for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]') !== null && h.queue.length > 0; i++) h.queue.shift()!();
@@ -357,7 +357,7 @@ describe('UI-06a 首次开场：停点、焦点与交接', () => {
     expect(h.app.ui.page).toBe('machine');
     expect(h.text()).toContain('本地偏好无法保存');
     expect(slots(storage)).toEqual(raw);
-    expect(storage.peek(UI_PREFS_KEY)).toBeNull();
+    expect(storage.peek(UI_PREFS_KEY)).toBe(readPrefs);
   });
 
   it('无可用进度（两槽损坏）：自动播完回到无存档店铺，不写槽', async () => {

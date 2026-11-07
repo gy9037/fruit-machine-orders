@@ -28,7 +28,7 @@ import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { buildLegacy, FOUR, legacy, needsRetired, RETIRED, seededStorage } from './fruit-103-helpers';
 import type { Body } from './fruit-103-helpers';
-import { bundledLegacyConfigs, economy3Config, forceStop, sampleConfig, withoutMachineMigration } from './helpers';
+import { bundledLegacyConfigs, economy3Config, forceStop, sampleConfig, withOrderCustomer, withoutMachineMigration } from './helpers';
 import { makeTab, MockLockManager, saveManager, settle as flush, wall } from './t5-helpers';
 import { mount } from './t6-helpers';
 
@@ -179,7 +179,7 @@ describe('#103 新订单与梁叔偏好 [单元]', () => {
   });
 
   it('固定种子生成 400 张新订单：没有任何退役水果需求', () => {
-    const state = createInitialState({ sessionId: 'gen', seed: [103, 1, 2, 3], config });
+    const state = withOrderCustomer(createInitialState({ sessionId: 'gen', seed: [103, 1, 2, 3], config }), config);
     const made = offerOrders(state, { ...config, orders: { ...config.orders, poolCap: 400 } }, 400, 1).state;
     const demands = Object.values(made.orders.byId).flatMap((o) => o.demands);
     expect(demands.length).toBeGreaterThan(400);
@@ -239,7 +239,7 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
     const withdrawn = new Set([...before.orders.offered, ...before.orders.active].filter((id) => needsRetired(before.orders.byId[id]!)));
     expect(withdrawn.has(b.retiredActive.id)).toBe(true);
     expect(after.orders.active).toEqual(before.orders.active.filter((id) => !withdrawn.has(id)));
-    expect(after.orders.offered).toEqual(before.orders.offered.filter((id) => !withdrawn.has(id)));
+    expect(after.orders.offered).toEqual(before.orders.offered.filter((id) => !withdrawn.has(id) && before.orders.byId[id]!.sourceKind !== 'public'));
     expect(after.orders.history).toEqual(before.orders.history);
     expect(after.orders.byId[b.smallActive.id]).toEqual(b.smallActive);
     for (const id of withdrawn) expect(after.orders.byId[id]).toBeUndefined();

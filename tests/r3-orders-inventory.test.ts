@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { apply } from '../src/domain';
 import type { Command } from '../src/domain';
-import { newState, sampleConfig } from './helpers';
+import { newState, sampleConfig, withCustomerOffers } from './helpers';
 import { mount, key } from './t6-helpers';
 
 describe('R3 订单与库存场景化', () => {
@@ -22,18 +22,21 @@ describe('R3 订单与库存场景化', () => {
     expect(h.text()).not.toContain('返回仓库');
   });
 
-  it('街坊预定以账本/便签呈现，保留待接/履约/记录与接取/拒绝/交单/取消入口', async () => {
-    const h = await mount();
+  it('订单页只列已接和记录；请求只在群聊接拒，接后可交付取消', async () => {
+    const h = await mount({ state: withCustomerOffers(newState()) });
     h.click('[data-action=nav][data-arg=orders]');
     const ledger = h.root.querySelector('[data-testid=order-ledger]')!;
-    expect(ledger).not.toBeNull();
-    expect(h.text('[data-testid=order-ledger]')).toContain('街坊预定');
-    expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card').length).toBeGreaterThan(0);
-    expect(h.root.querySelectorAll('[data-testid=order-ledger] [role=tab]')).toHaveLength(3);
-    expect(h.root.querySelector('[data-action=order-accept]')).not.toBeNull();
-    expect(h.root.querySelector('[data-action=order-reject]')).not.toBeNull();
-    h.click('[data-action=order-tab][data-arg=active]');
-    expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card')).toHaveLength(h.state().orders.active.length);
+    expect(ledger).not.toBeNull(); expect(ledger.textContent).toContain('暂无已接订单');
+    expect(ledger.querySelectorAll('.order-card')).toHaveLength(0);
+    expect(ledger.querySelectorAll('[role=tab]')).toHaveLength(2);
+    expect(ledger.querySelector('[data-action=order-accept], [data-action=order-reject]')).toBeNull();
+    h.click('#phone-tab-chat');
+    expect(h.root.querySelector('#phone-panel-chat [data-action=order-reject]')).not.toBeNull();
+    h.click('#phone-panel-chat [data-action=order-accept]'); h.click('[data-testid=dialog-confirm]');
+    h.click('#phone-tab-orders');
+    expect(h.root.querySelectorAll('[data-testid=order-ledger] .order-card')).toHaveLength(1);
+    expect(h.root.querySelector('[data-testid=order-ledger] [data-action=order-deliver]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=order-ledger] [data-action=order-cancel]')).not.toBeNull();
   });
 
   it('履约中账本显示 active 订单与剩余时间，不是 0 张的空断言', async () => {

@@ -1,3 +1,4 @@
+import { expectedMigratedOrders } from './helpers';
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { localDate } from '../src/app/local-date';
@@ -131,17 +132,18 @@ describe('R5 教程件与旧档迁移', () => {
     const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null, pointGrant: 0, luck: null });
     const awardCounts = { symbols: Object.fromEntries(Object.keys(before.machine.bets as Record<string, number>).map((id) => [id, { small: 0, big: 0 }])), luck: 0 };
     expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), awardCounts, credit: null });
-    expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0 });
+    expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0, refillElapsedMs: 0 });
     expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null, pointRuleMigration: null, luckRuleMigration: null });
     expect(after.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(after.customers.rng.visitor).toEqual(deriveRng(before.rng, VISITOR_RNG_LABEL));
     expect(after.customers.rng.conversion).toEqual(deriveRng(before.rng, CONVERSION_RNG_LABEL));
     expect(after.counters).toEqual({ ...before.counters, customer: 0, visit: 0 });
-    expect(after.orders.offered).toEqual(before.orders.offered);
+    expect(after.orders.offered).toEqual([]);
     expect(after.orders.active).toEqual(before.orders.active);
     expect(after.orders.history).toEqual(before.orders.history);
-    expect(Object.keys(after.orders.byId)).toEqual(Object.keys(before.orders.byId));
+    expect(Object.keys(after.orders.byId).sort()).toEqual([...before.orders.active, ...before.orders.history].sort());
     for (const [id, order] of Object.entries(before.orders.byId as Record<string, object>)) {
+      if (before.orders.offered.includes(id)) { expect(after.orders.byId[id]).toBeUndefined(); continue; }
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);

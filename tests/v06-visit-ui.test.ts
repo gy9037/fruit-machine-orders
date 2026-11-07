@@ -622,9 +622,9 @@ describe('接待抽屉：偏好、赠送、推荐、送客', () => {
 });
 
 describe('订单页客户来源', () => {
-  it('客户单显示 Customer.name 与来源，公开单保持街坊预定；不改订单数据／列表', async () => {
+  it('已接客户单显示Customer.name，旧已接公开单保持街坊预定；不改订单数据／列表', async () => {
     const config = uiConfig();
-    const state = newState(config, 'ui-order');
+    let state = newState(config, 'ui-order');
     const first = config.customers.candidates[0]!;
     state.customers = {
       ...state.customers,
@@ -650,6 +650,8 @@ describe('订单页客户来源', () => {
     const customerOrderId = state.orders.offered[0]!;
     const publicOrderId = state.orders.offered[1]!;
     state.orders.byId[customerOrderId] = { ...state.orders.byId[customerOrderId]!, sourceKind: 'customer', customerId: 'cu_000001' };
+    const d = driver(config, state);
+    d.ok({ type: 'AcceptOrder', orderId: customerOrderId }); d.ok({ type: 'AcceptOrder', orderId: publicOrderId }); state = d.s();
     const customerSnapshot = structuredClone(state.orders.byId[customerOrderId]!);
     const publicSnapshot = structuredClone(state.orders.byId[publicOrderId]!);
     const offeredSnapshot = [...state.orders.offered];

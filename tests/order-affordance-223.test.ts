@@ -1,9 +1,10 @@
+import { offerOrders } from '../src/domain/orders';
 // @vitest-environment happy-dom
 // #223: explicitly synthetic preboot states, then real Game/UI transactions; no runtime asset grants.
 import { describe, expect, it } from 'vitest';
 import { createInitialState, createRng, pickWeighted } from '../src/domain';
 import type { GameConfig } from '../src/domain';
-import { sampleConfig, SEED } from './helpers';
+import { sampleConfig, SEED, withOrderCustomer } from './helpers';
 import { cid, world } from './regular-progress-helpers';
 import { driver } from './t4-helpers';
 import { mount } from './t6-helpers';
@@ -17,10 +18,10 @@ function fixture() {
   return { config, state, id: state.orders.offered[0]! };
 }
 function button(h: Awaited<ReturnType<typeof mount>>, id: string, chat = false): HTMLButtonElement {
-  return h.root.querySelector(`${chat ? `[data-testid=chat-request-${id}]` : `[data-testid=order-${id}]`} [data-action=order-accept]`)!;
+  return (h.root.querySelector('[data-testid=task-phone]') ?? h.root.querySelector('[data-region=drawer]')!).querySelector(`[data-testid=chat-request-${id}] [data-action=order-accept]`)!;
 }
 function note(h: Awaited<ReturnType<typeof mount>>, id: string, chat = false): HTMLElement | null {
-  return h.root.querySelector(`[data-testid=${chat ? 'chat' : 'order'}-accept-note-${id}]`);
+  return (h.root.querySelector('[data-testid=task-phone]') ?? h.root.querySelector('[data-region=drawer]')!).querySelector(`[data-testid=chat-accept-note-${id}]`);
 }
 function restockRng(config: GameConfig) {
   // Select a synthetic initial RNG state whose next three real ordinary draws cover the stock.
@@ -38,10 +39,10 @@ function restockRng(config: GameConfig) {
 }
 
 describe('#223 order acceptance affordance', () => {
-  it.each([false, true])('zero fruit can accept through real UI; chat=%s, reload and later real restock/delivery agree', async chat => {
+  it.each([false, true])('zero fruit can accept in full/compact group chat; compact=%s, reload and later real restock/delivery agree', async chat => {
     const f = fixture(); f.state.rng = restockRng(f.config);
     const h = await mount({ config: f.config, state: f.state, reducedMotion: true });
-    h.app.navigate('orders'); if (chat) h.click('#phone-tab-chat');
+    h.app.navigate('orders'); h.click('#phone-tab-chat'); if (chat) { h.click('[data-testid=quick-order-overlay]'); h.click('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]'); }
     expect(Object.values(h.state().inventory.fruits).every(q => q === 0)).toBe(true);
     expect(button(h, f.id, chat).disabled).toBe(false);
     expect(note(h, f.id, chat)?.textContent).toContain('可先接单后备货');
@@ -78,9 +79,9 @@ describe('#223 order acceptance affordance', () => {
     final.app.dispose(); final.game.close();
   });
 
-  it.each([false, true])('shows exact bond + reserve shortage, rather than blaming zero stock; chat=%s', async chat => {
+  it.each([false, true])('shows exact bond + reserve shortage, rather than blaming zero stock; compact=%s', async chat => {
     const f = fixture(); f.state.wallet.cash = f.state.ledgerOpeningCash = 299;
-    const h = await mount({ config: f.config, state: f.state }); h.app.navigate('orders'); if (chat) h.click('#phone-tab-chat');
+    const h = await mount({ config: f.config, state: f.state }); h.app.navigate('orders'); h.click('#phone-tab-chat'); if (chat) { h.click('[data-testid=quick-order-overlay]'); h.click('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]'); }
     expect(button(h, f.id, chat).disabled).toBe(true);
     expect(note(h, f.id, chat)?.textContent).toContain('冻结 2');
     expect(note(h, f.id, chat)?.textContent).toContain('保留 1');
@@ -92,7 +93,7 @@ describe('#223 order acceptance affordance', () => {
 
   it('retains exact funds boundary: bond2 + reserve1 allows zero-stock acceptance', async () => {
     const f = fixture(); f.state.wallet.cash = f.state.ledgerOpeningCash = 300;
-    const h = await mount({ config: f.config, state: f.state }); h.app.navigate('orders');
+    const h = await mount({ config: f.config, state: f.state }); h.app.navigate('orders'); h.click('#phone-tab-chat');
     expect(button(h, f.id).disabled).toBe(false); button(h, f.id).click(); h.click('[data-testid=dialog-confirm]');
     expect(h.state().wallet).toMatchObject({ cash: 300, frozen: 200 });
     expect(h.state().orders.byId[f.id]!.status).toBe('active'); h.app.dispose(); h.game.close();
@@ -101,20 +102,21 @@ describe('#223 order acceptance affordance', () => {
   it('shows real capacity reason with no inventory requirement', async () => {
     const f = fixture(), d = driver(f.config, f.state);
     for (const id of f.state.orders.offered.slice(0, 2)) d.ok({ type: 'AcceptOrder', orderId: id });
-    const id = d.s().orders.offered[0]!, h = await mount({ config: f.config, state: d.s() }); h.app.navigate('orders');
+    const id = d.s().orders.offered[0]!, h = await mount({ config: f.config, state: d.s() }); h.app.navigate('orders'); h.click('#phone-tab-chat');
     expect(button(h, id).disabled).toBe(true); expect(note(h, id)?.textContent).toContain('2/2');
     expect(note(h, id)?.textContent).toContain('履约中订单已达上限'); h.app.dispose(); h.game.close();
   });
 
   it('shows real teaching gate even with enough cash; no new bypass', async () => {
-    const config = sampleConfig(), state = createInitialState({ config, sessionId: 'teaching-order223', seed: SEED, createdOn: new Date().toLocaleDateString('en-CA') });
-    const id = state.orders.offered[0]!, h = await mount({ config, state }); h.app.navigate('orders');
+    const config = sampleConfig(); let state = createInitialState({ config, sessionId: 'teaching-order223', seed: SEED, createdOn: new Date().toLocaleDateString('en-CA') });
+    state = offerOrders(withOrderCustomer(state, config), config, 4, state.seq).state;
+    const id = state.orders.offered[0]!, h = await mount({ config, state }); h.app.navigate('orders'); h.click('#phone-tab-chat');
     expect(button(h, id).disabled).toBe(true); expect(note(h, id)?.textContent).toContain('请先完成修理任务');
     h.app.dispose(); h.game.close();
   });
 
   it('shows read-only session reason, not the stock warning', async () => {
-    const f = fixture(), h = await mount({ config: f.config, state: f.state, locks: null }); h.app.navigate('orders');
+    const f = fixture(), h = await mount({ config: f.config, state: f.state, locks: null }); h.app.navigate('orders'); h.click('#phone-tab-chat');
     expect(button(h, f.id).disabled).toBe(true); expect(note(h, f.id)?.textContent).toContain('只读');
     expect(note(h, f.id)?.textContent).not.toContain('库存不足'); h.app.dispose(); h.game.close();
   });

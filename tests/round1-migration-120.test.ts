@@ -1,3 +1,5 @@
+import { legacyPayloadBeforeCustomerPolicy } from './helpers';
+import { expectedMigratedOrders } from './helpers';
 // G1：真实历史 v1 样本 + 按各版字段投影的合法 e1/v2/v4 合成档；随包完整配置链与 Game 重载。
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, needsRetiredFruit } from '../src/domain';
@@ -70,7 +72,8 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     if (version === 1) for (const flag of ['tutorialItemId', 'firstUpgradeCompleted', 'dailyIncomeDate']) expect(raw.flags).not.toHaveProperty(flag);
 
     // 先按原 e1 校验，确认历史结构本身合法；再独立经过生产随包链到 e4。
-    const before = decode(text, legacy).state;
+    expect(decode(text, legacy).state.schemaVersion).toBe(14);
+    const before = legacyPayloadBeforeCustomerPolicy(text, legacy);
     expect(checkInvariants(before, legacy)).toEqual([]);
     const chain = decode(text);
     expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: legacy.key, configSteps: ['fruit', 'catalog', 'machine', 'point', 'luck'] });
@@ -84,14 +87,15 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     }); // v1无组件；v2/v4保留唯一教程recycler及其来源，并补同效Lv1。
     expect(Object.values(before.inventory.items).map(item => item.defId)).toEqual(version === 1 ? [] : ['recycler']);
     expect(after.machine.credit).toEqual({ value: { num: 0, den: 1 } });
-    for (const key of ['rng', 'seq', 'lastCommandSeq', 'processedCommands', 'ledgerOpeningCash', 'stats', 'timers', 'counters', 'boxes'] as const) expect(after[key]).toEqual(before[key]);
+    for (const key of ['rng', 'seq', 'lastCommandSeq', 'processedCommands', 'ledgerOpeningCash', 'stats', 'counters', 'boxes'] as const) expect(after[key]).toEqual(before[key]);
+    expect(after.timers).toEqual({ ...before.timers, refillElapsedMs: Object.values(before.customers.byId).some(c => c.joined !== null) ? before.timers.refillElapsedMs : 0 });
     const withdrawn = [...before.orders.offered, ...before.orders.active].map(id => before.orders.byId[id]!).filter(o => needsRetiredFruit(o, config));
     const released = withdrawn.filter(o => o.status === 'active').reduce((sum, o) => sum + o.frozenAmount, 0);
     expect(after.wallet).toEqual({ ...before.wallet, frozen: before.wallet.frozen - released });
     expect(after.ledger.slice(0, before.ledger.length)).toEqual(before.ledger);
     expect(after.ledger.slice(before.ledger.length)).toEqual(withdrawn.filter(o => o.status === 'active').map(o => expect.objectContaining({ delta: 0, reason: 'unfreeze', refId: o.id })));
     const removed = new Set(withdrawn.map(o => o.id));
-    expect(after.orders).toEqual({ ...before.orders, offered: before.orders.offered.filter(id => !removed.has(id)), active: before.orders.active.filter(id => !removed.has(id)), byId: Object.fromEntries(Object.entries(before.orders.byId).filter(([id]) => !removed.has(id))) });
+    expect(after.orders).toEqual({ ...before.orders, offered: before.orders.offered.filter(id => !removed.has(id) && before.orders.byId[id]!.sourceKind === 'customer'), active: before.orders.active.filter(id => !removed.has(id)), byId: Object.fromEntries(Object.entries(before.orders.byId).filter(([id]) => !removed.has(id) && (!before.orders.offered.includes(id) || before.orders.byId[id]!.sourceKind === 'customer'))) });
     expect(after.flags.fruitRuleMigration).toMatchObject({ fromConfigId: legacy.key, toConfigId: 'm1@m1-economy-2', atSeq: before.seq, releasedFrozen: released, withdrawnOrders: withdrawn });
     expect(after.flags.catalogMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-2', toConfigId: 'm1@m1-economy-3', atSeq: before.seq });
     expect(after.flags.machineMigration).toEqual({ fromConfigId: 'm1@m1-economy-3', toConfigId: 'm1@m1-economy-4', atSeq: before.seq, components: version === 1 ? 0 : 1, legacyComponents: 0 });

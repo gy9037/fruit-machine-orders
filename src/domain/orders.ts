@@ -106,7 +106,7 @@ function generateOrder(state: GameState, config: GameConfig): { state: GameState
 
 /** 补入至多 count 张，不超过池上限；每张先发 OrderOffered，归属客户时紧跟一次归属事件。 */
 export function offerOrders(state: GameState, config: GameConfig, count: number, seq: number): { state: GameState; events: DomainEvent[] } {
-  if (!Object.values(state.customers.byId).some(c => c.joined !== null)) return { state, events: [] };
+  if (!config.features.customerFlow || !Object.values(state.customers.byId).some(c => c.joined !== null)) return { state, events: [] };
   const n = Math.max(0, Math.min(count, config.orders.poolCap - state.orders.offered.length));
   const events: DomainEvent[] = [];
   let next = state;
@@ -431,7 +431,7 @@ function advanceOrderTimers(
   // 2. 补单：池满清零停止；未满累计，到点消费一个周期并保留余时，补满即清零。
   if (context === null || !config.timerPolicy.refillPausedIn.includes(context)) {
     const { poolCap, refillIntervalMs, refillCount } = config.orders;
-    if (!Object.values(next.customers.byId).some(c => c.joined !== null) || next.orders.offered.length >= poolCap) {
+    if (!config.features.customerFlow || !Object.values(next.customers.byId).some(c => c.joined !== null) || next.orders.offered.length >= poolCap) {
       next = { ...next, timers: { ...next.timers, refillElapsedMs: 0 } };
     } else {
       let elapsed = next.timers.refillElapsedMs + delta;

@@ -3,11 +3,11 @@
 import { expect } from 'vitest';
 import { createStore } from '../src/app/store';
 import type { Store } from '../src/app/store';
-import { checkInvariants, createInitialState } from '../src/domain';
+import { checkInvariants } from '../src/domain';
 import type { Command, GameConfig, GameState, Order } from '../src/domain';
 import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
-import { forceStop, legacyConfig } from './helpers';
+import { forceStop, legacyConfig, historicalInitialState as createInitialState } from './helpers';
 
 export const legacy: GameConfig = legacyConfig();
 export const FOUR = ['apple', 'orange', 'papaya', 'watermelon'];
