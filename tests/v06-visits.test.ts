@@ -8,7 +8,7 @@ import { migratePayload } from '../src/persistence/migrations';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import type { Customer, CustomerConfig, DomainEvent, GameConfig, GameState, Visit } from '../src/domain';
 import { mountHistorical as mount } from './t6-helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig, SEED } from './helpers';
 

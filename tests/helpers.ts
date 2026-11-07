@@ -19,6 +19,11 @@ export function sampleConfig(): GameConfig {
   return result.config;
 }
 
+/** Explicit PR254 public-source test mode, not the production default. */
+export function publicOrderConfig(): GameConfig {
+  const cfg = sampleConfig(); cfg.features.publicOrders = true; return cfg;
+}
+
 export function rawSampleConfig(): Record<string, unknown> {
   return structuredClone(rawConfig) as Record<string, unknown>;
 }

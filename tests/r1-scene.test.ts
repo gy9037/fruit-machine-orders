@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { apply } from '../src/domain';
 import type { Command, GameState } from '../src/domain';
 import { money } from '../src/ui/format';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { forceStop, newState, publicOrderConfig as sampleConfig } from './helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine } from './t6-helpers';
 
 const acceptFirst = (base: GameState): { state: GameState; id: string } => {

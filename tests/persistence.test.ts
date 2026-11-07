@@ -10,7 +10,7 @@ import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
 import { legacyConfig, newState, sampleConfig } from './helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { saveManager, wall } from './t5-helpers';
 
 const config = sampleConfig();

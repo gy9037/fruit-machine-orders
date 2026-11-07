@@ -7,7 +7,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { orderTitle } from '../src/ui/views/shell';
 import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
-import { SEED, sampleConfig } from './helpers';
+import { SEED, publicOrderConfig as sampleConfig } from './helpers';
 import { key, mountHistorical as mount, newState } from './t6-helpers';
 
 const noCustomerFlow = () => {

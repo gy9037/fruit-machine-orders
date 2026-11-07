@@ -52,6 +52,11 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     const enabled = structuredClone(cfg); enabled.features.publicOrders = true;
     expect(checkInvariants(advanced, enabled)).toEqual([]);
     expect(offerOrders(advanced, enabled, 2, advanced.seq).state.orders).toEqual(advanced.orders);
+    const oldVersion = structuredClone(advanced); oldVersion.schemaVersion = 13;
+    const rejected = decodeEnvelope(oldEnvelope(oldVersion), { config: cfg });
+    expect(rejected).toMatchObject({ ok: false, failure: 'invariants' });
+    // The same legitimate retained archive is readable under its actual new version.
+    expect(decodeEnvelope(oldEnvelope(advanced), { config: cfg }).ok).toBe(true);
   });
   it('new save has zero orders; no joined customers never refills, consumes no template RNG, even over many periods', () => {
     const cfg = sampleConfig(), start = fresh(cfg), rng = start.rng;

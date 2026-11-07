@@ -18,7 +18,7 @@ import {
 } from '../src/domain';
 import type { GameConfig, GameState } from '../src/domain';
 import { economy3Config, forceStop, newState } from './helpers';
-import { driver, itemId, types, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, itemId, types, withItems } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 
 const config = economy3Config();

@@ -26,6 +26,7 @@ describe('#255 requests only in chat, accepted contracts only in order views', (
     f.state.rng = old.rng; f.state.schemaVersion = 13;
     const original = structuredClone(f.state.orders), h = await mount(f);
     expect(h.state().orders).toEqual(original);
+    expect(h.root.querySelector('[data-testid=scene-order-note]')?.getAttribute('aria-label')).toContain('暂时没有新预定');
     expect(h.root.querySelector('[data-testid=phone-entry-dot]')).toBeNull();
     h.click('[data-testid=quick-order-overlay]'); h.click(phone + ' [data-action=phone-tab][data-arg=chat]');
     for (const id of original.offered) {

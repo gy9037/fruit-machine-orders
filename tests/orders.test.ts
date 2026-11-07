@@ -9,7 +9,8 @@ import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
 import { MemoryStorage } from '../src/persistence/storage';
 import { newState, sampleConfig, withOrderCustomer } from './helpers';
 
-const config = sampleConfig();
+// These original economic/history contracts explicitly exercise the restored public source.
+const config = sampleConfig(); config.features.publicOrders = true;
 const KEY = 'fmo:t3';
 const { poolCap, refillIntervalMs, activeCap, acceptReserveMinor } = config.orders;
 
@@ -51,7 +52,7 @@ const SMALL_STOCK = { apple: 24, orange: 10 };
 function board(cfg: GameConfig = config, initial?: GameState) {
   const storage = new MemoryStorage();
   const persist = snapshotPersister(storage, KEY);
-  const start = withOrderCustomer(initial ?? newState(cfg), cfg);
+  const start = initial ?? newState(cfg);
   persist(start);
   let store: Store = createStore({ initial: start, config: cfg, persist, assertInvariants: true });
   const d = {
@@ -134,7 +135,7 @@ describe('补单计时（AC-015／AC-016；技术 §6.4）', () => {
     d.advance(89_900);
     expect(d.s().orders.offered).toHaveLength(1);
     const r = d.tick(250);
-    expect(types(r.ok ? r.events : [])).toEqual(['RefillTicked', 'OrderOffered', 'CustomerOrderAttributed', 'OrderOffered', 'CustomerOrderAttributed']);
+    expect(types(r.ok ? r.events : [])).toEqual(['RefillTicked', 'OrderOffered', 'OrderOffered']);
     expect(d.s().orders.offered).toEqual(['or_000004', 'or_000005', 'or_000006']);
     expect(d.s().timers.refillElapsedMs).toBe(150);
     d.advance(refillIntervalMs - 150 - 1);

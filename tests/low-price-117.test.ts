@@ -8,7 +8,7 @@ import { SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { economy2Config, newState, rawSampleConfig, sampleConfig } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
-import { driver, itemId, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, itemId, withItems } from './t4-helpers';
 import { makeTab, MockLockManager, seedStorage, settle } from './t5-helpers';
 
 const config = sampleConfig();

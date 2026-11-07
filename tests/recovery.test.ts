@@ -6,7 +6,7 @@ import type { GameConfig, GameState } from '../src/domain';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { forceStop, newState, sampleConfig } from './helpers';
-import { driver, fixedBox, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, fixedBox, withItems } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { wall } from './t5-helpers';
 

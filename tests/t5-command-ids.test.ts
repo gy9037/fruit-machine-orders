@@ -5,7 +5,7 @@ import { checkInvariants } from '../src/domain';
 import type { CommandMeta, GameState } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig } from './helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { MockLockManager, makeTab, saveManager, seedStorage } from './t5-helpers';
 
 const config = sampleConfig();

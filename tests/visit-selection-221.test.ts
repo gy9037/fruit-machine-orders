@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { driver } from './t4-helpers';
-import { mount, newState } from './t6-helpers';
+import { mountPublicContract as mount, newState } from './t6-helpers';
 import { sampleConfig } from './helpers';
 
 async function setup(remaining?: number) {

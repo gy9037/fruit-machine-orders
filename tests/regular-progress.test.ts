@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { checkInvariants, ORDER_HISTORY_CAP } from '../src/domain';
 import { isRegular, REGULAR_GOAL, regularProgress, regularProgressText } from '../src/ui/regular-progress';
 import { activeCustomerOrder, cid, regularConfig, world } from './regular-progress-helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 
 const config = regularConfig();
 

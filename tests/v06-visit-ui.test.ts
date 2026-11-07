@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { bpRatio, deriveRng, CONVERSION_RNG_LABEL, VISITOR_RNG_LABEL } from '../src/domain';
 import type { Customer, GameConfig, GameState, Visit } from '../src/domain';
 import { MemoryStorage } from '../src/persistence/storage';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { key, mount } from './t6-helpers';
 import { MockLockManager, settle } from './t5-helpers';
 import { money } from '../src/ui/format';
