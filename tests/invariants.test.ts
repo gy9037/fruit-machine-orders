@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, checkTransition } from '../src/domain';
 import type { GameState, ItemInstance, Order } from '../src/domain';
-import { newState, sampleConfig } from './helpers';
+import { newState, sampleConfig, withCustomerOffers } from './helpers';
 
 const config = sampleConfig();
 
@@ -147,6 +147,8 @@ describe('不变量：识别违反', () => {
           s.orders.byId[id] = order(id);
           s.orders.offered.push(id);
         }
+        // 隐藏公开单不占客户池；把五条待接记录归到真实入群客户再验证超限。
+        withCustomerOffers(s, config);
       },
       '待接订单超过 ORDER_POOL_CAP',
     ],
