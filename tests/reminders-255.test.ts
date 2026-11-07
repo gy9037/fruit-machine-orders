@@ -6,6 +6,7 @@ import { readPhone, phoneUnread } from '../src/app/phone-read';
 import { createPrefs } from '../src/app/prefs';
 import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig } from './helpers';
+import { driver } from './t4-helpers';
 
 function fixture(joined = true) {
   const config = sampleConfig(), s = newState(config), c = config.customers.candidates[0]!;
@@ -28,6 +29,39 @@ const phone = '[data-testid=task-phone]';
 const dot = (id: string) => `[data-testid=${id}]`;
 
 describe('#255 real reminder outcomes and shared persisted read state', () => {
+  it('ledger capacity/rollout of the last customer income cannot create unread, including reload', () => {
+    const f = fixture(), d = driver(f.config, f.state);
+    d.ok({ type: 'AcceptOrder', orderId: f.orderId });
+    d.ok({ type: 'DeliverOrder', orderId: f.orderId });
+    let read = readPhone(d.s(), undefined);
+    const incomeSeq = read.customerLedgerSeq!;
+    expect(incomeSeq).toBeGreaterThan(0);
+    // Real unrelated transactions fill and then roll the bounded ledger.
+    for (let i = 0; i < 501; i++) {
+      d.ok({ type: 'InsertCoins', amountMinor: 1 });
+      expect(phoneUnread(d.s(), read).customers).toBe(false);
+      read = readPhone(d.s(), read);
+    }
+    expect(d.s().ledger).toHaveLength(500);
+    expect(d.s().ledger.some(e => e.reason === 'order_reward')).toBe(false);
+    expect(read.customerLedgerSeq).toBe(incomeSeq);
+    const storage = new MemoryStorage();
+    createPrefs(storage, false).set({ phoneRead: read });
+    const restored = createPrefs(storage, false).get().phoneRead!;
+    expect(restored.customerLedgerSeq).toBe(incomeSeq);
+    expect(phoneUnread(d.s(), restored).customers).toBe(false);
+  });
+  it('upgrades the old full-ledger UI marker without a false red dot or losing a pending one', () => {
+    const s = fixture().state;
+    const current = readPhone(s, undefined);
+    const mark = JSON.parse(current.latest.customers) as [unknown, number];
+    const { customerLedgerSeq: _watermark, ...previous } = current;
+    const legacy = { ...previous,
+      latest: { ...current.latest, customers: JSON.stringify([mark[0], []]) } };
+    expect(phoneUnread(s, legacy).customers).toBe(false);
+    legacy.unread.customers = true;
+    expect(phoneUnread(s, legacy).customers).toBe(true);
+  });
   it('unseen arrival remains unread after dismissal and reload; actual new customer income is a profile change', async () => {
     const h = await mount(fixture(false));
     // Baseline has this visitor visible. End it, clear group, then let a real next arrival appear.

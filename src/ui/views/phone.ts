@@ -399,7 +399,11 @@ function renderPhoneShell(ctx: Ctx, compact = false): string {
 
 export function renderCompactPhone(ctx: Ctx): string {
   const art = pageArt('R18-PROD-PHONE-BG', 'task-phone-original-art');
-  return `${art}${renderPhoneShell(ctx, true)}`;
+  // The full phone's design canvas and typography scale as a single device.
+  // Clip the original opaque desk away; never edit the supplied image.
+  return `<svg class="task-phone-mask" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs><clipPath id="task-phone-device-clip"><path d="M85 9H425C477 9 508 30 511 79L526 850C528 901 507 929 457 930L46 925C6 921 0 886 1 843L7 89C9 36 33 11 85 9Z"/></clipPath></defs>
+  </svg><div class="task-phone-source">${art}${renderPhoneShell(ctx, true)}</div>`;
 }
 
 export function renderPhone(ctx: Ctx): string {
