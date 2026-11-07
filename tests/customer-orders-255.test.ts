@@ -3,7 +3,10 @@ import { createInitialState, checkInvariants, apply, MAX_TICK_MS, demandValue, s
 import type { GameState, GameConfig, Command } from '../src/domain';
 import { offerOrders } from '../src/domain/orders';
 import { sampleConfig, SEED, newState } from './helpers';
-import { migratePayload } from '../src/persistence/migrations';
+import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
+import { SaveManager } from '../src/persistence/saves';
+import { MemoryStorage } from '../src/persistence/storage';
+import { bpRatio } from '../src/domain';
 
 function send(s: GameState, cfg: GameConfig, body: Omit<Command, 'meta'>): GameState {
   const r = apply(s, { ...body, meta: { sessionId: s.sessionId, seq: s.lastCommandSeq + 1 } } as Command, { config: cfg });
@@ -23,6 +26,7 @@ export function withJoined(s: GameState, cfg: GameConfig): GameState {
     interaction: { kind: 'gift', fruitId: c.preferenceFruitId, qty: 1, converted: true }, endReason: 'converted' };
   return s;
 }
+function oldEnvelope(s: GameState): string { return JSON.stringify(buildEnvelope(s, { seq: s.seq, savedAt: 1, gameVersion: 'v13-synthetic', writer: { writerId: 'fixture', writerGeneration: 1 } })); }
 const fresh = (config = sampleConfig()) => createInitialState({ sessionId: 'source255', seed: SEED, config });
 
 describe('#255 customer-only order generation, cadence and legacy preservation', () => {
@@ -74,8 +78,8 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     for (const id of [unaccepted!, active!]) { s.orders.byId[id]!.sourceKind = 'public'; s.orders.byId[id]!.customerId = null; }
     s = send(s, cfg, { type: 'AcceptOrder', orderId: active! } as Omit<Command,'meta'>);
     const raw = structuredClone(s) as unknown as Record<string, unknown>; raw.schemaVersion = 13;
-    const migrated = migratePayload(raw, 13, 14); if (!migrated.ok) throw Error(migrated.detail);
-    const after = migrated.value as GameState;
+    const migrated = decodeEnvelope(oldEnvelope(raw as unknown as GameState), { config: cfg }); if (!migrated.ok) throw Error(migrated.detail);
+    const after = migrated.state;
     expect(after.orders.byId[unaccepted!]).toBeUndefined(); expect(after.orders.offered).toContain(customer);
     expect(after.orders.active).toContain(active); expect(after.orders.byId[active!]).toEqual(s.orders.byId[active!]);
     for (const key of ['wallet','ledger','rng','tasks','inventory','counters'] as const) expect(after[key]).toEqual(s[key]);
@@ -83,4 +87,39 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     const done = send(after, cfg, { type: 'DeliverOrder', orderId: active! } as Omit<Command,'meta'>);
     expect(done.orders.byId[active!]!.status).toBe('delivered'); expect(done.wallet.frozen).toBe(0);
   });
+  it('old unjoined save near refill does not grant immediate orders after first joining, including real double-slot reload', () => {
+    const cfg = sampleConfig(); cfg.customers.conversion.gift = cfg.customers.conversion.giftMatched = bpRatio(10000);
+    let s = withJoined(newState(cfg), cfg); s.schemaVersion = 13;
+    const c = s.customers.byId.cu_000001!; c.joined = null;
+    s.customers.started = true; s.customers.activeVisitId = 'vs_000001';
+    s.customers.visits.vs_000001 = { id: 'vs_000001', customerId: c.id, status: 'waiting', remainingMs: cfg.customers.waitMs, interaction: null, endReason: null };
+    s.inventory.fruits[c.preference.fruitId] = 10; s.timers.refillElapsedMs = cfg.orders.refillIntervalMs - 1;
+    const storage = new MemoryStorage(); const original = oldEnvelope(s);
+    storage.put(SAVE_KEYS.slotA, original); storage.put(SAVE_KEYS.head, JSON.stringify({ slot: 'A', seq: s.seq }));
+    const sm = new SaveManager({ storage, config: cfg, gameVersion: 'test', now: () => 2 });
+    const loaded = sm.load(); if (loaded.kind !== 'ok') throw Error(JSON.stringify(loaded));
+    expect(loaded.state.timers.refillElapsedMs).toBe(0); expect(loaded.state.orders.offered).toEqual([]);
+    s = send(loaded.state, cfg, { type: 'GiftTaste', visitId: 'vs_000001', fruitId: c.preference.fruitId } as Omit<Command,'meta'>);
+    expect(s.customers.byId[c.id]!.joined).not.toBeNull();
+    s = advance(s, cfg, cfg.orders.refillIntervalMs - 1); expect(s.orders.offered).toEqual([]);
+    s = advance(s, cfg, 1); expect(s.orders.offered).toHaveLength(2);
+    expect(sm.save(s, { writerId: 'test', writerGeneration: 2 }).outcome).toBe('committed');
+    const reopened = sm.load(); if (reopened.kind !== 'ok') throw Error(JSON.stringify(reopened));
+    expect(reopened.state.orders).toEqual(s.orders); expect(reopened.state.schemaVersion).toBe(14);
+  });
+  it.each(['negative-reward', 'missing-demands', 'unknown-template'])('corrupt old public offer %s is rejected before cleanup and both raw slots remain intact', kind => {
+    const cfg = sampleConfig(), s = newState(cfg); s.schemaVersion = 13;
+    const o = s.orders.byId[s.orders.offered[0]!]!;
+    if (kind === 'negative-reward') o.reward = -1;
+    if (kind === 'missing-demands') delete (o as unknown as Record<string, unknown>).demands;
+    if (kind === 'unknown-template') o.templateId = 'nonexistent';
+    const text = oldEnvelope(s), storage = new MemoryStorage();
+    storage.put(SAVE_KEYS.slotA, text); storage.put(SAVE_KEYS.slotB, text);
+    storage.put(SAVE_KEYS.head, JSON.stringify({ slot: 'A', seq: s.seq }));
+    expect(decodeEnvelope(text, { config: cfg }).ok).toBe(false);
+    const sm = new SaveManager({ storage, config: cfg, gameVersion: 'test', now: () => 2 });
+    expect(sm.load().kind).not.toBe('ok');
+    expect(storage.peek(SAVE_KEYS.slotA)).toBe(text); expect(storage.peek(SAVE_KEYS.slotB)).toBe(text);
+  });
+
 });

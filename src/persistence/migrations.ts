@@ -25,15 +25,9 @@ const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw ==
 
 export const MIGRATIONS: MigrationTable = {
   13: (raw) => {
-    if (!isObject(raw) || !isObject(raw.orders) || !Array.isArray(raw.orders.offered) || !isObject(raw.orders.byId)) throw new Error('v13 orders invalid');
-    const byId = { ...raw.orders.byId };
-    const offered = raw.orders.offered.filter(id => {
-      const order = typeof id === 'string' ? byId[id] : undefined;
-      if (isObject(order) && order.status === 'offered' && order.sourceKind === 'public') { delete byId[id as string]; return false; }
-      return true;
-    });
-    // Unaccepted public offers carry no funds. Do not touch active/history, RNG or ledger.
-    return { ...raw, schemaVersion: 14, orders: { ...raw.orders, offered, byId } };
+    if (!isObject(raw)) throw new Error('v13 状态无效');
+    // Policy cleanup happens in decodeEnvelope AFTER old-shape/config invariants.
+    return { ...raw, schemaVersion: 14 };
   },
   12: (raw) => {
     if (!isObject(raw)) throw new Error('v12 状态无效');
