@@ -2,7 +2,7 @@ import { guestStoolOcclusion } from '../src/ui/guest-stool-occlusion';
 // @vitest-environment happy-dom
 // 不mock资源；只有此模式消费实际私包。无私包时明确验证公开缺件变体，不跳过测试。
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { assetUrl } from '../src/ui/assets';
 import { buildAssetIndex } from '../src/ui/asset-index';
@@ -14,6 +14,8 @@ import { mount, newState, openMachine, key } from './t6-helpers';
 import { sampleConfig } from './helpers';
 import { withItems, driver } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
+import { rgbaPngAlpha } from './private-png-alpha';
+import { guestContactMatrix } from '../src/ui/guest-contact-placement';
 
 const hasArt = existsSync('assets/plan-art/local-private');
 const hasMusic = existsSync('.local/audio-r5');
@@ -21,6 +23,23 @@ const files = import.meta.glob(['../assets/plan-art/**/*.svg', '../assets/plan-a
 const toggle = '[data-testid=lamp-multipliers-toggle]';
 
 describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺件集成（没有私包）', () => {
+  it('阿琴近侧横撑真实前景覆盖后裤腿像素；无私包只验证明确回退', () => {
+    if (!hasArt) { expect(assetUrl('R59-GUEST-A_QIN-CONTACT')).toBeNull(); return; }
+    const image = rgbaPngAlpha(readFileSync('assets/plan-art/local-private/R59-GUEST-A_QIN-CONTACT.png'));
+    const pack = JSON.parse(readFileSync('assets/plan-art/local-r25/h5/guest-stool-occlusion.json', 'utf8')) as { entries: Array<{ customerKey: string; foregroundD: string }> };
+    const entry = pack.entries.find(e => e.customerKey === 'a_qin')!;
+    const matrix = guestContactMatrix('a_qin').match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    let covered = 0;
+    for (const rect of entry.foregroundD.matchAll(/M(\d+) (\d+)H(\d+)V(\d+)H\d+Z/g)) {
+      const [left, top, right, bottom] = rect.slice(1).map(Number) as [number, number, number, number];
+      for (let y = Math.max(top, 850); y < Math.min(bottom, 915); y++) for (let x = left; x < right; x++) {
+        const ix = Math.floor((x + .5 - matrix[4]!) / matrix[0]!);
+        const iy = Math.floor((y + .5 - matrix[5]!) / matrix[3]!);
+        if (ix >= 0 && ix < image.width && iy >= 0 && iy < image.height && image.alpha[iy * image.width + ix]! > 200) covered++;
+      }
+    }
+    expect(covered).toBeGreaterThan(20);
+  });
   it.each(['lao_chen', 'liang_shu', 'xiao_man', 'wan_li', 'a_fen', 'a_qin', 'zhou_bo', 'a_hai'])('当前客人 %s 的主景/接待图、独立影和原生命中同步；送客清除', async guest => {
     const cfg = sampleConfig(); cfg.features.customerFlow = true;
     cfg.customers.candidates = cfg.customers.candidates.filter(c => c.key === guest);
