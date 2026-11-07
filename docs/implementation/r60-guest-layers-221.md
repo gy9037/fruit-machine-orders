@@ -11,7 +11,7 @@ PLAYWRIGHT_BROWSERS_PATH=/path/to/user/browser-cache node scripts/guest-stool-oc
 npm run build
 ```
 
-脚本只读工作树里的原凳PNG及候选区域，要求输出路径被Git忽略，写assets/plan-art/local-r25/h5/guest-stool-occlusion.json；记录原件SHA256/候选版本/区域/透明度阈值。已有不同来源或版本的几何保留并报错，不覆盖。原restored目录完全不写。候选前端将几何打包进本机私包，不提交几何/图音/截图。
+脚本只读工作树里的原凳PNG及候选区域，要求输出路径被Git忽略，写assets/plan-art/local-r25/h5/guest-stool-occlusion.json；记录原件SHA256/候选版本/区域/透明度阈值。已有不同来源或版本的几何保留并报错，不覆盖。普通dev/build入口也强制比对原凳SHA与几何记录，来源失配时明确失败，避免跳过生成步骤误用旧裁剪。原restored目录完全不写。候选前端将几何打包进本机私包，不提交几何/图音/截图。
 
 两窗口八客逐位主景/接待、前后、臀脚放大与总览在本机交付；位移缩放和分层无法解决的姿势缺口应逐位列出。单测/渲染成功不代表已贴合或用户批准。
 

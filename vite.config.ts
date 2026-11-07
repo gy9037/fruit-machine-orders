@@ -2,9 +2,10 @@ import { defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
 import { identicalAssetUrls, publicUnitResources } from './scripts/resource-catalog';
 import { fileURLToPath } from 'node:url';
+import { guestStoolSource } from './scripts/guest-stool-source';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [identicalAssetUrls(fileURLToPath(new URL('.', import.meta.url))), ...(mode === 'test' ? [publicUnitResources()] : [])],
+  plugins: [identicalAssetUrls(fileURLToPath(new URL('.', import.meta.url))), guestStoolSource(fileURLToPath(new URL('.', import.meta.url))), ...(mode === 'test' ? [publicUnitResources()] : [])],
   // 相对路径，便于 dist/ 在任意静态托管或本地预览下运行（docs/plan/06-tech.md §2）。
   base: './',
   // 存档信封 gameVersion（06-tech §8.2）。
