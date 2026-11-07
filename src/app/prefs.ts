@@ -65,7 +65,9 @@ function readPhone(storage: StorageAdapter): PhoneRead | undefined {
   try {
     const v = JSON.parse(storage.read(UI_PREFS_KEY) ?? 'null')?.phoneRead;
     if (v && typeof v.session === 'string' && v.seen && ['chat', 'orders', 'customers'].every(k => typeof v.seen[k] === 'string')) {
-      return { session: v.session, seen: { chat: v.seen.chat, orders: v.seen.orders, customers: v.seen.customers } };
+      const seen = { chat: v.seen.chat, orders: v.seen.orders, customers: v.seen.customers };
+      const latest = v.latest && ['chat', 'orders', 'customers'].every(k => typeof v.latest[k] === 'string') ? v.latest : seen;
+      return { session: v.session, seen, latest, unread: { chat: v.unread?.chat === true, orders: v.unread?.orders === true, customers: v.unread?.customers === true } };
     }
   } catch { /* UI read markers never invalidate a business save. */ }
   return undefined;

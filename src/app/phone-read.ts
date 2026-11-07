@@ -2,7 +2,7 @@ import type { GameState } from '../domain';
 
 export type PhoneChannel = 'chat' | 'orders' | 'customers';
 export type PhoneMarks = Record<PhoneChannel, string>;
-export interface PhoneRead { session: string; seen: PhoneMarks }
+export interface PhoneRead { session: string; seen: PhoneMarks; latest: PhoneMarks; unread: Record<PhoneChannel, boolean> }
 
 /** Semantic snapshots: ticking countdowns, cash and scene animation are not new messages. */
 export function phoneMarks(s: GameState): PhoneMarks {
@@ -15,21 +15,26 @@ export function phoneMarks(s: GameState): PhoneMarks {
       s.customers.activeVisitId,
     ]),
     orders: JSON.stringify(orders.filter(o => o.status !== 'offered' && o.status !== 'rejected').map(o => [o.id, o.status])),
-    customers: JSON.stringify(customers.map(c => [c.id, c.name, c.preference, c.joined, c.fulfillment])),
+    customers: JSON.stringify([customers.map(c => [c.id, c.name, c.preference, c.joined, c.fulfillment]),
+      s.ledger.filter(e => e.reason === 'customer_purchase' || e.reason === 'order_reward').map(e => [e.reason, e.refId, e.delta])]),
   };
 }
 
 export function phoneUnread(s: GameState, read: PhoneRead | undefined): Record<PhoneChannel, boolean> {
   const current = phoneMarks(s);
   return Object.fromEntries((['chat', 'orders', 'customers'] as const).map(k => [k,
-    read?.session === s.sessionId && current[k] !== read.seen[k],
+    read?.session === s.sessionId && (read.unread[k] || current[k] !== read.latest[k]),
   ])) as Record<PhoneChannel, boolean>;
 }
 
 /** First opening of an old save takes a baseline, rather than lighting all three tabs. */
 export function readPhone(s: GameState, previous: PhoneRead | undefined, visible?: PhoneChannel): PhoneRead {
   const current = phoneMarks(s);
-  const seen = previous?.session === s.sessionId ? { ...previous.seen } : current;
-  if (visible !== undefined) seen[visible] = current[visible];
-  return { session: s.sessionId, seen };
+  const old = previous?.session === s.sessionId ? previous : undefined;
+  const seen = old ? { ...old.seen } : { ...current };
+  const unread = Object.fromEntries((['chat', 'orders', 'customers'] as const).map(k => [k,
+    old !== undefined && (old.unread[k] || current[k] !== old.latest[k]),
+  ])) as Record<PhoneChannel, boolean>;
+  if (visible !== undefined) { seen[visible] = current[visible]; unread[visible] = false; }
+  return { session: s.sessionId, seen, latest: current, unread };
 }

@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { checkInvariants } from '../src/domain';
 import { mount, newState } from './t6-helpers';
+import { readPhone, phoneUnread } from '../src/app/phone-read';
+import { createPrefs } from '../src/app/prefs';
+import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig } from './helpers';
 
 function fixture(joined = true) {
@@ -25,6 +28,29 @@ const phone = '[data-testid=task-phone]';
 const dot = (id: string) => `[data-testid=${id}]`;
 
 describe('#255 real reminder outcomes and shared persisted read state', () => {
+  it('unseen arrival remains unread after dismissal and reload; actual new customer income is a profile change', async () => {
+    const h = await mount(fixture(false));
+    // Baseline has this visitor visible. End it, clear group, then let a real next arrival appear.
+    expect(h.game.dispatch({ type: 'DismissVisit', visitId: 'vs_000001' }).ok).toBe(true); h.app.render();
+    h.click('[data-testid=quick-order-overlay]'); h.click(`${phone} [data-action=phone-tab][data-arg=chat]`); h.click('[data-testid=quick-orders-close]');
+    for (let i = 0; i < 180 && h.state().customers.activeVisitId === null; i++) h.advance(1000);
+    const visitId = h.state().customers.activeVisitId!; expect(visitId).not.toBeNull();
+    expect(h.root.querySelector(dot('phone-entry-dot'))).not.toBeNull();
+    expect(h.game.dispatch({ type: 'DismissVisit', visitId }).ok).toBe(true); h.app.render();
+    h.app.dispose(); h.game.close();
+    const b = await mount({ storage: h.storage }); b.click('[data-testid=quick-order-overlay]');
+    expect(b.root.querySelector(`${phone} ${dot('phone-chat-dot')}`)).not.toBeNull();
+    b.click(`${phone} [data-action=phone-tab][data-arg=chat]`);
+    expect(b.root.querySelector(`${phone} ${dot('phone-chat-dot')}`)).toBeNull();
+  });
+  it('customer purchase ledger changes light customers even when preference/join/fulfillment are unchanged; read flag persists', () => {
+    const s = fixture().state, prefs = createPrefs(new MemoryStorage(), false);
+    prefs.set({ phoneRead: readPhone(s, undefined) });
+    // Isolated observation test: the UI consumes the same actual ledger fields as customerIncome.
+    const after = structuredClone(s); after.ledger.push({ seq: 2, reason: 'customer_purchase', refId: 'vs_000001', delta: 25 });
+    const marked = readPhone(after, prefs.get().phoneRead); expect(phoneUnread(after, marked).customers).toBe(true);
+    const read = readPhone(after, marked, 'customers'); expect(phoneUnread(after, read).customers).toBe(false);
+  });
   it('task entry stays red on opening, categories/rows show rewards, last claim extinguishes it and reload does not relight', async () => {
     const f = fixture(); f.state.tasks.guide = true; f.state.tasks.lifetime.fruitSpins = 10;
     const h = await mount(f);
