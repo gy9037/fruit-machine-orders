@@ -404,7 +404,9 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
   }
   if (orders.history.length > ORDER_HISTORY_CAP) v.push(`orders.history 超过 ${ORDER_HISTORY_CAP} 条`);
   if (config) {
-    if (orders.offered.length > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
+    // Public offers are retained archival records; generation still enforces its
+    // eligible pool cap, including public offers when that source is enabled.
+    if (orders.offered.filter(id => orders.byId[id]?.sourceKind !== 'public').length > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
     if (orders.active.length > config.orders.activeCap) v.push('履约中订单超过 ORDER_ACTIVE_CAP');
   }
 }

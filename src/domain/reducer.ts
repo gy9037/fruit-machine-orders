@@ -176,7 +176,7 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
     case 'AcceptOrder':
       return wrap(cmd, acceptOrder(state, cmd, config));
     case 'RejectOrder':
-      return wrap(cmd, rejectOrder(state, cmd));
+      return wrap(cmd, rejectOrder(state, cmd, config));
     case 'DeliverOrder':
       return wrap(cmd, deliverOrder(state, cmd));
     case 'CancelOrder':

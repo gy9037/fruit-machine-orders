@@ -95,6 +95,7 @@ export const SEED = [20261019, 1, 2, 3] as const;
  * keep exercising the same contracts. #255 tests call production createInitialState directly.
  */
 function historicalPublicOffers(state: GameState, config: GameConfig): GameState {
+  if (state.orders.offered.length > 0) return state;
   for (let i = 0; i < Math.min(config.orders.initialCount, config.orders.poolCap); i++) {
     const draw = pickWeighted(state.rng, config.orders.templates.map(t => t.weight));
     const t = config.orders.templates[draw.value]!;
@@ -165,14 +166,12 @@ export function withCustomerOffers(state: GameState, config = sampleConfig()): G
   return state;
 }
 
-/** Independent legacy oracle: retain accepted contracts/history plus customer requests. */
+/** No order data is removed by the hidden-public policy. */
 export function expectedMigratedOrders(orders: GameState['orders']): GameState['orders'] {
-  const offered = orders.offered.filter(id => orders.byId[id]!.sourceKind === 'customer');
-  const keep = [...orders.active, ...orders.history, ...offered];
-  return { offered, active: [...orders.active], history: [...orders.history], byId: Object.fromEntries(keep.map(id => [id, orders.byId[id]!])) };
+  return structuredClone(orders);
 }
 
-/** Structure-only projection of a validated historical contract, BEFORE #255 cleanup.
+/** Structure-only projection of a validated historical contract, with all original order records.
  * Used only for the expected intermediate config chain, never as an actual decoder result.
  */
 export function legacyPayloadBeforeCustomerPolicy(text: string, config: GameConfig): GameState {

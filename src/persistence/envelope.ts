@@ -1,4 +1,3 @@
-import { migrateCustomerOrders } from '../domain/customer-orders-migration';
 // 存档信封：格式、校验和、版本、配置标识、保存序号与写者身份（docs/plan/06-tech.md §8.1—§8.2、§8.6）。
 // decodeEnvelope 是加载、导入与回读共用的唯一校验入口：格式 → 版本 → 校验和 → 迁移 → 配置 → 结构 → 不变量。
 
@@ -180,7 +179,7 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
   if (env.configId === ctx.config.key && value.configId === ctx.config.key) {
     const checked = checkState(value, ctx.config);
     if (!checked.ok) return bad(checked.failure, checked.detail);
-    return { ok: true, env, state: current >= 14 && env.schemaVersion < 14 ? migrateCustomerOrders(checked.state) : checked.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: null, configSteps: [] };
+    return { ok: true, env, state: checked.state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: null, configSteps: [] };
   }
 
   // 配置变化不重算旧结果。只有当前配置声明可迁移、且随包带有沿途旧配置时，才按配置链逐跳迁移：
@@ -247,7 +246,6 @@ export function decodeEnvelope(text: string | null, ctx: DecodeContext): Decoded
     state = after.state;
     steps.push(step);
   }
-  if (current >= 14 && env.schemaVersion < 14) state = migrateCustomerOrders(state);
   return { ok: true, env, state, migratedFrom: migrated.steps > 0 ? env.schemaVersion : null, configMigratedFrom: start.key, configSteps: steps };
 }
 

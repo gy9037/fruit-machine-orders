@@ -4,6 +4,7 @@ import { mount, newState } from './t6-helpers';
 import { bpRatio, createInitialState } from '../src/domain';
 import { offerOrders } from '../src/domain/orders';
 import { sampleConfig, SEED } from './helpers';
+import { phoneMarks } from '../src/app/phone-read';
 
 function joinedFixture() {
   const config = sampleConfig(), s = newState(config), c = config.customers.candidates[0]!;
@@ -19,6 +20,30 @@ function joinedFixture() {
 }
 const phone = '[data-testid=task-phone]';
 describe('#255 requests only in chat, accepted contracts only in order views', () => {
+  it('retains old hidden public records without unread or acceptance, and refills a full old pool', async () => {
+    const f = joinedFixture(), old = newState(f.config);
+    f.state.orders = structuredClone(old.orders); f.state.counters.order = old.counters.order;
+    f.state.rng = old.rng; f.state.schemaVersion = 13;
+    const original = structuredClone(f.state.orders), h = await mount(f);
+    expect(h.state().orders).toEqual(original);
+    expect(h.root.querySelector('[data-testid=phone-entry-dot]')).toBeNull();
+    h.click('[data-testid=quick-order-overlay]'); h.click(phone + ' [data-action=phone-tab][data-arg=chat]');
+    for (const id of original.offered) {
+      expect(h.root.querySelector(phone + ' [data-action=order-accept][data-arg=' + id + ']')).toBeNull();
+      expect(h.game.dispatch({ type: 'AcceptOrder', orderId: id }).ok).toBe(false);
+      expect(h.game.dispatch({ type: 'RejectOrder', orderId: id }).ok).toBe(false);
+      expect(h.state().orders.byId[id]).toEqual(original.byId[id]);
+    }
+    const withoutPublic = structuredClone(h.state()); withoutPublic.orders = { offered: [], active: [], history: [], byId: {} };
+    expect(phoneMarks(h.state())).toEqual(phoneMarks(withoutPublic));
+    h.advance(f.config.orders.refillIntervalMs);
+    for (const id of original.offered) expect(h.state().orders.byId[id]).toEqual(original.byId[id]);
+    const requests = h.state().orders.offered.filter(id => h.state().orders.byId[id]!.sourceKind === 'customer');
+    expect(requests).toHaveLength(2);
+    for (const id of requests) expect(h.root.querySelector(phone + ' [data-action=order-accept][data-arg=' + id + ']')).not.toBeNull();
+    h.click('[data-testid=quick-orders-close]'); h.app.navigate('orders');
+    expect(h.root.querySelector('.phone-panel-orders [data-action=order-accept]')).toBeNull();
+  });
   it('production fresh empty group/orders have honest empty text and no acceptance entry', async () => {
     const config = sampleConfig(); const h = await mount({ config, state: createInitialState({ sessionId: 'empty-ui', seed: SEED, config }) });
     h.click('[data-testid=quick-order-overlay]');
