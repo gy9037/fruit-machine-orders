@@ -239,7 +239,10 @@ describe('#103 迁移对账 [合法虚构前置档]', () => {
     const withdrawn = new Set([...before.orders.offered, ...before.orders.active].filter((id) => needsRetired(before.orders.byId[id]!)));
     expect(withdrawn.has(b.retiredActive.id)).toBe(true);
     expect(after.orders.active).toEqual(before.orders.active.filter((id) => !withdrawn.has(id)));
-    expect(after.orders.offered).toEqual(before.orders.offered.filter((id) => !withdrawn.has(id) && before.orders.byId[id]!.sourceKind !== 'public'));
+    // 本轮公开来源只隐藏：四果迁移仍只撤销退役需求，其他待接合同及索引完整保留。
+    const retainedOffers = before.orders.offered.filter((id) => !withdrawn.has(id));
+    expect(after.orders.offered).toEqual(retainedOffers);
+    for (const id of retainedOffers) expect(after.orders.byId[id]).toEqual(before.orders.byId[id]);
     expect(after.orders.history).toEqual(before.orders.history);
     expect(after.orders.byId[b.smallActive.id]).toEqual(b.smallActive);
     for (const id of withdrawn) expect(after.orders.byId[id]).toBeUndefined();

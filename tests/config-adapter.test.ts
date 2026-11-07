@@ -258,7 +258,7 @@ describe('配置适配器：箱子、品质、组件', () => {
 
   it('NORMAL_RECYCLE_ENABLED／WAREHOUSE_CAP／CUSTOMER_FLOW_ENABLED → features；null 表示无上限', () => {
     // 目录版：水果普通回收开启，物品常驻出售关闭（#115）。
-    expect(config.features).toEqual({ normalRecycle: true, sellItemChannel: false, warehouseCap: null, customerFlow: true });
+    expect(config.features).toEqual({ normalRecycle: true, sellItemChannel: false, warehouseCap: null, customerFlow: true, publicOrders: false });
     expect(economy2Config().features).toMatchObject({ normalRecycle: true, sellItemChannel: true });
     expect(adapted((_r, p) => (p.WAREHOUSE_CAP = 40)).features.warehouseCap).toBe(40);
     expect(adapted((_r, p) => (p.NORMAL_RECYCLE_ENABLED = false)).features.normalRecycle).toBe(false);
