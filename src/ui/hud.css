@@ -541,8 +541,8 @@
 .quick-orders { position: fixed; z-index: 81; inset: 72px max(16px, calc((100vw - 860px) / 2)); max-height: calc(100dvh - 144px); overflow: auto; overscroll-behavior: contain; padding: 20px; border: 2px solid #b38c4a; border-radius: 8px; background: #142729; color: #f6e2b8; }
 .quick-orders > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .quick-orders h2 { margin: 0; }
-.quick-orders .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
-.quick-orders .order-tabs { display: flex; flex-wrap: wrap; }
+.quick-orders > .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.quick-orders > .order-tabs { display: flex; flex-wrap: wrap; }
 @media (max-width: 800px) {
   .global-chrome { gap: 3px; padding-inline: 4px; font-size: 12px; }
   .global-chrome button { padding-inline: 5px; }
@@ -591,7 +591,7 @@
 /* #255: one design canvas matches the full phone page; source art stays intact. */
 .task-phone { width: min(calc(min(720px, 100dvh - 144px) * 543 / 955), calc(100vw - 100% - 56px)); height: auto; aspect-ratio: 543 / 955; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: hidden; box-shadow: none; }
 .task-phone-mask { position: absolute; pointer-events: none; }
-.task-phone-source { position: absolute; left: 0; top: 0; width: 543px; height: 955px; transform-origin: 0 0; transform: scale(var(--task-phone-scale, 1)); clip-path: url(#task-phone-device-clip); }
+.task-phone-source { position: absolute; left: 0; top: 0; width: 543px; height: 955px; font: 21px/1.35 'Songti SC', serif; transform-origin: 0 0; transform: scale(var(--task-phone-scale, 1)); clip-path: url(#task-phone-device-clip); }
 .task-phone .task-phone-original-art { position: absolute; max-width: none; width: 1586px; height: 992px; left: -687px; top: -13px; object-fit: fill; pointer-events: none; }
 .task-phone .phone-shell { position: absolute; left: 19px; top: 77px; width: 478px; height: 777px; overflow: hidden; border-radius: 26px; background: #f4efe4; color: #303b32; }
 .task-phone:not(:has(.task-phone-original-art)) .phone-shell { border: 4px solid #302d26; }

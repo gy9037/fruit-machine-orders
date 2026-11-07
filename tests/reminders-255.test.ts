@@ -62,6 +62,18 @@ describe('#255 real reminder outcomes and shared persisted read state', () => {
     legacy.unread.customers = true;
     expect(phoneUnread(s, legacy).customers).toBe(true);
   });
+  it('same-session backup restore rebaselines income so a lower-sequence new purchase still lights', () => {
+    const restored = fixture().state, future = structuredClone(restored);
+    // UI observation projections of a later purchase and a restored earlier save.
+    future.seq = 50;
+    future.ledger.push({ seq: 50, reason: 'customer_purchase', refId: 'vs_000001', delta: 25 });
+    const oldRead = readPhone(future, undefined);
+    const afterRestore = readPhone(restored, oldRead);
+    expect(phoneUnread(restored, afterRestore).customers).toBe(false);
+    const newPurchase = structuredClone(restored); newPurchase.seq = restored.seq + 1;
+    newPurchase.ledger.push({ seq: newPurchase.seq, reason: 'customer_purchase', refId: 'vs_000001', delta: 25 });
+    expect(phoneUnread(newPurchase, afterRestore).customers).toBe(true);
+  });
   it('unseen arrival remains unread after dismissal and reload; actual new customer income is a profile change', async () => {
     const h = await mount(fixture(false));
     // Baseline has this visitor visible. End it, clear group, then let a real next arrival appear.
@@ -81,7 +93,7 @@ describe('#255 real reminder outcomes and shared persisted read state', () => {
     const s = fixture().state, prefs = createPrefs(new MemoryStorage(), false);
     prefs.set({ phoneRead: readPhone(s, undefined) });
     // Isolated observation test: the UI consumes the same actual ledger fields as customerIncome.
-    const after = structuredClone(s); after.ledger.push({ seq: 2, reason: 'customer_purchase', refId: 'vs_000001', delta: 25 });
+    const after = structuredClone(s); after.seq = 2; after.ledger.push({ seq: 2, reason: 'customer_purchase', refId: 'vs_000001', delta: 25 });
     const unrelated = structuredClone(s);
     unrelated.ledger.push({ seq: 2, reason: 'order_reward', refId: s.orders.offered[1]!, delta: 100 });
     expect(phoneUnread(unrelated, readPhone(unrelated, prefs.get().phoneRead)).customers).toBe(false);
