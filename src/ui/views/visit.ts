@@ -113,7 +113,7 @@ function paperFrame(title: string, subpage: 'home' | 'gift' | 'recommend', conte
 }
 
 /** owner='repair' 只用于无来客的忙修空态；左景各层保持原位置和层序。 */
-function stageFrame(owner: 'talk' | 'repair'): string {
+function stageFrame(owner: 'talk' | 'repair', guestKey?: string | null): string {
   // R33：左舞台不再用 R18 整页效果底图；背景、净片、阿荣、凳/桌沿/手机/码牌与主场景同源。
   // 层序：净底 0 → 左净景/右侧前景 1 → 补片 2 → 阿荣 3 → 桌沿 4 → 手机/码牌 5 → 来客 6 → 面板/按钮。
   const ownerArt = stageOwnerFigure({
@@ -124,13 +124,13 @@ function stageFrame(owner: 'talk' | 'repair'): string {
   });
   if (counterOverlayReady()) return `${pageArt('R18-PROD-SCENE-BG', 'visit-scene-art')}
     <span class="scene-door-sign" style="left:721px;top:21px;width:99px;height:40px" aria-hidden="true">仓库</span>
-    ${ownerArt}${stageProps('visit')}`;
+    ${ownerArt}${stageProps('visit', guestKey)}`;
   return `${pageArt('scene-counter-fanless', 'visit-scene-art')}
     <span class="visit-scene-left at" style="${at(0, 90, 905, 902)}" aria-hidden="true">${pageArt('reception-empty-scene-fanless', 'visit-scene-left-art')}</span>
     ${artLayer('scene-door-patch', 'visit-fix-layer visit-door-patch', [0, 0, 184, 992])}
     ${artLayer('scene-counter-phone-clear-patch', 'visit-fix-layer visit-counter-patch', [578, 419, 142, 125])}
     ${ownerArt}
-    ${stageProps('visit')}
+    ${stageProps('visit', guestKey)}
     ${stageForeground('visit')}`;
 }
 
@@ -138,7 +138,7 @@ function stageFrame(owner: 'talk' | 'repair'): string {
  *  未知键不出人物，也不冒用其他街坊的外观。身份/头像 ID 记在 data-customer-key / data-avatar-id。 */
 function guestFigure(customer: Customer): string {
   const fig = stageGuestFigure(customer.candidateKey, 'visit', 'visit-guest', 'visit-guest');
-  return fig === null ? '' : (fig.shadow ?? '') + fig.html;
+  return fig === null ? '' : (fig.shadow ?? '') + fig.html + (fig.foreground ?? '');
 }
 
 export function renderVisit(ctx: Ctx): string {
@@ -150,7 +150,7 @@ export function renderVisit(ctx: Ctx): string {
       const customer = state.customers.byId[ctx.ui.giftResult.customerId];
       if (customer !== undefined) {
         return visitPage(ctx, '请他尝果', `<div class="visit-stage" data-testid="visit-page" data-view="gift" data-gift-state="result">
-          ${stageFrame('talk')}
+          ${stageFrame('talk', customer.candidateKey)}
           ${guestFigure(customer)}
           ${paperFrame('请他尝果', 'gift', resultPaper)}
         </div>`);
@@ -161,7 +161,7 @@ export function renderVisit(ctx: Ctx): string {
       const customer = state.customers.byId[ctx.ui.purchaseResult.customerId];
       if (customer !== undefined) {
         return visitPage(ctx, '推荐购买', `<div class="visit-stage" data-testid="visit-page" data-view="recommend" data-purchase-state="result">
-          ${stageFrame('talk')}
+          ${stageFrame('talk', customer.candidateKey)}
           ${guestFigure(customer)}
           ${paperFrame('推荐购买', 'recommend', purchaseResult)}
         </div>`);
@@ -244,7 +244,7 @@ export function renderVisit(ctx: Ctx): string {
   }
 
   return visitPage(ctx, title, `<div class="visit-stage" data-testid="visit-page" data-visit-id="${esc(visit.id)}" data-view="${subpage}">
-    ${stageFrame('talk')}
+    ${stageFrame('talk', customer.candidateKey)}
     ${guestFigure(customer)}
     ${paperFrame(title, subpage, paper)}
   </div>`);

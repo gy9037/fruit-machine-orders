@@ -1,3 +1,4 @@
+import { guestStoolOcclusion } from '../src/ui/guest-stool-occlusion';
 // @vitest-environment happy-dom
 // 不mock资源；只有此模式消费实际私包。无私包时明确验证公开缺件变体，不跳过测试。
 import { describe, expect, it } from 'vitest';
@@ -29,7 +30,16 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
     const h = await mount({ config: cfg, state: d.s() }); const before = structuredClone(h.state());
     if (hasArt) {
-      const matrix = guest === 'lao_chen' ? 'matrix(1.08,0,0,1.08,-28,-53)' : guest === 'liang_shu' ? 'matrix(1.02,0,0,1.02,-16,-10)' : 'matrix(1,0,0,1,0,0)';
+      const matrices: Record<string,string> = { lao_chen:'matrix(1.045,0,0,1.045,-18,-23)', liang_shu:'matrix(1.005,0,0,1.005,-8,2)', xiao_man:'matrix(1,0,0,1,-3,4)', wan_li:'matrix(0.99,0,0,0.99,1,7)', a_fen:'matrix(1,0,0,1,-5,6)', a_qin:'matrix(1.015,0,0,1.015,-6,-7)', zhou_bo:'matrix(1,0,0,1,-3,1)', a_hai:'matrix(1.01,0,0,1.01,-6,-5)' };
+      const matrix = matrices[guest]!;
+      const occlusion = guestStoolOcclusion(guest); expect(occlusion).not.toBeNull();
+      const visible = h.root.querySelector<HTMLElement>('.stage-guest-visible')!;
+      const front = h.root.querySelector<HTMLElement>('.stage-guest-stool-front')!;
+      expect(visible.style.clipPath).toContain('evenodd'); expect(front.style.clipPath).toContain('path(');
+      expect(h.root.querySelector<HTMLElement>('.stage-stool-back')!.style.clipPath).toBe(visible.style.clipPath);
+      expect(h.root.querySelector<HTMLElement>('.scene-guest-outline')!.style.clipPath).toBe(visible.style.clipPath);
+      expect(front.querySelector('[data-source=STOOL-REGISTERED]')).not.toBeNull();
+      expect(front.querySelector('.stage-guest,.stage-guest-contact-shadow')).toBeNull();
       const body = h.root.querySelector<HTMLElement>('.scene-customer-art.is-contact')!;
       expect(body).not.toBeNull(); expect(body.dataset.customerKey).toBe(guest);
       expect(body.querySelector('img')?.getAttribute('data-asset-id')).toBe(`R59-GUEST-${guest.toUpperCase()}-CONTACT`);
@@ -39,6 +49,7 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
       expect(shadow.querySelector('img')?.getAttribute('data-asset-id')).toBe(`R59-GUEST-${guest.toUpperCase()}-SHADOW`);
       const hit = h.root.querySelector<HTMLElement>('.scene-guest-hit-placement')!;
       expect(hit.style.transform).toBe(matrix);
+      expect(hit.parentElement!.style.clipPath).toBe(visible.style.clipPath);
       expect(hit.querySelectorAll('button')).toHaveLength(1);
       expect(hit.querySelector('button')?.style.clipPath).toContain('path(evenodd,');
       expect(h.root.querySelectorAll('.scene-guest-target button')).toHaveLength(1);
@@ -51,6 +62,8 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     if (hasArt) {
       const stage = h.root.querySelector<HTMLElement>('.stage-guest.is-contact')!;
       expect(stage.dataset.customerKey).toBe(guest);
+      expect(h.root.querySelector('[data-testid=visit-guest-stool-front]')).not.toBeNull();
+      expect(h.root.querySelector<HTMLElement>('[data-testid=page-visit] .stage-stool-back')!.style.clipPath).toBe(h.root.querySelector<HTMLElement>('[data-testid=page-visit] .stage-guest-visible')!.style.clipPath);
       expect(stage.style.transform).toBe(h.root.querySelector<HTMLElement>('.stage-guest-contact-shadow')!.style.transform);
     }
     expect(h.state()).toEqual(before); // Presentation and entry never settle or create a visitor.

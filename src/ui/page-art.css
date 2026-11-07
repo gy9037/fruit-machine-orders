@@ -211,3 +211,11 @@
   .phone-head p { margin: 0; }
   .phone-stock { grid-column: 1; grid-row: 1; width: 100%; max-height: 100%; }
 }
+
+/* #221: stool front stays in world coordinates; only figure/shadow/hit use guest registration. */
+.stage-guest-visible, .stage-guest-stool-front { position: absolute; inset: 0; width: 1586px; height: 992px; pointer-events: none; }
+.stage-guest-visible { z-index: 6; }
+.stage-guest-stool-front { z-index: 7; }
+
+.stage-stool-back { position: absolute; inset: 0; width: 1586px; height: 992px; pointer-events: none; z-index: 2; }
+.visit-stage .stage-stool-back { z-index: 4; }

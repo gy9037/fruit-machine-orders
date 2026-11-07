@@ -1,3 +1,4 @@
+import { guestStoolOcclusion } from './guest-stool-occlusion';
 import { assetUrl } from './assets';
 import { esc } from './format';
 import { clippedSceneButton } from './scene-contours';
@@ -21,6 +22,7 @@ export function sceneGuestContour(key: string, figure: string, button: string): 
   const hit = contact ?? hits.find(t => t.customerKey === key);
   if (!t || !hit?.hitD || !Number.isFinite(t.rimDesignPx) || !Number.isFinite(t.blurDesignPx)
     || [...t.layers, t.underlay].some(id => assetUrl(id) === null)) return '';
+  const occlusion = contact && assetUrl('STOOL-REGISTERED') !== null ? guestStoolOcclusion(key) : null;
   const id = `scene-guest-glow-${key}`;
   const hitButton = clippedSceneButton(button, hit.hitD, 'hitOcclusionComponents' in hit ? hit.hitOcclusionComponents ?? [] : [], 'guest');
   // CONTACT art and its hit path must move together; legacy/fallback geometry stays untouched.
@@ -28,7 +30,7 @@ export function sceneGuestContour(key: string, figure: string, button: string): 
   // Filter one assembled alpha group, output only ring + halo. The original
   // figure remains in its existing layer; no duplicated coloured SourceGraphic.
   return `<div class="scene-contour-target scene-guest-target" data-contour-target="guest" data-customer-key="${esc(key)}">
-    ${placedHit}
+    ${occlusion ? `<div class="scene-contour-clip" style="${esc(occlusion.visible)}">${placedHit}</div>` : placedHit}
     <svg class="scene-guest-filter" aria-hidden="true"><defs><filter id="${esc(id)}" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
       <feComponentTransfer in="SourceAlpha" result="alpha"><feFuncA type="discrete" tableValues="0 0 0 1"/></feComponentTransfer>
       <feMorphology in="alpha" operator="dilate" radius="${t.rimDesignPx}" result="expanded"/>
@@ -38,6 +40,6 @@ export function sceneGuestContour(key: string, figure: string, button: string): 
       <feFlood flood-color="#f2cb81" result="rimColor"/><feComposite in="rimColor" in2="ring" operator="in" result="rim"/>
       <feMerge><feMergeNode in="halo"/><feMergeNode in="rim"/></feMerge>
     </filter></defs></svg>
-    <div class="scene-contour-outline scene-guest-outline" style="filter:url(#${esc(id)})" aria-hidden="true">${figure}</div>
+    <div class="scene-contour-outline scene-guest-outline" style="filter:url(#${esc(id)});${occlusion?.visible ?? ''}" aria-hidden="true">${figure}</div>
   </div>`;
 }

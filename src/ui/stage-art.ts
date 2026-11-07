@@ -1,9 +1,10 @@
+import { guestStoolOcclusion } from './guest-stool-occlusion';
 // #139/#141 R33：接待左舞台与主场景共用同一套第三批（R21）角色／道具层。
 // 只在展示层合成：背景与净片、阿荣本体／眼层／前臂、凳／软影／手机／码牌／桌沿、8 位来客。
 // 全部按 1586×992 完整画布原位叠加，不按各自 bbox 再居中；缺层退回 R12 净件并在 DOM 上标 data-missing。
 // 不改好感、关系、经济、订单、LUCK、音频或规则。
 
-import { guestContactMatrix, guestContactStyle } from './guest-contact-placement';
+import { guestContactMatrix, guestContactStyle, STOOL_CONTACT_REGISTRATION } from './guest-contact-placement';
 import type { BackPlace } from './page-art';
 import { assetUrl } from './assets';
 import { esc } from './format';
@@ -188,15 +189,17 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
  * 主场景按设计层序拆成 seat（凳影/凳）与 table（桌沿/手机/码牌）两段，
  * 让阿荣本体与电机抠件夹在二者之间；接待页仍用合并版。
  */
-export function stageSeat(prefix: StagePrefix): string {
-  const shadow = stageLayer(STAGE_LAYER.stoolShadow, `${prefix}-stool-shadow`);
+export function stageSeat(prefix: StagePrefix, withShadow = true, guestKey?: string | null): string {
+  const shadow = withShadow ? stageLayer(STAGE_LAYER.stoolShadow, `${prefix}-stool-shadow`) : '';
 
   // #161：独立资源集合显式提供注册凳；缺件或加载失败仍沿用下方旧件回退。
   // 完整 1560×1008 原图先注册到 R18 1584×993，再映射舞台 1586×992。
   // 沿用原父层及凳/影层级，不按可见框裁剪，也不另加阴影。
   const registered = assetUrl('STOOL-REGISTERED');
   if (registered !== null) {
-    return shadow + `<img src="${esc(registered)}" class="page-art stage-layer ${prefix}-stool-art ${prefix}-stool" data-testid="${prefix}-stool" data-asset-id="STOOL-REGISTERED" data-source="STOOL-REGISTERED" style="left:0;top:0;width:1560px;height:1008px;transform-origin:0 0;transform:matrix(1.0058475537880625,0,0,1.0035674850045455,8.497113478013695,-5.9960454147444135)" alt="" aria-hidden="true" draggable="false">`;
+    const image = `<img src="${esc(registered)}" class="page-art stage-layer ${prefix}-stool-art ${prefix}-stool" data-testid="${prefix}-stool" data-asset-id="STOOL-REGISTERED" data-source="STOOL-REGISTERED" style="left:0;top:0;width:1560px;height:1008px;transform-origin:0 0;transform:matrix(${STOOL_CONTACT_REGISTRATION.join(',')})" alt="" aria-hidden="true" draggable="false">`;
+    const split = withShadow && guestKey && stageGuestContact(guestKey) ? guestStoolOcclusion(guestKey) : null;
+    return shadow + (split ? `<div class="stage-stool-back" style="${esc(split.visible)}" aria-hidden="true">${image}</div>` : image);
   }
 
   // 凳：R21 用完整画布 STOOL；缺件退回 R12 stool-correct 原位。
@@ -241,13 +244,14 @@ export function stageTable(prefix: StagePrefix): string {
   return table + phone + qr;
 }
 
-export function stageProps(prefix: StagePrefix): string {
-  return stageSeat(prefix) + stageTable(prefix);
+export function stageProps(prefix: StagePrefix, guestKey?: string | null): string {
+  return stageSeat(prefix, true, guestKey) + stageTable(prefix);
 }
 
 /** R21 层缺失时，来客退回 R7 背向净件；未知候选键不出人物。 */
 export interface StageGuest {
   html: string;
+  foreground?: string;
   shadow?: string;
   key: string;
   source: string | null;
@@ -277,10 +281,14 @@ export function stageGuestFigure(
   const keyAttr = ` data-customer-key="${esc(key)}"${avatarId === null ? '' : ` data-avatar-id="${esc(avatarId)}"`}`;
   const contact = stageGuestContact(key);
   if (contact) {
-    const html = `<div class="${esc(className)} stage-guest is-contact"${test}${keyAttr} data-source="${esc(contact.assetId)}" data-contact-transform="${guestContactMatrix(key)}" style="left:0;top:0;width:1586px;height:992px;${guestContactStyle(key)}">${stageLayer(contact.assetId, 'stage-guest-body')}</div>`;
+    const registeredStool = assetUrl('STOOL-REGISTERED') !== null;
+    const occlusion = registeredStool ? guestStoolOcclusion(key) : null;
+    const html = `<div class="${esc(className)} stage-guest is-contact"${test}${keyAttr} data-source="${esc(contact.assetId)}" data-contact-transform="${guestContactMatrix(key)}" data-stool-occlusion="${registeredStool ? occlusion ? 'ready' : 'missing' : 'unavailable'}" style="left:0;top:0;width:1586px;height:992px;${guestContactStyle(key)}">${stageLayer(contact.assetId, 'stage-guest-body')}</div>`;
     const shadowLayer = stageLayer(`R59-GUEST-${key.toUpperCase()}-SHADOW`, 'stage-guest-shadow-image');
     const shadow = shadowLayer ? `<div class="stage-guest-contact-shadow" data-contact-transform="${guestContactMatrix(key)}" style="left:0;top:0;width:1586px;height:992px;${guestContactStyle(key)}">${shadowLayer}</div>` : '';
-    return { html, shadow, key, source: contact.assetId, missing: null, avatarId };
+    const visible = occlusion === null ? html : `<div class="stage-guest-visible" data-customer-key="${esc(key)}" style="${esc(occlusion.visible)}">${html}</div>`;
+    const foreground = occlusion === null ? '' : `<div class="stage-guest-stool-front" data-testid="${place}-guest-stool-front" data-customer-key="${esc(key)}" style="${esc(occlusion.foreground)}" aria-hidden="true">${stageSeat(place, false).replace(`data-testid="${place}-stool"`, `data-testid="${place}-stool-front-image"`)}</div>`;
+    return { html: visible, shadow, foreground, key, source: contact.assetId, missing: null, avatarId };
   }
   if (hasLayers(bodyId, armId)) {
     const reg = GUEST_REGISTER[key]!;

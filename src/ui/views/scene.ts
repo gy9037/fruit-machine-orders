@@ -336,13 +336,13 @@ export function renderScene(ctx: Ctx): string {
   if (assetUrl('R18-PROD-SCENE-BG') !== null) return `<div class="scene scene-illustrated" id="scene-main" data-testid="scene" data-layout="main-approved-art" role="main" tabindex="-1" aria-label="荣记修理铺 · 店内">
     ${pageArt('R18-PROD-SCENE-BG', 'scene-backdrop')}
     <span class="scene-door-sign" style="left:721px;top:21px;width:99px;height:40px" aria-hidden="true">仓库</span>
-    ${stageSeat('scene')}
+    ${stageSeat('scene', true, visitorView?.customer.candidateKey)}
     ${sceneOwner(activity, poseLabel)}
     ${stageTable('scene')}
     ${visitorView ? (() => {
       // R33：8 位来客用 R21 BODY／FOREARM（R7 背向源补缝）原位落座；缺层退回 R7 净件。
       const fig = stageGuestFigure(visitorView.customer.candidateKey, 'scene', 'scene-customer-art');
-      return fig === null ? '' : (fig.shadow ?? '') + fig.html;
+      return fig === null ? '' : (fig.shadow ?? '') + fig.html + (fig.foreground ?? '');
     })() : ''}
     <div class="scene-machine-face" role="img" aria-label="${esc(`水果机：上局收获 ${harvest} 个水果，机台积分 ${credit?.whole ?? 0} 分；${sceneStatus}`)}">
       <span class="scene-live-readout sc-at" style="--x:1000;--y:135;--w:84;--h:20" aria-label="${esc(`上局收获 ${harvest} 个水果`)}"><b class="num">${artDigits(String(harvest).padStart(4, '0'))}</b></span>
