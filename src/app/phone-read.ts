@@ -33,7 +33,9 @@ export function phoneUnread(s: GameState, read: PhoneRead | undefined): Record<P
 
 /** First opening of an old save takes a baseline, rather than lighting all three tabs. */
 export function readPhone(s: GameState, previous: PhoneRead | undefined, visible?: PhoneChannel): PhoneRead {
-  const old = previous?.session === s.sessionId ? previous : undefined;
+  // A same-session backup can rewind command sequence. Rebaseline its read state
+  // so the former future watermark cannot suppress newly committed purchases.
+  const old = previous?.session === s.sessionId && (previous.customerLedgerSeq ?? 0) <= s.seq ? previous : undefined;
   // A rolling ledger cannot lower an observed income watermark (UI state only).
   const customerLedgerSeq = Math.max(old?.customerLedgerSeq ?? 0, latestCustomerIncome(s)?.seq ?? 0);
   const current = phoneMarks(s, customerLedgerSeq);

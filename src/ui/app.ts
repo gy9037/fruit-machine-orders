@@ -475,7 +475,7 @@ export class App {
   /** 画面与热区共享变换；导航留在未缩放的布局行。 */
   private fitScene(): void {
     const taskPhone = this.regions.quickorders.querySelector<HTMLElement>('[data-testid="task-phone"]');
-    if (taskPhone !== null) taskPhone.style.setProperty('--task-phone-scale', String(taskPhone.clientWidth > 0 ? taskPhone.clientWidth / 543 : 1));
+    if (taskPhone !== null) taskPhone.style.setProperty('--task-phone-scale', String((taskPhone.getBoundingClientRect().width || 543) / 543));
     const doc = this.opts.root.ownerDocument;
     const el = this.opts.root.querySelector<HTMLElement>('.app');
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
