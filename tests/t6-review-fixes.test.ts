@@ -249,7 +249,7 @@ describe('P1 订单列表预计报酬含组件修正', () => {
     const expected = Math.floor((base * 10300) / 10000);
     expect(expected).toBeGreaterThan(base);
     expect(h.text(`[data-testid=chat-request-${id}] .pay b`)).toBe(money(expected));
-    expect(h.text(`[data-testid=chat-request-${id}]`)).toContain('报酬');
+    expect(h.text(`[data-testid=chat-request-${id}]`)).toContain('含组件修正');
     h.click(`[data-action=order-accept][data-arg=${id}]`);
     expect(h.text('[data-testid=accept-reward]')).toBe(money(expected));
     h.click('[data-testid=dialog-confirm]');

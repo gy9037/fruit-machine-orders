@@ -211,6 +211,14 @@ describe('客户资格与权重', () => {
     expect(attributionEvents(made.events)).toHaveLength(30);
   });
 
+  it('匹配和不匹配客户同时入群时，保持偏好匹配优先', () => {
+    const config = configFor({ template: 'small', poolCap: 80 });
+    const s = blankState(config, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }, { candidateKey: 'liang_shu', fruitId: 'papaya', joined: true }]);
+    const made = generate(s, config, 80);
+    expect(made.orders).toHaveLength(80);
+    expect(made.orders.every(o => o.customerId === 'cu_000001' && o.sourceKind === 'customer')).toBe(true);
+  });
+
   it('RefillTicked.offered 只数订单，不把归属事件算作补单', () => {
     const config = configFor({ template: 'small', poolCap: 10, initialCount: 0, customerFlow: true });
     const state = blankState(config, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }]);
@@ -366,6 +374,10 @@ describe('flag 关闭与旧档', () => {
     const a = generate(plain, config, 30), b = generate(joined, config, 30);
     expect(a.orders).toEqual([]); expect(b.orders).toEqual([]); expect(b.events).toEqual([]);
     expect(b.state.rng).toEqual(joined.rng); expect(b.state.customers).toEqual(joined.customers);
+    joined.timers.refillElapsedMs = config.orders.refillIntervalMs - 1;
+    const d = driver(config, joined); const events = d.advance(1);
+    expect(d.s().orders.offered).toEqual([]); expect(d.s().timers.refillElapsedMs).toBe(0);
+    expect(d.s().rng).toEqual(joined.rng); expect(events.some(e => e.type === 'OrderOffered')).toBe(false);
   });
 
   it('旧档只有公开单：加载与补单都不回溯归属', () => {
