@@ -1,3 +1,4 @@
+import { readPhone } from '../app/phone-read';
 import { sceneContourForTestId } from './scene-contours';
 import { workbenchGeometry } from './workbench-glow';
 // 界面控制器：订阅 Game，事件驱动表现（跑灯、弹出、提示），委托点击／键盘，确认层与焦点管理。
@@ -597,6 +598,16 @@ export class App {
     this.maybeAutoFinishOpening();
     this.maybePresentFruit();
     this.audio?.sync();
+    const phoneState = this.game.getState();
+    if (phoneState !== null) {
+      const visible = this.story === null && this.ui.dialog === null && (this.quickOrdersOpen || this.ui.page === 'orders') && this.ui.phoneTab !== 'prices'
+        ? this.ui.phoneTab : undefined;
+      const read = readPhone(phoneState, this.prefs.phoneRead, visible);
+      if (JSON.stringify(read) !== JSON.stringify(this.prefs.phoneRead)) {
+        this.opts.prefs.set({ phoneRead: read });
+        this.prefs = this.opts.prefs.get();
+      }
+    }
     const ctx = this.ctx();
     const content = this.opts.root.querySelector<HTMLElement>('.game-content');
     content?.toggleAttribute('inert', this.story !== null);
@@ -664,6 +675,15 @@ export class App {
     const art = layer.querySelector<HTMLElement>('[data-guide-outline]');
     const card = layer.querySelector<HTMLElement>('[data-guide-card]');
     const reason = layer.querySelector<HTMLElement>('[data-guide-reason]');
+    if (layer.dataset.guideStep === 'finish-welcome' && card !== null) {
+      const vw = this.opts.root.ownerDocument.defaultView?.innerWidth ?? 1280;
+      const vh = this.opts.root.ownerDocument.defaultView?.innerHeight ?? 720;
+      card.style.left = `${Math.max(12, (vw - (card.offsetWidth || 380)) / 2)}px`;
+      card.style.top = `${Math.max(68, (vh - (card.offsetHeight || 200)) / 2)}px`;
+      card.style.visibility = 'visible';
+      layer.dataset.guideClean = 'true';
+      return;
+    }
     if (spot === null || card === null) return;
     // 目标按优先级回退：设备热点不可见、或缩得太小不好点时，改指后面的等价控件（最后一项只要可见即可）。
     const candidates = (layer.dataset.guideTarget ?? '').split(GUIDE_FALLBACK).filter((sel) => sel !== '');

@@ -347,7 +347,7 @@ export function guideStep(ctx: Ctx): GuideStep | null {
   if (tutorialSale(s) !== null) {
     if (isSystemPage(ctx.ui.page) || ctx.ui.page === 'visit' || ctx.ui.page === 'orders') return null;
     if (ctx.ui.page !== 'scene') return mk('finish-return', 4, ctx.ui.page === 'inventory' ? '[data-testid=global-back]' : backTarget(ctx.ui.page), '第一笔生意完成了！', '机器修好了，也赚到了第一笔钱。点“返回店铺”，回去看看自己的小店吧。', { kicker: '新手引导 · 完成', outline: 'button' });
-    return mk('finish-welcome', 4, GUIDE_TARGETS.machine, '小店可以开张了', '接下来，可以开机出果、去淘货找零件，也可以接待街坊。按自己的节奏经营吧。', { kicker: '新手引导 · 完成', next: true, keepClear: SCENE_KEEP });
+    return mk('finish-welcome', 4, '', '小店可以开张了', '接下来，可以开机出果、去淘货找零件，也可以接待街坊。按自己的节奏经营吧。', { kicker: '新手引导 · 完成', next: true, keepClear: SCENE_KEEP });
   }
   const phase = tutorialPhase(s);
   if (phase === null || phase === 'done') return null;
@@ -645,6 +645,7 @@ export function renderGuide(ctx: Ctx, musicReady = false): string {
   const music = musicReady
     ? ''
     : `<div class="guide-audio" data-testid="guide-audio"><button type="button" class="guide-music" data-action="music-play" data-testid="guide-music" title="浏览器需要一次点击才能开声">♪ 开启背景音乐</button><span class="guide-audio-note">浏览器需要一次点击才能开声</span></div>`;
+  const welcome = step.id === 'finish-welcome';
   const contour = ctx.ui.page === 'scene' ? sceneContourForTestId(/\[data-testid=([^\]]+)\]/.exec(step.target)?.[1]) : null;
   const outlineMeta = contour ? { mode: 'canvas' as const, bbox: undefined } : guideOutlineMeta(step.outline);
   const outline = contour ? assetUrl(contour.assetId) : guideOutlineUrl(step.outline);
@@ -652,9 +653,9 @@ export function renderGuide(ctx: Ctx, musicReady = false): string {
     ? ''
     : `<div class="guide-outline" data-guide-outline data-guide-outline-mode="${esc(outlineMeta.mode)}"${outlineMeta.bbox === undefined ? '' : ` data-guide-outline-bbox="${outlineMeta.bbox.join(',')}"`} aria-hidden="true"><img src="${esc(outline)}" alt="" draggable="false"></div>`;
   return `<div class="guide" data-testid="guide" data-guide-step="${esc(step.id)}" data-guide-kind="${esc(step.kind ?? 'generic')}" data-guide-target="${esc(step.target)}"${step.keepClear === undefined ? '' : ` data-guide-keep="${esc(step.keepClear)}"`}${step.missing === undefined ? '' : ` data-guide-missing="${esc(step.missing)}"`}${step.muteReason === true ? ' data-guide-mute-reason="true"' : ''} data-guide-state="ok">
-    <svg class="guide-dim" data-guide-dim aria-hidden="true"><defs><mask id="guide-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="white"/><path data-guide-dim-path fill="black" fill-rule="evenodd"/></mask></defs><rect width="100%" height="100%" fill="rgba(9,14,16,.58)" mask="url(#guide-spot-mask)"/></svg>
+    ${welcome ? '<div class="guide-welcome-shade" aria-hidden="true"></div>' : `<svg class="guide-dim" data-guide-dim aria-hidden="true"><defs><mask id="guide-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="white"/><path data-guide-dim-path fill="black" fill-rule="evenodd"/></mask></defs><rect width="100%" height="100%" fill="rgba(9,14,16,.58)" mask="url(#guide-spot-mask)"/></svg>`}
     ${outlineHtml}
-    <div class="guide-spot" data-guide-spot data-guide-kind="${esc(step.kind ?? 'generic')}" aria-hidden="true"></div>
+    ${welcome ? '' : `<div class="guide-spot" data-guide-spot data-guide-kind="${esc(step.kind ?? 'generic')}" aria-hidden="true"></div>`}
     ${hit}
     <div class="guide-card" data-guide-card role="dialog" aria-label="新手引导">
       ${step.speaker === undefined ? '' : speakerAvatar(step.speaker)}

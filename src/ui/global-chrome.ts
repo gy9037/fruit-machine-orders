@@ -1,3 +1,4 @@
+import { redDot, rewardTasks, unreadPhone } from './notifications';
 // R60 #220：所有经营页面共用画外栏。只展示事实和导航，不发领域命令。
 import type { Ctx } from './ctx';
 import { PAGE_TITLES } from './ctx';
@@ -12,7 +13,10 @@ export interface GlobalChromeSlots { balance?: string; settings?: string }
 
 export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): string {
   const pages = [['scene', '店铺'], ['machine', '机台'], ['orders', '手机'], ['inventory', '库存'], ['shop', '旧货铺'], ['search', '搜箱'], ['workshop', '改装']] as const;
-  const nav = pages.map(([page, label], n) => `<button type="button" data-action="nav" data-arg="${page}" data-key="quick-${page}" data-testid="quick-${page}"${ctx.ui.page === page ? ' aria-current="page"' : ''} title="${label} · Alt+${n}">${label}<kbd>${n}</kbd></button>`).join('');
+  const unread = unreadPhone(ctx);
+  const phoneNew = Object.values(unread).some(Boolean);
+  const rewards = rewardTasks(ctx).length > 0;
+  const nav = pages.map(([page, label], n) => `<button type="button" data-action="nav" data-arg="${page}" data-key="quick-${page}" data-testid="quick-${page}"${ctx.ui.page === page ? ' aria-current="page"' : ''} title="${label} · Alt+${n}">${label}${page === 'orders' && phoneNew ? redDot('phone-entry-dot', '手机有未读消息') : ''}<kbd>${n}</kbd></button>`).join('');
   const visit = currentVisit(ctx);
   const sceneLinks = `<button type="button" data-action="${visit === null ? 'scene-reception' : 'scene-visit'}" data-arg="${esc(visit?.visit.id ?? '')}" data-key="quick-reception" data-testid="quick-reception">接待${visit === null ? '' : `·${esc(visit.customer.name)}`}</button><button type="button" data-action="door-open" data-key="quick-door" data-testid="quick-door">出门</button>`;
   return `<header class="global-chrome global-chrome-top" data-testid="global-chrome-top">
@@ -21,7 +25,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
     <span class="global-machine-slot" data-slot="machine-balance">${slots.balance ?? ''}</span>
     <span class="global-machine-slot" data-slot="machine-settings">${slots.settings ?? ''}</span>
     <span class="global-wallet-label">余额</span>${hudWallet(ctx, { cls: 'global-wallet', testid: 'global-wallet', compact: true })}<span class="global-wallet-unit">币</span>
-    <button type="button" data-action="orders-quick" data-testid="quick-order-overlay" aria-label="任务：查看进度、奖励和手机" title="任务与手机"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>任务</span></button>
+    <button type="button" data-action="orders-quick" data-testid="quick-order-overlay" aria-label="任务：查看进度、奖励和手机" title="任务与手机"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>任务</span>${rewards ? redDot('task-entry-dot', '有可领取任务奖励') : ''}</button>
     <button type="button" data-action="nav" data-arg="settings" data-testid="quick-settings" aria-label="设置">设置</button>
     <button type="button" data-action="nav" data-arg="recovery" data-testid="quick-recovery" aria-label="恢复与存档">存档</button>
     <button type="button" data-action="nav" data-arg="help" data-testid="quick-help" aria-label="帮助">?</button>

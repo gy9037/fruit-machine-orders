@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { checkInvariants } from '../src/domain';
+import { mount, newState } from './t6-helpers';
+import { sampleConfig } from './helpers';
+
+function fixture(joined = true) {
+  const config = sampleConfig(), s = newState(config), c = config.customers.candidates[0]!;
+  s.seq = 1; s.counters.customer = s.counters.visit = 1;
+  s.wallet.cash = s.ledgerOpeningCash = 100000;
+  for (const id of Object.keys(s.inventory.fruits)) s.inventory.fruits[id] = 1000;
+  s.customers.byId.cu_000001 = { id: 'cu_000001', candidateKey: c.key, name: c.name,
+    preference: { fruitId: c.preferenceFruitId, discovered: joined, discoveredByVisitId: joined ? 'vs_000001' : null },
+    joined: joined ? { visitId: 'vs_000001', seq: 1, method: 'gift' } : null,
+    fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null }, cooldownUntilMs: 0 };
+  s.customers.visits.vs_000001 = { id: 'vs_000001', customerId: 'cu_000001', status: joined ? 'ended' : 'waiting', remainingMs: joined ? null : 90000,
+    interaction: joined ? { kind: 'gift', fruitId: c.preferenceFruitId, qty: 1, converted: true } : null, endReason: joined ? 'converted' : null };
+  if (!joined) { s.customers.started = true; s.customers.activeVisitId = 'vs_000001'; }
+  const o = s.orders.byId[s.orders.offered[0]!]!;
+  if (joined) { o.sourceKind = 'customer'; o.customerId = 'cu_000001'; }
+  expect(checkInvariants(s, config)).toEqual([]);
+  return { config, state: s, orderId: o.id };
+}
+const phone = '[data-testid=task-phone]';
+const dot = (id: string) => `[data-testid=${id}]`;
+
+describe('#255 real reminder outcomes and shared persisted read state', () => {
+  it('task entry stays red on opening, categories/rows show rewards, last claim extinguishes it and reload does not relight', async () => {
+    const f = fixture(); f.state.tasks.guide = true; f.state.tasks.lifetime.fruitSpins = 10;
+    const h = await mount(f);
+    expect(h.root.querySelector(dot('task-entry-dot'))).not.toBeNull();
+    h.click('[data-testid=quick-order-overlay]');
+    expect(h.root.querySelector(dot('task-entry-dot'))).not.toBeNull();
+    expect(h.root.querySelector(dot('task-category-beginner-dot'))).not.toBeNull();
+    expect(h.root.querySelectorAll('.task-row.is-claimable')).toHaveLength(2);
+    const before = h.state().wallet.cash;
+    h.click('[data-task=beginner-guide] button');
+    expect(h.root.querySelector(dot('task-entry-dot'))).not.toBeNull();
+    h.click('[data-task=beginner-fruit-spins] button');
+    expect(h.state().wallet.cash).toBe(before + 1000);
+    expect(h.root.querySelector(dot('task-entry-dot'))).toBeNull();
+    expect(h.root.querySelector(dot('task-category-beginner-dot'))).toBeNull();
+    h.app.dispose(); h.game.close();
+    const b = await mount({ storage: h.storage });
+    expect(b.root.querySelector(dot('task-entry-dot'))).toBeNull();
+  });
+  it('existing records start read; accepted/delivered/cancelled orders light phone only, shared tabs clear and persist across reloads', async () => {
+    const f = fixture(), h = await mount(f);
+    expect(h.root.querySelector(dot('phone-entry-dot'))).toBeNull();
+    expect(h.game.dispatch({ type: 'AcceptOrder', orderId: f.orderId }).ok).toBe(true); h.app.render();
+    expect(h.root.querySelector(dot('phone-entry-dot'))).not.toBeNull();
+    expect(h.root.querySelector(dot('task-entry-dot'))).toBeNull();
+    h.app.dispose(); h.game.close();
+    const b = await mount({ storage: h.storage });
+    expect(b.root.querySelector(dot('phone-entry-dot'))).not.toBeNull();
+    b.click('[data-testid=quick-order-overlay]'); // visible orders marks just this tab read
+    expect(b.root.querySelector(`${phone} ${dot('phone-orders-dot')}`)).toBeNull();
+    expect(b.root.querySelector(`${phone} ${dot('phone-chat-dot')}`)).not.toBeNull();
+    b.click(`${phone} [data-action=phone-tab][data-arg=chat]`);
+    expect(b.root.querySelector(dot('phone-entry-dot'))).toBeNull();
+    b.click('[data-testid=quick-orders-close]');
+    expect(b.game.dispatch({ type: 'DeliverOrder', orderId: f.orderId }).ok).toBe(true); b.app.render();
+    expect(b.root.querySelector(dot('phone-entry-dot'))).not.toBeNull();
+    b.app.navigate('orders');
+    b.click('[data-region=drawer] [data-action=phone-tab][data-arg=orders]');
+    expect(b.root.querySelector('[data-region=drawer] '+dot('phone-orders-dot'))).toBeNull();
+    b.click('[data-region=drawer] [data-action=phone-tab][data-arg=chat]');
+    b.click('[data-region=drawer] [data-action=phone-tab][data-arg=customers]');
+    b.app.navigate('machine');
+    b.app.dispose(); b.game.close();
+    const c = await mount({ storage: b.storage });
+    expect(c.root.querySelector(dot('phone-entry-dot'))).toBeNull();
+    c.click('[data-testid=quick-order-overlay]');
+    for (const id of ['chat', 'orders', 'customers']) expect(c.root.querySelector(`${phone} ${dot('phone-'+id+'-dot')}`)).toBeNull();
+  });
+  it('real preference discovery lights customers; prices never has a dot; timer countdown does not create notifications', async () => {
+    const h = await mount(fixture(false));
+    expect(h.root.querySelector(dot('phone-entry-dot'))).toBeNull();
+    expect(h.game.dispatch({ type: 'DiscoverPreference', visitId: 'vs_000001' }).ok).toBe(true); h.app.render();
+    h.click('[data-testid=quick-order-overlay]');
+    expect(h.root.querySelector(`${phone} ${dot('phone-customers-dot')}`)).not.toBeNull();
+    expect(h.root.querySelector(`${phone} ${dot('phone-prices-dot')}`)).toBeNull();
+    h.click(`${phone} [data-action=phone-tab][data-arg=customers]`);
+    expect(h.root.querySelector(dot('phone-entry-dot'))).toBeNull();
+    h.click('[data-testid=quick-orders-close]'); h.advance(1000);
+    expect(h.root.querySelector(dot('phone-entry-dot'))).toBeNull();
+    h.app.dispose(); h.game.close();
+    const b = await mount({ storage: h.storage }); expect(b.root.querySelector(dot('phone-entry-dot'))).toBeNull();
+  });
+});

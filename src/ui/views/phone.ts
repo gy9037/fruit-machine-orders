@@ -1,3 +1,4 @@
+import { redDot, unreadPhone } from '../notifications';
 // 手机社群：四页签共用同一部手机与左库存板，只读当前 GameState。
 // #139 Page2 L07/L09 / R23：群聊气泡只由真实入群、归属预定与来访生成；接单/拒绝直接走既有
 // AcceptOrder／RejectOrder，成功后才出现主角回应，按钮随状态消失，不重复处理。客户累计收入只汇
@@ -62,9 +63,9 @@ const at = (x: number, y: number, w: number, h: number): string => `left:${x}px;
 /** 价目/收入固定两位小数：0 → 0.00，1 → 1.00；不改变 money() 在其他页面的整数省略。 */
 const fixed2 = (minor: number, scale: number): string => (minor / scale).toFixed(2);
 
-function tabButton(id: PhoneTab, label: string, art: string, active: PhoneTab): string {
+function tabButton(id: PhoneTab, label: string, art: string, active: PhoneTab, unread = false): string {
   const selected = active === id;
-  return `<button type="button" role="tab" id="phone-tab-${id}" aria-controls="phone-panel-${id}" aria-selected="${selected}" tabindex="${selected ? '0' : '-1'}" class="phone-tab" data-action="phone-tab" data-arg="${id}">${pageArt(art, 'phone-tab-icon')}<span class="phone-tab-label">${esc(label)}</span></button>`;
+  return `<button type="button" role="tab" id="phone-tab-${id}" aria-controls="phone-panel-${id}" aria-selected="${selected}" tabindex="${selected ? '0' : '-1'}" class="phone-tab" data-action="phone-tab" data-arg="${id}">${pageArt(art, 'phone-tab-icon')}<span class="phone-tab-label">${esc(label)}</span>${unread ? redDot(`phone-${id}-dot`, '有未读内容') : ''}</button>`;
 }
 
 /** 群聊与客户页共用的只读熟客进度行；与成员数分开，不加焦点或播报。 */
@@ -388,7 +389,7 @@ function renderPhoneShell(ctx: Ctx, compact = false): string {
             ${headMeta === '' ? '' : `<p class="phone-head-meta">${esc(headMeta)}</p>`}
           </div>
           <div class="phone-content">${panels}</div>
-          <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, active)).join('')}</div>
+          <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, active, t.id !== 'prices' && unreadPhone(ctx)[t.id])).join('')}</div>
         </div>`;
   if (!compact) return html;
   // 整页手机可能仍在inert背景中，弹层内id/aria引用加前缀，避免重复ID。
@@ -396,7 +397,10 @@ function renderPhoneShell(ctx: Ctx, compact = false): string {
   return html.replace(/(?<![\w-])(id|aria-controls|aria-labelledby|aria-describedby)="([^"]+)"/g, (_m, name: string, value: string) => `${name}="${value.split(' ').map(id => ids.has(id) ? `task-phone-${id}` : id).join(' ')}"`);
 }
 
-export function renderCompactPhone(ctx: Ctx): string { return renderPhoneShell(ctx, true); }
+export function renderCompactPhone(ctx: Ctx): string {
+  const art = pageArt('R18-PROD-PHONE-BG', 'task-phone-original-art');
+  return `${art}${renderPhoneShell(ctx, true)}`;
+}
 
 export function renderPhone(ctx: Ctx): string {
   const s = ctx.state;
