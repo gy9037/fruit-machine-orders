@@ -627,3 +627,5 @@
 .task-row.is-claimable { background: #58451b; border: 1px solid #f2cf76; border-radius: 6px; margin-top: 4px; padding-inline: 8px; }
 .task-row.is-claimable .task-reward button { background: #f5d78a; color: #263a30; border-color: #ffeab7; font-weight: bold; }
 .guide-welcome-shade { position: fixed; inset: 0; background: #090e1094; pointer-events: none; }
+/* Unread dots stay on the tab icon; do not add a third flex row or shift its label. */
+.phone-tab > .notification-dot { position: absolute; top: 8px; left: calc(50% + 10px); margin: 0; }

@@ -16,7 +16,10 @@ export function phoneMarks(s: GameState): PhoneMarks {
     ]),
     orders: JSON.stringify(orders.filter(o => o.status !== 'offered' && o.status !== 'rejected').map(o => [o.id, o.status])),
     customers: JSON.stringify([customers.map(c => [c.id, c.name, c.preference, c.joined, c.fulfillment]),
-      s.ledger.filter(e => e.reason === 'customer_purchase' || e.reason === 'order_reward').map(e => [e.reason, e.refId, e.delta])]),
+      s.ledger.filter(e => {
+        const id = e.reason === 'customer_purchase' ? s.customers.visits[e.refId]?.customerId : e.reason === 'order_reward' ? s.orders.byId[e.refId]?.customerId : null;
+        return id != null && s.customers.byId[id] !== undefined;
+      }).map(e => [e.reason, e.refId, e.delta])]),
   };
 }
 

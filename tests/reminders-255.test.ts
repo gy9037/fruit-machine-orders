@@ -48,6 +48,11 @@ describe('#255 real reminder outcomes and shared persisted read state', () => {
     prefs.set({ phoneRead: readPhone(s, undefined) });
     // Isolated observation test: the UI consumes the same actual ledger fields as customerIncome.
     const after = structuredClone(s); after.ledger.push({ seq: 2, reason: 'customer_purchase', refId: 'vs_000001', delta: 25 });
+    const unrelated = structuredClone(s);
+    unrelated.ledger.push({ seq: 2, reason: 'order_reward', refId: s.orders.offered[1]!, delta: 100 });
+    expect(phoneUnread(unrelated, readPhone(unrelated, prefs.get().phoneRead)).customers).toBe(false);
+    unrelated.ledger.push({ seq: 3, reason: 'customer_purchase', refId: 'vs_missing', delta: 25 });
+    expect(phoneUnread(unrelated, readPhone(unrelated, prefs.get().phoneRead)).customers).toBe(false);
     const marked = readPhone(after, prefs.get().phoneRead); expect(phoneUnread(after, marked).customers).toBe(true);
     const read = readPhone(after, marked, 'customers'); expect(phoneUnread(after, read).customers).toBe(false);
   });
