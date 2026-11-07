@@ -56,18 +56,7 @@ function orderCard(ctx: Ctx, s: GameState, order: Order, idPrefix: string): stri
   let actions = '';
   let history = false;
   let acceptNote = '';
-  if (order.status === 'offered') {
-    const accept = trial(ctx, { type: 'AcceptOrder', orderId: order.id });
-    const reject = trial(ctx, { type: 'RejectOrder', orderId: order.id });
-    const reason = orderAcceptNote(ctx, order, accept);
-    const noteId = `${idPrefix}-accept-note-${order.id}`;
-    acceptNote = `<p class="order-accept-note${accept.ok ? '' : ' is-blocked'}" id="${esc(noteId)}" data-testid="${esc(noteId)}">${esc(reason)}</p>`;
-    const reward = acceptedReward(s, order, ctx.config);
-    const mod = reward === order.reward ? '' : ' <small class="reward-mod">含组件修正</small>';
-    pay = `<span>报酬 <b class="num" data-testid="reward-${order.id}">${money(reward, sc)}</b> 币${mod}</span>`;
-    actions = `<button type="button" class="submit primary" data-action="order-accept" data-arg="${esc(order.id)}" aria-describedby="${esc(noteId)}"${accept.ok ? '' : ' disabled'} title="${esc(accept.ok ? '接单后开始计时' : reason)}">接单</button>
-      <button type="button" class="order-reject-link" data-action="order-reject" data-arg="${esc(order.id)}"${reject.ok ? '' : ' disabled'} title="${esc(reject.ok ? '拒绝不建单，也不罚没' : reject.reason)}">拒绝</button>`;
-  } else if (order.status === 'active') {
+  if (order.status === 'active') {
     const remaining = order.remainingMs ?? 0;
     const near = remaining <= ORDER_WARNING_MS;
     const deliver = trial(ctx, { type: 'DeliverOrder', orderId: order.id });
@@ -103,30 +92,21 @@ function orderCard(ctx: Ctx, s: GameState, order: Order, idPrefix: string): stri
 export function orderBoard(ctx: Ctx, idPrefix = 'order'): string {
   const s = ctx.state;
   if (s === null) return '<p class="empty">进度未加载</p>';
-  const { poolCap, activeCap, refillIntervalMs } = ctx.config.orders;
-  const tab = ctx.ui.orderTab;
+  const { activeCap } = ctx.config.orders;
+  const tab = ctx.ui.orderTab === 'history' ? 'history' : 'active';
   const tabBtn = (id: Ctx['ui']['orderTab'], label: string, n: number): string =>
     `<button type="button" role="tab" id="${esc(idPrefix)}-tab-${id}" aria-controls="${esc(idPrefix)}-panel" tabindex="${tab === id ? 0 : -1}" data-action="order-tab" data-arg="${id}" aria-selected="${tab === id}">${label} <span class="num">${n}</span></button>`;
-  let refill: string;
-  if (s.orders.offered.length >= poolCap) refill = '待接已满，补单暂停';
-  else if (s.boxes !== null) refill = '搜箱中，补单计时暂停';
-  else refill = `下次补单 <b class="num">${duration(refillIntervalMs - s.timers.refillElapsedMs)}</b>`;
-  const ids = tab === 'offered' ? s.orders.offered : tab === 'active' ? [...s.orders.active] : [...s.orders.history].reverse();
+  const ids = tab === 'active' ? [...s.orders.active] : [...s.orders.history].reverse().filter(id => s.orders.byId[id]?.status !== 'rejected');
   const orders = ids.map((id) => s.orders.byId[id]).filter((o): o is Order => o !== undefined);
   if (tab === 'active') orders.sort((a, b) => (a.remainingMs ?? 0) - (b.remainingMs ?? 0));
-  const empty =
-    tab === 'offered'
-      ? `<p class="empty">暂无待接订单 · ${refill}</p>`
-      : tab === 'active'
-        ? '<p class="empty">暂无履约订单。接取后计时开始，可用已有库存一次交齐。</p>'
-        : '<p class="empty">尚无订单记录</p>';
-  const head = tab === 'offered' ? '待接' : tab === 'active' ? '进行中' : '已完成';
+  const empty = tab === 'active' ? '<p class="empty">暂无已接订单。订单来自群里的客户，请到群聊接单；接取后在这里交付或取消。</p>' : '<p class="empty">尚无已接订单的记录</p>';
+  const head = tab === 'active' ? '进行中' : '已完成';
   const headRight = tab === 'history' ? '结果' : '已有 / 需求';
   return `<p class="orders-head"><span>${head}</span><span>${headRight}</span></p>
-    <div class="tabs order-tabs" role="tablist" aria-label="订单分类">${tabBtn('offered', '待接', s.orders.offered.length)}${tabBtn('active', '进行中', s.orders.active.length)}${tabBtn('history', '已完成', s.orders.history.length)}</div>
-    <p class="pool-line">待接 <b class="num">${s.orders.offered.length}/${poolCap}</b> · ${refill} · 履约 <b class="num">${s.orders.active.length}/${activeCap}</b></p>
+    <div class="tabs order-tabs" role="tablist" aria-label="订单分类">${tabBtn('active', '进行中', s.orders.active.length)}${tabBtn('history', '已完成', s.orders.history.filter(id => s.orders.byId[id]?.status !== 'rejected').length)}</div>
+    <p class="pool-line">群聊接单 · 履约 <b class="num">${s.orders.active.length}/${activeCap}</b></p>
     <div class="card-grid" role="tabpanel" id="${esc(idPrefix)}-panel" aria-labelledby="${esc(idPrefix)}-tab-${tab}">${orders.length === 0 ? empty : orders.map((o) => orderCard(ctx, s, o, idPrefix)).join('')}</div>
-    <p class="muted rule-note">拒绝未接订单不受惩罚。接单后冻结赔偿；一次交齐才算完成，离线、搜箱与逐件揭晓时履约计时暂停。</p>`;
+    <p class="muted rule-note">在群聊里接单或拒绝；拒绝不罚款。接单后冻结赔偿；一次交齐才算完成，离线、搜箱与逐件揭晓时履约计时暂停。</p>`;
 }
 
 export function acceptBody(ctx: Ctx, orderId: string): string {

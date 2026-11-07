@@ -151,7 +151,7 @@ export function containFit(width: number, height: number): { scale: number; shif
 export class App {
   readonly ui: UiState = {
     page: HOME_PAGE,
-    orderTab: 'offered',
+    orderTab: 'active',
     phoneTab: 'orders',
     taskTab: 'beginner',
     phoneStockExpanded: false,
@@ -244,7 +244,7 @@ export class App {
   private readonly coinFeeder: CoinFeeder;
   private quickOrdersOpen = false;
   private quickOrdersReturn: HTMLElement | null = null;
-  private quickOrdersPreviousTab: UiState['orderTab'] = 'offered';
+  private quickOrdersPreviousTab: UiState['orderTab'] = 'active';
   private chromeHtml = '';
   private sceneDirty = true;
   private dialogReturn: HTMLElement | null = null;
@@ -2781,7 +2781,7 @@ export class App {
         this.focusPhoneTab = true;
         return this.render();
       case 'order-tab':
-        this.ui.orderTab = arg === 'active' || arg === 'history' ? arg : 'offered';
+        this.ui.orderTab = arg === 'history' ? 'history' : 'active';
         this.render();
         this.orderRegion().querySelector<HTMLElement>('.order-tabs [aria-selected=true]')?.focus();
         return;

@@ -163,9 +163,9 @@ function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; p
   }
   const offered = s.orders.offered.length;
   if (offered > 0) {
-    return { who: '街坊预定', ask: `有 ${offered} 张单子等着`, plead: '先看看需求，再决定接不接', aria: `柜台手机 · 街坊预定：有 ${offered} 张待接订单。打开街坊预定`, cls: 'idle' };
+    return { who: '街坊预定', ask: `有 ${offered} 张单子等着`, plead: '去群聊查看请求，再决定接不接', aria: `柜台手机 · 街坊预定：有 ${offered} 张待接订单。打开街坊预定`, cls: 'idle' };
   }
-  return { who: '街坊预定', ask: '暂时没有新预定', plead: '先去水果机看看，稍后再来', aria: '柜台手机 · 街坊预定：暂时没有新预定。打开街坊预定', cls: 'idle' };
+  return { who: '街坊预定', ask: '暂时没有新预定', plead: '先接待街坊入群，群里会收到订单', aria: '柜台手机 · 街坊预定：暂时没有新预定。打开街坊预定', cls: 'idle' };
 }
 
 function totalBets(s: GameState | null): number {

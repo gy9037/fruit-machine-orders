@@ -1,5 +1,5 @@
 // 新游戏初始状态。种子与 sessionId 由应用层生成后传入，领域层不读随机源。
-// 首批订单 min(ORDER_INITIAL_COUNT, ORDER_POOL_CAP) 张由 state.rng 抽模板生成（系统 §5.1）。
+// #255：没有已入群客户的新档订单为0；首客入群后按原补单周期抽取模板。
 
 import type { GameConfig } from './config';
 import { createCustomerBoard } from './customers';

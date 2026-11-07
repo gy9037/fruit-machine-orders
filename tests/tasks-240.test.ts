@@ -85,7 +85,14 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     cfg.orders.refillIntervalMs = 1;
     const initial = newState(cfg);
     for (const id of Object.keys(initial.inventory.fruits)) initial.inventory.fruits[id] = 1_000_000;
+    // #255 future refills require a real joined customer; keep all delivery/reward assertions.
+    cfg.customers.firstVisitMs = cfg.customers.repeatVisitMs = { min: 1000, max: 1000 };
+    cfg.customers.conversion.gift = cfg.customers.conversion.giftMatched = bpRatio(10000);
     const r = runner(cfg, initial);
+    r.ok({ type: 'StartCustomerFlow' }); r.ok({ type: 'Tick', deltaMs: 1000, online: true });
+    const v = r.s().customers.visits[r.s().customers.activeVisitId!]!;
+    r.ok({ type: 'DiscoverPreference', visitId: v.id });
+    r.ok({ type: 'GiftTaste', visitId: v.id, fruitId: r.s().customers.byId[v.customerId]!.preference.fruitId });
     for (let i = 1; i <= 300; i++) {
       if (r.s().orders.offered.length === 0) r.ok({ type: 'Tick', deltaMs: 1, online: true });
       const orderId = r.s().orders.offered[0]!;
@@ -156,7 +163,7 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     const fruitId = cfg.customers.candidates[0]!.preferenceFruitId;
     old.ok({ type: 'GiftTaste', visitId: first, fruitId });
     const raw = JSON.parse(JSON.stringify(old.s())); delete raw.tasks; raw.schemaVersion = 12;
-    const migrated = migratePayload(raw, 12, 13); if (!migrated.ok) throw Error(migrated.detail);
+    const migrated = migratePayload(raw, 12, 14); if (!migrated.ok) throw Error(migrated.detail);
     const r = runner(cfg, migrated.value as GameState);
     expect(r.s().tasks.lifetime.reception).toBe(0);
     const known = arrive(r);
@@ -241,7 +248,7 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     const s = withItems(newState(cfg), cfg, [{ defId: 'bulk', upgrade: { pathId: 'bulk', level: 3 }, slot: 'slot_1' }, { defId: 'ledger', slot: 'slot_2' }, { defId: 'scanner', slot: 'slot_3' }]);
     s.stats.spins = 5000; s.flags.firstUpgradeCompleted = true;
     const raw = JSON.parse(JSON.stringify(s)); delete raw.tasks; raw.schemaVersion = 12;
-    const result = migratePayload(raw, 12, 13);
+    const result = migratePayload(raw, 12, 14);
     expect(result.ok).toBe(true);
     if (!result.ok) throw Error(result.detail);
     const migrated = result.value as GameState;
@@ -256,7 +263,7 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
   });
   it('v1尚未校准的旧档迁移后完成旧校准，仍能领取引导奖励', () => {
     const raw = JSON.parse(JSON.stringify(ready118().s())); delete raw.tasks; raw.schemaVersion = 12;
-    const migrated = migratePayload(raw, 12, 13); if (!migrated.ok) throw Error(migrated.detail);
+    const migrated = migratePayload(raw, 12, 14); if (!migrated.ok) throw Error(migrated.detail);
     const d = driver(sampleConfig(), migrated.value as GameState);
     expect(d.s().tasks.guide).toBe(false);
     d.ok({ type: 'StartCalibration' });

@@ -52,7 +52,7 @@ const PRESERVED_KEYS = [
 describe('新档客户空板', () => {
   it('客户板为空、计数器归零、现有补单全部是公开单', () => {
     const s = fresh();
-    expect(SCHEMA_VERSION).toBe(13);
+    expect(SCHEMA_VERSION).toBe(14);
     expect(s.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(s.customers.rng.visitor).toEqual(deriveRng(s.rng, VISITOR_RNG_LABEL));
     expect(s.customers.rng.conversion).toEqual(deriveRng(s.rng, CONVERSION_RNG_LABEL));

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialState, checkInvariants, apply, MAX_TICK_MS, demandValue, scaleFloor } from '../src/domain';
+import type { GameState, GameConfig, Command } from '../src/domain';
+import { offerOrders } from '../src/domain/orders';
+import { sampleConfig, SEED, newState } from './helpers';
+import { migratePayload } from '../src/persistence/migrations';
+
+function send(s: GameState, cfg: GameConfig, body: Omit<Command, 'meta'>): GameState {
+  const r = apply(s, { ...body, meta: { sessionId: s.sessionId, seq: s.lastCommandSeq + 1 } } as Command, { config: cfg });
+  if (!r.ok) throw Error(JSON.stringify(r)); expect(checkInvariants(r.state, cfg)).toEqual([]); return r.state;
+}
+function advance(s: GameState, cfg: GameConfig, ms: number): GameState {
+  for (let left = ms; left > 0; left -= MAX_TICK_MS) s = send(s, cfg, { type: 'Tick', deltaMs: Math.min(left, MAX_TICK_MS), online: true } as Omit<Command,'meta'>);
+  return s;
+}
+/** Legitimate current customer precondition, no offered orders are forged. */
+export function withJoined(s: GameState, cfg: GameConfig): GameState {
+  const c = cfg.customers.candidates[0]!; s.counters.customer = s.counters.visit = 1; s.seq = Math.max(s.seq, 1);
+  s.customers.byId.cu_000001 = { id: 'cu_000001', candidateKey: c.key, name: c.name,
+    preference: { fruitId: c.preferenceFruitId, discovered: true, discoveredByVisitId: 'vs_000001' },
+    joined: { visitId: 'vs_000001', seq: 1, method: 'gift' }, fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null }, cooldownUntilMs: 0 };
+  s.customers.visits.vs_000001 = { id: 'vs_000001', customerId: 'cu_000001', status: 'ended', remainingMs: null,
+    interaction: { kind: 'gift', fruitId: c.preferenceFruitId, qty: 1, converted: true }, endReason: 'converted' };
+  return s;
+}
+const fresh = (config = sampleConfig()) => createInitialState({ sessionId: 'source255', seed: SEED, config });
+
+describe('#255 customer-only order generation, cadence and legacy preservation', () => {
+  it('new save has zero orders; no joined customers never refills, consumes no template RNG, even over many periods', () => {
+    const cfg = sampleConfig(), start = fresh(cfg), rng = start.rng;
+    expect(start.orders).toEqual({ byId: {}, offered: [], active: [], history: [] });
+    const after = advance(start, cfg, cfg.orders.refillIntervalMs * 4);
+    expect(after.orders.offered).toEqual([]); expect(after.rng).toEqual(rng); expect(after.timers.refillElapsedMs).toBe(0);
+  });
+  it('first real joined customer receives an order after the existing refill interval, not stuck at zero forever', () => {
+    const cfg = sampleConfig(); let s = fresh(cfg);
+    // The first customer enters from the real scheduler, learns preference and converts via real gift.
+    s.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: cfg.key, atSeq: 0 };
+    s.inventory.fruits.apple = s.inventory.fruits.orange = s.inventory.fruits.papaya = s.inventory.fruits.watermelon = 100;
+    s = send(s, cfg, { type: 'StartCustomerFlow' });
+    for (let i = 0; i < 600 && s.customers.activeVisitId === null; i++) s = advance(s, cfg, 1000);
+    let joined = false;
+    for (let i = 0; i < 100 && !joined; i++) {
+      const v = s.customers.visits[s.customers.activeVisitId!]!; expect(v).toBeDefined();
+      s = send(s, cfg, { type: 'DiscoverPreference', visitId: v.id } as Omit<Command,'meta'>);
+      const c = s.customers.byId[v.customerId]!;
+      s = send(s, cfg, { type: 'GiftTaste', visitId: v.id, fruitId: c.preference.fruitId } as Omit<Command,'meta'>);
+      joined = Object.values(s.customers.byId).some(c => c.joined !== null);
+      if (!joined) for (let j = 0; j < 600 && s.customers.activeVisitId === null; j++) s = advance(s, cfg, 1000);
+    }
+    expect(joined).toBe(true); expect(s.orders.offered).toEqual([]);
+    s = advance(s, cfg, cfg.orders.refillIntervalMs - 1); expect(s.orders.offered).toEqual([]);
+    s = advance(s, cfg, 1); expect(s.orders.offered.length).toBe(cfg.orders.refillCount);
+    for (const o of Object.values(s.orders.byId)) expect(o.customerId).not.toBeNull();
+  });
+  it('all templates, including no preference match and item requests, belong to joined customers without changing template snapshots', () => {
+    const cfg = sampleConfig(), s = withJoined(fresh(cfg), cfg);
+    for (const template of cfg.orders.templates) {
+      const forced = structuredClone(cfg); forced.orders.templates = [{ ...template, weight: 1 }];
+      const r = offerOrders(s, forced, 1, s.seq + 1); const o = r.state.orders.byId[r.state.orders.offered[0]!]!;
+      expect(o).toMatchObject({ templateId: template.id, demands: template.demands, sourceKind: 'customer', customerId: 'cu_000001', durationMs: template.durationMs });
+      expect(o.reward).toBe(scaleFloor(demandValue(template.demands, cfg), template.reward));
+      expect(o.penalty).toBe(scaleFloor(demandValue(template.demands, cfg), template.bond));
+      expect(r.events.map(e => e.type)).toEqual(['OrderOffered', 'CustomerOrderAttributed']);
+      expect(checkInvariants(r.state, forced)).toEqual([]);
+    }
+  });
+  it('v13 removes only unaccepted public offers without penalty; keeps active public contract and all funds/RNG/tasks intact', () => {
+    const cfg = sampleConfig(); let s = withJoined(fresh(cfg), cfg);
+    s.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: cfg.key, atSeq: 0 };
+    s.wallet.cash = s.ledgerOpeningCash = 100000;
+    s = offerOrders(s, cfg, 3, s.seq).state;
+    const [unaccepted, active, customer] = s.orders.offered;
+    for (const id of [unaccepted!, active!]) { s.orders.byId[id]!.sourceKind = 'public'; s.orders.byId[id]!.customerId = null; }
+    s = send(s, cfg, { type: 'AcceptOrder', orderId: active! } as Omit<Command,'meta'>);
+    const raw = structuredClone(s) as unknown as Record<string, unknown>; raw.schemaVersion = 13;
+    const migrated = migratePayload(raw, 13, 14); if (!migrated.ok) throw Error(migrated.detail);
+    const after = migrated.value as GameState;
+    expect(after.orders.byId[unaccepted!]).toBeUndefined(); expect(after.orders.offered).toContain(customer);
+    expect(after.orders.active).toContain(active); expect(after.orders.byId[active!]).toEqual(s.orders.byId[active!]);
+    for (const key of ['wallet','ledger','rng','tasks','inventory','counters'] as const) expect(after[key]).toEqual(s[key]);
+    for (const d of after.orders.byId[active!]!.demands) if (d.kind === 'fruit') after.inventory.fruits[d.fruitId] = d.qty;
+    const done = send(after, cfg, { type: 'DeliverOrder', orderId: active! } as Omit<Command,'meta'>);
+    expect(done.orders.byId[active!]!.status).toBe('delivered'); expect(done.wallet.frozen).toBe(0);
+  });
+});

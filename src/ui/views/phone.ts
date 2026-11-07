@@ -138,7 +138,7 @@ function systemLine(text: string, extra = ''): string {
 function chatTab(ctx: Ctx, s: GameState): string {
   if (!ctx.config.features.customerFlow) {
     return `<section class="phone-card phone-chat" data-testid="phone-chat">
-      <p class="phone-empty" data-testid="phone-chat-empty">客户来访还没开始。先经营水果机和街坊预定；门口有客后，手机才会收到社群动态。</p>
+      <p class="phone-empty" data-testid="phone-chat-empty">客户来访还没开始。先接待门口来客；街坊入群后，群聊才会收到订单。</p>
     </section>`;
   }
   const joined = Object.values(s.customers.byId)
@@ -189,7 +189,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
     return `<section class="phone-card phone-chat" data-testid="phone-chat">
       <span class="sr-only">0 位成员</span>
       ${progressLine(s, 'chat')}
-      <p class="phone-empty" data-testid="phone-chat-empty">群里还没有人。门口来访后，请他尝果或推荐购买成交，街坊才会加入。</p>
+      <p class="phone-empty" data-testid="phone-chat-empty">群里还没有客户，因此没有订单。先接待门口来客，请他尝果或推荐购买；街坊入群后会按经营补单节奏发来请求。</p>
     </section>`;
   }
 

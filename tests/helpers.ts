@@ -1,10 +1,12 @@
+import { createCustomerBoard } from '../src/domain/customers';
+import { createShop, SHOP_RNG_LABEL } from '../src/domain/shop';
 import rawConfig from '../config/m1.config.json';
 import rawLegacyConfig from '../config/legacy/m1-economy-1.config.json';
 import rawLegacyEconomy2 from '../config/legacy/m1-economy-2.config.json';
 import rawLegacyEconomy3 from '../config/legacy/m1-economy-3.config.json';
 import rawLegacyEconomy4 from '../config/legacy/m1-economy-4.config.json';
 import rawLegacyEconomy5 from '../config/legacy/m1-economy-5.config.json';
-import { createInitialState, validateConfig, currentModifiers, pickWeighted } from '../src/domain';
+import { createInitialState, validateConfig, currentModifiers, pickWeighted, demandValue, scaleFloor, deriveRng } from '../src/domain';
 import type { Command, GameConfig, GameState } from '../src/domain';
 import { localDate } from '../src/app/local-date';
 import { loadBundledLegacyConfigs } from '../src/app/config';
@@ -85,9 +87,31 @@ export function bundledLegacyConfigs(config = sampleConfig()): GameConfig[] {
 
 export const SEED = [20261019, 1, 2, 3] as const;
 
+/** Historical pre-#255 public-offer precondition for legacy settlement regressions only.
+ * This is NOT current createInitialState and does not test current order generation.
+ * Explicitly retains the old initial template/RNG snapshots so money/freeze/replay oracles
+ * keep exercising the same contracts. #255 tests call production createInitialState directly.
+ */
+function historicalPublicOffers(state: GameState, config: GameConfig): GameState {
+  for (let i = 0; i < Math.min(config.orders.initialCount, config.orders.poolCap); i++) {
+    const draw = pickWeighted(state.rng, config.orders.templates.map(t => t.weight));
+    const t = config.orders.templates[draw.value]!;
+    const id = `or_${String(++state.counters.order).padStart(6, '0')}`;
+    const value = demandValue(t.demands, config);
+    state.orders.offered.push(id);
+    state.orders.byId[id] = { id, templateId: t.id, status: 'offered', demands: t.demands.map(d => ({ ...d })),
+      sourceKind: 'public', customerId: null, reward: scaleFloor(value, t.reward), penalty: scaleFloor(value, t.bond),
+      durationMs: t.durationMs, remainingMs: null, frozenAmount: 0 };
+    state.rng = draw.rng;
+  }
+  state.customers = createCustomerBoard(state.rng);
+  state.shop = config.shop === null ? null : createShop(deriveRng(state.rng, SHOP_RNG_LABEL), 'active', config);
+  return state;
+}
+
 /** #118 前的教程档夹具：保留 recycler，明确历史资格；生产 createInitialState 仍是 required。 */
 export function historicalInitialState(options: Parameters<typeof createInitialState>[0]): GameState {
-  const state = createInitialState(options);
+  const state = historicalPublicOffers(createInitialState(options), options.config);
   // v2 新档会发教学旧马达；历史档夹具明确不领取本轮教程资产，只保留 recycler。
   if (state.firstRepair.mode === 'required' && state.firstRepair.version === 2) {
     for (const role of ['drive', 'power'] as const) {
@@ -102,7 +126,7 @@ export function historicalInitialState(options: Parameters<typeof createInitialS
 
 export function newState(config = sampleConfig(), sessionId = 'test-session'): GameState {
   // 既有结算测试的空仓基线，等价于没有教程资源的旧局；新档资源专由 R5 测试使用 createInitialState 验证。
-  const state = createInitialState({ sessionId, seed: SEED, config, createdOn: localDate() });
+  const state = historicalPublicOffers(createInitialState({ sessionId, seed: SEED, config, createdOn: localDate() }), config);
   // 明确历史资格：旧结算场景不领取新开台准备资产，也不伪造三修/校准完成。
   state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
   state.inventory.items = {};

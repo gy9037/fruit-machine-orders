@@ -774,7 +774,7 @@ const HELP_STEPS: Record<HelpTopic, { steps: ReadonlyArray<{ title: string; text
   },
   orders: {
     steps: [
-      { title: '接单与赔偿', text: '接单冻结赔偿；拒绝待接订单免罚。' },
+      { title: '接单与赔偿', text: '订单只来自已入群客户，在群聊接单或拒绝；接单冻结赔偿，拒绝免罚。' },
       { title: '一次交齐', text: '交货获得报酬（已含货款）并解冻。' },
       { title: '留意履约时限', text: '超时或主动取消会罚没赔偿。' },
     ],
@@ -830,7 +830,7 @@ function helpDetails(ctx: Ctx, topic: HelpTopic): string {
     }
     case 'orders':
       return `<h3>履约细则</h3>
-        <p>拒绝待接订单免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。</p>
+        <p>没有群客户就没有新订单。客户入群后按经营补单节奏发来请求；只在群聊接单或拒绝，订单页查看已接订单、交付或取消。拒绝免罚；接单冻结赔偿，一次交齐获得报酬（已含货款）并解冻；超时或主动取消罚没冻结赔偿。剩余 ${ORDER_WARNING_MS / 1000} 秒提醒一次。</p>
         <p>离线、搜箱与逐件揭晓时履约计时暂停；开奖不推进经营轮次。</p>
         <h3>低资金</h3><p>资金不足时先到库存出售，或按杂货铺本轮收购清单出售物品${c.lowPriceSale === null ? '' : '、按基础价 60% 物品回收'}；可用资金 + 可回收资产低于 ${money(c.recovery.threshold, sc)} 币、且没有履约中订单与未入库箱子时，可在“存档”页申请机器校准，补足到 ${money(c.recovery.target, sc)} 币。不会自动卖货或自动补钱。</p>`;
     case 'boxes':

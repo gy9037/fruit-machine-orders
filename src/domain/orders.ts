@@ -48,47 +48,21 @@ export function demandValue(demands: readonly OrderDemand[], config: GameConfig)
 /** 归属流标签：从抽完模板后的主 RNG 稳定派生，只读不推进，因此不新增存档字段。 */
 const ATTRIBUTION_RNG_LABEL = 'customers.attribution';
 
-/** 只有全部需求都是水果的模板才可能归属客户；杂物／混合模板一律公开。 */
-function isFruitTemplate(template: OrderTemplate): boolean {
-  return template.demands.every((demand) => demand.kind === 'fruit');
-}
-
-/**
- * 模板已抽出后决定来源（系统 §3.3；NS §2.5）：公开权重 1，每个兼容的已入群客户权重 4。
- * 兼容＝模板水果需求包含客户偏好水果；只归属 joined !== null 的客户。
- * 没有兼容客户时直接公开，不抽归属随机；feature 关闭时不读取客户。
- * 本阶段没有熟客标记，regular 权重留 v0.7。
+/** #255: preserve preference matching and joined weights, remove the public bucket.
+ * Mixed/item templates and no matching preference fall back to joined customers only.
+ * Attribution uses a derived stream and does not advance the main template RNG.
  */
 function attributeOrder(
-  state: GameState,
-  config: GameConfig,
-  template: OrderTemplate,
-  afterTemplate: RngState,
+  state: GameState, config: GameConfig, template: OrderTemplate, afterTemplate: RngState,
 ): { sourceKind: OrderSourceKind; customerId: CustomerId | null } {
-  const publicOrder = { sourceKind: 'public' as const, customerId: null };
-  if (!config.features.customerFlow || !isFruitTemplate(template)) return publicOrder;
-
-  const demandedFruits = new Set(
-    template.demands.flatMap((demand) => (demand.kind === 'fruit' ? [demand.fruitId] : [])),
-  );
-  const candidates = Object.values(state.customers.byId)
-    .filter(
-      (customer) =>
-        customer.joined !== null &&
-        customer.preference.discovered &&
-        demandedFruits.has(customer.preference.fruitId),
-    )
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  if (candidates.length === 0) return publicOrder;
-
-  const weights = [
-    config.customers.attributionWeights.public,
-    ...candidates.map(() => config.customers.attributionWeights.joined),
-  ];
-  const draw = pickWeighted(deriveRng(afterTemplate, ATTRIBUTION_RNG_LABEL), weights);
-  if (draw.value === 0) return publicOrder;
-  const customer = candidates[draw.value - 1];
-  if (customer === undefined) throw new Error('attributeOrder: 客户下标越界');
+  const joined = Object.values(state.customers.byId).filter(c => c.joined !== null)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const fruits = new Set(template.demands.flatMap(d => d.kind === 'fruit' ? [d.fruitId] : []));
+  const matching = joined.filter(c => c.preference.discovered && fruits.has(c.preference.fruitId));
+  const candidates = matching.length > 0 ? matching : joined;
+  const draw = pickWeighted(deriveRng(afterTemplate, ATTRIBUTION_RNG_LABEL), candidates.map(() => config.customers.attributionWeights.joined));
+  const customer = candidates[draw.value];
+  if (customer === undefined) throw new Error('attributeOrder: no joined customer');
   return { sourceKind: 'customer', customerId: customer.id };
 }
 
@@ -132,6 +106,7 @@ function generateOrder(state: GameState, config: GameConfig): { state: GameState
 
 /** 补入至多 count 张，不超过池上限；每张先发 OrderOffered，归属客户时紧跟一次归属事件。 */
 export function offerOrders(state: GameState, config: GameConfig, count: number, seq: number): { state: GameState; events: DomainEvent[] } {
+  if (!Object.values(state.customers.byId).some(c => c.joined !== null)) return { state, events: [] };
   const n = Math.max(0, Math.min(count, config.orders.poolCap - state.orders.offered.length));
   const events: DomainEvent[] = [];
   let next = state;
@@ -456,7 +431,7 @@ function advanceOrderTimers(
   // 2. 补单：池满清零停止；未满累计，到点消费一个周期并保留余时，补满即清零。
   if (context === null || !config.timerPolicy.refillPausedIn.includes(context)) {
     const { poolCap, refillIntervalMs, refillCount } = config.orders;
-    if (next.orders.offered.length >= poolCap) {
+    if (!Object.values(next.customers.byId).some(c => c.joined !== null) || next.orders.offered.length >= poolCap) {
       next = { ...next, timers: { ...next.timers, refillElapsedMs: 0 } };
     } else {
       let elapsed = next.timers.refillElapsedMs + delta;
