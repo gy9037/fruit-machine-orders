@@ -67,7 +67,8 @@ function readPhone(storage: StorageAdapter): PhoneRead | undefined {
     if (v && typeof v.session === 'string' && v.seen && ['chat', 'orders', 'customers'].every(k => typeof v.seen[k] === 'string')) {
       const seen = { chat: v.seen.chat, orders: v.seen.orders, customers: v.seen.customers };
       const latest = v.latest && ['chat', 'orders', 'customers'].every(k => typeof v.latest[k] === 'string') ? v.latest : seen;
-      return { session: v.session, seen, latest, unread: { chat: v.unread?.chat === true, orders: v.unread?.orders === true, customers: v.unread?.customers === true } };
+      return { session: v.session, seen, latest, unread: { chat: v.unread?.chat === true, orders: v.unread?.orders === true, customers: v.unread?.customers === true },
+        ...(Number.isSafeInteger(v.customerLedgerSeq) && v.customerLedgerSeq >= 0 ? { customerLedgerSeq: v.customerLedgerSeq } : {}) };
     }
   } catch { /* UI read markers never invalidate a business save. */ }
   return undefined;
