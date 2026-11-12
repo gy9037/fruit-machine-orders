@@ -1,4 +1,6 @@
 import { guestStoolOcclusion } from './guest-stool-occlusion';
+import { activeLiangPack, liangGroupHtml, liangGroupZ } from './liang-layers';
+import { LIANG_EMPTY, LIANG_SITTING } from './liang-pack';
 // #139/#141 R33：接待左舞台与主场景共用同一套第三批（R21）角色／道具层。
 // 只在展示层合成：背景与净片、阿荣本体／眼层／前臂、凳／软影／手机／码牌／桌沿、8 位来客。
 // 全部按 1586×992 完整画布原位叠加，不按各自 bbox 再居中；缺层退回 R12 净件并在 DOM 上标 data-missing。
@@ -190,6 +192,11 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
  * 让阿荣本体与电机抠件夹在二者之间；接待页仍用合并版。
  */
 export function stageSeat(prefix: StagePrefix, withShadow = true, guestKey?: string | null): string {
+  const liang = withShadow ? activeLiangPack() : null;
+  if (liang !== null && guestKey === 'liang_shu') return '';
+  if (liang !== null && (guestKey === undefined || guestKey === null)) {
+    return liangGroupHtml(liang, LIANG_EMPTY, { z: liangGroupZ(prefix, LIANG_EMPTY), testid: `${prefix}-liang-stool` });
+  }
   const shadow = withShadow ? stageLayer(STAGE_LAYER.stoolShadow, `${prefix}-stool-shadow`) : '';
 
   // #161：独立资源集合显式提供注册凳；缺件或加载失败仍沿用下方旧件回退。
@@ -275,6 +282,16 @@ export function stageGuestFigure(
   testid?: string,
 ): StageGuest | null {
   if (!key || !PEOPLE.has(key)) return null;
+  if (key === 'liang_shu') {
+    const liang = activeLiangPack();
+    if (liang !== null) {
+      const avatarId = stageAvatarId(key);
+      const html = liangGroupHtml(liang, LIANG_SITTING, {
+        className, customerKey: key, avatarId, z: liangGroupZ(place, LIANG_SITTING), ...(testid === undefined ? {} : { testid }),
+      });
+      return { html, shadow: '', foreground: '', key, source: 'liang-layers', missing: null, avatarId };
+    }
+  }
   const [bodyId, armId] = guestLayerIds(key);
   const avatarId = stageAvatarId(key);
   const test = testid === undefined ? '' : ` data-testid="${esc(testid)}"`;

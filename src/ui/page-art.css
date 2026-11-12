@@ -213,6 +213,11 @@
 }
 
 /* #221: stool front stays in world coordinates; only figure/shadow/hit use guest registration. */
+/* #221 梁叔分层包：整组叠在地板和背景之上。坐姿用访客层，空凳用原来的凳子层。
+   影子是 PNG 自己的半透明，不用混合模式，也不再套旧凳影的透明度。 */
+.liang-layer-group { position: absolute; pointer-events: none; }
+.liang-layer-group .liang-layer { position: absolute; pointer-events: none; }
+.liang-layer-space { position: absolute; pointer-events: none; }
 .stage-guest-visible, .stage-guest-stool-front { position: absolute; inset: 0; width: 1586px; height: 992px; pointer-events: none; }
 .stage-guest-visible { z-index: 6; }
 .stage-guest-stool-front { z-index: 7; }

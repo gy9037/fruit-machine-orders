@@ -16,6 +16,7 @@ import { withItems, driver } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { rgbaPngAlpha } from './private-png-alpha';
 import { guestContactMatrix } from '../src/ui/guest-contact-placement';
+import { activeLiangPack } from '../src/ui/liang-layers';
 
 const hasArt = existsSync('assets/plan-art/local-private');
 const hasMusic = existsSync('.local/audio-r5');
@@ -48,7 +49,15 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     const d = driver(cfg, newState(cfg, `contact-${guest}`));
     d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
     const h = await mount({ config: cfg, state: d.s() }); const before = structuredClone(h.state());
-    if (hasArt) {
+    const layeredLiang = guest === 'liang_shu' && activeLiangPack() !== null;
+    if (layeredLiang) {
+      expect(h.root.querySelector('[data-liang-state=sitting-fixed]')).not.toBeNull();
+      expect(h.root.querySelector('[data-liang-state=empty-inferred]')).toBeNull();
+      expect(h.root.querySelector('[data-asset-id=STOOL-REGISTERED]')).toBeNull();
+      expect(h.root.querySelector('.stage-guest-stool-front')).toBeNull();
+      expect(h.root.querySelector('[data-asset-id="R59-GUEST-LIANG_SHU-CONTACT"], [data-asset-id="R59-GUEST-LIANG_SHU-SHADOW"]')).toBeNull();
+      h.click('.scene-guest-target button');
+    } else if (hasArt) {
       const matrices: Record<string,string> = { lao_chen:'matrix(1.045,0,0,1.045,-18,-23)', liang_shu:'matrix(1.005,0,0,1.005,-8,2)', xiao_man:'matrix(1,0,0,1,-3,4)', wan_li:'matrix(0.99,0,0,0.99,1,7)', a_fen:'matrix(1,0,0,1,-5,6)', a_qin:'matrix(1.015,0,0,1.015,-6,-7)', zhou_bo:'matrix(1,0,0,1,-3,1)', a_hai:'matrix(1.01,0,0,1.01,-6,-5)' };
       const matrix = matrices[guest]!;
       const occlusion = guestStoolOcclusion(guest); expect(occlusion).not.toBeNull();
@@ -78,7 +87,11 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
       h.click('[data-testid=quick-reception]');
     }
     expect(h.text('[data-testid=page-visit]')).toContain(cfg.customers.candidates[0]!.name);
-    if (hasArt) {
+    if (layeredLiang) {
+      expect(h.root.querySelector('[data-testid=page-visit] [data-liang-state=sitting-fixed]')).not.toBeNull();
+      expect(h.root.querySelector('[data-testid=visit-guest-stool-front]')).toBeNull();
+      expect(h.root.querySelector('[data-testid=page-visit] [data-liang-state=empty-inferred]')).toBeNull();
+    } else if (hasArt) {
       const stage = h.root.querySelector<HTMLElement>('.stage-guest.is-contact')!;
       expect(stage.dataset.customerKey).toBe(guest);
       expect(h.root.querySelector('[data-testid=visit-guest-stool-front]')).not.toBeNull();
@@ -89,6 +102,10 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     h.click('[data-testid=visit-dismiss]');
     expect(h.state().customers.activeVisitId).toBeNull();
     expect(h.root.querySelector('.stage-guest.is-contact,.stage-guest-contact-shadow,.scene-guest-hit-placement')).toBeNull();
+    if (layeredLiang) {
+      expect(h.root.querySelector('[data-liang-state=sitting-fixed]')).toBeNull();
+      expect(h.root.querySelector('[data-liang-state=empty-inferred]')).not.toBeNull();
+    }
     h.game.close();
   });
 
