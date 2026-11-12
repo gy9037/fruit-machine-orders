@@ -49,24 +49,28 @@ export function isComparisonState(state: string): boolean {
   return state.includes('comparison');
 }
 
+/** 凳子、影子、倒影、补丁先排除。stool-back-visible 带 visible，仍是木件。 */
+function isFurnitureName(name: string): boolean {
+  return /stool|shadow|occlusion|wood|bench|reflection|patch/i.test(name);
+}
+
 function isPersonName(name: string): boolean {
   return /liang|visible|person/i.test(name);
 }
 
-function isStoolOrShadowName(name: string): boolean {
-  return /shadow|stool|occlusion|wood|bench/i.test(name);
+function layerName(layer: LiangLayer): string {
+  return `${layer.id} ${layer.file}`;
 }
 
 /**
- * 人物层：属于坐姿、不属于空凳。优先认 id／文件名里的梁叔、visible、person；
- * 其余排除影子、凳子、遮挡和木件。对照状态本身永不入选。
+ * 人物层：属于坐姿、不属于空凳。先去掉凳子、影子、倒影和补丁，
+ * 剩下的才按梁叔、visible、person 认。对照状态本身永不入选。
  */
 export function isPersonLayer(layer: LiangLayer): boolean {
   if (!layer.states.includes(LIANG_SITTING) || layer.states.includes(LIANG_EMPTY)) return false;
-  const name = `${layer.id} ${layer.file}`;
-  if (/shadow/i.test(name)) return false;
-  if (isPersonName(name)) return true;
-  return !isStoolOrShadowName(name);
+  const name = layerName(layer);
+  if (isFurnitureName(name)) return false;
+  return isPersonName(name);
 }
 
 export function layersForState(pack: LiangPack, state: typeof LIANG_SITTING | typeof LIANG_EMPTY): LiangLayer[] {
@@ -74,14 +78,12 @@ export function layersForState(pack: LiangPack, state: typeof LIANG_SITTING | ty
 }
 
 export function personLayers(pack: LiangPack): LiangLayer[] {
-  const named = pack.layers.filter((layer) => isPersonLayer(layer) && isPersonName(`${layer.id} ${layer.file}`));
-  if (named.length > 0) return named;
   return pack.layers.filter(isPersonLayer);
 }
 
 export function layerRole(layer: LiangLayer): 'person' | 'shadow' | 'stool' {
   if (isPersonLayer(layer)) return 'person';
-  if (/shadow/i.test(`${layer.id} ${layer.file}`)) return 'shadow';
+  if (/shadow|reflection/i.test(layerName(layer))) return 'shadow';
   return 'stool';
 }
 

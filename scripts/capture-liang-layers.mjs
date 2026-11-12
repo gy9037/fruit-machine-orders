@@ -10,7 +10,8 @@
 //    直到当前访客的 candidateKey 是 liang_shu。种子固定，同一配置下顺序固定。
 // 3. 把这档写进 localStorage（fmo:v1:slotA / head），并写上 prologueSeen 与跳过引导，
 //    页面一打开就是梁叔坐在场景里。
-// 4. 悬停：鼠标移到人物层中心，没有分层包时移到 hs-visit。
+// 4. 悬停：有分层包时在人物层 liangshu-visible 的框里按网格找第一个能点到接待热区的点，
+//    找不到立刻报错。没有分层包时移到 hs-visit 的中心。
 // 5. 接待：点击同一位置；打不开再点 hs-reception。
 // 6. 空凳：点 data-testid=visit-dismiss，等接待页和在座访客都消失。
 
@@ -182,15 +183,44 @@ async function scaleShot(page, png, file) {
 }
 
 async function pointOnLiang(page) {
-  const person = page.locator('[data-liang-role=person]').first();
-  if (await person.count()) {
-    const box = await person.boundingBox();
-    if (box) return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const layered = await page.locator('[data-liang-state="sitting-fixed"]').count();
+  if (layered === 0) {
+    const hit = page.locator('[data-testid=hs-visit]').first();
+    const box = await hit.boundingBox();
+    if (!box) throw new Error('没有分层包，也找不到 hs-visit');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, layered: false };
   }
-  const hit = page.locator('[data-testid=hs-visit]').first();
-  const box = await hit.boundingBox();
-  if (!box) throw new Error('找不到梁叔的可点位置');
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const found = await page.evaluate(() => {
+    const img = document.querySelector('[data-liang-state="sitting-fixed"] [data-layer-id="liangshu-visible"]');
+    if (img === null) return { ok: false, reason: '坐姿画面里没有人物层 liangshu-visible' };
+    const box = img.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) {
+      return { ok: false, reason: `人物层 liangshu-visible 的框是空的（${box.width}×${box.height}）` };
+    }
+    const step = Math.max(4, Math.min(12, Math.floor(Math.min(box.width, box.height) / 12) || 4));
+    const seen = new Map();
+    let samples = 0;
+    const hitsButton = (el) => {
+      const button = el?.closest('button');
+      return button?.getAttribute('data-testid') === 'hs-visit' || button?.getAttribute('data-key') === 'hs-visit';
+    };
+    for (let y = box.top + step / 2; y < box.bottom; y += step) {
+      for (let x = box.left + step / 2; x < box.right; x += step) {
+        samples += 1;
+        const el = document.elementFromPoint(x, y);
+        if (hitsButton(el)) return { ok: true, x, y, samples };
+        const label = el === null ? 'null' : `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 3).join('.')}`;
+        seen.set(label, (seen.get(label) ?? 0) + 1);
+      }
+    }
+    const top = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, count]) => `${name}×${count}`).join('，');
+    return {
+      ok: false,
+      reason: `人物层 liangshu-visible 框内 ${samples} 个网格点都没有命中接待热区按钮（框 ${Math.round(box.width)}×${Math.round(box.height)}，步长 ${step}）。采样落点：${top || '无'}`,
+    };
+  });
+  if (!found.ok) throw new Error(found.reason);
+  return { x: found.x, y: found.y, layered: true };
 }
 
 async function captureWindow(browser, save, viewport, shots) {
@@ -228,10 +258,18 @@ async function captureWindow(browser, save, viewport, shots) {
 
     const point = await pointOnLiang(page);
     await page.mouse.move(point.x, point.y);
-    await page.waitForFunction((p) => {
-      const el = document.elementFromPoint(p.x, p.y);
-      return el?.closest('[data-testid=hs-visit], [data-liang-hit], .scene-guest-target') !== null;
-    }, point);
+    if (point.layered) {
+      const onButton = await page.evaluate((p) => {
+        const button = document.elementFromPoint(p.x, p.y)?.closest('button');
+        return button?.getAttribute('data-testid') === 'hs-visit' || button?.getAttribute('data-key') === 'hs-visit';
+      }, point);
+      if (!onButton) throw new Error(`悬停点 (${Math.round(point.x)}, ${Math.round(point.y)}) 没有落在接待热区按钮上`);
+    } else {
+      await page.waitForFunction((p) => {
+        const el = document.elementFromPoint(p.x, p.y);
+        return el?.closest('[data-testid=hs-visit], [data-liang-hit], .scene-guest-target') !== null;
+      }, point);
+    }
     await shoot(page, join(outDir, `${tag}-hover.png`));
     await record('hover', { pointer: point });
 

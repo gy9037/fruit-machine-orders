@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkLiangLayers } from '../scripts/liang-layers-source';
-import { inspectLiangPack } from '../src/ui/liang-pack';
+import { inspectLiangPack, personLayers } from '../src/ui/liang-pack';
 import type { LiangPack } from '../src/ui/liang-pack';
 import { resetLiangPackForTests, setLiangPackForTests } from '../src/ui/liang-layers';
 import { sceneGuestContour } from '../src/ui/scene-guest-contour';
@@ -94,6 +94,36 @@ const button = '<button type="button" class="sc-hotspot art-hotspot art-guest" d
 
 function ids(html: string): string[] {
   return [...html.matchAll(/data-layer-id="([^"]+)"/g)].map((match) => match[1]!);
+}
+
+function roles(html: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const tag of html.match(/<img\b[^>]*>/g) ?? []) {
+    const id = tag.match(/data-layer-id="([^"]+)"/)?.[1];
+    const role = tag.match(/data-liang-role="([^"]+)"/)?.[1];
+    if (id !== undefined && role !== undefined) found.set(id, role);
+  }
+  return found;
+}
+
+/** 真包的层 id。这里只有名字，图是测试现场的纯色块。 */
+function realNamePack(): LiangPack {
+  const states: Record<string, string[]> = {
+    'contact-floor-patch': ['sitting-floor-patch-comparison'],
+    'stool-contact-floor-patch': ['empty-floor-patch-comparison'],
+    'stool-back-visible': ['sitting-fixed', 'sitting-floor-patch-comparison'],
+    'liangshu-visible': ['sitting-fixed', 'sitting-floor-patch-comparison'],
+    'stool-front-visible': ['sitting-fixed', 'sitting-floor-patch-comparison'],
+    'stool-empty-post-infill': ['empty-inferred', 'empty-floor-patch-comparison'],
+    'stool-empty-visible': ['empty-inferred', 'empty-floor-patch-comparison'],
+    'stool-empty-seat-infill': ['empty-inferred', 'empty-floor-patch-comparison'],
+    'stool-reflection-estimated': ['sitting-fixed', 'empty-inferred'],
+    'sitting-occlusion-shadow-estimated': ['sitting-fixed'],
+    'sitting-contact-shadow-estimated': ['sitting-fixed'],
+    'empty-occlusion-shadow-estimated': ['empty-inferred'],
+    'empty-contact-shadow-estimated': ['empty-inferred'],
+  };
+  return viewed(HIT, Object.entries(states).map(([id, layerStates], index) => layer(id, index + 1, layerStates, [20 + index, 30 + index, 40, 50])));
 }
 
 describe('#221 梁叔分层包', () => {
@@ -194,6 +224,42 @@ describe('#221 梁叔分层包', () => {
     setLiangPackForTests(samplePack(null));
     const rect = sceneGuestContour('liang_shu', '', button);
     expect(rect).toContain("clip-path:path(evenodd, 'M187 312H567V854H187Z')");
+  });
+
+  it('真包层名：人物层只有 liangshu-visible，空凳没有人物层', () => {
+    const pack = realNamePack();
+    expect(personLayers(pack).map((layer) => layer.id)).toEqual(['liangshu-visible']);
+    setLiangPackForTests(pack);
+    const empty = stageSeat('scene', true, null);
+    expect(ids(empty).filter((id) => roles(empty).get(id) === 'person')).toEqual([]);
+    expect(empty).not.toContain('liangshu-visible');
+    expect(empty).not.toContain('contact-floor-patch');
+    expect(empty).not.toContain('stool-contact-floor-patch');
+  });
+
+  it('真包坐姿描边只含 liangshu-visible，凳子是 stool，影子和倒影是 shadow', () => {
+    setLiangPackForTests(realNamePack());
+    const fig = stageGuestFigure('liang_shu', 'scene', 'scene-customer-art');
+    const sitting = roles(fig?.html ?? '');
+    expect(sitting.get('liangshu-visible')).toBe('person');
+    expect(sitting.get('stool-back-visible')).toBe('stool');
+    expect(sitting.get('stool-front-visible')).toBe('stool');
+    expect(sitting.get('sitting-occlusion-shadow-estimated')).toBe('shadow');
+    expect(sitting.get('sitting-contact-shadow-estimated')).toBe('shadow');
+    expect(sitting.get('stool-reflection-estimated')).toBe('shadow');
+    expect(ids(fig?.html ?? '')).not.toContain('contact-floor-patch');
+    const outline = sceneGuestContour('liang_shu', fig?.html ?? '', button);
+    const drawn = outline.slice(outline.indexOf('data-liang-outline'));
+    expect(ids(drawn)).toEqual(['liangshu-visible']);
+    expect(drawn).not.toContain('stool-back-visible');
+    expect(drawn).not.toContain('stool-front-visible');
+    const empty = roles(stageSeat('scene', true, null));
+    expect(empty.get('empty-occlusion-shadow-estimated')).toBe('shadow');
+    expect(empty.get('empty-contact-shadow-estimated')).toBe('shadow');
+    expect(empty.get('stool-reflection-estimated')).toBe('shadow');
+    expect(empty.get('stool-empty-visible')).toBe('stool');
+    expect(empty.get('stool-empty-post-infill')).toBe('stool');
+    expect(empty.get('stool-empty-seat-infill')).toBe('stool');
   });
 });
 
