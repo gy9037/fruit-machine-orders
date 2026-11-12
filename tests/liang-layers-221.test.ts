@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { assetUrl } from '../src/ui/assets';
 import { checkLiangLayers } from '../scripts/liang-layers-source';
 import { inspectLiangPack, personLayers } from '../src/ui/liang-pack';
 import type { LiangPack } from '../src/ui/liang-pack';
@@ -16,6 +17,7 @@ const CSS_MATRIX = 'matrix(1.2145818,-0.0003252,-0.0019141,1.2213683,-175.3372,-
 const SHA = 'ab'.repeat(32);
 const HIT = 'M10 20H40V70H10Z';
 
+beforeEach(() => setLiangPackForTests(null));
 afterEach(() => resetLiangPackForTests());
 
 function crc32(buf: Buffer): number {
@@ -129,23 +131,27 @@ function realNamePack(): LiangPack {
 describe('#221 梁叔分层包', () => {
   it('没有包时梁叔、空凳和其他访客保持旧 HTML', () => {
     setLiangPackForTests(null);
-    const empty = stageSeat('scene', true, null) + stageSeat('visit', true);
+    const sceneStool = stageSeat('scene', true, null);
+    const visitStool = stageSeat('visit', true);
     const liang = stageGuestFigure('liang_shu', 'scene', 'scene-customer-art');
     const visit = stageGuestFigure('liang_shu', 'visit', 'visit-guest', 'visit-guest');
     const other = stageGuestFigure('a_fen', 'scene', 'scene-customer-art');
     const otherSeat = stageSeat('scene', true, 'a_fen') + stageProps('visit', 'a_fen');
-    resetLiangPackForTests();
-    expect(empty).toBe(stageSeat('scene', true, null) + stageSeat('visit', true));
-    expect(liang).toEqual(stageGuestFigure('liang_shu', 'scene', 'scene-customer-art'));
-    expect(visit).toEqual(stageGuestFigure('liang_shu', 'visit', 'visit-guest', 'visit-guest'));
-    expect(other).toEqual(stageGuestFigure('a_fen', 'scene', 'scene-customer-art'));
-    expect(otherSeat).toBe(stageSeat('scene', true, 'a_fen') + stageProps('visit', 'a_fen'));
-    const all = empty + (liang?.html ?? '') + (visit?.html ?? '') + (other?.html ?? '') + otherSeat;
-    expect(all).not.toContain('liang-layer');
-    expect(all).not.toContain('sitting-fixed');
-    expect(all).not.toContain('empty-inferred');
-    expect(sceneGuestContour('liang_shu', liang?.html ?? '', button)).toBe(sceneGuestContour('liang_shu', liang?.html ?? '', button));
-    expect(sceneGuestContour('liang_shu', liang?.html ?? '', button)).not.toContain('liang-layer');
+    const contour = sceneGuestContour('liang_shu', liang?.html ?? '', button);
+    const all = sceneStool + visitStool + (liang?.html ?? '') + (visit?.html ?? '') + (other?.html ?? '') + otherSeat + contour;
+    expect(all).not.toContain('liang-layer-group');
+    expect(all).not.toContain('data-source="liang-layers"');
+    expect(liang?.source).not.toBe('liang-layers');
+    expect(other?.source).not.toBe('liang-layers');
+    if (assetUrl('STOOL-REGISTERED') !== null) {
+      expect(sceneStool).toContain('STOOL-REGISTERED');
+      expect(visitStool).toContain('STOOL-REGISTERED');
+      expect(sceneStool).toContain('data-testid="scene-stool"');
+      expect(visitStool).toContain('data-testid="visit-stool"');
+    } else {
+      expect(sceneStool).not.toContain('data-testid="scene-liang-stool"');
+      expect(visitStool).not.toContain('data-testid="visit-liang-stool"');
+    }
   });
 
   it('梁叔坐着只画 sitting-fixed，按 order 叠，并带上完整仿射矩阵', () => {

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLiangPackForTests, setLiangPackForTests } from '../src/ui/liang-layers';
 import { stageSeat } from '../src/ui/stage-art';
 import { mount } from './t6-helpers';
 
@@ -13,7 +14,8 @@ vi.mock('../src/ui/assets', async (importOriginal) => {
     markAssetFailed: (url: string) => { art.failed.add(url); real.markAssetFailed(url); },
   };
 });
-afterEach(() => { art.ids.clear(); art.failed.clear(); });
+beforeEach(() => setLiangPackForTests(null));
+afterEach(() => { art.ids.clear(); art.failed.clear(); resetLiangPackForTests(); });
 const seed = (...ids: string[]) => ids.forEach(id => art.ids.add(id));
 
 describe('#161 registered stool consumer', () => {

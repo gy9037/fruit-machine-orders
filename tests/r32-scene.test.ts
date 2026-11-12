@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // #139/#141 R32 / R18-UI-01：主场景按 R18 画外栏 + 1586×992 contain 舞台重排。
 // 只断言结构、层序、缺层标记与缩放口径；像素与设计并排由 .local/截图验收（shots-r32-scene）。
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLiangPackForTests, setLiangPackForTests } from '../src/ui/liang-layers';
 import { readFileSync } from 'node:fs';
 import { bpRatio } from '../src/domain';
 import * as assets from '../src/ui/assets';
@@ -30,6 +31,9 @@ const R38_ART = [
 const R12_ART = [
   'arong-repair-v2', 'arong-reception', 'stool-correct', 'payment-qr',
 ];
+
+beforeEach(() => setLiangPackForTests(null));
+afterEach(() => resetLiangPackForTests());
 
 function mockArt(ids: readonly string[]) {
   const set = new Set(ids);

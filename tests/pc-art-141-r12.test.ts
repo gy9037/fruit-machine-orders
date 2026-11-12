@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // #141 R12：门框/桌面净位补片、修理动作 v2、QR/手机右移、接待忙修 owner、凳子层序与坐高、
 // 机台顶沿 v2 与原生返回按钮。只断言结构、坐标与层序；像素/alpha 与视觉由 .local 截图验收。
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLiangPackForTests, setLiangPackForTests } from '../src/ui/liang-layers';
 import { readFileSync } from 'node:fs';
 import { bpRatio } from '../src/domain';
 import * as assets from '../src/ui/assets';
@@ -23,6 +24,9 @@ const R38_ART = new Set([
   'ARONG-BASE-REPAIR', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR',
   'STOOL', 'STOOL-SHADOW', 'PHONE-PROP', 'QR-PLATE', 'QR-FACE', 'TABLE-FRONT',
 ]);
+
+beforeEach(() => setLiangPackForTests(null));
+afterEach(() => resetLiangPackForTests());
 
 function mockR12() {
   const real = assets.assetUrl;

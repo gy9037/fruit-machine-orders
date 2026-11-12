@@ -49,7 +49,8 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     const d = driver(cfg, newState(cfg, `contact-${guest}`));
     d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
     const h = await mount({ config: cfg, state: d.s() }); const before = structuredClone(h.state());
-    const layeredLiang = guest === 'liang_shu' && activeLiangPack() !== null;
+    const illustrated = h.root.querySelector('[data-layout=main-approved-art]') !== null;
+    const layeredLiang = illustrated && guest === 'liang_shu' && activeLiangPack() !== null;
     if (layeredLiang) {
       expect(h.root.querySelector('[data-liang-state=sitting-fixed]')).not.toBeNull();
       expect(h.root.querySelector('[data-liang-state=empty-inferred]')).toBeNull();

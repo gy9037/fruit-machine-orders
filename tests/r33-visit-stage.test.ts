@@ -2,7 +2,8 @@
 // #139/#141 R33：接待街坊左舞台按 R18/R16 接入第三批（R21）角色／道具层。
 // 只断言结构、落点、层序、8 客映射、缺层回退与“不整页效果底图”；
 // 像素、坐稳关系与设计并排由 .local/pc-art-139/shots-r33-visit 验收。
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLiangPackForTests, setLiangPackForTests } from '../src/ui/liang-layers';
 import { readFileSync } from 'node:fs';
 import { bpRatio } from '../src/domain';
 import * as assets from '../src/ui/assets';
@@ -25,6 +26,9 @@ const R12 = [
 const GUESTS = (config: GameConfig): string[] =>
   config.customers.candidates.map((c) => `GUEST-${c.key.toUpperCase()}-BODY`)
     .concat(config.customers.candidates.map((c) => `GUEST-${c.key.toUpperCase()}-FOREARM`));
+
+beforeEach(() => setLiangPackForTests(null));
+afterEach(() => resetLiangPackForTests());
 
 function mockArt(ids: readonly string[]) {
   const set = new Set(ids);
