@@ -1,0 +1,302 @@
+{
+  "referenceCommit": "02e14cc0734c49696e99d8985d27fceab64adbe7",
+  "configVersion": "m1-economy-6",
+  "identityNotice": "referenceCommit is the source baseline, not a claim about current HEAD. inputSha256 identifies the exact inputs of this run.",
+  "inputSha256": {
+    "config/m1.config.json": "07dbb73d6264b85b395aadcc90e516b827113e12e152c8fe21a63a1c33c95a74",
+    "src/domain/config/tasks.json": "bc16ec1a01134fe7c4b169e500cb91cdebacb1e4d93e8384ee1b8fac7848b571",
+    "src/domain/catalog/data.ts": "f7f058b7621056a9cd4eb7fd775c4b058d4fc81034b6a9ed25b62efe6d658ed5",
+    "src/domain/rtp.ts": "805f633cde3dd199d9d05c6981a09c6c241d0d9cfe164f1c9263adffe43b5fc1",
+    "src/domain/tasks.ts": "fef96a25d65b4bf66af79630476ea8937cdf6a0f2386a0b7a0bf7cd7cb0d8d49",
+    "src/domain/customers.ts": "5a117a33f1571e341e3a5035959784d665d4f7d68c2dd43c13cca7fd23803ae4"
+  },
+  "method": "Independent weighted-path enumeration with floating-point mass checks; no sampling or game saves. One-point bet, no components, value before fruit integer rounding with carried remainder.",
+  "machine": [
+    {
+      "profile": "conservative",
+      "giftProfile": "baseline",
+      "symbols": [
+        {
+          "symbol": "apple",
+          "mainRtp": 0.77,
+          "giftRtp": 0.0550956571,
+          "totalRtp": 0.8250956571,
+          "hitProbability": 0.2179743621,
+          "twentySpinsNoPayout": 0.007318462
+        },
+        {
+          "symbol": "orange",
+          "mainRtp": 0.7701,
+          "giftRtp": 0.0553177786,
+          "totalRtp": 0.8254177786,
+          "hitProbability": 0.169338587,
+          "twentySpinsNoPayout": 0.0244613674
+        },
+        {
+          "symbol": "papaya",
+          "mainRtp": 0.771,
+          "giftRtp": 0.0556307447,
+          "totalRtp": 0.8266307447,
+          "hitProbability": 0.1446543186,
+          "twentySpinsNoPayout": 0.0439372974
+        },
+        {
+          "symbol": "bell",
+          "mainRtp": 0.7696,
+          "giftRtp": 0.0559992503,
+          "totalRtp": 0.8255992503,
+          "hitProbability": 0.1268239693,
+          "twentySpinsNoPayout": 0.0663798261
+        },
+        {
+          "symbol": "watermelon",
+          "mainRtp": 0.7696,
+          "giftRtp": 0.0557045589,
+          "totalRtp": 0.8253045589,
+          "hitProbability": 0.1268222444,
+          "twentySpinsNoPayout": 0.0663824487
+        },
+        {
+          "symbol": "star",
+          "mainRtp": 0.7707,
+          "giftRtp": 0.0559407433,
+          "totalRtp": 0.8266407433,
+          "hitProbability": 0.108427344,
+          "twentySpinsNoPayout": 0.1007244278
+        },
+        {
+          "symbol": "seven",
+          "mainRtp": 0.7703,
+          "giftRtp": 0.0562445176,
+          "totalRtp": 0.8265445176,
+          "hitProbability": 0.0932555223,
+          "twentySpinsNoPayout": 0.1411556888
+        },
+        {
+          "symbol": "bar",
+          "mainRtp": 0.762,
+          "giftRtp": 0.0565558431,
+          "totalRtp": 0.8185558431,
+          "hitProbability": 0.0114387107,
+          "twentySpinsNoPayout": 0.7944599369
+        }
+      ]
+    },
+    {
+      "profile": "baseline",
+      "giftProfile": "baseline",
+      "symbols": [
+        {
+          "symbol": "apple",
+          "mainRtp": 0.8449,
+          "giftRtp": 0.0550956571,
+          "totalRtp": 0.8999956571,
+          "hitProbability": 0.2290743621,
+          "twentySpinsNoPayout": 0.0054985702
+        },
+        {
+          "symbol": "orange",
+          "mainRtp": 0.8454,
+          "giftRtp": 0.0553177786,
+          "totalRtp": 0.9007177786,
+          "hitProbability": 0.170638587,
+          "twentySpinsNoPayout": 0.023706995
+        },
+        {
+          "symbol": "papaya",
+          "mainRtp": 0.8445,
+          "giftRtp": 0.0556307447,
+          "totalRtp": 0.9001307447,
+          "hitProbability": 0.1431543186,
+          "twentySpinsNoPayout": 0.0455042797
+        },
+        {
+          "symbol": "bell",
+          "mainRtp": 0.846,
+          "giftRtp": 0.0559992503,
+          "totalRtp": 0.9019992503,
+          "hitProbability": 0.1245239693,
+          "twentySpinsNoPayout": 0.0699657033
+        },
+        {
+          "symbol": "watermelon",
+          "mainRtp": 0.846,
+          "giftRtp": 0.0557045589,
+          "totalRtp": 0.9017045589,
+          "hitProbability": 0.1245222444,
+          "twentySpinsNoPayout": 0.0699684603
+        },
+        {
+          "symbol": "star",
+          "mainRtp": 0.8445,
+          "giftRtp": 0.0559407433,
+          "totalRtp": 0.9004407433,
+          "hitProbability": 0.105127344,
+          "twentySpinsNoPayout": 0.1084488015
+        },
+        {
+          "symbol": "seven",
+          "mainRtp": 0.8455,
+          "giftRtp": 0.0562445176,
+          "totalRtp": 0.9017445176,
+          "hitProbability": 0.0899555223,
+          "twentySpinsNoPayout": 0.1517932195
+        },
+        {
+          "symbol": "bar",
+          "mainRtp": 0.84,
+          "giftRtp": 0.0565558431,
+          "totalRtp": 0.8965558431,
+          "hitProbability": 0.0117387107,
+          "twentySpinsNoPayout": 0.7896518969
+        }
+      ]
+    },
+    {
+      "profile": "generous",
+      "giftProfile": "baseline",
+      "symbols": [
+        {
+          "symbol": "apple",
+          "mainRtp": 0.9008,
+          "giftRtp": 0.0550956571,
+          "totalRtp": 0.9558956571,
+          "hitProbability": 0.2373743621,
+          "twentySpinsNoPayout": 0.0044282081
+        },
+        {
+          "symbol": "orange",
+          "mainRtp": 0.9013,
+          "giftRtp": 0.0553177786,
+          "totalRtp": 0.9566177786,
+          "hitProbability": 0.171538587,
+          "twentySpinsNoPayout": 0.0231977415
+        },
+        {
+          "symbol": "papaya",
+          "mainRtp": 0.9015,
+          "giftRtp": 0.0556307447,
+          "totalRtp": 0.9571307447,
+          "hitProbability": 0.1421543186,
+          "twentySpinsNoPayout": 0.0465782734
+        },
+        {
+          "symbol": "bell",
+          "mainRtp": 0.9018,
+          "giftRtp": 0.0559992503,
+          "totalRtp": 0.9577992503,
+          "hitProbability": 0.1227239693,
+          "twentySpinsNoPayout": 0.0728996211
+        },
+        {
+          "symbol": "watermelon",
+          "mainRtp": 0.9018,
+          "giftRtp": 0.0557045589,
+          "totalRtp": 0.9575045589,
+          "hitProbability": 0.1227222444,
+          "twentySpinsNoPayout": 0.0729024878
+        },
+        {
+          "symbol": "star",
+          "mainRtp": 0.9021,
+          "giftRtp": 0.0559407433,
+          "totalRtp": 0.9580407433,
+          "hitProbability": 0.102727344,
+          "twentySpinsNoPayout": 0.1144165004
+        },
+        {
+          "symbol": "seven",
+          "mainRtp": 0.9009,
+          "giftRtp": 0.0562445176,
+          "totalRtp": 0.9571445176,
+          "hitProbability": 0.0874555223,
+          "twentySpinsNoPayout": 0.1603543795
+        },
+        {
+          "symbol": "bar",
+          "mainRtp": 0.906,
+          "giftRtp": 0.0565558431,
+          "totalRtp": 0.9625558431,
+          "hitProbability": 0.0120387107,
+          "twentySpinsNoPayout": 0.7848715086
+        }
+      ]
+    }
+  ],
+  "boxes": [
+    {
+      "id": "scrap",
+      "priceCoins": 12,
+      "expectedItems": 2.5,
+      "expectedBaseValueCoins": 6.55275,
+      "expectedImmediateSaleCoins": 3.93165,
+      "immediateSaleReturn": 0.3276375,
+      "probabilityAnyEnhancement": 0.106170592,
+      "expectedBoxesToAnyEnhancement": 9.4188040319
+    },
+    {
+      "id": "workshop",
+      "priceCoins": 30,
+      "expectedItems": 3.5,
+      "expectedBaseValueCoins": 15.8865,
+      "expectedImmediateSaleCoins": 9.5319,
+      "immediateSaleReturn": 0.31773,
+      "probabilityAnyEnhancement": 0.359668738,
+      "expectedBoxesToAnyEnhancement": 2.7803361661
+    },
+    {
+      "id": "premium",
+      "priceCoins": 60,
+      "expectedItems": 4.5,
+      "expectedBaseValueCoins": 33.45075,
+      "expectedImmediateSaleCoins": 20.07045,
+      "immediateSaleReturn": 0.3345075,
+      "probabilityAnyEnhancement": 0.7152932642,
+      "expectedBoxesToAnyEnhancement": 1.3980279839
+    }
+  ],
+  "orders": [
+    {
+      "id": "small",
+      "probability": 0.5625,
+      "baseValueCoins": 10,
+      "rewardCoins": 14,
+      "bondCoins": 2,
+      "deadlineSeconds": 180
+    },
+    {
+      "id": "medium",
+      "probability": 0.3125,
+      "baseValueCoins": 20,
+      "rewardCoins": 30,
+      "bondCoins": 4,
+      "deadlineSeconds": 300
+    },
+    {
+      "id": "large",
+      "probability": 0.125,
+      "baseValueCoins": 50,
+      "rewardCoins": 80,
+      "bondCoins": 10,
+      "deadlineSeconds": 480
+    }
+  ],
+  "taskRewards": {
+    "beginner": 24,
+    "daily": 68,
+    "lifetime": 415
+  },
+  "dailySpinRewards": 20,
+  "assumptions": [
+    "LUCK gift profile remains baseline even when the main-stop profile differs.",
+    "RTP is payout value / bet cost; not cash profit, order income, task income or daily repair income.",
+    "Twenty-spin no-payout means twenty independent fixed-symbol bets with enough funds; other selected symbols are absent.",
+    "Box calculations apply to ordinary random catalog boxes, not the fixed tutorial repair box.",
+    "Fruit payouts are valued at base price and point payouts at face value; neither is net profit.",
+    "Box sale values assume every drawn item is sold immediately at the standing 60% price. They exclude use value, tasks and limited buyback.",
+    "Any enhancement is not necessarily a desired or legally installable enhancement; expected boxes assume independent affordable purchases.",
+    "Task totals require every threshold reached and manually claimed. Daily total is a ceiling, not expected income per session.",
+    "Customer supply, five regulars, recipes, all loadouts, bankruptcy tails and full-loop natural pacing remain unmeasured.",
+    "The historical 2026-10-19 economy simulator uses obsolete rules and is not reused as current evidence."
+  ]
+}

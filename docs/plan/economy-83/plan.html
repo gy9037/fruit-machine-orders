@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>M1 数值与阶段方案</title>
+<link rel="stylesheet" href="htmlplan.css"><script src="htmlplan.js" defer></script>
+<style data-mock-shared>body{margin:0;font:15px/1.6 system-ui;color:#243047}*{box-sizing:border-box}h3{margin:0 0 12px}p{margin:8px 0}.panel{padding:20px;background:#f5f6ef;border:1px solid #d9ddcd;border-radius:12px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 4px;border-bottom:1px solid #d9ddcd}.tag{color:#6c5a2e;font-size:13px}.big{font-size:26px;font-weight:700}.row{padding:10px;background:white;margin:7px 0;border-radius:8px}.dim{font-size:13px;color:#576577}</style>
+<body><header><h1>M1 数值与阶段方案</h1>
+<details class="thread"><summary>来源 · 本轮范围</summary>
+<doc-quote via="prompt" from="用户" at="2026-11-13">最终规则与平衡收口，主要是数值部分吗？ 这部分的建议和设计有什么要求吗？这部分可以开始推进了。这里修改，应该只需要修改配置表吧？其他有什么内容需要修改的吗？</doc-quote>
+<doc-quote via="prompt" from="用户" at="2026-11-13">外部试玩、真实环境验收，都属于我提到的验收标准部分。达到这个标准，就可以推进这两个任务了。</doc-quote>
+</details></header><main><doc-plan rev="1">
+<doc-claim><p>数值同时控制收益和风险。</p>
+<doc-mock frame="none" w="460" caption="当前裸机的长期回报接近，连败风险不同。"><template><div class="panel"><h3>默认机台 · 当前配置实算</h3><table><tr><th>单押图案</th><th>返还价值</th><th>20 局全未中</th></tr><tr><td>苹果</td><td>90.00%</td><td>0.55%</td></tr><tr><td>西瓜</td><td>90.17%</td><td>7.00%</td></tr><tr><td>BAR</td><td>89.66%</td><td>78.97%</td></tr></table><p class="dim">固定押一个图案，每局 1 分，无组件，含 LUCK。假定资金足够跑满 20 局。水果按基础价值、特殊图案按机台分面值计。尾数保留，不含任务、订单和修理收入。</p><p>平均回报接近，不代表每位玩家都能继续经营。</p></div></template></doc-mock>
+<doc-claim><p>首轮沿用现有约九成返还。</p>
+<doc-code title="当前候选与测算边界" lang="text"><script type="text/plain">默认 baseline：八项裸机 RTP = 89.6556%—90.1999%
+LUCK：主停合计 6%；吃灯/1/2/3 = 35/35/20/10
+赠灯按格位不放回；主 LUCK 不再入池；另一 LUCK 只吃本灯
+赠灯固定 baseline，不随主停 profile 自动切换
+有效组件单押上限仍为 0.99；1.08 未采用
+倍率与概率均按项目已确认方向和候选区分，不声称原厂还原</script></doc-code>
+<doc-ask id="base"><p>首轮平衡按哪种方向比较？</p><label><input type="radio" name="base" value="retain90" checked>保留约 90% 裸机回报<small>先调经营节奏与成长负担</small></label><label><input type="radio" name="base" value="compare94">增加约 94% 的比较方案<small>须重算组件合法性与资金曲线</small></label></doc-ask>
+<doc-claim at="config/m1.config.json:1"><p><b>config/m1.config.json:1</b> · 当前配置版本</p><doc-code src="config/m1.config.json" lines="1-7"></doc-code></doc-claim></doc-claim>
+<doc-claim><p>新结论必须使用当前规则。</p><doc-code title="已完成与下一批证据" lang="text"><script type="text/plain">本轮：枚举 3 档 × 8 图案的主停和赠灯路径。
+独立公式与生产 RTP 函数比较 24 项，最大误差 4.42e-11。
+下一批：枚举合法组件与卸装；比较单押、分散押与订单导向。
+记录 15/30/60 分钟资金、低资金恢复和 P10/P50/P90 成长时间。
+纳入任务与修理收入，区分现金、机台分、冻结款与库存。
+旧 2026-10-19 模型含已废弃规则，不能直接沿用。</script></doc-code></doc-claim>
+</doc-claim>
+<doc-claim><p>经营收益必须支撑成长选择。</p>
+<doc-mock frame="none" w="460" caption="这是一组相连的资源流，不能单独调中奖率。"><template><div class="panel"><h3>经营 → 回款 → 买箱 → 改装</h3><div class="row">订单：价值 10 / 20 / 50 币的水果<br>成功报酬 14 / 30 / 80 币，保证金另行解冻。</div><div class="row">普通随机箱 12 / 30 / 60 币<br>全卖低价平均回收 3.93 / 9.53 / 20.07 币。</div><div class="row">新手任务总额 24 币<br>每日任务上限 68 币，另有每日修理收入 20 币。</div><p class="dim">不含教学固定箱。任务需全部达标并领取。箱子还有材料与改装用途，低价变现比例不等于箱子总价值。</p></div></template></doc-mock>
+<doc-claim><p>成长要检查材料和合法装配。</p><doc-code title="第一批平衡检查合同" lang="text"><script type="text/plain">目标：一段 15—30 分钟经营有可感知进展；阶段可跨会话。
+保守：少量投币，库存够再接单，留存保证金与生活资金。
+经营：按订单需求取果，赠尝发展客户，材料优先升级。
+激进：高押分、较早买高价箱，检查连续不利时的恢复路径。
+对比全领任务／不主动领任务，任务收入不能掩盖经营亏损。
+检查第一件可用组件、首次材料升级和五熟客所需时间。
+均值之外保留失败样本；不把概率可达写成自然体验通过。</script></doc-code></doc-claim>
+<doc-claim><p>部分数字仍需修改代码表。</p><doc-code title="改动范围与数据约束" lang="text"><script type="text/plain">主停、赠灯、订单价格/期限、客户到访/转化：config/m1.config.json
+物品掉率/基础价/额度、升级配方/效果：src/domain/catalog/data.ts
+任务目标/奖励：src/domain/config/tasks.json
+任务计数上限：src/domain/tasks.ts（表中目标越界时必须同步）
+每日修理收入：src/domain/daily-income.ts
+校准 A 冷却：src/domain/config/adapter.ts 的 RECOVERY_A
+新增统计或规则：领域逻辑、存档迁移、UI、对应测试
+旧订单、已购箱与待结算开奖按原快照处理；不重抽旧资产。</script></doc-code>
+<doc-claim at="src/domain/tasks.ts:46"><p><b>src/domain/tasks.ts:46</b> · 任务计数上限</p><doc-code src="src/domain/tasks.ts" lines="44-49"></doc-code></doc-claim></doc-claim>
+</doc-claim>
+<doc-claim><p>阶段完成记录一段经营成果。</p>
+<doc-mock frame="none" w="460" caption="表现草案，不是已上线页面或已批准的新门槛。"><template><div class="panel"><span class="tag">达成后保存 · 可略过与回看</span><h3>第一阶段完成 · 小生意有起色</h3><div class="row">✓ 已完成开台准备<br>✓ 认识 5 位熟客<br>✓ 已经做成几笔生意</div><p>阿荣把门口的果筐摆正。街坊开始询问以后的供货。</p><p class="dim">继续经营。当前资金和库存保持真实；不额外发奖，不开放供应商系统。</p></div></template></doc-mock>
+<doc-claim><p>经营证据先采用简单交易条件。</p><doc-code title="#209 收口建议 · 草案" lang="text"><script type="text/plain">推荐：完成 3 笔非教学水果销售，其中至少 2 笔为客户订单。
+只计成功到账事务；不计任务奖金、日收入、投退币、清算或回收尾数。
+每笔事务只计一次；拆卖一颗果不能替代两个客户订单。
+该进度先提示多次成交，不宣称稳定盈利或长期持续。
+五熟客的合格履约自然覆盖此低门槛；不额外延长阶段。
+五熟客仍指五个不同入群客户，且各自订单至少成功履约一次。
+旧档沿用已有首修/熟客事实；缺少来源的经营证据不从余额猜。
+教学余果与旧库存的归属方法待 #209 明确后实施。</script></doc-code>
+<doc-ask id="business"><p>“有起色”采用哪种判定？</p><label><input type="radio" name="business" value="transactions" checked>几笔真实经营生意<small>早于五熟客达成，不增加等待</small></label><label><input type="radio" name="business" value="time-windows">多个时段都有经营回款<small>另设时间门槛，需测等待负担</small></label></doc-ask><doc-note tone="info">这是对未定规则的建议。不会因为本页默认选中就写入正式配置。</doc-note></doc-claim>
+<doc-claim><p>存档保存完成事实和呈现状态。</p><doc-schema lang="ts" id="stage" title="StageProgress · 数据草案"><script type="text/plain">interface StageProgress {
+  ruleVersion: string; // 达成采用的规则
+  sales: number; // 合格经营交易，去重后累计
+  customerOrders: number; // 合格客户履约
+  achievedAtSeq: number | null; // 已提交的永久达成
+  presentationSeen: boolean; // 看过或略过演出
+}</script></doc-schema>
+<doc-note tone="info">花钱或卸件不撤销历史达成。保存失败不先播放成功；刷新和回看不重复发放。首修资格建议沿现事实，不额外强加一次材料升级。</doc-note></doc-claim>
+</doc-claim>
+<doc-claim aux="shared"><p>全部计算绑定同一候选版本。</p><doc-code title="复算与来源" lang="text"><script type="text/plain">来源基线：02e14cc0734c49696e99d8985d27fceab64adbe7
+配置：m1-economy-6；任务表与目录 SHA 见 baseline.json
+复算：node docs/plan/economy-83/audit.mjs
+交付：本页、audit.mjs、baseline.json
+已完成：24 组裸机、3 类箱子、3 档订单、任务总额。
+未完成：自然全循环、全部组件、五熟客节奏、长线经济与真人体验。
+来源：#83、#209、#255；本轮 2026-11-13 用户授权推进数值设计。</script></doc-code></doc-claim>
+<doc-claim aux="scope"><p>本轮只交付设计和只读测算。</p><ul><li>Ash 继续负责八位客人的坐姿，不另起制作方。</li><li>既定倍率、当前 0.99 上限与已批任务保留；调整建议明确标为提案。</li><li>当前配置有过期来源文字；例如搜箱时间以已批新值为准，不能按旧注释恢复。</li><li>达到前置验收标准后，推进真实环境验收与外部试玩。</li><li>正文的建议尚未实施；正式代码、配置、存档与部署均未修改。</li></ul></doc-claim>
+</doc-plan></main></body></html>
