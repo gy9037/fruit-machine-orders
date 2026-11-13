@@ -1,0 +1,318 @@
+{
+  "version": "m1-goals-proposal-1",
+  "status": "design-candidate-not-production",
+  "sourceBaseline": "02e14cc0734c49696e99d8985d27fceab64adbe7",
+  "notice": "全部新增目标数值与阶段奖励均为项目设计候选；不是已批准配置或平衡通过。此文件不被游戏导入。",
+  "parameters": {
+    "r1RequiredDistinctActions": 2,
+    "r4WindowActiveMs": 1200000,
+    "r4ProducedValueMinor": 12000,
+    "r4SoldValueMinor": 10000,
+    "r4MinFlowRatioBp": 6000,
+    "r4AvailableFundsMinor": 12000,
+    "displayMoneyScale": 100
+  },
+  "tasks": [
+    {
+      "id": "r1-spin",
+      "stage": "R1",
+      "title": "自己开机试一局",
+      "metric": "postTutorialSpins",
+      "target": 1,
+      "unit": "局",
+      "route": "machine",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r1-sale",
+      "stage": "R1",
+      "title": "做一笔自己的卖果生意",
+      "metric": "postTutorialPaidFruitSales",
+      "target": 1,
+      "unit": "笔",
+      "route": "inventory",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r1-visit",
+      "stage": "R1",
+      "title": "和一位街坊聊聊",
+      "metric": "postTutorialVisitConversations",
+      "target": 1,
+      "unit": "次",
+      "route": "reception",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r1-goal",
+      "stage": "R1",
+      "title": "选一个接下来的成长目标",
+      "metric": "postTutorialGoalTracks",
+      "target": 1,
+      "unit": "个",
+      "route": "growth",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r2-referral",
+      "stage": "R2",
+      "title": "办成一次老客带新",
+      "metric": "campaignFirstPaidBuyers",
+      "target": 2,
+      "unit": "位",
+      "route": "campaign",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r2-buyers",
+      "stage": "R2",
+      "title": "积累一批买过果的客户",
+      "metric": "uniqueCommunityPaidBuyers",
+      "target": 5,
+      "unit": "位",
+      "route": "community",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r2-repeat",
+      "stage": "R2",
+      "title": "让客户再来买一次",
+      "metric": "communityRepeatBuyers",
+      "target": 2,
+      "unit": "位",
+      "route": "community",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r3-machine",
+      "stage": "R3",
+      "title": "把整机升到二级",
+      "metric": "machineLevelPeak",
+      "target": 2,
+      "unit": "级",
+      "route": "growth",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r3-component",
+      "stage": "R3",
+      "title": "升级一件增强插件",
+      "metric": "componentLevelPeak",
+      "target": 2,
+      "unit": "级",
+      "route": "workshop",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r3-trial",
+      "stage": "R3",
+      "title": "试用自己的配装",
+      "metric": "qualifiedLoadoutSpins",
+      "target": 1,
+      "unit": "局",
+      "route": "machine",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r4-produce",
+      "stage": "R4",
+      "title": "让机器形成产出规模",
+      "metric": "windowProducedValueMinor",
+      "target": 12000,
+      "unit": "分币基础价值",
+      "route": "machine",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r4-sell",
+      "stage": "R4",
+      "title": "把水果卖出去",
+      "metric": "windowSoldValueMinor",
+      "target": 10000,
+      "unit": "分币基础价值",
+      "route": "sales",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r4-flow",
+      "stage": "R4",
+      "title": "让销路跟上产出",
+      "metric": "windowSalesProductionRatioBp",
+      "target": 6000,
+      "unit": "基点",
+      "route": "sales",
+      "rewardCoins": 0
+    },
+    {
+      "id": "r4-funds",
+      "stage": "R4",
+      "title": "留足继续经营的本钱",
+      "metric": "availableFundsMinor",
+      "target": 12000,
+      "unit": "分币",
+      "route": "wallet",
+      "rewardCoins": 0
+    }
+  ],
+  "stages": [
+    {
+      "id": "R1",
+      "name": "开张试卖",
+      "prerequisites": [],
+      "condition": "tutorialFactsComplete && anyDistinct(2, R1 tasks)",
+      "rewardCoins": 0,
+      "rewardFamily": null
+    },
+    {
+      "id": "R2",
+      "name": "招揽街坊",
+      "prerequisites": [
+        "R1"
+      ],
+      "condition": "all(R2 tasks)",
+      "rewardCoins": 12,
+      "rewardFamily": "retail-v1:R2"
+    },
+    {
+      "id": "R3",
+      "name": "机台初成",
+      "prerequisites": [
+        "R1"
+      ],
+      "condition": "all(R3 tasks)",
+      "rewardCoins": 18,
+      "rewardFamily": "retail-v1:R3"
+    },
+    {
+      "id": "R4",
+      "name": "生意有起色",
+      "prerequisites": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "condition": "fullWindow && all(R4 live predicates in same evaluation)",
+      "rewardCoins": 24,
+      "rewardFamily": "retail-v1:R4"
+    }
+  ],
+  "examples": [
+    {
+      "name": "R1仅结束教学不完成",
+      "kind": "R1",
+      "input": {
+        "tutorialFactsComplete": true,
+        "actions": []
+      },
+      "expected": false
+    },
+    {
+      "name": "R1重复追踪不能充数",
+      "kind": "R1",
+      "input": {
+        "tutorialFactsComplete": true,
+        "actions": [
+          "r1-goal",
+          "r1-goal"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "R1交流加追踪可无支出完成",
+      "kind": "R1",
+      "input": {
+        "tutorialFactsComplete": true,
+        "actions": [
+          "r1-goal",
+          "r1-visit"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "R4同窗边界达成",
+      "kind": "R4",
+      "input": {
+        "prerequisites": true,
+        "activeMs": 1200000,
+        "produced": 12000,
+        "sold": 10000,
+        "walletSpendable": 10000,
+        "redeemableCredit": 2000,
+        "paymentReserved": 0
+      },
+      "expected": true
+    },
+    {
+      "name": "R4未满窗口不外推",
+      "kind": "R4",
+      "input": {
+        "prerequisites": true,
+        "activeMs": 1199999,
+        "produced": 12000,
+        "sold": 10000,
+        "walletSpendable": 12000,
+        "redeemableCredit": 0,
+        "paymentReserved": 0
+      },
+      "expected": false
+    },
+    {
+      "name": "R4前置成果缺失",
+      "kind": "R4",
+      "input": {
+        "prerequisites": false,
+        "activeMs": 1200000,
+        "produced": 12000,
+        "sold": 10000,
+        "walletSpendable": 12000,
+        "redeemableCredit": 0,
+        "paymentReserved": 0
+      },
+      "expected": false
+    },
+    {
+      "name": "R4活动支付预留不可当本钱",
+      "kind": "R4",
+      "input": {
+        "prerequisites": true,
+        "activeMs": 1200000,
+        "produced": 12000,
+        "sold": 10000,
+        "walletSpendable": 12000,
+        "redeemableCredit": 0,
+        "paymentReserved": 1000
+      },
+      "expected": false
+    },
+    {
+      "name": "R4销售值够但销路落后",
+      "kind": "R4",
+      "input": {
+        "prerequisites": true,
+        "activeMs": 1200000,
+        "produced": 20000,
+        "sold": 10000,
+        "walletSpendable": 12000,
+        "redeemableCredit": 0,
+        "paymentReserved": 0
+      },
+      "expected": false
+    },
+    {
+      "name": "R4不能先领自身奖励补门槛",
+      "kind": "R4",
+      "input": {
+        "prerequisites": true,
+        "activeMs": 1200000,
+        "produced": 12000,
+        "sold": 10000,
+        "walletSpendable": 10000,
+        "redeemableCredit": 0,
+        "paymentReserved": 0
+      },
+      "expected": false
+    }
+  ]
+}
