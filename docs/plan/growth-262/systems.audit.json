@@ -1,0 +1,560 @@
+{
+  "proposalId": "m1-growth-systems-candidate-1",
+  "referenceCommit": "02e14cc0734c49696e99d8985d27fceab64adbe7",
+  "inputSha256": {
+    "config": "07dbb73d6264b85b395aadcc90e516b827113e12e152c8fe21a63a1c33c95a74",
+    "proposal": "337cce06aca42ce7ddf6c26015fb89cd850f3b213427137686d12aaeadc4d12c",
+    "baseline": "6b39fda442ea9eb2a29db2eb8f1164e3405f8f0ad94d35f38a49440902a16c8a"
+  },
+  "train": {
+    "conditionalValue": {
+      "apple": 2.801792828685259,
+      "orange": 2.948207171314741,
+      "papaya": 4.930278884462151,
+      "bell": 4.472111553784861,
+      "watermelon": 3.4362549800796813,
+      "star": 4.930278884462151,
+      "seven": 6.424302788844622,
+      "bar": 0.5378486055776892
+    },
+    "recommended": [
+      {
+        "profile": "conservative",
+        "weights": [
+          12404,
+          5320,
+          8064,
+          2532,
+          12574,
+          133475,
+          6740,
+          11839,
+          125681,
+          30000,
+          12574,
+          131676,
+          12404,
+          5320,
+          88972,
+          4191,
+          12574,
+          107326,
+          6740,
+          6740,
+          107326,
+          30000,
+          12573,
+          112955
+        ],
+        "symbols": [
+          {
+            "symbol": "apple",
+            "mainRtp": 0.6519,
+            "trainRtp": 0.16810757,
+            "totalRtp": 0.82000757
+          },
+          {
+            "symbol": "orange",
+            "mainRtp": 0.643108,
+            "trainRtp": 0.17689243,
+            "totalRtp": 0.82000043
+          },
+          {
+            "symbol": "papaya",
+            "mainRtp": 0.524178,
+            "trainRtp": 0.295816733,
+            "totalRtp": 0.819994733
+          },
+          {
+            "symbol": "bell",
+            "mainRtp": 0.551665,
+            "trainRtp": 0.268326693,
+            "totalRtp": 0.819991693
+          },
+          {
+            "symbol": "watermelon",
+            "mainRtp": 0.613823,
+            "trainRtp": 0.206175299,
+            "totalRtp": 0.819998299
+          },
+          {
+            "symbol": "star",
+            "mainRtp": 0.524178,
+            "trainRtp": 0.295816733,
+            "totalRtp": 0.819994733
+          },
+          {
+            "symbol": "seven",
+            "mainRtp": 0.434556,
+            "trainRtp": 0.385458167,
+            "totalRtp": 0.820014167
+          },
+          {
+            "symbol": "bar",
+            "mainRtp": 0.78768,
+            "trainRtp": 0.032270916,
+            "totalRtp": 0.819950916
+          }
+        ]
+      },
+      {
+        "profile": "baseline",
+        "weights": [
+          18095,
+          7903,
+          7224,
+          3619,
+          18315,
+          121868,
+          10079,
+          17362,
+          115529,
+          30000,
+          18315,
+          120405,
+          18095,
+          7903,
+          85677,
+          6438,
+          18314,
+          100603,
+          10079,
+          10079,
+          100603,
+          30000,
+          18314,
+          105181
+        ],
+        "symbols": [
+          {
+            "symbol": "apple",
+            "mainRtp": 0.731894,
+            "trainRtp": 0.16810757,
+            "totalRtp": 0.90000157
+          },
+          {
+            "symbol": "orange",
+            "mainRtp": 0.723115,
+            "trainRtp": 0.17689243,
+            "totalRtp": 0.90000743
+          },
+          {
+            "symbol": "papaya",
+            "mainRtp": 0.604179,
+            "trainRtp": 0.295816733,
+            "totalRtp": 0.899995733
+          },
+          {
+            "symbol": "bell",
+            "mainRtp": 0.631663,
+            "trainRtp": 0.268326693,
+            "totalRtp": 0.899989693
+          },
+          {
+            "symbol": "watermelon",
+            "mainRtp": 0.693827,
+            "trainRtp": 0.206175299,
+            "totalRtp": 0.900002299
+          },
+          {
+            "symbol": "star",
+            "mainRtp": 0.604179,
+            "trainRtp": 0.295816733,
+            "totalRtp": 0.899995733
+          },
+          {
+            "symbol": "seven",
+            "mainRtp": 0.514551,
+            "trainRtp": 0.385458167,
+            "totalRtp": 0.900009167
+          },
+          {
+            "symbol": "bar",
+            "mainRtp": 0.86772,
+            "trainRtp": 0.032270916,
+            "totalRtp": 0.899990916
+          }
+        ]
+      },
+      {
+        "profile": "generous",
+        "weights": [
+          22285,
+          9841,
+          6662,
+          4400,
+          22534,
+          113736,
+          12600,
+          21451,
+          108268,
+          30000,
+          22534,
+          112474,
+          22284,
+          9841,
+          82519,
+          8175,
+          22534,
+          95393,
+          12600,
+          12600,
+          95393,
+          30000,
+          22534,
+          99342
+        ],
+        "symbols": [
+          {
+            "symbol": "apple",
+            "mainRtp": 0.791888,
+            "trainRtp": 0.16810757,
+            "totalRtp": 0.95999557
+          },
+          {
+            "symbol": "orange",
+            "mainRtp": 0.783112,
+            "trainRtp": 0.17689243,
+            "totalRtp": 0.96000443
+          },
+          {
+            "symbol": "papaya",
+            "mainRtp": 0.664179,
+            "trainRtp": 0.295816733,
+            "totalRtp": 0.959995733
+          },
+          {
+            "symbol": "bell",
+            "mainRtp": 0.691666,
+            "trainRtp": 0.268326693,
+            "totalRtp": 0.959992693
+          },
+          {
+            "symbol": "watermelon",
+            "mainRtp": 0.753824,
+            "trainRtp": 0.206175299,
+            "totalRtp": 0.959999299
+          },
+          {
+            "symbol": "star",
+            "mainRtp": 0.664179,
+            "trainRtp": 0.295816733,
+            "totalRtp": 0.959995733
+          },
+          {
+            "symbol": "seven",
+            "mainRtp": 0.574557,
+            "trainRtp": 0.385458167,
+            "totalRtp": 0.960015167
+          },
+          {
+            "symbol": "bar",
+            "mainRtp": 0.92772,
+            "trainRtp": 0.032270916,
+            "totalRtp": 0.959990916
+          }
+        ]
+      }
+    ],
+    "inPlace": [
+      {
+        "profile": "conservative",
+        "symbols": [
+          {
+            "symbol": "apple",
+            "totalRtp": 0.83413661
+          },
+          {
+            "symbol": "orange",
+            "totalRtp": 0.835143751
+          },
+          {
+            "symbol": "papaya",
+            "totalRtp": 0.845845624
+          },
+          {
+            "symbol": "bell",
+            "totalRtp": 0.842585446
+          },
+          {
+            "symbol": "watermelon",
+            "totalRtp": 0.837342218
+          },
+          {
+            "symbol": "star",
+            "totalRtp": 0.845830822
+          },
+          {
+            "symbol": "seven",
+            "totalRtp": 0.85288161
+          },
+          {
+            "symbol": "bar",
+            "totalRtp": 0.816613049
+          }
+        ]
+      },
+      {
+        "profile": "baseline",
+        "symbols": [
+          {
+            "symbol": "apple",
+            "totalRtp": 0.90903661
+          },
+          {
+            "symbol": "orange",
+            "totalRtp": 0.910443751
+          },
+          {
+            "symbol": "papaya",
+            "totalRtp": 0.919345624
+          },
+          {
+            "symbol": "bell",
+            "totalRtp": 0.918985446
+          },
+          {
+            "symbol": "watermelon",
+            "totalRtp": 0.913742218
+          },
+          {
+            "symbol": "star",
+            "totalRtp": 0.919630822
+          },
+          {
+            "symbol": "seven",
+            "totalRtp": 0.92808161
+          },
+          {
+            "symbol": "bar",
+            "totalRtp": 0.894613049
+          }
+        ]
+      },
+      {
+        "profile": "generous",
+        "symbols": [
+          {
+            "symbol": "apple",
+            "totalRtp": 0.96493661
+          },
+          {
+            "symbol": "orange",
+            "totalRtp": 0.966343751
+          },
+          {
+            "symbol": "papaya",
+            "totalRtp": 0.976345624
+          },
+          {
+            "symbol": "bell",
+            "totalRtp": 0.974785446
+          },
+          {
+            "symbol": "watermelon",
+            "totalRtp": 0.969542218
+          },
+          {
+            "symbol": "star",
+            "totalRtp": 0.977230822
+          },
+          {
+            "symbol": "seven",
+            "totalRtp": 0.98348161
+          },
+          {
+            "symbol": "bar",
+            "totalRtp": 0.960613049
+          }
+        ]
+      }
+    ],
+    "probabilitySeenIn100Spins": {
+      "switchable": 0.9979451252294764,
+      "inPlace": 0.38193132291052656
+    },
+    "noComponentOnly": true
+  },
+  "campaign": {
+    "basketBase": 2,
+    "normalPrice": 2.8,
+    "discountedPaid": 2.52,
+    "giftBaseCost": 0.5,
+    "initialCoinFee": 2,
+    "appleReservation": 6,
+    "conversionRows": [
+      {
+        "paidNewBuyers": 0,
+        "revenue": 0,
+        "basketBaseValue": 0,
+        "giftBaseCost": 0,
+        "discountForegone": 0,
+        "advertisingFee": 2,
+        "marginOverFruitBase": -2
+      },
+      {
+        "paidNewBuyers": 1,
+        "revenue": 2.52,
+        "basketBaseValue": 2,
+        "giftBaseCost": 0.5,
+        "discountForegone": 0.28,
+        "advertisingFee": 2,
+        "marginOverFruitBase": -1.98
+      },
+      {
+        "paidNewBuyers": 2,
+        "revenue": 5.04,
+        "basketBaseValue": 4,
+        "giftBaseCost": 1,
+        "discountForegone": 0.56,
+        "advertisingFee": 2,
+        "marginOverFruitBase": -1.96
+      },
+      {
+        "paidNewBuyers": 3,
+        "revenue": 7.56,
+        "basketBaseValue": 6,
+        "giftBaseCost": 1.5,
+        "discountForegone": 0.84,
+        "advertisingFee": 2,
+        "marginOverFruitBase": -1.94
+      }
+    ]
+  },
+  "dailyRewardCeilings": [
+    3,
+    6,
+    9,
+    9
+  ],
+  "stress": {
+    "seed": 2620313,
+    "scenarios": [
+      {
+        "premiumShare": 0,
+        "upfrontSubsidyCoins": 0,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 22.290333333,
+        "p10": 0.5,
+        "p50": 19.5,
+        "p90": 52.5,
+        "stoppedBefore200SpinsFraction": 0.3,
+        "meanProducedValue": 162.331
+      },
+      {
+        "premiumShare": 0,
+        "upfrontSubsidyCoins": 63,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 83.430666667,
+        "p10": 53.5,
+        "p50": 82.5,
+        "p90": 114.5,
+        "stoppedBefore200SpinsFraction": 0,
+        "meanProducedValue": 179.930666667
+      },
+      {
+        "premiumShare": 0,
+        "upfrontSubsidyCoins": 478,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 498.430666667,
+        "p10": 468.5,
+        "p50": 497.5,
+        "p90": 529.5,
+        "stoppedBefore200SpinsFraction": 0,
+        "meanProducedValue": 179.930666667
+      },
+      {
+        "premiumShare": 0.5,
+        "upfrontSubsidyCoins": 0,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 55.7288,
+        "p10": 15.4,
+        "p50": 55,
+        "p90": 93.4,
+        "stoppedBefore200SpinsFraction": 0.06733333333333333,
+        "meanProducedValue": 175.772333333
+      },
+      {
+        "premiumShare": 0.5,
+        "upfrontSubsidyCoins": 63,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 119.1168,
+        "p10": 83.2,
+        "p50": 118,
+        "p90": 156.4,
+        "stoppedBefore200SpinsFraction": 0,
+        "meanProducedValue": 179.930666667
+      },
+      {
+        "premiumShare": 0.5,
+        "upfrontSubsidyCoins": 478,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 534.1168,
+        "p10": 498.2,
+        "p50": 533,
+        "p90": 571.4,
+        "stoppedBefore200SpinsFraction": 0,
+        "meanProducedValue": 179.930666667
+      },
+      {
+        "premiumShare": 1,
+        "upfrontSubsidyCoins": 0,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 91.3922,
+        "p10": 48.5,
+        "p50": 90.5,
+        "p90": 135.3,
+        "stoppedBefore200SpinsFraction": 0.017333333333333333,
+        "meanProducedValue": 178.558
+      },
+      {
+        "premiumShare": 1,
+        "upfrontSubsidyCoins": 63,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 154.802933333,
+        "p10": 112.9,
+        "p50": 153.5,
+        "p90": 198.3,
+        "stoppedBefore200SpinsFraction": 0,
+        "meanProducedValue": 179.930666667
+      },
+      {
+        "premiumShare": 1,
+        "upfrontSubsidyCoins": 478,
+        "runs": 3000,
+        "maxSpins": 200,
+        "meanEndingCoins": 569.802933333,
+        "p10": 527.9,
+        "p50": 568.5,
+        "p90": 613.3,
+        "stoppedBefore200SpinsFraction": 0,
+        "meanProducedValue": 179.930666667
+      }
+    ],
+    "subsidyDefinitions": {
+      "0": "No reward injection",
+      "63": "Upper sensitivity: beginner 24 + pre-R4 stages 30 + one day tasks 9, all granted upfront",
+      "478": "Same upper sensitivity + legacy lifetime 415, all granted upfront"
+    },
+    "caveats": [
+      "Not stage-completion time/probability or real customer demand.",
+      "Immediate liquidation, fractional fruit and upfront rewards overestimate liquidity; 1.4x is only the highest price scenario in this model.",
+      "Cash costs charged upfront; first 1.5 base-value fruit reserved for gifts instead of sold. Upgrade/campaign legality and real timing are not simulated.",
+      "Does not pay R4 reward before its own threshold. Does not simulate plugin acquisition or loadout legality.",
+      "The existing daily repair 20 and other subsidies are excluded, not removed from production."
+    ]
+  },
+  "remaining": [
+    "Full 3-slot component combinations and integer bet-cost/recycle rounding need production gate integration.",
+    "Recipe/box paths, actual order needs, finite demand, pause/reload and archive migration need author integration simulation.",
+    "No approval, production config change, natural playtest or release is implied."
+  ]
+}

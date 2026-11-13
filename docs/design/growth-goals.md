@@ -4,6 +4,8 @@
 
 日期：2026-11-13。任务 [#262](https://github.com/gy9037/fruit-machine-orders/issues/262)。最新决定见 [DR-015](../decisions/DR-015-引导后任务承接与M1优先.md)，三大阶段沿用 [DR-014](../decisions/DR-014-经营三大阶段与活动社群.md)。M1 剩余工作见 [收口清单](../plan/growth-262/m1-closeout.md)。三大阶段、机台双线、火车优先、跨会话统计、活动获客和阶段内随机日任务已确认。小阶段名称、指标门槛及具体活动／服务细则是初版提案，尚未实现。交互预览见 [plan.packed.html](../plan/growth-262/plan.packed.html)。
 
+本轮补齐的火车／社群／日任务参数见 [系统合同候选](../plan/growth-262/systems-contract.md)，集中确认见 [可视化 HTML](../plan/growth-262/decisions.packed.html)。具体候选优先按该合同核对；原文未定成本／概率示意不作为生产参数。
+
 ## 1. 大阶段、小阶段与章节
 
 **大阶段：水果零售 → 水果店老板 → 供应商。** 大阶段类似后续版本或资料片，主要区别是机器水果产出规模、销售渠道和需求；**小阶段**承载具体成长目标，**章节**随小阶段安排。

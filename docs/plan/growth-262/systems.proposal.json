@@ -1,0 +1,226 @@
+{
+  "id": "m1-growth-systems-candidate-1",
+  "status": "proposal-not-runtime-not-approved",
+  "referenceCommit": "02e14cc0734c49696e99d8985d27fceab64adbe7",
+  "train": {
+    "recommended": "switchable-three",
+    "lamps": 3,
+    "routeDirection": "clockwise",
+    "routeStartWeights": [
+      1,
+      1,
+      1,
+      1,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50
+    ],
+    "switchable": {
+      "luckProbability": 0.06,
+      "trainGivenLuck": 1,
+      "profileTargets": {
+        "conservative": 0.82,
+        "baseline": 0.9,
+        "generous": 0.96
+      }
+    },
+    "inPlaceAlternative": {
+      "trainGivenLuck": 0.08,
+      "remainingLuckUsesExistingGifts": true
+    },
+    "rtpCap": 0.99,
+    "notice": "项目自设的起点权重与火车档；非原厂参数。按押分图案结算，路经 LUCK 占一格但不连锁。"
+  },
+  "upgrade": {
+    "coinCost": 36,
+    "paidFruitBaseValueRequirementCoins": 40,
+    "materialCost": [],
+    "minimumMachineLevel": 1
+  },
+  "campaign": {
+    "feeCoins": 2,
+    "slots": 3,
+    "referrerGiftAppleQty": 2,
+    "prospectIntervalActiveSeconds": 120,
+    "durationActiveSeconds": 480,
+    "joinChanceBp": 7000,
+    "firstBasketAppleQty": 8,
+    "normalPriceBp": 14000,
+    "discountBp": 1000,
+    "couponDurationActiveSeconds": 600,
+    "maxConcurrent": 1,
+    "sameReferrerCooldownActiveSeconds": 600
+  },
+  "service": {
+    "ordinaryMembersCap": 300,
+    "ordinaryDemandIntervalActiveSeconds": 120,
+    "ordinaryDemandPendingCap": 2,
+    "sharedOrderPoolCap": 4,
+    "firstOrderProtectionActiveSeconds": 600,
+    "requestWaitActiveSeconds": 180,
+    "repeatBuyerCooldownActiveSeconds": 600,
+    "missesToWarning": 1,
+    "missesToComplaint": 2,
+    "missesToLeave": 3,
+    "fastDeliverySeconds": 60,
+    "memberPendingOpportunityCap": 1,
+    "couponOfferPersistsUntilExpiry": true,
+    "allOfferSourcesShareScheduler": true
+  },
+  "dailies": {
+    "maxCards": 3,
+    "rewardCoinsByStage": [
+      1,
+      2,
+      3,
+      3
+    ],
+    "recentTemplateWeightMultiplier": 0.5,
+    "templates": [
+      {
+        "id": "sell_any",
+        "type": "sales",
+        "metric": "paidFruitBaseValue",
+        "targets": [
+          2,
+          4,
+          6,
+          8
+        ],
+        "weights": [
+          4,
+          4,
+          4,
+          5
+        ],
+        "requires": "availableUnreservedFruitBaseValueAtLeastTarget"
+      },
+      {
+        "id": "fulfil",
+        "type": "service",
+        "metric": "distinctPaidOrdersDelivered",
+        "targets": [
+          1,
+          1,
+          2,
+          2
+        ],
+        "weights": [
+          1,
+          4,
+          3,
+          4
+        ],
+        "requires": "existingAchievableOrdersAtLeastTarget"
+      },
+      {
+        "id": "revisit",
+        "type": "relationship",
+        "metric": "distinctVisitConversation",
+        "targets": [
+          1,
+          1,
+          2,
+          2
+        ],
+        "weights": [
+          4,
+          3,
+          2,
+          2
+        ],
+        "requires": "knownReturningCustomersAtLeastTarget"
+      },
+      {
+        "id": "repeat_sale",
+        "type": "sales",
+        "metric": "distinctExistingBuyerPaidOpportunities",
+        "targets": [
+          0,
+          1,
+          1,
+          2
+        ],
+        "weights": [
+          0,
+          4,
+          3,
+          4
+        ],
+        "requires": "pendingRepeatBuyerOffersAtLeastTarget"
+      },
+      {
+        "id": "equipped_sale",
+        "type": "build",
+        "metric": "paidFruitValueProducedWithCurrentLegalPluginSnapshot",
+        "targets": [
+          0,
+          0,
+          4,
+          6
+        ],
+        "weights": [
+          0,
+          0,
+          4,
+          4
+        ],
+        "requires": "ownedLegalPluginAndTaggedUnreservedFruitValueAtLeastTarget"
+      },
+      {
+        "id": "clear_surplus",
+        "type": "stock",
+        "metric": "unreservedNonGoalItemSoldQty",
+        "targets": [
+          1,
+          1,
+          2,
+          2
+        ],
+        "weights": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "requires": "surplusExcludingPinnedGoalMaterialsAtLeastTarget"
+      },
+      {
+        "id": "independent_spin",
+        "type": "machine",
+        "metric": "nonTeachingSpinCompleted",
+        "targets": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "weights": [
+          3,
+          2,
+          2,
+          1
+        ],
+        "requires": "spendableCreditsAtLeastTargetAtOnePointCost"
+      }
+    ],
+    "stageSelection": "firstUnachievedInR1R2R3OtherwiseR4"
+  }
+}
