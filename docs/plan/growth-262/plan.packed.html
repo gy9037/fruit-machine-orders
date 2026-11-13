@@ -1904,19 +1904,21 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 </script>
 <style data-mock-shared>body{margin:0;font:15px/1.65 system-ui;color:#283e38}*{box-sizing:border-box}.panel{padding:22px;background:#f5f1e7;border:1px solid #ddd4bd;border-radius:14px}h3{font-size:23px;margin:4px 0 12px}h4{margin:0 0 8px}.dim{font-size:13px;color:#67776d}.row{background:#fffdf7;padding:12px;margin:9px 0;border-radius:9px}.selected{border:2px solid #477a60}.next{color:#35694f;font-weight:650}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pill{display:inline-block;border-radius:20px;padding:3px 10px;background:#dae6d7;font-size:12px}p{margin:7px 0}.num{font-size:28px;font-weight:700}.button{display:inline-block;padding:7px 12px;background:#3e7157;color:white;border-radius:7px;margin-top:7px}</style>
 <body><header><h1>小店目标与机台成长</h1><details class="thread"><summary>来源 · 用户已定方向</summary>
+<doc-quote via="prompt" from="用户" at="2026-11-13">可以考虑完成引导后，还需要做几个任务或者操作，不需要强制，只要保证玩家对任务系统有概念</doc-quote>
+<doc-quote via="prompt" from="用户" at="2026-11-13">当前还是需要先把M1点内容全部梳理完，尽快达到验收上线的标准</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">大的剧情阶段分为：水果零售、水果店老板、供应商</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">不能无偿、随机进行推荐、转介绍。</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">每日任务不能完全固定，而是有多种类型，进行随机。随机的内容需要和当前阶段相符合。</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">长期任务是辅助长期目标、里程碑的。 每日任务是对长期任务的可操作的拆解，玩家处在不同阶段的时候，每日任务也需要做适当的优化和调整。</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">机器能力部分，我希望是有两条路径同时推进的。</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">剧情部分可以先记任务，实现部分可以放在后面。</doc-quote>
-</details></header><main><doc-plan rev="2">
-<doc-claim><p>玩家看得见下一段经营目标。</p>
-<doc-mock frame="none" w="460" caption="初版：当前细化零售，后续大阶段分版本展开。"><template><div class="panel"><div class="dim">成长路线 · 大阶段 / 小阶段 / 章节</div><h3>水果零售</h3><div class="row">R1 开张试卖 → R2 招揽街坊<p class="dim">跑通循环 · 花预算办活动 · 服务第一批需求</p></div><div class="row selected"><span class="pill">当前目标示意 · R3</span><h4>机台初成</h4><p>整机二级解锁火车，插件并行成长。</p><span class="next">查看升级准备 →</span></div><div class="row">R4 生意有起色<p class="dim">产得出 · 卖得动 · 留有本钱</p></div><div class="row"><h4>后续版本 · 水果店老板</h4><p>立起店面 → 拓宽销路<br>形成经营专长 → 供销稳当</p></div><div class="row"><h4>后续版本 · 供应商</h4><p>首份供货 → 稳定履约 → 供货专长</p><p class="dim">每个小阶段安排章节；未开放内容不生成任务。</p></div></div></template></doc-mock>
+</details></header><main><doc-plan rev="3">
+<doc-claim><p>引导后仍有任务引导经营。</p>
+<doc-mock frame="none" w="460" caption="承接草案：不锁操作，可随时收起并继续经营。"><template><div class="panel"><div class="dim">当前阶段 · R1 开张试卖</div><h3>接下来，试着自己经营</h3><div class="row"><span class="pill">引导已完成</span><p>修好机器、淘货、出果和第一笔教学销售已记录。</p></div><div class="row selected"><h4>挑想做的开始</h4><p>○ 自主开机一次 → 机台<br>○ 做一笔自己的卖果生意 → 库存<br>○ 接待一位街坊 → 门口<br>○ 查看并追踪成长目标 → 成长</p><p class="dim">没有库存或客人时，显示原因和其他可选行动。无需先接任务，不要求中奖。</p></div><div class="row"><h4>任务一直在这里</h4><p>长期目标 · 今日任务 · 完成记录</p><p class="dim">可收起，随时从任务入口回来。自然完成行动会自动记录进度。</p></div><p class="dim">初版建议：任意两项后完成 R1；不锁其他玩法、不要求领奖。数量待细化。</p><span class="button">收起，继续经营</span></div></template></doc-mock>
 <doc-claim><p>章节跟随小阶段展开。</p><doc-code title="已定结构 · DR-014" lang="text"><script type="text/plain">水果零售 → 水果店老板 → 供应商。
 大阶段对应产出规模、销售渠道与后续版本。
 小阶段承载成长目标，章节围绕小阶段安排。
-当前重点 R1—R4，后续阶段仅规划与铺垫。
+当前重点 R1—R4；新机器与店铺定位仅记录 #265。
 提前升级立即可玩，章节识别已有成果。
 零售尾声先铺垫开店，再由店老板铺垫供货。</script></doc-code></doc-claim></doc-claim>
 <doc-claim><p>经营水平决定阶段里程碑。</p>
@@ -1977,5 +1979,5 @@ P、S、q、C、窗口长度 W 均未定。
   activeBusinessMs: number;
   presentationSeen: Record<string, boolean>;
 }</script></doc-schema></doc-claim>
-<doc-claim aux="scope"><p>本轮交付设计，剧情后续制作。</p><ul><li>用户已定 A 主线、B 核心、C 丰富内容，以及机台双线成长。</li><li>三大阶段、火车优先、跨会话、活动获客和阶段随机日任务已定；具体小阶段与参数是初版。</li><li>剧情任务 #263 已登记。已有叙事文字，完成演出尚未实现验收。</li><li>当前细化水果零售；店老板、供应商及高级玩法分版本铺垫。</li><li>需要领域逻辑、统计、存档迁移和 UI，不只改配置表。</li><li>完整规则与来源见 docs/design/growth-goals.md。</li><li>本轮没有修改游戏逻辑、配置、素材、存档或部署。</li></ul></doc-claim>
+<doc-claim aux="scope"><p>本轮交付设计，剧情后续制作。</p><ul><li>用户已定 A 主线、B 核心、C 丰富内容，以及机台双线成长。</li><li>三大阶段、火车优先、跨会话、活动获客和阶段随机日任务已定；具体小阶段与参数是初版。</li><li>剧情任务 #263 后续处理；目标与阶段完成反馈仍需可见。</li><li>M1 优先：零售目标、首次火车、社群活动、阶段随机任务与统一验收。</li><li>需要领域逻辑、统计、存档迁移和 UI，不只改配置表。</li><li>完整设计见 docs/design/growth-goals.md；上线缺口见同目录 m1-closeout.md。</li><li>本轮没有修改游戏逻辑、配置、素材、存档或部署。</li></ul></doc-claim>
 </doc-plan></main></body></html>
