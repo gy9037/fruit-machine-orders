@@ -2,20 +2,23 @@
 <link rel="stylesheet" href="htmlplan.css"><script src="htmlplan.js" defer></script>
 <style data-mock-shared>body{margin:0;font:15px/1.65 system-ui;color:#283e38}*{box-sizing:border-box}.panel{padding:22px;background:#f5f1e7;border:1px solid #ddd4bd;border-radius:14px}h3{font-size:23px;margin:4px 0 12px}h4{margin:0 0 8px}.dim{font-size:13px;color:#67776d}.row{background:#fffdf7;padding:12px;margin:9px 0;border-radius:9px}.selected{border:2px solid #477a60}.next{color:#35694f;font-weight:650}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pill{display:inline-block;border-radius:20px;padding:3px 10px;background:#dae6d7;font-size:12px}p{margin:7px 0}.num{font-size:28px;font-weight:700}.button{display:inline-block;padding:7px 12px;background:#3e7157;color:white;border-radius:7px;margin-top:7px}</style>
 <body><header><h1>小店目标与机台成长</h1><details class="thread"><summary>来源 · 用户已定方向</summary>
+<doc-quote via="prompt" from="用户" at="2026-11-13">大的剧情阶段分为：水果零售、水果店老板、供应商</doc-quote>
+<doc-quote via="prompt" from="用户" at="2026-11-13">不能无偿、随机进行推荐、转介绍。</doc-quote>
+<doc-quote via="prompt" from="用户" at="2026-11-13">每日任务不能完全固定，而是有多种类型，进行随机。随机的内容需要和当前阶段相符合。</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">长期任务是辅助长期目标、里程碑的。 每日任务是对长期任务的可操作的拆解，玩家处在不同阶段的时候，每日任务也需要做适当的优化和调整。</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">机器能力部分，我希望是有两条路径同时推进的。</doc-quote>
 <doc-quote via="prompt" from="用户" at="2026-11-13">剧情部分可以先记任务，实现部分可以放在后面。</doc-quote>
-</details></header><main><doc-plan rev="1">
+</details></header><main><doc-plan rev="2">
 <doc-claim><p>玩家看得见下一段经营目标。</p>
-<doc-mock frame="none" w="460" caption="低保真草图：两大阶段拆成五段成长。"><template><div class="panel"><div class="dim">荣记修理铺 · 成长路线</div><h3>从一台机器到一门生意</h3><div class="row">✓ 把机器用起来<p class="dim">出果、卖钱，装上第一件插件</p></div><div class="row selected"><span class="pill">当前关注</span><h4>做出自己的机台</h4><p>解锁第一种新玩法，试出适合自己的配装。</p><span class="next">下一步：准备整机二级所需材料 →</span></div><div class="row">③ 生意有起色<p class="dim">机台有成长 · 果子卖得动 · 留有本钱</p></div><div class="row">第二章 · 供应商<p>④ 首次供货 → ⑤ 形成经营专长</p><span class="dim">后续路线，尚未开放</span></div></div></template></doc-mock>
-<doc-claim><p>小阶段保留原有两章结构。</p><doc-code title="历史依据与本轮变化" lang="text"><script type="text/plain">历史：散客销售／社群运营 → 供应商。
-本轮：机台成长是核心，经营提供资源与用途。
-原“一次升级 + 五熟客 + 有起色”是旧门槛基线。
-不恢复欠租／盘下街机厅的旧三阶段。
-具体五小段与门槛是提案，供应商仍属后续路线。
-出处：docs/story/00-world.md §6；DR-013。</script></doc-code></doc-claim></doc-claim>
+<doc-mock frame="none" w="460" caption="初版：当前细化零售，后续大阶段分版本展开。"><template><div class="panel"><div class="dim">成长路线 · 大阶段 / 小阶段 / 章节</div><h3>水果零售</h3><div class="row">R1 开张试卖 → R2 招揽街坊<p class="dim">跑通循环 · 花预算办活动 · 服务第一批需求</p></div><div class="row selected"><span class="pill">当前目标示意 · R3</span><h4>机台初成</h4><p>整机二级解锁火车，插件并行成长。</p><span class="next">查看升级准备 →</span></div><div class="row">R4 生意有起色<p class="dim">产得出 · 卖得动 · 留有本钱</p></div><div class="row"><h4>后续版本 · 水果店老板</h4><p>立起店面 → 拓宽销路<br>形成经营专长 → 供销稳当</p></div><div class="row"><h4>后续版本 · 供应商</h4><p>首份供货 → 稳定履约 → 供货专长</p><p class="dim">每个小阶段安排章节；未开放内容不生成任务。</p></div></div></template></doc-mock>
+<doc-claim><p>章节跟随小阶段展开。</p><doc-code title="已定结构 · DR-014" lang="text"><script type="text/plain">水果零售 → 水果店老板 → 供应商。
+大阶段对应产出规模、销售渠道与后续版本。
+小阶段承载成长目标，章节围绕小阶段安排。
+当前重点 R1—R4，后续阶段仅规划与铺垫。
+提前升级立即可玩，章节识别已有成果。
+零售尾声先铺垫开店，再由店老板铺垫供货。</script></doc-code></doc-claim></doc-claim>
 <doc-claim><p>经营水平决定阶段里程碑。</p>
-<doc-mock frame="none" w="460" caption="示意状态：门槛数值待测算，不是运行数据。"><template><div class="panel"><div class="dim">第一章 · 阶段目标</div><h3>把小生意做起来</h3><div class="row">✓ 机台成长<p class="dim">整机二级 + 一件插件完成材料升级</p></div><div class="row">◐ 产销能力<p>本期产出：接近目标<br>本期售出：还需继续经营</p><p class="dim">同时看产出与售出基础价值；库存可以留用。</p></div><div class="row">◐ 周转本钱<p class="dim">可用资金包含可退机台分，排除冻结款。</p></div><p class="dim">记录可跨次游玩累积。达成永久保留，之后花钱升级不会失去里程碑。</p></div></template></doc-mock>
+<doc-mock frame="none" w="460" caption="示意状态：门槛数值待测算，不是运行数据。"><template><div class="panel"><div class="dim">水果零售 · R4 里程碑</div><h3>把小生意做起来</h3><div class="row">✓ 机台成长<p class="dim">整机二级 + 一件插件完成材料升级</p></div><div class="row">◐ 产销能力<p>本期产出：接近目标<br>本期售出：还需继续经营</p><p class="dim">显示品类件数与基础价值；赠果另记成本。</p></div><div class="row">◐ 周转本钱<p class="dim">包含可退机台分，扣除冻结款及活动支付预留。</p></div><p class="dim">记录可跨次游玩累积。达成永久保留，之后花钱升级不会失去里程碑。</p></div></template></doc-mock>
 <doc-claim><p>产销按有效经营窗口统计。</p><doc-code title="判定草案 · 具体阈值待测算" lang="text"><script type="text/plain">成长历史满足 AND 窗口产出 ≥ P
 AND 窗口水果售出价值 ≥ S AND 产销流量比 ≥ q
 AND 窗口合格时可用经营资金 ≥ C。
@@ -25,10 +28,10 @@ P、S、q、C、窗口长度 W 均未定。
 可售旧库存；流量比不是本批水果售罄率。
 自然日另显示今日件数；不外推虚构日产量。
 达成先保存；不要求领奖，未领钱不计可用资产。</script></doc-code>
-<doc-ask id="window"><p>阶段产销按什么周期评估？</p><label><input type="radio" name="window" value="active" checked>跨会话的有效经营窗口<small>进度不受日切影响</small></label><label><input type="radio" name="window" value="calendar">自然日累计产销<small>深夜开始可能跨日等待</small></label></doc-ask></doc-claim></doc-claim>
+<doc-note tone="ok"><strong>已定</strong> 使用跨会话有效经营窗口；每日产销另行展示。W 和门槛待测算。</doc-note></doc-claim></doc-claim>
 <doc-claim><p>升级和插件提供两种成长。</p>
-<doc-mock frame="none" w="460" caption="玩法顺序为讨论草图。"><template><div class="panel"><div class="dim">机台成长 · 两条路同时推进</div><h3>想解锁什么，想擅长什么</h3><div class="row selected"><span class="pill">整机升级 · 新玩法</span><h4>二级：LUCK 火车</h4><p>火车经过灯盘，连续亮起一组奖励。</p><p class="dim">金币与材料 → 解锁可使用的玩法<br>三级候选：中奖后比大小</p><span class="button">查看玩法与升级准备</span></div><div class="row"><span class="pill">插件 · 配装用途</span><h4>让这台机器适合你的需求</h4><p>数量增益 / 品类概率 / 后期奖励排除</p><p class="dim">显示能力、成本和组合限制。插件等级不等于整机等级。</p><span class="next">查看当前配装 →</span></div></div></template></doc-mock>
-<doc-ask id="unlock"><p>首次整机升级先解锁什么？</p><label><input type="radio" name="unlock" value="train" checked>LUCK 火车<small>延伸现有跑灯体验</small></label><label><input type="radio" name="unlock" value="guess">比大小<small>先增加中奖后的主动选择</small></label></doc-ask>
+<doc-mock frame="none" w="460" caption="成长方向已定；具体成本和概率待测算。"><template><div class="panel"><div class="dim">机台成长 · 两条路同时推进</div><h3>想解锁什么，想擅长什么</h3><div class="row selected"><span class="pill">整机升级 · 新玩法</span><h4>二级：LUCK 火车</h4><p>火车经过灯盘，连续亮起一组奖励。</p><p class="dim">金币与材料 → 解锁可使用的玩法<br>后续：中奖后比大小</p><span class="button">查看玩法与升级准备</span></div><div class="row"><span class="pill">插件 · 配装用途</span><h4>让这台机器适合你的需求</h4><p>数量增益 / 品类概率 / 后期奖励排除</p><p class="dim">显示能力、成本和组合限制。插件等级不等于整机等级。</p><span class="next">查看当前配装 →</span></div></div></template></doc-mock>
+<doc-note tone="ok"><strong>已定</strong> 二级先火车，之后比大小；整机与插件并行成长。</doc-note>
 <doc-claim><p>新玩法必须与插件共同结算。</p><doc-code title="规则边界草案" lang="text"><script type="text/plain">升级解锁玩法，不直接承诺更高整体 RTP。
 新 LUCK 分配概率预算，不无成本叠加赠奖。
 暂沿用合法组合 RTP ≤ 0.99；改变需另提方案。
@@ -38,19 +41,24 @@ P、S、q、C、窗口长度 W 均未定。
 比大小先建议只用本局未入账直接机台分。
 水果照常入库；若全奖参与，需另做暂存结算。
 开奖锁定规则；刷新不重抽、不重复发放。</script></doc-code></doc-claim></doc-claim>
-<doc-claim><p>社群扩张不依赖逐人制作。</p>
-<doc-mock frame="none" w="460" caption="全部为虚构示意数值，批量售卖尚未实现。"><template><div class="panel"><div class="dim">手机 · 邻里水果群</div><h3>群里热闹，经营仍然轻便</h3><div class="pair"><div class="row"><div class="num">236</div>群成员</div><div class="row"><div class="num">34</div>近期活跃买家</div></div><div class="row">口碑转介绍 +12 人<p class="dim">按真实成交汇总，不必逐人上门邀请。</p></div><div class="row selected"><h4>今日可售 · 一次设置</h4><p>苹果 20 份 / 西瓜 6 份</p><p class="dim">发布前确认价格、期限与库存预留；有限需求内逐笔成交。</p><span class="button">设置本次售卖</span></div><div class="row">街坊动态<p class="dim">八位具名街坊继续承担互动与故事。</p></div></div></template></doc-mock>
-<doc-claim><p>普通成员按需求规模管理。</p><doc-code title="社群规则草案" lang="text"><script type="text/plain">种子街坊 → 销售口碑 → 普通成员转介绍。
-中期加入邻里推荐，低频汇总展示。
-群人数、活跃买家与复购分开记录。
-需求受人数、活跃率、购买频次与容量共同限制。
-订单仍来自已入群成员，不恢复匿名公共订单。
-汇总售卖预留库存；可撤回未成交部分。
-同份水果不能同时交给两个需求。
-增长按已结算销售去重，不靠拆单无限刷人。</script></doc-code></doc-claim></doc-claim>
-<doc-claim><p>每日任务帮助推进长期目标。</p>
-<doc-mock frame="none" w="460" caption="任务内容示例；固定累计次数不再作为主线。"><template><div class="panel"><div class="dim">今天做什么</div><h3>向第一种新玩法再近一步</h3><div class="row selected"><span class="pill">当前长期目标</span><h4>把整机升到二级</h4><p>升级准备：金币尚有缺口，材料尚有缺件</p></div><div class="row">① 卖出当前可售水果<p class="dim">帮助：补足升级资金</p></div><div class="row">② 完成能力范围内的订单<p class="dim">帮助：回款与社群口碑</p></div><div class="row">③ 整理闲置杂物<p class="dim">帮助：为淘货准备资金；不强迫出售材料</p></div><p class="dim">阶段变化后调整任务。今天不完成，不扣长期进度。</p></div></template></doc-mock>
-<doc-claim><p>任务刷新保留既有进度权益。</p><doc-code title="任务与旧档规则草案" lang="text"><script type="text/plain">按阶段、解锁玩法和当前目标生成任务。
+<doc-claim><p>活动获客，服务决定留存。</p>
+<doc-mock frame="none" w="460" caption="虚构示意数据：实际成本、阈值与人数待测算。"><template><div class="panel"><div class="dim">手机 · 邻里水果群</div><h3>拉得来，也要接得住</h3><div class="pair"><div class="row"><div class="num">236</div>当前群成员</div><div class="row"><div class="num">+9</div>新增 12 · 离群 3</div></div><div class="row selected"><h4>活动 · 老客带新</h4><p>新客首单完成后，推荐人获得赠果。</p><p class="dim">已预留 20 个苹果，已发放 6 个。<br>未结承诺继续保留，不能重复推荐领奖。</p><span class="button">查看预算与活动结果</span></div><div class="row"><h4>服务提醒 · 有客户开始抱怨</h4><p>部分需求连续无人响应。优先看看当前能满足的需求。</p><p class="dim">先预警，再流失；成功履约可改善。离线期间不累计等待。</p><span class="next">查看需求与服务记录 →</span></div></div></template></doc-mock>
+<doc-claim><p>普通成员按需求规模管理。</p><doc-code title="活动与服务 · 细则初版" lang="text"><script type="text/plain">推荐必须来自有成本的活动，不免费随机涨人。
+预算和赠果先预留，实际履约才结算推荐奖励。
+预留不是消耗；折扣按实收记账，不重复扣钱。
+普通成员先入群再有订单；人数不等于需求量。
+响应数量、等待时间和交付速度影响服务状态。
+正常 → 等待不满 → 抱怨 → 离群。
+可见适配需求才计等待；离线、搜箱暂停。
+单次拒绝不扣金币，反复不响应有关系后果。
+离群不取消已接订单和已承诺奖励。
+未用券沿原期限；原身份回群兑现，不重复奖。
+按事务去重；赠品不计付费销量。</script></doc-code></doc-claim></doc-claim>
+<doc-claim><p>每日任务按阶段随机组合。</p>
+<doc-mock frame="none" w="460" caption="两日示例：类型和内容随机，长期方向保持一致。"><template><div class="panel"><div class="dim">任务 · R3 机台初成</div><h3>今天有不同的推进方式</h3><div class="row selected"><span class="pill">长期目标</span><h4>准备整机二级</h4><p>围绕升级资金、材料与经营能力推进。</p></div><div class="row"><h4>今日组合示例</h4><p>售卖适配水果<br>履约现有需求<br>处理非预留闲置物品</p></div><div class="row"><h4>另一天可能出现</h4><p>用现有配置完成匹配销售<br>完成预算允许的带新活动</p></div><p class="dim">先筛阶段和能力，再随机抽取。当天保存结果，刷新不重抽；不会要求尚未解锁的玩法或稀有中奖。</p></div></template></doc-mock>
+<doc-claim><p>任务刷新保留既有进度权益。</p><doc-code title="任务与旧档规则草案" lang="text"><script type="text/plain">先按阶段、能力与预算过滤，再加权随机。
+不放回抽取，尽量分散类型，降低近期重复。
+日任务随机与机台开奖分离，当日保存结果。
 不要求稀有中奖，不要求每日买箱。
 跨阶段保留本日任务，次日使用新模板。
 旧任务沿原口径保留，奖励按版本映射去重。
@@ -67,5 +75,5 @@ P、S、q、C、窗口长度 W 均未定。
   activeBusinessMs: number;
   presentationSeen: Record<string, boolean>;
 }</script></doc-schema></doc-claim>
-<doc-claim aux="scope"><p>本轮交付设计，剧情后续制作。</p><ul><li>用户已定 A 主线、B 核心、C 丰富内容，以及机台双线成长。</li><li>五小段、玩法顺序、社群售卖与指标组合是提案；默认选项不是批准。</li><li>剧情任务 #263 已登记。已有叙事文字，完成演出尚未实现验收。</li><li>第一章先细化；供应商、高级玩法与排除插件分批设计。</li><li>需要领域逻辑、统计、存档迁移和 UI，不只改配置表。</li><li>完整规则与来源见 docs/design/growth-goals.md。</li><li>本轮没有修改游戏逻辑、配置、素材、存档或部署。</li></ul></doc-claim>
+<doc-claim aux="scope"><p>本轮交付设计，剧情后续制作。</p><ul><li>用户已定 A 主线、B 核心、C 丰富内容，以及机台双线成长。</li><li>三大阶段、火车优先、跨会话、活动获客和阶段随机日任务已定；具体小阶段与参数是初版。</li><li>剧情任务 #263 已登记。已有叙事文字，完成演出尚未实现验收。</li><li>当前细化水果零售；店老板、供应商及高级玩法分版本铺垫。</li><li>需要领域逻辑、统计、存档迁移和 UI，不只改配置表。</li><li>完整规则与来源见 docs/design/growth-goals.md。</li><li>本轮没有修改游戏逻辑、配置、素材、存档或部署。</li></ul></doc-claim>
 </doc-plan></main></body></html>
