@@ -1,5 +1,11 @@
 // #221 续 5：按客人拍坐姿、悬停、人物点击打开的接待、离场空凳，并做一次换人。
 // 用法：node scripts/capture-guest-layers.mjs <预览地址> <输出目录> [a_fen,lao_chen,wan_li]
+// 续 6：node scripts/capture-guest-layers.mjs <预览地址> <输出目录> --break <客人键>:<层 id>
+//   用 page.route 让这一层的图片请求失败（地址里的 #客人键不会发给服务器，匹配时先去掉）。
+//   构建把相同字节合成同一个地址时，按文件名匹配，不按客人目录。
+//   一种窗口。断言写到标准输出，并追加到输出目录的 shots.txt。
+//   独有的层只关掉这一位，再用另一位有包客人的存档打开新页面，确认他仍是分层。
+//   共用的层则让用到这张图的每位坐姿客人各开一页，并在送客后核对梁叔的空凳。
 // Playwright 用 PLAYWRIGHT_MODULE 指向的路径，否则 import 'playwright'。
 //
 // 点击点与续 4 相同：人物层不透明、落在这位客人的 person_hit_path 内、
@@ -10,14 +16,27 @@
 // 断言页面上不再有阿芬的 data-customer-key，也不再有阿芬自己的人物层和鞋影层。
 // 凳子层的 id 和别的客人相同，换人后若下一位也用分层包，这些 id 会挂在下一位名下。
 
+import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [preview, outArg, guestArg] = process.argv.slice(2);
-if (!preview || !outArg) {
+const argv = process.argv.slice(2);
+let breakArg = '';
+const positionals = [];
+for (let i = 0; i < argv.length; i += 1) {
+  const item = argv[i];
+  if (item === '--break') {
+    breakArg = argv[i + 1] ?? '';
+    i += 1;
+  } else if (item.startsWith('--break=')) breakArg = item.slice('--break='.length);
+  else positionals.push(item);
+}
+const [preview, outArg, guestArg] = positionals;
+if (!preview || !outArg || (breakArg !== '' && !breakArg.includes(':'))) {
   console.error('用法: node scripts/capture-guest-layers.mjs <预览地址> <输出目录> [a_fen,lao_chen,wan_li]');
+  console.error('      node scripts/capture-guest-layers.mjs <预览地址> <输出目录> --break <客人键>:<层 id>');
   process.exit(2);
 }
 
@@ -368,6 +387,331 @@ async function captureSwap(browser, save) {
   }
 }
 
+function readPacks() {
+  const found = [];
+  const guestRoot = join(root, 'assets/plan-art/local-r25/guest-layers');
+  if (existsSync(guestRoot)) {
+    for (const name of readdirSync(guestRoot)) {
+      const dir = join(guestRoot, name);
+      const placementPath = join(dir, 'placement.json');
+      if (!existsSync(placementPath)) continue;
+      found.push({ key: name, dir, placement: JSON.parse(readFileSync(placementPath, 'utf8')) });
+    }
+  }
+  const liangDir = join(root, 'assets/plan-art/local-r25/liang-layers');
+  if (existsSync(join(liangDir, 'placement.json'))) {
+    found.push({ key: 'liang_shu', dir: liangDir, placement: JSON.parse(readFileSync(join(liangDir, 'placement.json'), 'utf8')) });
+  }
+  return found;
+}
+
+function fileSha(dir, file) {
+  return createHash('sha256').update(readFileSync(join(dir, file))).digest('hex');
+}
+
+function usersOf(packs, sha) {
+  const users = [];
+  for (const pack of packs) {
+    for (const layer of pack.placement.layers ?? []) {
+      if (fileSha(pack.dir, layer.file) !== sha) continue;
+      users.push({ key: pack.key, layerId: layer.id, states: layer.states ?? [], file: layer.file });
+    }
+  }
+  return users;
+}
+
+function personLayerId(pack) {
+  const layer = (pack?.placement.layers ?? []).find((item) => item.states?.includes('sitting-fixed') && /visible/i.test(item.id) && !/stool|shadow|occlusion|wood|bench|reflection|patch/i.test(item.id));
+  return layer?.id ?? '';
+}
+
+async function clickTest(page, testid) {
+  const clicked = await page.evaluate((id) => {
+    const el = document.querySelector(`[data-testid="${id}"]`);
+    if (!(el instanceof HTMLElement)) return false;
+    el.click();
+    return true;
+  }, testid);
+  if (!clicked) throw new Error(`找不到 ${testid}`);
+}
+
+async function poll(page, fn, arg, ready, label, steps = 40) {
+  let last = null;
+  for (let i = 0; i < steps; i += 1) {
+    last = await page.evaluate(fn, arg);
+    if (ready(last)) return last;
+    await page.clock.fastForward(250);
+  }
+  throw new Error(`${label}：${JSON.stringify(last)}`);
+}
+
+function hasGuest(key) {
+  return document.querySelector(`[data-customer-key="${key}"]`) !== null;
+}
+
+function visitOpen() {
+  return document.querySelector('[data-testid=visit-page]') !== null;
+}
+
+function visitClosedGuest(key) {
+  return document.querySelector('[data-testid=visit-page]') === null && document.querySelector(`[data-customer-key="${key}"]`) !== null;
+}
+
+function probeInPage({ key, layerIds }) {
+  const group = document.querySelector(`[data-customer-key="${key}"][data-source="guest-layers"], [data-customer-key="${key}"][data-source="liang-layers"]`);
+  const present = layerIds.filter((id) => document.querySelector(`[data-layer-id="${id}"]`) !== null);
+  const bodyId = `GUEST-${key.toUpperCase()}-BODY`;
+  return {
+    layered: group !== null,
+    source: group?.getAttribute('data-source') ?? '',
+    state: group?.getAttribute('data-liang-state') ?? '',
+    present,
+    layerCount: document.querySelectorAll('[data-layer-id]').length,
+    hit: document.querySelector('[data-liang-hit]') !== null,
+    stool: document.querySelector('[data-asset-id="STOOL-REGISTERED"]') !== null,
+    body: document.querySelector(`[data-asset-id="${bodyId}"]`) !== null,
+    empty: document.querySelector('[data-liang-state="empty-inferred"]') !== null,
+    visit: document.querySelector('[data-testid=visit-page]') !== null,
+    seated: [...new Set([...document.querySelectorAll('[data-customer-key]')].map((node) => node.getAttribute('data-customer-key')))],
+  };
+}
+
+function judge(checks) {
+  const lines = [];
+  const bad = [];
+  for (const [ok, text] of checks) {
+    lines.push(`${ok ? '通过' : '失败'} ${text}`);
+    if (!ok) bad.push(text);
+  }
+  return { lines, bad };
+}
+
+function oldChecks(name, key, probe) {
+  return judge([
+    [!probe.layered, `断言：没有 data-customer-key=${key} 的分层组`],
+    [probe.layerCount === 0, `断言：页面上没有 ${name} 的任何 data-layer-id（实际还有 ${probe.layerCount} 个：${probe.present.join(',') || '无'}）`],
+    [probe.stool, `断言：旧凳子 STOOL-REGISTERED 回来了`],
+    [probe.body, `断言：人物是旧的 BODY 层 GUEST-${key.toUpperCase()}-BODY`],
+    [!probe.hit, `断言：热区是旧的，没有 data-liang-hit`],
+  ]);
+}
+
+function layeredChecks(name, key, probe, personId) {
+  return judge([
+    [probe.layered && probe.state === 'sitting-fixed', `断言：${name}（${key}）照常是坐姿分层`],
+    [probe.present.includes(personId), `断言：${name} 的人物层 ${personId} 还在`],
+    [!probe.body, `断言：${name} 没有退回旧 BODY`],
+    [probe.hit, `断言：${name} 的热区仍是分层热区 data-liang-hit`],
+  ]);
+}
+
+async function runBreak(spec) {
+  const splitAt = spec.indexOf(':');
+  const breakKey = spec.slice(0, splitAt);
+  const breakLayer = spec.slice(splitAt + 1);
+  const packs = readPacks();
+  const pack = packs.find((item) => item.key === breakKey);
+  if (pack === undefined) throw new Error(`找不到 ${breakKey} 的 placement.json`);
+  const layer = (pack.placement.layers ?? []).find((item) => item.id === breakLayer);
+  if (layer === undefined) throw new Error(`${breakKey} 的包里没有层 ${breakLayer}`);
+  const sha = fileSha(pack.dir, layer.file);
+  const users = usersOf(packs, sha);
+  const keysUsing = [...new Set(users.map((item) => item.key))];
+  const shared = keysUsing.length > 1;
+  const stem = basename(layer.file, '.png');
+  const layerIds = (pack.placement.layers ?? []).map((item) => item.id);
+  const lines = [];
+  const say = (text) => { lines.push(text); console.log(text); };
+  mkdirSync(outDir, { recursive: true });
+  say(`--break ${breakKey}:${breakLayer}`);
+  say(`文件 ${layer.file}  sha256 ${sha}`);
+  say(shared
+    ? `这张图被这些包共用：${users.map((item) => `${item.key}:${item.layerId}[${item.states.join('+')}]`).join('，')}`
+    : `这张图只在 ${breakKey} 的 ${breakLayer}`);
+  const sittingOthers = keysUsing.filter((key) => key !== breakKey && users.some((item) => item.key === key && item.states.includes('sitting-fixed')));
+  const otherPackKey = packs.map((item) => item.key).find((key) => key !== breakKey && key !== 'liang_shu')
+    ?? packs.map((item) => item.key).find((key) => key !== breakKey)
+    ?? '';
+  const playwright = await loadPlaywright();
+  const modules = await openDomain();
+  const saves = {};
+  try {
+    saves[breakKey] = buildSave(modules, breakKey);
+    if (shared) for (const key of sittingOthers) saves[key] = buildSave(modules, key);
+    else if (otherPackKey !== '') saves[otherPackKey] = buildSave(modules, otherPackKey);
+  } finally { await modules.server.close(); }
+  const save = saves[breakKey];
+  const browser = await playwright.chromium.launch({ headless: true });
+  const intercepted = [];
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await context.clock.install({ time: Date.now() });
+    const failBrokenLayer = async (route) => {
+      const raw = route.request().url();
+      const bare = raw.split('#')[0];
+      const type = route.request().resourceType();
+      const image = type === 'image' || type === 'other' || type === 'fetch' || type === 'xhr';
+      const named = bare.includes(`/${stem}.png`) || bare.includes(`/${stem}-`) || bare.includes(`/${stem}.`);
+      if (image && named) {
+        intercepted.push(raw);
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    };
+    await context.route('**/*', failBrokenLayer);
+    const openSeated = async (seatedSave, key) => {
+      const seated = await context.newPage();
+      await seated.goto(preview, { waitUntil: 'domcontentloaded' });
+      await seated.evaluate((seed) => {
+        localStorage.setItem('fmo:v1:slotA', seed.slot);
+        localStorage.setItem('fmo:v1:head', seed.head);
+        localStorage.setItem('fmo:v1:ui', seed.ui);
+        localStorage.setItem('fmo:v1:guide', seed.guide);
+      }, seatedSave);
+      await seated.reload({ waitUntil: 'domcontentloaded' });
+      try {
+        await poll(seated, hasGuest, key, (ok) => ok === true, `没有看到 ${seatedSave.arrived.name} 入座`);
+      } catch (err) {
+        const text = (await seated.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 180);
+        throw new Error(`${err instanceof Error ? err.message : String(err)} 页面：${text}`);
+      }
+      return seated;
+    };
+    const page = await openSeated(save, breakKey);
+    const guestArg = { key: breakKey, layerIds };
+    await poll(page, hasGuest, breakKey, (ok) => ok === true, `没有看到 ${save.arrived.name} 入座`);
+    let probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && item.stool && item.body && !item.hit, `${save.arrived.name} 没有退回旧画法`);
+    if (intercepted.length === 0) throw new Error('没有拦截到这层图片的请求。地址可能被内联成 data URL，坏图没有发生。');
+    const urls = [...new Set(intercepted.map((url) => url.split('#')[0]))];
+    say(`拦截到 ${intercepted.length} 次图片请求，去掉 # 后的地址：`);
+    for (const url of urls) say(`  ${url}`);
+    say(`其中请求原文带 # 的次数：${intercepted.filter((url) => url.includes('#')).length}`);
+    const first = oldChecks(save.arrived.name, breakKey, probe);
+    for (const line of first.lines) say(line);
+    if (first.bad.length > 0) throw new Error(first.bad.join('；'));
+    await clickTest(page, 'hs-reception');
+    await poll(page, visitOpen, null, (ok) => ok === true, '没有打开接待页');
+    probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && !item.hit, '打开接待页后又画出了分层');
+    say('打开接待页后再看：');
+    const opened = oldChecks(save.arrived.name, breakKey, probe);
+    for (const line of opened.lines) say(line);
+    if (opened.bad.length > 0) throw new Error(opened.bad.join('；'));
+    await clickTest(page, 'visit-back-shop');
+    await poll(page, visitClosedGuest, breakKey, (ok) => ok === true, '关掉接待页后客人不在了');
+    probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && item.stool && item.body && !item.hit, '关掉接待页后又画出了分层');
+    say('关掉接待页、客人仍坐着，再看：');
+    const closed = oldChecks(save.arrived.name, breakKey, probe);
+    for (const line of closed.lines) say(line);
+    if (closed.bad.length > 0) throw new Error(closed.bad.join('；'));
+    const shot = `break-${breakKey}-${breakLayer}.png`;
+    await shoot(page, join(outDir, shot));
+    say(`截图：${shot}`);
+    if (!shared) {
+      if (otherPackKey === '') throw new Error('没有另一位有包的客人可以对照');
+      const extra = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      await extra.clock.install({ time: Date.now() });
+      await extra.route('**/*', failBrokenLayer);
+      await extra.addInitScript((seed) => {
+        localStorage.setItem('fmo:v1:slotA', seed.slot);
+        localStorage.setItem('fmo:v1:head', seed.head);
+        localStorage.setItem('fmo:v1:ui', seed.ui);
+        localStorage.setItem('fmo:v1:guide', seed.guide);
+      }, saves[otherPackKey]);
+      const otherPage = await extra.newPage();
+      await otherPage.goto(preview, { waitUntil: 'domcontentloaded' });
+      await poll(otherPage, hasGuest, otherPackKey, (ok) => ok === true, `没有看到 ${saves[otherPackKey].arrived.name} 入座`);
+      const otherPack = packs.find((item) => item.key === otherPackKey);
+      const personId = personLayerId(otherPack);
+      const otherIds = (otherPack.placement.layers ?? []).filter((item) => item.states?.includes('sitting-fixed')).map((item) => item.id);
+      const otherProbe = await poll(
+        otherPage,
+        probeInPage,
+        { key: otherPackKey, layerIds: otherIds },
+        (item) => item.seated.length === 1 && item.seated[0] === otherPackKey && item.layered,
+        `${saves[otherPackKey].arrived.name} 没有坐成分层`,
+      );
+      say(`另一位有包的客人 ${saves[otherPackKey].arrived.name}（${otherPackKey}）入座，这张图没有拦到他：`);
+      const kept = layeredChecks(saves[otherPackKey].arrived.name, otherPackKey, otherProbe, personId);
+      for (const line of kept.lines) say(line);
+      if (kept.bad.length > 0) throw new Error(kept.bad.join('；'));
+      await extra.close();
+    } else {
+      say('共用图：用到这张图的包都要退回旧画法。请求保持失败，下一位画出这张图时会再触发 error。');
+      const liangUsesEmpty = users.some((item) => item.key === 'liang_shu' && item.states.includes('empty-inferred'));
+      if (liangUsesEmpty) {
+        await clickTest(page, 'hs-reception');
+        await poll(page, visitOpen, null, (ok) => ok === true, '看空凳前没有打开接待页');
+        await clickTest(page, 'visit-dismiss');
+        const emptyProbe = await poll(
+          page,
+          probeInPage,
+          { key: 'liang_shu', layerIds: users.filter((item) => item.key === 'liang_shu').map((item) => item.layerId) },
+          (item) => item.seated.length === 0 && !item.empty && item.layerCount === 0 && item.stool,
+          '梁叔的空凳没有退回旧凳子',
+        );
+        say('客人离开后的空凳：');
+        const emptyJudge = judge([
+          [!emptyProbe.empty && emptyProbe.layerCount === 0, '断言：梁叔的 empty-inferred 没有留下，页面上没有分层图'],
+          [emptyProbe.stool, '断言：空凳是旧凳子 STOOL-REGISTERED'],
+        ]);
+        for (const line of emptyJudge.lines) say(line);
+        if (emptyJudge.bad.length > 0) throw new Error(emptyJudge.bad.join('；'));
+      }
+      await page.close();
+      const seen = [];
+      for (const next of sittingOthers) {
+        const extra = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+        await extra.clock.install({ time: Date.now() });
+        await extra.route('**/*', failBrokenLayer);
+        await extra.addInitScript((seed) => {
+          localStorage.setItem('fmo:v1:slotA', seed.slot);
+          localStorage.setItem('fmo:v1:head', seed.head);
+          localStorage.setItem('fmo:v1:ui', seed.ui);
+          localStorage.setItem('fmo:v1:guide', seed.guide);
+        }, saves[next]);
+        const nextPage = await extra.newPage();
+        await nextPage.goto(preview, { waitUntil: 'domcontentloaded' });
+        try {
+          await poll(nextPage, hasGuest, next, (ok) => ok === true, `没有看到 ${saves[next].arrived.name} 入座`);
+        } catch (err) {
+          const text = (await nextPage.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 180);
+          throw new Error(`${err instanceof Error ? err.message : String(err)} 页面：${text}`);
+        }
+        const ids = (packs.find((item) => item.key === next).placement.layers ?? []).map((item) => item.id);
+        const nextProbe = await poll(
+          nextPage,
+          probeInPage,
+          { key: next, layerIds: ids },
+          (item) => item.seated.includes(next) && !item.layered && item.layerCount === 0 && item.stool && item.body && !item.hit,
+          `${saves[next].arrived.name} 没有退回旧画法`,
+        );
+        say(`${saves[next].arrived.name}（${next}）入座，同一地址的请求仍然失败：`);
+        const result = oldChecks(saves[next].arrived.name, next, nextProbe);
+        for (const line of result.lines) say(line);
+        if (result.bad.length > 0) throw new Error(result.bad.join('；'));
+        await extra.close();
+        seen.push(next);
+      }
+      const urls = [...new Set(intercepted.map((url) => url.split('#')[0]))];
+      say(`一共拦截 ${intercepted.length} 次，去掉 # 后的不同地址 ${urls.length} 个：`);
+      for (const url of urls) say(`  ${url}`);
+      say(urls.length === 1
+        ? `这些包请求的是同一个地址。这个地址失败后，用到它的坐姿包${liangUsesEmpty ? '和梁叔空凳' : ''}都回到旧画法。`
+        : '这些包的地址没有合成同一个。各自的请求失败后，对应的包回到旧画法。');
+      say(`已退回旧画法的包：${breakKey}，${seen.join('，')}${liangUsesEmpty ? '，梁叔空凳' : ''}`);
+    }
+  } finally {
+    await browser.close();
+  }
+  mkdirSync(outDir, { recursive: true });
+  appendFileSync(join(outDir, 'shots.txt'), `${lines.join('\n')}\n\n`);
+  say(`已写入 ${join(outDir, 'shots.txt')}`);
+}
+
+if (breakArg !== '') {
+  await runBreak(breakArg);
+} else {
 const playwright = await loadPlaywright();
 const modules = await openDomain();
 const saves = {};
@@ -417,3 +761,4 @@ writeFileSync(join(outDir, 'shots.txt'), shotText);
 writeFileSync(join(outDir, 'shots.json'), `${JSON.stringify({ preview, seed: SEED, clicks, lines }, null, 2)}\n`);
 console.log(`已写入 ${outDir}`);
 console.log(shotText);
+}
