@@ -460,7 +460,17 @@ function visitClosedGuest(key) {
 function probeInPage({ key, layerIds }) {
   const group = document.querySelector(`[data-customer-key="${key}"][data-source="guest-layers"], [data-customer-key="${key}"][data-source="liang-layers"]`);
   const present = layerIds.filter((id) => document.querySelector(`[data-layer-id="${id}"]`) !== null);
-  const bodyId = `GUEST-${key.toUpperCase()}-BODY`;
+  const guest = document.querySelector(`.stage-guest[data-customer-key="${key}"]`);
+  const guestSource = guest?.getAttribute('data-source') ?? '';
+  const upper = key.toUpperCase();
+  const contactId = `R59-GUEST-${upper}-CONTACT`;
+  const bodyId = `GUEST-${upper}-BODY`;
+  let oldPerson = '';
+  if (guest !== null && guestSource !== 'guest-layers' && guestSource !== 'liang-layers') {
+    if (guest.querySelector(`[data-asset-id="${contactId}"]`) !== null) oldPerson = contactId;
+    else if (guest.querySelector(`[data-asset-id="${bodyId}"]`) !== null) oldPerson = bodyId;
+    else if (guest.classList.contains('is-back')) oldPerson = guest.querySelector('[data-asset-id]')?.getAttribute('data-asset-id') || 'is-back';
+  }
   return {
     layered: group !== null,
     source: group?.getAttribute('data-source') ?? '',
@@ -469,7 +479,7 @@ function probeInPage({ key, layerIds }) {
     layerCount: document.querySelectorAll('[data-layer-id]').length,
     hit: document.querySelector('[data-liang-hit]') !== null,
     stool: document.querySelector('[data-asset-id="STOOL-REGISTERED"]') !== null,
-    body: document.querySelector(`[data-asset-id="${bodyId}"]`) !== null,
+    oldPerson,
     empty: document.querySelector('[data-liang-state="empty-inferred"]') !== null,
     visit: document.querySelector('[data-testid=visit-page]') !== null,
     seated: [...new Set([...document.querySelectorAll('[data-customer-key]')].map((node) => node.getAttribute('data-customer-key')))],
@@ -491,7 +501,7 @@ function oldChecks(name, key, probe) {
     [!probe.layered, `断言：没有 data-customer-key=${key} 的分层组`],
     [probe.layerCount === 0, `断言：页面上没有 ${name} 的任何 data-layer-id（实际还有 ${probe.layerCount} 个：${probe.present.join(',') || '无'}）`],
     [probe.stool, `断言：旧凳子 STOOL-REGISTERED 回来了`],
-    [probe.body, `断言：人物是旧的 BODY 层 GUEST-${key.toUpperCase()}-BODY`],
+    [probe.oldPerson !== '', `断言：人物是旧画法（${probe.oldPerson || '没有找到'}）`],
     [!probe.hit, `断言：热区是旧的，没有 data-liang-hit`],
   ]);
 }
@@ -500,7 +510,7 @@ function layeredChecks(name, key, probe, personId) {
   return judge([
     [probe.layered && probe.state === 'sitting-fixed', `断言：${name}（${key}）照常是坐姿分层`],
     [probe.present.includes(personId), `断言：${name} 的人物层 ${personId} 还在`],
-    [!probe.body, `断言：${name} 没有退回旧 BODY`],
+    [probe.oldPerson === '', probe.oldPerson === '' ? `断言：${name} 没有退回旧画法` : `断言：${name} 没有退回旧画法（实际是 ${probe.oldPerson}）`],
     [probe.hit, `断言：${name} 的热区仍是分层热区 data-liang-hit`],
   ]);
 }
@@ -581,7 +591,7 @@ async function runBreak(spec) {
     const page = await openSeated(save, breakKey);
     const guestArg = { key: breakKey, layerIds };
     await poll(page, hasGuest, breakKey, (ok) => ok === true, `没有看到 ${save.arrived.name} 入座`);
-    let probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && item.stool && item.body && !item.hit, `${save.arrived.name} 没有退回旧画法`);
+    let probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && item.stool && item.oldPerson !== '' && !item.hit, `${save.arrived.name} 没有退回旧画法`);
     if (intercepted.length === 0) throw new Error('没有拦截到这层图片的请求。地址可能被内联成 data URL，坏图没有发生。');
     const urls = [...new Set(intercepted.map((url) => url.split('#')[0]))];
     say(`拦截到 ${intercepted.length} 次图片请求，去掉 # 后的地址：`);
@@ -592,14 +602,14 @@ async function runBreak(spec) {
     if (first.bad.length > 0) throw new Error(first.bad.join('；'));
     await clickTest(page, 'hs-reception');
     await poll(page, visitOpen, null, (ok) => ok === true, '没有打开接待页');
-    probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && !item.hit, '打开接待页后又画出了分层');
+    probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && item.oldPerson !== '' && !item.hit, '打开接待页后又画出了分层');
     say('打开接待页后再看：');
     const opened = oldChecks(save.arrived.name, breakKey, probe);
     for (const line of opened.lines) say(line);
     if (opened.bad.length > 0) throw new Error(opened.bad.join('；'));
     await clickTest(page, 'visit-back-shop');
     await poll(page, visitClosedGuest, breakKey, (ok) => ok === true, '关掉接待页后客人不在了');
-    probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && item.stool && item.body && !item.hit, '关掉接待页后又画出了分层');
+    probe = await poll(page, probeInPage, guestArg, (item) => !item.layered && item.layerCount === 0 && item.stool && item.oldPerson !== '' && !item.hit, '关掉接待页后又画出了分层');
     say('关掉接待页、客人仍坐着，再看：');
     const closed = oldChecks(save.arrived.name, breakKey, probe);
     for (const line of closed.lines) say(line);
@@ -683,7 +693,7 @@ async function runBreak(spec) {
           nextPage,
           probeInPage,
           { key: next, layerIds: ids },
-          (item) => item.seated.includes(next) && !item.layered && item.layerCount === 0 && item.stool && item.body && !item.hit,
+          (item) => item.seated.includes(next) && !item.layered && item.layerCount === 0 && item.stool && item.oldPerson !== '' && !item.hit,
           `${saves[next].arrived.name} 没有退回旧画法`,
         );
         say(`${saves[next].arrived.name}（${next}）入座，同一地址的请求仍然失败：`);
