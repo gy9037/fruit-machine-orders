@@ -764,8 +764,18 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
       cursor.set(card.template, card.goal);
     }
   }
+  // 最近任务日是已经离开的分配日，必须早于当前任务日，并且按时间往后排。
+  // 两个任务日都空时，正常对局还没有留下最近任务日。
+  // 日薪日不在这里和任务日对齐：日键为空时它仍是已领编号的日期参照，发薪日期也可以晚于任务日。
+  const taskDay = board.day ?? tasks.daily.day;
+  let previousRecent: string | null = null;
   for (const row of board.recentDays) {
     if (!isCalendarDate(row.day) || row.templates.some((id) => !TEMPLATE_SET.has(id))) errors.push('日任务最近模板无效');
+    if (!isCalendarDate(row.day)) continue;
+    if (taskDay === null) errors.push('没有任务日时不能有最近任务日');
+    else if (row.day >= taskDay) errors.push('最近任务日不早于当前任务日');
+    if (previousRecent !== null && row.day <= previousRecent) errors.push('最近任务日没有按时间往后排');
+    previousRecent = row.day;
   }
   if (board.recentDays.length > 2) errors.push('日任务最近模板超过两天');
   const pendingKeys = tasks.legacyDailyPending.map((row) => `${row.day}:${row.taskId}`);

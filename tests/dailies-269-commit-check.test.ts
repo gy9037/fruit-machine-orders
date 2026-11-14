@@ -122,6 +122,25 @@ describe('#269 提交前读档校验', () => {
     expect(deferred.slotsAfter).toEqual(deferred.slots);
   });
 
+  it('H2 最近任务日晚于任务日，或没有任务日却带着最近任务日时，整份拒绝', () => {
+    const recent = fresh();
+    clearedDays(recent);
+    recent.flags.dailyIncomeDate = null;
+    recent.tasks.dailies.recentDays = [{ day: '2026-11-16', templates: ['sell_any'] }];
+    recent.tasks.carriedClaimed = ['dy:2026-11-15:1'];
+    expect(decodeEnvelope(textOf(recent), { config }).ok).toBe(false);
+    const ahead = fresh();
+    ahead.tasks.dailies.recentDays = [{ day: '2026-11-16', templates: ['sell_any'] }];
+    expect(decodeEnvelope(textOf(ahead), { config }).ok).toBe(false);
+    const reversed = fresh();
+    reversed.tasks.daily.day = '2026-11-16';
+    reversed.tasks.dailies.recentDays = [
+      { day: '2026-11-15', templates: ['sell_any'] },
+      { day: '2026-11-14', templates: ['fulfil'] },
+    ];
+    expect(decodeEnvelope(textOf(reversed), { config }).ok).toBe(false);
+  });
+
   it('前四轮的极端导入要么被拒，要么后续命令不会把坏状态写进槽', () => {
     const cases: GameState[] = [];
     const overflow = fresh();
