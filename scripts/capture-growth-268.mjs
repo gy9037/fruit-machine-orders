@@ -606,30 +606,71 @@ try {
           });
           if (!count.ok) throw new Error(`${tag} 可卖 ${count.sell}，持有 ${count.held}，预留 ${count.reserved}`);
           console.log(`${tag}-${name}.png 可卖 ${count.sell} = 持有 ${count.held} - 预留 ${count.reserved}`);
-          const overlap = await opened.page.evaluate(() => {
+          const glyphs = await opened.page.evaluate(() => {
             const root = document.querySelector('[data-testid=inventory-detail]');
-            if (!(root instanceof HTMLElement)) return '没有详情';
-            const nodes = [
-              ...root.querySelectorAll('.inv-facts > div, .inv-qty-label, .inv-step, .inv-sell, [data-testid=inv-sell-limit]'),
-            ].filter((el) => el instanceof HTMLElement && el.getBoundingClientRect().height > 1);
-            const box = (el) => {
-              const r = el.getBoundingClientRect();
-              return { x: r.left, y: r.top, w: r.width, h: r.height, name: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 18) };
-            };
-            const boxes = nodes.map(box);
+            if (!(root instanceof HTMLElement)) return { hits: ['没有详情'], fonts: [] };
             const hits = [];
-            for (let i = 0; i < boxes.length; i++) {
-              for (let j = i + 1; j < boxes.length; j++) {
-                const a = boxes[i];
-                const b = boxes[j];
-                if (a.x < b.x + b.w - 1 && a.x + a.w > b.x + 1 && a.y < b.y + b.h - 1 && a.y + a.h > b.y + 1) hits.push(`「${a.name}」与「${b.name}」相交`);
+            const controlSel = '.inv-qty-label, .inv-step, .inv-qty-value, .inv-sell';
+            const controls = [...root.querySelectorAll(controlSel)]
+              .filter((el) => el instanceof HTMLElement)
+              .map((el) => {
+                const r = el.getBoundingClientRect();
+                const name = el.classList.contains('inv-qty-label') ? '出售数量'
+                  : el.classList.contains('inv-qty-value') ? '数量'
+                    : el.classList.contains('inv-sell') ? '出售'
+                      : (el.getAttribute('aria-label') || '数量按钮');
+                return { x: r.left, y: r.top, w: r.width, h: r.height, name };
+              });
+            const lines = [];
+            const walk = (node) => {
+              if (node.nodeType === Node.TEXT_NODE) {
+                const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+                if (text === '') return;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
+                const parent = node.parentElement;
+                const kind = parent?.tagName === 'DT' ? '标签' : (parent?.tagName === 'DD' || parent?.tagName === 'B' ? '数值' : '文字');
+                const label = `${kind}「${text.slice(0, 16)}」`;
+                const oneLine = kind === '标签' || kind === '数值' || parent?.classList.contains('inv-d-reason') || parent?.classList.contains('inv-d-est');
+                if (oneLine && rects.length > 1) hits.push(`${label}折成 ${rects.length} 行`);
+                const row = parent?.closest('.inv-facts > div, .inv-d-notes p, .inv-d-est');
+                for (const r of rects) {
+                  lines.push({ x: r.left, y: r.top, w: r.width, h: r.height, name: label });
+                  if (row instanceof HTMLElement) {
+                    const box = row.getBoundingClientRect();
+                    if (r.left < box.left - 1 || r.right > box.right + 1) hits.push(`${label}溢出所在行`);
+                  }
+                }
+                return;
               }
+              if (node instanceof Element && (node.matches(controlSel) || node.tagName === 'BUTTON' || node.classList.contains('inv-control-art'))) return;
+              for (const child of node.childNodes) walk(child);
+            };
+            walk(root);
+            const crosses = (a, b) => a.x < b.x + b.w - 0.5 && a.x + a.w > b.x + 0.5 && a.y < b.y + b.h - 0.5 && a.y + a.h > b.y + 0.5;
+            for (let i = 0; i < lines.length; i++) {
+              for (let j = i + 1; j < lines.length; j++) if (crosses(lines[i], lines[j])) hits.push(`${lines[i].name}与${lines[j].name}相交`);
+              for (const control of controls) if (crosses(lines[i], control)) hits.push(`${lines[i].name}压到「${control.name}」`);
             }
-            return hits.join('；');
+            const estimate = parseFloat(getComputedStyle(root.querySelector('.inv-d-est') ?? root).fontSize);
+            const fonts = [...root.querySelectorAll('.inv-d-notes p')].map((el) => {
+              const size = parseFloat(getComputedStyle(el).fontSize);
+              return { text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24), size, estimate };
+            }).filter((row) => row.size + 0.1 < row.estimate);
+            return { hits: [...new Set(hits)], fonts };
           });
-          if (overlap) throw new Error(`${tag} 详情文字相交：${overlap}`);
-          console.log(`${tag}-${name}.png 详情文字互不相交`);
-          console.log(`${tag}-${name}.png 通过：库存写着其中预留，文字在页面上`);
+          const glyphProblems = [
+            ...glyphs.hits.map((line) => `${tag} 详情字形：${line}`),
+            ...glyphs.fonts.map((row) => `${tag} 备注字号偏小：「${row.text}」${row.size}px < 预计获得 ${row.estimate}px`),
+          ];
+          if (glyphProblems.length > 0) {
+            for (const line of glyphProblems) console.error(line);
+            failures.push(...glyphProblems);
+          } else {
+            console.log(`${tag}-${name}.png 详情每行一字，备注字号不小于预计获得`);
+            console.log(`${tag}-${name}.png 通过：库存写着其中预留，文字在页面上`);
+          }
           continue;
         }
         const audited = await audit(opened.page, fruitNames);
