@@ -153,8 +153,9 @@ function positive(value: number): boolean {
 function closeCampaign(state: GameState, status: 'stopped' | 'ended'): GameState {
   const campaign = state.community.campaign;
   if (campaign === null || campaign.status !== 'active') return state;
-  const now = state.growth.businessMs;
-  const readyAt = now + CAMPAIGN_PILOT.cooldownMs;
+  // 正常到期用发布时定下的结束时刻，不跟这一步的步长走。提前停止才用当前时刻。
+  const endedAt = status === 'ended' ? campaign.endsAtBusinessMs : state.growth.businessMs;
+  const readyAt = endedAt + CAMPAIGN_PILOT.cooldownMs;
   let next = patchCampaign(state, { ...campaign, status, reservedApples: 0 });
   const cooled = campaign.kind === 'revisit' ? campaign.targetMemberId : campaign.referrerId;
   if (cooled !== null) next = patchMember(next, cooled, { campaignReadyAtBusinessMs: readyAt });
@@ -393,13 +394,14 @@ export function settleCampaignGift(state: GameState, opp: CommunityOpportunity, 
       if (reward === undefined || !Number.isSafeInteger(reward.qty) || reward.qty <= 0) continue;
       if (member.inCommunity) {
         const owned = next.inventory.fruits.apple ?? 0;
-        next = consumeTeachingFruit({
+        next = {
           ...next,
           inventory: { ...next.inventory, fruits: { ...next.inventory.fruits, apple: owned - reward.qty } },
-        }, 'apple', reward.qty);
+        };
         next = patchMember(next, member.id, {
           rewards: member.rewards.map((item) => item.id === reward.id ? { ...item, status: 'paid' } : item),
         });
+        events.push({ type: 'CommunityGiftFruit', seq, fruitId: reward.fruitId, qty: reward.qty });
       } else {
         next = patchMember(next, member.id, {
           rewards: member.rewards.map((item) => item.id === reward.id ? { ...item, status: 'payable' } : item),

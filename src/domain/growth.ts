@@ -329,6 +329,9 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
       const qtyByFruit = drawn.qualified > 0 ? { [event.fruitId]: drawn.qualified } : {};
       growth = noteSale(growth, after, tutorialBefore, drawn.qualified, event.amount > 0, `sell:${event.seq}:${event.fruitId}`, qtyByFruit, drawn.qualified * price);
     }
+    if (event.type === 'CommunityGiftFruit') {
+      growth = { ...growth, excludedFruit: draw(growth.excludedFruit, event.fruitId, event.qty).map };
+    }
     if (event.type === 'GiftSettled') {
       const drawn = draw(growth.excludedFruit, event.fruitId, 1);
       growth = { ...growth, excludedFruit: drawn.map };

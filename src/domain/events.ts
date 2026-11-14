@@ -67,6 +67,8 @@ export type DomainEvent =
     }
   | { type: 'AwardCountsErased'; seq: number; luck: number; symbols: number }
   | { type: 'FruitSold'; seq: number; fruitId: FruitId; qty: number; amount: Money }
+  /** 赠果离开库存。只冲教学果余额，不计合格销量。排在同一笔的卖出事件之后。 */
+  | { type: 'CommunityGiftFruit'; seq: number; fruitId: FruitId; qty: number }
   | { type: 'RemainderSold'; seq: number; fruitId: FruitId; amount: Money }
   // 订单与计时（T3）
   | { type: 'OrderOffered'; seq: number; orderId: OrderId; templateId: string }
