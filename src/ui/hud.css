@@ -563,7 +563,7 @@
 
 /* #240：原860×(视窗高−144)订单框，宽高均取2/3；左侧手机同开同关。 */
 .quick-orders { inset: auto 16px auto auto; top: 50%; transform: translateY(-50%); width: calc(min(860px, 100vw - 32px) * 2 / 3); height: calc((100dvh - 144px) * 2 / 3); max-height: none; padding: 0; overflow: visible; box-sizing: border-box; }
-.task-panel-body { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 16px; }
+.task-panel-body { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 16px; overflow: hidden; }
 .task-panel-body > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
 .task-panel-body > header button { font-size: 13px; }
 .task-tabs { display: flex; gap: 8px; padding-top: 12px; flex: none; }

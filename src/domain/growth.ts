@@ -592,7 +592,7 @@ export function growthChrome(state: GameState, config: GameConfig): GrowthChrome
     visible,
     pilotId: GROWTH_PILOT_ID,
     pilotNotice: GROWTH_PILOT_NOTICE,
-    introOpen: visible && !state.growth.introDismissed && stageId === 'R1',
+    introOpen: visible && !state.growth.introDismissed && stageId === 'R1' && !board.achieved,
     stageId,
     stageName: NAMES[stageId],
     progress,

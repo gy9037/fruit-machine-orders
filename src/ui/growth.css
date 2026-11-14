@@ -1,29 +1,107 @@
-/* #209 成长摘要。挂在任务入口旁，不盖住全屏，不挡住其余操作。 */
+/* #209 成长摘要。展开时贴在场景天花空档，不盖热点；收起后只留任务入口旁的小提示。 */
+.global-chrome .growth-chip {
+  flex: none;
+  min-width: 0;
+  max-width: 12em;
+  padding: 4px 8px;
+  color: #1a1208;
+  background: #f3e0b0;
+  border-color: #6a4b24;
+}
 .growth-summary {
   position: fixed;
-  z-index: 35;
-  top: 58px;
-  right: 16px;
-  width: min(340px, calc(100vw - 32px));
-  max-height: min(70vh, 560px);
-  overflow: auto;
-  padding: 12px 14px;
-  color: var(--hud-ink, #3b2a19);
-  background: var(--hud-paper, #e9d7b0);
-  border: 2px solid var(--hud-paper-line, #6b4a2a);
+  z-index: 2;
+  top: var(--growth-top, 60px);
+  left: var(--growth-left, 140px);
+  width: var(--growth-width, 460px);
+  margin: 0;
+  padding: 2px 8px;
+  box-sizing: border-box;
+  color: #1a1208;
+  background: #f6e2b8;
+  border: 2px solid #6a4b24;
   border-radius: 6px;
-  box-shadow: 0 8px 18px #0004;
-  font: 15px/1.45 var(--hud-font, serif);
+  font: 12px/14px var(--hud-font, sans-serif);
+  pointer-events: auto;
 }
-.growth-summary h2 { margin: 0 0 6px; font-size: 16px; }
-.growth-summary p { margin: 0 0 8px; }
-.growth-pilot { font-size: 12px; letter-spacing: 0.02em; }
-.growth-intro ul, .growth-summary .task-list ul { margin: 0 0 8px; padding: 0; list-style: none; }
-.growth-intro li, .growth-summary li[data-testid="growth-line"] { margin: 0 0 8px; }
-.growth-summary button { margin: 0 6px 6px 0; }
-.task-list > li.growth-stage { display: block; padding: 12px 4px; border-top: 1px solid #8a805b; }
-.growth-stage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.growth-stage-head h3 { margin: 0; flex: 1 1 140px; }
-.growth-lines { margin: 8px 0 0; padding: 0; list-style: none; }
-.growth-lines li { margin: 0 0 8px; }
-.high-contrast .growth-summary { background: #000; color: #fff; border-color: #fff; }
+.growth-summary[data-place="bar"] {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 8px;
+  left: auto;
+  width: min(360px, calc(100vw - 16px));
+}
+.growth-summary p { margin: 0; }
+.growth-now {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+  white-space: nowrap;
+}
+.growth-now .growth-go { margin-left: auto; }
+.growth-compact { margin: 0; padding: 0; list-style: none; }
+.growth-compact li {
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 14px;
+  white-space: nowrap;
+}
+.growth-compact li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+.global-chrome .growth-summary button {
+  min-width: 0;
+  min-height: 0;
+  height: 16px;
+  padding: 0 6px;
+  border-width: 1px;
+  border-radius: 3px;
+  font: 12px/14px var(--hud-font, sans-serif);
+  color: #1a1208;
+  background: #f6e2b8;
+  border-color: #6a4b24;
+}
+.global-chrome .growth-summary button.growth-go,
+.global-chrome .growth-summary button.growth-fold {
+  color: #f6e7c8;
+  background: #2c2116;
+  border-color: #d7b57a;
+}
+.growth-fold { display: block; width: fit-content; margin: 1px 0 1px auto; }
+
+.growth-board { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.growth-board .task-help { flex: none; }
+.growth-board .task-list { flex: 1; min-height: 0; overflow: auto; }
+.task-list > li.growth-stage { display: block; padding: 8px 4px; border-top: 1px solid #8a805b; }
+.task-list > li.growth-best { padding: 4px 4px 8px; font-size: 12px; line-height: 1.4; }
+.growth-stage-head { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.growth-stage-head h3 { margin: 0; flex: 1; min-width: 0; }
+.growth-stage-head .task-reward { display: flex; align-items: center; gap: 6px; }
+.growth-lines { margin: 6px 0 0; padding: 0; list-style: none; }
+.growth-lines li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  margin: 0 0 6px;
+}
+.growth-lines .growth-note { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.35; }
+.quick-orders .growth-board button {
+  color: #1a1208;
+  background: #f4e4c4;
+  border-color: #6a4b24;
+}
+.quick-orders .growth-board button:disabled {
+  color: #3a2a18;
+  background: #e4d3ae;
+  opacity: 1;
+}
+.high-contrast .growth-summary,
+.high-contrast .global-chrome .growth-chip,
+.high-contrast .global-chrome .growth-summary button,
+.high-contrast .quick-orders .growth-board button {
+  background: #000;
+  color: #fff;
+  border-color: #fff;
+}

@@ -506,6 +506,15 @@ export class App {
       el.style.setProperty('--door-scale', String(sceneRect.width / 1586));
       el.style.setProperty('--door-left', `${sceneRect.left}px`);
       el.style.setProperty('--door-top', `${sceneRect.top}px`);
+      const illustrated = this.regions.scene.querySelector('.scene-illustrated') !== null;
+      const designW = illustrated ? 1586 : 1280;
+      const scale = sceneRect.width / designW;
+      // 插画天花：大门止于 x160，仓库从 x655/y70 起，接待从 y250 起。灰盒热点从 y110 起。
+      const left = illustrated ? 176 : 128;
+      const width = illustrated ? 440 : 372;
+      el.style.setProperty('--growth-left', `${sceneRect.left + left * scale}px`);
+      el.style.setProperty('--growth-top', `${sceneRect.top + 4 * scale}px`);
+      el.style.setProperty('--growth-width', `${width * scale}px`);
     }
     // R30 通用确认弹窗：固定 1586×992 设计舞台（设计框 D[430,260,740,≥400]）。弹窗尺寸与系统页一致，
     // 不随各页 contain 规则改变；遮罩另按当前页舞台铺满 77% 黑。
@@ -2769,7 +2778,12 @@ export class App {
         this.regions.quickorders.querySelector<HTMLElement>('[data-action=task-tab][aria-selected=true]')?.focus();
         return;
       case 'growth-dismiss':
+        this.ui.growthOpen = false;
         this.act({ type: 'DismissGrowthIntro' });
+        return;
+      case 'growth-expand':
+        this.ui.growthOpen = true;
+        this.render();
         return;
       case 'growth-track':
         if (arg === 'R1' || arg === 'R2' || arg === 'R3' || arg === 'R4') {

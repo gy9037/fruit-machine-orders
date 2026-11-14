@@ -152,6 +152,8 @@ export interface UiState {
   /** 手机社群四页签；默认“预定”兼容原有订单入口。 */
   phoneTab: PhoneTab;
   taskTab?: import('./views/tasks').TaskTab;
+  /** 成长摘要本会话是否展开。未设置时，没收起过的提示默认展开；收起会写入存档。 */
+  growthOpen?: boolean;
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
