@@ -642,7 +642,13 @@ export class App {
     patch(this.regions.session, ctx.state === null ? renderSessionPage(ctx) : '');
     this.regions.session.toggleAttribute('inert', drawerOpen || this.quickOrdersOpen);
     patch(this.regions.banner, renderBanner(ctx) + (this.ui.page === 'scene' ? renderRepairGoal(ctx) : ''));
+    const phoneScroll = [...this.regions.drawer.querySelectorAll<HTMLElement>('[data-scroll-keep]')]
+      .map((el) => [el.getAttribute('data-scroll-keep') ?? '', el.scrollTop] as const);
     patch(this.regions.drawer, this.renderDrawer(ctx));
+    for (const [key, top] of phoneScroll) {
+      const el = key === '' ? null : this.regions.drawer.querySelector<HTMLElement>(`[data-scroll-keep="${key}"]`);
+      if (el !== null && el.scrollTop !== top) el.scrollTop = top;
+    }
     for (const legacy of this.regions.drawer.querySelectorAll<HTMLElement>('.sys-chrome,.visit-chrome,.ws-chrome,.search-chrome,.shop-chrome,.drawer-bar,.mc-back,.mc-settings,.mc-funds,.inv-back,.inv-close,[data-testid="inventory-wallet"]')) {
       legacy.hidden = true;
       legacy.setAttribute('inert', '');

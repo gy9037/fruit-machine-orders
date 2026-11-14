@@ -259,9 +259,9 @@ function campaignPanel(ctx: Ctx, s: GameState): string {
   const intro = active !== null ? '' : `<p>可用 ${money(available, ctx.scale)} 币。${frozenNote}需要预留 ${CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果，名额 ${CAMPAIGN_PILOT.slots}。发布要扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币。</p><p>${example}</p>`;
   return `<details class="community-summary" data-testid="campaign-entry">
     <summary data-testid="campaign-summary">${summary}</summary>
+    ${revisit === '' ? '' : `<div class="inline-request" data-testid="revisit-entry">${revisit}</div>`}
     ${intro}
     <div class="inline-request">${publish}${progress}</div>
-    ${revisit === '' ? '' : `<div class="inline-request" data-testid="revisit-entry">${revisit}</div>`}
   </details>`;
 }
 
@@ -352,7 +352,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
       ${memberStrip(joined)}
       ${joinRows === '' ? '' : `<div class="phone-chat-joins">${joinRows}</div>`}
     </details>
-    <div class="phone-chat-scroll" data-testid="phone-chat-feed">${body}</div>
+    <div class="phone-chat-scroll" data-testid="phone-chat-feed" data-scroll-keep="phone-feed">${body}</div>
   </section>`;
 }
 
@@ -535,7 +535,7 @@ function renderPhoneShell(ctx: Ctx, compact = false): string {
             <h1 tabindex="-1">${esc(TITLES[active])}</h1>
             ${headMeta === '' ? '' : `<p class="phone-head-meta">${esc(headMeta)}</p>`}
           </div>
-          <div class="phone-content">${panels}</div>
+          <div class="phone-content" data-scroll-keep="phone-content">${panels}</div>
           <div class="phone-tabs" role="tablist" aria-label="手机应用">${TABS.map((t) => tabButton(t.id, t.label, t.art, active, t.id !== 'prices' && unreadPhone(ctx)[t.id])).join('')}</div>
         </div>`;
   if (!compact) return html;

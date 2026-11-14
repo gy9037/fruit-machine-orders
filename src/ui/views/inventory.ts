@@ -179,8 +179,7 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
     <h2 class="inv-d-title">${esc(name)}</h2>
     <div class="inv-d-icon">${inventoryFruitIcon(f.id, name, 240)}</div>
     <dl class="inv-facts">
-      <div><dt>持有</dt><dd><b class="num${owned === 0 ? ' zero' : ''}">${owned}</b> 个</dd></div>
-      <div><dt>可卖</dt><dd data-testid="inv-sellable"><b class="num">${sellable}</b> 个${reserved > 0 ? `（预留 ${reserved} 个）` : ''}</dd></div>
+      <div><dt>持有</dt><dd data-testid="inv-sellable"><b class="num${owned === 0 ? ' zero' : ''}">${owned}</b> 个${reserved > 0 ? ` · 可卖 <b class="num">${sellable}</b> · 预留 ${reserved}` : ''}</dd></div>
       <div><dt>单价</dt><dd><b class="num">${money(f.priceMinor, sc)}</b> 币</dd></div>
       <div><dt>奖励尾数</dt><dd><b class="num${rem === 0 ? ' zero' : ''}">${money(rem, sc)}</b> 币</dd></div>
     </dl>
@@ -188,9 +187,9 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
     <button type="button" class="inv-step inv-step-dec" data-action="inv-qty-dec" aria-label="减少出售数量"${qty <= 1 ? ' disabled' : ''}>${inventoryControlArt('minus')}<span>−</span></button>
     <output class="inv-qty-value" data-testid="inv-qty">${inventoryControlArt('quantity')}<span>${qty}</span></output>
     <button type="button" class="inv-step inv-step-inc" data-action="inv-qty-inc" aria-label="增加出售数量"${qty >= sellable || sellable === 0 ? ' disabled' : ''}>${inventoryControlArt('plus')}<span>+</span></button>
-    ${reserved > 0 && qty >= sellable ? `<p class="reason" data-testid="inv-sell-limit">可卖 ${sellable} 个，预留的不能卖</p>` : ''}
     <p class="inv-d-est">预计获得 <b class="num">${amount === null ? '—' : money(amount, sc)}</b> 币</p>
     <div class="inv-d-notes">
+      ${reserved > 0 && qty >= sellable ? `<p class="inv-d-reason" data-testid="inv-sell-limit">可卖 ${sellable} 个，预留的不能卖</p>` : ''}
       ${reason === '' ? '' : `<p class="inv-d-reason" data-testid="inv-reason">${icon('info')}${esc(reason)}</p>`}
       ${hints}
     </div>

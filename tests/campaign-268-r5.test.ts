@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAMPAIGN_PILOT,
+  addOrdinaryMember,
   apply,
   checkInvariants,
   createInitialState,
+  placeOrdinary,
   ensureNamedMember,
   fastForward,
 } from '../src/domain';
@@ -114,15 +116,51 @@ describe('活动结束时刻不随步长变', () => {
   });
 });
 
+describe('回访冷却是 600 秒', () => {
+  it('第 0 秒回访，冷却截止 600 秒；第 599 秒不行，第 600 秒可以；第 11 小时券仍可兑现', () => {
+    const added = addOrdinaryMember(playable(), { kind: 'fixture', name: '街坊甲' });
+    if (!added.ok) throw new Error(added.reason);
+    added.state.community.members[added.memberId]!.inCommunity = false;
+    let state = send(added.state, { type: 'StartRevisit', memberId: added.memberId });
+    const start = state.growth.businessMs;
+    const ready = state.community.members[added.memberId]!.campaignReadyAtBusinessMs ?? 0;
+    expect(ready - start).toBe(600_000);
+    const coupon = Object.values(state.community.opportunities).find((item) => item.kind === 'revisit')!;
+    const used = send(state, { type: 'FulfillCommunityBasket', opportunityId: coupon.id });
+    used.community.members[added.memberId]!.inCommunity = false;
+    let early = fastForward(used, config, 599_000);
+    early.community.members[added.memberId]!.inCommunity = false;
+    const blocked = apply(early, { type: 'StartRevisit', memberId: added.memberId, meta: { sessionId: early.sessionId, seq: early.lastCommandSeq + 1 } }, { config });
+    expect(blocked.ok).toBe(false);
+    let later = fastForward(early, config, 1_000);
+    later.community.members[added.memberId]!.inCommunity = false;
+    later = send(later, { type: 'StartRevisit', memberId: added.memberId });
+    expect(later.community.members[added.memberId]!.inCommunity).toBe(true);
+    const aged = fastForward(state, config, 11 * 3_600_000);
+    expect(aged.community.opportunities[coupon.id]?.status).toBe('pending');
+    const paid = send(aged, { type: 'FulfillCommunityBasket', opportunityId: coupon.id });
+    expect(paid.community.opportunities[coupon.id]?.status).toBe('delivered');
+  });
+});
+
 describe('搜箱和揭晓暂停社群计时', () => {
   it('搜箱、揭晓都不推进需求、券、履约、邀请和冷却；回到正常上下文后继续', () => {
     let state = published();
     state = fastForward(state, config, config.orders.refillIntervalMs);
+    const joined = addOrdinaryMember(state, { kind: 'fixture', name: '街坊乙' });
+    if (!joined.ok) throw new Error(joined.reason);
+    state = joined.state;
+    const ordinaryState = placeOrdinary(state, config, state.community.members[joined.memberId]!, state.growth.businessMs);
+    if (ordinaryState === null) throw new Error('没有排出普通需求');
+    state = ordinaryState;
+    state.community.members.cu_000001!.campaignReadyAtBusinessMs = state.growth.businessMs + 600_000;
     const offered = state.orders.offered[0];
     if (offered !== undefined) state = send(state, { type: 'AcceptOrder', orderId: offered });
     const coupon = Object.values(state.community.opportunities).find((item) => item.kind === 'campaign');
     const ordinary = Object.values(state.community.opportunities).find((item) => item.kind === 'ordinary' && item.status === 'pending');
     const orderId = state.orders.active[0];
+    expect(ordinary, '夹具里要有一张还有剩余时间的普通需求').toBeDefined();
+    expect(state.community.members.cu_000001?.campaignReadyAtBusinessMs, '推荐人要处在冷却中').toEqual(expect.any(Number));
     state = send(state, { type: 'BuyBox', boxTypeId: config.boxes.types[0]!.id });
     const before = snapshot(state, coupon?.id, ordinary?.id, orderId);
     const searchStep = Math.max(1, Math.floor(config.boxes.openMs / 2));
