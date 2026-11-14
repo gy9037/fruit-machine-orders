@@ -1,5 +1,5 @@
-import { guestStoolOcclusion } from '../src/ui/guest-stool-occlusion';
 // @vitest-environment happy-dom
+import { guestStoolOcclusion } from '../src/ui/guest-stool-occlusion';
 // 不mock资源；只有此模式消费实际私包。无私包时明确验证公开缺件变体，不跳过测试。
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ import { withItems, driver } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { rgbaPngAlpha } from './private-png-alpha';
 import { guestContactMatrix } from '../src/ui/guest-contact-placement';
+import { activeGuestPack } from '../src/ui/guest-layers';
 import { activeLiangPack } from '../src/ui/liang-layers';
 
 const hasArt = existsSync('assets/plan-art/local-private');
@@ -51,7 +52,9 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     const h = await mount({ config: cfg, state: d.s() }); const before = structuredClone(h.state());
     const illustrated = h.root.querySelector('[data-layout=main-approved-art]') !== null;
     const layeredLiang = illustrated && guest === 'liang_shu' && activeLiangPack() !== null;
-    if (layeredLiang) {
+    const layeredGuest = illustrated && guest !== 'liang_shu' && activeGuestPack(guest) !== null;
+    const layered = layeredLiang || layeredGuest;
+    if (layered) {
       expect(h.root.querySelector('[data-liang-state=sitting-fixed]')).not.toBeNull();
       expect(h.root.querySelector('[data-liang-state=empty-inferred]')).toBeNull();
       expect(h.root.querySelector('[data-asset-id=STOOL-REGISTERED]')).toBeNull();
@@ -88,7 +91,7 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
       h.click('[data-testid=quick-reception]');
     }
     expect(h.text('[data-testid=page-visit]')).toContain(cfg.customers.candidates[0]!.name);
-    if (layeredLiang) {
+    if (layered) {
       expect(h.root.querySelector('[data-testid=page-visit] [data-liang-state=sitting-fixed]')).not.toBeNull();
       expect(h.root.querySelector('[data-testid=visit-guest-stool-front]')).toBeNull();
       expect(h.root.querySelector('[data-testid=page-visit] [data-liang-state=empty-inferred]')).toBeNull();
@@ -106,6 +109,10 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     if (layeredLiang) {
       expect(h.root.querySelector('[data-liang-state=sitting-fixed]')).toBeNull();
       expect(h.root.querySelector('[data-liang-state=empty-inferred]')).not.toBeNull();
+    } else if (layeredGuest) {
+      expect(h.root.querySelector(`[data-customer-key="${guest}"]`)).toBeNull();
+      expect(h.root.querySelector('[data-liang-state=sitting-fixed]')).toBeNull();
+      if (activeLiangPack() !== null) expect(h.root.querySelector('[data-liang-state=empty-inferred]')).not.toBeNull();
     }
     h.game.close();
   });

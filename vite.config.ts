@@ -4,9 +4,10 @@ import { identicalAssetUrls, publicUnitResources } from './scripts/resource-cata
 import { fileURLToPath } from 'node:url';
 import { guestStoolSource } from './scripts/guest-stool-source';
 import { liangLayersSource } from './scripts/liang-layers-source';
+import { guestLayersSource } from './scripts/guest-layers-source';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [identicalAssetUrls(fileURLToPath(new URL('.', import.meta.url))), guestStoolSource(fileURLToPath(new URL('.', import.meta.url))), liangLayersSource(fileURLToPath(new URL('.', import.meta.url))), ...(mode === 'test' ? [publicUnitResources()] : [])],
+  plugins: [identicalAssetUrls(fileURLToPath(new URL('.', import.meta.url))), guestStoolSource(fileURLToPath(new URL('.', import.meta.url))), liangLayersSource(fileURLToPath(new URL('.', import.meta.url))), guestLayersSource(fileURLToPath(new URL('.', import.meta.url))), ...(mode === 'test' ? [publicUnitResources()] : [])],
   // 相对路径，便于 dist/ 在任意静态托管或本地预览下运行（docs/plan/06-tech.md §2）。
   base: './',
   // 存档信封 gameVersion（06-tech §8.2）。

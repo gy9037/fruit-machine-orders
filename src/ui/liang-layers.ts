@@ -109,14 +109,15 @@ export function liangGroupZ(prefix: 'scene' | 'visit', state: typeof LIANG_SITTI
 export function liangGroupHtml(
   pack: LiangPack,
   state: typeof LIANG_SITTING | typeof LIANG_EMPTY,
-  options: { className?: string; testid?: string; customerKey?: string; avatarId?: string | null; z: number },
+  options: { className?: string; testid?: string; customerKey?: string; avatarId?: string | null; z: number; source?: string },
 ): string {
   const layers = layersForState(pack, state);
   const testid = options.testid ?? 'liang-layers';
+  const source = options.source ?? 'liang-layers';
   const customer = options.customerKey === undefined ? '' : ` data-customer-key="${esc(options.customerKey)}"`;
   const avatar = options.avatarId ? ` data-avatar-id="${esc(options.avatarId)}"` : '';
   const images = layers.map((layer) => layerImage(layer, state)).join('');
-  return `<div class="liang-layer-group${options.className === undefined ? '' : ` ${options.className}`}" data-testid="${esc(testid)}" data-liang-state="${state}" data-source="liang-layers"${customer}${avatar} style="position:absolute;left:0;top:0;width:${LIANG_CANVAS[0]}px;height:${LIANG_CANVAS[1]}px;display:block;transform-origin:0 0;transform:${liangMatrixCss(pack)};z-index:${options.z};pointer-events:none">${images}</div>`;
+  return `<div class="liang-layer-group${options.className === undefined ? '' : ` ${options.className}`}" data-testid="${esc(testid)}" data-liang-state="${state}" data-source="${esc(source)}"${customer}${avatar} style="position:absolute;left:0;top:0;width:${LIANG_CANVAS[0]}px;height:${LIANG_CANVAS[1]}px;display:block;transform-origin:0 0;transform:${liangMatrixCss(pack)};z-index:${options.z};pointer-events:none">${images}</div>`;
 }
 
 export function liangPersonHtml(pack: LiangPack): string {
