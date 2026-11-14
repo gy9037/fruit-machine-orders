@@ -3,6 +3,8 @@
 // 不新增依赖。Playwright 用 PLAYWRIGHT_MODULE 指向的路径，否则 import 'playwright'。
 //
 // 用法：node scripts/capture-growth-209.mjs <预览地址> <输出目录>
+//       node scripts/capture-growth-209.mjs --probe overlap|clear
+// 热区按可点形状取样：藏起面板后，在外框里每 8 像素调用 elementFromPoint。
 //
 // 五个状态都用领域命令先做成合法存档，再打开页面：
 // 1. 新档走完教学并点过开始经营，摘要展开“开张试卖 · 接下来可以做这些”。
@@ -16,14 +18,20 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [preview, outArg] = process.argv.slice(2);
-if (!preview || !outArg) {
+const args = process.argv.slice(2);
+const probeMode = args[0] === '--probe' ? args[1] : null;
+const [preview, outArg] = probeMode ? [] : args;
+if (probeMode !== null && probeMode !== 'overlap' && probeMode !== 'clear') {
+  console.error('用法: node scripts/capture-growth-209.mjs --probe overlap|clear');
+  process.exit(2);
+}
+if (probeMode === null && (!preview || !outArg)) {
   console.error('用法: node scripts/capture-growth-209.mjs <预览地址> <输出目录>');
   process.exit(2);
 }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = resolve(outArg);
+const outDir = probeMode ? '' : resolve(outArg);
 const SEED = [209, 1, 2, 3];
 const WINDOWS = [
   { width: 1280, height: 720 },
@@ -206,25 +214,6 @@ async function audit(page) {
       const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
       return w > 1 && h > 1;
     };
-    const hotspotBox = (el) => {
-      const border = el.getBoundingClientRect();
-      const host = el.closest('[data-contour-target]');
-      const path = host?.querySelector('[data-contour-bounds]');
-      if (path && typeof path.getBBox === 'function' && typeof path.getScreenCTM === 'function') {
-        const b = path.getBBox();
-        const ctm = path.getScreenCTM();
-        if (ctm && b.width > 0 && b.height > 0) {
-          const p1 = new DOMPoint(b.x, b.y).matrixTransform(ctm);
-          const p2 = new DOMPoint(b.x + b.width, b.y + b.height).matrixTransform(ctm);
-          return { x: Math.min(p1.x, p2.x), y: Math.min(p1.y, p2.y), w: Math.abs(p2.x - p1.x), h: Math.abs(p2.y - p1.y), how: 'contour' };
-        }
-      }
-      const scene = document.querySelector('.scene-scale')?.getBoundingClientRect();
-      if (scene && getComputedStyle(el).pointerEvents === 'none' && border.width > scene.width * 0.7 && border.height > scene.height * 0.7) {
-        return { x: scene.left, y: scene.top + scene.height * 0.7, w: scene.width, h: scene.height * 0.3, how: 'canvas-seat' };
-      }
-      return { x: border.left, y: border.top, w: border.width, h: border.height, how: 'border' };
-    };
     const summary = document.querySelector('[data-testid=growth-summary]');
     const chip = document.querySelector('[data-testid=growth-chip]');
     const dialog = document.querySelector('[data-testid=quick-orders-dialog]');
@@ -241,17 +230,6 @@ async function audit(page) {
         const s = summary.getBoundingClientRect();
         if (d.top < s.top - 1 || d.left < s.left - 1 || d.bottom > s.bottom + 1 || d.right > s.right + 1) problems.push('收起不在摘要面板可见范围内');
         inside(boxOf(d), '收起');
-      }
-      const targets = [
-        ...['hs-machine', 'hs-door', 'hs-warehouse', 'hs-reception', 'hs-visit', 'hs-workshop', 'scene-order-note', 'scene-coin-slot', 'scene-stool', 'scene-liang-stool', 'scene-warehouse'].map((id) => [`[data-testid="${id}"]`, id]),
-        ['.sc-wh-sign', '仓库牌'],
-      ];
-      for (const [selector, id] of targets) {
-        const el = document.querySelector(selector);
-        if (!el) continue;
-        const hot = hotspotBox(el);
-        if (hot.w < 1 || hot.h < 1) continue;
-        if (hits(box, hot)) problems.push(`摘要面板与热区 ${id} 相交（${hot.how} ${Math.round(hot.x)},${Math.round(hot.y)} ${Math.round(hot.w)}×${Math.round(hot.h)}）`);
       }
     } else if (!chip) problems.push('没有摘要面板，也没有收起后的提示');
     if (chip) inside(boxOf(chip.getBoundingClientRect()), '收起提示');
@@ -296,6 +274,36 @@ async function audit(page) {
   });
 }
 
+const HOTSPOT_SELECTOR = '[data-testid^="hs-"], [data-testid="scene-coin-slot"], [data-testid="scene-order-note"]';
+
+/** 藏起面板后，在它的外框里每 8 像素取一点。elementFromPoint 只认 clip-path 留下的可点形状。 */
+async function sampleHotspots(page) {
+  return page.evaluate((selector) => {
+    const summary = document.querySelector('[data-testid=growth-summary]');
+    if (!summary) return [];
+    const box = summary.getBoundingClientRect();
+    const counts = new Map();
+    const previous = summary.style.visibility;
+    summary.style.visibility = 'hidden';
+    try {
+      const x1 = box.left + box.width;
+      const y1 = box.top + box.height;
+      for (let y = box.top + 4; y < y1; y += 8) {
+        for (let x = box.left + 4; x < x1; x += 8) {
+          if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+          const hit = document.elementFromPoint(x, y)?.closest(selector);
+          if (!hit) continue;
+          const id = hit.getAttribute('data-testid') || '热区';
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+      }
+    } finally {
+      summary.style.visibility = previous;
+    }
+    return [...counts].map(([id, count]) => `摘要面板与热区 ${id} 相交（命中 ${count} 点）`);
+  }, HOTSPOT_SELECTOR);
+}
+
 async function open(browser, save, viewport) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript((seed) => {
@@ -312,7 +320,7 @@ async function open(browser, save, viewport) {
 }
 
 async function checkShot(page, file) {
-  const problems = await audit(page);
+  const problems = [...await audit(page), ...await sampleHotspots(page)];
   const name = file.split('/').pop();
   if (problems.length === 0) {
     console.log(`${name} 通过：外框、不溢出、对比度、热区`);
@@ -320,6 +328,37 @@ async function checkShot(page, file) {
   }
   for (const problem of problems) console.error(`${name}：${problem}`);
   return problems.map((problem) => `${name}：${problem}`);
+}
+
+async function runProbe(mode) {
+  const playwright = await loadPlaywright();
+  const browser = await playwright.chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    const clip = mode === 'overlap'
+      ? "path('M100 50 H280 V90 H100 Z')"
+      : "path('M500 400 H700 V520 H500 Z')";
+    await page.setContent(`<!doctype html>
+      <meta charset="utf-8">
+      <style>
+        html, body { margin: 0; width: 800px; height: 600px; background: #14322c; }
+        [data-testid="growth-summary"] { position: fixed; left: 80px; top: 40px; width: 240px; height: 72px; background: #f6e2b8; color: #1a1208; z-index: 2; }
+        [data-testid="hs-workshop"] { position: fixed; left: 0; top: 0; width: 800px; height: 600px; padding: 0; border: 0; background: transparent; clip-path: ${clip}; }
+      </style>
+      <button type="button" data-testid="hs-workshop">改装</button>
+      <aside data-testid="growth-summary">摘要</aside>`);
+    const problems = await sampleHotspots(page);
+    const name = mode === 'overlap' ? 'probe-overlap' : 'probe-clear';
+    if (problems.length === 0) console.log(`${name} 通过：热区`);
+    else for (const problem of problems) console.error(`${name}：${problem}`);
+    return problems.length === 0 ? 0 : 1;
+  } finally {
+    await browser.close();
+  }
+}
+
+if (probeMode) {
+  process.exit(await runProbe(probeMode));
 }
 
 const playwright = await loadPlaywright();
