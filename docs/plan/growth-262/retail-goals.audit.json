@@ -1,0 +1,65 @@
+{
+  "proposalSha256": "d21155cfc678381bda0c9c7d89ada179a780b8ff255fef9770849f517d02b2ce",
+  "referenceCommit": "02e14cc0734c49696e99d8985d27fceab64adbe7",
+  "checks": [
+    {
+      "name": "R1仅结束教学不完成",
+      "result": false
+    },
+    {
+      "name": "R1重复追踪不能充数",
+      "result": false
+    },
+    {
+      "name": "R1交流加追踪可无支出完成",
+      "result": true
+    },
+    {
+      "name": "R4同窗边界达成",
+      "result": true
+    },
+    {
+      "name": "R4未满窗口不外推",
+      "result": false
+    },
+    {
+      "name": "R4前置成果缺失",
+      "result": false
+    },
+    {
+      "name": "R4活动支付预留不可当本钱",
+      "result": false
+    },
+    {
+      "name": "R4销售值够但销路落后",
+      "result": false
+    },
+    {
+      "name": "R4不能先领自身奖励补门槛",
+      "result": false
+    }
+  ],
+  "tasks": 14,
+  "stageRewardCoins": 54,
+  "preR4StageRewardCoins": 30,
+  "r4": {
+    "windowActiveMinutes": 20,
+    "producedValueCoins": 120,
+    "soldValueCoins": 100,
+    "availableFundsCoins": 120,
+    "allAppleEquivalentQty": 480,
+    "targetAtMeanAppleOnlyOnePointSpins": 134,
+    "expectedValueCostCoins": 133.3339767290306,
+    "illustrativeSalesIncomeAt140Percent": 140,
+    "illustrativeCashDeltaBeforeOtherCosts": 6.66602327096939
+  },
+  "caveats": [
+    "This validates a design contract and illustrative arithmetic, not production reducers or natural gameplay.",
+    "No empirical stage completion time, quantile, profit, fire-train RTP, acquisition or churn simulation is claimed.",
+    "Mean-output wager cost is a ratio of expected values, not expected stopping time; order demand and affordability are not guaranteed.",
+    "All-apple quantity is a unit illustration, not an apple-only order strategy.",
+    "walletSpendable is already net of order bonds; paymentReserved is activity cash obligation only, subtracted once.",
+    "Stage total excludes existing beginner/daily/legacy entitlements and their possible overlap in funding.",
+    "No proposed values are loaded by the game."
+  ]
+}
