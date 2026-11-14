@@ -24,7 +24,56 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
+function legacyPlay(luck: Record<string, unknown>): Record<string, unknown> {
+  if (typeof luck.playId === 'string') return luck;
+  const lamps = luck.giftCount;
+  const playId = lamps === 0 ? 'eat' : lamps === 1 ? 'gift1' : lamps === 2 ? 'gift2' : 'gift3';
+  return { ...luck, playId };
+}
+
+function legacySpin(value: unknown, label: string): unknown {
+  if (value === null || value === undefined) return value;
+  if (!isObject(value)) throw new Error(`v15 ${label} 无效`);
+  if (Object.hasOwn(value, 'rule')) {
+    const luck = isObject(value.luck) ? legacyPlay(value.luck) : value.luck;
+    return luck === value.luck ? value : { ...value, luck };
+  }
+  const luck = isObject(value.luck) ? legacyPlay(value.luck) : value.luck ?? null;
+  const weights = isObject(value.weights) && Array.isArray(value.weights.effective) ? value.weights.effective : [];
+  const spinId = typeof value.spinId === 'string' ? value.spinId : '';
+  return {
+    ...value,
+    luck,
+    rule: {
+      ruleVersion: 'classic',
+      profile: 'classic',
+      pilot: false,
+      weightProfileId: 'legacy',
+      mainOutcome: luck === null ? 'normal' : 'luck',
+      mainWeights: weights,
+      luckWeights: null,
+      giftWeights: null,
+      trainStartWeights: null,
+      train: null,
+      settlementId: spinId,
+    },
+  };
+}
+
 export const MIGRATIONS: MigrationTable = {
+  // v16 补整机等级、规则档和付费水果累计。旧局补经典快照，不重抽、不补发。没有销售记录的旧档从 0 累计。
+  15: (raw) => {
+    if (!isObject(raw) || !isObject(raw.machine) || !isObject(raw.growth)) throw new Error('v15 machine／growth 缺失或无效');
+    const machine = { ...raw.machine };
+    if (!Object.hasOwn(machine, 'level')) machine.level = 1;
+    if (!Object.hasOwn(machine, 'ruleProfile')) machine.ruleProfile = 'classic';
+    if (!Object.hasOwn(machine, 'upgradeTxnId')) machine.upgradeTxnId = null;
+    if ('pendingSpin' in machine) machine.pendingSpin = legacySpin(machine.pendingSpin, 'pendingSpin');
+    if ('lastSpin' in machine) machine.lastSpin = legacySpin(machine.lastSpin, 'lastSpin');
+    const growth = { ...raw.growth };
+    if (!Object.hasOwn(growth, 'paidFruitBaseMinor')) growth.paidFruitBaseMinor = 0;
+    return { ...raw, schemaVersion: 16, machine, growth };
+  },
   // v15 补成长事实。不补行动、不发钱、不按余额造产销窗口。旧长期任务资格留给 legacyLifetime。
   14: (raw) => {
     if (!isObject(raw)) throw new Error('v14 状态无效');

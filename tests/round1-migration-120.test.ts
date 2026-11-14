@@ -72,15 +72,17 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     if (version === 1) for (const flag of ['tutorialItemId', 'firstUpgradeCompleted', 'dailyIncomeDate']) expect(raw.flags).not.toHaveProperty(flag);
 
     // 先按原 e1 校验，确认历史结构本身合法；再独立经过生产随包链到 e4。
-    expect(decode(text, legacy).state.schemaVersion).toBe(15);
+    expect(decode(text, legacy).state.schemaVersion).toBe(16);
     const before = legacyPayloadBeforeCustomerPolicy(text, legacy);
     expect(checkInvariants(before, legacy)).toEqual([]);
     const chain = decode(text);
     expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: legacy.key, configSteps: ['fruit', 'catalog', 'machine', 'point', 'luck'] });
     const after = chain.state;
     expect(checkInvariants(after, config)).toEqual([]);
-    expect(after.machine.pendingSpin).toEqual({ ...raw.machine.pendingSpin, credit: null, pointGrant: 0, luck: null });
-    expect(after.machine.lastSpin).toEqual({ ...raw.machine.lastSpin, credit: null, pointGrant: 0, luck: null });
+    const legacyRule = (spinId: string) => ({ ruleVersion: 'classic', profile: 'classic', pilot: false, weightProfileId: 'legacy', mainOutcome: 'normal', mainWeights: [], luckWeights: null, giftWeights: null, trainStartWeights: null, train: null, settlementId: spinId });
+    const migratedSpin = (spin: { spinId: string; rule?: unknown } | null) => spin === null ? null : { ...spin, credit: null, pointGrant: 0, luck: null, rule: spin.rule ?? legacyRule(spin.spinId) };
+    expect(after.machine.pendingSpin).toEqual(migratedSpin(raw.machine.pendingSpin));
+    expect(after.machine.lastSpin).toEqual(migratedSpin(raw.machine.lastSpin));
     expect(after.inventory).toEqual({
       ...before.inventory,
       items: Object.fromEntries(Object.entries(before.inventory.items).map(([id, item]) => [id, { ...item, upgrade: { pathId: 'recycler', level: 1 } }])),

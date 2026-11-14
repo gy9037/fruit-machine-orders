@@ -436,6 +436,7 @@ const LEDGER_REASON: Record<LedgerReason, true> = {
   machine_insert: true,
   machine_withdraw: true,
   customer_purchase: true,
+  machine_upgrade: true,
   debug: true,
 };
 
@@ -453,6 +454,7 @@ const SPIN_FIELDS: Record<string, Check> = {
       giftCount: num,
       ateMain: bool,
       lamps: arrayOf(obj({ cellIndex: num, result: oneOf({ payout: true, empty: true, eaten: true }) })),
+      playId: oneOf({ eat: true, gift1: true, gift2: true, gift3: true, train: true }),
     }),
   ),
   base: arrayOf(obj({ cellIndex: num, symbolId: str, bet: num, multiplier: num, rawScore: num })),
@@ -462,6 +464,19 @@ const SPIN_FIELDS: Record<string, Check> = {
   pointGrant: num,
   modifiersApplied: arrayOf(obj({ itemId: str, defId: str, layer: oneOf(MODIFIER_LAYER), ratio: obj({ num: num, den: num }), symbolId: nullable(str) })),
   weights: nullable(obj({ base: arrayOf(num), effective: arrayOf(num) })),
+  rule: obj({
+    ruleVersion: str,
+    profile: oneOf({ classic: true, mixed: true }),
+    pilot: bool,
+    weightProfileId: str,
+    mainOutcome: oneOf({ normal: true, luck: true }),
+    mainWeights: arrayOf(num),
+    luckWeights: nullable(obj({ eat: num, gift1: num, gift2: num, gift3: num, train: num })),
+    giftWeights: nullable(arrayOf(num)),
+    trainStartWeights: nullable(arrayOf(num)),
+    train: nullable(obj({ start: num, route: arrayOf(num) })),
+    settlementId: str,
+  }),
 };
 
 const ORDER: Check = obj({
@@ -556,6 +571,7 @@ const GROWTH_STATE: Check = obj({
   paidOpportunities: recordOf(arrayOf(str)),
   campaignPaymentReservedMinor: num,
   seenHookIds: arrayOf(str),
+  paidFruitBaseMinor: num,
 });
 const NESTED: Check = fields({
   tasks: obj({ lifetime: TASK_COUNTERS, daily: obj({ day: nullable(str), counters: TASK_COUNTERS, claimed: arrayOf(str) }), claimed: arrayOf(str), guide: bool, peaks: obj({ joined: num, level: num, slots: num }) }),
@@ -587,6 +603,9 @@ const NESTED: Check = fields({
       luck: num,
     }),
     credit: nullable(obj({ value: obj({ num: num, den: num }) })),
+    level: num,
+    ruleProfile: oneOf({ classic: true, mixed: true }),
+    upgradeTxnId: nullable(str),
   }),
   orders: fields({
     offered: arrayOf(str),

@@ -1,0 +1,37 @@
+// #267 整机与混合 LUCK 的集成试跑参数。数值按 m1-growth-systems-candidate-2 手写转录。
+// 不导入 docs/plan/growth-262/systems.proposal.json，也不改 config/m1.config.json。
+// 经典档继续用正式配置里的主停权重和吃／送灯表。这里的权重是项目自设，不是原厂参数。
+
+export const SYSTEMS_PILOT_ID = 'm1-growth-systems-candidate-2' as const;
+export const SYSTEMS_PILOT_NOTICE = '试跑规则档 m1-growth-systems-candidate-2，不是正式配置';
+
+/** 玩家可玩的新档使用基准权重。保守／宽松只进入全配装 RTP 表。 */
+export const SYSTEMS_PLAY_PROFILE = 'baseline' as const;
+
+const CONSERVATIVE = [
+  19387, 9193, 5908, 3489, 19485, 109998, 12062, 19063, 107615, 30000, 19485, 109441, 19387, 9193, 96605, 8556, 19485, 102141, 12062, 12059, 102113, 30000, 19485, 103788,
+] as const;
+const BASELINE = [
+  24704, 11778, 5394, 4413, 24818, 101115, 15482, 24334, 99143, 30000, 24818, 100654, 24704, 11778, 90035, 11049, 24818, 94615, 15482, 15478, 94592, 30000, 24818, 95978,
+] as const;
+const GENEROUS = [
+  28674, 13718, 5023, 5098, 28797, 94588, 18050, 28274, 92872, 30000, 28797, 94187, 28674, 13718, 84947, 12931, 28797, 88932, 18050, 18046, 88912, 30000, 28797, 90118,
+] as const;
+
+export const SYSTEMS_PILOT = {
+  id: SYSTEMS_PILOT_ID,
+  notice: SYSTEMS_PILOT_NOTICE,
+  playProfile: SYSTEMS_PLAY_PROFILE,
+  upgrade: { coinCost: 36, paidFruitBaseValueCoins: 40 },
+  mainLuckProbability: 0.06,
+  outcomes: { eat: 21, gift1: 21, gift2: 12, gift3: 6, train: 40 },
+  routeStartWeights: [1, 1, 1, 1, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50],
+  routeLamps: 3,
+  profiles: {
+    conservative: { id: 'conservative', target: 0.82, weights: CONSERVATIVE },
+    baseline: { id: 'baseline', target: 0.9, weights: BASELINE },
+    generous: { id: 'generous', target: 0.96, weights: GENEROUS },
+  },
+} as const;
+
+export type SystemsProfileId = keyof typeof SYSTEMS_PILOT.profiles;

@@ -85,17 +85,54 @@ export interface GiftLamp {
   result: GiftLampResult;
 }
 
+/** LUCK 内部玩法。经典档只有吃灯和送灯；混合试跑档另有火车。 */
+export type LuckPlayId = 'eat' | 'gift1' | 'gift2' | 'gift3' | 'train';
+
+export interface LuckOutcomeWeights {
+  eat: number;
+  gift1: number;
+  gift2: number;
+  gift3: number;
+  train: number;
+}
+
 /**
- * G-LUCK 本局结果（候选规则）。旧存档没有该字段时为 null，按“无赠送”完成，不补抽。
+ * G-LUCK 本局结果。旧档迁移时补上 playId，不补抽。
  * triggered：主停 LUCK 即 true（吃灯也算触发一次）；giftCount=0 表示吃灯。
+ * 火车的 giftCount 为 3，lamps 是路线上的三格，不是再开一轮送灯。
  */
 export interface LuckSpinResult {
   triggered: boolean;
   giftCount: number;
-  /** 主停 LUCK 且赠送灯数为 0（吃灯）。 */
+  /** 主停 LUCK 且赠送灯数为 0（吃灯）。火车为 false。 */
   ateMain: boolean;
-  /** 送灯明细，顺序与抽取顺序一致；不含主停。 */
+  /** 送灯或火车路线，顺序与抽取顺序一致；不含主停。 */
   lamps: GiftLamp[];
+  playId: LuckPlayId;
+}
+
+/** 开机时锁定的规则档和两层权重。播放只读这份快照。 */
+export interface SpinRuleSnapshot {
+  /** classic，或试跑配置 id。 */
+  ruleVersion: string;
+  profile: 'classic' | 'mixed';
+  /** 混合档为 true。经典档为 false。 */
+  pilot: boolean;
+  /** 普通落点权重档。旧局迁移为 legacy。 */
+  weightProfileId: string;
+  mainOutcome: 'normal' | 'luck';
+  /** 主停层当时使用的生效权重。旧局没有记录时为空数组。 */
+  mainWeights: number[];
+  /** LUCK 内部玩法权重。主停普通，或旧局未记录时为 null。 */
+  luckWeights: LuckOutcomeWeights | null;
+  /** 送灯落点权重。火车、普通主停或旧局未记录时为 null。 */
+  giftWeights: number[] | null;
+  /** 火车起点权重。非火车为 null。 */
+  trainStartWeights: number[] | null;
+  /** 火车起点和顺时针路线。非火车为 null。 */
+  train: { start: number; route: number[] } | null;
+  /** 与 spinId 相同。重放不另发。 */
+  settlementId: string;
 }
 
 /** 中奖次数（累计，直到擦除）：每局同一图案同一档只 +1；LUCK 触发单独列。 */
@@ -141,8 +178,10 @@ export interface PendingSpin {
    */
   pointGrant: Money;
   modifiersApplied: AppliedModifier[];
-  /** 导向件改变落点权重时记录基础／生效权重（与 machine.cells 对应）；无导向件时为 null，即按基础权重抽取。 */
+  /** 导向件改变落点权重时记录基础／生效权重（与 machine.cells 对应）；无导向件时为 null，即按基础权重抽取。混合档即使没有导向件也记下试跑基础权重。 */
   weights: { base: number[]; effective: number[] } | null;
+  /** #267 开机锁定的规则档、两层权重、火车路线和结算身份。 */
+  rule: SpinRuleSnapshot;
 }
 
 export interface SpinRecord extends PendingSpin {
@@ -171,6 +210,12 @@ export interface MachineState {
   awardCounts: AwardCounts;
   /** 升级模式（#120）的机台余额；旧配置为 null（钱包扣注），由机台迁移一次建立。 */
   credit: MachineCredit | null;
+  /** #267 整机等级。1 是出厂级，2 才解锁混合 LUCK。首修和插件等级不写这里。 */
+  level: 1 | 2;
+  /** 当前规则档。升到二级后仍默认经典档。 */
+  ruleProfile: 'classic' | 'mixed';
+  /** 已经成功的整机升级事务。同一事务再提交不扣第二次。 */
+  upgradeTxnId: string | null;
 }
 
 // ── 订单 ──────────────────────────────────────────────
@@ -392,6 +437,8 @@ export type LedgerReason =
   | 'machine_withdraw'
   /** 街坊推荐购买成交（#141）：按目录基础价卖 1 枚整果，delta 为正；不占订单或收购额度。 */
   | 'customer_purchase'
+  /** #267 整机升到二级：只扣钱包可用金币，不耗材料、不退机台分。 */
+  | 'machine_upgrade'
   | 'debug';
 
 export interface LedgerEntry {
@@ -616,6 +663,11 @@ export interface GrowthState {
   /** #268 尚未从钱包扣除的活动现金支付义务。 */
   campaignPaymentReservedMinor: number;
   seenHookIds: string[];
+  /**
+   * #267 非教学付费水果的累计基础价值（最小单位）。
+   * 与卖果窗口同一套排除口径。旧档迁移从 0 起算，不按余额倒推。
+   */
+  paidFruitBaseMinor: number;
 }
 
 export interface GameState {
@@ -651,7 +703,7 @@ export interface GameState {
   growth: GrowthState;
 }
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

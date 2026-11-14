@@ -3,6 +3,7 @@
 export * from './types';
 export * from './tasks';
 export * from './growth-pilot';
+export * from './growth-systems-pilot';
 export * from './growth';
 export * from './first-repair';
 export * from './tutorial';
@@ -12,6 +13,7 @@ export * from './errors';
 export * from './rng';
 export * from './math';
 export * from './state';
+export * from './machine-rules';
 export * from './machine';
 export * from './orders';
 export * from './customers';

@@ -212,7 +212,7 @@ describe('R35B 开奖：StartSpin 一次锁定、按格位去重、送灯 LUCK �
     d.ok({ type: 'StartSpin' });
     const pending = d.s().machine.pendingSpin!;
     expect(pending.stops).toEqual([9]);
-    expect(pending.luck).toEqual({ triggered: true, giftCount: 0, ateMain: true, lamps: [] });
+    expect(pending.luck).toEqual({ triggered: true, giftCount: 0, ateMain: true, lamps: [], playId: 'eat' });
     expect(pending.base).toEqual([]);
     d.ok({ type: 'CompleteSpin', spinId: pending.spinId });
     expect(d.s().machine.awardCounts.luck).toBe(1);

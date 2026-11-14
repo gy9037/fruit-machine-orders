@@ -182,6 +182,11 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   }
 
   // 机台分账（#120）：升级模式必有约分的非负安全整数余额，旧配置为 null。
+  if (machine.level !== 1 && machine.level !== 2) v.push('machine.level 只能是 1 或 2');
+  if (machine.ruleProfile !== 'classic' && machine.ruleProfile !== 'mixed') v.push('machine.ruleProfile 无效');
+  if (machine.ruleProfile === 'mixed' && machine.level < 2) v.push('未升到二级不能使用混合规则档');
+  if (machine.level === 1 && machine.upgradeTxnId !== null) v.push('一级整机不能留下升级事务');
+  if (machine.level === 2 && (typeof machine.upgradeTxnId !== 'string' || machine.upgradeTxnId.length === 0)) v.push('二级整机缺少升级事务');
   if (machine.credit !== null && !isReducedRatio(machine.credit.value)) v.push('machine.credit.value 必须是约分的非负安全整数分数');
   if (config && (config.upgrades === null) !== (machine.credit === null)) {
     v.push(config.upgrades === null ? 'machine.credit 旧配置下不应有机台账' : 'machine.credit 升级模式缺少机台账');
@@ -267,7 +272,14 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
     if (luck.ateMain !== (luck.giftCount === 0)) v.push(`${path}.luck.ateMain 与赠送灯数不一致`);
     if (luck.lamps.length !== luck.giftCount) v.push(`${path}.luck.lamps 数量与 giftCount 不一致`);
     if (spin.stops.length !== 1 + luck.giftCount) v.push(`${path}.stops 数量与 LUCK 灯数不一致`);
-    if (new Set(spin.stops).size !== spin.stops.length) v.push(`${path}.stops 同一局格位重复`);
+    const trainPlay = luck.playId === 'train';
+    if (!trainPlay && new Set(spin.stops).size !== spin.stops.length) v.push(`${path}.stops 同一局格位重复`);
+    if (trainPlay && config) {
+      const dupes = spin.stops.filter((cell, index) => spin.stops.indexOf(cell) !== index);
+      if (dupes.some((cell) => config.machine.cells[cell]?.symbolId !== null)) v.push(`${path}.stops 火车路线重复了普通格`);
+    } else if (trainPlay && new Set(spin.stops).size !== spin.stops.length && !config) {
+      // 没有配置时无法辨认 LUCK 格，重复格留给有配置的检查。
+    }
     if (config) {
       const main = config.machine.cells[spin.stops[0] ?? -1];
       if (main?.symbolId !== null) v.push(`${path}.stops[0] 不是 LUCK 格`);
@@ -295,6 +307,27 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
         v.push(`${path}.base 与 stops 的普通格不一致`);
       }
     }
+  }
+  const rule = spin.rule;
+  if (rule === undefined) v.push(`${path}.rule 缺失`);
+  else {
+    if (rule.profile !== 'classic' && rule.profile !== 'mixed') v.push(`${path}.rule.profile 无效`);
+    if (rule.settlementId !== spin.spinId) v.push(`${path}.rule.settlementId 与 spinId 不一致`);
+    if (rule.profile === 'mixed' && rule.pilot !== true) v.push(`${path}.rule 混合档必须标成试跑`);
+    if (rule.profile === 'classic' && rule.pilot !== false) v.push(`${path}.rule 经典档不能标成试跑`);
+    if (config && rule.weightProfileId !== 'legacy' && rule.mainWeights.length !== config.machine.cells.length) v.push(`${path}.rule.mainWeights 长度与格数不一致`);
+    if (rule.mainWeights.some((w) => !isSafeNonNegative(w))) v.push(`${path}.rule.mainWeights 必须是非负安全整数`);
+    if ((rule.mainOutcome === 'luck') !== (spin.luck !== null)) v.push(`${path}.rule.mainOutcome 与 LUCK 结果不一致`);
+    if (spin.luck?.playId === 'train') {
+      const train = rule.train;
+      if (train === null || train.route.length !== 3 || train.route[0] !== train.start) v.push(`${path}.rule.train 路线无效`);
+      else if (train.route.some((cell, index) => cell !== (train.start + index) % (config?.machine.cells.length ?? train.route.length + train.start))) {
+        if (config && train.route.some((cell, index) => cell !== (train.start + index) % config.machine.cells.length)) v.push(`${path}.rule.train 不是顺时针连续 3 格`);
+      }
+      if (train !== null && (spin.stops.slice(1).some((cell, index) => cell !== train.route[index]) || spin.luck.lamps.some((lamp, index) => lamp.cellIndex !== train.route[index]))) {
+        v.push(`${path}.rule.train 与 stops／lamps 不一致`);
+      }
+    } else if (rule.train !== null) v.push(`${path}.rule.train 出现在非火车局`);
   }
   if (spin.weights !== null) {
     const { base, effective } = spin.weights;

@@ -4,7 +4,8 @@
 // #120 升级模式：开奖从机台余额扣 Σ押分 × 每分成本（整数分），不动钱包、不再二次折扣；旧配置仍从钱包扣注。
 
 import type { Command } from './commands';
-import { appliedFor, checkLoadout, componentSnapshot, currentModifiers, installedComponents } from './components';
+import { appliedFor, checkLoadout, componentSnapshot, computeModifiers, currentModifiers, installedComponents, rtpConflictDetail } from './components';
+import { classicPlayId, CLASSIC_PROFILE_LABEL, drawLayeredLuck, MIXED_PROFILE_LABEL, MIXED_RULE_VERSION, ruleFor, upgradeCostMinor, upgradeSalesNeedMinor } from './machine-rules';
 import { addValue, afterBet } from './credit';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
@@ -14,7 +15,7 @@ import type { Ratio } from './math';
 import { pickWeighted } from './rng';
 import { tutorialBetProblem, tutorialSpinCell } from './tutorial';
 import { LEDGER_CAP } from './types';
-import type { AwardCounts, BasePayout, FruitId, GameState, GiftLampResult, LedgerReason, LuckSpinResult, Money, PendingSpin, SymbolId } from './types';
+import type { AwardCounts, BasePayout, FruitId, GameState, GiftLampResult, LedgerReason, LuckOutcomeWeights, LuckPlayId, LuckSpinResult, Money, PendingSpin, SpinRuleSnapshot, SymbolId } from './types';
 
 export type HandlerResult =
   | { ok: true; state: GameState; events: DomainEvent[]; ref: string | null }
@@ -193,7 +194,7 @@ function drawLuckGifts(
   config: GameConfig,
   mainCell: number,
   bets: Record<SymbolId, number>,
-): { rng: StateRng; luck: LuckSpinResult; stops: number[] } {
+): { rng: StateRng; luck: LuckSpinResult; stops: number[]; playId: LuckPlayId; giftWeights: number[] } {
   const luck = config.machine.luck;
   if (luck === null) throw new Error('drawLuckGifts: 配置缺少 LUCK 赠送表');
   const countDraw = pickWeighted(rng, luck.giftCounts.map((g) => g.weight));
@@ -219,7 +220,14 @@ function drawLuckGifts(
     else result = 'payout';
     lamps.push({ cellIndex: picked, result });
   }
-  return { rng, luck: { triggered: true, giftCount: gift.lamps, ateMain: gift.lamps === 0, lamps }, stops };
+  const playId = classicPlayId(gift.lamps);
+  return { rng, luck: { triggered: true, giftCount: gift.lamps, ateMain: gift.lamps === 0, lamps, playId }, stops, playId, giftWeights: [...weights] };
+}
+
+function classicOutcomeWeights(config: GameConfig): LuckOutcomeWeights {
+  const luck = config.machine.luck;
+  const weight = (lamps: number): number => luck?.giftCounts.find((row) => row.lamps === lamps)?.weight ?? 0;
+  return { eat: weight(0), gift1: weight(1), gift2: weight(2), gift3: weight(3), train: 0 };
 }
 
 type StateRng = GameState['rng'];
@@ -232,7 +240,11 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   // This LUCK expectation correction gates affected LUCK configurations, including zero-gift profiles.
   // No-LUCK legacy configurations retain their pre-existing StartSpin policy. Existing items are never removed.
   // Pending completion is intentionally handled separately using its locked snapshot.
-  if (config.machine.luck !== null && Object.values(machine.slots).some(id => id !== null) && checkLoadout(installedComponents(machine.slots, state.inventory.items, config), config)?.kind === 'rtp') return fail('E_RTP_CAP', '请到改装工作台卸下或调整组件');
+  const profile = machine.ruleProfile === 'mixed' ? 'mixed' : 'classic';
+  if (profile === 'mixed' && machine.level < 2) return fail('E_INVALID_PARAMS', '混合规则档尚未解锁');
+  const activeRule = ruleFor(config, profile);
+  const installed = installedComponents(machine.slots, state.inventory.items, config);
+  if (config.machine.luck !== null && Object.values(machine.slots).some(id => id !== null) && checkLoadout(installed, config, activeRule)?.kind === 'rtp') return fail('E_RTP_CAP', '请到改装工作台卸下或调整组件');
   // 特殊奖开启由 checkGameConfig 保证 LUCK 格与赠送表完整；这里不再拒绝，按锁定结果一次抽完。
 
   for (const s of config.machine.symbols) {
@@ -244,7 +256,7 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   const baseCost = betCost(machine.bets, config);
   if (baseCost === null) return fail('E_INVALID_BET', 'cost overflow');
   if (baseCost <= 0) return fail('E_NO_BET');
-  const mods = currentModifiers(state, config);
+  const mods = computeModifiers(installed, config, activeRule.baseWeights);
   const units = Object.values(machine.bets).reduce((a, b) => a + b, 0);
   let cost: Money = 0;
   let credit: PendingSpin['credit'] = null;
@@ -279,19 +291,36 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
     cellIndex = config.machine.cells[draw.value]?.index ?? draw.value;
   }
   const betSnapshot = { ...machine.bets };
-  // G-LUCK：主停 LUCK 时一次锁定赠送灯数与全部送灯落点；刷新/存读档只读快照，不重抽。
+  // 主停 LUCK 时一次锁定内部玩法和全部落点；刷新/存读档只读快照，不重抽。
   const mainCell = config.machine.cells[cellIndex];
   let luck: LuckSpinResult | null = null;
   let stops = [cellIndex];
-  if (mainCell?.symbolId === null && config.machine.luck !== null) {
+  let luckWeights: LuckOutcomeWeights | null = null;
+  let giftWeights: number[] | null = null;
+  let trainStartWeights: number[] | null = null;
+  let train: SpinRuleSnapshot['train'] = null;
+  const hitLuck = mainCell?.symbolId === null && config.machine.luck !== null && tutorialCell === null;
+  if (hitLuck && profile === 'mixed') {
+    const layered = drawLayeredLuck(rng, config, cellIndex, betSnapshot);
+    rng = layered.rng;
+    luck = { triggered: true, giftCount: layered.lamps.length, ateMain: layered.playId === 'eat', lamps: layered.lamps, playId: layered.playId };
+    stops = [cellIndex, ...layered.stops];
+    luckWeights = layered.luckWeights;
+    giftWeights = layered.giftWeights;
+    trainStartWeights = layered.trainStartWeights;
+    train = layered.train;
+  } else if (hitLuck) {
     const gifts = drawLuckGifts(rng, config, cellIndex, betSnapshot);
     rng = gifts.rng;
     luck = gifts.luck;
     stops = [cellIndex, ...gifts.stops];
+    luckWeights = classicOutcomeWeights(config);
+    giftWeights = gifts.giftWeights;
   }
   const result = settleStops(config, betSnapshot, state.inventory.remainders, stops, mods.yield);
   const counter = state.counters.spin + 1;
   const spinId = `sp_${String(counter).padStart(6, '0')}`;
+  const baseWeights = activeRule.baseWeights ?? config.machine.stopWeights.weights;
   const pending: PendingSpin = {
     spinId,
     cost,
@@ -303,7 +332,20 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
     luck,
     ...result,
     modifiersApplied: appliedFor(mods, ['cost', 'credit_cost', 'weight', 'yield']),
-    weights: mods.weightsModified ? { base: [...config.machine.stopWeights.weights], effective: mods.weights } : null,
+    weights: profile === 'mixed' || mods.weightsModified ? { base: [...baseWeights], effective: [...mods.weights] } : null,
+    rule: {
+      ruleVersion: profile === 'mixed' ? MIXED_RULE_VERSION : 'classic',
+      profile,
+      pilot: profile === 'mixed',
+      weightProfileId: profile === 'mixed' ? 'baseline' : config.machine.stopWeights.profileId,
+      mainOutcome: hitLuck ? 'luck' : 'normal',
+      mainWeights: [...mods.weights],
+      luckWeights,
+      giftWeights,
+      trainStartWeights,
+      train,
+      settlementId: spinId,
+    },
   };
   const seq = state.seq + 1;
   const spun: GameState = {
@@ -381,6 +423,7 @@ export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): Handle
   const awardCounts = nextAwardCounts(state.machine.awardCounts, pending);
   if (awardCounts === null) return fail('E_COUNTER_EXHAUSTED', 'awardCounts');
   const seq = state.seq + 1;
+  const qualifiedIds = qualifiedLoadoutIds(state, pending);
   // #141 R5B：特殊符号的奖励价值在这一次提交加到机台积分；钱包与账本不变。
   let credit = state.machine.credit;
   if (pending.pointGrant > 0) {
@@ -407,6 +450,13 @@ export function completeSpin(state: GameState, cmd: Cmd<'CompleteSpin'>): Handle
         luck: pending.luck,
         won: Object.keys(pending.valueAfterModifiers).length > 0 || pending.pointGrant > 0,
       },
+      ...(qualifiedIds === null ? [] : [{
+        type: 'QualifiedLoadoutSpinSettled' as const,
+        seq,
+        eventId: `loadout:${pending.spinId}`,
+        spinId: pending.spinId,
+        componentIds: qualifiedIds,
+      }]),
     ],
     ref: pending.spinId,
   };
@@ -477,4 +527,95 @@ export function sellRemainder(state: GameState, cmd: Cmd<'SellRemainder'>, confi
     ref,
   );
   return { ok: true, state: next, events: [{ type: 'RemainderSold', seq, fruitId: cmd.fruitId, amount }], ref };
+}
+
+function isTeachingSpin(state: GameState, spinId: string): boolean {
+  const repair = state.firstRepair;
+  if (repair.mode !== 'required' || repair.version !== 2) return false;
+  return repair.teachingSpin?.spinId === spinId;
+}
+
+/** 非教学、且快照里有一件已装的 Lv2+ 插件时，返回这份配装的组件 id。 */
+function qualifiedLoadoutIds(state: GameState, pending: PendingSpin): string[] | null {
+  if (isTeachingSpin(state, pending.spinId)) return null;
+  const components = pending.componentSnapshot.flatMap((id) => {
+    const item = state.inventory.items[id];
+    return item?.kind === 'component' ? [item] : [];
+  });
+  if (!components.some((item) => (item.upgrade?.level ?? 0) >= 2)) return null;
+  return components.map((item) => item.id);
+}
+
+function validTxnId(txnId: unknown): txnId is string {
+  return typeof txnId === 'string' && txnId.length > 0 && txnId.length <= 80 && /^[A-Za-z0-9:_-]+$/.test(txnId);
+}
+
+/** 整机 Lv1→Lv2。扣款和等级在同一份返回状态里；调用方整份保存，失败则两样都没有。 */
+export function upgradeMachine(state: GameState, cmd: Cmd<'UpgradeMachine'>, config: GameConfig): HandlerResult {
+  if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
+  if (boxBusy(state)) return fail('E_BOX_ACTIVE');
+  if (!validTxnId(cmd.txnId)) return fail('E_INVALID_PARAMS', '事务 ID 无效');
+  const { machine } = state;
+  if (machine.level >= 2) {
+    if (machine.upgradeTxnId === cmd.txnId) return { ok: true, state, events: [], ref: cmd.txnId };
+    return fail('E_INVALID_PARAMS', '整机已经是二级，不会再次扣款');
+  }
+  const scale = config.currency.moneyScale;
+  const need = upgradeSalesNeedMinor(scale);
+  const sales = state.growth.paidFruitBaseMinor;
+  if (!Number.isSafeInteger(sales) || sales < need) {
+    return fail('E_INVALID_PARAMS', `营业水果基础价值 ${sales}/${need}，还没达到升级条件`);
+  }
+  const cost = upgradeCostMinor(scale);
+  const available = state.wallet.cash - state.wallet.frozen;
+  if (!Number.isSafeInteger(cost) || available < cost) {
+    const gap = Math.max(0, cost - Math.max(0, available));
+    return fail('E_INSUFFICIENT_FUNDS', `还差 ${gap}，升级需要 ${cost}`);
+  }
+  const cash = state.wallet.cash - cost;
+  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
+  const seq = state.seq + 1;
+  const eventId = `machine-level:${cmd.txnId}`;
+  const next = addLedger(
+    {
+      ...state,
+      wallet: { ...state.wallet, cash },
+      machine: { ...machine, level: 2, upgradeTxnId: cmd.txnId },
+    },
+    seq,
+    -cost,
+    'machine_upgrade',
+    eventId,
+  );
+  return {
+    ok: true,
+    state: next,
+    events: [{ type: 'MachineLevelReached', seq, eventId, level: 2 }],
+    ref: eventId,
+  };
+}
+
+/** 只切换已解锁的规则档。超限时原档位和配装都不改，也不扣款。 */
+export function setRuleProfile(state: GameState, cmd: Cmd<'SetRuleProfile'>, config: GameConfig): HandlerResult {
+  if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
+  if (boxBusy(state)) return fail('E_BOX_ACTIVE');
+  if (cmd.profile !== 'classic' && cmd.profile !== 'mixed') return fail('E_INVALID_PARAMS', '规则档无效');
+  if (cmd.profile === 'mixed' && state.machine.level < 2) return fail('E_INVALID_PARAMS', '整机还是一级，不能使用试跑规则档');
+  if (cmd.profile === state.machine.ruleProfile) return { ok: true, state, events: [], ref: cmd.profile };
+  const installed = installedComponents(state.machine.slots, state.inventory.items, config);
+  const target = ruleFor(config, cmd.profile);
+  const violation = checkLoadout(installed, config, target);
+  if (violation?.kind === 'family') return fail('E_COMPONENT_FAMILY', `${violation.familyId}: ${violation.itemIds.join(' / ')}`);
+  if (violation?.kind === 'bounds') return fail('E_COMPONENT_BOUNDS', `${violation.layer} ${violation.ratio.num}/${violation.ratio.den}`);
+  if (violation?.kind === 'rtp') {
+    const from = state.machine.ruleProfile === 'mixed' ? MIXED_PROFILE_LABEL : CLASSIC_PROFILE_LABEL;
+    const to = cmd.profile === 'mixed' ? MIXED_PROFILE_LABEL : CLASSIC_PROFILE_LABEL;
+    return fail('E_RTP_CAP', `不能从${from}换到${to}：${rtpConflictDetail(installed, config, target, violation.symbolId, violation.bet)}。原档位和配装保持不变`);
+  }
+  return {
+    ok: true,
+    state: { ...state, machine: { ...state.machine, ruleProfile: cmd.profile } },
+    events: [],
+    ref: cmd.profile,
+  };
 }

@@ -54,6 +54,7 @@ export function initialGrowth(opts: { legacyLifetime?: boolean; introDismissed?:
     paidOpportunities: {},
     campaignPaymentReservedMinor: 0,
     seenHookIds: [],
+    paidFruitBaseMinor: 0,
   };
 }
 
@@ -253,6 +254,8 @@ function noteSale(growth: GrowthState, after: GameState, countR1: boolean, quali
   let next = growth;
   if (qualified > 0 && paid && valueMinor > 0) {
     const at = { ...after, growth: next };
+    const paidFruitBaseMinor = next.paidFruitBaseMinor + valueMinor;
+    if (Number.isSafeInteger(paidFruitBaseMinor)) next = { ...next, paidFruitBaseMinor };
     next = pushWindow(next, { kind: 'sell', valueMinor, businessMs: at.growth.businessMs, eventId, qtyByFruit: fruitQty });
     if (countR1 && next.r1Sale === null) next = { ...next, r1Sale: stamp({ ...after, growth: next }, eventId) };
   }
@@ -520,9 +523,9 @@ function gapFor(state: GameState, config: GameConfig, stage: GrowthStageId, line
     const machine = state.growth.machineLevelPeak >= 2;
     const part = state.growth.componentLevelPeak >= 2;
     const trial = state.growth.loadoutSpinIds.length >= 1;
-    if (!machine) return '整机二级还没开放，当前插件等级和首修都不能代替。插件可以先升到 2 级。';
+    if (!machine) return '整机还是一级。非教学付费水果的基础价值够了之后，到机台花 36 币升级。首修和插件等级都不算。';
     if (!part) return '还差一件增强插件升到 2 级。教程维修件不算。';
-    if (!trial) return '配装快照还没接入。现在开机不会算成试用配装。';
+    if (!trial) return '装上一件 2 级或以上的合法插件，再开一局并等它结算。';
     return '三项机台成果都已记下。';
   }
   const live = state.growth.live ?? evaluateGrowthWindow(state.growth, availableFundsMinor(state, config));
@@ -557,9 +560,9 @@ export function growthBoard(state: GameState, config: GameConfig): GrowthBoardSt
       { id: 'r2-repeat', title: '让客户再来买一次', progress: `${repeatBuyerCount(state.growth)}/2`, done: repeatBuyerCount(state.growth) >= 2, route: 'phone', routeLabel: '去手机', note: '购买机会还没接入。同笔拆单不算。' },
     ],
     R3: [
-      { id: 'r3-machine', title: '把整机升到二级', progress: `${state.growth.machineLevelPeak}/2`, done: state.growth.machineLevelPeak >= 2, route: 'growth', routeLabel: '看说明', note: '整机等级还没接入。首修和插件等级都不算。' },
+      { id: 'r3-machine', title: '把整机升到二级', progress: `${state.growth.machineLevelPeak}/2`, done: state.growth.machineLevelPeak >= 2, route: 'machine', routeLabel: '去机台', note: '看机台上的整机升级。首修和插件等级都不算。' },
       { id: 'r3-component', title: '升级一件增强插件', progress: `${Math.min(2, state.growth.componentLevelPeak)}/2`, done: state.growth.componentLevelPeak >= 2, route: 'workshop', routeLabel: '去改装台', note: '按插件历史峰值和之后的升级。教程维修件不算。' },
-      { id: 'r3-trial', title: '试用自己的配装', progress: `${state.growth.loadoutSpinIds.length}/1`, done: state.growth.loadoutSpinIds.length >= 1, route: 'machine', routeLabel: '去机台', note: '开局配装快照还没接入。' },
+      { id: 'r3-trial', title: '试用自己的配装', progress: `${state.growth.loadoutSpinIds.length}/1`, done: state.growth.loadoutSpinIds.length >= 1, route: 'machine', routeLabel: '去机台', note: '开局时的配装里要有一件 2 级或以上的插件，这局结算后才算。' },
     ],
     R4: r4,
   };
@@ -628,6 +631,7 @@ export function growthErrors(state: GameState): string[] {
   if (!Number.isSafeInteger(g.machineLevelPeak) || g.machineLevelPeak < 1) errors.push('整机等级峰值无效');
   if (!Number.isSafeInteger(g.componentLevelPeak) || g.componentLevelPeak < 0) errors.push('插件等级峰值无效');
   if (!Number.isSafeInteger(g.campaignPaymentReservedMinor) || g.campaignPaymentReservedMinor < 0) errors.push('活动支付义务无效');
+  if (!Number.isSafeInteger(g.paidFruitBaseMinor) || g.paidFruitBaseMinor < 0) errors.push('付费水果累计基础价值无效');
   for (const [fruitId, qty] of Object.entries(g.excludedFruit)) {
     const held = state.inventory.fruits[fruitId] ?? 0;
     if (!Number.isSafeInteger(qty) || qty < 0 || qty > held) errors.push(`排除余额 ${fruitId} 无效`);

@@ -7,6 +7,7 @@ import type { ComponentEffect, GameConfig, ItemDef } from './config';
 import { BP_DEN, bpRatio, scaleFloor } from './math';
 import { componentEffects, familyOf } from './upgrade-rules';
 import { singleBetExpectedValue } from './rtp';
+import type { MixedLuckSpec } from './rtp';
 import type { Ratio } from './math';
 import type { AppliedModifier, GameState, ItemId, ItemInstance, ModifierLayer, SlotId, SymbolId } from './types';
 
@@ -129,7 +130,7 @@ export function effectiveWeights(
   return reduced.map(Number);
 }
 
-export function computeModifiers(installed: readonly InstalledComponent[], config: GameConfig): Modifiers {
+export function computeModifiers(installed: readonly InstalledComponent[], config: GameConfig, baseWeights?: readonly number[]): Modifiers {
   const applied: AppliedModifier[] = [];
   const factors: Array<{ symbolId: SymbolId; ratio: Ratio }> = [];
   for (const { item, def, effects } of installed) {
@@ -147,7 +148,7 @@ export function computeModifiers(installed: readonly InstalledComponent[], confi
     recycle: compose(installed, 'recycle'),
     orderReward: compose(installed, 'order_reward'),
     reveal: compose(installed, 'reveal'),
-    weights: effectiveWeights(config, config.machine.stopWeights.weights, factors),
+    weights: effectiveWeights(config, baseWeights ?? config.machine.stopWeights.weights, factors),
     weightsModified: factors.length > 0,
     applied,
   };
@@ -179,9 +180,15 @@ function within(r: Ratio, b: { min: Ratio; max: Ratio }): boolean {
   return BigInt(b.min.num) * BigInt(r.den) <= BigInt(r.num) * BigInt(b.min.den) && BigInt(r.num) * BigInt(b.max.den) <= BigInt(b.max.num) * BigInt(r.den);
 }
 
-/** Exact main + LUCK gift payout against the unchanged cap and exact credit cost. */
-export function singleBetRtpOk(config: GameConfig, mods: Modifiers, symbolId: SymbolId, bet: number): boolean {
-  const payout = singleBetExpectedValue(config, mods.weights, symbolId, bet, mods.yield, mods.recycle);
+/** 当前规则档。省略时按经典档：配置里的主停权重和吃／送灯表。 */
+export interface LoadoutRule {
+  baseWeights?: readonly number[];
+  mixed?: MixedLuckSpec | null;
+}
+
+/** Exact main + LUCK payout against the unchanged cap and exact credit cost. */
+export function singleBetRtpOk(config: GameConfig, mods: Modifiers, symbolId: SymbolId, bet: number, mixed: MixedLuckSpec | null = null): boolean {
+  const payout = singleBetExpectedValue(config, mods.weights, symbolId, bet, mods.yield, mods.recycle, mixed);
   if (payout === null) return false;
   const cap = config.components.rtpCap;
   if (mods.creditRate !== null) {
@@ -190,6 +197,29 @@ export function singleBetRtpOk(config: GameConfig, mods: Modifiers, symbolId: Sy
   }
   const cost = BigInt(scaleFloor(bet * config.machine.bet.coinMinor, mods.cost));
   return payout.num * BigInt(cap.den) <= BigInt(cap.num) * payout.den * cost;
+}
+
+/** 单押期望回收率，供拒绝说明和 RTP 表使用。分母是这一注的整数成本。 */
+export function singleBetRtpFraction(config: GameConfig, mods: Modifiers, symbolId: SymbolId, bet: number, mixed: MixedLuckSpec | null = null): { num: bigint; den: bigint } | null {
+  const payout = singleBetExpectedValue(config, mods.weights, symbolId, bet, mods.yield, mods.recycle, mixed);
+  if (payout === null || payout.den === 0n) return null;
+  if (mods.creditRate !== null) {
+    const rate = mods.creditRate;
+    return { num: payout.num * BigInt(rate.den), den: payout.den * BigInt(bet) * BigInt(rate.num) };
+  }
+  const cost = BigInt(scaleFloor(bet * config.machine.bet.coinMinor, mods.cost));
+  if (cost <= 0n) return null;
+  return { num: payout.num, den: payout.den * cost };
+}
+
+export function formatRatio(num: bigint, den: bigint): string {
+  if (den === 0n) return '无效';
+  const negative = num < 0n;
+  const scale = 10000n;
+  const scaled = ((negative ? -num : num) * scale) / den;
+  const whole = scaled / scale;
+  const frac = (scaled % scale).toString().padStart(4, '0');
+  return `${negative ? '-' : ''}${whole}.${frac}`;
 }
 
 /** 升级模式（#120）：按顺序找第一对同族组件；旧配置只按 defId 去重，返回 null。 */
@@ -213,18 +243,28 @@ export function familyConflict(installed: readonly InstalledComponent[], config:
  * ≤ cap × floor(Σ_s b_s×coin×C) = cap × 多押实际费用（floor 超可加：Σfloor ≤ floor(Σ)）。故单押全档通过即多押通过。
  * 升级模式的成本 Σ_s b_s×每分成本 精确可加，同一论证成立；成本边界按每分成本乘数 Π credit_cost 判。
  */
-export function checkLoadout(installed: readonly InstalledComponent[], config: GameConfig): LoadoutViolation | null {
+export function checkLoadout(installed: readonly InstalledComponent[], config: GameConfig, rule: LoadoutRule = {}): LoadoutViolation | null {
   const family = familyConflict(installed, config);
   if (family !== null) return family;
-  const mods = computeModifiers(installed, config);
+  const mods = computeModifiers(installed, config, rule.baseWeights);
   const costFactor = mods.creditFactor ?? mods.cost;
   if (!within(costFactor, config.components.costBounds)) return { kind: 'bounds', layer: 'cost', ratio: costFactor };
   if (!within(mods.yield, config.components.yieldBounds)) return { kind: 'bounds', layer: 'yield', ratio: mods.yield };
+  const mixed = rule.mixed ?? null;
   const { min, max } = config.machine.bet;
   for (const s of config.machine.symbols) {
     for (let bet = min; bet <= max; bet++) {
-      if (!singleBetRtpOk(config, mods, s.id, bet)) return { kind: 'rtp', symbolId: s.id, bet };
+      if (!singleBetRtpOk(config, mods, s.id, bet, mixed)) return { kind: 'rtp', symbolId: s.id, bet };
     }
   }
   return null;
+}
+
+/** 超限时带上期望回收率，供切换和装配的拒绝说明使用。 */
+export function rtpConflictDetail(installed: readonly InstalledComponent[], config: GameConfig, rule: LoadoutRule, symbolId: string, bet: number): string {
+  const mods = computeModifiers(installed, config, rule.baseWeights);
+  const fraction = singleBetRtpFraction(config, mods, symbolId, bet, rule.mixed ?? null);
+  const cap = config.components.rtpCap;
+  const expected = fraction === null ? '无法计算' : formatRatio(fraction.num, fraction.den);
+  return `${symbolId} × ${bet} 期望 ${expected}，上限 ${cap.num}/${cap.den}`;
 }

@@ -57,6 +57,9 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       awardCounts: { symbols: Object.fromEntries(config.machine.symbols.map((s) => [s.id, { small: 0, big: 0 }])), luck: 0 },
       // 升级模式（#120）新档机台余额为 0；旧配置钱包扣注，无机台账。
       credit: config.upgrades === null ? null : { value: { num: 0, den: 1 } },
+      level: 1,
+      ruleProfile: 'classic',
+      upgradeTxnId: null,
     },
     orders: { offered: [], active: [], byId: {}, history: [] },
     // v0.6 2a：客户流程由 StartCustomerFlow 启动；新档不预置客户或来访。
