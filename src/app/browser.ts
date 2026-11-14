@@ -2,6 +2,7 @@
 // visibilitychange／pagehide 保存（docs/plan/06-tech.md §6.1、§8.3、§8.6）。界面在 T6。
 
 import type { GameConfig } from '../domain';
+import { checkState } from '../persistence/envelope';
 import { SaveManager } from '../persistence/saves';
 import { webStorageAdapter } from '../persistence/storage';
 import type { StorageAdapter } from '../persistence/storage';
@@ -39,17 +40,46 @@ function openStorage(): StorageAdapter {
   }
 }
 
+export function createBrowserGame(deps: {
+  config: GameConfig;
+  legacyConfigs?: readonly GameConfig[];
+  storage: StorageAdapter;
+  locks: LockManagerLike | null;
+  channel: ChannelFactory | null;
+  random: Pick<Crypto, 'getRandomValues'>;
+  now?: () => number;
+  today?: () => string;
+  assertInvariants?: boolean;
+}): Game {
+  return new Game({
+    config: deps.config,
+    saves: new SaveManager({
+      storage: deps.storage,
+      config: deps.config,
+      legacyConfigs: deps.legacyConfigs ?? [],
+      gameVersion: GAME_VERSION,
+      now: () => Date.now(),
+    }),
+    locks: deps.locks,
+    channel: deps.channel,
+    random: deps.random,
+    assertInvariants: deps.assertInvariants ?? import.meta.env.DEV,
+    now: deps.now ?? (() => performance.now()),
+    ...(deps.today === undefined ? {} : { today: deps.today }),
+    commitCheck: checkState,
+  });
+}
+
 export async function startBrowserGame(config: GameConfig, legacyConfigs: readonly GameConfig[] = []): Promise<Game> {
   const storage = openStorage();
   const locks: LockManagerLike | null = typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : null;
-  const game = new Game({
+  const game = createBrowserGame({
     config,
-    saves: new SaveManager({ storage, config, legacyConfigs, gameVersion: GAME_VERSION, now: () => Date.now() }),
+    legacyConfigs,
+    storage,
     locks,
     channel: browserChannel(),
     random: crypto,
-    assertInvariants: import.meta.env.DEV,
-    now: () => performance.now(),
   });
   await game.start();
   const visible = (): boolean => document.visibilityState === 'visible';

@@ -79,7 +79,7 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     }
     expect(TASKS.filter(t => ['spins', 'fruits', 'fruitSpins'].includes(t.metric)).every(t => taskClaimed(r.s(), t))).toBe(true);
     expect(checkInvariants(r.s(), cfg)).toEqual([]);
-  }, 120000);
+  }, 30000);
   it('真实接单/交付300单，接单和被拒交付不计数；逐档领奖', () => {
     const cfg = sampleConfig();
     // 用已存在的一个水果模板与短补单周期制造可重复的成功操作，不改生产配置。

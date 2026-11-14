@@ -57,6 +57,7 @@ const dayEndStates = [];
 function apply(domain, state, config, body, today) {
   const result = domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config, today });
   if (!result.ok || envelope === null) return result;
+  // 长跑不建 Store，这里传入的就是 createStore 的 commitCheck：读档用的 checkState。
   const checked = envelope.checkState(result.state, config, result.state.schemaVersion);
   commitChecks += 1;
   if (!checked.ok) {

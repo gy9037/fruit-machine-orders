@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { apply, createInitialState, dailyCounterCeiling } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { createStore } from '../src/app/store';
-import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
+import { createBrowserGame } from '../src/app/browser';
+import { buildEnvelope, checkState, decodeEnvelope } from '../src/persistence/envelope';
+import { fakeRandom, MockLockManager } from './t5-helpers';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig } from './helpers';
@@ -59,6 +61,7 @@ function play(initial: GameState, today: string, timing: 'now' | 'defer' = 'now'
     persistPolicy: () => timing,
     advancePolicy: () => timing,
     persist: (candidate) => (saves.save(candidate, writer).outcome === 'committed' ? 'committed' : 'rejected'),
+    commitCheck: checkState,
   });
   const slots = saves.rawSlots();
   const first = store.dispatch({ type: 'Noop', meta: store.nextMeta()! });
@@ -120,6 +123,38 @@ describe('#269 提交前读档校验', () => {
     expect(deferred.state.tasks.dailies.cards).toEqual([]);
     expect(deferred.loaded.kind).toBe('ok');
     expect(deferred.slotsAfter).toEqual(deferred.slots);
+  });
+
+  it('正式接线创建的 store 提交前用读档校验', async () => {
+    const start = fresh();
+    const assigned = apply(start, { type: 'Noop', meta: { sessionId: start.sessionId, seq: 1 } }, { config, today: DAY });
+    expect(assigned.ok).toBe(true);
+    if (!assigned.ok) return;
+    assigned.state.flags.dailyIncomeDate = '2026-11-16';
+    assigned.state.tasks.carriedClaimed = ['dy:2026-11-15:1'];
+    const decoded = decodeEnvelope(textOf(assigned.state), { config });
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+    const storage = new MemoryStorage();
+    const seeded = new SaveManager({ storage, config, gameVersion: 'test', now: () => 1 });
+    expect(seeded.save(decoded.state, { writerId: 'rev269e', writerGeneration: 1 }).outcome).toBe('committed');
+    const game = createBrowserGame({
+      config,
+      storage,
+      locks: new MockLockManager(),
+      channel: null,
+      random: fakeRandom('wire269'),
+      now: () => 0,
+      today: () => NEXT,
+      assertInvariants: false,
+    });
+    await game.start();
+    expect(game.status().mode).toBe('writer');
+    const cards = game.getState()!.tasks.dailies.cards.map((card) => card.id);
+    const result = game.dispatch({ type: 'Noop' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('E_PERSIST_REJECTED');
+    expect(game.getState()!.tasks.dailies.cards.map((card) => card.id)).toEqual(cards);
   });
 
   it('H2 最近任务日晚于任务日，或没有任务日却带着最近任务日时，整份拒绝', () => {

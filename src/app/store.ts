@@ -2,11 +2,11 @@
 // apply 保持纯函数；Store 负责序号分配、同 ID 重放、规则拒绝记录与持久化。双槽存档、只读与 unknown 核对由 app/game.ts 接入。
 // 持久化时机（06-tech §8.3）：玩家命令与规则拒绝立即保存；persistPolicy 返回 'defer' 的命令（定期 Tick）只更新内存并标记待保存，
 // 由 flush() 定期／隐藏／关页时写入。延后写入只可能回退少量计时，不涉及资产变化。
-// 两种时机在进入内存之前都先按读档校验检查候选状态。读不回的状态不提交、不标记待保存，也不会留到以后 flush。
+// 提交前检查由调用方传入。不传则不查，和默认只在内存里提交一样。
+// 传入时，立即保存和延迟保存都在改内存、写档之前检查。读不回的状态不提交、不标记待保存，也不会留到以后 flush。
 
 import { advanceClock, apply, checkInvariants, commandId, paramsHash, recordRejection } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState, RejectReason } from '../domain';
-import { checkState } from '../persistence/envelope';
 
 export type PersistOutcome = 'committed' | 'rejected' | 'unknown';
 
@@ -64,6 +64,15 @@ export interface StoreOptions {
   advancePolicy?: (events: DomainEvent[]) => PersistTiming;
   /** 只影响当前waiting访客的临时选择状态，订单/搜箱使用原时域。 */
   pausedVisitId?: () => string | null;
+  /**
+   * 提交前检查候选状态。不传则不查。
+   * 正式运行传入读档用的 checkState：不通过则拒绝这条命令，内存和存档都保持原样。
+   */
+  commitCheck?: (
+    candidate: Record<string, unknown>,
+    config: GameConfig,
+    sourceSchema?: number,
+  ) => { ok: true } | { ok: false; detail: string };
 }
 
 function fail(
@@ -83,6 +92,7 @@ export function createStore({
   advancePolicy = () => 'now',
   pausedVisitId = () => null,
   today,
+  commitCheck,
 }: StoreOptions): Store {
   let state = initial;
   let allocated = initial.lastCommandSeq;
@@ -102,11 +112,12 @@ export function createStore({
       const violations = checkInvariants(candidate, config);
       if (violations.length > 0) throw new Error(`不变量失败：\n${violations.join('\n')}`);
     }
-    // 与 decodeEnvelope 判定损坏用同一个函数。sourceSchema 用候选状态自己的版本，和重载当前档一致。
-    const readable = checkState(candidate as unknown as Record<string, unknown>, config, candidate.schemaVersion);
-    if (!readable.ok) {
-      if (assertInvariants) throw new Error(`不变量失败：\n${readable.detail}`);
-      return 'E_PERSIST_REJECTED';
+    if (commitCheck !== undefined) {
+      const readable = commitCheck(candidate as unknown as Record<string, unknown>, config, candidate.schemaVersion);
+      if (!readable.ok) {
+        if (assertInvariants) throw new Error(`不变量失败：\n${readable.detail}`);
+        return 'E_PERSIST_REJECTED';
+      }
     }
     if (timing === 'now') {
       const outcome = safePersist(candidate);

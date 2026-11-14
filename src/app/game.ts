@@ -16,7 +16,7 @@ import type { SlotName, WriterIdentity } from '../persistence/envelope';
 import type { LoadNotice, LoadResult, SaveManager, SaveReport, SlotDiagnosis } from '../persistence/saves';
 import { createStore } from './store';
 import { localDate } from './local-date';
-import type { DispatchResult, PersistTiming, Store } from './store';
+import type { DispatchResult, PersistTiming, Store, StoreOptions } from './store';
 import { WriterLock } from './writer';
 import type { ChannelFactory, LockManagerLike, TakeoverResult } from './writer';
 
@@ -110,6 +110,8 @@ export interface GameOptions {
   now?: () => number;
   /** 新档创建日，浏览器默认本地自然日；与单调经营时钟分开。 */
   today?: () => string;
+  /** 提交前检查。浏览器接线传入读档用的 checkState；测试不传则不查。 */
+  commitCheck?: StoreOptions['commitCheck'];
 }
 
 /**
@@ -368,6 +370,7 @@ export class Game {
             advancePolicy: advancePersistPolicy,
             pausedVisitId: () => this.visitSelectionId,
             assertInvariants: this.opts.assertInvariants ?? false,
+            ...(this.opts.commitCheck === undefined ? {} : { commitCheck: this.opts.commitCheck }),
           });
     this.store?.subscribe((s, events) => this.emit(s, events));
     this.lastFrameAt = null;
