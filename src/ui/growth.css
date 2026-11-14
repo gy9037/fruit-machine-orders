@@ -40,6 +40,7 @@
   white-space: nowrap;
 }
 .growth-now .growth-go { margin-left: auto; }
+.growth-kicker { margin: 0 0 2px; font-weight: 700; }
 .growth-compact { margin: 0; padding: 0; list-style: none; }
 .growth-compact li {
   display: grid;
@@ -49,7 +50,9 @@
   min-height: 14px;
   white-space: nowrap;
 }
+.growth-status { margin: 2px 0 0; font-size: 12px; line-height: 1.35; }
 .growth-compact li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+.growth-compact .growth-gap { grid-column: 1 / -1; white-space: normal; }
 .global-chrome .growth-summary button {
   min-width: 0;
   min-height: 0;

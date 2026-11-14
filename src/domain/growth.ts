@@ -551,6 +551,8 @@ export interface GrowthBoardStage {
   name: string;
   tracked: boolean;
   achieved: boolean;
+  /** 这一阶段现在怎么向玩家说明：窗口进行中，或已经永久完成。 */
+  status: string;
   rewardCoins: number;
   claimable: boolean;
   claimed: boolean;
@@ -572,13 +574,29 @@ export interface GrowthChrome {
 }
 
 const NAMES: Record<GrowthStageId, string> = { R1: '开张试卖', R2: '招揽街坊', R3: '机台初成', R4: '生意有起色' };
+
+function counted(current: number, target: number, unit: string): string {
+  const left = Math.max(0, target - current);
+  const base = `${current}/${target}${unit}`;
+  return left === 0 ? base : `${base}，还差 ${left}${unit}`;
+}
+
+function coinGap(have: number, need: number, scale: number): string {
+  const shown = (value: number) => (value / scale).toFixed(0);
+  const left = Math.max(0, need - have);
+  const base = `${shown(have)}/${shown(need)} 币`;
+  return left === 0 ? base : `${base}，还差 ${shown(left)} 币`;
+}
 const ROUTE_LABEL: Record<string, string> = {
   machine: '去机台',
+  'machine-upgrade': '去升级整机',
   inventory: '去库存',
   reception: '去接待',
   growth: '去成长目标',
   workshop: '去改装台',
   phone: '去手机社群',
+  'phone-campaign': '去老客带新',
+  'phone-community': '去社群',
 };
 
 function r1Lines(state: GameState, config: GameConfig): GrowthLine[] {
@@ -588,10 +606,10 @@ function r1Lines(state: GameState, config: GameConfig): GrowthLine[] {
   const fruit = Object.entries(state.inventory.fruits).some(([id, qty]) => qty > (g.excludedFruit[id] ?? 0));
   const visiting = state.customers.activeVisitId !== null && state.customers.visits[state.customers.activeVisitId]?.status === 'waiting';
   return [
-    { id: 'r1-spin', title: '自己开机试一局', progress: `${g.r1Spin ? 1 : 0}/1`, done: g.r1Spin !== null, route: 'machine', routeLabel: '去机台', note: g.r1Spin ? '已记下一局' : short ? '机台分不够。可以改去和街坊聊聊，或追踪一个成长目标。' : '空奖也算。分不够就换一种行动。' },
-    { id: 'r1-sale', title: '做一笔自己的卖果生意', progress: `${g.r1Sale ? 1 : 0}/1`, done: g.r1Sale !== null, route: 'inventory', routeLabel: '去库存', note: g.r1Sale ? '已记下卖果' : fruit ? '卖出非教学的付费水果。' : '先出果，或选其他行动。' },
-    { id: 'r1-visit', title: '和一位街坊聊聊', progress: `${g.r1Visit ? 1 : 0}/1`, done: g.r1Visit !== null, route: 'reception', routeLabel: '去接待', note: g.r1Visit ? '已记下这次交流' : visiting ? '接待里点了解偏好或聊聊，不扣果。' : '等下一位街坊。仍可以追踪成长目标。' },
-    { id: 'r1-goal', title: '选一个接下来的成长目标', progress: `${g.r1Goal ? 1 : 0}/1`, done: g.r1Goal !== null, route: 'growth', routeLabel: '去追踪', note: g.r1Goal ? '已记下追踪' : '打开成长页，点一次追踪。只打开页面不算。' },
+    { id: 'r1-spin', title: '自己开机试一局', progress: counted(g.r1Spin ? 1 : 0, 1, '局'), done: g.r1Spin !== null, route: 'machine', routeLabel: '去机台', note: g.r1Spin ? '已记下一局' : short ? '机台分不够。可以改去和街坊聊聊，或追踪一个成长目标。' : '空奖也算。分不够就换一种行动。' },
+    { id: 'r1-sale', title: '做一笔自己的卖果生意', progress: counted(g.r1Sale ? 1 : 0, 1, '笔'), done: g.r1Sale !== null, route: 'inventory', routeLabel: '去库存', note: g.r1Sale ? '已记下卖果' : fruit ? '卖出非教学的付费水果。' : '先出果，或选其他行动。' },
+    { id: 'r1-visit', title: '和一位街坊聊聊', progress: counted(g.r1Visit ? 1 : 0, 1, '次'), done: g.r1Visit !== null, route: 'reception', routeLabel: '去接待', note: g.r1Visit ? '已记下这次交流' : visiting ? '接待里点了解偏好或聊聊，不扣果。' : '等下一位街坊。仍可以追踪成长目标。' },
+    { id: 'r1-goal', title: '选一个接下来的成长目标', progress: counted(g.r1Goal ? 1 : 0, 1, '次'), done: g.r1Goal !== null, route: 'growth', routeLabel: '去追踪', note: g.r1Goal ? '已记下追踪' : '打开成长页，点一次追踪。只打开页面不算。' },
   ];
 }
 
@@ -637,26 +655,36 @@ export function growthBoard(state: GameState, config: GameConfig): GrowthBoardSt
   const shown = shownGrowthStage(state.growth);
   const r1 = r1Lines(state, config);
   const live = state.growth.live ?? evaluateGrowthWindow(state.growth, availableFundsMinor(state, config));
-  const money = (minor: number) => (minor / config.currency.moneyScale).toFixed(0);
+  const flowLeft = live.flowBp === null ? null : Math.max(0, 60 - Math.floor(live.flowBp / 100));
   const r4: GrowthLine[] = [
-    { id: 'r4-produce', title: '让机器形成产出规模', progress: `${money(live.producedMinor)}/${money(GROWTH_PILOT.r4ProducedValueMinor)} 币`, done: live.produceMet, route: 'machine', routeLabel: '去机台', note: live.full ? '按基础价，不含教学、赠果和杂物。' : '积累经营记录' },
-    { id: 'r4-sell', title: '把水果卖出去', progress: `${money(live.soldMinor)}/${money(GROWTH_PILOT.r4SoldValueMinor)} 币`, done: live.sellMet, route: 'inventory', routeLabel: '去库存', note: '按水果基础价，不用订单溢价后的货款。' },
-    { id: 'r4-flow', title: '让销路跟上产出', progress: live.flowBp === null ? '还没有产出' : `${(live.flowBp / 100).toFixed(0)}%/60%`, done: live.flowMet, route: 'inventory', routeLabel: '去库存', note: '同一窗口的售出÷产出。可以超过 100%。' },
-    { id: 'r4-funds', title: '留足继续经营的本钱', progress: `${money(live.fundsMinor)}/${money(GROWTH_PILOT.r4AvailableFundsMinor)} 币`, done: live.fundsMet, route: 'machine', routeLabel: '看资金', note: '可用金币加可退机台分，再减去还没扣的活动费。' },
+    { id: 'r4-produce', title: '让机器形成产出规模', progress: coinGap(live.producedMinor, GROWTH_PILOT.r4ProducedValueMinor, config.currency.moneyScale), done: live.produceMet, route: 'machine', routeLabel: '去机台', note: live.full ? '按基础价，不含教学、赠果和杂物。' : '积累经营记录。窗口没满时不按比例放大。' },
+    { id: 'r4-sell', title: '把水果卖出去', progress: coinGap(live.soldMinor, GROWTH_PILOT.r4SoldValueMinor, config.currency.moneyScale), done: live.sellMet, route: 'inventory', routeLabel: '去库存', note: '按水果基础价，不用订单溢价后的货款。没有可售果时先开机出果。' },
+    { id: 'r4-flow', title: '让销路跟上产出', progress: live.flowBp === null ? '还没有产出' : flowLeft === 0 ? `${(live.flowBp / 100).toFixed(0)}%/60%` : `${(live.flowBp / 100).toFixed(0)}%/60%，还差 ${flowLeft} 个百分点`, done: live.flowMet, route: 'inventory', routeLabel: '去库存', note: '同一窗口的售出÷产出。可以超过 100%。库存多时先卖，不必继续抽。' },
+    { id: 'r4-funds', title: '留足继续经营的本钱', progress: coinGap(live.fundsMinor, GROWTH_PILOT.r4AvailableFundsMinor, config.currency.moneyScale), done: live.fundsMet, route: 'machine', routeLabel: '看资金', note: '可用金币加可退机台分，再减去还没扣的活动费。冻结的保证金不算。' },
   ];
   const blocks: Record<GrowthStageId, GrowthLine[]> = {
     R1: r1,
     R2: [
-      { id: 'r2-referral', title: '办成一次老客带新', progress: `${state.growth.campaignBuyerIds.length}/2`, done: state.growth.campaignBuyerIds.length >= 2, route: 'phone', routeLabel: '去手机', note: '发布老客带新后，两位不同的新客各自完成一笔付费首单。赠果和没付钱的不算。' },
-      { id: 'r2-buyers', title: '积累一批买过果的客户', progress: `${paidBuyerCount(state.growth)}/5`, done: paidBuyerCount(state.growth) >= 5, route: 'phone', routeLabel: '去手机', note: '社群里真实付费交付才算。人数不等于买家。' },
-      { id: 'r2-repeat', title: '让客户再来买一次', progress: `${repeatBuyerCount(state.growth)}/2`, done: repeatBuyerCount(state.growth) >= 2, route: 'phone', routeLabel: '去手机', note: '同一位要有两次付费交付。同一次购买不算两次。' },
+      { id: 'r2-referral', title: '办成一次老客带新', progress: counted(state.growth.campaignBuyerIds.length, 2, '位'), done: state.growth.campaignBuyerIds.length >= 2, route: 'phone-campaign', routeLabel: '去老客带新', note: '手机群聊里的「推广活动 · 老客带新」。两位不同新客各自完成一笔付费首单。没有付过费的推荐人时，先接待街坊请他入群并买一次。赠果不算。' },
+      { id: 'r2-buyers', title: '积累一批买过果的客户', progress: counted(paidBuyerCount(state.growth), 5, '位'), done: paidBuyerCount(state.growth) >= 5, route: 'phone-community', routeLabel: '去社群', note: '社群里真实付费交付才算。人数不等于买家。没有待处理的需求时就等下一单，手头的果仍可以卖掉。' },
+      { id: 'r2-repeat', title: '让客户再来买一次', progress: counted(repeatBuyerCount(state.growth), 2, '位'), done: repeatBuyerCount(state.growth) >= 2, route: 'phone-community', routeLabel: '去社群', note: '同一位要有两次付费交付。同一次购买不算两次。没有新需求时不用每天来看。' },
     ],
     R3: [
-      { id: 'r3-machine', title: '把整机升到二级', progress: `${state.growth.machineLevelPeak}/2`, done: state.growth.machineLevelPeak >= 2, route: 'machine', routeLabel: '去机台', note: '看机台上的整机升级。首修和插件等级都不算。' },
-      { id: 'r3-component', title: '升级一件增强插件', progress: `${Math.min(2, state.growth.componentLevelPeak)}/2`, done: state.growth.componentLevelPeak >= 2, route: 'workshop', routeLabel: '去改装台', note: '按插件历史峰值和之后的升级。教程维修件不算。' },
-      { id: 'r3-trial', title: '试用自己的配装', progress: `${state.growth.loadoutSpinIds.length}/1`, done: state.growth.loadoutSpinIds.length >= 1, route: 'machine', routeLabel: '去机台', note: '开局时的配装里要有一件 2 级或以上的插件，这局结算后才算。' },
+      { id: 'r3-machine', title: '把整机升到二级', progress: counted(Math.min(2, state.growth.machineLevelPeak), 2, '级'), done: state.growth.machineLevelPeak >= 2, route: 'machine-upgrade', routeLabel: '去升级整机', note: '机台上的整机升级。营业水果的基础价值够了、也有币，才能点升级。首修和插件等级都不算。' },
+      { id: 'r3-component', title: '升级一件增强插件', progress: counted(Math.min(2, state.growth.componentLevelPeak), 2, '级'), done: state.growth.componentLevelPeak >= 2, route: 'workshop', routeLabel: '去改装台', note: '改装台里能升级的那一颗才算。材料或币不够时先去淘货或卖果。教程维修件不算。' },
+      { id: 'r3-trial', title: '试用自己的配装', progress: counted(Math.min(1, state.growth.loadoutSpinIds.length), 1, '局'), done: state.growth.loadoutSpinIds.length >= 1, route: 'machine', routeLabel: '去机台', note: '开局时的配装里要有一件 2 级或以上的插件，这局结算后才算。还没装上就先去改装台。' },
     ],
     R4: r4,
+  };
+  const windowMinutes = Math.floor(state.growth.businessMs / 60_000);
+  const windowLeft = Math.max(0, 20 - windowMinutes);
+  const statusFor = (id: GrowthStageId, achieved: boolean): string => {
+    if (id === 'R4') {
+      if (achieved) return '永久完成。之后花钱、卸插件、客户离开都不撤销。';
+      if (!live.full) return `窗口进行中。有效经营 ${Math.min(20, windowMinutes)}/20 分钟，还差 ${windowLeft} 分钟。离线、搜箱和揭晓不计入。`;
+      return '窗口已满。产出、售出、销路和本钱要在这一窗里同时满足。';
+    }
+    return achieved ? '已永久记下。' : '';
   };
   return STAGES.map((id) => {
     const rewardCoins = GROWTH_PILOT.rewards[id];
@@ -670,6 +698,7 @@ export function growthBoard(state: GameState, config: GameConfig): GrowthBoardSt
       rewardCoins,
       claimable: family !== null && achieved && !state.growth.claimedFamilies.includes(family),
       claimed: family !== null && state.growth.claimedFamilies.includes(family),
+      status: statusFor(id, achieved),
       lines: blocks[id],
     };
   });

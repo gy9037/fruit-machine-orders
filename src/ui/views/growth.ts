@@ -1,16 +1,112 @@
 // #209 当前目标摘要。不暗屏、不暂停、不锁操作。试跑标记来自领域配置，不写死成正式规则。
+// 做得到的条件才给「去哪做」；做不到时只写缺口和替代路径，不放点了没反应的按钮。
+import { creditBalance } from '../../domain/credit';
+import { publishBlockReason } from '../../domain/campaign';
+import { upgradePlan } from '../../domain';
+import { upgradeSalesNeedMinor } from '../../domain/machine-rules';
+import { availableFruit } from '../../domain/fruit-reserve';
 import { growthBoard, growthChrome } from '../../domain/growth';
-import type { GrowthBoardStage } from '../../domain/growth';
-import { esc } from '../format';
+import type { GrowthBoardStage, GrowthLine } from '../../domain/growth';
+import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
+import { esc } from '../format';
 
-function lineButtons(lines: GrowthBoardStage['lines']): string {
-  return lines.map((line) => `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
+function sellableFruit(ctx: Ctx): boolean {
+  const state = ctx.state;
+  if (state === null) return false;
+  return Object.keys(state.inventory.fruits).some((id) => availableFruit(state, id) > (state.growth.excludedFruit[id] ?? 0));
+}
+
+function canSpin(ctx: Ctx): boolean {
+  const state = ctx.state;
+  if (state === null) return false;
+  if (state.machine.pendingSpin !== null) return true;
+  const credit = creditBalance(state, ctx.config);
+  return credit === null || credit.whole >= 1;
+}
+
+function campaignReady(ctx: Ctx): boolean {
+  const state = ctx.state;
+  if (state === null) return false;
+  if (state.community.campaign?.status === 'active') return true;
+  return Object.values(state.community.members).some((member) => member.inCommunity && publishBlockReason(state, ctx.config, member.id) === null);
+}
+
+function communityWork(ctx: Ctx): boolean {
+  const state = ctx.state;
+  if (state === null) return false;
+  return Object.values(state.community.opportunities).some((opp) => opp.status === 'pending') || state.orders.offered.some((id) => state.orders.byId[id]?.customerId !== null);
+}
+
+function canUpgradePart(ctx: Ctx): boolean {
+  const state = ctx.state;
+  if (state === null) return false;
+  return Object.values(state.inventory.items).some((item) => {
+    const plan = upgradePlan(state, ctx.config, item.id);
+    if (plan === null || plan.legacy || plan.next === null || plan.materialIds === null) return false;
+    return trial(ctx, { type: 'UpgradeComponent', itemId: item.id, materialIds: plan.materialIds }).ok;
+  });
+}
+
+function legalLoadout(ctx: Ctx): boolean {
+  const state = ctx.state;
+  if (state === null) return false;
+  return Object.values(state.inventory.items).some((item) => item.location === 'installed' && item.kind === 'component' && (item.upgrade?.level ?? 0) >= 2);
+}
+
+/** 只有跳过去之后那个入口现在能点，才返回路线。 */
+export function growthGo(ctx: Ctx, line: GrowthLine): { route: string; label: string } | null {
+  const state = ctx.state;
+  if (state === null || line.done) return null;
+  switch (line.id) {
+    case 'r1-spin':
+      return canSpin(ctx) ? { route: 'machine', label: state.machine.pendingSpin === null ? '去机台' : '去开奖' } : null;
+    case 'r1-sale':
+      return sellableFruit(ctx) ? { route: 'inventory', label: '去库存' } : null;
+    case 'r1-visit': {
+      const id = state.customers.activeVisitId;
+      return id !== null && state.customers.visits[id]?.status === 'waiting' ? { route: 'reception', label: '去接待' } : null;
+    }
+    case 'r1-goal':
+      return { route: 'growth', label: '去追踪' };
+    case 'r2-referral':
+      return campaignReady(ctx) ? { route: 'phone-campaign', label: '去老客带新' } : null;
+    case 'r2-buyers':
+    case 'r2-repeat':
+      return communityWork(ctx) ? { route: 'phone-community', label: '去社群' } : null;
+    case 'r3-machine': {
+      if (state.machine.level >= 2 || state.machine.pendingSpin !== null) return null;
+      if (state.growth.paidFruitBaseMinor < upgradeSalesNeedMinor(ctx.config.currency.moneyScale)) return null;
+      return { route: 'machine-upgrade', label: '去升级整机' };
+    }
+    case 'r3-component':
+      return canUpgradePart(ctx) ? { route: 'workshop', label: '去改装台' } : null;
+    case 'r3-trial':
+      return legalLoadout(ctx) && canSpin(ctx) ? { route: 'machine', label: '去机台' } : null;
+    case 'r4-produce':
+    case 'r4-funds':
+      return state.growth.stageR4 === null && canSpin(ctx) ? { route: 'machine', label: state.machine.pendingSpin === null ? '去机台' : '去开奖' } : null;
+    case 'r4-sell':
+    case 'r4-flow':
+      return state.growth.stageR4 === null && sellableFruit(ctx) ? { route: 'inventory', label: '去库存' } : null;
+    default:
+      return null;
+  }
+}
+
+function lineButtons(ctx: Ctx, lines: GrowthBoardStage['lines']): string {
+  return lines.map((line) => {
+    const go = growthGo(ctx, line);
+    const button = go === null
+      ? ''
+      : `<button type="button" class="growth-link" data-action="growth-go" data-arg="${esc(go.route)}" data-testid="growth-go-${esc(line.id)}">${esc(go.label)}</button>`;
+    return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
       <span class="growth-line-status">${line.done ? '已记下' : '未完成'}</span>
       <span class="growth-line-name">${esc(line.title)} <b class="num">${esc(line.progress)}</b></span>
-      <button type="button" class="growth-link" data-action="growth-go" data-arg="${esc(line.route)}">${esc(line.routeLabel)}</button>
-      <p class="growth-note">${esc(line.note)}</p>
-    </li>`).join('');
+      ${button}
+      <p class="growth-note" data-testid="growth-gap-${esc(line.id)}">${esc(line.note)}</p>
+    </li>`;
+  }).join('');
 }
 
 export function renderGrowthSummary(ctx: Ctx): string {
@@ -24,17 +120,23 @@ export function renderGrowthSummary(ctx: Ctx): string {
   }
   const place = ctx.ui === undefined || ctx.ui.page === 'scene' ? 'scene' : 'bar';
   const r1Open = view.stageId === 'R1' && ctx.state.growth.stageR1 === null;
-  const action = view.stageId === 'R1' && view.achieved ? 'growth' : view.action;
-  const actionLabel = view.stageId === 'R1' && view.achieved ? '下一阶段' : view.actionLabel;
+  const nextLine = view.lines.map((line) => ({ line, go: growthGo(ctx, line) })).find((row) => row.go !== null);
+  const action = view.stageId === 'R1' && view.achieved ? 'growth' : nextLine?.go?.route ?? null;
+  const actionLabel = view.stageId === 'R1' && view.achieved ? '下一阶段' : nextLine?.go?.label ?? null;
   const go = action && actionLabel
     ? `<button type="button" class="growth-go" data-action="growth-go" data-arg="${esc(action)}" data-testid="growth-next">${esc(actionLabel)}</button>`
     : '';
   const list = r1Open
-    ? `<ul class="growth-compact" data-testid="growth-intro">${view.lines.map((line) => `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
+    ? `<p class="growth-kicker" data-testid="growth-intro-title">开张试卖 · 接下来可以做这些</p><ul class="growth-compact" data-testid="growth-intro">${view.lines.map((line) => {
+        const jump = growthGo(ctx, line);
+        const button = jump === null ? '' : `<button type="button" class="growth-link" data-action="growth-go" data-arg="${esc(jump.route)}" data-testid="growth-go-${esc(line.id)}">${esc(jump.label)}</button>`;
+        return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
         <span>${line.done ? '已记下' : '未完成'}</span>
-        <span>${esc(line.title)}</span>
-        <button type="button" class="growth-link" data-action="growth-go" data-arg="${esc(line.route)}">${esc(line.routeLabel)}</button>
-      </li>`).join('')}</ul>`
+        <span>${esc(line.title)} <b class="num">${esc(line.progress)}</b></span>
+        ${button}
+        ${jump === null && !line.done ? `<span class="growth-gap">${esc(line.note)}</span>` : ''}
+      </li>`;
+      }).join('')}</ul>`
     : '';
   return `<aside class="growth-summary" data-testid="growth-summary" data-place="${place}" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">
     <p class="growth-now" data-testid="growth-progress"><b>${esc(view.stageName)}</b> <span class="num">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}${go}</p>
@@ -54,7 +156,8 @@ export function renderGrowthBoard(ctx: Ctx): string {
       : `<div class="task-reward"><span class="num">${stage.rewardCoins} 币</span><button type="button" data-action="growth-claim" data-arg="${esc(stage.id)}"${stage.claimable ? '' : ' disabled'}>${stage.claimed ? '已领取' : '领取'}</button></div>`;
     return `<li class="growth-stage${stage.achieved ? ' is-ready' : ''}" data-testid="growth-stage" data-stage="${esc(stage.id)}">
       <div class="growth-stage-head"><h3>${esc(stage.name)}${stage.tracked ? ' · 正在追踪' : ''}</h3><button type="button" data-action="growth-track" data-arg="${esc(stage.id)}" data-testid="growth-track-${esc(stage.id)}">${stage.tracked ? '追踪中' : '追踪'}</button>${reward}</div>
-      <ul class="growth-lines">${lineButtons(stage.lines)}</ul>
+      ${stage.status === '' ? '' : `<p class="growth-status" data-testid="growth-status-${esc(stage.id)}">${esc(stage.status)}</p>`}
+      <ul class="growth-lines">${lineButtons(ctx, stage.lines)}</ul>
     </li>`;
   }).join('');
   const best = ctx.state.growth.best;

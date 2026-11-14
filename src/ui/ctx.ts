@@ -157,6 +157,8 @@ export interface UiState {
   taskTab?: import('./views/tasks').TaskTab;
   /** 成长摘要本会话是否展开。未设置时，没收起过的提示默认展开；收起会写入存档。 */
   growthOpen?: boolean;
+  /** 从成长目标跳进老客带新时，把推广活动展开。 */
+  campaignOpen?: boolean;
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;

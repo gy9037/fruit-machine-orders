@@ -1,0 +1,87 @@
+// @vitest-environment happy-dom
+// #269：做不到的目标不放按钮；做得到的会落到还能点的入口。
+import { describe, expect, it } from 'vitest';
+import { firstRepairView } from '../src/domain';
+import type { GameState } from '../src/domain';
+import { sampleConfig } from './helpers';
+import { v2Driver } from './first-repair-helpers';
+import { mount } from './t6-helpers';
+
+const config = sampleConfig();
+
+function taught(): GameState {
+  const d = v2Driver();
+  d.ok(firstRepairView(d.s()).parts.find((part) => part.role === 'drive')!.repair!);
+  d.ok({ type: 'BuyFirstRepairBox' });
+  while (d.s().boxes !== null) d.ok({ type: 'Tick', online: true, deltaMs: 1000 });
+  d.ok(firstRepairView(d.s()).parts.find((part) => part.role === 'power')!.repair!);
+  d.ok({ type: 'InsertCoins', amountMinor: 100 });
+  d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+  d.ok({ type: 'StartSpin' });
+  d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
+  d.ok({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
+  return d.s();
+}
+
+describe('#269 成长页入口', () => {
+  it('教学完成后首次展开开张试卖，卖果和接待做不到时不放按钮', async () => {
+    const h = await mount({ state: taught(), config, guide: false });
+    expect(h.text('[data-testid=growth-intro-title]')).toContain('开张试卖 · 接下来可以做这些');
+    expect(h.root.querySelector('[data-testid=growth-go-r1-sale]')).toBeNull();
+    expect(h.text('[data-testid=growth-summary]')).toContain('先出果，或选其他行动');
+    expect(h.root.querySelector('[data-testid=growth-go-r1-visit]')).toBeNull();
+    expect(h.text('[data-testid=growth-summary]')).toContain('等下一位街坊');
+    expect(h.root.querySelector('[data-testid=growth-go-r1-goal]')).not.toBeNull();
+    h.click('[data-testid=growth-go-r1-goal]');
+    expect(h.text('[data-testid=growth-track-R1]')).toContain('追踪');
+    expect(h.root.querySelector('[data-testid=growth-track-R2]')).not.toBeNull();
+  });
+
+  it('没有付费推荐人时，老客带新只写缺口', async () => {
+    const h = await mount({ state: taught(), config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    expect(h.root.querySelector('[data-testid=growth-go-r2-referral]')).toBeNull();
+    expect(h.text('[data-growth-task=r2-referral]')).toContain('还差 2位');
+    expect(h.text('[data-testid=growth-gap-r2-referral]')).toContain('先接待街坊');
+  });
+
+  it('营业和本钱都够时，整机升级会落到机台上的升级按钮', async () => {
+    const state = taught();
+    state.growth.paidFruitBaseMinor = 4000;
+    state.wallet = { ...state.wallet, cash: 8000 };
+    state.ledgerOpeningCash = 8000;
+    state.ledger = [];
+    const h = await mount({ state, config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    expect(h.root.querySelector('[data-testid=growth-go-r3-machine]')).not.toBeNull();
+    h.click('[data-testid=growth-go-r3-machine]');
+    const button = h.root.querySelector('[data-testid=upgrade-machine]');
+    expect(button).not.toBeNull();
+    expect(button?.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('R4 窗口进行中和永久完成都写在成长页上', async () => {
+    const running = taught();
+    running.growth.businessMs = 60_000;
+    const open = await mount({ state: running, config, guide: false });
+    open.click('[data-testid=quick-order-overlay]');
+    open.click('[data-action=task-tab][data-arg=growth]');
+    expect(open.text('[data-testid=growth-status-R4]')).toContain('窗口进行中');
+    open.app.dispose();
+    const done = taught();
+    const fact = { eventId: 'stage:R1', seq: done.seq, businessMs: 0 };
+    done.growth.r1Spin = fact;
+    done.growth.r1Goal = { ...fact, eventId: 'goal' };
+    done.growth.stageR1 = { ...fact, eventId: 'stage:R1' };
+    done.growth.stageR2 = { ...fact, eventId: 'stage:R2' };
+    done.growth.stageR3 = { ...fact, eventId: 'stage:R3' };
+    done.growth.stageR4 = { ...fact, eventId: 'stage:R4' };
+    const closed = await mount({ state: done, config, guide: false });
+    closed.click('[data-testid=quick-order-overlay]');
+    closed.click('[data-action=task-tab][data-arg=growth]');
+    expect(closed.text('[data-testid=growth-status-R4]')).toContain('永久完成');
+    expect(closed.root.querySelector('[data-testid=growth-go-r4-produce]')).toBeNull();
+  });
+});

@@ -267,7 +267,79 @@ async function buildSaves() {
     }];
     carriedWith.tasks.carriedDailies = [carriedRow];
 
-    const saves = { r1: r1Open, r2: r2Open, ready, gap, empty, legacy, r3, claimed, carriedWith, carriedEmpty };
+    const intro = base();
+    intro.growth.introDismissed = false;
+    intro.inventory.fruits.apple = 8;
+    intro.wallet.cash = intro.ledgerOpeningCash = 8_000;
+
+    const boardR1 = base();
+    boardR1.growth.introDismissed = true;
+    boardR1.inventory.fruits.apple = 8;
+    boardR1.wallet.cash = boardR1.ledgerOpeningCash = 8_000;
+
+    let boardR2 = base();
+    boardR2.growth.introDismissed = true;
+    boardR2.inventory.fruits.apple = 30;
+    boardR2.wallet.cash = boardR2.ledgerOpeningCash = 8_000;
+    const step = (state, body) => domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config, today });
+    const walked = step(boardR2, { type: 'StartCustomerFlow' });
+    if (walked.ok) boardR2 = walked.state;
+    for (let n = 0; n < 200 && boardR2.customers.activeVisitId === null; n += 1) {
+      const ticked = step(boardR2, { type: 'Tick', deltaMs: 1000, online: true });
+      if (!ticked.ok) break;
+      boardR2 = ticked.state;
+    }
+    const visitId = boardR2.customers.activeVisitId;
+    if (visitId) {
+      for (const body of [
+        { type: 'DiscoverPreference', visitId },
+        { type: 'RecommendPurchase', visitId, fruitId: 'apple' },
+        { type: 'GiftTaste', visitId, fruitId: 'apple' },
+      ]) {
+        const next = step(boardR2, body);
+        if (next.ok) boardR2 = next.state;
+      }
+    }
+    const memberId = Object.keys(boardR2.community.members)[0];
+    if (memberId !== undefined) boardR2.community.members[memberId].paidPurchases = Math.max(1, boardR2.community.members[memberId].paidPurchases);
+    boardR2.growth.r1Spin = fact('spin');
+    boardR2.growth.r1Sale = fact('sale');
+    boardR2.growth.stageR1 = fact('R1');
+    boardR2.growth.tracked = 'R2';
+
+    const boardR3 = base();
+    boardR3.growth.introDismissed = true;
+    boardR3.growth.r1Spin = fact('spin');
+    boardR3.growth.r1Goal = fact('goal');
+    boardR3.growth.stageR1 = fact('R1');
+    boardR3.growth.tracked = 'R3';
+    boardR3.growth.paidFruitBaseMinor = 4_000;
+    boardR3.wallet.cash = boardR3.ledgerOpeningCash = 8_000;
+
+    const boardR4 = base();
+    boardR4.growth.introDismissed = true;
+    boardR4.growth.r1Spin = fact('spin');
+    boardR4.growth.r1Goal = fact('goal');
+    boardR4.growth.stageR1 = fact('R1');
+    boardR4.growth.tracked = 'R4';
+    boardR4.growth.businessMs = 60_000;
+    boardR4.wallet.cash = boardR4.ledgerOpeningCash = 8_000;
+
+    const boardDone = base();
+    boardDone.growth.introDismissed = true;
+    boardDone.growth.r1Spin = fact('spin');
+    boardDone.growth.r1Goal = fact('goal');
+    boardDone.growth.stageR1 = fact('R1');
+    boardDone.growth.stageR2 = fact('R2');
+    boardDone.growth.stageR3 = fact('R3');
+    boardDone.growth.stageR4 = fact('R4');
+    boardDone.growth.tracked = 'R4';
+    boardDone.wallet.cash = boardDone.ledgerOpeningCash = 8_000;
+
+    const saves = {
+      r1: r1Open, r2: r2Open, ready, gap, empty, legacy, r3, claimed, carriedWith, carriedEmpty,
+      intro, boardR1, boardR2, boardR3, boardR4, boardDone,
+    };
     const titles = { sell_any: '卖出水果', fulfil: '完成订单', revisit: '和街坊聊聊', repeat_sale: '熟客再来买', equipped_sale: '卖掉配装产出的果', clear_surplus: '整理闲置', independent_spin: '自己开机' };
     EXPECTED.r3 = r3Labels.map((id) => titles[id]);
     const packed = {};
@@ -447,6 +519,71 @@ try {
         failures.push(`${tag}-${name}.png：${message}`);
       } finally {
         await opened.context.close();
+      }
+    }
+  }
+  const GROWTH = [
+    ['intro', 'scene', ['开张试卖 · 接下来可以做这些'], '教学刚完成回店，任务旁第一次展开开张试卖，可以收起。'],
+    ['boardR1', 'growth', ['还差 1局', '还差 1笔'], 'R1 进行中，每条写着进度和还差多少。'],
+    ['boardR2', 'growth', ['老客带新', '还差 2位', '去老客带新'], 'R2 进行中，老客带新这一条可以跳到推广活动。'],
+    ['boardR2', 'campaign', ['推广活动', '老客带新'], '点「去老客带新」之后落在群聊里已经展开的推广活动。'],
+    ['boardR3', 'growth', ['整机', '去升级整机'], 'R3 进行中，整机升级可以跳到机台。'],
+    ['boardR3', 'machine', ['升到二级'], '点「去升级整机」之后，机台上的升级按钮可以点。'],
+    ['boardR4', 'growth', ['窗口进行中', '还差'], 'R4 窗口进行中，四项各自写着差额。'],
+    ['boardDone', 'growth', ['永久完成'], 'R4 已经永久完成，之后花钱不撤销。'],
+  ];
+  for (const viewport of WINDOWS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    for (const [name, mode, phrases, note] of GROWTH) {
+      const fileName = mode === 'scene' || mode === 'growth' ? `${tag}-growth-${name}` : `${tag}-growth-${mode}`;
+      const context = await browser.newContext({ viewport });
+      try {
+        await context.addInitScript((seed) => {
+          localStorage.setItem('fmo:v1:slotA', seed.slot);
+          localStorage.setItem('fmo:v1:head', seed.head);
+          localStorage.setItem('fmo:v1:ui', seed.ui);
+          localStorage.setItem('fmo:v1:guide', seed.guide);
+          localStorage.setItem('fmo:v1:settings', seed.settings);
+        }, saves[name]);
+        const page = await context.newPage();
+        page.on('pageerror', (error) => console.error('PAGE', error));
+        await page.goto(preview, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+        if (mode !== 'scene') {
+          await page.locator('[data-testid=quick-order-overlay]').click();
+          await page.locator('#task-tab-growth').click();
+          await page.waitForSelector('[data-testid=growth-board]', { timeout: 5000 });
+        } else {
+          await page.waitForSelector('[data-testid=growth-intro-title]', { timeout: 5000 });
+        }
+        if (mode === 'campaign') {
+          await page.locator('[data-testid=growth-go-r2-referral]').click();
+          await page.waitForSelector('[data-testid=campaign-entry][open]', { timeout: 5000 });
+        }
+        if (mode === 'machine') {
+          await page.locator('[data-testid=growth-go-r3-machine]').click();
+          await page.waitForSelector('[data-testid=upgrade-machine]', { timeout: 5000 });
+        }
+        const problems = await page.evaluate((expected) => {
+          const text = document.body.innerText || '';
+          return expected.filter((phrase) => !text.includes(phrase)).map((phrase) => `缺少「${phrase}」`);
+        }, phrases);
+        if (problems.length > 0) throw new Error(problems.join('；'));
+        const file = join(outDir, `${fileName}.png`);
+        await page.screenshot({ path: file, type: 'png' });
+        const again = await page.evaluate((expected) => {
+          const text = document.body.innerText || '';
+          return expected.filter((phrase) => !text.includes(phrase)).map((phrase) => `缺少「${phrase}」`);
+        }, phrases);
+        if (again.length > 0) throw new Error(`截图后复查：${again.join('；')}`);
+        notes.push(`${fileName}.png：${note}`);
+        console.log(`${fileName}.png 通过`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`${fileName}.png：${message}`);
+        failures.push(`${fileName}.png：${message}`);
+      } finally {
+        await context.close();
       }
     }
   }

@@ -2861,6 +2861,20 @@ export class App {
           if (visit === null) return this.handle('scene-reception', '', trigger);
           return this.handle('scene-visit', visit.visit.id, trigger);
         }
+        if (arg === 'machine-upgrade') {
+          this.ui.machineGrowthOpen = true;
+          this.handle('nav', 'machine', trigger);
+          this.regions.drawer.querySelector<HTMLElement>('[data-testid=upgrade-machine], [data-testid=machine-growth-toggle]')?.focus();
+          return;
+        }
+        if (arg === 'phone-campaign' || arg === 'phone-community') {
+          this.handle('nav', 'orders', trigger);
+          this.ui.phoneTab = 'chat';
+          this.ui.campaignOpen = arg === 'phone-campaign';
+          this.render();
+          this.regions.drawer.querySelector<HTMLElement>('[data-testid=campaign-summary], [data-action=publish-campaign]:not([disabled])')?.focus();
+          return;
+        }
         if (arg === 'machine' || arg === 'inventory' || arg === 'workshop' || arg === 'orders') return this.handle('nav', arg, trigger);
         if (arg === 'phone') return this.handle('nav', 'orders', trigger);
         return;
