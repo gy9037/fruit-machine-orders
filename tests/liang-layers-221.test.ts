@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assetUrl } from '../src/ui/assets';
@@ -128,7 +128,41 @@ function realNamePack(): LiangPack {
   return viewed(HIT, Object.entries(states).map(([id, layerStates], index) => layer(id, index + 1, layerStates, [20 + index, 30 + index, 40, 50])));
 }
 
+/** 选择器特异性 (a, b, c)。:not() 计入括号里的选择器，用来确认按下位移压得过全局按钮规则。 */
+function specificity(selector: string): [number, number, number] {
+  let rest = selector;
+  let ids = 0;
+  let classes = 0;
+  let elements = 0;
+  rest = rest.replace(/:not\(([^)]+)\)/g, (_match, inner: string) => {
+    const nested = specificity(inner);
+    ids += nested[0];
+    classes += nested[1];
+    elements += nested[2];
+    return '';
+  });
+  ids += rest.match(/#[\w-]+/g)?.length ?? 0;
+  rest = rest.replace(/#[\w-]+/g, '');
+  classes += rest.match(/\.[\w-]+|\[[^\]]+\]|:(?!not)[\w-]+/g)?.length ?? 0;
+  rest = rest.replace(/\.[\w-]+|\[[^\]]+\]|:(?!not)[\w-]+(\([^)]*\))?/g, '');
+  elements += rest.match(/[a-zA-Z][\w-]*/g)?.length ?? 0;
+  return [ids, classes, elements];
+}
+
 describe('#221 梁叔分层包', () => {
+  it('插画场景的轮廓热区按下时不位移，特异性压过全局按钮下移', () => {
+    const stage = readFileSync('src/ui/stage.css', 'utf8');
+    const style = readFileSync('src/ui/style.css', 'utf8');
+    const globalRule = style.match(/button:active:not\(:disabled\)\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(globalRule).toMatch(/transform:\s*translateY\(2px\)/);
+    const block = stage.match(/\.scene-illustrated \[data-scene-contour\][\s\S]*?\{[^}]*\}/)?.[0] ?? '';
+    expect(block).toContain('.scene-illustrated [data-scene-contour]:active:not(:disabled)');
+    expect(block).toMatch(/transform:\s*none/);
+    const active = specificity('.scene-illustrated [data-scene-contour]:active:not(:disabled)');
+    const global = specificity('button:active:not(:disabled)');
+    expect(active[0] > global[0] || (active[0] === global[0] && active[1] > global[1])).toBe(true);
+  });
+
   it('没有包时梁叔、空凳和其他访客保持旧 HTML', () => {
     setLiangPackForTests(null);
     const sceneStool = stageSeat('scene', true, null);
@@ -215,6 +249,7 @@ describe('#221 梁叔分层包', () => {
     const contour = sceneGuestContour('liang_shu', '<div>ignored-stool</div>', button);
     expect(contour).toContain('data-testid="hs-visit"');
     expect(contour).toContain('data-key="hs-visit"');
+    expect(contour).toContain('data-scene-contour="guest"');
     expect(contour).toContain(`clip-path:path(evenodd, '${HIT}')`);
     expect(contour).toContain(`transform:${CSS_MATRIX}`);
     const outline = contour.slice(contour.indexOf('data-liang-outline'));

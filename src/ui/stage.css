@@ -871,7 +871,8 @@
 .scene-contour-target button { pointer-events:auto; }
 .scene-illustrated [data-scene-contour],
 .scene-illustrated [data-scene-contour]:hover,
-.scene-illustrated [data-scene-contour]:focus-visible { background:transparent; border:0; outline:0; box-shadow:none; animation:none; }
+.scene-illustrated [data-scene-contour]:focus-visible,
+.scene-illustrated [data-scene-contour]:active:not(:disabled) { background:transparent; border:0; outline:0; box-shadow:none; animation:none; transform:none; }
 .scene-illustrated [data-scene-contour]::before,
 .scene-illustrated [data-scene-contour]::after { display:none; }
 .scene-contour-outline { position:absolute; inset:0; width:1586px; height:992px; pointer-events:none; opacity:0; }
