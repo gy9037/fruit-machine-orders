@@ -131,10 +131,18 @@ export function publishCampaign(state: GameState, cmd: Cmd<'PublishCampaign'>, c
     slots: CAMPAIGN_PILOT.slots,
     reservedApples: CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty,
     deferredInvites: 0,
+    sentAtBusinessMs: [],
     status: 'active',
   };
+  if (!positive(CAMPAIGN_PILOT.feeMinor) || !positive(CAMPAIGN_PILOT.referrerGiftAppleQty) || !positive(CAMPAIGN_PILOT.slots)) {
+    return fail('E_INVALID_PARAMS', '活动数量无效');
+  }
   const next = patchCampaign(chargeFee(ensureRng(state), seq, id), campaign);
-  return { ok: true, state: next, events: [], ref: id };
+  return { ok: true, state: settleDueInvites(next, config, now).state, events: [], ref: id };
+}
+
+function positive(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
 }
 
 function closeCampaign(state: GameState, status: 'stopped' | 'ended'): GameState {
@@ -229,12 +237,15 @@ export function startRevisit(state: GameState, cmd: Cmd<'StartRevisit'>, config:
     slots: 1,
     reservedApples: 0,
     deferredInvites: 0,
+    sentAtBusinessMs: [now],
     status: 'active',
   };
+  if (!positive(CAMPAIGN_PILOT.feeMinor)) return fail('E_INVALID_PARAMS', '活动数量无效');
   const charged = patchCampaign(chargeFee(ensureRng(state), seq, id), campaign);
   const issued = issueCoupon(charged, config, { ...member, inCommunity: true }, 'revisit', 'revisit', now);
   if (issued === null) return fail('E_INVALID_PARAMS', '普通报价的池位已经满了');
-  return { ok: true, state: issued, events: [], ref: id };
+  const back = patchMember(issued, memberId, { dissatisfaction: CAMPAIGN_PILOT.rejoinDissatisfaction, inCommunity: true });
+  return { ok: true, state: closeCampaign(payPendingGifts(back, memberId), 'ended'), events: [], ref: id };
 }
 
 function acceptProspect(state: GameState, config: GameConfig, campaign: CommunityCampaign, businessAt: number, inviteIndex: number): GameState | null {
@@ -282,60 +293,55 @@ function acceptProspect(state: GameState, config: GameConfig, campaign: Communit
   return patchMember(issued, referrer.id, { rewards: [...referrer.rewards, reward] });
 }
 
-function skippedInviteSlots(campaign: CommunityCampaign, until: number): number {
-  let count = 0;
-  let cursor = campaign.nextInviteAtBusinessMs;
-  while (cursor < until && campaign.invitesSent + count < campaign.slots) {
-    count += 1;
-    cursor += CAMPAIGN_PILOT.inviteIntervalMs;
+function settleDueInvites(state: GameState, config: GameConfig, businessAt: number): { state: GameState; events: DomainEvent[] } {
+  let next = state;
+  for (let guard = 0; guard < 8; guard++) {
+    const campaign = next.community.campaign;
+    if (campaign === null || campaign.status !== 'active' || campaign.kind !== 'bring-new') break;
+    const due = campaign.nextInviteAtBusinessMs;
+    const finished = businessAt >= campaign.endsAtBusinessMs;
+    if (campaign.invitesSent >= campaign.slots || due >= campaign.endsAtBusinessMs) {
+      if (finished) next = closeCampaign(next, 'ended');
+      break;
+    }
+    if (businessAt < due) break;
+    if (!poolHasRoom(next, config)) {
+      const pushed = due + CAMPAIGN_PILOT.inviteIntervalMs;
+      next = patchCampaign(next, { ...campaign, deferredInvites: campaign.deferredInvites + 1, nextInviteAtBusinessMs: pushed });
+      if (pushed >= campaign.endsAtBusinessMs || finished && pushed > businessAt) {
+        if (pushed >= campaign.endsAtBusinessMs) next = closeCampaign(next, 'ended');
+      }
+      continue;
+    }
+    const ready = ensureRng(next);
+    const draw = nextInt(ready.community.inviteRng!, 10_000);
+    let rolled: GameState = { ...ready, community: { ...ready.community, inviteRng: draw.rng } };
+    if (draw.value < CAMPAIGN_PILOT.joinChanceBp) {
+      const joined = acceptProspect(rolled, config, campaign, due, campaign.invitesSent + 1);
+      if (joined === null) {
+        const pushed = due + CAMPAIGN_PILOT.inviteIntervalMs;
+        next = patchCampaign(rolled, { ...campaign, deferredInvites: campaign.deferredInvites + 1, nextInviteAtBusinessMs: pushed });
+        if (pushed >= campaign.endsAtBusinessMs) next = closeCampaign(next, 'ended');
+        continue;
+      }
+      rolled = joined;
+    }
+    const current = rolled.community.campaign ?? campaign;
+    next = patchCampaign(rolled, {
+      ...current,
+      invitesSent: campaign.invitesSent + 1,
+      reservedApples: Math.max(0, current.reservedApples - CAMPAIGN_PILOT.referrerGiftAppleQty),
+      nextInviteAtBusinessMs: due + CAMPAIGN_PILOT.inviteIntervalMs,
+      sentAtBusinessMs: [...current.sentAtBusinessMs, due],
+    });
   }
-  return count;
+  const campaign = next.community.campaign;
+  if (campaign?.status === 'active' && businessAt >= campaign.endsAtBusinessMs) next = closeCampaign(next, 'ended');
+  return { state: next, events: [] };
 }
 
 export function scheduleCampaignInvites(state: GameState, config: GameConfig, businessAt: number, _seq: number): { state: GameState; events: DomainEvent[] } {
-  const campaign = state.community.campaign;
-  if (campaign === null || campaign.status !== 'active') return { state, events: [] };
-  if (campaign.kind === 'revisit') return { state, events: [] };
-  if (businessAt >= campaign.endsAtBusinessMs) {
-    const skipped = skippedInviteSlots(campaign, campaign.endsAtBusinessMs);
-    const noted = patchCampaign(state, { ...campaign, deferredInvites: campaign.deferredInvites + skipped });
-    return { state: closeCampaign(noted, 'ended'), events: [] };
-  }
-  if (campaign.invitesSent >= campaign.slots || businessAt < campaign.nextInviteAtBusinessMs) return { state, events: [] };
-  if (!poolHasRoom(state, config)) {
-    const interval = CAMPAIGN_PILOT.inviteIntervalMs;
-    const steps = Math.floor((businessAt - campaign.nextInviteAtBusinessMs) / interval) + 1;
-    const nextAt = campaign.nextInviteAtBusinessMs + steps * interval;
-    const deferred = { ...campaign, deferredInvites: campaign.deferredInvites + steps };
-    if (nextAt >= campaign.endsAtBusinessMs) return { state: closeCampaign(patchCampaign(state, deferred), 'ended'), events: [] };
-    return { state: patchCampaign(state, { ...deferred, nextInviteAtBusinessMs: nextAt }), events: [] };
-  }
-  const ready = ensureRng(state);
-  const draw = nextInt(ready.community.inviteRng!, 10_000);
-  const inviteIndex = campaign.invitesSent + 1;
-  let next: GameState = { ...ready, community: { ...ready.community, inviteRng: draw.rng } };
-  const accepted = draw.value < CAMPAIGN_PILOT.joinChanceBp;
-  if (accepted) {
-    const joined = acceptProspect(next, config, campaign, businessAt, inviteIndex);
-    if (joined === null) {
-      const pushed = campaign.nextInviteAtBusinessMs + CAMPAIGN_PILOT.inviteIntervalMs;
-      return { state: patchCampaign(next, { ...campaign, nextInviteAtBusinessMs: pushed, deferredInvites: campaign.deferredInvites + 1 }), events: [] };
-    }
-    next = joined;
-  }
-  const current = next.community.campaign ?? campaign;
-  const reservedApples = Math.max(0, current.reservedApples - CAMPAIGN_PILOT.referrerGiftAppleQty);
-  const updated: CommunityCampaign = {
-    ...current,
-    invitesSent: inviteIndex,
-    reservedApples,
-    nextInviteAtBusinessMs: campaign.nextInviteAtBusinessMs + CAMPAIGN_PILOT.inviteIntervalMs,
-  };
-  next = patchCampaign(next, updated.invitesSent >= updated.slots ? updated : updated);
-  if (updated.nextInviteAtBusinessMs >= updated.endsAtBusinessMs && updated.invitesSent >= updated.slots) {
-    // 次数用完后仍保留到结束时间，已发券继续有效；未发名额的预留已经在上面减掉。
-  }
-  return { state: next, events: [] };
+  return settleDueInvites(state, config, businessAt);
 }
 
 export function releaseOpportunityHold(state: GameState, opp: CommunityOpportunity): GameState {
@@ -379,7 +385,7 @@ export function settleCampaignGift(state: GameState, opp: CommunityOpportunity, 
     });
     for (const member of Object.values(next.community.members)) {
       const reward = member.rewards.find((item) => item.id === `cr_${opp.memberId}` && item.status === 'reserved');
-      if (reward === undefined) continue;
+      if (reward === undefined || !Number.isSafeInteger(reward.qty) || reward.qty <= 0) continue;
       if (member.inCommunity) {
         const owned = next.inventory.fruits.apple ?? 0;
         next = {
@@ -399,11 +405,29 @@ export function settleCampaignGift(state: GameState, opp: CommunityOpportunity, 
   return { state: next, events };
 }
 
+export function payPendingGifts(state: GameState, memberId: string): GameState {
+  const member = state.community.members[memberId];
+  if (member === undefined || !member.inCommunity) return state;
+  let next = state;
+  const rewards = member.rewards.map((reward) => {
+    if (reward.status !== 'payable' || !positive(reward.qty)) return reward;
+    const owned = next.inventory.fruits[reward.fruitId] ?? 0;
+    if (owned < reward.qty) return reward;
+    next = {
+      ...next,
+      inventory: { ...next.inventory, fruits: { ...next.inventory.fruits, [reward.fruitId]: owned - reward.qty } },
+    };
+    return { ...reward, status: 'paid' as const };
+  });
+  return patchMember(next, memberId, { rewards });
+}
+
 export function claimCommunityGift(state: GameState, cmd: Cmd<'ClaimCommunityGift'>): HandlerResult {
   const rewardId = typeof cmd.rewardId === 'string' ? cmd.rewardId : '';
   for (const member of Object.values(state.community.members)) {
     const reward = member.rewards.find((item) => item.id === rewardId);
     if (reward === undefined || reward.status !== 'payable') continue;
+    if (!positive(reward.qty)) return fail('E_INVALID_PARAMS', `qty ${reward.qty}`);
     const owned = state.inventory.fruits[reward.fruitId] ?? 0;
     if (owned < reward.qty) return fail('E_INSUFFICIENT_FRUIT', reward.fruitId);
     const next = patchMember(

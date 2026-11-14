@@ -607,8 +607,8 @@ const NESTED: Check = fields({
         id: str,
         kind: oneOf({ 'first-order': true, revisit: true }),
         campaignId: str,
-        discountBp: num,
-        expiresAtBusinessMs: num,
+        discountBp: nat,
+        expiresAtBusinessMs: nat,
         status: oneOf({ open: true, locked: true, used: true, expired: true }),
         opportunityId: nullable(str),
       })),
@@ -616,7 +616,7 @@ const NESTED: Check = fields({
         id: str,
         campaignId: str,
         fruitId: str,
-        qty: num,
+        qty: posInt,
         status: oneOf({ reserved: true, payable: true, released: true, paid: true }),
       })),
     })),
@@ -655,9 +655,15 @@ const NESTED: Check = fields({
       slots: posInt,
       reservedApples: nat,
       deferredInvites: nat,
+      sentAtBusinessMs: arrayOf(nat),
       status: oneOf({ active: true, stopped: true, ended: true }),
     })),
-    inviteRng: nullable(obj({ algo: str, s: arrayOf(num) })),
+    inviteRng: (x, p, o) => {
+      if (x === null) return;
+      const bad = !isObj(x) || x.algo !== 'sfc32' || !Array.isArray(x.s) || x.s.length !== 4
+        || x.s.some((n) => !Number.isSafeInteger(n) || (n as number) < 0 || (n as number) > 0xffff_ffff);
+      if (bad) o.push(`${p} 随机状态无效`);
+    },
     opportunitySerial: num,
     ordinarySerial: num,
   }),

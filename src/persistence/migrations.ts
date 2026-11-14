@@ -112,10 +112,8 @@ export const MIGRATIONS: MigrationTable = {
   // 并发报价标成旧单，不追罚，不造普通成员。字段缺失才补默认值；类型不对就拒绝整份存档。
   16: (raw) => {
     if (!isObject(raw)) throw new Error('v16 状态无效');
-    // 真实 v16 没有 community。null、数组、布尔、字符串、数字都拒绝。
-    // 只有本分支测试把当前存档降到 v16 时才会带着完整的社群对象，那种仍按已有结构读。
     if (Object.hasOwn(raw, 'community') && !isObject(raw.community)) throw new Error('v16 不应已有 community');
-    const community = isObject(raw.community) ? normalizeImportedCommunity(raw.community) : communityFromV16(raw);
+    const community = isObject(raw.community) ? raw.community : communityFromV16(raw);
     return { ...raw, schemaVersion: 17, community };
   },
   // v16 补整机等级、规则档和付费水果累计。旧局补经典快照，不重抽、不补发。
@@ -364,6 +362,9 @@ export function migratePayload(raw: unknown, from: number, to: number, table: Mi
     const step = table[v];
     if (step === undefined) return { ok: false, detail: `缺少 v${v}→v${v + 1} 迁移` };
     try {
+      if (v === 16 && from === 16 && isObject(value) && Object.hasOwn(value, 'community')) {
+        throw new Error('v16 不应已有 community');
+      }
       value = step(value);
     } catch (e) {
       return { ok: false, detail: `v${v}→v${v + 1} 迁移失败：${e instanceof Error ? e.message : String(e)}` };

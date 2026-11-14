@@ -59,6 +59,8 @@ export const CAMPAIGN_PILOT = {
   couponDurationMs: 43_200_000,
   maxConcurrent: 1,
   cooldownMs: 600_000,
+  /** 回访把人请回来时的不满点数。候选值：合同表里 2 是「抱怨」，3 是「离群」。 */
+  rejoinDissatisfaction: 2,
 } as const;
 
 export const SYSTEMS_PILOT = {

@@ -3092,6 +3092,19 @@ export class App {
           trigger,
         );
       }
+      case 'claim-community-gift': {
+        return this.openDialog(
+          {
+            id: `gift-${arg}`,
+            title: '领取赠果',
+            body: () => '<p>推荐人已经在群里，点领取就把预留的苹果给出去。人还没回群时，回群会自动给，不用点。</p>',
+            confirmLabel: '领取',
+            blocked: () => this.reason({ type: 'ClaimCommunityGift', rewardId: arg }),
+            onConfirm: () => this.act({ type: 'ClaimCommunityGift', rewardId: arg }),
+          },
+          trigger,
+        );
+      }
       case 'start-revisit': {
         return this.openDialog(
           {

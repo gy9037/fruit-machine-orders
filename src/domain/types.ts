@@ -794,6 +794,8 @@ export interface CommunityCampaign {
   reservedApples: number;
   /** 因满池推迟、没有消耗次数的邀请次数。 */
   deferredInvites: number;
+  /** 每次真正发出邀请的经营时点。只落在发布后的 0、120、240、360 秒。 */
+  sentAtBusinessMs: number[];
   status: 'active' | 'stopped' | 'ended';
 }
 

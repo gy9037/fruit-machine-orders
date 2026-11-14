@@ -226,10 +226,16 @@ function campaignScene(domain, config) {
   const campaign = state.community.campaign;
   const accepted = Object.values(state.community.members).filter((member) => member.originKind === 'campaign').length;
   const coupons = Object.values(state.community.opportunities).filter((opp) => opp.kind === 'campaign');
+  const inviteAtMs = (campaign?.sentAtBusinessMs ?? []).map((time) => time - (campaign?.startedAtBusinessMs ?? 0));
+  const grid = [0, 120_000, 240_000, 360_000];
+  const timing = inviteAtMs.some((time, index) => !grid.includes(time) || (index > 0 && time - inviteAtMs[index - 1] < 120_000))
+    ? ['邀请时点不在 120 秒格上']
+    : [];
   return {
     scene: 'campaign-while-full',
     feeMinor: fee,
     reservedAfterPublish: 6,
+    inviteAtMs,
     invitesSent: campaign?.invitesSent ?? coupons.length,
     accepted,
     deferredInvites: campaign?.deferredInvites ?? 0,
@@ -240,7 +246,7 @@ function campaignScene(domain, config) {
     appleDelta: state.inventory.fruits.apple - beforeApple,
     cashDelta: state.wallet.cash - beforeCash,
     offlineHeldBusinessMs: true,
-    violations: (campaign?.deferredInvites ?? 0) > 0 ? [] : ['满池时邀请没有等待'],
+    violations: [...((campaign?.deferredInvites ?? 0) > 0 ? [] : ['满池时邀请没有等待']), ...timing],
   };
 }
 

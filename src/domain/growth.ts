@@ -353,9 +353,9 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
       }
     }
     if (event.type === 'RecoveryClaimed') {
-      const next = { ...growth.excludedFruit };
-      for (const fruit of event.fruits) delete next[fruit.fruitId];
-      growth = { ...growth, excludedFruit: next };
+      let map = growth.excludedFruit;
+      for (const fruit of event.fruits) map = draw(map, fruit.fruitId, fruit.qty).map;
+      growth = { ...growth, excludedFruit: map };
     }
     if (event.type === 'ComponentUpgraded') {
       const item = after.inventory.items[event.itemId];

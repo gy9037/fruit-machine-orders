@@ -190,15 +190,17 @@ function fulfillAll(state: GameState): GameState {
 
 describe('邀请、券、停止和预留', () => {
   it('池满时这次邀请等下一个 120 秒，不消耗次数；480 秒到期优先结束', () => {
-    let state = publish(payer(), [true, true, true]);
+    let state = publish(payer(), [false, false, false]);
+    expect(state.community.campaign?.invitesSent).toBe(1);
+    expect(state.community.campaign?.sentAtBusinessMs).toEqual([state.community.campaign?.startedAtBusinessMs]);
     state = offerOrders(state, config, config.orders.poolCap, state.seq).state;
     const waited = fastForward(state, config, CAMPAIGN_PILOT.inviteIntervalMs);
-    expect(waited.community.campaign?.invitesSent).toBe(0);
+    expect(waited.community.campaign?.invitesSent).toBe(1);
     expect(waited.community.campaign?.deferredInvites).toBeGreaterThan(0);
     const ended = fastForward(state, config, CAMPAIGN_PILOT.durationMs);
     expect(ended.community.campaign?.status).toBe('ended');
-    expect(ended.community.campaign?.invitesSent).toBe(0);
-    expect(reservedFruit(ended, 'apple')).toBe(0);
+    expect(ended.community.campaign?.invitesSent).toBe(1);
+    expect(ended.community.campaign?.reservedApples).toBe(0);
   });
 
   it('重载不重抽邀请结果', () => {
@@ -290,7 +292,7 @@ describe('离群、回访和重复点击', () => {
     expect(revisited.wallet.cash).toBe(state.wallet.cash - 200);
     expect(revisited.community.members[added.memberId]!.inCommunity).toBe(true);
     expect(revisited.community.members[added.memberId]!.firstDemandProtectionUsed).toBe(true);
-    expect(revisited.community.campaign?.status).toBe('active');
+    expect(revisited.community.campaign?.status).toBe('ended');
     const opp = Object.values(revisited.community.opportunities).find((item) => item.kind === 'revisit')!;
     const paid = send(revisited, { type: 'FulfillCommunityBasket', opportunityId: opp.id });
     expect(paid.growth.campaignBuyerIds).toEqual([]);

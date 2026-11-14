@@ -170,22 +170,27 @@ async function buildSaves() {
     campaignBlocked.wallet.cash = campaignBlocked.ledgerOpeningCash = 100;
     campaignBlocked.ledger = [];
 
-    let campaignLive = domain.apply(structuredClone(campaignEntry), {
-      type: 'PublishCampaign', referrerId: 'cu_000001',
-      meta: { sessionId: campaignEntry.sessionId, seq: campaignEntry.lastCommandSeq + 1 },
-    }, { config });
-    if (!campaignLive.ok) throw new Error(campaignLive.detail ?? campaignLive.reason);
-    campaignLive = campaignLive.state;
-
-    let campaignCoupon = structuredClone(campaignLive);
-    for (let seed = 1; seed < 5000; seed++) {
-      const rng = domain.createRng([seed, 9, 9, 9]);
-      if (domain.nextInt(rng, 10_000).value < 7000) {
-        campaignCoupon.community.inviteRng = domain.createRng([seed, 9, 9, 9]);
-        break;
+    const acceptingRng = () => {
+      for (let seed = 1; seed < 5000; seed++) {
+        const rng = domain.createRng([seed, 9, 9, 9]);
+        if (domain.nextInt(rng, 10_000).value < 7000) return domain.createRng([seed, 9, 9, 9]);
       }
-    }
-    campaignCoupon = domain.fastForward(campaignCoupon, config, 1000);
+      throw new Error('找不到会接受的邀请序列');
+    };
+    const publishFrom = (source) => {
+      const state = structuredClone(source);
+      state.community.inviteRng = acceptingRng();
+      const published = domain.apply(state, {
+        type: 'PublishCampaign', referrerId: 'cu_000001',
+        meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 },
+      }, { config });
+      if (!published.ok) throw new Error(published.detail ?? published.reason);
+      return published.state;
+    };
+    const campaignLive = publishFrom(campaignEntry);
+    const campaignCoupon = publishFrom(campaignEntry);
+    const campaignFolded = campaignCoupon;
+    const inventoryReserved = campaignLive;
 
     const revisitAdded = domain.addOrdinaryMember(structuredClone(campaignEntry), { kind: 'fixture', name: '街坊甲' });
     if (!revisitAdded.ok) throw new Error(revisitAdded.reason);
@@ -194,7 +199,7 @@ async function buildSaves() {
     revisit.community.members[revisitAdded.memberId].dissatisfaction = 3;
     revisit.community.members[revisitAdded.memberId].leftNote = '已经离开社群。';
 
-    const saves = { overview, basket, shortage, fresh, legacy, complaint, left, campaignEntry, campaignBlocked, campaignLive, campaignCoupon, revisit };
+    const saves = { overview, basket, shortage, fresh, legacy, complaint, left, campaignEntry, campaignBlocked, campaignLive, campaignFolded, campaignCoupon, revisit, inventoryReserved };
     const packed = {};
     for (const [name, state] of Object.entries(saves)) {
       const violations = domain.checkInvariants(state, config);
@@ -261,6 +266,23 @@ async function openCommunity(browser, save, viewport) {
     const imgs = [...document.querySelectorAll('[data-testid=phone-page] img')];
     return imgs.every((img) => img.complete && img.naturalWidth > 0);
   }, null, { timeout: 10000 }).catch(() => undefined);
+  return { context, page };
+}
+
+async function openInventory(browser, save, viewport) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript((seed) => {
+    localStorage.setItem('fmo:v1:slotA', seed.slot);
+    localStorage.setItem('fmo:v1:head', seed.head);
+    localStorage.setItem('fmo:v1:ui', seed.ui);
+    localStorage.setItem('fmo:v1:guide', seed.guide);
+    localStorage.setItem('fmo:v1:settings', seed.settings);
+  }, save);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => console.error('PAGE', error));
+  await page.goto(preview, { waitUntil: 'domcontentloaded' });
+  await clickSceneHotspot(page, 'hs-warehouse');
+  await page.waitForFunction(() => document.body.innerText.includes('其中预留'), null, { timeout: 10000 });
   return { context, page };
 }
 
@@ -443,6 +465,42 @@ async function sampleHotspots(page) {
   });
 }
 
+const CARD_SHOTS = new Set(['basket', 'shortage', 'fresh', 'legacy', 'campaignCoupon', 'campaignFolded']);
+
+async function assertCardVisible(page, tag, name) {
+  if (!CARD_SHOTS.has(name)) return;
+  const problem = await page.evaluate(() => {
+    const card = document.querySelector('.community-basket, [data-testid^=chat-request-]');
+    if (!(card instanceof HTMLElement)) return '找不到要拍的卡';
+    const phone = document.querySelector('[data-testid=phone-page]');
+    const tab = document.querySelector('.phone-tab');
+    const phoneBox = phone instanceof HTMLElement ? phone.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const tabTop = tab instanceof HTMLElement ? tab.getBoundingClientRect().top : phoneBox.bottom;
+    const target = (Math.max(phoneBox.top, 0) + tabTop) / 2;
+    let node = card.parentElement;
+    while (node) {
+      if (node.scrollHeight > node.clientHeight + 2) {
+        const before = card.getBoundingClientRect();
+        node.scrollTop += before.top + before.height / 2 - target;
+        break;
+      }
+      node = node.parentElement;
+    }
+    const rect = card.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return '卡的中心不在视口里';
+    const hit = document.elementFromPoint(x, y);
+    if (!(hit instanceof Element) || (hit !== card && !card.contains(hit))) {
+      const label = hit instanceof Element ? `${hit.tagName}「${(hit.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24)}」` : '空';
+      return `卡的中心没有落在卡自己身上，点到 ${label}，卡 (${Math.round(rect.left)},${Math.round(rect.top)} ${Math.round(rect.width)}×${Math.round(rect.height)}) 页签顶 ${Math.round(tabTop)}`;
+    }
+    return '';
+  });
+  if (problem) throw new Error(`${tag} ${name} ${problem}`);
+  console.log(`${tag}-${name}.png 卡片可见：中心落在卡自己身上`);
+}
+
 const SHOTS = [
   ['overview', '社群总览：总人数、买过果的人数、可接需求和服务状态，人数不等于买家。'],
   ['basket', '普通小篮需求卡，标着剩余有效时间，确认后马上交货、不收保证金。'],
@@ -453,9 +511,11 @@ const SHOTS = [
   ['left', '成员离群后说明具体是哪次没买到，已接的承诺继续算。'],
   ['campaignEntry', '活动入口：扣 2 币、预留 6 个苹果、名额 3、首单九折示例。'],
   ['campaignBlocked', '钱不够，发布被拦下并写明原因。'],
-  ['campaignLive', '活动已发布，预留还在，新邀请还没发出。'],
-  ['campaignCoupon', '首单券报价，实收和剩余时间。'],
-  ['revisit', '离群普通成员的回访入口。具名角色没有回访。'],
+  ['campaignLive', '展开后能看到推荐人和还预留几个苹果。'],
+  ['campaignFolded', '活动进行中、面板收起，首单卡在第一屏。'],
+  ['campaignCoupon', '首单券报价，实收和剩余时间，卡的中心没有被挡住。'],
+  ['revisit', '回访按钮旁写着扣 2 币和九折券。'],
+  ['inventoryReserved', '库存页写着其中预留几个苹果。'],
 ];
 
 const playwright = await loadPlaywright();
@@ -471,9 +531,14 @@ try {
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
     for (const [name, note] of SHOTS) {
-      const opened = await openCommunity(browser, saves[name], viewport);
+      const opened = name === 'inventoryReserved'
+        ? await openInventory(browser, saves[name], viewport)
+        : await openCommunity(browser, saves[name], viewport);
       try {
-        const text = await opened.page.locator('[data-testid=community-summary]').innerText();
+        if (['campaignEntry', 'campaignBlocked', 'campaignLive', 'revisit'].includes(name)) {
+          await opened.page.locator('[data-testid=campaign-summary]').click();
+        }
+        const text = name === 'inventoryReserved' ? '' : await opened.page.locator('[data-testid=community-summary]').innerText();
         if (name === 'overview' && (!text.includes('总人数') || !text.includes('买过果的') || !text.includes('可接需求'))) {
           throw new Error(`${tag} 总览缺字段：${text}`);
         }
@@ -494,12 +559,19 @@ try {
         const pageText = async () => opened.page.locator('[data-testid=phone-page]').innerText();
         if (name === 'campaignEntry' && !(await pageText()).includes('发布要扣')) throw new Error(`${tag} 没有活动入口`);
         if (name === 'campaignBlocked' && !(await pageText()).includes('钱不够')) throw new Error(`${tag} 没有拦住发布`);
-        if (name === 'campaignLive' && (!(await pageText()).includes('活动进行中') || !(await pageText()).includes('预留'))) throw new Error(`${tag} 没有活动进度或预留`);
-        if (name === 'campaignCoupon' && !(await pageText()).includes('2.52')) throw new Error(`${tag} 没有首单实收`);
-        if (name === 'revisit' && !(await pageText()).includes('回访')) throw new Error(`${tag} 没有回访入口`);
+        if (name === 'campaignLive' && (!(await pageText()).includes('推荐人：') || !(await pageText()).includes('还预留'))) throw new Error(`${tag} 没有推荐人或预留数`);
+        if (name === 'campaignFolded' && !(await opened.page.locator('[data-testid=campaign-summary]').innerText()).includes('老客带新进行中')) throw new Error(`${tag} 收起的入口没有进度`);
+        if ((name === 'campaignCoupon' || name === 'campaignFolded') && !(await pageText()).includes('2.52')) throw new Error(`${tag} 没有首单实收`);
+        if (name === 'revisit' && (!(await pageText()).includes('扣') || !(await pageText()).includes('九折'))) throw new Error(`${tag} 回访没有写费用`);
+        if (name === 'inventoryReserved' && !(await opened.page.locator('body').innerText()).includes('其中预留')) throw new Error(`${tag} 库存没有预留数`);
+        await assertCardVisible(opened.page, tag, name);
         const file = join(outDir, `${tag}-${name}.png`);
         await opened.page.screenshot({ path: file, type: 'png' });
         notes.push(`${tag}-${name}.png：${note}`);
+        if (name === 'inventoryReserved') {
+          console.log(`${tag}-${name}.png 通过：库存写着其中预留，文字在页面上`);
+          continue;
+        }
         const audited = await audit(opened.page, fruitNames);
         const problems = [...audited.problems, ...await sampleHotspots(opened.page)];
         if (problems.length === 0) console.log(`${tag}-${name}.png 通过：外框、不溢出、对比度、热区、未裁、不压控件、无内部名；${audited.checks.join('，')}`);

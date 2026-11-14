@@ -160,6 +160,14 @@ function communitySummary(ctx: Ctx, s: GameState): string {
   const tones = { normal: 0, waiting: 0, complaint: 0, left: 0 };
   const notes: string[] = [];
   for (const member of Object.values(s.community.members)) {
+    const waiting = member.rewards.filter((reward) => reward.status === 'payable');
+    if (waiting.length > 0) {
+      const qty = waiting.reduce((sum, reward) => sum + reward.qty, 0);
+      const fruit = '苹果';
+      notes.push(member.inCommunity
+        ? `<p data-testid="pending-gifts"><button type="button" class="accept" data-action="claim-community-gift" data-arg="${esc(waiting[0]!.id)}">领取 ${esc(member.name)} 的 ${qty} 个${fruit}</button> 人在群里时可以点。</p>`
+        : `<p data-testid="pending-gifts">待领赠果：${esc(member.name)} ${qty} 个${fruit}，回群后自动给</p>`);
+    }
     if (!member.inCommunity) {
       tones.left += 1;
       notes.push(`<p class="community-left" data-testid="community-left">${esc(memberNotice(member))}</p>`);
@@ -224,26 +232,35 @@ function systemLine(text: string, extra = ''): string {
 function campaignPanel(ctx: Ctx, s: GameState): string {
   const quote = campaignQuote(ctx.config);
   const campaign = s.community.campaign;
-  const referrers = Object.values(s.community.members).filter((member) => member.inCommunity && (member.paidPurchases > 0 || (s.growth.paidOpportunities[member.id]?.length ?? 0) > 0));
-  const referrer = referrers[0];
-  const block = referrer === undefined ? '需要一位已经入群、并且真实付过费的推荐人' : publishBlockReason(s, ctx.config, referrer.id);
+  const active = campaign?.status === 'active' ? campaign : null;
+  const reserved = reservedFruit(s, 'apple');
+  const summary = active === null
+    ? '推广活动 · 老客带新 ›'
+    : `老客带新进行中 · 已邀请 ${active.invitesSent}/${active.slots} · 预留 ${reserved} 个苹果 ›`;
+  const referrers = Object.values(s.community.members)
+    .filter((member) => member.inCommunity && (member.paidPurchases > 0 || (s.growth.paidOpportunities[member.id]?.length ?? 0) > 0))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const example = quote === null ? '' : `首单 ${CAMPAIGN_PILOT.firstBasketAppleQty} 个苹果，平常 ${money(quote.normalMinor, ctx.scale)} 币，首单九折实收 ${money(quote.paidMinor, ctx.scale)} 币，推荐人得 ${CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果。`;
-  const active = campaign?.status === 'active'
-    ? `<p data-testid="campaign-progress">活动进行中：已邀请 ${campaign.invitesSent}/${campaign.slots}，因满池等待 ${campaign.deferredInvites} 次。预留的苹果还在。发布时已扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币，不退。</p><button type="button" class="decline" data-action="stop-campaign">停止新邀请</button>`
-    : '';
-  const publish = referrer === undefined ? '' : `<button type="button" class="accept" data-action="publish-campaign" data-arg="${esc(referrer.id)}"${block === null ? '' : ' disabled'}>发布活动</button>`;
+  const referrerName = active === null ? '' : s.community.members[active.referrerId]?.name ?? '';
+  const progress = active === null ? '' : `<p data-testid="campaign-progress">推荐人：${esc(referrerName)}。已邀请 ${active.invitesSent}/${active.slots}，因满池等待 ${active.deferredInvites} 次。还预留 ${reserved} 个苹果。发布时已扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币，不退。</p><button type="button" class="decline" data-action="stop-campaign">停止新邀请</button>`;
+  const publish = active !== null ? '' : referrers.length === 0
+    ? '<p data-testid="campaign-block">需要一位已经入群、并且真实付过费的推荐人</p>'
+    : referrers.map((member) => {
+      const why = publishBlockReason(s, ctx.config, member.id);
+      return `<button type="button" class="accept" data-action="publish-campaign" data-arg="${esc(member.id)}"${why === null ? '' : ' disabled'}>用${esc(member.name)}发布</button>${why === null ? '' : `<p data-testid="campaign-block">${esc(why)}</p>`}`;
+    }).join('');
   const left = Object.values(s.community.members).filter((member) => member.kind === 'ordinary' && !member.inCommunity);
   const revisit = left.map((member) => {
     const why = revisitBlockReason(s, ctx.config, member.id);
-    return `<button type="button" class="accept" data-testid="revisit-${esc(member.id)}" data-action="start-revisit" data-arg="${esc(member.id)}"${why === null ? '' : ' disabled'}>回访${esc(member.name)}</button>${why === null ? '' : `<span>${esc(why)}</span>`}`;
+    return `<p>回访${esc(member.name)}：扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币，发一张苹果篮九折券，12 小时内有效。</p><button type="button" class="accept" data-testid="revisit-${esc(member.id)}" data-action="start-revisit" data-arg="${esc(member.id)}"${why === null ? '' : ' disabled'}>回访${esc(member.name)}</button>${why === null ? '' : `<p data-testid="revisit-block">${esc(why)}</p>`}`;
   }).join('');
-  const intro = campaign?.status === 'active' ? '' : `<p>可用 ${money(s.wallet.cash, ctx.scale)} 币。需要预留 ${CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果，名额 ${CAMPAIGN_PILOT.slots}。发布要扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币。</p><p>${example}</p>`;
-  return `<section class="community-summary" data-testid="campaign-entry">
-    <p>推广活动 · 老客带新</p>
+  const intro = active !== null ? '' : `<p>可用 ${money(s.wallet.cash, ctx.scale)} 币。需要预留 ${CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果，名额 ${CAMPAIGN_PILOT.slots}。发布要扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币。</p><p>${example}</p>`;
+  return `<details class="community-summary" data-testid="campaign-entry">
+    <summary data-testid="campaign-summary">${summary}</summary>
     ${intro}
-    <div class="inline-request">${publish}${block === null ? '' : `<p data-testid="campaign-block">${esc(block)}</p>`}${active}</div>
+    <div class="inline-request">${publish}${progress}</div>
     ${revisit === '' ? '' : `<div class="inline-request" data-testid="revisit-entry">${revisit}</div>`}
-  </section>`;
+  </details>`;
 }
 
 function chatTab(ctx: Ctx, s: GameState): string {

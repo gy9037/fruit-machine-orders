@@ -6,8 +6,8 @@ import type { Command } from './commands';
 import { producedFruitIds } from './config';
 import type { GameConfig } from './config';
 import type { DomainEvent } from './events';
-import { releaseOpportunityHold, settleCampaignGift } from './campaign';
-import { availableFruit } from './fruit-reserve';
+import { payPendingGifts, releaseOpportunityHold, settleCampaignGift } from './campaign';
+import { availableFruit, reservedFruit } from './fruit-reserve';
 import { COMMUNITY_PILOT } from './growth-systems-pilot';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
@@ -203,13 +203,14 @@ export function ensureNamedMember(state: GameState, customerId: string): GameSta
 export function restoreMember(state: GameState, customerId: string): GameState {
   const member = state.community.members[customerId];
   if (member === undefined || member.inCommunity) return state;
-  return {
+  const back = {
     ...state,
     community: {
       ...state.community,
       members: { ...state.community.members, [customerId]: { ...member, inCommunity: true } },
     },
   };
+  return payPendingGifts(back, customerId);
 }
 
 export interface OrdinaryOrigin {
@@ -762,6 +763,29 @@ export function communityErrors(state: GameState, config?: GameConfig): string[]
     if (count > 1) v.push(`${memberId} 有多个未决购买机会`);
   }
   if (config && ordinaryPendingCount(state) > COMMUNITY_PILOT.ordinaryPendingCap) v.push('普通待处理超过 2');
+  if (reservedFruit(state, 'apple') > (state.inventory.fruits.apple ?? 0)) v.push('预留苹果超过库存');
+  const rng = community.inviteRng;
+  if (rng !== null && (rng.algo !== 'sfc32' || rng.s.length !== 4 || rng.s.some((n) => !Number.isSafeInteger(n) || n < 0 || n > 0xffff_ffff))) {
+    v.push('邀请随机状态无效');
+  }
+  const campaign = community.campaign;
+  if (campaign !== null) {
+    if (community.members[campaign.referrerId] === undefined) v.push('活动推荐人不存在');
+    if (campaign.targetMemberId !== null && community.members[campaign.targetMemberId] === undefined) v.push('回访对象不存在');
+    if (!Number.isSafeInteger(campaign.reservedApples) || campaign.reservedApples < 0) v.push('活动预留数量无效');
+    if (campaign.sentAtBusinessMs.length !== campaign.invitesSent) v.push('邀请时点和次数不一致');
+  }
+  for (const member of Object.values(community.members)) {
+    for (const reward of member.rewards) {
+      if (!Number.isSafeInteger(reward.qty) || reward.qty <= 0) v.push(`${member.id} 赠果数量无效`);
+      if (reward.fruitId === '') v.push(`${member.id} 赠果缺少水果`);
+    }
+    for (const coupon of member.coupons) {
+      if (coupon.campaignId === '') v.push(`${member.id} 券没有活动`);
+      if (!Number.isSafeInteger(coupon.discountBp) || coupon.discountBp < 0) v.push(`${member.id} 券折扣无效`);
+      if (coupon.opportunityId !== null && community.opportunities[coupon.opportunityId] === undefined) v.push(`${member.id} 券指向不存在的机会`);
+    }
+  }
   return v;
 }
 
@@ -788,6 +812,7 @@ export function communityFromV16(raw: Record<string, unknown>): CommunityState {
   const active = new Set(isRecord(raw.orders) && Array.isArray(raw.orders.active) ? raw.orders.active : []);
   for (const [orderId, value] of Object.entries(orders)) {
     if (!isRecord(value) || typeof value.customerId !== 'string') continue;
+    if (value.status !== 'offered' && value.status !== 'active') continue;
     if (!offered.has(orderId) && !active.has(orderId)) continue;
     if (community.members[value.customerId] === undefined) continue;
     const serialNo = community.opportunitySerial + 1;
