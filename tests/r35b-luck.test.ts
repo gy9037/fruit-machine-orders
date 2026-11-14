@@ -389,7 +389,7 @@ describe('R35B 界面：灯态、结果短卡、计数与擦除', () => {
     const state = spinWith(cfg, [{ symbolId: 'apple', amount: 1 }]);
     const h = await render(state);
     const meta = h.text('[data-testid=mc-result-meta]');
-    expect(meta).toContain('空灯');
+    expect(meta).toContain('未押');
     expect(meta).toContain('被吃');
     expect(h.root.querySelector('[data-testid=mc-record]')?.getAttribute('data-luck')).toBe('2');
     expect(h.root.querySelector<HTMLElement>('.m35-luck[data-cell-index="21"]')?.getAttribute('data-state')).toBe('consumed');
@@ -407,7 +407,7 @@ describe('R35B 界面：灯态、结果短卡、计数与擦除', () => {
     for (const id of ['4', '5', '7']) {
       expect(h.root.querySelector<HTMLElement>(`.lamp[data-cell-index="${id}"]`)?.getAttribute('data-state')).toBe('sent');
     }
-    expect(h.text('[data-testid=mc-result-meta]')).toContain('中奖');
+    expect(h.text('[data-testid=mc-result-meta]')).toContain('押中');
     expect(h.root.querySelector('[data-testid=mc-record]')?.getAttribute('data-luck')).toBe('3');
     h.game.close();
   });

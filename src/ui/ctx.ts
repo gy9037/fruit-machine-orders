@@ -199,6 +199,8 @@ export interface UiState {
   /** 改装夹板当前栏目；切栏不重排舞台、不改领域状态。 */
   workshopTab: WorkshopTab;
   betNote: string | null;
+  /** 机台页整机面板是否展开。只属本页，不写存档。收起时只留一行。 */
+  machineGrowthOpen?: boolean;
   /** 投币确认层的金额（最小单位，#120）；0 表示未填或无效。只属本页，不写存档。 */
   creditAmount: number;
   /** 手动投币区是否展开（R55）；只属本页 UI，不写存档。打开弹窗时默认收起。 */

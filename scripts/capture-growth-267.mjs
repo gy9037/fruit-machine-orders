@@ -1,5 +1,6 @@
 // #267：拍整机升级、规则档、被拒的切换、火车演出和吃灯结果。
-// 每张图检查外框、不溢出、按钮对比度不低于 4.5、面板不压场景热区、面板未被裁掉、不压机台控件；有一项不过就非 0 退出。
+// 每张图检查外框、不溢出、按钮对比度不低于 4.5、面板不压场景热区、面板未被裁掉、不压机台控件（含存货）、可见文字无内部名。
+// 展开那张只查未裁、对比度和内部名。减少动态的时长必须小于同一次运行里正常火车的五分之一。有一项不过就非 0 退出。
 // 用法：node scripts/capture-growth-267.mjs <预览地址> <输出目录>
 // 公开资源即可。私有资源那遍不在这里跑。
 
@@ -310,6 +311,7 @@ async function audit(page) {
         ['清空', '[data-testid=bets-clear]'],
         ['上局收获', '[data-testid=machine-harvest-readout]'],
         ['中奖次数', '[data-testid=mc-win-counts]'],
+        ['存货', '.m35-stock'],
       ];
       for (const [name, selector] of controls) {
         const el = document.querySelector(selector);
@@ -325,6 +327,18 @@ async function audit(page) {
     }
     const banner = document.querySelector('[data-testid=luck-play-banner]');
     if (banner) inside(boxOf(banner.getBoundingClientRect()), 'LUCK 演出');
+    const internalNames = (root, label) => {
+      if (!root) return;
+      const text = (root.innerText || '').replaceAll('m1-growth-systems-candidate-2', ' ');
+      const found = new Set();
+      for (const pattern of [/[A-Z][a-z]+[A-Z][A-Za-z]*/g, /[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9]+/g]) {
+        for (const match of text.matchAll(pattern)) found.add(match[0]);
+      }
+      for (const word of found) problems.push(`${label}露出内部名 ${word}`);
+    };
+    internalNames(panel, '整机面板');
+    internalNames(document.querySelector('[data-testid=mc-record]'), '结果区');
+    internalNames(banner, '火车演出');
     const controls = [];
     for (const scope of [panel, banner]) if (scope) controls.push(...scope.querySelectorAll('button, a'));
     for (const el of controls) {
@@ -370,15 +384,18 @@ async function sampleHotspots(page) {
   });
 }
 
-async function checkShot(page, file) {
-  const problems = [...await audit(page), ...await sampleHotspots(page)];
+async function checkShot(page, file, mode = 'full') {
+  const problems = [...await audit(page), ...(mode === 'expand' ? [] : await sampleHotspots(page))];
+  const kept = mode === 'expand'
+    ? problems.filter((problem) => /被裁掉|对比度|中心没有|露出内部名|没有可点/.test(problem))
+    : problems;
   const name = file.split('/').pop();
-  if (problems.length === 0) {
-    console.log(`${name} 通过：外框、不溢出、对比度、热区、未裁、不压控件`);
+  if (kept.length === 0) {
+    console.log(`${name} 通过：${mode === 'expand' ? '未裁、对比度、无内部名' : '外框、不溢出、对比度、热区、未裁、不压控件、无内部名'}`);
     return [];
   }
-  for (const problem of problems) console.error(`${name}：${problem}`);
-  return problems.map((problem) => `${name}：${problem}`);
+  for (const problem of kept) console.error(`${name}：${problem}`);
+  return kept.map((problem) => `${name}：${problem}`);
 }
 
 const playwright = await loadPlaywright();
@@ -405,18 +422,31 @@ try {
         await opened.context.close();
       }
     };
+    let normalMs = 0;
     await shot(saves.gap, 'gap', '升级前，营业水果已够 40 币，钱包还差升级的 36 币。', async (page) => {
-      const text = await page.locator('[data-testid=machine-upgrade-gap]').innerText();
+      const text = await page.locator('[data-testid=machine-growth]').innerText();
       if (!text.includes('还差')) throw new Error(`${tag} 没有显示缺口：${text}`);
     });
-    await shot(saves.ready, 'rule', '升到二级后仍是经典档，可以换到试跑规则档。', async (page) => {
+    await shot(saves.ready, 'rule', '升到二级后仍是经典档，点开才能换到试跑规则档。', async (page) => {
       const text = await page.locator('[data-testid=machine-growth]').innerText();
-      if (!text.includes('二级') || !text.includes('试跑规则档')) throw new Error(`${tag} 没有规则档切换：${text}`);
+      if (!text.includes('二级') || !text.includes('经典')) throw new Error(`${tag} 没有收起的档位：${text}`);
     });
-    await shot(saves.refused, 'refused', '超限配装换到试跑规则档被拒绝，面板写明期望和原档位不变。', async (page) => {
-      const text = await page.locator('[data-testid=machine-rule]').innerText();
-      if (!text.includes('期望')) throw new Error(`${tag} 没有拒绝说明：${text}`);
+    await shot(saves.refused, 'refused', '收起时仍是经典档，不挡存货。', async (page) => {
+      const text = await page.locator('[data-testid=machine-growth]').innerText();
+      if (!text.includes('经典')) throw new Error(`${tag} 收起条没有档位：${text}`);
     });
+    const expanded = await open(browser, saves.refused, viewport);
+    try {
+      await expanded.page.locator('[data-testid=machine-growth-toggle]').click();
+      const text = await expanded.page.locator('[data-testid=machine-rule]').innerText();
+      if (!text.includes('期望')) throw new Error(`${tag} 展开后没有拒绝说明：${text}`);
+      const file = join(outDir, `${tag}-expanded.png`);
+      await expanded.page.screenshot({ path: file, type: 'png' });
+      notes.push(`${tag}-expanded.png：展开后写明期望和原档位，可以暂时盖住存货。`);
+      failures.push(...await checkShot(expanded.page, file, 'expand'));
+    } finally {
+      await expanded.context.close();
+    }
     const train = await open(browser, saves.train, viewport);
     try {
       const spin = train.page.locator('[data-testid=spin]');
@@ -424,26 +454,34 @@ try {
         const status = await train.page.locator('[data-testid=mc-deck-status]').innerText();
         throw new Error(`${tag} 启动不可用：${status}`);
       }
+      const started = Date.now();
       await spin.click();
       await train.page.waitForSelector('[data-testid=luck-play-banner]', { timeout: 15000 });
       const file = join(outDir, `${tag}-train-mid.png`);
+      const shotStarted = Date.now();
       await train.page.screenshot({ path: file, type: 'png' });
+      const shotCost = Date.now() - shotStarted;
       notes.push(`${tag}-train-mid.png：火车演出中途，车头沿盘点亮路线。`);
       failures.push(...await checkShot(train.page, file));
+      await train.page.waitForFunction(() => (document.querySelector('[data-testid=mc-result-luck]')?.textContent || '').includes('火车'), null, { timeout: 30000 });
+      normalMs = Date.now() - started - shotCost;
+      console.log(`${tag} 正常火车从开奖到出结果 ${normalMs}ms`);
     } finally {
       await train.context.close();
     }
-    await shot(saves.trainDone, 'train-result', '火车结算后显示三格押中或未押中，以及实际果和分。', async (page) => {
+    await shot(saves.trainDone, 'train-result', '火车结算后只写三盏灯和押没押中，不写格位编号。', async (page) => {
       const text = await page.locator('[data-testid=mc-result-luck]').innerText();
-      if (!text.includes('火车')) throw new Error(`${tag} 没有火车结果：${text}`);
+      if (!text.includes('火车') || !text.includes('未押')) throw new Error(`${tag} 没有火车结果：${text}`);
+      if (/第\d+格/.test(text)) throw new Error(`${tag} 火车结果写了格位编号：${text}`);
     });
     await shot(saves.eat, 'eat', '吃灯结果，没有把 LUCK 画成火车。', async (page) => {
       const text = await page.locator('[data-testid=mc-result-luck]').innerText();
       if (!text.includes('吃灯')) throw new Error(`${tag} 没有吃灯结果：${text}`);
     });
+    const limit = normalMs / 5;
     const reduced = await open(browser, saves.train, viewport, JSON.stringify({ volume: 0, muted: true, reducedMotion: true }));
     try {
-      await reduced.page.evaluate(() => {
+      await reduced.page.evaluate((limit) => {
         window.__reduced = { elapsed: null, text: '', walks: [] };
         const note = () => {
           const banner = document.querySelector('[data-testid=luck-play-banner]');
@@ -459,7 +497,7 @@ try {
             note();
             const text = (document.querySelector('[data-testid=mc-result-luck]')?.textContent || '').replace(/\s+/g, ' ');
             const elapsed = performance.now() - t0;
-            if (text.includes('火车') || elapsed >= 100) {
+            if (text.includes('火车') || elapsed >= limit) {
               window.__reduced.elapsed = Math.round(elapsed);
               window.__reduced.text = text;
               return;
@@ -468,16 +506,16 @@ try {
           };
           setTimeout(tick, 0);
         }, true);
-      });
+      }, Math.max(1, limit));
       const spin = reduced.page.locator('[data-testid=spin]');
       if (await spin.isDisabled()) throw new Error(`${tag} 减少动态时启动不可用`);
       await spin.click();
-      await reduced.page.waitForFunction(() => window.__reduced.elapsed !== null, null, { timeout: 2000 });
+      await reduced.page.waitForFunction(() => window.__reduced.elapsed !== null, null, { timeout: 5000 });
       const report = await reduced.page.evaluate(() => window.__reduced);
-      const shown = report.text.includes('火车') && report.elapsed <= 100;
-      console.log(`${tag} 减少动态：开奖后 ${Math.round(report.elapsed)}ms 结果${shown ? '已显示' : '未显示'}（${report.text.slice(0, 48) || '空'}）`);
+      const shown = report.text.includes('火车') && report.elapsed < limit;
+      console.log(`${tag} 减少动态：正常火车 ${normalMs}ms，本次 ${Math.round(report.elapsed)}ms，须小于 ${Math.round(limit)}ms（正常时长的五分之一）${shown ? '，已显示' : '，未达标'}（${report.text.slice(0, 48) || '空'}）`);
       console.log(`${tag} 减少动态：过程中${report.walks.length === 0 ? '没有' : '出现了'}车头或走车元素（观察到 ${report.walks.length} 次）`);
-      if (!shown) throw new Error(`${tag} 减少动态没有在 100ms 内显示火车结果：${Math.round(report.elapsed)}ms ${report.text}`);
+      if (!shown) throw new Error(`${tag} 减少动态没有短于正常火车的五分之一：${Math.round(report.elapsed)}ms / ${Math.round(limit)}ms ${report.text}`);
       if (report.walks.length > 0) throw new Error(`${tag} 减少动态出现了走车元素：${report.walks.join('、')}`);
       const file = join(outDir, `${tag}-reduced.png`);
       await reduced.page.screenshot({ path: file, type: 'png' });

@@ -180,7 +180,7 @@ function lamps(ctx: Ctx, s: GameState): string {
       const tier = iconTier(cell.multiplier);
       const labelEdge = pos.row === 1 ? 'top' : pos.row === 7 ? 'bottom' : pos.col === 1 ? 'left' : 'right';
       const reward = cellReward(ctx, cell.index);
-      const giftText = gift === undefined ? '' : gift === 'payout' ? '，送灯中奖' : gift === 'empty' ? '，送灯空灯' : '，送灯被吃';
+      const giftText = gift === undefined ? '' : gift === 'payout' ? '，送灯押中' : gift === 'empty' ? '，送灯未押' : '，送灯被吃';
       const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}（${tier.label}图标）：${reward}${bet > 0 ? '，已押' : ''}${running ? '，跑灯中' : ''}${hit ? '，本局落点' : ''}${giftText}`;
       const cutId = symbolDrawId(cell.symbolId, assetUrl) ?? (assetUrl(`lamp-symbol-${cell.symbolId}`) === null ? null : `lamp-symbol-${cell.symbolId}`);
       const cut = cutId === null ? null : assetUrl(cutId);
@@ -256,34 +256,48 @@ function machineGrowthPanel(ctx: Ctx): string {
   const level = s.machine.level;
   const profile = s.machine.ruleProfile === 'mixed' ? 'mixed' : 'classic';
   const profileName = profile === 'mixed' ? MIXED_PROFILE_LABEL : CLASSIC_PROFILE_LABEL;
-  const upgrade = level < 2 && salesMet ? trial(ctx, { type: 'UpgradeMachine', txnId: 'preview' }) : null;
   const target = profile === 'mixed' ? 'classic' : 'mixed';
   const switched = level >= 2 ? trial(ctx, { type: 'SetRuleProfile', profile: target }) : null;
-  const upgradeNote = level >= 2 ? '整机已经是二级。' : salesMet ? (gap > 0 ? `还差 ${money(gap, ctx.scale)} 币。升级花 ${money(cost, ctx.scale)} 币，不耗材料。` : `可以花 ${money(cost, ctx.scale)} 币升级，不耗材料。`) : `营业水果还差 ${money(need - sales, ctx.scale)} 币基础价值。`;
-  const switchNote = level < 2 ? '升到二级后可以换到试跑规则档，也可以再换回经典档。' : switched?.ok ? (target === 'mixed' ? '可以换到试跑规则档。默认仍是经典档。' : '可以换回经典档。') : (switched?.reason ?? '');
-  const upgradeButton = level >= 2 || !salesMet ? '' : `<button type="button" data-action="upgrade-machine" data-testid="upgrade-machine"${upgrade?.ok ? '' : ''}>升到二级 · ${money(cost, ctx.scale)} 币</button>`;
-  const switchButton = level < 2 ? '' : `<button type="button" data-action="rule-profile" data-arg="${target}" data-testid="rule-profile">${target === 'mixed' ? '换到试跑规则档' : '换回经典档'}</button>`;
+  const pending = s.machine.pendingSpin !== null;
+  const upgradeNote = pending && level < 2
+    ? '开奖中，结束后再升级。'
+    : level >= 2 ? '整机已经是二级。' : salesMet ? (gap > 0 ? `还差 ${money(gap, ctx.scale)} 币。升级花 ${money(cost, ctx.scale)} 币，不耗材料。` : `可以花 ${money(cost, ctx.scale)} 币升级，不耗材料。`) : `营业水果还差 ${money(need - sales, ctx.scale)} 币基础价值。`;
+  const switchNote = level < 2
+    ? '升到二级后可以换到试跑规则档，也可以再换回经典档。'
+    : pending
+      ? '开奖中，结束后再换档。'
+      : switched?.ok ? (target === 'mixed' ? '可以换到试跑规则档。默认仍是经典档。' : '可以换回经典档。') : (switched?.reason ?? '');
+  const summary = level < 2
+    ? (!salesMet ? `整机 一级 · 营业还差 ${money(need - sales, ctx.scale)} 币` : gap > 0 ? `整机 一级 · 还差 ${money(gap, ctx.scale)} 币` : '整机 一级 · 可升到二级')
+    : `整机 二级 · ${profileName}`;
+  const upgradeButton = level >= 2 || !salesMet || pending ? '' : `<button type="button" data-action="upgrade-machine" data-testid="upgrade-machine">升到二级 · ${money(cost, ctx.scale)} 币</button>`;
+  const switchButton = level < 2 || pending ? '' : `<button type="button" data-action="rule-profile" data-arg="${target}" data-testid="rule-profile">${target === 'mixed' ? '换到试跑规则档' : '换回经典档'}</button>`;
   const pendingPlay = s.machine.pendingSpin?.luck?.playId ?? s.machine.lastSpin?.luck?.playId ?? 'none';
-  return `<section class="mc-growth at" data-testid="machine-growth" data-pending-play="${pendingPlay}" ${at([118, 208, 470, 208])}>
-    <h2>整机</h2>
-    <p data-testid="machine-level">当前 ${level === 2 ? '二级' : '一级'} · ${esc(profileName)}</p>
-    <p data-testid="machine-upgrade-progress">营业水果 ${esc(money(sales, ctx.scale))} / ${esc(money(need, ctx.scale))} 币</p>
-    <p data-testid="machine-upgrade-gap">${esc(upgradeNote)}</p>
-    ${upgradeButton}
-    <p data-testid="machine-rule">${esc(switchNote)}</p>
-    ${profile === 'mixed' || level >= 2 ? `<p class="mc-pilot" data-testid="machine-pilot">${esc(SYSTEMS_PILOT_NOTICE)}</p>` : ''}
-    ${switchButton}
+  const open = ctx.ui.machineGrowthOpen === true;
+  // 收起时只占结果纸和存货之间的空档；展开后向下盖住存货，收起即恢复。
+  const rect = open ? [118, 204, 470, 268] as const : [118, 204, 470, 48] as const;
+  return `<section class="mc-growth at" data-testid="machine-growth" data-open="${open ? 'true' : 'false'}" data-pending-play="${pendingPlay}" ${at(rect)}>
+    <button type="button" class="mc-growth-toggle" data-action="machine-growth-toggle" data-testid="machine-growth-toggle" aria-expanded="${open ? 'true' : 'false'}">
+      <span data-testid="machine-level">${esc(summary)}</span>
+    </button>
+    ${open ? `<div class="mc-growth-body">
+      <p data-testid="machine-upgrade-progress">营业水果 ${esc(money(sales, ctx.scale))} / ${esc(money(need, ctx.scale))} 币</p>
+      <p>${esc(upgradeNote)}</p>
+      ${upgradeButton}
+      <p data-testid="machine-rule">${esc(switchNote)}</p>
+      ${profile === 'mixed' || level >= 2 ? `<p class="mc-pilot" data-testid="machine-pilot">${esc(SYSTEMS_PILOT_NOTICE)}</p>` : ''}
+      ${switchButton}
+    </div>` : ''}
   </section>`;
 }
 
-/** 送灯明细文案：格位 + 图案/档位 + 结果；不写概率，只转述已锁定快照。 */
+/** 一盏灯的玩家文字：图案、大小和倍率，以及押中、未押或被吃。不写程序格位。 */
 function luckLampText(ctx: Ctx, cellIndex: number, result: 'payout' | 'empty' | 'eaten'): string {
   const cell = ctx.config.machine.cells[cellIndex];
-  if (cell === undefined) return `第${cellIndex + 1}格 ${result}`;
-  if (cell.symbolId === null) return `第${cellIndex + 1}格 LUCK · 被吃`;
-  const tail = result === 'payout' ? '中奖' : result === 'empty' ? '空灯' : '被吃';
-  const tier = cell.tier === 'small' ? '小图' : cell.tier === 'bar60' ? 'BAR60' : cell.tier === 'bar120' ? 'BAR120' : '大图';
-  return `第${cellIndex + 1}格 ${symbolName(cell.symbolId)}${tier} ×${cell.multiplier} · ${tail}`;
+  const mark = result === 'payout' ? '押中' : result === 'eaten' ? '被吃' : '未押';
+  if (cell === undefined || cell.symbolId === null) return 'LUCK · 被吃';
+  const size = cell.tier === 'small' || cell.tier === 'bar60' ? '小' : '大';
+  return `${symbolName(cell.symbolId)}${size} ×${cell.multiplier} ${mark}`;
 }
 
 /** L01-C 左上结果纸（138,190,543,147）：只读 pendingSpin／lastSpin；完整字段仍由 settlementDetail 在弹层展示。
@@ -351,18 +365,18 @@ function resultCard(ctx: Ctx, s: GameState): string {
       const pilot = last.rule?.pilot === true ? '试跑规则档 · ' : '';
       if (luck.playId === 'train') {
         tag = 'LUCK · 火车';
-        const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join('；');
+        const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join(' · ');
         meta = esc(detail);
-        lastLuckLine = `${pilot}LUCK · 火车：${detail}`;
+        lastLuckLine = `${pilot}火车：${detail}`;
       } else if (luck.giftCount === 0) {
         tag = '吃灯';
         meta = '停中 LUCK，本次没有送出灯';
         lastLuckLine = `${pilot}LUCK · 吃灯：本次没有送出灯`;
       } else {
         tag = `LUCK · 送${luck.giftCount}灯`;
-        const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join('；');
+        const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join(' · ');
         meta = esc(detail);
-        lastLuckLine = `${pilot}LUCK · 送${luck.giftCount}灯：${detail}`;
+        lastLuckLine = `${pilot}送${luck.giftCount}灯：${detail}`;
       }
       if (wins.length === 0) {
         fruitLine = '0';
@@ -435,7 +449,7 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
   if (last.luck !== null && last.luck !== undefined) {
     const play = last.luck.playId === 'train' ? '火车' : last.luck.giftCount === 0 ? '吃灯（0 灯）' : `送${last.luck.giftCount}灯`;
     const pilot = last.rule?.pilot === true ? ` · ${MIXED_RULE_VERSION}` : '';
-    rows.push(`<dt>LUCK 触发</dt><dd data-testid="settle-luck">主停第 ${(last.stops[0] ?? 0) + 1} 格 LUCK · ${play}${pilot}</dd>`);
+    rows.push(`<dt>LUCK 触发</dt><dd data-testid="settle-luck">主停 LUCK · ${play}${pilot}</dd>`);
     for (const [i, lamp] of last.luck.lamps.entries()) {
       const title = last.luck.playId === 'train' ? `火车 ${i + 1}` : `送灯 ${i + 1}`;
       rows.push(`<dt>${title}</dt><dd data-testid="settle-gift-${i}">${esc(luckLampText(ctx, lamp.cellIndex, lamp.result))}</dd>`);

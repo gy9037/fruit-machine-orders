@@ -181,6 +181,7 @@ export class App {
     workshopDetails: false,
     workshopTab: 'parts',
     betNote: null,
+    machineGrowthOpen: false,
     creditAmount: 0,
     creditManualOpen: false,
     offline: null,
@@ -2957,6 +2958,9 @@ export class App {
       case 'spin-skip':
         this.completePendingNow();
         return;
+      case 'machine-growth-toggle':
+        this.ui.machineGrowthOpen = this.ui.machineGrowthOpen !== true;
+        return this.render();
       case 'upgrade-machine': {
         const cur = this.game.getState();
         if (cur === null) return;
