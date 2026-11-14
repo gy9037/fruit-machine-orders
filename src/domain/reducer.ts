@@ -3,8 +3,9 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
+import { claimDailyReward, rollDailies } from './growth-dailies';
 import { claimGrowthReward, dismissGrowthIntro, growthStageEvents, trackGrowthStage, updateGrowth } from './growth';
-import { claimTask, completeGuide, tasksOnDate, updateTasks } from './tasks';
+import { claimTask, completeGuide, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
@@ -85,9 +86,9 @@ function accept(state: GameState, cmd: Command, resultRef: string | null = null)
  * 规则拒绝的持久化记录：消耗序号、写入 resultCode:'rejected'，经营资产不变；仅在跨日时同步任务日期高水位并清除过期日常进度。
  * 纯函数；只对已通过身份校验的命令调用。
  */
-export function recordRejection(state: GameState, cmd: Command, reason: RejectReason, today?: string): { state: GameState; events: DomainEvent[] } {
+export function recordRejection(state: GameState, cmd: Command, reason: RejectReason, today: string | undefined, config: GameConfig): { state: GameState; events: DomainEvent[] } {
   const next = consume(state, cmd, { resultCode: 'rejected', rejectReason: reason });
-  const recorded = { ...next, tasks: tasksOnDate(next.tasks, today), stats: { ...next.stats, commandsRejected: next.stats.commandsRejected + 1 } };
+  const recorded = rollDailies({ ...next, stats: { ...next.stats, commandsRejected: next.stats.commandsRejected + 1 } }, today, config);
   const events: DomainEvent[] = [{ type: 'CommandRejected', seq: recorded.seq, commandType: String(cmd.type), reason }];
   if (recorded.tasks.daily.day !== null && recorded.tasks.daily.day !== state.tasks.daily.day) events.push({ type: 'TaskDayChanged', seq: recorded.seq, date: recorded.tasks.daily.day });
   return { state: recorded, events };
@@ -128,8 +129,20 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
   return result.ok ? { ...result, ...trackTasks(state, result.state, result.events, ctx.today, ctx.config) } : result;
 }
 
+function dailyBoardMoved(before: GameState, after: GameState): boolean {
+  return before.tasks.dailies !== after.tasks.dailies
+    || before.tasks.daily !== after.tasks.daily
+    || before.tasks.legacyDailyPending !== after.tasks.legacyDailyPending
+    || before.tasks.legacyDailyClaimed !== after.tasks.legacyDailyClaimed
+    || before.tasks.claimed !== after.tasks.claimed;
+}
+
 function trackTasks(before: GameState, after: GameState, events: DomainEvent[], today: string | undefined, config: GameConfig): { state: GameState; events: DomainEvent[] } {
-  const state = updateGrowth(before, updateTasks(before, after, events, today), events, config);
+  // 领奖命令自己已经分配过。其他命令用命令前的资源和累计值分配，这条命令里的合格事件记在分配之后。
+  const base = dailyBoardMoved(before, after)
+    ? after
+    : { ...after, tasks: rollDailies({ ...before, tasks: after.tasks }, today, config).tasks };
+  const state = updateGrowth(before, updateTasks(before, base, events, today), events, config);
   const reached = growthStageEvents(before, state);
   const dated = state.tasks.daily.day !== null && state.tasks.daily.day !== before.tasks.daily.day
     ? [{ type: 'TaskDayChanged' as const, seq: state.seq, date: state.tasks.daily.day }]
@@ -148,7 +161,12 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
 
   const { config } = ctx;
   switch (cmd.type) {
-    case 'ClaimTask': return wrap(cmd, claimTask(state, cmd.taskId, ctx.today, config));
+    case 'ClaimTask': {
+      const rolled = rollDailies(state, ctx.today, config);
+      const daily = claimDailyReward(rolled, cmd.taskId, ctx.today, config);
+      if (daily !== null) return wrap(cmd, daily);
+      return wrap(cmd, claimTask(rolled, cmd.taskId, ctx.today, config));
+    }
     case 'CompleteGuide': return wrap(cmd, completeGuide(state));
     case 'TrackGrowthStage': return wrap(cmd, trackGrowthStage(state, cmd.stage));
     case 'DismissGrowthIntro': return wrap(cmd, dismissGrowthIntro(state));

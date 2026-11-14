@@ -13,7 +13,16 @@ export interface TaskDefinition { id: string; category: TaskCategory; title: str
 export const TASKS: readonly TaskDefinition[] = table.tasks as TaskDefinition[];
 export const taskCounters = (): TaskCounters => ({ spins: 0, fruits: 0, fruitSpins: 0, orders: 0, boxes: 0, workshop: 0, reception: 0 });
 export function initialTasks(day: string | null = null): TaskState {
-  return { lifetime: taskCounters(), daily: { day, counters: taskCounters(), claimed: [] }, claimed: [], guide: false, peaks: { joined: 0, level: 0, slots: 0 } };
+  return {
+    lifetime: taskCounters(),
+    daily: { day, counters: taskCounters(), claimed: [] },
+    claimed: [],
+    guide: false,
+    peaks: { joined: 0, level: 0, slots: 0 },
+    dailies: { ruleVersion: 'dailies-v1', day: null, stage: null, seed: null, cards: [], recentDays: [], legacyOpen: false, claimed: [] },
+    legacyDailyPending: [],
+    legacyDailyClaimed: [],
+  };
 }
 
 /** 完成引导的领域证据；跳过引导不算完成。历史 legacy 只能沿用原来的完成标记。 */
@@ -88,6 +97,8 @@ export function claimTask(state: GameState, taskId: string, today: string | unde
   const s = { ...state, tasks: observe(state, tasksOnDate(state.tasks, today)) };
   if (task.category === 'lifetime' && !s.growth.legacyLifetime) return { ok: false, reason: 'E_TASK_NOT_READY' };
   if (task.category === 'daily' && (today === undefined || !isCalendarDate(today) || today !== s.tasks.daily.day)) return { ok: false, reason: 'E_TASK_DATE_ROLLBACK' };
+  // 新池已经接管的当天，不再领旧的固定日任务。完成未领的旧卡走 legacy-daily 权益。
+  if (task.category === 'daily' && !s.tasks.dailies.legacyOpen) return { ok: false, reason: 'E_TASK_NOT_READY' };
   if (taskClaimed(s, task)) return { ok: false, reason: 'E_TASK_ALREADY_CLAIMED' };
   if (taskProgress(s, task) < task.target) return { ok: false, reason: 'E_TASK_NOT_READY' };
   const amount = task.rewardCoins * config.currency.moneyScale;
@@ -107,7 +118,7 @@ export function completeGuide(s: GameState): HandlerResult {
 
 export function taskErrors(tasks: TaskState): string[] {
   const errors: string[] = [];
-  if (!tasks || !tasks.daily || !tasks.lifetime || !tasks.peaks) return ['tasks 缺失或无效'];
+  if (!tasks || !tasks.daily || !tasks.lifetime || !tasks.peaks || !tasks.dailies) return ['tasks 缺失或无效'];
   if (tasks.daily.day !== null && !isCalendarDate(tasks.daily.day)) errors.push('tasks.daily.day 无效');
   for (const counters of [tasks.lifetime, tasks.daily.counters]) {
     for (const [key, cap] of Object.entries(caps)) {

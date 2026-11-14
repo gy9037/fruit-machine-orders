@@ -11,7 +11,7 @@ import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult }
 import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { isMusicChoice } from '../app/music';
 import { localDate } from '../app/local-date';
-import { availableFruit, coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialPhase, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
+import { assignmentPending, availableFruit, coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialPhase, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
 import { GameAudio, browserGameAudioDeps } from './game-audio';
@@ -1338,6 +1338,16 @@ export class App {
     }
   }
 
+  /** 当天还没分配日任务时记一笔空操作。已经分配、旧任务还占着今天、或教学没完成时什么都不做。 */
+  private ensureDailies(): void {
+    if (this.disposed) return;
+    const state = this.game.getState();
+    if (state === null || this.game.status().mode !== 'writer' || state.machine.pendingSpin !== null || state.boxes !== null) return;
+    const date = (this.opts.today ?? localDate)();
+    if (!assignmentPending(state, date, this.config)) return;
+    this.game.dispatch({ type: 'Noop' });
+  }
+
   private grantDailyIncome(): void {
     if (this.disposed) return;
     const state = this.game.getState();
@@ -1914,6 +1924,7 @@ export class App {
   // #220：订单弹层不调用 navigate，不强制结算当前机台，也不改来访/搜箱计时。
   private openQuickOrders(trigger: HTMLElement | null): void {
     if (this.quickOrdersOpen || this.ui.dialog !== null || this.story !== null) return;
+    this.ensureDailies();
     this.quickOrdersPreviousTab = this.ui.orderTab;
     this.quickOrdersReturn = trigger;
     this.ui.orderTab = this.game.getState()?.orders.active.length ? 'active' : 'offered';
@@ -2850,7 +2861,7 @@ export class App {
           if (visit === null) return this.handle('scene-reception', '', trigger);
           return this.handle('scene-visit', visit.visit.id, trigger);
         }
-        if (arg === 'machine' || arg === 'inventory' || arg === 'workshop') return this.handle('nav', arg, trigger);
+        if (arg === 'machine' || arg === 'inventory' || arg === 'workshop' || arg === 'orders') return this.handle('nav', arg, trigger);
         if (arg === 'phone') return this.handle('nav', 'orders', trigger);
         return;
       case 'task-claim':

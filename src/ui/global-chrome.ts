@@ -1,3 +1,4 @@
+import { dailyRewardReady } from '../domain/growth-dailies';
 import { redDot, rewardTasks, unreadPhone } from './notifications';
 // R60 #220：所有经营页面共用画外栏。只展示事实和导航，不发领域命令。
 import type { Ctx } from './ctx';
@@ -16,7 +17,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
   const pages = [['scene', '店铺'], ['machine', '机台'], ['orders', '手机'], ['inventory', '库存'], ['shop', '旧货铺'], ['search', '搜箱'], ['workshop', '改装']] as const;
   const unread = unreadPhone(ctx);
   const phoneNew = Object.values(unread).some(Boolean);
-  const rewards = rewardTasks(ctx).length > 0;
+  const rewards = rewardTasks(ctx).length > 0 || (ctx.state !== null && dailyRewardReady(ctx.state, ctx.config));
   const nav = pages.map(([page, label], n) => `<button type="button" data-action="nav" data-arg="${page}" data-key="quick-${page}" data-testid="quick-${page}"${ctx.ui.page === page ? ' aria-current="page"' : ''} title="${label} · Alt+${n}">${label}${page === 'orders' && phoneNew ? redDot('phone-entry-dot', '手机有未读消息') : ''}<kbd>${n}</kbd></button>`).join('');
   const visit = currentVisit(ctx);
   const sceneLinks = `<button type="button" data-action="${visit === null ? 'scene-reception' : 'scene-visit'}" data-arg="${esc(visit?.visit.id ?? '')}" data-key="quick-reception" data-testid="quick-reception">接待${visit === null ? '' : `·${esc(visit.customer.name)}`}</button><button type="button" data-action="door-open" data-key="quick-door" data-testid="quick-door">出门</button>`;

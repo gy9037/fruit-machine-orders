@@ -24,11 +24,12 @@ function stableSerial(id: string, prefix: 'or' | 'cu' | 'vs'): number | null {
 }
 
 import { communityErrors } from './community';
+import { dailySnapshotErrors } from './growth-dailies';
 import { growthErrors } from './growth';
 import { taskErrors } from './tasks';
 
 export function checkInvariants(state: GameState, config?: GameConfig): string[] {
-  const v: string[] = [...taskErrors(state.tasks), ...growthErrors(state), ...communityErrors(state, config)];
+  const v: string[] = [...taskErrors(state.tasks), ...dailySnapshotErrors(state, config), ...growthErrors(state), ...communityErrors(state, config)];
   const nonNeg = (path: string, n: unknown): void => {
     if (!isSafeNonNegative(n)) v.push(`${path} 必须是非负安全整数`);
   };

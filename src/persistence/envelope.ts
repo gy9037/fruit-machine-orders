@@ -580,9 +580,49 @@ const GROWTH_STATE: Check = obj({
   campaignPaymentReservedMinor: num,
   seenHookIds: arrayOf(str),
   paidFruitBaseMinor: num,
+  equippedFruit: recordOf(nat),
+  paidOrderCount: nat,
+  existingBuyerPurchases: nat,
+  equippedSaleMinor: nat,
+  surplusSoldQty: nat,
+  nonTeachingSpins: nat,
 });
+const DAILY_TEMPLATE = oneOf({
+  sell_any: true, fulfil: true, revisit: true, repeat_sale: true, equipped_sale: true, clear_surplus: true, independent_spin: true,
+});
+const DAILY_SEED: Check = (x, p, o) => {
+  if (x === null) return;
+  const bad = !isObj(x) || x.algo !== 'sfc32' || !Array.isArray(x.s) || x.s.length !== 4
+    || x.s.some((n) => !Number.isSafeInteger(n) || (n as number) < 0 || (n as number) > 0xffff_ffff);
+  if (bad) o.push(`${p} 随机状态无效`);
+};
 const NESTED: Check = fields({
-  tasks: obj({ lifetime: TASK_COUNTERS, daily: obj({ day: nullable(str), counters: TASK_COUNTERS, claimed: arrayOf(str) }), claimed: arrayOf(str), guide: bool, peaks: obj({ joined: num, level: num, slots: num }) }),
+  tasks: obj({
+    lifetime: TASK_COUNTERS,
+    daily: obj({ day: nullable(str), counters: TASK_COUNTERS, claimed: arrayOf(str) }),
+    claimed: arrayOf(str),
+    guide: bool,
+    peaks: obj({ joined: num, level: num, slots: num }),
+    dailies: obj({
+      ruleVersion: oneOf({ 'dailies-v1': true }),
+      day: nullable(str),
+      stage: nullable(GROWTH_STAGE),
+      seed: DAILY_SEED,
+      cards: arrayOf(obj({
+        id: str,
+        template: DAILY_TEMPLATE,
+        target: posInt,
+        rewardCoins: nat,
+        baseline: nat,
+        goal: nat,
+      })),
+      recentDays: arrayOf(obj({ day: str, templates: arrayOf(DAILY_TEMPLATE) })),
+      legacyOpen: bool,
+      claimed: arrayOf(str),
+    }),
+    legacyDailyPending: arrayOf(obj({ day: str, taskId: str, rewardCoins: nat })),
+    legacyDailyClaimed: arrayOf(str),
+  }),
   growth: GROWTH_STATE,
   community: obj({
     pilotConfigId: oneOf({ 'm1-growth-systems-candidate-2': true }),

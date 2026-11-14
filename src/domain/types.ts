@@ -595,12 +595,47 @@ export interface IdCounters {
 export interface TaskCounters {
   spins: number; fruits: number; fruitSpins: number; orders: number; boxes: number; workshop: number; reception: number;
 }
+
+/** #269 当天的阶段随机日任务。抽完就固定，同一天不重抽。 */
+export interface DailyCard {
+  id: string;
+  template: 'sell_any' | 'fulfil' | 'revisit' | 'repeat_sale' | 'equipped_sale' | 'clear_surplus' | 'independent_spin';
+  /** 提案里的目标：售果是币，其余是次数或件数。 */
+  target: number;
+  rewardCoins: number;
+  /** 分配时该卡进度起点。同一种卡的第二张从前一张的终点接着算。 */
+  baseline: number;
+  /** 达到这个累计值才算完成。单位和 dailyMetric 一致。 */
+  goal: number;
+}
+export interface DailyBoard {
+  ruleVersion: 'dailies-v1';
+  day: string | null;
+  stage: 'R1' | 'R2' | 'R3' | 'R4' | null;
+  seed: RngState | null;
+  cards: DailyCard[];
+  recentDays: { day: string; templates: DailyCard['template'][] }[];
+  /** 旧固定日任务还占着 tasks.daily 这一天，日切前不发新卡。 */
+  legacyOpen: boolean;
+  claimed: string[];
+}
+/** 旧固定日任务已经完成、日切时还没领的奖励。 */
+export interface LegacyDailyEntitlement {
+  day: string;
+  taskId: string;
+  rewardCoins: number;
+}
 export interface TaskState {
   lifetime: TaskCounters;
   daily: { day: string | null; counters: TaskCounters; claimed: string[] };
   claimed: string[];
   guide: boolean;
   peaks: { joined: number; level: number; slots: number };
+  /** #269 阶段随机日任务。旧档迁移当天 legacyOpen，新档为 false。 */
+  dailies: DailyBoard;
+  legacyDailyPending: LegacyDailyEntitlement[];
+  /** `${day}:${taskId}`，领过的旧日任务权益。 */
+  legacyDailyClaimed: string[];
 }
 
 /** #209 成长事实。R1–R3 用累计事实；R4 的 live 是当前窗口的同一次评估，best 只供展示。 */
@@ -672,6 +707,17 @@ export interface GrowthState {
    * 与卖果窗口同一套排除口径。旧档迁移从 0 起算，不按余额倒推。
    */
   paidFruitBaseMinor: number;
+  /**
+   * #269 开机时快照里有合法插件的非教学整果，还没被付费卖出冲掉的数量。
+   * 扣果先冲教学排除，再冲这里。不超过「持有 − 教学排除」。
+   */
+  equippedFruit: Record<string, number>;
+  /** #269 分配之后才累加。旧档迁移从 0 起，不按历史倒推。 */
+  paidOrderCount: number;
+  existingBuyerPurchases: number;
+  equippedSaleMinor: number;
+  surplusSoldQty: number;
+  nonTeachingSpins: number;
 }
 
 // ── #268 社群成员与购买机会 ───────────────────────────
@@ -834,7 +880,7 @@ export interface GameState {
   community: CommunityState;
 }
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

@@ -140,7 +140,7 @@ export function createStore({
       if (!result.ok) {
         if (result.stage !== 'rule') return fail(result.reason, { detail: result.detail });
         // 3. 规则拒绝：消耗序号并把拒绝记录与状态一起提交。
-        const rejected = recordRejection(state, cmd, result.reason, date);
+        const rejected = recordRejection(state, cmd, result.reason, date, config);
         const failure = commit(rejected.state, rejected.events);
         if (failure !== null) return fail(failure);
         return fail(result.reason, { detail: result.detail, recorded: true });

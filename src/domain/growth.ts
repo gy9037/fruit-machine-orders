@@ -11,6 +11,7 @@
 // #269 读 growthDailyStage()，不要再复制一套阶段状态。
 
 import type { GameConfig } from './config';
+import { surplusSoldQty } from './growth-dailies';
 import { GROWTH_PILOT, GROWTH_PILOT_ID, GROWTH_PILOT_NOTICE, GROWTH_RULE_VERSION, GROWTH_TASKS } from './growth-pilot';
 import { creditBalance } from './credit';
 import type { DomainEvent } from './events';
@@ -55,6 +56,12 @@ export function initialGrowth(opts: { legacyLifetime?: boolean; introDismissed?:
     campaignPaymentReservedMinor: 0,
     seenHookIds: [],
     paidFruitBaseMinor: 0,
+    equippedFruit: {},
+    paidOrderCount: 0,
+    existingBuyerPurchases: 0,
+    equippedSaleMinor: 0,
+    surplusSoldQty: 0,
+    nonTeachingSpins: 0,
   };
 }
 
@@ -157,6 +164,19 @@ export function consumeTeachingFruit(state: GameState, fruitId: string, qty: num
   return { ...state, growth: { ...state.growth, excludedFruit: draw(state.growth.excludedFruit, fruitId, qty).map } };
 }
 
+/** 付费卖出才计入配装售果。赠送、教学和清算只把已经离开的果从余额里冲掉。 */
+function takeEquipped(growth: GrowthState, fruitId: string, qty: number, paid: boolean, price: number): GrowthState {
+  if (!Number.isSafeInteger(qty) || qty <= 0) return growth;
+  const taken = Math.min(growth.equippedFruit[fruitId] ?? 0, qty);
+  const drawn = draw(growth.equippedFruit, fruitId, qty);
+  let equippedSaleMinor = growth.equippedSaleMinor;
+  if (paid && price > 0 && taken > 0) {
+    const add = taken * price;
+    if (Number.isSafeInteger(equippedSaleMinor + add)) equippedSaleMinor += add;
+  }
+  return { ...growth, equippedFruit: drawn.map, equippedSaleMinor };
+}
+
 function draw(map: Record<string, number>, fruitId: string, qty: number): { map: Record<string, number>; qualified: number } {
   const have = map[fruitId] ?? 0;
   const used = Math.min(have, qty);
@@ -172,6 +192,16 @@ function clampExcluded(map: Record<string, number>, fruits: Record<string, numbe
   for (const [fruitId, qty] of Object.entries(map)) {
     const held = fruits[fruitId] ?? 0;
     if (qty > 0 && held > 0) next[fruitId] = Math.min(qty, held);
+  }
+  return next;
+}
+
+/** 配装余额不能占用教学排除，也不能超过手里还在的果。 */
+function clampEquipped(map: Record<string, number>, excluded: Record<string, number>, fruits: Record<string, number>): Record<string, number> {
+  const next: Record<string, number> = {};
+  for (const [fruitId, qty] of Object.entries(map)) {
+    const room = Math.max(0, (fruits[fruitId] ?? 0) - (excluded[fruitId] ?? 0));
+    if (qty > 0 && room > 0) next[fruitId] = Math.min(qty, room);
   }
   return next;
 }
@@ -284,9 +314,11 @@ function applyHook(growth: GrowthState, event: DomainEvent): GrowthState {
   if (event.type === 'CommunityPurchaseFulfilled' && event.amountMinor > 0) {
     const prior = growth.paidOpportunities[event.memberId] ?? [];
     if (prior.includes(event.purchaseOpportunityId)) return { ...growth, seenHookIds: seen };
+    const existingBuyerPurchases = prior.length >= 1 ? growth.existingBuyerPurchases + 1 : growth.existingBuyerPurchases;
     return {
       ...growth,
       seenHookIds: seen,
+      existingBuyerPurchases: Number.isSafeInteger(existingBuyerPurchases) ? existingBuyerPurchases : growth.existingBuyerPurchases,
       paidOpportunities: { ...growth.paidOpportunities, [event.memberId]: [...prior, event.purchaseOpportunityId] },
     };
   }
@@ -317,6 +349,17 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
       if (!teachingGrant && qualifiedValue > 0) {
         growth = pushWindow(growth, { kind: 'produce', valueMinor: qualifiedValue, businessMs: growth.businessMs, eventId: `produce:${event.spinId}`, qtyByFruit });
       }
+      if (!teachingGrant) {
+        const spins = growth.nonTeachingSpins + 1;
+        growth = { ...growth, nonTeachingSpins: Number.isSafeInteger(spins) ? spins : growth.nonTeachingSpins };
+        const spin = after.machine.lastSpin;
+        // 开局快照非空：startSpin 已拒绝不合法配装，这局带着合法安装的插件。整果记入配装余额。
+        if (spin !== null && spin.spinId === event.spinId && spin.componentSnapshot.length > 0) {
+          for (const [fruitId, qty] of Object.entries(event.fruitGrant)) {
+            if (qty > 0) growth = { ...growth, equippedFruit: addExcluded(growth.equippedFruit, fruitId, qty) };
+          }
+        }
+      }
       if (tutorialBefore && growth.r1Spin === null) growth = { ...growth, r1Spin: stamp({ ...after, growth }, `spin:${event.spinId}`) };
     }
     if (event.type === 'CalibrationCompleted') {
@@ -326,20 +369,23 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
       const drawn = draw(growth.excludedFruit, event.fruitId, event.qty);
       growth = { ...growth, excludedFruit: drawn.map };
       const price = unitBase(config, event.fruitId);
+      growth = takeEquipped(growth, event.fruitId, drawn.qualified, event.amount > 0, price);
       const qtyByFruit = drawn.qualified > 0 ? { [event.fruitId]: drawn.qualified } : {};
       growth = noteSale(growth, after, tutorialBefore, drawn.qualified, event.amount > 0, `sell:${event.seq}:${event.fruitId}`, qtyByFruit, drawn.qualified * price);
     }
     if (event.type === 'CommunityGiftFruit') {
-      growth = { ...growth, excludedFruit: draw(growth.excludedFruit, event.fruitId, event.qty).map };
+      const drawn = draw(growth.excludedFruit, event.fruitId, event.qty);
+      growth = takeEquipped({ ...growth, excludedFruit: drawn.map }, event.fruitId, drawn.qualified, false, 0);
     }
     if (event.type === 'GiftSettled') {
       const drawn = draw(growth.excludedFruit, event.fruitId, 1);
-      growth = { ...growth, excludedFruit: drawn.map };
+      growth = takeEquipped({ ...growth, excludedFruit: drawn.map }, event.fruitId, drawn.qualified, false, 0);
     }
     if (event.type === 'PurchaseSettled' && event.bought) {
       const drawn = draw(growth.excludedFruit, event.fruitId, event.qty);
       growth = { ...growth, excludedFruit: drawn.map };
       const price = unitBase(config, event.fruitId);
+      growth = takeEquipped(growth, event.fruitId, drawn.qualified, event.amount > 0, price);
       growth = noteSale(growth, after, tutorialBefore, drawn.qualified, event.amount > 0, `sell:visit:${event.visitId}:${event.seq}`, drawn.qualified > 0 ? { [event.fruitId]: drawn.qualified } : {}, drawn.qualified * price);
     }
     if (event.type === 'OrderDelivered') {
@@ -348,23 +394,45 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
         let value = 0;
         const qtyByFruit: Record<string, number> = {};
         let qualified = 0;
-        for (const demand of order.demands) {
-          if (demand.kind !== 'fruit') continue;
+        let itemDemand = false;
+        const demands = [...order.demands].sort((a, b) => {
+          const left = a.kind === 'fruit' ? a.fruitId : a.defId;
+          const right = b.kind === 'fruit' ? b.fruitId : b.defId;
+          return left < right ? -1 : left > right ? 1 : 0;
+        });
+        for (const demand of demands) {
+          if (demand.kind !== 'fruit') {
+            itemDemand = true;
+            continue;
+          }
           const drawn = draw(growth.excludedFruit, demand.fruitId, demand.qty);
           growth = { ...growth, excludedFruit: drawn.map };
+          const price = unitBase(config, demand.fruitId);
+          growth = takeEquipped(growth, demand.fruitId, drawn.qualified, event.reward > 0, price);
           if (drawn.qualified > 0) {
             qualified += drawn.qualified;
-            value += drawn.qualified * unitBase(config, demand.fruitId);
+            value += drawn.qualified * price;
             qtyByFruit[demand.fruitId] = (qtyByFruit[demand.fruitId] ?? 0) + drawn.qualified;
           }
         }
         growth = noteSale(growth, after, tutorialBefore, qualified, event.reward > 0, `sell:order:${event.orderId}`, qtyByFruit, value);
+        if (event.reward > 0 && (qualified > 0 || itemDemand)) {
+          const paidOrderCount = growth.paidOrderCount + 1;
+          if (Number.isSafeInteger(paidOrderCount)) growth = { ...growth, paidOrderCount };
+        }
       }
     }
     if (event.type === 'RecoveryClaimed') {
-      let map = growth.excludedFruit;
-      for (const fruit of event.fruits) map = draw(map, fruit.fruitId, fruit.qty).map;
-      growth = { ...growth, excludedFruit: map };
+      const fruits = [...event.fruits].sort((a, b) => (a.fruitId < b.fruitId ? -1 : a.fruitId > b.fruitId ? 1 : 0));
+      for (const fruit of fruits) {
+        const drawn = draw(growth.excludedFruit, fruit.fruitId, fruit.qty);
+        growth = takeEquipped({ ...growth, excludedFruit: drawn.map }, fruit.fruitId, drawn.qualified, false, 0);
+      }
+    }
+    if (event.type === 'ItemsSold' || event.type === 'BuybackSold' || event.type === 'LowPriceSold') {
+      const sold = surplusSoldQty(before, config, event.itemIds, event.amount);
+      const surplusSold = growth.surplusSoldQty + sold;
+      if (sold > 0 && Number.isSafeInteger(surplusSold)) growth = { ...growth, surplusSoldQty: surplusSold };
     }
     if (event.type === 'ComponentUpgraded') {
       const item = after.inventory.items[event.itemId];
@@ -381,6 +449,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
     }
   }
   growth = { ...growth, excludedFruit: clampExcluded(growth.excludedFruit, after.inventory.fruits) };
+  growth = { ...growth, equippedFruit: clampEquipped(growth.equippedFruit, growth.excludedFruit, after.inventory.fruits) };
   growth = closeStages(before, after, growth, config);
   return { ...after, growth };
 }
@@ -526,7 +595,13 @@ function gapFor(state: GameState, config: GameConfig, stage: GrowthStageId, line
     return open ? `还差 ${GROWTH_PILOT.r1RequiredDistinctActions - done} 种不同的行动。${open.note}` : '再完成一种不同的行动。';
   }
   if (stage === 'R2') {
-    return '老客带新还没开放。买家和复购只算社群里的真实付费交付，人数不等于销量。可以改追机台初成。';
+    const referred = state.growth.campaignBuyerIds.length;
+    const buyers = paidBuyerCount(state.growth);
+    const repeats = repeatBuyerCount(state.growth);
+    if (referred < 2) return `老客带新还差 ${2 - referred} 位付费首单。到手机里发布活动后才会记，赠果不算。`;
+    if (buyers < 5) return `还差 ${5 - buyers} 位在社群里真实付过钱的成员。人数不等于买家。`;
+    if (repeats < 2) return `还差 ${2 - repeats} 位各自买过两次的成员。同一次购买不算两次。`;
+    return '招揽街坊的三项都已记下。';
   }
   if (stage === 'R3') {
     const machine = state.growth.machineLevelPeak >= 2;
@@ -564,7 +639,7 @@ export function growthBoard(state: GameState, config: GameConfig): GrowthBoardSt
   const blocks: Record<GrowthStageId, GrowthLine[]> = {
     R1: r1,
     R2: [
-      { id: 'r2-referral', title: '办成一次老客带新', progress: `${state.growth.campaignBuyerIds.length}/2`, done: state.growth.campaignBuyerIds.length >= 2, route: 'phone', routeLabel: '去手机', note: '活动首单归属还没接入。' },
+      { id: 'r2-referral', title: '办成一次老客带新', progress: `${state.growth.campaignBuyerIds.length}/2`, done: state.growth.campaignBuyerIds.length >= 2, route: 'phone', routeLabel: '去手机', note: '发布老客带新后，两位不同的新客各自完成一笔付费首单。赠果和没付钱的不算。' },
       { id: 'r2-buyers', title: '积累一批买过果的客户', progress: `${paidBuyerCount(state.growth)}/5`, done: paidBuyerCount(state.growth) >= 5, route: 'phone', routeLabel: '去手机', note: '社群里真实付费交付才算。人数不等于买家。' },
       { id: 'r2-repeat', title: '让客户再来买一次', progress: `${repeatBuyerCount(state.growth)}/2`, done: repeatBuyerCount(state.growth) >= 2, route: 'phone', routeLabel: '去手机', note: '同一位要有两次付费交付。同一次购买不算两次。' },
     ],
@@ -644,6 +719,14 @@ export function growthErrors(state: GameState): string[] {
   for (const [fruitId, qty] of Object.entries(g.excludedFruit)) {
     const held = state.inventory.fruits[fruitId] ?? 0;
     if (!Number.isSafeInteger(qty) || qty < 0 || qty > held) errors.push(`排除余额 ${fruitId} 无效`);
+  }
+  for (const [fruitId, qty] of Object.entries(g.equippedFruit)) {
+    const held = state.inventory.fruits[fruitId] ?? 0;
+    const teaching = g.excludedFruit[fruitId] ?? 0;
+    if (!Number.isSafeInteger(qty) || qty < 0 || qty > Math.max(0, held - teaching)) errors.push(`配装产出余额 ${fruitId} 无效`);
+  }
+  for (const key of ['paidOrderCount', 'existingBuyerPurchases', 'equippedSaleMinor', 'surplusSoldQty', 'nonTeachingSpins'] as const) {
+    if (!Number.isSafeInteger(g[key]) || g[key] < 0) errors.push(`日任务计数 ${key} 无效`);
   }
   for (const row of g.samples) {
     if ((row.kind !== 'produce' && row.kind !== 'sell') || !Number.isSafeInteger(row.valueMinor) || row.valueMinor < 0) errors.push('产销窗口记录无效');

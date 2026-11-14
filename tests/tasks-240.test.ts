@@ -244,7 +244,8 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     expect(r.send({ type: 'ClaimTask', taskId: ten.id })).toMatchObject({ ok: false, reason: 'E_TASK_DATE_ROLLBACK' });
     r.date('2026-11-07');
     for (let i = 0; i < 10; i++) spin(r);
-    claim(r, ten, cfg);
+    expect(r.send({ type: 'ClaimTask', taskId: ten.id })).toMatchObject({ ok: false, reason: 'E_TASK_NOT_READY' });
+    expect(r.s().tasks.dailies.legacyOpen).toBe(false);
     expect(r.s().tasks.lifetime.spins).toBe(41);
   });
   it('旧v12迁移不追认stats；引导已完成可领，当前入群/等级/槽位算进度；不补发钱', () => {

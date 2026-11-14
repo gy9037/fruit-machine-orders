@@ -16,6 +16,7 @@
 // 旧局按无赠送完成，不补抽；中奖次数从迁移时起累计，不追溯历史。
 
 import { communityFromV16 } from '../domain/community';
+import { migrateDailyFields } from '../domain/growth-dailies';
 import { migrateGrowth } from '../domain/growth';
 import { migrateTasks } from '../domain/tasks';
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
@@ -108,6 +109,27 @@ function normalizeImportedCommunity(community: Record<string, unknown>): Record<
 }
 
 export const MIGRATIONS: MigrationTable = {
+  // v18 补阶段随机日任务快照和配装产出余额。不重抽、不补发、不改初心和维修计数。
+  // 当天已经打开的旧固定日任务留到日切。完成未领的在日切时收成待领权益，迁移当时不预写，避免和当天旧领奖各付一次。
+  // 字段已在则保留。缺了才补。类型不对就拒绝整份。
+  17: (raw) => {
+    if (!isObject(raw) || !isObject(raw.tasks) || !isObject(raw.growth)) throw new Error('v17 tasks／growth 缺失或无效');
+    const tasks = { ...raw.tasks };
+    const growth = { ...raw.growth };
+    if (!Object.hasOwn(tasks, 'dailies')) {
+      const migrated = migrateDailyFields(tasks as never);
+      tasks.dailies = migrated.dailies;
+      tasks.legacyDailyPending = migrated.legacyDailyPending;
+      tasks.legacyDailyClaimed = migrated.legacyDailyClaimed;
+    } else if (!isObject(tasks.dailies)) throw new Error('v17 dailies 无效');
+    if (!Object.hasOwn(growth, 'equippedFruit')) growth.equippedFruit = {};
+    else if (!isObject(growth.equippedFruit)) throw new Error('v17 equippedFruit 无效');
+    for (const key of ['paidOrderCount', 'existingBuyerPurchases', 'equippedSaleMinor', 'surplusSoldQty', 'nonTeachingSpins']) {
+      if (!Object.hasOwn(growth, key)) growth[key] = 0;
+      else if (!Number.isSafeInteger(growth[key]) || (growth[key] as number) < 0) throw new Error(`v17 ${key} 无效`);
+    }
+    return { ...raw, schemaVersion: 18, tasks, growth };
+  },
   // v17 补社群成员、购买机会、落空记录和报价预算。旧订单、保证金、承诺和领奖原样。
   // 并发报价标成旧单，不追罚，不造普通成员。字段缺失才补默认值；类型不对就拒绝整份存档。
   16: (raw) => {

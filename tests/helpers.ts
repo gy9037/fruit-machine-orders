@@ -132,6 +132,7 @@ export function historicalInitialState(options: Parameters<typeof createInitialS
   // 历史夹具仍带着旧长期任务表。真正的新档由 createInitialState 把 legacyLifetime 留成 false。
   state.growth.legacyLifetime = true;
   state.growth.introDismissed = true;
+  state.tasks.dailies.legacyOpen = true;
   return state;
 }
 
@@ -145,6 +146,7 @@ export function newState(config = sampleConfig(), sessionId = 'test-session'): G
   state.flags.tutorialItemId = null;
   state.growth.legacyLifetime = true;
   state.growth.introDismissed = true;
+  state.tasks.dailies.legacyOpen = true;
   return state;
 }
 

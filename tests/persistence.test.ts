@@ -331,7 +331,7 @@ describe('迁移框架与 v1 样本', () => {
   });
 
   it('readHeader 先于校验和识别高版本', () => {
-    expect(readHeader(JSON.stringify({ format: 'fmo-save', schemaVersion: 18 }))).toMatchObject({ ok: false, failure: 'too-new' });
+    expect(readHeader(JSON.stringify({ format: 'fmo-save', schemaVersion: 99 }))).toMatchObject({ ok: false, failure: 'too-new' });
   });
 });
 
