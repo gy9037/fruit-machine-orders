@@ -3,7 +3,7 @@
 import { creditBalance } from '../../domain/credit';
 import { publishBlockReason } from '../../domain/campaign';
 import { upgradePlan } from '../../domain';
-import { upgradeSalesNeedMinor } from '../../domain/machine-rules';
+import { upgradeCostMinor, upgradeSalesNeedMinor } from '../../domain/machine-rules';
 import { availableFruit } from '../../domain/fruit-reserve';
 import { growthBoard, growthChrome } from '../../domain/growth';
 import type { GrowthBoardStage, GrowthLine } from '../../domain/growth';
@@ -76,7 +76,9 @@ export function growthGo(ctx: Ctx, line: GrowthLine): { route: string; label: st
       return communityWork(ctx) ? { route: 'phone-community', label: '去社群' } : null;
     case 'r3-machine': {
       if (state.machine.level >= 2 || state.machine.pendingSpin !== null) return null;
-      if (state.growth.paidFruitBaseMinor < upgradeSalesNeedMinor(ctx.config.currency.moneyScale)) return null;
+      const scale = ctx.config.currency.moneyScale;
+      if (state.growth.paidFruitBaseMinor < upgradeSalesNeedMinor(scale)) return null;
+      if (state.wallet.cash - state.wallet.frozen < upgradeCostMinor(scale)) return null;
       return { route: 'machine-upgrade', label: '去升级整机' };
     }
     case 'r3-component':
@@ -94,17 +96,32 @@ export function growthGo(ctx: Ctx, line: GrowthLine): { route: string; label: st
   }
 }
 
-function lineButtons(ctx: Ctx, lines: GrowthBoardStage['lines']): string {
-  return lines.map((line) => {
-    const go = growthGo(ctx, line);
+function machineCashNote(ctx: Ctx, line: GrowthLine): string | null {
+  const state = ctx.state;
+  if (state === null || line.id !== 'r3-machine' || line.done || state.machine.level >= 2) return null;
+  const scale = ctx.config.currency.moneyScale;
+  if (state.growth.paidFruitBaseMinor < upgradeSalesNeedMinor(scale)) return null;
+  const gap = upgradeCostMinor(scale) - (state.wallet.cash - state.wallet.frozen);
+  if (gap <= 0) return null;
+  return `还差 ${(gap / scale).toFixed(0)} 币。`;
+}
+
+function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): string {
+  return stage.lines.map((line) => {
+    const cashNote = machineCashNote(ctx, line);
+    const settled = achievedView && stage.achieved;
+    const status = settled ? (line.done ? '已记下' : '不需要了') : (line.done ? '已记下' : '未完成');
+    const progress = settled ? (line.done ? '已记下' : '不需要了') : line.progress;
+    const note = settled ? '' : (cashNote ?? line.note);
+    const go = settled || cashNote !== null ? null : growthGo(ctx, line);
     const button = go === null
       ? ''
       : `<button type="button" class="growth-link" data-action="growth-go" data-arg="${esc(go.route)}" data-testid="growth-go-${esc(line.id)}">${esc(go.label)}</button>`;
     return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
-      <span class="growth-line-status">${line.done ? '已记下' : '未完成'}</span>
-      <span class="growth-line-name">${esc(line.title)} <b class="num">${esc(line.progress)}</b></span>
+      <span class="growth-line-status">${status}</span>
+      <span class="growth-line-name">${esc(line.title)} <b class="num">${esc(progress)}</b></span>
       ${button}
-      <p class="growth-note" data-testid="growth-gap-${esc(line.id)}">${esc(line.note)}</p>
+      ${note === '' ? '' : `<p class="growth-note" data-testid="growth-gap-${esc(line.id)}">${esc(note)}</p>`}
     </li>`;
   }).join('');
 }
@@ -121,13 +138,16 @@ export function renderGrowthSummary(ctx: Ctx): string {
   const place = ctx.ui === undefined || ctx.ui.page === 'scene' ? 'scene' : 'bar';
   const r1Open = view.stageId === 'R1' && ctx.state.growth.stageR1 === null;
   const nextLine = view.lines.map((line) => ({ line, go: growthGo(ctx, line) })).find((row) => row.go !== null);
-  const action = view.stageId === 'R1' && view.achieved ? 'growth' : nextLine?.go?.route ?? null;
-  const actionLabel = view.stageId === 'R1' && view.achieved ? '下一阶段' : nextLine?.go?.label ?? null;
+  const action = r1Open ? null : view.stageId === 'R1' && view.achieved ? 'growth' : nextLine?.go?.route ?? null;
+  const actionLabel = r1Open ? null : view.stageId === 'R1' && view.achieved ? '下一阶段' : nextLine?.go?.label ?? null;
   const go = action && actionLabel
     ? `<button type="button" class="growth-go" data-action="growth-go" data-arg="${esc(action)}" data-testid="growth-next">${esc(actionLabel)}</button>`
     : '';
+  const heading = r1Open
+    ? `<p class="growth-kicker" data-testid="growth-intro-title">开张试卖 · 接下来可以做这些 <span class="num">${esc(view.progress)}</span></p>`
+    : `<p class="growth-now" data-testid="growth-progress"><b>${esc(view.stageName)}</b> <span class="num">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}${go}</p>`;
   const list = r1Open
-    ? `<p class="growth-kicker" data-testid="growth-intro-title">开张试卖 · 接下来可以做这些</p><ul class="growth-compact" data-testid="growth-intro">${view.lines.map((line) => {
+    ? `<ul class="growth-compact" data-testid="growth-intro">${view.lines.map((line) => {
         const jump = growthGo(ctx, line);
         const button = jump === null ? '' : `<button type="button" class="growth-link" data-action="growth-go" data-arg="${esc(jump.route)}" data-testid="growth-go-${esc(line.id)}">${esc(jump.label)}</button>`;
         return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
@@ -139,7 +159,7 @@ export function renderGrowthSummary(ctx: Ctx): string {
       }).join('')}</ul>`
     : '';
   return `<aside class="growth-summary" data-testid="growth-summary" data-place="${place}" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">
-    <p class="growth-now" data-testid="growth-progress"><b>${esc(view.stageName)}</b> <span class="num">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}${go}</p>
+    ${heading}
     <p class="growth-pilot sr" data-testid="growth-pilot">${esc(view.pilotNotice)}</p>
     ${list}
     <button type="button" class="growth-fold" data-action="growth-dismiss" data-testid="growth-intro-dismiss">收起</button>
@@ -150,14 +170,22 @@ export function renderGrowthBoard(ctx: Ctx): string {
   if (ctx.state === null) return '';
   const stages = growthBoard(ctx.state, ctx.config);
   const notice = stages.length > 0 ? growthChrome(ctx.state, ctx.config).pilotNotice : '';
-  const rows = stages.map((stage) => {
+  const current = stages.find((stage) => !stage.achieved) ?? stages.find((stage) => stage.tracked) ?? stages[0];
+  const ordered = current === undefined ? stages : [current, ...stages.filter((stage) => stage !== current)];
+  const rows = ordered.map((stage) => {
     const reward = stage.rewardCoins <= 0
       ? ''
       : `<div class="task-reward"><span class="num">${stage.rewardCoins} 币</span><button type="button" data-action="growth-claim" data-arg="${esc(stage.id)}"${stage.claimable ? '' : ' disabled'}>${stage.claimed ? '已领取' : '领取'}</button></div>`;
-    return `<li class="growth-stage${stage.achieved ? ' is-ready' : ''}" data-testid="growth-stage" data-stage="${esc(stage.id)}">
-      <div class="growth-stage-head"><h3>${esc(stage.name)}${stage.tracked ? ' · 正在追踪' : ''}</h3><button type="button" data-action="growth-track" data-arg="${esc(stage.id)}" data-testid="growth-track-${esc(stage.id)}">${stage.tracked ? '追踪中' : '追踪'}</button>${reward}</div>
+    const opened = stage.achieved && ctx.ui.growthStageOpen === stage.id;
+    if (stage.achieved && !opened) {
+      return `<li class="growth-stage is-ready is-collapsed" data-testid="growth-stage" data-stage="${esc(stage.id)}" data-current="${stage === current ? 'true' : 'false'}">
+        <div class="growth-stage-head"><h3>${esc(stage.name)}${stage.tracked ? ' · 正在追踪' : ''}</h3><span data-testid="growth-status-${esc(stage.id)}">已永久记下</span>${reward}<button type="button" data-action="growth-stage-toggle" data-arg="${esc(stage.id)}" data-testid="growth-open-${esc(stage.id)}">展开</button></div>
+      </li>`;
+    }
+    return `<li class="growth-stage${stage.achieved ? ' is-ready' : ''}" data-testid="growth-stage" data-stage="${esc(stage.id)}" data-current="${stage === current ? 'true' : 'false'}">
+      <div class="growth-stage-head"><h3>${esc(stage.name)}${stage.tracked ? ' · 正在追踪' : ''}</h3><button type="button" data-action="growth-track" data-arg="${esc(stage.id)}" data-testid="growth-track-${esc(stage.id)}">${stage.tracked ? '追踪中' : '追踪'}</button>${reward}${stage.achieved ? `<button type="button" data-action="growth-stage-toggle" data-arg="${esc(stage.id)}">收起</button>` : ''}</div>
       ${stage.status === '' ? '' : `<p class="growth-status" data-testid="growth-status-${esc(stage.id)}">${esc(stage.status)}</p>`}
-      <ul class="growth-lines">${lineButtons(ctx, stage.lines)}</ul>
+      <ul class="growth-lines">${lineButtons(ctx, stage, stage.achieved)}</ul>
     </li>`;
   }).join('');
   const best = ctx.state.growth.best;
@@ -166,6 +194,6 @@ export function renderGrowthBoard(ctx: Ctx): string {
     : `<li class="growth-best" data-testid="growth-best">历史最好只作对照：产出 ${(best.producedMinor / ctx.config.currency.moneyScale).toFixed(0)} 币，售出 ${(best.soldMinor / ctx.config.currency.moneyScale).toFixed(0)} 币。它不是当前完成。</li>`;
   return `<div class="growth-board" data-testid="growth-board">
     <p class="task-help" data-testid="growth-board-pilot">${esc(notice)}</p>
-    <ul class="task-list" id="task-list" data-testid="task-list">${bestText}${rows}</ul>
+    <ul class="task-list" id="task-list" data-testid="task-list">${rows}${bestText}</ul>
   </div>`;
 }

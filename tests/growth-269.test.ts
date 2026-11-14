@@ -1,8 +1,13 @@
-// #269 第二片：R1 的两种自然行动，以及阶段领奖只发一次。
+// #269 第二片：R1 的两种自然行动，以及从新档用真实命令做到 R4。
 import { describe, expect, it } from 'vitest';
-import { checkInvariants, firstRepairView, GROWTH_PILOT } from '../src/domain';
+import * as domain from '../src/domain';
+import { apply, checkInvariants, createInitialState, firstRepairView, GROWTH_PILOT } from '../src/domain';
+import type { Command, GameState } from '../src/domain';
+import { checkState } from '../src/persistence/envelope';
+// 试跑脚本是无类型的 .mjs，和矩阵共用同一套动作。
+// @ts-expect-error 没有对应的声明文件。
+import { playDay, teach } from '../scripts/growth-pursue-269.mjs';
 import { sampleConfig } from './helpers';
-import { driver } from './t4-helpers';
 import { v2Driver } from './first-repair-helpers';
 
 const config = sampleConfig();
@@ -66,44 +71,78 @@ describe('#269 成长目标', () => {
     expect(d.s().inventory.fruits).toEqual(fruits);
   });
 
-  it('阶段领奖按合同只发一次：R2 12、R3 18、R4 24，R4 前 30，合计 54', () => {
+  it('从新档只用真实命令做到 R4，领奖 0/12/18/24，花掉钱并卸插件后不撤销', () => {
     expect(GROWTH_PILOT.rewards).toEqual({ R1: 0, R2: 12, R3: 18, R4: 24 });
-    expect(GROWTH_PILOT.rewards.R2 + GROWTH_PILOT.rewards.R3).toBe(30);
-    expect(GROWTH_PILOT.rewards.R2 + GROWTH_PILOT.rewards.R3 + GROWTH_PILOT.rewards.R4).toBe(54);
-    const d = taught();
-    spinOnce(d);
-    d.ok({ type: 'TrackGrowthStage', stage: 'R2' });
-    expect(d.s().growth.stageR1).not.toBeNull();
-    const fact = { eventId: 'stage:test', seq: d.s().seq, businessMs: d.s().growth.businessMs };
-    d.s().growth.stageR2 = fact;
-    d.s().growth.stageR3 = { ...fact, eventId: 'stage:R3' };
-    d.s().growth.stageR4 = { ...fact, eventId: 'stage:R4' };
-    const start = d.s().wallet.cash;
     const scale = config.currency.moneyScale;
-    const paid: number[] = [];
-    for (const stage of ['R2', 'R3', 'R4'] as const) {
-      const before = d.s().wallet.cash;
-      d.ok({ type: 'ClaimGrowthReward', stage });
-      paid.push((d.s().wallet.cash - before) / scale);
-      expect(d.send({ type: 'ClaimGrowthReward', stage }).ok).toBe(false);
+    const start = new Date(2026, 10, 14);
+    const dayOf = (offset: number) => {
+      const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    };
+    let state = createInitialState({
+      sessionId: 'p269-k2',
+      seed: [2690021, 1, 12, 4],
+      config,
+      createdOn: dayOf(0),
+    });
+    const plan = { focus: 'goals', spins: 12, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 150, sell: 'some', claim: false };
+    const paid = { R1: 0, R2: 0, R3: 0, R4: 0 };
+    const claimed = { R2: false, R3: false, R4: false };
+    let commands = 0;
+    let commandsAtR4 = 0;
+    const act = (current: GameState, body: { type: string; [key: string]: unknown }) => {
+      const command = { ...body, meta: { sessionId: current.sessionId, seq: current.lastCommandSeq + 1 } } as Command;
+      const result = apply(current, command, { config, today });
+      if (!result.ok) return null;
+      const checked = checkState(result.state as unknown as Record<string, unknown>, config, result.state.schemaVersion);
+      if (!checked.ok) throw new Error(`${body.type} 提交前校验拒绝：${checked.detail}`);
+      commands += 1;
+      let next = result.state;
+      if (next.growth.stageR4 !== null && commandsAtR4 === 0) commandsAtR4 = commands;
+      if (body.type !== 'ClaimGrowthReward') {
+        for (const stage of ['R2', 'R3', 'R4'] as const) {
+          if (next.growth[`stage${stage}`] === null || claimed[stage]) continue;
+          const before = next.wallet.cash;
+          const reward = apply(next, { type: 'ClaimGrowthReward', stage, meta: { sessionId: next.sessionId, seq: next.lastCommandSeq + 1 } }, { config, today });
+          if (!reward.ok) throw new Error(`${stage} 领奖失败：${reward.reason} ${reward.detail ?? ''}`);
+          const readable = checkState(reward.state as unknown as Record<string, unknown>, config, reward.state.schemaVersion);
+          if (!readable.ok) throw new Error(readable.detail ?? '领奖后不可读');
+          commands += 1;
+          paid[stage] = (reward.state.wallet.cash - before) / scale;
+          const again = apply(reward.state, { type: 'ClaimGrowthReward', stage, meta: { sessionId: reward.state.sessionId, seq: reward.state.lastCommandSeq + 1 } }, { config, today });
+          expect(again.ok).toBe(false);
+          claimed[stage] = true;
+          next = reward.state;
+        }
+      }
+      return next;
+    };
+    let today = dayOf(0);
+    state = teach(domain, state, config, today, act);
+    for (let index = 0; index < 21 && state.growth.stageR4 === null; index += 1) {
+      today = dayOf(index);
+      state = playDay(domain, state, config, today, plan, act);
     }
-    expect(paid).toEqual([12, 18, 24]);
-    expect((d.s().wallet.cash - start) / scale).toBe(54);
-    expect(d.s().growth.claimedFamilies).toEqual(['retail-v1:R2', 'retail-v1:R3', 'retail-v1:R4']);
-  });
-
-  it('R4 永久完成后花掉钱包，阶段不撤销', () => {
-    const d = driver(config, taught().s());
-    spinOnce(d);
-    d.ok({ type: 'TrackGrowthStage', stage: 'R3' });
-    const fact = { eventId: 'stage:R4', seq: d.s().seq, businessMs: 0 };
-    d.s().growth.stageR2 = { ...fact, eventId: 'stage:R2' };
-    d.s().growth.stageR3 = { ...fact, eventId: 'stage:R3' };
-    d.s().growth.stageR4 = fact;
-    const marked = d.s().growth.stageR4;
-    const apples = d.s().inventory.fruits.apple ?? 0;
-    if (apples > 0) d.ok({ type: 'SellFruit', fruitId: 'apple', qty: apples });
-    expect(d.s().growth.stageR4).toEqual(marked);
-    expect(d.s().growth.stageR1).not.toBeNull();
+    expect(state.growth.stageR4, `21 日内没有永久完成，停在 ${state.growth.stageR3 ? 'R3' : state.growth.stageR2 ? 'R2' : 'R1'}`).not.toBeNull();
+    expect(paid).toEqual({ R1: 0, R2: 12, R3: 18, R4: 24 });
+    expect(paid.R2 + paid.R3).toBe(30);
+    expect(paid.R2 + paid.R3 + paid.R4).toBe(54);
+    expect(state.growth.claimedFamilies).toEqual(['retail-v1:R2', 'retail-v1:R3', 'retail-v1:R4']);
+    const marked = state.growth.stageR4;
+    const businessMs = state.growth.businessMs;
+    const installed = Object.entries(state.machine.slots).find(([, id]) => id !== null);
+    expect(installed).toBeDefined();
+    const removed = act(state, { type: 'UninstallComponent', slotId: installed![0] });
+    expect(removed).not.toBeNull();
+    const cash = removed!.wallet.cash;
+    const bought = act(removed!, { type: 'BuyBox', boxTypeId: 'workshop' });
+    expect(bought).not.toBeNull();
+    expect(bought!.wallet.cash).toBeLessThan(cash);
+    expect(cash - bought!.wallet.cash).toBe(3_000);
+    expect(bought!.growth.stageR4).toEqual(marked);
+    expect(bought!.growth.stageR1).not.toBeNull();
+    expect(checkInvariants(bought!, config)).toEqual([]);
+    expect(commandsAtR4).toBe(5274);
+    expect(businessMs).toBe(4_077_000);
   });
 });

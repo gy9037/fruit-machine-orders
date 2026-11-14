@@ -3,6 +3,7 @@
 // 用法：node scripts/capture-growth-269.mjs <预览地址> <输出目录>
 // 公开资源即可。私有资源那遍不在这里跑。
 
+import { playDay, teach } from './growth-pursue-269.mjs';
 import { createServer } from 'vite';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -20,6 +21,7 @@ const WINDOWS = [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
 ];
+const growthMeta = {};
 
 function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -267,78 +269,70 @@ async function buildSaves() {
     }];
     carriedWith.tasks.carriedDailies = [carriedRow];
 
-    const intro = base();
-    intro.growth.introDismissed = false;
-    intro.inventory.fruits.apple = 8;
-    intro.wallet.cash = intro.ledgerOpeningCash = 8_000;
-
-    const boardR1 = base();
-    boardR1.growth.introDismissed = true;
-    boardR1.inventory.fruits.apple = 8;
-    boardR1.wallet.cash = boardR1.ledgerOpeningCash = 8_000;
-
-    let boardR2 = base();
-    boardR2.growth.introDismissed = true;
-    boardR2.inventory.fruits.apple = 30;
-    boardR2.wallet.cash = boardR2.ledgerOpeningCash = 8_000;
-    const step = (state, body) => domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config, today });
-    const walked = step(boardR2, { type: 'StartCustomerFlow' });
-    if (walked.ok) boardR2 = walked.state;
-    for (let n = 0; n < 200 && boardR2.customers.activeVisitId === null; n += 1) {
-      const ticked = step(boardR2, { type: 'Tick', deltaMs: 1000, online: true });
-      if (!ticked.ok) break;
-      boardR2 = ticked.state;
+    const shift = (iso, offset) => {
+      const [year, month, day] = iso.split('-').map(Number);
+      return localDate(new Date(year, month - 1, day + offset));
+    };
+    let pathToday = today;
+    let path = domain.createInitialState({
+      sessionId: 'growth-269-live', seed: [2690021, 1, 12, 4], config, createdOn: today,
+    });
+    const plan = { focus: 'goals', spins: 12, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 150, sell: 'some', claim: false };
+    const kept = {};
+    const keep = (key, state) => { if (!kept[key]) kept[key] = state; };
+    const campaignReady = (state) => Object.values(state.community.members).some((member) => member.inCommunity && domain.publishBlockReason(state, config, member.id) === null);
+    const upgradeReady = (state) => state.growth.stageR1 !== null && state.machine.level < 2 && state.growth.paidFruitBaseMinor >= 4_000 && state.wallet.cash - state.wallet.frozen >= 3_600 && state.machine.pendingSpin === null && state.boxes === null;
+    const note = (state) => {
+      if (domain.guideFactsComplete(state) && state.growth.stageR1 === null && !state.growth.introDismissed) keep('intro', state);
+      if (state.growth.stageR1 && !state.growth.stageR2 && campaignReady(state)) keep('boardR2', state);
+      if (upgradeReady(state)) keep('upgrade', state);
+      if (state.growth.stageR2 && !state.growth.stageR3) keep('boardR3', state);
+      if (state.growth.stageR3 && !state.growth.stageR4) keep('boardR4', state);
+      if (state.growth.stageR4) keep('boardDone', state);
+    };
+    const act = (state, body) => {
+      note(state);
+      const result = domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config, today: pathToday });
+      if (!result.ok) return null;
+      const checked = envelope.checkState(result.state, config, result.state.schemaVersion);
+      if (!checked.ok) return null;
+      note(result.state);
+      return result.state;
+    };
+    path = teach(domain, path, config, pathToday, act);
+    if (!kept.intro && domain.guideFactsComplete(path)) kept.intro = path;
+    for (let index = 0; index < 21 && !kept.boardDone; index += 1) {
+      pathToday = shift(today, index);
+      path = playDay(domain, path, config, pathToday, plan, act);
     }
-    const visitId = boardR2.customers.activeVisitId;
-    if (visitId) {
-      for (const body of [
-        { type: 'DiscoverPreference', visitId },
-        { type: 'RecommendPurchase', visitId, fruitId: 'apple' },
-        { type: 'GiftTaste', visitId, fruitId: 'apple' },
-      ]) {
-        const next = step(boardR2, body);
-        if (next.ok) boardR2 = next.state;
-      }
+    for (const key of ['intro', 'boardR2', 'upgrade', 'boardR3', 'boardR4', 'boardDone']) {
+      if (!kept[key]) throw new Error(`真实路径没有留下 ${key}`);
     }
-    const memberId = Object.keys(boardR2.community.members)[0];
-    if (memberId !== undefined) boardR2.community.members[memberId].paidPurchases = Math.max(1, boardR2.community.members[memberId].paidPurchases);
-    boardR2.growth.r1Spin = fact('spin');
-    boardR2.growth.r1Sale = fact('sale');
-    boardR2.growth.stageR1 = fact('R1');
-    boardR2.growth.tracked = 'R2';
-
-    const boardR3 = base();
-    boardR3.growth.introDismissed = true;
-    boardR3.growth.r1Spin = fact('spin');
-    boardR3.growth.r1Goal = fact('goal');
-    boardR3.growth.stageR1 = fact('R1');
-    boardR3.growth.tracked = 'R3';
-    boardR3.growth.paidFruitBaseMinor = 4_000;
-    boardR3.wallet.cash = boardR3.ledgerOpeningCash = 8_000;
-
-    const boardR4 = base();
-    boardR4.growth.introDismissed = true;
-    boardR4.growth.r1Spin = fact('spin');
-    boardR4.growth.r1Goal = fact('goal');
-    boardR4.growth.stageR1 = fact('R1');
-    boardR4.growth.tracked = 'R4';
-    boardR4.growth.businessMs = 60_000;
-    boardR4.wallet.cash = boardR4.ledgerOpeningCash = 8_000;
-
-    const boardDone = base();
-    boardDone.growth.introDismissed = true;
-    boardDone.growth.r1Spin = fact('spin');
-    boardDone.growth.r1Goal = fact('goal');
-    boardDone.growth.stageR1 = fact('R1');
-    boardDone.growth.stageR2 = fact('R2');
-    boardDone.growth.stageR3 = fact('R3');
-    boardDone.growth.stageR4 = fact('R4');
-    boardDone.growth.tracked = 'R4';
-    boardDone.wallet.cash = boardDone.ledgerOpeningCash = 8_000;
+    const intro = kept.intro;
+    const dismissed = act(intro, { type: 'DismissGrowthIntro' });
+    const boardR1 = dismissed ?? intro;
+    const boardR2 = kept.boardR2;
+    const boardR3 = kept.boardR3;
+    const boardR4 = kept.boardR4;
+    const boardDone = kept.boardDone;
+    const stagePhrase = (state, stageId) => {
+      const stage = domain.growthBoard(state, config).find((row) => row.id === stageId);
+      const line = stage.lines.find((row) => !row.done) ?? stage.lines[0];
+      const sample = stage.achieved ? '已永久记下' : (line?.progress || stage.status);
+      return { title: stage.name, sample, phrases: [stage.name, sample] };
+    };
+    const introView = domain.growthChrome(intro, config);
+    growthMeta.intro = { title: '开张试卖', sample: introView.progress, phrases: ['开张试卖 · 接下来可以做这些', introView.progress], panel: '[data-testid=growth-summary]' };
+    growthMeta.boardR1 = { ...stagePhrase(boardR1, 'R1'), panel: '[data-testid=task-list]' };
+    growthMeta.boardR2 = { ...stagePhrase(boardR2, 'R2'), panel: '[data-testid=task-list]' };
+    growthMeta.boardR3 = { ...stagePhrase(boardR3, 'R3'), panel: '[data-testid=task-list]' };
+    growthMeta.boardR4 = { ...stagePhrase(boardR4, 'R4'), panel: '[data-testid=task-list]' };
+    growthMeta.boardDone = { ...stagePhrase(boardDone, 'R4'), panel: '[data-testid=task-list]' };
+    console.log('真实路径快照', Object.fromEntries(Object.entries(growthMeta).map(([key, meta]) => [key, meta.phrases.join(' / ')])));
 
     const saves = {
       r1: r1Open, r2: r2Open, ready, gap, empty, legacy, r3, claimed, carriedWith, carriedEmpty,
-      intro, boardR1, boardR2, boardR3, boardR4, boardDone,
+      intro, boardR1, boardR2, boardR3, boardR4, boardDone, upgrade: kept.upgrade,
     };
     const titles = { sell_any: '卖出水果', fulfil: '完成订单', revisit: '和街坊聊聊', repeat_sale: '熟客再来买', equipped_sale: '卖掉配装产出的果', clear_surplus: '整理闲置', independent_spin: '自己开机' };
     EXPECTED.r3 = r3Labels.map((id) => titles[id]);
@@ -523,18 +517,20 @@ try {
     }
   }
   const GROWTH = [
-    ['intro', 'scene', ['开张试卖 · 接下来可以做这些'], '教学刚完成回店，任务旁第一次展开开张试卖，可以收起。'],
-    ['boardR1', 'growth', ['还差 1局', '还差 1笔'], 'R1 进行中，每条写着进度和还差多少。'],
-    ['boardR2', 'growth', ['老客带新', '还差 2位', '去老客带新'], 'R2 进行中，老客带新这一条可以跳到推广活动。'],
-    ['boardR2', 'campaign', ['推广活动', '老客带新'], '点「去老客带新」之后落在群聊里已经展开的推广活动。'],
-    ['boardR3', 'growth', ['整机', '去升级整机'], 'R3 进行中，整机升级可以跳到机台。'],
-    ['boardR3', 'machine', ['升到二级'], '点「去升级整机」之后，机台上的升级按钮可以点。'],
-    ['boardR4', 'growth', ['窗口进行中', '还差'], 'R4 窗口进行中，四项各自写着差额。'],
-    ['boardDone', 'growth', ['永久完成'], 'R4 已经永久完成，之后花钱不撤销。'],
+    ['intro', 'scene', '教学刚完成回店，任务旁第一次展开开张试卖，可以收起。'],
+    ['boardR1', 'growth', 'R1 进行中，当前目标的差额在成长页里。'],
+    ['boardR2', 'growth', '真实路径走到招揽街坊进行中。'],
+    ['boardR2', 'campaign', '点「去老客带新」之后落在群聊里已经展开的推广活动。'],
+    ['boardR3', 'growth', '真实路径走到机台初成进行中。'],
+    ['upgrade', 'machine', '真实路径里整机升级可以点的那一刻，落到机台上的升级按钮。'],
+    ['boardR4', 'growth', '真实路径走到生意有起色的窗口。'],
+    ['boardDone', 'growth', '真实路径永久完成，已记下的阶段收成一行。'],
   ];
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
-    for (const [name, mode, phrases, note] of GROWTH) {
+    for (const [name, mode, note] of GROWTH) {
+      const meta = growthMeta[name] ?? growthMeta.boardR2;
+      const phrases = mode === 'campaign' ? ['推广活动', '老客带新'] : mode === 'machine' ? ['升到二级'] : meta.phrases;
       const fileName = mode === 'scene' || mode === 'growth' ? `${tag}-growth-${name}` : `${tag}-growth-${mode}`;
       const context = await browser.newContext({ viewport });
       try {
@@ -569,6 +565,27 @@ try {
           return expected.filter((phrase) => !text.includes(phrase)).map((phrase) => `缺少「${phrase}」`);
         }, phrases);
         if (problems.length > 0) throw new Error(problems.join('；'));
+        if (mode === 'scene' || mode === 'growth') {
+          const seen = await page.evaluate(({ title, sample, panel }) => {
+            const root = document.querySelector(panel);
+            if (!root) return { title: false, sample: false };
+            const bounds = root.getBoundingClientRect();
+            const limit = {
+              top: Math.max(bounds.top, 0), left: Math.max(bounds.left, 0),
+              right: Math.min(bounds.right, window.innerWidth), bottom: Math.min(bounds.bottom, window.innerHeight),
+            };
+            const inside = (node) => {
+              const rect = node.getBoundingClientRect();
+              return rect.height > 0 && rect.top >= limit.top - 1 && rect.bottom <= limit.bottom + 1 && rect.left >= limit.left - 1 && rect.right <= limit.right + 1;
+            };
+            const nodes = [...root.querySelectorAll('h3, p, li, span, button')];
+            return {
+              title: nodes.some((node) => node.textContent.includes(title) && inside(node)),
+              sample: nodes.some((node) => node.textContent.includes(sample) && inside(node)),
+            };
+          }, { title: meta.title, sample: meta.sample, panel: meta.panel });
+          if (!seen.title || !seen.sample) throw new Error(`「${meta.title}」或「${meta.sample}」不在面板可视区域内`);
+        }
         const file = join(outDir, `${fileName}.png`);
         await page.screenshot({ path: file, type: 'png' });
         const again = await page.evaluate((expected) => {

@@ -46,6 +46,19 @@ describe('#269 成长页入口', () => {
     expect(h.text('[data-testid=growth-gap-r2-referral]')).toContain('先接待街坊');
   });
 
+  it('营业够了但钱不够时，不放升级按钮，写还差多少币', async () => {
+    const state = taught();
+    state.growth.paidFruitBaseMinor = 4000;
+    state.wallet = { ...state.wallet, cash: 100 };
+    state.ledgerOpeningCash = 100;
+    state.ledger = [];
+    const h = await mount({ state, config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    expect(h.root.querySelector('[data-testid=growth-go-r3-machine]')).toBeNull();
+    expect(h.text('[data-testid=growth-gap-r3-machine]')).toContain('还差 35 币');
+  });
+
   it('营业和本钱都够时，整机升级会落到机台上的升级按钮', async () => {
     const state = taught();
     state.growth.paidFruitBaseMinor = 4000;
@@ -81,7 +94,32 @@ describe('#269 成长页入口', () => {
     const closed = await mount({ state: done, config, guide: false });
     closed.click('[data-testid=quick-order-overlay]');
     closed.click('[data-action=task-tab][data-arg=growth]');
-    expect(closed.text('[data-testid=growth-status-R4]')).toContain('永久完成');
+    expect(closed.text('[data-testid=growth-status-R4]')).toContain('已永久记下');
     expect(closed.root.querySelector('[data-testid=growth-go-r4-produce]')).toBeNull();
+    expect(closed.root.querySelector('[data-testid=growth-line]')).toBeNull();
+    closed.click('[data-testid=growth-open-R1]');
+    expect(closed.text('[data-growth-task=r1-spin]')).toContain('已记下');
+    expect(closed.text('[data-growth-task=r1-sale]')).toContain('不需要了');
+    expect(closed.text('[data-growth-task=r1-sale]')).not.toContain('还差');
+  });
+
+  it('玩家收起推广活动后，重绘不再自动展开', async () => {
+    const h = await mount({ state: taught(), config, guide: false });
+    h.click('[data-testid=scene-order-note]');
+    h.click('#phone-tab-chat');
+    const details = h.root.querySelector<HTMLDetailsElement>('[data-testid=campaign-entry]');
+    expect(details).not.toBeNull();
+    expect(details?.open).toBe(false);
+    details!.open = true;
+    details!.dispatchEvent(new Event('toggle'));
+    h.click('#phone-tab-prices');
+    h.click('#phone-tab-chat');
+    expect(h.root.querySelector<HTMLDetailsElement>('[data-testid=campaign-entry]')?.open).toBe(true);
+    const opened = h.root.querySelector<HTMLDetailsElement>('[data-testid=campaign-entry]')!;
+    opened.open = false;
+    opened.dispatchEvent(new Event('toggle'));
+    h.click('#phone-tab-prices');
+    h.click('#phone-tab-chat');
+    expect(h.root.querySelector<HTMLDetailsElement>('[data-testid=campaign-entry]')?.open).toBe(false);
   });
 });

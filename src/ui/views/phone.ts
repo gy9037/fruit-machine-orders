@@ -257,7 +257,7 @@ function campaignPanel(ctx: Ctx, s: GameState): string {
   const available = s.wallet.cash - s.wallet.frozen;
   const frozenNote = s.wallet.frozen > 0 ? `另有 ${money(s.wallet.frozen, ctx.scale)} 币是订单保证金。` : '';
   const intro = active !== null ? '' : `<p>可用 ${money(available, ctx.scale)} 币。${frozenNote}需要预留 ${CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果，名额 ${CAMPAIGN_PILOT.slots}。发布要扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币。</p><p>${example}</p>`;
-  return `<details class="community-summary" data-testid="campaign-entry"${ctx.ui.campaignOpen ? ' open' : ''}>
+  return `<details class="community-summary" data-testid="campaign-entry"${ctx.ui.campaignDetailsOpen ? ' open' : ''}>
     <summary data-testid="campaign-summary">${summary}</summary>
     ${revisit === '' ? '' : `<div class="inline-request" data-testid="revisit-entry">${revisit}</div>`}
     ${intro}

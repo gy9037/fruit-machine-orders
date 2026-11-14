@@ -1,19 +1,23 @@
 // #269 自然路径试跑矩阵。新档、旧档各 8 种玩法，全部走真实命令。
-// 不盖阶段、不补资源、不改计数。上限 21 个游戏日，记下 R4 就停。
+// 不盖阶段、不补人、不补果、不改计数。上限 21 个游戏日，记下 R4 就停。
+// 每日修理收入：src/domain/daily-income.ts 每个新日期发 20 币；创建日不发，漏掉的日子不补。
+// 21 天因此是 0 + 20×20 = 400 币（docs/design/numbers-spec.md 次日加 20、漏日不补）。
 //
-// 策略怎么选：
-// - 普通经营：来访能买就推荐购买，否则免费入群；只接水果不超过 8 个的单；每天开 3 局；卖出多出来的苹果；有钱就买最便宜的箱子并装插件；付费推荐人出现就发布老客带新；营业够了就升整机。
-// - 优先整机：每天开 8 局并卖掉大部分苹果，不接单、不办活动，营业够了就升整机。
-// - 优先插件：少开机，优先买箱子、装插件、材料够就升级插件。
-// - 低资金：每次只投 1 币、开 1 局，卖掉能卖的果，不买箱子、不办活动、不升整机。
-// - 连续不利出奖：连续押最小注开 6 局，开出什么就卖掉，不挑高倍，也不靠订单。
-// - 先做活动：留着苹果，优先交社群小篮和发布老客带新。
-// - 需求池满：来什么单就接，直到接满，先交货再卖剩下的。
-// - 跨日及跨会话：和普通经营一样，另外在当天中午导出再读回，接着用读回的档玩。
+// 每种玩法都追成长页上还差的条件：送尝入群、接预约、按缺的果押注开机、交货、发老客带新、升级、装插件。
+// 差别只在偏好和约束：
+// - 普通经营：来访先送尝入群，预约和社群小篮缺什么果就押什么，凑齐再接再交，付费推荐人出现就发活动，同时升整机、装插件。
+// - 优先整机：同样追社群目标；整机还没升时先留 36 币，有余钱再买工坊箱升插件。
+// - 优先插件：同样追社群目标；R2 之后先买工坊箱、材料够就升插件并试用，整机升级靠后。
+// - 低资金：开局钱包改成 20 币，每次少投币，仍然按缺口押注、交货、升级。
+// - 连续不利出奖：每次只押 1 注、少投币，开出什么都用来补缺口，不挑高倍。
+// - 先做活动：优先发老客带新并交活动小篮，公开单靠后。
+// - 需求池满：公开单和预约凑齐果就接到上限，再按缺的果开机、在时限内交货。
+// - 跨日及跨会话：和普通经营一样，当天中午导出再读回后继续。
 //
 // 用法：node scripts/growth-paths-269.mjs
 
 import { createServer } from 'vite';
+import { playDay, teach } from './growth-pursue-269.mjs';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,14 +27,14 @@ const DAYS = 21;
 const SEED = 2690021;
 
 const STRATEGIES = {
-  ordinary: { spins: 3, insert: 300, accept: 'small', sell: 'keep4', boxes: true, campaign: true, upgrade: true, plugin: true, seconds: 90, midday: false },
-  machine: { spins: 8, insert: 300, accept: 'none', sell: 'keep1', boxes: false, campaign: false, upgrade: true, plugin: false, seconds: 90, midday: false },
-  plugin: { spins: 2, insert: 300, accept: 'small', sell: 'keep4', boxes: true, campaign: false, upgrade: false, plugin: true, seconds: 60, midday: false },
-  lowcash: { spins: 1, insert: 100, accept: 'small', sell: 'keep0', boxes: false, campaign: false, upgrade: false, plugin: false, seconds: 60, midday: false },
-  unlucky: { spins: 6, insert: 100, accept: 'none', sell: 'keep0', boxes: false, campaign: false, upgrade: false, plugin: false, seconds: 90, midday: false },
-  campaign: { spins: 2, insert: 300, accept: 'baskets', sell: 'keep8', boxes: false, campaign: true, upgrade: false, plugin: false, seconds: 90, midday: false },
-  pool: { spins: 2, insert: 300, accept: 'all', sell: 'after', boxes: false, campaign: true, upgrade: false, plugin: false, seconds: 60, midday: false },
-  session: { spins: 3, insert: 300, accept: 'small', sell: 'keep4', boxes: true, campaign: true, upgrade: true, plugin: true, seconds: 90, midday: true },
+  ordinary: { focus: 'goals', spins: 12, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 150, sell: 'some', midday: false, lowStart: false },
+  machine: { focus: 'machine', spins: 16, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 120, sell: 'some', midday: false, lowStart: false },
+  plugin: { focus: 'plugin', spins: 10, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 120, sell: 'some', midday: false, lowStart: false },
+  lowcash: { focus: 'goals', spins: 10, insert: 200, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 120, sell: 'some', midday: false, lowStart: true },
+  unlucky: { focus: 'goals', spins: 8, insert: 200, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 120, sell: 'some', midday: false, lowStart: false },
+  campaign: { focus: 'campaign', spins: 12, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 180, sell: 'campaign', midday: false, lowStart: false },
+  pool: { focus: 'pool', spins: 16, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 60, sell: 'some', midday: false, lowStart: false },
+  session: { focus: 'goals', spins: 12, insert: 800, visits: 8, boxes: true, plugin: true, upgrade: true, campaign: true, seconds: 150, sell: 'some', midday: true, lowStart: false },
 };
 
 const NAMES = {
@@ -58,7 +62,10 @@ const violations = [];
 
 function apply(domain, state, config, body, today) {
   const result = domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config, today });
-  if (!result.ok) return null;
+  if (!result.ok) {
+    if (process.env.DEBUG === 'fail') console.error('fail', body.type, result.reason, result.detail ?? '');
+    return null;
+  }
   const checked = envelope.checkState(result.state, config, result.state.schemaVersion);
   if (!checked.ok) {
     rejections += 1;
@@ -102,153 +109,6 @@ function roundTrip(state, config, label) {
   return decoded.state;
 }
 
-function teach(domain, state, config, today) {
-  const view = () => domain.firstRepairView(state);
-  const drive = view().parts.find((part) => part.role === 'drive')?.repair;
-  if (drive) state = send(domain, state, config, drive, today);
-  state = send(domain, state, config, { type: 'BuyFirstRepairBox' }, today);
-  for (let guard = 0; guard < 90 && state.boxes !== null; guard += 1) state = send(domain, state, config, { type: 'Tick', deltaMs: 1000, online: true }, today);
-  const power = view().parts.find((part) => part.role === 'power')?.repair;
-  if (power) state = send(domain, state, config, power, today);
-  state = send(domain, state, config, { type: 'InsertCoins', amountMinor: 100 }, today);
-  state = send(domain, state, config, { type: 'SetBet', symbolId: 'apple', amount: 1 }, today);
-  state = send(domain, state, config, { type: 'StartSpin' }, today);
-  if (state.machine.pendingSpin) state = send(domain, state, config, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId }, today);
-  const apples = state.inventory.fruits.apple ?? 0;
-  if (apples > 0) state = send(domain, state, config, { type: 'SellFruit', fruitId: 'apple', qty: Math.min(20, apples) }, today);
-  return state;
-}
-
-function playDay(domain, state, config, today, plan) {
-  state = send(domain, state, config, { type: 'Noop' }, today);
-  state = send(domain, state, config, { type: 'GrantDailyIncome', date: today }, today);
-  state = send(domain, state, config, { type: 'StartCustomerFlow' }, today);
-  for (let n = 0; n < 40 && state.customers.activeVisitId === null; n += 1) {
-    state = send(domain, state, config, { type: 'Tick', deltaMs: 1000, online: true }, today);
-  }
-  const visitId = state.customers.activeVisitId;
-  if (visitId) {
-    state = send(domain, state, config, { type: 'DiscoverPreference', visitId }, today);
-    const keep = applesFor(config, plan.sell === 'keep8' ? 8 : 4);
-    if ((state.inventory.fruits.apple ?? 0) > keep) state = send(domain, state, config, { type: 'RecommendPurchase', visitId, fruitId: 'apple' }, today);
-    if (state.customers.activeVisitId === visitId) state = send(domain, state, config, { type: 'Recommend', visitId }, today);
-    if (state.customers.activeVisitId === visitId) {
-      const fruitId = Object.keys(state.inventory.fruits).find((id) => (state.inventory.fruits[id] ?? 0) > 0);
-      if (fruitId) state = send(domain, state, config, { type: 'GiftTaste', visitId, fruitId }, today);
-    }
-    if (state.customers.activeVisitId === visitId) state = send(domain, state, config, { type: 'DismissVisit', visitId }, today);
-  }
-  if (plan.midday) state = roundTrip(state, config, `${today} 中午`);
-  for (const id of [...state.community.openIds]) {
-    const row = state.community.opportunities[id];
-    if (row?.status === 'pending' && row.orderId === null && row.demands.every((demand) => demand.kind !== 'fruit' || (state.inventory.fruits[demand.fruitId] ?? 0) >= demand.qty)) {
-      state = send(domain, state, config, { type: 'FulfillCommunityBasket', opportunityId: id }, today);
-    }
-  }
-  if (plan.accept !== 'none') {
-    for (const orderId of [...state.orders.offered]) {
-      const order = state.orders.byId[orderId];
-      if (!order) continue;
-      if (plan.accept === 'small' && fruitDemand(order) > 8) continue;
-      if (plan.accept === 'baskets' && order.sourceKind !== 'customer') continue;
-      if (state.orders.active.length >= config.orders.activeCap) break;
-      state = send(domain, state, config, { type: 'AcceptOrder', orderId }, today);
-    }
-  }
-  for (const orderId of [...state.orders.active]) {
-    const order = state.orders.byId[orderId];
-    if (order && canDeliver(state, order)) state = send(domain, state, config, { type: 'DeliverOrder', orderId }, today);
-  }
-  for (let n = 0; n < plan.spins; n += 1) {
-    state = send(domain, state, config, { type: 'InsertCoins', amountMinor: plan.insert }, today);
-    state = send(domain, state, config, { type: 'SetBet', symbolId: 'apple', amount: 1 }, today);
-    const started = apply(domain, state, config, { type: 'StartSpin' }, today);
-    if (started === null || started.machine.pendingSpin === null) break;
-    const finished = apply(domain, started, config, { type: 'CompleteSpin', spinId: started.machine.pendingSpin.spinId }, today);
-    if (finished === null) break;
-    state = finished;
-  }
-  if (plan.sell !== 'after') {
-    const keep = applesFor(config, plan.sell === 'keep8' ? 8 : plan.sell === 'keep4' ? 4 : plan.sell === 'keep1' ? 1 : 0);
-    const qty = Math.max(0, (state.inventory.fruits.apple ?? 0) - keep);
-    if (qty > 0) state = send(domain, state, config, { type: 'SellFruit', fruitId: 'apple', qty }, today);
-  }
-  if (plan.boxes) {
-    const loose = Object.values(state.inventory.items).some((item) => item.kind === 'component' && item.location === 'warehouse');
-    const slot = Object.entries(state.machine.slots).find(([, id]) => id === null)?.[0];
-    if (!loose && slot) {
-      const box = [...config.boxes.types].sort((a, b) => a.priceMinor - b.priceMinor)[0];
-      if (box && state.wallet.cash - state.wallet.frozen >= box.priceMinor) {
-        const bought = apply(domain, state, config, { type: 'BuyBox', boxTypeId: box.id }, today);
-        if (bought) {
-          state = bought;
-          for (let guard = 0; guard < 90 && state.boxes !== null; guard += 1) {
-            const session = state.boxes;
-            if (session && (session.status === 'done' || session.revealIndex >= session.entries.length)) {
-              const collected = apply(domain, state, config, { type: 'CollectBox', boxId: session.boxId }, today);
-              if (collected) state = collected;
-              break;
-            }
-            const ticked = apply(domain, state, config, { type: 'Tick', deltaMs: 1000, online: true }, today);
-            if (ticked === null) break;
-            state = ticked;
-          }
-        }
-      }
-    }
-  }
-  if (plan.plugin) {
-    const plugin = Object.values(state.inventory.items).find((item) => item.kind === 'component' && item.location === 'warehouse');
-    const openSlot = Object.entries(state.machine.slots).find(([, id]) => id === null)?.[0];
-    if (plugin && openSlot) state = send(domain, state, config, { type: 'InstallComponent', itemId: plugin.id, slotId: openSlot }, today);
-    const installed = Object.values(state.inventory.items).find((item) => item.location === 'installed' && item.upgrade);
-    if (installed) {
-      const planUpgrade = domain.upgradePlan(state, config, installed.id);
-      if (planUpgrade?.materialIds) state = send(domain, state, config, { type: 'UpgradeComponent', itemId: installed.id, materialIds: planUpgrade.materialIds }, today);
-    }
-  }
-  if (plan.upgrade && state.machine.level < 2 && state.machine.pendingSpin === null) {
-    state = send(domain, state, config, { type: 'UpgradeMachine', txnId: `up-${today}` }, today);
-  }
-  if (plan.campaign && state.community.campaign?.status !== 'active') {
-    const referrer = Object.values(state.community.members).find((member) => member.inCommunity && member.paidPurchases >= 1);
-    if (referrer) state = send(domain, state, config, { type: 'PublishCampaign', referrerId: referrer.id }, today);
-  }
-  for (let n = 0; n < plan.seconds; n += 1) state = send(domain, state, config, { type: 'Tick', deltaMs: 1000, online: true }, today);
-  if (plan.sell === 'after') {
-    const qty = state.inventory.fruits.apple ?? 0;
-    if (qty > 0) state = send(domain, state, config, { type: 'SellFruit', fruitId: 'apple', qty }, today);
-  }
-  for (const stage of ['R2', 'R3', 'R4']) state = send(domain, state, config, { type: 'ClaimGrowthReward', stage }, today);
-  const rewardIds = [
-    ...state.tasks.dailies.cards.filter((card) => domain.dailyMetric(state, card.template) >= card.goal).map((card) => card.id),
-    ...state.tasks.carriedDailies.map((row) => row.id),
-    ...state.tasks.legacyDailyPending.map((row) => `legacy-daily:${row.day}:${row.taskId}`),
-    ...domain.TASKS.filter((task) => domain.taskProgress(state, task) >= task.target && !domain.taskClaimed(state, task)).map((task) => task.id),
-  ];
-  for (const taskId of rewardIds) state = send(domain, state, config, { type: 'ClaimTask', taskId }, today);
-  return state;
-}
-
-function incomeOf(ledger, tasks) {
-  const bins = { 经营: 0, 阶段领奖: 0, 新日任务: 0, 旧lifetime: 0, 初心任务: 0, 维修补助: 0, 旧日任务: 0 };
-  const taskOf = new Map(tasks.map((task) => [task.id, task.category]));
-  for (const entry of ledger) {
-    if (entry.delta <= 0) continue;
-    if (entry.reason === 'daily_income') bins.维修补助 += entry.delta;
-    else if (entry.reason === 'task_reward' && entry.refId.startsWith('growth:')) bins.阶段领奖 += entry.delta;
-    else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:daily:')) bins.新日任务 += entry.delta;
-    else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:legacy-daily:')) bins.旧日任务 += entry.delta;
-    else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:once:')) {
-      const id = entry.refId.slice('task:once:'.length);
-      const category = taskOf.get(id);
-      if (category === 'beginner') bins.初心任务 += entry.delta;
-      else bins.旧lifetime += entry.delta;
-    } else bins.经营 += entry.delta;
-  }
-  return bins;
-}
-
 function stuck(domain, state, config) {
   const growth = state.growth;
   const live = growth.live ?? domain.evaluateGrowthWindow(growth, domain.availableFundsMinor(state, config));
@@ -283,6 +143,12 @@ function runPath(domain, config, kind, strategy, start) {
     config,
     createdOn: localDate(start),
   });
+  const plan = STRATEGIES[strategy];
+  if (plan.lowStart) {
+    state.wallet = { ...state.wallet, cash: 2_000 };
+    state.ledgerOpeningCash = 2_000;
+    state.ledger = [];
+  }
   if (kind === 'old') {
     state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
     state.flags.firstUpgradeCompleted = true;
@@ -291,20 +157,41 @@ function runPath(domain, config, kind, strategy, start) {
     state.tasks.dailies.legacyOpen = true;
     state.tasks.guide = true;
   }
-  const plan = STRATEGIES[strategy];
   const seenStages = { R1: false, R2: false, R3: false, R4: false };
+  const reached = { R1: null, R2: null, R3: null, R4: null };
   const days = [];
+  const bins = { 经营: 0, 阶段领奖: 0, 新日任务: 0, 旧lifetime: 0, 初心任务: 0, 每日修理收入: 0, 旧日任务: 0 };
+  let seenSeq = 0;
   let used = 0;
-  for (let index = 0; index < DAYS; index += 1) {
+  const limit = Number(process.env.MAX_DAYS || DAYS);
+  for (let index = 0; index < limit; index += 1) {
     const today = addDays(start, index);
-    if (index === 0 && kind === 'new') state = teach(domain, state, config, today);
+    const act = (current, body) => apply(domain, current, config, body, today);
+    if (index === 0 && kind === 'new') state = teach(domain, state, config, today, act);
+    if (plan.midday) {
+      state = playDay(domain, state, config, today, { ...plan, visits: 2, spins: 6, seconds: 20 }, act);
+      state = roundTrip(state, config, `${kind} ${strategy} ${today} 中午`);
+    }
     const before = state.growth.stageR4;
-    state = playDay(domain, state, config, today, plan);
+    state = playDay(domain, state, config, today, plan, act);
+    if (process.env.DEBUG) {
+      const members = Object.values(state.community.members);
+      const brief = (id) => {
+        const order = state.orders.byId[id];
+        if (!order) return id;
+        const fruit = order.demands.filter((demand) => demand.kind === 'fruit').map((demand) => `${demand.fruitId}${demand.qty}`).join('+');
+        return `${order.customerId ?? 'public'}:${fruit}`;
+      };
+      console.error(today, 'buyers', Object.keys(state.growth.paidOpportunities).length, 'unpaid', members.filter((member) => member.paidPurchases < 1).length, 'active', state.orders.active.map(brief).join('|') || '-', 'offered', state.orders.offered.map(brief).join('|') || '-');
+    }
     state = roundTrip(state, config, `${kind} ${strategy} ${today}`);
     for (const id of ['R1', 'R2', 'R3', 'R4']) {
       const mark = state.growth[`stage${id}`];
       if (seenStages[id] && mark === null) violations.push(`${kind} ${strategy} ${today} ${id} 已达成被撤销`);
-      if (mark !== null) seenStages[id] = true;
+      if (mark !== null) {
+        if (!seenStages[id]) reached[id] = index + 1;
+        seenStages[id] = true;
+      }
     }
     const stage = domain.growthDailyStage(state);
     const cap = stage === 'R1' ? 3 : stage === 'R2' ? 6 : 9;
@@ -317,6 +204,20 @@ function runPath(domain, config, kind, strategy, start) {
       cards: state.tasks.dailies.cards.length,
       completed,
     });
+    for (const entry of state.ledger) {
+      if (entry.seq <= seenSeq || entry.delta <= 0) continue;
+      if (entry.reason === 'daily_income') bins.每日修理收入 += entry.delta;
+      else if (entry.reason === 'task_reward' && entry.refId.startsWith('growth:')) bins.阶段领奖 += entry.delta;
+      else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:daily:')) bins.新日任务 += entry.delta;
+      else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:legacy-daily:')) bins.旧日任务 += entry.delta;
+      else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:once:')) {
+        const id = entry.refId.slice('task:once:'.length);
+        const category = domain.TASKS.find((task) => task.id === id)?.category;
+        if (category === 'beginner') bins.初心任务 += entry.delta;
+        else bins.旧lifetime += entry.delta;
+      } else bins.经营 += entry.delta;
+      if (entry.seq > seenSeq) seenSeq = entry.seq;
+    }
     used += 1;
     if (before === null && state.growth.stageR4 !== null) break;
     if (state.growth.stageR4 !== null) break;
@@ -324,7 +225,6 @@ function runPath(domain, config, kind, strategy, start) {
   const rewardRefs = state.ledger.filter((entry) => entry.reason === 'task_reward' && entry.refId.startsWith('growth:')).map((entry) => entry.refId);
   if (new Set(rewardRefs).size !== rewardRefs.length) violations.push(`${kind} ${strategy} 阶段领奖重复`);
   const scale = config.currency.moneyScale;
-  const bins = incomeOf(state.ledger, domain.TASKS);
   const coins = Object.fromEntries(Object.entries(bins).map(([key, value]) => [key, value / scale]));
   return {
     kind,
@@ -332,7 +232,9 @@ function runPath(domain, config, kind, strategy, start) {
     name: NAMES[strategy],
     stage: state.growth.stageR4 ? 'R4' : domain.growthDailyStage(state),
     days: used,
-    stuck: stuck(domain, state, config),
+    reached,
+    businessMin: Math.floor(state.growth.businessMs / 60000),
+    stuck: state.growth.stageR4 ? 'R4 永久完成' : stuck(domain, state, config),
     income: coins,
     dailyCards: days.reduce((sum, day) => sum + day.cards, 0),
     dailyDone: days.reduce((sum, day) => sum + day.completed, 0),
@@ -348,14 +250,21 @@ try {
   if (!validated.ok) throw new Error(validated.errors.join('\n'));
   const start = new Date();
   const reports = [];
+  const only = process.env.ONLY;
+  const jobs = [];
   for (const kind of ['new', 'old']) {
-    for (const strategy of Object.keys(STRATEGIES)) reports.push(runPath(domain, validated.config, kind, strategy, start));
+    for (const strategy of Object.keys(STRATEGIES)) {
+      if (only && !only.split(',').includes(`${kind}:${strategy}`) && !only.split(',').includes(strategy)) continue;
+      jobs.push([kind, strategy]);
+    }
   }
+  for (const [kind, strategy] of jobs) reports.push(runPath(domain, validated.config, kind, strategy, start));
   console.log(JSON.stringify({ violations, rejections, reports }, null, 2));
-  console.log('玩法 档 阶段 天数 卡住 经营 阶段领奖 新日任务 旧lifetime 初心 维修补助');
+  console.log('玩法 档 阶段 天数 R1 R2 R3 R4 有效经营分 卡住 经营 阶段领奖 新日任务 旧lifetime 初心 每日修理收入');
   for (const report of reports) {
     const income = report.income;
-    console.log(`${report.name} ${report.kind} ${report.stage} ${report.days} ${report.stuck} ${income.经营} ${income.阶段领奖} ${income.新日任务} ${income.旧lifetime} ${income.初心任务} ${income.维修补助}`);
+    const at = report.reached;
+    console.log(`${report.name} ${report.kind} ${report.stage} ${report.days} ${at.R1 ?? '-'} ${at.R2 ?? '-'} ${at.R3 ?? '-'} ${at.R4 ?? '-'} ${report.businessMin} ${report.stuck} ${income.经营} ${income.阶段领奖} ${income.新日任务} ${income.旧lifetime} ${income.初心任务} ${income.每日修理收入}`);
   }
   console.log(`被提交前校验拒绝的次数 ${rejections}`);
   if (violations.length > 0 || rejections > 0) process.exitCode = 1;

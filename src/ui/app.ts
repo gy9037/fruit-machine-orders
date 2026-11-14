@@ -1062,6 +1062,16 @@ export class App {
   }
 
   private afterRender(): void {
+    for (const details of this.opts.root.querySelectorAll<HTMLDetailsElement>('[data-testid=campaign-entry]')) {
+      details.addEventListener('toggle', () => { this.ui.campaignDetailsOpen = details.open; });
+    }
+    const currentStage = this.regions.quickorders.querySelector<HTMLElement>('[data-testid=growth-stage][data-current=true]');
+    const stageList = currentStage?.closest<HTMLElement>('[data-testid=task-list]');
+    if (currentStage !== null && currentStage !== undefined && stageList !== null && stageList !== undefined) {
+      const listBox = stageList.getBoundingClientRect();
+      const stageBox = currentStage.getBoundingClientRect();
+      if (stageBox.top < listBox.top || stageBox.bottom > listBox.bottom) stageList.scrollTop = currentStage.offsetTop - stageList.offsetTop;
+    }
     this.coinFeeder.sync();
     // 收购/低价清单：选中行可能不在首屏（默认选第一行有货的品种），滚到可见，详情与选中行不脱节。
     const shopList = this.regions.drawer.querySelector<HTMLElement>('.shop-list-scroll');
@@ -2839,6 +2849,12 @@ export class App {
         this.ui.growthOpen = true;
         this.render();
         return;
+      case 'growth-stage-toggle':
+        if (this.ui.growthStageOpen === arg) delete this.ui.growthStageOpen;
+        else this.ui.growthStageOpen = arg;
+        this.render();
+        this.regions.quickorders.querySelector<HTMLElement>(`[data-testid=growth-stage][data-stage=${arg}] h3`)?.focus();
+        return;
       case 'growth-track':
         if (arg === 'R1' || arg === 'R2' || arg === 'R3' || arg === 'R4') {
           this.ui.taskTab = 'growth';
@@ -2870,7 +2886,7 @@ export class App {
         if (arg === 'phone-campaign' || arg === 'phone-community') {
           this.handle('nav', 'orders', trigger);
           this.ui.phoneTab = 'chat';
-          this.ui.campaignOpen = arg === 'phone-campaign';
+          this.ui.campaignDetailsOpen = arg === 'phone-campaign';
           this.render();
           this.regions.drawer.querySelector<HTMLElement>('[data-testid=campaign-summary], [data-action=publish-campaign]:not([disabled])')?.focus();
           return;
