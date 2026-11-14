@@ -175,6 +175,9 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
   else if (sold !== null && sold.fruitId === f.id) status = sold.qty > 0 ? `已售出 · ${sold.qty} 个 · 获得 ${money(sold.amount, sc)} 币` : `尾数已结算 · 获得 ${money(sold.amount, sc)} 币`;
   else if (!t.ok) status = t.reason;
   const reason = owned === 0 ? '' : !t.ok ? t.reason : '';
+  const reserveNote = sellable >= 100 || reserved >= 100
+    ? `可卖 ${sellable}，预留 ${reserved} 不能卖`
+    : `可卖 ${sellable} 个，预留 ${reserved} 个不能卖`;
   return `<div class="inv-detail-fruit" data-testid="fruit-${esc(f.id)}">
     <h2 class="inv-d-title">${esc(name)}</h2>
     <div class="inv-d-icon">${inventoryFruitIcon(f.id, name, 240)}</div>
@@ -189,7 +192,7 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
     <button type="button" class="inv-step inv-step-inc" data-action="inv-qty-inc" aria-label="增加出售数量"${qty >= sellable || sellable === 0 ? ' disabled' : ''}>${inventoryControlArt('plus')}<span>+</span></button>
     <p class="inv-d-est">预计获得 <b class="num">${amount === null ? '—' : money(amount, sc)}</b> 币</p>
     <div class="inv-d-notes">
-      ${reserved > 0 ? `<p class="inv-d-reason" data-testid="inv-sell-limit" style="font-size:21px;line-height:26px;white-space:nowrap">可卖 ${sellable} 个，预留 ${reserved} 个不能卖</p>` : ''}
+      ${reserved > 0 ? `<p class="inv-d-reason" data-testid="inv-sell-limit" style="font-size:21px;line-height:26px;white-space:nowrap">${reserveNote}</p>` : ''}
       ${reason === '' ? '' : `<p class="inv-d-reason" data-testid="inv-reason">${icon('info')}${esc(reason)}</p>`}
       ${hints}
     </div>

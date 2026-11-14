@@ -192,6 +192,8 @@ async function buildSaves() {
     const campaignFolded = campaignCoupon;
     const inventoryReserved = campaignLive;
     const inventoryLimit = campaignLive;
+    const inventoryLarge = structuredClone(campaignLive);
+    inventoryLarge.inventory.fruits.apple = 140;
 
     const revisitAdded = domain.addOrdinaryMember(structuredClone(campaignEntry), { kind: 'fixture', name: '街坊甲' });
     if (!revisitAdded.ok) throw new Error(revisitAdded.reason);
@@ -200,7 +202,7 @@ async function buildSaves() {
     revisit.community.members[revisitAdded.memberId].dissatisfaction = 3;
     revisit.community.members[revisitAdded.memberId].leftNote = '已经离开社群。';
 
-    const saves = { overview, basket, shortage, fresh, legacy, complaint, left, campaignEntry, campaignBlocked, campaignLive, campaignFolded, campaignCoupon, revisit, inventoryReserved, inventoryLimit };
+    const saves = { overview, basket, shortage, fresh, legacy, complaint, left, campaignEntry, campaignBlocked, campaignLive, campaignFolded, campaignCoupon, revisit, inventoryReserved, inventoryLimit, inventoryLarge };
     const packed = {};
     for (const [name, state] of Object.entries(saves)) {
       const violations = domain.checkInvariants(state, config);
@@ -507,6 +509,7 @@ const SHOTS = [
   ['revisit', '回访按钮旁写着扣 2 币和九折券。'],
   ['inventoryReserved', '库存页写着其中预留几个苹果。'],
   ['inventoryLimit', '出售数量加到可卖上限，旁边写明预留的不能卖。'],
+  ['inventoryLarge', '持有 140 个、预留 6 个，出售数量加到上限，备注三位数仍完整可见。'],
 ];
 
 async function proveScrollKept(browser, save) {
@@ -547,14 +550,15 @@ try {
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
     for (const [name, note] of SHOTS) {
-      const opened = name === 'inventoryReserved' || name === 'inventoryLimit'
+      const inventoryShot = name === 'inventoryReserved' || name === 'inventoryLimit' || name === 'inventoryLarge';
+      const opened = inventoryShot
         ? await openInventory(browser, saves[name], viewport)
         : await openCommunity(browser, saves[name], viewport);
       try {
         if (['campaignEntry', 'campaignBlocked', 'campaignLive', 'revisit'].includes(name)) {
           await opened.page.locator('[data-testid=campaign-summary]').click();
         }
-        const text = name === 'inventoryReserved' || name === 'inventoryLimit' ? '' : await opened.page.locator('[data-testid=community-summary]').innerText();
+        const text = inventoryShot ? '' : await opened.page.locator('[data-testid=community-summary]').innerText();
         if (name === 'overview' && (!text.includes('总人数') || !text.includes('买过果的') || !text.includes('可接需求'))) {
           throw new Error(`${tag} 总览缺字段：${text}`);
         }
@@ -579,11 +583,11 @@ try {
         if (name === 'campaignFolded' && !(await opened.page.locator('[data-testid=campaign-summary]').innerText()).includes('老客带新进行中')) throw new Error(`${tag} 收起的入口没有进度`);
         if ((name === 'campaignCoupon' || name === 'campaignFolded') && !(await pageText()).includes('2.52')) throw new Error(`${tag} 没有首单实收`);
         if (name === 'revisit' && (!(await pageText()).includes('扣') || !(await pageText()).includes('九折'))) throw new Error(`${tag} 回访没有写费用`);
-        if (name === 'inventoryLimit') {
+        if (name === 'inventoryLimit' || name === 'inventoryLarge') {
           await opened.page.evaluate(() => {
             document.querySelector('[data-testid=inv-fruit-apple]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             const plus = () => document.querySelector('[data-action=inv-qty-inc]');
-            for (let i = 0; i < 40; i++) {
+            for (let i = 0; i < 400; i++) {
               const button = plus();
               if (!(button instanceof HTMLButtonElement) || button.disabled) break;
               button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -596,7 +600,7 @@ try {
         notes.push(`${tag}-${name}.png：${note}`);
         if (CARD_SHOTS.has(name)) await confirmVisible(opened.page, tag, '.community-basket, [data-testid^=chat-request-]', `${name} 卡片`);
         if (name === 'revisit') await confirmVisible(opened.page, tag, '[data-testid^=revisit-]', '回访按钮');
-        if (name === 'inventoryReserved' || name === 'inventoryLimit') {
+        if (inventoryShot) {
           const count = await opened.page.evaluate(() => {
             const detail = document.querySelector('[data-testid=inventory-detail]')?.textContent || '';
             const held = Number(detail.match(/持有\s*(\d+)/)?.[1]);
@@ -606,22 +610,37 @@ try {
           });
           if (!count.ok) throw new Error(`${tag} 可卖 ${count.sell}，持有 ${count.held}，预留 ${count.reserved}`);
           console.log(`${tag}-${name}.png 可卖 ${count.sell} = 持有 ${count.held} - 预留 ${count.reserved}`);
-          const glyphs = await opened.page.evaluate(() => {
+          // getClientRects() 给出的是行框（含 line-height 上下留白），不是笔画。
+          // 事实三行、「预计获得」和备注排得紧，行框会探出所在行容器约 1–2px，笔画之间仍有空隙。
+          // 纵向允许 4px：盖住这份留白；折行的第二行会整行落在容器外（约一行高，十几像素），4px 仍然报错。
+          // 横向只留 1px 给亚像素取整，字超出行宽照样报。
+          const LINE_BOX_SLACK_PX = 4;
+          const glyphs = await opened.page.evaluate((slack) => {
             const root = document.querySelector('[data-testid=inventory-detail]');
-            if (!(root instanceof HTMLElement)) return { hits: ['没有详情'], fonts: [] };
+            if (!(root instanceof HTMLElement)) return { hits: ['没有详情'], fonts: [], notes: null };
             const hits = [];
+            const boxOf = (el) => {
+              const r = el.getBoundingClientRect();
+              return { x: r.left, y: r.top, w: r.width, h: r.height };
+            };
             const controlSel = '.inv-qty-label, .inv-step, .inv-qty-value, .inv-sell';
             const controls = [...root.querySelectorAll(controlSel)]
               .filter((el) => el instanceof HTMLElement)
-              .map((el) => {
-                const r = el.getBoundingClientRect();
-                const name = el.classList.contains('inv-qty-label') ? '出售数量'
+              .map((el) => ({
+                ...boxOf(el),
+                name: el.classList.contains('inv-qty-label') ? '出售数量'
                   : el.classList.contains('inv-qty-value') ? '数量'
                     : el.classList.contains('inv-sell') ? '出售'
-                      : (el.getAttribute('aria-label') || '数量按钮');
-                return { x: r.left, y: r.top, w: r.width, h: r.height, name };
-              });
-            const lines = [];
+                      : (el.getAttribute('aria-label') || '数量按钮'),
+              }));
+            const rows = [...root.querySelectorAll('.inv-facts > div, .inv-d-est, .inv-d-notes')]
+              .filter((el) => el instanceof HTMLElement)
+              .map((el) => ({
+                ...boxOf(el),
+                name: el.classList.contains('inv-d-est') ? '预计获得'
+                  : el.classList.contains('inv-d-notes') ? '备注'
+                    : (el.querySelector('dt')?.textContent || '一行').trim(),
+              }));
             const walk = (node) => {
               if (node.nodeType === Node.TEXT_NODE) {
                 const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
@@ -630,16 +649,21 @@ try {
                 range.selectNodeContents(node);
                 const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
                 const parent = node.parentElement;
-                const kind = parent?.tagName === 'DT' ? '标签' : (parent?.tagName === 'DD' || parent?.tagName === 'B' ? '数值' : '文字');
+                const kind = parent?.tagName === 'DT' ? '标签'
+                  : (parent?.tagName === 'DD' || parent?.tagName === 'B' ? '数值' : '文字');
                 const label = `${kind}「${text.slice(0, 16)}」`;
-                const oneLine = kind === '标签' || kind === '数值' || parent?.classList.contains('inv-d-reason') || parent?.classList.contains('inv-d-est');
-                if (oneLine && rects.length > 1) hits.push(`${label}折成 ${rects.length} 行`);
-                const row = parent?.closest('.inv-facts > div, .inv-d-notes p, .inv-d-est');
-                for (const r of rects) {
-                  lines.push({ x: r.left, y: r.top, w: r.width, h: r.height, name: label });
-                  if (row instanceof HTMLElement) {
-                    const box = row.getBoundingClientRect();
-                    if (r.left < box.left - 1 || r.right > box.right + 1) hits.push(`${label}溢出所在行`);
+                if (rects.length > 1) hits.push(`${label}折成 ${rects.length} 行`);
+                const row = parent?.closest('.inv-facts > div, .inv-d-notes p, .inv-d-notes .need, .inv-d-est');
+                if (row instanceof HTMLElement) {
+                  const box = row.getBoundingClientRect();
+                  for (const r of rects) {
+                    const left = box.left - r.left;
+                    const right = r.right - box.right;
+                    const top = box.top - r.top;
+                    const bottom = r.bottom - box.bottom;
+                    if (left > 1 || right > 1) hits.push(`${label}横向超出所在行 ${Math.ceil(Math.max(left, right))}px`);
+                    const vertical = Math.max(top, bottom);
+                    if (vertical > slack) hits.push(`${label}纵向超出所在行 ${Math.ceil(vertical)}px`);
                   }
                 }
                 return;
@@ -649,17 +673,24 @@ try {
             };
             walk(root);
             const crosses = (a, b) => a.x < b.x + b.w - 0.5 && a.x + a.w > b.x + 0.5 && a.y < b.y + b.h - 0.5 && a.y + a.h > b.y + 0.5;
-            for (let i = 0; i < lines.length; i++) {
-              for (let j = i + 1; j < lines.length; j++) if (crosses(lines[i], lines[j])) hits.push(`${lines[i].name}与${lines[j].name}相交`);
-              for (const control of controls) if (crosses(lines[i], control)) hits.push(`${lines[i].name}压到「${control.name}」`);
+            for (let i = 0; i < rows.length; i++) {
+              for (let j = i + 1; j < rows.length; j++) if (crosses(rows[i], rows[j])) hits.push(`「${rows[i].name}」与「${rows[j].name}」相交`);
+              for (const control of controls) if (crosses(rows[i], control)) hits.push(`「${rows[i].name}」压到「${control.name}」`);
             }
             const estimate = parseFloat(getComputedStyle(root.querySelector('.inv-d-est') ?? root).fontSize);
-            const fonts = [...root.querySelectorAll('.inv-d-notes p')].map((el) => {
+            const fonts = [...root.querySelectorAll('.inv-d-notes p, .inv-d-notes .need')].map((el) => {
               const size = parseFloat(getComputedStyle(el).fontSize);
               return { text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24), size, estimate };
             }).filter((row) => row.size + 0.1 < row.estimate);
-            return { hits: [...new Set(hits)], fonts };
-          });
+            const notesEl = root.querySelector('.inv-d-notes');
+            const notes = notesEl instanceof HTMLElement
+              ? { scrollWidth: notesEl.scrollWidth, clientWidth: notesEl.clientWidth, scrollHeight: notesEl.scrollHeight, clientHeight: notesEl.clientHeight }
+              : null;
+            if (notes && (notes.scrollWidth > notes.clientWidth || notes.scrollHeight > notes.clientHeight)) {
+              hits.push(`备注超出可见范围：宽 ${notes.scrollWidth}>${notes.clientWidth}，高 ${notes.scrollHeight}>${notes.clientHeight}`);
+            }
+            return { hits: [...new Set(hits)], fonts, notes };
+          }, LINE_BOX_SLACK_PX);
           const glyphProblems = [
             ...glyphs.hits.map((line) => `${tag} 详情字形：${line}`),
             ...glyphs.fonts.map((row) => `${tag} 备注字号偏小：「${row.text}」${row.size}px < 预计获得 ${row.estimate}px`),
@@ -668,7 +699,8 @@ try {
             for (const line of glyphProblems) console.error(line);
             failures.push(...glyphProblems);
           } else {
-            console.log(`${tag}-${name}.png 详情每行一字，备注字号不小于预计获得`);
+            console.log(`${tag}-${name}.png 详情每行一字，行框在自己的行里，备注字号不小于预计获得`);
+            console.log(`${tag}-${name}.png 备注都在可见范围内：宽 ${glyphs.notes?.scrollWidth}<=${glyphs.notes?.clientWidth}，高 ${glyphs.notes?.scrollHeight}<=${glyphs.notes?.clientHeight}`);
             console.log(`${tag}-${name}.png 通过：库存写着其中预留，文字在页面上`);
           }
           continue;
