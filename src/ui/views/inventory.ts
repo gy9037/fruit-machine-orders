@@ -7,7 +7,7 @@
 // 设计里的 30/12/6/4 等示例数量、0.50 单价、8 果与空槽都不进入实现。
 
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
-import { reservedFruit, tutorialPhase, tutorialState } from '../../domain';
+import { availableFruit, reservedFruit, tutorialPhase, tutorialState } from '../../domain';
 import { assetUrl, icon, inventoryFruitAsset, inventoryFruitIcon } from '../assets';
 import { knownItemVisual } from '../item-visual';
 import { itemVisualWithRecycler } from '../recycler-art';
@@ -160,8 +160,10 @@ function inventoryControlArt(kind: keyof typeof CONTROL_WINDOW): string {
 function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
   const sc = ctx.scale;
   const owned = s.inventory.fruits[f.id] ?? 0;
+  const reserved = reservedFruit(s, f.id);
+  const sellable = availableFruit(s, f.id);
   const rem = s.inventory.remainders[f.id] ?? 0;
-  const qty = owned === 0 ? 0 : Math.min(Math.max(1, ctx.ui.qty), owned);
+  const qty = sellable === 0 ? 0 : Math.min(Math.max(1, ctx.ui.qty), sellable);
   const t = trial(ctx, { type: 'SellFruit', fruitId: f.id, qty: Math.max(1, qty) });
   const amount = t.ok ? (t.events.find((e) => e.type === 'FruitSold')?.amount ?? 0) : null;
   const remT = trial(ctx, { type: 'SellRemainder', fruitId: f.id });
@@ -178,13 +180,15 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
     <div class="inv-d-icon">${inventoryFruitIcon(f.id, name, 240)}</div>
     <dl class="inv-facts">
       <div><dt>持有</dt><dd><b class="num${owned === 0 ? ' zero' : ''}">${owned}</b> 个</dd></div>
+      <div><dt>可卖</dt><dd data-testid="inv-sellable"><b class="num">${sellable}</b> 个${reserved > 0 ? `（预留 ${reserved} 个）` : ''}</dd></div>
       <div><dt>单价</dt><dd><b class="num">${money(f.priceMinor, sc)}</b> 币</dd></div>
       <div><dt>奖励尾数</dt><dd><b class="num${rem === 0 ? ' zero' : ''}">${money(rem, sc)}</b> 币</dd></div>
     </dl>
     <p class="inv-qty-label">出售数量</p>
     <button type="button" class="inv-step inv-step-dec" data-action="inv-qty-dec" aria-label="减少出售数量"${qty <= 1 ? ' disabled' : ''}>${inventoryControlArt('minus')}<span>−</span></button>
     <output class="inv-qty-value" data-testid="inv-qty">${inventoryControlArt('quantity')}<span>${qty}</span></output>
-    <button type="button" class="inv-step inv-step-inc" data-action="inv-qty-inc" aria-label="增加出售数量"${qty >= owned || owned === 0 ? ' disabled' : ''}>${inventoryControlArt('plus')}<span>+</span></button>
+    <button type="button" class="inv-step inv-step-inc" data-action="inv-qty-inc" aria-label="增加出售数量"${qty >= sellable || sellable === 0 ? ' disabled' : ''}>${inventoryControlArt('plus')}<span>+</span></button>
+    ${reserved > 0 && qty >= sellable ? `<p class="reason" data-testid="inv-sell-limit">可卖 ${sellable} 个，预留的不能卖</p>` : ''}
     <p class="inv-d-est">预计获得 <b class="num">${amount === null ? '—' : money(amount, sc)}</b> 币</p>
     <div class="inv-d-notes">
       ${reason === '' ? '' : `<p class="inv-d-reason" data-testid="inv-reason">${icon('info')}${esc(reason)}</p>`}

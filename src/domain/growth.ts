@@ -151,6 +151,12 @@ function addExcluded(map: Record<string, number>, fruitId: string, qty: number):
   return { ...map, [fruitId]: (map[fruitId] ?? 0) + qty };
 }
 
+/** 实际扣掉整果时先冲教学排除余额。赠果只冲余额，不记合格销量。 */
+export function consumeTeachingFruit(state: GameState, fruitId: string, qty: number): GameState {
+  if (!Number.isSafeInteger(qty) || qty <= 0) return state;
+  return { ...state, growth: { ...state.growth, excludedFruit: draw(state.growth.excludedFruit, fruitId, qty).map } };
+}
+
 function draw(map: Record<string, number>, fruitId: string, qty: number): { map: Record<string, number>; qualified: number } {
   const have = map[fruitId] ?? 0;
   const used = Math.min(have, qty);

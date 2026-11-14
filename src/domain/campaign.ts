@@ -4,6 +4,7 @@ import type { Command } from './commands';
 import { CAMPAIGN_PILOT } from './growth-systems-pilot';
 import { COMMUNITY_PILOT } from './growth-systems-pilot';
 import { availableFruit } from './fruit-reserve';
+import { consumeTeachingFruit } from './growth';
 import type { DomainEvent } from './events';
 import { addLedger } from './machine';
 import type { HandlerResult } from './machine';
@@ -65,7 +66,7 @@ export function publishBlockReason(state: GameState, config: GameConfig, referre
   const referrer = state.community.members[referrerId];
   if (referrer === undefined || !paidReferrer(state, referrer)) return '需要一位已经入群、并且真实付过费的推荐人';
   if (referrer.campaignReadyAtBusinessMs !== null && state.growth.businessMs < referrer.campaignReadyAtBusinessMs) return '这位推荐人还在冷却';
-  if (state.wallet.cash < CAMPAIGN_PILOT.feeMinor) return '钱不够 2 币';
+  if (availableCash(state) < CAMPAIGN_PILOT.feeMinor) return '可用钱不够 2 币';
   const hold = CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty;
   if (availableFruit(state, 'apple') < hold) return '可用苹果不够 6 个';
   if (!poolHasRoom(state, config)) return '普通报价的池位已经满了';
@@ -78,7 +79,7 @@ export function revisitBlockReason(state: GameState, config: GameConfig, memberI
   const member = state.community.members[memberId];
   if (member === undefined || member.kind !== 'ordinary' || member.inCommunity) return '只能回访已经离开的普通成员';
   if (member.campaignReadyAtBusinessMs !== null && state.growth.businessMs < member.campaignReadyAtBusinessMs) return '这位成员还在冷却';
-  if (state.wallet.cash < CAMPAIGN_PILOT.feeMinor) return '钱不够 2 币';
+  if (availableCash(state) < CAMPAIGN_PILOT.feeMinor) return '可用钱不够 2 币';
   if (!poolHasRoom(state, config)) return '普通报价的池位已经满了';
   if (state.community.campaign?.status === 'active') return '已经有活动在进行';
   return null;
@@ -100,6 +101,10 @@ function patchMember(state: GameState, memberId: string, patch: Partial<Communit
 function ensureRng(state: GameState): GameState {
   if (state.community.inviteRng !== null) return state;
   return { ...state, community: { ...state.community, inviteRng: deriveRng(state.rng, 'community.campaign') } };
+}
+
+function availableCash(state: GameState): number {
+  return state.wallet.cash - state.wallet.frozen;
 }
 
 function chargeFee(state: GameState, seq: number, ref: string): GameState {
@@ -388,10 +393,10 @@ export function settleCampaignGift(state: GameState, opp: CommunityOpportunity, 
       if (reward === undefined || !Number.isSafeInteger(reward.qty) || reward.qty <= 0) continue;
       if (member.inCommunity) {
         const owned = next.inventory.fruits.apple ?? 0;
-        next = {
+        next = consumeTeachingFruit({
           ...next,
           inventory: { ...next.inventory, fruits: { ...next.inventory.fruits, apple: owned - reward.qty } },
-        };
+        }, 'apple', reward.qty);
         next = patchMember(next, member.id, {
           rewards: member.rewards.map((item) => item.id === reward.id ? { ...item, status: 'paid' } : item),
         });
@@ -413,10 +418,10 @@ export function payPendingGifts(state: GameState, memberId: string): GameState {
     if (reward.status !== 'payable' || !positive(reward.qty)) return reward;
     const owned = next.inventory.fruits[reward.fruitId] ?? 0;
     if (owned < reward.qty) return reward;
-    next = {
+    next = consumeTeachingFruit({
       ...next,
       inventory: { ...next.inventory, fruits: { ...next.inventory.fruits, [reward.fruitId]: owned - reward.qty } },
-    };
+    }, reward.fruitId, reward.qty);
     return { ...reward, status: 'paid' as const };
   });
   return patchMember(next, memberId, { rewards });
@@ -431,7 +436,11 @@ export function claimCommunityGift(state: GameState, cmd: Cmd<'ClaimCommunityGif
     const owned = state.inventory.fruits[reward.fruitId] ?? 0;
     if (owned < reward.qty) return fail('E_INSUFFICIENT_FRUIT', reward.fruitId);
     const next = patchMember(
-      { ...state, inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [reward.fruitId]: owned - reward.qty } } },
+      consumeTeachingFruit(
+        { ...state, inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [reward.fruitId]: owned - reward.qty } } },
+        reward.fruitId,
+        reward.qty,
+      ),
       member.id,
       { rewards: member.rewards.map((item) => item.id === reward.id ? { ...item, status: 'paid' } : item) },
     );

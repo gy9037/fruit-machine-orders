@@ -254,7 +254,9 @@ function campaignPanel(ctx: Ctx, s: GameState): string {
     const why = revisitBlockReason(s, ctx.config, member.id);
     return `<p>回访${esc(member.name)}：扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币，发一张苹果篮九折券，12 小时内有效。</p><button type="button" class="accept" data-testid="revisit-${esc(member.id)}" data-action="start-revisit" data-arg="${esc(member.id)}"${why === null ? '' : ' disabled'}>回访${esc(member.name)}</button>${why === null ? '' : `<p data-testid="revisit-block">${esc(why)}</p>`}`;
   }).join('');
-  const intro = active !== null ? '' : `<p>可用 ${money(s.wallet.cash, ctx.scale)} 币。需要预留 ${CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果，名额 ${CAMPAIGN_PILOT.slots}。发布要扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币。</p><p>${example}</p>`;
+  const available = s.wallet.cash - s.wallet.frozen;
+  const frozenNote = s.wallet.frozen > 0 ? `另有 ${money(s.wallet.frozen, ctx.scale)} 币是订单保证金。` : '';
+  const intro = active !== null ? '' : `<p>可用 ${money(available, ctx.scale)} 币。${frozenNote}需要预留 ${CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果，名额 ${CAMPAIGN_PILOT.slots}。发布要扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币。</p><p>${example}</p>`;
   return `<details class="community-summary" data-testid="campaign-entry">
     <summary data-testid="campaign-summary">${summary}</summary>
     ${intro}

@@ -8,7 +8,7 @@ import type { GameConfig } from './config';
 import type { DomainEvent } from './events';
 import { payPendingGifts, releaseOpportunityHold, settleCampaignGift } from './campaign';
 import { availableFruit, reservedFruit } from './fruit-reserve';
-import { COMMUNITY_PILOT } from './growth-systems-pilot';
+import { CAMPAIGN_PILOT, COMMUNITY_PILOT } from './growth-systems-pilot';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
 import { scaleFloor } from './math';
@@ -774,6 +774,14 @@ export function communityErrors(state: GameState, config?: GameConfig): string[]
     if (campaign.targetMemberId !== null && community.members[campaign.targetMemberId] === undefined) v.push('回访对象不存在');
     if (!Number.isSafeInteger(campaign.reservedApples) || campaign.reservedApples < 0) v.push('活动预留数量无效');
     if (campaign.sentAtBusinessMs.length !== campaign.invitesSent) v.push('邀请时点和次数不一致');
+    if (campaign.sentAtBusinessMs.length > 3) v.push('邀请次数超过 3');
+    const offsets = campaign.sentAtBusinessMs.map((time) => time - campaign.startedAtBusinessMs);
+    for (let index = 0; index < offsets.length; index++) {
+      const offset = offsets[index] ?? 0;
+      const previous = offsets[index - 1];
+      if (offset < 0 || offset > 360_000 || offset % CAMPAIGN_PILOT.inviteIntervalMs !== 0) v.push('邀请时点不在格上');
+      if (previous !== undefined && offset <= previous) v.push('邀请时点没有严格递增');
+    }
   }
   for (const member of Object.values(community.members)) {
     for (const reward of member.rewards) {

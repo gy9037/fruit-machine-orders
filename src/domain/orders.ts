@@ -651,8 +651,45 @@ function runTick(state: GameState, delta: number, online: boolean, config: GameC
   return { ok: true, state: addBusinessMs(next, business - state.growth.businessMs), events, ref: null };
 }
 
-/** 单一上下文的一段有效时间：先结到期，再推进补单；上下文在 timerPolicy 暂停列表中则整段不推进。 */
+/** 这一段经营时间里，下一个邀请时点还要多久。已经到点是 0，没有则 null。 */
+function inviteWait(state: GameState, cursor: number): number | null {
+  const campaign = state.community.campaign;
+  if (campaign === null || campaign.status !== 'active' || campaign.kind !== 'bring-new') return null;
+  if (campaign.invitesSent >= campaign.slots || campaign.nextInviteAtBusinessMs >= campaign.endsAtBusinessMs) return null;
+  return Math.max(0, campaign.nextInviteAtBusinessMs - cursor);
+}
+
+/** 单一上下文的一段有效时间：先结到期，再推进补单；上下文在 timerPolicy 暂停列表中则整段不推进。
+ * 经营时间跨过邀请时点时先停在时点上发邀请，再推进剩下的时间。 */
 function advanceOrderTimers(
+  state: GameState,
+  delta: number,
+  context: PauseContext | null,
+  config: GameConfig,
+  seq: number,
+  events: DomainEvent[],
+  businessCursor: number,
+): GameState {
+  if (context !== null || delta <= 0) return advanceOrderSlice(state, delta, context, config, seq, events, businessCursor);
+  let next = state;
+  let left = delta;
+  let cursor = businessCursor;
+  for (let guard = 0; guard < 8 && left > 0; guard++) {
+    const wait = inviteWait(next, cursor);
+    const step = wait === null || wait > left ? left : wait;
+    next = advanceOrderSlice(next, step, context, config, seq, events, cursor);
+    if (step === 0) {
+      if (inviteWait(next, cursor) === 0) return advanceOrderSlice(next, left, context, config, seq, events, cursor);
+      continue;
+    }
+    left -= step;
+    cursor += step;
+  }
+  if (left > 0) next = advanceOrderSlice(next, left, context, config, seq, events, cursor);
+  return next;
+}
+
+function advanceOrderSlice(
   state: GameState,
   delta: number,
   context: PauseContext | null,

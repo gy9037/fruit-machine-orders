@@ -501,6 +501,39 @@ async function assertCardVisible(page, tag, name) {
   console.log(`${tag}-${name}.png 卡片可见：中心落在卡自己身上`);
 }
 
+async function assertHitVisible(page, tag, selector, label) {
+  const problem = await page.evaluate((sel) => {
+    const target = document.querySelector(sel);
+    if (!(target instanceof HTMLElement)) return '找不到目标';
+    const phone = document.querySelector('[data-testid=phone-page]');
+    const tab = document.querySelector('.phone-tab');
+    const phoneBox = phone instanceof HTMLElement ? phone.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const tabTop = tab instanceof HTMLElement ? tab.getBoundingClientRect().top : phoneBox.bottom;
+    const aim = Math.max(phoneBox.top, 0) + (tabTop - Math.max(phoneBox.top, 0)) * 0.72;
+    let node = target.parentElement;
+    while (node) {
+      if (node.scrollHeight > node.clientHeight + 2) {
+        const before = target.getBoundingClientRect();
+        node.scrollTop += before.top + before.height / 2 - aim;
+        break;
+      }
+      node = node.parentElement;
+    }
+    const rect = target.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    if (y < 0 || y >= tabTop || x < 0 || x >= window.innerWidth) return '中心不在页签栏上方';
+    const hit = document.elementFromPoint(x, y);
+    if (!(hit instanceof Element) || (hit !== target && !target.contains(hit))) {
+      const text = hit instanceof Element ? (hit.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20) : '空';
+      return `中心没有落在自己身上，点到 ${text}`;
+    }
+    return '';
+  }, selector);
+  if (problem) throw new Error(`${tag} ${label} ${problem}`);
+  console.log(`${tag}-${label} 可见：中心落在自己身上`);
+}
+
 const SHOTS = [
   ['overview', '社群总览：总人数、买过果的人数、可接需求和服务状态，人数不等于买家。'],
   ['basket', '普通小篮需求卡，标着剩余有效时间，确认后马上交货、不收保证金。'],
@@ -563,7 +596,18 @@ try {
         if (name === 'campaignFolded' && !(await opened.page.locator('[data-testid=campaign-summary]').innerText()).includes('老客带新进行中')) throw new Error(`${tag} 收起的入口没有进度`);
         if ((name === 'campaignCoupon' || name === 'campaignFolded') && !(await pageText()).includes('2.52')) throw new Error(`${tag} 没有首单实收`);
         if (name === 'revisit' && (!(await pageText()).includes('扣') || !(await pageText()).includes('九折'))) throw new Error(`${tag} 回访没有写费用`);
-        if (name === 'inventoryReserved' && !(await opened.page.locator('body').innerText()).includes('其中预留')) throw new Error(`${tag} 库存没有预留数`);
+        if (name === 'revisit') await assertHitVisible(opened.page, tag, '[data-testid^=revisit-]', '回访按钮');
+        if (name === 'inventoryReserved') {
+          const count = await opened.page.evaluate(() => {
+            const detail = document.querySelector('[data-testid=inventory-detail]')?.textContent || '';
+            const held = Number(detail.match(/持有\s*(\d+)/)?.[1]);
+            const sell = Number(detail.match(/可卖\s*(\d+)/)?.[1]);
+            const reserved = Number(detail.match(/预留\s*(\d+)/)?.[1]);
+            return { held, sell, reserved, ok: sell === held - reserved };
+          });
+          if (!count.ok) throw new Error(`${tag} 可卖 ${count.sell}，持有 ${count.held}，预留 ${count.reserved}`);
+          console.log(`${tag}-inventoryReserved.png 可卖 ${count.sell} = 持有 ${count.held} - 预留 ${count.reserved}`);
+        }
         await assertCardVisible(opened.page, tag, name);
         const file = join(outDir, `${tag}-${name}.png`);
         await opened.page.screenshot({ path: file, type: 'png' });

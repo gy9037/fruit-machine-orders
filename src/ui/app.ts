@@ -11,7 +11,7 @@ import type { CommandBody, Game, GameDispatchResult, GameStatus, ReplaceResult }
 import type { PrefsStore, UiPrefs } from '../app/prefs';
 import { isMusicChoice } from '../app/music';
 import { localDate } from '../app/local-date';
-import { coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialPhase, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
+import { availableFruit, coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialPhase, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
 import { GameAudio, browserGameAudioDeps } from './game-audio';
@@ -2885,7 +2885,7 @@ export class App {
         return;
       case 'inv-qty-inc':
       case 'inv-qty-dec': {
-        const owned = s === null || this.ui.invTab !== 'fruits' || this.ui.invSelected === undefined ? 0 : (s.inventory.fruits[this.ui.invSelected] ?? 0);
+        const owned = s === null || this.ui.invTab !== 'fruits' || this.ui.invSelected === undefined ? 0 : availableFruit(s, this.ui.invSelected);
         this.ui.qty = action === 'inv-qty-inc' ? Math.min(Math.max(1, owned), this.ui.qty + 1) : Math.max(1, this.ui.qty - 1);
         this.render();
         const same = this.regions.drawer.querySelector<HTMLElement>(`[data-action=${action}]:not([disabled])`);
