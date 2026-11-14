@@ -9,6 +9,9 @@ import {
   COMMUNITY_PILOT,
   createInitialState,
   fastForward,
+  markDemandLapsed,
+  markRejectionSettled,
+  noteFailed,
   SCHEMA_VERSION,
 } from '../src/domain';
 import { offerOrders } from '../src/domain/orders';
@@ -230,7 +233,7 @@ describe('#268 履约失败、旧单和调度边界', () => {
 
   it('满池不积欠，恢复后不补发一大批；成员数不等于需求数；300 人封顶', () => {
     let state = join(playable(), 4);
-    state = fastForward(state, config, config.orders.refillIntervalMs * 3);
+    state = fastForward(state, config, config.orders.refillIntervalMs * config.orders.poolCap);
     const openBefore = state.orders.offered.length;
     expect(openBefore).toBe(config.orders.poolCap);
     const held = fastForward(state, config, 5 * HOUR);
@@ -275,7 +278,7 @@ describe('#268 服务、离群、缺口和买家事实', () => {
     harsh.community.members[added.memberId]!.dissatisfaction = 2;
     harsh = fastForward(harsh, config, COMMUNITY_PILOT.requestWaitMs * 3);
     expect(member(harsh, added.memberId).inCommunity).toBe(false);
-    expect(member(harsh, added.memberId).leftNote).toContain('离开了社群');
+    expect(member(harsh, added.memberId).leftNote).toContain('次没买到');
     const protectedOnce = member(harsh, added.memberId).firstDemandProtectionUsed;
     const rewards = member(harsh, added.memberId).rewards;
     const restored = {
@@ -368,7 +371,7 @@ describe('#268 服务、离群、缺口和买家事实', () => {
 
 describe('#268 存档', () => {
   it('schema 17；旧版本读到 v17 是 too-new 且不写槽；迁移前有备份；坏导入被拒绝', () => {
-    expect(SCHEMA_VERSION).toBe(17);
+    expect(SCHEMA_VERSION).toBe(18);
     const state = playable();
     const text = JSON.stringify(buildEnvelope(state, { seq: 1, savedAt: 1, gameVersion: 'test', writer: { writerId: 'c268', writerGeneration: 1 } }));
     const header = readHeader(text, 16);
@@ -384,7 +387,7 @@ describe('#268 存档', () => {
     const saves = new SaveManager({ storage, config, gameVersion: 'test', now: () => 2 });
     const loaded = saves.load();
     expect(loaded.kind).toBe('ok');
-    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(17);
+    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(18);
     expect(storage.keys().some((key) => key.startsWith(SAVE_KEYS.backupPrefix))).toBe(true);
     const newer = new MemoryStorage();
     newer.put(SAVE_KEYS.slotA, text);
@@ -403,6 +406,109 @@ describe('#268 存档', () => {
     }
     const badText = JSON.stringify(buildEnvelope(broken, { seq: 1, savedAt: 1, gameVersion: 'test', writer: { writerId: 'c268', writerGeneration: 1 } }));
     expect(decodeEnvelope(badText, { config }).ok).toBe(false);
+  });
+
+  it('数量为 -8、0、2.5 或价格为负的导入被拒绝，原档不变；确认命令也拒绝 -8', () => {
+    const added = addOrdinaryMember(playable(), { kind: 'fixture', name: '街坊甲' });
+    if (!added.ok) throw new Error(added.reason);
+    let state = fastForward(added.state, config, COMMUNITY_PILOT.ordinaryDemandIntervalMs);
+    const opp = ordinaryPending(state)!;
+    const storage = new MemoryStorage();
+    const original = JSON.stringify(buildEnvelope(state, { seq: state.seq, savedAt: 1, gameVersion: 'test', writer: { writerId: 'c268', writerGeneration: 1 } }));
+    storage.put(SAVE_KEYS.slotA, original);
+    const asV17 = (value: GameState): string => {
+      value.schemaVersion = 17;
+      return JSON.stringify(buildEnvelope(value, { seq: value.seq, savedAt: 2, gameVersion: 'test', writer: { writerId: 'c268', writerGeneration: 1 } }));
+    };
+    for (const qty of [-8, 0, 2.5]) {
+      const tampered = structuredClone(state);
+      tampered.community.opportunities[opp.id]!.demands = [{ kind: 'fruit', fruitId: 'apple', qty }];
+      expect(decodeEnvelope(asV17(tampered), { config }).ok, `qty ${qty}`).toBe(false);
+    }
+    const priced = structuredClone(state);
+    priced.community.opportunities[opp.id]!.priceMinor = -280;
+    expect(decodeEnvelope(asV17(priced), { config }).ok).toBe(false);
+    expect(storage.peek(SAVE_KEYS.slotA)).toBe(original);
+    const bad = structuredClone(state);
+    bad.community.opportunities[opp.id]!.demands = [{ kind: 'fruit', fruitId: 'apple', qty: -8 }];
+    expect(checkInvariants(bad, config).some((line) => line.includes('需求数量'))).toBe(true);
+    const sold = trySend(bad, { type: 'FulfillCommunityBasket', opportunityId: opp.id });
+    expect(sold.ok).toBe(false);
+    expect(bad.inventory.fruits.apple).toBe(80);
+    expect(bad.wallet.cash).toBe(state.wallet.cash);
+  });
+});
+
+describe('#268 隐藏、公开单开关和终态防护', () => {
+  it('可见 2 小时后隐藏 20 小时，再可见仍剩 10 小时，隐藏期间不记落空', () => {
+    const added = addOrdinaryMember(playable(), { kind: 'fixture', name: '街坊乙' });
+    if (!added.ok) throw new Error(added.reason);
+    let state = fastForward(added.state, config, COMMUNITY_PILOT.ordinaryDemandIntervalMs);
+    const opp = ordinaryPending(state)!;
+    state = fastForward(state, config, 2 * HOUR);
+    expect(opp.pendingExpiresAtBusinessMs - state.growth.businessMs).toBe(10 * HOUR);
+    state.community.members[added.memberId]!.firstDemandProtectionUsed = true;
+    const hidden = structuredClone(config);
+    hidden.features.customerFlow = false;
+    const away = fastForward(state, hidden, 20 * HOUR);
+    const row = away.community.opportunities[opp.id]!;
+    expect(row.status).toBe('pending');
+    expect(row.pendingExpiresAtBusinessMs - away.growth.businessMs).toBe(10 * HOUR);
+    expect(away.community.members[added.memberId]!.dissatisfaction).toBe(0);
+    const back = fastForward(away, config, 1000);
+    expect(back.community.opportunities[opp.id]!.pendingExpiresAtBusinessMs - back.growth.businessMs).toBe(10 * HOUR - 1000);
+    expect(back.community.members[added.memberId]!.dissatisfaction).toBe(0);
+  });
+
+  it('公开单开关打开时，一位具名成员 360 秒内最多 1 张报价，第二张至少隔 600 秒', () => {
+    const cfg = structuredClone(config);
+    cfg.features.publicOrders = true;
+    let state = join(playable());
+    state = fastForward(state, cfg, 360_000);
+    const quotes = Object.values(state.orders.byId).filter((order) => order.status === 'offered' || order.status === 'active');
+    expect(quotes).toHaveLength(1);
+    expect(quotes[0]!.customerId).toBe('cu_000001');
+    expect(Object.values(state.community.opportunities).filter((opp) => !opp.legacy)).toHaveLength(1);
+    const firstAt = member(state, 'cu_000001').lastOfferedAtBusinessMs ?? 0;
+    state = send(state, { type: 'AcceptOrder', orderId: quotes[0]!.id });
+    state = send(state, { type: 'DeliverOrder', orderId: quotes[0]!.id });
+    const remain = COMMUNITY_PILOT.repeatCooldownMs - (state.growth.businessMs - firstAt);
+    const early = fastForward(state, cfg, Math.max(0, remain - 1000));
+    expect(Object.values(early.orders.byId).filter((order) => order.status === 'offered')).toHaveLength(0);
+    const later = fastForward(early, cfg, cfg.orders.refillIntervalMs + 2000);
+    const second = Object.values(later.community.opportunities).filter((opp) => opp.memberId === 'cu_000001' && opp.visibleAtBusinessMs > firstAt);
+    expect(second.length).toBeGreaterThan(0);
+    expect(Math.min(...second.map((opp) => opp.visibleAtBusinessMs)) - firstAt).toBeGreaterThanOrEqual(COMMUNITY_PILOT.repeatCooldownMs);
+  });
+
+  it('已接、已交付、已过期的机会不能再被落空或拒绝结算改写', () => {
+    const added = addOrdinaryMember(playable(), { kind: 'fixture', name: '街坊丙' });
+    if (!added.ok) throw new Error(added.reason);
+    let state = fastForward(added.state, config, COMMUNITY_PILOT.ordinaryDemandIntervalMs);
+    const id = ordinaryPending(state)!.id;
+    state.community.members[added.memberId]!.firstDemandProtectionUsed = true;
+    for (const status of ['accepted', 'delivered', 'expired'] as const) {
+      const sample = structuredClone(state);
+      sample.community.opportunities[id] = { ...sample.community.opportunities[id]!, status };
+      const lapsed = markDemandLapsed(sample, id);
+      const settled = markRejectionSettled(sample, id);
+      expect(lapsed.community.opportunities[id]!.status).toBe(status);
+      expect(settled.community.opportunities[id]!.status).toBe(status);
+      expect(lapsed.community.members[added.memberId]!.dissatisfaction).toBe(0);
+      expect(settled.community.members[added.memberId]!.dissatisfaction).toBe(0);
+      if (status !== 'accepted') {
+        const failed = noteFailed(sample, 'missing-order', 'cancelled');
+        expect(failed.community.opportunities[id]!.status).toBe(status);
+        expect(failed.community.members[added.memberId]!.dissatisfaction).toBe(0);
+      }
+    }
+    const accepted = structuredClone(state);
+    accepted.community.opportunities[id] = { ...accepted.community.opportunities[id]!, status: 'accepted', orderId: 'or_009999' };
+    const again = noteFailed(accepted, 'or_009999', 'cancelled');
+    expect(again.community.opportunities[id]!.status).toBe('cancelled');
+    const twice = noteFailed(again, 'or_009999', 'cancelled');
+    expect(twice.community.members[added.memberId]!.dissatisfaction).toBe(again.community.members[added.memberId]!.dissatisfaction);
+    expect(twice.community.opportunities[id]!.status).toBe('cancelled');
   });
 });
 

@@ -237,7 +237,7 @@ describe('#209 成长事实与 R1', () => {
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) throw new Error(migrated.detail);
     const state = migrated.value as GameState;
-    expect(state.schemaVersion).toBe(17);
+    expect(state.schemaVersion).toBe(18);
     expect(state.growth.legacyLifetime).toBe(true);
     expect(state.orders).toEqual(orders);
     expect(state.wallet.cash).toBe(cash);
@@ -290,7 +290,7 @@ describe('#209 成长事实与 R1', () => {
     const again = new SaveManager({ storage, config, gameVersion: 'test', now }).load();
     expect(again.kind).toBe('ok');
     if (again.kind !== 'ok') throw new Error(again.kind);
-    expect(again.state.schemaVersion).toBe(17);
+    expect(again.state.schemaVersion).toBe(18);
     expect(again.state.growth.pilotConfigId).toBe('m1-goals-proposal-1');
   });
 

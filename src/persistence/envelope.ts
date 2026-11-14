@@ -348,6 +348,12 @@ const str: Check = (x, p, o) => {
 const num: Check = (x, p, o) => {
   if (typeof x !== 'number' || !Number.isFinite(x)) o.push(`${p} 不是有限数`);
 };
+const nat: Check = (x, p, o) => {
+  if (!Number.isSafeInteger(x) || (x as number) < 0) o.push(`${p} 必须是非负整数`);
+};
+const posInt: Check = (x, p, o) => {
+  if (!Number.isSafeInteger(x) || (x as number) <= 0) o.push(`${p} 必须是正整数`);
+};
 const bool: Check = (x, p, o) => {
   if (typeof x !== 'boolean') o.push(`${p} 不是布尔值`);
 };
@@ -594,6 +600,7 @@ const NESTED: Check = fields({
       firstDemandProtectionUsed: bool,
       serviceNote: str,
       leftNote: str,
+      misses: arrayOf(str),
       coupons: arrayOf(obj({
         id: str,
         kind: oneOf({ 'first-order': true, revisit: true }),
@@ -617,20 +624,22 @@ const NESTED: Check = fields({
       kind: oneOf({ reservation: true, ordinary: true, campaign: true, revisit: true }),
       status: oneOf({ pending: true, accepted: true, delivered: true, failed: true, cancelled: true, expired: true, rejected: true }),
       orderId: nullable(str),
-      visibleAtBusinessMs: num,
-      pendingExpiresAtBusinessMs: num,
-      acceptedAtBusinessMs: nullable(num),
-      fulfillExpiresAtBusinessMs: nullable(num),
+      visibleAtBusinessMs: nat,
+      pendingExpiresAtBusinessMs: nat,
+      acceptedAtBusinessMs: nullable(nat),
+      fulfillExpiresAtBusinessMs: nullable(nat),
       legacy: bool,
       serviceRecorded: bool,
-      blockedUntilBusinessMs: nullable(num),
-      demands: arrayOf(union('kind', { fruit: { fruitId: str, qty: num }, item: { defId: str, qty: num } })),
-      priceMinor: num,
-      baseValueMinor: num,
+      blockedUntilBusinessMs: nullable(nat),
+      demands: arrayOf(union('kind', { fruit: { fruitId: str, qty: posInt }, item: { defId: str, qty: posInt } })),
+      priceMinor: nat,
+      baseValueMinor: nat,
       couponId: nullable(str),
     })),
     openIds: arrayOf(str),
-    ordinaryElapsedMs: num,
+    ordinaryElapsedMs: nat,
+    reservationBudget: nat,
+    ordinaryBudget: nat,
     turn: oneOf({ reservation: true, ordinary: true }),
     campaign: (x, p, o) => { if (x !== null) o.push(`${p} 本片必须为 null`); },
     opportunitySerial: num,

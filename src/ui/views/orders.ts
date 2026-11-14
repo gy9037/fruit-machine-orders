@@ -5,7 +5,7 @@ import type { GameState, Order, OrderDemand } from '../../domain';
 import { icon } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx, Trial } from '../ctx';
-import { duration, esc, money } from '../format';
+import { communityTime, duration, esc, money } from '../format';
 import { customerArt } from '../page-art';
 import { demandLabel, demandLine, demandOwned, orderCustomer, orderTitle } from './shell';
 
@@ -65,7 +65,7 @@ function orderCard(ctx: Ctx, s: GameState, order: Order, idPrefix: string): stri
     const reason = deliver.ok ? '' : deliver.code === 'E_ORDER_INSUFFICIENT' ? missing : deliver.reason;
     const linked = opportunityForOrder(s, order.id);
     const timerLabel = linked?.legacy
-      ? `旧单剩余时间 ${duration(remaining)}`
+      ? `旧单剩余时间 ${communityTime(remaining)}`
       : `${near ? '即将超时 · ' : '还剩 '}${duration(remaining)}`;
     right = `<span class="timer ${near ? 'near' : ''}" data-testid="order-remaining" aria-label="${esc(timerLabel)}">${esc(timerLabel)}</span>`;
     pay = `<span>报酬 ${money2(order.reward)}</span>`;

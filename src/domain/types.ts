@@ -719,6 +719,8 @@ export interface CommunityMember {
   firstDemandProtectionUsed: boolean;
   serviceNote: string;
   leftNote: string;
+  /** 最近几次没买到的具体记录，最多 3 条。 */
+  misses: string[];
   coupons: CommunityCoupon[];
   rewards: CommunityReward[];
 }
@@ -754,6 +756,10 @@ export interface CommunityState {
   /** 还没压缩的活跃报价。终态移出，计数留在成员上。 */
   openIds: string[];
   ordinaryElapsedMs: number;
+  /** 已经到点、还没发出的预约预算。满池时最多留这一次，不继续累加。 */
+  reservationBudget: number;
+  /** 已经到点、还没发出的普通销售预算。 */
+  ordinaryBudget: number;
   /** 下一个空位先给预约还是普通销售。 */
   turn: 'reservation' | 'ordinary';
   /** 下一片活动快照。本片恒为 null，调度器仍会调用活动入口。 */
@@ -797,7 +803,7 @@ export interface GameState {
   community: CommunityState;
 }
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

@@ -131,6 +131,18 @@ async function main() {
       dist[member.dissatisfaction] = (dist[member.dissatisfaction] ?? 0) + 1;
       if (!member.inCommunity) left += 1;
     }
+    const sequence = Object.values(state.community.opportunities)
+      .filter((opp) => !opp.legacy)
+      .sort((a, b) => a.visibleAtBusinessMs - b.visibleAtBusinessMs || a.id.localeCompare(b.id));
+    let runKind = '';
+    let run = 0;
+    for (const opp of sequence) {
+      const line = `${String(opp.visibleAtBusinessMs / 1000).padStart(8, ' ')}s  ${opp.kind.padEnd(12)} ${opp.memberId}`;
+      console.log(line);
+      if (opp.kind === runKind) run += 1;
+      else { runKind = opp.kind; run = 1; }
+      if (run > 1) violations.push(`连续 ${run} 张 ${opp.kind}，指针只允许轮流各拿 1 次`);
+    }
     const uniqueViolations = [...new Set(violations)];
     const report = {
       seed: SEED.join(','),

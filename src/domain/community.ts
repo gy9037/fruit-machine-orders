@@ -38,6 +38,8 @@ export function emptyCommunity(): CommunityState {
     opportunities: {},
     openIds: [],
     ordinaryElapsedMs: 0,
+    reservationBudget: 0,
+    ordinaryBudget: 0,
     turn: 'reservation',
     campaign: null,
     opportunitySerial: 0,
@@ -128,9 +130,42 @@ function namedMember(customer: Customer): CommunityMember {
     firstDemandProtectionUsed: false,
     serviceNote: '',
     leftNote: '',
+    misses: [],
     coupons: [],
     rewards: [],
   };
+}
+
+/** 玩家现在能不能看到这张需求。领域计时和手机社群用同一判断。 */
+export function demandVisible(config: GameConfig, opp: CommunityOpportunity): boolean {
+  if (!config.features.customerFlow) return false;
+  const produced = producedFruitIds(config);
+  for (const demand of opp.demands) {
+    if (demand.kind === 'fruit' && !produced.has(demand.fruitId)) return false;
+    if (!Number.isSafeInteger(demand.qty) || demand.qty <= 0) return false;
+  }
+  return true;
+}
+
+export function shiftHiddenDemands(state: GameState, config: GameConfig, delta: number): GameState {
+  if (delta <= 0) return state;
+  let opportunities = state.community.opportunities;
+  let changed = false;
+  for (const [id, opp] of Object.entries(opportunities)) {
+    if (opp.legacy || demandVisible(config, opp)) continue;
+    if (opp.status !== 'pending' && opp.status !== 'rejected') continue;
+    changed = true;
+    opportunities = {
+      ...opportunities,
+      [id]: {
+        ...opp,
+        visibleAtBusinessMs: opp.visibleAtBusinessMs + delta,
+        pendingExpiresAtBusinessMs: opp.pendingExpiresAtBusinessMs + delta,
+        blockedUntilBusinessMs: opp.blockedUntilBusinessMs === null ? null : opp.blockedUntilBusinessMs + delta,
+      },
+    };
+  }
+  return changed ? { ...state, community: { ...state.community, opportunities } } : state;
 }
 
 export function syncNamedMembers(state: GameState): GameState {
@@ -192,6 +227,7 @@ export function addOrdinaryMember(state: GameState, origin: OrdinaryOrigin = { k
     firstDemandProtectionUsed: false,
     serviceNote: '',
     leftNote: '',
+    misses: [],
     coupons: [],
     rewards: [],
   };
@@ -393,6 +429,12 @@ function fruitLabel(demands: readonly OrderDemand[]): string {
   return names[fruit.fruitId] ?? '水果';
 }
 
+function missLine(opp: CommunityOpportunity): string {
+  const fruit = opp.demands.find((demand) => demand.kind === 'fruit');
+  if (fruit === undefined || fruit.kind !== 'fruit') return '这次需求';
+  return `${fruitLabel(opp.demands)} ${fruit.qty} 个`;
+}
+
 /** 把未接报价移出池。不罚没、不加拒绝计数。历史裁剪和订单板同一上限。 */
 export function retireOfferedOrder(state: GameState, orderId: string, status: Extract<OrderStatus, 'rejected' | 'expired'>): GameState {
   const order = state.orders.byId[orderId];
@@ -433,21 +475,23 @@ function recordService(state: GameState, oppId: string, kind: 'penalty' | 'fast'
   let points = member.dissatisfaction;
   let protection = member.firstDemandProtectionUsed;
   let serviceNote = member.serviceNote;
+  let misses = member.misses;
   if (!protection) {
     protection = true;
-    if (kind !== 'penalty') points = Math.max(0, points - (kind === 'fast' ? COMMUNITY_PILOT.fastRelief : COMMUNITY_PILOT.onTimeRelief));
+    if (kind === 'penalty') misses = [...misses, missLine(opp)].slice(-3);
+    else points = Math.max(0, points - (kind === 'fast' ? COMMUNITY_PILOT.fastRelief : COMMUNITY_PILOT.onTimeRelief));
   } else if (kind === 'penalty') {
     points = Math.min(COMMUNITY_PILOT.leaveAt, points + 1);
+    misses = [...misses, missLine(opp)].slice(-3);
     serviceNote = note;
   } else {
     points = Math.max(0, points - (kind === 'fast' ? COMMUNITY_PILOT.fastRelief : COMMUNITY_PILOT.onTimeRelief));
     serviceNote = kind === 'fast' ? '及时送到，不满少了一些。' : '期限内送到了。';
   }
   let next = patchOpp(state, oppId, { serviceRecorded: true });
-  next = patchMember(next, member.id, { dissatisfaction: points, firstDemandProtectionUsed: protection, serviceNote });
+  next = patchMember(next, member.id, { dissatisfaction: points, firstDemandProtectionUsed: protection, serviceNote, misses });
   if (points >= COMMUNITY_PILOT.leaveAt && member.inCommunity) {
-    const fruit = fruitLabel(opp.demands);
-    const leftNote = `因为${fruit}连续没在有效时间内买到，离开了社群。已经接上的单、还没到期的券和该给的奖励会继续算。`;
+    const leftNote = `${misses.length} 次没买到：${misses.join('、')}。已经离开社群。已经接上的单、还没到期的券和该给的奖励会继续算。`;
     next = patchMember(next, member.id, { inCommunity: false, leftNote, dissatisfaction: COMMUNITY_PILOT.leaveAt });
     next = cancelUnaccepted(next, member.id, oppId);
   }
@@ -467,7 +511,7 @@ export function dueRejections(state: GameState, businessAt: number): CommunityOp
 
 export function markDemandLapsed(state: GameState, oppId: string): GameState {
   const opp = state.community.opportunities[oppId];
-  if (opp === undefined) return state;
+  if (opp === undefined || opp.legacy || opp.serviceRecorded || opp.status !== 'pending') return state;
   const note = `上次没买到${fruitLabel(opp.demands)}。`;
   let next = recordService(state, oppId, 'penalty', note);
   next = closeOpp(next, oppId, 'expired');
@@ -477,7 +521,7 @@ export function markDemandLapsed(state: GameState, oppId: string): GameState {
 
 export function markRejectionSettled(state: GameState, oppId: string): GameState {
   const opp = state.community.opportunities[oppId];
-  if (opp === undefined || opp.serviceRecorded) return state;
+  if (opp === undefined || opp.legacy || opp.serviceRecorded || opp.status !== 'rejected') return state;
   const note = `上次没买到${fruitLabel(opp.demands)}。`;
   let next = recordService(state, oppId, 'penalty', note);
   next = closeOpp(next, oppId, 'expired');
@@ -519,7 +563,8 @@ export function noteDelivered(state: GameState, order: Order, seq: number): { st
 
 export function noteFailed(state: GameState, orderId: string, status: 'expired' | 'cancelled'): GameState {
   const opp = opportunityForOrder(state, orderId);
-  if (opp === null) return state;
+  if (opp === null || opp.serviceRecorded || (opp.status !== 'accepted' && !opp.legacy)) return state;
+  if (opp.status !== 'accepted') return state;
   if (opp.legacy || opp.serviceRecorded) {
     const closed = closeOpp(state, opp.id, status === 'expired' ? 'failed' : 'cancelled');
     return patchOpp(closed, opp.id, { serviceRecorded: true });
@@ -574,6 +619,11 @@ export function fulfillCommunityBasket(state: GameState, cmd: Cmd<'FulfillCommun
   const opp = state.community.opportunities[id];
   if (opp === undefined) return fail('E_ORDER_NOT_FOUND', id);
   if (opp.kind !== 'ordinary' || opp.status !== 'pending') return fail('E_ORDER_NOT_OFFERED', `${id} ${opp.status}`);
+  if (!Number.isSafeInteger(opp.priceMinor) || opp.priceMinor < 0) return fail('E_INVALID_PARAMS', `price ${opp.priceMinor}`);
+  if (!Number.isSafeInteger(opp.baseValueMinor) || opp.baseValueMinor < 0) return fail('E_INVALID_PARAMS', `base ${opp.baseValueMinor}`);
+  for (const demand of opp.demands) {
+    if (!Number.isSafeInteger(demand.qty) || demand.qty <= 0) return fail('E_INVALID_PARAMS', `qty ${demand.qty}`);
+  }
   const gaps = shortage(state, opp);
   if (gaps.length > 0) return fail('E_ORDER_INSUFFICIENT', gaps.join(', '));
   const demand = opp.demands[0];
@@ -626,19 +676,47 @@ export function communityErrors(state: GameState, config?: GameConfig): string[]
   if (community.campaign !== null) v.push('community.campaign 本片必须为空');
   if (community.turn !== 'reservation' && community.turn !== 'ordinary') v.push('community.turn 无效');
   if (!Number.isSafeInteger(community.ordinaryElapsedMs) || community.ordinaryElapsedMs < 0) v.push('community.ordinaryElapsedMs 无效');
+  if (!Number.isSafeInteger(community.reservationBudget) || community.reservationBudget < 0) v.push('community.reservationBudget 无效');
+  if (!Number.isSafeInteger(community.ordinaryBudget) || community.ordinaryBudget < 0) v.push('community.ordinaryBudget 无效');
+  const reservationCap = config ? config.orders.refillCount : 8;
+  if (community.reservationBudget > reservationCap) v.push('预约预算超过一次窗口');
+  if (community.ordinaryBudget > 1) v.push('普通销售预算超过一次窗口');
   const ordinary = Object.values(community.members).filter((member) => member.kind === 'ordinary');
   if (ordinary.length > COMMUNITY_PILOT.ordinaryMembersCap) v.push('普通成员超过 300');
   const open = new Set(community.openIds);
   for (const [id, member] of Object.entries(community.members)) {
     if (member.id !== id) v.push(`community.members.${id} 键不一致`);
     if (member.dissatisfaction < 0 || member.dissatisfaction > COMMUNITY_PILOT.leaveAt) v.push(`${id} 不满点数越界`);
+    if (!Array.isArray(member.misses) || member.misses.length > 3 || member.misses.some((line) => typeof line !== 'string')) v.push(`${id} 落空记录无效`);
     if (!member.inCommunity && member.dissatisfaction < COMMUNITY_PILOT.leaveAt && member.kind === 'ordinary' && member.leftNote === '' && member.dissatisfaction !== 0) {
       v.push(`${id} 离群说明缺失`);
     }
   }
   const unresolved = new Map<string, number>();
+  const seenOpen = new Set<string>();
+  for (const id of community.openIds) {
+    if (seenOpen.has(id)) v.push(`openIds 重复 ${id}`);
+    seenOpen.add(id);
+    if (community.opportunities[id] === undefined) v.push(`openIds 引用了不存在的机会 ${id}`);
+  }
   for (const [id, opp] of Object.entries(community.opportunities)) {
     if (opp.id !== id) v.push(`community.opportunities.${id} 键不一致`);
+    if (community.members[opp.memberId] === undefined) v.push(`${id} 引用了不存在的成员`);
+    if (!Number.isSafeInteger(opp.priceMinor) || opp.priceMinor < 0) v.push(`${id} 价格无效`);
+    if (!Number.isSafeInteger(opp.baseValueMinor) || opp.baseValueMinor < 0) v.push(`${id} 基础价值无效`);
+    for (const stamp of [opp.visibleAtBusinessMs, opp.pendingExpiresAtBusinessMs] as const) {
+      if (!Number.isSafeInteger(stamp) || stamp < 0) v.push(`${id} 时点无效`);
+    }
+    for (const stamp of [opp.acceptedAtBusinessMs, opp.fulfillExpiresAtBusinessMs, opp.blockedUntilBusinessMs]) {
+      if (stamp !== null && (!Number.isSafeInteger(stamp) || stamp < 0)) v.push(`${id} 时点无效`);
+    }
+    if (opp.demands.length === 0 && opp.status === 'pending') v.push(`${id} 待接需求是空的`);
+    for (const demand of opp.demands) {
+      if (!Number.isSafeInteger(demand.qty) || demand.qty <= 0) v.push(`${id} 需求数量无效`);
+    }
+    const live = opp.status === 'pending' || opp.status === 'accepted';
+    if (live && !seenOpen.has(id)) v.push(`${id} 活跃机会不在 openIds`);
+    if (!live && opp.status !== 'rejected' && seenOpen.has(id)) v.push(`${id} 终态仍占着 openIds`);
     const active = opp.status === 'pending' || opp.status === 'accepted' || (opp.status === 'rejected' && !opp.serviceRecorded);
     if (active && !opp.legacy) unresolved.set(opp.memberId, (unresolved.get(opp.memberId) ?? 0) + 1);
     if (opp.status === 'pending' && !open.has(id) && opp.kind !== 'ordinary') {

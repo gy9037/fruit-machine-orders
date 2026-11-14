@@ -10,7 +10,7 @@ import type { CommunityOpportunity, Customer, GameState, Order, OrderDemand } fr
 import { inventoryFruitIcon } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx, PhoneTab } from '../ctx';
-import { duration, esc, fruitName, itemName, money } from '../format';
+import { communityTime, duration, esc, fruitName, itemName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
 import { isRegular, regularProgress, regularProgressText } from '../regular-progress';
 import { customerArt, pageArt, selfAvatarArt } from '../page-art';
@@ -101,13 +101,13 @@ function acceptedText(ctx: Ctx, order: Order): string {
 function offerTiming(s: GameState, order: Order): string {
   const opp = opportunityForOrder(s, order.id);
   if (opp !== null && !opp.legacy && order.status === 'offered') {
-    return `<p class="demand-time" data-testid="demand-remaining-${esc(order.id)}">需求还剩 ${duration(pendingRemainingMs(s, opp))}。接单后 12 小时内交货。</p>`;
+    return `<p class="demand-time" data-testid="demand-remaining-${esc(order.id)}">需求还剩 ${communityTime(pendingRemainingMs(s, opp))}。接单后 12 小时内交货。</p>`;
   }
   if (opp?.legacy && order.status === 'offered') {
     return `<p class="demand-time" data-testid="legacy-offer-${esc(order.id)}">这是旧单，接单后仍按原来的期限。</p>`;
   }
   if (opp?.legacy && order.status === 'active') {
-    return `<p class="demand-time" data-testid="legacy-remaining-${esc(order.id)}">旧单剩余时间 ${duration(order.remainingMs ?? 0)}。</p>`;
+    return `<p class="demand-time" data-testid="legacy-remaining-${esc(order.id)}">旧单剩余时间 ${communityTime(order.remainingMs ?? 0)}。</p>`;
   }
   return '';
 }
@@ -124,16 +124,17 @@ function basketShortage(s: GameState, opp: CommunityOpportunity): string {
 function basketCard(ctx: Ctx, s: GameState, opp: CommunityOpportunity): string {
   const gap = basketShortage(s, opp);
   const fulfill = trial(ctx, { type: 'FulfillCommunityBasket', opportunityId: opp.id });
+  const decline = trial(ctx, { type: 'DeclineCommunityBasket', opportunityId: opp.id });
   const member = s.community.members[opp.memberId];
   const who = member?.name ?? '街坊';
   const goods = opp.demands.map((demand) => demand.kind === 'fruit' ? `${fruitName(demand.fruitId)} ${demand.qty} 个` : '').filter(Boolean).join('、');
-  return `<article class="community-basket" data-testid="community-basket-${esc(opp.id)}">
-    <p><b>${esc(who)}</b> 想买 ${esc(goods)}，<b class="num">${money(opp.priceMinor, ctx.scale)}</b> 币。确认后马上交货，不收保证金。</p>
-    <p class="demand-time" data-testid="basket-remaining-${esc(opp.id)}">需求还剩 ${duration(pendingRemainingMs(s, opp))}。</p>
-    ${gap === '' ? '' : `<p class="basket-shortage" data-testid="basket-shortage-${esc(opp.id)}">${esc(gap)}。先备货，不会自动接单。</p>`}
-    <button type="button" data-action="community-fulfill" data-arg="${esc(opp.id)}" data-testid="basket-fulfill-${esc(opp.id)}"${fulfill.ok ? '' : ' disabled'}>卖出</button>
-    <button type="button" data-action="community-decline" data-arg="${esc(opp.id)}">先不卖</button>
-  </article>`;
+  return `<div class="message community-basket" data-testid="community-basket-${esc(opp.id)}"><span class="avatar" aria-hidden="true">${esc(who.slice(0, 1))}</span><div class="msg"><p class="name">${esc(who)}</p><div class="bubble"><p>想买${esc(goods)}。确认后马上交货，不收保证金。</p><div class="inline-request">` +
+    `<button type="button" class="decline" data-action="community-decline" data-arg="${esc(opp.id)}"${decline.ok ? '' : ' disabled'}>先不卖</button>` +
+    `<button type="button" class="accept" data-action="community-fulfill" data-arg="${esc(opp.id)}" data-testid="basket-fulfill-${esc(opp.id)}"${fulfill.ok ? '' : ' disabled'}>卖出</button>` +
+    `<span class="pay">报酬 <b class="num">${money(opp.priceMinor, ctx.scale)}</b> 币</span>` +
+    `<p class="demand-time" data-testid="basket-remaining-${esc(opp.id)}">需求还剩 ${communityTime(pendingRemainingMs(s, opp))}。</p>` +
+    `${gap === '' ? '' : `<p class="basket-shortage" data-testid="basket-shortage-${esc(opp.id)}">${esc(gap)}。先备货，不会自动接单。</p>`}` +
+    `</div></div></div></div>`;
 }
 
 function communitySummary(s: GameState): string {
@@ -150,13 +151,14 @@ function communitySummary(s: GameState): string {
     } else if (member.dissatisfaction === 1) tones.waiting += 1;
     else tones.normal += 1;
   }
+  const serviceLine = `服务：正常 ${tones.normal}，上次没买到 ${tones.waiting}，在抱怨 ${tones.complaint}，已离开 ${tones.left}`;
   return `<section class="community-summary" data-testid="community-summary">
     <p class="community-pilot" data-testid="community-pilot">${esc(COMMUNITY_PILOT.notice)}</p>
     <ul class="community-stats">
       <li data-testid="community-headcount">总人数 <b class="num">${communityHeadcount(s)}</b></li>
       <li data-testid="community-buyers">买过果的 <b class="num">${recentBuyerCount(s)}</b></li>
       <li data-testid="community-demands">可接需求 <b class="num">${openDemandCount(s)}</b></li>
-      <li data-testid="community-service">服务：正常 ${tones.normal}，上次没买到 ${tones.waiting}，在抱怨 ${tones.complaint}，已离开 ${tones.left}</li>
+      <li data-testid="community-service">${serviceLine}</li>
     </ul>
     ${notes.join('')}
   </section>`;
@@ -207,8 +209,9 @@ function chatTab(ctx: Ctx, s: GameState): string {
       <p class="phone-empty" data-testid="phone-chat-empty">客户来访还没开始。先接待门口来客；街坊入群后，群聊才会收到订单。</p>
     </section>`;
   }
+  const people = communityHeadcount(s);
   const joined = Object.values(s.customers.byId)
-    .filter((c) => c.joined !== null)
+    .filter((c) => c.joined !== null && (s.community.members[c.id]?.inCommunity ?? true))
     .sort((a, b) => (a.joined!.seq - b.joined!.seq) || a.name.localeCompare(b.name, 'zh'));
   const active = currentVisit(ctx);
   const joinedIds = new Set(joined.map((c) => c.id));
@@ -257,11 +260,13 @@ function chatTab(ctx: Ctx, s: GameState): string {
     .map((opp) => basketCard(ctx, s, opp));
   if (baskets.length > 0) blocks.unshift(...baskets);
 
-  if (joined.length === 0 && communityHeadcount(s) === 0 && baskets.length === 0) {
+  if (people === 0 && baskets.length === 0 && blocks.length === 0) {
     return `<section class="phone-card phone-chat" data-testid="phone-chat">
-      <span class="sr-only">0 位成员</span>
       ${communitySummary(s)}
-      ${progressLine(s, 'chat')}
+      <details class="phone-chat-people" data-testid="phone-chat-people">
+        <summary><span data-testid="phone-member-count">${people} 位成员</span></summary>
+        ${progressLine(s, 'chat')}
+      </details>
       <p class="phone-empty" data-testid="phone-chat-empty">群里还没有客户，因此没有订单。先接待门口来客，请他尝果或推荐购买；街坊入群后会按经营补单节奏发来请求。</p>
     </section>`;
   }
@@ -274,7 +279,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
   return `<section class="phone-card phone-chat" data-testid="phone-chat">
     ${communitySummary(s)}
     <details class="phone-chat-people" data-testid="phone-chat-people">
-      <summary><span>${joined.length} 位成员</span><span class="phone-chat-people-hint">熟客 ${rp.regulars}/${rp.goal}</span></summary>
+      <summary><span data-testid="phone-member-count">${people} 位成员</span><span class="phone-chat-people-hint">熟客 ${rp.regulars}/${rp.goal}</span></summary>
       ${progressLine(s, 'chat')}
       ${memberStrip(joined)}
       ${joinRows === '' ? '' : `<div class="phone-chat-joins">${joinRows}</div>`}
@@ -442,7 +447,7 @@ function renderPhoneShell(ctx: Ctx, compact = false): string {
   if (s === null) return '<p>进度未加载</p>';
   const active = ctx.ui.phoneTab;
   // flag 关闭时客户/群聊内容统一为空，页签与页头计数也不能显示旧档人数。
-  const joined = ctx.config.features.customerFlow ? joinedCount(s) : 0;
+  const joined = ctx.config.features.customerFlow && s !== null ? communityHeadcount(s) : 0;
   // 屏内页头只保留群聊人数；客户页人数已由分区标题承载，不再重复一遍。
   const headMeta = active === 'chat' ? `${joined} 位街坊` : '';
   const bodyFor = (tab: PhoneTab): string =>

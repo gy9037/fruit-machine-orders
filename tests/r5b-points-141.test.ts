@@ -257,7 +257,7 @@ describe('#141 R5B 领域：结算与快照', () => {
 
 describe('#141 R5B 旧档迁移', () => {
   it('SCHEMA_VERSION=15（补任务状态与客户订单迁移）：v9→v10 补 pointGrant=0，v10→v11 补 pointRuleMigration=null，v11→v12 补 LUCK 字段，旧果篮快照原样', () => {
-    expect(SCHEMA_VERSION).toBe(17);
+    expect(SCHEMA_VERSION).toBe(18);
     const base = createInitialState({ sessionId: 'r5b-migrate', seed: SEED, config, createdOn: localDate() });
     base.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
     const d = driver(config, base);
@@ -296,7 +296,7 @@ describe('#141 R5B 旧档迁移', () => {
     const decoded = decodeEnvelope(text, { config });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(17);
+    expect(decoded.state.schemaVersion).toBe(18);
     expect(decoded.state.machine.pendingSpin!.pointGrant).toBe(0);
     expect(decoded.state.machine.pendingSpin!.fruitGrant).toEqual(raw.machine.pendingSpin.fruitGrant);
     expect(checkInvariants(decoded.state, config)).toEqual([]);
@@ -685,7 +685,7 @@ describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
   });
 
   it('v10→v11 迁移只补 pointRuleMigration=null；已带该字段的伪 v10 档拒绝', () => {
-    expect(SCHEMA_NOW).toBe(17);
+    expect(SCHEMA_NOW).toBe(18);
     const base = createInitialState({ sessionId: 'r5b-v11', seed: SEED, config, createdOn: localDate() });
     const v10 = structuredClone(base) as unknown as Record<string, any>;
     v10.schemaVersion = 10;

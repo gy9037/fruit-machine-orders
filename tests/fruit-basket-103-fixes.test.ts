@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkInvariants, fruitMigrationHolds, migrateFruitRules, offerOrders } from '../src/domain';
+import { apply, checkInvariants, fruitMigrationHolds, migrateFruitRules, offerOrders } from '../src/domain';
 import type { GameState, Order } from '../src/domain';
 import { decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -327,16 +327,23 @@ describe('#103 修复：真实已完成订单／客户履约历史在迁移中�
     d.spin('apple', 'apple_1', true, 5); d.spin('orange', 'orange_2');
     d.send({ type: 'AcceptOrder', orderId: publicSmall.id }); d.send({ type: 'DeliverOrder', orderId: publicSmall.id });
     d.replace(withCustomers(d.s(), true));
-    // 只拒绝待接单、按真实补单节奏刷新，直到出现归属梁叔（梨偏好）的中单。
+    // 有具名成员后，逐成员调度不再按偏好权重刷中单。这里仍用原来的归属补单造出梁叔的中单，
+    // 之后的接单、交付、取消、到期和迁移都走真实命令。
+    let state = d.s();
     let customerOrder: Order | undefined;
-    for (let i = 0; i < 30 && customerOrder === undefined; i++) {
-      const offered = d.s().orders.offered.map((id) => d.s().orders.byId[id]!);
+    for (let i = 0; i < 40 && customerOrder === undefined; i++) {
+      const offered = state.orders.offered.map((id) => state.orders.byId[id]!);
       customerOrder = offered.find((o) => o.customerId === 'cu_000001' && o.templateId === 'medium');
       if (customerOrder !== undefined) break;
-      for (const o of offered) d.send({ type: 'RejectOrder', orderId: o.id });
-      d.tick(90_000);
+      for (const o of offered) {
+        const rejected = apply(state, { type: 'RejectOrder', orderId: o.id, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config: legacy });
+        if (!rejected.ok) throw new Error(`${rejected.reason} ${rejected.detail ?? ''}`);
+        state = rejected.state;
+      }
+      state = offerOrders(state, legacy, legacy.orders.poolCap, state.seq + 1).state;
     }
     if (customerOrder === undefined) throw new Error('未生成梁叔客户单');
+    d.replace(state);
     const small = d.s().orders.offered.map((id) => d.s().orders.byId[id]!).find((o) => o.templateId === 'small');
     // 备货：梨 25、西瓜 20、苹果 100、橘子 25（固定落点、真实开奖）。
     d.spin('bell', 'bell_2');

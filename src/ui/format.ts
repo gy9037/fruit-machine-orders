@@ -25,6 +25,17 @@ export function signedMoney(minor: number, scale = 100): string {
   return minor > 0 ? `+${money(minor, scale)}` : money(minor, scale);
 }
 
+/** 社群需求剩余时间。满 1 小时写「11 小时 58 分」，不满 1 小时写「58 分」，不满 1 分钟写「不到 1 分钟」。 */
+export function communityTime(ms: number): string {
+  const safe = Math.max(0, ms);
+  if (safe < 60_000) return '不到 1 分钟';
+  const minutes = Math.floor(safe / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours >= 1) return `${hours} 小时 ${rest} 分`;
+  return `${rest} 分`;
+}
+
 /** 剩余时长 m:ss（向上取整到秒，避免“0:00 仍未到期”）。 */
 export function duration(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));

@@ -903,34 +903,17 @@
   border-radius: 8px;
   background: #fffaf0;
   color: #3a2c1e;
-  font-size: 14px;
+  font-size: 21px;
   line-height: 1.45;
 }
 .community-pilot { margin: 0 0 4px; color: #8a5a12; font-weight: 700; }
 .community-stats { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
 .community-stats li { margin: 0; }
-.community-basket, .community-left, .community-complaint, .demand-time, .basket-shortage {
-  margin: 4px 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
+[data-testid^='community-basket'] { font-size: 21px; }
+.demand-time, .basket-shortage, .community-left, .community-complaint { margin: 4px 0; }
 .basket-shortage, .community-complaint { color: #8a3b12; }
 .community-left { color: #6b2b2b; }
-.community-basket button {
-  margin-right: 6px;
-  min-height: 32px;
-  padding: 4px 10px;
-  border: 1px solid #3a2c1e;
-  border-radius: 6px;
-  background: #fffaf0;
-  color: #2b2118;
-  font: 700 14px/1.2 'Songti SC', serif;
-}
-.community-basket button[disabled] {
-  color: #4a4338;
-  background: #f4efe4;
-  border-color: #8a8074;
-}
+.community-service-more summary { cursor: pointer; }
 
 /* #223: visible acceptance explanation, shared by order cards and inline chat requests. */
 .phone-order-sheet .order-accept-note, .inline-request .order-accept-note { margin: 4px 0 0; min-width: 0; color: #49634a; font: 400 18px/1.4 'Songti SC', serif; overflow-wrap: anywhere; white-space: normal; }

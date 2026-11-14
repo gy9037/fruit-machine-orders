@@ -3,7 +3,7 @@
 // 4→5→6、失败不倒扣与历史裁剪均经真实 Store 命令推进。
 
 import { describe, expect, it } from 'vitest';
-import { checkInvariants, ORDER_HISTORY_CAP } from '../src/domain';
+import { apply, checkInvariants, offerOrders, ORDER_HISTORY_CAP } from '../src/domain';
 import { isRegular, REGULAR_GOAL, regularProgress, regularProgressText } from '../src/ui/regular-progress';
 import { activeCustomerOrder, cid, regularConfig, world } from './regular-progress-helpers';
 import { publicOrderDriver as driver } from './t4-helpers';
@@ -158,22 +158,31 @@ describe('领域驱动：真实命令下的持久一致', () => {
   });
 
   it(`history 被真实拒单裁剪到 ${ORDER_HISTORY_CAP} 条后，摘要仍计入熟客`, () => {
-    const s = world([{ joined: true }, { joined: true }]);
+    const cfg = { ...config, features: { ...config.features, publicOrders: true } };
+    const s = world([{ joined: true }, { joined: true }], cfg);
     const first = activeCustomerOrder(s, cid(1));
-    const d = driver(config, s);
+    const d = driver(cfg, s);
     d.ok({ type: 'DeliverOrder', orderId: first });
     expect(d.s().orders.history).toContain(first);
-    for (let guard = 0; d.s().orders.byId[first] !== undefined; guard++) {
+    // 有具名成员后，补单走逐成员调度，不会再每 90 秒刷出可拒的公开单。
+    // 这里用原来的补单器造报价，拒单、裁剪和重载仍走真实命令。
+    let state = d.s();
+    for (let guard = 0; state.orders.byId[first] !== undefined; guard++) {
       expect(guard).toBeLessThan(500);
-      const offered = d.s().orders.offered[0];
-      if (offered === undefined) d.advance(config.orders.refillIntervalMs);
-      else d.ok({ type: 'RejectOrder', orderId: offered });
+      if (state.orders.offered[0] === undefined) state = offerOrders(state, cfg, cfg.orders.refillCount, state.seq + 1).state;
+      const offered = state.orders.offered[0];
+      if (offered === undefined) throw new Error('没有可拒绝的报价');
+      const rejected = apply(state, { type: 'RejectOrder', orderId: offered, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config: cfg });
+      if (!rejected.ok) throw new Error(`${rejected.reason} ${rejected.detail ?? ''}`);
+      state = rejected.state;
+      expect(checkInvariants(state, cfg)).toEqual([]);
     }
-    expect(d.s().orders.history).toHaveLength(ORDER_HISTORY_CAP);
-    expect(d.s().orders.history).not.toContain(first);
-    expect(d.s().customers.byId[cid(1)]!.fulfillment.lastDeliveredOrderId).toBe(first);
-    expect(regularProgress(d.s())).toMatchObject({ members: 2, regulars: 1, regularIds: [cid(1)] });
-    d.reload();
-    expect(regularProgress(d.s())).toMatchObject({ regulars: 1 });
+    expect(state.orders.history).toHaveLength(ORDER_HISTORY_CAP);
+    expect(state.orders.history).not.toContain(first);
+    expect(state.customers.byId[cid(1)]!.fulfillment.lastDeliveredOrderId).toBe(first);
+    expect(regularProgress(state)).toMatchObject({ members: 2, regulars: 1, regularIds: [cid(1)] });
+    const again = driver(cfg, state);
+    again.reload();
+    expect(regularProgress(again.s())).toMatchObject({ regulars: 1 });
   });
 });

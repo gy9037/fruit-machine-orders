@@ -75,6 +75,20 @@ function provedSalesMinor(growth: Record<string, unknown>): number {
 }
 
 export const MIGRATIONS: MigrationTable = {
+  // v18 补落空记录和各一次的报价预算。旧的绝对到期点保持不变。
+  17: (raw) => {
+    if (!isObject(raw) || !isObject(raw.community)) throw new Error('v17 community 缺失或无效');
+    const community = { ...raw.community };
+    if (!Object.hasOwn(community, 'reservationBudget')) community.reservationBudget = 0;
+    if (!Object.hasOwn(community, 'ordinaryBudget')) community.ordinaryBudget = 0;
+    if (!isObject(community.members)) throw new Error('v17 members 无效');
+    const members: Record<string, unknown> = {};
+    for (const [id, member] of Object.entries(community.members)) {
+      if (!isObject(member)) throw new Error(`v17 成员 ${id} 无效`);
+      members[id] = Array.isArray(member.misses) ? member : { ...member, misses: [] };
+    }
+    return { ...raw, schemaVersion: 18, community: { ...community, members } };
+  },
   // v17 补社群成员和购买机会。旧订单、保证金、承诺和领奖原样。并发报价标成旧单，不追罚，不造普通成员。
   16: (raw) => {
     if (!isObject(raw)) throw new Error('v16 状态无效');

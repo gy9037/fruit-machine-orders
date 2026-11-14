@@ -132,6 +132,7 @@ async function buildSaves() {
     let legacy = joinMembers(base(domain, config), config, 1);
     legacy = domain.offerOrders(legacy, config, 1, legacy.seq).state;
     const legacyId = legacy.orders.offered.find((id) => legacy.orders.byId[id]?.customerId === 'cu_000001');
+    legacy = domain.ensureNamedMember(legacy, 'cu_000001');
     legacy = apply(domain, legacy, config, { type: 'AcceptOrder', orderId: legacyId });
     const legacyOpp = {
       id: 'po_000001', memberId: 'cu_000001', kind: 'reservation', status: 'accepted', orderId: legacyId,
@@ -153,7 +154,8 @@ async function buildSaves() {
     left.community.members.cu_000001.dissatisfaction = 3;
     left.community.members.cu_000001.inCommunity = false;
     left.community.members.cu_000001.firstDemandProtectionUsed = true;
-    left.community.members.cu_000001.leftNote = '因为苹果连续没在有效时间内买到，离开了社群。已经接上的单、还没到期的券和该给的奖励会继续算。';
+    left.community.members.cu_000001.misses = ['苹果 24 个', '橙子 10 个', '苹果 8 个'];
+    left.community.members.cu_000001.leftNote = '3 次没买到：苹果 24 个、橙子 10 个、苹果 8 个。已经离开社群。已经接上的单、还没到期的券和该给的奖励会继续算。';
 
     const saves = { overview, basket, shortage, fresh, legacy, complaint, left };
     const packed = {};
@@ -217,6 +219,10 @@ async function openCommunity(browser, save, viewport) {
   await page.waitForSelector('[data-testid=phone-page]', { timeout: 10000 });
   await page.locator('#phone-tab-chat').click();
   await page.waitForSelector('[data-testid=community-summary]', { timeout: 10000 });
+  await page.waitForFunction(() => {
+    const imgs = [...document.querySelectorAll('[data-testid=phone-page] img')];
+    return imgs.every((img) => img.complete && img.naturalWidth > 0);
+  }, null, { timeout: 10000 }).catch(() => undefined);
   return { context, page };
 }
 
@@ -316,6 +322,42 @@ async function audit(page) {
       }
       for (const word of found) problems.push(`${label}露出内部名 ${word}`);
     };
+    const numberIn = (text) => {
+      const matched = String(text || '').match(/(\d+)/);
+      return matched ? matched[1] : '';
+    };
+    const total = numberIn(document.querySelector('[data-testid=community-headcount]')?.textContent);
+    const title = numberIn(document.querySelector('.phone-head-meta')?.textContent);
+    const members = numberIn(document.querySelector('.phone-chat-people summary')?.textContent);
+    const checks = [];
+    if (total === '' || title === '' || members === '') problems.push(`人数读不到：总人数 ${total || '无'}，标题 ${title || '无'}，成员行 ${members || '无'}`);
+    else if (total !== title || total !== members) problems.push(`人数不一致：总人数 ${total}，标题 ${title}，成员行 ${members}`);
+    else checks.push(`人数一致 ${total}`);
+    const reference = document.querySelector('.inline-request');
+    const referenceSize = reference ? parseFloat(getComputedStyle(reference).fontSize) : 0;
+    if (reference && referenceSize > 0) {
+      let fontChecked = 0;
+      for (const el of document.querySelectorAll('[data-testid=community-summary], [data-testid^=community-basket], .demand-time, .basket-shortage, .community-left, .community-complaint')) {
+        if (!(el instanceof HTMLElement) || !el.textContent?.trim()) continue;
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        fontChecked += 1;
+        if (size + 0.1 < referenceSize) problems.push(`字号 ${size}px 小于预约卡正文 ${referenceSize}px（${el.className || el.getAttribute('data-testid')}）`);
+      }
+      if (fontChecked > 0 && !problems.some((problem) => problem.startsWith('字号'))) checks.push(`字号不少于预约卡正文 ${referenceSize}px`);
+    }
+    let images = 0;
+    let brokenImages = 0;
+    for (const img of document.querySelectorAll('[data-testid=phone-page] img')) {
+      const box = img.getBoundingClientRect();
+      if (box.width < 1 || box.height < 1) continue;
+      images += 1;
+      if (!img.complete || img.naturalWidth === 0) {
+        brokenImages += 1;
+        problems.push('手机里有图片还是空的');
+      }
+    }
+    if (images > 0 && brokenImages === 0) checks.push(`图片已加载 ${images}`);
+    else if (images === 0) checks.push('手机里没有可见图片');
     internalNames(document.querySelector('[data-testid=phone-page]'), '社群页');
     const buttons = document.querySelectorAll('[data-testid=phone-page] button, [data-testid=community-summary] button, .community-basket button');
     for (const el of buttons) {
@@ -328,7 +370,7 @@ async function audit(page) {
       const value = ratio(fg, bg);
       if (value < 4.5) problems.push(`按钮「${text}」对比度 ${value.toFixed(2)} < 4.5`);
     }
-    return problems;
+    return { problems, checks };
   });
 }
 
@@ -372,7 +414,7 @@ const playwright = await loadPlaywright();
 const saves = await buildSaves();
 const browser = await playwright.chromium.launch({
   headless: true,
-  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { executablePath: '/usr/bin/google-chrome' }),
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
 });
 mkdirSync(outDir, { recursive: true });
 const notes = [];
@@ -400,12 +442,13 @@ try {
           throw new Error(`${tag} 没有旧单剩余时间`);
         }
         if (name === 'complaint' && !text.includes('在抱怨')) throw new Error(`${tag} 没有抱怨提示`);
-        if (name === 'left' && !text.includes('离开了社群')) throw new Error(`${tag} 没有离群说明`);
+        if (name === 'left' && !text.includes('次没买到')) throw new Error(`${tag} 没有离群说明`);
         const file = join(outDir, `${tag}-${name}.png`);
         await opened.page.screenshot({ path: file, type: 'png' });
         notes.push(`${tag}-${name}.png：${note}`);
-        const problems = [...await audit(opened.page), ...await sampleHotspots(opened.page)];
-        if (problems.length === 0) console.log(`${tag}-${name}.png 通过：外框、不溢出、对比度、热区、未裁、不压控件、无内部名`);
+        const audited = await audit(opened.page);
+        const problems = [...audited.problems, ...await sampleHotspots(opened.page)];
+        if (problems.length === 0) console.log(`${tag}-${name}.png 通过：外框、不溢出、对比度、热区、未裁、不压控件、无内部名；${audited.checks.join('，')}`);
         else {
           for (const problem of problems) console.error(`${tag}-${name}.png：${problem}`);
           failures.push(...problems.map((problem) => `${tag}-${name}.png：${problem}`));

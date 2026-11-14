@@ -8,6 +8,8 @@ import {
   bindReservation,
   communityPoolExtra,
   declineCommunityBasket,
+  demandVisible,
+  shiftHiddenDemands,
   duePending,
   dueRejections,
   fulfillCommunityBasket,
@@ -481,10 +483,14 @@ export function fastForward(state: GameState, config: GameConfig, ms: number, on
       if (wait > 1) {
         const jump = Math.min(left, wait - 1);
         const shop = advanceShop(next, jump, config, next.seq);
-        next = addBusinessMs({
+        const banked = hasCommunityDemand(shop.state) ? bankOfferClocks(shop.state, config, jump) : {
           ...shop.state,
-          timers: { ...shop.state.timers, refillElapsedMs: 0, activePlayMs: shop.state.timers.activePlayMs + jump },
-          community: { ...shop.state.community, ordinaryElapsedMs: 0 },
+          timers: { ...shop.state.timers, refillElapsedMs: 0 },
+          community: { ...shop.state.community, ordinaryElapsedMs: 0, reservationBudget: 0, ordinaryBudget: 0 },
+        };
+        next = addBusinessMs({
+          ...banked,
+          timers: { ...banked.timers, activePlayMs: banked.timers.activePlayMs + jump },
         }, jump);
         left -= jump;
         continue;
@@ -510,7 +516,38 @@ function nextPendingWait(state: GameState): number {
   return wait;
 }
 
+function hasCommunityDemand(state: GameState): boolean {
+  return Object.values(state.customers.byId).some((customer) => customer.joined !== null)
+    || Object.values(state.community.members).some((member) => member.kind === 'ordinary' && member.inCommunity);
+}
+
+function absorbClock(elapsed: number, interval: number, delta: number, budget: number, grant: number): { elapsed: number; budget: number } {
+  if (budget > 0 || delta <= 0) return { elapsed, budget };
+  const sum = elapsed + delta;
+  if (sum < interval) return { elapsed: sum, budget: 0 };
+  return { elapsed: 0, budget: grant };
+}
+
+function bankOfferClocks(state: GameState, config: GameConfig, delta: number): GameState {
+  // 预约和普通销售各自一次窗口只攒 1 个池位。攒到之后时钟停住，满池的长时间不会积成一批。
+  const reservation = absorbClock(state.timers.refillElapsedMs, config.orders.refillIntervalMs, delta, state.community.reservationBudget, 1);
+  const ordinary = absorbClock(state.community.ordinaryElapsedMs, COMMUNITY_PILOT.ordinaryDemandIntervalMs, delta, state.community.ordinaryBudget, 1);
+  return {
+    ...state,
+    timers: { ...state.timers, refillElapsedMs: reservation.elapsed },
+    community: {
+      ...state.community,
+      ordinaryElapsedMs: ordinary.elapsed,
+      reservationBudget: reservation.budget,
+      ordinaryBudget: ordinary.budget,
+    },
+  };
+}
+
 function onlineStep(state: GameState, config: GameConfig, left: number): number {
+  if (!config.features.customerFlow) return left;
+  const community = hasCommunityDemand(state);
+  if (community && (state.community.reservationBudget > 0 || state.community.ordinaryBudget > 0) && poolUsed(state, config) < config.orders.poolCap) return 1;
   if (state.timers.refillElapsedMs >= config.orders.refillIntervalMs) return 1;
   if (state.community.ordinaryElapsedMs >= COMMUNITY_PILOT.ordinaryDemandIntervalMs) return 1;
   const business = state.growth.businessMs;
@@ -605,117 +642,137 @@ function advanceOrderTimers(
     }
   }
 
-  // 2. 统一报价：先到期，再留给下一片的活动邀请，然后预约和普通销售轮换。
-  // 池满时两个时钟都清零，不积欠，恢复后不补发一大批。
+  // 2. 统一报价。隐藏的需求先把到期点往后推，剩余时间不减、不记服务、不发新单。
+  // 有社群成员时，满池只把每边时钟停在「已到点」一次，空位按指针轮流给。
+  // 没有成员、又打开了公开单开关时，仍按原来的批量补公开单，避免两套逻辑同时补。
   if (context === null || !config.timerPolicy.refillPausedIn.includes(context)) {
     const businessAt = businessCursor + (context === null ? delta : 0);
+    next = shiftHiddenDemands(next, config, context === null ? delta : 0);
     next = syncNamedMembers(next);
-    for (const opp of duePending(next, businessAt)) {
-      if (opp.orderId !== null) next = retireOfferedOrder(next, opp.orderId, 'expired');
-      next = markDemandLapsed(next, opp.id);
+    if (config.features.customerFlow) {
+      for (const opp of duePending(next, businessAt)) {
+        if (!demandVisible(config, opp)) continue;
+        if (opp.orderId !== null) next = retireOfferedOrder(next, opp.orderId, 'expired');
+        next = markDemandLapsed(next, opp.id);
+      }
+      for (const opp of dueRejections(next, businessAt)) {
+        if (!demandVisible(config, next.community.opportunities[opp.id] ?? opp)) continue;
+        next = markRejectionSettled(next, opp.id);
+      }
     }
-    for (const opp of dueRejections(next, businessAt)) next = markRejectionSettled(next, opp.id);
     const campaign = scheduleCampaignInvites(next, config, businessAt, seq);
     next = campaign.state;
     events.push(...campaign.events);
 
     const { poolCap, refillIntervalMs, refillCount } = config.orders;
-    const joined = Object.values(next.customers.byId).some((customer) => customer.joined !== null);
-    const noSource = !config.features.publicOrders && (!config.features.customerFlow || !joined) && ordinaryCandidates(next, config, businessAt).length === 0;
-    if (noSource || poolUsed(next, config) >= poolCap) {
-      next = { ...next, timers: { ...next.timers, refillElapsedMs: 0 }, community: { ...next.community, ordinaryElapsedMs: 0 } };
+    const community = hasCommunityDemand(next);
+    const idleClocks = {
+      ...next,
+      timers: { ...next.timers, refillElapsedMs: 0 },
+      community: { ...next.community, ordinaryElapsedMs: 0, reservationBudget: 0, ordinaryBudget: 0 },
+    };
+    if (!community && config.features.publicOrders) {
+      // 没有社群成员时，公开单仍走原来的批量补单，避免和逐成员调度各补一套。
+      next = poolUsed(next, config) >= poolCap
+        ? idleClocks
+        : fillPublicWindows(next, config, seq, events, delta, refillIntervalMs, refillCount, poolCap);
+    } else if (!config.features.customerFlow || !community) {
+      // 入口关着，或已经没有可发对象：不攒预算，避免「已到点」却发不出去时每毫秒空转。
+      next = idleClocks;
+    } else if (poolUsed(next, config) >= poolCap) {
+      next = bankOfferClocks(next, config, delta);
     } else {
-      next = fillOfferWindows(next, config, seq, events, businessAt, delta, refillIntervalMs, refillCount, poolCap);
+      next = bankOfferClocks(next, config, delta);
+      next = spendBudgets(next, config, seq, events, businessAt, poolCap);
     }
   }
 
   return next;
 }
 
-function fillOfferWindows(
+function fillPublicWindows(
   state: GameState,
   config: GameConfig,
   seq: number,
   events: DomainEvent[],
-  businessAt: number,
   delta: number,
   refillIntervalMs: number,
   refillCount: number,
   poolCap: number,
 ): GameState {
   let next = state;
-  let resElapsed = state.timers.refillElapsedMs + delta;
-  let ordElapsed = state.community.ordinaryElapsedMs + delta;
-  let guard = 0;
-  while (guard++ < 64 && (resElapsed >= refillIntervalMs || ordElapsed >= COMMUNITY_PILOT.ordinaryDemandIntervalMs)) {
+  let elapsed = state.timers.refillElapsedMs + delta;
+  while (elapsed >= refillIntervalMs) {
+    elapsed -= refillIntervalMs;
+    const offered = offerOrders(next, config, refillCount, seq);
+    next = offered.state;
+    const added = offered.events.filter((event) => event.type === 'OrderOffered').length;
+    events.push({ type: 'RefillTicked', seq, offered: added }, ...offered.events);
     if (poolUsed(next, config) >= poolCap) {
-      resElapsed = 0;
-      ordElapsed = 0;
-      break;
-    }
-    const resDue = resElapsed >= refillIntervalMs;
-    const ordDue = ordElapsed >= COMMUNITY_PILOT.ordinaryDemandIntervalMs;
-    const orderEvents: DomainEvent[] = [];
-    let placedReservation = 0;
-    let reservationBudget = resDue ? refillCount : 0;
-    let ordinaryBudget = ordDue ? 1 : 0;
-    let turn = next.community.turn;
-    while ((reservationBudget > 0 || ordinaryBudget > 0) && poolUsed(next, config) < poolCap) {
-      const wantReservation = turn === 'reservation' ? reservationBudget > 0 : ordinaryBudget === 0;
-      if (wantReservation && reservationBudget > 0) {
-        const placed = placeOneReservation(next, config, seq, businessAt, orderEvents);
-        if (placed.state !== next) {
-          next = placed.state;
-          placedReservation += 1;
-          reservationBudget -= 1;
-          turn = 'ordinary';
-          continue;
-        }
-        reservationBudget = 0;
-        if (ordinaryBudget > 0) {
-          turn = 'ordinary';
-          continue;
-        }
-        break;
-      }
-      if (ordinaryBudget > 0) {
-        const member = ordinaryCandidates(next, config, businessAt)[0];
-        if (member !== undefined && poolUsed(next, config) < poolCap) {
-          const placed = placeOrdinary(next, config, member, businessAt);
-          if (placed !== null) {
-            next = placed;
-            ordinaryBudget = 0;
-            turn = 'reservation';
-            continue;
-          }
-        }
-        ordinaryBudget = 0;
-        if (reservationBudget > 0) {
-          turn = 'reservation';
-          continue;
-        }
-        break;
-      }
-      break;
-    }
-    if (resDue) {
-      events.push({ type: 'RefillTicked', seq, offered: placedReservation }, ...orderEvents);
-      resElapsed -= refillIntervalMs;
-    }
-    if (ordDue) ordElapsed -= COMMUNITY_PILOT.ordinaryDemandIntervalMs;
-    if (resElapsed < 0) resElapsed = 0;
-    if (ordElapsed < 0) ordElapsed = 0;
-    next = { ...next, community: { ...next.community, turn } };
-    if (poolUsed(next, config) >= poolCap) {
-      resElapsed = 0;
-      ordElapsed = 0;
+      elapsed = 0;
       break;
     }
   }
+  return { ...next, timers: { ...next.timers, refillElapsedMs: elapsed } };
+}
+
+function spendBudgets(
+  state: GameState,
+  config: GameConfig,
+  seq: number,
+  events: DomainEvent[],
+  businessAt: number,
+  poolCap: number,
+): GameState {
+  let next = state;
+  let reservationBudget = next.community.reservationBudget;
+  let ordinaryBudget = next.community.ordinaryBudget;
+  let turn = next.community.turn;
+  const orderEvents: DomainEvent[] = [];
+  let placedReservation = 0;
+  let guard = 0;
+  while (guard++ < 8 && (reservationBudget > 0 || ordinaryBudget > 0) && poolUsed(next, config) < poolCap) {
+    const wantReservation = turn === 'reservation' ? reservationBudget > 0 : ordinaryBudget <= 0;
+    if (wantReservation && reservationBudget > 0) {
+      const placed = placeOneReservation(next, config, seq, businessAt, orderEvents);
+      if (placed.state !== next) {
+        next = placed.state;
+        placedReservation += 1;
+        reservationBudget -= 1;
+        turn = 'ordinary';
+        continue;
+      }
+      reservationBudget = 0;
+      if (ordinaryBudget > 0) {
+        turn = 'ordinary';
+        continue;
+      }
+      break;
+    }
+    if (ordinaryBudget > 0) {
+      const member = ordinaryCandidates(next, config, businessAt)[0];
+      if (member !== undefined) {
+        const placed = placeOrdinary(next, config, member, businessAt);
+        if (placed !== null) {
+          next = placed;
+          ordinaryBudget -= 1;
+          turn = 'reservation';
+          continue;
+        }
+      }
+      ordinaryBudget = 0;
+      if (reservationBudget > 0) {
+        turn = 'reservation';
+        continue;
+      }
+      break;
+    }
+    break;
+  }
+  if (placedReservation > 0) events.push({ type: 'RefillTicked', seq, offered: placedReservation }, ...orderEvents);
   return {
     ...next,
-    timers: { ...next.timers, refillElapsedMs: resElapsed },
-    community: { ...next.community, ordinaryElapsedMs: ordElapsed },
+    community: { ...next.community, reservationBudget, ordinaryBudget, turn },
   };
 }
 
@@ -727,12 +784,6 @@ function placeOneReservation(
   orderEvents: DomainEvent[],
 ): { state: GameState } {
   if (poolUsed(state, config) >= config.orders.poolCap) return { state };
-  if (config.features.publicOrders) {
-    const offered = offerOrders(state, config, 1, seq);
-    if (offered.events.length === 0) return { state };
-    orderEvents.push(...offered.events);
-    return { state: offered.state };
-  }
   const member = reservationCandidates(state, businessAt)[0];
   if (member === undefined) return { state };
   const made = generateOrderForMember(state, config, member.id);

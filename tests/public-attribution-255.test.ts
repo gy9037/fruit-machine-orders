@@ -217,7 +217,7 @@ describe('客户资格与权重', () => {
     expect(refill).toBeDefined();
     if (refill?.type !== 'RefillTicked') return;
     const added = events.filter((event) => event.type === 'OrderOffered').length;
-    expect(added).toBe(config.orders.refillCount);
+    expect(added).toBe(1);
     expect(refill.offered).toBe(added);
     expect(events.filter((event) => event.type === 'CustomerOrderAttributed')).toHaveLength(added);
   });
