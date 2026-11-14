@@ -545,11 +545,60 @@ try {
         page.on('pageerror', (error) => console.error('PAGE', error));
         await page.goto(preview, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+        const coveredBySummary = () => page.evaluate(() => {
+          const summary = document.querySelector('[data-testid=growth-summary]');
+          if (!(summary instanceof HTMLElement)) return [];
+          const candidates = [...document.querySelectorAll('button, a, [role=button]')].filter((el) => {
+            if (!(el instanceof HTMLElement) || summary.contains(el) || el.disabled) return false;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') return false;
+            const rect = el.getBoundingClientRect();
+            return rect.width >= 8 && rect.height >= 8 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
+          });
+          summary.style.visibility = 'hidden';
+          const samples = [];
+          for (const el of candidates) {
+            const rect = el.getBoundingClientRect();
+            let point = null;
+            for (let ix = 1; ix <= 4 && point === null; ix += 1) {
+              for (let iy = 1; iy <= 4 && point === null; iy += 1) {
+                const x = rect.left + (rect.width * ix) / 5;
+                const y = rect.top + (rect.height * iy) / 5;
+                if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+                const hit = document.elementFromPoint(x, y);
+                if (hit instanceof Element && (hit === el || el.contains(hit))) point = [x, y];
+              }
+            }
+            if (point !== null) {
+              const label = (el.getAttribute('aria-label') || el.getAttribute('data-testid') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+              samples.push({ el, x: point[0], y: point[1], label, rect });
+            }
+          }
+          summary.style.visibility = '';
+          const cover = summary.getBoundingClientRect();
+          const problems = [];
+          for (const sample of samples) {
+            const hit = document.elementFromPoint(sample.x, sample.y);
+            if (hit instanceof Element && (hit === sample.el || sample.el.contains(hit))) continue;
+            const overlapW = Math.max(0, Math.min(sample.rect.right, cover.right) - Math.max(sample.rect.left, cover.left));
+            const overlapH = Math.max(0, Math.min(sample.rect.bottom, cover.bottom) - Math.max(sample.rect.top, cover.top));
+            problems.push(`${sample.label} 被盖住约 ${Math.round(overlapW)}×${Math.round(overlapH)} 像素`);
+          }
+          return problems;
+        });
         if (mode !== 'scene') {
           await page.locator('[data-testid=quick-order-overlay]').click();
           await page.locator('#task-tab-growth').click();
           await page.waitForSelector('[data-testid=growth-board]', { timeout: 5000 });
         } else {
+          await page.waitForSelector('[data-testid=growth-intro-title]', { timeout: 5000 });
+          for (const [label, selector] of [['店铺', ''], ['机台', '[data-testid=quick-machine]'], ['手机', '[data-testid=quick-orders]']]) {
+            if (selector) await page.locator(selector).click();
+            await page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
+            const covered = await coveredBySummary();
+            if (covered.length > 0) throw new Error(`${label}热点被摘要盖住：${covered.join('；')}`);
+          }
+          await page.locator('[data-testid=quick-scene]').click();
           await page.waitForSelector('[data-testid=growth-intro-title]', { timeout: 5000 });
         }
         if (mode === 'campaign') {

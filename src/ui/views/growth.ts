@@ -107,11 +107,14 @@ function machineCashNote(ctx: Ctx, line: GrowthLine): string | null {
 }
 
 function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): string {
+  // R1 是四项里做到两项；没做的是备选项。R2—R4 每条都必达，永久完成后按达成记录写「已记下」，不跟随后续窗口数字改口。
+  const optional = stage.id === 'R1';
   return stage.lines.map((line) => {
     const cashNote = machineCashNote(ctx, line);
     const settled = achievedView && stage.achieved;
-    const status = settled ? (line.done ? '已记下' : '不需要了') : (line.done ? '已记下' : '未完成');
-    const progress = settled ? (line.done ? '已记下' : '不需要了') : line.progress;
+    const recorded = line.done || !optional;
+    const status = settled ? (recorded ? '已记下' : '不需要了') : (line.done ? '已记下' : '未完成');
+    const progress = settled ? (recorded ? '已记下' : '不需要了') : line.progress;
     const note = settled ? '' : (cashNote ?? line.note);
     const go = settled || cashNote !== null ? null : growthGo(ctx, line);
     const button = go === null
@@ -138,8 +141,8 @@ export function renderGrowthSummary(ctx: Ctx): string {
   const place = ctx.ui === undefined || ctx.ui.page === 'scene' ? 'scene' : 'bar';
   const r1Open = view.stageId === 'R1' && ctx.state.growth.stageR1 === null;
   const nextLine = view.lines.map((line) => ({ line, go: growthGo(ctx, line) })).find((row) => row.go !== null);
-  const action = r1Open ? null : view.stageId === 'R1' && view.achieved ? 'growth' : nextLine?.go?.route ?? null;
-  const actionLabel = r1Open ? null : view.stageId === 'R1' && view.achieved ? '下一阶段' : nextLine?.go?.label ?? null;
+  const action = r1Open ? null : view.achieved ? 'growth' : nextLine?.go?.route ?? null;
+  const actionLabel = r1Open ? null : view.achieved ? (view.stageId === 'R1' ? '下一阶段' : '选下一个目标') : nextLine?.go?.label ?? null;
   const go = action && actionLabel
     ? `<button type="button" class="growth-go" data-action="growth-go" data-arg="${esc(action)}" data-testid="growth-next">${esc(actionLabel)}</button>`
     : '';

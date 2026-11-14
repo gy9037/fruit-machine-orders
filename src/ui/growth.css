@@ -10,12 +10,13 @@
 }
 .growth-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
 .growth-summary {
-  position: absolute;
-  z-index: 3;
-  top: calc(100% + 4px);
-  right: 0;
-  left: auto;
-  width: min(420px, calc(100vw - 16px));
+  position: fixed;
+  z-index: 4;
+  top: var(--growth-top, 60px);
+  left: var(--growth-left, 140px);
+  width: var(--growth-width, 460px);
+  max-height: var(--growth-max-height, 150px);
+  overflow: auto;
   margin: 0;
   padding: 2px 8px;
   box-sizing: border-box;

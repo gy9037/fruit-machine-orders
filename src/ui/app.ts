@@ -516,6 +516,8 @@ export class App {
       el.style.setProperty('--growth-left', `${sceneRect.left + left * scale}px`);
       el.style.setProperty('--growth-top', `${sceneRect.top + 4 * scale}px`);
       el.style.setProperty('--growth-width', `${width * scale}px`);
+      const ceiling = illustrated ? 246 : 100;
+      el.style.setProperty('--growth-max-height', `${Math.max(72, ceiling * scale)}px`);
     }
     // R30 通用确认弹窗：固定 1586×992 设计舞台（设计框 D[430,260,740,≥400]）。弹窗尺寸与系统页一致，
     // 不随各页 contain 规则改变；遮罩另按当前页舞台铺满 77% 黑。

@@ -2,6 +2,7 @@
 // 不盖阶段、不补人、不补果、不改计数。上限 21 个游戏日，记下 R4 就停。
 // 每日修理收入：src/domain/daily-income.ts 每个新日期发 20 币；创建日不发，漏掉的日子不补。
 // 21 天因此是 0 + 20×20 = 400 币（docs/design/numbers-spec.md 次日加 20、漏日不补）。
+// 经营只计新进的钱（卖果、订单、卖件等正数账）。machine_withdraw 是投进机台后又退回的本钱，单列「退回本钱」，不进经营。
 //
 // 每种玩法都追成长页上还差的条件：送尝入群、接预约、按缺的果押注开机、交货、发老客带新、升级、装插件。
 // 差别只在偏好和约束：
@@ -160,7 +161,7 @@ function runPath(domain, config, kind, strategy, start) {
   const seenStages = { R1: false, R2: false, R3: false, R4: false };
   const reached = { R1: null, R2: null, R3: null, R4: null };
   const days = [];
-  const bins = { 经营: 0, 阶段领奖: 0, 新日任务: 0, 旧lifetime: 0, 初心任务: 0, 每日修理收入: 0, 旧日任务: 0 };
+  const bins = { 经营: 0, 阶段领奖: 0, 新日任务: 0, 旧lifetime: 0, 初心任务: 0, 每日修理收入: 0, 退回本钱: 0, 旧日任务: 0 };
   let seenSeq = 0;
   let used = 0;
   const limit = Number(process.env.MAX_DAYS || DAYS);
@@ -206,7 +207,8 @@ function runPath(domain, config, kind, strategy, start) {
     });
     for (const entry of state.ledger) {
       if (entry.seq <= seenSeq || entry.delta <= 0) continue;
-      if (entry.reason === 'daily_income') bins.每日修理收入 += entry.delta;
+      if (entry.reason === 'machine_withdraw') bins.退回本钱 += entry.delta;
+      else if (entry.reason === 'daily_income') bins.每日修理收入 += entry.delta;
       else if (entry.reason === 'task_reward' && entry.refId.startsWith('growth:')) bins.阶段领奖 += entry.delta;
       else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:daily:')) bins.新日任务 += entry.delta;
       else if (entry.reason === 'task_reward' && entry.refId.startsWith('task:legacy-daily:')) bins.旧日任务 += entry.delta;
@@ -260,11 +262,11 @@ try {
   }
   for (const [kind, strategy] of jobs) reports.push(runPath(domain, validated.config, kind, strategy, start));
   console.log(JSON.stringify({ violations, rejections, reports }, null, 2));
-  console.log('玩法 档 阶段 天数 R1 R2 R3 R4 有效经营分 卡住 经营 阶段领奖 新日任务 旧lifetime 初心 每日修理收入');
+  console.log('玩法 档 阶段 天数 R1 R2 R3 R4 有效经营分 卡住 经营 退回本钱 阶段领奖 新日任务 旧lifetime 初心 每日修理收入');
   for (const report of reports) {
     const income = report.income;
     const at = report.reached;
-    console.log(`${report.name} ${report.kind} ${report.stage} ${report.days} ${at.R1 ?? '-'} ${at.R2 ?? '-'} ${at.R3 ?? '-'} ${at.R4 ?? '-'} ${report.businessMin} ${report.stuck} ${income.经营} ${income.阶段领奖} ${income.新日任务} ${income.旧lifetime} ${income.初心任务} ${income.每日修理收入}`);
+    console.log(`${report.name} ${report.kind} ${report.stage} ${report.days} ${at.R1 ?? '-'} ${at.R2 ?? '-'} ${at.R3 ?? '-'} ${at.R4 ?? '-'} ${report.businessMin} ${report.stuck} ${income.经营} ${income.退回本钱} ${income.阶段领奖} ${income.新日任务} ${income.旧lifetime} ${income.初心任务} ${income.每日修理收入}`);
   }
   console.log(`被提交前校验拒绝的次数 ${rejections}`);
   if (violations.length > 0 || rejections > 0) process.exitCode = 1;

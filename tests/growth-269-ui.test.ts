@@ -101,6 +101,31 @@ describe('#269 成长页入口', () => {
     expect(closed.text('[data-growth-task=r1-spin]')).toContain('已记下');
     expect(closed.text('[data-growth-task=r1-sale]')).toContain('不需要了');
     expect(closed.text('[data-growth-task=r1-sale]')).not.toContain('还差');
+    closed.click('[data-testid=growth-open-R4]');
+    for (const id of ['r4-produce', 'r4-sell', 'r4-flow', 'r4-funds']) {
+      const line = closed.text(`[data-growth-task=${id}]`);
+      expect(line).toContain('已记下');
+      expect(line).not.toContain('不需要了');
+    }
+  });
+
+  it('追踪中的目标达成后，摘要给出去成长页选下一个目标的入口，不改追踪', async () => {
+    const state = taught();
+    const fact = { eventId: 'stage:R1', seq: state.seq, businessMs: 0 };
+    state.growth.r1Spin = fact;
+    state.growth.r1Goal = { ...fact, eventId: 'goal' };
+    state.growth.stageR1 = fact;
+    state.growth.stageR2 = { ...fact, eventId: 'stage:R2' };
+    state.growth.campaignBuyerIds = ['a', 'b'];
+    state.growth.paidOpportunities = { a: ['1'], b: ['2'], c: ['3'], d: ['4'], e: ['5', '6'] };
+    state.growth.tracked = 'R2';
+    const h = await mount({ state, config, guide: false });
+    expect(h.text('[data-testid=growth-summary]')).toContain('招揽街坊');
+    expect(h.text('[data-testid=growth-summary]')).toContain('已达成');
+    expect(h.text('[data-testid=growth-next]')).toContain('选下一个目标');
+    h.click('[data-testid=growth-next]');
+    expect(h.text('[data-stage=R2] h3')).toContain('正在追踪');
+    expect(h.state().growth.tracked).toBe('R2');
   });
 
   it('玩家收起推广活动后，重绘不再自动展开', async () => {
