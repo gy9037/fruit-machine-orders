@@ -693,6 +693,22 @@ export function dailyRewardReady(state: GameState, config: GameConfig): boolean 
   return dailyCardViews(state, config).some((card) => card.done && !card.claimed);
 }
 
+/** 存档里已经处理过的最晚日期。任务日、快照日、日薪日和最近任务日都算。 */
+function dayHighWater(state: GameState): string | null {
+  const candidates = [
+    state.tasks.daily.day,
+    state.tasks.dailies.day,
+    state.flags.dailyIncomeDate,
+    ...state.tasks.dailies.recentDays.map((row) => row.day),
+  ];
+  let water: string | null = null;
+  for (const day of candidates) {
+    if (!isCalendarDate(day)) continue;
+    if (water === null || day > water) water = day;
+  }
+  return water;
+}
+
 function legacyTask(taskId: string) {
   return TASKS.find((task) => task.id === taskId && task.category === 'daily');
 }
@@ -762,7 +778,10 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
   }
   const carriedIds = tasks.carriedDailies.map((row) => row.id);
   if (new Set(carriedIds).size !== carriedIds.length) errors.push('日切待领重复');
-  const today = board.day ?? tasks.daily.day;
+  const water = dayHighWater(state);
+  if (water === null && (tasks.carriedDailies.length > 0 || tasks.carriedClaimed.length > 0)) {
+    errors.push('没有日期参照时不能有日任务待领或已领');
+  }
   const cardIds = new Set(board.cards.map((card) => card.id));
   const idOf = /^dy:(\d{4}-\d{2}-\d{2}):([1-3])$/;
   for (const card of board.cards) {
@@ -773,7 +792,8 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
     const matched = idOf.exec(row.id);
     if (!isCalendarDate(row.day) || !TEMPLATE_SET.has(row.template) || !STAGE_IDS.includes(row.stage) || matched === null || matched[1] !== row.day) errors.push('日切待领无效');
     else if (row.rewardCoins !== DAILIES_PILOT.rewardCoinsByStage[stageIndex(row.stage)]) errors.push('日切待领奖励无效');
-    if (today !== null && !(row.day < today)) errors.push('日切待领不是更早的分配日');
+    const pendingBound = board.day ?? water;
+    if (pendingBound !== null && !(row.day < pendingBound)) errors.push('日切待领不是更早的分配日');
     if (cardIds.has(row.id) || board.claimed.includes(row.id) || tasks.carriedClaimed.includes(row.id)) errors.push('日切待领和当天或已领记录冲突');
   }
   if (new Set(tasks.carriedClaimed).size !== tasks.carriedClaimed.length) errors.push('日切已领重复');
@@ -799,11 +819,11 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
       errors.push('日切已领编号无效');
       continue;
     }
-    if (today !== null && day > today) {
-      errors.push('日切已领晚于今天');
+    if (water === null || day > water || (board.day === null && day >= water)) {
+      errors.push(water === null ? '没有日期参照时不能有日任务已领' : '日切已领晚于已处理日期');
       continue;
     }
-    if (today !== null && day === today) claimedToday.push(id);
+    if (board.day !== null && day === board.day) claimedToday.push(id);
     else dayGroup(day).claimed.push(id);
   }
   if (claimedToday.length > 0) {

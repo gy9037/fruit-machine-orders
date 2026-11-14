@@ -406,6 +406,14 @@ function cardsUnplayable(domain, state, config, today) {
 
 function operate(domain, state, config, today, style = 'forced') {
   const done = [];
+  // 自然跑道先交已经接下的单。只盯新订单的话，第一次没交成的单会一直占着，付费买家始终是 0。
+  if (style === 'natural') {
+    for (const orderId of [...state.orders.active]) {
+      const delivered = send(domain, state, config, { type: 'DeliverOrder', orderId }, today);
+      done.push(delivered ? '交已接的单' : '交已接的单失败');
+      if (delivered) state = delivered;
+    }
+  }
   const orderId = state.orders.offered.find((id) => state.orders.byId[id]?.status === 'offered');
   if (orderId) {
     const accepted = send(domain, state, config, { type: 'AcceptOrder', orderId }, today);
@@ -436,16 +444,30 @@ function operate(domain, state, config, today, style = 'forced') {
       visits += 1;
       done.push('交流');
       if (style === 'natural') {
+        // 接待：DiscoverPreference 已经了解偏好。
+        // 苹果多于留给售果卡的 4 币时，RecommendPurchase 推荐买一枚，成交才扣果。
+        // 否则 Recommend 免费推荐入群，不扣果。来访由这条命令自己结束，不必再送客。
         const keep = applesFor(config, 4);
-        const fruitId = (state.inventory.fruits.apple ?? 0) > keep
-          ? 'apple'
-          : Object.keys(state.inventory.fruits).find((id) => id !== 'apple' && (state.inventory.fruits[id] ?? 0) > 0);
-        if (fruitId !== undefined) {
-          const sold = send(domain, state, config, { type: 'RecommendPurchase', visitId, fruitId }, today);
+        let received = false;
+        if ((state.inventory.fruits.apple ?? 0) > keep) {
+          const sold = send(domain, state, config, { type: 'RecommendPurchase', visitId, fruitId: 'apple' }, today);
           if (sold) {
             state = sold;
-            done.push('接待卖果');
-          } else {
+            received = true;
+            done.push('推荐购买');
+          }
+        }
+        if (!received && state.customers.activeVisitId === visitId) {
+          const joined = send(domain, state, config, { type: 'Recommend', visitId }, today);
+          if (joined) {
+            state = joined;
+            received = true;
+            done.push('推荐入群');
+          }
+        }
+        if (!received && state.customers.activeVisitId === visitId) {
+          const fruitId = Object.keys(state.inventory.fruits).find((id) => (state.inventory.fruits[id] ?? 0) > 0);
+          if (fruitId !== undefined) {
             const gifted = send(domain, state, config, { type: 'GiftTaste', visitId, fruitId }, today);
             if (gifted) {
               state = gifted;
@@ -493,7 +515,48 @@ function operate(domain, state, config, today, style = 'forced') {
     spins += 1;
   }
   if (spins > 0) done.push(`开机${spins}`);
-  const surplus = Object.values(state.inventory.items).filter((item) => item.location === 'warehouse').slice(0, 2).map((item) => item.id);
+  if (style === 'natural' && state.orders.active.length > 0) {
+    const wanted = new Set();
+    for (const id of state.orders.active) {
+      for (const demand of state.orders.byId[id]?.demands ?? []) {
+        if (demand.kind === 'fruit' && (state.inventory.fruits[demand.fruitId] ?? 0) < demand.qty) wanted.add(demand.fruitId);
+      }
+    }
+    let extra = 0;
+    for (let n = 0; n < 8 && wanted.size > 0; n += 1) {
+      const funded = send(domain, state, config, { type: 'InsertCoins', amountMinor: 500 }, today);
+      if (funded === null) break;
+      state = funded;
+      let betOk = false;
+      for (const symbolId of wanted) {
+        const bet = send(domain, state, config, { type: 'SetBet', symbolId, amount: 1 }, today);
+        if (bet) {
+          state = bet;
+          betOk = true;
+        }
+      }
+      if (!betOk) break;
+      const started = send(domain, state, config, { type: 'StartSpin' }, today);
+      if (started === null || started.machine.pendingSpin === null) break;
+      const finished = send(domain, started, config, { type: 'CompleteSpin', spinId: started.machine.pendingSpin.spinId }, today);
+      if (finished === null) break;
+      state = finished;
+      extra += 1;
+      for (const symbolId of [...wanted]) {
+        const stillShort = state.orders.active.some((id) => (state.orders.byId[id]?.demands ?? []).some((demand) => demand.kind === 'fruit' && demand.fruitId === symbolId && (state.inventory.fruits[symbolId] ?? 0) < demand.qty));
+        if (!stillShort) wanted.delete(symbolId);
+      }
+    }
+    if (extra > 0) done.push(`为订单开机${extra}`);
+    for (const orderId of [...state.orders.active]) {
+      const delivered = send(domain, state, config, { type: 'DeliverOrder', orderId }, today);
+      if (delivered) {
+        state = delivered;
+        done.push('补交已接的单');
+      }
+    }
+  }
+  const surplus = Object.values(state.inventory.items).filter((item) => item.location === 'warehouse' && (style !== 'natural' || item.kind !== 'component')).slice(0, 2).map((item) => item.id);
   if (surplus.length > 0) {
     const sold = send(domain, state, config, { type: 'SellLowPrice', itemIds: surplus }, today);
     done.push(sold ? '卖闲置' : '卖闲置失败');
@@ -729,8 +792,12 @@ function runNatural(domain, config, start) {
   const repeatBuyers = Object.values(growth.paidOpportunities).filter((ids) => ids.length >= 2).length;
   let stuck = '14 天里阶段列没有再往前。';
   if (growth.stageR1 === null) stuck = '卡在 R1：开机、卖果、交流、选定目标这几件里，不同的行动还不到 2 种。';
-  else if (growth.stageR2 === null) stuck = `卡在 R2：老客带新 ${growth.campaignBuyerIds.length}/2 位，付费买家 ${paidBuyers}/5 位，复购买家 ${repeatBuyers}/2 位。日任务阶段因此停在 R2。`;
-  else if (growth.stageR3 === null) stuck = `卡在 R3：整机 ${growth.machineLevelPeak}/2 级，插件 ${growth.componentLevelPeak}/2 级，配装开机 ${growth.loadoutSpinIds.length}/1 局。`;
+  else if (growth.stageR2 === null) {
+    const sample = state.orders.active.map((id) => state.orders.byId[id]).find((order) => order !== undefined);
+    const short = (sample?.demands ?? []).filter((demand) => demand.kind === 'fruit' && (state.inventory.fruits[demand.fruitId] ?? 0) < demand.qty).map((demand) => `${demand.fruitId} ${state.inventory.fruits[demand.fruitId] ?? 0}/${demand.qty}`).join('、');
+    stuck = `卡在 R2：老客带新 ${growth.campaignBuyerIds.length}/2 已够，复购买家 ${repeatBuyers}/2 已够，付费买家 ${paidBuyers}/5 还差 ${Math.max(0, 5 - paidBuyers)} 位。已接订单每天都交过，库存不够，例如 ${short || '没有缺口'}。日任务阶段因此停在 R2。`;
+  }
+  else if (growth.stageR3 === null) stuck = `卡在 R3：把整机升到二级（现在 ${growth.machineLevelPeak} 级）、升级一件增强插件到 2 级（现在 ${growth.componentLevelPeak} 级）、试用自己的配装 1 局（现在 ${growth.loadoutSpinIds.length} 局）。这三条要同时达到，日任务阶段才离开 R3。`;
   else if (growth.stageR4 === null) stuck = '卡在 R4：滚动窗口里的产出、售出、销路或本钱还没同时达到。';
   else stuck = '14 天里 R4 已经记下。';
   days.conclusion = stuck;
