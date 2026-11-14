@@ -1,7 +1,9 @@
 // #209 首片：R1 自主承接、成长事实、迁移和 R2–R4 未接入条件。
 import { describe, expect, it } from 'vitest';
+import { advancePersistPolicy } from '../src/app/game';
 import { createStore } from '../src/app/store';
 import {
+  advanceClock,
   applyGrowthHook,
   availableFundsMinor,
   checkInvariants,
@@ -9,10 +11,14 @@ import {
   evaluateGrowthWindow,
   firstRepairView,
   GROWTH_PILOT,
+  growthChrome,
   guideFactsComplete,
   SCHEMA_VERSION,
+  updateGrowth,
 } from '../src/domain';
 import type { GameState } from '../src/domain';
+import { renderGrowthSummary } from '../src/ui/views/growth';
+import type { Ctx } from '../src/ui/ctx';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MIGRATIONS, migratePayload } from '../src/persistence/migrations';
 import { SaveManager } from '../src/persistence/saves';
@@ -389,25 +395,178 @@ describe('#209 成长事实与 R1', () => {
     expect(checkInvariants(payer.s(), config)).toEqual([]);
   });
 
+  it('v14 的插件历史峰值迁进 componentLevelPeak，R3 仍不完成', () => {
+    const old = newState(config);
+    old.tasks.peaks.level = 3;
+    old.inventory.items = {};
+    const draft = structuredClone(old);
+    draft.schemaVersion = 14;
+    delete (draft as { growth?: unknown }).growth;
+    const migrated = migratePayload(draft, 14, SCHEMA_VERSION);
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) throw new Error(migrated.detail);
+    const state = migrated.value as GameState;
+    expect(state.growth.componentLevelPeak).toBeGreaterThanOrEqual(2);
+    expect(state.growth.componentLevelPeak).toBe(3);
+    expect(state.growth.machineLevelPeak).toBe(1);
+    expect(state.growth.loadoutSpinIds).toEqual([]);
+    expect(state.growth.stageR3).toBeNull();
+    const currentOnly = createInitialState({ sessionId: 'peak-now-209', seed: SEED, config, createdOn: localDate() });
+    const held = currentOnly.inventory.items.it_000001;
+    if (held?.upgrade === null || held?.upgrade === undefined) throw new Error('没有起始插件');
+    held.upgrade = { ...held.upgrade, level: 5 };
+    currentOnly.tasks.peaks.level = 0;
+    const raw = structuredClone(currentOnly);
+    raw.schemaVersion = 14;
+    delete (raw as { growth?: unknown }).growth;
+    const ignored = migratePayload(raw, 14, SCHEMA_VERSION);
+    expect(ignored.ok).toBe(true);
+    if (!ignored.ok) throw new Error(ignored.detail);
+    expect((ignored.value as GameState).growth.componentLevelPeak).toBe(0);
+  });
+
+  it('教学首抽之后的普通开奖是合格来源，教学完成后卖掉才计 r1-sale', () => {
+    const cell = config.machine.cells.find((item) => item.symbolId === 'apple' && item.multiplier === 5);
+    if (cell === undefined) throw new Error('没有苹果五倍格');
+    const cfg = forceStop(config, cell.id);
+    const d = driver(cfg, createInitialState({ sessionId: 'teach-gap-209', seed: SEED, config: cfg, createdOn: localDate() }));
+    d.ok(firstRepairView(d.s()).parts.find((part) => part.role === 'drive')!.repair!);
+    d.ok({ type: 'BuyFirstRepairBox' });
+    while (d.s().boxes !== null) d.ok({ type: 'Tick', online: true, deltaMs: 1000 });
+    d.ok(firstRepairView(d.s()).parts.find((part) => part.role === 'power')!.repair!);
+    d.ok({ type: 'InsertCoins', amountMinor: 100 });
+    d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    d.ok({ type: 'StartSpin' });
+    d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
+    expect(d.s().growth.excludedFruit.apple).toBe(20);
+    expect(d.s().inventory.fruits.apple).toBe(20);
+    spinOnce(d);
+    const extra = (d.s().inventory.fruits.apple ?? 0) - 20;
+    expect(extra).toBeGreaterThan(0);
+    expect(d.s().growth.excludedFruit.apple).toBe(20);
+    expect(d.s().growth.r1Spin).toBeNull();
+    const price = cfg.fruits.find((fruit) => fruit.id === 'apple')!.priceMinor;
+    expect(d.s().growth.samples.filter((row) => row.kind === 'produce').reduce((sum, row) => sum + row.valueMinor, 0)).toBe(extra * price);
+    d.ok({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
+    expect(guideFactsComplete(d.s())).toBe(true);
+    expect(d.s().growth.r1Sale).toBeNull();
+    expect(d.s().growth.excludedFruit.apple).toBeUndefined();
+    expect(d.s().inventory.fruits.apple).toBe(extra);
+    d.ok({ type: 'SellFruit', fruitId: 'apple', qty: extra });
+    expect(d.s().growth.r1Sale).not.toBeNull();
+    expect(d.s().growth.samples.filter((row) => row.kind === 'sell').reduce((sum, row) => sum + row.valueMinor, 0)).toBe(extra * price);
+    expect(checkInvariants(d.s(), cfg)).toEqual([]);
+  });
+
+  it('时钟走到的阶段达成立即保存；保存失败则不显示达成', () => {
+    let ready = newState(config);
+    ready.flags.firstUpgradeCompleted = true;
+    ready.growth.r1Spin = { eventId: 'spin:ready', seq: ready.seq, businessMs: 0 };
+    ready.growth.r1Goal = { eventId: 'goal:ready', seq: ready.seq, businessMs: 0 };
+    ready.growth.componentLevelPeak = 2;
+    ready = applyGrowthHook(ready, { type: 'MachineLevelReached', eventId: 'machine', level: 2 }, config);
+    ready = applyGrowthHook(ready, { type: 'QualifiedLoadoutSpinSettled', eventId: 'loadout', spinId: 'sp_000099', componentIds: ['it_000001'] }, config);
+    ready = applyGrowthHook(ready, { type: 'CampaignFirstOrderPaid', eventId: 'c1', buyerId: 'a', campaignId: 'camp', purchaseOpportunityId: 'p1', amountMinor: 100 }, config);
+    ready = applyGrowthHook(ready, { type: 'CampaignFirstOrderPaid', eventId: 'c2', buyerId: 'b', campaignId: 'camp', purchaseOpportunityId: 'p2', amountMinor: 100 }, config);
+    for (let i = 0; i < 5; i += 1) ready = applyGrowthHook(ready, { type: 'CommunityPurchaseFulfilled', eventId: `buy-${i}`, memberId: `mem-${i}`, purchaseOpportunityId: `op-${i}-a`, amountMinor: 100 }, config);
+    ready = applyGrowthHook(ready, { type: 'CommunityPurchaseFulfilled', eventId: 'rep-0', memberId: 'mem-0', purchaseOpportunityId: 'op-0-b', amountMinor: 100 }, config);
+    ready = applyGrowthHook(ready, { type: 'CommunityPurchaseFulfilled', eventId: 'rep-1', memberId: 'mem-1', purchaseOpportunityId: 'op-1-b', amountMinor: 100 }, config);
+    expect(ready.growth.stageR1).not.toBeNull();
+    expect(ready.growth.stageR2).not.toBeNull();
+    expect(ready.growth.stageR3).not.toBeNull();
+    ready.growth.businessMs = GROWTH_PILOT.r4WindowActiveMs - 1;
+    ready.growth.samples = [
+      { kind: 'produce', valueMinor: 12_000, businessMs: 1, eventId: 'produce:ready', qtyByFruit: { apple: 480 } },
+      { kind: 'sell', valueMinor: 10_000, businessMs: 1, eventId: 'sell:ready', qtyByFruit: { apple: 400 } },
+    ];
+    ready.wallet = { ...ready.wallet, cash: 20_000 };
+    ready.ledgerOpeningCash = 20_000;
+    ready.ledger = [];
+    ready = updateGrowth(ready, ready, [], config);
+    expect(ready.growth.stageR4).toBeNull();
+    expect(ready.growth.live?.full).toBe(false);
+    let saved = ready;
+    let reject = false;
+    let writes = 0;
+    const store = createStore({
+      initial: ready,
+      config,
+      assertInvariants: true,
+      advancePolicy: advancePersistPolicy,
+      persist: (candidate) => {
+        writes += 1;
+        if (reject) return 'rejected';
+        saved = candidate;
+        return 'committed';
+      },
+    });
+    const reached = store.advance(1, true);
+    expect(reached.ok).toBe(true);
+    if (!reached.ok) throw new Error(reached.reason);
+    expect(reached.events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'GrowthStageReached', stage: 'R4' })]));
+    expect(writes).toBe(1);
+    expect(store.getState().growth.stageR4).not.toBeNull();
+    expect(renderGrowthSummary({ state: store.getState(), config } as Ctx)).toContain('已达成');
+    const reloaded = createStore({ initial: structuredClone(saved), config, advancePolicy: advancePersistPolicy, persist: () => 'committed' });
+    expect(reloaded.getState().growth.stageR4).toEqual(store.getState().growth.stageR4);
+    reject = true;
+    const failed = createStore({
+      initial: ready,
+      config,
+      assertInvariants: true,
+      advancePolicy: advancePersistPolicy,
+      persist: () => 'rejected',
+    });
+    expect(failed.advance(1, true).ok).toBe(false);
+    expect(failed.getState().growth.stageR4).toBeNull();
+    expect(growthChrome(failed.getState(), config).achieved).toBe(false);
+    expect(renderGrowthSummary({ state: failed.getState(), config } as Ctx)).not.toContain('已达成');
+    const refreshed = createStore({ initial: structuredClone(ready), config, persist: () => 'committed' });
+    expect(refreshed.getState().growth.stageR4).toBeNull();
+    expect(renderGrowthSummary({ state: refreshed.getState(), config } as Ctx)).not.toContain('已达成');
+  });
+
   it('有效经营时钟推进 24 小时并重新载入，事实和窗口都保持正确', () => {
-    const d = taught();
+    const cell = config.machine.cells.find((item) => item.symbolId === 'apple' && item.multiplier === 5);
+    if (cell === undefined) throw new Error('没有苹果五倍格');
+    const cfg = forceStop(config, cell.id);
+    const d = driver(cfg, createInitialState({ sessionId: 'clock-209', seed: SEED, config: cfg, createdOn: localDate() }));
+    d.ok(firstRepairView(d.s()).parts.find((part) => part.role === 'drive')!.repair!);
+    d.ok({ type: 'BuyFirstRepairBox' });
+    while (d.s().boxes !== null) d.ok({ type: 'Tick', online: true, deltaMs: 1000 });
+    d.ok(firstRepairView(d.s()).parts.find((part) => part.role === 'power')!.repair!);
+    d.ok({ type: 'InsertCoins', amountMinor: 100 });
+    d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    d.ok({ type: 'StartSpin' });
+    d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
+    d.ok({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
     spinOnce(d);
     d.ok({ type: 'TrackGrowthStage', stage: 'R2' });
-    const fact = d.s().growth.stageR1;
-    const produced = d.s().growth.live?.producedMinor ?? 0;
+    let state = d.s();
+    const fact = state.growth.stageR1;
+    const clock = state.growth.businessMs;
     expect(fact).not.toBeNull();
-    expect(produced).toBeGreaterThan(0);
-    const clock = d.s().growth.businessMs;
-    d.advance(86_400_000, false);
-    expect(d.s().growth.businessMs).toBe(clock);
-    d.advance(24 * 60 * 60 * 1000, true);
-    expect(d.s().growth.businessMs - clock).toBe(24 * 60 * 60 * 1000);
-    expect(d.s().growth.stageR1).toEqual(fact);
-    expect(d.s().growth.live?.producedMinor ?? 0).toBe(0);
-    d.reload();
-    expect(d.s().growth.stageR1).toEqual(fact);
-    expect(d.s().growth.businessMs - clock).toBe(24 * 60 * 60 * 1000);
-    expect(d.s().growth.live?.producedMinor ?? 0).toBe(0);
-    expect(checkInvariants(d.s(), config)).toEqual([]);
-  }, 180_000);
+    expect(state.growth.live?.producedMinor ?? 0).toBeGreaterThan(0);
+    for (let i = 0; i < 86_400; i += 1) {
+      const step = advanceClock(state, 1000, false, { config: cfg });
+      if (!step.ok) throw new Error(step.reason);
+      state = step.state;
+    }
+    expect(state.growth.businessMs).toBe(clock);
+    for (let i = 0; i < 86_400; i += 1) {
+      const step = advanceClock(state, 1000, true, { config: cfg });
+      if (!step.ok) throw new Error(step.reason);
+      state = step.state;
+    }
+    expect(state.growth.businessMs - clock).toBe(24 * 60 * 60 * 1000);
+    expect(state.growth.live?.producedMinor ?? 0).toBe(0);
+    expect(state.growth.stageR1).toEqual(fact);
+    const decoded = decodeEnvelope(JSON.stringify(buildEnvelope(state, { seq: Math.max(1, state.seq), savedAt: 1, gameVersion: 'test', writer: { writerId: 't', writerGeneration: 1 } })), { config: cfg });
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) throw new Error(decoded.detail);
+    expect(decoded.state.growth.stageR1).toEqual(fact);
+    expect(decoded.state.growth.businessMs).toBe(state.growth.businessMs);
+    expect(decoded.state.growth.live?.producedMinor ?? 0).toBe(0);
+    expect(checkInvariants(decoded.state, cfg)).toEqual([]);
+  });
 });

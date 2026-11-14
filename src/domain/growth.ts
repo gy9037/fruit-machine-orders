@@ -72,12 +72,24 @@ export function uncertainTeachingFruit(state: Pick<GameState, 'inventory' | 'fir
   return qty > 0 ? { apple: qty } : {};
 }
 
-/** v14→v15：保留任务/订单/领奖由调用方原样带走。这里不补行动、不发钱、不按余额造窗口。 */
+/**
+ * v14→v15：保留任务/订单/领奖由调用方原样带走。这里不补行动、不发钱、不按余额造窗口。
+ * tasks.peaks.level 是组件升级等级的历史峰值：observe 只统计 kind 为 component 的物品，再与已存峰值取最大。
+ * 教程维修件是 material，不进这个峰值。卸下后当前等级会变，峰值不退，所以迁移只读峰值。
+ */
 export function migrateGrowth(state: GameState): GrowthState {
   const growth = initialGrowth({ legacyLifetime: true, introDismissed: true });
   growth.excludedFruit = uncertainTeachingFruit(state);
   if (guideFactsComplete(state)) growth.anchorSeq = state.seq;
+  const level = state.tasks?.peaks?.level;
+  if (Number.isSafeInteger(level) && level > growth.componentLevelPeak) growth.componentLevelPeak = level;
   return growth;
+}
+
+function teachingSpinId(state: GameState): string | null {
+  const repair = state.firstRepair;
+  if (repair.mode !== 'required' || repair.version !== 2) return null;
+  return repair.teachingSpin?.spinId ?? null;
 }
 
 export function addBusinessMs(state: GameState, ms: number): GameState {
@@ -188,24 +200,53 @@ function better(current: GrowthWindowEval | null, next: GrowthWindowEval): Growt
   return next.producedMinor + next.soldMinor > current.producedMinor + current.soldMinor ? next : current;
 }
 
-function closeStages(state: GameState, growth: GrowthState, config: GameConfig): GrowthState {
+function inWindow(at: number, now: number, width: number): boolean {
+  return at > now - width && at <= now;
+}
+
+/** 只有时点前移、窗口成员和资金输入都没变时，沿用上次评估。 */
+function slideLive(before: GameState, after: GameState, growth: GrowthState): GrowthWindowEval | null {
+  const live = growth.live;
+  if (live === null || live.businessMs !== before.growth.businessMs) return null;
+  const now = growth.businessMs;
+  const prev = before.growth.businessMs;
+  const width = GROWTH_PILOT.r4WindowActiveMs;
+  if ((prev >= width) !== (now >= width)) return null;
+  if (before.wallet !== after.wallet || before.machine.credit !== after.machine.credit || before.machine.slots !== after.machine.slots || before.inventory.items !== after.inventory.items) return null;
+  if (before.growth.campaignPaymentReservedMinor !== growth.campaignPaymentReservedMinor) return null;
+  if (growth.samples !== before.growth.samples) return null;
+  for (const entry of growth.samples) {
+    if (inWindow(entry.businessMs, prev, width) !== inWindow(entry.businessMs, now, width)) return null;
+  }
+  return live.businessMs === now ? live : { ...live, businessMs: now };
+}
+
+function closeStages(before: GameState, after: GameState, growth: GrowthState, config: GameConfig): GrowthState {
   let next = growth;
-  const tutorial = guideFactsComplete(state);
-  if (next.anchorSeq === null && tutorial) next = { ...next, anchorSeq: state.seq };
+  const tutorial = guideFactsComplete(after);
+  if (next.anchorSeq === null && tutorial) next = { ...next, anchorSeq: after.seq };
   if (next.stageR1 === null && tutorial && distinctR1(next) >= GROWTH_PILOT.r1RequiredDistinctActions) {
-    next = { ...next, stageR1: stamp({ ...state, growth: next }, 'stage:R1') };
+    next = { ...next, stageR1: stamp({ ...after, growth: next }, 'stage:R1') };
   }
   const r2 = next.campaignBuyerIds.length >= 2 && paidBuyerCount(next) >= 5 && repeatBuyerCount(next) >= 2;
-  if (next.stageR2 === null && next.stageR1 !== null && r2) next = { ...next, stageR2: stamp({ ...state, growth: next }, 'stage:R2') };
+  if (next.stageR2 === null && next.stageR1 !== null && r2) next = { ...next, stageR2: stamp({ ...after, growth: next }, 'stage:R2') };
   const r3 = next.machineLevelPeak >= 2 && next.componentLevelPeak >= 2 && next.loadoutSpinIds.length >= 1;
-  if (next.stageR3 === null && next.stageR1 !== null && r3) next = { ...next, stageR3: stamp({ ...state, growth: next }, 'stage:R3') };
-  const live = evaluateGrowthWindow(next, availableFundsMinor({ ...state, growth: next }, config));
+  if (next.stageR3 === null && next.stageR1 !== null && r3) next = { ...next, stageR3: stamp({ ...after, growth: next }, 'stage:R3') };
+  const slid = slideLive(before, after, next);
+  if (slid !== null) {
+    let stamped = slid === next.live ? next : { ...next, live: slid };
+    if (stamped.stageR4 === null && stamped.stageR1 !== null && stamped.stageR2 !== null && stamped.stageR3 !== null && slid.allMet) {
+      stamped = { ...stamped, stageR4: stamp({ ...after, growth: stamped }, 'stage:R4') };
+    }
+    return stamped;
+  }
+  const live = evaluateGrowthWindow(next, availableFundsMinor({ ...after, growth: next }, config));
   if (next.stageR4 === null && next.stageR1 !== null && next.stageR2 !== null && next.stageR3 !== null && live.allMet) {
-    next = { ...next, stageR4: stamp({ ...state, growth: next }, 'stage:R4') };
+    next = { ...next, stageR4: stamp({ ...after, growth: next }, 'stage:R4') };
   }
   const width = GROWTH_PILOT.r4WindowActiveMs;
-  const samples = next.samples.filter((entry) => entry.businessMs > next.businessMs - width && entry.businessMs <= next.businessMs);
-  return { ...next, live, best: better(next.best, live), samples };
+  const samples = next.samples.filter((entry) => inWindow(entry.businessMs, next.businessMs, width));
+  return { ...next, live, best: better(next.best, live), samples: samples.length === next.samples.length ? next.samples : samples };
 }
 
 function noteSale(growth: GrowthState, after: GameState, countR1: boolean, qualified: number, paid: boolean, eventId: string, fruitQty: Record<string, number>, valueMinor: number): GrowthState {
@@ -252,19 +293,19 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
   const tutorialBefore = guideFactsComplete(before);
   for (const event of events) {
     if (event.type === 'SpinCompleted') {
-      const teaching = !tutorialBefore;
+      const teachingGrant = event.spinId === teachingSpinId(before) || event.spinId === teachingSpinId(after);
       let qualifiedValue = 0;
       const qtyByFruit: Record<string, number> = {};
       for (const [fruitId, qty] of Object.entries(event.fruitGrant)) {
         if (qty <= 0) continue;
-        if (teaching) growth = { ...growth, excludedFruit: addExcluded(growth.excludedFruit, fruitId, qty) };
+        if (teachingGrant) growth = { ...growth, excludedFruit: addExcluded(growth.excludedFruit, fruitId, qty) };
         else {
           const value = qty * unitBase(config, fruitId);
           qualifiedValue += value;
           qtyByFruit[fruitId] = qty;
         }
       }
-      if (!teaching && qualifiedValue > 0) {
+      if (!teachingGrant && qualifiedValue > 0) {
         growth = pushWindow(growth, { kind: 'produce', valueMinor: qualifiedValue, businessMs: growth.businessMs, eventId: `produce:${event.spinId}`, qtyByFruit });
       }
       if (tutorialBefore && growth.r1Spin === null) growth = { ...growth, r1Spin: stamp({ ...after, growth }, `spin:${event.spinId}`) };
@@ -328,8 +369,20 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
     }
   }
   growth = { ...growth, excludedFruit: clampExcluded(growth.excludedFruit, after.inventory.fruits) };
-  growth = closeStages(after, growth, config);
+  growth = closeStages(before, after, growth, config);
   return { ...after, growth };
+}
+
+export function growthStageEvents(before: GameState, after: GameState): DomainEvent[] {
+  const stages = [
+    ['R1', before.growth.stageR1, after.growth.stageR1],
+    ['R2', before.growth.stageR2, after.growth.stageR2],
+    ['R3', before.growth.stageR3, after.growth.stageR3],
+    ['R4', before.growth.stageR4, after.growth.stageR4],
+  ] as const;
+  return stages.flatMap(([stage, prev, next]) => prev === null && next !== null
+    ? [{ type: 'GrowthStageReached' as const, seq: after.seq, stage }]
+    : []);
 }
 
 export function trackGrowthStage(state: GameState, stage: string): HandlerResult {
@@ -505,7 +558,7 @@ export function growthBoard(state: GameState, config: GameConfig): GrowthBoardSt
     ],
     R3: [
       { id: 'r3-machine', title: '把整机升到二级', progress: `${state.growth.machineLevelPeak}/2`, done: state.growth.machineLevelPeak >= 2, route: 'growth', routeLabel: '看说明', note: '整机等级还没接入。首修和插件等级都不算。' },
-      { id: 'r3-component', title: '升级一件增强插件', progress: `${Math.min(2, state.growth.componentLevelPeak)}/2`, done: state.growth.componentLevelPeak >= 2, route: 'workshop', routeLabel: '去改装台', note: '只认之后升到 2 级的增强插件。' },
+      { id: 'r3-component', title: '升级一件增强插件', progress: `${Math.min(2, state.growth.componentLevelPeak)}/2`, done: state.growth.componentLevelPeak >= 2, route: 'workshop', routeLabel: '去改装台', note: '按插件历史峰值和之后的升级。教程维修件不算。' },
       { id: 'r3-trial', title: '试用自己的配装', progress: `${state.growth.loadoutSpinIds.length}/1`, done: state.growth.loadoutSpinIds.length >= 1, route: 'machine', routeLabel: '去机台', note: '开局配装快照还没接入。' },
     ],
     R4: r4,

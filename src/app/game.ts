@@ -117,6 +117,7 @@ export interface GameOptions {
  * 收购换轮（#115：消耗收购 RNG、换报价与额度，须与 RNG 一起提交后才发布）。
  */
 const SAVE_NOW_EVENTS: ReadonlySet<DomainEvent['type']> = new Set([
+  'GrowthStageReached',
   'TaskDayChanged',
   'OrderExpired',
   'OrderOffered',

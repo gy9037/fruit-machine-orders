@@ -3,7 +3,7 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
-import { claimGrowthReward, dismissGrowthIntro, trackGrowthStage, updateGrowth } from './growth';
+import { claimGrowthReward, dismissGrowthIntro, growthStageEvents, trackGrowthStage, updateGrowth } from './growth';
 import { claimTask, completeGuide, tasksOnDate, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
@@ -129,8 +129,11 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
 
 function trackTasks(before: GameState, after: GameState, events: DomainEvent[], today: string | undefined, config: GameConfig): { state: GameState; events: DomainEvent[] } {
   const state = updateGrowth(before, updateTasks(before, after, events, today), events, config);
-  const date = state.tasks.daily.day;
-  return { state, events: date !== null && date !== before.tasks.daily.day ? [...events, { type: 'TaskDayChanged', seq: state.seq, date }] : events };
+  const reached = growthStageEvents(before, state);
+  const dated = state.tasks.daily.day !== null && state.tasks.daily.day !== before.tasks.daily.day
+    ? [{ type: 'TaskDayChanged' as const, seq: state.seq, date: state.tasks.daily.day }]
+    : [];
+  return { state, events: reached.length === 0 && dated.length === 0 ? events : [...events, ...reached, ...dated] };
 }
 
 function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {

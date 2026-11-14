@@ -9,6 +9,8 @@ export type DomainEvent =
   | { type: 'TaskRewardClaimed'; seq: number; taskId: string; amount: Money }
   | { type: 'GuideCompleted'; seq: number }
   | { type: 'GrowthStageTracked'; seq: number; stage: 'R1' | 'R2' | 'R3' | 'R4' }
+  /** 阶段第一次永久达成。Tick 盖章时也发，保存策略据此立即落盘。 */
+  | { type: 'GrowthStageReached'; seq: number; stage: 'R1' | 'R2' | 'R3' | 'R4' }
   | { type: 'GrowthIntroDismissed'; seq: number }
   | { type: 'GrowthRewardClaimed'; seq: number; stage: 'R2' | 'R3' | 'R4'; family: string; amount: Money }
   /** #209 本次来访交流。按 visitId 去重，不扣果。已知偏好也会发。 */
