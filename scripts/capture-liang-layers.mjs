@@ -10,9 +10,10 @@
 //    直到当前访客的 candidateKey 是 liang_shu。种子固定，同一配置下顺序固定。
 // 3. 把这档写进 localStorage（fmo:v1:slotA / head），并写上 prologueSeen 与跳过引导，
 //    页面一打开就是梁叔坐在场景里。
-// 4. 悬停：有分层包时在人物层 liangshu-visible 的框里按网格找第一个能点到接待热区的点，
-//    找不到立刻报错。没有分层包时移到 hs-visit 的中心。
-// 5. 接待：点击同一位置；打不开再点 hs-reception。
+// 4. 悬停：有分层包时用下一步找到的人物点；没有分层包时移到 hs-visit 的中心。
+// 5. 人物可点：有分层包时，取人物层里落在 person_hit_path 内的不透明像素，
+//    elementFromPoint 必须落在梁叔的热区按钮上，再点开接待页。点不开直接失败并报坐标。
+//    没有分层包时点 hs-visit 的中心，同样不改点别的热区。
 // 6. 空凳：点 data-testid=visit-dismiss，等接待页和在座访客都消失。
 
 import { createServer } from 'vite';
@@ -190,34 +191,76 @@ async function pointOnLiang(page) {
     if (!box) throw new Error('没有分层包，也找不到 hs-visit');
     return { x: box.x + box.width / 2, y: box.y + box.height / 2, layered: false };
   }
-  const found = await page.evaluate(() => {
+  await page.waitForFunction(() => {
     const img = document.querySelector('[data-liang-state="sitting-fixed"] [data-layer-id="liangshu-visible"]');
-    if (img === null) return { ok: false, reason: '坐姿画面里没有人物层 liangshu-visible' };
-    const box = img.getBoundingClientRect();
-    if (box.width < 1 || box.height < 1) {
-      return { ok: false, reason: `人物层 liangshu-visible 的框是空的（${box.width}×${box.height}）` };
-    }
-    const step = Math.max(4, Math.min(12, Math.floor(Math.min(box.width, box.height) / 12) || 4));
-    const seen = new Map();
-    let samples = 0;
-    const hitsButton = (el) => {
-      const button = el?.closest('button');
-      return button?.getAttribute('data-testid') === 'hs-visit' || button?.getAttribute('data-key') === 'hs-visit';
+    return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0;
+  }, null, { timeout: 5000 });
+  const found = await page.evaluate(async () => {
+    const img = document.querySelector('[data-liang-state="sitting-fixed"] [data-layer-id="liangshu-visible"]');
+    if (!(img instanceof HTMLImageElement)) return { ok: false, reason: '坐姿画面里没有人物层 liangshu-visible' };
+    const button = document.querySelector('[data-liang-hit] button');
+    const clip = button?.getAttribute('style') ?? '';
+    const hit = clip.match(/path\(\s*evenodd\s*,\s*'([^']*)'/);
+    if (hit === null) return { ok: false, reason: '梁叔热区按钮上没有 person_hit_path' };
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', hit[1]);
+    svg.appendChild(path);
+    document.body.appendChild(svg);
+    const cols = Math.min(img.naturalWidth, 64);
+    const rows = Math.min(img.naturalHeight, 64);
+    const canvas = document.createElement('canvas');
+    canvas.width = cols;
+    canvas.height = rows;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (ctx === null) { svg.remove(); return { ok: false, reason: '无法读取人物层像素' }; }
+    ctx.drawImage(img, 0, 0, cols, rows);
+    let pixels;
+    try { pixels = ctx.getImageData(0, 0, cols, rows).data; }
+    catch { svg.remove(); return { ok: false, reason: '人物层图片无法读取像素' }; }
+    const group = img.closest('.liang-layer-group');
+    if (group === null) { svg.remove(); return { ok: false, reason: '人物层不在分层组里' }; }
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
+    group.appendChild(probe);
+    const hitsButton = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      const foundButton = el?.closest('button');
+      return foundButton?.getAttribute('data-testid') === 'hs-visit' || foundButton?.getAttribute('data-key') === 'hs-visit';
     };
-    for (let y = box.top + step / 2; y < box.bottom; y += step) {
-      for (let x = box.left + step / 2; x < box.right; x += step) {
-        samples += 1;
+    let opaque = 0;
+    let inPath = 0;
+    const seen = new Map();
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        if ((pixels[(row * cols + col) * 4 + 3] ?? 0) < 16) continue;
+        opaque += 1;
+        const localX = img.offsetLeft + (col + 0.5) / cols * img.offsetWidth;
+        const localY = img.offsetTop + (row + 0.5) / rows * img.offsetHeight;
+        if (!path.isPointInFill(new DOMPoint(localX, localY))) continue;
+        inPath += 1;
+        probe.style.left = `${localX}px`;
+        probe.style.top = `${localY}px`;
+        const rect = probe.getBoundingClientRect();
+        const x = rect.left;
+        const y = rect.top;
+        if (hitsButton(x, y)) {
+          probe.remove();
+          svg.remove();
+          return { ok: true, x, y, opaque, inPath };
+        }
         const el = document.elementFromPoint(x, y);
-        if (hitsButton(el)) return { ok: true, x, y, samples };
         const label = el === null ? 'null' : `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 3).join('.')}`;
         seen.set(label, (seen.get(label) ?? 0) + 1);
       }
     }
+    probe.remove();
+    svg.remove();
     const top = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, count]) => `${name}×${count}`).join('，');
-    return {
-      ok: false,
-      reason: `人物层 liangshu-visible 框内 ${samples} 个网格点都没有命中接待热区按钮（框 ${Math.round(box.width)}×${Math.round(box.height)}，步长 ${step}）。采样落点：${top || '无'}`,
-    };
+    if (inPath === 0) {
+      return { ok: false, reason: `人物层有 ${opaque} 个不透明采样，没有一个落在 person_hit_path 里` };
+    }
+    return { ok: false, reason: `person_hit_path 内 ${inPath} 个不透明采样都没有点中梁叔热区按钮。落点：${top || '无'}` };
   });
   if (!found.ok) throw new Error(found.reason);
   return { x: found.x, y: found.y, layered: true };
@@ -277,10 +320,12 @@ async function captureWindow(browser, save, viewport, shots) {
     try {
       await page.waitForSelector('[data-testid=visit-page]', { timeout: 4000 });
     } catch {
-      await page.locator('[data-testid=hs-reception]').click();
-      await page.waitForSelector('[data-testid=visit-page]', { timeout: 5000 });
+      throw new Error(`点击人物 (${Math.round(point.x)}, ${Math.round(point.y)}) 没有打开接待页`);
     }
-    await page.waitForFunction(() => document.body.innerText.includes('梁叔'));
+    const visitName = await page.locator('[data-testid=visit-page]').innerText();
+    if (!visitName.includes('梁叔')) {
+      throw new Error(`点击人物 (${Math.round(point.x)}, ${Math.round(point.y)}) 打开的接待页不是梁叔`);
+    }
     await shoot(page, join(outDir, `${tag}-visit.png`));
     await record('visit');
 
