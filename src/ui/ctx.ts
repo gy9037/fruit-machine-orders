@@ -76,7 +76,10 @@ export interface SpinAnim {
   spinId: string;
   /** 当前亮起的格位序号（跑灯路径上的位置）。 */
   cell: number;
-  phase: 'run' | 'land' | 'static';
+  phase: 'run' | 'land' | 'static' | 'train';
+  /** 火车已经点亮的路线格，按走过的顺序。 */
+  trainLit?: readonly number[];
+  trainLabel?: string;
 }
 
 export interface CompletedBox {
@@ -278,6 +281,10 @@ export function dryRun(state: GameState, config: GameConfig, body: CommandBody, 
     return { ok: false, reason: `无法试算：${e instanceof Error ? e.message : String(e)}`, code: 'E_THROW' };
   }
   if (result.ok) return { ok: true, state: result.state, events: result.events };
+  if (body.type === 'UpgradeMachine' || body.type === 'SetRuleProfile') {
+    const text = result.detail ?? rejectText(result.reason);
+    return { ok: false, reason: text, code: result.reason, ...(result.detail === undefined ? {} : { detail: result.detail }) };
+  }
   if (result.reason === 'E_RTP_CAP') {
     if (body.type === 'StartSpin') return { ok: false, reason: `不能启动：组件组合回收率超过配置上限 ${ratioText(config.components.rtpCap).replace(/^×/, '')}，请到改装工作台卸下或调整组件；原装配与资产保留。`, code: result.reason };
     const operation = body.type === 'UninstallComponent' ? '卸下'

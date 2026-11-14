@@ -2,7 +2,7 @@
 // 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
 // #120 机台分账：投币换机台分、押分只扣整数分；余额、可押整数分、还差金额都读领域 creditBalance／coinsNeeded，UI 不另算。
 
-import { betCost, tutorialFacts, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, settle, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState } from '../../domain';
+import { betCost, tutorialFacts, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, settle, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState, upgradeCostMinor, upgradeSalesNeedMinor, CLASSIC_PROFILE_LABEL, MIXED_PROFILE_LABEL, MIXED_RULE_VERSION, SYSTEMS_PILOT_NOTICE } from '../../domain';
 import type { CreditBalance, GameState, PendingSpin, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, inventoryFruitIcon, symbolDrawAsset, symbolDrawId } from '../assets';
 import { betPresetTarget } from '../bets';
@@ -141,18 +141,23 @@ function lamps(ctx: Ctx, s: GameState): string {
   const pending = s.machine.pendingSpin;
   const last = s.machine.lastSpin;
   // 主停：动画中只亮当前格；无动画时优先读 pending，否则读上局首格。
-  const mainStop = anim !== null ? (anim.phase === 'run' ? null : anim.cell) : pending !== null ? null : (last?.stops[0] ?? null);
-  // 送灯只在已入库的 lastSpin 上展示；pending 尚未停灯时不提前泄露。
+  const trainWalk = anim?.phase === 'train';
+  const trainStill = anim?.phase === 'static' && pending?.luck?.playId === 'train';
+  const mainStop = trainWalk ? (pending?.stops[0] ?? null) : anim !== null ? (anim.phase === 'run' ? null : anim.cell) : pending !== null ? null : (last?.stops[0] ?? null);
+  // 送灯只在已入库的 lastSpin 上展示。火车演出按已锁定的路线逐格点亮，不重抽。
   const gifts = new Map<number, 'payout' | 'empty' | 'eaten'>();
   if (pending === null && last?.luck !== null && last?.luck !== undefined) {
     for (const lamp of last.luck.lamps) gifts.set(lamp.cellIndex, lamp.result);
+  } else if ((trainWalk || trainStill) && pending?.luck != null) {
+    const lit = new Set(trainStill ? pending.luck.lamps.map((lamp) => lamp.cellIndex) : (anim?.trainLit ?? []));
+    for (const lamp of pending.luck.lamps) if (lit.has(lamp.cellIndex)) gifts.set(lamp.cellIndex, lamp.result);
   }
   return ctx.config.machine.cells
     .map((cell) => {
       const pos = ringPosition(cell.index);
       const rect = lampRect(pos.row, pos.col);
       const bet = cell.symbolId === null ? 0 : (s.machine.bets[cell.symbolId] ?? 0);
-      const running = anim?.phase === 'run' && anim.cell === cell.index;
+      const running = (anim?.phase === 'run' || anim?.phase === 'train') && anim.cell === cell.index;
       const hit = mainStop === cell.index;
       const gift = gifts.get(cell.index);
       if (cell.symbolId === null) {
@@ -220,11 +225,55 @@ function centerDisplay(ctx: Ctx, s: GameState, ui: SpinUi): string {
       : last !== null
         ? '本局已入库'
         : '待启动';
+  const playLabel = pending?.luck?.playId === 'train' ? 'LUCK · 火车' : pending?.luck?.playId === 'eat' ? 'LUCK · 吃灯' : pending?.luck?.playId === 'gift1' ? 'LUCK · 送1灯' : pending?.luck?.playId === 'gift2' ? 'LUCK · 送2灯' : pending?.luck?.playId === 'gift3' ? 'LUCK · 送3灯' : '';
+  const showPlay = playLabel !== '' && (anim?.phase === 'train' || anim?.phase === 'land' || anim?.phase === 'static');
   const small = pending !== null ? '结果自动入库 · 明细见左侧' : last !== null ? '最近一局见左侧短卡' : '押中对应图案才计奖';
   return `<div class="display m35-display at" data-testid="machine-display" ${at([902, 586, 382, 36])} title="${esc(small)}">
-    <span class="display-big">${esc(big)}</span>
+    <span class="display-big">${esc(showPlay ? playLabel : big)}</span>
     <span class="display-small">${esc(small)}</span>
   </div>`;
+}
+
+function luckBanner(ctx: Ctx, s: GameState): string {
+  const anim = ctx.ui.spin;
+  const pending = s.machine.pendingSpin;
+  const play = pending?.luck?.playId;
+  if (play === undefined || (anim?.phase !== 'train' && anim?.phase !== 'land' && anim?.phase !== 'static')) return '';
+  const label = play === 'train' ? 'LUCK · 火车' : play === 'eat' ? 'LUCK · 吃灯' : play === 'gift1' ? 'LUCK · 送1灯' : play === 'gift2' ? 'LUCK · 送2灯' : 'LUCK · 送3灯';
+  const skip = anim?.phase === 'train' ? '<button type="button" data-action="spin-skip" data-testid="spin-skip">跳过</button>' : '';
+  return `<div class="luck-banner" data-testid="luck-play-banner" data-play="${play}"><strong>${esc(label)}</strong>${skip}</div>`;
+}
+
+function machineGrowthPanel(ctx: Ctx): string {
+  const s = ctx.state;
+  if (s === null) return '';
+  const need = upgradeSalesNeedMinor(ctx.scale);
+  const cost = upgradeCostMinor(ctx.scale);
+  const sales = s.growth.paidFruitBaseMinor;
+  const salesMet = sales >= need;
+  const availableCash = s.wallet.cash - s.wallet.frozen;
+  const gap = Math.max(0, cost - availableCash);
+  const level = s.machine.level;
+  const profile = s.machine.ruleProfile === 'mixed' ? 'mixed' : 'classic';
+  const profileName = profile === 'mixed' ? MIXED_PROFILE_LABEL : CLASSIC_PROFILE_LABEL;
+  const upgrade = level < 2 && salesMet ? trial(ctx, { type: 'UpgradeMachine', txnId: 'preview' }) : null;
+  const target = profile === 'mixed' ? 'classic' : 'mixed';
+  const switched = level >= 2 ? trial(ctx, { type: 'SetRuleProfile', profile: target }) : null;
+  const upgradeNote = level >= 2 ? '整机已经是二级。' : salesMet ? (gap > 0 ? `还差 ${money(gap, ctx.scale)} 币。升级花 ${money(cost, ctx.scale)} 币，不耗材料。` : `可以花 ${money(cost, ctx.scale)} 币升级，不耗材料。`) : `营业水果还差 ${money(need - sales, ctx.scale)} 币基础价值。`;
+  const switchNote = level < 2 ? '升到二级后可以换到试跑规则档，也可以再换回经典档。' : switched?.ok ? (target === 'mixed' ? '可以换到试跑规则档。默认仍是经典档。' : '可以换回经典档。') : (switched?.reason ?? '');
+  const upgradeButton = level >= 2 || !salesMet ? '' : `<button type="button" data-action="upgrade-machine" data-testid="upgrade-machine"${upgrade?.ok ? '' : ''}>升到二级 · ${money(cost, ctx.scale)} 币</button>`;
+  const switchButton = level < 2 ? '' : `<button type="button" data-action="rule-profile" data-arg="${target}" data-testid="rule-profile">${target === 'mixed' ? '换到试跑规则档' : '换回经典档'}</button>`;
+  const pendingPlay = s.machine.pendingSpin?.luck?.playId ?? s.machine.lastSpin?.luck?.playId ?? 'none';
+  return `<section class="mc-growth" data-testid="machine-growth" data-pending-play="${pendingPlay}">
+    <h2>整机</h2>
+    <p data-testid="machine-level">当前 ${level === 2 ? '二级' : '一级'} · ${esc(profileName)}</p>
+    <p data-testid="machine-upgrade-progress">营业水果 ${esc(money(sales, ctx.scale))} / ${esc(money(need, ctx.scale))} 币</p>
+    <p data-testid="machine-upgrade-gap">${esc(upgradeNote)}</p>
+    ${upgradeButton}
+    <p data-testid="machine-rule">${esc(switchNote)}</p>
+    ${profile === 'mixed' || level >= 2 ? `<p class="mc-pilot" data-testid="machine-pilot">${esc(SYSTEMS_PILOT_NOTICE)}</p>` : ''}
+    ${switchButton}
+  </section>`;
 }
 
 /** 送灯明细文案：格位 + 图案/档位 + 结果；不写概率，只转述已锁定快照。 */
@@ -299,14 +348,21 @@ function resultCard(ctx: Ctx, s: GameState): string {
     // G-LUCK 短卡：吃灯／1—3 灯与每个送灯的“中奖／空灯／被吃”。只读 lastSpin.luck，不按当前配置重抽。
     if (last.luck !== null && last.luck !== undefined) {
       const luck = last.luck;
-      tag = luck.giftCount === 0 ? '吃灯' : `LUCK ${luck.giftCount} 灯`;
-      if (luck.giftCount === 0) {
-        meta = '停中 LUCK，本次没有送出灯';
-        lastLuckLine = 'LUCK 吃灯：本次没有送出灯';
-      } else {
+      const pilot = last.rule?.pilot === true ? '试跑规则档 · ' : '';
+      if (luck.playId === 'train') {
+        tag = 'LUCK · 火车';
         const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join('；');
         meta = esc(detail);
-        lastLuckLine = `送灯：${detail}`;
+        lastLuckLine = `${pilot}LUCK · 火车：${detail}`;
+      } else if (luck.giftCount === 0) {
+        tag = '吃灯';
+        meta = '停中 LUCK，本次没有送出灯';
+        lastLuckLine = `${pilot}LUCK · 吃灯：本次没有送出灯`;
+      } else {
+        tag = `LUCK · 送${luck.giftCount}灯`;
+        const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join('；');
+        meta = esc(detail);
+        lastLuckLine = `${pilot}LUCK · 送${luck.giftCount}灯：${detail}`;
       }
       if (wins.length === 0) {
         fruitLine = '0';
@@ -321,7 +377,8 @@ function resultCard(ctx: Ctx, s: GameState): string {
   // 扣分说明拆成“本次扣 N 分”与“（每分 R 币）”两行，适配虚线右侧窄栏；交易号放在扣分下方。
   const cut = charge.indexOf('（');
   const chargeHtml = charge === '' ? '本次未扣分' : cut < 0 ? `本次${esc(charge)}` : `<span>本次${esc(charge.slice(0, cut))}</span><span>${esc(charge.slice(cut))}</span>`;
-  return `<section class="mc-record m35-record at${empty ? ' is-zero' : ''}" data-testid="mc-record" data-luck="${last?.luck === null || last?.luck === undefined ? 'none' : last.luck.giftCount === 0 ? 'ate' : String(last.luck.giftCount)}" aria-labelledby="result-h" ${at(PANEL_RECT.record)}>
+  const luckAttr = last?.luck == null ? 'none' : last.luck.playId === 'train' ? 'train' : last.luck.giftCount === 0 ? 'ate' : String(last.luck.giftCount);
+  return `<section class="mc-record m35-record at${empty ? ' is-zero' : ''}" data-testid="mc-record" data-luck="${luckAttr}" aria-labelledby="result-h" ${at(PANEL_RECT.record)}>
     <div class="mc-record-mark" aria-hidden="true">${mark}</div>
     <div class="mc-record-main">
       <h2 id="result-h" class="m35-panel-title">上局收获</h2>
@@ -376,9 +433,12 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
     charge,
   ];
   if (last.luck !== null && last.luck !== undefined) {
-    rows.push(`<dt>LUCK 触发</dt><dd data-testid="settle-luck">主停第 ${(last.stops[0] ?? 0) + 1} 格 LUCK${last.luck.giftCount === 0 ? ' · 吃灯（0 灯）' : ` · 送出 ${last.luck.giftCount} 灯`}</dd>`);
+    const play = last.luck.playId === 'train' ? '火车' : last.luck.giftCount === 0 ? '吃灯（0 灯）' : `送${last.luck.giftCount}灯`;
+    const pilot = last.rule?.pilot === true ? ` · ${MIXED_RULE_VERSION}` : '';
+    rows.push(`<dt>LUCK 触发</dt><dd data-testid="settle-luck">主停第 ${(last.stops[0] ?? 0) + 1} 格 LUCK · ${play}${pilot}</dd>`);
     for (const [i, lamp] of last.luck.lamps.entries()) {
-      rows.push(`<dt>送灯 ${i + 1}</dt><dd data-testid="settle-gift-${i}">${esc(luckLampText(ctx, lamp.cellIndex, lamp.result))}</dd>`);
+      const title = last.luck.playId === 'train' ? `火车 ${i + 1}` : `送灯 ${i + 1}`;
+      rows.push(`<dt>${title}</dt><dd data-testid="settle-gift-${i}">${esc(luckLampText(ctx, lamp.cellIndex, lamp.result))}</dd>`);
     }
   }
   const teaching = tutorialState(s)?.teachingSpin;
@@ -838,6 +898,8 @@ export function renderMachine(ctx: Ctx): string {
   // 试启动步骤在点击前不把“请先完成修理任务”当作可见失败原因。
   const startTryQuiet = tutActive && tutPhase === 'install-drive' && !guideUiState(s.sessionId).machineStartTried;
   return `<div class="machine-page">
+    ${machineGrowthPanel(ctx)}
+    ${luckBanner(ctx, s)}
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>余额 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     <div class="mc-board m35-board${frame ? ' has-backdrop has-frame' : ''}${hasResult ? ' m35-has-result' : ''}" data-testid="machine-board">

@@ -1,0 +1,368 @@
+// #267：拍整机升级、规则档、被拒的切换、火车演出和吃灯结果。
+// 每张图检查外框、不溢出、按钮对比度不低于 4.5、面板不压场景热区；有一项不过就非 0 退出。
+// 用法：node scripts/capture-growth-267.mjs <预览地址> <输出目录>
+// 公开资源即可。私有资源那遍不在这里跑。
+
+import { createServer } from 'vite';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const [preview, outArg] = process.argv.slice(2);
+if (!preview || !outArg) {
+  console.error('用法: node scripts/capture-growth-267.mjs <预览地址> <输出目录>');
+  process.exit(2);
+}
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(outArg);
+const WINDOWS = [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+];
+
+async function loadPlaywright() {
+  const spec = process.env.PLAYWRIGHT_MODULE;
+  if (!spec) return import('playwright');
+  const abs = isAbsolute(spec) ? spec : resolve(spec);
+  const dir = statSync(abs, { throwIfNoEntry: false });
+  if (dir?.isDirectory()) {
+    const pkg = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8'));
+    const exp = pkg.exports?.['.'];
+    const entry = typeof exp === 'string' ? exp : (exp?.import ?? exp?.default ?? pkg.module ?? pkg.main ?? 'index.js');
+    return import(pathToFileURL(join(abs, entry)).href);
+  }
+  return import(pathToFileURL(abs).href);
+}
+
+function must(result, label) {
+  if (result?.ok) return result;
+  throw new Error(`${label} 失败：${result?.reason ?? result?.failure ?? 'unknown'} ${result?.detail ?? ''}`);
+}
+
+function legacy(domain, config) {
+  const state = domain.createInitialState({ sessionId: 'growth-267', seed: [267, 4, 1, 1], config, createdOn: '2026-11-14' });
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+  state.inventory.items = {};
+  state.counters.item = 0;
+  state.flags.tutorialItemId = null;
+  state.flags.firstUpgradeCompleted = true;
+  state.growth.legacyLifetime = true;
+  state.growth.introDismissed = true;
+  state.tasks.guide = true;
+  return state;
+}
+
+function pack(envelope, state, config, id) {
+  const env = envelope.buildEnvelope(state, {
+    seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+    writer: { writerId: id, writerGeneration: 1 },
+  });
+  const decoded = envelope.decodeEnvelope(JSON.stringify(env), { config });
+  return {
+    slot: JSON.stringify(env),
+    head: JSON.stringify({ slot: 'A', seq: env.seq }),
+    ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
+    guide: JSON.stringify({ done: true, skipped: true }),
+    settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: false }),
+    decoded,
+  };
+}
+
+function apply(domain, state, config, body) {
+  const result = domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config });
+  return must(result, body.type).state;
+}
+
+function equip(domain, state, config, specs) {
+  const items = { ...state.inventory.items };
+  const slots = { ...state.machine.slots };
+  let counter = state.counters.item;
+  for (const spec of specs) {
+    counter += 1;
+    const id = `it_${String(counter).padStart(6, '0')}`;
+    const def = config.items.find((row) => row.id === spec.defId);
+    items[id] = {
+      id, defId: def.id, kind: def.kind, quality: def.qualityId,
+      location: 'installed', slot: spec.slot, source: { kind: 'box', boxId: 'bx_000000' },
+      upgrade: spec.upgrade,
+    };
+    slots[spec.slot] = id;
+  }
+  return { ...state, inventory: { ...state.inventory, items }, machine: { ...state.machine, slots }, counters: { ...state.counters, item: counter } };
+}
+
+function until(domain, base, config, pred) {
+  for (let seed = 1; seed <= 6000; seed++) {
+    const rng = domain.createRng([seed, 267, 9, 1]);
+    const drawn = domain.startSpin({ ...base, rng }, config);
+    if (!drawn.ok || !pred(drawn.state.machine.pendingSpin)) continue;
+    return apply(domain, { ...base, rng }, config, { type: 'StartSpin' });
+  }
+  throw new Error('没有抽到需要的火车或吃灯');
+}
+
+async function buildSaves() {
+  const server = await createServer({
+    root, configFile: join(root, 'vite.config.ts'),
+    server: { middlewareMode: true }, appType: 'custom', logLevel: 'error',
+  });
+  try {
+    const domain = await server.ssrLoadModule('/src/domain/index.ts');
+    const envelope = await server.ssrLoadModule('/src/persistence/envelope.ts');
+    const raw = JSON.parse(readFileSync(join(root, 'config/m1.config.json'), 'utf8'));
+    const validated = domain.validateConfig(raw);
+    if (!validated.ok) throw new Error(validated.errors.join('\n'));
+    const config = validated.config;
+    const gap = legacy(domain, config);
+    gap.growth.paidFruitBaseMinor = 4000;
+    gap.wallet = { ...gap.wallet, cash: 1000 };
+    gap.ledgerOpeningCash = 1000;
+    gap.ledger = [];
+    let ready = legacy(domain, config);
+    ready.growth.paidFruitBaseMinor = 4000;
+    ready = apply(domain, ready, config, { type: 'UpgradeMachine', txnId: 'shot-ready' });
+    const refused = equip(domain, ready, config, [
+      { defId: 'bar_focus', upgrade: { pathId: 'bar_focus', level: 3 }, slot: 'slot_1' },
+      { defId: 'bulk', upgrade: { pathId: 'bulk', level: 3 }, slot: 'slot_2' },
+      { defId: 'efficiency', upgrade: { pathId: 'efficiency', level: 1 }, slot: 'slot_3' },
+    ]);
+    let armed = legacy(domain, config);
+    armed.growth.paidFruitBaseMinor = 4000;
+    armed.growth.machineLevelPeak = 2;
+    armed = apply(domain, armed, config, { type: 'UpgradeMachine', txnId: 'shot-train' });
+    armed = apply(domain, armed, config, { type: 'SetRuleProfile', profile: 'mixed' });
+    armed = {
+      ...armed,
+      machine: { ...armed.machine, credit: { value: { num: 5_000_000, den: 1 } }, bets: { ...armed.machine.bets, apple: 1 } },
+    };
+    let trainReady = null;
+    for (let seed = 1; seed <= 6000 && trainReady === null; seed++) {
+      const rng = domain.createRng([seed, 267, 9, 1]);
+      const drawn = domain.startSpin({ ...armed, rng }, config);
+      if (drawn.ok && drawn.state.machine.pendingSpin?.luck?.playId === 'train') trainReady = { ...armed, rng };
+    }
+    if (trainReady === null) throw new Error('没有可在界面上启动的火车');
+    const trainPending = apply(domain, trainReady, config, { type: 'StartSpin' });
+    const trainDone = apply(domain, trainPending, config, { type: 'CompleteSpin', spinId: trainPending.machine.pendingSpin.spinId });
+    const eatPending = until(domain, armed, config, (pending) => pending.luck?.playId === 'eat');
+    const eatDone = apply(domain, eatPending, config, { type: 'CompleteSpin', spinId: eatPending.machine.pendingSpin.spinId });
+    const saves = {
+      gap: pack(envelope, gap, config, 'growth-267-gap'),
+      ready: pack(envelope, ready, config, 'growth-267-ready'),
+      refused: pack(envelope, refused, config, 'growth-267-refused'),
+      train: pack(envelope, trainReady, config, 'growth-267-train'),
+      trainDone: pack(envelope, trainDone, config, 'growth-267-train-done'),
+      eat: pack(envelope, eatDone, config, 'growth-267-eat'),
+    };
+    for (const [name, save] of Object.entries(saves)) {
+      if (!save.decoded.ok) throw new Error(`${name} 存档无法读回：${save.decoded.failure} ${save.decoded.detail}`);
+      const violations = domain.checkInvariants(save.decoded.state, config);
+      if (violations.length > 0) throw new Error(`${name}\n${violations.join('\n')}`);
+      delete save.decoded;
+    }
+    return saves;
+  } finally {
+    await server.close();
+  }
+}
+
+async function open(browser, save, viewport, settings) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript((seed) => {
+    localStorage.setItem('fmo:v1:slotA', seed.slot);
+    localStorage.setItem('fmo:v1:head', seed.head);
+    localStorage.setItem('fmo:v1:ui', seed.ui);
+    localStorage.setItem('fmo:v1:guide', seed.guide);
+    localStorage.setItem('fmo:v1:settings', seed.settings);
+  }, { ...save, settings: settings ?? save.settings });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => console.error('PAGE', error));
+  await page.goto(preview, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid=hs-machine]', { timeout: 20000 });
+  await page.locator('[data-testid=hs-machine]').click();
+  await page.waitForSelector('[data-testid=machine-growth]', { timeout: 10000 });
+  return { context, page };
+}
+
+async function audit(page) {
+  return page.evaluate(() => {
+    const problems = [];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const parse = (value) => {
+      const matched = String(value).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/);
+      if (!matched) return null;
+      return [Number(matched[1]), Number(matched[2]), Number(matched[3]), matched[4] === undefined ? 1 : Number(matched[4])];
+    };
+    const composite = (front, back) => {
+      const alpha = front[3];
+      return [front[0] * alpha + back[0] * (1 - alpha), front[1] * alpha + back[1] * (1 - alpha), front[2] * alpha + back[2] * (1 - alpha), 1];
+    };
+    const opaque = (el) => {
+      const layers = [];
+      let node = el;
+      while (node) {
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color && color[3] > 0.001) layers.push(color);
+        if (color && color[3] >= 0.99) break;
+        node = node.parentElement;
+      }
+      let acc = [6, 11, 13, 1];
+      for (let i = layers.length - 1; i >= 0; i -= 1) acc = composite(layers[i], acc);
+      return acc;
+    };
+    const channel = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const lum = (rgb) => 0.2126 * channel(rgb[0] / 255) + 0.7152 * channel(rgb[1] / 255) + 0.0722 * channel(rgb[2] / 255);
+    const ratio = (fg, bg) => (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05);
+    const boxOf = (rect) => ({ x: rect.left, y: rect.top, w: rect.width, h: rect.height });
+    const inside = (box, name) => {
+      if (box.w < 1 || box.h < 1) {
+        problems.push(`${name} 没有外框`);
+        return;
+      }
+      if (box.x < -1 || box.y < -1 || box.x + box.w > vw + 1 || box.y + box.h > vh + 1) {
+        problems.push(`${name} 外框超出视口 (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.w)}×${Math.round(box.h)}，视口 ${vw}×${vh})`);
+      }
+    };
+    const panel = document.querySelector('[data-testid=machine-growth]');
+    if (!panel) problems.push('没有整机面板');
+    else {
+      inside(boxOf(panel.getBoundingClientRect()), '整机面板');
+      if (panel.scrollHeight > panel.clientHeight + 1) problems.push(`整机面板溢出 ${panel.scrollHeight} > ${panel.clientHeight}`);
+      if (panel.scrollWidth > panel.clientWidth + 1) problems.push(`整机面板横向溢出 ${panel.scrollWidth} > ${panel.clientWidth}`);
+    }
+    const banner = document.querySelector('[data-testid=luck-play-banner]');
+    if (banner) inside(boxOf(banner.getBoundingClientRect()), 'LUCK 演出');
+    const controls = [];
+    for (const scope of [panel, banner]) if (scope) controls.push(...scope.querySelectorAll('button, a'));
+    for (const el of controls) {
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const fg0 = parse(getComputedStyle(el).color);
+      if (!fg0) {
+        problems.push(`按钮「${text}」读不到前景色`);
+        continue;
+      }
+      const bg = opaque(el);
+      const fg = fg0[3] >= 0.99 ? fg0 : composite(fg0, bg);
+      const value = ratio(fg, bg);
+      if (value < 4.5) problems.push(`按钮「${text}」对比度 ${value.toFixed(2)} < 4.5`);
+    }
+    return problems;
+  });
+}
+
+async function sampleHotspots(page) {
+  return page.evaluate(() => {
+    const panel = document.querySelector('[data-testid=machine-growth]');
+    if (!panel) return [];
+    const box = panel.getBoundingClientRect();
+    const selector = '[data-testid^="hs-"], [data-testid="scene-coin-slot"], [data-testid="scene-order-note"]';
+    const counts = new Map();
+    const previous = panel.style.visibility;
+    panel.style.visibility = 'hidden';
+    try {
+      for (let y = box.top + 4; y < box.top + box.height; y += 8) {
+        for (let x = box.left + 4; x < box.left + box.width; x += 8) {
+          if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+          const hit = document.elementFromPoint(x, y)?.closest(selector);
+          if (!hit) continue;
+          const id = hit.getAttribute('data-testid') || '热区';
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+      }
+    } finally {
+      panel.style.visibility = previous;
+    }
+    return [...counts].map(([id, count]) => `整机面板与热区 ${id} 相交（命中 ${count} 点）`);
+  });
+}
+
+async function checkShot(page, file) {
+  const problems = [...await audit(page), ...await sampleHotspots(page)];
+  const name = file.split('/').pop();
+  if (problems.length === 0) {
+    console.log(`${name} 通过：外框、不溢出、对比度、热区`);
+    return [];
+  }
+  for (const problem of problems) console.error(`${name}：${problem}`);
+  return problems.map((problem) => `${name}：${problem}`);
+}
+
+const playwright = await loadPlaywright();
+const saves = await buildSaves();
+const browser = await playwright.chromium.launch({
+  headless: true,
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
+});
+mkdirSync(outDir, { recursive: true });
+const notes = [];
+const failures = [];
+try {
+  for (const viewport of WINDOWS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const shot = async (save, name, note, check, settings) => {
+      const opened = await open(browser, save, viewport, settings);
+      try {
+        if (check) await check(opened.page);
+        const file = join(outDir, `${tag}-${name}.png`);
+        await opened.page.screenshot({ path: file, type: 'png' });
+        notes.push(`${tag}-${name}.png：${note}`);
+        failures.push(...await checkShot(opened.page, file));
+      } finally {
+        await opened.context.close();
+      }
+    };
+    await shot(saves.gap, 'gap', '升级前，营业水果已够 40 币，钱包还差升级的 36 币。', async (page) => {
+      const text = await page.locator('[data-testid=machine-upgrade-gap]').innerText();
+      if (!text.includes('还差')) throw new Error(`${tag} 没有显示缺口：${text}`);
+    });
+    await shot(saves.ready, 'rule', '升到二级后仍是经典档，可以换到试跑规则档。', async (page) => {
+      const text = await page.locator('[data-testid=machine-growth]').innerText();
+      if (!text.includes('二级') || !text.includes('试跑规则档')) throw new Error(`${tag} 没有规则档切换：${text}`);
+    });
+    await shot(saves.refused, 'refused', '超限配装换到试跑规则档被拒绝，面板写明期望和原档位不变。', async (page) => {
+      const text = await page.locator('[data-testid=machine-rule]').innerText();
+      if (!text.includes('期望')) throw new Error(`${tag} 没有拒绝说明：${text}`);
+    });
+    const train = await open(browser, saves.train, viewport);
+    try {
+      const spin = train.page.locator('[data-testid=spin]');
+      if (await spin.isDisabled()) {
+        const status = await train.page.locator('[data-testid=mc-deck-status]').innerText();
+        throw new Error(`${tag} 启动不可用：${status}`);
+      }
+      await spin.click();
+      await train.page.waitForSelector('[data-testid=luck-play-banner]', { timeout: 15000 });
+      const file = join(outDir, `${tag}-train-mid.png`);
+      await train.page.screenshot({ path: file, type: 'png' });
+      notes.push(`${tag}-train-mid.png：火车演出中途，车头沿盘点亮路线。`);
+      failures.push(...await checkShot(train.page, file));
+    } finally {
+      await train.context.close();
+    }
+    await shot(saves.trainDone, 'train-result', '火车结算后显示三格押中或未押中，以及实际果和分。', async (page) => {
+      const text = await page.locator('[data-testid=mc-result-luck]').innerText();
+      if (!text.includes('火车')) throw new Error(`${tag} 没有火车结果：${text}`);
+    });
+    await shot(saves.eat, 'eat', '吃灯结果，没有把 LUCK 画成火车。', async (page) => {
+      const text = await page.locator('[data-testid=mc-result-luck]').innerText();
+      if (!text.includes('吃灯')) throw new Error(`${tag} 没有吃灯结果：${text}`);
+    });
+    await shot(saves.trainDone, 'reduced', '减少动态效果时直接显示三格和结果，不再走车。', async (page) => {
+      const text = await page.locator('[data-testid=mc-result-luck]').innerText();
+      if (!text.includes('火车')) throw new Error(`${tag} 减少动态没有结果：${text}`);
+      if (await page.locator('[data-testid=luck-play-banner]').count()) throw new Error(`${tag} 减少动态仍在走车`);
+    }, JSON.stringify({ volume: 0, muted: true, reducedMotion: true }));
+  }
+} finally {
+  await browser.close();
+}
+writeFileSync(join(outDir, 'shots.txt'), `${notes.join('\n')}\n`);
+console.log(notes.join('\n'));
+console.log(`已写入 ${outDir}`);
+if (failures.length > 0) {
+  console.error(`布局检查未通过，共 ${failures.length} 项`);
+  process.exit(1);
+}

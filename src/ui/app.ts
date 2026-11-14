@@ -1608,6 +1608,12 @@ export class App {
     if (pending === null) return;
     if (this.ui.spin?.spinId === pending.spinId) return;
     if (this.game.status().mode !== 'writer') return;
+    if (pending.luck?.playId === 'train' && this.ui.page === 'scene') {
+      // 火车演出留到打开水果机再走，避免在场景上放完。
+      this.ui.spin = { spinId: pending.spinId, cell: pending.stops[0] ?? 0, phase: 'static', trainLabel: 'LUCK · 火车' };
+      this.invalidate();
+      return;
+    }
     if (!isMachineView(this.ui.page) || this.opts.root.ownerDocument.visibilityState === 'hidden') {
       // 不在水果机或页面不可见：不播放，下一轮立即完成（不在游戏通知回调内重入提交）。
       const gen = this.animGen;
@@ -1639,7 +1645,7 @@ export class App {
   }
 
   private startSpin(spinId: string, stop: number): void {
-    if (this.ui.spin?.spinId === spinId) return;
+    if (this.ui.spin?.spinId === spinId && this.ui.spin.phase !== 'static') return;
     const sessionId = this.game.getState()?.sessionId ?? '';
     const gen = ++this.animGen;
     if (this.prefs.reducedMotion) {
@@ -1669,24 +1675,48 @@ export class App {
   private land(gen: number, sessionId: string, spinId: string, stop: number): void {
     if (!this.animLive(gen, sessionId, spinId)) return;
     this.lastCell = stop;
-    this.ui.spin = { spinId, cell: stop, phase: 'land' };
+    const pending = this.game.getState()?.machine.pendingSpin ?? null;
+    const train = pending?.spinId === spinId && pending.luck?.playId === 'train' ? pending.rule?.train ?? null : null;
+    if (!this.prefs.reducedMotion && train !== null && train.route.length > 0) {
+      this.ui.spin = { spinId, cell: stop, phase: 'land', trainLabel: 'LUCK · 火车' };
+      this.music.playOnce(`spin-stop:${spinId}`, 'stop');
+      this.invalidate();
+      this.timer(() => this.walkTrain(gen, sessionId, spinId, train.route, 0), LAND_EMPHASIS_MS);
+      return;
+    }
+    this.ui.spin = { spinId, cell: stop, phase: this.prefs.reducedMotion ? 'static' : 'land', ...(train ? { trainLit: train.route, trainLabel: 'LUCK · 火车' } : {}) };
     this.music.playOnce(`spin-stop:${spinId}`, 'stop');
     this.invalidate();
     const hold = this.prefs.reducedMotion ? 0 : LAND_EMPHASIS_MS;
+    this.timer(() => this.finishSpin(gen, sessionId, spinId), hold);
+  }
+
+  /** 车头沿已锁定的路线逐格点亮。跳过或减少动态都不改结果。 */
+  private walkTrain(gen: number, sessionId: string, spinId: string, route: readonly number[], index: number): void {
+    if (!this.animLive(gen, sessionId, spinId)) return;
+    const cell = route[index];
+    if (cell === undefined) {
+      this.finishSpin(gen, sessionId, spinId);
+      return;
+    }
+    this.ui.spin = { spinId, cell, phase: 'train', trainLit: route.slice(0, index + 1), trainLabel: 'LUCK · 火车' };
+    this.invalidate();
+    this.timer(() => this.walkTrain(gen, sessionId, spinId, route, index + 1), 700);
+  }
+
+  private finishSpin(gen: number, sessionId: string, spinId: string): void {
+    if (!this.animLive(gen, sessionId, spinId)) return;
+    const pending = this.game.getState()?.machine.pendingSpin ?? null;
+    if (pending !== null && pending.spinId === spinId) {
+      const r = this.game.dispatch({ type: 'CompleteSpin', spinId });
+      if (!r.ok) this.reportFailure(r);
+    }
     this.timer(() => {
-      if (!this.animLive(gen, sessionId, spinId)) return;
-      const pending = this.game.getState()?.machine.pendingSpin ?? null;
-      if (pending !== null && pending.spinId === spinId) {
-        const r = this.game.dispatch({ type: 'CompleteSpin', spinId });
-        if (!r.ok) this.reportFailure(r);
+      if (this.animLive(gen, sessionId, spinId)) {
+        this.ui.spin = null;
+        this.invalidate();
       }
-      this.timer(() => {
-        if (this.animLive(gen, sessionId, spinId)) {
-          this.ui.spin = null;
-          this.invalidate();
-        }
-      }, this.prefs.reducedMotion ? 0 : LAND_HOLD_MS);
-    }, hold);
+    }, this.prefs.reducedMotion ? 0 : LAND_HOLD_MS);
   }
 
   // ── 命令 ────────────────────────────────────────────
@@ -1938,7 +1968,13 @@ export class App {
     // 搜箱返回目标是会话级导航，不写存档；只有从杂货铺正常进入才显示“返回杂货铺”，快捷键只回场景。
     this.ui.searchReturn = page === 'search' && from === 'shop' && !fromShortcut ? 'shop' : 'scene';
     if (page === 'visit' && from !== 'visit') { this.ui.visitView = 'home'; this.ui.selectedGift = null; this.ui.giftResult = null; this.ui.selectedPurchase = null; this.ui.purchaseResult = null; }
-    if (page === 'machine') this.ui.rongPose = 'machine';
+    if (page === 'machine') {
+      this.ui.rongPose = 'machine';
+      const pendingTrain = this.game.getState()?.machine.pendingSpin ?? null;
+      if (pendingTrain?.luck?.playId === 'train' && this.ui.spin?.phase !== 'run' && this.ui.spin?.phase !== 'train' && this.ui.spin?.phase !== 'land') {
+        this.startSpin(pendingTrain.spinId, pendingTrain.stops[0] ?? 0);
+      }
+    }
     // 教学出售：进库存先把页签和选中项拉回水果，避免停在材料/增强件后引导目标缺失。
     if (page === 'inventory') {
       const s = this.game.getState();
@@ -2918,6 +2954,22 @@ export class App {
         if (this.ui.spin !== null) return;
         this.act({ type: 'StartSpin' });
         return;
+      case 'spin-skip':
+        this.completePendingNow();
+        return;
+      case 'upgrade-machine': {
+        const cur = this.game.getState();
+        if (cur === null) return;
+        const txnId = `machine:${cur.sessionId}:${cur.lastCommandSeq + 1}`;
+        if (this.act({ type: 'UpgradeMachine', txnId })) this.toast('ok', '整机升到二级。仍是经典档，可以换到试跑规则档。');
+        return;
+      }
+      case 'rule-profile': {
+        if (arg !== 'classic' && arg !== 'mixed') return;
+        const switched = this.act({ type: 'SetRuleProfile', profile: arg });
+        if (switched) this.toast('ok', arg === 'mixed' ? '已换到试跑规则档。' : '已换回经典档。');
+        return;
+      }
       case 'machine-erase-counts':
         this.act({ type: 'EraseAwardCounts' });
         return;

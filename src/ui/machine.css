@@ -8,6 +8,59 @@
   min-height: 0;
 }
 
+/* #267 整机升级和规则档。固定在抽屉左上，不改舞台坐标。 */
+.mc-growth {
+  position: fixed;
+  z-index: 6;
+  bottom: 72px;
+  left: 12px;
+  width: min(340px, calc(100vw - 24px));
+  margin: 0;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  color: #1a1208;
+  background: #f6e2b8;
+  border: 2px solid #6a4b24;
+  border-radius: 6px;
+}
+.mc-growth h2 { margin: 0 0 4px; font: 700 16px/1.2 sans-serif; }
+.mc-growth p { margin: 0 0 4px; font: 13px/1.35 sans-serif; }
+.mc-growth button {
+  min-height: 32px;
+  margin: 2px 6px 2px 0;
+  padding: 4px 8px;
+  color: #f6e7c8;
+  background: #2c2116;
+  border: 1px solid #d7b57a;
+  border-radius: 4px;
+}
+.luck-banner {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 360px;
+  padding: 8px 12px;
+  color: #1a1208;
+  background: #f6e2b8;
+  border: 2px solid #6a4b24;
+  border-radius: 8px;
+}
+.luck-banner strong { font: 700 22px/1.2 sans-serif; }
+.luck-banner button {
+  min-height: 32px;
+  padding: 4px 10px;
+  color: #f6e7c8;
+  background: #2c2116;
+  border: 1px solid #d7b57a;
+  border-radius: 4px;
+}
+
 .mc-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
