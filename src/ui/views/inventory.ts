@@ -99,12 +99,14 @@ function fruitListCards(ctx: Ctx, s: GameState, selected: string | undefined): s
   return choices
     .map((f) => {
       const qty = s.inventory.fruits[f.id] ?? 0;
+      const reserved = reservedFruit(s, f.id);
       const name = fruitName(f.id);
       const on = f.id === selected;
+      const held = `持有 <b class="num${qty === 0 ? ' zero' : ''}">${qty}</b>`;
       return `<button type="button" class="inv-card fruit-crate${on ? ' is-selected' : ''}" data-action="inv-select" data-arg="${esc(f.id)}" data-testid="inv-fruit-${esc(f.id)}" aria-pressed="${on}">
         <span class="inv-card-art">${inventoryFruitIcon(f.id, name, 195)}</span>
         <b class="inv-card-name">${esc(name)}</b>
-        <span class="inv-card-sub">持有 <b class="num${qty === 0 ? ' zero' : ''}">${qty}</b> 个${reservedFruit(s, f.id) > 0 ? `，其中预留 ${reservedFruit(s, f.id)} 个` : ''}</span>
+        <span class="inv-card-sub">${reserved > 0 ? `${held} · 预留 ${reserved}` : `${held} 个`}</span>
       </button>`;
     })
     .join('');

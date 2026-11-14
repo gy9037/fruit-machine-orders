@@ -285,7 +285,7 @@ async function openInventory(browser, save, viewport) {
   page.on('pageerror', (error) => console.error('PAGE', error));
   await page.goto(preview, { waitUntil: 'domcontentloaded' });
   await clickSceneHotspot(page, 'hs-warehouse');
-  await page.waitForFunction(() => document.body.innerText.includes('其中预留'), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.body.innerText.includes('预留'), null, { timeout: 10000 });
   return { context, page };
 }
 
@@ -617,7 +617,7 @@ try {
           const LINE_BOX_SLACK_PX = 4;
           const glyphs = await opened.page.evaluate((slack) => {
             const root = document.querySelector('[data-testid=inventory-detail]');
-            if (!(root instanceof HTMLElement)) return { hits: ['没有详情'], fonts: [], notes: null };
+            if (!(root instanceof HTMLElement)) return { hits: ['没有详情'], fonts: [], notes: null, cards: [] };
             const hits = [];
             const boxOf = (el) => {
               const r = el.getBoundingClientRect();
@@ -689,11 +689,34 @@ try {
             if (notes && (notes.scrollWidth > notes.clientWidth || notes.scrollHeight > notes.clientHeight)) {
               hits.push(`备注超出可见范围：宽 ${notes.scrollWidth}>${notes.clientWidth}，高 ${notes.scrollHeight}>${notes.clientHeight}`);
             }
-            return { hits: [...new Set(hits)], fonts, notes };
+            const cards = [];
+            for (const card of root.ownerDocument.querySelectorAll('.inv-grid-fruits .inv-card')) {
+              if (!(card instanceof HTMLElement)) continue;
+              const box = card.getBoundingClientRect();
+              const fruit = (card.querySelector('.inv-card-name')?.textContent || '水果').trim();
+              const walkCard = (node) => {
+                if (node.nodeType === Node.TEXT_NODE) {
+                  const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+                  if (text === '') return;
+                  const range = document.createRange();
+                  range.selectNodeContents(node);
+                  for (const r of [...range.getClientRects()].filter((rect) => rect.width > 0.5 && rect.height > 0.5)) {
+                    const left = box.left - r.left;
+                    const right = r.right - box.right;
+                    if (left > 1 || right > 1) cards.push(`${fruit}「${text.slice(0, 16)}」横向超出格子 ${Math.ceil(Math.max(left, right))}px`);
+                  }
+                  return;
+                }
+                for (const child of node.childNodes) walkCard(child);
+              };
+              walkCard(card);
+            }
+            return { hits: [...new Set(hits)], fonts, notes, cards: [...new Set(cards)] };
           }, LINE_BOX_SLACK_PX);
           const glyphProblems = [
             ...glyphs.hits.map((line) => `${tag} 详情字形：${line}`),
             ...glyphs.fonts.map((row) => `${tag} 备注字号偏小：「${row.text}」${row.size}px < 预计获得 ${row.estimate}px`),
+            ...(glyphs.cards ?? []).map((line) => `${tag} 水果格：${line}`),
           ];
           if (glyphProblems.length > 0) {
             for (const line of glyphProblems) console.error(line);
@@ -701,6 +724,7 @@ try {
           } else {
             console.log(`${tag}-${name}.png 详情每行一字，行框在自己的行里，备注字号不小于预计获得`);
             console.log(`${tag}-${name}.png 备注都在可见范围内：宽 ${glyphs.notes?.scrollWidth}<=${glyphs.notes?.clientWidth}，高 ${glyphs.notes?.scrollHeight}<=${glyphs.notes?.clientHeight}`);
+            console.log(`${tag}-${name}.png 水果格每行字都在格子里`);
             console.log(`${tag}-${name}.png 通过：库存写着其中预留，文字在页面上`);
           }
           continue;
