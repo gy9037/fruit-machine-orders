@@ -109,17 +109,7 @@ function normalizeImportedCommunity(community: Record<string, unknown>): Record<
 }
 
 export const MIGRATIONS: MigrationTable = {
-  // v19 补日切后仍可领的新日任务。不重抽、不补发。
-  18: (raw) => {
-    if (!isObject(raw) || !isObject(raw.tasks)) throw new Error('v18 tasks 缺失或无效');
-    const tasks = { ...raw.tasks };
-    if (!Object.hasOwn(tasks, 'carriedDailies')) tasks.carriedDailies = [];
-    else if (!Array.isArray(tasks.carriedDailies)) throw new Error('v18 carriedDailies 无效');
-    if (!Object.hasOwn(tasks, 'carriedClaimed')) tasks.carriedClaimed = [];
-    else if (!Array.isArray(tasks.carriedClaimed)) throw new Error('v18 carriedClaimed 无效');
-    return { ...raw, schemaVersion: 19, tasks };
-  },
-  // v18 补阶段随机日任务快照和配装产出余额。不重抽、不补发、不改初心和维修计数。
+  // v18 补阶段随机日任务快照、配装产出余额，以及日切后仍可领的新日任务。不重抽、不补发、不改初心和维修计数。
   // 当天已经打开的旧固定日任务留到日切。完成未领的在日切时收成待领权益，迁移当时不预写，避免和当天旧领奖各付一次。
   // 字段已在则保留。缺了才补。类型不对就拒绝整份。
   17: (raw) => {
@@ -138,6 +128,10 @@ export const MIGRATIONS: MigrationTable = {
       if (!Object.hasOwn(growth, key)) growth[key] = 0;
       else if (!Number.isSafeInteger(growth[key]) || (growth[key] as number) < 0) throw new Error(`v17 ${key} 无效`);
     }
+    if (!Object.hasOwn(tasks, 'carriedDailies')) tasks.carriedDailies = [];
+    else if (!Array.isArray(tasks.carriedDailies)) throw new Error('v17 carriedDailies 无效');
+    if (!Object.hasOwn(tasks, 'carriedClaimed')) tasks.carriedClaimed = [];
+    else if (!Array.isArray(tasks.carriedClaimed)) throw new Error('v17 carriedClaimed 无效');
     return { ...raw, schemaVersion: 18, tasks, growth };
   },
   // v17 补社群成员、购买机会、落空记录和报价预算。旧订单、保证金、承诺和领奖原样。

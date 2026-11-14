@@ -26,8 +26,7 @@ import {
   scheduleCampaignInvites,
   syncNamedMembers,
 } from './community';
-import { acceptRefusal, deliverableItems, deliverRefusal } from './order-gate';
-import { currentModifiers } from './components';
+import { acceptRefusal, deliverableItems, deliverRefusal, payoutReward } from './order-gate';
 import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
 import { addBusinessMs } from './growth';
@@ -265,8 +264,7 @@ function lookup(state: GameState, orderId: unknown): Order | null {
  * 待接订单的列表与确认层以此显示“预计报酬”，与接取结果同源。active 及之后的订单返回已锁定值。
  */
 export function acceptedReward(state: GameState, order: Order, config: GameConfig): Money {
-  if (order.status !== 'offered') return order.reward;
-  return scaleFloor(order.reward, currentModifiers(state, config).orderReward);
+  return payoutReward(state, order, config);
 }
 
 export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: GameConfig): HandlerResult {

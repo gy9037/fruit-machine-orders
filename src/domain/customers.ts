@@ -6,6 +6,7 @@
 import type { Command } from './commands';
 import { ensureNamedMember, memberInCommunity, restoreMember } from './community';
 import { availableFruit } from './fruit-reserve';
+import { dailyCounterCeiling } from './growth-dailies';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
@@ -148,6 +149,7 @@ export function dismissVisit(state: GameState, cmd: Cmd<'DismissVisit'>, config:
  * 交流不扣果、不结束来访。
  */
 export function discoverPreference(state: GameState, cmd: Cmd<'DiscoverPreference'>, config: GameConfig): HandlerResult {
+  if (state.growth.visitConversations.length >= dailyCounterCeiling('revisit', config)) return fail('E_INVALID_PARAMS', 'revisit overflow');
   if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
   const visit = requireActive(state, cmd.visitId);
   if ('ok' in visit) return visit;

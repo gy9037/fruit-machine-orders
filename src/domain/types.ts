@@ -891,7 +891,7 @@ export interface GameState {
   community: CommunityState;
 }
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 18;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

@@ -17,6 +17,11 @@
 // 当天动作本身都走命令：接单、交单、来访后交流、熟客小篮、装好插件后开机、低价卖掉闲置、卖水果。
 // 第 4 日是空闲日，分配后不发这些命令。第 8 日是低资金日，分配前把现金和机台点数清零。
 //
+// 输出里每条记录标「阶段为强制」，并列出分配前补上的资源。
+// 「分配时做不到」在分配后的状态副本上按实际命令把当天的卡依次做完，共用这一份资源。
+// 交流和复购若还要等来访，另外核对可重访客户数和可复购买家数，不调用 dailySetFits。
+// 另有一条自然跑道：新档、同一套种子思路、不盖阶段、不补资源，只输出每天的实际阶段和发卡。
+//
 // 违规必须为空：同一天重抽、重复发奖、分配前的事件被算进新卡、
 // 卡在分配那一刻按实际命令判断做不到、按分配日算的单日奖励超过阶段上限。
 
@@ -156,6 +161,24 @@ function prepare(domain, config, kind) {
     rewards: [],
   };
   state.growth.paidOpportunities = { cu_000001: ['po_old'] };
+  const second = config.customers.candidates[1] ?? candidate;
+  state.counters.customer = 2;
+  state.customers.byId.cu_000002 = {
+    id: 'cu_000002',
+    candidateKey: second.key,
+    name: second.name,
+    preference: { fruitId: second.preferenceFruitId, discovered: false, discoveredByVisitId: null },
+    joined: null,
+    fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null },
+    cooldownUntilMs: 0,
+  };
+  state.community.members.cu_000002 = {
+    ...state.community.members.cu_000001,
+    id: 'cu_000002',
+    name: second.name,
+    paidPurchases: 1,
+  };
+  state.growth.paidOpportunities.cu_000002 = ['po_old_2'];
   addItem(state, config, 'ledger', config.components.slots[0]);
   return state;
 }
@@ -235,6 +258,34 @@ function replenish(domain, state, config, stage, lowCash) {
     };
     state.community.openIds = [...state.community.openIds, id];
   }
+  const openBaskets = state.community.openIds.filter((id) => state.community.opportunities[id]?.status === 'pending' && state.community.opportunities[id]?.orderId === null);
+  const offeredCustomers = state.orders.offered.filter((id) => state.orders.byId[id]?.sourceKind === 'customer').length;
+  const secondBusy = Object.values(state.community.opportunities).some((opp) => opp.memberId === 'cu_000002' && (opp.status === 'pending' || opp.status === 'accepted'));
+  if (!secondBusy && openBaskets.length < 2 && offeredCustomers + openBaskets.length < config.orders.poolCap) {
+    state.community.opportunitySerial = (state.community.opportunitySerial ?? 0) + 1;
+    const id = `po_${String(state.community.opportunitySerial).padStart(6, '0')}`;
+    const first = state.community.opportunities[openBaskets[0]];
+    state.community.opportunities[id] = {
+      ...(first ?? {}),
+      id,
+      memberId: 'cu_000002',
+      kind: 'ordinary',
+      status: 'pending',
+      orderId: null,
+      visibleAtBusinessMs: state.growth.businessMs,
+      pendingExpiresAtBusinessMs: state.growth.businessMs + 43_200_000,
+      acceptedAtBusinessMs: null,
+      fulfillExpiresAtBusinessMs: null,
+      legacy: false,
+      serviceRecorded: false,
+      blockedUntilBusinessMs: null,
+      demands: [{ kind: 'fruit', fruitId: 'apple', qty: applesFor(config, 2) }],
+      priceMinor: 2 * config.currency.moneyScale,
+      baseValueMinor: 2 * config.currency.moneyScale,
+      couponId: null,
+    };
+    state.community.openIds = [...state.community.openIds, id];
+  }
   return state;
 }
 
@@ -247,6 +298,110 @@ function assignmentDay(state, taskId) {
   if (carried) return carried.day;
   if (taskId.startsWith('legacy-daily:')) return taskId.split(':')[1] ?? null;
   return state.tasks.dailies.day;
+}
+
+const REPLENISHED = ['现金（低资金日改为清零）', '苹果', '可接的街坊订单', '已入群街坊', '已有买家的待付小篮', '仓库闲置', '已安装的合法插件'];
+
+function replenishedLabels(stage, dayKind) {
+  const labels = [...REPLENISHED];
+  if (dayKind === '低资金日') labels[0] = '现金和机台点数清零';
+  if (stage === 'R3' || stage === 'R4') labels.push('配装产出余额');
+  return labels;
+}
+
+function buyersOf(state) {
+  return Object.values(state.community.members).filter((member) => {
+    const prior = state.growth.paidOpportunities[member.id]?.length ?? 0;
+    return member.paidPurchases >= 1 || prior >= 1;
+  }).length;
+}
+
+function playCard(domain, state, config, today, card) {
+  const goal = () => domain.dailyMetric(state, card.template) >= card.goal;
+  for (let step = 0; step < 6 && !goal(); step += 1) {
+    const before = domain.dailyMetric(state, card.template);
+    if (card.template === 'sell_any' || card.template === 'equipped_sale') {
+      const qty = Math.min(state.inventory.fruits.apple ?? 0, applesFor(config, 2));
+      if (qty <= 0) break;
+      state = send(domain, state, config, { type: 'SellFruit', fruitId: 'apple', qty }, today) ?? state;
+    } else if (card.template === 'fulfil') {
+      const offered = state.orders.offered.find((id) => state.orders.byId[id]?.status === 'offered');
+      const active = state.orders.active.find((id) => state.orders.byId[id]?.status === 'active');
+      if (offered) {
+        const accepted = send(domain, state, config, { type: 'AcceptOrder', orderId: offered }, today);
+        if (accepted) state = send(domain, accepted, config, { type: 'DeliverOrder', orderId: offered }, today) ?? accepted;
+      } else if (active) {
+        state = send(domain, state, config, { type: 'DeliverOrder', orderId: active }, today) ?? state;
+      } else break;
+    } else if (card.template === 'clear_surplus') {
+      const ids = Object.values(state.inventory.items).filter((item) => item.location === 'warehouse').slice(0, 1).map((item) => item.id);
+      if (ids.length === 0) break;
+      state = send(domain, state, config, { type: 'SellLowPrice', itemIds: ids }, today) ?? state;
+    } else if (card.template === 'independent_spin') {
+      const funded = send(domain, state, config, { type: 'InsertCoins', amountMinor: 300 }, today);
+      if (funded === null) break;
+      const bet = send(domain, funded, config, { type: 'SetBet', symbolId: 'apple', amount: 1 }, today);
+      if (bet === null) break;
+      const started = send(domain, bet, config, { type: 'StartSpin' }, today);
+      if (started === null || started.machine.pendingSpin === null) break;
+      state = send(domain, started, config, { type: 'CompleteSpin', spinId: started.machine.pendingSpin.spinId }, today) ?? started;
+    } else if (card.template === 'revisit') {
+      if (state.customers.started !== true) {
+        const started = send(domain, state, config, { type: 'StartCustomerFlow' }, today);
+        if (started) state = started;
+      }
+      let talked = false;
+      for (let guard = 0; guard < 60 && !talked; guard += 1) {
+        if (state.customers.activeVisitId === null) {
+          const ticked = send(domain, state, config, { type: 'Tick', deltaMs: 1000, online: true }, today);
+          if (ticked === null) break;
+          state = ticked;
+          continue;
+        }
+        const visitId = state.customers.activeVisitId;
+        const next = send(domain, state, config, { type: 'DiscoverPreference', visitId }, today);
+        if (next) {
+          state = next;
+          talked = true;
+        }
+        const left = send(domain, state, config, { type: 'DismissVisit', visitId }, today);
+        if (left) state = left;
+        break;
+      }
+      if (!talked) break;
+    } else if (card.template === 'repeat_sale') {
+      const basket = state.community.openIds.find((id) => {
+        const row = state.community.opportunities[id];
+        if (row?.status !== 'pending' || row.orderId !== null) return false;
+        return row.demands.every((demand) => demand.kind !== 'fruit' || (state.inventory.fruits[demand.fruitId] ?? 0) >= demand.qty);
+      });
+      if (!basket) break;
+      const next = send(domain, state, config, { type: 'FulfillCommunityBasket', opportunityId: basket }, today);
+      if (next === null) break;
+      state = next;
+    }
+    if (domain.dailyMetric(state, card.template) <= before) break;
+  }
+  return state;
+}
+
+function cardsUnplayable(domain, state, config, today) {
+  let copy = structuredClone(state);
+  const stuck = [];
+  for (const card of state.tasks.dailies.cards) {
+    copy = playCard(domain, copy, config, today, card);
+    if (domain.dailyMetric(copy, card.template) >= card.goal) continue;
+    if (card.template === 'revisit') {
+      const need = card.goal - domain.dailyMetric(copy, 'revisit');
+      if (Object.keys(copy.customers.byId).length >= need) continue;
+    }
+    if (card.template === 'repeat_sale') {
+      const need = card.goal - domain.dailyMetric(copy, 'repeat_sale');
+      if (buyersOf(copy) >= need) continue;
+    }
+    stuck.push(`${card.id}:${card.template}`);
+  }
+  return stuck;
 }
 
 function operate(domain, state, config, today) {
@@ -287,7 +442,8 @@ function operate(domain, state, config, today) {
   if (visits === 0) done.push('来访未到');
   const basket = state.community.openIds.find((id) => {
     const row = state.community.opportunities[id];
-    return row?.status === 'pending' && row.orderId === null;
+    if (row?.status !== 'pending' || row.orderId !== null) return false;
+    return row.demands.every((demand) => demand.kind !== 'fruit' || (state.inventory.fruits[demand.fruitId] ?? 0) >= demand.qty);
   });
   if (basket) {
     const repeat = send(domain, state, config, { type: 'FulfillCommunityBasket', opportunityId: basket }, today);
@@ -357,7 +513,6 @@ function runFile(domain, config, kind, start) {
     const before = structuredClone(state);
     const metrics = Object.fromEntries(TEMPLATES.map((id) => [id, domain.dailyMetric(before, id)]));
     state = must(apply(domain, state, config, { type: 'Noop' }, today), '分配').state;
-    const assigned = snapshotCards(state);
     const stage = state.tasks.dailies.stage ?? (state.tasks.dailies.legacyOpen ? 'legacy' : 'none');
     if (stageByDay.has(today) === false && STAGES.includes(stage)) stageByDay.set(today, stage);
     for (const card of state.tasks.dailies.cards) {
@@ -365,9 +520,8 @@ function runFile(domain, config, kind, start) {
         violations.push(`${kind} ${today} 分配前的事件被算进新卡 ${card.id}`);
       }
     }
-    if (state.tasks.dailies.cards.length > 0 && !domain.dailySetFits(before, config, state.tasks.dailies.cards.map((card) => ({ template: card.template, target: card.target })))) {
-      violations.push(`${kind} ${today} 卡在分配那一刻按实际命令判断做不到 ${assigned}`);
-    }
+    const stuck = cardsUnplayable(domain, state, config, today);
+    if (stuck.length > 0) violations.push(`${kind} ${today} 卡在分配那一刻按实际命令判断做不到 ${stuck.join(',')}`);
     let actions = [];
     if (dayKind !== '空闲日') {
       const acted = operate(domain, state, config, today);
@@ -416,7 +570,9 @@ function runFile(domain, config, kind, start) {
     days.push({
       day: today,
       dayKind,
+      stageMode: '阶段为强制',
       stage,
+      replenished: replenishedLabels(stagePlan, dayKind),
       actions,
       cards: state.tasks.dailies.legacyOpen ? ['旧日任务'] : state.tasks.dailies.cards.map((card) => card.template),
       completed: state.tasks.dailies.cards.filter((card) => domain.dailyMetric(state, card.template) >= card.goal).map((card) => card.template),
@@ -469,6 +625,35 @@ function table(reports) {
   return lines;
 }
 
+function runNatural(domain, config, start) {
+  let state = domain.createInitialState({
+    sessionId: 'd269-natural',
+    seed: [SEED, 9, 3, 4],
+    config,
+    createdOn: localDate(start),
+  });
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+  state.flags.firstUpgradeCompleted = true;
+  state.flags.tutorialItemId = null;
+  state.growth.introDismissed = true;
+  state.tasks.guide = true;
+  const days = [];
+  for (let index = 0; index < DAYS; index += 1) {
+    const today = addDays(start, index);
+    state = must(apply(domain, state, config, { type: 'Noop' }, today), '自然分配').state;
+    const acted = operate(domain, state, config, today);
+    state = acted.state;
+    assertClean(domain, state, config, `自然 ${today}`);
+    days.push({
+      day: today,
+      stageMode: '自然',
+      stage: state.tasks.dailies.stage ?? (state.tasks.dailies.legacyOpen ? 'legacy' : 'none'),
+      cards: state.tasks.dailies.cards.map((card) => card.template),
+    });
+  }
+  return days;
+}
+
 const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 try {
   const domain = await server.ssrLoadModule('/src/domain/index.ts');
@@ -477,18 +662,24 @@ try {
   if (!validated.ok) throw new Error(validated.errors.join('\n'));
   const start = new Date();
   const reports = ['new', 'old'].map((kind) => runFile(domain, validated.config, kind, start));
+  const natural = runNatural(domain, validated.config, start);
   const violations = reports.flatMap((report) => report.violations);
   const uncovered = reasons(reports);
   console.log(JSON.stringify({
     seed: SEED,
+    stageMode: '阶段为强制',
+    replenishedBeforeAssignment: [...REPLENISHED, 'R3 和 R4 另补配装产出余额', '第二位街坊和第二笔待付小篮，用来核对复购和再访人数'],
     days: reports.map((report) => ({
       kind: report.kind,
       days: report.days,
     })),
     violations,
     uncovered,
+    natural,
   }, null, 2));
   console.log(table(reports).join('\n'));
+  console.log('自然跑道');
+  for (const day of natural) console.log(`${day.day} ${day.stage} ${day.cards.join(',') || '无卡'}`);
   if (violations.length > 0 || uncovered.length > 0) process.exit(1);
 } finally {
   await server.close();

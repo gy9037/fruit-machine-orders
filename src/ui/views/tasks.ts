@@ -43,15 +43,16 @@ export function renderTasks(ctx: Ctx): string {
       const enabled = check.ok === true;
       const title = row.template === 'sell_any' ? '卖出水果' : row.template === 'fulfil' ? '完成订单' : row.template === 'revisit' ? '和街坊聊聊' : row.template === 'repeat_sale' ? '熟客再来买' : row.template === 'equipped_sale' ? '卖掉配装产出的果' : row.template === 'clear_surplus' ? '整理闲置' : '自己开机';
       return `<li class="task-row is-ready${enabled ? ' is-claimable' : ''}" data-testid="carried-daily" data-task="${esc(id)}">
-        <div class="task-description"><h3>${esc(title)}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}</h3><p>之前完成、还能领</p></div>
+        <div class="task-description"><h3>${esc(title)}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}</h3><p><span class="task-status">可领取</span></p></div>
         <div class="task-reward"><span class="num">${row.rewardCoins} 币</span><button type="button" data-action="task-claim" data-arg="${esc(id)}"${enabled ? '' : ' disabled'}>领取</button></div>
       </li>`;
     }).join('');
-    const empty = cards.length === 0 && carriedRows === ''
+    const todayRows = cards.length === 0
       ? '<li class="task-row" data-testid="daily-empty"><div class="task-description"><h3>今天暂无合适任务</h3><p>可以继续做成长里的长期目标。</p></div></li>'
       : rows;
+    const carriedBlock = carriedRows === '' ? '' : `<li class="task-group" data-testid="carried-heading">之前完成、还能领</li>${carriedRows}`;
     return `${nav}<p class="task-help" data-testid="task-help">今天的建议，不做也不影响长期目标。${rollback ? '日期已回拨，日常暂停；恢复日期后继续。' : ''}</p>
-      <ul class="task-list" id="task-list" role="tabpanel" tabindex="0" aria-labelledby="task-tab-daily" data-testid="task-list">${carriedRows}${empty}</ul>`;
+      <ul class="task-list" id="task-list" role="tabpanel" tabindex="0" aria-labelledby="task-tab-daily" data-testid="task-list">${todayRows}${carriedBlock}</ul>`;
   }
   const legacyPending = active === 'lifetime' ? s.tasks.legacyDailyPending.map((row) => {
     const task = TASKS.find((item) => item.id === row.taskId);

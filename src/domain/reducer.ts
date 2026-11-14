@@ -3,7 +3,7 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
-import { claimDailyReward, rollDailies } from './growth-dailies';
+import { claimDailyReward, dailyCounterCeiling, rollDailies } from './growth-dailies';
 import { claimGrowthReward, dismissGrowthIntro, growthStageEvents, trackGrowthStage, updateGrowth } from './growth';
 import { claimTask, completeGuide, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
@@ -126,7 +126,33 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
   } else if (result.stage === 'rule' && !Number.isSafeInteger(state.stats.commandsRejected + 1)) {
     return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsRejected');
   }
-  return result.ok ? { ...result, ...trackTasks(state, result.state, result.events, ctx.today, ctx.config) } : result;
+  if (!result.ok) return result;
+  const tracked = trackTasks(state, result.state, result.events, ctx.today, ctx.config);
+  const overflow = dailyCeilingBreach(state, tracked.state, ctx.config);
+  if (overflow !== null) return reject('rule', 'E_INVALID_PARAMS', overflow);
+  return { ...result, state: tracked.state, events: tracked.events };
+}
+
+function dailyCeilingBreach(before: GameState, after: GameState, config: GameConfig): string | null {
+  const metrics: Array<[Parameters<typeof dailyCounterCeiling>[0], number, number]> = [
+    ['sell_any', before.growth.paidFruitBaseMinor, after.growth.paidFruitBaseMinor],
+    ['equipped_sale', before.growth.equippedSaleMinor, after.growth.equippedSaleMinor],
+    ['fulfil', before.growth.paidOrderCount, after.growth.paidOrderCount],
+    ['repeat_sale', before.growth.existingBuyerPurchases, after.growth.existingBuyerPurchases],
+    ['clear_surplus', before.growth.surplusSoldQty, after.growth.surplusSoldQty],
+    ['independent_spin', before.growth.nonTeachingSpins, after.growth.nonTeachingSpins],
+    ['revisit', before.growth.visitConversations.length, after.growth.visitConversations.length],
+  ];
+  for (const [template, prev, next] of metrics) {
+    if (next > prev && next > dailyCounterCeiling(template, config)) return `${template} overflow`;
+  }
+  for (const card of after.tasks.dailies.cards) {
+    const cap = dailyCounterCeiling(card.template, config);
+    if (card.baseline <= cap && card.goal <= cap) continue;
+    const old = before.tasks.dailies.cards.find((row) => row.id === card.id);
+    if (old === undefined || old.baseline !== card.baseline || old.goal !== card.goal) return `${card.template} goal overflow`;
+  }
+  return null;
 }
 
 function dailyBoardMoved(before: GameState, after: GameState): boolean {

@@ -237,23 +237,37 @@ async function buildSaves() {
       meta: { sessionId: claimed.sessionId, seq: claimed.lastCommandSeq + 1 },
     }, { config, today }), '领取').state;
 
-    let carried = base();
-    carried.inventory.fruits.apple = apples(2);
-    carried = open(carried);
-    carried = must(domain.apply(carried, {
-      type: 'SellFruit', fruitId: 'apple', qty: apples(2),
-      meta: { sessionId: carried.sessionId, seq: carried.lastCommandSeq + 1 },
-    }, { config, today }), '卖完待切').state;
     const yesterday = addDays(new Date(), -1);
-    carried.tasks.daily.day = yesterday;
-    carried.tasks.dailies.day = yesterday;
-    carried.inventory.fruits.apple = 0;
-    carried.wallet.cash = carried.ledgerOpeningCash = 0;
-    carried.ledger = [];
-    carried.growth.equippedFruit = {};
-    carried.growth.excludedFruit = {};
+    const carriedRow = {
+      day: yesterday, id: `dy:${yesterday}:1`, template: 'sell_any', rewardCoins: 1, stage: 'R1',
+    };
+    const carriedEmpty = open(base());
+    carriedEmpty.tasks.dailies.cards = [];
+    carriedEmpty.tasks.dailies.day = today;
+    carriedEmpty.tasks.dailies.stage = 'R1';
+    carriedEmpty.tasks.dailies.seed = carriedEmpty.rng;
+    carriedEmpty.tasks.daily.day = today;
+    carriedEmpty.tasks.carriedDailies = [carriedRow];
+    carriedEmpty.inventory.fruits.apple = 0;
+    carriedEmpty.wallet.cash = carriedEmpty.ledgerOpeningCash = 0;
+    carriedEmpty.ledger = [];
 
-    const saves = { r1: r1Open, r2: r2Open, ready, gap, empty, legacy, r3, claimed, carried };
+    const carriedWith = base();
+    carriedWith.inventory.fruits.apple = apples(4);
+    carriedWith.wallet.cash = carriedWith.ledgerOpeningCash = 0;
+    carriedWith.ledger = [];
+    carriedWith.tasks.daily.day = today;
+    carriedWith.tasks.dailies.legacyOpen = false;
+    carriedWith.tasks.dailies.day = today;
+    carriedWith.tasks.dailies.stage = 'R1';
+    carriedWith.tasks.dailies.seed = carriedWith.rng;
+    carriedWith.tasks.dailies.cards = [{
+      id: `dy:${today}:1`, template: 'sell_any', target: 2, rewardCoins: 1, baseline: 0,
+      goal: 2 * config.currency.moneyScale,
+    }];
+    carriedWith.tasks.carriedDailies = [carriedRow];
+
+    const saves = { r1: r1Open, r2: r2Open, ready, gap, empty, legacy, r3, claimed, carriedWith, carriedEmpty };
     const titles = { sell_any: '卖出水果', fulfil: '完成订单', revisit: '和街坊聊聊', repeat_sale: '熟客再来买', equipped_sale: '卖掉配装产出的果', clear_surplus: '整理闲置', independent_spin: '自己开机' };
     EXPECTED.r3 = r3Labels.map((id) => titles[id]);
     const packed = {};
@@ -282,7 +296,8 @@ const SHOTS = [
   ['legacy', 'lifetime', '旧档的旧版任务，长期目标和日切后还能领的旧奖励。'],
   ['r3', 'daily', 'R3 日常页，配装售果、复购或完成订单里至少有两种。'],
   ['claimed', 'daily', '一张卡已经领完，状态是已领取，旁边没有跳转。'],
-  ['carried', 'daily', '日切后，之前完成还能领的那一行留在日常页。'],
+  ['carriedWith', 'daily', '今天有卡，下面另有一组之前完成还能领。'],
+  ['carriedEmpty', 'daily', '今天没有卡，仍写今天暂无合适任务，下面另有一组之前完成还能领。'],
 ];
 
 const EXPECTED = {
@@ -293,7 +308,8 @@ const EXPECTED = {
   empty: ['今天暂无合适任务', '长期目标'],
   legacy: ['旧版任务', '累计抽奖 500', '抽奖 10次'],
   claimed: ['已领取'],
-  carried: ['之前完成、还能领'],
+  carriedWith: ['卖出水果', '之前完成、还能领'],
+  carriedEmpty: ['今天暂无合适任务', '之前完成、还能领'],
 };
 
 async function openTasks(browser, save, viewport, tab) {

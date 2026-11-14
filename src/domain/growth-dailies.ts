@@ -290,10 +290,10 @@ function surplusAfter(warehouse: Map<string, number>, pin: Map<string, number>):
 
 /** 这一组卡能不能用当前资源一起做完。售果指标共用库存；交货独占果、物品和保证金。 */
 function ownsLegalPlugin(state: GameState): boolean {
-  return Object.entries(state.machine.slots).some(([slot, id]) => {
-    if (id === null) return false;
-    const item = state.inventory.items[id];
-    return item?.kind === 'component' && item.location === 'installed' && item.slot === slot;
+  return Object.values(state.inventory.items).some((item) => {
+    if (item.kind !== 'component') return false;
+    if (item.location === 'warehouse') return true;
+    return item.location === 'installed' && item.slot !== null && state.machine.slots[item.slot] === item.id;
   });
 }
 
@@ -430,7 +430,8 @@ function drawCards(state: GameState, config: GameConfig, stage: GrowthStageId, s
     const step = stepOf(spec, card.target, config);
     const baseline = cursor.get(card.template) ?? dailyMetric(state, card.template);
     const goal = baseline + step;
-    if (!Number.isSafeInteger(baseline) || !Number.isSafeInteger(goal)) continue;
+    const cap = dailyCounterCeiling(card.template, config);
+    if (!Number.isSafeInteger(baseline) || !Number.isSafeInteger(goal) || baseline > cap || goal > cap) continue;
     cursor.set(card.template, goal);
     cards.push({
       id: `dy:${day}:${cards.length + 1}`,
@@ -707,6 +708,9 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
       errors.push('日任务累计值无效');
       continue;
     }
+    if (config !== undefined && (card.baseline > dailyCounterCeiling(card.template, config) || card.goal > dailyCounterCeiling(card.template, config))) {
+      errors.push('日任务基线或终点超过安全余量');
+    }
     if (config !== undefined) {
       const step = stepOf(spec, card.target, config);
       const previous = cursor.get(card.template);
@@ -732,12 +736,52 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
   }
   const carriedIds = tasks.carriedDailies.map((row) => row.id);
   if (new Set(carriedIds).size !== carriedIds.length) errors.push('日切待领重复');
+  const today = board.day ?? tasks.daily.day;
+  const cardIds = new Set(board.cards.map((card) => card.id));
+  const idOf = /^dy:(\d{4}-\d{2}-\d{2}):([1-3])$/;
+  for (const card of board.cards) {
+    if (!idOf.test(card.id) || !card.id.startsWith(`dy:${board.day}:`)) errors.push('当天日任务编号无效');
+    if (tasks.carriedClaimed.includes(card.id)) errors.push('当天卡和已领记录不一致');
+  }
   for (const row of tasks.carriedDailies) {
-    if (!isCalendarDate(row.day) || !TEMPLATE_SET.has(row.template) || !STAGE_IDS.includes(row.stage)) errors.push('日切待领无效');
+    const matched = idOf.exec(row.id);
+    if (!isCalendarDate(row.day) || !TEMPLATE_SET.has(row.template) || !STAGE_IDS.includes(row.stage) || matched === null || matched[1] !== row.day) errors.push('日切待领无效');
     else if (row.rewardCoins !== DAILIES_PILOT.rewardCoinsByStage[stageIndex(row.stage)]) errors.push('日切待领奖励无效');
-    if (tasks.carriedClaimed.includes(row.id)) errors.push('日切待领和已领记录冲突');
+    if (today !== null && !(row.day < today)) errors.push('日切待领不是更早的分配日');
+    if (cardIds.has(row.id) || board.claimed.includes(row.id) || tasks.carriedClaimed.includes(row.id)) errors.push('日切待领和当天或已领记录冲突');
   }
   if (new Set(tasks.carriedClaimed).size !== tasks.carriedClaimed.length) errors.push('日切已领重复');
+  const byDay = new Map<string, { rewards: number[]; claimed: string[]; stage: GrowthStageId | null }>();
+  const dayGroup = (day: string) => {
+    const found = byDay.get(day);
+    if (found !== undefined) return found;
+    const created = { rewards: [] as number[], claimed: [] as string[], stage: null as GrowthStageId | null };
+    byDay.set(day, created);
+    return created;
+  };
+  for (const row of tasks.carriedDailies) {
+    const group = dayGroup(row.day);
+    group.rewards.push(row.rewardCoins);
+    if (group.stage !== null && group.stage !== row.stage) errors.push('同一天待领阶段不一致');
+    group.stage = row.stage;
+  }
+  for (const id of tasks.carriedClaimed) {
+    const matched = idOf.exec(id);
+    if (matched === null) {
+      errors.push('日切已领编号无效');
+      continue;
+    }
+    dayGroup(matched[1] ?? '').claimed.push(id);
+  }
+  for (const [, group] of byDay) {
+    const count = group.rewards.length + group.claimed.length;
+    if (count > DAILIES_PILOT.maxCards) errors.push('同一天待领超过 3 条');
+    if (group.stage !== null) {
+      const unit = DAILIES_PILOT.rewardCoinsByStage[stageIndex(group.stage)] ?? 0;
+      const sum = group.rewards.reduce((total, reward) => total + reward, 0) + group.claimed.length * unit;
+      if (sum > unit * DAILIES_PILOT.maxCards) errors.push('同一天奖励超过上限');
+    }
+  }
   if (new Set(tasks.legacyDailyClaimed).size !== tasks.legacyDailyClaimed.length) errors.push('旧日任务已领重复');
   for (const key of tasks.legacyDailyClaimed) {
     const [day, taskId] = key.split(':');

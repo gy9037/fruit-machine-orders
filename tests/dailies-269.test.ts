@@ -562,11 +562,15 @@ describe('#269 旧档迁移', () => {
     delete (raw.growth as { equippedSaleMinor?: unknown }).equippedSaleMinor;
     delete (raw.growth as { surplusSoldQty?: unknown }).surplusSoldQty;
     delete (raw.growth as { nonTeachingSpins?: unknown }).nonTeachingSpins;
+    delete (raw.tasks as { carriedDailies?: unknown }).carriedDailies;
+    delete (raw.tasks as { carriedClaimed?: unknown }).carriedClaimed;
     const migrated = migratePayload(raw, 17, SCHEMA_VERSION);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) throw new Error(migrated.detail);
     const state = migrated.value as GameState;
-    expect(state.schemaVersion).toBe(19);
+    expect(state.schemaVersion).toBe(18);
+    expect(state.tasks.carriedDailies).toEqual([]);
+    expect(state.tasks.carriedClaimed).toEqual([]);
     expect(state.tasks.dailies.legacyOpen).toBe(true);
     expect(state.tasks.dailies.cards).toEqual([]);
     expect(state.tasks.daily.day).toBe(DAY);

@@ -1,8 +1,16 @@
 // 接单、交单能不能做。acceptOrder / deliverOrder 和日任务资格共用这一份，不另写条件。
 import type { GameConfig } from './config';
+import { currentModifiers } from './components';
 import type { RejectReason } from './errors';
 import { availableFruit } from './fruit-reserve';
-import type { GameState, ItemId, Order, OrderDemand } from './types';
+import { scaleFloor } from './math';
+import type { GameState, ItemId, Money, Order, OrderDemand } from './types';
+
+/** 接单时锁进订单的实际到账。待接单乘上当前插件的订单报酬；已经接上的用锁定值。 */
+export function payoutReward(state: GameState, order: Order, config: GameConfig): Money {
+  if (order.status !== 'offered') return order.reward;
+  return scaleFloor(order.reward, currentModifiers(state, config).orderReward);
+}
 
 export function deliverableItems(state: GameState, defId: string): ItemId[] {
   return Object.values(state.inventory.items)
@@ -58,10 +66,11 @@ export function deliverRefusal(state: GameState, order: Order): { reason: Reject
 
 /** 现在就能接并交，或已经接上且交得出。和两条命令的拒绝条件是同一份。 */
 export function orderCanBeFulfilled(state: GameState, order: Order, config: GameConfig): boolean {
-  if (order.reward <= 0) return false;
+  const reward = order.status === 'offered' ? payoutReward(state, order, config) : order.reward;
+  if (!Number.isSafeInteger(reward) || reward <= 0) return false;
   if (order.status === 'offered') {
     if (acceptRefusal(state, order, config) !== null) return false;
-    const active: Order = { ...order, status: 'active', remainingMs: order.durationMs, frozenAmount: order.penalty };
+    const active: Order = { ...order, status: 'active', reward, remainingMs: order.durationMs, frozenAmount: order.penalty };
     const preview: GameState = {
       ...state,
       wallet: { ...state.wallet, frozen: state.wallet.frozen + order.penalty },
