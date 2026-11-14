@@ -1,9 +1,9 @@
 {
-  "id": "m1-growth-systems-candidate-1",
+  "id": "m1-growth-systems-candidate-2",
   "status": "proposal-not-runtime-not-approved",
   "referenceCommit": "02e14cc0734c49696e99d8985d27fceab64adbe7",
   "train": {
-    "recommended": "switchable-three",
+    "recommended": "switchable-mixed-luck",
     "lamps": 3,
     "routeDirection": "clockwise",
     "routeStartWeights": [
@@ -34,19 +34,23 @@
     ],
     "switchable": {
       "luckProbability": 0.06,
-      "trainGivenLuck": 1,
+      "trainGivenLuck": 0.4,
       "profileTargets": {
         "conservative": 0.82,
         "baseline": 0.9,
         "generous": 0.96
+      },
+      "outcomeWeights": {
+        "eat": 21,
+        "gift1": 21,
+        "gift2": 12,
+        "gift3": 6,
+        "train": 40
       }
     },
-    "inPlaceAlternative": {
-      "trainGivenLuck": 0.08,
-      "remainingLuckUsesExistingGifts": true
-    },
     "rtpCap": 0.99,
-    "notice": "项目自设的起点权重与火车档；非原厂参数。按押分图案结算，路经 LUCK 占一格但不连锁。"
+    "notice": "项目自设的起点权重与火车档；非原厂参数。按押分图案结算，路经 LUCK 占一格但不连锁。",
+    "probabilityStatus": "6% and 21/21/12/6/40 are recalibration examples, not user-approved values"
   },
   "upgrade": {
     "coinCost": 36,
@@ -64,7 +68,7 @@
     "firstBasketAppleQty": 8,
     "normalPriceBp": 14000,
     "discountBp": 1000,
-    "couponDurationActiveSeconds": 600,
+    "couponDurationActiveSeconds": 43200,
     "maxConcurrent": 1,
     "sameReferrerCooldownActiveSeconds": 600
   },
@@ -73,16 +77,20 @@
     "ordinaryDemandIntervalActiveSeconds": 120,
     "ordinaryDemandPendingCap": 2,
     "sharedOrderPoolCap": 4,
-    "firstOrderProtectionActiveSeconds": 600,
-    "requestWaitActiveSeconds": 180,
+    "requestWaitActiveSeconds": 43200,
     "repeatBuyerCooldownActiveSeconds": 600,
     "missesToWarning": 1,
     "missesToComplaint": 2,
     "missesToLeave": 3,
-    "fastDeliverySeconds": 60,
+    "fastDeliverySeconds": 10800,
     "memberPendingOpportunityCap": 1,
     "couponOfferPersistsUntilExpiry": true,
-    "allOfferSourcesShareScheduler": true
+    "allOfferSourcesShareScheduler": true,
+    "firstDemandProtected": true,
+    "firstDemandProtectionStatus": "proposal",
+    "fastDeliveryStatus": "proposal; no penalty before demand expiry",
+    "acceptedOrderDeadlineProposalSeconds": 43200,
+    "acceptedOrderDeadlineStatus": "pending; start on acceptance, fixed for existing accepted orders until migration decision"
   },
   "dailies": {
     "maxCards": 3,
@@ -222,5 +230,9 @@
       }
     ],
     "stageSelection": "firstUnachievedInR1R2R3OtherwiseR4"
-  }
+  },
+  "acceptedDirections": [
+    "A switchable train direction; LUCK retains eat/gifts and has independent outcome weights",
+    "Demand retention is 12 active online hours; offline does not count"
+  ]
 }
