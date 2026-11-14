@@ -29,6 +29,11 @@ export function markAssetFailed(url: string): void {
   failed.add(url);
 }
 
+/** 这张图是否已经在本页加载失败。分层包用它决定要不要整包退回旧画法。 */
+export function assetFailed(url: string): boolean {
+  return failed.has(url);
+}
+
 export function assetUrl(id: string): string | null {
   const url = byId.get(id) ?? null;
   return url !== null && failed.has(url) ? null : url;

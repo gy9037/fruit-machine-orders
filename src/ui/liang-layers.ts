@@ -1,6 +1,7 @@
 // #221：梁叔坐姿与空凳。目录不存在时不加载，画面与旧画法逐字相同。
 // placement.json 在但几何不合格时，开发态直接失败；正式构建由 Vite 插件先拦住。
 
+import { assetFailed } from './assets';
 import { esc } from './format';
 import {
   LIANG_CANVAS,
@@ -68,10 +69,26 @@ function packFromDisk(): LiangPack | null {
   };
 }
 
-/** 当前可用的包。没有，或几何不合格，返回 null，调用方保持旧画法。 */
+function resolvedUrl(layer: LiangLayer): string {
+  return layer.url ?? urlFor(layer.file) ?? '';
+}
+
+/**
+ * 启用中的包只要有一层图片加载失败，整包停用。
+ * 人物、凳子、影子和点击热区一起回到旧画法，不留半套。
+ */
+function usablePack(pack: LiangPack | null): LiangPack | null {
+  if (pack === null) return null;
+  return pack.layers.some((layer) => {
+    const url = resolvedUrl(layer);
+    return url !== '' && assetFailed(url);
+  }) ? null : pack;
+}
+
+/** 当前可用的包。没有、几何不合格，或任一图层加载失败，返回 null，调用方保持旧画法。 */
 export function activeLiangPack(): LiangPack | null {
-  if (testPack !== undefined) return testPack;
-  return packFromDisk();
+  const pack = testPack !== undefined ? testPack : packFromDisk();
+  return usablePack(pack);
 }
 
 export function liangPackActive(): boolean {
