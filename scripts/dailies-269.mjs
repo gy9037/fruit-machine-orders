@@ -49,8 +49,21 @@ function must(result, label) {
   throw new Error(`${label} 失败：${result?.reason ?? result?.failure ?? 'unknown'} ${result?.detail ?? ''}`);
 }
 
+let envelope = null;
+let commitCheckRejections = 0;
+let commitChecks = 0;
+const dayEndStates = [];
+
 function apply(domain, state, config, body, today) {
-  return domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config, today });
+  const result = domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config, today });
+  if (!result.ok || envelope === null) return result;
+  const checked = envelope.checkState(result.state, config, result.state.schemaVersion);
+  commitChecks += 1;
+  if (!checked.ok) {
+    commitCheckRejections += 1;
+    return { ok: false, reason: 'E_PERSIST_REJECTED', detail: checked.detail };
+  }
+  return result;
 }
 
 function send(domain, state, config, body, today) {
@@ -711,6 +724,7 @@ function runFile(domain, config, kind, start) {
       reward: paid,
     });
     assertClean(domain, state, config, `${kind} ${today}`);
+    dayEndStates.push(state);
   }
   for (const [day, coins] of paidByDay) {
     const stage = stageByDay.get(day);
@@ -777,6 +791,7 @@ function runNatural(domain, config, start) {
     const acted = operate(domain, state, config, today, 'natural');
     state = acted.state;
     assertClean(domain, state, config, `自然 ${today}`);
+    dayEndStates.push(state);
     const completed = state.tasks.dailies.cards.filter((card) => domain.dailyMetric(state, card.template) >= card.goal).length;
     days.push({
       day: today,
@@ -807,13 +822,17 @@ function runNatural(domain, config, start) {
 const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 try {
   const domain = await server.ssrLoadModule('/src/domain/index.ts');
+  envelope = await server.ssrLoadModule('/src/persistence/envelope.ts');
   const raw = JSON.parse(await (await import('node:fs')).promises.readFile(join(root, 'config/m1.config.json'), 'utf8'));
   const validated = domain.validateConfig(raw);
   if (!validated.ok) throw new Error(validated.errors.join('\n'));
   const start = new Date();
+  const startedAt = performance.now();
   const reports = ['new', 'old'].map((kind) => runFile(domain, validated.config, kind, start));
   const natural = runNatural(domain, validated.config, start);
+  const elapsedMs = performance.now() - startedAt;
   const violations = reports.flatMap((report) => report.violations);
+  if (commitCheckRejections > 0) violations.push(`被提交前校验拒绝的次数 ${commitCheckRejections}`);
   const uncovered = reasons(reports);
   console.log(JSON.stringify({
     seed: SEED,
@@ -824,10 +843,30 @@ try {
       days: report.days,
     })),
     violations,
+    commitCheckRejections,
     uncovered,
     natural,
   }, null, 2));
   console.log(table(reports).join('\n'));
+  let largest = dayEndStates[0];
+  let largestBytes = 0;
+  for (const state of dayEndStates) {
+    const bytes = JSON.stringify(state).length;
+    if (bytes > largestBytes) {
+      largest = state;
+      largestBytes = bytes;
+    }
+  }
+  envelope.checkState(largest, validated.config, largest.schemaVersion);
+  const samples = [];
+  for (let i = 0; i < 101; i += 1) {
+    const t0 = performance.now();
+    envelope.checkState(largest, validated.config, largest.schemaVersion);
+    samples.push(performance.now() - t0);
+  }
+  samples.sort((a, b) => a - b);
+  console.log(`被提交前校验拒绝的次数 ${commitCheckRejections}`);
+  console.log(`commit-check checks ${commitChecks} largest_bytes ${largestBytes} median_ms ${samples[50].toFixed(3)} max_ms ${samples[100].toFixed(3)} long_run_ms ${elapsedMs.toFixed(0)}`);
   console.log('自然跑道');
   for (const day of natural) console.log(`${day.day} ${day.stage} ${day.cards.join(',') || '无卡'} 完成 ${day.completed}/${day.issued}`);
   console.log(natural.conclusion);

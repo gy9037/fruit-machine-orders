@@ -2,9 +2,11 @@
 // apply 保持纯函数；Store 负责序号分配、同 ID 重放、规则拒绝记录与持久化。双槽存档、只读与 unknown 核对由 app/game.ts 接入。
 // 持久化时机（06-tech §8.3）：玩家命令与规则拒绝立即保存；persistPolicy 返回 'defer' 的命令（定期 Tick）只更新内存并标记待保存，
 // 由 flush() 定期／隐藏／关页时写入。延后写入只可能回退少量计时，不涉及资产变化。
+// 两种时机在进入内存之前都先按读档校验检查候选状态。读不回的状态不提交、不标记待保存，也不会留到以后 flush。
 
 import { advanceClock, apply, checkInvariants, commandId, paramsHash, recordRejection } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState, RejectReason } from '../domain';
+import { checkState } from '../persistence/envelope';
 
 export type PersistOutcome = 'committed' | 'rejected' | 'unknown';
 
@@ -99,6 +101,12 @@ export function createStore({
     if (assertInvariants) {
       const violations = checkInvariants(candidate, config);
       if (violations.length > 0) throw new Error(`不变量失败：\n${violations.join('\n')}`);
+    }
+    // 与 decodeEnvelope 判定损坏用同一个函数。sourceSchema 用候选状态自己的版本，和重载当前档一致。
+    const readable = checkState(candidate as unknown as Record<string, unknown>, config, candidate.schemaVersion);
+    if (!readable.ok) {
+      if (assertInvariants) throw new Error(`不变量失败：\n${readable.detail}`);
+      return 'E_PERSIST_REJECTED';
     }
     if (timing === 'now') {
       const outcome = safePersist(candidate);

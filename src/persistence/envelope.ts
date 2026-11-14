@@ -276,7 +276,8 @@ function configChain(envConfigId: string, payloadConfigId: unknown, ctx: DecodeC
 
 type StateCheck = { ok: true; state: GameState } | { ok: false; failure: 'shape' | 'invariants'; detail: string };
 
-function checkState(value: Record<string, unknown>, config: GameConfig, sourceSchema?: number): StateCheck {
+/** 读档时判断存档是否损坏的同一套校验。提交前也直接调用它，不另写一份。 */
+export function checkState(value: Record<string, unknown>, config: GameConfig, sourceSchema?: number): StateCheck {
   const shape = stateShapeErrors(value, config);
   if (shape.length > 0) return { ok: false, failure: 'shape', detail: shape.slice(0, 5).join('；') };
   const state = value as unknown as GameState;
