@@ -26,7 +26,7 @@ import {
   scheduleCampaignInvites,
   syncNamedMembers,
 } from './community';
-import { availableFruit } from './fruit-reserve';
+import { acceptRefusal, deliverableItems, deliverRefusal } from './order-gate';
 import { currentModifiers } from './components';
 import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
@@ -272,13 +272,8 @@ export function acceptedReward(state: GameState, order: Order, config: GameConfi
 export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: GameConfig): HandlerResult {
   const order = lookup(state, cmd.orderId);
   if (order === null) return fail('E_ORDER_NOT_FOUND', String(cmd.orderId));
-  if (order.status !== 'offered' || (!config.features.publicOrders && order.sourceKind === 'public')) return fail('E_ORDER_NOT_OFFERED', `${order.id} ${order.status}`);
-  if (state.orders.active.length >= config.orders.activeCap) {
-    return fail('E_ORDER_ACTIVE_CAP', `${state.orders.active.length} ≥ ${config.orders.activeCap}`);
-  }
-  const available = state.wallet.cash - state.wallet.frozen;
-  const required = order.penalty + config.orders.acceptReserveMinor;
-  if (available < required) return fail('E_INSUFFICIENT_FUNDS', `available ${available} < ${required}`);
+  const refusal = acceptRefusal(state, order, config);
+  if (refusal !== null) return fail(refusal.reason, refusal.detail);
 
   const seq = state.seq + 1;
   const reward = acceptedReward(state, order, config);
@@ -328,54 +323,26 @@ export function rejectOrder(state: GameState, cmd: Cmd<'RejectOrder'>, config: G
   };
 }
 
-/** 仓库中可交的杂物实例，按获得顺序（ID 计数）先到先用；箱内与已安装实例、组件不计。 */
-export function deliverableItems(state: GameState, defId: string): ItemId[] {
-  return Object.values(state.inventory.items)
-    .filter((it) => it.defId === defId && it.kind === 'junk' && it.location === 'warehouse')
-    .map((it) => it.id)
-    .sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
-}
-
-/** 一项需求当前可交数量（与 deliverOrder 校验同源）：水果按库存，杂物按可交实例。 */
-export function demandAvailable(state: GameState, demand: OrderDemand): number {
-  return demand.kind === 'fruit' ? availableFruit(state, demand.fruitId) : deliverableItems(state, demand.defId).length;
-}
+export { deliverableItems, demandAvailable } from './order-gate';
 
 export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): HandlerResult {
   const order = lookup(state, cmd.orderId);
   if (order === null) return fail('E_ORDER_NOT_FOUND', String(cmd.orderId));
-  if (order.status !== 'active') return fail('E_ORDER_NOT_ACTIVE', `${order.id} ${order.status}`);
-  if (order.remainingMs === null || order.remainingMs <= 0) return fail('E_ORDER_NOT_ACTIVE', `${order.id} deadline`);
+  const refusal = deliverRefusal(state, order);
+  if (refusal !== null) return fail(refusal.reason, refusal.detail);
 
-  // 先全部校验，再一次扣齐；缺任一项整笔拒绝。
+  // 先全部校验，再一次扣齐；缺任一项整笔拒绝。校验和 deliverRefusal 是同一份。
   const fruits = { ...state.inventory.fruits };
   const items = { ...state.inventory.items };
-  const shortages: string[] = [];
   for (const d of order.demands) {
-    if (d.kind === 'fruit') {
-      const owned = availableFruit(state, d.fruitId);
-      if (owned < d.qty) shortages.push(`${d.fruitId} ${owned}/${d.qty}`);
-      else fruits[d.fruitId] = (fruits[d.fruitId] ?? 0) - d.qty;
-    } else {
+    if (d.kind === 'fruit') fruits[d.fruitId] = (fruits[d.fruitId] ?? 0) - d.qty;
+    else {
       const pool = deliverableItems(state, d.defId).filter((id) => items[id] !== undefined);
-      if (pool.length < d.qty) shortages.push(`${d.defId} ${pool.length}/${d.qty}`);
-      else for (const id of pool.slice(0, d.qty)) delete items[id];
+      for (const id of pool.slice(0, d.qty)) delete items[id];
     }
   }
-  if (shortages.length > 0) return fail('E_ORDER_INSUFFICIENT', shortages.join(', '));
-  // 到账后现金与交付计数须是安全整数：越界整笔拒绝，库存、冻结与订单不动（#121）。
   const cash = state.wallet.cash + order.reward;
-  if (!Number.isSafeInteger(cash)) return fail('E_INVALID_PARAMS', 'cash overflow');
   const ordersDelivered = state.stats.ordersDelivered + 1;
-  if (!Number.isSafeInteger(ordersDelivered)) return fail('E_INVALID_PARAMS', 'ordersDelivered overflow');
-  // 客户履约计数同口径：+1 后须是安全整数且不超过已生成订单总数，否则提交后违反不变量（#121）。
-  if (order.sourceKind === 'customer' && order.customerId !== null) {
-    const fulfilled = state.customers.byId[order.customerId];
-    const deliveredOrders = (fulfilled?.fulfillment.deliveredOrders ?? 0) + 1;
-    if (!Number.isSafeInteger(deliveredOrders) || deliveredOrders > state.counters.order) {
-      return fail('E_INVALID_PARAMS', 'customer deliveredOrders overflow');
-    }
-  }
 
   const seq = state.seq + 1;
   let next: GameState = {

@@ -30,17 +30,28 @@ export function renderTasks(ctx: Ctx): string {
       const check = card.done && !card.claimed ? trial({ ...ctx, today, state: s }, { type: 'ClaimTask', taskId: card.id }) : null;
       const enabled = check?.ok === true;
       const reason = card.claimed ? '奖励已经领取' : !card.done ? (card.gap || '完成目标后可领取') : check && !check.ok ? check.reason : '';
+      const go = card.showRoute ? `<button type="button" data-action="growth-go" data-arg="${esc(card.route)}">${esc(card.routeLabel)}</button>` : '';
       return `<li class="task-row${card.claimed ? ' is-claimed' : card.done ? ' is-ready' : ''}${enabled ? ' is-claimable' : ''}" data-testid="daily-card" data-task="${esc(card.id)}">
         <div class="task-description"><h3>${esc(card.title)}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}</h3><p><span class="task-status">${card.claimed ? '已领取' : card.done ? '可领取' : '未完成'}</span> · <span class="num" data-testid="task-progress">${esc(card.progressText)}</span></p></div>
-        <div class="task-reward"><span class="num">${card.rewardCoins} 币</span><button type="button" data-action="task-claim" data-arg="${esc(card.id)}"${enabled ? '' : ' disabled'} title="${esc(reason || '领取到钱包')}">${card.claimed ? '已领取' : '领取'}</button><button type="button" data-action="growth-go" data-arg="${esc(card.route)}">${esc(card.routeLabel)}</button></div>
+        <div class="task-reward"><span class="num">${card.rewardCoins} 币</span><button type="button" data-action="task-claim" data-arg="${esc(card.id)}"${enabled ? '' : ' disabled'} title="${esc(reason || '领取到钱包')}">${card.claimed ? '已领取' : '领取'}</button>${go}</div>
         ${card.gap ? `<p class="task-reason">${esc(card.gap)}</p>` : ''}
       </li>`;
     }).join('');
-    const empty = cards.length === 0
+    const carriedRows = s.tasks.carriedDailies.map((row) => {
+      const id = row.id;
+      const check = trial({ ...ctx, today, state: s }, { type: 'ClaimTask', taskId: id });
+      const enabled = check.ok === true;
+      const title = row.template === 'sell_any' ? '卖出水果' : row.template === 'fulfil' ? '完成订单' : row.template === 'revisit' ? '和街坊聊聊' : row.template === 'repeat_sale' ? '熟客再来买' : row.template === 'equipped_sale' ? '卖掉配装产出的果' : row.template === 'clear_surplus' ? '整理闲置' : '自己开机';
+      return `<li class="task-row is-ready${enabled ? ' is-claimable' : ''}" data-testid="carried-daily" data-task="${esc(id)}">
+        <div class="task-description"><h3>${esc(title)}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}</h3><p>之前完成、还能领</p></div>
+        <div class="task-reward"><span class="num">${row.rewardCoins} 币</span><button type="button" data-action="task-claim" data-arg="${esc(id)}"${enabled ? '' : ' disabled'}>领取</button></div>
+      </li>`;
+    }).join('');
+    const empty = cards.length === 0 && carriedRows === ''
       ? '<li class="task-row" data-testid="daily-empty"><div class="task-description"><h3>今天暂无合适任务</h3><p>可以继续做成长里的长期目标。</p></div></li>'
       : rows;
     return `${nav}<p class="task-help" data-testid="task-help">今天的建议，不做也不影响长期目标。${rollback ? '日期已回拨，日常暂停；恢复日期后继续。' : ''}</p>
-      <ul class="task-list" id="task-list" role="tabpanel" tabindex="0" aria-labelledby="task-tab-daily" data-testid="task-list">${empty}</ul>`;
+      <ul class="task-list" id="task-list" role="tabpanel" tabindex="0" aria-labelledby="task-tab-daily" data-testid="task-list">${carriedRows}${empty}</ul>`;
   }
   const legacyPending = active === 'lifetime' ? s.tasks.legacyDailyPending.map((row) => {
     const task = TASKS.find((item) => item.id === row.taskId);

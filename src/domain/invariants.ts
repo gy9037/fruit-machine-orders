@@ -227,6 +227,12 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   if (pending !== null) {
     if (state.boxes !== null) v.push('pendingSpin 与搜箱会话不能同时存在');
     checkSpin('machine.pendingSpin', pending, config, v, nonNeg);
+    for (const id of pending.componentSnapshot) {
+      const item = state.inventory.items[id];
+      if (item === undefined || item.kind !== 'component' || item.location !== 'installed' || item.slot === null || state.machine.slots[item.slot] !== id) {
+        v.push(`machine.pendingSpin.componentSnapshot ${id} 不是已合法安装的插件`);
+      }
+    }
     // 迁移前已定的待开奖保留原配置快照完成（四果 #103、目录 #115），其余必须与存档配置一致。
     // 目录迁移来源还须是当前配置声明可迁入的配置；记录本身由 checkCatalogMigration 校验指向当前配置。
     // 机台迁移（#120）同理：迁移前钱包扣款的待开奖按原快照完成，不再扣机台。

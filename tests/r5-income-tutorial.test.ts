@@ -147,7 +147,7 @@ describe('R5 教程件与旧档迁移', () => {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(18);
+    expect(SCHEMA_VERSION).toBe(19);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

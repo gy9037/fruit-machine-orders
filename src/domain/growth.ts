@@ -298,7 +298,15 @@ function noteSale(growth: GrowthState, after: GameState, countR1: boolean, quali
   return next;
 }
 
-function applyHook(growth: GrowthState, event: DomainEvent): GrowthState {
+function legallyInstalled(state: GameState, ids: readonly string[]): boolean {
+  if (ids.length === 0) return false;
+  return ids.every((id) => {
+    const item = state.inventory.items[id];
+    return item?.kind === 'component' && item.location === 'installed' && item.slot !== null && state.machine.slots[item.slot] === id;
+  });
+}
+
+function applyHook(growth: GrowthState, event: DomainEvent, countRepeat: boolean): GrowthState {
   if (!('eventId' in event) || typeof event.eventId !== 'string') return growth;
   if (growth.seenHookIds.includes(event.eventId)) return growth;
   const seen = remember(growth.seenHookIds, event.eventId);
@@ -314,7 +322,7 @@ function applyHook(growth: GrowthState, event: DomainEvent): GrowthState {
   if (event.type === 'CommunityPurchaseFulfilled' && event.amountMinor > 0) {
     const prior = growth.paidOpportunities[event.memberId] ?? [];
     if (prior.includes(event.purchaseOpportunityId)) return { ...growth, seenHookIds: seen };
-    const existingBuyerPurchases = prior.length >= 1 ? growth.existingBuyerPurchases + 1 : growth.existingBuyerPurchases;
+    const existingBuyerPurchases = countRepeat && prior.length >= 1 ? growth.existingBuyerPurchases + 1 : growth.existingBuyerPurchases;
     return {
       ...growth,
       seenHookIds: seen,
@@ -332,6 +340,7 @@ function applyHook(growth: GrowthState, event: DomainEvent): GrowthState {
 export function updateGrowth(before: GameState, after: GameState, events: readonly DomainEvent[], config: GameConfig): GameState {
   let growth = after.growth;
   const tutorialBefore = guideFactsComplete(before);
+  let qualifiedPaidMinor = 0;
   for (const event of events) {
     if (event.type === 'SpinCompleted') {
       const teachingGrant = event.spinId === teachingSpinId(before) || event.spinId === teachingSpinId(after);
@@ -353,8 +362,8 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
         const spins = growth.nonTeachingSpins + 1;
         growth = { ...growth, nonTeachingSpins: Number.isSafeInteger(spins) ? spins : growth.nonTeachingSpins };
         const spin = after.machine.lastSpin;
-        // 开局快照非空：startSpin 已拒绝不合法配装，这局带着合法安装的插件。整果记入配装余额。
-        if (spin !== null && spin.spinId === event.spinId && spin.componentSnapshot.length > 0) {
+        // 快照里的每一件都要是这份档里拥有、并且现在就装在槽上的插件。快照非空不算数。
+        if (spin !== null && spin.spinId === event.spinId && legallyInstalled(after, spin.componentSnapshot)) {
           for (const [fruitId, qty] of Object.entries(event.fruitGrant)) {
             if (qty > 0) growth = { ...growth, equippedFruit: addExcluded(growth.equippedFruit, fruitId, qty) };
           }
@@ -372,6 +381,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
       growth = takeEquipped(growth, event.fruitId, drawn.qualified, event.amount > 0, price);
       const qtyByFruit = drawn.qualified > 0 ? { [event.fruitId]: drawn.qualified } : {};
       growth = noteSale(growth, after, tutorialBefore, drawn.qualified, event.amount > 0, `sell:${event.seq}:${event.fruitId}`, qtyByFruit, drawn.qualified * price);
+      if (drawn.qualified > 0 && event.amount > 0) qualifiedPaidMinor += drawn.qualified * price;
     }
     if (event.type === 'CommunityGiftFruit') {
       const drawn = draw(growth.excludedFruit, event.fruitId, event.qty);
@@ -387,6 +397,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
       const price = unitBase(config, event.fruitId);
       growth = takeEquipped(growth, event.fruitId, drawn.qualified, event.amount > 0, price);
       growth = noteSale(growth, after, tutorialBefore, drawn.qualified, event.amount > 0, `sell:visit:${event.visitId}:${event.seq}`, drawn.qualified > 0 ? { [event.fruitId]: drawn.qualified } : {}, drawn.qualified * price);
+      if (drawn.qualified > 0 && event.amount > 0) qualifiedPaidMinor += drawn.qualified * price;
     }
     if (event.type === 'OrderDelivered') {
       const order = before.orders.byId[event.orderId];
@@ -416,6 +427,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
           }
         }
         growth = noteSale(growth, after, tutorialBefore, qualified, event.reward > 0, `sell:order:${event.orderId}`, qtyByFruit, value);
+        if (event.reward > 0 && value > 0) qualifiedPaidMinor += value;
         if (event.reward > 0 && (qualified > 0 || itemDemand)) {
           const paidOrderCount = growth.paidOrderCount + 1;
           if (Number.isSafeInteger(paidOrderCount)) growth = { ...growth, paidOrderCount };
@@ -445,7 +457,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
       growth = { ...growth, r1Goal: stamp({ ...after, growth }, `goal:${event.seq}:${event.stage}`) };
     }
     if (event.type === 'MachineLevelReached' || event.type === 'QualifiedLoadoutSpinSettled' || event.type === 'CampaignFirstOrderPaid' || event.type === 'CommunityPurchaseFulfilled' || event.type === 'CampaignPaymentReserved') {
-      growth = applyHook(growth, event);
+      growth = applyHook(growth, event, event.type === 'CommunityPurchaseFulfilled' && qualifiedPaidMinor > 0);
     }
   }
   growth = { ...growth, excludedFruit: clampExcluded(growth.excludedFruit, after.inventory.fruits) };

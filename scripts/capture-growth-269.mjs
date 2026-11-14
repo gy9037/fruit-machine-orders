@@ -25,6 +25,10 @@ function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+function addDays(date, offset) {
+  return localDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset));
+}
+
 async function loadPlaywright() {
   const spec = process.env.PLAYWRIGHT_MODULE || 'playwright';
   if (spec === 'playwright') return import('playwright');
@@ -143,7 +147,115 @@ async function buildSaves() {
     legacy.tasks.legacyDailyPending = [{ day: '2026-11-13', taskId: 'daily-spins-10', rewardCoins: 2 }];
     legacy.tasks.daily.day = today;
 
-    const saves = { r1: r1Open, r2: r2Open, ready, gap, empty, legacy };
+    const wanted = ['equipped_sale', 'repeat_sale', 'fulfil'];
+    let r3 = null;
+    let r3Labels = [];
+    for (let n = 0; n < 40 && r3 === null; n += 1) {
+      let state = domain.createInitialState({ sessionId: 'growth-269-r3', seed: [269, 9, n, 4], config, createdOn: today });
+      state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+      state.flags.firstUpgradeCompleted = true;
+      state.flags.tutorialItemId = null;
+      state.inventory.items = {};
+      state.machine.slots = Object.fromEntries(Object.keys(state.machine.slots).map((slot) => [slot, null]));
+      state.counters.item = 0;
+      state.growth.introDismissed = true;
+      state.growth.legacyLifetime = false;
+      state.growth.r1Spin = fact('spin');
+      state.growth.r1Sale = fact('sale');
+      state.growth.anchorSeq = 1;
+      state.growth.stageR1 = fact('R1');
+      state.growth.stageR2 = fact('R2');
+      state.tasks.guide = false;
+      state.tasks.dailies.legacyOpen = false;
+      state.wallet.cash = state.ledgerOpeningCash = 20_000;
+      state.ledger = [];
+      state.inventory.fruits.apple = apples(16);
+      state.growth.equippedFruit = { apple: apples(8) };
+      state.counters.item = 1;
+      const slot = config.components.slots[0];
+      state.inventory.items.it_000001 = {
+        id: 'it_000001', defId: 'ledger', kind: 'component', quality: config.items.find((item) => item.id === 'ledger').qualityId,
+        location: 'installed', slot, source: { kind: 'box', boxId: 'bx_000000' },
+        upgrade: { pathId: config.upgrades.dropPath.ledger, level: 1 },
+      };
+      state.machine.slots[slot] = 'it_000001';
+      const person = config.customers.candidates[0];
+      state.counters.customer = 1;
+      state.counters.visit = 1;
+      state.customers.byId.cu_000001 = {
+        id: 'cu_000001', candidateKey: person.key, name: person.name,
+        preference: { fruitId: 'apple', discovered: true, discoveredByVisitId: 'vs_000001' },
+        joined: { visitId: 'vs_000001', seq: 0, method: 'gift' },
+        fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null }, cooldownUntilMs: 0,
+      };
+      state.customers.visits.vs_000001 = {
+        id: 'vs_000001', customerId: 'cu_000001', status: 'ended', remainingMs: null,
+        interaction: { kind: 'gift', fruitId: 'apple', qty: 1, converted: true }, endReason: 'converted',
+      };
+      state.counters.order = 1;
+      const template = config.orders.templates[0];
+      state.orders.offered = ['or_000001'];
+      state.orders.byId.or_000001 = {
+        id: 'or_000001', templateId: template.id, status: 'offered', sourceKind: 'customer', customerId: 'cu_000001',
+        demands: [{ kind: 'fruit', fruitId: 'apple', qty: 1 }],
+        reward: 100, penalty: 0, durationMs: template.durationMs, remainingMs: null, frozenAmount: 0,
+      };
+      state.community.members.cu_000001 = {
+        id: 'cu_000001', kind: 'ordinary', originKind: 'fixture', campaignId: null, inviteIndex: null, name: person.name,
+        inCommunity: true, paidPurchases: 1, lastOfferedAtBusinessMs: null, dissatisfaction: 0, firstDemandProtectionUsed: false,
+        serviceNote: '', leftNote: '', campaignReadyAtBusinessMs: null, misses: [], coupons: [], rewards: [],
+      };
+      state.growth.paidOpportunities = { cu_000001: ['po_old'] };
+      state.community.opportunitySerial = 1;
+      state.community.opportunities.po_000001 = {
+        id: 'po_000001', memberId: 'cu_000001', kind: 'ordinary', status: 'pending', orderId: null,
+        visibleAtBusinessMs: 0, pendingExpiresAtBusinessMs: 43_200_000, acceptedAtBusinessMs: null, fulfillExpiresAtBusinessMs: null,
+        legacy: false, serviceRecorded: false, blockedUntilBusinessMs: null,
+        demands: [{ kind: 'fruit', fruitId: 'apple', qty: apples(2) }], priceMinor: 2 * config.currency.moneyScale,
+        baseValueMinor: 2 * config.currency.moneyScale, couponId: null,
+      };
+      state.community.openIds = ['po_000001'];
+      const opened = open(state);
+      const hits = wanted.filter((id) => opened.tasks.dailies.cards.some((card) => card.template === id));
+      if (hits.length >= 2) {
+        r3 = opened;
+        r3Labels = hits;
+      }
+    }
+    if (r3 === null) throw new Error('40 个种子里没有同时出现配装售果、复购、完成订单中的两种');
+
+    let claimed = base();
+    claimed.inventory.fruits.apple = apples(2);
+    claimed = open(claimed);
+    const claimId = claimed.tasks.dailies.cards.find((card) => card.template === 'sell_any')?.id ?? claimed.tasks.dailies.cards[0]?.id;
+    claimed = must(domain.apply(claimed, {
+      type: 'SellFruit', fruitId: 'apple', qty: apples(2),
+      meta: { sessionId: claimed.sessionId, seq: claimed.lastCommandSeq + 1 },
+    }, { config, today }), '卖完').state;
+    claimed = must(domain.apply(claimed, {
+      type: 'ClaimTask', taskId: claimId,
+      meta: { sessionId: claimed.sessionId, seq: claimed.lastCommandSeq + 1 },
+    }, { config, today }), '领取').state;
+
+    let carried = base();
+    carried.inventory.fruits.apple = apples(2);
+    carried = open(carried);
+    carried = must(domain.apply(carried, {
+      type: 'SellFruit', fruitId: 'apple', qty: apples(2),
+      meta: { sessionId: carried.sessionId, seq: carried.lastCommandSeq + 1 },
+    }, { config, today }), '卖完待切').state;
+    const yesterday = addDays(new Date(), -1);
+    carried.tasks.daily.day = yesterday;
+    carried.tasks.dailies.day = yesterday;
+    carried.inventory.fruits.apple = 0;
+    carried.wallet.cash = carried.ledgerOpeningCash = 0;
+    carried.ledger = [];
+    carried.growth.equippedFruit = {};
+    carried.growth.excludedFruit = {};
+
+    const saves = { r1: r1Open, r2: r2Open, ready, gap, empty, legacy, r3, claimed, carried };
+    const titles = { sell_any: '卖出水果', fulfil: '完成订单', revisit: '和街坊聊聊', repeat_sale: '熟客再来买', equipped_sale: '卖掉配装产出的果', clear_surplus: '整理闲置', independent_spin: '自己开机' };
+    EXPECTED.r3 = r3Labels.map((id) => titles[id]);
     const packed = {};
     for (const [name, state] of Object.entries(saves)) {
       const violations = domain.checkInvariants(state, config);
@@ -168,6 +280,9 @@ const SHOTS = [
   ['gap', 'daily', '果后来卖掉了。进度还在，旁边写着可售水果不够。'],
   ['empty', 'daily', '今天没有做得到的卡，写着今天暂无合适任务。'],
   ['legacy', 'lifetime', '旧档的旧版任务，长期目标和日切后还能领的旧奖励。'],
+  ['r3', 'daily', 'R3 日常页，配装售果、复购或完成订单里至少有两种。'],
+  ['claimed', 'daily', '一张卡已经领完，状态是已领取，旁边没有跳转。'],
+  ['carried', 'daily', '日切后，之前完成还能领的那一行留在日常页。'],
 ];
 
 const EXPECTED = {
@@ -177,6 +292,8 @@ const EXPECTED = {
   gap: ['可卖的水果不够', '去库存'],
   empty: ['今天暂无合适任务', '长期目标'],
   legacy: ['旧版任务', '累计抽奖 500', '抽奖 10次'],
+  claimed: ['已领取'],
+  carried: ['之前完成、还能领'],
 };
 
 async function openTasks(browser, save, viewport, tab) {
@@ -220,6 +337,25 @@ async function audit(page, name) {
     }
     const list = document.querySelector('[data-testid=task-list]');
     if (list instanceof HTMLElement) {
+      const cards = [...list.querySelectorAll('[data-testid=daily-card], [data-testid=carried-daily]')];
+      if (cards.length > 0 && list.scrollHeight > list.clientHeight + 1) problems.push('日常列表需要滚动才看全');
+      const listBox = list.getBoundingClientRect();
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        if (rect.top < listBox.top - 1 || rect.bottom > listBox.bottom + 1) problems.push('有一张卡不在日常列表的可视区域内');
+        for (const button of card.querySelectorAll('button')) {
+          const buttonBox = button.getBoundingClientRect();
+          const label = (button.textContent || '').replace(/\s+/g, '');
+          if (buttonBox.width < 1 || buttonBox.height < 1) problems.push(`按钮「${label}」没有尺寸`);
+          if (buttonBox.top < listBox.top - 1 || buttonBox.bottom > listBox.bottom + 1 || buttonBox.left < listBox.left - 1 || buttonBox.right > listBox.right + 1) {
+            problems.push(`按钮「${label}」不在日常列表的可视区域内`);
+          }
+        }
+      }
+      for (const card of list.querySelectorAll('[data-testid=daily-card].is-claimed, [data-testid=daily-card].is-ready, [data-testid=carried-daily]')) {
+        const jump = [...card.querySelectorAll('button')].find((button) => (button.textContent || '').includes('去'));
+        if (jump) problems.push('待领或已领的卡还显示跳转');
+      }
       const sample = list.querySelector('h3') ?? list;
       const rect = sample.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + Math.min(rect.height / 2, 12));

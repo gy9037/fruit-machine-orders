@@ -625,6 +625,14 @@ export interface LegacyDailyEntitlement {
   taskId: string;
   rewardCoins: number;
 }
+/** 日切时完成还没领的新日任务。奖励按分配日计入当天上限。 */
+export interface CarriedDaily {
+  day: string;
+  id: string;
+  template: DailyCard['template'];
+  rewardCoins: number;
+  stage: 'R1' | 'R2' | 'R3' | 'R4';
+}
 export interface TaskState {
   lifetime: TaskCounters;
   daily: { day: string | null; counters: TaskCounters; claimed: string[] };
@@ -636,6 +644,9 @@ export interface TaskState {
   legacyDailyPending: LegacyDailyEntitlement[];
   /** `${day}:${taskId}`，领过的旧日任务权益。 */
   legacyDailyClaimed: string[];
+  /** #269 日切后仍可领的新卡。 */
+  carriedDailies: CarriedDaily[];
+  carriedClaimed: string[];
 }
 
 /** #209 成长事实。R1–R3 用累计事实；R4 的 live 是当前窗口的同一次评估，best 只供展示。 */
@@ -880,7 +891,7 @@ export interface GameState {
   community: CommunityState;
 }
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

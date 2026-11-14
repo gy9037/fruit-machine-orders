@@ -622,6 +622,14 @@ const NESTED: Check = fields({
     }),
     legacyDailyPending: arrayOf(obj({ day: str, taskId: str, rewardCoins: nat })),
     legacyDailyClaimed: arrayOf(str),
+    carriedDailies: arrayOf(obj({
+      day: str,
+      id: str,
+      template: DAILY_TEMPLATE,
+      rewardCoins: nat,
+      stage: GROWTH_STAGE,
+    })),
+    carriedClaimed: arrayOf(str),
   }),
   growth: GROWTH_STATE,
   community: obj({

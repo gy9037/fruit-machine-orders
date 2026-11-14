@@ -22,6 +22,8 @@ export function initialTasks(day: string | null = null): TaskState {
     dailies: { ruleVersion: 'dailies-v1', day: null, stage: null, seed: null, cards: [], recentDays: [], legacyOpen: false, claimed: [] },
     legacyDailyPending: [],
     legacyDailyClaimed: [],
+    carriedDailies: [],
+    carriedClaimed: [],
   };
 }
 
@@ -98,7 +100,7 @@ export function claimTask(state: GameState, taskId: string, today: string | unde
   if (task.category === 'lifetime' && !s.growth.legacyLifetime) return { ok: false, reason: 'E_TASK_NOT_READY' };
   if (task.category === 'daily' && (today === undefined || !isCalendarDate(today) || today !== s.tasks.daily.day)) return { ok: false, reason: 'E_TASK_DATE_ROLLBACK' };
   // 新池已经接管的当天，不再领旧的固定日任务。完成未领的旧卡走 legacy-daily 权益。
-  if (task.category === 'daily' && !s.tasks.dailies.legacyOpen) return { ok: false, reason: 'E_TASK_NOT_READY' };
+  if (task.category === 'daily' && (!s.tasks.dailies.legacyOpen || s.tasks.dailies.cards.length > 0 || s.tasks.dailies.day !== null)) return { ok: false, reason: 'E_TASK_NOT_READY' };
   if (taskClaimed(s, task)) return { ok: false, reason: 'E_TASK_ALREADY_CLAIMED' };
   if (taskProgress(s, task) < task.target) return { ok: false, reason: 'E_TASK_NOT_READY' };
   const amount = task.rewardCoins * config.currency.moneyScale;

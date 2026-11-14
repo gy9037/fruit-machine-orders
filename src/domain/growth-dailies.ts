@@ -23,6 +23,7 @@ import { DAILIES_PILOT, DAILIES_RULE_VERSION, DAILY_STAGE_INDEX, DAILY_TEMPLATE_
 import type { DailyTemplateId, DailyTemplateSpec } from './growth-dailies-pilot';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
+import { orderCanBeFulfilled } from './order-gate';
 import { deriveRng, isRngState, pickWeighted } from './rng';
 import type { RngState } from './rng';
 import { lowPriceQuote } from './shop';
@@ -58,6 +59,13 @@ export function migrateDailyFields(tasks: GameState['tasks']): Pick<GameState['t
 
 function stageIndex(stage: GrowthStageId): number {
   return DAILY_STAGE_INDEX[stage];
+}
+
+/** 累计值的上限。留出最多 3 张、每张都按该模板最大目标相加之后仍是安全整数的余量。 */
+export function dailyCounterCeiling(template: DailyTemplateId, config: GameConfig): number {
+  const spec = templateSpec(template);
+  const step = stepOf(spec, Math.max(...spec.targets), config);
+  return Number.MAX_SAFE_INTEGER - step * DAILIES_PILOT.maxCards;
 }
 
 function templateSpec(id: DailyTemplateId): DailyTemplateSpec {
@@ -188,8 +196,7 @@ function collectDeliveries(state: GameState, config: GameConfig): Delivery[] {
   const list: Delivery[] = [];
   for (const id of [...state.orders.offered, ...state.orders.active]) {
     const order = state.orders.byId[id];
-    if (order === undefined || order.reward <= 0) continue;
-    if (order.status !== 'offered' && order.status !== 'active') continue;
+    if (order === undefined || !orderCanBeFulfilled(state, order, config)) continue;
     const fruit: Record<string, number> = {};
     const items: Record<string, number> = {};
     for (const demand of order.demands) {
@@ -282,9 +289,18 @@ function surplusAfter(warehouse: Map<string, number>, pin: Map<string, number>):
 }
 
 /** 这一组卡能不能用当前资源一起做完。售果指标共用库存；交货独占果、物品和保证金。 */
+function ownsLegalPlugin(state: GameState): boolean {
+  return Object.entries(state.machine.slots).some(([slot, id]) => {
+    if (id === null) return false;
+    const item = state.inventory.items[id];
+    return item?.kind === 'component' && item.location === 'installed' && item.slot === slot;
+  });
+}
+
 export function dailySetFits(state: GameState, config: GameConfig, cards: readonly { template: DailyTemplateId; target: number }[]): boolean {
   let need = emptyNeed();
   for (const card of cards) need = addNeed(need, card.template, card.target, config);
+  if (need.equippedMinor > 0 && !ownsLegalPlugin(state)) return false;
   if (Object.keys(state.customers.byId).length < need.revisit) return false;
   const spinCash = cashForSpins(state, config, need.spinPoints);
   if (spinCash === null || spinCash > spendableCash(state)) return false;
@@ -350,6 +366,19 @@ function harvestLegacy(tasks: GameState['tasks']): GameState['tasks'] {
   return { ...tasks, legacyDailyPending: pending };
 }
 
+function harvestStaged(state: GameState, tasks: GameState['tasks']): GameState['tasks'] {
+  const board = tasks.dailies;
+  if (board.legacyOpen || board.day === null || board.stage === null) return tasks;
+  const carried = [...tasks.carriedDailies];
+  const claimed = new Set(tasks.carriedClaimed);
+  for (const card of board.cards) {
+    if (board.claimed.includes(card.id) || claimed.has(card.id) || carried.some((row) => row.id === card.id)) continue;
+    if (dailyMetric(state, card.template) < card.goal) continue;
+    carried.push({ day: board.day, id: card.id, template: card.template, rewardCoins: card.rewardCoins, stage: board.stage });
+  }
+  return { ...tasks, carriedDailies: carried };
+}
+
 function rememberDay(tasks: GameState['tasks']): GameState['tasks'] {
   const board = tasks.dailies;
   const templates = board.cards.map((card) => card.template);
@@ -395,21 +424,24 @@ function drawCards(state: GameState, config: GameConfig, stage: GrowthStageId, s
   while (chosen.length < DAILIES_PILOT.maxCards && take(false)) { /* 先抽不同模板 */ }
   while (chosen.length < DAILIES_PILOT.maxCards && take(true)) { /* 类型不够再补同一种 */ }
   const cursor = new Map<DailyTemplateId, number>();
-  return chosen.map((card, indexNo) => {
+  const cards: DailyCard[] = [];
+  for (const card of chosen) {
     const spec = templateSpec(card.template);
     const step = stepOf(spec, card.target, config);
     const baseline = cursor.get(card.template) ?? dailyMetric(state, card.template);
     const goal = baseline + step;
+    if (!Number.isSafeInteger(baseline) || !Number.isSafeInteger(goal)) continue;
     cursor.set(card.template, goal);
-    return {
-      id: `dy:${day}:${indexNo + 1}`,
+    cards.push({
+      id: `dy:${day}:${cards.length + 1}`,
       template: card.template,
       target: card.target,
       rewardCoins,
       baseline,
       goal,
-    };
-  });
+    });
+  }
+  return cards;
 }
 
 function dailyStage(state: GameState): GrowthStageId {
@@ -446,6 +478,7 @@ export function rollDailies(state: GameState, today: string | undefined, config:
   let tasks = state.tasks;
   if (tasks.daily.day !== null && today > tasks.daily.day) {
     tasks = harvestLegacy(tasks);
+    tasks = harvestStaged(state, tasks);
     tasks = rememberDay(tasks);
     tasks = tasksOnDate(tasks, today);
   }
@@ -494,6 +527,7 @@ export interface DailyCardView {
   gap: string;
   route: string;
   routeLabel: string;
+  showRoute: boolean;
 }
 
 function remainingFits(state: GameState, config: GameConfig, template: DailyTemplateId, remaining: number): boolean {
@@ -526,25 +560,33 @@ export function dailyCardViews(state: GameState, config: GameConfig): DailyCardV
     const gained = Math.max(0, Math.min(step, now - start));
     const done = now >= card.goal;
     const claimed = board.claimed.includes(card.id);
+    const same = board.cards.filter((row) => row.template === card.template);
+    const index = same.findIndex((row) => row.id === card.id);
+    const previous = index > 0 ? same[index - 1] : undefined;
+    const waiting = previous !== undefined && now < previous.goal;
     const shown = spec?.unit === 'value' ? gained / scaleOf(config) : gained;
-    const progressText = spec?.unit === 'value'
-      ? `${formatCoins(shown)} / ${card.target} 币`
-      : `${gained} / ${card.target}`;
-    const feasible = done || spec === null || remainingFits(state, config, card.template, card.goal - now);
+    const progressText = waiting
+      ? `第 ${index} 张完成后开始算`
+      : spec?.unit === 'value'
+        ? `${formatCoins(shown)} / ${card.target} 币`
+        : `${gained} / ${card.target}`;
+    const baseTitle = TITLES[card.template] ?? card.template;
+    const feasible = done || waiting || spec === null || remainingFits(state, config, card.template, card.goal - now);
     const route = ROUTES[card.template];
     return {
       id: card.id,
       template: card.template,
-      title: TITLES[card.template] ?? card.template,
+      title: index > 0 ? `${baseTitle}（第 ${index + 1} 张）` : baseTitle,
       progressText,
       progress: shown,
       target: card.target,
       rewardCoins: card.rewardCoins,
       done,
       claimed,
-      gap: done || feasible ? '' : gapText(card.template),
+      gap: done || waiting || feasible ? '' : gapText(card.template),
       route: route?.route ?? 'growth',
       routeLabel: route?.routeLabel ?? '去看看',
+      showRoute: !done && !claimed,
     };
   });
 }
@@ -566,7 +608,10 @@ export function claimDailyReward(state: GameState, taskId: string, today: string
     return { ok: false, reason: 'E_TASK_DATE_ROLLBACK' };
   }
   if (taskId.startsWith('legacy-daily:')) return claimLegacy(rolled, taskId, config);
-  return claimCard(rolled, taskId, config);
+  if (rolled.tasks.dailies.legacyOpen) return { ok: false, reason: 'E_TASK_NOT_READY' };
+  const live = claimCard(rolled, taskId, config);
+  if (live.ok || live.reason === 'E_TASK_ALREADY_CLAIMED') return live;
+  return claimCarried(rolled, taskId, config);
 }
 
 function pay(state: GameState, amountCoins: number, ref: string, taskId: string, config: GameConfig, tasks: GameState['tasks']): HandlerResult {
@@ -577,7 +622,21 @@ function pay(state: GameState, amountCoins: number, ref: string, taskId: string,
   return { ok: true, state: next, events: [{ type: 'TaskRewardClaimed', seq: state.seq + 1, taskId, amount }], ref };
 }
 
+function claimCarried(state: GameState, taskId: string, config: GameConfig): HandlerResult {
+  if (state.tasks.dailies.legacyOpen) return { ok: false, reason: 'E_TASK_NOT_READY' };
+  if (state.tasks.carriedClaimed.includes(taskId)) return { ok: false, reason: 'E_TASK_ALREADY_CLAIMED' };
+  const row = state.tasks.carriedDailies.find((item) => item.id === taskId);
+  if (row === undefined) return { ok: false, reason: 'E_TASK_NOT_READY' };
+  const tasks: GameState['tasks'] = {
+    ...state.tasks,
+    carriedDailies: state.tasks.carriedDailies.filter((item) => item.id !== taskId),
+    carriedClaimed: [...state.tasks.carriedClaimed, taskId],
+  };
+  return pay(state, row.rewardCoins, `task:daily:${row.day}:${row.id}`, taskId, config, tasks);
+}
+
 function claimCard(state: GameState, taskId: string, config: GameConfig): HandlerResult {
+  if (state.tasks.dailies.legacyOpen) return { ok: false, reason: 'E_TASK_NOT_READY' };
   const card = state.tasks.dailies.cards.find((row) => row.id === taskId);
   if (card === undefined || state.tasks.dailies.day === null) return { ok: false, reason: 'E_TASK_NOT_READY' };
   if (state.tasks.dailies.claimed.includes(card.id)) return { ok: false, reason: 'E_TASK_ALREADY_CLAIMED' };
@@ -604,7 +663,7 @@ function claimLegacy(state: GameState, taskId: string, config: GameConfig): Hand
 }
 
 export function dailyRewardReady(state: GameState, config: GameConfig): boolean {
-  if (state.tasks.legacyDailyPending.length > 0) return true;
+  if (state.tasks.legacyDailyPending.length > 0 || state.tasks.carriedDailies.length > 0) return true;
   return dailyCardViews(state, config).some((card) => card.done && !card.claimed);
 }
 
@@ -617,7 +676,7 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
   const errors: string[] = [];
   const board = state.tasks.dailies;
   const tasks = state.tasks;
-  if (board === undefined || tasks.legacyDailyPending === undefined || tasks.legacyDailyClaimed === undefined) {
+  if (board === undefined || tasks.legacyDailyPending === undefined || tasks.legacyDailyClaimed === undefined || tasks.carriedDailies === undefined || tasks.carriedClaimed === undefined) {
     errors.push('日任务快照缺失');
     return errors;
   }
@@ -628,6 +687,7 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
   if (board.cards.length > DAILIES_PILOT.maxCards) errors.push('日任务超过 3 张');
   if (board.day === null && (board.cards.length > 0 || board.stage !== null || board.seed !== null)) errors.push('未分配的日任务却带有快照');
   if (board.day !== null && !board.legacyOpen && (board.stage === null || board.seed === null)) errors.push('日任务快照缺阶段或种子');
+  if (board.legacyOpen && (board.day !== null || board.cards.length > 0 || board.stage !== null || board.seed !== null)) errors.push('旧日任务和新卡不能同一天并存');
   if (new Set(board.cards.map((card) => card.id)).size !== board.cards.length) errors.push('日任务卡重复');
   if (new Set(board.claimed).size !== board.claimed.length || board.claimed.some((id) => !board.cards.some((card) => card.id === id))) {
     errors.push('日任务领奖记录无效');
@@ -667,7 +727,17 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
   for (const row of tasks.legacyDailyPending) {
     const task = legacyTask(row.taskId);
     if (!isCalendarDate(row.day) || task === undefined || row.rewardCoins !== task.rewardCoins) errors.push('旧日任务待领无效');
+    if (tasks.daily.day !== null && row.day === tasks.daily.day && tasks.daily.claimed.includes(row.taskId)) errors.push('待领权益与已领的当天旧日任务冲突');
+    if (board.legacyOpen && task !== undefined) errors.push('待领权益与当天旧日任务冲突');
   }
+  const carriedIds = tasks.carriedDailies.map((row) => row.id);
+  if (new Set(carriedIds).size !== carriedIds.length) errors.push('日切待领重复');
+  for (const row of tasks.carriedDailies) {
+    if (!isCalendarDate(row.day) || !TEMPLATE_SET.has(row.template) || !STAGE_IDS.includes(row.stage)) errors.push('日切待领无效');
+    else if (row.rewardCoins !== DAILIES_PILOT.rewardCoinsByStage[stageIndex(row.stage)]) errors.push('日切待领奖励无效');
+    if (tasks.carriedClaimed.includes(row.id)) errors.push('日切待领和已领记录冲突');
+  }
+  if (new Set(tasks.carriedClaimed).size !== tasks.carriedClaimed.length) errors.push('日切已领重复');
   if (new Set(tasks.legacyDailyClaimed).size !== tasks.legacyDailyClaimed.length) errors.push('旧日任务已领重复');
   for (const key of tasks.legacyDailyClaimed) {
     const [day, taskId] = key.split(':');
@@ -679,9 +749,18 @@ export function dailySnapshotErrors(state: GameState, config?: GameConfig): stri
     const teaching = state.growth.excludedFruit[fruitId] ?? 0;
     if (!Number.isSafeInteger(qty) || qty < 0 || qty > Math.max(0, held - teaching)) errors.push(`配装产出余额 ${fruitId} 无效`);
   }
-  for (const key of ['paidOrderCount', 'existingBuyerPurchases', 'equippedSaleMinor', 'surplusSoldQty', 'nonTeachingSpins'] as const) {
-    const value = state.growth[key];
-    if (!Number.isSafeInteger(value) || value < 0) errors.push(`日任务计数 ${key} 无效`);
+  const ceilings: Array<[DailyTemplateId, number]> = [
+    ['sell_any', state.growth.paidFruitBaseMinor],
+    ['equipped_sale', state.growth.equippedSaleMinor],
+    ['fulfil', state.growth.paidOrderCount],
+    ['repeat_sale', state.growth.existingBuyerPurchases],
+    ['clear_surplus', state.growth.surplusSoldQty],
+    ['independent_spin', state.growth.nonTeachingSpins],
+    ['revisit', state.growth.visitConversations.length],
+  ];
+  for (const [template, value] of ceilings) {
+    if (!Number.isSafeInteger(value) || value < 0) errors.push(`日任务计数 ${template} 无效`);
+    else if (config !== undefined && value > dailyCounterCeiling(template, config)) errors.push(`日任务计数 ${template} 超过安全余量`);
   }
   return errors;
 }
