@@ -167,6 +167,41 @@ async function buildSaves() {
   }
 }
 
+/**
+ * 插画舞台的热区是盖满舞台的透明按钮，clip-path 才是可点形状。
+ * 外框中心会落到别的轮廓里；缩放后贴着外框的点又会差一像素点到父级。
+ * 在外框里按网格取样，只留自身和四周都落在该热区上的点，再点最靠近这团点中心的一个。
+ */
+async function clickSceneHotspot(page, testid) {
+  await page.waitForSelector(`[data-testid=${testid}]`, { timeout: 20000 });
+  const point = await page.evaluate((id) => {
+    const el = document.querySelector(`[data-testid="${id}"]`);
+    if (!(el instanceof HTMLElement)) return null;
+    const box = el.getBoundingClientRect();
+    const onHotspot = (x, y) => {
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+      return document.elementFromPoint(x, y)?.closest(`[data-testid="${id}"]`) != null;
+    };
+    const hits = [];
+    for (let y = box.top + 4; y < box.bottom; y += 8) {
+      for (let x = box.left + 4; x < box.right; x += 8) {
+        if (!onHotspot(x, y)) continue;
+        const inside = [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([dx, dy]) => onHotspot(x + dx, y + dy));
+        if (inside) hits.push({ x, y });
+      }
+    }
+    if (hits.length === 0) return null;
+    const cx = hits.reduce((sum, hit) => sum + hit.x, 0) / hits.length;
+    const cy = hits.reduce((sum, hit) => sum + hit.y, 0) / hits.length;
+    hits.sort((a, b) => ((a.x - cx) ** 2 + (a.y - cy) ** 2) - ((b.x - cx) ** 2 + (b.y - cy) ** 2));
+    return hits[0];
+  }, testid);
+  if (!point) throw new Error(`在 ${testid} 的外框里找不到落在它形状上的点`);
+  const still = await page.evaluate((p) => document.elementFromPoint(p.x, p.y)?.closest(`[data-testid="${p.id}"]`) != null, { ...point, id: testid });
+  if (!still) throw new Error(`点 (${Math.round(point.x)}, ${Math.round(point.y)}) 在点击前已经不在 ${testid} 上`);
+  await page.mouse.click(point.x, point.y);
+}
+
 async function open(browser, save, viewport, settings) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript((seed) => {
@@ -179,9 +214,13 @@ async function open(browser, save, viewport, settings) {
   const page = await context.newPage();
   page.on('pageerror', (error) => console.error('PAGE', error));
   await page.goto(preview, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('[data-testid=hs-machine]', { timeout: 20000 });
-  await page.locator('[data-testid=hs-machine]').click();
-  await page.waitForSelector('[data-testid=machine-growth]', { timeout: 10000 });
+  await clickSceneHotspot(page, 'hs-machine');
+  try {
+    await page.waitForSelector('[data-testid=machine-growth]', { timeout: 10000 });
+  } catch (error) {
+    const text = (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400);
+    throw new Error(`点开机台后没有进入机台页。页面：${text}`, { cause: error });
+  }
   return { context, page };
 }
 

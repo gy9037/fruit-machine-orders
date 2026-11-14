@@ -327,6 +327,61 @@ describe('切换、旧局和重放', () => {
     expect(blocked.s().machine.ruleProfile).toBe('classic');
   });
 
+  function v15(state: GameState, samples: GameState['growth']['samples'], cash: number): GameState {
+    const raw = structuredClone(state) as unknown as Record<string, any>;
+    raw.schemaVersion = 15;
+    raw.wallet = { ...raw.wallet, cash };
+    raw.ledgerOpeningCash = cash;
+    raw.ledger = [];
+    delete raw.machine.level;
+    delete raw.machine.ruleProfile;
+    delete raw.machine.upgradeTxnId;
+    delete raw.growth.paidFruitBaseMinor;
+    raw.growth.samples = samples;
+    const migrated = migratePayload(raw, 15, 16);
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) throw new Error(migrated.detail);
+    return migrated.value as GameState;
+  }
+
+  const sell = (valueMinor: number, eventId: string) => ({ kind: 'sell' as const, valueMinor, businessMs: 1, eventId, qtyByFruit: { apple: 1 } });
+
+  it('v15 仍留着的卖果记录在迁移后计入累计，够钱就只扣一次 36 币', () => {
+    const state = v15(legacy(), [sell(2500, 'sell:a'), sell(1500, 'sell:b'), { kind: 'produce', valueMinor: 9999, businessMs: 1, eventId: 'produce:x', qtyByFruit: { apple: 1 } }], 8000);
+    expect(state.growth.paidFruitBaseMinor).toBe(4000);
+    const run = driver(config, state);
+    const before = run.s().wallet.cash;
+    run.ok({ type: 'UpgradeMachine', txnId: 'from-samples' });
+    expect(run.s().wallet.cash).toBe(before - 3600);
+    expect(run.s().machine.level).toBe(2);
+    run.ok({ type: 'UpgradeMachine', txnId: 'from-samples' });
+    expect(run.s().wallet.cash).toBe(before - 3600);
+  });
+
+  it('v15 没有卖出记录时累计是 0，升级被拒并显示缺口', () => {
+    const empty = v15(legacy(), [], 8000);
+    expect(empty.growth.paidFruitBaseMinor).toBe(0);
+    const produceOnly = v15(legacy(), [{ kind: 'produce', valueMinor: 4000, businessMs: 1, eventId: 'produce:only', qtyByFruit: { apple: 160 } }], 8000);
+    expect(produceOnly.growth.paidFruitBaseMinor).toBe(0);
+    const run = driver(config, produceOnly);
+    const rejected = run.send({ type: 'UpgradeMachine', txnId: 'no-sales' });
+    expect(rejected.ok).toBe(false);
+    if (rejected.ok) throw new Error('没有卖果不应升级');
+    expect(rejected.detail).toContain('0/4000');
+    expect(run.s().machine.level).toBe(1);
+    expect(run.s().wallet.cash).toBe(8000);
+  });
+
+  it('v15 余额很高但没有卖出记录时不从余额倒推', () => {
+    const state = v15(legacy(), [], 500_000);
+    expect(state.growth.paidFruitBaseMinor).toBe(0);
+    expect(state.wallet.cash).toBe(500_000);
+    const run = driver(config, state);
+    expect(run.send({ type: 'UpgradeMachine', txnId: 'rich' }).ok).toBe(false);
+    expect(run.s().growth.paidFruitBaseMinor).toBe(0);
+    expect(run.s().wallet.cash).toBe(500_000);
+  });
+
   it('旧档 pending 按原快照兑现', () => {
     const run = driver(config, legacy());
     run.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });

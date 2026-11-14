@@ -60,8 +60,23 @@ function legacySpin(value: unknown, label: string): unknown {
   };
 }
 
+/** v15 窗口里还留着的合格卖果。窗口外已裁掉的不补，也不读余额。 */
+function provedSalesMinor(growth: Record<string, unknown>): number {
+  if (!Array.isArray(growth.samples)) return 0;
+  let total = 0;
+  for (const row of growth.samples) {
+    if (!isObject(row) || row.kind !== 'sell') continue;
+    if (!Number.isSafeInteger(row.valueMinor) || (row.valueMinor as number) < 0) throw new Error('v15 卖果 valueMinor 无效');
+    total += row.valueMinor as number;
+    if (!Number.isSafeInteger(total)) throw new Error('v15 卖果累计超出安全整数');
+  }
+  return total;
+}
+
 export const MIGRATIONS: MigrationTable = {
-  // v16 补整机等级、规则档和付费水果累计。旧局补经典快照，不重抽、不补发。没有销售记录的旧档从 0 累计。
+  // v16 补整机等级、规则档和付费水果累计。旧局补经典快照，不重抽、不补发。
+  // 累计取 v15 growth.samples 里仍留着的 kind:sell 的 valueMinor 之和，作为已知记录的下限。
+  // 窗口外已裁掉的卖果不补，也不从余额、订单或其他字段倒推。没有 sell 条目时从 0 起算。字段已在则保留。
   15: (raw) => {
     if (!isObject(raw) || !isObject(raw.machine) || !isObject(raw.growth)) throw new Error('v15 machine／growth 缺失或无效');
     const machine = { ...raw.machine };
@@ -71,7 +86,7 @@ export const MIGRATIONS: MigrationTable = {
     if ('pendingSpin' in machine) machine.pendingSpin = legacySpin(machine.pendingSpin, 'pendingSpin');
     if ('lastSpin' in machine) machine.lastSpin = legacySpin(machine.lastSpin, 'lastSpin');
     const growth = { ...raw.growth };
-    if (!Object.hasOwn(growth, 'paidFruitBaseMinor')) growth.paidFruitBaseMinor = 0;
+    if (!Object.hasOwn(growth, 'paidFruitBaseMinor')) growth.paidFruitBaseMinor = provedSalesMinor(growth);
     return { ...raw, schemaVersion: 16, machine, growth };
   },
   // v15 补成长事实。不补行动、不发钱、不按余额造产销窗口。旧长期任务资格留给 legacyLifetime。
