@@ -11,8 +11,9 @@
 // 3. 把这档写进 localStorage（fmo:v1:slotA / head），并写上 prologueSeen 与跳过引导，
 //    页面一打开就是梁叔坐在场景里。
 // 4. 悬停：有分层包时用下一步找到的人物点；没有分层包时移到 hs-visit 的中心。
-// 5. 人物可点：有分层包时，取人物层里落在 person_hit_path 内的不透明像素，
-//    elementFromPoint 必须落在梁叔的热区按钮上，再点开接待页。点不开直接失败并报坐标。
+// 5. 人物可点：有分层包时，在人物层不透明、落在 person_hit_path 内、
+//    并且 elementFromPoint 落在梁叔热区按钮上的采样里，只留周围 ±6 像素 8 个点
+//    也都在按钮上的点，再取离这些点重心最近的一个。点不开直接失败并报坐标。
 //    没有分层包时点 hs-visit 的中心，同样不改点别的热区。
 // 6. 空凳：点 data-testid=visit-dismiss，等接待页和在座访客都消失。
 
@@ -228,8 +229,11 @@ async function pointOnLiang(page) {
       const foundButton = el?.closest('button');
       return foundButton?.getAttribute('data-testid') === 'hs-visit' || foundButton?.getAttribute('data-key') === 'hs-visit';
     };
+    const around = [[-6, -6], [0, -6], [6, -6], [-6, 0], [6, 0], [-6, 6], [0, 6], [6, 6]];
     let opaque = 0;
     let inPath = 0;
+    let onButton = 0;
+    const interior = [];
     const seen = new Map();
     for (let row = 0; row < rows; row += 1) {
       for (let col = 0; col < cols; col += 1) {
@@ -244,23 +248,33 @@ async function pointOnLiang(page) {
         const rect = probe.getBoundingClientRect();
         const x = rect.left;
         const y = rect.top;
-        if (hitsButton(x, y)) {
-          probe.remove();
-          svg.remove();
-          return { ok: true, x, y, opaque, inPath };
+        if (!hitsButton(x, y)) {
+          const el = document.elementFromPoint(x, y);
+          const label = el === null ? 'null' : `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 3).join('.')}`;
+          seen.set(label, (seen.get(label) ?? 0) + 1);
+          continue;
         }
-        const el = document.elementFromPoint(x, y);
-        const label = el === null ? 'null' : `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 3).join('.')}`;
-        seen.set(label, (seen.get(label) ?? 0) + 1);
+        onButton += 1;
+        if (around.every(([dx, dy]) => hitsButton(x + dx, y + dy))) interior.push({ x, y });
       }
     }
     probe.remove();
     svg.remove();
-    const top = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, count]) => `${name}×${count}`).join('，');
     if (inPath === 0) {
       return { ok: false, reason: `人物层有 ${opaque} 个不透明采样，没有一个落在 person_hit_path 里` };
     }
-    return { ok: false, reason: `person_hit_path 内 ${inPath} 个不透明采样都没有点中梁叔热区按钮。落点：${top || '无'}` };
+    if (onButton === 0) {
+      const top = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, count]) => `${name}×${count}`).join('，');
+      return { ok: false, reason: `person_hit_path 内 ${inPath} 个不透明采样都没有点中梁叔热区按钮。落点：${top || '无'}` };
+    }
+    if (interior.length === 0) {
+      return { ok: false, reason: `${onButton} 个采样落在梁叔热区按钮上，没有一个周围 ±6 像素的 8 个点也都在按钮上` };
+    }
+    const cx = interior.reduce((sum, point) => sum + point.x, 0) / interior.length;
+    const cy = interior.reduce((sum, point) => sum + point.y, 0) / interior.length;
+    interior.sort((a, b) => ((a.x - cx) ** 2 + (a.y - cy) ** 2) - ((b.x - cx) ** 2 + (b.y - cy) ** 2));
+    const chosen = interior[0];
+    return { ok: true, x: chosen.x, y: chosen.y, opaque, inPath, onButton, interior: interior.length };
   });
   if (!found.ok) throw new Error(found.reason);
   return { x: found.x, y: found.y, layered: true };
@@ -360,4 +374,9 @@ const report = { preview, seed: SEED, arrived: save.arrived, shots };
 writeFileSync(join(outDir, 'shots.json'), `${JSON.stringify(report, null, 2)}\n`);
 const steps = [...new Set(shots.map((shot) => shot.step))].join(',');
 console.log(`已写入 ${outDir}（${shots.length} 张，步骤 ${steps}）`);
+for (const shot of shots) {
+  if (shot.step === 'hover' && shot.pointer) {
+    console.log(`${shot.window.width}×${shot.window.height} 点击点 (${Math.round(shot.pointer.x)}, ${Math.round(shot.pointer.y)})`);
+  }
+}
 console.log(`梁叔由固定种子到达，跳过的访客：${save.arrived.skipped.join(' → ') || '（第一位就是梁叔）'}`);
