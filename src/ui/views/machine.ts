@@ -142,7 +142,7 @@ function lamps(ctx: Ctx, s: GameState): string {
   const last = s.machine.lastSpin;
   // 主停：动画中只亮当前格；无动画时优先读 pending，否则读上局首格。
   const trainWalk = anim?.phase === 'train';
-  const trainStill = anim?.phase === 'static' && pending?.luck?.playId === 'train';
+  const trainStill = !ctx.prefs.reducedMotion && anim?.phase === 'static' && pending?.luck?.playId === 'train';
   const mainStop = trainWalk ? (pending?.stops[0] ?? null) : anim !== null ? (anim.phase === 'run' ? null : anim.cell) : pending !== null ? null : (last?.stops[0] ?? null);
   // 送灯只在已入库的 lastSpin 上展示。火车演出按已锁定的路线逐格点亮，不重抽。
   const gifts = new Map<number, 'payout' | 'empty' | 'eaten'>();
@@ -226,7 +226,7 @@ function centerDisplay(ctx: Ctx, s: GameState, ui: SpinUi): string {
         ? '本局已入库'
         : '待启动';
   const playLabel = pending?.luck?.playId === 'train' ? 'LUCK · 火车' : pending?.luck?.playId === 'eat' ? 'LUCK · 吃灯' : pending?.luck?.playId === 'gift1' ? 'LUCK · 送1灯' : pending?.luck?.playId === 'gift2' ? 'LUCK · 送2灯' : pending?.luck?.playId === 'gift3' ? 'LUCK · 送3灯' : '';
-  const showPlay = playLabel !== '' && (anim?.phase === 'train' || anim?.phase === 'land' || anim?.phase === 'static');
+  const showPlay = !ctx.prefs.reducedMotion && playLabel !== '' && (anim?.phase === 'train' || anim?.phase === 'land' || anim?.phase === 'static');
   const small = pending !== null ? '结果自动入库 · 明细见左侧' : last !== null ? '最近一局见左侧短卡' : '押中对应图案才计奖';
   return `<div class="display m35-display at" data-testid="machine-display" ${at([902, 586, 382, 36])} title="${esc(small)}">
     <span class="display-big">${esc(showPlay ? playLabel : big)}</span>
@@ -238,7 +238,7 @@ function luckBanner(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
   const pending = s.machine.pendingSpin;
   const play = pending?.luck?.playId;
-  if (play === undefined || (anim?.phase !== 'train' && anim?.phase !== 'land' && anim?.phase !== 'static')) return '';
+  if (ctx.prefs.reducedMotion || play === undefined || (anim?.phase !== 'train' && anim?.phase !== 'land' && anim?.phase !== 'static')) return '';
   const label = play === 'train' ? 'LUCK · 火车' : play === 'eat' ? 'LUCK · 吃灯' : play === 'gift1' ? 'LUCK · 送1灯' : play === 'gift2' ? 'LUCK · 送2灯' : 'LUCK · 送3灯';
   const skip = anim?.phase === 'train' ? '<button type="button" data-action="spin-skip" data-testid="spin-skip">跳过</button>' : '';
   return `<div class="luck-banner" data-testid="luck-play-banner" data-play="${play}"><strong>${esc(label)}</strong>${skip}</div>`;
@@ -264,7 +264,7 @@ function machineGrowthPanel(ctx: Ctx): string {
   const upgradeButton = level >= 2 || !salesMet ? '' : `<button type="button" data-action="upgrade-machine" data-testid="upgrade-machine"${upgrade?.ok ? '' : ''}>升到二级 · ${money(cost, ctx.scale)} 币</button>`;
   const switchButton = level < 2 ? '' : `<button type="button" data-action="rule-profile" data-arg="${target}" data-testid="rule-profile">${target === 'mixed' ? '换到试跑规则档' : '换回经典档'}</button>`;
   const pendingPlay = s.machine.pendingSpin?.luck?.playId ?? s.machine.lastSpin?.luck?.playId ?? 'none';
-  return `<section class="mc-growth" data-testid="machine-growth" data-pending-play="${pendingPlay}">
+  return `<section class="mc-growth at" data-testid="machine-growth" data-pending-play="${pendingPlay}" ${at([118, 208, 470, 208])}>
     <h2>整机</h2>
     <p data-testid="machine-level">当前 ${level === 2 ? '二级' : '一级'} · ${esc(profileName)}</p>
     <p data-testid="machine-upgrade-progress">营业水果 ${esc(money(sales, ctx.scale))} / ${esc(money(need, ctx.scale))} 币</p>
@@ -898,11 +898,11 @@ export function renderMachine(ctx: Ctx): string {
   // 试启动步骤在点击前不把“请先完成修理任务”当作可见失败原因。
   const startTryQuiet = tutActive && tutPhase === 'install-drive' && !guideUiState(s.sessionId).machineStartTried;
   return `<div class="machine-page">
-    ${machineGrowthPanel(ctx)}
     ${luckBanner(ctx, s)}
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>余额 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     <div class="mc-board m35-board${frame ? ' has-backdrop has-frame' : ''}${hasResult ? ' m35-has-result' : ''}" data-testid="machine-board">
+    ${machineGrowthPanel(ctx)}
     ${frame ? layer(FRAME_ID, [0, 0, 1586, 992], 'mc-backdrop m35-frame') : '<span class="m35-frame-fallback" aria-hidden="true"></span>'}
     <header class="mc-top">
       <button type="button" class="mc-back at" data-action="drawer-close" data-testid="machine-back" ${at([15, 10, 180, 56])}><span>← 返回店铺</span></button>

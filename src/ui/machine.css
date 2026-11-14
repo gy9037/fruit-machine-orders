@@ -8,31 +8,28 @@
   min-height: 0;
 }
 
-/* #267 整机升级和规则档。固定在抽屉左上，不改舞台坐标。 */
-.mc-growth {
-  position: fixed;
-  z-index: 6;
-  bottom: 72px;
-  left: 12px;
-  width: min(340px, calc(100vw - 24px));
+/* #267 整机升级和规则档。放在结果纸和中奖次数之间的存货带上，随舞台缩放，不压赔率表、押分、启动、清空、收获窗和中奖次数。 */
+.mc-board .mc-growth {
+  z-index: 7;
   margin: 0;
-  padding: 8px 10px;
+  padding: 6px 10px;
   box-sizing: border-box;
   color: #1a1208;
   background: #f6e2b8;
   border: 2px solid #6a4b24;
   border-radius: 6px;
 }
-.mc-growth h2 { margin: 0 0 4px; font: 700 16px/1.2 sans-serif; }
-.mc-growth p { margin: 0 0 4px; font: 13px/1.35 sans-serif; }
-.mc-growth button {
+.mc-board .mc-growth h2 { margin: 0 0 2px; font: 700 20px/1.15 sans-serif; }
+.mc-board .mc-growth p { margin: 0 0 2px; font: 16px/1.2 sans-serif; }
+.mc-board .mc-growth button {
   min-height: 32px;
   margin: 2px 6px 2px 0;
-  padding: 4px 8px;
+  padding: 2px 8px;
   color: #f6e7c8;
   background: #2c2116;
   border: 1px solid #d7b57a;
   border-radius: 4px;
+  font: 700 16px/1.1 sans-serif;
 }
 .luck-banner {
   position: fixed;

@@ -1,5 +1,5 @@
 // #267：拍整机升级、规则档、被拒的切换、火车演出和吃灯结果。
-// 每张图检查外框、不溢出、按钮对比度不低于 4.5、面板不压场景热区；有一项不过就非 0 退出。
+// 每张图检查外框、不溢出、按钮对比度不低于 4.5、面板不压场景热区、面板未被裁掉、不压机台控件；有一项不过就非 0 退出。
 // 用法：node scripts/capture-growth-267.mjs <预览地址> <输出目录>
 // 公开资源即可。私有资源那遍不在这里跑。
 
@@ -264,12 +264,64 @@ async function audit(page) {
         problems.push(`${name} 外框超出视口 (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.w)}×${Math.round(box.h)}，视口 ${vw}×${vh})`);
       }
     };
+    const intersects = (a, b) => a.w > 1 && b.w > 1 && a.h > 1 && b.h > 1 && a.x < b.x + b.w - 0.5 && a.x + a.w > b.x + 0.5 && a.y < b.y + b.h - 0.5 && a.y + a.h > b.y + 0.5;
     const panel = document.querySelector('[data-testid=machine-growth]');
     if (!panel) problems.push('没有整机面板');
     else {
-      inside(boxOf(panel.getBoundingClientRect()), '整机面板');
+      const panelBox = boxOf(panel.getBoundingClientRect());
+      inside(panelBox, '整机面板');
       if (panel.scrollHeight > panel.clientHeight + 1) problems.push(`整机面板溢出 ${panel.scrollHeight} > ${panel.clientHeight}`);
       if (panel.scrollWidth > panel.clientWidth + 1) problems.push(`整机面板横向溢出 ${panel.scrollWidth} > ${panel.clientWidth}`);
+      for (const button of panel.querySelectorAll('button')) {
+        const text = (button.textContent || '').replace(/\s+/g, ' ').trim() || '按钮';
+        const rect = button.getBoundingClientRect();
+        if (rect.width < 1 || rect.height < 1) {
+          problems.push(`整机按钮「${text}」没有可点的外框`);
+          continue;
+        }
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        if (!(hit instanceof Element) || (hit !== button && !button.contains(hit))) {
+          const cover = hit instanceof Element ? (hit.closest('[data-testid]')?.getAttribute('data-testid') || hit.tagName) : '空白';
+          problems.push(`整机按钮「${text}」中心没有落在自己身上（点到 ${cover}）`);
+        }
+      }
+      let clip = panel.parentElement;
+      while (clip) {
+        const style = getComputedStyle(clip);
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') break;
+        clip = clip.parentElement;
+      }
+      const range = clip === null ? { x: 0, y: 0, w: vw, h: vh } : (() => {
+        const rect = clip.getBoundingClientRect();
+        const style = getComputedStyle(clip);
+        const left = parseFloat(style.borderLeftWidth) || 0;
+        const top = parseFloat(style.borderTopWidth) || 0;
+        const right = parseFloat(style.borderRightWidth) || 0;
+        const bottom = parseFloat(style.borderBottomWidth) || 0;
+        return { x: rect.left + left, y: rect.top + top, w: Math.max(0, rect.width - left - right), h: Math.max(0, rect.height - top - bottom) };
+      })();
+      const fullyInside = panelBox.x >= range.x - 0.5 && panelBox.y >= range.y - 0.5 && panelBox.x + panelBox.w <= range.x + range.w + 0.5 && panelBox.y + panelBox.h <= range.y + range.h + 0.5;
+      if (!fullyInside) {
+        problems.push(`整机面板被裁掉：外框 (${Math.round(panelBox.x)},${Math.round(panelBox.y)} ${Math.round(panelBox.w)}×${Math.round(panelBox.h)}) 超出 ${clip?.className || '视口'} 可见范围 (${Math.round(range.x)},${Math.round(range.y)} ${Math.round(range.w)}×${Math.round(range.h)})`);
+      }
+      const controls = [
+        ['赔率表', '[data-testid=mc-rewards]'],
+        ['启动', '[data-testid=spin]'],
+        ['清空', '[data-testid=bets-clear]'],
+        ['上局收获', '[data-testid=machine-harvest-readout]'],
+        ['中奖次数', '[data-testid=mc-win-counts]'],
+      ];
+      for (const [name, selector] of controls) {
+        const el = document.querySelector(selector);
+        if (!el) continue;
+        if (intersects(panelBox, boxOf(el.getBoundingClientRect()))) problems.push(`整机面板压住${name}`);
+      }
+      for (const el of document.querySelectorAll('[data-testid^="bet-"]')) {
+        if (intersects(panelBox, boxOf(el.getBoundingClientRect()))) {
+          problems.push(`整机面板压住押分按钮 ${el.getAttribute('data-testid')}`);
+          break;
+        }
+      }
     }
     const banner = document.querySelector('[data-testid=luck-play-banner]');
     if (banner) inside(boxOf(banner.getBoundingClientRect()), 'LUCK 演出');
@@ -322,7 +374,7 @@ async function checkShot(page, file) {
   const problems = [...await audit(page), ...await sampleHotspots(page)];
   const name = file.split('/').pop();
   if (problems.length === 0) {
-    console.log(`${name} 通过：外框、不溢出、对比度、热区`);
+    console.log(`${name} 通过：外框、不溢出、对比度、热区、未裁、不压控件`);
     return [];
   }
   for (const problem of problems) console.error(`${name}：${problem}`);
@@ -389,11 +441,51 @@ try {
       const text = await page.locator('[data-testid=mc-result-luck]').innerText();
       if (!text.includes('吃灯')) throw new Error(`${tag} 没有吃灯结果：${text}`);
     });
-    await shot(saves.trainDone, 'reduced', '减少动态效果时直接显示三格和结果，不再走车。', async (page) => {
-      const text = await page.locator('[data-testid=mc-result-luck]').innerText();
-      if (!text.includes('火车')) throw new Error(`${tag} 减少动态没有结果：${text}`);
-      if (await page.locator('[data-testid=luck-play-banner]').count()) throw new Error(`${tag} 减少动态仍在走车`);
-    }, JSON.stringify({ volume: 0, muted: true, reducedMotion: true }));
+    const reduced = await open(browser, saves.train, viewport, JSON.stringify({ volume: 0, muted: true, reducedMotion: true }));
+    try {
+      await reduced.page.evaluate(() => {
+        window.__reduced = { elapsed: null, text: '', walks: [] };
+        const note = () => {
+          const banner = document.querySelector('[data-testid=luck-play-banner]');
+          const skip = document.querySelector('[data-testid=spin-skip]');
+          const running = document.querySelector('.lamp.running');
+          if (banner || skip || running) window.__reduced.walks.push(banner?.getAttribute('data-play') || (skip ? 'skip' : 'running'));
+        };
+        new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-play'] });
+        document.addEventListener('click', (event) => {
+          if (!(event.target instanceof Element) || !event.target.closest('[data-testid=spin]')) return;
+          const t0 = performance.now();
+          const tick = () => {
+            note();
+            const text = (document.querySelector('[data-testid=mc-result-luck]')?.textContent || '').replace(/\s+/g, ' ');
+            const elapsed = performance.now() - t0;
+            if (text.includes('火车') || elapsed >= 100) {
+              window.__reduced.elapsed = Math.round(elapsed);
+              window.__reduced.text = text;
+              return;
+            }
+            setTimeout(tick, 0);
+          };
+          setTimeout(tick, 0);
+        }, true);
+      });
+      const spin = reduced.page.locator('[data-testid=spin]');
+      if (await spin.isDisabled()) throw new Error(`${tag} 减少动态时启动不可用`);
+      await spin.click();
+      await reduced.page.waitForFunction(() => window.__reduced.elapsed !== null, null, { timeout: 2000 });
+      const report = await reduced.page.evaluate(() => window.__reduced);
+      const shown = report.text.includes('火车') && report.elapsed <= 100;
+      console.log(`${tag} 减少动态：开奖后 ${Math.round(report.elapsed)}ms 结果${shown ? '已显示' : '未显示'}（${report.text.slice(0, 48) || '空'}）`);
+      console.log(`${tag} 减少动态：过程中${report.walks.length === 0 ? '没有' : '出现了'}车头或走车元素（观察到 ${report.walks.length} 次）`);
+      if (!shown) throw new Error(`${tag} 减少动态没有在 100ms 内显示火车结果：${Math.round(report.elapsed)}ms ${report.text}`);
+      if (report.walks.length > 0) throw new Error(`${tag} 减少动态出现了走车元素：${report.walks.join('、')}`);
+      const file = join(outDir, `${tag}-reduced.png`);
+      await reduced.page.screenshot({ path: file, type: 'png' });
+      notes.push(`${tag}-reduced.png：减少动态效果时直接显示三格和结果，不再走车。`);
+      failures.push(...await checkShot(reduced.page, file));
+    } finally {
+      await reduced.context.close();
+    }
   }
 } finally {
   await browser.close();
