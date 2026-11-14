@@ -3066,6 +3066,45 @@ export class App {
           trigger,
         );
       }
+      case 'publish-campaign': {
+        return this.openDialog(
+          {
+            id: `campaign-${arg}`,
+            title: '发布老客带新',
+            body: () => '<p>发布时立刻扣 2 币，并预留 6 个苹果。查看和校验失败都不扣。</p>',
+            confirmLabel: '发布活动',
+            blocked: () => this.reason({ type: 'PublishCampaign', referrerId: arg }),
+            onConfirm: () => this.act({ type: 'PublishCampaign', referrerId: arg }),
+          },
+          trigger,
+        );
+      }
+      case 'stop-campaign': {
+        return this.openDialog(
+          {
+            id: 'campaign-stop',
+            title: '停止新邀请',
+            body: () => '<p>2 币不退。已经发出的券继续有效，还没发出的名额会放开预留的苹果。</p>',
+            confirmLabel: '停止新邀请',
+            blocked: () => this.reason({ type: 'StopCampaign' }),
+            onConfirm: () => this.act({ type: 'StopCampaign' }),
+          },
+          trigger,
+        );
+      }
+      case 'start-revisit': {
+        return this.openDialog(
+          {
+            id: `revisit-${arg}`,
+            title: '回访这位街坊',
+            body: () => '<p>扣 2 币，发一张九折券。不算新客，也不重新送首笔保护。</p>',
+            confirmLabel: '发出回访',
+            blocked: () => this.reason({ type: 'StartRevisit', memberId: arg }),
+            onConfirm: () => this.act({ type: 'StartRevisit', memberId: arg }),
+          },
+          trigger,
+        );
+      }
       case 'community-decline': {
         return this.openDialog(
           {

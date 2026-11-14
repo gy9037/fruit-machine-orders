@@ -17,6 +17,7 @@ export * from './machine-rules';
 export * from './machine';
 export * from './orders';
 export * from './community';
+export * from './fruit-reserve';
 export * from './customers';
 export * from './boxes';
 export * from './box-grid';

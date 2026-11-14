@@ -6,6 +6,8 @@ import type { Command } from './commands';
 import { producedFruitIds } from './config';
 import type { GameConfig } from './config';
 import type { DomainEvent } from './events';
+import { releaseOpportunityHold, settleCampaignGift } from './campaign';
+import { availableFruit } from './fruit-reserve';
 import { COMMUNITY_PILOT } from './growth-systems-pilot';
 import type { HandlerResult } from './machine';
 import { addLedger } from './machine';
@@ -42,6 +44,7 @@ export function emptyCommunity(): CommunityState {
     ordinaryBudget: 0,
     turn: 'reservation',
     campaign: null,
+    inviteRng: null,
     opportunitySerial: 0,
     ordinarySerial: 0,
   };
@@ -137,6 +140,7 @@ function namedMember(customer: Customer): CommunityMember {
     firstDemandProtectionUsed: false,
     serviceNote: '',
     leftNote: '',
+    campaignReadyAtBusinessMs: null,
     misses: [],
     coupons: [],
     rewards: [],
@@ -234,6 +238,7 @@ export function addOrdinaryMember(state: GameState, origin: OrdinaryOrigin = { k
     firstDemandProtectionUsed: false,
     serviceNote: '',
     leftNote: '',
+    campaignReadyAtBusinessMs: null,
     misses: [],
     coupons: [],
     rewards: [],
@@ -394,10 +399,7 @@ export function placeOrdinary(state: GameState, config: GameConfig, member: Comm
   return pushOpportunity(state, opp, businessAt);
 }
 
-/** 下一片在这里发出活动邀请。本片不扣费、不发券、不加人。 */
-export function scheduleCampaignInvites(state: GameState, _config: GameConfig, _businessAt: number, _seq: number): { state: GameState; events: DomainEvent[] } {
-  return { state, events: [] };
-}
+export { scheduleCampaignInvites, publishCampaign, stopCampaign, startRevisit, claimCommunityGift, publishBlockReason, revisitBlockReason, campaignQuote } from './campaign';
 
 function patchMember(state: GameState, memberId: string, patch: Partial<CommunityMember>): GameState {
   const member = state.community.members[memberId];
@@ -517,7 +519,8 @@ export function markDemandLapsed(state: GameState, oppId: string): GameState {
   const opp = state.community.opportunities[oppId];
   if (opp === undefined || opp.legacy || opp.serviceRecorded || opp.status !== 'pending') return state;
   const note = '上次没买到。';
-  let next = recordService(state, oppId, 'penalty', note);
+  let next = releaseOpportunityHold(state, opp);
+  next = recordService(next, oppId, 'penalty', note);
   next = closeOpp(next, oppId, 'expired');
   next = patchOpp(next, oppId, { serviceRecorded: true });
   return next;
@@ -627,7 +630,7 @@ function shortage(state: GameState, opp: CommunityOpportunity): string[] {
   const parts: string[] = [];
   for (const demand of opp.demands) {
     if (demand.kind !== 'fruit') continue;
-    const owned = state.inventory.fruits[demand.fruitId] ?? 0;
+    const owned = availableFruit(state, demand.fruitId);
     if (owned < demand.qty) parts.push(`${demand.fruitId} ${owned}/${demand.qty}`);
   }
   return parts;
@@ -637,7 +640,7 @@ export function fulfillCommunityBasket(state: GameState, cmd: Cmd<'FulfillCommun
   const id = typeof cmd.opportunityId === 'string' ? cmd.opportunityId : '';
   const opp = state.community.opportunities[id];
   if (opp === undefined) return fail('E_ORDER_NOT_FOUND', id);
-  if (opp.kind !== 'ordinary' || opp.status !== 'pending') return fail('E_ORDER_NOT_OFFERED', `${id} ${opp.status}`);
+  if ((opp.kind !== 'ordinary' && opp.kind !== 'campaign' && opp.kind !== 'revisit') || opp.status !== 'pending') return fail('E_ORDER_NOT_OFFERED', `${id} ${opp.status}`);
   if (!Number.isSafeInteger(opp.priceMinor) || opp.priceMinor < 0) return fail('E_INVALID_PARAMS', `price ${opp.priceMinor}`);
   if (!Number.isSafeInteger(opp.baseValueMinor) || opp.baseValueMinor < 0) return fail('E_INVALID_PARAMS', `base ${opp.baseValueMinor}`);
   for (const demand of opp.demands) {
@@ -659,7 +662,8 @@ export function fulfillCommunityBasket(state: GameState, cmd: Cmd<'FulfillCommun
     opp.id,
   );
   const paid = settlePaid(next, opp, opp.priceMinor, seq, opp.memberId);
-  next = paid.state;
+  const gift = settleCampaignGift(paid.state, opp, seq);
+  next = gift.state;
   const fruit = config.fruits.find((item) => item.id === demand.fruitId);
   if (fruit === undefined) return fail('E_INVALID_PARAMS', demand.fruitId);
   return {
@@ -668,6 +672,7 @@ export function fulfillCommunityBasket(state: GameState, cmd: Cmd<'FulfillCommun
     events: [
       { type: 'FruitSold', seq, fruitId: demand.fruitId, qty: demand.qty, amount: opp.priceMinor },
       ...paid.events,
+      ...gift.events,
     ],
     ref: opp.id,
   };
@@ -692,7 +697,9 @@ export function communityErrors(state: GameState, config?: GameConfig): string[]
   const community = state.community;
   if (community === undefined) return ['community 缺失'];
   if (community.pilotConfigId !== 'm1-growth-systems-candidate-2' || community.pilot !== true) v.push('community 试跑标记无效');
-  if (community.campaign !== null) v.push('community.campaign 本片必须为空');
+  if (community.campaign !== null && community.campaign.status !== 'active' && community.campaign.status !== 'stopped' && community.campaign.status !== 'ended') {
+    v.push('community.campaign 状态无效');
+  }
   if (community.turn !== 'reservation' && community.turn !== 'ordinary') v.push('community.turn 无效');
   if (!Number.isSafeInteger(community.ordinaryElapsedMs) || community.ordinaryElapsedMs < 0) v.push('community.ordinaryElapsedMs 无效');
   if (!Number.isSafeInteger(community.reservationBudget) || community.reservationBudget < 0) v.push('community.reservationBudget 无效');

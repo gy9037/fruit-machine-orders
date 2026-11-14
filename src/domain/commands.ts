@@ -41,6 +41,12 @@ export type Command =
   | { type: 'FulfillCommunityBasket'; meta: CommandMeta; opportunityId: string }
   /** #268 收起未接的小篮。服务结果仍要到原来的 12 小时时点才记。 */
   | { type: 'DeclineCommunityBasket'; meta: CommandMeta; opportunityId: string }
+  /** #268 老客带新：同一事务扣 2 币并预留 6 个苹果。 */
+  | { type: 'PublishCampaign'; meta: CommandMeta; referrerId: string }
+  | { type: 'StopCampaign'; meta: CommandMeta }
+  /** #268 给已经离开的普通成员发回访券。 */
+  | { type: 'StartRevisit'; meta: CommandMeta; memberId: string }
+  | { type: 'ClaimCommunityGift'; meta: CommandMeta; rewardId: string }
   // 箱子与组件（T4）
   | { type: 'BuyBox'; meta: CommandMeta; boxTypeId: string }
   | { type: 'CollectBox'; meta: CommandMeta; boxId: string }
@@ -105,6 +111,10 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'DeliverOrder',
   'FulfillCommunityBasket',
   'DeclineCommunityBasket',
+  'PublishCampaign',
+  'StopCampaign',
+  'StartRevisit',
+  'ClaimCommunityGift',
   'BuyBox',
   'CollectBox',
   'SellItem',

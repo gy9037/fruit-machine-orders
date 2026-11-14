@@ -45,6 +45,22 @@ export const COMMUNITY_PILOT = {
   salePriceBp: 14_000,
 } as const;
 
+/** #268 老客带新与回访。数值按 systems proposal 的 campaign 手写转录，不是原厂参数。 */
+export const CAMPAIGN_PILOT = {
+  feeMinor: 200,
+  slots: 3,
+  referrerGiftAppleQty: 2,
+  inviteIntervalMs: 120_000,
+  durationMs: 480_000,
+  joinChanceBp: 7_000,
+  firstBasketAppleQty: 8,
+  normalPriceBp: 14_000,
+  discountBp: 1_000,
+  couponDurationMs: 43_200_000,
+  maxConcurrent: 1,
+  cooldownMs: 600_000,
+} as const;
+
 export const SYSTEMS_PILOT = {
   id: SYSTEMS_PILOT_ID,
   notice: SYSTEMS_PILOT_NOTICE,

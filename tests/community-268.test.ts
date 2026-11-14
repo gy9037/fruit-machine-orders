@@ -380,6 +380,7 @@ describe('#268 存档', () => {
 
     const old = join(playable());
     old.schemaVersion = 16;
+    delete (old as { community?: unknown }).community;
     const legacyText = JSON.stringify(buildEnvelope(old, { seq: old.seq, savedAt: 1, gameVersion: 'v16', writer: { writerId: 'c268', writerGeneration: 1 } }));
     const storage = new MemoryStorage();
     storage.put(SAVE_KEYS.slotA, legacyText);

@@ -183,9 +183,65 @@ async function main() {
     if (report.fullPoolHours <= 0) throw new Error('池没有被占满');
     if (report.expired <= 0) throw new Error('没有需求到期');
     if (uniqueViolations.length > 0) throw new Error(uniqueViolations.join('\n'));
+    console.log(JSON.stringify(campaignScene(domain, config), null, 2));
   } finally {
     await server.close();
   }
+}
+
+function campaignScene(domain, config) {
+  let state = domain.createInitialState({ sessionId: 'pool-268-campaign', seed: SEED, config, createdOn: '2026-11-14' });
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+  for (const id of Object.keys(state.inventory.fruits)) state.inventory.fruits[id] = 80;
+  state.wallet.cash = state.ledgerOpeningCash = 100_000;
+  state.ledger = [];
+  state = joinNamed(domain, state, config, 4);
+  state = domain.ensureNamedMember(state, 'cu_000001');
+  state.community.members.cu_000001.paidPurchases = 1;
+  for (let seed = 1; seed < 5000; seed++) {
+    const rng = domain.createRng([seed, 9, 9, 9]);
+    if (domain.nextInt(rng, 10_000).value < 7000) {
+      state.community.inviteRng = domain.createRng([seed, 9, 9, 9]);
+      break;
+    }
+  }
+  const beforeCash = state.wallet.cash;
+  const beforeApple = state.inventory.fruits.apple;
+  const published = domain.apply(state, { type: 'PublishCampaign', referrerId: 'cu_000001', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config });
+  if (!published.ok) throw new Error(published.detail ?? published.reason);
+  state = published.state;
+  const fee = beforeCash - state.wallet.cash;
+  state = domain.fastForward(state, config, 1000);
+  state = domain.offerOrders(state, config, config.orders.poolCap, state.seq).state;
+  state = domain.fastForward(state, config, 480_000);
+  const offlineAt = state.growth.businessMs;
+  state = domain.fastForward(state, config, 24 * HOUR, false);
+  if (state.growth.businessMs !== offlineAt) throw new Error('活动场景的离线推进了经营时钟');
+  state = domain.fastForward(state, config, 60_000);
+  const pending = Object.values(state.community.opportunities).find((opp) => opp.kind === 'campaign' && opp.status === 'pending');
+  if (pending !== undefined) {
+    const sold = domain.apply(state, { type: 'FulfillCommunityBasket', opportunityId: pending.id, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config });
+    if (sold.ok) state = sold.state;
+  }
+  const campaign = state.community.campaign;
+  const accepted = Object.values(state.community.members).filter((member) => member.originKind === 'campaign').length;
+  const coupons = Object.values(state.community.opportunities).filter((opp) => opp.kind === 'campaign');
+  return {
+    scene: 'campaign-while-full',
+    feeMinor: fee,
+    reservedAfterPublish: 6,
+    invitesSent: campaign?.invitesSent ?? coupons.length,
+    accepted,
+    deferredInvites: campaign?.deferredInvites ?? 0,
+    campaignStatus: campaign?.status ?? 'none',
+    firstOrders: coupons.filter((opp) => opp.status === 'delivered').length,
+    couponsExpired: coupons.filter((opp) => opp.status === 'expired').length,
+    reservedNow: domain.reservedFruit(state, 'apple'),
+    appleDelta: state.inventory.fruits.apple - beforeApple,
+    cashDelta: state.wallet.cash - beforeCash,
+    offlineHeldBusinessMs: true,
+    violations: (campaign?.deferredInvites ?? 0) > 0 ? [] : ['满池时邀请没有等待'],
+  };
 }
 
 main().catch((error) => {

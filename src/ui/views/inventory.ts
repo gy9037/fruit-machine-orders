@@ -7,7 +7,7 @@
 // 设计里的 30/12/6/4 等示例数量、0.50 单价、8 果与空槽都不进入实现。
 
 import type { FruitDef, GameState, ItemInstance, Order } from '../../domain';
-import { tutorialPhase, tutorialState } from '../../domain';
+import { reservedFruit, tutorialPhase, tutorialState } from '../../domain';
 import { assetUrl, icon, inventoryFruitAsset, inventoryFruitIcon } from '../assets';
 import { knownItemVisual } from '../item-visual';
 import { itemVisualWithRecycler } from '../recycler-art';
@@ -104,7 +104,7 @@ function fruitListCards(ctx: Ctx, s: GameState, selected: string | undefined): s
       return `<button type="button" class="inv-card fruit-crate${on ? ' is-selected' : ''}" data-action="inv-select" data-arg="${esc(f.id)}" data-testid="inv-fruit-${esc(f.id)}" aria-pressed="${on}">
         <span class="inv-card-art">${inventoryFruitIcon(f.id, name, 195)}</span>
         <b class="inv-card-name">${esc(name)}</b>
-        <span class="inv-card-sub">持有 <b class="num${qty === 0 ? ' zero' : ''}">${qty}</b> 个</span>
+        <span class="inv-card-sub">持有 <b class="num${qty === 0 ? ' zero' : ''}">${qty}</b> 个${reservedFruit(s, f.id) > 0 ? `，其中预留 ${reservedFruit(s, f.id)} 个` : ''}</span>
       </button>`;
     })
     .join('');

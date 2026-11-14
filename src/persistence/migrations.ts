@@ -112,6 +112,9 @@ export const MIGRATIONS: MigrationTable = {
   // 并发报价标成旧单，不追罚，不造普通成员。字段缺失才补默认值；类型不对就拒绝整份存档。
   16: (raw) => {
     if (!isObject(raw)) throw new Error('v16 状态无效');
+    // 真实 v16 没有 community。null、数组、布尔、字符串、数字都拒绝。
+    // 只有本分支测试把当前存档降到 v16 时才会带着完整的社群对象，那种仍按已有结构读。
+    if (Object.hasOwn(raw, 'community') && !isObject(raw.community)) throw new Error('v16 不应已有 community');
     const community = isObject(raw.community) ? normalizeImportedCommunity(raw.community) : communityFromV16(raw);
     return { ...raw, schemaVersion: 17, community };
   },

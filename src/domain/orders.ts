@@ -26,6 +26,7 @@ import {
   scheduleCampaignInvites,
   syncNamedMembers,
 } from './community';
+import { availableFruit } from './fruit-reserve';
 import { currentModifiers } from './components';
 import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
@@ -337,7 +338,7 @@ export function deliverableItems(state: GameState, defId: string): ItemId[] {
 
 /** 一项需求当前可交数量（与 deliverOrder 校验同源）：水果按库存，杂物按可交实例。 */
 export function demandAvailable(state: GameState, demand: OrderDemand): number {
-  return demand.kind === 'fruit' ? (state.inventory.fruits[demand.fruitId] ?? 0) : deliverableItems(state, demand.defId).length;
+  return demand.kind === 'fruit' ? availableFruit(state, demand.fruitId) : deliverableItems(state, demand.defId).length;
 }
 
 export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): HandlerResult {
@@ -352,9 +353,9 @@ export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): Handle
   const shortages: string[] = [];
   for (const d of order.demands) {
     if (d.kind === 'fruit') {
-      const owned = fruits[d.fruitId] ?? 0;
+      const owned = availableFruit(state, d.fruitId);
       if (owned < d.qty) shortages.push(`${d.fruitId} ${owned}/${d.qty}`);
-      else fruits[d.fruitId] = owned - d.qty;
+      else fruits[d.fruitId] = (fruits[d.fruitId] ?? 0) - d.qty;
     } else {
       const pool = deliverableItems(state, d.defId).filter((id) => items[id] !== undefined);
       if (pool.length < d.qty) shortages.push(`${d.defId} ${pool.length}/${d.qty}`);

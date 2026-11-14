@@ -5,6 +5,7 @@
 
 import type { Command } from './commands';
 import { ensureNamedMember, memberInCommunity, restoreMember } from './community';
+import { availableFruit } from './fruit-reserve';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
@@ -278,12 +279,12 @@ export function giftTaste(state: GameState, cmd: Cmd<'GiftTaste'>, config: GameC
   if (blocked !== null) return blocked;
 
   const fruitId = typeof cmd.fruitId === 'string' ? cmd.fruitId : '';
-  const stock = fruitId === '' ? 0 : (state.inventory.fruits[fruitId] ?? 0);
+  const stock = fruitId === '' ? 0 : availableFruit(state, fruitId);
   if (!isSafeNonNegative(stock) || stock < 1) return fail('E_INSUFFICIENT_STOCK', String(cmd.fruitId));
 
   const consumed: GameState = {
     ...state,
-    inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [fruitId]: stock - 1 } },
+    inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [fruitId]: (state.inventory.fruits[fruitId] ?? 0) - 1 } },
   };
   return settleInteraction(consumed, visit, customer, { kind: 'gift', fruitId }, config, state.seq + 1);
 }
@@ -320,7 +321,7 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
   if (fruit === undefined) return fail('E_INVALID_PARAMS', `fruitId ${String(cmd.fruitId)}`);
   const price = fruit.priceMinor;
   if (!Number.isSafeInteger(price) || price <= 0) return fail('E_INVALID_PARAMS', `price ${String(price)}`);
-  const stock = state.inventory.fruits[fruitId] ?? 0;
+  const stock = availableFruit(state, fruitId);
   if (!isSafeNonNegative(stock) || stock < 1) return fail('E_INSUFFICIENT_STOCK', fruitId);
   if (!Number.isSafeInteger(state.wallet.cash + price)) return fail('E_INVALID_PARAMS', 'cash overflow');
 
@@ -368,7 +369,7 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
       {
         ...next,
         wallet: { ...next.wallet, cash: next.wallet.cash + price },
-        inventory: { ...next.inventory, fruits: { ...next.inventory.fruits, [fruitId]: stock - 1 } },
+        inventory: { ...next.inventory, fruits: { ...next.inventory.fruits, [fruitId]: (next.inventory.fruits[fruitId] ?? 0) - 1 } },
       },
       seq,
       price,

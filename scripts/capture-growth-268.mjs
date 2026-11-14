@@ -161,7 +161,40 @@ async function buildSaves() {
     ];
     left.community.members.cu_000001.leftNote = '已经离开社群。已经接上的单、还没到期的券和该给的奖励会继续算。';
 
-    const saves = { overview, basket, shortage, fresh, legacy, complaint, left };
+    let campaignEntry = domain.ensureNamedMember(joinMembers(base(domain, config), config, 1), 'cu_000001');
+    campaignEntry.community.members.cu_000001.paidPurchases = 1;
+    campaignEntry.wallet.cash = 50_000;
+    campaignEntry.inventory.fruits.apple = 40;
+
+    let campaignBlocked = structuredClone(campaignEntry);
+    campaignBlocked.wallet.cash = campaignBlocked.ledgerOpeningCash = 100;
+    campaignBlocked.ledger = [];
+
+    let campaignLive = domain.apply(structuredClone(campaignEntry), {
+      type: 'PublishCampaign', referrerId: 'cu_000001',
+      meta: { sessionId: campaignEntry.sessionId, seq: campaignEntry.lastCommandSeq + 1 },
+    }, { config });
+    if (!campaignLive.ok) throw new Error(campaignLive.detail ?? campaignLive.reason);
+    campaignLive = campaignLive.state;
+
+    let campaignCoupon = structuredClone(campaignLive);
+    for (let seed = 1; seed < 5000; seed++) {
+      const rng = domain.createRng([seed, 9, 9, 9]);
+      if (domain.nextInt(rng, 10_000).value < 7000) {
+        campaignCoupon.community.inviteRng = domain.createRng([seed, 9, 9, 9]);
+        break;
+      }
+    }
+    campaignCoupon = domain.fastForward(campaignCoupon, config, 1000);
+
+    const revisitAdded = domain.addOrdinaryMember(structuredClone(campaignEntry), { kind: 'fixture', name: '街坊甲' });
+    if (!revisitAdded.ok) throw new Error(revisitAdded.reason);
+    let revisit = revisitAdded.state;
+    revisit.community.members[revisitAdded.memberId].inCommunity = false;
+    revisit.community.members[revisitAdded.memberId].dissatisfaction = 3;
+    revisit.community.members[revisitAdded.memberId].leftNote = '已经离开社群。';
+
+    const saves = { overview, basket, shortage, fresh, legacy, complaint, left, campaignEntry, campaignBlocked, campaignLive, campaignCoupon, revisit };
     const packed = {};
     for (const [name, state] of Object.entries(saves)) {
       const violations = domain.checkInvariants(state, config);
@@ -418,6 +451,11 @@ const SHOTS = [
   ['legacy', '旧单标注原来条款的剩余时间。'],
   ['complaint', '成员在抱怨，提示下次需求要留意。'],
   ['left', '成员离群后说明具体是哪次没买到，已接的承诺继续算。'],
+  ['campaignEntry', '活动入口：扣 2 币、预留 6 个苹果、名额 3、首单九折示例。'],
+  ['campaignBlocked', '钱不够，发布被拦下并写明原因。'],
+  ['campaignLive', '活动已发布，预留还在，新邀请还没发出。'],
+  ['campaignCoupon', '首单券报价，实收和剩余时间。'],
+  ['revisit', '离群普通成员的回访入口。具名角色没有回访。'],
 ];
 
 const playwright = await loadPlaywright();
@@ -453,6 +491,12 @@ try {
         }
         if (name === 'complaint' && !text.includes('在抱怨')) throw new Error(`${tag} 没有抱怨提示`);
         if (name === 'left' && !text.includes('次没买到')) throw new Error(`${tag} 没有离群说明`);
+        const pageText = async () => opened.page.locator('[data-testid=phone-page]').innerText();
+        if (name === 'campaignEntry' && !(await pageText()).includes('发布要扣')) throw new Error(`${tag} 没有活动入口`);
+        if (name === 'campaignBlocked' && !(await pageText()).includes('钱不够')) throw new Error(`${tag} 没有拦住发布`);
+        if (name === 'campaignLive' && (!(await pageText()).includes('活动进行中') || !(await pageText()).includes('预留'))) throw new Error(`${tag} 没有活动进度或预留`);
+        if (name === 'campaignCoupon' && !(await pageText()).includes('2.52')) throw new Error(`${tag} 没有首单实收`);
+        if (name === 'revisit' && !(await pageText()).includes('回访')) throw new Error(`${tag} 没有回访入口`);
         const file = join(outDir, `${tag}-${name}.png`);
         await opened.page.screenshot({ path: file, type: 'png' });
         notes.push(`${tag}-${name}.png：${note}`);

@@ -5,7 +5,7 @@ import { redDot, unreadPhone } from '../notifications';
 // 总该客户已入账的 order_reward 与 customer_purchase，不写好感、关系或利润；账本/订单历史截断时
 // 显示下限或“暂无记录”，不伪造金额。价目只列四果与 R18 六个道具，未入本轮收购用破折号。
 
-import { acceptedReward, communityHeadcount, COMMUNITY_PILOT, demandVisible, LEDGER_CAP, lowPriceQuote, openDemandCount, opportunityForOrder, pendingRemainingMs, recentBuyerCount } from '../../domain';
+import { acceptedReward, campaignQuote, communityHeadcount, COMMUNITY_PILOT, CAMPAIGN_PILOT, demandVisible, LEDGER_CAP, lowPriceQuote, openDemandCount, opportunityForOrder, pendingRemainingMs, publishBlockReason, recentBuyerCount, reservedFruit, revisitBlockReason } from '../../domain';
 import type { CommunityMember, CommunityOpportunity, Customer, GameState, Order, OrderDemand } from '../../domain';
 import { inventoryFruitIcon } from '../assets';
 import { available, trial } from '../ctx';
@@ -221,6 +221,31 @@ function systemLine(text: string, extra = ''): string {
   return `<p class="chat-system">${text}${extra}</p>`;
 }
 
+function campaignPanel(ctx: Ctx, s: GameState): string {
+  const quote = campaignQuote(ctx.config);
+  const campaign = s.community.campaign;
+  const referrers = Object.values(s.community.members).filter((member) => member.inCommunity && (member.paidPurchases > 0 || (s.growth.paidOpportunities[member.id]?.length ?? 0) > 0));
+  const referrer = referrers[0];
+  const block = referrer === undefined ? '需要一位已经入群、并且真实付过费的推荐人' : publishBlockReason(s, ctx.config, referrer.id);
+  const example = quote === null ? '' : `首单 ${CAMPAIGN_PILOT.firstBasketAppleQty} 个苹果，平常 ${money(quote.normalMinor, ctx.scale)} 币，首单九折实收 ${money(quote.paidMinor, ctx.scale)} 币，推荐人得 ${CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果。`;
+  const active = campaign?.status === 'active'
+    ? `<p data-testid="campaign-progress">活动进行中：已邀请 ${campaign.invitesSent}/${campaign.slots}，因满池等待 ${campaign.deferredInvites} 次。预留的苹果还在。发布时已扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币，不退。</p><button type="button" class="decline" data-action="stop-campaign">停止新邀请</button>`
+    : '';
+  const publish = referrer === undefined ? '' : `<button type="button" class="accept" data-action="publish-campaign" data-arg="${esc(referrer.id)}"${block === null ? '' : ' disabled'}>发布活动</button>`;
+  const left = Object.values(s.community.members).filter((member) => member.kind === 'ordinary' && !member.inCommunity);
+  const revisit = left.map((member) => {
+    const why = revisitBlockReason(s, ctx.config, member.id);
+    return `<button type="button" class="accept" data-testid="revisit-${esc(member.id)}" data-action="start-revisit" data-arg="${esc(member.id)}"${why === null ? '' : ' disabled'}>回访${esc(member.name)}</button>${why === null ? '' : `<span>${esc(why)}</span>`}`;
+  }).join('');
+  const intro = campaign?.status === 'active' ? '' : `<p>可用 ${money(s.wallet.cash, ctx.scale)} 币。需要预留 ${CAMPAIGN_PILOT.slots * CAMPAIGN_PILOT.referrerGiftAppleQty} 个苹果，名额 ${CAMPAIGN_PILOT.slots}。发布要扣 ${money(CAMPAIGN_PILOT.feeMinor, ctx.scale)} 币。</p><p>${example}</p>`;
+  return `<section class="community-summary" data-testid="campaign-entry">
+    <p>推广活动 · 老客带新</p>
+    ${intro}
+    <div class="inline-request">${publish}${block === null ? '' : `<p data-testid="campaign-block">${esc(block)}</p>`}${active}</div>
+    ${revisit === '' ? '' : `<div class="inline-request" data-testid="revisit-entry">${revisit}</div>`}
+  </section>`;
+}
+
 function chatTab(ctx: Ctx, s: GameState): string {
   if (!ctx.config.features.customerFlow) {
     return `<section class="phone-card phone-chat" data-testid="phone-chat">
@@ -278,13 +303,14 @@ function chatTab(ctx: Ctx, s: GameState): string {
 
   const baskets = s.community.openIds
     .map((id) => s.community.opportunities[id])
-    .filter((opp): opp is CommunityOpportunity => opp !== undefined && opp.kind === 'ordinary' && opp.status === 'pending' && demandVisible(ctx.config, opp))
+    .filter((opp): opp is CommunityOpportunity => opp !== undefined && (opp.kind === 'ordinary' || opp.kind === 'campaign' || opp.kind === 'revisit') && opp.status === 'pending' && demandVisible(ctx.config, opp))
     .map((opp) => basketCard(ctx, s, opp));
   if (baskets.length > 0) blocks.unshift(...baskets);
 
   if (people === 0 && baskets.length === 0 && blocks.length === 0) {
     return `<section class="phone-card phone-chat" data-testid="phone-chat">
       ${communitySummary(ctx, s)}
+      ${campaignPanel(ctx, s)}
       <details class="phone-chat-people" data-testid="phone-chat-people">
         <summary><span data-testid="phone-member-count">${people} 位成员</span></summary>
         ${progressLine(s, 'chat')}
@@ -300,6 +326,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
   const rp = regularProgress(s);
   return `<section class="phone-card phone-chat" data-testid="phone-chat">
     ${communitySummary(ctx, s)}
+    ${campaignPanel(ctx, s)}
     <details class="phone-chat-people" data-testid="phone-chat-people">
       <summary><span data-testid="phone-member-count">${people} 位成员</span><span class="phone-chat-people-hint">熟客 ${rp.regulars}/${rp.goal}</span></summary>
       ${progressLine(s, 'chat')}
@@ -451,7 +478,7 @@ function stockNote(ctx: Ctx, s: GameState): string {
   const rows = fruits
     .map(
       (f) =>
-        `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${inventoryFruitIcon(f.id, fruitName(f.id), 34)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 个</span></li>`,
+        `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${inventoryFruitIcon(f.id, fruitName(f.id), 34)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 个${reservedFruit(s, f.id) > 0 ? `，其中预留 ${reservedFruit(s, f.id)} 个` : ''}</span></li>`,
     )
     .join('');
   return `<aside class="phone-stock" data-testid="phone-stock" aria-labelledby="phone-stock-title">

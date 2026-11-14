@@ -10,6 +10,7 @@ import { addValue, afterBet } from './credit';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
+import { availableFruit } from './fruit-reserve';
 import { BP_DEN, bpRatio, isSafeNonNegative, scaleFloor } from './math';
 import type { Ratio } from './math';
 import { pickWeighted } from './rng';
@@ -479,7 +480,7 @@ export function sellFruit(state: GameState, cmd: Cmd<'SellFruit'>, config: GameC
   const price = fruitPrice(config, cmd.fruitId);
   if (price === null) return fail('E_INVALID_PARAMS', `fruitId ${String(cmd.fruitId)}`);
   if (!isSafeNonNegative(cmd.qty) || cmd.qty === 0) return fail('E_INVALID_PARAMS', `qty ${String(cmd.qty)}`);
-  const owned = state.inventory.fruits[cmd.fruitId] ?? 0;
+  const owned = availableFruit(state, cmd.fruitId);
   if (owned < cmd.qty) return fail('E_INSUFFICIENT_FRUIT', `${cmd.fruitId} ${owned} < ${cmd.qty}`);
   const gross = price * cmd.qty;
   if (!Number.isSafeInteger(gross)) return fail('E_INVALID_PARAMS', 'amount overflow');
@@ -493,7 +494,7 @@ export function sellFruit(state: GameState, cmd: Cmd<'SellFruit'>, config: GameC
     {
       ...state,
       wallet: { ...state.wallet, cash },
-      inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [cmd.fruitId]: owned - cmd.qty } },
+      inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [cmd.fruitId]: (state.inventory.fruits[cmd.fruitId] ?? 0) - cmd.qty } },
     },
     seq,
     amount,

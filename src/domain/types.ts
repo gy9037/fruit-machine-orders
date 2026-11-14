@@ -439,6 +439,8 @@ export type LedgerReason =
   | 'customer_purchase'
   /** #268 普通社群小篮：确认即收款交货，无保证金。 */
   | 'community_sale'
+  /** #268 老客带新或回访的宣传费，发布时立刻扣除。 */
+  | 'campaign_fee'
   /** #267 整机升到二级：只扣钱包可用金币，不耗材料、不退机台分。 */
   | 'machine_upgrade'
   | 'debug';
@@ -725,6 +727,8 @@ export interface CommunityMember {
   firstDemandProtectionUsed: boolean;
   serviceNote: string;
   leftNote: string;
+  /** 这位成员下次可以再当推荐人或被回访的经营时点。没有限制时为 null。 */
+  campaignReadyAtBusinessMs: number | null;
   /** 最近几次没买到的水果和数量，最多 3 条。显示名由界面拼。 */
   misses: CommunityMiss[];
   coupons: CommunityCoupon[];
@@ -768,10 +772,29 @@ export interface CommunityState {
   ordinaryBudget: number;
   /** 下一个空位先给预约还是普通销售。 */
   turn: 'reservation' | 'ordinary';
-  /** 下一片活动快照。本片恒为 null，调度器仍会调用活动入口。 */
-  campaign: null;
+  /** 正在进行的老客带新或回访。没有时为 null。 */
+  campaign: CommunityCampaign | null;
+  /** 邀请接受抽签。第一次活动时从主随机状态派生，之后只推进这份，重载不重抽。 */
+  inviteRng: RngState | null;
   opportunitySerial: number;
   ordinarySerial: number;
+}
+
+export interface CommunityCampaign {
+  id: string;
+  kind: 'bring-new' | 'revisit';
+  referrerId: string;
+  targetMemberId: string | null;
+  startedAtBusinessMs: number;
+  endsAtBusinessMs: number;
+  nextInviteAtBusinessMs: number;
+  invitesSent: number;
+  slots: number;
+  /** 还没发给具体推荐人的预留苹果。拒绝或活动结束时释放，不从库存扣。 */
+  reservedApples: number;
+  /** 因满池推迟、没有消耗次数的邀请次数。 */
+  deferredInvites: number;
+  status: 'active' | 'stopped' | 'ended';
 }
 
 export interface GameState {
