@@ -187,7 +187,8 @@ export function renderVisit(ctx: Ctx): string {
   const joined = joinedCount(state);
   const capacity = ctx.config.customers.capacity;
   const capReached = customer.joined === null && joined >= capacity;
-  const discoverReason = discovered ? '偏好已经了解' : discover.ok ? null : discover.reason;
+  const conversed = state.growth.visitConversations.includes(visit.id);
+  const discoverReason = conversed ? (discovered ? '偏好已经了解' : '这次已经聊过') : discover.ok ? null : discover.reason;
   const remaining = visit.remainingMs ?? 0;
   const paused = state.boxes !== null;
   const allGiftBlocked = ctx.config.fruits.every((fruit) => (state.inventory.fruits[fruit.id] ?? 0) < 1);
@@ -229,7 +230,7 @@ export function renderVisit(ctx: Ctx): string {
           <div><dt>社群</dt><dd data-testid="visit-joined">${joinedText}</dd><small class="visit-cap">已入群 <b class="num" data-testid="visit-cap">${joined}/${capacity}</b></small></div>
         </dl>
         <p class="visit-pref at" style="${at(959, 506, 300, 62)}" data-testid="visit-pref">偏好：${discovered ? esc(preferenceValue(customer)) : '还没了解'}${prefUpdate === null ? '' : `<small data-testid="visit-pref-update">（${esc(prefUpdate)}）</small>`}</p>
-        <button type="button" class="visit-pref-plate at" style="${at(1264, 512, 195, 59)}" data-action="visit-discover" data-testid="visit-discover"${discoverReason === null ? '' : ' disabled'}${discoverReason === null || discovered ? '' : ` title="${esc(discoverReason)}"`}>${discovered ? '<span class="visit-plate-label">偏好已了解</span>' : `${prefArt === '' ? '<span class="visit-plate-label is-action">了解偏好</span>' : `${prefArt}<span class="visit-sr">了解偏好</span>`}`}</button>
+        <button type="button" class="visit-pref-plate at" style="${at(1264, 512, 195, 59)}" data-action="visit-discover" data-testid="visit-discover"${discoverReason === null ? '' : ' disabled'}${discoverReason === null || discovered ? '' : ` title="${esc(discoverReason)}"`}>${conversed && discovered ? '<span class="visit-plate-label">偏好已了解</span>' : conversed ? '<span class="visit-plate-label">已经聊过</span>' : discovered ? '<span class="visit-plate-label is-action">聊聊</span>' : `${prefArt === '' ? '<span class="visit-plate-label is-action">了解偏好</span>' : `${prefArt}<span class="visit-sr">了解偏好</span>`}`}</button>
       </div>
       <div class="visit-notes at" style="${at(956, 556, 501, 44)}">${notes}</div>
       <div class="visit-choices">

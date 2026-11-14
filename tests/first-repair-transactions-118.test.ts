@@ -1,6 +1,6 @@
 // READY §8.2：Game + 双槽 MemoryStorage 故障注入，不是浏览器/Web Locks实操证据。
 import { describe, expect, it } from 'vitest';
-import { apply, checkInvariants, firstRepairView, tutorialFacts } from '../src/domain';
+import { apply, checkInvariants, firstRepairView, tutorialFacts, updateGrowth } from '../src/domain';
 import type { Command, GameState } from '../src/domain';
 import type { CommandBody } from '../src/app/game';
 import { SAVE_KEYS } from '../src/persistence/envelope';
@@ -60,7 +60,8 @@ function completedOnce(pending: GameState, actual: GameState): GameState {
   expect(a.calibration.complete.commandId).toBe(`${actual.sessionId}:${actual.lastCommandSeq}`);
   expect(a.calibration.complete.ref).toBe(`calibration-grant:${a.calibration.complete.commandId}`);
   expect(actual.processedCommands.filter(c => c.type === 'CompleteCalibration' && c.resultCode === 'ok')).toHaveLength(1);
-  return expected;
+  const seq = a.calibration.complete.seq;
+  return updateGrowth(pending, { ...expected, seq }, [{ type: 'CalibrationCompleted', seq, calibrationId: a.calibration.complete.ref, fruitId: 'apple', qty: 20 }], config);
 }
 
 describe('#118 every asset transaction, all-old/all-new', () => {

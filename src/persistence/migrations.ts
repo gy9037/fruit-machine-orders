@@ -15,6 +15,7 @@
 // v11→v12 补 pendingSpin／lastSpin 的 luck = null、machine.awardCounts = 0 与 flags.luckRuleMigration = null（G-LUCK，m1-economy-6）；
 // 旧局按无赠送完成，不补抽；中奖次数从迁移时起累计，不追溯历史。
 
+import { migrateGrowth } from '../domain/growth';
 import { migrateTasks } from '../domain/tasks';
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
 
@@ -24,6 +25,14 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 const isObject = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 export const MIGRATIONS: MigrationTable = {
+  // v15 补成长事实。不补行动、不发钱、不按余额造产销窗口。旧长期任务资格留给 legacyLifetime。
+  14: (raw) => {
+    if (!isObject(raw)) throw new Error('v14 状态无效');
+    // 真实 v14 没有 growth。测试夹具若从新状态降版本，字段已在则保留，不覆盖成另一份迁移结果。
+    if (Object.hasOwn(raw, 'growth')) return { ...raw, schemaVersion: 15 };
+    const growth = migrateGrowth({ ...raw, schemaVersion: 14 } as never);
+    return { ...raw, schemaVersion: 15, growth };
+  },
   // v14 records the retained-hidden-public pool semantics; order data is untouched.
   13: (raw) => {
     if (!isObject(raw)) throw new Error('v13 状态无效');

@@ -8,6 +8,21 @@ export type DomainEvent =
   | { type: 'TaskDayChanged'; seq: number; date: string }
   | { type: 'TaskRewardClaimed'; seq: number; taskId: string; amount: Money }
   | { type: 'GuideCompleted'; seq: number }
+  | { type: 'GrowthStageTracked'; seq: number; stage: 'R1' | 'R2' | 'R3' | 'R4' }
+  | { type: 'GrowthIntroDismissed'; seq: number }
+  | { type: 'GrowthRewardClaimed'; seq: number; stage: 'R2' | 'R3' | 'R4'; family: string; amount: Money }
+  /** #209 本次来访交流。按 visitId 去重，不扣果。已知偏好也会发。 */
+  | { type: 'VisitConversationCompleted'; seq: number; visitId: VisitId; customerId: CustomerId }
+  /** #267 整机等级。本片的现有命令不会发出。 */
+  | { type: 'MachineLevelReached'; seq: number; eventId: string; level: number }
+  /** #267 开局配装快照已结算。本片的现有开奖不会发出。 */
+  | { type: 'QualifiedLoadoutSpinSettled'; seq: number; eventId: string; spinId: string; componentIds: string[] }
+  /** #268 活动里的合格首单。 */
+  | { type: 'CampaignFirstOrderPaid'; seq: number; eventId: string; buyerId: string; campaignId: string; purchaseOpportunityId: string; amountMinor: Money }
+  /** #268 一次独立购买机会履约。同一次机会的多张凭据共用 purchaseOpportunityId。 */
+  | { type: 'CommunityPurchaseFulfilled'; seq: number; eventId: string; memberId: string; purchaseOpportunityId: string; amountMinor: Money }
+  /** #268 尚未从钱包扣除的活动现金义务，amountMinor 是当前总额。 */
+  | { type: 'CampaignPaymentReserved'; seq: number; eventId: string; amountMinor: Money }
   | { type: 'RepairCompleted'; seq: number; role: import('./types').RepairRole; itemId: string }
   | { type: 'RepairItemReclaimed'; seq: number; itemId: string; amount: Money }
   | { type: 'CalibrationStarted'; seq: number; calibrationId: string }

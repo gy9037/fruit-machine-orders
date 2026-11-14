@@ -7,6 +7,7 @@ import { advanceBox } from './boxes';
 import { currentModifiers } from './components';
 import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
+import { addBusinessMs } from './growth';
 import { advanceShop } from './shop';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
@@ -445,7 +446,8 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig, pau
     }
   }
 
-  return { ok: true, state: next, events, ref: null };
+  const businessMs = segments.reduce((sum, segment) => sum + (segment.context === null ? segment.ms : 0), 0);
+  return { ok: true, state: addBusinessMs(next, businessMs), events, ref: null };
 }
 
 /** 单一上下文的一段有效时间：先结到期，再推进补单；上下文在 timerPolicy 暂停列表中则整段不推进。 */

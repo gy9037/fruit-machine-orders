@@ -552,6 +552,72 @@ export interface TaskState {
   peaks: { joined: number; level: number; slots: number };
 }
 
+/** #209 成长事实。R1–R3 用累计事实；R4 的 live 是当前窗口的同一次评估，best 只供展示。 */
+export type GrowthStageId = 'R1' | 'R2' | 'R3' | 'R4';
+export interface GrowthFact { eventId: string; seq: number; businessMs: number }
+export interface GrowthWindowEntry {
+  kind: 'produce' | 'sell';
+  valueMinor: number;
+  businessMs: number;
+  eventId: string;
+  qtyByFruit: Record<string, number>;
+}
+export interface GrowthWindowEval {
+  businessMs: number;
+  full: boolean;
+  producedMinor: number;
+  soldMinor: number;
+  flowBp: number | null;
+  fundsMinor: number;
+  produceMet: boolean;
+  sellMet: boolean;
+  flowMet: boolean;
+  fundsMet: boolean;
+  allMet: boolean;
+}
+export interface GrowthState {
+  ruleVersion: 'retail-v1';
+  pilotConfigId: 'm1-goals-proposal-1';
+  /** 界面必须能读到：这是试跑配置，不是正式配置。 */
+  pilot: true;
+  /** 教学领域事实完成后的序号。不从余额倒推，迁移不补历史行动。 */
+  anchorSeq: number | null;
+  r1Spin: GrowthFact | null;
+  r1Sale: GrowthFact | null;
+  r1Visit: GrowthFact | null;
+  r1Goal: GrowthFact | null;
+  stageR1: GrowthFact | null;
+  stageR2: GrowthFact | null;
+  stageR3: GrowthFact | null;
+  stageR4: GrowthFact | null;
+  claimedFamilies: string[];
+  tracked: GrowthStageId | null;
+  introDismissed: boolean;
+  /** 旧档保留旧长期任务。新档为 false，不再提供 500/2000/5000 转占位。 */
+  legacyLifetime: boolean;
+  /** 教学或来源不明的整果。扣果先冲这里，不进合格产销。 */
+  excludedFruit: Record<string, number>;
+  /** 有效经营时钟：离线、搜箱、揭晓不推进。不用含搜箱的 activePlayMs。 */
+  businessMs: number;
+  samples: GrowthWindowEntry[];
+  live: GrowthWindowEval | null;
+  best: GrowthWindowEval | null;
+  visitConversations: string[];
+  /** #267 MachineLevelReached 之前保持 1。不用插件等级或 firstUpgradeCompleted。 */
+  machineLevelPeak: number;
+  /** 只由之后的 ComponentUpgraded 抬高，不从当前物品等级倒推。 */
+  componentLevelPeak: number;
+  /** #267 QualifiedLoadoutSpinSettled 的 spinId。现有开奖不写入。 */
+  loadoutSpinIds: string[];
+  /** #268 活动首单买家。现有订单/到店成交不写入。 */
+  campaignBuyerIds: string[];
+  /** #268 成员 id → 已履约的 purchaseOpportunityId。 */
+  paidOpportunities: Record<string, string[]>;
+  /** #268 尚未从钱包扣除的活动现金支付义务。 */
+  campaignPaymentReservedMinor: number;
+  seenHookIds: string[];
+}
+
 export interface GameState {
   tasks: TaskState;
   firstRepair: FirstRepair;
@@ -581,9 +647,11 @@ export interface GameState {
   counters: IdCounters;
   stats: Stats;
   flags: GameFlags;
+  /** #209 成长事实。与任务、订单同一事务提交。 */
+  growth: GrowthState;
 }
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

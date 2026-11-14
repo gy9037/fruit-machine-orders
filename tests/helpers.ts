@@ -129,6 +129,9 @@ export function historicalInitialState(options: Parameters<typeof createInitialS
     state.counters.item = 1;
   }
   state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: options.config.key, atSeq: 0 };
+  // 历史夹具仍带着旧长期任务表。真正的新档由 createInitialState 把 legacyLifetime 留成 false。
+  state.growth.legacyLifetime = true;
+  state.growth.introDismissed = true;
   return state;
 }
 
@@ -140,6 +143,8 @@ export function newState(config = sampleConfig(), sessionId = 'test-session'): G
   state.inventory.items = {};
   state.counters.item = 0;
   state.flags.tutorialItemId = null;
+  state.growth.legacyLifetime = true;
+  state.growth.introDismissed = true;
   return state;
 }
 

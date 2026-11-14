@@ -86,6 +86,7 @@ export function claimTask(state: GameState, taskId: string, today: string | unde
   const task = TASKS.find(t => t.id === taskId);
   if (!task) return { ok: false, reason: 'E_INVALID_PARAMS' };
   const s = { ...state, tasks: observe(state, tasksOnDate(state.tasks, today)) };
+  if (task.category === 'lifetime' && !s.growth.legacyLifetime) return { ok: false, reason: 'E_TASK_NOT_READY' };
   if (task.category === 'daily' && (today === undefined || !isCalendarDate(today) || today !== s.tasks.daily.day)) return { ok: false, reason: 'E_TASK_DATE_ROLLBACK' };
   if (taskClaimed(s, task)) return { ok: false, reason: 'E_TASK_ALREADY_CLAIMED' };
   if (taskProgress(s, task) < task.target) return { ok: false, reason: 'E_TASK_NOT_READY' };

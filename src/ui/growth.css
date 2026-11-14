@@ -1,0 +1,29 @@
+/* #209 成长摘要。挂在任务入口旁，不盖住全屏，不挡住其余操作。 */
+.growth-summary {
+  position: fixed;
+  z-index: 35;
+  top: 58px;
+  right: 16px;
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  padding: 12px 14px;
+  color: var(--hud-ink, #3b2a19);
+  background: var(--hud-paper, #e9d7b0);
+  border: 2px solid var(--hud-paper-line, #6b4a2a);
+  border-radius: 6px;
+  box-shadow: 0 8px 18px #0004;
+  font: 15px/1.45 var(--hud-font, serif);
+}
+.growth-summary h2 { margin: 0 0 6px; font-size: 16px; }
+.growth-summary p { margin: 0 0 8px; }
+.growth-pilot { font-size: 12px; letter-spacing: 0.02em; }
+.growth-intro ul, .growth-summary .task-list ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.growth-intro li, .growth-summary li[data-testid="growth-line"] { margin: 0 0 8px; }
+.growth-summary button { margin: 0 6px 6px 0; }
+.task-list > li.growth-stage { display: block; padding: 12px 4px; border-top: 1px solid #8a805b; }
+.growth-stage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.growth-stage-head h3 { margin: 0; flex: 1 1 140px; }
+.growth-lines { margin: 8px 0 0; padding: 0; list-style: none; }
+.growth-lines li { margin: 0 0 8px; }
+.high-contrast .growth-summary { background: #000; color: #fff; border-color: #fff; }

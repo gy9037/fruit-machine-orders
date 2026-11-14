@@ -2764,9 +2764,37 @@ export class App {
         this.closeDrawer();
         return;
       case 'task-tab':
-        this.ui.taskTab = arg === 'daily' || arg === 'lifetime' ? arg : 'beginner';
+        this.ui.taskTab = arg === 'daily' || arg === 'lifetime' || arg === 'growth' ? arg : 'beginner';
         this.render();
         this.regions.quickorders.querySelector<HTMLElement>('[data-action=task-tab][aria-selected=true]')?.focus();
+        return;
+      case 'growth-dismiss':
+        this.act({ type: 'DismissGrowthIntro' });
+        return;
+      case 'growth-track':
+        if (arg === 'R1' || arg === 'R2' || arg === 'R3' || arg === 'R4') {
+          this.ui.taskTab = 'growth';
+          this.act({ type: 'TrackGrowthStage', stage: arg });
+        }
+        return;
+      case 'growth-claim':
+        if ((arg === 'R2' || arg === 'R3' || arg === 'R4') && this.act({ type: 'ClaimGrowthReward', stage: arg })) {
+          this.toast('info', '阶段奖励已放入钱包');
+        }
+        return;
+      case 'growth-go':
+        if (arg === 'growth') {
+          this.ui.taskTab = 'growth';
+          this.openQuickOrders(trigger);
+          return;
+        }
+        if (arg === 'reception') {
+          const visit = currentVisit(this.ctx());
+          if (visit === null) return this.handle('scene-reception', '', trigger);
+          return this.handle('scene-visit', visit.visit.id, trigger);
+        }
+        if (arg === 'machine' || arg === 'inventory' || arg === 'workshop') return this.handle('nav', arg, trigger);
+        if (arg === 'phone') return this.handle('nav', 'orders', trigger);
         return;
       case 'task-claim':
         if (this.act({ type: 'ClaimTask', taskId: arg })) {

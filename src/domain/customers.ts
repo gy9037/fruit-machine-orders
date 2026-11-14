@@ -140,25 +140,36 @@ export function dismissVisit(state: GameState, cmd: Cmd<'DismissVisit'>, config:
   return { ok: true, state: ended.state, events: [ended.event], ref: visit.id };
 }
 
-/** 了解偏好：只记录当前 waiting 来访的发现证据，不改资产；重复调用原样返回（幂等）。 */
+/**
+ * 了解偏好，并记下这次来访已经交流过。
+ * 已知偏好不再发 PreferenceDiscovered，但仍发一次 VisitConversationCompleted（按 visitId 幂等）。
+ * 交流不扣果、不结束来访。
+ */
 export function discoverPreference(state: GameState, cmd: Cmd<'DiscoverPreference'>, config: GameConfig): HandlerResult {
   if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
   const visit = requireActive(state, cmd.visitId);
   if ('ok' in visit) return visit;
   const customer = state.customers.byId[visit.customerId];
   if (customer === undefined) throw new Error(`discoverPreference: 未知客户 ${visit.customerId}`);
-  if (customer.preference.discovered) return { ok: true, state, events: [], ref: visit.id };
-  const preference = { ...customer.preference, discovered: true, discoveredByVisitId: visit.id };
+  const seen = state.growth.visitConversations.includes(visit.id);
+  if (customer.preference.discovered && seen) return { ok: true, state, events: [], ref: visit.id };
+  const preference = customer.preference.discovered ? customer.preference : { ...customer.preference, discovered: true, discoveredByVisitId: visit.id };
+  const events: DomainEvent[] = [];
+  if (!customer.preference.discovered) {
+    events.push({ type: 'PreferenceDiscovered', seq: state.seq + 1, visitId: visit.id, customerId: customer.id, fruitId: preference.fruitId });
+  }
+  if (!seen) events.push({ type: 'VisitConversationCompleted', seq: state.seq + 1, visitId: visit.id, customerId: customer.id });
   return {
     ok: true,
     state: {
       ...state,
+      growth: seen ? state.growth : { ...state.growth, visitConversations: [...state.growth.visitConversations, visit.id] },
       customers: {
         ...state.customers,
         byId: { ...state.customers.byId, [customer.id]: { ...customer, preference } },
       },
     },
-    events: [{ type: 'PreferenceDiscovered', seq: state.seq + 1, visitId: visit.id, customerId: customer.id, fruitId: preference.fruitId }],
+    events,
     ref: visit.id,
   };
 }

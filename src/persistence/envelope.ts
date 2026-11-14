@@ -520,8 +520,46 @@ const FIRST_REPAIR: Check = (x, p, o) => {
   o.push(`${p}.version 取值 ${JSON.stringify(x.version)} 无效`);
 };
 const TASK_COUNTERS = obj({ spins: num, fruits: num, fruitSpins: num, orders: num, boxes: num, workshop: num, reception: num });
+const GROWTH_FACT = nullable(obj({ eventId: str, seq: num, businessMs: num }));
+const GROWTH_EVAL = nullable(obj({
+  businessMs: num, full: bool, producedMinor: num, soldMinor: num, flowBp: nullable(num), fundsMinor: num,
+  produceMet: bool, sellMet: bool, flowMet: bool, fundsMet: bool, allMet: bool,
+}));
+const GROWTH_STAGE = oneOf({ R1: true, R2: true, R3: true, R4: true });
+const GROWTH_STATE: Check = obj({
+  ruleVersion: oneOf({ 'retail-v1': true }),
+  pilotConfigId: oneOf({ 'm1-goals-proposal-1': true }),
+  pilot: bool,
+  anchorSeq: nullable(num),
+  r1Spin: GROWTH_FACT,
+  r1Sale: GROWTH_FACT,
+  r1Visit: GROWTH_FACT,
+  r1Goal: GROWTH_FACT,
+  stageR1: GROWTH_FACT,
+  stageR2: GROWTH_FACT,
+  stageR3: GROWTH_FACT,
+  stageR4: GROWTH_FACT,
+  claimedFamilies: arrayOf(str),
+  tracked: nullable(GROWTH_STAGE),
+  introDismissed: bool,
+  legacyLifetime: bool,
+  excludedFruit: recordOf(num),
+  businessMs: num,
+  samples: arrayOf(obj({ kind: oneOf({ produce: true, sell: true }), valueMinor: num, businessMs: num, eventId: str, qtyByFruit: recordOf(num) })),
+  live: GROWTH_EVAL,
+  best: GROWTH_EVAL,
+  visitConversations: arrayOf(str),
+  machineLevelPeak: num,
+  componentLevelPeak: num,
+  loadoutSpinIds: arrayOf(str),
+  campaignBuyerIds: arrayOf(str),
+  paidOpportunities: recordOf(arrayOf(str)),
+  campaignPaymentReservedMinor: num,
+  seenHookIds: arrayOf(str),
+});
 const NESTED: Check = fields({
   tasks: obj({ lifetime: TASK_COUNTERS, daily: obj({ day: nullable(str), counters: TASK_COUNTERS, claimed: arrayOf(str) }), claimed: arrayOf(str), guide: bool, peaks: obj({ joined: num, level: num, slots: num }) }),
+  growth: GROWTH_STATE,
   firstRepair: FIRST_REPAIR,
   inventory: fields({
     fruits: recordOf(num),

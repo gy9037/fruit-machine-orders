@@ -1,0 +1,589 @@
+// #209 成长事实。阶段和任务事实跟原业务事务一起提交，用事件身份去重。
+// R1–R3 是历史事实；R4 只看当前有效经营窗口的同一次评估，不把四个历史最高值拼成达成。
+// #267 / #268 的条件只认下面这些事件。现有开奖、订单、到店成交、插件等级和首修标记不会发出它们。
+//
+// 留给后续 Issue 的事件（本片没有任何现有命令会构造它们）：
+// - MachineLevelReached { eventId, level }                         #267 整机等级
+// - QualifiedLoadoutSpinSettled { eventId, spinId, componentIds }  #267 开局配装快照
+// - CampaignFirstOrderPaid { eventId, buyerId, campaignId, purchaseOpportunityId, amountMinor }  #268
+// - CommunityPurchaseFulfilled { eventId, memberId, purchaseOpportunityId, amountMinor }         #268
+// - CampaignPaymentReserved { eventId, amountMinor }               #268 尚未扣款的活动现金义务
+// #269 读 growthDailyStage()，不要再复制一套阶段状态。
+
+import type { GameConfig } from './config';
+import { GROWTH_PILOT, GROWTH_PILOT_ID, GROWTH_PILOT_NOTICE, GROWTH_RULE_VERSION, GROWTH_TASKS } from './growth-pilot';
+import { creditBalance } from './credit';
+import type { DomainEvent } from './events';
+import type { HandlerResult } from './machine';
+import { addLedger } from './machine';
+import { guideFactsComplete } from './tasks';
+import { TUTORIAL_APPLE_QTY } from './tutorial';
+import type { GameState, GrowthFact, GrowthStageId, GrowthState, GrowthWindowEntry, GrowthWindowEval, Money } from './types';
+
+const STAGES: readonly GrowthStageId[] = ['R1', 'R2', 'R3', 'R4'];
+const FAMILIES = new Set<string>([GROWTH_PILOT.families.R2, GROWTH_PILOT.families.R3, GROWTH_PILOT.families.R4]);
+
+export function initialGrowth(opts: { legacyLifetime?: boolean; introDismissed?: boolean } = {}): GrowthState {
+  return {
+    ruleVersion: GROWTH_RULE_VERSION,
+    pilotConfigId: GROWTH_PILOT_ID,
+    pilot: true,
+    anchorSeq: null,
+    r1Spin: null,
+    r1Sale: null,
+    r1Visit: null,
+    r1Goal: null,
+    stageR1: null,
+    stageR2: null,
+    stageR3: null,
+    stageR4: null,
+    claimedFamilies: [],
+    tracked: null,
+    introDismissed: opts.introDismissed ?? false,
+    legacyLifetime: opts.legacyLifetime ?? false,
+    excludedFruit: {},
+    businessMs: 0,
+    samples: [],
+    live: null,
+    best: null,
+    visitConversations: [],
+    machineLevelPeak: 1,
+    componentLevelPeak: 0,
+    loadoutSpinIds: [],
+    campaignBuyerIds: [],
+    paidOpportunities: {},
+    campaignPaymentReservedMinor: 0,
+    seenHookIds: [],
+  };
+}
+
+/** 旧档教学库存不确定时的排除余额。不从当前余额倒推历史产销。 */
+export function uncertainTeachingFruit(state: Pick<GameState, 'inventory' | 'firstRepair'>): Record<string, number> {
+  const held = state.inventory?.fruits?.apple ?? 0;
+  if (!Number.isSafeInteger(held) || held <= 0) return {};
+  const f = state.firstRepair;
+  let grant = 0;
+  if (f.mode === 'legacy') grant = TUTORIAL_APPLE_QTY;
+  else if (f.version === 2) {
+    if (f.teachingSale !== null) return {};
+    grant = f.teachingSpin?.complete != null ? f.teachingSpin.grant.qty : 0;
+  } else if (f.calibration.status === 'completed') grant = f.calibration.snapshot.grant.qty;
+  const qty = Math.min(held, grant);
+  return qty > 0 ? { apple: qty } : {};
+}
+
+/** v14→v15：保留任务/订单/领奖由调用方原样带走。这里不补行动、不发钱、不按余额造窗口。 */
+export function migrateGrowth(state: GameState): GrowthState {
+  const growth = initialGrowth({ legacyLifetime: true, introDismissed: true });
+  growth.excludedFruit = uncertainTeachingFruit(state);
+  if (guideFactsComplete(state)) growth.anchorSeq = state.seq;
+  return growth;
+}
+
+export function addBusinessMs(state: GameState, ms: number): GameState {
+  if (!Number.isSafeInteger(ms) || ms <= 0) return state;
+  const businessMs = state.growth.businessMs + ms;
+  if (!Number.isSafeInteger(businessMs)) return state;
+  return { ...state, growth: { ...state.growth, businessMs } };
+}
+
+/** 可用资金 = 钱包可用金币 + 可退机台分 − 尚未扣除的活动现金义务。 */
+export function availableFundsMinor(state: GameState, config: GameConfig): number {
+  const spendable = state.wallet.cash - state.wallet.frozen;
+  const refundable = creditBalance(state, config)?.refundable ?? 0;
+  return spendable + refundable - state.growth.campaignPaymentReservedMinor;
+}
+
+export function evaluateGrowthWindow(growth: Pick<GrowthState, 'businessMs' | 'samples'>, fundsMinor: number): GrowthWindowEval {
+  const now = growth.businessMs;
+  const width = GROWTH_PILOT.r4WindowActiveMs;
+  const full = now >= width;
+  let producedMinor = 0;
+  let soldMinor = 0;
+  for (const entry of growth.samples) {
+    if (entry.businessMs <= now - width || entry.businessMs > now) continue;
+    if (entry.kind === 'produce') producedMinor += entry.valueMinor;
+    else soldMinor += entry.valueMinor;
+  }
+  const flowBp = producedMinor > 0 ? Math.floor((soldMinor * 10_000) / producedMinor) : null;
+  const produceMet = full && producedMinor >= GROWTH_PILOT.r4ProducedValueMinor;
+  const sellMet = full && soldMinor >= GROWTH_PILOT.r4SoldValueMinor;
+  const flowMet = full && flowBp !== null && flowBp >= GROWTH_PILOT.r4MinFlowRatioBp;
+  const fundsMet = full && fundsMinor >= GROWTH_PILOT.r4AvailableFundsMinor;
+  return {
+    businessMs: now,
+    full,
+    producedMinor,
+    soldMinor,
+    flowBp,
+    fundsMinor,
+    produceMet,
+    sellMet,
+    flowMet,
+    fundsMet,
+    allMet: produceMet && sellMet && flowMet && fundsMet,
+  };
+}
+
+function stamp(state: GameState, eventId: string): GrowthFact {
+  return { eventId, seq: state.seq, businessMs: state.growth.businessMs };
+}
+
+function unitBase(config: GameConfig, fruitId: string): number {
+  return config.fruits.find((fruit) => fruit.id === fruitId)?.priceMinor ?? 0;
+}
+
+function addExcluded(map: Record<string, number>, fruitId: string, qty: number): Record<string, number> {
+  if (qty <= 0) return map;
+  return { ...map, [fruitId]: (map[fruitId] ?? 0) + qty };
+}
+
+function draw(map: Record<string, number>, fruitId: string, qty: number): { map: Record<string, number>; qualified: number } {
+  const have = map[fruitId] ?? 0;
+  const used = Math.min(have, qty);
+  const next = { ...map };
+  const left = have - used;
+  if (left > 0) next[fruitId] = left;
+  else delete next[fruitId];
+  return { map: next, qualified: qty - used };
+}
+
+function clampExcluded(map: Record<string, number>, fruits: Record<string, number>): Record<string, number> {
+  const next: Record<string, number> = {};
+  for (const [fruitId, qty] of Object.entries(map)) {
+    const held = fruits[fruitId] ?? 0;
+    if (qty > 0 && held > 0) next[fruitId] = Math.min(qty, held);
+  }
+  return next;
+}
+
+function pushWindow(growth: GrowthState, entry: GrowthWindowEntry): GrowthState {
+  if (entry.valueMinor <= 0 || growth.samples.some((row) => row.eventId === entry.eventId)) return growth;
+  return { ...growth, samples: [...growth.samples, entry] };
+}
+
+function remember(ids: string[], id: string): string[] {
+  return ids.includes(id) ? ids : [...ids, id];
+}
+
+function paidBuyerCount(growth: GrowthState): number {
+  return Object.keys(growth.paidOpportunities).length;
+}
+
+function repeatBuyerCount(growth: GrowthState): number {
+  return Object.values(growth.paidOpportunities).filter((ids) => ids.length >= 2).length;
+}
+
+function distinctR1(growth: GrowthState): number {
+  return [growth.r1Spin, growth.r1Sale, growth.r1Visit, growth.r1Goal].filter((fact) => fact !== null).length;
+}
+
+function better(current: GrowthWindowEval | null, next: GrowthWindowEval): GrowthWindowEval {
+  if (current === null) return next;
+  const score = (row: GrowthWindowEval) => [row.produceMet, row.sellMet, row.flowMet, row.fundsMet].filter(Boolean).length;
+  const a = score(current);
+  const b = score(next);
+  if (b > a) return next;
+  if (b < a) return current;
+  return next.producedMinor + next.soldMinor > current.producedMinor + current.soldMinor ? next : current;
+}
+
+function closeStages(state: GameState, growth: GrowthState, config: GameConfig): GrowthState {
+  let next = growth;
+  const tutorial = guideFactsComplete(state);
+  if (next.anchorSeq === null && tutorial) next = { ...next, anchorSeq: state.seq };
+  if (next.stageR1 === null && tutorial && distinctR1(next) >= GROWTH_PILOT.r1RequiredDistinctActions) {
+    next = { ...next, stageR1: stamp({ ...state, growth: next }, 'stage:R1') };
+  }
+  const r2 = next.campaignBuyerIds.length >= 2 && paidBuyerCount(next) >= 5 && repeatBuyerCount(next) >= 2;
+  if (next.stageR2 === null && next.stageR1 !== null && r2) next = { ...next, stageR2: stamp({ ...state, growth: next }, 'stage:R2') };
+  const r3 = next.machineLevelPeak >= 2 && next.componentLevelPeak >= 2 && next.loadoutSpinIds.length >= 1;
+  if (next.stageR3 === null && next.stageR1 !== null && r3) next = { ...next, stageR3: stamp({ ...state, growth: next }, 'stage:R3') };
+  const live = evaluateGrowthWindow(next, availableFundsMinor({ ...state, growth: next }, config));
+  if (next.stageR4 === null && next.stageR1 !== null && next.stageR2 !== null && next.stageR3 !== null && live.allMet) {
+    next = { ...next, stageR4: stamp({ ...state, growth: next }, 'stage:R4') };
+  }
+  const width = GROWTH_PILOT.r4WindowActiveMs;
+  const samples = next.samples.filter((entry) => entry.businessMs > next.businessMs - width && entry.businessMs <= next.businessMs);
+  return { ...next, live, best: better(next.best, live), samples };
+}
+
+function noteSale(growth: GrowthState, after: GameState, countR1: boolean, qualified: number, paid: boolean, eventId: string, fruitQty: Record<string, number>, valueMinor: number): GrowthState {
+  let next = growth;
+  if (qualified > 0 && paid && valueMinor > 0) {
+    const at = { ...after, growth: next };
+    next = pushWindow(next, { kind: 'sell', valueMinor, businessMs: at.growth.businessMs, eventId, qtyByFruit: fruitQty });
+    if (countR1 && next.r1Sale === null) next = { ...next, r1Sale: stamp({ ...after, growth: next }, eventId) };
+  }
+  return next;
+}
+
+function applyHook(growth: GrowthState, event: DomainEvent): GrowthState {
+  if (!('eventId' in event) || typeof event.eventId !== 'string') return growth;
+  if (growth.seenHookIds.includes(event.eventId)) return growth;
+  const seen = remember(growth.seenHookIds, event.eventId);
+  if (event.type === 'MachineLevelReached' && Number.isSafeInteger(event.level) && event.level > growth.machineLevelPeak) {
+    return { ...growth, seenHookIds: seen, machineLevelPeak: event.level };
+  }
+  if (event.type === 'QualifiedLoadoutSpinSettled') {
+    return { ...growth, seenHookIds: seen, loadoutSpinIds: remember(growth.loadoutSpinIds, event.spinId) };
+  }
+  if (event.type === 'CampaignFirstOrderPaid' && event.amountMinor > 0) {
+    return { ...growth, seenHookIds: seen, campaignBuyerIds: remember(growth.campaignBuyerIds, event.buyerId) };
+  }
+  if (event.type === 'CommunityPurchaseFulfilled' && event.amountMinor > 0) {
+    const prior = growth.paidOpportunities[event.memberId] ?? [];
+    if (prior.includes(event.purchaseOpportunityId)) return { ...growth, seenHookIds: seen };
+    return {
+      ...growth,
+      seenHookIds: seen,
+      paidOpportunities: { ...growth.paidOpportunities, [event.memberId]: [...prior, event.purchaseOpportunityId] },
+    };
+  }
+  if (event.type === 'CampaignPaymentReserved' && Number.isSafeInteger(event.amountMinor) && event.amountMinor >= 0) {
+    return { ...growth, seenHookIds: seen, campaignPaymentReservedMinor: event.amountMinor };
+  }
+  return growth;
+}
+
+/** 同一事务里更新成长事实。保存失败时调用方不会发布这份状态。 */
+export function updateGrowth(before: GameState, after: GameState, events: readonly DomainEvent[], config: GameConfig): GameState {
+  let growth = after.growth;
+  const tutorialBefore = guideFactsComplete(before);
+  for (const event of events) {
+    if (event.type === 'SpinCompleted') {
+      const teaching = !tutorialBefore;
+      let qualifiedValue = 0;
+      const qtyByFruit: Record<string, number> = {};
+      for (const [fruitId, qty] of Object.entries(event.fruitGrant)) {
+        if (qty <= 0) continue;
+        if (teaching) growth = { ...growth, excludedFruit: addExcluded(growth.excludedFruit, fruitId, qty) };
+        else {
+          const value = qty * unitBase(config, fruitId);
+          qualifiedValue += value;
+          qtyByFruit[fruitId] = qty;
+        }
+      }
+      if (!teaching && qualifiedValue > 0) {
+        growth = pushWindow(growth, { kind: 'produce', valueMinor: qualifiedValue, businessMs: growth.businessMs, eventId: `produce:${event.spinId}`, qtyByFruit });
+      }
+      if (tutorialBefore && growth.r1Spin === null) growth = { ...growth, r1Spin: stamp({ ...after, growth }, `spin:${event.spinId}`) };
+    }
+    if (event.type === 'CalibrationCompleted') {
+      growth = { ...growth, excludedFruit: addExcluded(growth.excludedFruit, event.fruitId, event.qty) };
+    }
+    if (event.type === 'FruitSold') {
+      const drawn = draw(growth.excludedFruit, event.fruitId, event.qty);
+      growth = { ...growth, excludedFruit: drawn.map };
+      const price = unitBase(config, event.fruitId);
+      const qtyByFruit = drawn.qualified > 0 ? { [event.fruitId]: drawn.qualified } : {};
+      growth = noteSale(growth, after, tutorialBefore, drawn.qualified, event.amount > 0, `sell:${event.seq}:${event.fruitId}`, qtyByFruit, drawn.qualified * price);
+    }
+    if (event.type === 'GiftSettled') {
+      const drawn = draw(growth.excludedFruit, event.fruitId, 1);
+      growth = { ...growth, excludedFruit: drawn.map };
+    }
+    if (event.type === 'PurchaseSettled' && event.bought) {
+      const drawn = draw(growth.excludedFruit, event.fruitId, event.qty);
+      growth = { ...growth, excludedFruit: drawn.map };
+      const price = unitBase(config, event.fruitId);
+      growth = noteSale(growth, after, tutorialBefore, drawn.qualified, event.amount > 0, `sell:visit:${event.visitId}:${event.seq}`, drawn.qualified > 0 ? { [event.fruitId]: drawn.qualified } : {}, drawn.qualified * price);
+    }
+    if (event.type === 'OrderDelivered') {
+      const order = before.orders.byId[event.orderId];
+      if (order !== undefined) {
+        let value = 0;
+        const qtyByFruit: Record<string, number> = {};
+        let qualified = 0;
+        for (const demand of order.demands) {
+          if (demand.kind !== 'fruit') continue;
+          const drawn = draw(growth.excludedFruit, demand.fruitId, demand.qty);
+          growth = { ...growth, excludedFruit: drawn.map };
+          if (drawn.qualified > 0) {
+            qualified += drawn.qualified;
+            value += drawn.qualified * unitBase(config, demand.fruitId);
+            qtyByFruit[demand.fruitId] = (qtyByFruit[demand.fruitId] ?? 0) + drawn.qualified;
+          }
+        }
+        growth = noteSale(growth, after, tutorialBefore, qualified, event.reward > 0, `sell:order:${event.orderId}`, qtyByFruit, value);
+      }
+    }
+    if (event.type === 'RecoveryClaimed') {
+      const next = { ...growth.excludedFruit };
+      for (const fruit of event.fruits) delete next[fruit.fruitId];
+      growth = { ...growth, excludedFruit: next };
+    }
+    if (event.type === 'ComponentUpgraded') {
+      const item = after.inventory.items[event.itemId];
+      if (item?.kind === 'component' && event.to > growth.componentLevelPeak) growth = { ...growth, componentLevelPeak: event.to };
+    }
+    if (event.type === 'VisitConversationCompleted' && tutorialBefore && growth.r1Visit === null) {
+      growth = { ...growth, r1Visit: stamp({ ...after, growth }, `visit:${event.visitId}`) };
+    }
+    if (event.type === 'GrowthStageTracked' && tutorialBefore && growth.r1Goal === null) {
+      growth = { ...growth, r1Goal: stamp({ ...after, growth }, `goal:${event.seq}:${event.stage}`) };
+    }
+    if (event.type === 'MachineLevelReached' || event.type === 'QualifiedLoadoutSpinSettled' || event.type === 'CampaignFirstOrderPaid' || event.type === 'CommunityPurchaseFulfilled' || event.type === 'CampaignPaymentReserved') {
+      growth = applyHook(growth, event);
+    }
+  }
+  growth = { ...growth, excludedFruit: clampExcluded(growth.excludedFruit, after.inventory.fruits) };
+  growth = closeStages(after, growth, config);
+  return { ...after, growth };
+}
+
+export function trackGrowthStage(state: GameState, stage: string): HandlerResult {
+  if (!STAGES.includes(stage as GrowthStageId)) return { ok: false, reason: 'E_INVALID_PARAMS' };
+  const tracked = stage as GrowthStageId;
+  return {
+    ok: true,
+    state: { ...state, growth: { ...state.growth, tracked } },
+    events: [{ type: 'GrowthStageTracked', seq: state.seq + 1, stage: tracked }],
+    ref: tracked,
+  };
+}
+
+export function dismissGrowthIntro(state: GameState): HandlerResult {
+  if (state.growth.introDismissed) return { ok: true, state, events: [], ref: null };
+  return {
+    ok: true,
+    state: { ...state, growth: { ...state.growth, introDismissed: true } },
+    events: [{ type: 'GrowthIntroDismissed', seq: state.seq + 1 }],
+    ref: null,
+  };
+}
+
+export function claimGrowthReward(state: GameState, stage: 'R2' | 'R3' | 'R4', config: GameConfig): HandlerResult {
+  const family = GROWTH_PILOT.families[stage];
+  const coins = GROWTH_PILOT.rewards[stage];
+  const mark = stage === 'R2' ? state.growth.stageR2 : stage === 'R3' ? state.growth.stageR3 : state.growth.stageR4;
+  if (mark === null) return { ok: false, reason: 'E_TASK_NOT_READY' };
+  if (state.growth.claimedFamilies.includes(family)) return { ok: false, reason: 'E_TASK_ALREADY_CLAIMED' };
+  const amount: Money = coins * config.currency.moneyScale;
+  const cash = state.wallet.cash + amount;
+  if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(cash)) return { ok: false, reason: 'E_INVALID_PARAMS' };
+  const growth: GrowthState = { ...state.growth, claimedFamilies: [...state.growth.claimedFamilies, family] };
+  const next = addLedger({ ...state, growth, wallet: { ...state.wallet, cash } }, state.seq + 1, amount, 'task_reward', `growth:${family}`);
+  return { ok: true, state: next, events: [{ type: 'GrowthRewardClaimed', seq: state.seq + 1, stage, family, amount }], ref: family };
+}
+
+export type GrowthHook =
+  | { type: 'MachineLevelReached'; eventId: string; level: number }
+  | { type: 'QualifiedLoadoutSpinSettled'; eventId: string; spinId: string; componentIds: readonly string[] }
+  | { type: 'CampaignFirstOrderPaid'; eventId: string; buyerId: string; campaignId: string; purchaseOpportunityId: string; amountMinor: number }
+  | { type: 'CommunityPurchaseFulfilled'; eventId: string; memberId: string; purchaseOpportunityId: string; amountMinor: number }
+  | { type: 'CampaignPaymentReserved'; eventId: string; amountMinor: number };
+
+/** #267 / #268 在自己的事务里调用，或把同名事件放进领域事件数组。现有命令不会走到这里。 */
+export function applyGrowthHook(state: GameState, hook: GrowthHook, config: GameConfig): GameState {
+  const event = { ...hook, seq: state.seq } as DomainEvent;
+  return updateGrowth(state, state, [event], config);
+}
+
+/** #269 日任务阶段列。R1 已达成而 R2 未达成时用 R2，即使 R3 已经提前达成。 */
+export function growthDailyStage(state: GameState): GrowthStageId {
+  if (state.growth.stageR1 === null) return 'R1';
+  if (state.growth.stageR2 === null) return 'R2';
+  if (state.growth.stageR3 === null) return 'R3';
+  return 'R4';
+}
+
+export function shownGrowthStage(growth: GrowthState): GrowthStageId {
+  if (growth.tracked !== null) return growth.tracked;
+  if (growth.stageR1 === null) return 'R1';
+  if (growth.stageR2 === null) return 'R2';
+  if (growth.stageR3 === null) return 'R3';
+  return 'R4';
+}
+
+function stageMark(growth: GrowthState, id: GrowthStageId): GrowthFact | null {
+  if (id === 'R1') return growth.stageR1;
+  if (id === 'R2') return growth.stageR2;
+  if (id === 'R3') return growth.stageR3;
+  return growth.stageR4;
+}
+
+export interface GrowthLine { id: string; title: string; progress: string; done: boolean; note: string; route: string; routeLabel: string }
+export interface GrowthBoardStage {
+  id: GrowthStageId;
+  name: string;
+  tracked: boolean;
+  achieved: boolean;
+  rewardCoins: number;
+  claimable: boolean;
+  claimed: boolean;
+  lines: GrowthLine[];
+}
+export interface GrowthChrome {
+  visible: boolean;
+  pilotId: string;
+  pilotNotice: string;
+  introOpen: boolean;
+  stageId: GrowthStageId;
+  stageName: string;
+  progress: string;
+  achieved: boolean;
+  gap: string;
+  action: string | null;
+  actionLabel: string | null;
+  lines: GrowthLine[];
+}
+
+const NAMES: Record<GrowthStageId, string> = { R1: '开张试卖', R2: '招揽街坊', R3: '机台初成', R4: '生意有起色' };
+const ROUTE_LABEL: Record<string, string> = {
+  machine: '去机台',
+  inventory: '去库存',
+  reception: '去接待',
+  growth: '去成长目标',
+  workshop: '去改装台',
+  phone: '去手机社群',
+};
+
+function r1Lines(state: GameState, config: GameConfig): GrowthLine[] {
+  const g = state.growth;
+  const credit = creditBalance(state, config);
+  const short = credit !== null && credit.whole < 1;
+  const fruit = Object.entries(state.inventory.fruits).some(([id, qty]) => qty > (g.excludedFruit[id] ?? 0));
+  const visiting = state.customers.activeVisitId !== null && state.customers.visits[state.customers.activeVisitId]?.status === 'waiting';
+  return [
+    { id: 'r1-spin', title: '自己开机试一局', progress: `${g.r1Spin ? 1 : 0}/1`, done: g.r1Spin !== null, route: 'machine', routeLabel: '去机台', note: g.r1Spin ? '已记下一局' : short ? '机台分不够。可以改去和街坊聊聊，或追踪一个成长目标。' : '空奖也算。分不够就换一种行动。' },
+    { id: 'r1-sale', title: '做一笔自己的卖果生意', progress: `${g.r1Sale ? 1 : 0}/1`, done: g.r1Sale !== null, route: 'inventory', routeLabel: '去库存', note: g.r1Sale ? '已记下卖果' : fruit ? '卖出非教学的付费水果。' : '先出果，或选其他行动。' },
+    { id: 'r1-visit', title: '和一位街坊聊聊', progress: `${g.r1Visit ? 1 : 0}/1`, done: g.r1Visit !== null, route: 'reception', routeLabel: '去接待', note: g.r1Visit ? '已记下这次交流' : visiting ? '接待里点了解偏好或聊聊，不扣果。' : '等下一位街坊。仍可以追踪成长目标。' },
+    { id: 'r1-goal', title: '选一个接下来的成长目标', progress: `${g.r1Goal ? 1 : 0}/1`, done: g.r1Goal !== null, route: 'growth', routeLabel: '去追踪', note: g.r1Goal ? '已记下追踪' : '打开成长页，点一次追踪。只打开页面不算。' },
+  ];
+}
+
+function gapFor(state: GameState, config: GameConfig, stage: GrowthStageId, lines: GrowthLine[]): string {
+  if (stage === 'R1') {
+    const done = distinctR1(state.growth);
+    if (state.growth.stageR1) return '开张试卖已经记下。可以换着追踪招揽街坊或机台初成。';
+    const open = lines.find((line) => !line.done);
+    return open ? `还差 ${GROWTH_PILOT.r1RequiredDistinctActions - done} 种不同的行动。${open.note}` : '再完成一种不同的行动。';
+  }
+  if (stage === 'R2') {
+    return '老客带新、普通成员和购买机会还没接入。现在的接待、订单和到店成交不会算进这三项。可以改追机台初成。';
+  }
+  if (stage === 'R3') {
+    const machine = state.growth.machineLevelPeak >= 2;
+    const part = state.growth.componentLevelPeak >= 2;
+    const trial = state.growth.loadoutSpinIds.length >= 1;
+    if (!machine) return '整机二级还没开放，当前插件等级和首修都不能代替。插件可以先升到 2 级。';
+    if (!part) return '还差一件增强插件升到 2 级。教程维修件不算。';
+    if (!trial) return '配装快照还没接入。现在开机不会算成试用配装。';
+    return '三项机台成果都已记下。';
+  }
+  const live = state.growth.live ?? evaluateGrowthWindow(state.growth, availableFundsMinor(state, config));
+  if (state.growth.stageR4) return '生意有起色已经永久记下。当前余额和库存仍会变，奖励不会重发。';
+  if (state.growth.stageR1 === null || state.growth.stageR2 === null || state.growth.stageR3 === null) return '要先达成开张试卖、招揽街坊和机台初成。窗口里的数字现在只是预览。';
+  if (!live.full) return '有效经营还不满 20 分钟。离线、搜箱和揭晓都不计入，也不会按比例放大。';
+  const missing = [
+    live.produceMet ? '' : '产出还不够',
+    live.sellMet ? '' : '售出还不够',
+    live.flowMet ? '' : '销路还没跟上产出',
+    live.fundsMet ? '' : '可用本钱还不够',
+  ].filter(Boolean);
+  return missing.length > 0 ? `${missing.join('，')}。这四项要同一次窗口评估一起满足。` : '这一窗已经同时满足。';
+}
+
+export function growthBoard(state: GameState, config: GameConfig): GrowthBoardStage[] {
+  const shown = shownGrowthStage(state.growth);
+  const r1 = r1Lines(state, config);
+  const live = state.growth.live ?? evaluateGrowthWindow(state.growth, availableFundsMinor(state, config));
+  const money = (minor: number) => (minor / config.currency.moneyScale).toFixed(0);
+  const r4: GrowthLine[] = [
+    { id: 'r4-produce', title: '让机器形成产出规模', progress: `${money(live.producedMinor)}/${money(GROWTH_PILOT.r4ProducedValueMinor)} 币`, done: live.produceMet, route: 'machine', routeLabel: '去机台', note: live.full ? '按基础价，不含教学、赠果和杂物。' : '积累经营记录' },
+    { id: 'r4-sell', title: '把水果卖出去', progress: `${money(live.soldMinor)}/${money(GROWTH_PILOT.r4SoldValueMinor)} 币`, done: live.sellMet, route: 'inventory', routeLabel: '去库存', note: '按水果基础价，不用订单溢价后的货款。' },
+    { id: 'r4-flow', title: '让销路跟上产出', progress: live.flowBp === null ? '还没有产出' : `${(live.flowBp / 100).toFixed(0)}%/60%`, done: live.flowMet, route: 'inventory', routeLabel: '去库存', note: '同一窗口的售出÷产出。可以超过 100%。' },
+    { id: 'r4-funds', title: '留足继续经营的本钱', progress: `${money(live.fundsMinor)}/${money(GROWTH_PILOT.r4AvailableFundsMinor)} 币`, done: live.fundsMet, route: 'machine', routeLabel: '看资金', note: '可用金币加可退机台分，再减去还没扣的活动费。' },
+  ];
+  const blocks: Record<GrowthStageId, GrowthLine[]> = {
+    R1: r1,
+    R2: [
+      { id: 'r2-referral', title: '办成一次老客带新', progress: `${state.growth.campaignBuyerIds.length}/2`, done: state.growth.campaignBuyerIds.length >= 2, route: 'phone', routeLabel: '去手机', note: '活动首单归属还没接入。' },
+      { id: 'r2-buyers', title: '积累一批买过果的客户', progress: `${paidBuyerCount(state.growth)}/5`, done: paidBuyerCount(state.growth) >= 5, route: 'phone', routeLabel: '去手机', note: '普通成员身份还没接入。' },
+      { id: 'r2-repeat', title: '让客户再来买一次', progress: `${repeatBuyerCount(state.growth)}/2`, done: repeatBuyerCount(state.growth) >= 2, route: 'phone', routeLabel: '去手机', note: '购买机会还没接入。同笔拆单不算。' },
+    ],
+    R3: [
+      { id: 'r3-machine', title: '把整机升到二级', progress: `${state.growth.machineLevelPeak}/2`, done: state.growth.machineLevelPeak >= 2, route: 'growth', routeLabel: '看说明', note: '整机等级还没接入。首修和插件等级都不算。' },
+      { id: 'r3-component', title: '升级一件增强插件', progress: `${Math.min(2, state.growth.componentLevelPeak)}/2`, done: state.growth.componentLevelPeak >= 2, route: 'workshop', routeLabel: '去改装台', note: '只认之后升到 2 级的增强插件。' },
+      { id: 'r3-trial', title: '试用自己的配装', progress: `${state.growth.loadoutSpinIds.length}/1`, done: state.growth.loadoutSpinIds.length >= 1, route: 'machine', routeLabel: '去机台', note: '开局配装快照还没接入。' },
+    ],
+    R4: r4,
+  };
+  return STAGES.map((id) => {
+    const rewardCoins = GROWTH_PILOT.rewards[id];
+    const family = id === 'R1' ? null : GROWTH_PILOT.families[id];
+    const achieved = stageMark(state.growth, id) !== null;
+    return {
+      id,
+      name: NAMES[id],
+      tracked: shown === id,
+      achieved,
+      rewardCoins,
+      claimable: family !== null && achieved && !state.growth.claimedFamilies.includes(family),
+      claimed: family !== null && state.growth.claimedFamilies.includes(family),
+      lines: blocks[id],
+    };
+  });
+}
+
+export function growthChrome(state: GameState, config: GameConfig): GrowthChrome {
+  const visible = guideFactsComplete(state);
+  const stageId = shownGrowthStage(state.growth);
+  const board = growthBoard(state, config).find((stage) => stage.id === stageId)!;
+  const open = board.lines.find((line) => !line.done) ?? board.lines[0] ?? null;
+  const progress = stageId === 'R1'
+    ? `${distinctR1(state.growth)}/${GROWTH_PILOT.r1RequiredDistinctActions}`
+    : `${board.lines.filter((line) => line.done).length}/${board.lines.length}`;
+  return {
+    visible,
+    pilotId: GROWTH_PILOT_ID,
+    pilotNotice: GROWTH_PILOT_NOTICE,
+    introOpen: visible && !state.growth.introDismissed && stageId === 'R1',
+    stageId,
+    stageName: NAMES[stageId],
+    progress,
+    achieved: board.achieved,
+    gap: visible ? gapFor(state, config, stageId, board.lines) : '',
+    action: open?.route ?? null,
+    actionLabel: open ? ROUTE_LABEL[open.route] ?? '去看看' : null,
+    lines: board.lines,
+  };
+}
+
+export function growthErrors(state: GameState): string[] {
+  const g = state.growth;
+  const errors: string[] = [];
+  if (!g || g.ruleVersion !== GROWTH_RULE_VERSION || g.pilotConfigId !== GROWTH_PILOT_ID || g.pilot !== true) errors.push('growth 规则版本或试跑标记无效');
+  if (g === undefined) return errors;
+  const fact = (label: string, row: GrowthFact | null) => {
+    if (row === null) return;
+    if (!row.eventId || !Number.isSafeInteger(row.seq) || row.seq < 0 || !Number.isSafeInteger(row.businessMs) || row.businessMs < 0) errors.push(`${label} 事实无效`);
+  };
+  fact('r1-spin', g.r1Spin); fact('r1-sale', g.r1Sale); fact('r1-visit', g.r1Visit); fact('r1-goal', g.r1Goal);
+  fact('R1', g.stageR1); fact('R2', g.stageR2); fact('R3', g.stageR3); fact('R4', g.stageR4);
+  if ((g.stageR2 !== null || g.stageR3 !== null || g.stageR4 !== null) && g.stageR1 === null) errors.push('成长阶段前置不成立');
+  if (g.stageR4 !== null && (g.stageR2 === null || g.stageR3 === null)) errors.push('R4 缺少前置阶段');
+  if (g.stageR1 !== null && (!guideFactsComplete(state) || distinctR1(g) < GROWTH_PILOT.r1RequiredDistinctActions)) errors.push('R1 达成与事实不一致');
+  if (new Set(g.claimedFamilies).size !== g.claimedFamilies.length || g.claimedFamilies.some((id) => !FAMILIES.has(id))) errors.push('growth 领奖记录无效');
+  for (const family of g.claimedFamilies) {
+    const stage = family.endsWith(':R2') ? g.stageR2 : family.endsWith(':R3') ? g.stageR3 : g.stageR4;
+    if (stage === null) errors.push('未达成阶段却有领奖记录');
+  }
+  if (g.tracked !== null && !STAGES.includes(g.tracked)) errors.push('growth.tracked 无效');
+  if (!Number.isSafeInteger(g.businessMs) || g.businessMs < 0) errors.push('growth.businessMs 无效');
+  if (!Number.isSafeInteger(g.machineLevelPeak) || g.machineLevelPeak < 1) errors.push('整机等级峰值无效');
+  if (!Number.isSafeInteger(g.componentLevelPeak) || g.componentLevelPeak < 0) errors.push('插件等级峰值无效');
+  if (!Number.isSafeInteger(g.campaignPaymentReservedMinor) || g.campaignPaymentReservedMinor < 0) errors.push('活动支付义务无效');
+  for (const [fruitId, qty] of Object.entries(g.excludedFruit)) {
+    const held = state.inventory.fruits[fruitId] ?? 0;
+    if (!Number.isSafeInteger(qty) || qty < 0 || qty > held) errors.push(`排除余额 ${fruitId} 无效`);
+  }
+  for (const row of g.samples) {
+    if ((row.kind !== 'produce' && row.kind !== 'sell') || !Number.isSafeInteger(row.valueMinor) || row.valueMinor < 0) errors.push('产销窗口记录无效');
+  }
+  for (const ids of [g.visitConversations, g.loadoutSpinIds, g.campaignBuyerIds, g.seenHookIds, g.claimedFamilies]) {
+    if (new Set(ids).size !== ids.length) errors.push('growth 身份重复');
+  }
+  return errors;
+}

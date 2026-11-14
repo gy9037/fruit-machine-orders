@@ -9,6 +9,9 @@ export interface CommandMeta {
 export type Command =
   | { type: 'ClaimTask'; meta: CommandMeta; taskId: string }
   | { type: 'CompleteGuide'; meta: CommandMeta }
+  | { type: 'TrackGrowthStage'; meta: CommandMeta; stage: 'R1' | 'R2' | 'R3' | 'R4' }
+  | { type: 'DismissGrowthIntro'; meta: CommandMeta }
+  | { type: 'ClaimGrowthReward'; meta: CommandMeta; stage: 'R2' | 'R3' | 'R4' }
   | { type: 'BuyFirstRepairBox'; meta: CommandMeta }
   | { type: 'RepairPart'; meta: CommandMeta; role: import('./first-repair-types').RepairRole; itemId: string }
   | { type: 'ReclaimRepairItem'; meta: CommandMeta; itemId: string; saleRef: string }
@@ -73,6 +76,9 @@ export type CommandType = Command['type'];
 export const COMMAND_TYPES: readonly CommandType[] = [
   'ClaimTask',
   'CompleteGuide',
+  'TrackGrowthStage',
+  'DismissGrowthIntro',
+  'ClaimGrowthReward',
   'BuyFirstRepairBox', 'RepairPart', 'ReclaimRepairItem', 'StartCalibration', 'CompleteCalibration',
   'Noop',
   'Debug',

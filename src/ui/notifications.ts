@@ -8,7 +8,7 @@ export function rewardTasks(ctx: Ctx) {
   if (ctx.state === null) return [];
   const today = ctx.today ?? localDate();
   const state = { ...ctx.state, tasks: tasksOnDate(ctx.state.tasks, today) };
-  return TASKS.filter(t => !taskClaimed(state, t) && taskProgress(state, t) >= t.target &&
+  return TASKS.filter(t => (t.category !== 'lifetime' || state.growth.legacyLifetime) && !taskClaimed(state, t) && taskProgress(state, t) >= t.target &&
     trial({ ...ctx, state, today }, { type: 'ClaimTask', taskId: t.id }).ok);
 }
 

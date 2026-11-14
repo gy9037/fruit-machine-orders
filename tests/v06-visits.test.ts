@@ -343,6 +343,7 @@ describe('偏好发现', () => {
     const events = d.ok({ type: 'DiscoverPreference', visitId: visit.id });
     expect(events).toEqual([
       expect.objectContaining({ type: 'PreferenceDiscovered', visitId: visit.id, customerId }),
+      expect.objectContaining({ type: 'VisitConversationCompleted', visitId: visit.id, customerId }),
     ]);
     const after = d.s();
     expect(after.customers.byId[customerId]!.preference).toMatchObject({ discovered: true, discoveredByVisitId: visit.id });

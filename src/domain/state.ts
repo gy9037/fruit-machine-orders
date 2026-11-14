@@ -9,6 +9,7 @@ import { createRng, deriveRng } from './rng';
 import { createShop, SHOP_RNG_LABEL } from './shop';
 import { newInstanceUpgrade } from './upgrade-rules';
 import { initialFirstRepair } from './first-repair';
+import { initialGrowth } from './growth';
 import { initialTasks } from './tasks';
 import { SCHEMA_VERSION } from './types';
 import type { GameState, ItemInstance } from './types';
@@ -34,6 +35,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
   const drive: ItemInstance | null = required ? { id: 'it_000002', defId: 'brushed_dc_gearmotor', kind: 'material', quality: 'gold', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: null } : null;
   const blank: GameState = {
     tasks: initialTasks(createdOn ?? null),
+    growth: initialGrowth(),
     firstRepair: required ? initialFirstRepair(drive) : { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 },
     schemaVersion: SCHEMA_VERSION,
     sessionId,

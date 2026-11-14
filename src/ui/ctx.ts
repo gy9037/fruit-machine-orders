@@ -151,7 +151,7 @@ export interface UiState {
   orderTab: 'offered' | 'active' | 'history';
   /** 手机社群四页签；默认“预定”兼容原有订单入口。 */
   phoneTab: PhoneTab;
-  taskTab?: import('../domain/tasks').TaskCategory;
+  taskTab?: import('./views/tasks').TaskTab;
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;

@@ -141,7 +141,7 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     s = advance(s, cfg, 1); expect(offeredPoolSize(s, cfg)).toBe(2);
     expect(sm.save(s, { writerId: 'test', writerGeneration: 2 }).outcome).toBe('committed');
     const reopened = sm.load(); if (reopened.kind !== 'ok') throw Error(JSON.stringify(reopened));
-    expect(reopened.state.orders).toEqual(s.orders); expect(reopened.state.schemaVersion).toBe(14);
+    expect(reopened.state.orders).toEqual(s.orders); expect(reopened.state.schemaVersion).toBe(15);
   });
   it.each(['negative-reward', 'missing-demands', 'unknown-template'])('corrupt old public offer %s is rejected without hiding corruption and both raw slots remain intact', kind => {
     const cfg = sampleConfig(), s = newState(cfg); s.schemaVersion = 13;

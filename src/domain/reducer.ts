@@ -3,6 +3,7 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
+import { claimGrowthReward, dismissGrowthIntro, trackGrowthStage, updateGrowth } from './growth';
 import { claimTask, completeGuide, tasksOnDate, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
@@ -106,7 +107,7 @@ export function advanceClock(state: GameState, deltaMs: number, online: boolean,
   const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
   const result = tick(state, cmd, ctx.config, ctx.pausedVisitId ?? null);
   if (!result.ok) return reject('rule', result.reason, result.detail);
-  return { ok: true, ...trackTasks(state, { ...result.state, seq: result.state.seq + 1 }, result.events, ctx.today) };
+  return { ok: true, ...trackTasks(state, { ...result.state, seq: result.state.seq + 1 }, result.events, ctx.today, ctx.config) };
 }
 
 /**
@@ -123,11 +124,11 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
   } else if (result.stage === 'rule' && !Number.isSafeInteger(state.stats.commandsRejected + 1)) {
     return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsRejected');
   }
-  return result.ok ? { ...result, ...trackTasks(state, result.state, result.events, ctx.today) } : result;
+  return result.ok ? { ...result, ...trackTasks(state, result.state, result.events, ctx.today, ctx.config) } : result;
 }
 
-function trackTasks(before: GameState, after: GameState, events: DomainEvent[], today?: string): { state: GameState; events: DomainEvent[] } {
-  const state = updateTasks(before, after, events, today);
+function trackTasks(before: GameState, after: GameState, events: DomainEvent[], today: string | undefined, config: GameConfig): { state: GameState; events: DomainEvent[] } {
+  const state = updateGrowth(before, updateTasks(before, after, events, today), events, config);
   const date = state.tasks.daily.day;
   return { state, events: date !== null && date !== before.tasks.daily.day ? [...events, { type: 'TaskDayChanged', seq: state.seq, date }] : events };
 }
@@ -145,6 +146,9 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
   switch (cmd.type) {
     case 'ClaimTask': return wrap(cmd, claimTask(state, cmd.taskId, ctx.today, config));
     case 'CompleteGuide': return wrap(cmd, completeGuide(state));
+    case 'TrackGrowthStage': return wrap(cmd, trackGrowthStage(state, cmd.stage));
+    case 'DismissGrowthIntro': return wrap(cmd, dismissGrowthIntro(state));
+    case 'ClaimGrowthReward': return wrap(cmd, claimGrowthReward(state, cmd.stage, config));
     case 'BuyFirstRepairBox': return wrap(cmd, buyFirstRepairBox(state, cmd, config));
     case 'RepairPart': return wrap(cmd, repairPart(state, cmd, config));
     case 'ReclaimRepairItem': return wrap(cmd, reclaimRepairItem(state, cmd, config));

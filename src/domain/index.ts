@@ -2,6 +2,8 @@
 
 export * from './types';
 export * from './tasks';
+export * from './growth-pilot';
+export * from './growth';
 export * from './first-repair';
 export * from './tutorial';
 export * from './commands';

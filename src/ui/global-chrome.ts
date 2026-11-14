@@ -5,6 +5,7 @@ import { PAGE_TITLES } from './ctx';
 import { esc } from './format';
 import { hudWallet } from './hud';
 import { renderTasks } from './views/tasks';
+import { renderGrowthSummary } from './views/growth';
 import { renderCompactPhone } from './views/phone';
 import { currentVisit } from './views/visit';
 
@@ -26,6 +27,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
     <span class="global-machine-slot" data-slot="machine-settings">${slots.settings ?? ''}</span>
     <span class="global-wallet-label">余额</span>${hudWallet(ctx, { cls: 'global-wallet', testid: 'global-wallet', compact: true })}<span class="global-wallet-unit">币</span>
     <button type="button" data-action="orders-quick" data-testid="quick-order-overlay" aria-label="任务：查看进度、奖励和手机${rewards ? '，有可领取奖励' : ''}" title="任务与手机"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>任务</span>${rewards ? redDot('task-entry-dot', '有可领取任务奖励') : ''}</button>
+    ${renderGrowthSummary(ctx)}
     <button type="button" data-action="nav" data-arg="settings" data-testid="quick-settings" aria-label="设置">设置</button>
     <button type="button" data-action="nav" data-arg="recovery" data-testid="quick-recovery" aria-label="恢复与存档">存档</button>
     <button type="button" data-action="nav" data-arg="help" data-testid="quick-help" aria-label="帮助">?</button>
