@@ -8,7 +8,7 @@ const base = JSON.parse(read('../economy-83/baseline.json'));
 const configText = read('../../../config/m1.config.json');
 const config = JSON.parse(configText);
 assert.equal(crypto.createHash('sha256').update(configText).digest('hex'), base.inputSha256['config/m1.config.json'], 'Baseline config drift');
-assert.equal(p.status,'design-candidate-not-production');
+assert.equal(p.status,'mechanisms-accepted-parameters-pilot-not-production');
 assert.equal(p.sourceBaseline,base.referenceCommit);
 assert.equal(p.parameters.displayMoneyScale,config.params.MONEY_SCALE);
 assert.equal(new Set(p.tasks.map(t=>t.id)).size,p.tasks.length);

@@ -3,7 +3,7 @@
   "referenceCommit": "02e14cc0734c49696e99d8985d27fceab64adbe7",
   "inputSha256": {
     "config": "07dbb73d6264b85b395aadcc90e516b827113e12e152c8fe21a63a1c33c95a74",
-    "proposal": "f4a3995ab0e0274b30010c7482133b83b686865897f6bf8a958540a5f171d402",
+    "proposal": "4a1cb11fb8737c429bde0bb1f37c742051c832af5b89343c021fff9a68a8c5e9",
     "baseline": "6b39fda442ea9eb2a29db2eb8f1164e3405f8f0ad94d35f38a49440902a16c8a"
   },
   "train": {
@@ -476,6 +476,6 @@
   "remaining": [
     "Full 3-slot component combinations and integer bet-cost/recycle rounding need production gate integration.",
     "Recipe/box paths, actual order needs, finite demand, pause/reload and archive migration need author integration simulation.",
-    "A direction and 12-hour demand retention accepted; exact probability/budget values still candidates. No runtime change or release."
+    "A, fee 2, 12-hour demand/new fulfillment, first-demand protection accepted; other probability/budget inputs are pilot candidates. No runtime change or release."
   ]
 }

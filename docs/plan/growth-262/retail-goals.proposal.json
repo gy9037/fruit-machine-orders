@@ -1,8 +1,8 @@
 {
   "version": "m1-goals-proposal-1",
-  "status": "design-candidate-not-production",
+  "status": "mechanisms-accepted-parameters-pilot-not-production",
   "sourceBaseline": "02e14cc0734c49696e99d8985d27fceab64adbe7",
-  "notice": "全部新增目标数值与阶段奖励均为项目设计候选；不是已批准配置或平衡通过。此文件不被游戏导入。",
+  "notice": "引导后自然完成两种行动机制已采用。其余门槛与阶段奖励为集成试跑输入，不是最终平衡签收；本文件不直接被游戏导入。",
   "parameters": {
     "r1RequiredDistinctActions": 2,
     "r4WindowActiveMs": 1200000,
@@ -314,5 +314,8 @@
       },
       "expected": false
     }
+  ],
+  "adoptedMechanisms": [
+    "post-tutorial two distinct natural actions; no preselection or forced task acceptance"
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "m1-growth-systems-candidate-2",
-  "status": "proposal-not-runtime-not-approved",
+  "status": "mechanisms-accepted-pilot-parameters-not-release-frozen",
   "referenceCommit": "02e14cc0734c49696e99d8985d27fceab64adbe7",
   "train": {
     "recommended": "switchable-mixed-luck",
@@ -70,7 +70,8 @@
     "discountBp": 1000,
     "couponDurationActiveSeconds": 43200,
     "maxConcurrent": 1,
-    "sameReferrerCooldownActiveSeconds": 600
+    "sameReferrerCooldownActiveSeconds": 600,
+    "feeStatus": "accepted"
   },
   "service": {
     "ordinaryMembersCap": 300,
@@ -87,10 +88,10 @@
     "couponOfferPersistsUntilExpiry": true,
     "allOfferSourcesShareScheduler": true,
     "firstDemandProtected": true,
-    "firstDemandProtectionStatus": "proposal",
+    "firstDemandProtectionStatus": "accepted",
     "fastDeliveryStatus": "proposal; no penalty before demand expiry",
-    "acceptedOrderDeadlineProposalSeconds": 43200,
-    "acceptedOrderDeadlineStatus": "pending; start on acceptance, fixed for existing accepted orders until migration decision"
+    "acceptedOrderDeadlineStatus": "accepted for new reservations; existing accepted commitments remain locked",
+    "acceptedOrderDeadlineSeconds": 43200
   },
   "dailies": {
     "maxCards": 3,
@@ -233,6 +234,9 @@
   },
   "acceptedDirections": [
     "A switchable train direction; LUCK retains eat/gifts and has independent outcome weights",
-    "Demand retention is 12 active online hours; offline does not count"
+    "Demand retention is 12 active online hours; offline does not count",
+    "Campaign publishing fee 2 coins accepted",
+    "New accepted reservations use 12 active online hours from acceptance",
+    "First complete demand protected; natural distinct tutorial follow-up actions accepted"
   ]
 }
