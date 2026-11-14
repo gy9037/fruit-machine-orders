@@ -72,7 +72,7 @@ describe('#120 Round 1 G1 历史 schema1/2/4 实际全链 [合法历史结构＋
     if (version === 1) for (const flag of ['tutorialItemId', 'firstUpgradeCompleted', 'dailyIncomeDate']) expect(raw.flags).not.toHaveProperty(flag);
 
     // 先按原 e1 校验，确认历史结构本身合法；再独立经过生产随包链到 e4。
-    expect(decode(text, legacy).state.schemaVersion).toBe(18);
+    expect(decode(text, legacy).state.schemaVersion).toBe(17);
     const before = legacyPayloadBeforeCustomerPolicy(text, legacy);
     expect(checkInvariants(before, legacy)).toEqual([]);
     const chain = decode(text);

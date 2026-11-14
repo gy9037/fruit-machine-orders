@@ -692,6 +692,12 @@ export interface CommunityCoupon {
   opportunityId: string | null;
 }
 
+/** 一次没买到的水果和数量。界面用游戏显示名拼成句子。 */
+export interface CommunityMiss {
+  fruitId: string;
+  qty: number;
+}
+
 /** 赠果或推荐奖励承诺。预留不是现金扣款。 */
 export interface CommunityReward {
   id: string;
@@ -719,8 +725,8 @@ export interface CommunityMember {
   firstDemandProtectionUsed: boolean;
   serviceNote: string;
   leftNote: string;
-  /** 最近几次没买到的具体记录，最多 3 条。 */
-  misses: string[];
+  /** 最近几次没买到的水果和数量，最多 3 条。显示名由界面拼。 */
+  misses: CommunityMiss[];
   coupons: CommunityCoupon[];
   rewards: CommunityReward[];
 }
@@ -803,7 +809,7 @@ export interface GameState {
   community: CommunityState;
 }
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 17;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

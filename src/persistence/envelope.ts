@@ -600,7 +600,7 @@ const NESTED: Check = fields({
       firstDemandProtectionUsed: bool,
       serviceNote: str,
       leftNote: str,
-      misses: arrayOf(str),
+      misses: arrayOf(obj({ fruitId: str, qty: posInt })),
       coupons: arrayOf(obj({
         id: str,
         kind: oneOf({ 'first-order': true, revisit: true }),

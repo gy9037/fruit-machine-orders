@@ -154,8 +154,12 @@ async function buildSaves() {
     left.community.members.cu_000001.dissatisfaction = 3;
     left.community.members.cu_000001.inCommunity = false;
     left.community.members.cu_000001.firstDemandProtectionUsed = true;
-    left.community.members.cu_000001.misses = ['苹果 24 个', '橙子 10 个', '苹果 8 个'];
-    left.community.members.cu_000001.leftNote = '3 次没买到：苹果 24 个、橙子 10 个、苹果 8 个。已经离开社群。已经接上的单、还没到期的券和该给的奖励会继续算。';
+    left.community.members.cu_000001.misses = [
+      { fruitId: 'apple', qty: 24 },
+      { fruitId: 'orange', qty: 10 },
+      { fruitId: 'apple', qty: 8 },
+    ];
+    left.community.members.cu_000001.leftNote = '已经离开社群。已经接上的单、还没到期的券和该给的奖励会继续算。';
 
     const saves = { overview, basket, shortage, fresh, legacy, complaint, left };
     const packed = {};
@@ -169,7 +173,8 @@ async function buildSaves() {
       if (!decoded.ok) throw new Error(`${name} 存档无法读回：${decoded.failure} ${decoded.detail}`);
       packed[name] = pack(envelope, state, `growth-268-${name}`);
     }
-    return packed;
+    const format = await server.ssrLoadModule('/src/ui/format.ts');
+    return { packed, fruitNames: Object.values(format.FRUIT_NAMES) };
   } finally {
     await server.close();
   }
@@ -226,8 +231,8 @@ async function openCommunity(browser, save, viewport) {
   return { context, page };
 }
 
-async function audit(page) {
-  return page.evaluate(() => {
+async function audit(page, fruitNames) {
+  return page.evaluate((names) => {
     const problems = [];
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -358,6 +363,11 @@ async function audit(page) {
     }
     if (images > 0 && brokenImages === 0) checks.push(`图片已加载 ${images}`);
     else if (images === 0) checks.push('手机里没有可见图片');
+    const pageText = document.querySelector('[data-testid=phone-page]')?.innerText || '';
+    const knownFruits = new Set(names);
+    for (const word of ['苹果', '橘子', '橙子', '桔子', '木瓜', '西瓜', '梨', '葡萄', '桃', '火龙果']) {
+      if (pageText.includes(word) && !knownFruits.has(word)) problems.push(`社群页水果名「${word}」不在显示名列表`);
+    }
     internalNames(document.querySelector('[data-testid=phone-page]'), '社群页');
     const buttons = document.querySelectorAll('[data-testid=phone-page] button, [data-testid=community-summary] button, .community-basket button');
     for (const el of buttons) {
@@ -371,7 +381,7 @@ async function audit(page) {
       if (value < 4.5) problems.push(`按钮「${text}」对比度 ${value.toFixed(2)} < 4.5`);
     }
     return { problems, checks };
-  });
+  }, fruitNames);
 }
 
 async function sampleHotspots(page) {
@@ -411,7 +421,7 @@ const SHOTS = [
 ];
 
 const playwright = await loadPlaywright();
-const saves = await buildSaves();
+const { packed: saves, fruitNames } = await buildSaves();
 const browser = await playwright.chromium.launch({
   headless: true,
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
@@ -446,7 +456,7 @@ try {
         const file = join(outDir, `${tag}-${name}.png`);
         await opened.page.screenshot({ path: file, type: 'png' });
         notes.push(`${tag}-${name}.png：${note}`);
-        const audited = await audit(opened.page);
+        const audited = await audit(opened.page, fruitNames);
         const problems = [...audited.problems, ...await sampleHotspots(opened.page)];
         if (problems.length === 0) console.log(`${tag}-${name}.png 通过：外框、不溢出、对比度、热区、未裁、不压控件、无内部名；${audited.checks.join('，')}`);
         else {

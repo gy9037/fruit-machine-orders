@@ -74,26 +74,46 @@ function provedSalesMinor(growth: Record<string, unknown>): number {
   return total;
 }
 
-export const MIGRATIONS: MigrationTable = {
-  // v18 补落空记录和各一次的报价预算。旧的绝对到期点保持不变。
-  17: (raw) => {
-    if (!isObject(raw) || !isObject(raw.community)) throw new Error('v17 community 缺失或无效');
-    const community = { ...raw.community };
-    if (!Object.hasOwn(community, 'reservationBudget')) community.reservationBudget = 0;
-    if (!Object.hasOwn(community, 'ordinaryBudget')) community.ordinaryBudget = 0;
-    if (!isObject(community.members)) throw new Error('v17 members 无效');
-    const members: Record<string, unknown> = {};
-    for (const [id, member] of Object.entries(community.members)) {
-      if (!isObject(member)) throw new Error(`v17 成员 ${id} 无效`);
-      members[id] = Array.isArray(member.misses) ? member : { ...member, misses: [] };
+function readBudget(value: unknown, label: string, max: number | null): number {
+  if (value === undefined) return 0;
+  if (!Number.isSafeInteger(value) || (value as number) < 0) throw new Error(`${label} 无效`);
+  if (max !== null && (value as number) > max) throw new Error(`${label} 超出一次窗口`);
+  return value as number;
+}
+
+function readMisses(value: unknown, id: string): Array<{ fruitId: string; qty: number }> {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 3) throw new Error(`${id} 落空记录无效`);
+  return value.map((row, index) => {
+    if (!isObject(row) || typeof row.fruitId !== 'string' || !Number.isSafeInteger(row.qty) || (row.qty as number) <= 0) {
+      throw new Error(`${id} 落空记录第 ${index + 1} 条无效`);
     }
-    return { ...raw, schemaVersion: 18, community: { ...community, members } };
-  },
-  // v17 补社群成员和购买机会。旧订单、保证金、承诺和领奖原样。并发报价标成旧单，不追罚，不造普通成员。
+    return { fruitId: row.fruitId, qty: row.qty as number };
+  });
+}
+
+function normalizeImportedCommunity(community: Record<string, unknown>): Record<string, unknown> {
+  if (!isObject(community.members)) throw new Error('v16 members 无效');
+  const members: Record<string, unknown> = {};
+  for (const [id, member] of Object.entries(community.members)) {
+    if (!isObject(member)) throw new Error(`v16 成员 ${id} 无效`);
+    members[id] = { ...member, misses: readMisses(member.misses, id) };
+  }
+  return {
+    ...community,
+    reservationBudget: readBudget(community.reservationBudget, 'reservationBudget', null),
+    ordinaryBudget: readBudget(community.ordinaryBudget, 'ordinaryBudget', 1),
+    members,
+  };
+}
+
+export const MIGRATIONS: MigrationTable = {
+  // v17 补社群成员、购买机会、落空记录和报价预算。旧订单、保证金、承诺和领奖原样。
+  // 并发报价标成旧单，不追罚，不造普通成员。字段缺失才补默认值；类型不对就拒绝整份存档。
   16: (raw) => {
     if (!isObject(raw)) throw new Error('v16 状态无效');
-    if (isObject(raw.community)) return { ...raw, schemaVersion: 17 };
-    return { ...raw, schemaVersion: 17, community: communityFromV16(raw) };
+    const community = isObject(raw.community) ? normalizeImportedCommunity(raw.community) : communityFromV16(raw);
+    return { ...raw, schemaVersion: 17, community };
   },
   // v16 补整机等级、规则档和付费水果累计。旧局补经典快照，不重抽、不补发。
   // 累计取 v15 growth.samples 里仍留着的 kind:sell 的 valueMinor 之和，作为已知记录的下限。

@@ -278,7 +278,7 @@ describe('#268 服务、离群、缺口和买家事实', () => {
     harsh.community.members[added.memberId]!.dissatisfaction = 2;
     harsh = fastForward(harsh, config, COMMUNITY_PILOT.requestWaitMs * 3);
     expect(member(harsh, added.memberId).inCommunity).toBe(false);
-    expect(member(harsh, added.memberId).leftNote).toContain('次没买到');
+    expect(member(harsh, added.memberId).misses.some((miss) => miss.fruitId === 'apple' && miss.qty > 0)).toBe(true);
     const protectedOnce = member(harsh, added.memberId).firstDemandProtectionUsed;
     const rewards = member(harsh, added.memberId).rewards;
     const restored = {
@@ -371,7 +371,7 @@ describe('#268 服务、离群、缺口和买家事实', () => {
 
 describe('#268 存档', () => {
   it('schema 17；旧版本读到 v17 是 too-new 且不写槽；迁移前有备份；坏导入被拒绝', () => {
-    expect(SCHEMA_VERSION).toBe(18);
+    expect(SCHEMA_VERSION).toBe(17);
     const state = playable();
     const text = JSON.stringify(buildEnvelope(state, { seq: 1, savedAt: 1, gameVersion: 'test', writer: { writerId: 'c268', writerGeneration: 1 } }));
     const header = readHeader(text, 16);
@@ -387,7 +387,7 @@ describe('#268 存档', () => {
     const saves = new SaveManager({ storage, config, gameVersion: 'test', now: () => 2 });
     const loaded = saves.load();
     expect(loaded.kind).toBe('ok');
-    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(18);
+    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(17);
     expect(storage.keys().some((key) => key.startsWith(SAVE_KEYS.backupPrefix))).toBe(true);
     const newer = new MemoryStorage();
     newer.put(SAVE_KEYS.slotA, text);

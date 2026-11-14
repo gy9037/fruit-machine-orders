@@ -5,8 +5,8 @@ import { redDot, unreadPhone } from '../notifications';
 // 总该客户已入账的 order_reward 与 customer_purchase，不写好感、关系或利润；账本/订单历史截断时
 // 显示下限或“暂无记录”，不伪造金额。价目只列四果与 R18 六个道具，未入本轮收购用破折号。
 
-import { acceptedReward, communityHeadcount, COMMUNITY_PILOT, LEDGER_CAP, lowPriceQuote, openDemandCount, opportunityForOrder, pendingRemainingMs, recentBuyerCount, serviceTone } from '../../domain';
-import type { CommunityOpportunity, Customer, GameState, Order, OrderDemand } from '../../domain';
+import { acceptedReward, communityHeadcount, COMMUNITY_PILOT, demandVisible, LEDGER_CAP, lowPriceQuote, openDemandCount, opportunityForOrder, pendingRemainingMs, recentBuyerCount } from '../../domain';
+import type { CommunityMember, CommunityOpportunity, Customer, GameState, Order, OrderDemand } from '../../domain';
 import { inventoryFruitIcon } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx, PhoneTab } from '../ctx';
@@ -137,17 +137,35 @@ function basketCard(ctx: Ctx, s: GameState, opp: CommunityOpportunity): string {
     `</div></div></div></div>`;
 }
 
-function communitySummary(s: GameState): string {
+function missPhrase(member: CommunityMember): string {
+  return member.misses.map((miss) => `${fruitName(miss.fruitId)} ${miss.qty} 个`).join('、');
+}
+
+function memberNotice(member: CommunityMember): string {
+  if (!member.inCommunity) {
+    const phrase = missPhrase(member);
+    const record = phrase === '' ? '' : `${member.misses.length} 次没买到：${phrase}。`;
+    const tail = member.leftNote === '' ? '已经离开社群。已经接上的单、还没到期的券和该给的奖励会继续算。' : member.leftNote;
+    return `${member.name}：${record}${tail}`;
+  }
+  if (member.dissatisfaction >= 2) {
+    const last = member.misses[member.misses.length - 1];
+    const missed = last === undefined ? '' : `上次没买到${fruitName(last.fruitId)} ${last.qty} 个。`;
+    return `${member.name}在抱怨：${missed}下次需求请留意，还有机会补救。`;
+  }
+  return '';
+}
+
+function communitySummary(ctx: Ctx, s: GameState): string {
   const tones = { normal: 0, waiting: 0, complaint: 0, left: 0 };
   const notes: string[] = [];
   for (const member of Object.values(s.community.members)) {
-    const tone = serviceTone(member);
     if (!member.inCommunity) {
       tones.left += 1;
-      notes.push(`<p class="community-left" data-testid="community-left">${esc(member.name)}：${esc(tone.detail)}</p>`);
+      notes.push(`<p class="community-left" data-testid="community-left">${esc(memberNotice(member))}</p>`);
     } else if (member.dissatisfaction >= 2) {
       tones.complaint += 1;
-      notes.push(`<p class="community-complaint" data-testid="community-complaint">${esc(member.name)}在抱怨：${esc(tone.detail)}</p>`);
+      notes.push(`<p class="community-complaint" data-testid="community-complaint">${esc(memberNotice(member))}</p>`);
     } else if (member.dissatisfaction === 1) tones.waiting += 1;
     else tones.normal += 1;
   }
@@ -157,7 +175,7 @@ function communitySummary(s: GameState): string {
     <ul class="community-stats">
       <li data-testid="community-headcount">总人数 <b class="num">${communityHeadcount(s)}</b></li>
       <li data-testid="community-buyers">买过果的 <b class="num">${recentBuyerCount(s)}</b></li>
-      <li data-testid="community-demands">可接需求 <b class="num">${openDemandCount(s)}</b></li>
+      <li data-testid="community-demands">可接需求 <b class="num">${openDemandCount(s, ctx.config)}</b></li>
       <li data-testid="community-service">${serviceLine}</li>
     </ul>
     ${notes.join('')}
@@ -231,6 +249,10 @@ function chatTab(ctx: Ctx, s: GameState): string {
     o.status === 'offered' ? 0 : o.status === 'active' ? 1 : o.status === 'rejected' ? 2 : 3;
   const orders = Object.values(s.orders.byId)
     .filter((o) => o.customerId !== null && joinedIds.has(o.customerId))
+    .filter((o) => {
+      const opp = opportunityForOrder(s, o.id);
+      return opp === null || demandVisible(ctx.config, opp);
+    })
     .sort((a, b) => {
       const ra = orderRank(a), rb = orderRank(b);
       if (ra !== rb) return ra - rb;
@@ -256,13 +278,13 @@ function chatTab(ctx: Ctx, s: GameState): string {
 
   const baskets = s.community.openIds
     .map((id) => s.community.opportunities[id])
-    .filter((opp): opp is CommunityOpportunity => opp !== undefined && opp.kind === 'ordinary' && opp.status === 'pending')
+    .filter((opp): opp is CommunityOpportunity => opp !== undefined && opp.kind === 'ordinary' && opp.status === 'pending' && demandVisible(ctx.config, opp))
     .map((opp) => basketCard(ctx, s, opp));
   if (baskets.length > 0) blocks.unshift(...baskets);
 
   if (people === 0 && baskets.length === 0 && blocks.length === 0) {
     return `<section class="phone-card phone-chat" data-testid="phone-chat">
-      ${communitySummary(s)}
+      ${communitySummary(ctx, s)}
       <details class="phone-chat-people" data-testid="phone-chat-people">
         <summary><span data-testid="phone-member-count">${people} 位成员</span></summary>
         ${progressLine(s, 'chat')}
@@ -277,7 +299,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
   // R54：成员头像/熟客进度/入群记录收进默认折叠的一条，聊天主区不再被它们压缩。
   const rp = regularProgress(s);
   return `<section class="phone-card phone-chat" data-testid="phone-chat">
-    ${communitySummary(s)}
+    ${communitySummary(ctx, s)}
     <details class="phone-chat-people" data-testid="phone-chat-people">
       <summary><span data-testid="phone-member-count">${people} 位成员</span><span class="phone-chat-people-hint">熟客 ${rp.regulars}/${rp.goal}</span></summary>
       ${progressLine(s, 'chat')}

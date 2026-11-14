@@ -480,18 +480,11 @@ export function fastForward(state: GameState, config: GameConfig, ms: number, on
     }
     if (poolUsed(next, config) >= config.orders.poolCap) {
       const wait = nextPendingWait(next);
-      if (wait > 1) {
-        const jump = Math.min(left, wait - 1);
-        const shop = advanceShop(next, jump, config, next.seq);
-        const banked = hasCommunityDemand(shop.state) ? bankOfferClocks(shop.state, config, jump) : {
-          ...shop.state,
-          timers: { ...shop.state.timers, refillElapsedMs: 0 },
-          community: { ...shop.state.community, ordinaryElapsedMs: 0, reservationBudget: 0, ordinaryBudget: 0 },
-        };
-        next = addBusinessMs({
-          ...banked,
-          timers: { ...banked.timers, activePlayMs: banked.timers.activePlayMs + jump },
-        }, jump);
+      const jump = Math.min(left, Math.floor(wait - 1));
+      if (jump >= 1) {
+        const result = runTick(next, jump, true, config, null);
+        if (!result.ok) throw new Error(result.reason);
+        next = result.state;
         left -= jump;
         continue;
       }
@@ -528,9 +521,55 @@ function absorbClock(elapsed: number, interval: number, delta: number, budget: n
   return { elapsed: 0, budget: grant };
 }
 
+export interface CommunityOfferMark {
+  at: number;
+  kind: 'reservation' | 'ordinary';
+  memberId: string;
+  reservationBudget: number;
+  ordinaryBudget: number;
+  reservationReady: boolean;
+  ordinaryReady: boolean;
+}
+
+const communityOfferLog: CommunityOfferMark[] = [];
+let recordingCommunityOffers = false;
+
+/** 满池脚本用来记下每次发单时两边的预算。平时不记录。 */
+export function recordCommunityOffers(on: boolean): void {
+  recordingCommunityOffers = on;
+  communityOfferLog.length = 0;
+}
+
+export function communityOfferMarks(): readonly CommunityOfferMark[] {
+  return communityOfferLog;
+}
+
+function noteCommunityOffer(
+  before: GameState,
+  after: GameState,
+  config: GameConfig,
+  kind: 'reservation' | 'ordinary',
+  businessAt: number,
+  reservationBudget: number,
+  ordinaryBudget: number,
+): void {
+  if (!recordingCommunityOffers) return;
+  const created = Object.values(after.community.opportunities).find((opp) => before.community.opportunities[opp.id] === undefined);
+  if (created === undefined) return;
+  communityOfferLog.push({
+    at: created.visibleAtBusinessMs,
+    kind,
+    memberId: created.memberId,
+    reservationBudget,
+    ordinaryBudget,
+    reservationReady: reservationBudget > 0 && reservationCandidates(before, businessAt).length > 0,
+    ordinaryReady: ordinaryBudget > 0 && ordinaryCandidates(before, config, businessAt).length > 0,
+  });
+}
+
 function bankOfferClocks(state: GameState, config: GameConfig, delta: number): GameState {
-  // 预约和普通销售各自一次窗口只攒 1 个池位。攒到之后时钟停住，满池的长时间不会积成一批。
-  const reservation = absorbClock(state.timers.refillElapsedMs, config.orders.refillIntervalMs, delta, state.community.reservationBudget, 1);
+  // 预约一个窗口是 refillCount，普通销售一个窗口是 1。已经攒着时不再累加，满池的长时间不会变成下一批。
+  const reservation = absorbClock(state.timers.refillElapsedMs, config.orders.refillIntervalMs, delta, state.community.reservationBudget, config.orders.refillCount);
   const ordinary = absorbClock(state.community.ordinaryElapsedMs, COMMUNITY_PILOT.ordinaryDemandIntervalMs, delta, state.community.ordinaryBudget, 1);
   return {
     ...state,
@@ -736,6 +775,7 @@ function spendBudgets(
     if (wantReservation && reservationBudget > 0) {
       const placed = placeOneReservation(next, config, seq, businessAt, orderEvents);
       if (placed.state !== next) {
+        noteCommunityOffer(next, placed.state, config, 'reservation', businessAt, reservationBudget, ordinaryBudget);
         next = placed.state;
         placedReservation += 1;
         reservationBudget -= 1;
@@ -754,6 +794,7 @@ function spendBudgets(
       if (member !== undefined) {
         const placed = placeOrdinary(next, config, member, businessAt);
         if (placed !== null) {
+          noteCommunityOffer(next, placed, config, 'ordinary', businessAt, reservationBudget, ordinaryBudget);
           next = placed;
           ordinaryBudget -= 1;
           turn = 'reservation';

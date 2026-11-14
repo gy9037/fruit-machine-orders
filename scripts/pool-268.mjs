@@ -74,7 +74,9 @@ async function main() {
     const seen = new Set();
     let fullMs = 0;
     let expired = 0;
-    let misses = 0;
+    let penalized = 0;
+    let waived = 0;
+    const memberSnap = new Map();
     const violations = [];
     const lastOffer = new Map();
     const note = (current, stepMs, offline) => {
@@ -103,11 +105,24 @@ async function main() {
         if (opp.status === 'expired' && !seenExpired.has(opp.id)) {
           seenExpired.add(opp.id);
           expired += 1;
-          if (opp.serviceRecorded && !opp.legacy) misses += 1;
         }
       }
     };
+    const account = (current) => {
+      for (const [id, member] of Object.entries(current.community.members)) {
+        const before = memberSnap.get(id) ?? { points: 0, misses: 0 };
+        const added = member.misses.length - before.misses;
+        if (added > 0) {
+          const charged = Math.max(0, member.dissatisfaction - before.points);
+          penalized += Math.min(added, charged);
+          waived += Math.max(0, added - charged);
+        }
+        memberSnap.set(id, { points: member.dissatisfaction, misses: member.misses.length });
+      }
+    };
+    domain.recordCommunityOffers(true);
     note(state, 0, false);
+    account(state);
     for (let hour = 0; hour < 48; hour++) {
       if (hour === 12) {
         const before = state.growth.businessMs;
@@ -124,6 +139,7 @@ async function main() {
       state = domain.fastForward(state, config, HOUR, true);
       note(state, HOUR, false);
       countTerminals(state);
+      account(state);
     }
     const dist = { 0: 0, 1: 0, 2: 0, 3: 0 };
     let left = 0;
@@ -131,17 +147,22 @@ async function main() {
       dist[member.dissatisfaction] = (dist[member.dissatisfaction] ?? 0) + 1;
       if (!member.inCommunity) left += 1;
     }
-    const sequence = Object.values(state.community.opportunities)
-      .filter((opp) => !opp.legacy)
-      .sort((a, b) => a.visibleAtBusinessMs - b.visibleAtBusinessMs || a.id.localeCompare(b.id));
+    const sequence = domain.communityOfferMarks();
     let runKind = '';
     let run = 0;
-    for (const opp of sequence) {
-      const line = `${String(opp.visibleAtBusinessMs / 1000).padStart(8, ' ')}s  ${opp.kind.padEnd(12)} ${opp.memberId}`;
+    let prevAt = -1;
+    let prevBoth = false;
+    for (const mark of sequence) {
+      const both = mark.reservationReady && mark.ordinaryReady;
+      const line = `${String(mark.at / 1000).padStart(8, ' ')}s  ${mark.kind.padEnd(12)} ${mark.memberId}  预约预算 ${mark.reservationBudget}  普通预算 ${mark.ordinaryBudget}`;
       console.log(line);
-      if (opp.kind === runKind) run += 1;
-      else { runKind = opp.kind; run = 1; }
-      if (run > 1) violations.push(`连续 ${run} 张 ${opp.kind}，指针只允许轮流各拿 1 次`);
+      if (mark.kind === runKind && mark.at === prevAt) run += 1;
+      else { runKind = mark.kind; run = 1; }
+      const cap = mark.kind === 'reservation' ? config.orders.refillCount : 1;
+      if (both && prevBoth && mark.kind === runKind && run > 1) violations.push(`两边都有预算时连续 ${run} 张 ${mark.kind}`);
+      if (run > cap) violations.push(`连续 ${run} 张 ${mark.kind}，超过一个窗口的 ${cap}`);
+      prevAt = mark.at;
+      prevBoth = both;
     }
     const uniqueViolations = [...new Set(violations)];
     const report = {
@@ -150,7 +171,8 @@ async function main() {
       offers,
       fullPoolHours: fullMs / HOUR,
       expired,
-      misses,
+      penalized,
+      waived,
       dissatisfaction: dist,
       left,
       members: Object.keys(state.community.members).length,
