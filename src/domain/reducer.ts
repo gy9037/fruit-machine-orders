@@ -3,7 +3,8 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
-import { claimDailyReward, dailyCounterCeiling, rollDailies } from './growth-dailies';
+import { exceedsDailyCeiling } from './daily-ceiling';
+import { claimDailyReward, rollDailies } from './growth-dailies';
 import { claimGrowthReward, dismissGrowthIntro, growthStageEvents, trackGrowthStage, updateGrowth } from './growth';
 import { claimTask, completeGuide, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
@@ -134,7 +135,7 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
 }
 
 function dailyCeilingBreach(before: GameState, after: GameState, config: GameConfig): string | null {
-  const metrics: Array<[Parameters<typeof dailyCounterCeiling>[0], number, number]> = [
+  const metrics: Array<[Parameters<typeof exceedsDailyCeiling>[1], number, number]> = [
     ['sell_any', before.growth.paidFruitBaseMinor, after.growth.paidFruitBaseMinor],
     ['equipped_sale', before.growth.equippedSaleMinor, after.growth.equippedSaleMinor],
     ['fulfil', before.growth.paidOrderCount, after.growth.paidOrderCount],
@@ -144,11 +145,10 @@ function dailyCeilingBreach(before: GameState, after: GameState, config: GameCon
     ['revisit', before.growth.visitConversations.length, after.growth.visitConversations.length],
   ];
   for (const [template, prev, next] of metrics) {
-    if (next > prev && next > dailyCounterCeiling(template, config)) return `${template} overflow`;
+    if (next !== prev && exceedsDailyCeiling(next, template, config)) return `${template} overflow`;
   }
   for (const card of after.tasks.dailies.cards) {
-    const cap = dailyCounterCeiling(card.template, config);
-    if (card.baseline <= cap && card.goal <= cap) continue;
+    if (!exceedsDailyCeiling(card.baseline, card.template, config) && !exceedsDailyCeiling(card.goal, card.template, config)) continue;
     const old = before.tasks.dailies.cards.find((row) => row.id === card.id);
     if (old === undefined || old.baseline !== card.baseline || old.goal !== card.goal) return `${card.template} goal overflow`;
   }

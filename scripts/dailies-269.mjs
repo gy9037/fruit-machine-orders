@@ -404,7 +404,7 @@ function cardsUnplayable(domain, state, config, today) {
   return stuck;
 }
 
-function operate(domain, state, config, today) {
+function operate(domain, state, config, today, style = 'forced') {
   const done = [];
   const orderId = state.orders.offered.find((id) => state.orders.byId[id]?.status === 'offered');
   if (orderId) {
@@ -435,9 +435,30 @@ function operate(domain, state, config, today) {
       state = talked;
       visits += 1;
       done.push('交流');
+      if (style === 'natural') {
+        const keep = applesFor(config, 4);
+        const fruitId = (state.inventory.fruits.apple ?? 0) > keep
+          ? 'apple'
+          : Object.keys(state.inventory.fruits).find((id) => id !== 'apple' && (state.inventory.fruits[id] ?? 0) > 0);
+        if (fruitId !== undefined) {
+          const sold = send(domain, state, config, { type: 'RecommendPurchase', visitId, fruitId }, today);
+          if (sold) {
+            state = sold;
+            done.push('接待卖果');
+          } else {
+            const gifted = send(domain, state, config, { type: 'GiftTaste', visitId, fruitId }, today);
+            if (gifted) {
+              state = gifted;
+              done.push('赠果');
+            }
+          }
+        }
+      }
     } else done.push('交流失败');
-    const left = send(domain, state, config, { type: 'DismissVisit', visitId }, today);
-    if (left) state = left;
+    if (style !== 'natural' || state.customers.activeVisitId === visitId) {
+      const left = send(domain, state, config, { type: 'DismissVisit', visitId }, today);
+      if (left) state = left;
+    }
   }
   if (visits === 0) done.push('来访未到');
   const basket = state.community.openIds.find((id) => {
@@ -478,11 +499,59 @@ function operate(domain, state, config, today) {
     done.push(sold ? '卖闲置' : '卖闲置失败');
     if (sold) state = sold;
   }
-  const qty = Math.min(state.inventory.fruits.apple ?? 0, applesFor(config, 8));
+  const have = state.inventory.fruits.apple ?? 0;
+  const keep = style === 'natural' ? applesFor(config, 4) : 0;
+  const qty = style === 'natural' ? Math.max(0, have - keep) : Math.min(have, applesFor(config, 8));
   if (qty > 0) {
     const sold = send(domain, state, config, { type: 'SellFruit', fruitId: 'apple', qty }, today);
     done.push(sold ? '卖果' : '卖果失败');
     if (sold) state = sold;
+  }
+  if (style === 'natural') {
+    const loose = Object.values(state.inventory.items).find((item) => item.kind === 'component' && item.location === 'warehouse');
+    const slot = Object.entries(state.machine.slots).find(([, id]) => id === null)?.[0];
+    if (loose === undefined && slot !== undefined) {
+      const box = [...config.boxes.types].sort((a, b) => a.priceMinor - b.priceMinor)[0];
+      if (box !== undefined && state.wallet.cash - state.wallet.frozen >= box.priceMinor) {
+        const bought = send(domain, state, config, { type: 'BuyBox', boxTypeId: box.id }, today);
+        if (bought) {
+          state = bought;
+          for (let guard = 0; guard < 90 && state.boxes !== null; guard += 1) {
+            const session = state.boxes;
+            if (session !== null && (session.status === 'done' || session.revealIndex >= session.entries.length)) {
+              const collected = send(domain, state, config, { type: 'CollectBox', boxId: session.boxId }, today);
+              if (collected) {
+                state = collected;
+                done.push('开箱');
+              }
+              break;
+            }
+            const ticked = send(domain, state, config, { type: 'Tick', deltaMs: 1000, online: true }, today);
+            if (ticked === null) break;
+            state = ticked;
+          }
+        }
+      }
+    }
+    const plugin = Object.values(state.inventory.items).find((item) => item.kind === 'component' && item.location === 'warehouse');
+    const openSlot = Object.entries(state.machine.slots).find(([, id]) => id === null)?.[0];
+    if (plugin !== undefined && openSlot !== undefined) {
+      const installed = send(domain, state, config, { type: 'InstallComponent', itemId: plugin.id, slotId: openSlot }, today);
+      if (installed) {
+        state = installed;
+        done.push('装插件');
+      }
+    }
+    if (state.community.campaign?.status !== 'active') {
+      const referrer = Object.values(state.community.members).find((member) => member.inCommunity && member.paidPurchases >= 1);
+      if (referrer !== undefined) {
+        const published = send(domain, state, config, { type: 'PublishCampaign', referrerId: referrer.id }, today);
+        if (published) {
+          state = published;
+          done.push('老客带新');
+        }
+      }
+    }
   }
   return { state, actions: done };
 }
@@ -641,16 +710,30 @@ function runNatural(domain, config, start) {
   for (let index = 0; index < DAYS; index += 1) {
     const today = addDays(start, index);
     state = must(apply(domain, state, config, { type: 'Noop' }, today), '自然分配').state;
-    const acted = operate(domain, state, config, today);
+    const issued = state.tasks.dailies.cards.map((card) => card.template);
+    const acted = operate(domain, state, config, today, 'natural');
     state = acted.state;
     assertClean(domain, state, config, `自然 ${today}`);
+    const completed = state.tasks.dailies.cards.filter((card) => domain.dailyMetric(state, card.template) >= card.goal).length;
     days.push({
       day: today,
       stageMode: '自然',
       stage: state.tasks.dailies.stage ?? (state.tasks.dailies.legacyOpen ? 'legacy' : 'none'),
-      cards: state.tasks.dailies.cards.map((card) => card.template),
+      cards: issued,
+      completed,
+      issued: issued.length,
     });
   }
+  const growth = state.growth;
+  const paidBuyers = Object.keys(growth.paidOpportunities).length;
+  const repeatBuyers = Object.values(growth.paidOpportunities).filter((ids) => ids.length >= 2).length;
+  let stuck = '14 天里阶段列没有再往前。';
+  if (growth.stageR1 === null) stuck = '卡在 R1：开机、卖果、交流、选定目标这几件里，不同的行动还不到 2 种。';
+  else if (growth.stageR2 === null) stuck = `卡在 R2：老客带新 ${growth.campaignBuyerIds.length}/2 位，付费买家 ${paidBuyers}/5 位，复购买家 ${repeatBuyers}/2 位。日任务阶段因此停在 R2。`;
+  else if (growth.stageR3 === null) stuck = `卡在 R3：整机 ${growth.machineLevelPeak}/2 级，插件 ${growth.componentLevelPeak}/2 级，配装开机 ${growth.loadoutSpinIds.length}/1 局。`;
+  else if (growth.stageR4 === null) stuck = '卡在 R4：滚动窗口里的产出、售出、销路或本钱还没同时达到。';
+  else stuck = '14 天里 R4 已经记下。';
+  days.conclusion = stuck;
   return days;
 }
 
@@ -679,7 +762,8 @@ try {
   }, null, 2));
   console.log(table(reports).join('\n'));
   console.log('自然跑道');
-  for (const day of natural) console.log(`${day.day} ${day.stage} ${day.cards.join(',') || '无卡'}`);
+  for (const day of natural) console.log(`${day.day} ${day.stage} ${day.cards.join(',') || '无卡'} 完成 ${day.completed}/${day.issued}`);
+  console.log(natural.conclusion);
   if (violations.length > 0 || uncovered.length > 0) process.exit(1);
 } finally {
   await server.close();

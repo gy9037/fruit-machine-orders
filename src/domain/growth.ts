@@ -171,8 +171,7 @@ function takeEquipped(growth: GrowthState, fruitId: string, qty: number, paid: b
   const drawn = draw(growth.equippedFruit, fruitId, qty);
   let equippedSaleMinor = growth.equippedSaleMinor;
   if (paid && price > 0 && taken > 0) {
-    const add = taken * price;
-    if (Number.isSafeInteger(equippedSaleMinor + add)) equippedSaleMinor += add;
+    equippedSaleMinor += taken * price;
   }
   return { ...growth, equippedFruit: drawn.map, equippedSaleMinor };
 }
@@ -291,7 +290,7 @@ function noteSale(growth: GrowthState, after: GameState, countR1: boolean, quali
   if (qualified > 0 && paid && valueMinor > 0) {
     const at = { ...after, growth: next };
     const paidFruitBaseMinor = next.paidFruitBaseMinor + valueMinor;
-    if (Number.isSafeInteger(paidFruitBaseMinor)) next = { ...next, paidFruitBaseMinor };
+    next = { ...next, paidFruitBaseMinor };
     next = pushWindow(next, { kind: 'sell', valueMinor, businessMs: at.growth.businessMs, eventId, qtyByFruit: fruitQty });
     if (countR1 && next.r1Sale === null) next = { ...next, r1Sale: stamp({ ...after, growth: next }, eventId) };
   }
@@ -326,7 +325,7 @@ function applyHook(growth: GrowthState, event: DomainEvent, countRepeat: boolean
     return {
       ...growth,
       seenHookIds: seen,
-      existingBuyerPurchases: Number.isSafeInteger(existingBuyerPurchases) ? existingBuyerPurchases : growth.existingBuyerPurchases,
+      existingBuyerPurchases,
       paidOpportunities: { ...growth.paidOpportunities, [event.memberId]: [...prior, event.purchaseOpportunityId] },
     };
   }
@@ -359,8 +358,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
         growth = pushWindow(growth, { kind: 'produce', valueMinor: qualifiedValue, businessMs: growth.businessMs, eventId: `produce:${event.spinId}`, qtyByFruit });
       }
       if (!teachingGrant) {
-        const spins = growth.nonTeachingSpins + 1;
-        growth = { ...growth, nonTeachingSpins: Number.isSafeInteger(spins) ? spins : growth.nonTeachingSpins };
+        growth = { ...growth, nonTeachingSpins: growth.nonTeachingSpins + 1 };
         const spin = after.machine.lastSpin;
         // 快照里的每一件都要是这份档里拥有、并且现在就装在槽上的插件。快照非空不算数。
         if (spin !== null && spin.spinId === event.spinId && legallyInstalled(after, spin.componentSnapshot)) {
@@ -429,8 +427,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
         growth = noteSale(growth, after, tutorialBefore, qualified, event.reward > 0, `sell:order:${event.orderId}`, qtyByFruit, value);
         if (event.reward > 0 && value > 0) qualifiedPaidMinor += value;
         if (event.reward > 0 && (qualified > 0 || itemDemand)) {
-          const paidOrderCount = growth.paidOrderCount + 1;
-          if (Number.isSafeInteger(paidOrderCount)) growth = { ...growth, paidOrderCount };
+          growth = { ...growth, paidOrderCount: growth.paidOrderCount + 1 };
         }
       }
     }
@@ -443,8 +440,7 @@ export function updateGrowth(before: GameState, after: GameState, events: readon
     }
     if (event.type === 'ItemsSold' || event.type === 'BuybackSold' || event.type === 'LowPriceSold') {
       const sold = surplusSoldQty(before, config, event.itemIds, event.amount);
-      const surplusSold = growth.surplusSoldQty + sold;
-      if (sold > 0 && Number.isSafeInteger(surplusSold)) growth = { ...growth, surplusSoldQty: surplusSold };
+      if (sold > 0) growth = { ...growth, surplusSoldQty: growth.surplusSoldQty + sold };
     }
     if (event.type === 'ComponentUpgraded') {
       const item = after.inventory.items[event.itemId];

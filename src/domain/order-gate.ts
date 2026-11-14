@@ -1,6 +1,7 @@
 // 接单、交单能不能做。acceptOrder / deliverOrder 和日任务资格共用这一份，不另写条件。
 import type { GameConfig } from './config';
 import { currentModifiers } from './components';
+import { exceedsDailyCeiling } from './daily-ceiling';
 import type { RejectReason } from './errors';
 import { availableFruit } from './fruit-reserve';
 import { scaleFloor } from './math';
@@ -64,10 +65,46 @@ export function deliverRefusal(state: GameState, order: Order): { reason: Reject
   return null;
 }
 
+/** 交单会加到售果、配装售果和完成订单计数上的量。和 updateGrowth 里 OrderDelivered 的口径一致。 */
+export function deliverCounterAdds(state: GameState, order: Order, config: GameConfig): { fruit: number; equipped: number; orders: number } {
+  let fruit = 0;
+  let equipped = 0;
+  let qualified = 0;
+  let itemDemand = false;
+  const excluded = { ...state.growth.excludedFruit };
+  const equippedBal = { ...state.growth.equippedFruit };
+  for (const demand of order.demands) {
+    if (demand.kind !== 'fruit') {
+      itemDemand = true;
+      continue;
+    }
+    const teaching = Math.min(excluded[demand.fruitId] ?? 0, demand.qty);
+    if (teaching > 0) excluded[demand.fruitId] = (excluded[demand.fruitId] ?? 0) - teaching;
+    const left = demand.qty - teaching;
+    qualified += left;
+    const price = config.fruits.find((item) => item.id === demand.fruitId)?.priceMinor ?? 0;
+    fruit += left * price;
+    const taken = Math.min(equippedBal[demand.fruitId] ?? 0, left);
+    if (taken > 0) equippedBal[demand.fruitId] = (equippedBal[demand.fruitId] ?? 0) - taken;
+    equipped += taken * price;
+  }
+  const reward = order.status === 'offered' ? payoutReward(state, order, config) : order.reward;
+  return { fruit, equipped, orders: reward > 0 && (qualified > 0 || itemDemand) ? 1 : 0 };
+}
+
+/** 交单会不会把成长累计值推过读档上限。命令拒绝和发卡资格用的是同一份。 */
+export function deliverExceedsDailyCeiling(state: GameState, order: Order, config: GameConfig): boolean {
+  const adds = deliverCounterAdds(state, order, config);
+  return exceedsDailyCeiling(state.growth.paidFruitBaseMinor + adds.fruit, 'sell_any', config)
+    || exceedsDailyCeiling(state.growth.equippedSaleMinor + adds.equipped, 'equipped_sale', config)
+    || exceedsDailyCeiling(state.growth.paidOrderCount + adds.orders, 'fulfil', config);
+}
+
 /** 现在就能接并交，或已经接上且交得出。和两条命令的拒绝条件是同一份。 */
 export function orderCanBeFulfilled(state: GameState, order: Order, config: GameConfig): boolean {
   const reward = order.status === 'offered' ? payoutReward(state, order, config) : order.reward;
   if (!Number.isSafeInteger(reward) || reward <= 0) return false;
+  if (deliverExceedsDailyCeiling(state, order, config)) return false;
   if (order.status === 'offered') {
     if (acceptRefusal(state, order, config) !== null) return false;
     const active: Order = { ...order, status: 'active', reward, remainingMs: order.durationMs, frozenAmount: order.penalty };
