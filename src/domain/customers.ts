@@ -4,6 +4,7 @@
 // 离线／搜箱／揭晓不推进访客时钟。
 
 import type { Command } from './commands';
+import { ensureNamedMember, memberInCommunity, restoreMember } from './community';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
@@ -190,8 +191,8 @@ function conversionRate(customer: Customer, settlement: Settlement, config: Game
 
 /** 未入群客户在已入群人数达容量时不能转化；已入群者再访不受容量限制。 */
 function capacityFailure(state: GameState, customer: Customer, config: GameConfig): Failure | null {
-  if (customer.joined !== null) return null;
-  const joined = Object.values(state.customers.byId).filter((item) => item.joined !== null).length;
+  if (customer.joined !== null && memberInCommunity(state, customer.id)) return null;
+  const joined = Object.values(state.customers.byId).filter((item) => item.joined !== null && memberInCommunity(state, item.id)).length;
   return joined >= config.customers.capacity ? fail('E_CUSTOMER_CAP', `${joined}/${config.customers.capacity}`) : null;
 }
 
@@ -229,7 +230,7 @@ function settleInteraction(
     next = {
       ...next,
       ...(!config.features.publicOrders && !Object.values(state.customers.byId).some(c => c.joined !== null)
-        ? { timers: { ...next.timers, refillElapsedMs: 0 } } : {}),
+        ? { timers: { ...next.timers, refillElapsedMs: 0 }, community: { ...next.community, ordinaryElapsedMs: 0 } } : {}),
       customers: {
         ...next.customers,
         byId: {
@@ -238,6 +239,9 @@ function settleInteraction(
         },
       },
     };
+    next = ensureNamedMember(next, customer.id);
+  } else if (converted) {
+    next = restoreMember(next, customer.id);
   }
 
   const events: DomainEvent[] = [];
@@ -378,7 +382,7 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
     next = {
       ...next,
       ...(!config.features.publicOrders && !Object.values(state.customers.byId).some(c => c.joined !== null)
-        ? { timers: { ...next.timers, refillElapsedMs: 0 } } : {}),
+        ? { timers: { ...next.timers, refillElapsedMs: 0 }, community: { ...next.community, ordinaryElapsedMs: 0 } } : {}),
       customers: {
         ...next.customers,
         byId: {
@@ -387,6 +391,10 @@ export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'
         },
       },
     };
+    next = ensureNamedMember(next, customer.id);
+  } else if (bought && customer.joined !== null) {
+    const occupying = Object.values(next.customers.byId).filter((item) => item.joined !== null && memberInCommunity(next, item.id)).length;
+    if (occupying < config.customers.capacity) next = restoreMember(next, customer.id);
   }
 
   const events: DomainEvent[] = [

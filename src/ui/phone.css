@@ -440,7 +440,7 @@
   font: 400 20px/1 'Songti SC', serif;
   cursor: pointer;
 }
-.inline-request .decline { background: #f7f7f2; color: #72756c; border: 1px solid #d4d8cc; }
+.inline-request .decline { background: #f7f7f2; color: #4a4d44; border: 1px solid #d4d8cc; }
 .inline-request button[disabled] { opacity: 0.55; cursor: not-allowed; }
 .inline-request .pay { margin-left: auto; color: #8d6a27; font-size: 19px; white-space: nowrap; }
 .inline-request .pay b { font-size: 24px; }
@@ -894,6 +894,42 @@
 @media (max-width: 440px) {
   .phone-head h1 { font-size: 25px; }
   .phone-head-meta { font-size: 15px; }
+}
+
+.community-summary {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid #d9c7a2;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: #3a2c1e;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.community-pilot { margin: 0 0 4px; color: #8a5a12; font-weight: 700; }
+.community-stats { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
+.community-stats li { margin: 0; }
+.community-basket, .community-left, .community-complaint, .demand-time, .basket-shortage {
+  margin: 4px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.basket-shortage, .community-complaint { color: #8a3b12; }
+.community-left { color: #6b2b2b; }
+.community-basket button {
+  margin-right: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid #3a2c1e;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #2b2118;
+  font: 700 14px/1.2 'Songti SC', serif;
+}
+.community-basket button[disabled] {
+  color: #4a4338;
+  background: #f4efe4;
+  border-color: #8a8074;
 }
 
 /* #223: visible acceptance explanation, shared by order cards and inline chat requests. */

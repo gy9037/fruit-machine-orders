@@ -15,6 +15,7 @@
 // v11→v12 补 pendingSpin／lastSpin 的 luck = null、machine.awardCounts = 0 与 flags.luckRuleMigration = null（G-LUCK，m1-economy-6）；
 // 旧局按无赠送完成，不补抽；中奖次数从迁移时起累计，不追溯历史。
 
+import { communityFromV16 } from '../domain/community';
 import { migrateGrowth } from '../domain/growth';
 import { migrateTasks } from '../domain/tasks';
 import { CONVERSION_RNG_LABEL, deriveRng, isRngState, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../domain';
@@ -74,6 +75,12 @@ function provedSalesMinor(growth: Record<string, unknown>): number {
 }
 
 export const MIGRATIONS: MigrationTable = {
+  // v17 补社群成员和购买机会。旧订单、保证金、承诺和领奖原样。并发报价标成旧单，不追罚，不造普通成员。
+  16: (raw) => {
+    if (!isObject(raw)) throw new Error('v16 状态无效');
+    if (isObject(raw.community)) return { ...raw, schemaVersion: 17 };
+    return { ...raw, schemaVersion: 17, community: communityFromV16(raw) };
+  },
   // v16 补整机等级、规则档和付费水果累计。旧局补经典快照，不重抽、不补发。
   // 累计取 v15 growth.samples 里仍留着的 kind:sell 的 valueMinor 之和，作为已知记录的下限。
   // 窗口外已裁掉的卖果不补，也不从余额、订单或其他字段倒推。没有 sell 条目时从 0 起算。字段已在则保留。

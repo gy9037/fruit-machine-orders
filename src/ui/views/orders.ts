@@ -1,6 +1,6 @@
 // 街坊预定：待接／履约中／记录（03-ui-ux.md §5）。倒计时只读 order.remainingMs（由领域 Tick 推进），UI 不自算到期。
 
-import { acceptedReward, ORDER_WARNING_MS } from '../../domain';
+import { acceptedReward, opportunityForOrder, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order, OrderDemand } from '../../domain';
 import { icon } from '../assets';
 import { available, trial } from '../ctx';
@@ -63,7 +63,11 @@ function orderCard(ctx: Ctx, s: GameState, order: Order, idPrefix: string): stri
     const cancel = trial(ctx, { type: 'CancelOrder', orderId: order.id });
     const missing = missingText(ctx, s, order);
     const reason = deliver.ok ? '' : deliver.code === 'E_ORDER_INSUFFICIENT' ? missing : deliver.reason;
-    right = `<span class="timer ${near ? 'near' : ''}" data-testid="order-remaining" aria-label="剩余 ${duration(remaining)}">${near ? '即将超时 · ' : '还剩 '}${duration(remaining)}</span>`;
+    const linked = opportunityForOrder(s, order.id);
+    const timerLabel = linked?.legacy
+      ? `旧单剩余时间 ${duration(remaining)}`
+      : `${near ? '即将超时 · ' : '还剩 '}${duration(remaining)}`;
+    right = `<span class="timer ${near ? 'near' : ''}" data-testid="order-remaining" aria-label="${esc(timerLabel)}">${esc(timerLabel)}</span>`;
     pay = `<span>报酬 ${money2(order.reward)}</span>`;
     actions = `<button type="button" class="submit primary" data-action="order-deliver" data-arg="${esc(order.id)}"${deliver.ok ? '' : ' disabled'} title="${esc(deliver.ok ? '交齐后完成并解冻' : reason)}">提交</button>
       <button type="button" class="order-cancel-link" data-action="order-cancel" data-arg="${esc(order.id)}"${cancel.ok ? '' : ' disabled'}>取消</button>`;
@@ -115,8 +119,14 @@ export function acceptBody(ctx: Ctx, orderId: string): string {
   if (s === null || order === undefined) return '<p>订单已失效，请刷新列表</p>';
   const sc = ctx.scale;
   const reward = acceptedReward(s, order, ctx.config);
+  const linked = opportunityForOrder(s, order.id);
+  const deadline = linked?.legacy
+    ? `旧单，接单后仍按原来的期限：${duration(order.durationMs)}（离线／搜箱暂停）`
+    : linked !== null
+      ? '接单后 12 小时内交货（离线、搜箱和揭晓不计）'
+      : `${duration(order.durationMs)}（离线／搜箱暂停）`;
   return `<ul class="demands">${order.demands.map((d) => `<li>${demandLine(ctx, s, d)}</li>`).join('')}</ul>
-    <dl class="settle"><dt>期限</dt><dd class="num">${duration(order.durationMs)}（离线／搜箱暂停）</dd>
+    <dl class="settle"><dt>期限</dt><dd class="num">${deadline}</dd>
     <dt>总报酬</dt><dd><span class="num" data-testid="accept-reward">${money(reward, sc)}</span> 币（已含货款${reward === order.reward ? '' : '与组件修正'}，接取时锁定）</dd>
     <dt>冻结赔偿</dt><dd><span class="num">${money(order.penalty, sc)}</span> 币；超时或取消时罚没，交齐后解冻</dd>
     <dt>可用资金</dt><dd><span class="num">${money(available(s), sc)} → ${money(available(s) - order.penalty, sc)}</span> 币</dd></dl>`;

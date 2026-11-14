@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { TASKS, bpRatio, checkInvariants, firstRepairView, taskClaimed, taskProgress, upgradePlan } from '../src/domain';
+import { offerOrders } from '../src/domain/orders';
 import type { Command, GameConfig, GameState, TaskDefinition } from '../src/domain';
 import { migratePayload } from '../src/persistence/migrations';
 import { forceStop, newState, sampleConfig } from './helpers';
@@ -21,6 +22,7 @@ function runner(cfg = sampleConfig(), initial = newState(cfg)) {
     send: (b: Body) => store.dispatch({ ...b, meta: store.nextMeta()! } as Command),
     ok(b: Body) { const v = r.send(b); if (!v.ok) throw Error(`${b.type}: ${v.reason} ${v.detail ?? ''}`); return v; },
     reload() { store = make(structuredClone(saved)); },
+    load(s: GameState) { saved = s; store = make(structuredClone(s)); },
     date(d: string) { date = d; },
     get store() { return store; },
   };
@@ -95,7 +97,8 @@ describe('#240 已批任务：真实成功操作、原子领奖和存档', () =>
     r.ok({ type: 'GiftTaste', visitId: v.id, fruitId: r.s().customers.byId[v.customerId]!.preference.fruitId });
     for (let i = 1; i <= 300; i++) {
       const visible = () => r.s().orders.offered.filter(id => r.s().orders.byId[id]!.sourceKind === 'customer');
-      if (visible().length === 0) r.ok({ type: 'Tick', deltaMs: 1, online: true });
+      // #268 同一人两次需求至少隔 600 秒。这里要连续交付 300 单，下一张仍用订单生成器，不把等待算进任务计数。
+      if (visible().length === 0) r.load(offerOrders(r.s(), cfg, 1, r.s().seq).state);
       const orderId = visible()[0]!;
       const before = r.s().tasks.lifetime.orders;
       expect(r.send({ type: 'DeliverOrder', orderId }).ok).toBe(false);

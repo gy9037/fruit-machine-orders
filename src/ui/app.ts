@@ -3051,6 +3051,34 @@ export class App {
       }
 
       // 订单
+      case 'community-fulfill': {
+        const opp = s?.community.opportunities[arg];
+        if (opp === undefined) return;
+        return this.openDialog(
+          {
+            id: `basket-${arg}`,
+            title: '卖出这一小篮',
+            body: () => '<p>确认后马上交货并收款，不收保证金，也没有第二段倒计时。库存不够就只显示缺口。</p>',
+            confirmLabel: '确认卖出',
+            blocked: () => this.reason({ type: 'FulfillCommunityBasket', opportunityId: arg }),
+            onConfirm: () => this.act({ type: 'FulfillCommunityBasket', opportunityId: arg }),
+          },
+          trigger,
+        );
+      }
+      case 'community-decline': {
+        return this.openDialog(
+          {
+            id: `basket-no-${arg}`,
+            title: '先不卖',
+            body: () => '<p>这张需求先收起。到原来的时限如果还没满足，才会记一次没买到。在那之前这位街坊不会再提新需求。</p>',
+            confirmLabel: '先不卖',
+            blocked: () => this.reason({ type: 'DeclineCommunityBasket', opportunityId: arg }),
+            onConfirm: () => this.act({ type: 'DeclineCommunityBasket', opportunityId: arg }),
+          },
+          trigger,
+        );
+      }
       case 'order-accept': {
         const o = s?.orders.byId[arg];
         if (!o) return;
@@ -3075,7 +3103,13 @@ export class App {
           {
             id: `reject-${arg}`,
             title: `拒绝${orderTitle(o, s)}`,
-            body: () => '<p>拒绝未接订单不受惩罚，订单将移出待接池。</p>',
+            body: () => {
+              const cur = this.game.getState();
+              const fresh = Object.values(cur?.community.opportunities ?? {}).some((opp) => opp.orderId === arg && !opp.legacy);
+              return fresh
+                ? '<p>这张需求先收起。到原来的 12 小时时点如果还没满足，才会记一次没买到。在那之前这位街坊不会再提新需求。</p>'
+                : '<p>拒绝未接订单不受惩罚，订单将移出待接池。</p>';
+            },
             confirmLabel: '确认拒绝',
             blocked: () => this.reason({ type: 'RejectOrder', orderId: arg }),
             onConfirm: () => this.act({ type: 'RejectOrder', orderId: arg }),

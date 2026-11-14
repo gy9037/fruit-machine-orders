@@ -16,6 +16,7 @@ import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
 import { clearBets, completeSpin, eraseAwardCounts, sellFruit, sellRemainder, setBet, setRuleProfile, SPIN_LOCK_ALLOWED, startSpin, upgradeMachine } from './machine';
 import type { HandlerResult } from './machine';
+import { declineCommunityBasket, fulfillCommunityBasket } from './community';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { claimRecovery } from './recovery';
 import { lowPriceQuote, sellBuyback, sellLowPrice } from './shop';
@@ -190,6 +191,10 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
       return wrap(cmd, rejectOrder(state, cmd, config));
     case 'DeliverOrder':
       return wrap(cmd, deliverOrder(state, cmd));
+    case 'FulfillCommunityBasket':
+      return wrap(cmd, fulfillCommunityBasket(state, cmd, config));
+    case 'DeclineCommunityBasket':
+      return wrap(cmd, declineCommunityBasket(state, cmd));
     case 'CancelOrder':
       return wrap(cmd, cancelOrder(state, cmd, config));
     case 'BuyBox':

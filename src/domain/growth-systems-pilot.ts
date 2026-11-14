@@ -18,6 +18,33 @@ const GENEROUS = [
   28674, 13718, 5023, 5098, 28797, 94588, 18050, 28274, 92872, 30000, 28797, 94187, 28674, 13718, 84947, 12931, 28797, 88932, 18050, 18046, 88912, 30000, 28797, 90118,
 ] as const;
 
+/**
+ * #268 社群试跑。数值按 m1-growth-systems-candidate-2 的 service／campaign 手写转录。
+ * 预约模板的报价、保证金和锁定期限仍读正式配置，不在这里改。
+ */
+export const COMMUNITY_PILOT = {
+  id: SYSTEMS_PILOT_ID,
+  notice: '试跑：社群需求用 m1-growth-systems-candidate-2，不是正式配置',
+  ordinaryMembersCap: 300,
+  ordinaryDemandIntervalMs: 120_000,
+  ordinaryPendingCap: 2,
+  requestWaitMs: 43_200_000,
+  repeatCooldownMs: 600_000,
+  fastDeliveryMs: 10_800_000,
+  acceptedFulfillMs: 43_200_000,
+  fastRelief: 2,
+  onTimeRelief: 1,
+  leaveAt: 3,
+  /** 基础价值 2 币、售价 2.80 币。只从已经会产出的品类里选。 */
+  baskets: [
+    { fruitId: 'apple', qty: 8 },
+    { fruitId: 'orange', qty: 5 },
+    { fruitId: 'papaya', qty: 4 },
+    { fruitId: 'watermelon', qty: 2 },
+  ],
+  salePriceBp: 14_000,
+} as const;
+
 export const SYSTEMS_PILOT = {
   id: SYSTEMS_PILOT_ID,
   notice: SYSTEMS_PILOT_NOTICE,

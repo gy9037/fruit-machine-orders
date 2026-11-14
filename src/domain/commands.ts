@@ -37,6 +37,10 @@ export type Command =
   | { type: 'RejectOrder'; meta: CommandMeta; orderId: string }
   | { type: 'CancelOrder'; meta: CommandMeta; orderId: string }
   | { type: 'DeliverOrder'; meta: CommandMeta; orderId: string }
+  /** #268 普通社群小篮：确认时立刻查库存、收款、交货。库存不足只拒绝，不接单。 */
+  | { type: 'FulfillCommunityBasket'; meta: CommandMeta; opportunityId: string }
+  /** #268 收起未接的小篮。服务结果仍要到原来的 12 小时时点才记。 */
+  | { type: 'DeclineCommunityBasket'; meta: CommandMeta; opportunityId: string }
   // 箱子与组件（T4）
   | { type: 'BuyBox'; meta: CommandMeta; boxTypeId: string }
   | { type: 'CollectBox'; meta: CommandMeta; boxId: string }
@@ -99,6 +103,8 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'RejectOrder',
   'CancelOrder',
   'DeliverOrder',
+  'FulfillCommunityBasket',
+  'DeclineCommunityBasket',
   'BuyBox',
   'CollectBox',
   'SellItem',

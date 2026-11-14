@@ -517,7 +517,7 @@ function gapFor(state: GameState, config: GameConfig, stage: GrowthStageId, line
     return open ? `还差 ${GROWTH_PILOT.r1RequiredDistinctActions - done} 种不同的行动。${open.note}` : '再完成一种不同的行动。';
   }
   if (stage === 'R2') {
-    return '老客带新、普通成员和购买机会还没接入。现在的接待、订单和到店成交不会算进这三项。可以改追机台初成。';
+    return '老客带新还没开放。买家和复购只算社群里的真实付费交付，人数不等于销量。可以改追机台初成。';
   }
   if (stage === 'R3') {
     const machine = state.growth.machineLevelPeak >= 2;
@@ -556,8 +556,8 @@ export function growthBoard(state: GameState, config: GameConfig): GrowthBoardSt
     R1: r1,
     R2: [
       { id: 'r2-referral', title: '办成一次老客带新', progress: `${state.growth.campaignBuyerIds.length}/2`, done: state.growth.campaignBuyerIds.length >= 2, route: 'phone', routeLabel: '去手机', note: '活动首单归属还没接入。' },
-      { id: 'r2-buyers', title: '积累一批买过果的客户', progress: `${paidBuyerCount(state.growth)}/5`, done: paidBuyerCount(state.growth) >= 5, route: 'phone', routeLabel: '去手机', note: '普通成员身份还没接入。' },
-      { id: 'r2-repeat', title: '让客户再来买一次', progress: `${repeatBuyerCount(state.growth)}/2`, done: repeatBuyerCount(state.growth) >= 2, route: 'phone', routeLabel: '去手机', note: '购买机会还没接入。同笔拆单不算。' },
+      { id: 'r2-buyers', title: '积累一批买过果的客户', progress: `${paidBuyerCount(state.growth)}/5`, done: paidBuyerCount(state.growth) >= 5, route: 'phone', routeLabel: '去手机', note: '社群里真实付费交付才算。人数不等于买家。' },
+      { id: 'r2-repeat', title: '让客户再来买一次', progress: `${repeatBuyerCount(state.growth)}/2`, done: repeatBuyerCount(state.growth) >= 2, route: 'phone', routeLabel: '去手机', note: '同一位要有两次付费交付。同一次购买不算两次。' },
     ],
     R3: [
       { id: 'r3-machine', title: '把整机升到二级', progress: `${state.growth.machineLevelPeak}/2`, done: state.growth.machineLevelPeak >= 2, route: 'machine', routeLabel: '去机台', note: '看机台上的整机升级。首修和插件等级都不算。' },

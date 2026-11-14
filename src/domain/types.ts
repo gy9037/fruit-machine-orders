@@ -437,6 +437,8 @@ export type LedgerReason =
   | 'machine_withdraw'
   /** 街坊推荐购买成交（#141）：按目录基础价卖 1 枚整果，delta 为正；不占订单或收购额度。 */
   | 'customer_purchase'
+  /** #268 普通社群小篮：确认即收款交货，无保证金。 */
+  | 'community_sale'
   /** #267 整机升到二级：只扣钱包可用金币，不耗材料、不退机台分。 */
   | 'machine_upgrade'
   | 'debug';
@@ -670,6 +672,96 @@ export interface GrowthState {
   paidFruitBaseMinor: number;
 }
 
+// ── #268 社群成员与购买机会 ───────────────────────────
+
+export type CommunityOriginKind = 'named' | 'campaign' | 'revisit' | 'fixture';
+export type CommunityCouponKind = 'first-order' | 'revisit';
+export type CommunityCouponStatus = 'open' | 'locked' | 'used' | 'expired';
+export type CommunityRewardStatus = 'reserved' | 'payable' | 'released' | 'paid';
+export type CommunityOpportunityKind = 'reservation' | 'ordinary' | 'campaign' | 'revisit';
+export type CommunityOpportunityStatus = 'pending' | 'accepted' | 'delivered' | 'failed' | 'cancelled' | 'expired' | 'rejected';
+
+/** 下一片老客带新／回访券。本片只留位置，不发券。 */
+export interface CommunityCoupon {
+  id: string;
+  kind: CommunityCouponKind;
+  campaignId: string;
+  discountBp: number;
+  expiresAtBusinessMs: number;
+  status: CommunityCouponStatus;
+  opportunityId: string | null;
+}
+
+/** 赠果或推荐奖励承诺。预留不是现金扣款。 */
+export interface CommunityReward {
+  id: string;
+  campaignId: string;
+  fruitId: string;
+  qty: number;
+  status: CommunityRewardStatus;
+}
+
+export interface CommunityMember {
+  id: string;
+  kind: 'named' | 'ordinary';
+  originKind: CommunityOriginKind;
+  /** 来源为活动或回访时填写。具名和夹具为 null。 */
+  campaignId: string | null;
+  /** 活动邀请序号，从 1 起。没有为 null。 */
+  inviteIndex: number | null;
+  name: string;
+  inCommunity: boolean;
+  paidPurchases: number;
+  /** 最近一次新购买机会的有效经营时点。没有为 null。 */
+  lastOfferedAtBusinessMs: number | null;
+  /** 0 正常，1 等待不满，2 抱怨，3 离群。 */
+  dissatisfaction: number;
+  firstDemandProtectionUsed: boolean;
+  serviceNote: string;
+  leftNote: string;
+  coupons: CommunityCoupon[];
+  rewards: CommunityReward[];
+}
+
+export interface CommunityOpportunity {
+  id: string;
+  memberId: string;
+  kind: CommunityOpportunityKind;
+  status: CommunityOpportunityStatus;
+  /** 预约单的订单 ID。普通小篮为 null。 */
+  orderId: string | null;
+  visibleAtBusinessMs: number;
+  pendingExpiresAtBusinessMs: number;
+  acceptedAtBusinessMs: number | null;
+  fulfillExpiresAtBusinessMs: number | null;
+  /** 迁移来的并发报价：不接入新服务惩罚，沿旧锁定条款。 */
+  legacy: boolean;
+  serviceRecorded: boolean;
+  /** 主动拒绝后，服务结果仍要等到这个经营时点。此前不产生新需求。 */
+  blockedUntilBusinessMs: number | null;
+  demands: OrderDemand[];
+  priceMinor: number;
+  baseValueMinor: number;
+  /** 下一片券。本片为 null。 */
+  couponId: string | null;
+}
+
+export interface CommunityState {
+  pilotConfigId: 'm1-growth-systems-candidate-2';
+  pilot: true;
+  members: Record<string, CommunityMember>;
+  opportunities: Record<string, CommunityOpportunity>;
+  /** 还没压缩的活跃报价。终态移出，计数留在成员上。 */
+  openIds: string[];
+  ordinaryElapsedMs: number;
+  /** 下一个空位先给预约还是普通销售。 */
+  turn: 'reservation' | 'ordinary';
+  /** 下一片活动快照。本片恒为 null，调度器仍会调用活动入口。 */
+  campaign: null;
+  opportunitySerial: number;
+  ordinarySerial: number;
+}
+
 export interface GameState {
   tasks: TaskState;
   firstRepair: FirstRepair;
@@ -701,9 +793,11 @@ export interface GameState {
   flags: GameFlags;
   /** #209 成长事实。与任务、订单同一事务提交。 */
   growth: GrowthState;
+  /** #268 普通成员、购买机会和服务。有效时间沿 growth.businessMs。 */
+  community: CommunityState;
 }
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;

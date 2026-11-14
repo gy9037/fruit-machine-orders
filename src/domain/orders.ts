@@ -4,10 +4,31 @@
 
 import type { Command } from './commands';
 import { advanceBox } from './boxes';
+import {
+  bindReservation,
+  communityPoolExtra,
+  declineCommunityBasket,
+  duePending,
+  dueRejections,
+  fulfillCommunityBasket,
+  markDemandLapsed,
+  markRejectionSettled,
+  noteAccepted,
+  noteDelivered,
+  noteFailed,
+  noteRejected,
+  ordinaryCandidates,
+  placeOrdinary,
+  reservationCandidates,
+  retireOfferedOrder,
+  scheduleCampaignInvites,
+  syncNamedMembers,
+} from './community';
 import { currentModifiers } from './components';
 import type { GameConfig, OrderTemplate, PauseContext } from './config';
 import { advanceVisitors } from './customers';
 import { addBusinessMs } from './growth';
+import { COMMUNITY_PILOT } from './growth-systems-pilot';
 import { advanceShop } from './shop';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
@@ -155,6 +176,24 @@ export function offeredPoolSize(state: GameState, config: GameConfig): number {
   return state.orders.offered.filter(id => config.features.publicOrders || state.orders.byId[id]?.sourceKind !== 'public').length;
 }
 
+/** 预约待接和普通小篮共用的池位。已接订单不占这 4 个位置。 */
+export function poolUsed(state: GameState, config: GameConfig): number {
+  return offeredPoolSize(state, config) + communityPoolExtra(state);
+}
+
+/** 正式社群路径：指定一位已入群客户，不走公开权重。 */
+function generateOrderForMember(state: GameState, config: GameConfig, customerId: CustomerId): { state: GameState; order: Order } {
+  const made = generateOrder(state, config);
+  const order: Order = { ...made.order, sourceKind: 'customer', customerId };
+  return {
+    order,
+    state: {
+      ...made.state,
+      orders: { ...made.state.orders, byId: { ...made.state.orders.byId, [order.id]: order } },
+    },
+  };
+}
+
 /** 补入至多 count 张，不超过池上限；每张先发 OrderOffered，归属客户时紧跟一次归属事件。 */
 export function offerOrders(state: GameState, config: GameConfig, count: number, seq: number): { state: GameState; events: DomainEvent[] } {
   if (!config.features.publicOrders && (!config.features.customerFlow || !Object.values(state.customers.byId).some(c => c.joined !== null))) return { state, events: [] };
@@ -207,7 +246,8 @@ function forfeit(state: GameState, order: Order, status: 'expired' | 'cancelled'
     },
   };
   if (lost < order.frozenAmount) next = addLedger(next, seq, 0, 'unfreeze', order.id);
-  return addLedger(next, seq, -lost, 'order_penalty', order.id);
+  next = addLedger(next, seq, -lost, 'order_penalty', order.id);
+  return noteFailed(next, order.id, status);
 }
 
 function lookup(state: GameState, orderId: unknown): Order | null {
@@ -239,17 +279,20 @@ export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: G
 
   const seq = state.seq + 1;
   const reward = acceptedReward(state, order, config);
-  const active: Order = { ...order, status: 'active', reward, remainingMs: order.durationMs, frozenAmount: order.penalty };
+  const accepted = noteAccepted(state, order.id);
+  const durationMs = accepted.durationMs ?? order.durationMs;
+  const active: Order = { ...order, status: 'active', reward, durationMs, remainingMs: durationMs, frozenAmount: order.penalty };
   const next = addLedger(
     {
       ...state,
       wallet: { ...state.wallet, frozen: state.wallet.frozen + order.penalty },
       orders: {
-        ...state.orders,
-        offered: state.orders.offered.filter((id) => id !== order.id),
-        active: [...state.orders.active, order.id],
-        byId: { ...state.orders.byId, [order.id]: active },
+        ...accepted.state.orders,
+        offered: accepted.state.orders.offered.filter((id) => id !== order.id),
+        active: [...accepted.state.orders.active, order.id],
+        byId: { ...accepted.state.orders.byId, [order.id]: active },
       },
+      community: accepted.state.community,
     },
     seq,
     0,
@@ -269,12 +312,13 @@ export function rejectOrder(state: GameState, cmd: Cmd<'RejectOrder'>, config: G
   if (order === null) return fail('E_ORDER_NOT_FOUND', String(cmd.orderId));
   if (order.status !== 'offered' || (!config.features.publicOrders && order.sourceKind === 'public')) return fail('E_ORDER_NOT_OFFERED', `${order.id} ${order.status}`);
   const seq = state.seq + 1;
+  const noted = noteRejected(state, order.id);
   return {
     ok: true,
     state: {
-      ...state,
-      orders: finish(state.orders, order, 'rejected'),
-      stats: { ...state.stats, ordersRejected: state.stats.ordersRejected + 1 },
+      ...noted,
+      orders: finish(noted.orders, order, 'rejected'),
+      stats: { ...noted.stats, ordersRejected: noted.stats.ordersRejected + 1 },
     },
     events: [{ type: 'OrderRejected', seq, orderId: order.id }],
     ref: order.id,
@@ -363,10 +407,11 @@ export function deliverOrder(state: GameState, cmd: Cmd<'DeliverOrder'>): Handle
   }
   next = addLedger(next, seq, 0, 'unfreeze', order.id);
   next = addLedger(next, seq, order.reward, 'order_reward', order.id);
+  const paid = noteDelivered(next, order, seq);
   return {
     ok: true,
-    state: next,
-    events: [{ type: 'OrderDelivered', seq, orderId: order.id, reward: order.reward, unfrozen: order.frozenAmount }],
+    state: paid.state,
+    events: [{ type: 'OrderDelivered', seq, orderId: order.id, reward: order.reward, unfrozen: order.frozenAmount }, ...paid.events],
     ref: order.id,
   };
 }
@@ -405,13 +450,96 @@ export function timerContext(state: GameState, online: boolean): PauseContext | 
 export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig, pausedVisitId: string | null = null): HandlerResult {
   if (!isSafeNonNegative(cmd.deltaMs)) return fail('E_INVALID_PARAMS', `deltaMs ${String(cmd.deltaMs)}`);
   if (typeof cmd.online !== 'boolean') return fail('E_INVALID_PARAMS', `online ${String(cmd.online)}`);
-  const delta = Math.min(cmd.deltaMs, MAX_TICK_MS);
+  // 玩家 Tick 超过 1 秒的部分视为没发生。快进辅助自己分段，不从这里放大。
+  return runTick(state, Math.min(cmd.deltaMs, MAX_TICK_MS), cmd.online, config, pausedVisitId);
+}
+
+/**
+ * 按真实 Tick 推进。在线每步最多 1 秒，避免把满池期间积成一次补发。
+ * 离线整段暂停，和连续的 1 秒离线 Tick 一样不推进经营时钟。
+ */
+export function fastForward(state: GameState, config: GameConfig, ms: number, online = true): GameState {
+  const whole = Math.max(0, Math.floor(ms));
+  if (!online || whole === 0) {
+    const result = runTick(state, whole, online, config, null);
+    if (!result.ok) throw new Error(result.reason);
+    return result.state;
+  }
+  // 满池时只推进经营时钟，不把这段时间记进补单。到期的那一步才重新开始计。
+  let next = state;
+  let left = whole;
+  while (left > 0) {
+    if (nextPendingWait(next) <= 0) {
+      const result = runTick(next, 1, true, config, null);
+      if (!result.ok) throw new Error(result.reason);
+      next = result.state;
+      left -= 1;
+      continue;
+    }
+    if (poolUsed(next, config) >= config.orders.poolCap) {
+      const wait = nextPendingWait(next);
+      if (wait > 1) {
+        const jump = Math.min(left, wait - 1);
+        const shop = advanceShop(next, jump, config, next.seq);
+        next = addBusinessMs({
+          ...shop.state,
+          timers: { ...shop.state.timers, refillElapsedMs: 0, activePlayMs: shop.state.timers.activePlayMs + jump },
+          community: { ...shop.state.community, ordinaryElapsedMs: 0 },
+        }, jump);
+        left -= jump;
+        continue;
+      }
+    }
+    const step = onlineStep(next, config, left);
+    const result = runTick(next, step, true, config, null);
+    if (!result.ok) throw new Error(result.reason);
+    next = result.state;
+    left -= step;
+  }
+  return next;
+}
+
+function nextPendingWait(state: GameState): number {
+  let wait = Number.POSITIVE_INFINITY;
+  const business = state.growth.businessMs;
+  for (const id of state.community.openIds) {
+    const opp = state.community.opportunities[id];
+    if (opp?.status !== 'pending' || opp.legacy) continue;
+    wait = Math.min(wait, opp.pendingExpiresAtBusinessMs - business);
+  }
+  return wait;
+}
+
+function onlineStep(state: GameState, config: GameConfig, left: number): number {
+  if (state.timers.refillElapsedMs >= config.orders.refillIntervalMs) return 1;
+  if (state.community.ordinaryElapsedMs >= COMMUNITY_PILOT.ordinaryDemandIntervalMs) return 1;
+  const business = state.growth.businessMs;
+  let untilExpiry = left;
+  for (const id of state.community.openIds) {
+    const opp = state.community.opportunities[id];
+    if (opp?.status !== 'pending' || opp.legacy) continue;
+    const wait = opp.pendingExpiresAtBusinessMs - business;
+    if (wait > 0 && wait < untilExpiry) untilExpiry = wait;
+  }
+  for (const id of state.orders.active) {
+    const order = state.orders.byId[id];
+    if (order !== undefined && order.remainingMs !== null && order.remainingMs > 0 && order.remainingMs < untilExpiry) {
+      untilExpiry = order.remainingMs;
+    }
+  }
+  if (poolUsed(state, config) >= config.orders.poolCap) return Math.max(1, untilExpiry);
+  const resLeft = Math.max(0, config.orders.refillIntervalMs - state.timers.refillElapsedMs);
+  const ordLeft = Math.max(0, COMMUNITY_PILOT.ordinaryDemandIntervalMs - state.community.ordinaryElapsedMs);
+  const untilClock = Math.max(1, Math.min(resLeft === 0 ? config.orders.refillIntervalMs : resLeft, ordLeft === 0 ? COMMUNITY_PILOT.ordinaryDemandIntervalMs : ordLeft));
+  return Math.max(1, Math.min(left, untilExpiry, untilClock));
+}
+
+function runTick(state: GameState, delta: number, online: boolean, config: GameConfig, pausedVisitId: string | null): HandlerResult {
   const seq = state.seq + 1;
   const events: DomainEvent[] = [];
   let next: GameState = state;
-
   const segments: Array<{ context: PauseContext | null; ms: number }> = [];
-  if (!cmd.online) {
+  if (!online) {
     segments.push({ context: 'offline', ms: delta });
   } else {
     next = { ...next, timers: { ...next.timers, activePlayMs: next.timers.activePlayMs + delta } };
@@ -420,13 +548,13 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig, pau
     events.push(...box.events);
     if (box.searchMs > 0) segments.push({ context: 'search', ms: box.searchMs });
     if (box.revealMs > 0) segments.push({ context: 'reveal', ms: box.revealMs });
-    // 会话仍在（未完成）时不产生正常段；完成或本无会话时余时归入正常上下文。
     if (next.boxes === null) segments.push({ context: null, ms: box.leftoverMs });
     else if (segments.length === 0) segments.push({ context: timerContext(next, true), ms: 0 });
   }
+  let business = state.growth.businessMs;
   for (const segment of segments) {
-    next = advanceOrderTimers(next, segment.ms, segment.context, config, seq, events);
-    // 来访调度只计正常经营时间；离线、搜箱入场与逐件揭晓暂停（NS §2.5）。
+    next = advanceOrderTimers(next, segment.ms, segment.context, config, seq, events, business);
+    if (segment.context === null) business += segment.ms;
     const selectionPaused = pausedVisitId !== null && next.customers.activeVisitId === pausedVisitId
       && next.customers.visits[pausedVisitId]?.status === 'waiting';
     if (segment.context === null && segment.ms > 0 && !selectionPaused) {
@@ -434,20 +562,16 @@ export function tick(state: GameState, cmd: Cmd<'Tick'>, config: GameConfig, pau
       next = visitors.state;
       events.push(...visitors.events);
     }
-    // 周期收购刷新同样只计正常经营时间（#115）；跨多轮时逐轮刷新。
     if (segment.context === null && segment.ms > 0) {
       const shop = advanceShop(next, segment.ms, config, seq);
       next = shop.state;
       events.push(...shop.events);
     }
-    // R4 A 冷却只计有效经营时间：离线、搜箱入场、逐件揭晓不计；开奖动画计入（经济 §7.1）。
     if (segment.context === null && segment.ms > 0 && next.timers.recoveryCooldownMs > 0) {
       next = { ...next, timers: { ...next.timers, recoveryCooldownMs: Math.max(0, next.timers.recoveryCooldownMs - segment.ms) } };
     }
   }
-
-  const businessMs = segments.reduce((sum, segment) => sum + (segment.context === null ? segment.ms : 0), 0);
-  return { ok: true, state: addBusinessMs(next, businessMs), events, ref: null };
+  return { ok: true, state: addBusinessMs(next, business - state.growth.businessMs), events, ref: null };
 }
 
 /** 单一上下文的一段有效时间：先结到期，再推进补单；上下文在 timerPolicy 暂停列表中则整段不推进。 */
@@ -458,6 +582,7 @@ function advanceOrderTimers(
   config: GameConfig,
   seq: number,
   events: DomainEvent[],
+  businessCursor: number,
 ): GameState {
   let next = state;
 
@@ -480,28 +605,141 @@ function advanceOrderTimers(
     }
   }
 
-  // 2. 补单：池满清零停止；未满累计，到点消费一个周期并保留余时，补满即清零。
+  // 2. 统一报价：先到期，再留给下一片的活动邀请，然后预约和普通销售轮换。
+  // 池满时两个时钟都清零，不积欠，恢复后不补发一大批。
   if (context === null || !config.timerPolicy.refillPausedIn.includes(context)) {
+    const businessAt = businessCursor + (context === null ? delta : 0);
+    next = syncNamedMembers(next);
+    for (const opp of duePending(next, businessAt)) {
+      if (opp.orderId !== null) next = retireOfferedOrder(next, opp.orderId, 'expired');
+      next = markDemandLapsed(next, opp.id);
+    }
+    for (const opp of dueRejections(next, businessAt)) next = markRejectionSettled(next, opp.id);
+    const campaign = scheduleCampaignInvites(next, config, businessAt, seq);
+    next = campaign.state;
+    events.push(...campaign.events);
+
     const { poolCap, refillIntervalMs, refillCount } = config.orders;
-    if ((!config.features.publicOrders && (!config.features.customerFlow || !Object.values(next.customers.byId).some(c => c.joined !== null))) || offeredPoolSize(next, config) >= poolCap) {
-      next = { ...next, timers: { ...next.timers, refillElapsedMs: 0 } };
+    const joined = Object.values(next.customers.byId).some((customer) => customer.joined !== null);
+    const noSource = !config.features.publicOrders && (!config.features.customerFlow || !joined) && ordinaryCandidates(next, config, businessAt).length === 0;
+    if (noSource || poolUsed(next, config) >= poolCap) {
+      next = { ...next, timers: { ...next.timers, refillElapsedMs: 0 }, community: { ...next.community, ordinaryElapsedMs: 0 } };
     } else {
-      let elapsed = next.timers.refillElapsedMs + delta;
-      while (elapsed >= refillIntervalMs) {
-        elapsed -= refillIntervalMs;
-        const offered = offerOrders(next, config, refillCount, seq);
-        next = offered.state;
-        // RefillTicked.offered 只表示本周期实际补入的订单数；归属事件不是订单。
-        const added = offered.events.filter((event) => event.type === 'OrderOffered').length;
-        events.push({ type: 'RefillTicked', seq, offered: added }, ...offered.events);
-        if (offeredPoolSize(next, config) >= poolCap) {
-          elapsed = 0;
-          break;
-        }
-      }
-      next = { ...next, timers: { ...next.timers, refillElapsedMs: elapsed } };
+      next = fillOfferWindows(next, config, seq, events, businessAt, delta, refillIntervalMs, refillCount, poolCap);
     }
   }
 
   return next;
+}
+
+function fillOfferWindows(
+  state: GameState,
+  config: GameConfig,
+  seq: number,
+  events: DomainEvent[],
+  businessAt: number,
+  delta: number,
+  refillIntervalMs: number,
+  refillCount: number,
+  poolCap: number,
+): GameState {
+  let next = state;
+  let resElapsed = state.timers.refillElapsedMs + delta;
+  let ordElapsed = state.community.ordinaryElapsedMs + delta;
+  let guard = 0;
+  while (guard++ < 64 && (resElapsed >= refillIntervalMs || ordElapsed >= COMMUNITY_PILOT.ordinaryDemandIntervalMs)) {
+    if (poolUsed(next, config) >= poolCap) {
+      resElapsed = 0;
+      ordElapsed = 0;
+      break;
+    }
+    const resDue = resElapsed >= refillIntervalMs;
+    const ordDue = ordElapsed >= COMMUNITY_PILOT.ordinaryDemandIntervalMs;
+    const orderEvents: DomainEvent[] = [];
+    let placedReservation = 0;
+    let reservationBudget = resDue ? refillCount : 0;
+    let ordinaryBudget = ordDue ? 1 : 0;
+    let turn = next.community.turn;
+    while ((reservationBudget > 0 || ordinaryBudget > 0) && poolUsed(next, config) < poolCap) {
+      const wantReservation = turn === 'reservation' ? reservationBudget > 0 : ordinaryBudget === 0;
+      if (wantReservation && reservationBudget > 0) {
+        const placed = placeOneReservation(next, config, seq, businessAt, orderEvents);
+        if (placed.state !== next) {
+          next = placed.state;
+          placedReservation += 1;
+          reservationBudget -= 1;
+          turn = 'ordinary';
+          continue;
+        }
+        reservationBudget = 0;
+        if (ordinaryBudget > 0) {
+          turn = 'ordinary';
+          continue;
+        }
+        break;
+      }
+      if (ordinaryBudget > 0) {
+        const member = ordinaryCandidates(next, config, businessAt)[0];
+        if (member !== undefined && poolUsed(next, config) < poolCap) {
+          const placed = placeOrdinary(next, config, member, businessAt);
+          if (placed !== null) {
+            next = placed;
+            ordinaryBudget = 0;
+            turn = 'reservation';
+            continue;
+          }
+        }
+        ordinaryBudget = 0;
+        if (reservationBudget > 0) {
+          turn = 'reservation';
+          continue;
+        }
+        break;
+      }
+      break;
+    }
+    if (resDue) {
+      events.push({ type: 'RefillTicked', seq, offered: placedReservation }, ...orderEvents);
+      resElapsed -= refillIntervalMs;
+    }
+    if (ordDue) ordElapsed -= COMMUNITY_PILOT.ordinaryDemandIntervalMs;
+    if (resElapsed < 0) resElapsed = 0;
+    if (ordElapsed < 0) ordElapsed = 0;
+    next = { ...next, community: { ...next.community, turn } };
+    if (poolUsed(next, config) >= poolCap) {
+      resElapsed = 0;
+      ordElapsed = 0;
+      break;
+    }
+  }
+  return {
+    ...next,
+    timers: { ...next.timers, refillElapsedMs: resElapsed },
+    community: { ...next.community, ordinaryElapsedMs: ordElapsed },
+  };
+}
+
+function placeOneReservation(
+  state: GameState,
+  config: GameConfig,
+  seq: number,
+  businessAt: number,
+  orderEvents: DomainEvent[],
+): { state: GameState } {
+  if (poolUsed(state, config) >= config.orders.poolCap) return { state };
+  if (config.features.publicOrders) {
+    const offered = offerOrders(state, config, 1, seq);
+    if (offered.events.length === 0) return { state };
+    orderEvents.push(...offered.events);
+    return { state: offered.state };
+  }
+  const member = reservationCandidates(state, businessAt)[0];
+  if (member === undefined) return { state };
+  const made = generateOrderForMember(state, config, member.id);
+  const bound = bindReservation(made.state, made.order, businessAt);
+  orderEvents.push(
+    { type: 'OrderOffered', seq, orderId: made.order.id, templateId: made.order.templateId },
+    { type: 'CustomerOrderAttributed', seq, orderId: made.order.id, customerId: member.id },
+  );
+  return { state: bound };
 }

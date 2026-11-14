@@ -42,11 +42,12 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     const cfg = sampleConfig(), old = withJoined(newState(cfg), cfg), original = structuredClone(old.orders);
     expect(old.orders.offered).toHaveLength(cfg.orders.poolCap);
     const advanced = advance(old, cfg, cfg.orders.refillIntervalMs * 2);
-    expect(offeredPoolSize(advanced, cfg)).toBe(cfg.orders.poolCap);
-    expect(advanced.orders.offered).toHaveLength(cfg.orders.poolCap * 2);
+    // #268：一位成员只有一个未决需求。隐藏的公开单仍在，但不占当前池。
+    expect(offeredPoolSize(advanced, cfg)).toBe(1);
+    expect(advanced.orders.offered).toHaveLength(cfg.orders.poolCap + 1);
     for (const [id, order] of Object.entries(original.byId)) expect(advanced.orders.byId[id]).toEqual(order);
     const added = Object.values(advanced.orders.byId).filter(o => !Object.hasOwn(original.byId, o.id));
-    expect(added).toHaveLength(cfg.orders.poolCap);
+    expect(added).toHaveLength(1);
     expect(added.every(o => o.sourceKind === 'customer' && o.customerId !== null)).toBe(true);
     expect(checkInvariants(advanced, cfg)).toEqual([]);
     const enabled = structuredClone(cfg); enabled.features.publicOrders = true;
@@ -82,7 +83,7 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     }
     expect(joined).toBe(true); expect(s.orders.offered).toEqual([]);
     s = advance(s, cfg, cfg.orders.refillIntervalMs - 1); expect(s.orders.offered).toEqual([]);
-    s = advance(s, cfg, 1); expect(s.orders.offered.length).toBe(cfg.orders.refillCount);
+    s = advance(s, cfg, 1); expect(s.orders.offered.length).toBe(1);
     for (const o of Object.values(s.orders.byId)) expect(o.customerId).not.toBeNull();
   });
   it('all templates, including no preference match and item requests, belong to joined customers without changing template snapshots', () => {
@@ -138,10 +139,10 @@ describe('#255 customer-only order generation, cadence and legacy preservation',
     expect(s.customers.byId[c.id]!.joined).not.toBeNull();
     expect(s.timers.refillElapsedMs).toBe(0);
     s = advance(s, cfg, cfg.orders.refillIntervalMs - 1); expect(offeredPoolSize(s, cfg)).toBe(0);
-    s = advance(s, cfg, 1); expect(offeredPoolSize(s, cfg)).toBe(2);
+    s = advance(s, cfg, 1); expect(offeredPoolSize(s, cfg)).toBe(1);
     expect(sm.save(s, { writerId: 'test', writerGeneration: 2 }).outcome).toBe('committed');
     const reopened = sm.load(); if (reopened.kind !== 'ok') throw Error(JSON.stringify(reopened));
-    expect(reopened.state.orders).toEqual(s.orders); expect(reopened.state.schemaVersion).toBe(16);
+    expect(reopened.state.orders).toEqual(s.orders); expect(reopened.state.schemaVersion).toBe(17);
   });
   it.each(['negative-reward', 'missing-demands', 'unknown-template'])('corrupt old public offer %s is rejected without hiding corruption and both raw slots remain intact', kind => {
     const cfg = sampleConfig(), s = newState(cfg); s.schemaVersion = 13;

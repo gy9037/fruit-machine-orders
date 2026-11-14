@@ -40,7 +40,7 @@ describe('#255 requests only in chat, accepted contracts only in order views', (
     h.advance(f.config.orders.refillIntervalMs);
     for (const id of original.offered) expect(h.state().orders.byId[id]).toEqual(original.byId[id]);
     const requests = h.state().orders.offered.filter(id => h.state().orders.byId[id]!.sourceKind === 'customer');
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(1);
     for (const id of requests) expect(h.root.querySelector(phone + ' [data-action=order-accept][data-arg=' + id + ']')).not.toBeNull();
     h.click('[data-testid=quick-orders-close]'); h.app.navigate('orders');
     expect(h.root.querySelector('.phone-panel-orders [data-action=order-accept]')).toBeNull();

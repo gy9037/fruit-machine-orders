@@ -16,6 +16,7 @@ export * from './state';
 export * from './machine-rules';
 export * from './machine';
 export * from './orders';
+export * from './community';
 export * from './customers';
 export * from './boxes';
 export * from './box-grid';

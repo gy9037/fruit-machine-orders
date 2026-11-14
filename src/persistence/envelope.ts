@@ -293,7 +293,7 @@ function checkState(value: Record<string, unknown>, config: GameConfig, sourceSc
 }
 
 /** 固定字段的对象路径；动态键对象（水果、物品、订单表等）只检查类型，由不变量检查引用。 */
-const FIXED_PATHS = ['', 'wallet', 'inventory', 'machine', 'orders', 'customers', 'timers', 'counters', 'stats', 'flags'] as const;
+const FIXED_PATHS = ['', 'wallet', 'inventory', 'machine', 'orders', 'customers', 'timers', 'counters', 'stats', 'flags', 'community'] as const;
 const ARRAY_PATHS = ['ledger', 'processedCommands', 'orders.offered', 'orders.active', 'orders.history'] as const;
 
 function at(root: unknown, path: string): unknown {
@@ -436,6 +436,7 @@ const LEDGER_REASON: Record<LedgerReason, true> = {
   machine_insert: true,
   machine_withdraw: true,
   customer_purchase: true,
+  community_sale: true,
   machine_upgrade: true,
   debug: true,
 };
@@ -576,6 +577,65 @@ const GROWTH_STATE: Check = obj({
 const NESTED: Check = fields({
   tasks: obj({ lifetime: TASK_COUNTERS, daily: obj({ day: nullable(str), counters: TASK_COUNTERS, claimed: arrayOf(str) }), claimed: arrayOf(str), guide: bool, peaks: obj({ joined: num, level: num, slots: num }) }),
   growth: GROWTH_STATE,
+  community: obj({
+    pilotConfigId: oneOf({ 'm1-growth-systems-candidate-2': true }),
+    pilot: bool,
+    members: recordOf(obj({
+      id: str,
+      kind: oneOf({ named: true, ordinary: true }),
+      originKind: oneOf({ named: true, campaign: true, revisit: true, fixture: true }),
+      campaignId: nullable(str),
+      inviteIndex: nullable(num),
+      name: str,
+      inCommunity: bool,
+      paidPurchases: num,
+      lastOfferedAtBusinessMs: nullable(num),
+      dissatisfaction: num,
+      firstDemandProtectionUsed: bool,
+      serviceNote: str,
+      leftNote: str,
+      coupons: arrayOf(obj({
+        id: str,
+        kind: oneOf({ 'first-order': true, revisit: true }),
+        campaignId: str,
+        discountBp: num,
+        expiresAtBusinessMs: num,
+        status: oneOf({ open: true, locked: true, used: true, expired: true }),
+        opportunityId: nullable(str),
+      })),
+      rewards: arrayOf(obj({
+        id: str,
+        campaignId: str,
+        fruitId: str,
+        qty: num,
+        status: oneOf({ reserved: true, payable: true, released: true, paid: true }),
+      })),
+    })),
+    opportunities: recordOf(obj({
+      id: str,
+      memberId: str,
+      kind: oneOf({ reservation: true, ordinary: true, campaign: true, revisit: true }),
+      status: oneOf({ pending: true, accepted: true, delivered: true, failed: true, cancelled: true, expired: true, rejected: true }),
+      orderId: nullable(str),
+      visibleAtBusinessMs: num,
+      pendingExpiresAtBusinessMs: num,
+      acceptedAtBusinessMs: nullable(num),
+      fulfillExpiresAtBusinessMs: nullable(num),
+      legacy: bool,
+      serviceRecorded: bool,
+      blockedUntilBusinessMs: nullable(num),
+      demands: arrayOf(union('kind', { fruit: { fruitId: str, qty: num }, item: { defId: str, qty: num } })),
+      priceMinor: num,
+      baseValueMinor: num,
+      couponId: nullable(str),
+    })),
+    openIds: arrayOf(str),
+    ordinaryElapsedMs: num,
+    turn: oneOf({ reservation: true, ordinary: true }),
+    campaign: (x, p, o) => { if (x !== null) o.push(`${p} 本片必须为 null`); },
+    opportunitySerial: num,
+    ordinarySerial: num,
+  }),
   firstRepair: FIRST_REPAIR,
   inventory: fields({
     fruits: recordOf(num),

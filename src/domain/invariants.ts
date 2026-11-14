@@ -23,11 +23,12 @@ function stableSerial(id: string, prefix: 'or' | 'cu' | 'vs'): number | null {
   return n;
 }
 
+import { communityErrors } from './community';
 import { growthErrors } from './growth';
 import { taskErrors } from './tasks';
 
 export function checkInvariants(state: GameState, config?: GameConfig): string[] {
-  const v: string[] = [...taskErrors(state.tasks), ...growthErrors(state)];
+  const v: string[] = [...taskErrors(state.tasks), ...growthErrors(state), ...communityErrors(state, config)];
   const nonNeg = (path: string, n: unknown): void => {
     if (!isSafeNonNegative(n)) v.push(`${path} 必须是非负安全整数`);
   };
@@ -440,7 +441,11 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
   if (config) {
     // Public offers are retained archival records; generation still enforces its
     // eligible pool cap, including public offers when that source is enabled.
-    if (orders.offered.filter(id => orders.byId[id]?.sourceKind !== 'public').length > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
+    const communityPending = state.community.openIds.filter((id) => {
+      const opp = state.community.opportunities[id];
+      return opp?.status === 'pending' && opp.orderId === null;
+    }).length;
+    if (orders.offered.filter(id => orders.byId[id]?.sourceKind !== 'public').length + communityPending > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
     if (orders.active.length > config.orders.activeCap) v.push('履约中订单超过 ORDER_ACTIVE_CAP');
   }
 }

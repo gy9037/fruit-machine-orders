@@ -290,7 +290,8 @@ describe('迁移框架与 v1 样本', () => {
     const step9 = vi.fn(MIGRATIONS[9]!);
     const step14 = vi.fn(MIGRATIONS[14]!);
     const step15 = vi.fn(MIGRATIONS[15]!);
-    const sm = new SaveManager({ storage, config: legacyConfig(), gameVersion: 'test', now: wall, currentVersion: 16, migrations: { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: vi.fn(MIGRATIONS[10]!), 11: vi.fn(MIGRATIONS[11]!), 12: vi.fn(MIGRATIONS[12]!), 13: vi.fn(MIGRATIONS[13]!), 14: step14, 15: step15 } });
+    const step16 = vi.fn(MIGRATIONS[16]!);
+    const sm = new SaveManager({ storage, config: legacyConfig(), gameVersion: 'test', now: wall, currentVersion: 17, migrations: { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: vi.fn(MIGRATIONS[10]!), 11: vi.fn(MIGRATIONS[11]!), 12: vi.fn(MIGRATIONS[12]!), 13: vi.fn(MIGRATIONS[13]!), 14: step14, 15: step15, 16: step16 } });
     const loaded = sm.load();
     expect(step1).toHaveBeenCalledTimes(1);
     expect(step2).toHaveBeenCalledTimes(1);
@@ -304,7 +305,8 @@ describe('迁移框架与 v1 样本', () => {
     expect(step9).toHaveBeenCalledTimes(1);
     expect(step14).toHaveBeenCalledTimes(1);
     expect(step15).toHaveBeenCalledTimes(1);
-    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(16);
+    expect(step16).toHaveBeenCalledTimes(1);
+    if (loaded.kind === 'ok') expect(loaded.state.schemaVersion).toBe(17);
   });
 
   it('缺少迁移步骤或迁移抛错：失败并保留原档', () => {
@@ -329,7 +331,7 @@ describe('迁移框架与 v1 样本', () => {
   });
 
   it('readHeader 先于校验和识别高版本', () => {
-    expect(readHeader(JSON.stringify({ format: 'fmo-save', schemaVersion: 17 }))).toMatchObject({ ok: false, failure: 'too-new' });
+    expect(readHeader(JSON.stringify({ format: 'fmo-save', schemaVersion: 18 }))).toMatchObject({ ok: false, failure: 'too-new' });
   });
 });
 

@@ -1,0 +1,427 @@
+// #268：拍社群总览、小篮、缺口、新预约 12 小时、旧单剩余时间、抱怨和离群。
+// 七项检查沿用 #267：外框、不溢出、按钮对比度、热区、未裁、不压控件、可见文字无内部名。
+// 不压控件的对象换成社群页上的返回、页签、卖出和库存。进手机仍点热区形状内部。
+// 用法：node scripts/capture-growth-268.mjs <预览地址> <输出目录>
+// 公开资源即可。私有资源那遍不在这里跑。
+
+import { createServer } from 'vite';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const [preview, outArg] = process.argv.slice(2);
+if (!preview || !outArg) {
+  console.error('用法: node scripts/capture-growth-268.mjs <预览地址> <输出目录>');
+  process.exit(2);
+}
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(outArg);
+const WINDOWS = [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+];
+
+async function loadPlaywright() {
+  const spec = process.env.PLAYWRIGHT_MODULE || 'playwright';
+  if (spec === 'playwright') return import('playwright');
+  const abs = isAbsolute(spec) ? spec : resolve(spec);
+  const dir = statSync(abs, { throwIfNoEntry: false });
+  if (dir?.isDirectory()) {
+    const pkg = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8'));
+    const exp = pkg.exports?.['.'];
+    const entry = typeof exp === 'string' ? exp : (exp?.import ?? exp?.default ?? pkg.module ?? pkg.main ?? 'index.js');
+    return import(pathToFileURL(join(abs, entry)).href);
+  }
+  return import(pathToFileURL(abs).href);
+}
+
+function must(result, label) {
+  if (result?.ok) return result;
+  throw new Error(`${label} 失败：${result?.reason ?? result?.failure ?? 'unknown'} ${result?.detail ?? ''}`);
+}
+
+function base(domain, config) {
+  const state = domain.createInitialState({ sessionId: 'growth-268', seed: [268, 4, 1, 1], config, createdOn: '2026-11-14' });
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+  state.inventory.items = {};
+  state.counters.item = 0;
+  state.flags.tutorialItemId = null;
+  state.flags.firstUpgradeCompleted = true;
+  state.growth.legacyLifetime = true;
+  state.growth.introDismissed = true;
+  state.tasks.guide = true;
+  for (const id of Object.keys(state.inventory.fruits)) state.inventory.fruits[id] = 40;
+  state.wallet = { ...state.wallet, cash: 50_000 };
+  state.ledgerOpeningCash = 50_000;
+  state.ledger = [];
+  return state;
+}
+
+function joinMembers(state, config, count) {
+  const next = structuredClone(state);
+  for (let i = 0; i < count; i++) {
+    const candidate = config.customers.candidates[i];
+    const id = `cu_${String(i + 1).padStart(6, '0')}`;
+    const visitId = `vs_${String(i + 1).padStart(6, '0')}`;
+    next.customers.byId[id] = {
+      id, candidateKey: candidate.key, name: candidate.name,
+      preference: { fruitId: candidate.preferenceFruitId, discovered: true, discoveredByVisitId: visitId },
+      joined: { visitId, seq: i + 1, method: 'gift' },
+      fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null },
+      cooldownUntilMs: 0,
+    };
+    next.customers.visits[visitId] = {
+      id: visitId, customerId: id, status: 'ended', remainingMs: null,
+      interaction: { kind: 'gift', fruitId: candidate.preferenceFruitId, qty: 1, converted: true },
+      endReason: 'converted',
+    };
+  }
+  next.counters.customer = count;
+  next.counters.visit = count;
+  next.seq = Math.max(next.seq, count);
+  return next;
+}
+
+function apply(domain, state, config, body) {
+  const result = domain.apply(state, { ...body, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config });
+  return must(result, body.type).state;
+}
+
+function pack(envelope, state, id) {
+  const env = envelope.buildEnvelope(state, {
+    seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+    writer: { writerId: id, writerGeneration: 1 },
+  });
+  return {
+    slot: JSON.stringify(env),
+    head: JSON.stringify({ slot: 'A', seq: env.seq }),
+    ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
+    guide: JSON.stringify({ done: true, skipped: true }),
+    settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: false }),
+  };
+}
+
+async function buildSaves() {
+  const server = await createServer({
+    root, configFile: join(root, 'vite.config.ts'),
+    server: { middlewareMode: true }, appType: 'custom', logLevel: 'error',
+  });
+  try {
+    const domain = await server.ssrLoadModule('/src/domain/index.ts');
+    const envelope = await server.ssrLoadModule('/src/persistence/envelope.ts');
+    const raw = JSON.parse(readFileSync(join(root, 'config/m1.config.json'), 'utf8'));
+    const validated = domain.validateConfig(raw);
+    if (!validated.ok) throw new Error(validated.errors.join('\n'));
+    const config = validated.config;
+    const interval = config.orders.refillIntervalMs;
+
+    let overview = joinMembers(base(domain, config), config, 3);
+    overview = domain.fastForward(overview, config, interval * 2);
+    overview.community.members.cu_000001.paidPurchases = 1;
+    overview.growth.paidOpportunities = { cu_000001: ['shown-buyer'] };
+
+    const ordinary = domain.addOrdinaryMember(base(domain, config), { kind: 'fixture', name: '街坊甲' });
+    if (!ordinary.ok) throw new Error(ordinary.reason);
+    const basket = domain.fastForward(ordinary.state, config, domain.COMMUNITY_PILOT.ordinaryDemandIntervalMs);
+    const shortage = structuredClone(basket);
+    for (const id of Object.keys(shortage.inventory.fruits)) shortage.inventory.fruits[id] = 0;
+
+    const fresh = domain.fastForward(joinMembers(base(domain, config), config, 1), config, interval);
+
+    let legacy = joinMembers(base(domain, config), config, 1);
+    legacy = domain.offerOrders(legacy, config, 1, legacy.seq).state;
+    const legacyId = legacy.orders.offered.find((id) => legacy.orders.byId[id]?.customerId === 'cu_000001');
+    legacy = apply(domain, legacy, config, { type: 'AcceptOrder', orderId: legacyId });
+    const legacyOpp = {
+      id: 'po_000001', memberId: 'cu_000001', kind: 'reservation', status: 'accepted', orderId: legacyId,
+      visibleAtBusinessMs: 0, pendingExpiresAtBusinessMs: 0, acceptedAtBusinessMs: 0, fulfillExpiresAtBusinessMs: null,
+      legacy: true, serviceRecorded: false, blockedUntilBusinessMs: null,
+      demands: legacy.orders.byId[legacyId].demands.map((demand) => ({ ...demand })),
+      priceMinor: legacy.orders.byId[legacyId].reward, baseValueMinor: 0, couponId: null,
+    };
+    legacy.community.opportunities = { ...legacy.community.opportunities, [legacyOpp.id]: legacyOpp };
+    legacy.community.openIds = [...legacy.community.openIds, legacyOpp.id];
+    legacy.community.opportunitySerial = 1;
+
+    let complaint = domain.ensureNamedMember(joinMembers(base(domain, config), config, 1), 'cu_000001');
+    complaint.community.members.cu_000001.dissatisfaction = 2;
+    complaint.community.members.cu_000001.firstDemandProtectionUsed = true;
+    complaint.community.members.cu_000001.serviceNote = '上次没买到苹果。';
+
+    let left = domain.ensureNamedMember(joinMembers(base(domain, config), config, 1), 'cu_000001');
+    left.community.members.cu_000001.dissatisfaction = 3;
+    left.community.members.cu_000001.inCommunity = false;
+    left.community.members.cu_000001.firstDemandProtectionUsed = true;
+    left.community.members.cu_000001.leftNote = '因为苹果连续没在有效时间内买到，离开了社群。已经接上的单、还没到期的券和该给的奖励会继续算。';
+
+    const saves = { overview, basket, shortage, fresh, legacy, complaint, left };
+    const packed = {};
+    for (const [name, state] of Object.entries(saves)) {
+      const violations = domain.checkInvariants(state, config);
+      if (violations.length > 0) throw new Error(`${name}\n${violations.join('\n')}`);
+      const decoded = envelope.decodeEnvelope(JSON.stringify(envelope.buildEnvelope(state, {
+        seq: Math.max(1, state.seq), savedAt: 1, gameVersion: '0.0.0',
+        writer: { writerId: `growth-268-${name}`, writerGeneration: 1 },
+      })), { config });
+      if (!decoded.ok) throw new Error(`${name} 存档无法读回：${decoded.failure} ${decoded.detail}`);
+      packed[name] = pack(envelope, state, `growth-268-${name}`);
+    }
+    return packed;
+  } finally {
+    await server.close();
+  }
+}
+
+async function clickSceneHotspot(page, testid) {
+  await page.waitForSelector(`[data-testid=${testid}]`, { timeout: 20000 });
+  const point = await page.evaluate((id) => {
+    const el = document.querySelector(`[data-testid="${id}"]`);
+    if (!(el instanceof HTMLElement)) return null;
+    const box = el.getBoundingClientRect();
+    const onHotspot = (x, y) => {
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+      return document.elementFromPoint(x, y)?.closest(`[data-testid="${id}"]`) != null;
+    };
+    const hits = [];
+    for (let y = box.top + 4; y < box.bottom; y += 8) {
+      for (let x = box.left + 4; x < box.right; x += 8) {
+        if (!onHotspot(x, y)) continue;
+        const inside = [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([dx, dy]) => onHotspot(x + dx, y + dy));
+        if (inside) hits.push({ x, y });
+      }
+    }
+    if (hits.length === 0) return null;
+    const cx = hits.reduce((sum, hit) => sum + hit.x, 0) / hits.length;
+    const cy = hits.reduce((sum, hit) => sum + hit.y, 0) / hits.length;
+    hits.sort((a, b) => ((a.x - cx) ** 2 + (a.y - cy) ** 2) - ((b.x - cx) ** 2 + (b.y - cy) ** 2));
+    return hits[0];
+  }, testid);
+  if (!point) throw new Error(`在 ${testid} 的外框里找不到落在它形状上的点`);
+  await page.mouse.click(point.x, point.y);
+}
+
+async function openCommunity(browser, save, viewport) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript((seed) => {
+    localStorage.setItem('fmo:v1:slotA', seed.slot);
+    localStorage.setItem('fmo:v1:head', seed.head);
+    localStorage.setItem('fmo:v1:ui', seed.ui);
+    localStorage.setItem('fmo:v1:guide', seed.guide);
+    localStorage.setItem('fmo:v1:settings', seed.settings);
+  }, save);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => console.error('PAGE', error));
+  await page.goto(preview, { waitUntil: 'domcontentloaded' });
+  await clickSceneHotspot(page, 'scene-order-note');
+  await page.waitForSelector('[data-testid=phone-page]', { timeout: 10000 });
+  await page.locator('#phone-tab-chat').click();
+  await page.waitForSelector('[data-testid=community-summary]', { timeout: 10000 });
+  return { context, page };
+}
+
+async function audit(page) {
+  return page.evaluate(() => {
+    const problems = [];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const parse = (value) => {
+      const matched = String(value).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/);
+      if (!matched) return null;
+      return [Number(matched[1]), Number(matched[2]), Number(matched[3]), matched[4] === undefined ? 1 : Number(matched[4])];
+    };
+    const composite = (front, back) => {
+      const alpha = front[3];
+      return [front[0] * alpha + back[0] * (1 - alpha), front[1] * alpha + back[1] * (1 - alpha), front[2] * alpha + back[2] * (1 - alpha), 1];
+    };
+    const opaque = (el) => {
+      const layers = [];
+      let node = el;
+      while (node) {
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color && color[3] > 0.001) layers.push(color);
+        if (color && color[3] >= 0.99) break;
+        node = node.parentElement;
+      }
+      let acc = [6, 11, 13, 1];
+      for (let i = layers.length - 1; i >= 0; i -= 1) acc = composite(layers[i], acc);
+      return acc;
+    };
+    const channel = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const lum = (rgb) => 0.2126 * channel(rgb[0] / 255) + 0.7152 * channel(rgb[1] / 255) + 0.0722 * channel(rgb[2] / 255);
+    const ratio = (fg, bg) => (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05);
+    const boxOf = (rect) => ({ x: rect.left, y: rect.top, w: rect.width, h: rect.height });
+    const inside = (box, name) => {
+      if (box.w < 1 || box.h < 1) {
+        problems.push(`${name} 没有外框`);
+        return;
+      }
+      if (box.x < -1 || box.y < -1 || box.x + box.w > vw + 1 || box.y + box.h > vh + 1) {
+        problems.push(`${name} 外框超出视口 (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.w)}×${Math.round(box.h)}，视口 ${vw}×${vh})`);
+      }
+    };
+    const intersects = (a, b) => a.w > 1 && b.w > 1 && a.h > 1 && b.h > 1 && a.x < b.x + b.w - 0.5 && a.x + a.w > b.x + 0.5 && a.y < b.y + b.h - 0.5 && a.y + a.h > b.y + 0.5;
+    const panel = document.querySelector('[data-testid=community-summary]');
+    if (!panel) problems.push('没有社群总览');
+    else {
+      const panelBox = boxOf(panel.getBoundingClientRect());
+      inside(panelBox, '社群总览');
+      if (panel.scrollHeight > panel.clientHeight + 1) problems.push(`社群总览溢出 ${panel.scrollHeight} > ${panel.clientHeight}`);
+      if (panel.scrollWidth > panel.clientWidth + 1) problems.push(`社群总览横向溢出 ${panel.scrollWidth} > ${panel.clientWidth}`);
+      let clip = panel.parentElement;
+      while (clip) {
+        const style = getComputedStyle(clip);
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') break;
+        clip = clip.parentElement;
+      }
+      const range = clip === null ? { x: 0, y: 0, w: vw, h: vh } : (() => {
+        const rect = clip.getBoundingClientRect();
+        return { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
+      })();
+      const fullyInside = panelBox.x >= range.x - 0.5 && panelBox.y >= range.y - 0.5 && panelBox.x + panelBox.w <= range.x + range.w + 0.5 && panelBox.y + panelBox.h <= range.y + range.h + 0.5;
+      if (!fullyInside) problems.push(`社群总览被裁掉：外框 (${Math.round(panelBox.x)},${Math.round(panelBox.y)} ${Math.round(panelBox.w)}×${Math.round(panelBox.h)})`);
+      const controls = [
+        ['返回', '[data-testid=phone-back]'],
+        ['关闭', '[data-testid=phone-close]'],
+        ['群聊页签', '#phone-tab-chat'],
+        ['订单页签', '#phone-tab-orders'],
+        ['客户页签', '#phone-tab-customers'],
+        ['价目页签', '#phone-tab-prices'],
+        ['库存', '[data-testid=phone-stock]'],
+      ];
+      for (const [name, selector] of controls) {
+        const el = document.querySelector(selector);
+        if (!el) continue;
+        if (intersects(panelBox, boxOf(el.getBoundingClientRect()))) problems.push(`社群总览压住${name}`);
+      }
+      for (const button of panel.querySelectorAll('button')) {
+        const rect = button.getBoundingClientRect();
+        const text = (button.textContent || '').replace(/\s+/g, ' ').trim() || '按钮';
+        if (rect.width < 1 || rect.height < 1) {
+          problems.push(`社群按钮「${text}」没有可点的外框`);
+          continue;
+        }
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        if (!(hit instanceof Element) || (hit !== button && !button.contains(hit))) problems.push(`社群按钮「${text}」中心没有落在自己身上`);
+      }
+    }
+    const card = document.querySelector('.community-basket, [data-testid^=chat-request-]');
+    if (card) inside(boxOf(card.getBoundingClientRect()), '需求卡');
+    const internalNames = (root, label) => {
+      if (!root) return;
+      const text = (root.innerText || '').replaceAll('m1-growth-systems-candidate-2', ' ');
+      const found = new Set();
+      for (const pattern of [/[A-Z][a-z]+[A-Z][A-Za-z]*/g, /[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9]+/g]) {
+        for (const match of text.matchAll(pattern)) found.add(match[0]);
+      }
+      for (const word of found) problems.push(`${label}露出内部名 ${word}`);
+    };
+    internalNames(document.querySelector('[data-testid=phone-page]'), '社群页');
+    const buttons = document.querySelectorAll('[data-testid=phone-page] button, [data-testid=community-summary] button, .community-basket button');
+    for (const el of buttons) {
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const fg0 = parse(getComputedStyle(el).color);
+      if (!fg0) continue;
+      const bg = opaque(el);
+      const fg = fg0[3] >= 0.99 ? fg0 : composite(fg0, bg);
+      const value = ratio(fg, bg);
+      if (value < 4.5) problems.push(`按钮「${text}」对比度 ${value.toFixed(2)} < 4.5`);
+    }
+    return problems;
+  });
+}
+
+async function sampleHotspots(page) {
+  return page.evaluate(() => {
+    const panel = document.querySelector('[data-testid=community-summary]');
+    if (!panel) return [];
+    const box = panel.getBoundingClientRect();
+    const selector = '[data-testid=phone-back], [data-testid=phone-close], .phone-tab, [data-testid=phone-stock], .community-basket button';
+    const counts = new Map();
+    const previous = panel.style.visibility;
+    panel.style.visibility = 'hidden';
+    try {
+      for (let y = box.top + 4; y < box.top + box.height; y += 8) {
+        for (let x = box.left + 4; x < box.left + box.width; x += 8) {
+          if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+          const hit = document.elementFromPoint(x, y)?.closest(selector);
+          if (!hit) continue;
+          const id = hit.getAttribute('data-testid') || hit.textContent?.trim() || '控件';
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+      }
+    } finally {
+      panel.style.visibility = previous;
+    }
+    return [...counts].map(([id, count]) => `社群总览与控件 ${id} 相交（命中 ${count} 点）`);
+  });
+}
+
+const SHOTS = [
+  ['overview', '社群总览：总人数、买过果的人数、可接需求和服务状态，人数不等于买家。'],
+  ['basket', '普通小篮需求卡，标着剩余有效时间，确认后马上交货、不收保证金。'],
+  ['shortage', '库存不足时只显示缺口，不会自动接单。'],
+  ['fresh', '新预约接单前写明接单后 12 小时内交货，并显示需求还剩多久。'],
+  ['legacy', '旧单标注原来条款的剩余时间。'],
+  ['complaint', '成员在抱怨，提示下次需求要留意。'],
+  ['left', '成员离群后说明具体是哪次没买到，已接的承诺继续算。'],
+];
+
+const playwright = await loadPlaywright();
+const saves = await buildSaves();
+const browser = await playwright.chromium.launch({
+  headless: true,
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { executablePath: '/usr/bin/google-chrome' }),
+});
+mkdirSync(outDir, { recursive: true });
+const notes = [];
+const failures = [];
+try {
+  for (const viewport of WINDOWS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    for (const [name, note] of SHOTS) {
+      const opened = await openCommunity(browser, saves[name], viewport);
+      try {
+        const text = await opened.page.locator('[data-testid=community-summary]').innerText();
+        if (name === 'overview' && (!text.includes('总人数') || !text.includes('买过果的') || !text.includes('可接需求'))) {
+          throw new Error(`${tag} 总览缺字段：${text}`);
+        }
+        if (name === 'basket' && !(await opened.page.locator('.community-basket').innerText()).includes('需求还剩')) {
+          throw new Error(`${tag} 小篮没有剩余时间`);
+        }
+        if (name === 'shortage' && !(await opened.page.locator('.basket-shortage').count())) {
+          throw new Error(`${tag} 没有库存缺口`);
+        }
+        if (name === 'fresh' && !(await opened.page.locator('[data-testid=phone-chat]').innerText()).includes('接单后 12 小时内交货')) {
+          throw new Error(`${tag} 没有新预约的 12 小时说明`);
+        }
+        if (name === 'legacy' && !(await opened.page.locator('[data-testid=phone-chat]').innerText()).includes('旧单剩余时间')) {
+          throw new Error(`${tag} 没有旧单剩余时间`);
+        }
+        if (name === 'complaint' && !text.includes('在抱怨')) throw new Error(`${tag} 没有抱怨提示`);
+        if (name === 'left' && !text.includes('离开了社群')) throw new Error(`${tag} 没有离群说明`);
+        const file = join(outDir, `${tag}-${name}.png`);
+        await opened.page.screenshot({ path: file, type: 'png' });
+        notes.push(`${tag}-${name}.png：${note}`);
+        const problems = [...await audit(opened.page), ...await sampleHotspots(opened.page)];
+        if (problems.length === 0) console.log(`${tag}-${name}.png 通过：外框、不溢出、对比度、热区、未裁、不压控件、无内部名`);
+        else {
+          for (const problem of problems) console.error(`${tag}-${name}.png：${problem}`);
+          failures.push(...problems.map((problem) => `${tag}-${name}.png：${problem}`));
+        }
+      } finally {
+        await opened.context.close();
+      }
+    }
+  }
+} finally {
+  await browser.close();
+}
+writeFileSync(join(outDir, 'shots.txt'), `${notes.join('\n')}\n`);
+console.log(notes.join('\n'));
+console.log(`已写入 ${outDir}`);
+if (failures.length > 0) {
+  console.error(`布局检查未通过，共 ${failures.length} 项`);
+  process.exit(1);
+}

@@ -2,6 +2,7 @@
 // #255：没有已入群客户的新档订单为0；首客入群后按原补单周期抽取模板。
 
 import type { GameConfig } from './config';
+import { emptyCommunity } from './community';
 import { createCustomerBoard } from './customers';
 import { isCalendarDate } from './daily-income';
 import { offerOrders } from './orders';
@@ -85,6 +86,7 @@ export function createInitialState({ sessionId, seed, config, createdOn }: NewGa
       recoveryGranted: 0,
     },
     flags: { debugTainted: false, dailyIncomeDate: createdOn ?? null, tutorialItemId: 'it_000001', firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null, pointRuleMigration: null, luckRuleMigration: null },
+    community: emptyCommunity(),
   };
   const offered = offerOrders(blank, config, Math.min(config.orders.initialCount, config.orders.poolCap), 0).state;
   // visitor 流从最终保存的主 RNG 派生（与 v3→v4 迁移同一约定），但之后不共享推进。
