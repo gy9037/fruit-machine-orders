@@ -44,6 +44,24 @@ describe('#269 成长页入口', () => {
     expect(h.root.querySelector('[data-testid=growth-track-R2]')).not.toBeNull();
   });
 
+  it('没有可去的下一步时，摘要给出去成长页看还差什么的入口', async () => {
+    const state = taught();
+    const fact = { eventId: 'stage:R1', seq: state.seq, businessMs: 0 };
+    state.growth.r1Spin = fact;
+    state.growth.r1Sale = { ...fact, eventId: 'sale' };
+    state.growth.stageR1 = fact;
+    state.growth.tracked = 'R2';
+    state.growth.introDismissed = true;
+    const h = await mount({ state, config, guide: false });
+    h.click('[data-testid=growth-chip]');
+    expect(h.text('[data-testid=growth-summary]')).toContain('招揽街坊');
+    expect(h.text('[data-testid=growth-next]')).toContain('看还差什么');
+    expect(h.root.querySelector('[data-testid=growth-intro]')).toBeNull();
+    h.click('[data-testid=growth-next]');
+    expect(h.text('[data-testid=growth-board]')).toContain('招揽街坊');
+    expect(h.text('[data-testid=growth-track-R2]')).toContain('追踪中');
+  });
+
   it('没有付费推荐人时，老客带新只写缺口', async () => {
     const h = await mount({ state: taught(), config, guide: false });
     h.click('[data-testid=quick-order-overlay]');

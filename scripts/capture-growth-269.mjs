@@ -622,11 +622,77 @@ try {
           await page.waitForSelector('[data-testid=growth-board]', { timeout: 5000 });
         } else {
           await page.waitForSelector('[data-testid=growth-intro-title]', { timeout: 5000 });
-          for (const [label, selector] of [['店铺', ''], ['机台', '[data-testid=quick-machine]'], ['手机', '[data-testid=quick-orders]']]) {
+          const pages = [
+            ['店铺', ''],
+            ['机台', '[data-testid=quick-machine]'],
+            ['手机', '[data-testid=quick-orders]'],
+            ['库存', '[data-testid=quick-inventory]'],
+            ['旧货铺', '[data-testid=quick-shop]'],
+            ['搜箱', '[data-testid=quick-search]'],
+            ['改装', '[data-testid=quick-workshop]'],
+          ];
+          for (const [label, selector] of pages) {
             if (selector) await page.locator(selector).click();
             await page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
             const covered = await coveredBySummary();
             if (covered.length > 0) throw new Error(`${label}热点被摘要盖住：${covered.join('；')}`);
+            if (label === '店铺') {
+              const fit = await page.evaluate(() => {
+                const box = document.querySelector('[data-testid=growth-summary]');
+                const last = box?.querySelector('[data-growth-task=r1-goal]');
+                const button = box?.querySelector('[data-testid=growth-go-r1-goal]');
+                if (!(box instanceof HTMLElement) || !(last instanceof HTMLElement) || !(button instanceof HTMLElement)) return ['展开框缺了最后一项或去追踪'];
+                const problems = [];
+                if (box.scrollHeight > box.clientHeight + 1) problems.push(`展开框要内部滚动 ${box.scrollHeight}>${box.clientHeight}`);
+                const view = box.getBoundingClientRect();
+                for (const el of [last, button]) {
+                  const rect = el.getBoundingClientRect();
+                  if (rect.height < 1 || rect.top < view.top - 1 || rect.bottom > view.bottom + 1 || rect.left < view.left - 1 || rect.right > view.right + 1) {
+                    problems.push(`${el.getAttribute('data-testid') || el.getAttribute('data-growth-task')} 不在展开框可视区域内`);
+                  }
+                }
+                return problems;
+              });
+              if (fit.length > 0) throw new Error(fit.join('；'));
+              const box = await page.evaluate(() => {
+                const el = document.querySelector('[data-testid=growth-summary]');
+                if (!(el instanceof HTMLElement)) return '';
+                const rect = el.getBoundingClientRect();
+                return `x${Math.round(rect.x)}–${Math.round(rect.right)} y${Math.round(rect.y)}–${Math.round(rect.bottom)} 高${Math.round(rect.height)} scroll ${el.scrollHeight}/${el.clientHeight}`;
+              });
+              console.log(`${tag} 店铺展开框 ${box}`);
+              const hadArt = await page.evaluate(() => document.querySelector('.scene-illustrated') !== null);
+              if (!hadArt) {
+                await page.evaluate(() => document.querySelector('[data-testid=scene]')?.classList.add('scene-illustrated'));
+                await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+                await page.waitForTimeout(50);
+                const forced = await page.evaluate(() => {
+                  const el = document.querySelector('[data-testid=growth-summary]');
+                  const last = el?.querySelector('[data-growth-task=r1-goal]');
+                  const button = el?.querySelector('[data-testid=growth-go-r1-goal]');
+                  if (!(el instanceof HTMLElement) || !(last instanceof HTMLElement) || !(button instanceof HTMLElement)) return { problems: ['插画展开框缺了最后一项或去追踪'] };
+                  const problems = [];
+                  if (el.scrollHeight > el.clientHeight + 1) problems.push(`插画展开框要内部滚动 ${el.scrollHeight}>${el.clientHeight}`);
+                  const view = el.getBoundingClientRect();
+                  for (const node of [last, button]) {
+                    const rect = node.getBoundingClientRect();
+                    if (rect.height < 1 || rect.top < view.top - 1 || rect.bottom > view.bottom + 1 || rect.left < view.left - 1 || rect.right > view.right + 1) problems.push('插画最后一项不在展开框里');
+                  }
+                  const stage = document.querySelector('.scene-scale')?.getBoundingClientRect();
+                  const scale = stage && stage.width > 0 ? stage.width / 1586 : 1;
+                  const head = (stage?.top ?? 56) + 230 * scale;
+                  if (view.bottom > head + 1) problems.push(`插画展开框底 ${Math.round(view.bottom)} 压到梁叔头顶 ${Math.round(head)}`);
+                  return {
+                    problems,
+                    box: `x${Math.round(view.x)}–${Math.round(view.right)} y${Math.round(view.y)}–${Math.round(view.bottom)} 高${Math.round(view.height)} scroll ${el.scrollHeight}/${el.clientHeight}`,
+                  };
+                });
+                await page.evaluate(() => document.querySelector('[data-testid=scene]')?.classList.remove('scene-illustrated'));
+                await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+                console.log(`${tag} 插画展开框 ${forced.box}`);
+                if (forced.problems.length > 0) throw new Error(forced.problems.join('；'));
+              }
+            }
             const bodies = await page.evaluate((which) => {
               const summary = document.querySelector('[data-testid=growth-summary]');
               const chrome = document.querySelector('[data-testid=global-chrome-top]');

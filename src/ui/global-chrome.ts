@@ -22,7 +22,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
   const visit = currentVisit(ctx);
   const sceneLinks = `<button type="button" data-action="${visit === null ? 'scene-reception' : 'scene-visit'}" data-arg="${esc(visit?.visit.id ?? '')}" data-key="quick-reception" data-testid="quick-reception">接待${visit === null ? '' : `·${esc(visit.customer.name)}`}</button><button type="button" data-action="door-open" data-key="quick-door" data-testid="quick-door">出门</button>`;
   const summary = renderGrowthSummary(ctx);
-  const summaryInBar = ctx.ui.page === 'machine' || ctx.ui.page === 'orders';
+  const summaryInBar = ctx.ui.page !== 'scene';
   return `<header class="global-chrome global-chrome-top" data-testid="global-chrome-top">
     <button type="button" data-action="chrome-back" data-testid="global-back"${ctx.ui.page === 'scene' ? ' disabled' : ''}>返回${ctx.ui.page === 'search' && ctx.ui.searchReturn === 'shop' ? '旧货铺' : '店铺'}</button>
     <h1 class="global-title" data-testid="global-title" tabindex="-1">${esc(PAGE_TITLES[ctx.ui.page])}</h1>

@@ -16,7 +16,7 @@
   left: var(--growth-left, 140px);
   width: var(--growth-width, 460px);
   max-height: var(--growth-max-height, 150px);
-  overflow: auto;
+  overflow: hidden;
   margin: 0;
   padding: 2px 8px;
   box-sizing: border-box;
@@ -36,19 +36,25 @@
   white-space: nowrap;
 }
 .growth-now .growth-go { margin-left: auto; }
-.growth-kicker { margin: 0 0 2px; font-weight: 700; }
+.growth-kicker { margin: 0; font-weight: 700; }
 .growth-compact { margin: 0; padding: 0; list-style: none; }
-.growth-compact li {
-  display: grid;
-  grid-template-columns: 4.2em minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 4px;
-  min-height: 14px;
-  white-space: normal;
-}
+.growth-compact li { margin: 0; line-height: 12px; }
+.growth-compact .growth-gap { white-space: normal; }
 .growth-status { margin: 2px 0 0; font-size: 12px; line-height: 1.35; }
-.growth-compact li span:nth-child(2) { white-space: normal; }
-.growth-compact .growth-gap { grid-column: 1 / -1; white-space: normal; }
+/* 店铺展开：收起跟在标题右侧，四项各占一行，说明跟在差额后面。 */
+.growth-summary[data-place="scene"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 1px 6px 1px;
+  font: 11px/12px var(--hud-font, sans-serif);
+}
+.growth-summary[data-place="scene"] .growth-kicker,
+.growth-summary[data-place="scene"] .growth-now { grid-area: 1 / 1; }
+.growth-summary[data-place="scene"] .growth-fold { grid-area: 1 / 2; margin: 0; }
+.growth-summary[data-place="scene"] .growth-compact { grid-area: 2 / 1 / auto / -1; }
+.growth-summary[data-place="scene"] .growth-pilot { grid-area: 1 / 1; }
 .global-chrome .growth-summary button {
   min-width: 0;
   min-height: 0;
@@ -61,6 +67,12 @@
   background: #f6e2b8;
   border-color: #6a4b24;
 }
+.global-chrome .growth-summary[data-place="scene"] button {
+  height: 13px;
+  padding: 0 4px;
+  font: 11px/12px var(--hud-font, sans-serif);
+  vertical-align: 0;
+}
 .global-chrome .growth-summary button.growth-go,
 .global-chrome .growth-summary button.growth-fold {
   color: #f6e7c8;
@@ -68,7 +80,7 @@
   border-color: #d7b57a;
 }
 .growth-fold { display: block; width: fit-content; margin: 1px 0 1px auto; }
-/* 机台页、手机页：摘要收进顶栏标题和右侧余额之间的空档，不落到舞台上。 */
+/* 除店铺外都收进顶栏标题和右侧按钮之间的空档，不落到页面上。 */
 .global-chrome:has(.growth-summary[data-place="bar"]) .global-title { flex: 0 1 auto; }
 .global-chrome .growth-summary[data-place="bar"] {
   position: static;
@@ -94,9 +106,16 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
+}
+.growth-summary[data-place="bar"] .growth-now-text,
+.growth-summary[data-place="bar"] .growth-kicker {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.growth-summary[data-place="bar"] .growth-go { flex: none; }
 .growth-summary[data-place="bar"] .growth-fold { margin: 0; flex: none; }
 
 .growth-board { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }

@@ -143,27 +143,28 @@ export function renderGrowthSummary(ctx: Ctx): string {
     return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>`;
   }
   const page = ctx.ui?.page ?? 'scene';
-  const place = page === 'machine' || page === 'orders' ? 'bar' : 'scene';
+  const place = page === 'scene' ? 'scene' : 'bar';
   const r1Open = view.stageId === 'R1' && ctx.state.growth.stageR1 === null;
   const nextLine = view.lines.map((line) => ({ line, go: growthGo(ctx, line) })).find((row) => row.go !== null);
-  const action = r1Open ? null : view.achieved ? 'growth' : nextLine?.go?.route ?? null;
-  const actionLabel = r1Open ? null : view.achieved ? (view.stageId === 'R1' ? '下一阶段' : '选下一个目标') : nextLine?.go?.label ?? null;
+  const action = r1Open ? null : view.achieved || nextLine?.go == null ? 'growth' : nextLine.go.route;
+  const actionLabel = r1Open ? null : view.achieved ? (view.stageId === 'R1' ? '下一阶段' : '选下一个目标') : (nextLine?.go?.label ?? '看还差什么');
   const go = action && actionLabel
     ? `<button type="button" class="growth-go" data-action="growth-go" data-arg="${esc(action)}" data-testid="growth-next">${esc(actionLabel)}</button>`
     : '';
   const heading = r1Open
     ? `<p class="growth-kicker" data-testid="growth-intro-title">开张试卖 · 接下来可以做这些 <span class="num">${esc(view.progress)}</span></p>`
-    : `<p class="growth-now" data-testid="growth-progress"><b>${esc(view.stageName)}</b> <span class="num">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}${go}</p>`;
+    : `<p class="growth-now" data-testid="growth-progress"><span class="growth-now-text"><b>${esc(view.stageName)}</b> <span class="num">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}</span>${go}</p>`;
+  const introHint: Record<string, string> = {
+    'r1-spin': '分不够就换一种',
+    'r1-sale': '先出果，或选其他行动',
+    'r1-visit': '等下一位街坊',
+  };
   const list = r1Open
     ? `<ul class="growth-compact" data-testid="growth-intro">${view.lines.map((line) => {
         const jump = growthGo(ctx, line);
         const button = jump === null ? '' : `<button type="button" class="growth-link" data-action="growth-go" data-arg="${esc(jump.route)}" data-testid="growth-go-${esc(line.id)}">${esc(jump.label)}</button>`;
-        return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
-        <span>${line.done ? '已记下' : '未完成'}</span>
-        <span>${esc(line.title)} <b class="num">${esc(line.progress)}</b></span>
-        ${button}
-        ${jump === null && !line.done ? `<span class="growth-gap">${esc(line.note)}</span>` : ''}
-      </li>`;
+        const hint = jump === null && !line.done ? introHint[line.id] ?? '' : '';
+        return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">${line.done ? '已记下 ' : ''}${esc(line.title)} <b class="num">${esc(line.progress)}</b>${hint === '' ? '' : ` <span class="growth-gap">${esc(hint)}</span>`}${button}</li>`;
       }).join('')}</ul>`
     : '';
   return `<aside class="growth-summary" data-testid="growth-summary" data-place="${place}" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">

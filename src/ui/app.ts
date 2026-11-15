@@ -511,12 +511,13 @@ export class App {
       const designW = illustrated ? 1586 : 1280;
       const scale = sceneRect.width / designW;
       // 插画天花：大门止于 x160，仓库从 x655/y70 起，接待从 y250 起。灰盒热点从 y110 起。
-      const left = illustrated ? 176 : 128;
-      const width = illustrated ? 440 : 372;
+      const left = illustrated ? 164 : 128;
+      const width = illustrated ? 464 : 372;
       el.style.setProperty('--growth-left', `${sceneRect.left + left * scale}px`);
       el.style.setProperty('--growth-top', `${sceneRect.top + 4 * scale}px`);
       el.style.setProperty('--growth-width', `${width * scale}px`);
-      const ceiling = illustrated ? 246 : 100;
+      // 插画里梁叔头顶约在设计 y=230（1280×720 屏幕 y=200）。框从 y=4 起，底停在头顶之前。
+      const ceiling = illustrated ? 220 : 100;
       el.style.setProperty('--growth-max-height', `${Math.max(72, ceiling * scale)}px`);
     }
     // R30 通用确认弹窗：固定 1586×992 设计舞台（设计框 D[430,260,740,≥400]）。弹窗尺寸与系统页一致，
