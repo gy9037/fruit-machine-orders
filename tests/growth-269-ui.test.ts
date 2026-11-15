@@ -24,6 +24,13 @@ function taught(): GameState {
 }
 
 describe('#269 成长页入口', () => {
+  it('日常页写出每日任务的试跑说明', async () => {
+    const h = await mount({ state: taught(), config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=daily]');
+    expect(h.text('[data-testid=dailies-pilot]')).toContain('试跑：每日任务用 m1-growth-systems-candidate-2，不是正式配置');
+  });
+
   it('教学完成后首次展开开张试卖，卖果和接待做不到时不放按钮', async () => {
     const h = await mount({ state: taught(), config, guide: false });
     expect(h.text('[data-testid=growth-intro-title]')).toContain('开张试卖 · 接下来可以做这些');

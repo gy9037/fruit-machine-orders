@@ -571,6 +571,7 @@
 .task-tabs button { flex: 1; }
 .task-tabs [aria-selected=true] { color: #18322c; background: #edd291; border-color: #f5dda5; }
 .task-help { font-size: 12px; line-height: 1.3; margin: 4px 0; flex: none; }
+.dailies-pilot { margin-bottom: 0; font-weight: 700; }
 .task-list { overflow: auto; overscroll-behavior: contain; padding: 0 8px 0 0; margin: 0; list-style: none; min-height: 0; flex: 1; scrollbar-gutter: stable; }
 .task-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; padding: 4px 2px; border-top: 1px solid #8a805b; align-items: center; }
 .task-description h3 { font-size: 15px; line-height: 1.3; margin: 0 0 2px; }

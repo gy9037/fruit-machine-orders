@@ -27,6 +27,14 @@ function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+function startDay() {
+  const text = process.env.START_DAY || '2026-11-14';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`START_DAY 须为 YYYY-MM-DD：${text}`);
+  const [year, month, day] = text.split('-').map(Number);
+  if (localDate(new Date(year, month - 1, day)) !== text) throw new Error(`START_DAY 无效：${text}`);
+  return text;
+}
+
 function addDays(date, offset) {
   return localDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset));
 }
@@ -76,7 +84,7 @@ async function buildSaves() {
     const validated = domain.validateConfig(raw);
     if (!validated.ok) throw new Error(validated.errors.join('\n'));
     const config = validated.config;
-    const today = localDate();
+    const today = startDay();
     const price = config.fruits.find((fruit) => fruit.id === 'apple').priceMinor;
     const apples = (coins) => (coins * config.currency.moneyScale) / price;
 
@@ -239,7 +247,8 @@ async function buildSaves() {
       meta: { sessionId: claimed.sessionId, seq: claimed.lastCommandSeq + 1 },
     }, { config, today }), '领取').state;
 
-    const yesterday = addDays(new Date(), -1);
+    const [year, month, day] = today.split('-').map(Number);
+    const yesterday = localDate(new Date(year, month - 1, day - 1));
     const carriedRow = {
       day: yesterday, id: `dy:${yesterday}:1`, template: 'sell_any', rewardCoins: 1, stage: 'R1',
     };
@@ -378,8 +387,28 @@ const EXPECTED = {
   carriedEmpty: ['今天暂无合适任务', '之前完成、还能领'],
 };
 
+function pinClock(context) {
+  return context.addInitScript((iso) => {
+    const [year, month, date] = iso.split('-').map(Number);
+    const fixed = new Date(year, month - 1, date, 12, 0, 0).getTime();
+    const Native = Date;
+    function Clock(...args) {
+      if (!new.target) return new Native(fixed).toString();
+      if (args.length === 0) return new Native(fixed);
+      return new Native(...args);
+    }
+    Clock.now = () => fixed;
+    Clock.parse = Native.parse;
+    Clock.UTC = Native.UTC;
+    Clock.prototype = Native.prototype;
+    Object.setPrototypeOf(Clock, Native);
+    window.Date = Clock;
+  }, startDay());
+}
+
 async function openTasks(browser, save, viewport, tab) {
   const context = await browser.newContext({ viewport });
+  await pinClock(context);
   await context.addInitScript((seed) => {
     localStorage.setItem('fmo:v1:slotA', seed.slot);
     localStorage.setItem('fmo:v1:head', seed.head);
@@ -534,6 +563,7 @@ try {
       const fileName = mode === 'scene' || mode === 'growth' ? `${tag}-growth-${name}` : `${tag}-growth-${mode}`;
       const context = await browser.newContext({ viewport });
       try {
+        await pinClock(context);
         await context.addInitScript((seed) => {
           localStorage.setItem('fmo:v1:slotA', seed.slot);
           localStorage.setItem('fmo:v1:head', seed.head);

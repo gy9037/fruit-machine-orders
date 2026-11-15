@@ -15,6 +15,10 @@
 // - 需求池满：公开单和预约凑齐果就接到上限，再按缺的果开机、在时限内交货。
 // - 跨日及跨会话：和普通经营一样，当天中午导出再读回后继续。
 //
+// 起始日默认 2026-11-14，不跟运行当天走。日任务按日键派生，换起始日每一步都会变。
+// START_DAY=YYYY-MM-DD 只跑这一天。
+// START_DAYS=2026-11-14..2026-11-20 从起始日到结束日，每种玩法各跑一遍（含两端）。
+//
 // 用法：node scripts/growth-paths-269.mjs
 
 import { createServer } from 'vite';
@@ -51,6 +55,31 @@ const NAMES = {
 
 function localDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function parseDay(text) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) throw new Error(`起始日须为 YYYY-MM-DD：${text}`);
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (localDate(date) !== text) throw new Error(`起始日无效：${text}`);
+  return date;
+}
+
+function startDays() {
+  const span = process.env.START_DAYS;
+  if (span) {
+    const range = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(span);
+    if (!range) return span.split(',').map((item) => parseDay(item.trim()));
+    const days = [];
+    let cursor = parseDay(range[1]);
+    for (let guard = 0; guard < 40 && localDate(cursor) <= range[2]; guard += 1) {
+      days.push(new Date(cursor));
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    }
+    if (days.length === 0 || localDate(days[days.length - 1]) !== range[2]) throw new Error(`起始日范围无效：${span}`);
+    return days;
+  }
+  return [parseDay(process.env.START_DAY || '2026-11-14')];
 }
 
 function addDays(start, offset) {
@@ -175,6 +204,11 @@ function runPath(domain, config, kind, strategy, start) {
     }
     const before = state.growth.stageR4;
     state = playDay(domain, state, config, today, plan, act);
+    if (process.env.TRACE) {
+      const live = domain.evaluateGrowthWindow(state.growth, domain.availableFundsMinor(state, config));
+      const scale = config.currency.moneyScale;
+      console.error(localDate(start), today, 'day', index + 1, 'machine', state.machine.level, 'part', state.growth.componentLevelPeak, 'trial', state.growth.loadoutSpinIds.length, 'funds', (live.fundsMinor / scale).toFixed(0), 'cash', (state.wallet.cash / scale).toFixed(0), 'stage', state.growth.stageR4 ? 'R4' : state.growth.stageR3 ? 'R3' : state.growth.stageR2 ? 'R2' : 'R1');
+    }
     if (process.env.DEBUG) {
       const members = Object.values(state.community.members);
       const brief = (id) => {
@@ -229,6 +263,7 @@ function runPath(domain, config, kind, strategy, start) {
   const scale = config.currency.moneyScale;
   const coins = Object.fromEntries(Object.entries(bins).map(([key, value]) => [key, value / scale]));
   return {
+    start: localDate(start),
     kind,
     strategy,
     name: NAMES[strategy],
@@ -250,7 +285,7 @@ try {
   const raw = JSON.parse(readFileSync(join(root, 'config/m1.config.json'), 'utf8'));
   const validated = domain.validateConfig(raw);
   if (!validated.ok) throw new Error(validated.errors.join('\n'));
-  const start = new Date();
+  const starts = startDays();
   const reports = [];
   const only = process.env.ONLY;
   const jobs = [];
@@ -260,13 +295,36 @@ try {
       jobs.push([kind, strategy]);
     }
   }
-  for (const [kind, strategy] of jobs) reports.push(runPath(domain, validated.config, kind, strategy, start));
-  console.log(JSON.stringify({ violations, rejections, reports }, null, 2));
+  for (const start of starts) {
+    for (const [kind, strategy] of jobs) reports.push(runPath(domain, validated.config, kind, strategy, start));
+  }
+  console.log(JSON.stringify({ violations, rejections, starts: starts.map(localDate), reports }, null, 2));
   console.log('玩法 档 阶段 天数 R1 R2 R3 R4 有效经营分 卡住 经营 退回本钱 阶段领奖 新日任务 旧lifetime 初心 每日修理收入');
   for (const report of reports) {
     const income = report.income;
     const at = report.reached;
-    console.log(`${report.name} ${report.kind} ${report.stage} ${report.days} ${at.R1 ?? '-'} ${at.R2 ?? '-'} ${at.R3 ?? '-'} ${at.R4 ?? '-'} ${report.businessMin} ${report.stuck} ${income.经营} ${income.退回本钱} ${income.阶段领奖} ${income.新日任务} ${income.旧lifetime} ${income.初心任务} ${income.每日修理收入}`);
+    console.log(`${starts.length > 1 ? report.start + ' ' : ''}${report.name} ${report.kind} ${report.stage} ${report.days} ${at.R1 ?? '-'} ${at.R2 ?? '-'} ${at.R3 ?? '-'} ${at.R4 ?? '-'} ${report.businessMin} ${report.stuck} ${income.经营} ${income.退回本钱} ${income.阶段领奖} ${income.新日任务} ${income.旧lifetime} ${income.初心任务} ${income.每日修理收入}`);
+  }
+  if (starts.length > 1) {
+    console.log('起始日汇总：玩法 档 到R4次数 最少天 中位天 最多天');
+    const groups = new Map();
+    for (const report of reports) {
+      const key = `${report.name} ${report.kind}`;
+      const group = groups.get(key) ?? [];
+      group.push(report);
+      groups.set(key, group);
+    }
+    const mid = (values) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)];
+    for (const [key, group] of groups) {
+      const done = group.filter((report) => report.reached.R4 !== null).map((report) => report.reached.R4);
+      const span = done.length === 0 ? '- - -' : `${Math.min(...done)} ${mid(done)} ${Math.max(...done)}`;
+      console.log(`${key} ${done.length}/${group.length} ${span}`);
+    }
+    console.log('没到 R4：');
+    for (const report of reports) {
+      if (report.reached.R4 !== null) continue;
+      console.log(`${report.start} ${report.name} ${report.kind} R3第${report.reached.R3 ?? '-'}天 ${report.stuck}`);
+    }
   }
   console.log(`被提交前校验拒绝的次数 ${rejections}`);
   if (violations.length > 0 || rejections > 0) process.exitCode = 1;

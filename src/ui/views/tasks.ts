@@ -1,5 +1,6 @@
 import { redDot, rewardTasks } from '../notifications';
 import { dailyCardViews, dailyRewardReady, legacyEntitlementId } from '../../domain/growth-dailies';
+import { DAILIES_PILOT_NOTICE } from '../../domain/growth-dailies-pilot';
 import { growthBoard } from '../../domain/growth';
 import { TASKS, taskClaimed, taskProgress, tasksOnDate } from '../../domain/tasks';
 import type { TaskCategory } from '../../domain/tasks';
@@ -51,7 +52,7 @@ export function renderTasks(ctx: Ctx): string {
       ? '<li class="task-row" data-testid="daily-empty"><div class="task-description"><h3>今天暂无合适任务</h3><p>可以继续做成长里的长期目标。</p></div></li>'
       : rows;
     const carriedBlock = carriedRows === '' ? '' : `<li class="task-group" data-testid="carried-heading">之前完成、还能领</li>${carriedRows}`;
-    return `${nav}<p class="task-help" data-testid="task-help">今天的建议，不做也不影响长期目标。${rollback ? '日期已回拨，日常暂停；恢复日期后继续。' : ''}</p>
+    return `${nav}<p class="task-help dailies-pilot" data-testid="dailies-pilot">${esc(DAILIES_PILOT_NOTICE)}</p><p class="task-help" data-testid="task-help">今天的建议，不做也不影响长期目标。${rollback ? '日期已回拨，日常暂停；恢复日期后继续。' : ''}</p>
       <ul class="task-list" id="task-list" role="tabpanel" tabindex="0" aria-labelledby="task-tab-daily" data-testid="task-list">${todayRows}${carriedBlock}</ul>`;
   }
   const legacyPending = active === 'lifetime' ? s.tasks.legacyDailyPending.map((row) => {
