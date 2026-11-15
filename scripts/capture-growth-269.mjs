@@ -627,6 +627,37 @@ try {
             await page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
             const covered = await coveredBySummary();
             if (covered.length > 0) throw new Error(`${label}热点被摘要盖住：${covered.join('；')}`);
+            const bodies = await page.evaluate((which) => {
+              const summary = document.querySelector('[data-testid=growth-summary]');
+              const chrome = document.querySelector('[data-testid=global-chrome-top]');
+              if (!(summary instanceof HTMLElement) || !(chrome instanceof HTMLElement)) return ['没有摘要或顶栏'];
+              const box = summary.getBoundingClientRect();
+              const bar = chrome.getBoundingClientRect();
+              const problems = [];
+              if (which !== '店铺' && (box.top < bar.top - 1 || box.bottom > bar.bottom + 1 || box.left < bar.left - 1 || box.right > bar.right + 1)) {
+                problems.push(`摘要不在顶栏内 (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}×${Math.round(box.height)})`);
+              }
+              const selectors = which === '机台'
+                ? ['[data-testid=mc-record]', '[data-testid=machine-growth]', '.mc-cabinet']
+                : which === '手机'
+                  ? ['[data-testid=phone-shell]']
+                  : [];
+              for (const selector of selectors) {
+                const el = document.querySelector(selector);
+                if (!(el instanceof HTMLElement)) continue;
+                const rect = el.getBoundingClientRect();
+                const width = Math.max(0, Math.min(box.right, rect.right) - Math.max(box.left, rect.left));
+                const height = Math.max(0, Math.min(box.bottom, rect.bottom) - Math.max(box.top, rect.top));
+                if (width > 1 && height > 1) problems.push(`${selector} 被压住 ${Math.round(width)}×${Math.round(height)}`);
+              }
+              return problems;
+            }, label);
+            if (bodies.length > 0) throw new Error(`${label}：${bodies.join('；')}`);
+            const placed = await page.evaluate(() => {
+              const box = document.querySelector('[data-testid=growth-summary]')?.getBoundingClientRect();
+              return box ? `x${Math.round(box.x)}–${Math.round(box.right)} y${Math.round(box.y)}–${Math.round(box.bottom)}` : '无';
+            });
+            console.log(`${tag} ${label}摘要 ${placed}`);
           }
           await page.locator('[data-testid=quick-scene]').click();
           await page.waitForSelector('[data-testid=growth-intro-title]', { timeout: 5000 });

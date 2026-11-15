@@ -68,6 +68,36 @@
   border-color: #d7b57a;
 }
 .growth-fold { display: block; width: fit-content; margin: 1px 0 1px auto; }
+/* 机台页、手机页：摘要收进顶栏标题和右侧余额之间的空档，不落到舞台上。 */
+.global-chrome:has(.growth-summary[data-place="bar"]) .global-title { flex: 0 1 auto; }
+.global-chrome .growth-summary[data-place="bar"] {
+  position: static;
+  z-index: auto;
+  top: auto;
+  left: auto;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  max-height: 44px;
+  margin: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.growth-summary[data-place="bar"] .growth-compact,
+.growth-summary[data-place="bar"] .growth-pilot { display: none; }
+.growth-summary[data-place="bar"] .growth-kicker,
+.growth-summary[data-place="bar"] .growth-now {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.growth-summary[data-place="bar"] .growth-fold { margin: 0; flex: none; }
 
 .growth-board { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .growth-board .task-help { flex: none; }

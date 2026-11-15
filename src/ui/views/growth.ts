@@ -113,7 +113,11 @@ function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): 
     const cashNote = machineCashNote(ctx, line);
     const settled = achievedView && stage.achieved;
     const recorded = line.done || !optional;
-    const status = settled ? (recorded ? '已记下' : '不需要了') : (line.done ? '已记下' : '未完成');
+    const status = settled
+      ? (recorded ? '已记下' : '不需要了')
+      : stage.id === 'R4' && line.done
+        ? '这一窗已够'
+        : (line.done ? '已记下' : '未完成');
     const progress = settled ? (recorded ? '已记下' : '不需要了') : line.progress;
     const note = settled ? '' : (cashNote ?? line.note);
     const go = settled || cashNote !== null ? null : growthGo(ctx, line);
@@ -138,7 +142,8 @@ export function renderGrowthSummary(ctx: Ctx): string {
   if (!expanded) {
     return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>`;
   }
-  const place = ctx.ui === undefined || ctx.ui.page === 'scene' ? 'scene' : 'bar';
+  const page = ctx.ui?.page ?? 'scene';
+  const place = page === 'machine' || page === 'orders' ? 'bar' : 'scene';
   const r1Open = view.stageId === 'R1' && ctx.state.growth.stageR1 === null;
   const nextLine = view.lines.map((line) => ({ line, go: growthGo(ctx, line) })).find((row) => row.go !== null);
   const action = r1Open ? null : view.achieved ? 'growth' : nextLine?.go?.route ?? null;
@@ -192,7 +197,7 @@ export function renderGrowthBoard(ctx: Ctx): string {
     </li>`;
   }).join('');
   const best = ctx.state.growth.best;
-  const bestText = best === null
+  const bestText = best === null || ctx.state.growth.stageR4 !== null
     ? ''
     : `<li class="growth-best" data-testid="growth-best">历史最好只作对照：产出 ${(best.producedMinor / ctx.config.currency.moneyScale).toFixed(0)} 币，售出 ${(best.soldMinor / ctx.config.currency.moneyScale).toFixed(0)} 币。它不是当前完成。</li>`;
   return `<div class="growth-board" data-testid="growth-board">

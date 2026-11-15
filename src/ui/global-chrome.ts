@@ -21,13 +21,16 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
   const nav = pages.map(([page, label], n) => `<button type="button" data-action="nav" data-arg="${page}" data-key="quick-${page}" data-testid="quick-${page}"${ctx.ui.page === page ? ' aria-current="page"' : ''} title="${label} · Alt+${n}">${label}${page === 'orders' && phoneNew ? redDot('phone-entry-dot', '手机有未读消息') : ''}<kbd>${n}</kbd></button>`).join('');
   const visit = currentVisit(ctx);
   const sceneLinks = `<button type="button" data-action="${visit === null ? 'scene-reception' : 'scene-visit'}" data-arg="${esc(visit?.visit.id ?? '')}" data-key="quick-reception" data-testid="quick-reception">接待${visit === null ? '' : `·${esc(visit.customer.name)}`}</button><button type="button" data-action="door-open" data-key="quick-door" data-testid="quick-door">出门</button>`;
+  const summary = renderGrowthSummary(ctx);
+  const summaryInBar = ctx.ui.page === 'machine' || ctx.ui.page === 'orders';
   return `<header class="global-chrome global-chrome-top" data-testid="global-chrome-top">
     <button type="button" data-action="chrome-back" data-testid="global-back"${ctx.ui.page === 'scene' ? ' disabled' : ''}>返回${ctx.ui.page === 'search' && ctx.ui.searchReturn === 'shop' ? '旧货铺' : '店铺'}</button>
     <h1 class="global-title" data-testid="global-title" tabindex="-1">${esc(PAGE_TITLES[ctx.ui.page])}</h1>
+    ${summaryInBar ? summary : ''}
     <span class="global-machine-slot" data-slot="machine-balance">${slots.balance ?? ''}</span>
     <span class="global-machine-slot" data-slot="machine-settings">${slots.settings ?? ''}</span>
     <span class="global-wallet-label">余额</span>${hudWallet(ctx, { cls: 'global-wallet', testid: 'global-wallet', compact: true })}<span class="global-wallet-unit">币</span>
-    <span class="growth-anchor">${`<button type="button" data-action="orders-quick" data-testid="quick-order-overlay" aria-label="任务：查看进度、奖励和手机${rewards ? '，有可领取奖励' : ''}" title="任务与手机"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>任务</span>${rewards ? redDot('task-entry-dot', '有可领取任务奖励') : ''}</button>`}${renderGrowthSummary(ctx)}</span>
+    <span class="growth-anchor">${`<button type="button" data-action="orders-quick" data-testid="quick-order-overlay" aria-label="任务：查看进度、奖励和手机${rewards ? '，有可领取奖励' : ''}" title="任务与手机"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>任务</span>${rewards ? redDot('task-entry-dot', '有可领取任务奖励') : ''}</button>`}${summaryInBar ? '' : summary}</span>
     <button type="button" data-action="nav" data-arg="settings" data-testid="quick-settings" aria-label="设置">设置</button>
     <button type="button" data-action="nav" data-arg="recovery" data-testid="quick-recovery" aria-label="恢复与存档">存档</button>
     <button type="button" data-action="nav" data-arg="help" data-testid="quick-help" aria-label="帮助">?</button>

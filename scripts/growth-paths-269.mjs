@@ -314,7 +314,11 @@ try {
       group.push(report);
       groups.set(key, group);
     }
-    const mid = (values) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)];
+    const mid = (values) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      const index = (sorted.length - 1) / 2;
+      return (sorted[Math.floor(index)] + sorted[Math.ceil(index)]) / 2;
+    };
     for (const [key, group] of groups) {
       const done = group.filter((report) => report.reached.R4 !== null).map((report) => report.reached.R4);
       const span = done.length === 0 ? '- - -' : `${Math.min(...done)} ${mid(done)} ${Math.max(...done)}`;

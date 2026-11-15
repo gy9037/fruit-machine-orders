@@ -98,10 +98,15 @@ describe('#269 成长页入口', () => {
     done.growth.stageR2 = { ...fact, eventId: 'stage:R2' };
     done.growth.stageR3 = { ...fact, eventId: 'stage:R3' };
     done.growth.stageR4 = { ...fact, eventId: 'stage:R4' };
+    done.growth.best = {
+      businessMs: 1_200_000, full: true, producedMinor: 22_700, soldMinor: 21_500, flowBp: 9_000,
+      fundsMinor: 12_000, produceMet: true, sellMet: true, flowMet: true, fundsMet: true, allMet: true,
+    };
     const closed = await mount({ state: done, config, guide: false });
     closed.click('[data-testid=quick-order-overlay]');
     closed.click('[data-action=task-tab][data-arg=growth]');
     expect(closed.text('[data-testid=growth-status-R4]')).toContain('已永久记下');
+    expect(closed.root.querySelector('[data-testid=growth-best]')).toBeNull();
     expect(closed.root.querySelector('[data-testid=growth-go-r4-produce]')).toBeNull();
     expect(closed.root.querySelector('[data-testid=growth-line]')).toBeNull();
     closed.click('[data-testid=growth-open-R1]');
@@ -114,6 +119,30 @@ describe('#269 成长页入口', () => {
       expect(line).toContain('已记下');
       expect(line).not.toContain('不需要了');
     }
+  });
+
+  it('R4 还没永久完成时，这一窗已经够的项不写已记下', async () => {
+    const state = taught();
+    const fact = { eventId: 'stage:R1', seq: state.seq, businessMs: 0 };
+    state.growth.r1Spin = fact;
+    state.growth.r1Goal = { ...fact, eventId: 'goal' };
+    state.growth.stageR1 = fact;
+    state.growth.stageR2 = { ...fact, eventId: 'stage:R2' };
+    state.growth.stageR3 = { ...fact, eventId: 'stage:R3' };
+    state.growth.businessMs = 1_200_000;
+    state.growth.samples = [
+      { kind: 'produce', valueMinor: 22_700, businessMs: 1_200_000, eventId: 'produce:1', qtyByFruit: { apple: 1 } },
+      { kind: 'sell', valueMinor: 21_500, businessMs: 1_200_000, eventId: 'sell:1', qtyByFruit: { apple: 1 } },
+    ];
+    state.wallet = { ...state.wallet, cash: 100 };
+    state.ledgerOpeningCash = 100;
+    state.ledger = [];
+    const h = await mount({ state, config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    expect(h.text('[data-growth-task=r4-produce]')).toContain('这一窗已够');
+    expect(h.text('[data-growth-task=r4-produce]')).not.toContain('已记下');
+    expect(h.text('[data-growth-task=r4-funds]')).toContain('未完成');
   });
 
   it('追踪中的目标达成后，摘要给出去成长页选下一个目标的入口，不改追踪', async () => {
