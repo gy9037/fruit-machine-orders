@@ -55,8 +55,8 @@ function isFurnitureName(name: string): boolean {
 }
 
 /**
- * 家具名已经排除。剩下的才认人物：梁叔、阿芬、老陈、万利，或名字里的 visible / person。
- * 客人层是 afen-visible、laochen-visible、wanli-visible，不靠「liang」这一段。
+ * 家具名已经排除。剩下的才认人物：梁叔，或名字里的 visible / person。
+ * 七位客人的人物层是 afen / laochen / wanli / ahai / aqin / xiaoman / zhoubo 加 -visible，靠 visible 这一段，不靠「liang」。
  */
 function isPersonName(name: string): boolean {
   return /liang|a[_-]?fen|lao[_-]?chen|wan[_-]?li|visible|person/i.test(name);

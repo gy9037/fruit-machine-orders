@@ -1,5 +1,5 @@
 // #221 续 5：按客人拍坐姿、悬停、人物点击打开的接待、离场空凳，并做一次换人。
-// 用法：node scripts/capture-guest-layers.mjs <预览地址> <输出目录> [a_fen,lao_chen,wan_li]
+// 用法：node scripts/capture-guest-layers.mjs <预览地址> <输出目录> [a_fen,lao_chen,wan_li,a_hai,a_qin,xiao_man,zhou_bo]
 // 续 6：node scripts/capture-guest-layers.mjs <预览地址> <输出目录> --break <客人键>:<层 id>
 //   用 page.route 让这一层的图片请求失败（地址里的 #客人键不会发给服务器，匹配时先去掉）。
 //   构建把相同字节合成同一个地址时，按文件名匹配，不按客人目录。
@@ -35,14 +35,14 @@ for (let i = 0; i < argv.length; i += 1) {
 }
 const [preview, outArg, guestArg] = positionals;
 if (!preview || !outArg || (breakArg !== '' && !breakArg.includes(':'))) {
-  console.error('用法: node scripts/capture-guest-layers.mjs <预览地址> <输出目录> [a_fen,lao_chen,wan_li]');
+  console.error('用法: node scripts/capture-guest-layers.mjs <预览地址> <输出目录> [a_fen,lao_chen,wan_li,a_hai,a_qin,xiao_man,zhou_bo]');
   console.error('      node scripts/capture-guest-layers.mjs <预览地址> <输出目录> --break <客人键>:<层 id>');
   process.exit(2);
 }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(outArg);
-const guests = (guestArg ?? 'a_fen,lao_chen,wan_li').split(',').map((item) => item.trim()).filter(Boolean);
+const guests = (guestArg ?? 'a_fen,lao_chen,wan_li,a_hai,a_qin,xiao_man,zhou_bo').split(',').map((item) => item.trim()).filter(Boolean);
 const SEED = [7, 7, 7, 7];
 const WINDOWS = [
   { width: 1280, height: 720 },

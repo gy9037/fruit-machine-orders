@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #221 续 5：阿芬、老陈、万利按客人分包。合成包由测试注入；磁盘包在默认测试里不参与画面。
+// #221 续 5：七位客人按各自的 key 分包。合成包由测试注入；磁盘包在默认测试里不参与画面。
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -35,12 +35,19 @@ afterEach(() => {
 
 const MATRIX = [[1.2145818, -0.0019141, -175.3372], [-0.0003252, 1.2213683, -75.6817], [0, 0, 1]] as const;
 const SHA = 'ab'.repeat(32);
-const GUESTS = ['a_fen', 'lao_chen', 'wan_li'] as const;
-const STEMS: Record<(typeof GUESTS)[number], string> = { a_fen: 'afen', lao_chen: 'laochen', wan_li: 'wanli' };
+const GUESTS = ['a_fen', 'lao_chen', 'wan_li', 'a_hai', 'a_qin', 'xiao_man', 'zhou_bo'] as const;
+const STEMS: Record<(typeof GUESTS)[number], string> = {
+  a_fen: 'afen', lao_chen: 'laochen', wan_li: 'wanli',
+  a_hai: 'ahai', a_qin: 'aqin', xiao_man: 'xiaoman', zhou_bo: 'zhoubo',
+};
 const HITS: Record<(typeof GUESTS)[number], string> = {
   a_fen: 'M300 330H560V850H300Z',
   lao_chen: 'M280 340H540V860H280Z',
   wan_li: 'M310 320H570V840H310Z',
+  a_hai: 'M290 325H550V845H290Z',
+  a_qin: 'M305 335H565V855H305Z',
+  xiao_man: 'M270 320H530V840H270Z',
+  zhou_bo: 'M320 345H580V865H320Z',
 };
 
 function crc32(buf: Buffer): number {
@@ -135,12 +142,16 @@ function layerOf(id: string, file: string, states: string[]): LiangLayer {
 }
 
 function seedScene(): void {
-  for (const id of [
-    'R18-PROD-SCENE-BG', 'STOOL-REGISTERED', 'STOOL-SHADOW',
-    'GUEST-A_FEN-BODY', 'GUEST-A_FEN-FOREARM',
-    'GUEST-LAO_CHEN-BODY', 'GUEST-LAO_CHEN-FOREARM',
-    'GUEST-WAN_LI-BODY', 'GUEST-WAN_LI-FOREARM',
-  ]) art.ids.add(id);
+  for (const id of ['R18-PROD-SCENE-BG', 'STOOL-REGISTERED', 'STOOL-SHADOW']) art.ids.add(id);
+  for (const key of GUESTS) {
+    const id = key.toUpperCase();
+    art.ids.add(`GUEST-${id}-BODY`);
+    art.ids.add(`GUEST-${id}-FOREARM`);
+  }
+}
+
+function nextGuest(key: (typeof GUESTS)[number]): (typeof GUESTS)[number] {
+  return GUESTS[(GUESTS.indexOf(key) + 1) % GUESTS.length]!;
 }
 
 function installPacks(): void {
@@ -160,7 +171,11 @@ function seatedKey(state: GameState): string {
 function sittingState(key: string, keys: readonly string[] = [key]) {
   const cfg = sampleConfig();
   cfg.features.customerFlow = true;
-  cfg.customers.candidates = cfg.customers.candidates.filter((c) => keys.includes(c.key));
+  const pool = cfg.customers.candidates.filter((c) => keys.includes(c.key));
+  const target = pool.find((c) => c.key === key);
+  if (target === undefined) throw new Error(`候选里没有 ${key}`);
+  // 固定种子下两位候选时抽中的是下标 1。把要先坐的人放在最后，送走后只剩另一位可来。
+  cfg.customers.candidates = [...pool.filter((c) => c.key !== key), target];
   cfg.customers.firstVisitMs = { min: 1000, max: 1000 };
   cfg.customers.repeatVisitMs = { min: 1000, max: 1000 };
   for (let salt = 0; salt < 24; salt += 1) {
@@ -177,14 +192,13 @@ function srcOf(key: string, layerId: string): string {
 }
 
 describe('#221 客人分层的认层', () => {
-  it('人物层认 afen / laochen / wanli，凳子和鞋影不认成人物', () => {
-    expect(isPersonLayer(layerOf('afen-visible', 'assets/afen-visible.png', ['sitting-fixed']))).toBe(true);
-    expect(isPersonLayer(layerOf('laochen-visible', 'assets/laochen-visible.png', ['sitting-fixed']))).toBe(true);
-    expect(isPersonLayer(layerOf('wanli-visible', 'assets/wanli-visible.png', ['sitting-fixed']))).toBe(true);
+  it('人物层认七位的 visible，凳子和鞋影不认成人物', () => {
+    for (const stem of Object.values(STEMS)) {
+      expect(isPersonLayer(layerOf(`${stem}-visible`, `assets/${stem}-visible.png`, ['sitting-fixed']))).toBe(true);
+      expect(layerRole(layerOf(`${stem}-contact-shadow-estimated`, `assets/${stem}-contact-shadow-estimated.png`, ['sitting-fixed']))).toBe('shadow');
+    }
     expect(isPersonLayer(layerOf('stool-empty-visible', 'assets/stool-empty-visible.png', ['sitting-fixed']))).toBe(false);
     expect(layerRole(layerOf('stool-empty-visible', 'assets/stool-empty-visible.png', ['sitting-fixed']))).toBe('stool');
-    expect(layerRole(layerOf('afen-contact-shadow-estimated', 'assets/afen-contact-shadow-estimated.png', ['sitting-fixed']))).toBe('shadow');
-    expect(layerRole(layerOf('ahai-visible', 'assets/ahai-visible.png', ['sitting-fixed']))).toBe('person');
   });
 
   it('测试模式不读磁盘上的客人包', () => {
@@ -193,7 +207,7 @@ describe('#221 客人分层的认层', () => {
   });
 });
 
-describe('#221 三位客人在真实 App 里坐下、离开、换人', () => {
+describe('#221 七位客人在真实 App 里坐下、离开、换人', () => {
   it.each(GUESTS)('%s 坐下时用自己的层和热区，旧凳子和旧人物都不画', async (key) => {
     seedScene();
     installPacks();
@@ -227,18 +241,19 @@ describe('#221 三位客人在真实 App 里坐下、离开、换人', () => {
     }
   });
 
-  it('客人离开后，有梁叔包就画 empty-inferred，不再留这位客人的层', async () => {
+  it.each(GUESTS)('%s 离开后，有梁叔包就画 empty-inferred，不再留这位客人的层', async (key) => {
     seedScene();
     installPacks();
     setLiangPackForTests(liangEmptyPack());
-    const h = await mount(sittingState('a_fen'));
+    const stem = STEMS[key];
+    const h = await mount(sittingState(key));
     try {
       h.click('[data-liang-hit] button');
       h.click('[data-testid=visit-dismiss]');
       expect(h.state().customers.activeVisitId).toBeNull();
-      expect(h.root.querySelector('[data-customer-key="a_fen"]')).toBeNull();
-      expect(h.root.querySelector('[data-layer-id="afen-visible"]')).toBeNull();
-      expect(h.root.querySelector('[data-layer-id="afen-contact-shadow-estimated"]')).toBeNull();
+      expect(h.root.querySelector(`[data-customer-key="${key}"]`)).toBeNull();
+      expect(h.root.querySelector(`[data-layer-id="${stem}-visible"]`)).toBeNull();
+      expect(h.root.querySelector(`[data-layer-id="${stem}-contact-shadow-estimated"]`)).toBeNull();
       expect(h.root.querySelector('[data-liang-state="sitting-fixed"]')).toBeNull();
       expect(h.root.querySelector('[data-liang-state="empty-inferred"] [data-layer-id="empty-stool-marker"]')).not.toBeNull();
       expect(h.root.querySelector('[data-asset-id=STOOL-REGISTERED]')).toBeNull();
@@ -247,15 +262,15 @@ describe('#221 三位客人在真实 App 里坐下、离开、换人', () => {
     }
   });
 
-  it('梁叔包不在时，客人离开后回到旧凳子', async () => {
+  it.each(GUESTS)('梁叔包不在时，%s 离开后回到旧凳子', async (key) => {
     seedScene();
     installPacks();
-    const h = await mount(sittingState('lao_chen'));
+    const h = await mount(sittingState(key));
     try {
       h.click('[data-liang-hit] button');
       h.click('[data-testid=visit-dismiss]');
-      expect(h.root.querySelector('[data-customer-key="lao_chen"]')).toBeNull();
-      expect(h.root.querySelector('[data-layer-id="laochen-visible"]')).toBeNull();
+      expect(h.root.querySelector(`[data-customer-key="${key}"]`)).toBeNull();
+      expect(h.root.querySelector(`[data-layer-id="${STEMS[key]}-visible"]`)).toBeNull();
       expect(h.root.querySelector('[data-liang-state="empty-inferred"]')).toBeNull();
       expect(h.root.querySelector('[data-asset-id=STOOL-REGISTERED]')).not.toBeNull();
       expect(h.root.querySelectorAll('[data-asset-id=STOOL-SHADOW]')).toHaveLength(1);
@@ -264,23 +279,24 @@ describe('#221 三位客人在真实 App 里坐下、离开、换人', () => {
     }
   });
 
-  it('A 离开、B 入座后，页面上没有 A 的层', async () => {
+  it.each(GUESTS)('%s 离开、下一位入座后，页面上没有这位客人的层', async (key) => {
     seedScene();
     installPacks();
-    const started = sittingState('a_fen', ['a_fen', 'lao_chen']);
-    const h = await mount(started);
+    const nextKey = nextGuest(key);
+    const stem = STEMS[key];
+    const h = await mount(sittingState(key, [key, nextKey]));
     try {
-      expect(h.root.querySelector('[data-layer-id="afen-visible"]')).not.toBeNull();
+      expect(h.root.querySelector(`[data-layer-id="${stem}-visible"]`)).not.toBeNull();
       h.click('[data-liang-hit] button');
       h.click('[data-testid=visit-dismiss]');
       expect(h.state().customers.activeVisitId).toBeNull();
       h.advance(2000);
-      expect(seatedKey(h.state())).toBe('lao_chen');
-      expect(h.root.querySelector('[data-customer-key="a_fen"]')).toBeNull();
-      expect(h.root.querySelector('[data-layer-id="afen-visible"]')).toBeNull();
-      expect(h.root.querySelector('[data-layer-id="afen-contact-shadow-estimated"]')).toBeNull();
-      const next = h.root.querySelector('[data-customer-key="lao_chen"][data-source="guest-layers"]');
-      expect(next?.querySelector('[data-layer-id="laochen-visible"]')).not.toBeNull();
+      expect(seatedKey(h.state())).toBe(nextKey);
+      expect(h.root.querySelector(`[data-customer-key="${key}"]`)).toBeNull();
+      expect(h.root.querySelector(`[data-layer-id="${stem}-visible"]`)).toBeNull();
+      expect(h.root.querySelector(`[data-layer-id="${stem}-contact-shadow-estimated"]`)).toBeNull();
+      const next = h.root.querySelector(`[data-customer-key="${nextKey}"][data-source="guest-layers"]`);
+      expect(next?.querySelector(`[data-layer-id="${STEMS[nextKey]}-visible"]`)).not.toBeNull();
       expect(next?.querySelector('[data-layer-id="stool-empty-visible"]')).not.toBeNull();
     } finally {
       h.game.close();
@@ -289,11 +305,13 @@ describe('#221 三位客人在真实 App 里坐下、离开、换人', () => {
 });
 
 describe('#221 某一位的图层加载失败只关掉这一位', () => {
-  it.each([
-    ['a_fen', 'afen-visible'],
-    ['lao_chen', 'laochen-contact-shadow-estimated'],
-    ['wan_li', 'stool-empty-visible'],
-  ] as const)('%s 的 %s 触发 img error 后整包回到旧画法', async (key, layerId) => {
+  const broken = GUESTS.map((key, index) => {
+    const stem = STEMS[key];
+    const layerId = [`${stem}-visible`, `${stem}-contact-shadow-estimated`, 'stool-empty-visible'][index % 3]!;
+    return [key, layerId] as const;
+  });
+
+  it.each(broken)('%s 的 %s 触发 img error 后整包回到旧画法', async (key, layerId) => {
     seedScene();
     installPacks();
     const h = await mount(sittingState(key));

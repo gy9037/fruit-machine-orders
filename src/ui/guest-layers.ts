@@ -1,4 +1,4 @@
-// #221：阿芬、老陈、万利（以及以后只放包的客人）的坐姿分层。
+// #221：阿芬、老陈、万利、阿海、阿琴、小满、周伯（以及以后只放包的客人）的坐姿分层。
 // 目录是 assets/plan-art/local-r25/guest-layers/<customerKey>/placement.json 和 assets/*.png。
 // 这些包只有 sitting-fixed。客人离开后的空凳仍由梁叔包的 empty-inferred 来画；梁叔包不可用时用旧凳子。
 // 梁叔自己的包仍在 liang-layers/，不从这里读。默认测试不读磁盘上的客人包，避免合成包改掉旧画法断言。
