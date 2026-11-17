@@ -33,18 +33,22 @@ describe('#269 成长页入口', () => {
 
   it('教学完成后首次展开开张试卖，卖果和接待做不到时不放按钮', async () => {
     const h = await mount({ state: taught(), config, guide: false });
-    expect(h.text('[data-testid=growth-intro-title]')).toContain('开张试卖 · 接下来可以做这些');
+    expect(h.text('[data-testid=growth-intro-title]')).toContain('开张试卖');
+    expect(h.text('[data-testid=growth-summary]')).toContain('下一步：自己开机试一局');
+    expect(h.root.querySelector('[data-testid=growth-summary] [data-testid=growth-line]')).toBeNull();
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
     expect(h.root.querySelector('[data-testid=growth-go-r1-sale]')).toBeNull();
-    expect(h.text('[data-testid=growth-summary]')).toContain('先出果，或选其他行动');
+    expect(h.text('[data-growth-task=r1-sale]')).toContain('先出果，或选其他行动');
     expect(h.root.querySelector('[data-testid=growth-go-r1-visit]')).toBeNull();
-    expect(h.text('[data-testid=growth-summary]')).toContain('等下一位街坊');
+    expect(h.text('[data-growth-task=r1-visit]')).toContain('等下一位街坊');
     expect(h.root.querySelector('[data-testid=growth-go-r1-goal]')).not.toBeNull();
     h.click('[data-testid=growth-go-r1-goal]');
     expect(h.text('[data-testid=growth-track-R1]')).toContain('追踪');
     expect(h.root.querySelector('[data-testid=growth-track-R2]')).not.toBeNull();
   });
 
-  it('没有可去的下一步时，摘要给出去成长页看还差什么的入口', async () => {
+  it('没有可去的下一步时，气泡用「打开任务」进成长页', async () => {
     const state = taught();
     const fact = { eventId: 'stage:R1', seq: state.seq, businessMs: 0 };
     state.growth.r1Spin = fact;
@@ -55,7 +59,7 @@ describe('#269 成长页入口', () => {
     const h = await mount({ state, config, guide: false });
     h.click('[data-testid=growth-chip]');
     expect(h.text('[data-testid=growth-summary]')).toContain('招揽街坊');
-    expect(h.text('[data-testid=growth-next]')).toContain('看还差什么');
+    expect(h.text('[data-testid=growth-next]')).toContain('打开任务');
     expect(h.root.querySelector('[data-testid=growth-intro]')).toBeNull();
     h.click('[data-testid=growth-next]');
     expect(h.text('[data-testid=growth-board]')).toContain('招揽街坊');

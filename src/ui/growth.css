@@ -1,4 +1,4 @@
-/* #209 成长摘要。展开时贴在场景天花空档，不盖热点；收起后只留任务入口旁的小提示。 */
+/* #209 / #277 成长提示。展开是指向「任务」的一句话气泡；收起后只留任务按钮旁的小标记。 */
 .global-chrome .growth-chip {
   flex: none;
   min-width: 0;
@@ -8,115 +8,82 @@
   background: #f3e0b0;
   border-color: #6a4b24;
 }
-.growth-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
-.growth-summary {
-  position: fixed;
-  z-index: 4;
-  top: var(--growth-top, 60px);
-  left: var(--growth-left, 140px);
-  width: var(--growth-width, 460px);
-  max-height: var(--growth-max-height, 150px);
-  overflow: hidden;
-  margin: 0;
-  padding: 2px 8px;
-  box-sizing: border-box;
-  color: #1a1208;
-  background: #f6e2b8;
-  border: 2px solid #6a4b24;
+.growth-anchor { position: relative; display: inline-flex; align-items: center; flex: none; gap: 6px; }
+.growth-anchor.is-open > [data-testid="quick-order-overlay"] {
+  border: 2px solid #ffd76a;
   border-radius: 6px;
-  font: 12px/14px var(--hud-font, sans-serif);
+  box-shadow: 0 0 10px rgba(255, 215, 106, 0.8);
+}
+.growth-summary {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 12px);
+  left: 0;
+  width: max-content;
+  max-width: 300px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 14px 16px;
+  color: #111;
+  background: #fff;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  font: 16px/23px var(--hud-font, sans-serif);
   pointer-events: auto;
 }
-.growth-summary p { margin: 0; }
-.growth-now {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 16px;
-  white-space: nowrap;
+.growth-bubble-arrow {
+  position: absolute;
+  top: -10px;
+  left: calc(50% - 10px);
+  width: 20px;
+  height: 20px;
+  transform: rotate(45deg);
+  border-radius: 3px;
+  background: #fff;
+  pointer-events: none;
 }
-.growth-now .growth-go { margin-left: auto; }
-.growth-kicker { margin: 0; font-weight: 700; }
-.growth-compact { margin: 0; padding: 0; list-style: none; }
-.growth-compact li { margin: 0; line-height: 12px; }
-.growth-compact .growth-gap { white-space: normal; }
+.growth-summary h4 {
+  margin: 0 36px 6px 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.growth-summary h4 .num { color: #07a35a; margin-left: 6px; }
+.growth-summary .growth-next-line { margin: 0 0 12px; font-size: 16px; line-height: 23px; color: #333; }
+.growth-bubble-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .growth-status { margin: 8px 0 0; font-size: 16px; line-height: 1.45; }
-/* 店铺展开：收起跟在标题右侧，四项各占一行，说明跟在差额后面。 */
-.growth-summary[data-place="scene"] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 6px;
-  padding: 1px 6px 1px;
-  font: 11px/12px var(--hud-font, sans-serif);
-}
-.growth-summary[data-place="scene"] .growth-kicker,
-.growth-summary[data-place="scene"] .growth-now { grid-area: 1 / 1; }
-.growth-summary[data-place="scene"] .growth-fold { grid-area: 1 / 2; margin: 0; }
-.growth-summary[data-place="scene"] .growth-compact { grid-area: 2 / 1 / auto / -1; }
-.growth-summary[data-place="scene"] .growth-pilot { grid-area: 1 / 1; }
 .global-chrome .growth-summary button {
   min-width: 0;
-  min-height: 0;
-  height: 16px;
-  padding: 0 6px;
-  border-width: 1px;
-  border-radius: 3px;
-  font: 12px/14px var(--hud-font, sans-serif);
-  color: #1a1208;
-  background: #f6e2b8;
-  border-color: #6a4b24;
-}
-.global-chrome .growth-summary[data-place="scene"] button {
-  height: 13px;
-  padding: 0 4px;
-  font: 11px/12px var(--hud-font, sans-serif);
-  vertical-align: 0;
-}
-.global-chrome .growth-summary button.growth-go,
-.global-chrome .growth-summary button.growth-fold {
-  color: #f6e7c8;
-  background: #2c2116;
-  border-color: #d7b57a;
-}
-.growth-fold { display: block; width: fit-content; margin: 1px 0 1px auto; }
-/* 除店铺外都收进顶栏标题和右侧按钮之间的空档，不落到页面上。 */
-.global-chrome:has(.growth-summary[data-place="bar"]) .global-title { flex: 0 1 auto; }
-.global-chrome .growth-summary[data-place="bar"] {
-  position: static;
-  z-index: auto;
-  top: auto;
-  left: auto;
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-  max-width: none;
-  max-height: 44px;
-  margin: 0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.growth-summary[data-place="bar"] .growth-compact,
-.growth-summary[data-place="bar"] .growth-pilot { display: none; }
-.growth-summary[data-place="bar"] .growth-kicker,
-.growth-summary[data-place="bar"] .growth-now {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-}
-.growth-summary[data-place="bar"] .growth-now-text,
-.growth-summary[data-place="bar"] .growth-kicker {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-height: 32px;
+  height: auto;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 6px;
+  font: 600 16px/23px var(--hud-font, sans-serif);
   white-space: nowrap;
+  color: #fff;
+  background: #07a35a;
 }
-.growth-summary[data-place="bar"] .growth-go { flex: none; }
-.growth-summary[data-place="bar"] .growth-fold { margin: 0; flex: none; }
+.global-chrome .growth-summary button.growth-all {
+  padding: 7px 4px;
+  font-weight: 400;
+  color: #576b95;
+  background: none;
+}
+.global-chrome .growth-summary button.growth-fold {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  font: 400 20px/32px var(--hud-font, sans-serif);
+  color: #9a9a9a;
+  background: transparent;
+}
 
 .growth-board { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .growth-board .task-list { flex: 1; min-height: 0; overflow: auto; }
@@ -172,6 +139,7 @@
   font-weight: 700;
 }
 .high-contrast .growth-summary,
+.high-contrast .growth-bubble-arrow,
 .high-contrast .global-chrome .growth-chip,
 .high-contrast .global-chrome .growth-summary button,
 .high-contrast .quick-orders .growth-board button {
@@ -179,3 +147,6 @@
   color: #fff;
   border-color: #fff;
 }
+.high-contrast .growth-summary h4 .num { color: #7dffb2; }
+.high-contrast .global-chrome .growth-summary button.growth-go { background: #07a35a; color: #fff; }
+.high-contrast .growth-anchor.is-open > [data-testid="quick-order-overlay"] { border-color: #ffd76a; }

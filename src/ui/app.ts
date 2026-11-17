@@ -412,6 +412,7 @@ export class App {
       this.syncGuide();
       this.syncWorkshopLink();
     });
+    void root.ownerDocument.fonts?.ready.then(() => { if (!this.disposed) this.fitScene(); });
     this.listen(root.ownerDocument.defaultView, 'scroll', () => { this.syncGuide(); this.syncWorkshopLink(); }, true);
     const RO = root.ownerDocument.defaultView?.ResizeObserver;
     if (typeof RO === 'function') {
@@ -507,18 +508,6 @@ export class App {
       el.style.setProperty('--door-scale', String(sceneRect.width / 1586));
       el.style.setProperty('--door-left', `${sceneRect.left}px`);
       el.style.setProperty('--door-top', `${sceneRect.top}px`);
-      const illustrated = this.regions.scene.querySelector('.scene-illustrated') !== null;
-      const designW = illustrated ? 1586 : 1280;
-      const scale = sceneRect.width / designW;
-      // 插画天花：大门止于 x160，仓库从 x655/y70 起，接待从 y250 起。灰盒热点从 y110 起。
-      const left = illustrated ? 164 : 128;
-      const width = illustrated ? 464 : 372;
-      el.style.setProperty('--growth-left', `${sceneRect.left + left * scale}px`);
-      el.style.setProperty('--growth-top', `${sceneRect.top + 4 * scale}px`);
-      el.style.setProperty('--growth-width', `${width * scale}px`);
-      // 插画里梁叔头顶约在设计 y=230（1280×720 屏幕 y=200）。框从 y=4 起，底停在头顶之前。
-      const ceiling = illustrated ? 220 : 100;
-      el.style.setProperty('--growth-max-height', `${Math.max(72, ceiling * scale)}px`);
     }
     // R30 通用确认弹窗：固定 1586×992 设计舞台（设计框 D[430,260,740,≥400]）。弹窗尺寸与系统页一致，
     // 不随各页 contain 规则改变；遮罩另按当前页舞台铺满 77% 黑。
@@ -574,6 +563,111 @@ export class App {
       const url = assetUrl(id);
       el.style.setProperty(name, url === null ? 'none' : `url("${url}")`);
     }
+    this.placeGrowthBubble();
+  }
+
+  /**
+   * 把成长气泡挂在任务按钮下方，箭头尖对准按钮水平中心。
+   * 店铺里气泡矩形避开水果机和场景热点：放不下时贴向右侧空档，箭头在气泡顶上左右移动。
+   */
+  private placeGrowthBubble(): void {
+    const bubble = this.opts.root.querySelector<HTMLElement>('[data-testid=growth-summary]');
+    const button = this.opts.root.querySelector<HTMLElement>('[data-testid=quick-order-overlay]');
+    const arrow = bubble?.querySelector<HTMLElement>('[data-testid=growth-bubble-arrow]');
+    if (bubble === null || button === null || arrow == null) return;
+    const view = this.opts.root.ownerDocument.defaultView;
+    if (view === null) return;
+    bubble.style.width = 'max-content';
+    bubble.style.maxWidth = '300px';
+    const natural = Math.ceil(bubble.getBoundingClientRect().width);
+    const buttonRect = button.getBoundingClientRect();
+    if (natural < 8 || buttonRect.width < 2) return;
+    const widthCap = Math.min(300, natural);
+    const gap = 12;
+    const bandTop = buttonRect.bottom + gap;
+    let height = bubble.getBoundingClientRect().height;
+    const place = (bandHeight: number, width: number): { left: number; width: number } | null => {
+      const blocked = this.growthBubbleObstacles(bandTop, bandTop + bandHeight);
+      const margin = 2;
+      const limit = view.innerWidth - margin;
+      const merged: Array<[number, number]> = [];
+      for (const span of blocked.sort((a, b) => a[0] - b[0])) {
+        const last = merged[merged.length - 1];
+        if (last !== undefined && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+        else merged.push([span[0], span[1]]);
+      }
+      const free: Array<[number, number]> = [];
+      let cursor = margin;
+      for (const [start, end] of merged) {
+        if (start > cursor) free.push([cursor, start]);
+        cursor = Math.max(cursor, end);
+      }
+      if (cursor < limit) free.push([cursor, limit]);
+      const center = buttonRect.left + buttonRect.width / 2;
+      const ranked = free.sort((a, b) => {
+        const distance = (span: [number, number]) => span[1] < center ? center - span[1] : span[0] > center ? span[0] - center : 0;
+        const delta = distance(a) - distance(b);
+        return delta !== 0 ? delta : b[0] - a[0];
+      });
+      for (const segment of ranked) {
+        const room = segment[1] - segment[0];
+        const used = Math.min(width, room);
+        if (used < Math.min(width, 160)) continue;
+        const minLeft = Math.max(segment[0], center - used + 10);
+        const maxLeft = Math.min(segment[1] - used, center + 16);
+        if (minLeft > maxLeft + 0.5) continue;
+        const ideal = center - used / 2;
+        return { left: Math.max(minLeft, Math.min(maxLeft, ideal)), width: used };
+      }
+      const fallback = ranked[0];
+      if (fallback === undefined) return { left: Math.max(margin, limit - width), width };
+      const used = Math.min(width, Math.max(0, fallback[1] - fallback[0]));
+      const ideal = center - used / 2;
+      return { left: Math.max(fallback[0], Math.min(fallback[1] - used, ideal)), width: used };
+    };
+    let chosen = place(height, widthCap);
+    if (chosen === null || chosen.width < 8) return;
+    bubble.style.width = `${chosen.width}px`;
+    height = bubble.getBoundingClientRect().height;
+    const again = place(height, chosen.width);
+    if (again !== null && again.width >= 8) chosen = again;
+    bubble.style.width = `${chosen.width}px`;
+    const anchor = bubble.parentElement;
+    const anchorRect = anchor?.getBoundingClientRect() ?? buttonRect;
+    const center = buttonRect.left + buttonRect.width / 2;
+    bubble.style.left = `${chosen.left - anchorRect.left}px`;
+    bubble.style.top = `${bandTop - anchorRect.top}px`;
+    bubble.style.right = 'auto';
+    const arrowLeft = Math.max(-24, Math.min(center - chosen.left - 10, chosen.width - 12));
+    arrow.style.left = `${arrowLeft}px`;
+  }
+
+  /** 与气泡垂直范围相交的水果机和场景热点。整幅剪裁热区改用路径包围盒。 */
+  private growthBubbleObstacles(top: number, bottom: number): Array<[number, number]> {
+    const view = this.opts.root.ownerDocument.defaultView;
+    if (view === null) return [];
+    const nodes = this.opts.root.querySelectorAll<HTMLElement>('[data-testid=scene-machine], .sc-hotspot, [data-testid=scene-coin-slot]');
+    const spans: Array<[number, number]> = [];
+    for (const el of nodes) {
+      const style = view.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      let rect = el.getBoundingClientRect();
+      if (rect.width > view.innerWidth * 0.75 && rect.height > view.innerHeight * 0.75) {
+        const path = el.closest('[data-contour-target]')?.querySelector('path[data-contour-bounds]');
+        if (!(path instanceof SVGGraphicsElement)) continue;
+        let box: DOMRect;
+        try { box = path.getBBox(); } catch { continue; }
+        const host = path.ownerSVGElement?.getBoundingClientRect();
+        if (host === undefined || host.width < 1) continue;
+        const scaleX = host.width / 1586;
+        const scaleY = host.height / 992;
+        rect = new view.DOMRect(host.left + box.x * scaleX, host.top + box.y * scaleY, box.width * scaleX, box.height * scaleY);
+      }
+      if (rect.width < 2 || rect.height < 2) continue;
+      if (rect.bottom <= top + 0.5 || rect.top >= bottom - 0.5) continue;
+      spans.push([rect.left - 1, rect.right + 1]);
+    }
+    return spans;
   }
 
   // ── 渲染 ────────────────────────────────────────────

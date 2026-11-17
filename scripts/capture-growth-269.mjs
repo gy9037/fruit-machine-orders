@@ -356,7 +356,7 @@ async function buildSaves() {
     const growthClaimable = achievedGrowth(false);
     const growthClaimed = achievedGrowth(true);
     const introView = domain.growthChrome(intro, config);
-    growthMeta.intro = { title: '开张试卖', sample: introView.progress, phrases: ['开张试卖 · 接下来可以做这些', introView.progress], panel: '[data-testid=growth-summary]' };
+    growthMeta.intro = { title: '开张试卖', sample: introView.progress, phrases: ['开张试卖', introView.progress, '下一步：'], panel: '[data-testid=growth-summary]' };
     growthMeta.boardR1 = { ...stagePhrase(boardR1, 'R1'), panel: '[data-testid=task-list]' };
     growthMeta.boardR2 = { ...stagePhrase(boardR2, 'R2'), panel: '[data-testid=task-list]' };
     growthMeta.boardR3 = { ...stagePhrase(boardR3, 'R3'), panel: '[data-testid=task-list]' };
@@ -781,16 +781,16 @@ try {
             if (label === '店铺') {
               const fit = await page.evaluate(() => {
                 const box = document.querySelector('[data-testid=growth-summary]');
-                const last = box?.querySelector('[data-growth-task=r1-goal]');
-                const button = box?.querySelector('[data-testid=growth-go-r1-goal]');
-                if (!(box instanceof HTMLElement) || !(last instanceof HTMLElement) || !(button instanceof HTMLElement)) return ['展开框缺了最后一项或去追踪'];
+                const title = box?.querySelector('[data-testid=growth-intro-title]');
+                const button = box?.querySelector('[data-testid=growth-next]');
+                if (!(box instanceof HTMLElement) || !(title instanceof HTMLElement) || !(button instanceof HTMLElement)) return ['气泡缺了标题或下一步'];
                 const problems = [];
-                if (box.scrollHeight > box.clientHeight + 1) problems.push(`展开框要内部滚动 ${box.scrollHeight}>${box.clientHeight}`);
+                if (box.scrollHeight > box.clientHeight + 1) problems.push(`气泡要内部滚动 ${box.scrollHeight}>${box.clientHeight}`);
                 const view = box.getBoundingClientRect();
-                for (const el of [last, button]) {
+                for (const el of [title, button]) {
                   const rect = el.getBoundingClientRect();
                   if (rect.height < 1 || rect.top < view.top - 1 || rect.bottom > view.bottom + 1 || rect.left < view.left - 1 || rect.right > view.right + 1) {
-                    problems.push(`${el.getAttribute('data-testid') || el.getAttribute('data-growth-task')} 不在展开框可视区域内`);
+                    problems.push(`${el.getAttribute('data-testid')} 不在气泡可视区域内`);
                   }
                 }
                 return problems;
@@ -810,20 +810,22 @@ try {
                 await page.waitForTimeout(50);
                 const forced = await page.evaluate(() => {
                   const el = document.querySelector('[data-testid=growth-summary]');
-                  const last = el?.querySelector('[data-growth-task=r1-goal]');
-                  const button = el?.querySelector('[data-testid=growth-go-r1-goal]');
-                  if (!(el instanceof HTMLElement) || !(last instanceof HTMLElement) || !(button instanceof HTMLElement)) return { problems: ['插画展开框缺了最后一项或去追踪'] };
+                  const title = el?.querySelector('[data-testid=growth-intro-title]');
+                  const button = el?.querySelector('[data-testid=growth-next]');
+                  if (!(el instanceof HTMLElement) || !(title instanceof HTMLElement) || !(button instanceof HTMLElement)) return { problems: ['插画气泡缺了标题或下一步'] };
                   const problems = [];
-                  if (el.scrollHeight > el.clientHeight + 1) problems.push(`插画展开框要内部滚动 ${el.scrollHeight}>${el.clientHeight}`);
+                  if (el.scrollHeight > el.clientHeight + 1) problems.push(`插画气泡要内部滚动 ${el.scrollHeight}>${el.clientHeight}`);
                   const view = el.getBoundingClientRect();
-                  for (const node of [last, button]) {
+                  for (const node of [title, button]) {
                     const rect = node.getBoundingClientRect();
-                    if (rect.height < 1 || rect.top < view.top - 1 || rect.bottom > view.bottom + 1 || rect.left < view.left - 1 || rect.right > view.right + 1) problems.push('插画最后一项不在展开框里');
+                    if (rect.height < 1 || rect.top < view.top - 1 || rect.bottom > view.bottom + 1 || rect.left < view.left - 1 || rect.right > view.right + 1) problems.push('插画气泡内容不在框里');
                   }
-                  const stage = document.querySelector('.scene-scale')?.getBoundingClientRect();
-                  const scale = stage && stage.width > 0 ? stage.width / 1586 : 1;
-                  const head = (stage?.top ?? 56) + 230 * scale;
-                  if (view.bottom > head + 1) problems.push(`插画展开框底 ${Math.round(view.bottom)} 压到梁叔头顶 ${Math.round(head)}`);
+                  const machine = document.querySelector('[data-testid=scene-machine]')?.getBoundingClientRect();
+                  if (machine && machine.width > 1) {
+                    const width = Math.max(0, Math.min(view.right, machine.right) - Math.max(view.left, machine.left));
+                    const height = Math.max(0, Math.min(view.bottom, machine.bottom) - Math.max(view.top, machine.top));
+                    if (width > 0.5 && height > 0.5) problems.push(`插画气泡压到水果机 ${Math.round(width)}×${Math.round(height)}`);
+                  }
                   return {
                     problems,
                     box: `x${Math.round(view.x)}–${Math.round(view.right)} y${Math.round(view.y)}–${Math.round(view.bottom)} 高${Math.round(view.height)} scroll ${el.scrollHeight}/${el.clientHeight}`,
@@ -842,8 +844,8 @@ try {
               const box = summary.getBoundingClientRect();
               const bar = chrome.getBoundingClientRect();
               const problems = [];
-              if (which !== '店铺' && (box.top < bar.top - 1 || box.bottom > bar.bottom + 1 || box.left < bar.left - 1 || box.right > bar.right + 1)) {
-                problems.push(`摘要不在顶栏内 (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}×${Math.round(box.height)})`);
+              if (box.top < bar.bottom - 1) {
+                problems.push(`气泡没有挂在顶栏下方 (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}×${Math.round(box.height)})`);
               }
               const selectors = which === '机台'
                 ? ['[data-testid=mc-record]', '[data-testid=machine-growth]', '.mc-cabinet']

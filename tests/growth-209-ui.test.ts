@@ -37,15 +37,23 @@ describe('#209 成长摘要与成长页', () => {
   it('收起后只留任务旁的进度，再点可以展开', async () => {
     const h = await mount({ state: taught().s(), config, guide: false });
     expect(h.text('[data-testid=growth-summary]')).toContain('开张试卖');
-    expect(h.root.querySelectorAll('[data-testid=growth-summary] [data-testid=growth-line]')).toHaveLength(4);
-    expect(h.text('[data-testid=growth-intro-dismiss]')).toContain('收起');
+    expect(h.root.querySelector('[data-testid=growth-summary] [data-testid=growth-line]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-intro-dismiss]')?.getAttribute('aria-label')).toBe('收起');
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    expect(h.root.querySelectorAll('[data-stage=R1] [data-testid=growth-line]')).toHaveLength(4);
+    for (const title of ['自己开机试一局', '做一笔自己的卖果生意', '和一位街坊聊聊', '选一个接下来的成长目标']) {
+      expect(h.text('[data-testid=growth-board]')).toContain(title);
+    }
+    h.click('[data-testid=quick-orders-close]');
     h.click('[data-testid=growth-intro-dismiss]');
     expect(h.state().growth.introDismissed).toBe(true);
     expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.root.querySelector('.growth-anchor.is-open')).toBeNull();
     expect(h.text('[data-testid=growth-chip]')).toContain('开张试卖 0/2');
     h.click('[data-testid=growth-chip]');
-    expect(h.text('[data-testid=growth-summary]')).toContain('收起');
-    expect(h.root.querySelectorAll('[data-testid=growth-summary] [data-testid=growth-line]')).toHaveLength(4);
+    expect(h.root.querySelector('[data-testid=growth-intro-dismiss]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary] [data-testid=growth-line]')).toBeNull();
     expect(h.state().growth.introDismissed).toBe(true);
   });
 
@@ -55,8 +63,12 @@ describe('#209 成长摘要与成长页', () => {
     expect(summary).toContain('已达成');
     expect(summary).toContain('下一阶段');
     expect(h.root.querySelector('[data-testid=growth-intro]')).toBeNull();
-    expect(h.root.querySelectorAll('[data-testid=growth-summary] [data-testid=growth-line]')).toHaveLength(0);
-    expect(h.text('[data-testid=growth-intro-dismiss]')).toContain('收起');
+    expect(h.root.querySelector('[data-testid=growth-summary] [data-testid=growth-line]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-intro-dismiss]')?.getAttribute('aria-label')).toBe('收起');
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    h.click('[data-testid=growth-open-R1]');
+    expect(h.root.querySelectorAll('[data-stage=R1] [data-testid=growth-line]')).toHaveLength(4);
   });
 
   it('成长页可以把追踪从开张试卖切到招揽街坊', async () => {
