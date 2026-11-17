@@ -410,7 +410,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
   const cut = charge.indexOf('（');
   const chargeHtml = charge === '' ? '本次未扣分' : cut < 0 ? `本次${esc(charge)}` : `<span>本次${esc(charge.slice(0, cut))}</span><span>${esc(charge.slice(cut))}</span>`;
   const luckAttr = last?.luck == null ? 'none' : last.luck.playId === 'train' ? 'train' : last.luck.giftCount === 0 ? 'ate' : String(last.luck.giftCount);
-  const residue = last !== null && last.pointGrant > 0 && last.credit !== null ? snapshotPoints(last.pointGrant, last.credit.rate, sc).residue : '';
+  const residue = pending === null && last !== null && last.pointGrant > 0 && last.credit !== null ? snapshotPoints(last.pointGrant, last.credit.rate, sc).residue : '';
   return `<section class="mc-record m35-record at${empty ? ' is-zero' : ''}" data-testid="mc-record" data-luck="${luckAttr}" aria-labelledby="result-h" ${at(PANEL_RECT.record)}>
     <div class="mc-record-mark" aria-hidden="true">${mark}</div>
     <div class="mc-record-main">
