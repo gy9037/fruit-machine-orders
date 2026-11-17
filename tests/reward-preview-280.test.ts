@@ -9,9 +9,11 @@ import {
   cellReward,
   fruitQty,
   LUCK_TOTAL_NOTE,
+  pointGain,
   pointQty,
   referenceTierLine,
   roundGrant,
+  settledPointGain,
   symbolTiers,
 } from '../src/ui/reward-preview';
 import { newState, sampleConfig, seedNextStop } from './helpers';
@@ -260,5 +262,128 @@ describe('#280 奖励按实际所得', () => {
     expect(preview).toContain(LUCK_TOTAL_NOTE);
     expect(preview).not.toContain(`第 ${pending.stops[0]! + 1} 格`);
     spinning.game.close();
+  });
+
+  it('结算后落点格的本局所得读快照：橘子 7 个，不用新尾数重算成 8', async () => {
+    const result = play('orange_small', { orange: 1 });
+    expect(result.after.inventory.fruits.orange).toBe(7);
+    expect(result.pending.newRemainders.orange).toBe(20);
+    const h = await mount({ config, state: result.after });
+    openMachine(h);
+    const label = h.root.querySelector(`.m35-lamp[data-cell-index="${result.cell.index}"]`)?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('本局得橘子 7 个');
+    expect(label).not.toContain('本局得橘子 8 个');
+    expect(label).not.toContain('本局押 1 分得橘子 8 个');
+    expect(label).toContain('下一局押 1 分得橘子 8 个');
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('橘子 +7 个');
+    expect(h.text('.mc-harvest-label')).toBe('本局收获 · 橘子');
+    expect(h.text('[data-testid=machine-harvest-readout]')).toBe('0007');
+    h.game.close();
+  });
+
+  it('积分进位：节能三级、投 185、铃铛 ×20，显示的整分差是 22 不是 21', async () => {
+    const base = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency', level: 3 } }]);
+    const cell = config.machine.cells.find((item) => item.id === 'bell_big_1')!;
+    let state: GameState = { ...base, machine: { ...base.machine, bets: { ...base.machine.bets, bell: 1 } } };
+    state = seedNextStop(state, config, 'bell_big_1');
+    const d = driver(config, state);
+    d.ok({ type: 'InsertCoins', amountMinor: 185 });
+    const beforeWhole = creditBalance(d.s(), config)!.whole;
+    d.ok({ type: 'StartSpin' });
+    const pending = d.s().machine.pendingSpin!;
+    const afterBetWhole = creditBalance(d.s(), config)!.whole;
+    d.ok({ type: 'CompleteSpin', spinId: pending.spinId });
+    const after = d.s();
+    expect(creditBalance(after, config)!.whole - afterBetWhole).toBe(22);
+    expect(creditBalance(after, config)!.whole - beforeWhole + 1).toBe(22);
+    expect(settledPointGain(after.machine.credit!.value, pending.pointGrant, pending.credit!.rate)).toBe(22);
+    const h = await mount({ config, state: after });
+    openMachine(h);
+    const label = h.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"]`)?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('本局得机台积分 22 分');
+    expect(label).not.toContain('本局得机台积分 21 分');
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('机台积分 +22 分');
+    expect(h.text('[data-testid=settle-points]')).not.toBeTruthy();
+    h.click('[data-testid=machine-detail]');
+    expect(h.text('[data-testid=settle-points]')).toContain('机台积分 +22 分');
+    expect(h.text('.mc-harvest-label')).toBe('本局收获 · 机台分');
+    expect(h.text('[data-testid=machine-harvest-readout]')).toBe('0022');
+    h.game.close();
+  });
+
+  it('LUCK 同一种水果中两次时，整局显示等于共用一份旧尾数后的入库数', async () => {
+    const oranges = config.machine.cells.filter((cell) => cell.symbolId === 'orange' && cell.multiplier === 10);
+    expect(oranges).toHaveLength(2);
+    const cfg = structuredClone(config);
+    const luck = cfg.machine.luck!;
+    luck.giftCounts = [{ lamps: 2, weight: 1 }];
+    luck.giftWeights[luck.profileId] = cfg.machine.cells.map((cell) => (oranges.some((item) => item.index === cell.index) ? 2 : 0));
+    const base = newState(cfg);
+    base.inventory.remainders.orange = 35;
+    base.machine.bets.orange = 1;
+    const luckCell = cfg.machine.cells.find((cell) => cell.symbolId === null)!;
+    const seeded = seedNextStop(base, cfg, luckCell.id);
+    const d = driver(cfg, seeded);
+    d.fund();
+    const funded = d.s();
+    d.ok({ type: 'StartSpin' });
+    const pending = d.s().machine.pendingSpin!;
+    const grant = roundGrant(cfg, funded, pending.stops);
+    d.ok({ type: 'CompleteSpin', spinId: pending.spinId });
+    const after = d.s();
+    const stored = (after.inventory.fruits.orange ?? 0) - (funded.inventory.fruits.orange ?? 0);
+    expect(stored).toBe(grant.fruits.orange ?? 0);
+    expect(stored).toBe(after.machine.lastSpin?.fruitGrant.orange ?? 0);
+    const h = await mount({ config: cfg, state: after });
+    openMachine(h);
+    expect(h.text('[data-testid=mc-result-gain]')).toContain(`橘子 +${stored} 个`);
+    expect(h.text('[data-testid=machine-harvest-readout]')).toBe(String(stored).padStart(4, '0'));
+    const doubled = oranges.reduce((sum, cell) => sum + fruitQty(cellReward(cfg, funded, cell.index).live, 'orange'), 0);
+    expect(doubled).toBeGreaterThanOrEqual(stored);
+    for (const cell of oranges) {
+      const lamp = h.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"]`)?.getAttribute('aria-label') ?? '';
+      expect(lamp).toContain(`本局整局得橘子 ${stored} 个`);
+    }
+    h.game.close();
+  });
+
+  it('上局收获和数码屏：水果局写个数，积分局写分，空奖写未中', async () => {
+    const fruit = play('apple_big_1', { apple: 1 });
+    const fruitUi = await mount({ config, state: fruit.after });
+    openMachine(fruitUi);
+    expect(fruitUi.text('[data-testid=mc-result-gain]')).toContain('苹果 +20 个');
+    expect(fruitUi.text('[data-testid=mc-result-gain]')).not.toContain('机台积分 +0');
+    expect(fruitUi.text('.mc-harvest-label')).toBe('本局收获 · 苹果');
+    expect(fruitUi.text('[data-testid=machine-harvest-readout]')).toBe('0020');
+    fruitUi.game.close();
+
+    const point = play('bell_big_1', { bell: 1 });
+    const pointUi = await mount({ config, state: point.after });
+    openMachine(pointUi);
+    const gained = settledPointGain(point.after.machine.credit!.value, point.pending.pointGrant, point.pending.credit!.rate);
+    expect(pointUi.text('[data-testid=mc-result-gain]')).toContain(`机台积分 +${gained} 分`);
+    expect(pointUi.text('.mc-harvest-label')).toBe('本局收获 · 机台分');
+    expect(pointUi.text('[data-testid=machine-harvest-readout]')).toBe(String(gained).padStart(4, '0'));
+    pointUi.game.close();
+
+    const empty = play('bar_120', { apple: 1 });
+    const emptyUi = await mount({ config, state: empty.after });
+    openMachine(emptyUi);
+    expect(emptyUi.text('[data-testid=mc-result-gain]')).toContain('未中');
+    expect(emptyUi.text('.mc-harvest-label')).toBe('本局收获 · 未中');
+    expect(emptyUi.text('[data-testid=machine-harvest-readout]')).toBe('0000');
+    emptyUi.game.close();
+  });
+
+  it('预览的积分按当前机台价值加奖励后的整分差，含原有零头', () => {
+    const base = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency', level: 3 } }]);
+    const cell = config.machine.cells.find((item) => item.id === 'bell_big_1')!;
+    const d = driver(config, { ...base, machine: { ...base.machine, bets: { ...base.machine.bets, bell: 1 } } });
+    d.ok({ type: 'InsertCoins', amountMinor: 185 });
+    const state = d.s();
+    const view = cellReward(config, state, cell.index);
+    const rate = currentModifiers(state, config).creditRate!;
+    expect(pointQty(view.live)).toBe(pointGain(state.machine.credit!.value, 2000, rate));
+    expect(pointQty(view.live)).toBe(22);
   });
 });

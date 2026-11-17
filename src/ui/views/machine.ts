@@ -2,7 +2,7 @@
 // 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
 // #120 机台分账：投币换机台分、押分只扣整数分；余额、可押整数分、还差金额都读领域 creditBalance／coinsNeeded，UI 不另算。
 
-import { betCost, tutorialFacts, coinsNeeded, creditBalance, currentModifiers, pointsFor, scaleFloor, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState, upgradeCostMinor, upgradeSalesNeedMinor, CLASSIC_PROFILE_LABEL, MIXED_PROFILE_LABEL, MIXED_RULE_VERSION, SYSTEMS_PILOT_NOTICE } from '../../domain';
+import { betCost, tutorialFacts, coinsNeeded, creditBalance, currentModifiers, scaleFloor, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState, upgradeCostMinor, upgradeSalesNeedMinor, CLASSIC_PROFILE_LABEL, MIXED_PROFILE_LABEL, MIXED_RULE_VERSION, SYSTEMS_PILOT_NOTICE } from '../../domain';
 import type { CreditBalance, GameState, PendingSpin, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, inventoryFruitIcon, symbolDrawAsset, symbolDrawId } from '../assets';
 import { betPresetTarget } from '../bets';
@@ -11,7 +11,7 @@ import type { Ctx } from '../ctx';
 import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioText, SLOT_NAMES, symbolName } from '../format';
 import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolIsPoint, symbolRewardName, visibleFruits } from '../fruits';
 import { iconTier, symbolIconTier, topMultiplier } from '../lamp-size';
-import { betHitLines, cellReward, LUCK_TOTAL_NOTE, referenceTierLabel, referenceTierLine, rewardJoin, symbolTiers } from '../reward-preview';
+import { betHitLines, cellReward, LUCK_TOTAL_NOTE, referenceTierLabel, referenceTierLine, rewardJoin, settledPointGain, symbolTiers } from '../reward-preview';
 import { renderFirstRepair } from './first-repair';
 import { artDigits, coinC2Chute, coinC2Slot, coinChute, pageArt } from '../page-art';
 import { guideUiState } from '../guide';
@@ -165,8 +165,10 @@ function lamps(ctx: Ctx, s: GameState): string {
       const labelEdge = pos.row === 1 ? 'top' : pos.row === 7 ? 'bottom' : pos.col === 1 ? 'left' : 'right';
       const reward = cellReward(ctx.config, s, cell.index);
       const giftText = gift === undefined ? '' : gift === 'payout' ? '，送灯押中' : gift === 'empty' ? '，送灯未押' : '，送灯被吃';
+      const revealed = hit || gift === 'payout';
+      const settled = revealed ? settledCellText(ctx, s, cell.index) : '';
       const live = reward.liveText === null ? '' : `；${reward.liveText}`;
-      const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}（${tier.label}图标）：${reward.referenceText}${live}${bet > 0 ? '，已押' : ''}${running ? '，跑灯中' : ''}${hit ? '，本局落点' : ''}${giftText}`;
+      const label = `第 ${cell.index + 1} 格 ${name} ×${cell.multiplier}（${tier.label}图标）：${reward.referenceText}${settled}${live}${bet > 0 ? '，已押' : ''}${running ? '，跑灯中' : ''}${hit ? '，本局落点' : ''}${giftText}`;
       const cutId = symbolDrawId(cell.symbolId, assetUrl) ?? (assetUrl(`lamp-symbol-${cell.symbolId}`) === null ? null : `lamp-symbol-${cell.symbolId}`);
       const cut = cutId === null ? null : assetUrl(cutId);
       const tile = cut !== null || TILE[cell.symbolId] === undefined ? null : assetUrl(`symbol-tile-${TILE[cell.symbolId]}`);
@@ -187,6 +189,33 @@ function lamps(ctx: Ctx, s: GameState): string {
       </div>`;
     })
     .join('');
+}
+
+/** 已经亮出的落点或送灯：本局数字只读该局快照，不用结算后的新尾数重算。 */
+function settledCellText(ctx: Ctx, s: GameState, cellIndex: number): string {
+  const spin = s.machine.pendingSpin ?? s.machine.lastSpin;
+  if (spin === null) return '';
+  const hit = spin.base.find((row) => row.cellIndex === cellIndex && row.rawScore > 0);
+  if (hit === undefined) return '';
+  const same = spin.base.filter((row) => row.rawScore > 0 && row.symbolId === hit.symbolId).length;
+  const prefix = same > 1 ? '；本局整局得' : '；本局得';
+  if (symbolIsPoint(ctx.config, hit.symbolId)) {
+    const rate = spin.credit?.rate;
+    const value = s.machine.credit?.value;
+    if (rate === undefined || value === undefined) return '';
+    const gained = s.machine.pendingSpin !== null
+      ? 0
+      : settledPointGain(value, spin.pointGrant, rate);
+    const points = s.machine.pendingSpin !== null ? null : gained;
+    if (points === null) return '';
+    return `${prefix}机台积分 ${points} 分`;
+  }
+  const fruits = symbolFruits(ctx.config, hit.symbolId);
+  const parts = fruits
+    .map((id) => `${fruitName(id)} ${spin.fruitGrant[id] ?? 0} 个`)
+    .filter((text) => !text.endsWith(' 0 个') || fruits.length === 1);
+  if (parts.length === 0) return '';
+  return `${prefix}${parts.join('、')}`;
 }
 
 function centerDisplay(ctx: Ctx, s: GameState, ui: SpinUi): string {
@@ -322,7 +351,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
     charge = spinCharge(last, sc);
     const wins = last.base.filter((h) => h.rawScore > 0);
     const grants = Object.entries(last.fruitGrant).filter(([, qty]) => qty > 0);
-    pointLine = lastSpinPoints(last, sc);
+    pointLine = lastSpinPoints(s, last, sc);
     if (wins.length === 0) {
       const where = last.base.map((h) => symbolName(h.symbolId)).join('、');
       fruitLine = '0 个';
@@ -395,20 +424,52 @@ function resultCard(ctx: Ctx, s: GameState): string {
     </div>
     <div class="m35-record-side">
       ${empty ? '' : `<span class="m35-record-tag" data-tag="${esc(tag)}">${tag === '已入库' ? icon('check') : ''}${esc(tag)}</span>`}
-      <span class="m35-record-point"><small>得分</small><b class="num">${esc(pointLine)}</b></span>
+      <span class="m35-record-point" data-testid="mc-result-gain"><small>本局所得</small><b class="num">${gainHtml(s, pending !== null, last)}</b></span>
       <button type="button" class="mc-detail-btn" data-action="machine-detail" data-testid="machine-detail"${empty ? ' hidden' : ''}${canDetail ? '' : ` disabled title="${esc(disabledReason)}"`}>查看明细 ›</button>
     </div>
   </section>`;
 }
 
+/** 收获卡右侧：水果写个数，积分写本局实际加上的整分，空奖写未中。只读快照。 */
+function gainHtml(s: GameState, pending: boolean, last: SpinRecord | null): string {
+  if (pending) return '开奖中';
+  if (last === null) return '—';
+  const lines = Object.entries(last.fruitGrant)
+    .filter(([, qty]) => qty > 0)
+    .map(([id, qty]) => `${fruitName(id)} +${qty} 个`);
+  if (last.pointGrant > 0 && last.credit !== null && s.machine.credit !== null) {
+    lines.push(`机台积分 +${settledPointGain(s.machine.credit.value, last.pointGrant, last.credit.rate)} 分`);
+  }
+  if (lines.length === 0) return '未中';
+  return lines.map((line) => `<span>${esc(line)}</span>`).join('');
+}
+
+/** 数码屏只放数字。有积分显示增加的整分；否则显示入库个数；空奖为 0，标签写未中。 */
+function harvestView(s: GameState): { digits: string; label: string; aria: string } {
+  if (s.machine.pendingSpin !== null) return { digits: '0000', label: '本局收获', aria: '开奖中，尚未入库' };
+  const last = s.machine.lastSpin;
+  if (last === null) return { digits: '0000', label: '本局收获', aria: '尚无收获记录' };
+  const fruits = Object.entries(last.fruitGrant).filter(([, qty]) => qty > 0);
+  const points = last.pointGrant > 0 && last.credit !== null && s.machine.credit !== null
+    ? settledPointGain(s.machine.credit.value, last.pointGrant, last.credit.rate)
+    : 0;
+  if (points > 0) return { digits: String(points).padStart(4, '0'), label: '本局收获 · 机台分', aria: `本局收获 · 机台分 ${points}` };
+  if (fruits.length > 0) {
+    const total = fruits.reduce((sum, [, qty]) => sum + qty, 0);
+    const names = fruits.map(([id]) => fruitName(id)).join('、');
+    return { digits: String(total).padStart(4, '0'), label: `本局收获 · ${names}`, aria: `本局收获 · ${names} ${total}` };
+  }
+  return { digits: '0000', label: '本局收获 · 未中', aria: '未中' };
+}
+
 /**
  * 上局积分文案（#141 R5B）：只表示加到机台积分的那笔价值，绝不与水果互换。
- * 机台分账局按当局每分成本折算为整分数，同时给出币值；旧钱包扣注局（迁移前）没有积分，返回“+0 分”。
+ * 整分差含发奖前机台零头的进位。
  */
-function lastSpinPoints(spin: SpinRecord, sc: number): string {
+function lastSpinPoints(s: GameState, spin: SpinRecord, sc: number): string {
   if (spin.pointGrant <= 0) return '机台积分 +0 分';
-  if (spin.credit === null) return `+${money(spin.pointGrant, sc)} 币（旧钱包扣注局无积分）`;
-  return `机台积分 +${pointsFor(spin.pointGrant, spin.credit.rate)} 分`;
+  if (spin.credit === null || s.machine.credit === null) return `+${money(spin.pointGrant, sc)} 币（旧钱包扣注局无积分）`;
+  return `机台积分 +${settledPointGain(s.machine.credit.value, spin.pointGrant, spin.credit.rate)} 分`;
 }
 
 /** 本局扣费文字：机台分开奖为“扣 N 分（每分 R 币）”，旧钱包扣注局（含迁移前待开奖）为“已扣款 X 币”。 */
@@ -459,9 +520,9 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
   rows.push(`<dt>上局水果</dt><dd data-testid="settle-fruits">${fruitText}</dd>`);
   const pointText = last.pointGrant <= 0
     ? '机台积分 +0 分'
-    : last.credit === null
+    : last.credit === null || s.machine.credit === null
       ? `+${money(last.pointGrant, sc)} 币（旧钱包扣注局无积分）`
-      : `机台积分 +${pointsFor(last.pointGrant, last.credit.rate)} 分（机台金币 +${money(last.pointGrant, sc)} 币）`;
+      : `机台积分 +${settledPointGain(s.machine.credit.value, last.pointGrant, last.credit.rate)} 分（机台金币 +${money(last.pointGrant, sc)} 币）`;
   rows.push(`<dt>上局得分</dt><dd data-testid="settle-points">${esc(pointText)}</dd>`);
   // 奖励只读本局快照（#103）：水果来自 valueAfterModifiers／fruitGrant，不按当前图案映射推导，
   // 因此迁移前旧局（如铃铛→梨）与旧果篮快照都按当时结果展示；#141 R5B 的积分局没有水果记录。
@@ -793,13 +854,29 @@ function presetReason(ctx: Ctx, s: GameState, target: Record<string, number>): s
 /** 左下存货（标题牌 64,518；绿木板 62,574,654,189；信息条 62,773；三入口 833）：四果、材料/增强件/三槽为实时值。 */
 const COUNT_NAME: Record<string, string> = { bar: 'BAR', seven: '77', star: '双星', bell: '铃铛', watermelon: '西瓜', papaya: '木瓜', orange: '橘子', apple: '苹果' };
 
-/** 已押图案的单格命中预览。对所有已押图案同等列出，不读 pendingSpin 的落点。 */
+function rewardTierMarkup(line: string): string {
+  const parts = line.split(' · ');
+  const main = (text: string, primary: boolean): string => {
+    const matched = /^(大|小)?\s*(\d+)\s*(个|分)$/.exec(text.trim());
+    if (matched === null) return primary ? `<b class="m35-reward-main">${esc(text)}</b>` : `<small>${esc(text)}</small>`;
+    const rank = matched[1] ?? '';
+    const num = matched[2] ?? '';
+    const unit = matched[3] ?? '';
+    if (!primary) return `<small> · ${esc(`${rank} ${num} ${unit}`.trim())}</small>`;
+    return `<b class="m35-reward-main">${rank === '' ? '' : `<i>${esc(rank)}</i> `}${esc(num)} <em>${esc(unit)}</em></b>`;
+  };
+  const high = parts[0] ?? line;
+  const low = parts[1];
+  return low === undefined ? main(high, true) : `${main(high, true)}${main(low, false)}`;
+}
+
+/** 已押图案的单格命中预览。放在机台押分键下方，不压左侧板块。不读 pendingSpin。 */
 function betPreview(ctx: Ctx, s: GameState): string {
   const lines = betHitLines(ctx.config, s, awardOrder(ctx));
   const body = lines.length === 0
     ? '<span data-testid="bet-preview-empty">尚未押分</span>'
     : lines.map((line) => `<span data-symbol="${esc(line.symbolId)}">${esc(line.text)}</span>`).join('');
-  return `<p class="mc-bet-preview at" data-testid="bet-reward-preview" aria-label="押分预览" ${at([118, 754, 584, 66])}>${body}<small>${esc(LUCK_TOTAL_NOTE)}</small></p>`;
+  return `<p class="mc-bet-preview at" data-testid="bet-reward-preview" aria-label="押分预览" ${at([768, 951, 680, 20])}>${body}<small>${esc(LUCK_TOTAL_NOTE)}</small></p>`;
 }
 
 /** R18 左侧净板：上局收获 → 存货 → 中奖次数 → 奖品一览。所得读展示换算，不写概率。 */
@@ -832,8 +909,7 @@ function stockOverview(ctx: Ctx, s: GameState): string {
     .map((id) => {
       const tiers = symbolTiers(ctx.config, s, id);
       const line = referenceTierLine(tiers);
-      const [high, low] = line.split(' · ');
-      const amounts = low === undefined ? `<b>${esc(line)}</b>` : `<b>${esc(high ?? line)}</b><small> · ${esc(low)}</small>`;
+      const amounts = rewardTierMarkup(line);
       const label = referenceTierLabel(ctx.config, s, id);
       return `<button type="button" class="m35-reward-cell" data-award="${esc(id)}" data-action="bet-rule" data-arg="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}">
         <span class="m35-reward-symbol">${img(symbolCut(id), 'm35-reward-symbol-img', 28)}</span>
@@ -890,12 +966,7 @@ export function renderMachine(ctx: Ctx): string {
   const last = s.machine.lastSpin;
   // 有 pending/last 时，结果纸是主信息；开台准备的“第一笔生意”大卡不能再压住它。
   const hasResult = last !== null || s.machine.pendingSpin !== null;
-  // Only settled point value is convertible using the rate locked by that spin.
-  const harvest = s.machine.pendingSpin === null && last !== null && last.pointGrant > 0 && last.credit !== null
-    ? pointsFor(last.pointGrant, last.credit.rate) : null;
-  const harvestLabel = s.machine.pendingSpin !== null ? '开奖中，积分尚未入库' : last === null ? '尚无收获记录'
-    : last.pointGrant > 0 && last.credit === null ? '本局积分无法按历史分值换算，请查看明细'
-    : harvest === null ? '本局无积分奖励' : `机台积分 +${harvest} 分`;
+  const harvest = harvestView(s);
   // 缺件不冒充生产件：R22 已补减分键三态、灯面与押分窗框，本轮不再列这三项。
   const missing = [
     'G-LUCK 特殊奖为候选规则，待用户确认；不是原厂参数',
@@ -929,9 +1000,9 @@ export function renderMachine(ctx: Ctx): string {
           ${layer(BET_PANEL_ID, [785, 800, 616, 169], 'm35-bet-panel-art')}
           <span class="mc-expansion-cover m35-cover at" ${at([964, 718, 74, 74])} aria-hidden="true"></span><span class="mc-expansion-cover m35-cover at" ${at([1050, 718, 74, 74])} aria-hidden="true"></span>
           <div class="mc-marquee">
-            <span class="mc-readout-label mc-harvest-label m35-readout-label at" aria-hidden="true" ${at(READOUT_BOX.leftLabel)}>本局收获</span>
+            <span class="mc-readout-label mc-harvest-label m35-readout-label at" aria-hidden="true" ${at(READOUT_BOX.leftLabel)}>${esc(harvest.label)}</span>
             <span class="mc-readout-label mc-credit-label m35-readout-label at" aria-hidden="true" ${at(READOUT_BOX.rightLabel)}>可用机台分</span>
-            <div class="mc-credit m35-readout at" ${at(READOUT_BOX.left)}><b class="num" role="img" data-testid="machine-harvest-readout" aria-label="${esc(harvestLabel)}"><span aria-hidden="true">${artDigits(String(harvest ?? 0).padStart(4, '0'))}</span></b></div>
+            <div class="mc-credit m35-readout at" ${at(READOUT_BOX.left)}><b class="num" role="img" data-testid="machine-harvest-readout" aria-label="${esc(harvest.aria)}"><span aria-hidden="true">${artDigits(harvest.digits)}</span></b></div>
             <div class="mc-credit m35-readout at" ${at(READOUT_BOX.right)}><b class="num" data-testid="machine-credit-readout" aria-label="${esc(`机台积分 ${credit === null ? 0 : credit.whole} 分`)}">${artDigits(String(credit === null ? 0 : credit.whole).padStart(4, '0'))}</b></div>
             ${credit === null ? '' : `<button type="button" class="mc-coin-slot m35-coin-slot at" data-action="credit-insert" data-testid="machine-coin-slot" ${at(COIN_HIT)} aria-label="投币口：投币换机台分，现可押 ${credit.whole} 分" title="${esc(coinTrial.ok ? '投币口' : coinTrial.reason)}"${coinOk ? '' : ' disabled'}>${coinC2Slot('mc-coin-chute') ?? coinChute('mc-coin-chute')}</button>`}
           </div>
@@ -971,7 +1042,7 @@ export function betRuleBody(ctx: Ctx, symbolId: string): string {
     const fixed = `押 1 分停在 ×${c.multiplier} 格 → ${rewardJoin(view.reference) || '0'}`;
     const live = bet <= 0
       ? '<br>本局未押'
-      : `<br>本局押 ${bet} 分停在 ×${c.multiplier} 格 → ${esc(rewardJoin(view.live) || '0')}`;
+      : `<br>下一局押 ${bet} 分停在 ×${c.multiplier} 格 → ${esc(rewardJoin(view.live) || '0')}`;
     return `<li>${esc(fixed)}${live}</li>`;
   }).join('');
   const rate = state === null ? null : currentModifiers(state, ctx.config).creditRate;
@@ -988,7 +1059,7 @@ export function betRuleBody(ctx: Ctx, symbolId: string): string {
     <h3>每押 1 分与本局试算</h3>
     <ul data-testid="reward-conversions">${preview}</ul>
     <p>每押 1 分花 ${perBet} 币（当前每分成本），每 1 得分值 ${perScore} 币奖励价值，奖励价值 ÷ 果价 = 个数，不足一个记尾数。${prices === '' ? '' : `${prices}。`}</p>
-    <p>上面的「押 1 分」不计组件、不计旧尾数。本局试算含当前组件和旧尾数，只说明单独命中该格。${esc(LUCK_TOTAL_NOTE)}。</p>
+    <p>上面的「押 1 分」不计组件、不计旧尾数。下一局一行按当前押分、组件、旧尾数和机台里已有的零头试算，只说明单独命中该格。${esc(LUCK_TOTAL_NOTE)}。</p>
     ${convert}
     <ul>${cells.map((c) => `<li>第 ${c.index + 1} 格 · ×${c.multiplier}（${iconTier(c.multiplier).label}图标）</li>`).join('')}</ul>
     <p class="muted">图标大小按倍率分档（${esc(tiers)}），只影响显示，不改变概率；倍率不是命中概率，24 格不代表等概率。格位排列与权重是项目设定，不是原厂参数。</p>`;
