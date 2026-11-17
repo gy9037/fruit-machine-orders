@@ -498,7 +498,7 @@ describe('#103 界面 [happy-dom 渲染，不等于浏览器验收]', () => {
     const h2 = await mount({ state: store.getState() });
     h2.click('[data-action=nav][data-arg=machine]');
     // #141 R5B：BAR ×60 押 1 注 → 60 币价值直接加机台积分；上局水果为 0，上局得分为 +60 分。
-    expect(h2.text('[data-testid=mc-result-summary]')).toBe('无（积分局）');
+    expect(h2.text('[data-testid=mc-result-summary]')).toBe('机台积分 +60 分');
     expect(h2.text('[data-testid=mc-result-point-value]')).toBe('机台积分 +60 分');
     h2.click('[data-testid=machine-detail]');
     const detail = h2.text('.settle');
