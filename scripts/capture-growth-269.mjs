@@ -1,4 +1,5 @@
 // #269：拍任务页上的阶段日任务。1280×720 和 1440×900。
+// #279：同一窗口再查任务面板的字号、行高、文字溢出和按钮重叠。
 // 截完对同一帧再查一次：预期文字还在，中心落在自己身上。
 // 用法：node scripts/capture-growth-269.mjs <预览地址> <输出目录>
 // 公开资源即可。私有资源那遍不在这里跑。
@@ -324,12 +325,36 @@ async function buildSaves() {
     const boardR3 = kept.boardR3;
     const boardR4 = kept.boardR4;
     const boardDone = kept.boardDone;
+    const visibleSample = (progress) => {
+      const mark = '，还差 ';
+      const at = String(progress).indexOf(mark);
+      if (at < 0) return progress;
+      const rest = progress.slice(at + 1);
+      const stop = rest.indexOf('。');
+      if (stop >= 0 && stop < rest.length - 1) return rest.slice(0, stop + 1);
+      return rest;
+    };
     const stagePhrase = (state, stageId) => {
       const stage = domain.growthBoard(state, config).find((row) => row.id === stageId);
       const line = stage.lines.find((row) => !row.done) ?? stage.lines[0];
-      const sample = stage.achieved ? '已永久记下' : (line?.progress || stage.status);
+      const sample = stage.achieved ? '已永久记下' : visibleSample(line?.progress || stage.status);
       return { title: stage.name, sample, phrases: [stage.name, sample] };
     };
+    const achievedGrowth = (claimed) => {
+      const state = base();
+      state.growth.r1Spin = fact('spin');
+      state.growth.r1Sale = fact('sale');
+      state.growth.anchorSeq = 1;
+      state.growth.stageR1 = fact('R1');
+      state.growth.stageR2 = fact('R2');
+      state.growth.stageR3 = fact('R3');
+      state.growth.stageR4 = fact('R4');
+      state.growth.tracked = 'R2';
+      if (claimed) state.growth.claimedFamilies = ['retail-v1:R2', 'retail-v1:R3', 'retail-v1:R4'];
+      return open(state);
+    };
+    const growthClaimable = achievedGrowth(false);
+    const growthClaimed = achievedGrowth(true);
     const introView = domain.growthChrome(intro, config);
     growthMeta.intro = { title: '开张试卖', sample: introView.progress, phrases: ['开张试卖 · 接下来可以做这些', introView.progress], panel: '[data-testid=growth-summary]' };
     growthMeta.boardR1 = { ...stagePhrase(boardR1, 'R1'), panel: '[data-testid=task-list]' };
@@ -342,6 +367,7 @@ async function buildSaves() {
     const saves = {
       r1: r1Open, r2: r2Open, ready, gap, empty, legacy, r3, claimed, carriedWith, carriedEmpty,
       intro, boardR1, boardR2, boardR3, boardR4, boardDone, upgrade: kept.upgrade,
+      growthClaimable, growthClaimed,
     };
     const titles = { sell_any: '卖出水果', fulfil: '完成订单', revisit: '和街坊聊聊', repeat_sale: '熟客再来买', equipped_sale: '卖掉配装产出的果', clear_surplus: '整理闲置', independent_spin: '自己开机' };
     EXPECTED.r3 = r3Labels.map((id) => titles[id]);
@@ -373,6 +399,8 @@ const SHOTS = [
   ['claimed', 'daily', '一张卡已经领完，状态是已领取，旁边没有跳转。'],
   ['carriedWith', 'daily', '今天有卡，下面另有一组之前完成还能领。'],
   ['carriedEmpty', 'daily', '今天没有卡，仍写今天暂无合适任务，下面另有一组之前完成还能领。'],
+  ['growthClaimable', 'growth', '四个阶段都已永久达成，招揽街坊的奖励可领取。'],
+  ['growthClaimed', 'growth', '四个阶段都已永久达成，奖励已经领取。'],
 ];
 
 const EXPECTED = {
@@ -385,6 +413,8 @@ const EXPECTED = {
   claimed: ['已领取'],
   carriedWith: ['卖出水果', '之前完成、还能领'],
   carriedEmpty: ['今天暂无合适任务', '之前完成、还能领'],
+  growthClaimable: ['招揽街坊', '可领取', '12 币', '已永久记下'],
+  growthClaimed: ['招揽街坊', '已领取', '已永久记下'],
 };
 
 function pinClock(context) {
@@ -427,8 +457,100 @@ async function openTasks(browser, save, viewport, tab) {
   return { context, page };
 }
 
+function measureTaskPanel() {
+  const problems = [];
+  const panel = document.querySelector('.task-panel-body');
+  if (!(panel instanceof HTMLElement)) {
+    problems.push('没有任务面板');
+    return problems;
+  }
+  const phone = document.querySelector('[data-testid=task-phone]');
+  if (phone instanceof HTMLElement) {
+    const rect = phone.getBoundingClientRect();
+    if (rect.width < 1 || rect.left < -1 || rect.right > window.innerWidth + 1 || rect.top < -1 || rect.bottom > window.innerHeight + 1) {
+      problems.push(`手机超出视口 (${Math.round(rect.left)},${Math.round(rect.top)} ${Math.round(rect.width)}×${Math.round(rect.height)})`);
+    }
+  }
+  const shown = (el) => {
+    for (let node = el; node instanceof Element; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      if (node instanceof HTMLDetailsElement && !node.open && !el.closest('summary')) return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width >= 1 && rect.height >= 1;
+  };
+  if (panel.scrollWidth > panel.clientWidth + 3) problems.push(`任务面板横向溢出 ${panel.scrollWidth}>${panel.clientWidth}`);
+  for (const el of panel.querySelectorAll('.task-list, .task-row, .growth-stage, .growth-stage-head, .growth-lines li, .task-actions, .task-help, .task-aside')) {
+    if (!(el instanceof HTMLElement) || !shown(el)) continue;
+    if (el.scrollWidth > el.clientWidth + 3) {
+      const label = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+      problems.push(`容器横向溢出 ${el.className}：「${label}」 ${el.scrollWidth}>${el.clientWidth}`);
+    }
+  }
+  const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  let textNode = walker.nextNode();
+  while (textNode) {
+    const raw = textNode.textContent || '';
+    const compact = raw.replace(/\s+/g, '');
+    const parent = textNode.parentElement;
+    if (compact && parent instanceof HTMLElement && shown(parent)) {
+      const style = getComputedStyle(parent);
+      const size = Number.parseFloat(style.fontSize);
+      const inTitle = parent.closest('h2, h3, .growth-line-name') !== null;
+      const min = inTitle ? 17 : 16;
+      const snippet = compact.slice(0, 12);
+      if (!(size >= min - 0.1)) problems.push(`字号 ${size}px < ${min}：「${snippet}」`);
+      const line = style.lineHeight === 'normal' ? size * 1.2 : Number.parseFloat(style.lineHeight);
+      const ratio = size > 0 ? line / size : 0;
+      if (!(ratio >= 1.39)) problems.push(`行高 ${ratio.toFixed(2)} < 1.4：「${snippet}」`);
+      const range = document.createRange();
+      range.selectNodeContents(textNode);
+      const rect = range.getBoundingClientRect();
+      const box = parent.getBoundingClientRect();
+      if (rect.width > 1 && (rect.right > box.right + 2 || rect.left < box.left - 2)) {
+        problems.push(`文字溢出：「${snippet}」`);
+      }
+    }
+    textNode = walker.nextNode();
+  }
+  const buttons = [...panel.querySelectorAll('button')].filter((button) => button instanceof HTMLElement && shown(button));
+  for (const button of buttons) {
+    const rect = button.getBoundingClientRect();
+    const label = (button.textContent || '').replace(/\s+/g, ' ').trim();
+    if (rect.height < 31.5) problems.push(`按钮「${label}」高度 ${rect.height.toFixed(1)} < 32`);
+    const tops = [];
+    const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    let node = texts.nextNode();
+    while (node) {
+      if ((node.textContent || '').trim() !== '') {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const piece of range.getClientRects()) if (piece.width > 0 && piece.height > 0) tops.push(piece.top);
+      }
+      node = texts.nextNode();
+    }
+    if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 2) problems.push(`按钮「${label}」折成两行`);
+  }
+  for (let i = 0; i < buttons.length; i += 1) {
+    for (let j = i + 1; j < buttons.length; j += 1) {
+      const a = buttons[i].getBoundingClientRect();
+      const b = buttons[j].getBoundingClientRect();
+      const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (width > 1 && height > 1) {
+        const left = (buttons[i].textContent || '').replace(/\s+/g, ' ').trim();
+        const right = (buttons[j].textContent || '').replace(/\s+/g, ' ').trim();
+        problems.push(`按钮重叠「${left}」和「${right}」`);
+      }
+    }
+  }
+  return problems;
+}
+
 async function audit(page, name) {
-  return page.evaluate((expected) => {
+  const readable = await page.evaluate(measureTaskPanel);
+  const result = await page.evaluate((expected) => {
     const problems = [];
     const root = document.querySelector('[data-testid=quick-orders-dialog]');
     if (!(root instanceof HTMLElement)) {
@@ -511,6 +633,8 @@ async function audit(page, name) {
     }
     return { problems, text };
   }, EXPECTED[name]);
+  result.problems.push(...readable);
+  return result;
 }
 
 const saves = await buildSaves();
@@ -741,6 +865,10 @@ try {
           return expected.filter((phrase) => !text.includes(phrase)).map((phrase) => `缺少「${phrase}」`);
         }, phrases);
         if (problems.length > 0) throw new Error(problems.join('；'));
+        if (mode === 'growth') {
+          const readable = await page.evaluate(measureTaskPanel);
+          if (readable.length > 0) throw new Error(readable.join('；'));
+        }
         if (mode === 'scene' || mode === 'growth') {
           const seen = await page.evaluate(({ title, sample, panel }) => {
             const root = document.querySelector(panel);
@@ -769,6 +897,10 @@ try {
           return expected.filter((phrase) => !text.includes(phrase)).map((phrase) => `缺少「${phrase}」`);
         }, phrases);
         if (again.length > 0) throw new Error(`截图后复查：${again.join('；')}`);
+        if (mode === 'growth') {
+          const readable = await page.evaluate(measureTaskPanel);
+          if (readable.length > 0) throw new Error(`截图后复查：${readable.join('；')}`);
+        }
         notes.push(`${fileName}.png：${note}`);
         console.log(`${fileName}.png 通过`);
       } catch (error) {
