@@ -1,0 +1,325 @@
+// #280：拍水果机奖励按实际所得。1280×720 和 1440×900。
+// 左侧奖品一览、押分预览上的数字必须与展示模块算出的结果一致；面板文字不小于 14 CSS px，不溢出。
+// 用法：node scripts/capture-machine-280.mjs <预览地址> <输出目录>
+// 截图写到参数给出的目录，不进仓库。
+
+import { createServer } from 'vite';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const [preview, outArg] = process.argv.slice(2);
+if (!preview || !outArg) {
+  console.error('用法: node scripts/capture-machine-280.mjs <预览地址> <输出目录>');
+  process.exit(2);
+}
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(outArg);
+const WINDOWS = [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+];
+const AWARD_ORDER = ['bar', 'seven', 'star', 'bell', 'watermelon', 'papaya', 'orange', 'apple'];
+const TODAY = '2026-11-17';
+
+function awardIds(config) {
+  const rank = (id) => {
+    const index = AWARD_ORDER.indexOf(id);
+    return index < 0 ? AWARD_ORDER.length : index;
+  };
+  return config.machine.symbols.map((symbol) => symbol.id).sort((a, b) => rank(a) - rank(b));
+}
+
+async function loadPlaywright() {
+  const spec = process.env.PLAYWRIGHT_MODULE || 'playwright';
+  if (spec === 'playwright') return import('playwright');
+  const abs = isAbsolute(spec) ? spec : resolve(spec);
+  const dir = statSync(abs, { throwIfNoEntry: false });
+  if (dir?.isDirectory()) {
+    const pkg = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8'));
+    const exp = pkg.exports?.['.'];
+    const entry = typeof exp === 'string' ? exp : (exp?.import ?? exp?.default ?? pkg.module ?? pkg.main ?? 'index.js');
+    return import(pathToFileURL(join(abs, entry)).href);
+  }
+  return import(pathToFileURL(abs).href);
+}
+
+function must(result, label) {
+  if (result?.ok) return result;
+  throw new Error(`${label} 失败：${result?.reason ?? result?.failure ?? 'unknown'} ${result?.detail ?? ''}`);
+}
+
+function pack(envelope, state, id) {
+  const env = envelope.buildEnvelope(state, {
+    seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+    writer: { writerId: id, writerGeneration: 1 },
+  });
+  return {
+    slot: JSON.stringify(env),
+    head: JSON.stringify({ slot: 'A', seq: env.seq }),
+    ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
+    guide: JSON.stringify({ done: true, skipped: true }),
+    settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: true }),
+  };
+}
+
+async function loadGame() {
+  const server = await createServer({
+    root, configFile: join(root, 'vite.config.ts'),
+    server: { middlewareMode: true }, appType: 'custom', logLevel: 'error',
+  });
+  try {
+    const domain = await server.ssrLoadModule('/src/domain/index.ts');
+    const envelope = await server.ssrLoadModule('/src/persistence/envelope.ts');
+    const previewMod = await server.ssrLoadModule('/src/ui/reward-preview.ts');
+    const raw = JSON.parse(readFileSync(join(root, 'config/m1.config.json'), 'utf8'));
+    const validated = domain.validateConfig(raw);
+    if (!validated.ok) throw new Error(validated.errors.join('\n'));
+    return { domain, envelope, previewMod, config: validated.config };
+  } finally {
+    await server.close();
+  }
+}
+
+function baseState(domain, config, sessionId) {
+  const state = domain.createInitialState({ sessionId, seed: [280, 11, 17, 1], config, createdOn: TODAY });
+  state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+  state.flags.tutorialItemId = null;
+  state.flags.firstUpgradeCompleted = true;
+  state.inventory.items = {};
+  state.counters.item = 0;
+  state.growth.introDismissed = true;
+  state.growth.legacyLifetime = true;
+  state.tasks.guide = false;
+  state.tasks.dailies.legacyOpen = false;
+  return state;
+}
+
+function send(domain, config, state, body) {
+  const next = domain.apply(state, {
+    ...body,
+    meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 },
+  }, { config, today: TODAY });
+  return must(next, body.type).state;
+}
+
+function seedStop(domain, config, state, cellId) {
+  const weights = domain.currentModifiers(state, config).weights;
+  const index = config.machine.cells.findIndex((cell) => cell.id === cellId);
+  if (index < 0) throw new Error(`未知格位 ${cellId}`);
+  let rng = state.rng;
+  for (let i = 0; i < 100_000; i += 1) {
+    const draw = domain.pickWeighted(rng, weights);
+    if (draw.value === index) return { ...state, rng };
+    rng = draw.rng;
+  }
+  throw new Error(`找不到 ${cellId} 的种子`);
+}
+
+function finish(domain, envelope, config, state, id) {
+  const text = JSON.stringify(envelope.buildEnvelope(state, {
+    seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+    writer: { writerId: id, writerGeneration: 1 },
+  }));
+  const decoded = envelope.decodeEnvelope(text, { config });
+  if (!decoded.ok) throw new Error(`${id} 存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
+  return { save: pack(envelope, state, id), state: decoded.state ?? state };
+}
+
+function expectLines(previewMod, config, state) {
+  const panel = Object.fromEntries(awardIds(config).map((id) => [
+    id,
+    previewMod.referenceTierLine(previewMod.symbolTiers(config, state, id)),
+  ]));
+  const preview = previewMod.betHitLines(config, state, awardIds(config)).map((line) => line.text);
+  return { panel, preview, luck: previewMod.LUCK_TOTAL_NOTE };
+}
+
+async function buildSaves() {
+  const { domain, envelope, previewMod, config } = await loadGame();
+  const bet = (sessionId) => {
+    let state = baseState(domain, config, sessionId);
+    state = send(domain, config, state, { type: 'SetBet', symbolId: 'apple', amount: 1 });
+    state = send(domain, config, state, { type: 'SetBet', symbolId: 'bell', amount: 2 });
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: 500 });
+    return state;
+  };
+  const settle = (sessionId, cellId) => {
+    let state = seedStop(domain, config, bet(sessionId), cellId);
+    state = send(domain, config, state, { type: 'StartSpin' });
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
+  const scenes = {
+    unset: baseState(domain, config, 'm280-unset'),
+    bet: bet('m280-bet'),
+    apple: settle('m280-apple', 'apple_big_1'),
+    points: settle('m280-points', 'bell_big_1'),
+  };
+  const packed = {};
+  const expected = {};
+  for (const [name, state] of Object.entries(scenes)) {
+    const done = finish(domain, envelope, config, state, name);
+    packed[name] = done.save;
+    expected[name] = expectLines(previewMod, config, done.state);
+  }
+  const appleCell = config.machine.cells.find((cell) => cell.symbolId === 'apple' && cell.multiplier === 5);
+  const ruleView = previewMod.cellReward(config, scenes.bet, appleCell.index);
+  expected.rule = {
+    ...expected.bet,
+    dialog: `押 1 分停在 ×${appleCell.multiplier} 格 → ${previewMod.rewardJoin(ruleView.reference)}`,
+    live: `本局押 1 分停在 ×${appleCell.multiplier} 格 → ${previewMod.rewardJoin(ruleView.live)}`,
+  };
+  return { packed, expected };
+}
+
+function measureScript(expected) {
+  const problems = [];
+  const fold = (value) => (value ?? '').replace(/\s+/g, '');
+  const panel = document.querySelector('[data-testid=mc-rewards]');
+  const preview = document.querySelector('[data-testid=bet-reward-preview]');
+  if (!(panel instanceof HTMLElement) || !(preview instanceof HTMLElement)) {
+    problems.push('奖品一览或押分预览不在页面上');
+    return problems;
+  }
+  for (const [id, line] of Object.entries(expected.panel)) {
+    const cell = panel.querySelector(`[data-award="${id}"]`);
+    const text = fold(cell?.textContent);
+    if (!text.includes(fold(line))) problems.push(`奖品一览 ${id} 不是「${line}」，页面是「${cell?.textContent?.trim() ?? '缺'}」`);
+  }
+  const shown = [...preview.querySelectorAll('[data-symbol]')].map((el) => el.textContent?.trim() ?? '');
+  if (expected.preview.length === 0) {
+    if (!preview.textContent?.includes('尚未押分')) problems.push('未押时预览没有写尚未押分');
+    if (shown.length !== 0) problems.push(`未押仍列出 ${shown.join('、')}`);
+  } else if (shown.join('\n') !== expected.preview.join('\n')) {
+    problems.push(`押分预览不一致\n页面：${shown.join(' | ')}\n模块：${expected.preview.join(' | ')}`);
+  }
+  if (!preview.textContent?.includes(expected.luck)) problems.push('预览缺少 LUCK 合计说明');
+  for (const root of [panel, preview]) {
+    const box = root.getBoundingClientRect();
+    if (box.width < 8 || box.height < 8) problems.push(`${root.getAttribute('data-testid')} 没有可见盒子`);
+    if (root.scrollWidth > root.clientWidth + 1 || root.scrollHeight > root.clientHeight + 1) {
+      problems.push(`${root.getAttribute('data-testid')} 溢出 ${root.scrollWidth}×${root.scrollHeight} > ${root.clientWidth}×${root.clientHeight}`);
+    }
+    const nodes = [root, ...root.querySelectorAll('*')];
+    for (const el of nodes) {
+      if (!(el instanceof HTMLElement)) continue;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      const hasText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+      if (!hasText) continue;
+      const size = Number.parseFloat(style.fontSize);
+      if (size < 14) problems.push(`${el.tagName}.${el.className} ${size}px「${el.textContent?.trim().slice(0, 24)}」`);
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
+        problems.push(`${el.className || el.tagName} 文字溢出「${el.textContent?.trim().slice(0, 24)}」`);
+      }
+    }
+  }
+  return problems;
+}
+
+async function openMachine(page) {
+  await page.goto(preview, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid=quick-machine], [data-testid=hs-machine]', { timeout: 20000 });
+  const quick = page.locator('[data-testid=quick-machine]').first();
+  if (await quick.count()) await quick.click();
+  else await page.locator('[data-testid=hs-machine]').first().click();
+  await page.waitForSelector('[data-testid=mc-rewards]', { timeout: 10000 });
+  await page.waitForTimeout(250);
+}
+
+async function shoot(page, file, expected) {
+  const problems = await page.evaluate(measureScript, expected);
+  await page.screenshot({ path: file });
+  return problems;
+}
+
+const { packed, expected } = await buildSaves();
+const playwright = await loadPlaywright();
+const browser = await playwright.chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || '/usr/local/bin/google-chrome',
+  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+});
+mkdirSync(outDir, { recursive: true });
+const shots = [
+  ['unset', '未押'],
+  ['bet', '押苹果1铃铛2'],
+  ['apple', '结算苹果'],
+  ['points', '结算积分'],
+];
+const failures = [];
+try {
+  for (const viewport of WINDOWS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    for (const [name, label] of shots) {
+      const context = await browser.newContext({ viewport });
+      await context.addInitScript((seed) => {
+        localStorage.setItem('fmo:v1:slotA', seed.slot);
+        localStorage.setItem('fmo:v1:head', seed.head);
+        localStorage.setItem('fmo:v1:ui', seed.ui);
+        localStorage.setItem('fmo:v1:guide', seed.guide);
+        localStorage.setItem('fmo:v1:settings', seed.settings);
+      }, packed[name]);
+      const page = await context.newPage();
+      page.on('pageerror', (error) => console.error('PAGE', error));
+      try {
+        await openMachine(page);
+        const file = join(outDir, `${tag}-${label}.png`);
+        const problems = await shoot(page, file, expected[name]);
+        if (name === 'apple') {
+          const text = await page.locator('[data-testid=mc-result-summary]').textContent();
+          if (!text?.includes('苹果 +20 个')) problems.push(`苹果结算文案是「${text}」`);
+        }
+        if (name === 'points') {
+          const text = await page.locator('[data-testid=mc-result-point-value]').textContent();
+          if (text?.trim() !== '机台积分 +40 分') problems.push(`积分结算文案是「${text}」`);
+        }
+        if (problems.length > 0) failures.push(`${tag} ${label}：${problems.join('；')}`);
+        else console.log(`通过 ${tag} ${label} → ${file}`);
+      } finally {
+        await context.close();
+      }
+    }
+    const context = await browser.newContext({ viewport });
+    await context.addInitScript((seed) => {
+      localStorage.setItem('fmo:v1:slotA', seed.slot);
+      localStorage.setItem('fmo:v1:head', seed.head);
+      localStorage.setItem('fmo:v1:ui', seed.ui);
+      localStorage.setItem('fmo:v1:guide', seed.guide);
+      localStorage.setItem('fmo:v1:settings', seed.settings);
+    }, packed.bet);
+    const page = await context.newPage();
+    page.on('pageerror', (error) => console.error('PAGE', error));
+    try {
+      await openMachine(page);
+      await page.locator('.m35-reward-cell[data-arg=apple]').click();
+      await page.waitForSelector('[data-testid=dialog]', { timeout: 5000 });
+      const dialog = await page.locator('[data-testid=dialog]').innerText();
+      const problems = [];
+      if (!dialog.includes(expected.rule.dialog)) problems.push(`规则弹窗没有「${expected.rule.dialog}」`);
+      if (!dialog.includes(expected.rule.live)) problems.push(`规则弹窗没有「${expected.rule.live}」`);
+      if (!dialog.includes('每押 1 分花')) problems.push('规则弹窗没有每押 1 分花多少币');
+      if (!dialog.includes('奖励价值 ÷ 果价 = 个数')) problems.push('规则弹窗没有果价换算句');
+      if (dialog.includes('币机台积分')) problems.push('规则弹窗仍写币机台积分');
+      const file = join(outDir, `${tag}-规则弹窗.png`);
+      await page.screenshot({ path: file });
+      if (problems.length > 0) failures.push(`${tag} 规则弹窗：${problems.join('；')}`);
+      else console.log(`通过 ${tag} 规则弹窗 → ${file}`);
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+writeFileSync(join(outDir, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);
+if (failures.length > 0) {
+  console.error(failures.join('\n'));
+  process.exit(1);
+}
+console.log(`截图目录 ${outDir}`);
