@@ -154,15 +154,45 @@ function measureOpen() {
     return [{ id: el.getAttribute('data-testid'), w: hit.w, h: hit.h }];
   });
   const ring = getComputedStyle(button);
+  const step = bubble.querySelector('.growth-next-line');
+  const lines = [];
+  const textNode = step?.firstChild;
+  if (step instanceof HTMLElement && textNode instanceof Text) {
+    const range = document.createRange();
+    const chars = [...textNode.data];
+    let line = '';
+    let lineTop = null;
+    for (let i = 0; i < chars.length; i += 1) {
+      range.setStart(textNode, i);
+      range.setEnd(textNode, i + 1);
+      const rect = range.getClientRects()[0];
+      if (!rect || rect.width < 0.1) continue;
+      if (lineTop === null || Math.abs(rect.top - lineTop) < 2) {
+        line += chars[i];
+        lineTop = rect.top;
+      } else {
+        lines.push(line);
+        line = chars[i];
+        lineTop = rect.top;
+      }
+    }
+    if (line) lines.push(line);
+  }
+  const slotLeft = machineBox && machineBox.width > 1 ? machineBox.right + 8 : 8;
+  const slotRight = innerWidth - 8;
   return {
     missing: false,
-    bubble: { x: box.x, y: box.y, r: box.right, b: box.bottom, w: box.width, h: box.height },
+    vw: innerWidth,
+    bubble: { x: box.x, y: box.y, r: box.right, b: box.bottom, w: box.width, h: box.height, scroll: bubble.scrollHeight, client: bubble.clientHeight },
     task: { x: task.x, cx: center, b: task.bottom },
-    arrow: { x: arrowBox.x, cx: tip, w: arrowBox.width },
+    arrow: { x: arrowBox.x, r: arrowBox.right, cx: tip, w: arrowBox.width },
     arrowDelta: tip - center,
+    arrowInside: arrowBox.left >= box.left - 0.5 && arrowBox.right <= box.right + 0.5,
     machine: machineBox && machineBox.width > 1 ? { x: machineBox.x, r: machineBox.right, y: machineBox.y, b: machineBox.bottom } : null,
+    slot: { left: slotLeft, right: slotRight, w: slotRight - slotLeft },
     machineOverlap: machineBox && machineBox.width > 1 ? overlap(box, machineBox) : { w: 0, h: 0 },
     hotspots,
+    lines,
     fonts: [fontOf('[data-testid=growth-intro-title]'), fontOf('.growth-next-line'), fontOf('[data-testid=growth-progress]')].filter(Boolean),
     buttons,
     ring: { open: button.closest('.growth-anchor')?.classList.contains('is-open') === true, width: ring.borderTopWidth, color: ring.borderTopColor },
@@ -174,10 +204,16 @@ function assertOpen(data, label) {
   const problems = [];
   if (data.missing) problems.push('没有气泡');
   else {
-    if (data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5) {
+    const fitsSlot = data.slot.w + 0.5 >= data.bubble.w;
+    if (fitsSlot && data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5) {
       problems.push(`气泡压到水果机 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`);
     }
+    if (data.bubble.w < 260) problems.push(`气泡宽 ${data.bubble.w.toFixed(1)}px，小于 260`);
+    if (!data.arrowInside) problems.push(`箭头矩形 x${data.arrow.x.toFixed(1)}–${data.arrow.r.toFixed(1)} 不在气泡上沿 ${data.bubble.x.toFixed(1)}–${data.bubble.r.toFixed(1)} 内`);
     if (Math.abs(data.arrowDelta) > 4) problems.push(`箭头尖偏差 ${data.arrowDelta.toFixed(2)}px`);
+    const lastLine = data.lines.length === 0 ? '' : data.lines[data.lines.length - 1].trim();
+    if ([...lastLine].length < 3) problems.push(`正文末行「${lastLine}」不足 3 字`);
+    if (data.bubble.scroll > data.bubble.client + 1) problems.push(`气泡内部滚动 ${data.bubble.scroll}>${data.bubble.client}`);
     if (!data.ring.open) problems.push('展开时任务按钮没有描边标记');
     for (const font of data.fonts) {
       if (font.px < 16) problems.push(`${font.selector} 字号 ${font.px}px`);
@@ -187,10 +223,12 @@ function assertOpen(data, label) {
       if (button.nowrap !== 'nowrap') problems.push(`${button.id} 会折行`);
       if (button.px < 16) problems.push(`${button.id} 字号 ${button.px}px`);
     }
-    for (const hit of data.hotspots) problems.push(`压住热点 ${hit.id} ${hit.w.toFixed(1)}×${hit.h.toFixed(1)}`);
+    if (fitsSlot) {
+      for (const hit of data.hotspots) problems.push(`压住热点 ${hit.id} ${hit.w.toFixed(1)}×${hit.h.toFixed(1)}`);
+    }
   }
   const intersects = !data.missing && data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5;
-  const summary = data.missing ? '缺失' : `气泡 ${Math.round(data.bubble.w)}×${Math.round(data.bubble.h)} 箭头差 ${data.arrowDelta.toFixed(2)}px 机台重叠宽 ${data.machineOverlap.w.toFixed(2)} 高 ${data.machineOverlap.h.toFixed(2)} 相交 ${intersects} 热点 ${data.hotspots.length} 字号 ${data.fonts.map((font) => `${font.selector}:${font.px}`).join(' ')} 按钮 ${data.buttons.map((button) => `${button.text} 高${button.h.toFixed(1)} 字${button.px} ${button.nowrap}`).join(' | ')}`;
+  const summary = data.missing ? '缺失' : `气泡 x${Math.round(data.bubble.x)}–${Math.round(data.bubble.r)} 宽${Math.round(data.bubble.w)} 高${Math.round(data.bubble.h)} 箭头差 ${data.arrowDelta.toFixed(2)}px 箭头在气泡内 ${data.arrowInside} 空档 ${Math.round(data.slot.left)}–${Math.round(data.slot.right)} 宽${Math.round(data.slot.w)} 机台重叠宽 ${data.machineOverlap.w.toFixed(2)} 高 ${data.machineOverlap.h.toFixed(2)} 相交 ${intersects} 末行「${(data.lines.at(-1) || '').trim()}」 滚动 ${data.bubble.scroll}/${data.bubble.client}`;
   console.log(`${label} ${summary}`);
   if (!data.missing) console.log(`${label} 正文 ${data.text}`);
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);

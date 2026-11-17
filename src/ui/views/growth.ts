@@ -173,8 +173,8 @@ export function renderGrowthSummary(ctx: Ctx): string {
   }
   const next = summaryBubble(ctx, view);
   const step = next.lineTitle === '' ? '' : `<p class="growth-next-line">下一步：${esc(next.lineTitle)}</p>`;
-  return `<aside class="growth-summary" data-testid="growth-summary" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">
-    <span class="growth-bubble-arrow" data-testid="growth-bubble-arrow" aria-hidden="true"></span>
+  return `<span class="growth-bubble-arrow" data-testid="growth-bubble-arrow" aria-hidden="true"></span>
+  <aside class="growth-summary" data-testid="growth-summary" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">
     <button type="button" class="growth-fold" data-action="growth-dismiss" data-testid="growth-intro-dismiss" aria-label="收起">×</button>
     <h4 data-testid="growth-intro-title">${esc(view.stageName)} <span class="num" data-testid="growth-progress">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}</h4>
     ${step}

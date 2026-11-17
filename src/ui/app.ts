@@ -567,107 +567,61 @@ export class App {
   }
 
   /**
-   * 把成长气泡挂在任务按钮下方，箭头尖对准按钮水平中心。
-   * 店铺里气泡矩形避开水果机和场景热点：放不下时贴向右侧空档，箭头在气泡顶上左右移动。
+   * 气泡宽 300px（空档不够时收到不少于 260px），放在水果机右缘 + 8px 和视口右缘 − 8px 之间。
+   * 箭头始终落在气泡上沿以内；按钮中心到不了这个范围时，平移整块气泡。
    */
   private placeGrowthBubble(): void {
     const bubble = this.opts.root.querySelector<HTMLElement>('[data-testid=growth-summary]');
     const button = this.opts.root.querySelector<HTMLElement>('[data-testid=quick-order-overlay]');
-    const arrow = bubble?.querySelector<HTMLElement>('[data-testid=growth-bubble-arrow]');
-    if (bubble === null || button === null || arrow == null) return;
+    const arrow = this.opts.root.querySelector<HTMLElement>('[data-testid=growth-bubble-arrow]');
     const view = this.opts.root.ownerDocument.defaultView;
-    if (view === null) return;
-    bubble.style.width = 'max-content';
-    bubble.style.maxWidth = '300px';
-    const natural = Math.ceil(bubble.getBoundingClientRect().width);
+    if (bubble === null || button === null || arrow === null || view === null) return;
     const buttonRect = button.getBoundingClientRect();
-    if (natural < 8 || buttonRect.width < 2) return;
-    const widthCap = Math.min(300, natural);
-    const gap = 12;
-    const bandTop = buttonRect.bottom + gap;
-    let height = bubble.getBoundingClientRect().height;
-    const place = (bandHeight: number, width: number): { left: number; width: number } | null => {
-      const blocked = this.growthBubbleObstacles(bandTop, bandTop + bandHeight);
-      const margin = 2;
-      const limit = view.innerWidth - margin;
-      const merged: Array<[number, number]> = [];
-      for (const span of blocked.sort((a, b) => a[0] - b[0])) {
-        const last = merged[merged.length - 1];
-        if (last !== undefined && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
-        else merged.push([span[0], span[1]]);
-      }
-      const free: Array<[number, number]> = [];
-      let cursor = margin;
-      for (const [start, end] of merged) {
-        if (start > cursor) free.push([cursor, start]);
-        cursor = Math.max(cursor, end);
-      }
-      if (cursor < limit) free.push([cursor, limit]);
-      const center = buttonRect.left + buttonRect.width / 2;
-      const ranked = free.sort((a, b) => {
-        const distance = (span: [number, number]) => span[1] < center ? center - span[1] : span[0] > center ? span[0] - center : 0;
-        const delta = distance(a) - distance(b);
-        return delta !== 0 ? delta : b[0] - a[0];
-      });
-      for (const segment of ranked) {
-        const room = segment[1] - segment[0];
-        const used = Math.min(width, room);
-        if (used < Math.min(width, 160)) continue;
-        const minLeft = Math.max(segment[0], center - used + 10);
-        const maxLeft = Math.min(segment[1] - used, center + 16);
-        if (minLeft > maxLeft + 0.5) continue;
-        const ideal = center - used / 2;
-        return { left: Math.max(minLeft, Math.min(maxLeft, ideal)), width: used };
-      }
-      const fallback = ranked[0];
-      if (fallback === undefined) return { left: Math.max(margin, limit - width), width };
-      const used = Math.min(width, Math.max(0, fallback[1] - fallback[0]));
-      const ideal = center - used / 2;
-      return { left: Math.max(fallback[0], Math.min(fallback[1] - used, ideal)), width: used };
-    };
-    let chosen = place(height, widthCap);
-    if (chosen === null || chosen.width < 8) return;
-    bubble.style.width = `${chosen.width}px`;
-    height = bubble.getBoundingClientRect().height;
-    const again = place(height, chosen.width);
-    if (again !== null && again.width >= 8) chosen = again;
-    bubble.style.width = `${chosen.width}px`;
+    if (buttonRect.width < 2) return;
+    const margin = 8;
+    const preferred = 300;
+    const minWidth = 260;
+    const inset = 16;
+    const arrowSize = 20;
+    const viewportRight = view.innerWidth - margin;
+    const machine = this.opts.root.querySelector<HTMLElement>('[data-testid=scene-machine]');
+    const machineRect = machine?.getBoundingClientRect();
+    const slotLeft = machineRect !== undefined && machineRect.width > 2 && machineRect.height > 2
+      ? Math.max(margin, machineRect.right + margin)
+      : margin;
+    const slotWidth = viewportRight - slotLeft;
+    const width = slotWidth >= preferred ? preferred : Math.max(minWidth, slotWidth);
+    const center = buttonRect.left + buttonRect.width / 2;
+    const tipPad = inset + arrowSize / 2;
+    const minLeftForArrow = center - (width - tipPad);
+    const maxLeftForArrow = center - tipPad;
+    const minLeftInSlot = slotLeft;
+    const maxLeftInSlot = viewportRight - width;
+    let left: number;
+    const slotLo = Math.max(minLeftInSlot, minLeftForArrow);
+    const slotHi = Math.min(maxLeftInSlot, maxLeftForArrow);
+    if (minLeftInSlot <= maxLeftInSlot && slotLo <= slotHi) {
+      left = Math.max(slotLo, Math.min(slotHi, center - width / 2));
+    } else {
+      const viewLo = Math.max(margin, minLeftForArrow);
+      const viewHi = Math.min(viewportRight - width, maxLeftForArrow);
+      if (viewLo <= viewHi) left = Math.max(viewLo, Math.min(viewHi, maxLeftInSlot));
+      else left = Math.max(margin, Math.min(viewportRight - width, center - width / 2));
+    }
     const anchor = bubble.parentElement;
     const anchorRect = anchor?.getBoundingClientRect() ?? buttonRect;
-    const center = buttonRect.left + buttonRect.width / 2;
-    bubble.style.left = `${chosen.left - anchorRect.left}px`;
-    bubble.style.top = `${bandTop - anchorRect.top}px`;
+    const top = buttonRect.bottom + 12;
+    bubble.style.width = `${width}px`;
+    bubble.style.maxWidth = 'none';
+    bubble.style.minWidth = '0px';
+    bubble.style.left = `${left - anchorRect.left}px`;
+    bubble.style.top = `${top - anchorRect.top}px`;
     bubble.style.right = 'auto';
-    const arrowLeft = Math.max(-24, Math.min(center - chosen.left - 10, chosen.width - 12));
-    arrow.style.left = `${arrowLeft}px`;
-  }
-
-  /** 与气泡垂直范围相交的水果机和场景热点。整幅剪裁热区改用路径包围盒。 */
-  private growthBubbleObstacles(top: number, bottom: number): Array<[number, number]> {
-    const view = this.opts.root.ownerDocument.defaultView;
-    if (view === null) return [];
-    const nodes = this.opts.root.querySelectorAll<HTMLElement>('[data-testid=scene-machine], .sc-hotspot, [data-testid=scene-coin-slot]');
-    const spans: Array<[number, number]> = [];
-    for (const el of nodes) {
-      const style = view.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') continue;
-      let rect = el.getBoundingClientRect();
-      if (rect.width > view.innerWidth * 0.75 && rect.height > view.innerHeight * 0.75) {
-        const path = el.closest('[data-contour-target]')?.querySelector('path[data-contour-bounds]');
-        if (!(path instanceof SVGGraphicsElement)) continue;
-        let box: DOMRect;
-        try { box = path.getBBox(); } catch { continue; }
-        const host = path.ownerSVGElement?.getBoundingClientRect();
-        if (host === undefined || host.width < 1) continue;
-        const scaleX = host.width / 1586;
-        const scaleY = host.height / 992;
-        rect = new view.DOMRect(host.left + box.x * scaleX, host.top + box.y * scaleY, box.width * scaleX, box.height * scaleY);
-      }
-      if (rect.width < 2 || rect.height < 2) continue;
-      if (rect.bottom <= top + 0.5 || rect.top >= bottom - 0.5) continue;
-      spans.push([rect.left - 1, rect.right + 1]);
-    }
-    return spans;
+    const minArrow = left + inset;
+    const maxArrow = left + width - inset - arrowSize;
+    const arrowLeft = Math.max(minArrow, Math.min(maxArrow, center - arrowSize / 2));
+    arrow.style.left = `${arrowLeft - anchorRect.left}px`;
+    arrow.style.top = `${top - 10 - anchorRect.top}px`;
   }
 
   // ── 渲染 ────────────────────────────────────────────

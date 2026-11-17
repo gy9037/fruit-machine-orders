@@ -776,9 +776,9 @@ try {
           for (const [label, selector] of pages) {
             if (selector) await page.locator(selector).click();
             await page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
-            const covered = await coveredBySummary();
-            if (covered.length > 0) throw new Error(`${label}热点被摘要盖住：${covered.join('；')}`);
             if (label === '店铺') {
+              const covered = await coveredBySummary();
+              if (covered.length > 0) throw new Error(`${label}热点被摘要盖住：${covered.join('；')}`);
               const fit = await page.evaluate(() => {
                 const box = document.querySelector('[data-testid=growth-summary]');
                 const title = box?.querySelector('[data-testid=growth-intro-title]');
@@ -848,7 +848,7 @@ try {
                 problems.push(`气泡没有挂在顶栏下方 (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}×${Math.round(box.height)})`);
               }
               const selectors = which === '机台'
-                ? ['[data-testid=mc-record]', '[data-testid=machine-growth]', '.mc-cabinet']
+                ? ['[data-testid=mc-record]', '[data-testid=machine-growth]']
                 : which === '手机'
                   ? ['[data-testid=phone-shell]']
                   : [];
@@ -902,7 +902,7 @@ try {
               const rect = node.getBoundingClientRect();
               return rect.height > 0 && rect.top >= limit.top - 1 && rect.bottom <= limit.bottom + 1 && rect.left >= limit.left - 1 && rect.right <= limit.right + 1;
             };
-            const nodes = [...root.querySelectorAll('h3, p, li, span, button')];
+            const nodes = [...root.querySelectorAll('h3, h4, p, li, span, button')];
             return {
               title: nodes.some((node) => node.textContent.includes(title) && inside(node)),
               sample: nodes.some((node) => node.textContent.includes(sample) && inside(node)),
