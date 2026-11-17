@@ -120,7 +120,7 @@
 
 .growth-board { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .growth-board .task-list { flex: 1; min-height: 0; overflow: auto; }
-.task-list > li.growth-stage { display: block; padding: 12px 4px; border-top: 1px solid #8a805b; }
+.task-list > li.growth-stage { display: block; padding: 8px 4px; border-top: 1px solid #8a805b; }
 .task-list > li.growth-best { padding: 8px 4px 10px; font-size: 16px; line-height: 1.45; color: #e4d2aa; }
 .growth-stage-head { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .growth-stage-head > * { flex: none; }
@@ -129,14 +129,14 @@
 .growth-stage-head .task-reward { margin-left: auto; }
 .growth-stage-head .task-reward + .task-actions { margin-left: 0; }
 .growth-settled { font-size: 16px; line-height: 1.4; white-space: nowrap; }
-.growth-lines { margin: 8px 0 0; padding: 2px 0 2px 12px; list-style: none; border-left: 2px solid #8a805b; }
+.growth-lines { margin: 4px 0 0; padding: 0 0 0 12px; list-style: none; border-left: 2px solid #8a805b; }
 .growth-lines li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 12px;
-  row-gap: 4px;
+  row-gap: 2px;
   align-items: center;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 .growth-lines .growth-line-name { grid-column: 1; grid-row: 1; font-size: 17px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
 .growth-lines .task-actions { grid-column: 2; grid-row: 1; }

@@ -590,8 +590,8 @@
 .task-reward { display: flex; align-items: center; margin: 0; font-size: 16px; line-height: 1.45; white-space: nowrap; }
 .task-reward .num { min-width: 2.5em; }
 .task-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: nowrap; }
-.task-actions .task-link { order: 1; }
-.task-actions .task-action { order: 2; }
+.task-actions .task-action { order: 1; }
+.task-actions .task-link { order: 2; }
 .task-row.is-ready .task-status,
 .growth-stage.is-claimable .task-status { color: #ffe59a; }
 .task-row.is-claimed .task-status { color: #a0d2b4; }

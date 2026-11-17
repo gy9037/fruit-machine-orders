@@ -413,7 +413,7 @@ const EXPECTED = {
   claimed: ['已领取'],
   carriedWith: ['卖出水果', '之前完成、还能领'],
   carriedEmpty: ['今天暂无合适任务', '之前完成、还能领'],
-  growthClaimable: ['招揽街坊', '可领取', '12 币', '已永久记下'],
+  growthClaimable: ['招揽街坊', '领取', '12 币', '已永久记下'],
   growthClaimed: ['招揽街坊', '已领取', '已永久记下'],
 };
 
@@ -542,6 +542,24 @@ function measureTaskPanel() {
         const left = (buttons[i].textContent || '').replace(/\s+/g, ' ').trim();
         const right = (buttons[j].textContent || '').replace(/\s+/g, ' ').trim();
         problems.push(`按钮重叠「${left}」和「${right}」`);
+      }
+    }
+  }
+  const disabledCount = panel.querySelectorAll('button:disabled').length;
+  if (disabledCount > 0) problems.push(`不能点的按钮有 ${disabledCount} 个`);
+  if (window.innerWidth === 1280 && window.innerHeight === 720) {
+    const list = panel.querySelector('.growth-board .task-list');
+    if (list instanceof HTMLElement) {
+      const stages = [...list.querySelectorAll(':scope > .growth-stage')];
+      const lines = stages[0]?.querySelectorAll('.growth-lines > li').length ?? 0;
+      const next = lines === 3 ? stages[1] : undefined;
+      const head = next?.querySelector('.growth-stage-head');
+      if (head instanceof HTMLElement) {
+        const listBox = list.getBoundingClientRect();
+        const rect = head.getBoundingClientRect();
+        if (rect.height < 1 || rect.top < listBox.top - 1 || rect.bottom > listBox.bottom + 1) {
+          problems.push('三个条件的进行中阶段把下一个阶段头部挤出第一屏');
+        }
       }
     }
   }

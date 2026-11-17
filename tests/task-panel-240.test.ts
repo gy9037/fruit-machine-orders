@@ -24,7 +24,7 @@ describe('#240 任务框实际文字、领取与共享开关', () => {
     expect(h.state().wallet.cash).toBe(before + 500);
     expect(h.state().ledger.at(-1)).toMatchObject({ reason: 'task_reward', delta: 500 });
     expect(h.text(`${rows}[data-task=beginner-guide]`)).toContain('已领取');
-    h.click(`${rows}[data-task=beginner-guide] button`);
+    expect(h.root.querySelector(`${rows}[data-task=beginner-guide] button`)).toBeNull();
     expect(h.state().wallet.cash).toBe(before + 500);
     for (const category of ['daily', 'lifetime'] as const) {
       h.click(`[data-action=task-tab][data-arg=${category}]`);
@@ -67,9 +67,8 @@ describe('#240 任务框实际文字、领取与共享开关', () => {
     const h = await mount({ state: s, today: () => '2026-11-06' });
     h.click('[data-testid=quick-order-overlay]'); h.click('[data-action=task-tab][data-arg=daily]');
     expect(h.text('[data-testid=task-help]')).toContain('日期已回拨');
-    const button = h.root.querySelector<HTMLButtonElement>('[data-task=daily-spins-10] button')!;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toContain('日期');
+    expect(h.root.querySelector('[data-task=daily-spins-10] button')).toBeNull();
+    expect(h.text('[data-task=daily-spins-10]')).toContain('日期');
     h.app.dispose(); h.game.close();
     const normal = newState(); normal.tasks.daily.day = '2026-11-06'; normal.tasks.daily.counters.spins = 10;
     const a = await mount({ state: normal, today: () => '2026-11-06' });

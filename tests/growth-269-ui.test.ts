@@ -180,6 +180,8 @@ describe('#269 成长页入口', () => {
     expect(h.text('[data-testid=growth-next]')).toContain('选下一个目标');
     h.click('[data-testid=growth-next]');
     expect(h.text('[data-stage=R2] h3')).toBe('招揽街坊');
+    expect(h.root.querySelector('[data-testid=growth-track-R2]')).toBeNull();
+    h.click('[data-testid=growth-open-R2]');
     expect(h.text('[data-testid=growth-track-R2]')).toContain('追踪中');
     expect(h.state().growth.tracked).toBe('R2');
   });

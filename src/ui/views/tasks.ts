@@ -40,8 +40,8 @@ function taskShell(opts: {
   </li>`;
 }
 
-function claimControl(id: string, enabled: boolean, label: string, title: string, primary: boolean): string {
-  return `<button type="button" class="${primary ? 'task-action' : 'task-link'}" data-action="task-claim" data-arg="${esc(id)}"${enabled ? '' : ' disabled'} title="${esc(title)}">${label}</button>`;
+function claimButton(id: string): string {
+  return `<button type="button" class="task-action" data-action="task-claim" data-arg="${esc(id)}" title="领取到钱包">领取</button>`;
 }
 
 export function renderTasks(ctx: Ctx): string {
@@ -63,11 +63,11 @@ export function renderTasks(ctx: Ctx): string {
     const rows = cards.map((card) => {
       const check = card.done && !card.claimed ? trial({ ...ctx, today, state: s }, { type: 'ClaimTask', taskId: card.id }) : null;
       const enabled = check?.ok === true;
-      const reason = card.claimed ? '奖励已经领取' : !card.done ? (card.gap || '完成目标后可领取') : check && !check.ok ? check.reason : '';
+      const blocked = card.done && !card.claimed && !enabled && check && !check.ok ? check.reason : '';
       const jump = card.showRoute
         ? `<button type="button" class="task-action" data-action="growth-go" data-arg="${esc(card.route)}">${esc(card.routeLabel)}</button>`
         : '';
-      const progress = `${card.done && !card.claimed ? '<span class="task-status">可领取</span>' : ''}<span class="num" data-testid="task-progress">${esc(card.progressText)}</span>`;
+      const progress = `${enabled ? '<span class="task-status">可领取</span>' : ''}${card.claimed ? '<span class="task-status">已领取</span>' : ''}<span class="num" data-testid="task-progress">${esc(card.progressText)}</span>`;
       return taskShell({
         testid: 'daily-card',
         task: card.id,
@@ -75,8 +75,8 @@ export function renderTasks(ctx: Ctx): string {
         title: `${esc(card.title)}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}`,
         reward: `<span class="num">${card.rewardCoins} 币</span>`,
         progress,
-        actions: `${claimControl(card.id, enabled, card.claimed ? '已领取' : '领取', reason || '领取到钱包', jump === '')}${jump}`,
-        note: card.gap ? esc(card.gap) : '',
+        actions: `${enabled ? claimButton(card.id) : ''}${jump}`,
+        note: blocked ? esc(blocked) : (card.gap ? esc(card.gap) : ''),
       });
     }).join('');
     const carriedRows = s.tasks.carriedDailies.map((row) => {
@@ -90,8 +90,9 @@ export function renderTasks(ctx: Ctx): string {
         className: `task-row is-ready${enabled ? ' is-claimable' : ''}`,
         title: `${esc(title)}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}`,
         reward: `<span class="num">${row.rewardCoins} 币</span>`,
-        progress: '<span class="task-status">可领取</span>',
-        actions: claimControl(id, enabled, '领取', '领取到钱包', true),
+        progress: enabled ? '<span class="task-status">可领取</span>' : '',
+        actions: enabled ? claimButton(id) : '',
+        note: enabled || check.ok ? '' : esc(check.reason),
       });
     }).join('');
     const todayRows = cards.length === 0
@@ -119,27 +120,28 @@ export function renderTasks(ctx: Ctx): string {
       className: `task-row is-ready${enabled ? ' is-claimable' : ''}`,
       title: `${esc(task?.title ?? '旧日任务')}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}`,
       reward: `<span class="num">${row.rewardCoins} 币</span>`,
-      progress: '<span class="task-status">可领取</span><span>日切前已经完成</span>',
-      actions: claimControl(id, enabled, '领取', '领取到钱包', true),
+      progress: `${enabled ? '<span class="task-status">可领取</span>' : ''}<span>日切前已经完成</span>`,
+      actions: enabled ? claimButton(id) : '',
+      note: enabled || check.ok ? '' : esc(check.reason),
     });
   }).join('') : '';
   const rows = TASKS.filter(t => t.category === active).map(t => {
     const claimed = taskClaimed(s, t), progress = taskProgress(s, t), ready = progress >= t.target;
     const check = ready && !claimed ? trial({ ...ctx, today, state: s }, { type: 'ClaimTask', taskId: t.id }) : null;
-    const reason = claimed ? '奖励已经领取' : !ready ? '继续经营，完成目标后可领取' : check && !check.ok ? check.reason : '';
     const enabled = check?.ok === true;
     const left = t.target - progress;
+    const blocked = ready && !claimed && !enabled && check && !check.ok ? check.reason : '';
     return taskShell({
       testid: 'task-row',
       task: t.id,
       className: `task-row${claimed ? ' is-claimed' : ready ? ' is-ready' : ''}${enabled ? ' is-claimable' : ''}`,
       title: `${esc(t.title)}${enabled ? redDot('task-row-dot', '任务奖励可领取') : ''}`,
       reward: `<span class="num">${t.rewardCoins} 币</span>`,
-      progress: `${ready && !claimed ? '<span class="task-status">可领取</span>' : ''}<span class="num" data-testid="task-progress">${progress} / ${t.target}</span>`,
-      actions: claimControl(t.id, enabled, claimed ? '已领取' : '领取', reason || '领取到钱包', true),
+      progress: `${enabled ? '<span class="task-status">可领取</span>' : ''}${claimed ? '<span class="task-status">已领取</span>' : ''}<span class="num" data-testid="task-progress">${progress} / ${t.target}</span>`,
+      actions: enabled ? claimButton(t.id) : '',
       meter: `<progress class="task-meter" max="${t.target}" value="${progress}" aria-label="${esc(t.title)}进度"></progress>`,
       gap: !claimed && !ready && left > 0 ? `还差 ${left}` : '',
-      note: ready && !claimed && reason ? esc(reason) : '',
+      note: blocked ? esc(blocked) : '',
     });
   }).join('');
   const help = active === 'daily'

@@ -138,12 +138,11 @@ function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): 
     const button = go === null
       ? ''
       : `<span class="task-actions"><button type="button" class="task-action" data-action="growth-go" data-arg="${esc(go.route)}" data-testid="growth-go-${esc(line.id)}">${esc(go.label)}</button></span>`;
-    const progress = `${parts.condition === '' ? '' : `<span class="growth-line-progress num">${esc(parts.condition)}</span>`}${status === '' ? '' : `<span class="growth-line-status">${status}</span>`}`;
+    const progressBits = [parts.condition, parts.gap, status].filter((part) => part !== '');
     return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
       <span class="growth-line-name">${esc(line.title)}</span>
       ${button}
-      ${progress === '' ? '' : `<p class="task-progress-line">${progress}</p>`}
-      ${parts.gap === '' ? '' : `<p class="task-gap">${esc(parts.gap)}</p>`}
+      ${progressBits.length === 0 ? '' : `<p class="task-progress-line"><span class="growth-line-progress num">${esc(progressBits.join(' · '))}</span></p>`}
       ${cash === '' ? '' : `<p class="task-gap" data-testid="growth-gap-${esc(line.id)}">${esc(cash)}</p>`}
       ${explanation === '' ? '' : explanation.length > 24
         ? `<details class="growth-note"><summary>说明</summary><p data-testid="growth-gap-${esc(line.id)}">${esc(explanation)}</p></details>`
@@ -197,16 +196,17 @@ export function renderGrowthSummary(ctx: Ctx): string {
 function stageHead(stage: GrowthBoardStage, opened: boolean): string {
   const collapsed = stage.achieved && !opened;
   const reward = stage.rewardCoins <= 0 ? '' : `<p class="task-reward"><span class="num">${stage.rewardCoins} 币</span></p>`;
-  const claim = stage.rewardCoins <= 0
+  const claim = stage.claimable
+    ? `<button type="button" class="task-action" data-action="growth-claim" data-arg="${esc(stage.id)}">领取</button>`
+    : (stage.claimed ? '<span class="task-status">已领取</span>' : '');
+  const track = collapsed
     ? ''
-    : `<button type="button" class="${stage.claimable ? 'task-action' : 'task-link'}" data-action="growth-claim" data-arg="${esc(stage.id)}"${stage.claimable ? '' : ' disabled'}>${stage.claimed ? '已领取' : '领取'}</button>`;
-  const track = `<button type="button" class="${stage.claimable ? 'task-link' : 'task-action'}" data-action="growth-track" data-arg="${esc(stage.id)}" data-testid="growth-track-${esc(stage.id)}">${stage.tracked ? '追踪中' : '追踪'}</button>`;
+    : `<button type="button" class="${stage.claimable ? 'task-link' : 'task-action'}" data-action="growth-track" data-arg="${esc(stage.id)}" data-testid="growth-track-${esc(stage.id)}">${stage.tracked ? '追踪中' : '追踪'}</button>`;
   const toggle = stage.achieved
     ? `<button type="button" class="task-link" data-action="growth-stage-toggle" data-arg="${esc(stage.id)}"${opened ? '' : ` data-testid="growth-open-${esc(stage.id)}"`}>${opened ? '收起' : '展开'}</button>`
     : '';
   const settled = collapsed ? `<span class="growth-settled" data-testid="growth-status-${esc(stage.id)}">已永久记下</span>` : '';
-  const claimState = stage.claimable ? '<span class="task-status">可领取</span>' : '';
-  return `<div class="growth-stage-head"><h3>${esc(stage.name)}</h3>${settled}${claimState}${reward}<div class="task-actions">${collapsed ? '' : track}${claim}${collapsed ? track : ''}${toggle}</div></div>`;
+  return `<div class="growth-stage-head"><h3>${esc(stage.name)}</h3>${settled}${reward}<div class="task-actions">${claim}${track}${toggle}</div></div>`;
 }
 
 function stageStatus(stage: GrowthBoardStage): string {
