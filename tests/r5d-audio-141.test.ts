@@ -84,6 +84,7 @@ function audioRig(assets: readonly MusicAsset[] = ASSETS) {
   const ctx = new Context();
   const loads: string[] = [];
   const deps = {
+    sfxAssets: [],
     createContext: () => ctx,
     load: async (url: string) => {
       loads.push(url);

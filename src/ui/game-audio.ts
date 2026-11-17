@@ -1,9 +1,11 @@
 // 游戏过程音频（#141 R5D）：BGM 循环播放 + 机台音效合成。
 // BGM 只读本地打包的曲目；无资源时安静关闭音乐能力，合成音效仍可用。
-// 音效全部由 Web Audio 振荡器即时合成，不引入外部文件；每次事件按稳定 key 只触发一次。
+// #281 投币/跑灯优先使用本地私有采样，缺失/加载中/失败时合成回退；事件稳定 key 去重。
 // 页面切换不重建播放器；序章/隐藏页只暂停 BGM，结束后从暂停位置继续。
 
 import type { MusicChoice } from '../app/music';
+import { gameSfxAssets } from './game-sfx-assets';
+import type { SampleKind, SfxAsset } from './game-sfx-assets';
 
 export interface AudioParamLike {
   value: number;
@@ -81,6 +83,8 @@ export interface GameAudioStatus {
 }
 
 export interface GameAudioDeps {
+  /** 测试可显式传 []；运行时只读受信的本地资源索引。 */
+  sfxAssets?: readonly SfxAsset[];
   /** 必须在用户手势内同步调用；抛错视为不可用。 */
   createContext: () => GameAudioContextLike;
   load: (url: string) => Promise<ArrayBuffer>;
@@ -138,6 +142,8 @@ interface Tone {
   gain: AudioGainLike;
 }
 
+interface Sample { src: AudioSourceLike; gain: AudioGainLike }
+
 export class GameAudio {
   private readonly assets: ReadonlyMap<string, string>;
   private readonly prefs: GameAudioPrefs;
@@ -161,6 +167,9 @@ export class GameAudio {
   private readonly seenOrder: string[] = [];
   private gen = 0;
   private disposed = false;
+  private readonly sampleBuffers = new Map<SampleKind, AudioBufferLike>();
+  private readonly sampleLoads = new Set<SampleKind>();
+  private readonly samples = new Map<SampleKind, Sample>();
 
   constructor(assets: readonly MusicAsset[], prefs: GameAudioPrefs, deps: GameAudioDeps) {
     const map = new Map<string, string>();
@@ -193,6 +202,7 @@ export class GameAudio {
   async unlock(): Promise<GameAudioStatus> {
     if (this.disposed || this.state === 'unlocking') return this.status();
     if (this.state === 'ready' && this.ctx?.state === 'running') {
+      this.loadSamples();
       if (this.failedChoice === this.choice) this.failedChoice = null;
       this.ensureBgm();
       return this.status();
@@ -219,6 +229,7 @@ export class GameAudio {
           this.setState('blocked');
         } else if (ctx.state === 'running' && this.state === 'blocked') {
           this.setState('ready');
+          this.loadSamples();
           this.ensureBgm();
         }
       };
@@ -234,6 +245,7 @@ export class GameAudio {
       return this.status();
     }
     this.setState('ready');
+    this.loadSamples();
     if (this.failedChoice === this.choice) this.failedChoice = null;
     this.ensureBgm();
     return this.status();
@@ -254,7 +266,7 @@ export class GameAudio {
         bus.gain.linearRampToValueAtTime(this.level(), now + STOP_FADE);
       }
     }
-    if (!wasMuted && this.prefs.muted) this.stopSfx();
+    if ((!wasMuted && this.prefs.muted) || this.prefs.volume === 0) this.stopSfx();
     // 取消静音后补上当前曲目；静音时不重建节点，只把总线压到 0。
     if (wasMuted && !this.prefs.muted) this.ensureBgm();
     this.emit();
@@ -306,12 +318,15 @@ export class GameAudio {
   }
 
   sfx(kind: SfxKind): void {
+    // 停格/新局即使此时不可播放，也必须撤销上一局循环。
+    if (kind === 'stop' || kind === 'start') this.stopSample('spin-loop');
     const ctx = this.ctx;
     if (ctx === null || this.state !== 'ready' || ctx.state !== 'running') return;
     if (this.prefs.muted || this.prefs.volume <= 0 || this.suspended.size > 0) return;
     const now = ctx.currentTime;
     switch (kind) {
       case 'coin':
+        if (this.playSample('coin')) break;
         this.tone(now, 1046, 0.055, 'sine', 1318);
         this.tone(now + 0.06, 1568, 0.07, 'sine', 1568);
         break;
@@ -326,6 +341,7 @@ export class GameAudio {
         this.tone(now + 0.1, 392, 0.18, 'triangle', 523);
         break;
       case 'tick':
+        if (this.playSample('spin-loop')) break;
         this.tone(now, 1400, 0.012, 'square', 1400, 0.045);
         break;
       case 'stop':
@@ -351,6 +367,7 @@ export class GameAudio {
 
   /** 离开水果机、页面隐藏或静音时立即收掉短音，避免残响。 */
   stopSfx(): void {
+    for (const kind of [...this.samples.keys()]) this.stopSample(kind);
     const ctx = this.ctx;
     if (ctx === null) return;
     const now = ctx.currentTime;
@@ -376,6 +393,7 @@ export class GameAudio {
     this.stopBgm(0, false);
     this.state = 'disposed';
     this.buffers.clear();
+    this.sampleBuffers.clear();
     if (this.ctx !== null) {
       this.ctx.onstatechange = null;
       void this.ctx.close().catch(() => undefined);
@@ -515,6 +533,74 @@ export class GameAudio {
       };
     }
     this.emit();
+  }
+
+  /** 只预载，不在异步完成时播放：停止/离页后的旧事件永远不会补响。 */
+  private loadSamples(): void {
+    const ctx = this.ctx;
+    if (ctx === null) return;
+    const gen = this.gen;
+    for (const asset of this.deps.sfxAssets ?? gameSfxAssets()) {
+      if (!localUrl(asset.url) || this.sampleLoads.has(asset.id)) continue;
+      this.sampleLoads.add(asset.id);
+      void (async () => {
+        try {
+          const data = await this.deps.load(asset.url);
+          if (gen !== this.gen) return;
+          const buffer = await ctx.decodeAudioData(data);
+          if (gen === this.gen && Number.isFinite(buffer.duration) && buffer.duration > 0) {
+            this.sampleBuffers.set(asset.id, buffer);
+          }
+        } catch { /* 私有文件缺失/解码失败，事件继续用原合成音。 */ }
+      })();
+    }
+  }
+
+  private playSample(kind: SampleKind): boolean {
+    const ctx = this.ctx;
+    const buffer = this.sampleBuffers.get(kind);
+    if (ctx === null || this.sfxBus === null || buffer === undefined) return false;
+    if (kind === 'spin-loop' && this.samples.has(kind)) return true;
+    // 连续投币仅保留当前短音；加速到120ms也不会累积整段录音。
+    this.stopSample(kind);
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buffer;
+    src.loop = kind === 'spin-loop';
+    src.loopStart = 0;
+    src.loopEnd = buffer.duration;
+    src.connect(gain as never);
+    gain.connect(this.sfxBus as never);
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(kind === 'spin-loop' ? 0.55 : 0.8, now + 0.005);
+    const node = { src, gain };
+    src.onended = () => {
+      if (this.samples.get(kind) === node) this.samples.delete(kind);
+      src.onended = null;
+      src.disconnect();
+      gain.disconnect();
+    };
+    this.samples.set(kind, node);
+    src.start(now);
+    return true;
+  }
+
+  private stopSample(kind: SampleKind): void {
+    const node = this.samples.get(kind);
+    if (node === undefined) return;
+    this.samples.delete(kind);
+    const now = this.ctx?.currentTime ?? 0;
+    try {
+      node.gain.gain.cancelScheduledValues(now);
+      node.gain.gain.setValueAtTime(node.gain.gain.value, now);
+      node.gain.gain.linearRampToValueAtTime(0, now + 0.015);
+      node.src.stop(now + 0.015);
+    } catch {
+      node.src.onended = null;
+      node.src.disconnect();
+      node.gain.disconnect();
+    }
   }
 
   private tone(when: number, hz: number, seconds: number, type: string, endHz: number, peak = SFX_PEAK): void {
