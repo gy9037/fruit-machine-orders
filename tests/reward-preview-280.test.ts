@@ -456,6 +456,44 @@ describe('#280 奖励按实际所得', () => {
     expect(gain).toContain('木瓜 +25 个');
     expect(gain).toContain('西瓜 +12 个');
     expect(gain).not.toContain('机台积分 0');
+    expect(h.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('data-value')).toBe('0118');
+    h.game.close();
+  });
+
+  it('第二局开奖中不显示上局零头，完成后按第二局快照', async () => {
+    const base = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency', level: 3 } }]);
+    let state: GameState = { ...base, machine: { ...base.machine, bets: { ...base.machine.bets, bell: 1 } } };
+    state = seedNextStop(state, config, 'bell_big_1');
+    const d = driver(config, state);
+    d.ok({ type: 'InsertCoins', amountMinor: 185 });
+    d.ok({ type: 'StartSpin' });
+    d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
+    d.ok({ type: 'ClearBets' });
+    d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    const apple = config.machine.cells.find((item) => item.index === 4)!;
+    expect(apple.symbolId).toBe('apple');
+    const live = d.s();
+    live.rng = seedNextStop(live, config, apple.id).rng;
+    const h = await mount({ config, state: live });
+    openMachine(h);
+    expect(h.text('[data-testid=mc-result-residue]')).toBe('另有零头 0.05 币存进机台');
+    expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
+    h.app.render();
+    const pending = h.state().machine.pendingSpin!;
+    expect(pending.stops[0]).toBe(4);
+    expect(h.text('[data-testid=mc-result-summary]')).toContain('开奖中');
+    expect(h.root.querySelector('[data-testid=mc-result-residue]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=harvest-residue]')).toBeNull();
+    expect(h.text('[data-testid=mc-record]')).not.toContain('另有零头');
+    expect(h.game.dispatch({ type: 'CompleteSpin', spinId: pending.spinId }).ok).toBe(true);
+    h.app.ui.spin = null;
+    h.app.render();
+    expect(h.state().machine.lastSpin?.fruitGrant.apple).toBe(20);
+    expect(h.state().machine.lastSpin?.pointGrant).toBe(0);
+    expect(h.root.querySelector('[data-testid=mc-result-residue]')).toBeNull();
+    expect(h.text('[data-testid=mc-record]')).not.toContain('另有零头');
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('苹果 +20 个');
+    expect(h.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('data-value')).toBe('0020');
     h.game.close();
   });
 
