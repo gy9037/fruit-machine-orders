@@ -94,6 +94,8 @@ async function buildSave() {
     if (!decoded.ok) throw new Error(`存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
     const chrome = domain.growthChrome(state, config);
     console.log(`存档进度 ${chrome.stageName} ${chrome.progress} 下一步 ${chrome.lines.find((line) => !line.done)?.title ?? '无'}`);
+    const clip = await server.ssrLoadModule('/src/ui/clip-bounds.ts');
+    clipFactory = clip.createClipBounds.toString();
     return {
       slot: JSON.stringify(env),
       head: JSON.stringify({ slot: 'A', seq: env.seq }),
@@ -106,7 +108,10 @@ async function buildSave() {
   }
 }
 
-function measureOpen() {
+let clipFactory = '';
+
+function measureOpen(factorySource) {
+  const clip = new Function(`return (${factorySource})`)()();
   const overlap = (a, b) => {
     if (!a || !b) return { w: 0, h: 0 };
     return {
@@ -117,14 +122,12 @@ function measureOpen() {
   const bubble = document.querySelector('[data-testid=growth-summary]');
   const button = document.querySelector('[data-testid=quick-order-overlay]');
   const arrow = document.querySelector('[data-testid=growth-bubble-arrow]');
-  const machine = document.querySelector('[data-testid=scene-machine]');
   if (!(bubble instanceof HTMLElement) || !(button instanceof HTMLElement) || !(arrow instanceof HTMLElement)) {
     return { missing: true };
   }
   const box = bubble.getBoundingClientRect();
   const task = button.getBoundingClientRect();
   const arrowBox = arrow.getBoundingClientRect();
-  const machineBox = machine instanceof HTMLElement ? machine.getBoundingClientRect() : null;
   const center = task.left + task.width / 2;
   const tip = arrowBox.left + arrowBox.width / 2;
   const fontOf = (selector) => {
@@ -147,11 +150,12 @@ function measureOpen() {
   });
   const hotspots = [...document.querySelectorAll('.sc-hotspot, [data-testid=scene-coin-slot]')].flatMap((el) => {
     if (!(el instanceof HTMLElement)) return [];
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2 || rect.width > innerWidth * 0.75) return [];
-    const hit = overlap(box, rect);
+    const tight = clip.hotspotPageRect(el);
+    if (tight === null || tight.width < 2 || tight.height < 2) return [];
+    if (tight.width > innerWidth * 0.9 && clip.readClipPath(el) === null) return [];
+    const hit = overlap(box, tight);
     if (hit.w <= 0.5 || hit.h <= 0.5) return [];
-    return [{ id: el.getAttribute('data-testid'), w: hit.w, h: hit.h }];
+    return [{ id: el.getAttribute('data-testid'), w: hit.w, h: hit.h, right: tight.right }];
   });
   const ring = getComputedStyle(button);
   const step = bubble.querySelector('.growth-next-line');
@@ -178,7 +182,8 @@ function measureOpen() {
     }
     if (line) lines.push(line);
   }
-  const slotLeft = machineBox && machineBox.width > 1 ? machineBox.right + 8 : 8;
+  const found = clip.machinePageRect(document);
+  const slotLeft = found ? found.rect.right + 8 : 8;
   const slotRight = innerWidth - 8;
   return {
     missing: false,
@@ -188,9 +193,9 @@ function measureOpen() {
     arrow: { x: arrowBox.x, r: arrowBox.right, cx: tip, w: arrowBox.width },
     arrowDelta: tip - center,
     arrowInside: arrowBox.left >= box.left - 0.5 && arrowBox.right <= box.right + 0.5,
-    machine: machineBox && machineBox.width > 1 ? { x: machineBox.x, r: machineBox.right, y: machineBox.y, b: machineBox.bottom } : null,
+    machine: found ? { source: found.source, x: found.rect.left, r: found.rect.right, y: found.rect.top, b: found.rect.bottom } : null,
     slot: { left: slotLeft, right: slotRight, w: slotRight - slotLeft },
-    machineOverlap: machineBox && machineBox.width > 1 ? overlap(box, machineBox) : { w: 0, h: 0 },
+    machineOverlap: found ? overlap(box, found.rect) : { w: 0, h: 0 },
     hotspots,
     lines,
     fonts: [fontOf('[data-testid=growth-intro-title]'), fontOf('.growth-next-line'), fontOf('[data-testid=growth-progress]')].filter(Boolean),
@@ -207,6 +212,9 @@ function assertOpen(data, label) {
     const fitsSlot = data.slot.w + 0.5 >= data.bubble.w;
     if (fitsSlot && data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5) {
       problems.push(`气泡压到水果机 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`);
+    }
+    if (fitsSlot && data.machine && data.bubble.x + 0.5 < data.machine.r + 8) {
+      problems.push(`气泡左缘 ${data.bubble.x.toFixed(1)} 小于机台右缘+8 ${(data.machine.r + 8).toFixed(1)}`);
     }
     if (data.bubble.w < 260) problems.push(`气泡宽 ${data.bubble.w.toFixed(1)}px，小于 260`);
     if (!data.arrowInside) problems.push(`箭头矩形 x${data.arrow.x.toFixed(1)}–${data.arrow.r.toFixed(1)} 不在气泡上沿 ${data.bubble.x.toFixed(1)}–${data.bubble.r.toFixed(1)} 内`);
@@ -228,7 +236,10 @@ function assertOpen(data, label) {
     }
   }
   const intersects = !data.missing && data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5;
-  const summary = data.missing ? '缺失' : `气泡 x${Math.round(data.bubble.x)}–${Math.round(data.bubble.r)} 宽${Math.round(data.bubble.w)} 高${Math.round(data.bubble.h)} 箭头差 ${data.arrowDelta.toFixed(2)}px 箭头在气泡内 ${data.arrowInside} 空档 ${Math.round(data.slot.left)}–${Math.round(data.slot.right)} 宽${Math.round(data.slot.w)} 机台重叠宽 ${data.machineOverlap.w.toFixed(2)} 高 ${data.machineOverlap.h.toFixed(2)} 相交 ${intersects} 末行「${(data.lines.at(-1) || '').trim()}」 滚动 ${data.bubble.scroll}/${data.bubble.client}`;
+  const machineLine = data.missing || !data.machine
+    ? '机台矩形来自 无'
+    : `机台矩形来自 ${data.machine.source}，右缘 ${data.machine.r.toFixed(2)}`;
+  const summary = data.missing ? '缺失' : `气泡 x${Math.round(data.bubble.x)}–${Math.round(data.bubble.r)} 宽${Math.round(data.bubble.w)} 高${Math.round(data.bubble.h)} 箭头差 ${data.arrowDelta.toFixed(2)}px 箭头在气泡内 ${data.arrowInside} 空档 ${Math.round(data.slot.left)}–${Math.round(data.slot.right)} 宽${Math.round(data.slot.w)} ${machineLine} 机台重叠宽 ${data.machineOverlap.w.toFixed(2)} 高 ${data.machineOverlap.h.toFixed(2)} 相交 ${intersects} 末行「${(data.lines.at(-1) || '').trim()}」 滚动 ${data.bubble.scroll}/${data.bubble.client}`;
   console.log(`${label} ${summary}`);
   if (!data.missing) console.log(`${label} 正文 ${data.text}`);
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
@@ -298,7 +309,7 @@ try {
     const opened = await openGame(browser, save, viewport);
     try {
       await opened.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
-      assertOpen(await opened.page.evaluate(measureOpen), `${tag} 首次出现`);
+      assertOpen(await opened.page.evaluate(measureOpen, clipFactory), `${tag} 首次出现`);
       await shot(opened.page, `${tag}-intro`);
 
       await opened.page.locator('[data-testid=growth-intro-dismiss]').click();
@@ -308,13 +319,13 @@ try {
 
       await opened.page.locator('[data-testid=growth-chip]').click();
       await opened.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
-      assertOpen(await opened.page.evaluate(measureOpen), `${tag} 重开`);
+      assertOpen(await opened.page.evaluate(measureOpen, clipFactory), `${tag} 重开`);
       await shot(opened.page, `${tag}-reopened`);
 
       await opened.page.locator('[data-testid=quick-machine]').click();
       await opened.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
       await opened.page.waitForTimeout(150);
-      assertOpen(await opened.page.evaluate(measureOpen), `${tag} 机台页`);
+      assertOpen(await opened.page.evaluate(measureOpen, clipFactory), `${tag} 机台页`);
       await shot(opened.page, `${tag}-machine`);
 
       await opened.page.reload({ waitUntil: 'domcontentloaded' });
@@ -336,7 +347,7 @@ try {
     await resized.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
     await resized.page.setViewportSize({ width: 1280, height: 720 });
     await resized.page.waitForTimeout(250);
-    assertOpen(await resized.page.evaluate(measureOpen), '1440改到1280');
+    assertOpen(await resized.page.evaluate(measureOpen, clipFactory), '1440改到1280');
     await shot(resized.page, 'resized-1440-to-1280');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

@@ -14,6 +14,7 @@ import { localDate } from '../app/local-date';
 import { assignmentPending, availableFruit, coinsNeeded, creditBalance, firstRepairCommandBlock, firstRepairView, ORDER_WARNING_MS, tutorialFacts, tutorialPhase, tutorialProgress, tutorialSale, tutorialSpin, tutorialState, upgradePlan } from '../domain';
 import type { DomainEvent, GameConfig, GameState } from '../domain';
 import { assetUrl, markAssetFailed } from './assets';
+import { machinePageRect } from './clip-bounds';
 import { GameAudio, browserGameAudioDeps } from './game-audio';
 import type { GameAudioDeps, MusicAsset } from './game-audio';
 import { gameMusicAssets } from './game-music-assets';
@@ -584,11 +585,8 @@ export class App {
     const inset = 16;
     const arrowSize = 20;
     const viewportRight = view.innerWidth - margin;
-    const machine = this.opts.root.querySelector<HTMLElement>('[data-testid=scene-machine]');
-    const machineRect = machine?.getBoundingClientRect();
-    const slotLeft = machineRect !== undefined && machineRect.width > 2 && machineRect.height > 2
-      ? Math.max(margin, machineRect.right + margin)
-      : margin;
+    const machine = machinePageRect(this.opts.root);
+    const slotLeft = machine === null ? margin : Math.max(margin, machine.rect.right + margin);
     const slotWidth = viewportRight - slotLeft;
     const width = slotWidth >= preferred ? preferred : Math.max(minWidth, slotWidth);
     const center = buttonRect.left + buttonRect.width / 2;
