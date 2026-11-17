@@ -32,12 +32,12 @@ export type LiangPackResult = { ok: true; pack: LiangPack } | { ok: false; messa
 const PATH = /^[MLHVCSQTAZmlhvcsqtaz0-9.\s,\-]+$/;
 const REQUIRED = [LIANG_SITTING, LIANG_EMPTY] as const;
 
-function fail(message: string): LiangPackResult {
-  return { ok: false, message: `梁叔分层资源包不合格：${message}` };
+function fail(message: string, label = '梁叔分层资源包'): LiangPackResult {
+  return { ok: false, message: `${label}不合格：${message}` };
 }
 
-function layerFail(id: string, message: string): LiangPackResult {
-  return fail(`层 ${id}：${message}`);
+function layerFail(id: string, message: string, label = '梁叔分层资源包'): LiangPackResult {
+  return fail(`层 ${id}：${message}`, label);
 }
 
 function finite(value: unknown): value is number {
@@ -49,13 +49,17 @@ export function isComparisonState(state: string): boolean {
   return state.includes('comparison');
 }
 
-/** 凳子、影子、倒影、补丁先排除。stool-back-visible 带 visible，仍是木件。 */
+/** 凳子、影子、倒影、补丁先排除。stool-empty-visible、stool-back-visible 带 visible，仍是木件。 */
 function isFurnitureName(name: string): boolean {
   return /stool|shadow|occlusion|wood|bench|reflection|patch/i.test(name);
 }
 
+/**
+ * 家具名已经排除。剩下的才认人物：梁叔，或名字里的 visible / person。
+ * 七位客人的人物层是 afen / laochen / wanli / ahai / aqin / xiaoman / zhoubo 加 -visible，靠 visible 这一段，不靠「liang」。
+ */
 function isPersonName(name: string): boolean {
-  return /liang|visible|person/i.test(name);
+  return /liang|a[_-]?fen|lao[_-]?chen|wan[_-]?li|visible|person/i.test(name);
 }
 
 function layerName(layer: LiangLayer): string {
@@ -121,31 +125,48 @@ function readMatrix(raw: unknown): LiangPack['matrix'] | null {
   return [top[0]!, mid[0]!, top[1]!, mid[1]!, top[2]!, mid[2]!];
 }
 
+export interface InspectPackOptions {
+  /** 报错前缀。缺省仍是梁叔的包，现有文案不变。 */
+  label?: string;
+  /** 缺省同时要求坐姿和空凳。只有坐姿的客人包传 `[sitting-fixed]`。 */
+  requiredStates?: readonly string[];
+  /** 客人包可以不写 scale / rotation，缺省当作 1 和 0。梁叔的包仍然必填。 */
+  allowOmittedPose?: boolean;
+  /** 目录名。写了 character 就必须和它对上。 */
+  character?: string;
+}
+
 /** 几何合格才返回包。文件是否存在、SHA-256 是否相符由构建插件另查。 */
-export function inspectLiangPack(raw: unknown): LiangPackResult {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return fail('placement.json 不是对象');
+export function inspectLiangPack(raw: unknown, options?: InspectPackOptions): LiangPackResult {
+  const label = options?.label ?? '梁叔分层资源包';
+  const required = options?.requiredStates ?? REQUIRED;
+  const allowOmittedPose = options?.allowOmittedPose === true;
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return fail('placement.json 不是对象', label);
   const body = raw as Record<string, unknown>;
   const canvas = body.canvas;
   if (!Array.isArray(canvas) || canvas.length !== 2 || canvas[0] !== LIANG_CANVAS[0] || canvas[1] !== LIANG_CANVAS[1]) {
-    return fail(`canvas 必须为 [${LIANG_CANVAS[0]}, ${LIANG_CANVAS[1]}]`);
+    return fail(`canvas 必须为 [${LIANG_CANVAS[0]}, ${LIANG_CANVAS[1]}]`, label);
   }
   const coords = body.scene_coordinates;
-  if (coords === null || typeof coords !== 'object' || Array.isArray(coords)) return fail('缺少 scene_coordinates');
+  if (coords === null || typeof coords !== 'object' || Array.isArray(coords)) return fail('缺少 scene_coordinates', label);
   const matrix = readMatrix((coords as Record<string, unknown>).screenshot_to_R18_matrix);
-  if (matrix === null) return fail('screenshot_to_R18_matrix 必须是底行为 [0, 0, 1] 的 3×3 仿射矩阵');
+  if (matrix === null) return fail('screenshot_to_R18_matrix 必须是底行为 [0, 0, 1] 的 3×3 仿射矩阵', label);
   let hitPath: string | null = null;
   if (body.person_hit_path !== undefined && body.person_hit_path !== null && body.person_hit_path !== '') {
-    if (typeof body.person_hit_path !== 'string' || !PATH.test(body.person_hit_path)) return fail('person_hit_path 不是可用的 SVG 路径');
+    if (typeof body.person_hit_path !== 'string' || !PATH.test(body.person_hit_path)) return fail('person_hit_path 不是可用的 SVG 路径', label);
     hitPath = body.person_hit_path;
   }
-  if (!Array.isArray(body.layers)) return fail('layers 必须为数组');
+  if (!Array.isArray(body.layers)) return fail('layers 必须为数组', label);
+  if (options?.character !== undefined && body.character !== undefined && body.character !== options.character) {
+    return fail(`character 是 ${String(body.character)}，目录是 ${options.character}`, label);
+  }
   const layers: LiangLayer[] = [];
   for (let index = 0; index < body.layers.length; index += 1) {
     const item = body.layers[index];
     const id = item !== null && typeof item === 'object' && !Array.isArray(item) && typeof (item as { id?: unknown }).id === 'string' && (item as { id: string }).id !== ''
       ? (item as { id: string }).id
       : `#${index}`;
-    if (item === null || typeof item !== 'object' || Array.isArray(item)) return layerFail(id, '条目不是对象');
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) return layerFail(id, '条目不是对象', label);
     const layer = item as Record<string, unknown>;
     const layerId = layer.id;
     const file = layer.file;
@@ -155,20 +176,25 @@ export function inspectLiangPack(raw: unknown): LiangPackResult {
     const height = layer.height;
     const order = layer.order;
     const states = layer.states;
-    if (typeof layerId !== 'string' || layerId === '') return layerFail(id, 'id 缺失');
+    if (typeof layerId !== 'string' || layerId === '') return layerFail(id, 'id 缺失', label);
     if (typeof file !== 'string' || file === '' || file.includes('..') || file.startsWith('/') || file.includes('\\')) {
-      return layerFail(layerId, 'file 路径无效');
+      return layerFail(layerId, 'file 路径无效', label);
     }
     if (!finite(x) || !finite(y) || !finite(width) || !finite(height) || width <= 0 || height <= 0) {
-      return layerFail(layerId, 'x、y、width、height 无效');
+      return layerFail(layerId, 'x、y、width、height 无效', label);
     }
-    if (layer.scale !== 1) return layerFail(layerId, 'scale 必须为 1');
-    if (layer.rotation !== 0) return layerFail(layerId, 'rotation 必须为 0');
-    if (!finite(order)) return layerFail(layerId, 'order 无效');
+    if (allowOmittedPose) {
+      if (layer.scale !== undefined && layer.scale !== 1) return layerFail(layerId, 'scale 必须为 1', label);
+      if (layer.rotation !== undefined && layer.rotation !== 0) return layerFail(layerId, 'rotation 必须为 0', label);
+    } else {
+      if (layer.scale !== 1) return layerFail(layerId, 'scale 必须为 1', label);
+      if (layer.rotation !== 0) return layerFail(layerId, 'rotation 必须为 0', label);
+    }
+    if (!finite(order)) return layerFail(layerId, 'order 无效', label);
     if (!Array.isArray(states) || states.some((state) => typeof state !== 'string' || state === '')) {
-      return layerFail(layerId, 'states 无效');
+      return layerFail(layerId, 'states 无效', label);
     }
-    if (typeof layer.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(layer.sha256)) return layerFail(layerId, 'sha256 无效');
+    if (typeof layer.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(layer.sha256)) return layerFail(layerId, 'sha256 无效', label);
     layers.push({
       id: layerId,
       file,
@@ -182,8 +208,8 @@ export function inspectLiangPack(raw: unknown): LiangPackResult {
     });
   }
   const ranked = [...layers].sort((a, b) => a.order - b.order || a.index - b.index);
-  for (const state of REQUIRED) {
-    if (!ranked.some((layer) => layer.states.includes(state))) return fail(`状态 ${state} 至少需要一层`);
+  for (const state of required) {
+    if (!ranked.some((layer) => layer.states.includes(state))) return fail(`状态 ${state} 至少需要一层`, label);
   }
   return { ok: true, pack: { matrix, hitPath, layers: ranked } };
 }

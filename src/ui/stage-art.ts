@@ -1,4 +1,5 @@
 import { guestStoolOcclusion } from './guest-stool-occlusion';
+import { activeGuestPack, guestSittingHtml } from './guest-layers';
 import { activeLiangPack, liangGroupHtml, liangGroupZ } from './liang-layers';
 import { LIANG_EMPTY, LIANG_SITTING } from './liang-pack';
 // #139/#141 R33：接待左舞台与主场景共用同一套第三批（R21）角色／道具层。
@@ -192,6 +193,7 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
  * 让阿荣本体与电机抠件夹在二者之间；接待页仍用合并版。
  */
 export function stageSeat(prefix: StagePrefix, withShadow = true, guestKey?: string | null): string {
+  if (withShadow && guestKey && activeGuestPack(guestKey) !== null) return '';
   const liang = withShadow ? activeLiangPack() : null;
   if (liang !== null && guestKey === 'liang_shu') return '';
   if (liang !== null && (guestKey === undefined || guestKey === null)) {
@@ -282,6 +284,14 @@ export function stageGuestFigure(
   testid?: string,
 ): StageGuest | null {
   if (!key || !PEOPLE.has(key)) return null;
+  const guestPack = activeGuestPack(key);
+  if (guestPack !== null) {
+    const avatarId = stageAvatarId(key);
+    const html = guestSittingHtml(key, guestPack, {
+      className, avatarId, place, ...(testid === undefined ? {} : { testid }),
+    });
+    return { html, shadow: '', foreground: '', key, source: 'guest-layers', missing: null, avatarId };
+  }
   if (key === 'liang_shu') {
     const liang = activeLiangPack();
     if (liang !== null) {

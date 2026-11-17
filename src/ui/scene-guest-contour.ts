@@ -4,6 +4,7 @@ import { esc } from './format';
 import { clippedSceneButton } from './scene-contours';
 import { guestContactMatrix, guestContactStyle } from './guest-contact-placement';
 import { stageGuestContact } from './stage-art';
+import { activeGuestPack } from './guest-layers';
 import { activeLiangPack, liangPersonHtml, liangSpaceStyle } from './liang-layers';
 import { liangHitPath } from './liang-pack';
 
@@ -19,9 +20,8 @@ const hits = (Object.entries(files).find(([p]) => p.endsWith('/guest-hit-geometr
 /** Only a real current visitor, with that visitor's complete registered art, can
  * receive a contour. No preview fallback, generic silhouette or extra action. */
 export function sceneGuestContour(key: string, figure: string, button: string): string {
-  if (key === 'liang_shu') {
-    const pack = activeLiangPack();
-    if (pack !== null) {
+  const pack = key === 'liang_shu' ? activeLiangPack() : activeGuestPack(key);
+  if (pack !== null) {
       const sized = stageGuestContact(key);
       const rim = sized?.rimDesignPx ?? 4;
       const blur = sized?.blurDesignPx ?? 1.5;
@@ -40,7 +40,6 @@ export function sceneGuestContour(key: string, figure: string, button: string): 
     </filter></defs></svg>
     <div class="scene-contour-outline scene-guest-outline" data-liang-outline="person" style="filter:url(#${esc(id)})" aria-hidden="true"><div class="liang-layer-space" style="${liangSpaceStyle(pack)}">${liangPersonHtml(pack)}</div></div>
   </div>`;
-    }
   }
   const contact = stageGuestContact(key);
   const t = contact ? { ...contact, layers: [contact.assetId], underlay: contact.assetId } : entries.find(t => t.customerKey === key);
