@@ -1249,7 +1249,8 @@
 .mc-board .m35-rewards { padding: 1px 4px 0; }
 .mc-board .m35-rewards .m35-panel-head h2 { line-height: 1; font-size: 20px; }
 .mc-board .m35-rewards .m35-reward-grid { margin-top: 0; align-items: center; height: 96px; grid-template-rows: repeat(2, 48px); }
-.mc-board .m35-rewards .m35-panel-head > span { font-size: 14px; }
+.mc-board .m35-rewards .m35-panel-head > span { font-size: 14px; white-space: nowrap; }
+.mc-board .m35-rewards .m35-reward-mod { display: block; margin-top: 2px; font: 600 14px/1.15 'Songti SC', serif; color: #837051; white-space: nowrap; }
 .mc-board .m35-rewards .m35-reward-symbol-img { width: 18px; height: 18px; }
 .mc-board .m35-rewards .m35-reward-amounts { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1; }
 .mc-board .m35-rewards .m35-reward-main { color: #773c24; font: 700 34px/1 var(--mono); white-space: nowrap; }
@@ -1260,19 +1261,28 @@
 .mc-board .mc-bet-preview {
   z-index: 6;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  box-sizing: border-box;
   margin: 0;
-  padding: 0 8px;
+  padding: 4px 8px;
   overflow: hidden;
+  pointer-events: none;
   color: #ffe7b0;
-  background: #160d08cc;
+  background: #160d08ee;
   border: 0;
-  border-radius: 0;
-  font-size: 14px;
-  line-height: 20px;
-  white-space: nowrap;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: normal;
 }
-.mc-board .mc-bet-preview small { font-size: 14px; line-height: 20px; color: #f6ddaa; }
+.mc-board .mc-bet-preview span { display: block; white-space: nowrap; }
+.mc-board .mc-bet-preview small { display: block; font-size: 14px; line-height: 20px; color: #f6ddaa; white-space: nowrap; }
+.mc-board .mc-harvest-label.has-residue { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; z-index: 5; line-height: 1.05; background: #120806ee; border-radius: 4px; }
+.mc-board .mc-harvest-residue { font: 600 14px/1.1 'Songti SC', serif; color: #ffd7a8; letter-spacing: 0; white-space: nowrap; }
+.mc-board .mc-residue { margin: 2px 0 0; font: 600 14px/1.2 'Songti SC', serif; color: #6a5138; }
+.mc-board .mc-gain-residue { font: 600 14px/1.2 'Songti SC', serif; color: #6a5138; }
 .mc-board .m35-record-point b { font-size: 16px; line-height: 1.15; white-space: normal; text-align: right; }
 .mc-board .m35-record-point b span { display: block; }

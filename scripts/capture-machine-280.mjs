@@ -226,6 +226,7 @@ function measureScript(expected) {
     problems.push(`押分预览不一致\n页面：${shown.join(' | ')}\n模块：${expected.preview.join(' | ')}`);
   }
   if (!preview.textContent?.includes(expected.luck)) problems.push('预览缺少 LUCK 合计说明');
+  if (!panel.textContent?.includes('每押 1 分 · 不含组件和尾数')) problems.push(`奖品一览板头是「${panel.querySelector('.m35-panel-head')?.textContent?.trim() ?? ''}」`);
   const countSize = Number.parseFloat(getComputedStyle(document.querySelector('.m35-count-total b')).fontSize);
   for (const main of document.querySelectorAll('.m35-reward-main')) {
     const size = Number.parseFloat(getComputedStyle(main).fontSize);
@@ -233,6 +234,18 @@ function measureScript(expected) {
   }
   const previewBox = preview.getBoundingClientRect();
   const hits = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+  const cabinet = document.querySelector('[data-testid=machine]');
+  if (cabinet instanceof HTMLElement) {
+    const cab = cabinet.getBoundingClientRect();
+    if (previewBox.left < cab.left - 1 || previewBox.right > cab.right + 1 || previewBox.top < cab.top - 1 || previewBox.bottom > cab.bottom + 1) {
+      problems.push('押分预览超出机台框');
+    }
+  }
+  for (const el of document.querySelectorAll('.m35-bet, [data-testid=machine-harvest-readout], [data-testid=machine-credit-readout]')) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) continue;
+    if (hits(previewBox, rect)) problems.push(`押分预览压到 ${el.getAttribute('data-testid') || el.className}`);
+  }
   for (const panelEl of document.querySelectorAll('.m35-panel')) {
     const outer = panelEl.getBoundingClientRect();
     const style = getComputedStyle(panelEl);
@@ -332,15 +345,26 @@ try {
           if (label.includes('本局得橘子 8 个') || label.includes('本局押 1 分得橘子 8 个')) problems.push('橘子落点把下一局的 8 个写成了本局');
           const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
           if (!gain?.includes('橘子 +7 个')) problems.push(`橘子所得栏是「${gain}」`);
+          const digits = await page.locator('[data-testid=machine-harvest-readout]').getAttribute('data-value');
+          if (digits !== '0007') problems.push(`橘子数码 data-value 是「${digits}」`);
         }
         if (name === 'residue') {
           const label = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].map((el) => el.getAttribute('aria-label') ?? '').find((text) => text.includes('本局落点') && text.includes('铃铛')) ?? '');
           const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
-          const digits = await page.locator('[data-testid=machine-harvest-readout]').textContent();
-          if (!label.includes('本局得机台积分 22 分')) problems.push(`零头积分落点提示是「${label}」`);
-          if (label.includes('本局得机台积分 21 分')) problems.push('零头积分仍把 21 分当本局所得');
-          if (!gain?.includes('机台积分 +22 分')) problems.push(`零头积分所得栏是「${gain}」`);
-          if (!digits?.includes('0022')) problems.push(`零头积分数码是「${digits}」`);
+          const digits = await page.locator('[data-testid=machine-harvest-readout]').getAttribute('data-value');
+          const credit = await page.locator('[data-testid=machine-credit-readout]').getAttribute('data-value');
+          const head = await page.locator('[data-testid=mc-rewards] .m35-panel-head').textContent();
+          if (!label.includes('本局得机台积分 21 分')) problems.push(`零头积分落点提示是「${label}」`);
+          if (!label.includes('另有零头 0.05 币存进机台')) problems.push(`零头积分落点没有零头句：「${label}」`);
+          if (label.includes('本局得机台积分 22 分')) problems.push('零头积分仍把整分差 22 写成上局积分');
+          const residue = await page.locator('[data-testid=mc-result-residue]').textContent();
+          const ledNote = await page.locator('[data-testid=harvest-residue]').textContent();
+          if (!gain?.includes('机台积分 +21 分')) problems.push(`零头积分所得栏是「${gain}」`);
+          if (residue?.trim() !== '另有零头 0.05 币存进机台') problems.push(`收获卡零头句是「${residue}」`);
+          if (ledNote?.trim() !== '另有零头 0.05 币存进机台') problems.push(`数码屏零头句是「${ledNote}」`);
+          if (digits !== '0021') problems.push(`零头积分数码 data-value 是「${digits}」`);
+          if (credit !== '0022') problems.push(`可用机台分 data-value 是「${credit}」`);
+          if (!head?.includes('装了组件后实际以押分预览为准')) problems.push(`组件提示是「${head}」`);
         }
         if (problems.length > 0) failures.push(`${tag} ${label}：${problems.join('；')}`);
         else console.log(`通过 ${tag} ${label} → ${file}`);

@@ -10,7 +10,7 @@ import { workbenchGeometry } from '../workbench-glow';
 // 灰盒只固定空间关系与入口；角色外观、水果机近景、材质和最终插画另行替换。
 
 import { creditBalance, ORDER_WARNING_MS } from '../../domain';
-import { settledPointGain } from '../reward-preview';
+import { snapshotPoints } from '../reward-preview';
 import type { GameState, Order } from '../../domain';
 import { assetUrl, icon, img, symbolDrawAsset } from '../assets';
 import { available, trial } from '../ctx';
@@ -116,7 +116,7 @@ function sceneDisplay(ctx: Ctx, s: GameState): string {
   const pending = s.machine.pendingSpin;
   if (pending !== null) {
     const label = anim?.phase === 'land' ? '停灯' : anim?.phase === 'static' ? '开奖中' : '灯在转';
-    return `<span class="sc-screen-big">${esc(label)}</span><span class="sc-screen-small">本局 ${money(pending.cost, ctx.scale)} 币 · 结果入库中</span>`;
+    return `<span class="sc-screen-big">${esc(label)}</span><span class="sc-screen-small">已扣 ${money(pending.cost, ctx.scale)} 币 · 结果入库中</span>`;
   }
   const last = s.machine.lastSpin;
   if (last === null) {
@@ -124,16 +124,15 @@ function sceneDisplay(ctx: Ctx, s: GameState): string {
   }
   const wins = last.base.filter((hit) => hit.rawScore > 0);
   const grants = Object.entries(last.fruitGrant).filter(([, qty]) => qty > 0).map(([id, qty]) => `${fruitName(id)} +${qty} 个`);
-  const points = last.pointGrant > 0 && last.credit !== null && s.machine.credit !== null
-    ? settledPointGain(s.machine.credit.value, last.pointGrant, last.credit.rate)
-    : 0;
-  if (points > 0) grants.push(`机台积分 +${points} 分`);
+  const snap = last.pointGrant > 0 && last.credit !== null ? snapshotPoints(last.pointGrant, last.credit.rate, ctx.scale) : null;
+  if (snap !== null) grants.push(`机台积分 +${snap.points} 分`);
+  const residue = snap !== null && snap.residue !== '' ? ` · ${snap.residue}` : '';
   if (wins.length === 0) {
     const where = last.base.map((hit) => symbolName(hit.symbolId)).join('、');
-    return `<span class="sc-screen-big">未中</span><span class="sc-screen-small">落在${esc(where)}，未押</span>`;
+    return `<span class="sc-screen-big">未中</span><span class="sc-screen-small">落在${esc(where)}，未押${esc(residue)}</span>`;
   }
   const mult = wins.map((hit) => `${symbolName(hit.symbolId)} ×${hit.multiplier}`).join(' · ');
-  return `<span class="sc-screen-big">${esc(grants.length > 0 ? grants.join(' · ') : '0 个')}</span><span class="sc-screen-small">${esc(mult)}</span>`;
+  return `<span class="sc-screen-big">${esc(grants.length > 0 ? grants.join(' · ') : '0 个')}</span><span class="sc-screen-small">${esc(`${mult}${residue}`)}</span>`;
 }
 
 function activeOrder(s: GameState): Order | null {

@@ -1,10 +1,11 @@
 // 奖励展示换算（#280）。个数和积分只读 settle／settleStops、pointsFor、currentModifiers，
 // 不在这里重写得分、奖励价值、果价取整或尾数。固定参考是押 1 分、无组件、无旧尾数；
-// 本局预览用当前押分、当前组件和存档旧尾数。两条都不读 pendingSpin，因此不会指出本局锁定落点。
+// 开局前预览用当前押分、当前组件、存档旧尾数和当前机台价值。两条都不读 pendingSpin。
+// 已结算的积分只读该局快照的 pointGrant 与 credit.rate，不回读当前机台余额。
 
-import { addValue, balanceAt, currentModifiers, settle, settleStops, toSafeRatio } from '../domain';
+import { addValue, balanceAt, currentModifiers, pointsFor, settle, settleStops, toSafeRatio } from '../domain';
 import type { GameConfig, GameState, Money, Ratio } from '../domain';
-import { fruitName, symbolName } from './format';
+import { exactMoney, fruitName, symbolName } from './format';
 import { POINT_REWARD_NAME } from './fruits';
 
 export const LUCK_TOTAL_NOTE = 'LUCK 送灯按整局合计，以入库为准';
@@ -57,7 +58,7 @@ function zeroRemainders(config: GameConfig): GameState['inventory']['remainders'
 
 const ZERO_VALUE: Ratio = { num: 0, den: 1 };
 
-/** 奖励价值加到某一机台价值后，可押整分增加多少。整分只读 balanceAt，不另写除法。 */
+/** 奖励价值加到某一机台价值后，可押整分增加多少。整分只读 balanceAt，不另写除法。只用于开局前预览。 */
 export function pointGain(before: Ratio, grant: Money, rate: Ratio): number {
   if (grant <= 0) return 0;
   const after = addValue(before, grant);
@@ -65,19 +66,24 @@ export function pointGain(before: Ratio, grant: Money, rate: Ratio): number {
   return balanceAt(after, rate).whole - balanceAt(before, rate).whole;
 }
 
-/** 结算后的机台价值扣回本局 pointGrant，得到发奖前的价值。 */
-export function valueBeforeGrant(after: Ratio, grant: Money): Ratio | null {
-  if (grant <= 0) return after;
-  return toSafeRatio(BigInt(after.num) - BigInt(grant) * BigInt(after.den), BigInt(after.den));
+export interface SnapshotPoints {
+  /** pointsFor(pointGrant, 该局 rate) 的整分。 */
+  points: number;
+  /** 不足 1 分时为「另有零头 0.05 币存进机台」，否则空字符串。 */
+  residue: string;
 }
 
 /**
- * 本局「机台积分 +N 分」：发奖前后可押整分的差。
- * after 是已经加上 pointGrant 的机台价值；rate 用该局快照的每分成本。
+ * 已结算的上局积分。只读该局 pointGrant 与 credit.rate，不读当前机台余额。
+ * 整分是 pointsFor；零头是 pointGrant 减整分×每分成本，用 exactMoney 写成币。
  */
-export function settledPointGain(after: Ratio, grant: Money, rate: Ratio): number {
-  const before = valueBeforeGrant(after, grant) ?? ZERO_VALUE;
-  return pointGain(before, grant, rate);
+export function snapshotPoints(grant: Money, rate: Ratio, scale: number): SnapshotPoints {
+  const points = pointsFor(grant, rate);
+  const leftover = BigInt(grant) * BigInt(rate.den) - BigInt(points) * BigInt(rate.num);
+  if (leftover <= 0n) return { points, residue: '' };
+  const ratio = toSafeRatio(leftover, BigInt(rate.den));
+  if (ratio === null || ratio.num === 0) return { points, residue: '' };
+  return { points, residue: `另有零头 ${exactMoney(ratio, scale)} 币存进机台` };
 }
 
 function creditValue(state: GameState): Ratio {
@@ -137,7 +143,7 @@ export function cellReward(config: GameConfig, state: GameState, cellIndex: numb
   const bare = currentModifiers(withoutComponents(config, state), config);
   const referenceResult = settle(config, { [cell.symbolId]: 1 }, zeroRemainders(config), cellIndex, bare.yield);
   const reference = amountsFrom(referenceResult, bare.creditRate, ZERO_VALUE);
-  const referenceText = `每押 1 分得${rewardJoin(reference) || '0'}`;
+  const referenceText = `每押 1 分（不含组件和尾数）得${rewardJoin(reference) || '0'}`;
   const bet = state.machine.bets[cell.symbolId] ?? 0;
   const mods = currentModifiers(state, config);
   const liveResult = settle(config, state.machine.bets, state.inventory.remainders, cellIndex, mods.yield);
@@ -180,7 +186,7 @@ export function referenceTierLine(tiers: readonly SymbolTier[]): string {
 export function referenceTierLabel(config: GameConfig, state: GameState, symbolId: string): string {
   const tiers = symbolTiers(config, state, symbolId);
   const parts = tiers.map((tier) => `×${tier.multiplier} 得${rewardJoin(tier.reference) || '0'}`);
-  return `${symbolName(symbolId)} 每押 1 分：${referenceTierLine(tiers)}（${parts.join('，')}）`;
+  return `${symbolName(symbolId)} 每押 1 分（不含组件和尾数）：${referenceTierLine(tiers)}（${parts.join('，')}）`;
 }
 
 /** 已押图案若命中一格的所得。未押不出现。不读 pendingSpin。 */
