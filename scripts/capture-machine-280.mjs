@@ -277,6 +277,34 @@ function measureScript(expected) {
       if (root === preview && size < 14) problems.push(`${el.tagName}.${el.className} ${size}px「${el.textContent?.trim().slice(0, 24)}」`);
     }
   }
+  const rewardBox = panel.getBoundingClientRect();
+  const rewardStyle = getComputedStyle(panel);
+  const rewardInner = {
+    left: rewardBox.left + (Number.parseFloat(rewardStyle.borderLeftWidth) || 0),
+    top: rewardBox.top + (Number.parseFloat(rewardStyle.borderTopWidth) || 0),
+    right: rewardBox.right - (Number.parseFloat(rewardStyle.borderRightWidth) || 0),
+    bottom: rewardBox.bottom - (Number.parseFloat(rewardStyle.borderBottomWidth) || 0),
+  };
+  const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.textContent?.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (rect.width < 1 || rect.height < 1) continue;
+      if (rect.left < rewardInner.left - 0.5 || rect.right > rewardInner.right + 0.5 || rect.top < rewardInner.top - 0.5 || rect.bottom > rewardInner.bottom + 0.5) {
+        problems.push(`奖品一览文字「${node.textContent.trim().slice(0, 16)}」超出板子内容区`);
+      }
+    }
+  }
+  const gainValue = document.querySelector('[data-testid=mc-result-gain] b');
+  if (gainValue instanceof HTMLElement) {
+    const gainStyle = getComputedStyle(gainValue);
+    const line = Number.parseFloat(gainStyle.lineHeight);
+    const gainHeight = gainValue.getBoundingClientRect().height;
+    if (Number.isFinite(line) && gainHeight > line * 1.25) problems.push(`本局所得栏折成多行 ${Math.round(gainHeight)}px > ${Math.round(line)}px`);
+  }
   return problems;
 }
 
@@ -337,7 +365,9 @@ try {
         }
         if (name === 'points') {
           const text = await page.locator('[data-testid=mc-result-point-value]').textContent();
+          const summary = await page.locator('[data-testid=mc-result-summary]').textContent();
           if (text?.trim() !== '机台积分 +40 分') problems.push(`积分结算文案是「${text}」`);
+          if (!summary?.includes('机台积分 +')) problems.push(`积分局大字是「${summary}」`);
         }
         if (name === 'orange') {
           const label = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].map((el) => el.getAttribute('aria-label') ?? '').find((text) => text.includes('本局落点') && text.includes('橘子')) ?? '');
@@ -354,6 +384,8 @@ try {
           const digits = await page.locator('[data-testid=machine-harvest-readout]').getAttribute('data-value');
           const credit = await page.locator('[data-testid=machine-credit-readout]').getAttribute('data-value');
           const head = await page.locator('[data-testid=mc-rewards] .m35-panel-head').textContent();
+          const summary = await page.locator('[data-testid=mc-result-summary]').textContent();
+          if (!summary?.includes('机台积分 +')) problems.push(`积分局大字是「${summary}」`);
           if (!label.includes('本局得机台积分 21 分')) problems.push(`零头积分落点提示是「${label}」`);
           if (!label.includes('另有零头 0.05 币存进机台')) problems.push(`零头积分落点没有零头句：「${label}」`);
           if (label.includes('本局得机台积分 22 分')) problems.push('零头积分仍把整分差 22 写成上局积分');

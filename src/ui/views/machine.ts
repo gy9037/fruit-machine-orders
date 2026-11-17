@@ -330,6 +330,8 @@ function resultCard(ctx: Ctx, s: GameState): string {
   let fruitLine = '尚无记录';
   /** 结果纸上的水果行 HTML：多种水果时每项单独不可断行，避免“西瓜／+12”被拆开。 */
   let fruitHtml = esc(fruitLine);
+  let summaryLabel = '上局水果';
+  let summaryClass = '';
   let pointLine = '—';
   let meta = '押分后启动，停灯后在此显示最近一局。';
   let charge = '';
@@ -364,10 +366,27 @@ function resultCard(ctx: Ctx, s: GameState): string {
       const first = last.base[0];
       mark = first === undefined ? '' : img(symbolCut(first.symbolId), 'mc-record-symbol');
     } else {
-      fruitLine = grants.length > 0 ? grants.map(([fruit, qty]) => `${fruitName(fruit)} +${qty} 个`).join(' · ') : '无（积分局）';
-      fruitHtml = grants.length > 0
-        ? grants.map(([fruit, qty]) => `<span class="mc-gain">${esc(fruitName(fruit))} +${qty} 个</span>`).join('')
-        : esc(fruitLine);
+      const pointSnap = last.pointGrant > 0 && last.credit !== null ? snapshotPoints(last.pointGrant, last.credit.rate, sc) : null;
+      const pointText = pointSnap === null ? '' : `机台积分 +${pointSnap.points} 分`;
+      const fruitSpans = grants.map(([fruit, qty]) => `<span class="mc-gain">${esc(`${fruitName(fruit)} +${qty} 个`)}</span>`).join('');
+      if (grants.length > 0 && pointText !== '') {
+        fruitLine = `${grants.map(([fruit, qty]) => `${fruitName(fruit)} +${qty} 个`).join(' · ')} · ${pointText}`;
+        fruitHtml = `${fruitSpans}<span class="mc-gain">${esc(pointText)}</span>`;
+        summaryLabel = '上局所得';
+        summaryClass = ' has-both';
+      } else if (pointText !== '') {
+        fruitLine = pointText;
+        fruitHtml = esc(pointText);
+        summaryLabel = '上局得分';
+        summaryClass = ' is-point';
+      } else if (grants.length > 0) {
+        fruitLine = grants.map(([fruit, qty]) => `${fruitName(fruit)} +${qty} 个`).join(' · ');
+        fruitHtml = fruitSpans;
+        summaryClass = grants.length > 1 ? ' multi' : '';
+      } else {
+        fruitLine = '0 个';
+        fruitHtml = esc(fruitLine);
+      }
       const top = [...grants].sort((x, y) => y[1] - x[1])[0];
       const pointSymbol = wins.find((h) => symbolIsPoint(ctx.config, h.symbolId))?.symbolId;
       mark = top === undefined ? img(symbolCut(pointSymbol ?? wins[0]!.symbolId), 'mc-record-symbol') : inventoryFruitIcon(top[0], fruitName(top[0]), 70);
@@ -417,7 +436,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
       <h2 id="result-h" class="m35-panel-title">上局收获</h2>
       ${empty
         ? `<p class="mc-result-line fruits is-empty" data-testid="mc-result-fruits"><b data-testid="mc-result-summary">尚无记录</b></p>`
-        : `<p class="mc-result-line fruits${fruitLine.includes(' · ') ? ' multi' : ''}" data-testid="mc-result-fruits"><span class="mc-line-label">${pending !== null ? '水果' : '上局水果'}</span><b data-testid="mc-result-summary">${fruitHtml}</b></p>`}
+        : `<p class="mc-result-line fruits${summaryClass}" data-testid="mc-result-fruits"><span class="mc-line-label">${pending !== null ? '水果' : summaryLabel}</span><b data-testid="mc-result-summary">${fruitHtml}</b></p>`}
       ${lastLuckLine === '' ? '' : `<p class="mc-result-luck" data-testid="mc-result-luck">${esc(lastLuckLine)}</p>`}
       <p class="mc-result-line points" data-testid="mc-result-points"><span class="mc-line-label">${pending !== null ? '得分' : '上局得分'}</span><b data-testid="mc-result-point-value">${esc(pointLine)}</b></p>
       ${residue === '' ? '' : `<p class="mc-residue" data-testid="mc-result-residue">${esc(residue)}</p>`}

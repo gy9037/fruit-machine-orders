@@ -1246,9 +1246,9 @@
 }
 
 /* #280：奖品一览主数字与中奖次数一样大；每押 1 分在板头。大／小分两行。 */
-.mc-board .m35-rewards { padding: 1px 4px 0; }
+.mc-board .m35-rewards { box-sizing: border-box; padding: 1px 6px 12px; }
 .mc-board .m35-rewards .m35-panel-head h2 { line-height: 1; font-size: 20px; }
-.mc-board .m35-rewards .m35-reward-grid { margin-top: 0; align-items: center; height: 96px; grid-template-rows: repeat(2, 48px); }
+.mc-board .m35-rewards .m35-reward-grid { margin-top: 0; align-items: center; height: 84px; grid-template-rows: repeat(2, 42px); }
 .mc-board .m35-rewards .m35-panel-head > span { font-size: 14px; white-space: nowrap; }
 .mc-board .m35-rewards .m35-reward-mod { display: block; margin-top: 2px; font: 600 14px/1.15 'Songti SC', serif; color: #837051; white-space: nowrap; }
 .mc-board .m35-rewards .m35-reward-symbol-img { width: 18px; height: 18px; }
@@ -1256,7 +1256,7 @@
 .mc-board .m35-rewards .m35-reward-main { color: #773c24; font: 700 34px/1 var(--mono); white-space: nowrap; }
 .mc-board .m35-rewards .m35-reward-main i,
 .mc-board .m35-rewards .m35-reward-main em { font: 700 14px/1 'Songti SC', serif; font-style: normal; }
-.mc-board .m35-rewards .m35-reward-amounts small { color: #7d6a50; font: 600 14px/1 'Songti SC', serif; white-space: nowrap; }
+.mc-board .m35-rewards .m35-reward-amounts small { margin-top: -3px; color: #7d6a50; font: 600 13px/1 'Songti SC', serif; white-space: nowrap; }
 .mc-board .m35-readout-label.mc-harvest-label { letter-spacing: 0.02em; font-size: 16px; }
 .mc-board .mc-bet-preview {
   z-index: 6;
@@ -1284,5 +1284,8 @@
 .mc-board .mc-harvest-residue { font: 600 14px/1.1 'Songti SC', serif; color: #ffd7a8; letter-spacing: 0; white-space: nowrap; }
 .mc-board .mc-residue { margin: 2px 0 0; font: 600 14px/1.2 'Songti SC', serif; color: #6a5138; }
 .mc-board .mc-gain-residue { font: 600 14px/1.2 'Songti SC', serif; color: #6a5138; }
-.mc-board .m35-record-point b { font-size: 16px; line-height: 1.15; white-space: normal; text-align: right; }
-.mc-board .m35-record-point b span { display: block; }
+.mc-board .m35-record .mc-result-line.fruits.is-point > b { font-size: 28px; line-height: 1.05; letter-spacing: 0; }
+.mc-board .m35-record .mc-result-line.fruits.has-both > b { white-space: normal; font-size: 20px; line-height: 1.2; }
+.mc-board .m35-record .mc-result-line.fruits.has-both > b .mc-gain { display: block; }
+.mc-board .m35-record-point b { font-size: 13px; line-height: 16px; white-space: nowrap; text-align: right; }
+.mc-board .m35-record-point b span { display: block; white-space: nowrap; line-height: 16px; }

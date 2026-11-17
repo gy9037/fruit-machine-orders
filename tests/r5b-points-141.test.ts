@@ -391,7 +391,8 @@ describe('#141 R5B 界面', () => {
     const pointState = spinState('bar', 'bar_60');
     const point = await mount({ state: pointState, config });
     openMachine(point);
-    expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局水果无（积分局）');
+    expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局得分机台积分 +60 分');
+    expect(point.text('[data-testid=mc-result-summary]')).toBe('机台积分 +60 分');
     expect(point.text('[data-testid=mc-result-point-value]')).toBe('机台积分 +60 分');
     expect(point.text('.mc-harvest-label')).toBe('本局收获 · 机台分');
     expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局收获 · 机台分 60');
