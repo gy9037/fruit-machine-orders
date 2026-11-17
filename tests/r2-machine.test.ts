@@ -47,8 +47,10 @@ describe('R2 水果机近景布局', () => {
     expect(h.root.querySelector('[data-testid=spin]')).not.toBeNull();
     expect(h.root.querySelector('.mc-memory')).not.toBeNull();
     expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
-    // #141 R5B：特殊符号奖励改为机台积分（不再出果篮）。
-    expect(h.text('[data-testid=bet-bar]')).toContain('机台积分');
+    // #141 R5B：特殊符号奖励改为机台积分（不再出果篮）。未押的键不写可得数。
+    expect(h.text('[data-testid=bet-bar]')).toContain('未押');
+    expect(h.text('[data-testid=bet-bar]')).not.toContain('四果篮');
+    expect(h.root.querySelector('.m35-reward-cell[data-award=bar]')?.getAttribute('aria-label')).toContain('机台积分');
   });
 
   it('只保留上次/清空共用键，两盖板不接受操作，恢复与清空都不扣款或启动', async () => {

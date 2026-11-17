@@ -4,7 +4,7 @@
 // 导入／新开的可用性只是与 Game 拒绝条件同向的提示，最终以 Game.importSave／startNewGame 的结果为准。
 // 设计图的假“保存失败”、假数值与示例库存不上屏：警告条文案、存档事实与开关 checked 都来自实时状态。
 
-import { creditBalance, liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
+import { creditBalance, currentModifiers, liquidationQuote, ORDER_WARNING_MS, recoveryCheck } from '../../domain';
 import { BACKUP_KEEP_CAP } from '../../app/game';
 import type { GameStatus } from '../../app/game';
 import { MUSIC_TRACKS, musicTrack } from '../../app/music';
@@ -15,7 +15,8 @@ import { pageArt } from '../page-art';
 import { hudWallet } from '../hud';
 import { available } from '../ctx';
 import type { Ctx, HelpTopic, PageId } from '../ctx';
-import { clock, duration, esc, fruitName, itemName, money, playerDiagnostic, rejectText, seconds, symbolName } from '../format';
+import { clock, duration, esc, exactMoney, fruitName, itemName, money, playerDiagnostic, rejectText, seconds, symbolName } from '../format';
+import { referenceTierLine, symbolTiers } from '../reward-preview';
 import { BASKET_NAME, fruitList, symbolIsPoint, symbolRewardName } from '../fruits';
 
 const MODE_TEXT: Record<string, string> = {
@@ -812,19 +813,20 @@ function helpDetails(ctx: Ctx, topic: HelpTopic): string {
   const sc = ctx.scale;
   switch (topic) {
     case 'machine': {
+      const rate = ctx.state === null ? null : currentModifiers(ctx.state, c).creditRate;
+      const perBet = rate === null ? money(c.machine.bet.coinMinor, sc) : exactMoney(rate, sc);
+      const perScore = money(c.machine.scoreToFruit.scoreValueMinor, sc);
       const map = c.machine.symbols
         .map((s) => {
-          if (symbolIsPoint(c, s.id)) {
-            const top = Math.max(...c.machine.cells.filter((cell) => cell.symbolId === s.id).map((cell) => cell.multiplier));
-            return `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}（1 分注 ×${top} 格 = ${money(top * c.machine.scoreToFruit.scoreValueMinor, sc)} 币积分，含组件修正）</li>`;
-          }
-          return `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}${s.fruits.length > 1 ? `（${esc(fruitList(s.fruits))}等分）` : ''}</li>`;
+          const line = ctx.state === null ? '' : referenceTierLine(symbolTiers(c, ctx.state, s.id));
+          const extra = !symbolIsPoint(c, s.id) && s.fruits.length > 1 ? `（${esc(fruitList(s.fruits))}等分）` : '';
+          return `<li>${esc(symbolName(s.id))} → ${esc(symbolRewardName(c, s.id))}${extra}${line === '' ? '' : `（每押 1 分 ${esc(line)}）`}</li>`;
         })
         .join('');
       return `<h3>图案 → 奖励（当前配置）</h3><ul class="sys-map">${map}</ul>
         <h3>押分与结算细则</h3>
         <p>为 ${c.machine.symbols.length} 个图案押分（每项 0 或 ${c.machine.bet.min}—${c.machine.bet.max} 注），${c.upgrades === null ? '启动后先扣款' : '先投币换机台分（每分成本随已装组件变化），启动时只扣整数分'}，灯停在哪一格由系统决定；押中对应图案才会计算奖励。</p>
-        <p>得分 = 押分 × 该格倍率。四种水果符号按每分价值换算成对应水果，不足一个的部分记为尾数。特殊符号（${esc(c.machine.pointSymbols.map(symbolName).join('、') || '无')}）不再出水果，按同一价值直接加到机台积分，可继续押分或退币；上局水果与上局得分分开显示，不互相折算。</p>
+        <p>每押 1 分花 ${perBet} 币（当前每分成本），每 1 得分值 ${perScore} 币奖励价值，奖励价值 ÷ 果价 = 个数，不足一个记尾数。上面一览不计组件和旧尾数。四种水果按这个换算入库。特殊符号（${esc(c.machine.pointSymbols.map(symbolName).join('、') || '无')}）不再出水果，按同一价值直接加到机台积分，可继续押分或退币；上局水果与上局得分分开显示，不互相折算。</p>
         <p>整果可以出售或用于完成订单。不足一个的价值按同种水果留作尾数，之后同种水果的奖励会与它累计，凑够即成整果；不同水果的尾数不混算。尾数不能直接交订单，也可以单独结算成币。</p>
         <h3>规则来源</h3><p class="muted">玩法依据项目已确认需求与 S1 公开资料；概率、经济参数、箱子与组件为项目设定，随包配置${c.isSample ? '（样例）' : ''}。未核实的原厂参数保持未知。</p>`;
     }

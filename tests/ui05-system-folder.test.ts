@@ -102,7 +102,7 @@ describe('UI-05 经营手册：目录、键盘与配置来源', () => {
     expect(panel().getAttribute('data-topic')).toBe('machine');
     expect(h.text('[data-testid=help-panel]')).toContain(`${h.config.machine.cells.length} 格不代表等概率`);
     expect(panel().querySelectorAll('.sys-map li').length).toBe(h.config.machine.symbols.length);
-    expect(h.text('[data-testid=help-panel]')).toContain('BAR → 机台积分（1 分注 ×120 格 = 120 币积分，含组件修正）');
+    expect(h.text('[data-testid=help-panel]')).toContain('BAR → 机台积分（每押 1 分 大 120 分 · 小 60 分）');
     expect(h.text('[data-testid=help-panel]')).toContain('西瓜 → 西瓜');
 
     const first = btn(h, '#help-tab-machine')!;

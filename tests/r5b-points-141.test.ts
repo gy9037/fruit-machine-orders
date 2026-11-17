@@ -377,8 +377,8 @@ describe('#141 R5B 界面', () => {
   it('结果纸两行：四果局「上局水果 苹果 +N / 上局得分 +0 分」，特殊符号局「上局水果 无（积分局） / 上局得分 +N 分」', async () => {
     const fruit = await mount({ state: spinState('apple', 'apple_big_1', 2), config });
     openMachine(fruit);
-    expect(fruit.text('[data-testid=mc-result-fruits]')).toBe('上局水果苹果 +40');
-    expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
+    expect(fruit.text('[data-testid=mc-result-fruits]')).toBe('上局水果苹果 +40 个');
+    expect(fruit.text('[data-testid=mc-result-points]')).toBe('上局得分机台积分 +0 分');
     // 机台读数：左“本局收获”，右“可用机台分”；R8 起顶部不再重复“上局得分”。
     expect(fruit.text('.mc-harvest-label')).toBe('本局收获');
     expect(fruit.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局无积分奖励');
@@ -391,8 +391,8 @@ describe('#141 R5B 界面', () => {
     const point = await mount({ state: pointState, config });
     openMachine(point);
     expect(point.text('[data-testid=mc-result-fruits]')).toBe('上局水果无（积分局）');
-    expect(point.text('[data-testid=mc-result-point-value]')).toBe('+60 分');
-    expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('本局收获 60 分');
+    expect(point.text('[data-testid=mc-result-point-value]')).toBe('机台积分 +60 分');
+    expect(point.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe('机台积分 +60 分');
     expect(point.text('[data-testid=machine-harvest-readout]')).toBe('0060');
     expect(point.root.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('aria-label')).toBe(
       `机台积分 ${creditBalance(pointState, config)!.whole} 分`,
@@ -418,7 +418,7 @@ describe('#141 R5B 界面', () => {
     const done = store.dispatch({ type: 'CompleteSpin', spinId: pending.spinId, meta: store.nextMeta()! } as Command);
     expect(done.ok).toBe(true); if (!done.ok) return;
     const h = await mount({ state: done.state, config }); openMachine(h);
-    expect(h.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe(`本局收获 ${pointsFor(pending.pointGrant, pending.credit!.rate)} 分`);
+    expect(h.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toBe(`机台积分 +${pointsFor(pending.pointGrant, pending.credit!.rate)} 分`);
     expect(h.text('[data-testid=mc-result-fruits]')).toContain(`苹果 +${pending.fruitGrant.apple}`);
     h.game.close();
   });
@@ -428,8 +428,8 @@ describe('#141 R5B 界面', () => {
     openMachine(point);
     point.click('[data-testid=machine-detail]');
     const detail = point.text('.settle');
-    expect(detail).toContain('上局水果0（本局不产水果）');
-    expect(detail).toContain('上局得分+20 分');
+    expect(detail).toContain('上局水果0 个（本局不产水果）');
+    expect(detail).toContain('机台积分 +20 分');
     expect(detail).toContain('铃铛 → 机台积分（不出水果、不结转尾数）');
     for (const f of ['apple', 'orange', 'papaya', 'watermelon']) {
       expect(point.root.querySelector(`[data-testid=settle-value-${f}]`)).toBeNull();
@@ -441,7 +441,7 @@ describe('#141 R5B 界面', () => {
     fruit.click('[data-testid=machine-detail]');
     const fruitDetail = fruit.text('.settle');
     expect(fruitDetail).toContain('上局水果苹果 +20');
-    expect(fruitDetail).toContain('上局得分+0 分');
+    expect(fruitDetail).toContain('机台积分 +0 分');
     expect(fruitDetail).not.toContain('→ 机台积分');
     fruit.game.close();
   });
@@ -477,7 +477,8 @@ describe('#141 R5B 界面', () => {
     expect(token(bar)).toBeGreaterThan(token(apple));
     expect(token(bar)).toBe(symbolIconTier(config, 'bar').token);
     expect(token(apple)).toBe(symbolIconTier(config, 'apple').token);
-    expect(h.text('[data-testid=bet-bar]')).toContain('机台积分');
+    expect(h.text('[data-testid=bet-bar]')).toContain('未押');
+    expect(h.root.querySelector('.m35-reward-cell[data-award=bar]')?.getAttribute('aria-label')).toContain('机台积分');
     expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
     expect(h.text('[data-testid=bet-bar]')).not.toContain('四果篮');
     h.game.close();
@@ -510,8 +511,8 @@ describe('#141 R5B 界面', () => {
     store.dispatch({ type: 'CompleteSpin', spinId: state.machine.pendingSpin!.spinId, meta: store.nextMeta()! } as Command);
     const h = await mount({ state: store.getState(), config });
     openMachine(h);
-    expect(h.text('[data-testid=mc-result-fruits]')).toBe('上局水果0');
-    expect(h.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
+    expect(h.text('[data-testid=mc-result-fruits]')).toBe('上局水果0 个');
+    expect(h.text('[data-testid=mc-result-points]')).toBe('上局得分机台积分 +0 分');
     expect(h.text('[data-testid=mc-result-meta]')).toContain('本次未押该项');
     h.game.close();
   });
@@ -535,7 +536,7 @@ describe('#141 R5B 界面', () => {
     openMachine(h);
     const point = state.machine.lastSpin!.pointGrant;
     expect(point).toBe(80 * config.machine.scoreToFruit.scoreValueMinor);
-    expect(h.text('[data-testid=mc-result-point-value]')).toBe(`+${pointsFor(point, state.machine.lastSpin!.credit!.rate)} 分`);
+    expect(h.text('[data-testid=mc-result-point-value]')).toBe(`机台积分 +${pointsFor(point, state.machine.lastSpin!.credit!.rate)} 分`);
     const bal = creditBalance(state, config)!;
     expect(h.text('[data-testid=credit-whole]')).toBe(String(bal.whole));
     expect(h.text('[data-testid=bet-seven]')).toContain('机台积分');
@@ -658,7 +659,7 @@ describe('#141 R5B P1：m1-economy-4 旧果篮档加载与迁移', () => {
     const h = await mount({ storage, config });
     openMachine(h);
     expect(h.text('[data-testid=mc-result-summary]')).toContain('苹果 +50');
-    expect(h.text('[data-testid=mc-result-point-value]')).toBe('+0 分');
+    expect(h.text('[data-testid=mc-result-point-value]')).toBe('机台积分 +0 分');
     h.click('[data-testid=machine-detail]');
     const detail = h.text('.settle');
     expect(detail).toContain('BAR → 四果篮');

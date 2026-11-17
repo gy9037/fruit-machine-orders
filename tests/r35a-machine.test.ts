@@ -138,11 +138,13 @@ describe('R38 机台视觉壳', () => {
     const rewardOrder = [...h.root.querySelectorAll<HTMLElement>('.m35-reward-cell')].map((el) => el.getAttribute('data-award'));
     expect(rewardOrder).toEqual(['bar', 'seven', 'star', 'bell', 'watermelon', 'papaya', 'orange', 'apple']);
     const rewards = h.text('[data-testid=mc-rewards]');
-    expect(rewards).toContain('奖品得分倍率');
-    expect(rewards).toContain('不是水果个数');
+    expect(rewards).toContain('奖品一览');
+    expect(rewards).toContain('每押 1 分');
+    expect(rewards).not.toContain('不是水果个数');
     expect(rewards).not.toContain('苹果');
     expect(rewards).not.toContain('BAR');
-    expect(rewards).toMatch(/×60\s*×120/);
+    expect(rewards).toContain('120 分');
+    expect(rewards).toContain('60 分');
     expect(h.text('[data-testid=mc-luck-count]')).toContain('LUCK 触发 0 次');
     h.game.close();
   });

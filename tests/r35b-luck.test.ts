@@ -380,7 +380,7 @@ describe('R35B 界面：灯态、结果短卡、计数与擦除', () => {
     expect(h.root.querySelector('[data-testid=mc-record]')?.getAttribute('data-luck')).toBe('ate');
     const luck = h.root.querySelector<HTMLElement>('.m35-luck[data-cell-index="9"]')!;
     expect(luck.getAttribute('data-state')).toBe('lit');
-    expect(h.text('[data-testid=mc-result-summary]')).toBe('0');
+    expect(h.text('[data-testid=mc-result-summary]')).toBe('0 个');
     h.game.close();
   });
 

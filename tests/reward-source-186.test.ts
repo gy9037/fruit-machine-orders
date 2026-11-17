@@ -24,12 +24,13 @@ describe('#186 reward displays use settlement units and sources', () => {
       }
     }
     const table = h.root.querySelector('[data-testid=mc-rewards]')!;
-    expect(table.textContent).toContain('得分倍率');
-    expect(table.textContent).toContain('不是水果个数');
+    expect(table.textContent).toContain('奖品一览');
+    expect(table.textContent).toContain('每押 1 分');
+    expect(table.textContent).not.toContain('不是水果个数');
     const apple = table.querySelector<HTMLButtonElement>('[data-action=bet-rule][data-arg=apple]')!;
     expect(apple.tagName).toBe('BUTTON'); apple.click();
-    expect(h.text()).toContain('1 分注 × 5 = 5 分');
-    expect(h.text()).toContain('20 个苹果');
+    expect(h.text()).toContain('押 1 分停在 ×5 格 → 苹果 20 个');
+    expect(h.text()).toContain('苹果 20 个');
   });
 
   it.each([false, true])('previews current bet, modifiers and remainder through the same settlement; changed config=%s', async changed => {
@@ -52,8 +53,8 @@ describe('#186 reward displays use settlement units and sources', () => {
     const h = await mount({ config, state });
     const before = h.game.exportSave();
     const html = betRuleBody(h.ctx(), 'apple');
-    expect(html).toContain('本轮条件试算');
-    expect(html).toContain(`+${expected} 个苹果`);
+    expect(html).toContain('本局试算');
+    expect(html).toContain(`苹果 ${expected} 个`);
     expect(html).toContain('含当前组件和旧尾数');
     expect(h.game.exportSave()).toEqual(before);
     d.ok({ type: 'CompleteSpin', spinId: pending.spinId });
@@ -80,9 +81,10 @@ describe('#186 reward displays use settlement units and sources', () => {
     const h = await mount();
     const before = h.game.exportSave();
     const html = betRuleBody(h.ctx(), 'bar');
-    expect(html).toContain('+60 币机台积分');
-    expect(html).toContain('本轮押 0 分');
-    expect(html).toContain('0 个水果、0 币积分');
+    expect(html).toContain('押 1 分停在 ×60 格 → 机台积分 60 分');
+    expect(html).toContain('押 1 分停在 ×120 格 → 机台积分 120 分');
+    expect(html).toContain('本局未押');
+    expect(html).not.toContain('币机台积分');
     expect(h.game.exportSave()).toEqual(before);
   });
 

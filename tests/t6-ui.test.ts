@@ -62,9 +62,10 @@ describe('场景壳与导航', () => {
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);
     expect(h.root.querySelectorAll('.bet-card')).toHaveLength(8);
     // #141 R5B：铃／星／7／BAR 改为直接加机台积分，不再显示果篮与梨／火龙果。
-    expect(h.text('[data-testid=bet-bell]')).toContain('机台积分');
-    expect(h.text('[data-testid=bet-bar]')).toContain('机台积分');
+    expect(h.text('[data-testid=bet-bell]')).toContain('未押');
+    expect(h.text('[data-testid=bet-bar]')).toContain('未押');
     expect(h.text('[data-testid=bet-bell]')).not.toContain('四果篮');
+    expect(h.root.querySelector('.m35-reward-cell[data-award=bar]')?.getAttribute('aria-label')).toContain('机台积分');
     expect(h.text('[data-testid=bet-apple]')).toContain('苹果');
     expect(h.root.querySelectorAll('img').length).toBeGreaterThan(30);
   });
@@ -124,8 +125,8 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     fillCredits(h);
     h.click('[data-testid=spin]');
     h.runTimers();
-    expect(h.text('[data-testid=mc-result-fruits]')).toBe('上局水果0');
-    expect(h.text('[data-testid=mc-result-points]')).toBe('上局得分+0 分');
+    expect(h.text('[data-testid=mc-result-fruits]')).toBe('上局水果0 个');
+    expect(h.text('[data-testid=mc-result-points]')).toBe('上局得分机台积分 +0 分');
     expect(h.text('[data-testid=machine-display]')).not.toMatch(/\d/);
     expect(h.text('.mc-record')).toContain('本次未押该项，获得 0 水果、0 积分');
   });

@@ -9,7 +9,7 @@ import { workbenchGeometry } from '../workbench-glow';
 // 所有操作仍走现有领域命令与抽屉页面，不在场景里重算规则。
 // 灰盒只固定空间关系与入口；角色外观、水果机近景、材质和最终插画另行替换。
 
-import { creditBalance, ORDER_WARNING_MS } from '../../domain';
+import { creditBalance, ORDER_WARNING_MS, pointsFor } from '../../domain';
 import type { GameState, Order } from '../../domain';
 import { assetUrl, icon, img, symbolDrawAsset } from '../assets';
 import { available, trial } from '../ctx';
@@ -121,14 +121,16 @@ function sceneDisplay(ctx: Ctx, s: GameState): string {
   if (last === null) {
     return '<span class="sc-screen-big">待启动</span><span class="sc-screen-small">点水果机 · 先押分</span>';
   }
-  const hit = last.base[0];
-  const fruit = Object.keys(last.fruitGrant)[0];
-  const qty = fruit === undefined ? 0 : (last.fruitGrant[fruit] ?? 0);
-  const body =
-    hit === undefined || hit.bet === 0
-      ? `<span class="sc-screen-big">未中</span><span class="sc-screen-small">落在${esc(symbolName(hit?.symbolId ?? ''))}，未押</span>`
-      : `<span class="sc-screen-big">${esc(symbolName(hit.symbolId))} ×${hit.multiplier}</span><span class="sc-screen-small">${esc(fruitName(fruit ?? ''))} +${qty}</span>`;
-  return body;
+  const wins = last.base.filter((hit) => hit.rawScore > 0);
+  const grants = Object.entries(last.fruitGrant).filter(([, qty]) => qty > 0).map(([id, qty]) => `${fruitName(id)} +${qty} 个`);
+  const points = last.pointGrant > 0 && last.credit !== null ? pointsFor(last.pointGrant, last.credit.rate) : 0;
+  if (points > 0) grants.push(`机台积分 +${points} 分`);
+  if (wins.length === 0) {
+    const where = last.base.map((hit) => symbolName(hit.symbolId)).join('、');
+    return `<span class="sc-screen-big">未中</span><span class="sc-screen-small">落在${esc(where)}，未押</span>`;
+  }
+  const mult = wins.map((hit) => `${symbolName(hit.symbolId)} ×${hit.multiplier}`).join(' · ');
+  return `<span class="sc-screen-big">${esc(grants.length > 0 ? grants.join(' · ') : '0 个')}</span><span class="sc-screen-small">${esc(mult)}</span>`;
 }
 
 function activeOrder(s: GameState): Order | null {
