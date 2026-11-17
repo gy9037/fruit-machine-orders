@@ -2,8 +2,8 @@
 // 不在这里重写得分、奖励价值、果价取整或尾数。固定参考是押 1 分、无组件、无旧尾数；
 // 本局预览用当前押分、当前组件和存档旧尾数。两条都不读 pendingSpin，因此不会指出本局锁定落点。
 
-import { currentModifiers, pointsFor, settle, settleStops } from '../domain';
-import type { GameConfig, GameState } from '../domain';
+import { addValue, balanceAt, currentModifiers, settle, settleStops, toSafeRatio } from '../domain';
+import type { GameConfig, GameState, Money, Ratio } from '../domain';
 import { fruitName, symbolName } from './format';
 import { POINT_REWARD_NAME } from './fruits';
 
@@ -27,9 +27,9 @@ export interface CellReward {
   reference: RewardAmount[];
   /** 含「每押 1 分」。 */
   referenceText: string;
-  /** 本局押分下停在这一格。押 0 时数量为 0，文案交给界面写「未押」。 */
+  /** 按当前押分、组件、尾数和机台价值的试算。押 0 时数量为 0。 */
   live: RewardAmount[];
-  /** 已押时为「本局押 N 分得…」；未押或 LUCK 为 null。 */
+  /** 已押时为「下一局押 N 分得…」；未押或 LUCK 为 null。不是本局已结算的结果。 */
   liveText: string | null;
 }
 
@@ -55,13 +55,43 @@ function zeroRemainders(config: GameConfig): GameState['inventory']['remainders'
   return Object.fromEntries(config.fruits.map((fruit) => [fruit.id, 0]));
 }
 
+const ZERO_VALUE: Ratio = { num: 0, den: 1 };
+
+/** 奖励价值加到某一机台价值后，可押整分增加多少。整分只读 balanceAt，不另写除法。 */
+export function pointGain(before: Ratio, grant: Money, rate: Ratio): number {
+  if (grant <= 0) return 0;
+  const after = addValue(before, grant);
+  if (after === null) return 0;
+  return balanceAt(after, rate).whole - balanceAt(before, rate).whole;
+}
+
+/** 结算后的机台价值扣回本局 pointGrant，得到发奖前的价值。 */
+export function valueBeforeGrant(after: Ratio, grant: Money): Ratio | null {
+  if (grant <= 0) return after;
+  return toSafeRatio(BigInt(after.num) - BigInt(grant) * BigInt(after.den), BigInt(after.den));
+}
+
+/**
+ * 本局「机台积分 +N 分」：发奖前后可押整分的差。
+ * after 是已经加上 pointGrant 的机台价值；rate 用该局快照的每分成本。
+ */
+export function settledPointGain(after: Ratio, grant: Money, rate: Ratio): number {
+  const before = valueBeforeGrant(after, grant) ?? ZERO_VALUE;
+  return pointGain(before, grant, rate);
+}
+
+function creditValue(state: GameState): Ratio {
+  return state.machine.credit?.value ?? ZERO_VALUE;
+}
+
 function amountsFrom(
   result: ReturnType<typeof settle>,
   rate: ReturnType<typeof currentModifiers>['creditRate'],
+  before: Ratio,
 ): RewardAmount[] {
   const amounts: RewardAmount[] = [];
   if (result.pointGrant > 0 && rate !== null) {
-    const qty = pointsFor(result.pointGrant, rate);
+    const qty = pointGain(before, result.pointGrant, rate);
     amounts.push({
       id: 'points',
       name: POINT_REWARD_NAME,
@@ -106,13 +136,13 @@ export function cellReward(config: GameConfig, state: GameState, cellIndex: numb
   }
   const bare = currentModifiers(withoutComponents(config, state), config);
   const referenceResult = settle(config, { [cell.symbolId]: 1 }, zeroRemainders(config), cellIndex, bare.yield);
-  const reference = amountsFrom(referenceResult, bare.creditRate);
+  const reference = amountsFrom(referenceResult, bare.creditRate, ZERO_VALUE);
   const referenceText = `每押 1 分得${rewardJoin(reference) || '0'}`;
   const bet = state.machine.bets[cell.symbolId] ?? 0;
   const mods = currentModifiers(state, config);
   const liveResult = settle(config, state.machine.bets, state.inventory.remainders, cellIndex, mods.yield);
-  const live = amountsFrom(liveResult, mods.creditRate);
-  const liveText = bet > 0 ? `本局押 ${bet} 分得${rewardJoin(live) || '0'}` : null;
+  const live = amountsFrom(liveResult, mods.creditRate, creditValue(state));
+  const liveText = bet > 0 ? `下一局押 ${bet} 分得${rewardJoin(live) || '0'}` : null;
   return { cellIndex, symbolId: cell.symbolId, multiplier: cell.multiplier, reference, referenceText, live, liveText };
 }
 
@@ -190,6 +220,6 @@ export function betHitLines(
 export function roundGrant(config: GameConfig, state: GameState, stops: readonly number[]): RoundGrant {
   const mods = currentModifiers(state, config);
   const result = settleStops(config, state.machine.bets, state.inventory.remainders, stops, mods.yield);
-  const amounts = amountsFrom(result, mods.creditRate);
+  const amounts = amountsFrom(result, mods.creditRate, creditValue(state));
   return { fruits: { ...result.fruitGrant }, points: pointQty(amounts), labels: amounts.map((amount) => amount.label) };
 }

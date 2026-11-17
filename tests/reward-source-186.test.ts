@@ -53,9 +53,9 @@ describe('#186 reward displays use settlement units and sources', () => {
     const h = await mount({ config, state });
     const before = h.game.exportSave();
     const html = betRuleBody(h.ctx(), 'apple');
-    expect(html).toContain('本局试算');
+    expect(html).toContain('下一局');
     expect(html).toContain(`苹果 ${expected} 个`);
-    expect(html).toContain('含当前组件和旧尾数');
+    expect(html).toContain('旧尾数');
     expect(h.game.exportSave()).toEqual(before);
     d.ok({ type: 'CompleteSpin', spinId: pending.spinId });
     expect(d.s().inventory.fruits.apple).toBe(expected);

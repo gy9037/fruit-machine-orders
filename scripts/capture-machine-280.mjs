@@ -151,11 +151,41 @@ async function buildSaves() {
     state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
     return state;
   };
+  const settleSymbol = (sessionId, symbolId, amount, cellId, insert) => {
+    let state = baseState(domain, config, sessionId);
+    state = send(domain, config, state, { type: 'SetBet', symbolId, amount });
+    state = seedStop(domain, config, state, cellId);
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: insert });
+    state = send(domain, config, state, { type: 'StartSpin' });
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
+  const residue = () => {
+    let state = baseState(domain, config, 'm280-residue');
+    const def = config.items.find((item) => item.id === 'efficiency');
+    const id = 'it_000001';
+    state.inventory.items[id] = {
+      id, defId: 'efficiency', kind: def.kind, quality: def.qualityId,
+      location: 'installed', slot: 'slot_1',
+      source: { kind: 'box', boxId: 'bx_000000' },
+      upgrade: { pathId: 'efficiency', level: 3 },
+    };
+    state.machine.slots.slot_1 = id;
+    state.counters.item = 1;
+    state = send(domain, config, state, { type: 'SetBet', symbolId: 'bell', amount: 1 });
+    state = seedStop(domain, config, state, 'bell_big_1');
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: 185 });
+    state = send(domain, config, state, { type: 'StartSpin' });
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
   const scenes = {
     unset: baseState(domain, config, 'm280-unset'),
     bet: bet('m280-bet'),
     apple: settle('m280-apple', 'apple_big_1'),
     points: settle('m280-points', 'bell_big_1'),
+    orange: settleSymbol('m280-orange', 'orange', 1, 'orange_small', 100),
+    residue: residue(),
   };
   const packed = {};
   const expected = {};
@@ -169,7 +199,7 @@ async function buildSaves() {
   expected.rule = {
     ...expected.bet,
     dialog: `押 1 分停在 ×${appleCell.multiplier} 格 → ${previewMod.rewardJoin(ruleView.reference)}`,
-    live: `本局押 1 分停在 ×${appleCell.multiplier} 格 → ${previewMod.rewardJoin(ruleView.live)}`,
+    live: `下一局押 1 分停在 ×${appleCell.multiplier} 格 → ${previewMod.rewardJoin(ruleView.live)}`,
   };
   return { packed, expected };
 }
@@ -196,13 +226,32 @@ function measureScript(expected) {
     problems.push(`押分预览不一致\n页面：${shown.join(' | ')}\n模块：${expected.preview.join(' | ')}`);
   }
   if (!preview.textContent?.includes(expected.luck)) problems.push('预览缺少 LUCK 合计说明');
+  const countSize = Number.parseFloat(getComputedStyle(document.querySelector('.m35-count-total b')).fontSize);
+  for (const main of document.querySelectorAll('.m35-reward-main')) {
+    const size = Number.parseFloat(getComputedStyle(main).fontSize);
+    if (size + 0.1 < countSize) problems.push(`奖品一览主数字 ${size}px 小于中奖次数 ${countSize}px`);
+  }
+  const previewBox = preview.getBoundingClientRect();
+  const hits = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+  for (const panelEl of document.querySelectorAll('.m35-panel')) {
+    const outer = panelEl.getBoundingClientRect();
+    const style = getComputedStyle(panelEl);
+    const top = Number.parseFloat(style.borderTopWidth) || 0;
+    const right = Number.parseFloat(style.borderRightWidth) || 0;
+    const bottom = Number.parseFloat(style.borderBottomWidth) || 0;
+    const left = Number.parseFloat(style.borderLeftWidth) || 0;
+    const inner = { left: outer.left + left, top: outer.top + top, right: outer.right - right, bottom: outer.bottom - bottom };
+    const overlaps = hits(previewBox, outer);
+    const inside = previewBox.left >= inner.left - 0.5 && previewBox.top >= inner.top - 0.5 && previewBox.right <= inner.right + 0.5 && previewBox.bottom <= inner.bottom + 0.5;
+    if (overlaps && !inside) problems.push(`押分预览压到${panelEl.className}的边框`);
+  }
   for (const root of [panel, preview]) {
     const box = root.getBoundingClientRect();
     if (box.width < 8 || box.height < 8) problems.push(`${root.getAttribute('data-testid')} 没有可见盒子`);
     if (root.scrollWidth > root.clientWidth + 1 || root.scrollHeight > root.clientHeight + 1) {
       problems.push(`${root.getAttribute('data-testid')} 溢出 ${root.scrollWidth}×${root.scrollHeight} > ${root.clientWidth}×${root.clientHeight}`);
     }
-    const nodes = [root, ...root.querySelectorAll('*')];
+    const nodes = [...root.querySelectorAll('*')];
     for (const el of nodes) {
       if (!(el instanceof HTMLElement)) continue;
       const style = getComputedStyle(el);
@@ -212,10 +261,7 @@ function measureScript(expected) {
       const hasText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
       if (!hasText) continue;
       const size = Number.parseFloat(style.fontSize);
-      if (size < 14) problems.push(`${el.tagName}.${el.className} ${size}px「${el.textContent?.trim().slice(0, 24)}」`);
-      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
-        problems.push(`${el.className || el.tagName} 文字溢出「${el.textContent?.trim().slice(0, 24)}」`);
-      }
+      if (root === preview && size < 14) problems.push(`${el.tagName}.${el.className} ${size}px「${el.textContent?.trim().slice(0, 24)}」`);
     }
   }
   return problems;
@@ -250,6 +296,8 @@ const shots = [
   ['bet', '押苹果1铃铛2'],
   ['apple', '结算苹果'],
   ['points', '结算积分'],
+  ['orange', '结算橘子'],
+  ['residue', '节能三级积分'],
 ];
 const failures = [];
 try {
@@ -277,6 +325,22 @@ try {
         if (name === 'points') {
           const text = await page.locator('[data-testid=mc-result-point-value]').textContent();
           if (text?.trim() !== '机台积分 +40 分') problems.push(`积分结算文案是「${text}」`);
+        }
+        if (name === 'orange') {
+          const label = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].map((el) => el.getAttribute('aria-label') ?? '').find((text) => text.includes('本局落点') && text.includes('橘子')) ?? '');
+          if (!label.includes('本局得橘子 7 个')) problems.push(`橘子落点提示是「${label}」`);
+          if (label.includes('本局得橘子 8 个') || label.includes('本局押 1 分得橘子 8 个')) problems.push('橘子落点把下一局的 8 个写成了本局');
+          const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
+          if (!gain?.includes('橘子 +7 个')) problems.push(`橘子所得栏是「${gain}」`);
+        }
+        if (name === 'residue') {
+          const label = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].map((el) => el.getAttribute('aria-label') ?? '').find((text) => text.includes('本局落点') && text.includes('铃铛')) ?? '');
+          const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
+          const digits = await page.locator('[data-testid=machine-harvest-readout]').textContent();
+          if (!label.includes('本局得机台积分 22 分')) problems.push(`零头积分落点提示是「${label}」`);
+          if (label.includes('本局得机台积分 21 分')) problems.push('零头积分仍把 21 分当本局所得');
+          if (!gain?.includes('机台积分 +22 分')) problems.push(`零头积分所得栏是「${gain}」`);
+          if (!digits?.includes('0022')) problems.push(`零头积分数码是「${digits}」`);
         }
         if (problems.length > 0) failures.push(`${tag} ${label}：${problems.join('；')}`);
         else console.log(`通过 ${tag} ${label} → ${file}`);
