@@ -67,7 +67,7 @@ describe('#209 成长摘要与成长页', () => {
     h.click('[data-testid=growth-track-R2]');
     expect(h.text('[data-testid=growth-track-R2]')).toContain('追踪中');
     expect(h.text('[data-testid=growth-track-R1]')).not.toContain('追踪中');
-    expect(h.text('[data-stage=R2] h3')).toContain('正在追踪');
+    expect(h.text('[data-stage=R2] h3')).toBe('招揽街坊');
     expect(h.state().growth.tracked).toBe('R2');
   });
 });

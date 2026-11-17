@@ -29,7 +29,9 @@ describe('#240 任务框实际文字、领取与共享开关', () => {
     for (const category of ['daily', 'lifetime'] as const) {
       h.click(`[data-action=task-tab][data-arg=${category}]`);
       expect(h.root.querySelectorAll(rows)).toHaveLength(TASKS.filter(t => t.category === category).length);
-      expect(h.text('[data-testid=task-list]')).toContain('未完成');
+      expect(h.text('[data-testid=task-list]')).toContain('0 / ');
+      expect(h.text('[data-testid=task-list]')).toContain('还差');
+      expect(h.text('[data-testid=task-list]')).not.toContain('未完成');
     }
     h.click('[data-testid=quick-orders-close]');
     expect(h.root.querySelector('[data-testid=task-phone]')).toBeNull();

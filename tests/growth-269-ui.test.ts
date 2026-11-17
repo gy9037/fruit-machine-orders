@@ -160,7 +160,8 @@ describe('#269 成长页入口', () => {
     h.click('[data-action=task-tab][data-arg=growth]');
     expect(h.text('[data-growth-task=r4-produce]')).toContain('这一窗已够');
     expect(h.text('[data-growth-task=r4-produce]')).not.toContain('已记下');
-    expect(h.text('[data-growth-task=r4-funds]')).toContain('未完成');
+    expect(h.text('[data-growth-task=r4-funds]')).toContain('还差');
+    expect(h.text('[data-growth-task=r4-funds]')).not.toContain('未完成');
   });
 
   it('追踪中的目标达成后，摘要给出去成长页选下一个目标的入口，不改追踪', async () => {
@@ -178,7 +179,8 @@ describe('#269 成长页入口', () => {
     expect(h.text('[data-testid=growth-summary]')).toContain('已达成');
     expect(h.text('[data-testid=growth-next]')).toContain('选下一个目标');
     h.click('[data-testid=growth-next]');
-    expect(h.text('[data-stage=R2] h3')).toContain('正在追踪');
+    expect(h.text('[data-stage=R2] h3')).toBe('招揽街坊');
+    expect(h.text('[data-testid=growth-track-R2]')).toContain('追踪中');
     expect(h.state().growth.tracked).toBe('R2');
   });
 
