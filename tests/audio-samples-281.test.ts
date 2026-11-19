@@ -63,17 +63,17 @@ function rig(load: GameAudioDeps['load'] = async () => new ArrayBuffer(1)) {
   const ctx = new Context();
   const audio = new GameAudio([], { music: 'off', muted: false, volume: 100 }, {
     createContext: () => ctx, load, wait: () => new Promise(() => {}),
-    sfxAssets: [{ id: 'coin', url: './coin.wav' }, { id: 'spin-loop', url: './spin.wav' }],
+    sfxAssets: [{ id: 'coin', url: './coin.wav' }, { id: 'spin-tick', url: './spin.wav' }],
   });
   return { ctx, audio };
 }
 describe('#281 sampled machine effects', () => {
-  it('one loop for many hops; stop cancels it and next spin starts fresh', async () => {
+  it('one sample per hop; stop cancels the last sample and next spin starts fresh', async () => {
     const {ctx, audio} = rig(); await audio.unlock(); await flush();
     for(let i=0;i<100;i++) audio.playOnce(`tick:${i}`, 'tick');
-    expect(ctx.sources).toHaveLength(1); expect(ctx.sources[0]!.loop).toBe(true);
-    audio.sfx('stop'); expect(ctx.sources[0]!.stops).toEqual([0.015]);
-    audio.sfx('tick'); expect(ctx.sources).toHaveLength(2); audio.dispose();
+    expect(ctx.sources).toHaveLength(100); expect(ctx.sources.every(s => !s.loop)).toBe(true);
+    audio.sfx('stop'); expect(ctx.sources[99]!.stops).toEqual([0.015]);
+    audio.sfx('tick'); expect(ctx.sources).toHaveLength(101); audio.dispose();
   });
   it('coin event dedupes; rapid coins replace rather than layer recordings', async () => {
     const {ctx, audio} = rig(); await audio.unlock(); await flush();
@@ -124,11 +124,19 @@ it('#281 delayed browser unlock still preloads samples once', async () => {
   const audio=new GameAudio([], {music:'off',muted:false,volume:100}, {
     createContext:()=>ctx,wait:async()=>{},
     load:async url=>{loads.push(url);return new ArrayBuffer(1);},
-    sfxAssets:[{id:'coin',url:'./coin.wav'},{id:'spin-loop',url:'./spin.wav'}],
+    sfxAssets:[{id:'coin',url:'./coin.wav'},{id:'spin-tick',url:'./spin.wav'}],
   });
   await audio.unlock();expect(audio.status().state).toBe('blocked');expect(loads).toHaveLength(0);
   ctx.state='running';ctx.onstatechange?.(new Event('statechange'));await flush();
   expect(audio.status().state).toBe('ready');expect(loads).toHaveLength(2);
   await audio.unlock();await flush();expect(loads).toHaveLength(2);
   audio.sfx('coin');audio.sfx('tick');expect(ctx.sources).toHaveLength(2);audio.dispose();
+});
+
+it('#287 each visible icon hop has one non-looping sampled tick', async () => {
+  const {ctx,audio}=rig();await audio.unlock();await flush();
+  for(let i=0;i<3;i++) {ctx.currentTime+=.24; audio.playOnce(`hop:${i}`,'tick');audio.playOnce(`hop:${i}`,'tick');}
+  expect(ctx.sources).toHaveLength(3);
+  expect(ctx.sources.every(s=>!s.loop)).toBe(true);
+  audio.stopSfx();audio.dispose();
 });

@@ -318,8 +318,8 @@ export class GameAudio {
   }
 
   sfx(kind: SfxKind): void {
-    // 停格/新局即使此时不可播放，也必须撤销上一局循环。
-    if (kind === 'stop' || kind === 'start') this.stopSample('spin-loop');
+    // 停格/新局即使此时不可播放，也必须撤销上一格短音。
+    if (kind === 'stop' || kind === 'start') this.stopSample('spin-tick');
     const ctx = this.ctx;
     if (ctx === null || this.state !== 'ready' || ctx.state !== 'running') return;
     if (this.prefs.muted || this.prefs.volume <= 0 || this.suspended.size > 0) return;
@@ -341,7 +341,7 @@ export class GameAudio {
         this.tone(now + 0.1, 392, 0.18, 'triangle', 523);
         break;
       case 'tick':
-        if (this.playSample('spin-loop')) break;
+        if (this.playSample('spin-tick')) break;
         this.tone(now, 1400, 0.012, 'square', 1400, 0.045);
         break;
       case 'stop':
@@ -560,20 +560,17 @@ export class GameAudio {
     const ctx = this.ctx;
     const buffer = this.sampleBuffers.get(kind);
     if (ctx === null || this.sfxBus === null || buffer === undefined) return false;
-    if (kind === 'spin-loop' && this.samples.has(kind)) return true;
     // 连续投币仅保留当前短音；加速到120ms也不会累积整段录音。
     this.stopSample(kind);
     const src = ctx.createBufferSource();
     const gain = ctx.createGain();
     src.buffer = buffer;
-    src.loop = kind === 'spin-loop';
-    src.loopStart = 0;
-    src.loopEnd = buffer.duration;
+    src.loop = false;
     src.connect(gain as never);
     gain.connect(this.sfxBus as never);
     const now = ctx.currentTime;
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(kind === 'spin-loop' ? 0.55 : 0.8, now + 0.005);
+    gain.gain.linearRampToValueAtTime(kind === 'spin-tick' ? 0.7 : 0.8, now + 0.005);
     const node = { src, gain };
     src.onended = () => {
       if (this.samples.get(kind) === node) this.samples.delete(kind);

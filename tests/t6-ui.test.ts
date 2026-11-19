@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as assets from '../src/ui/assets';
 import { MemoryStorage } from '../src/persistence/storage';
-import { spinPath, SPIN_FAST_MS, SPIN_SLOW_STEPS } from '../src/ui/app';
+import { spinPath, SPIN_FAST_STEP_MS, SPIN_ACCEL_STEPS, SPIN_SLOW_STEPS } from '../src/ui/app';
 import { money } from '../src/ui/format';
 import { patch } from '../src/ui/dom';
 import { forceStop, newState, sampleConfig, withCustomerOffers } from './helpers';
@@ -163,12 +163,12 @@ describe('水果机：下注 → 跑灯 → CompleteSpin', () => {
     expect(h.text('[data-testid=spin-reason]')).toContain('去库存出售');
   });
 
-  it('跑灯路径终点为领域落点，总时长固定', () => {
+  it('跑灯路径终点为领域落点，慢快慢各段时长可核对', () => {
     const path = spinPath(5, 2, 24);
     expect(path.at(-1)?.cell).toBe(2);
     expect(path.length).toBeGreaterThanOrEqual(30);
     const total = path.reduce((a, p) => a + p.ms, 0);
-    expect(total).toBeCloseTo(SPIN_FAST_MS + SPIN_SLOW_STEPS.reduce((a, b) => a + b, 0));
+    expect(total).toBeCloseTo(SPIN_ACCEL_STEPS.reduce((a, b) => a + b, 0) + (path.length - SPIN_ACCEL_STEPS.length - SPIN_SLOW_STEPS.length) * SPIN_FAST_STEP_MS + SPIN_SLOW_STEPS.reduce((a, b) => a + b, 0));
   });
 });
 

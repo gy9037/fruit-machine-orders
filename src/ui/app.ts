@@ -96,8 +96,9 @@ export interface AppOptions {
   music?: { assets?: readonly MusicAsset[]; deps?: Pick<GameAudioDeps, 'createContext' | 'load' | 'wait' | 'unlockTimeoutMs'> };
 }
 
-/** 跑灯总时长（04-art.md §5）：快段共 1600ms，末 10 跳 120→300ms 逐跳加 20ms；停灯 180ms 强调后保持 700ms。 */
-export const SPIN_FAST_MS = 1600;
+/** #287 用户要求慢→快→慢；逐格停留不低于50ms，保证图标与短音一一对应。 */
+export const SPIN_FAST_STEP_MS = 50;
+export const SPIN_ACCEL_STEPS = [240, 200, 160, 120, 90, 70];
 export const SPIN_SLOW_STEPS = [120, 140, 160, 180, 200, 220, 240, 260, 280, 300];
 export const LAND_EMPHASIS_MS = 180;
 export const LAND_HOLD_MS = 700;
@@ -113,10 +114,11 @@ export function spinPath(from: number, to: number, cells: number): Array<{ cell:
   const offset = (((to - from) % cells) + cells) % cells;
   let hops = offset;
   while (hops < MIN_HOPS) hops += cells;
-  const fast = hops - SPIN_SLOW_STEPS.length;
+  const slowStart = hops - SPIN_SLOW_STEPS.length;
   return Array.from({ length: hops }, (_, k) => ({
     cell: (from + k + 1) % cells,
-    ms: k < fast ? SPIN_FAST_MS / fast : (SPIN_SLOW_STEPS[k - fast] ?? 300),
+    ms: k < SPIN_ACCEL_STEPS.length ? SPIN_ACCEL_STEPS[k]!
+      : k < slowStart ? SPIN_FAST_STEP_MS : (SPIN_SLOW_STEPS[k - slowStart] ?? 300),
   }));
 }
 
@@ -211,6 +213,7 @@ export class App {
   /** 游戏过程 BGM／机台音效；切页和重绘都不重建。 */
   private readonly music: GameAudio;
   private musicExpanded = false;
+  private afterHopRender: (() => void) | null = null;
   private audioError: string | null = null;
   private audioNotice: string | null = null;
   private fruitResume: { session: string; ref: string } | null = null;
@@ -726,6 +729,10 @@ export class App {
     if (toastHadFocus && !this.opts.root.ownerDocument.activeElement?.closest('[data-testid=dialog], [data-testid=prologue]')) {
       this.opts.root.querySelector<HTMLElement>('.toast [data-action=toast-dismiss]')?.focus();
     }
+    // 在本帧DOM已写入后发声并计时，慢帧不会略过未显示的图标、提前播放下一格声音。
+    const afterHop = this.afterHopRender;
+    this.afterHopRender = null;
+    afterHop?.();
   }
 
   /**
@@ -1669,6 +1676,7 @@ export class App {
   /** 作废当前跑灯表现：已排队的步进／停灯／保持回调因代次变化不再生效。 */
   private cancelSpinAnim(): void {
     this.animGen++;
+    this.afterHopRender = null;
     this.ui.spin = null;
   }
 
@@ -1741,9 +1749,17 @@ export class App {
         return;
       }
       this.ui.spin = { spinId, cell: hop.cell, phase: 'run' };
-      this.music.playOnce(`spin-tick:${spinId}:${k}`, 'tick');
+      this.afterHopRender = () => {
+        if (!this.animLive(gen, sessionId, spinId)) return;
+        if (this.prefs.reducedMotion || !isMachineView(this.ui.page) || this.opts.root.ownerDocument.visibilityState === 'hidden') {
+          // Resolve the saved spin after the current store notification, even when no lamp can be shown.
+          this.timer(() => this.finishSpin(gen, sessionId, spinId), 0);
+          return;
+        }
+        this.music.playOnce(`spin-tick:${spinId}:${k}`, 'tick');
+        this.timer(() => step(k + 1), hop.ms);
+      };
       this.invalidate();
-      this.timer(() => step(k + 1), hop.ms);
     };
     step(0);
   }

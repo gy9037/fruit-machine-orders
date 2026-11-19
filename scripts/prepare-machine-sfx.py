@@ -1,30 +1,54 @@
-from pathlib import Path
-import subprocess,array,math,json,hashlib,wave
 import argparse
-parser=argparse.ArgumentParser(description='Prepare private machine SFX; requires ffmpeg, keeps input files unchanged.')
-parser.add_argument('--spin',type=Path,required=True)
-parser.add_argument('--coin',type=Path,required=True)
-parser.add_argument('--out',type=Path,default=Path('.local/audio-sfx-281'))
-args=parser.parse_args()
-root=args.out;root.mkdir(parents=True,exist_ok=True);out=[]
-for name,file,start,end,peak,loop in [
- ('spin-loop',args.spin,2.9,4.9,-9,True),
- ('coin',args.coin,0.314,0.494,-12,False)]:
- src=file
- raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(src),'-f','f32le','-ac','1','-ar','44100','-'])
- a=list(array.array('f',raw))[round(start*44100):round(end*44100)]
- if loop:
-  n=round(.025*44100)
-  cross=[a[-n+i]*(1-i/(n-1))+a[i]*(i/(n-1)) for i in range(n)]
-  a=a[n:-n]+cross
- else:
-  n=round(.005*44100);m=round(.025*44100)
-  for i in range(n):a[i]*=i/(n-1)
-  for i in range(m):a[-m+i]*=1-i/(m-1)
- scale=10**(peak/20)/max(abs(v) for v in a)
- pcm=array.array('h',[round(v*scale*32767) for v in a]);dst=root/(name+'.wav')
- with wave.open(str(dst),'wb') as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(44100);w.writeframes(pcm.tobytes())
- sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
- out.append({'name':name,'source':src.name,'sourceSha256':sha(src),'start':start,'end':end,'loopCrossfadeMs':25 if loop else 0,'fadeInMs':0 if loop else 5,'fadeOutMs':0 if loop else 25,'duration':len(a)/44100,'sampleRate':44100,'channels':1,'peakDbFS':peak,'rmsDbFS':20*math.log10(math.sqrt(sum((v/32768)**2 for v in pcm)/len(pcm))),'sha256':sha(dst),'bytes':dst.stat().st_size})
-(root/'manifest.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
-print(json.dumps(out,ensure_ascii=False,indent=2))
+import array
+import hashlib
+import json
+import math
+import subprocess
+import wave
+from pathlib import Path
+
+SAMPLE_RATE = 44100
+PEAK_DB = -12
+
+parser = argparse.ArgumentParser(description='Prepare private machine samples using ffmpeg.')
+parser.add_argument('--spin', type=Path, required=True)
+parser.add_argument('--coin', type=Path, required=True)
+parser.add_argument('--out', type=Path, default=Path('.local/audio-sfx-281'))
+args = parser.parse_args()
+args.out.mkdir(parents=True, exist_ok=True)
+manifest = []
+for name, source, start, end, fade_in, fade_out in [
+    ('spin-tick', args.spin, 1.007, 1.047, 2, 8),
+    ('coin', args.coin, 0.314, 0.494, 5, 25),
+]:
+    raw = subprocess.check_output([
+        'ffmpeg', '-v', 'error', '-i', str(source),
+        '-f', 'f32le', '-ac', '1', '-ar', str(SAMPLE_RATE), '-',
+    ])
+    samples = list(array.array('f', raw))[round(start * SAMPLE_RATE):round(end * SAMPLE_RATE)]
+    fade_in_frames = round(fade_in * SAMPLE_RATE / 1000)
+    fade_out_frames = round(fade_out * SAMPLE_RATE / 1000)
+    if len(samples) != round(end * SAMPLE_RATE) - round(start * SAMPLE_RATE):
+        raise ValueError(f'{name}: input is too short for the requested excerpt')
+    for i in range(fade_in_frames):
+        samples[i] *= i / (fade_in_frames - 1)
+    for i in range(fade_out_frames):
+        samples[i - fade_out_frames] *= 1 - i / (fade_out_frames - 1)
+    scale = 10 ** (PEAK_DB / 20) / max(abs(value) for value in samples)
+    pcm = array.array('h', [round(value * scale * 32767) for value in samples])
+    output = args.out / (name + '.wav')
+    with wave.open(str(output), 'wb') as wav:
+        wav.setparams((1, 2, SAMPLE_RATE, 0, 'NONE', 'not compressed'))
+        wav.writeframes(pcm.tobytes())
+    rms = math.sqrt(sum((value / 32768) ** 2 for value in pcm) / len(pcm))
+    manifest.append({
+        'name': name, 'source': source.name, 'sourceSha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+        'start': start, 'end': end, 'loopCrossfadeMs': 0, 'fadeInMs': fade_in, 'fadeOutMs': fade_out,
+        'duration': len(samples) / SAMPLE_RATE, 'sampleRate': SAMPLE_RATE, 'channels': 1,
+        'peakDbFS': PEAK_DB, 'rmsDbFS': 20 * math.log10(rms),
+        'sha256': hashlib.sha256(output.read_bytes()).hexdigest(), 'bytes': output.stat().st_size,
+    })
+
+summary = json.dumps(manifest, ensure_ascii=False, indent=2)
+(args.out / 'manifest.json').write_text(summary + '\n', encoding='utf-8')
+print(summary)
