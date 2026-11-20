@@ -1,0 +1,369 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-10-23",
+  "sourceChecklistRevision": 38,
+  "firstProductionBatch": "P01",
+  "phase": "approved-art-to-production",
+  "historicalHandoffSource": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
+  "latestVerifiedMergedCommit": "02013387c7bbdb4fbc98bce439513eb31fc0a3dd",
+  "developerStatus": {
+    "UI-01": "PR77已合并，开发功能/截图验证，不等于最终美术验收",
+    "UI-02": "PR79已合并0201338，开发功能验收完成，最终美术另验",
+    "AUDIO-01": "Issue81草稿已交，听审/混音与未定位台词转父任务75",
+    "UI-03": "Issue82/PR86已合并225958e，原生占位与最终美术分别验",
+    "UI-04": "Issue87/PR88已合并ba7d134，下一开发包按实时Issue",
+    "UI-05": "Issue89/PR90已合并797060b；最终美术与真实200%另验",
+    "UI-06a": "#91/PR93已合并ee312c5，九镜原生容器；非音频/最终美术验收",
+    "REGULAR-92": "#92/PR94已合并b68a475，熟客x/5子目标",
+    "ASSET-96": "#96由Claude独立处理PNG/同ID回退，未接私有素材"
+  },
+  "batches": [
+    {
+      "id": "P00",
+      "title": "接手校准与开发缺口",
+      "tasks": [
+        "L00",
+        "L01",
+        "L02",
+        "L03",
+        "L04",
+        "L05",
+        "L06",
+        "L07",
+        "L08",
+        "L09",
+        "L10",
+        "L11",
+        "L12",
+        "L13",
+        "V01",
+        "V02"
+      ],
+      "depends": [],
+      "scope": "核对有效参考/撤回稿；沿20页交接补开发当前缺少的区域、字段、状态与返回契约。",
+      "deliver": "只列新增缺口及对应页；已交齐的灰盒直接复用，附开发回传截图。",
+      "accept": "UI-01不重复实施；UI-02现场改动不接管；每条缺口有消费者和完成证据。",
+      "userReview": "无需重选已定布局；只有真正新增或改变阅读层级的局部集中看。"
+    },
+    {
+      "id": "P01",
+      "title": "第六批系统资源忠实拆分",
+      "tasks": [
+        "L11",
+        "L12",
+        "C01",
+        "C02",
+        "F05",
+        "V01",
+        "V03"
+      ],
+      "depends": [
+        "P00"
+      ],
+      "scope": "以设置页为代表，拆无字纸/布底板、固定铜扣与页签、深青铜边按钮和原生文字。",
+      "deliver": "先交一个代表组合的原图/回贴对照；一致后扩展设置、经营手册、恢复三页及必要按钮/确认状态。",
+      "accept": "原图构图、字号层级、材料、装饰与按钮形体保持；拉伸不变形；动态数据独立；未做其他四类材质不记C02完成。",
+      "userReview": "不重新设计三页；只看回贴的实际差异和需要的局部修补。"
+    },
+    {
+      "id": "P02",
+      "title": "机台远近共用结构与操作页",
+      "tasks": [
+        "L01",
+        "C02",
+        "C03",
+        "C04",
+        "C11",
+        "F02",
+        "V01",
+        "V02",
+        "V03"
+      ],
+      "depends": [
+        "P00"
+      ],
+      "scope": "主场景机台、近景、维修打开状态共用结构锚点；修包边/缝隙/斜面/灯格，原生数字和符号独立。",
+      "deliver": "机台结构与按钮/灯/取果口部件，蓝白金属和玻璃局部材质；C布局待机/运行/结算回贴。",
+      "accept": "右机台、左短日志/低位库存；中央无数字；lastSpin单局；远近结构一致；未知新奖项不烘焙成定稿。",
+      "userReview": "按已定机台A和C布局核对一致性；B升级外观仍后置。"
+    },
+    {
+      "id": "P03",
+      "title": "主场景与接待人物",
+      "tasks": [
+        "L13",
+        "L08",
+        "C02",
+        "C05",
+        "C06",
+        "C07",
+        "C11",
+        "F01",
+        "F04",
+        "V01",
+        "V02",
+        "V03"
+      ],
+      "depends": [
+        "P00"
+      ],
+      "scope": "阿荣机台旁、无客坐修、有客看向客户；店内背景/前景/单果盘、仓库门与外门；客户代表姿势。",
+      "deliver": "一个代表人物组合先回贴，再扩展同组姿势和真实客户身份；场景遮挡分层、木材/水果表面用途资源。",
+      "accept": "自然比例A与店铺A；无客不能常驻客人；视线与接待对象相对；门外弱化，不补回水果箱。",
+      "userReview": "人物身份/新增必要姿势集中看；不重排店铺。"
+    },
+    {
+      "id": "P04",
+      "title": "旧货铺、箱体、搜寻与组件",
+      "tasks": [
+        "L02",
+        "L04",
+        "L05",
+        "L06",
+        "C07",
+        "C08",
+        "C10",
+        "F03",
+        "V01",
+        "V02",
+        "V03"
+      ],
+      "depends": [
+        "P00"
+      ],
+      "scope": "旧货铺老板/淘货箱列表；实体箱正向格盘；未知/当前物品占格蒙版与固定弧循环圈；前门向左开的三通用槽安装。",
+      "deliver": "老板/店铺局部、箱体和物品组、品质底色、蒙版/圈与组件状态；回贴淘货/搜箱/组件三组父图。",
+      "accept": "未知不泄露品质/名称；无百分比；已揭晓品质用背景表现；箱体与库存背景可区分；不伪造容量/拿弃规则。",
+      "userReview": "已定布局只看资源一致性；广义改装G1等产品未定分支另列。"
+    },
+    {
+      "id": "P05",
+      "title": "手机与客户经营",
+      "tasks": [
+        "L07",
+        "L08",
+        "L09",
+        "C01",
+        "C07",
+        "C09",
+        "F04",
+        "V01",
+        "V02",
+        "V03"
+      ],
+      "depends": [
+        "P00"
+      ],
+      "scope": "沿手机突出/左下库存辅助，制作手机外壳、记事板/手写数字/磁贴/擦痕；四页签与赠尝/推销状态。",
+      "deliver": "一组手机+辅助库存代表组合回贴，再同步预定/群聊/客户/价目及接待子页。",
+      "accept": "手机仍是主视觉；订单和库存同源；原生动态数字；阿荣看客户；入口不提交，结果不由动画决定。",
+      "userReview": "已确认主次不重选；手机派生内容的未收口局部集中对一次。"
+    },
+    {
+      "id": "P06",
+      "title": "库存、交易和其他共用纸类",
+      "tasks": [
+        "L03",
+        "L04",
+        "L12",
+        "C01",
+        "F03",
+        "F04",
+        "V01",
+        "V02",
+        "V03"
+      ],
+      "depends": [
+        "P00",
+        "P01"
+      ],
+      "scope": "按各自已定父图补库存详情、数量报价/尾数、指定收购清单、小票、确认卡、提示气泡和禁用原因。",
+      "deliver": "以实际父图为来源的纸类/控件代表组合与交易状态合成；不把系统资料夹强套所有页面。",
+      "accept": "老板剩余收购数量与玩家持有分开；无货不能卖；杂物组件同清单；数量/费用来自真实契约。",
+      "userReview": "原库存与交易确认尚未明确收口的局部合批看；类型标签/最终文案由产品决定。"
+    },
+    {
+      "id": "P07",
+      "title": "序章完善与剩余引导",
+      "tasks": [
+        "L10",
+        "L12",
+        "C10",
+        "C11",
+        "F05",
+        "V01",
+        "V02",
+        "V03"
+      ],
+      "depends": [
+        "P00"
+      ],
+      "scope": "保留三页九镜故事/九镜演出，修结构连续性、字幕与必要分层；补L10操作提示/阶段达成的剩余视觉。",
+      "deliver": "已有九镜的局部修补与字幕安全区；操作提示/阶段反馈代表样本；与独立音频交接时间点和静音回退。",
+      "accept": "不退回主场景对话框序章；第5镜停点与真实结果续接；回看不提交游戏动作；音频验收独立。",
+      "userReview": "仅剩余操作提示/阶段反馈及可见局部改动；已认可故事不重写。"
+    },
+    {
+      "id": "P08",
+      "title": "游戏内差异修复与版本收口",
+      "tasks": [
+        "V01",
+        "V02",
+        "V03",
+        "V04"
+      ],
+      "depends": [
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07"
+      ],
+      "scope": "每批都先做一次接入检查，最后汇总尺寸/alpha/锚点/图层/状态/可读性/回退/来源。",
+      "deliver": "逐批截图矩阵、问题关闭记录、资源清单和明确版本/回退点；最终包只包含有效候选。",
+      "accept": "覆盖1280×800、窄屏、真实200%缩放和长文本；无缺图/白边/遮挡；技术、视觉、玩法试玩分别记录。",
+      "userReview": "集中验收实际游戏视觉；不把离线预览通过当成全游戏通过。"
+    },
+    {
+      "id": "D",
+      "title": "后置与范围外",
+      "tasks": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05"
+      ],
+      "depends": [],
+      "scope": "机台B升级外观、微细纹与磨损、循环/逐帧动画、额外人物正脸细化、未来玩法界面。",
+      "deliver": "保留原ID和触发条件，按需要另开子批。",
+      "accept": "不混入当前必须交付，不因备选图已有就记为已实现。",
+      "userReview": "只有确实启动对应范围时再确认。"
+    }
+  ],
+  "blockers": [
+    {
+      "id": "PRODUCT-01",
+      "affects": [
+        "P06"
+      ],
+      "detail": "收购目录/额度/刷新/品质匹配/价格与类型文案；仅阻塞真实收购规则和依赖字段。"
+    },
+    {
+      "id": "PRODUCT-02",
+      "affects": [
+        "P04",
+        "P05",
+        "P07"
+      ],
+      "detail": "非组件改装G1、首升证据与已入群再访推销；先做已定三槽与现有邀请行为。"
+    },
+    {
+      "id": "SYMBOLS",
+      "affects": [
+        "P02"
+      ],
+      "detail": "两LUCK位置/四果主面板已明确；普通22格/BAR25/概率、果篮与旧档迁移等规则待定。"
+    },
+    {
+      "id": "AUDIO-01",
+      "affects": [
+        "P07"
+      ],
+      "detail": "配音/SFX/BGM由Issue75独立推进；不阻塞静态UI、字幕与无声回退。"
+    }
+  ],
+  "representativeDelivery": {
+    "batch": "P01",
+    "status": "three-baselines-and-protection-samples-offline-checked",
+    "report": "p01-system-family-r3.md",
+    "newAssetCount": 27,
+    "reusedAssetCount": 12,
+    "next": "P01消费者适配/剩余故障组合/实机；独立制作可按P02机台继续"
+  },
+  "currentBatch": "completion-r2",
+  "machineRepresentativeDelivery": {
+    "document": "p02-machine-representative-r1.md",
+    "assetCount": 8,
+    "level": "offline-local-composite",
+    "completeBatch": false,
+    "next": "柜体/灯框与远近开门锚点；再补整页状态"
+  },
+  "machineDigitDelivery": {
+    "document": "p02-digits-r2.md",
+    "glyphCount": 10,
+    "directOriginal": 3,
+    "localEdited": 7,
+    "level": "offline-dynamic-sample",
+    "runtimeVerified": false
+  },
+  "latestObservedMergedCommit": "b68a475",
+  "machineStructureDelivery": {
+    "document": "p02-structure-r3.md",
+    "newAssets": 14,
+    "completeBatch": false,
+    "next": "见下柜R4增量；剩余逐灯/线路与隐藏机构核实"
+  },
+  "currentHandoff": "current-production-handoff.md",
+  "machineCabinetDelivery": {
+    "document": "p02-cabinet-r4.md",
+    "newAssets": 16,
+    "reusedAssets": 1,
+    "completeBatch": false,
+    "next": "下排八项及左侧动态字段、待机/运行/结算；上板逐灯与隐藏机构证据仍待"
+  },
+  "machineControlsDelivery": {
+    "document": "p02-controls-r5.md",
+    "newAssets": 30,
+    "reusedAssets": 18,
+    "completeBatch": false,
+    "next": "未中奖/尾数/拒绝/长内容回退，顶部字段、热区与消费者；LUCK映射单独等待"
+  },
+  "machineLuckDelivery": {
+    "document": "p02-luck-r6.md",
+    "newAssets": 4,
+    "visualContractConfirmedByCoordinator": true,
+    "fullRingRulesApproved": false,
+    "runtimeVerified": false
+  },
+  "inventoryVisualCorrection": {
+    "legacyEightFruitMainPanel": "withdrawn",
+    "approvedNewFruits": [
+      "apple",
+      "orange",
+      "papaya",
+      "watermelon"
+    ],
+    "legacySaveDisplay": "coordinator-replied-separate-native-history-list; no migration approval"
+  },
+  "consolidatedDelivery": {
+    "report": "confirmed-remainder-r1.md",
+    "newAssets": 115,
+    "transparentPng": 12,
+    "fixedSlices": 97,
+    "nativeOverlays": 6,
+    "reuseEntries": 132,
+    "states": 56,
+    "packages": 9,
+    "uniqueAssets": 238,
+    "runtimeVerified": false,
+    "technicalRework": [],
+    "supersededBy": "completion-r2.md"
+  },
+  "completionDelivery": {
+    "report": "completion-r2.md",
+    "newAssets": 78,
+    "transparentPng": 42,
+    "svg": 36,
+    "reuseEntries": 48,
+    "states": 81,
+    "packages": 10,
+    "resourceFiles": 316,
+    "rawUniqueIds": 315,
+    "runtimeVerified": false,
+    "technicalRework": [],
+    "next": "显式消费选择/#96/真实页面绑定和最终视觉"
+  }
+}
