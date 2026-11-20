@@ -285,6 +285,24 @@ try {
         throw new Error(`${tag} 完成卡还在时成长气泡不该出现`);
       }
       await shot(acked.page, `${tag}-notice`);
+      console.log(`${tag} 店铺 气泡收起 完成卡在`);
+
+      await acked.page.locator('[data-testid=quick-machine]').click();
+      await acked.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
+      if (await acked.page.locator('[data-testid=growth-stage-notice]').count() !== 0) {
+        throw new Error(`${tag} 机台页不该还有完成卡`);
+      }
+      await shot(acked.page, `${tag}-machine`);
+      console.log(`${tag} 机台 气泡出现 完成卡不在`);
+
+      await acked.page.locator('[data-testid=quick-scene]').click();
+      await acked.page.waitForSelector('[data-testid=growth-stage-notice]', { timeout: 5000 });
+      if (await acked.page.locator('[data-testid=growth-summary]').count() !== 0) {
+        throw new Error(`${tag} 回到店铺后成长气泡不该出现`);
+      }
+      await shot(acked.page, `${tag}-shop-again`);
+      console.log(`${tag} 回到店铺 气泡收起 完成卡在`);
+
       const walletBefore = await walletText(acked.page);
       const rewardBefore = await rewardState(acked.page);
       printFacts(`${tag} 确认前`, walletBefore, rewardBefore);

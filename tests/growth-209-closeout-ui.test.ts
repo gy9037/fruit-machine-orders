@@ -121,6 +121,32 @@ describe('#209 完成提示点击', () => {
     expect(hidden.state().growth.introDismissed).toBe(true);
   });
 
+  it('完成卡只在店铺页收起气泡，切到机台或设置后气泡出现', async () => {
+    const open = reached();
+    open.growth.introDismissed = false;
+    const h = await mount({ state: open, config, guide: false });
+    expect(h.root.querySelector('[data-testid=growth-stage-notice]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+
+    h.click('[data-testid=quick-machine]');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-stage-notice]')).toBeNull();
+
+    h.click('[data-testid=quick-scene]');
+    expect(h.root.querySelector('[data-testid=growth-stage-notice]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+
+    h.click('[data-testid=quick-settings]');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-stage-notice]')).toBeNull();
+
+    h.click('[data-testid=quick-scene]');
+    expect(h.root.querySelector('[data-testid=growth-stage-notice]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.state().growth.introDismissed).toBe(false);
+    expect(h.state().growth.stageNoticesSeen).toEqual([]);
+  });
+
   it('任务页和手机打开时待确认卡隐藏，回到店铺后恢复', async () => {
     const h = await mount({ state: reached(), config, guide: false });
     expect(noticeHidden(h.root)).toBe(false);
