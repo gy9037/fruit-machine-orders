@@ -200,7 +200,9 @@ export function renderGrowthSummary(ctx: Ctx): string {
   if (notice !== '' && expanded) return notice;
   const chip = esc(view.achieved ? growthDoneChip(view.achievedTitles) : `${view.stageName} ${view.progress}`);
   if (!expanded) {
-    return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>${notice}`;
+    // 窄窗口的小标签挂在顶栏下方，会压住完成卡。这一次画出完成卡时加上标记，由样式在窄窗口藏起。收起记录不改。
+    const covered = notice !== '' ? ' is-with-notice' : '';
+    return `<button type="button" class="growth-chip${covered}" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>${notice}`;
   }
   const next = summaryBubble(ctx, view);
   const step = next.lineTitle === '' ? '' : `<p class="growth-next-line">下一步：${esc(next.lineTitle)}</p>`;

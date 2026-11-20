@@ -26,6 +26,11 @@ const NARROW = [
   { width: 600, height: 900 },
   { width: 768, height: 1024 },
 ];
+const CARD_WITH_CHIP = [
+  { width: 390, height: 844 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 720 },
+];
 
 function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -457,6 +462,56 @@ async function checkChipContrast(page, tag) {
   if (problems.length > 0) throw new Error(`${tag}：${problems.join('；')}`);
 }
 
+function measureCardHits() {
+  const card = document.querySelector('[data-testid=growth-stage-notice]');
+  const chip = document.querySelector('[data-testid=growth-chip]');
+  const boxOf = (el) => {
+    if (!(el instanceof HTMLElement)) return null;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return null;
+    return { x: rect.left, y: rect.top, r: rect.right, b: rect.bottom, w: rect.width, h: rect.height };
+  };
+  const cardBox = boxOf(card);
+  const targets = [
+    ['标题', 'growth-stage-notice-title'],
+    ['正文', 'growth-stage-notice-body'],
+    ['钩子', 'growth-stage-notice-hook'],
+    ['知道了', 'growth-stage-ack'],
+    ['去领奖励', 'growth-stage-claim'],
+  ];
+  const hits = targets.map(([name, id]) => {
+    const el = document.querySelector(`[data-testid=${id}]`);
+    const box = boxOf(el);
+    if (!box || !(card instanceof HTMLElement)) return { name, missing: true, points: [] };
+    const inset = 1;
+    const points = [
+      ['左上', box.x + inset, box.y + inset],
+      ['右上', box.r - inset, box.y + inset],
+      ['左下', box.x + inset, box.b - inset],
+      ['右下', box.r - inset, box.b - inset],
+      ['中心', (box.x + box.r) / 2, (box.y + box.b) / 2],
+    ];
+    return {
+      name,
+      missing: false,
+      points: points.map(([label, x, y]) => {
+        const node = document.elementFromPoint(x, y);
+        const inside = node instanceof Element && card.contains(node);
+        return { label, inside, hit: node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无' };
+      }),
+    };
+  });
+  const chipBox = boxOf(chip);
+  const overlap = !cardBox || !chipBox ? { w: 0, h: 0 } : {
+    w: Math.max(0, Math.min(cardBox.r, chipBox.r) - Math.max(cardBox.x, chipBox.x)),
+    h: Math.max(0, Math.min(cardBox.b, chipBox.b) - Math.max(cardBox.y, chipBox.y)),
+  };
+  const fmt = (box) => box ? `x${Math.round(box.x)}–${Math.round(box.r)} y${Math.round(box.y)}–${Math.round(box.b)}` : '不在页面';
+  return { card: fmt(cardBox), chip: fmt(chipBox), chipOnPage: chipBox !== null, overlap, hits };
+}
+
 function assertInBar(box, name, vw, vh) {
   const problems = [];
   if (!box) problems.push(`没有${name}`);
@@ -713,6 +768,76 @@ try {
       console.error(message);
       failures.push(message);
       await shot(opened.page, `${tag}-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+
+  for (const viewport of CARD_WITH_CHIP) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, save, viewport, true);
+    try {
+      if (!(await opened.page.evaluate(liveVisible))) throw new Error(`${tag} 店铺没有完成卡`);
+      await opened.page.locator('[data-testid=quick-machine]').click();
+      await opened.page.waitForSelector('[data-testid=growth-intro-dismiss]', { timeout: 5000 });
+      await opened.page.locator('[data-testid=growth-intro-dismiss]').click();
+      await opened.page.waitForSelector('[data-testid=growth-chip]', { timeout: 5000 });
+      await opened.page.locator('[data-testid=quick-scene]').click();
+      await opened.page.waitForFunction(liveVisible, null, { timeout: 5000 });
+      await parkMouse(opened.page);
+      const before = await opened.page.evaluate(measureCardHits);
+      const problems = [];
+      for (const row of before.hits) {
+        if (row.missing) problems.push(`${row.name} 没有`);
+        else {
+          for (const point of row.points) {
+            if (!point.inside) problems.push(`${row.name}${point.label} 命中 ${point.hit}`);
+          }
+        }
+      }
+      if (before.overlap.w > 0.5 && before.overlap.h > 0.5) {
+        problems.push(`完成卡和小标签相交 ${before.overlap.w.toFixed(1)}×${before.overlap.h.toFixed(1)}`);
+      }
+      const hitLine = before.hits.map((row) => `${row.name}${row.missing ? '缺失' : row.points.every((point) => point.inside) ? '通过' : '未过'}`).join(' ');
+      console.log(`${tag} 确认前 小标签${before.chipOnPage ? '在页面' : '不在页面'} ${before.chip} 完成卡 ${before.card} ${hitLine}`);
+      if (problems.length > 0) throw new Error(`${tag} 确认前：${problems.join('；')}`);
+      await shot(opened.page, `${tag}-card-and-chip`);
+      await opened.page.locator('[data-testid=growth-stage-ack]').click();
+      await opened.page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice]') === null);
+      await opened.page.waitForSelector('[data-testid=growth-chip]', { timeout: 5000 });
+      if (await opened.page.locator('[data-testid=growth-summary]').count() !== 0) {
+        throw new Error(`${tag} 确认后不该展开气泡`);
+      }
+      const chip = await opened.page.evaluate(measureChromeFit);
+      const after = [];
+      if (!chip.chip) after.push('没有小标签');
+      else {
+        if (chip.chip.text !== R4_DONE_CHIP) after.push(`小标签「${chip.chip.text}」`);
+        if (chip.chip.x < -0.5 || chip.chip.r > chip.vw + 0.5 || chip.chip.y < -0.5 || chip.chip.b > chip.vh + 0.5) {
+          after.push('小标签超出视口');
+        }
+      }
+      const shown = chip.chip ? `x${Math.round(chip.chip.x)}–${Math.round(chip.chip.r)} y${Math.round(chip.chip.y)}–${Math.round(chip.chip.b)} 「${chip.chip.text}」` : '无';
+      console.log(`${tag} 确认后 小标签 ${shown}`);
+      if (after.length > 0) throw new Error(`${tag} 确认后：${after.join('；')}`);
+      await shot(opened.page, `${tag}-chip-after-ack`);
+      await opened.page.reload({ waitUntil: 'domcontentloaded' });
+      await opened.page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+      await opened.page.waitForTimeout(200);
+      const reloaded = await opened.page.evaluate(() => ({
+        chip: (document.querySelector('[data-testid=growth-chip]')?.innerText || '').replace(/\s+/g, ''),
+        bubble: document.querySelector('[data-testid=growth-summary]') !== null,
+        card: document.querySelector('[data-testid=growth-stage-notice]') !== null,
+      }));
+      console.log(`${tag} 刷新后 小标签${reloaded.chip === R4_DONE_CHIP ? '还在' : '不对'} 完成卡${reloaded.card ? '还在' : '没有'} 展开气泡${reloaded.bubble ? '有' : '没有'}`);
+      if (reloaded.card || reloaded.bubble || reloaded.chip !== R4_DONE_CHIP) {
+        throw new Error(`${tag} 刷新后不是收起的小标签`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(message);
+      failures.push(message);
+      await shot(opened.page, `${tag}-card-failed`).catch(() => {});
     } finally {
       await opened.context.close();
     }

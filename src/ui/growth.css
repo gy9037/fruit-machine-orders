@@ -30,6 +30,7 @@
     line-height: 1.35;
     text-align: left;
   }
+  .global-chrome .growth-chip.is-with-notice { display: none; }
 }
 .growth-anchor { position: relative; display: inline-flex; align-items: center; flex: none; gap: 6px; }
 .growth-anchor.is-open > [data-testid="quick-order-overlay"] {
