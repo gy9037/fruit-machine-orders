@@ -8,6 +8,11 @@
   background: #f3e0b0;
   border-color: #6a4b24;
 }
+/* 顶栏按钮悬停会把文字改成浅色。小标签底色是米色，悬停和聚焦仍用深色字。描边沿用顶栏高亮。 */
+.global-chrome .growth-chip:hover,
+.global-chrome .growth-chip:focus-visible {
+  color: #1a1208;
+}
 /* 窄窗口顶栏排不下完整任务名。小标签改挂到顶栏下方靠右，不占这一行的宽度。 */
 @media (max-width: 1100px) {
   .global-chrome .growth-chip {

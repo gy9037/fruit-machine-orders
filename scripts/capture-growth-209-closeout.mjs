@@ -384,6 +384,79 @@ function measureChromeFit() {
   };
 }
 
+function chipContrast() {
+  const parse = (value) => {
+    const matched = String(value).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/);
+    if (!matched) return null;
+    return [Number(matched[1]), Number(matched[2]), Number(matched[3]), matched[4] === undefined ? 1 : Number(matched[4])];
+  };
+  const composite = (front, back) => {
+    const alpha = front[3];
+    return [front[0] * alpha + back[0] * (1 - alpha), front[1] * alpha + back[1] * (1 - alpha), front[2] * alpha + back[2] * (1 - alpha), 1];
+  };
+  const channel = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = (rgb) => 0.2126 * channel(rgb[0] / 255) + 0.7152 * channel(rgb[1] / 255) + 0.0722 * channel(rgb[2] / 255);
+  const chip = document.querySelector('[data-testid=growth-chip]');
+  if (!(chip instanceof HTMLElement)) return { missing: true };
+  const style = getComputedStyle(chip);
+  const fg0 = parse(style.color);
+  const layers = [];
+  let node = chip;
+  while (node) {
+    const color = parse(getComputedStyle(node).backgroundColor);
+    if (color && color[3] > 0.001) layers.push(color);
+    if (color && color[3] >= 0.99) break;
+    node = node.parentElement;
+  }
+  let bg = [6, 11, 13, 1];
+  for (let i = layers.length - 1; i >= 0; i -= 1) bg = composite(layers[i], bg);
+  const fg = fg0 && fg0[3] < 0.99 ? composite(fg0, bg) : fg0;
+  const ratio = fg ? (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05) : 0;
+  const fmt = (c) => `rgb(${c.slice(0, 3).map((n) => Math.round(n)).join(', ')})`;
+  return {
+    missing: false,
+    color: fg ? fmt(fg) : '',
+    background: fmt(bg),
+    ratio,
+    focusVisible: chip.matches(':focus-visible'),
+  };
+}
+
+async function parkMouse(page) {
+  const point = await page.evaluate(() => {
+    const spots = [[12, innerHeight - 80], [28, innerHeight - 110], [16, innerHeight - 150], [48, innerHeight - 180]];
+    for (const [x, y] of spots) {
+      if (y < 70) continue;
+      const el = document.elementFromPoint(x, y);
+      if (!(el instanceof Element) || !el.closest('button, a, [role=button]')) return { x, y };
+    }
+    return { x: 12, y: Math.max(70, innerHeight - 80) };
+  });
+  await page.mouse.move(point.x, point.y);
+}
+
+async function checkChipContrast(page, tag) {
+  const read = () => page.evaluate(chipContrast);
+  await parkMouse(page);
+  const rest = await read();
+  await page.locator('[data-testid=growth-chip]').hover();
+  const hovered = await read();
+  await parkMouse(page);
+  await page.evaluate(() => {
+    const chip = document.querySelector('[data-testid=growth-chip]');
+    if (chip instanceof HTMLElement) chip.focus({ focusVisible: true });
+  });
+  const focused = await read();
+  const problems = [];
+  for (const [name, row] of [['静止', rest], ['悬停', hovered], ['聚焦', focused]]) {
+    if (row.missing) problems.push(`${name}没有小标签`);
+    else if (row.ratio < 4.5) problems.push(`${name}对比度 ${row.ratio.toFixed(2)}（${row.color} / ${row.background}）`);
+    console.log(`${tag} 小标签${name} 文字 ${row.color} 底色 ${row.background} 对比度 ${row.missing ? '无' : row.ratio.toFixed(2)}`);
+  }
+  if (!focused.missing && !focused.focusVisible) problems.push('键盘聚焦没有 :focus-visible');
+  if (problems.length > 0) throw new Error(`${tag}：${problems.join('；')}`);
+}
+
 function assertInBar(box, name, vw, vh) {
   const problems = [];
   if (!box) problems.push(`没有${name}`);
@@ -504,6 +577,7 @@ try {
       await acked.page.waitForSelector('[data-testid=growth-chip]', { timeout: 5000 });
       assertPlaced(await acked.page.evaluate(measurePlaced, 'growth-chip'), `${tag} 达成小标签`, { chip: R4_DONE_CHIP });
       await shot(acked.page, `${tag}-done-chip`);
+      await checkChipContrast(acked.page, tag);
       const walletAck = await walletText(acked.page);
       printFacts(`${tag} 点知道了`, walletAck, rewardBefore);
       if (walletAck !== walletBefore) throw new Error(`${tag} 点知道了之后钱变了 ${walletBefore} → ${walletAck}`);
@@ -620,7 +694,11 @@ try {
       const fmt = (box) => box ? `x${Math.round(box.x)}–${Math.round(box.r)} y${Math.round(box.y)}–${Math.round(box.b)} 宽${Math.round(box.w)} 高${Math.round(box.h)}` : '无';
       console.log(`${tag} 小标签 ${fmt(data.chip)} 设置 ${fmt(data.settings)} ? ${fmt(data.help)} 顶栏scroll ${data.headerScroll}`);
       if (problems.length > 0) throw new Error(`${tag}：${problems.join('；')}`);
+      await parkMouse(opened.page);
       await shot(opened.page, `${tag}-chip`);
+      await opened.page.locator('[data-testid=growth-chip]').hover();
+      await shot(opened.page, `${tag}-chip-hover`);
+      await checkChipContrast(opened.page, tag);
       await opened.page.locator('[data-testid=quick-settings]').click();
       await opened.page.waitForFunction(() => document.querySelector('[data-testid=global-title]')?.textContent === '设置');
       await opened.page.locator('[data-testid=global-back]').click();
