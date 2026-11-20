@@ -1,0 +1,304 @@
+// #209 收束：拍 R4 完成提示。1280×720 和 1440×900。
+// 断言卡片在视口内、不和机台相交、正文字号不小于 14px、文字不溢出。
+// 用法：node scripts/capture-growth-209-closeout.mjs <预览地址> <输出目录>
+// 截图写到参数给出的目录，不进仓库。
+
+import { createServer } from 'vite';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const [preview, outArg] = process.argv.slice(2);
+if (!preview || !outArg) {
+  console.error('用法: node scripts/capture-growth-209-closeout.mjs <预览地址> <输出目录>');
+  process.exit(2);
+}
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(outArg);
+const WINDOWS = [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+];
+
+function localDate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+async function loadPlaywright() {
+  const spec = process.env.PLAYWRIGHT_MODULE || 'playwright';
+  if (spec === 'playwright') return import('playwright');
+  const abs = isAbsolute(spec) ? spec : resolve(spec);
+  const dir = statSync(abs, { throwIfNoEntry: false });
+  if (dir?.isDirectory()) {
+    const pkg = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8'));
+    const exp = pkg.exports?.['.'];
+    const entry = typeof exp === 'string' ? exp : (exp?.import ?? exp?.default ?? pkg.module ?? pkg.main ?? 'index.js');
+    return import(pathToFileURL(join(abs, entry)).href);
+  }
+  return import(pathToFileURL(abs).href);
+}
+
+function must(result, label) {
+  if (result?.ok) return result;
+  throw new Error(`${label} 失败：${result?.reason ?? result?.failure ?? 'unknown'} ${result?.detail ?? ''}`);
+}
+
+async function buildSave() {
+  const server = await createServer({
+    root, configFile: join(root, 'vite.config.ts'),
+    server: { middlewareMode: true }, appType: 'custom', logLevel: 'error',
+  });
+  try {
+    const domain = await server.ssrLoadModule('/src/domain/index.ts');
+    const envelope = await server.ssrLoadModule('/src/persistence/envelope.ts');
+    const raw = JSON.parse(readFileSync(join(root, 'config/m1.config.json'), 'utf8'));
+    const validated = domain.validateConfig(raw);
+    if (!validated.ok) throw new Error(validated.errors.join('\n'));
+    const config = validated.config;
+    const today = localDate();
+    let ready = domain.createInitialState({ sessionId: 'growth-209-closeout', seed: [209, 11, 20, 1], config, createdOn: today });
+    ready.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+    ready.flags.firstUpgradeCompleted = true;
+    ready.flags.tutorialItemId = null;
+    ready.inventory.items = {};
+    ready.machine.slots = Object.fromEntries(Object.keys(ready.machine.slots).map((slot) => [slot, null]));
+    ready.counters.item = 0;
+    ready.growth.introDismissed = true;
+    ready.growth.legacyLifetime = true;
+    ready.tasks.guide = false;
+    ready.tasks.dailies.legacyOpen = true;
+    ready.growth.r1Spin = { eventId: 'spin:ready', seq: ready.seq, businessMs: 0 };
+    ready.growth.r1Goal = { eventId: 'goal:ready', seq: ready.seq, businessMs: 0 };
+    ready.growth.componentLevelPeak = 2;
+    const hook = (body) => {
+      ready = domain.applyGrowthHook(ready, body, config);
+    };
+    hook({ type: 'MachineLevelReached', eventId: 'machine', level: 2 });
+    hook({ type: 'QualifiedLoadoutSpinSettled', eventId: 'loadout', spinId: 'sp_000099', componentIds: ['it_000001'] });
+    hook({ type: 'CampaignFirstOrderPaid', eventId: 'c1', buyerId: 'a', campaignId: 'camp', purchaseOpportunityId: 'p1', amountMinor: 100 });
+    hook({ type: 'CampaignFirstOrderPaid', eventId: 'c2', buyerId: 'b', campaignId: 'camp', purchaseOpportunityId: 'p2', amountMinor: 100 });
+    for (let i = 0; i < 5; i += 1) hook({ type: 'CommunityPurchaseFulfilled', eventId: `buy-${i}`, memberId: `mem-${i}`, purchaseOpportunityId: `op-${i}-a`, amountMinor: 100 });
+    hook({ type: 'CommunityPurchaseFulfilled', eventId: 'rep-0', memberId: 'mem-0', purchaseOpportunityId: 'op-0-b', amountMinor: 100 });
+    hook({ type: 'CommunityPurchaseFulfilled', eventId: 'rep-1', memberId: 'mem-1', purchaseOpportunityId: 'op-1-b', amountMinor: 100 });
+    ready.growth.businessMs = domain.GROWTH_PILOT.r4WindowActiveMs - 1;
+    ready.growth.samples = [
+      { kind: 'produce', valueMinor: 12_000, businessMs: 1, eventId: 'produce:ready', qtyByFruit: { apple: 480 } },
+      { kind: 'sell', valueMinor: 10_000, businessMs: 1, eventId: 'sell:ready', qtyByFruit: { apple: 400 } },
+    ];
+    ready.wallet = { ...ready.wallet, cash: 20_000 };
+    ready.ledgerOpeningCash = 20_000;
+    ready.ledger = [];
+    ready = domain.updateGrowth(ready, ready, [], config);
+    if (ready.growth.stageR4 !== null) throw new Error('窗口还没满，不该已经达成 R4');
+    const stepped = domain.advanceClock(ready, 1, true, { config });
+    ready = must(stepped, '走到 R4').state;
+    if (ready.growth.stageR4 === null) throw new Error('没有写入 stageR4');
+    if (ready.growth.stageNoticesSeen.length !== 0) throw new Error('新达成不该已经看过提示');
+    const violations = domain.checkInvariants(ready, config);
+    if (violations.length > 0) throw new Error(violations.join('\n'));
+    const env = envelope.buildEnvelope(ready, {
+      seq: Math.max(1, ready.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+      writer: { writerId: 'growth-209-closeout', writerGeneration: 1 },
+    });
+    const decoded = envelope.decodeEnvelope(JSON.stringify(env), { config });
+    if (!decoded.ok) throw new Error(`存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
+    const notice = domain.stageNoticeFor(ready);
+    if (!notice.visible) throw new Error('注入的存档不该隐藏完成提示');
+    console.log(`存档 ${notice.title}`);
+    return {
+      slot: JSON.stringify(env),
+      head: JSON.stringify({ slot: 'A', seq: env.seq }),
+      ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
+      guide: JSON.stringify({ done: true, skipped: true }),
+      settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: true }),
+    };
+  } finally {
+    await server.close();
+  }
+}
+
+function measureCard(testid) {
+  const overlap = (a, b) => {
+    if (!a || !b) return { w: 0, h: 0 };
+    return {
+      w: Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)),
+      h: Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)),
+    };
+  };
+  const card = document.querySelector(`[data-testid=${testid}]`);
+  if (!(card instanceof HTMLElement)) return { missing: true, testid };
+  const style = getComputedStyle(card);
+  const box = card.getBoundingClientRect();
+  const body = card.querySelector('.growth-stage-notice-body');
+  const hook = card.querySelector('.growth-stage-notice-hook');
+  const font = body instanceof HTMLElement ? parseFloat(getComputedStyle(body).fontSize) : 0;
+  const hookFont = hook instanceof HTMLElement ? parseFloat(getComputedStyle(hook).fontSize) : 0;
+  const texts = [...card.querySelectorAll('h4, p, button, label')].map((el) => {
+    if (!(el instanceof HTMLElement)) return null;
+    const rect = el.getBoundingClientRect();
+    return {
+      id: el.getAttribute('data-testid') || el.textContent,
+      text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+      scrollW: el.scrollWidth,
+      clientW: el.clientWidth,
+      scrollH: el.scrollHeight,
+      clientH: el.clientHeight,
+      outside: rect.left < box.left - 1 || rect.right > box.right + 1 || rect.top < box.top - 1 || rect.bottom > box.bottom + 1,
+    };
+  }).filter(Boolean);
+  const machineEl = document.querySelector('[data-testid=scene-machine]') ?? document.querySelector('[data-testid=machine]');
+  const machine = machineEl instanceof HTMLElement ? machineEl.getBoundingClientRect() : null;
+  const machineBox = machine && machine.width > 2 && machine.height > 2
+    ? { left: machine.left, right: machine.right, top: machine.top, bottom: machine.bottom }
+    : null;
+  const wallet = document.querySelector('[data-testid=global-wallet]');
+  const walletBox = wallet instanceof HTMLElement ? wallet.getBoundingClientRect() : null;
+  const banner = document.querySelector('.banners');
+  const bannerBox = banner instanceof HTMLElement && banner.getBoundingClientRect().height > 2 ? banner.getBoundingClientRect() : null;
+  return {
+    missing: false,
+    testid,
+    display: style.display,
+    box: { x: box.x, y: box.y, r: box.right, b: box.bottom, w: box.width, h: box.height },
+    vw: innerWidth,
+    vh: innerHeight,
+    font,
+    hookFont,
+    scroll: card.scrollHeight,
+    client: card.clientHeight,
+    scrollW: card.scrollWidth,
+    clientW: card.clientWidth,
+    texts,
+    body: body instanceof HTMLElement ? (body.textContent || '').trim() : '',
+    hook: hook instanceof HTMLElement ? (hook.textContent || '').trim() : '',
+    machine: machineBox,
+    machineOverlap: overlap(box, machineBox),
+    walletOverlap: overlap(box, walletBox && walletBox.width > 2 ? walletBox : null),
+    bannerOverlap: overlap(box, bannerBox),
+  };
+}
+
+function assertCard(data, label) {
+  const problems = [];
+  if (data.missing || data.display === 'none') problems.push('没有卡片');
+  else {
+    const { box, vw, vh } = data;
+    if (box.w < 2 || box.h < 2) problems.push('卡片没有尺寸');
+    if (box.x < -0.5 || box.y < -0.5 || box.r > vw + 0.5 || box.b > vh + 0.5) {
+      problems.push(`卡片超出视口 x${box.x.toFixed(0)}–${box.r.toFixed(0)} y${box.y.toFixed(0)}–${box.b.toFixed(0)} 视口 ${vw}×${vh}`);
+    }
+    if (data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5) {
+      problems.push(`卡片压到机台 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`);
+    }
+    if (data.walletOverlap.w > 0.5 && data.walletOverlap.h > 0.5) problems.push('卡片挡住余额');
+    if (data.bannerOverlap.w > 0.5 && data.bannerOverlap.h > 0.5) problems.push('卡片挡住存档提示');
+    if (data.font < 14) problems.push(`正文字号 ${data.font}px`);
+    if (data.hookFont < 14) problems.push(`钩子字号 ${data.hookFont}px`);
+    if (data.scroll > data.client + 1 || data.scrollW > data.clientW + 1) problems.push(`卡片内部滚动 ${data.scroll}/${data.client} ${data.scrollW}/${data.clientW}`);
+    for (const text of data.texts) {
+      if (text.outside) problems.push(`「${text.text.slice(0, 18)}」溢出卡片`);
+      if (text.scrollW > text.clientW + 1 || text.scrollH > text.clientH + 1) problems.push(`「${text.text.slice(0, 18)}」文字溢出`);
+    }
+    if (/\d/.test(data.body) || /\d/.test(data.hook)) problems.push('正文或钩子含有数字');
+  }
+  const summary = data.missing
+    ? '缺失'
+    : `x${Math.round(data.box.x)}–${Math.round(data.box.r)} y${Math.round(data.box.y)}–${Math.round(data.box.b)} 字号 ${data.font} 机台重叠 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`;
+  console.log(`${label} ${summary}`);
+  if (!data.missing) console.log(`${label} 正文 ${data.body}`);
+  if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
+}
+
+async function openGame(browser, save, viewport) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript((seed) => {
+    localStorage.setItem('fmo:v1:slotA', seed.slot);
+    localStorage.setItem('fmo:v1:head', seed.head);
+    localStorage.setItem('fmo:v1:ui', seed.ui);
+    localStorage.setItem('fmo:v1:guide', seed.guide);
+    localStorage.setItem('fmo:v1:settings', seed.settings);
+  }, save);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => console.error('PAGE', error));
+  await page.goto(preview, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid=growth-stage-notice]', { timeout: 20000 });
+  await page.waitForTimeout(200);
+  return { context, page };
+}
+
+const save = await buildSave();
+const playwright = await loadPlaywright();
+const browser = await playwright.chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || '/usr/local/bin/google-chrome',
+  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+});
+mkdirSync(outDir, { recursive: true });
+const failures = [];
+
+async function shot(page, name) {
+  await page.screenshot({ path: join(outDir, `${name}.png`), type: 'png' });
+}
+
+try {
+  for (const viewport of WINDOWS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, save, viewport);
+    try {
+      assertCard(await opened.page.evaluate(measureCard, 'growth-stage-notice'), `${tag} 首次出现`);
+      await shot(opened.page, `${tag}-notice`);
+
+      await opened.page.locator('[data-testid=quick-order-overlay]').click();
+      await opened.page.locator('[data-action=task-tab][data-arg=growth]').click();
+      await opened.page.waitForSelector('[data-stage=R4] [data-testid=growth-stage-review]', { timeout: 5000 });
+      await opened.page.locator('[data-stage=R4] [data-testid=growth-stage-review]').scrollIntoViewIfNeeded();
+      const row = await opened.page.locator('[data-testid=growth-stage][data-stage=R4]').innerText();
+      if (!row.includes('回看')) throw new Error(`${tag} 任务页 R4 行没有回看`);
+      await shot(opened.page, `${tag}-r4-row`);
+      console.log(`${tag} 任务页 R4 行含回看`);
+
+      await opened.page.locator('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]').click();
+      await opened.page.locator('[data-testid=growth-open-R2]').click();
+      await opened.page.waitForSelector('[data-growth-task=r2-buyers]', { timeout: 5000 });
+      await opened.page.evaluate(() => {
+        const details = document.querySelector('[data-testid=task-phone] [data-testid=phone-chat-people]');
+        if (details instanceof HTMLDetailsElement) details.open = true;
+      });
+      const contrast = await opened.page.evaluate(() => document.body.innerText || '');
+      const contrastProblems = [];
+      if (!contrast.includes('买过果的客户')) contrastProblems.push('任务页没有「买过果的客户」');
+      if (!/熟客 \d+\/5/.test(contrast)) contrastProblems.push('手机页没有「熟客 x/5」');
+      if (contrastProblems.length > 0) throw new Error(`${tag} 对照：${contrastProblems.join('；')}`);
+      await shot(opened.page, `${tag}-regulars-vs-r2`);
+      console.log(`${tag} 熟客与买过果的客户同屏`);
+
+      await opened.page.locator('[data-testid=growth-stage-review]').click();
+      await opened.page.waitForFunction(() => {
+        const el = document.querySelector('[data-testid=growth-stage-notice-review]');
+        return el instanceof HTMLElement && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 20;
+      });
+      assertCard(await opened.page.evaluate(measureCard, 'growth-stage-notice-review'), `${tag} 回看`);
+      const reviewText = await opened.page.locator('[data-testid=growth-stage-notice-review]').innerText();
+      if (!reviewText.includes('（回看）')) throw new Error(`${tag} 回看标题没有（回看）`);
+      if (!reviewText.includes('关闭')) throw new Error(`${tag} 回看没有关闭`);
+      if (reviewText.includes('知道了')) throw new Error(`${tag} 回看还留着知道了`);
+      await shot(opened.page, `${tag}-review`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(message);
+      failures.push(message);
+      await shot(opened.page, `${tag}-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+if (failures.length > 0) {
+  console.error(`失败 ${failures.length} 项`);
+  process.exit(1);
+}
+console.log('截图脚本通过');

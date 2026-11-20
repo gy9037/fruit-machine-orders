@@ -176,3 +176,118 @@
 .high-contrast .growth-summary h4 .num { color: #7dffb2; }
 .high-contrast .global-chrome .growth-summary button.growth-go { background: #07a35a; color: #fff; }
 .high-contrast .growth-anchor.is-open > [data-testid="quick-order-overlay"] { border-color: #ffd76a; }
+
+/* #209 第一阶段完成提示。不遮全屏，挂在顶栏下方、机台左侧的空档。 */
+.growth-stage-notice {
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 14px 16px;
+  color: #1a1208;
+  background: #fff;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  font: 16px/1.45 var(--hud-font, sans-serif);
+  pointer-events: auto;
+}
+.growth-stage-notice.is-live {
+  position: fixed;
+  z-index: 6;
+  top: calc(var(--banner-h, 0px) + 68px);
+  left: 16px;
+}
+.growth-stage-notice.is-review { display: none; }
+.quick-orders:has(.growth-stage-review-toggle:checked) .growth-stage-notice.is-review {
+  display: block;
+  position: fixed;
+  z-index: 5;
+  top: 12px;
+  /* 任务弹层有 translateY，fixed 相对弹层。这个 left 把卡片送回视口左缘，不压右侧机台。 */
+  left: calc(min(860px, 100vw - 32px) * 2 / 3 - 100vw + 36px);
+  right: auto;
+}
+:root:has(.growth-stage-review-toggle:checked) .growth-stage-notice.is-live { display: none; }
+.growth-stage-notice h4,
+.growth-stage-notice p { margin: 0; }
+.growth-stage-notice h4 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.growth-stage-notice-body {
+  font-size: 16px;
+  line-height: 1.45;
+  color: #333;
+}
+.growth-stage-notice-hook {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #5c4a31;
+}
+.growth-stage-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.growth-stage-notice button,
+.growth-stage-notice .growth-stage-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 6px;
+  font: 600 16px/1.2 var(--hud-font, sans-serif);
+  white-space: nowrap;
+  color: #fff;
+  background: #07a35a;
+  cursor: pointer;
+}
+.global-chrome .growth-stage-notice button {
+  height: auto;
+  color: #fff;
+  background: #07a35a;
+  border: 0;
+}
+.growth-stage-notice .growth-stage-claim,
+.global-chrome .growth-stage-notice button.growth-stage-claim {
+  color: #1a1208;
+  background: #f4e4c4;
+}
+.growth-stage-review-host { position: relative; display: inline-flex; }
+.growth-stage-review-toggle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+  pointer-events: none;
+}
+.quick-orders .growth-board label.growth-stage-review {
+  background: transparent;
+  border-color: transparent;
+  color: #f6e6c4;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.high-contrast .growth-stage-notice,
+.high-contrast .growth-stage-notice button,
+.high-contrast .growth-stage-notice .growth-stage-close {
+  background: #000;
+  color: #fff;
+  border: 1px solid #fff;
+}
+.high-contrast .growth-stage-notice .growth-stage-ack,
+.high-contrast .global-chrome .growth-stage-notice button.growth-stage-ack { background: #07a35a; color: #fff; }

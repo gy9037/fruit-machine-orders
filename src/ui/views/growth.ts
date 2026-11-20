@@ -7,6 +7,7 @@ import { upgradeCostMinor, upgradeSalesNeedMinor } from '../../domain/machine-ru
 import { availableFruit } from '../../domain/fruit-reserve';
 import { growthBoard, growthChrome } from '../../domain/growth';
 import type { GrowthBoardStage, GrowthLine } from '../../domain/growth';
+import { renderLiveStageNotice, renderStageReviewButton } from './stage-notice';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc } from '../format';
@@ -164,12 +165,13 @@ function summaryBubble(ctx: Ctx, view: ReturnType<typeof growthChrome>): { lineT
 
 export function renderGrowthSummary(ctx: Ctx): string {
   if (ctx.state === null) return '';
+  const notice = renderLiveStageNotice(ctx);
   const view = growthChrome(ctx.state, ctx.config);
-  if (!view.visible) return '';
+  if (!view.visible) return notice;
   const expanded = ctx.ui?.growthOpen ?? !ctx.state.growth.introDismissed;
   const chip = `${esc(view.stageName)} ${esc(view.progress)}${view.achieved ? ' 已达成' : ''}`;
   if (!expanded) {
-    return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>`;
+    return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>${notice}`;
   }
   const next = summaryBubble(ctx, view);
   const step = next.lineTitle === '' ? '' : `<p class="growth-next-line">下一步：${esc(next.lineTitle)}</p>`;
@@ -183,10 +185,10 @@ export function renderGrowthSummary(ctx: Ctx): string {
       <button type="button" class="growth-all" data-action="growth-go" data-arg="growth" data-testid="growth-all">全部目标 ›</button>
     </div>
     <p class="growth-pilot sr" data-testid="growth-pilot">${esc(view.pilotNotice)}</p>
-  </aside>`;
+  </aside>${notice}`;
 }
 
-function stageHead(stage: GrowthBoardStage, opened: boolean): string {
+function stageHead(ctx: Ctx, stage: GrowthBoardStage, opened: boolean): string {
   const collapsed = stage.achieved && !opened;
   const reward = stage.rewardCoins <= 0 ? '' : `<p class="task-reward"><span class="num">${stage.rewardCoins} 币</span></p>`;
   const claim = stage.claimable
@@ -195,11 +197,12 @@ function stageHead(stage: GrowthBoardStage, opened: boolean): string {
   const track = collapsed
     ? ''
     : `<button type="button" class="${stage.claimable ? 'task-link' : 'task-action'}" data-action="growth-track" data-arg="${esc(stage.id)}" data-testid="growth-track-${esc(stage.id)}">${stage.tracked ? '追踪中' : '追踪'}</button>`;
+  const review = stage.id === 'R4' && stage.achieved ? renderStageReviewButton(ctx) : '';
   const toggle = stage.achieved
     ? `<button type="button" class="task-link" data-action="growth-stage-toggle" data-arg="${esc(stage.id)}"${opened ? '' : ` data-testid="growth-open-${esc(stage.id)}"`}>${opened ? '收起' : '展开'}</button>`
     : '';
   const settled = collapsed ? `<span class="growth-settled" data-testid="growth-status-${esc(stage.id)}">已永久记下</span>` : '';
-  return `<div class="growth-stage-head"><h3>${esc(stage.name)}</h3>${settled}${reward}<div class="task-actions">${claim}${track}${toggle}</div></div>`;
+  return `<div class="growth-stage-head"><h3>${esc(stage.name)}</h3>${settled}${reward}<div class="task-actions">${claim}${track}${toggle}${review}</div></div>`;
 }
 
 function stageStatus(stage: GrowthBoardStage): string {
@@ -219,7 +222,7 @@ export function renderGrowthBoard(ctx: Ctx): string {
   const rows = ordered.map((stage) => {
     const opened = stage.achieved && ctx.ui.growthStageOpen === stage.id;
     const collapsed = stage.achieved && !opened;
-    const head = stageHead(stage, opened);
+    const head = stageHead(ctx, stage, opened);
     if (collapsed) {
       return `<li class="growth-stage is-ready is-collapsed${stage.claimable ? ' is-claimable' : ''}" data-testid="growth-stage" data-stage="${esc(stage.id)}" data-current="${stage === current ? 'true' : 'false'}">
         ${head}

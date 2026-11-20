@@ -11,6 +11,8 @@ export type Command =
   | { type: 'CompleteGuide'; meta: CommandMeta }
   | { type: 'TrackGrowthStage'; meta: CommandMeta; stage: 'R1' | 'R2' | 'R3' | 'R4' }
   | { type: 'DismissGrowthIntro'; meta: CommandMeta }
+  /** 玩家看过某一阶段的完成提示。不发奖，不改领奖记录。 */
+  | { type: 'AcknowledgeGrowthStage'; meta: CommandMeta; stage: import('./types').GrowthNoticeStage }
   | { type: 'ClaimGrowthReward'; meta: CommandMeta; stage: 'R2' | 'R3' | 'R4' }
   | { type: 'BuyFirstRepairBox'; meta: CommandMeta }
   | { type: 'RepairPart'; meta: CommandMeta; role: import('./first-repair-types').RepairRole; itemId: string }
@@ -92,6 +94,7 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'CompleteGuide',
   'TrackGrowthStage',
   'DismissGrowthIntro',
+  'AcknowledgeGrowthStage',
   'ClaimGrowthReward',
   'BuyFirstRepairBox', 'RepairPart', 'ReclaimRepairItem', 'StartCalibration', 'CompleteCalibration',
   'Noop',

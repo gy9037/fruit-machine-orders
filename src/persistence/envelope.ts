@@ -566,6 +566,7 @@ const GROWTH_STATE: Check = obj({
   claimedFamilies: arrayOf(str),
   tracked: nullable(GROWTH_STAGE),
   introDismissed: bool,
+  stageNoticesSeen: arrayOf(oneOf({ R4: true })),
   legacyLifetime: bool,
   excludedFruit: recordOf(num),
   businessMs: num,

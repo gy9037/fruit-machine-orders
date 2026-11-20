@@ -134,6 +134,15 @@ export const MIGRATIONS: MigrationTable = {
     else if (!Array.isArray(tasks.carriedClaimed)) throw new Error('v17 carriedClaimed 无效');
     return { ...raw, schemaVersion: 18, tasks, growth };
   },
+  // v19 补「完成提示已展示」记录。旧档一律写成空数组：已经永久达成 R4 的会补弹一次。
+  // 不发奖，不改领奖记录，也不按当前资产补数字。类型不是数组就拒绝整份。
+  18: (raw) => {
+    if (!isObject(raw) || !isObject(raw.growth)) throw new Error('v18 growth 缺失或无效');
+    if (Object.hasOwn(raw.growth, 'stageNoticesSeen') && !Array.isArray(raw.growth.stageNoticesSeen)) {
+      throw new Error('v18 stageNoticesSeen 无效');
+    }
+    return { ...raw, schemaVersion: 19, growth: { ...raw.growth, stageNoticesSeen: [] } };
+  },
   // v17 补社群成员、购买机会、落空记录和报价预算。旧订单、保证金、承诺和领奖原样。
   // 并发报价标成旧单，不追罚，不造普通成员。字段缺失才补默认值；类型不对就拒绝整份存档。
   16: (raw) => {

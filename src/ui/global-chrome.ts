@@ -7,6 +7,7 @@ import { esc } from './format';
 import { hudWallet } from './hud';
 import { renderTasks } from './views/tasks';
 import { renderGrowthSummary } from './views/growth';
+import { renderStageNoticeReview } from './views/stage-notice';
 import { renderCompactPhone } from './views/phone';
 import { currentVisit } from './views/visit';
 
@@ -43,6 +44,7 @@ export function renderQuickOrders(ctx: Ctx): string {
       <div class="task-panel-body">
       <header><h2 id="quick-orders-title" tabindex="-1">任务</h2><button type="button" data-action="orders-quick-close" data-testid="quick-orders-close">关闭任务与手机</button></header>
       ${renderTasks(ctx)}</div>
+      ${renderStageNoticeReview(ctx)}
       <aside class="task-phone" aria-label="手机" data-testid="task-phone">${renderCompactPhone(ctx)}</aside>
     </section>`;
 }

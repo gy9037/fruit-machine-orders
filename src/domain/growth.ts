@@ -41,6 +41,7 @@ export function initialGrowth(opts: { legacyLifetime?: boolean; introDismissed?:
     claimedFamilies: [],
     tracked: null,
     introDismissed: opts.introDismissed ?? false,
+    stageNoticesSeen: [],
     legacyLifetime: opts.legacyLifetime ?? false,
     excludedFruit: {},
     businessMs: 0,
@@ -495,6 +496,59 @@ export function dismissGrowthIntro(state: GameState): HandlerResult {
   };
 }
 
+/**
+ * 记下「这一阶段的完成提示已经展示过」。
+ * 阶段还没写入，或已经记过：状态不变、不报错、不发奖、不动领奖记录。
+ * 保存失败时阶段标记会随事务回滚，因此这里不单独判断存档。
+ */
+export function acknowledgeGrowthStage(state: GameState, stage: string): HandlerResult {
+  if (stage !== 'R4' || state.growth.stageR4 === null || state.growth.stageNoticesSeen.includes('R4')) {
+    return { ok: true, state, events: [], ref: null };
+  }
+  return {
+    ok: true,
+    state: { ...state, growth: { ...state.growth, stageNoticesSeen: [...state.growth.stageNoticesSeen, 'R4'] } },
+    events: [{ type: 'GrowthStageAcknowledged', seq: state.seq + 1, stage: 'R4' }],
+    ref: 'R4',
+  };
+}
+
+/** 完成提示的文案。改这里即可，不要把达成时的产出、售出或资金写进来。 */
+export const GROWTH_STAGE_NOTICE_COPY = {
+  title: '第一阶段完成 · 零售站稳了',
+  body: '机台升过级，买过果的客户愿意回头，卖果的钱也接得上了。阿荣看着门口那几筐水果，想得更远了一点。',
+  hook: '下一步：筹备一家自己的水果店（后续版本开放）',
+  reviewMark: '（回看）',
+  ack: '知道了',
+  claim: '去领奖励',
+  review: '回看',
+  close: '关闭',
+} as const;
+
+export interface StageNotice {
+  /** stageR4 已写入（保存失败时会被回滚）且这份提示还没展示过。 */
+  visible: boolean;
+  stage: 'R4';
+  title: string;
+  body: string;
+  hook: string;
+  /** R4 奖励还没领。提示本身不发奖。 */
+  rewardPending: boolean;
+}
+
+/** 现在该不该弹出 R4 完成提示，以及卡片上的文字。回看不走这个可见条件。 */
+export function stageNoticeFor(state: GameState): StageNotice {
+  const reached = state.growth.stageR4 !== null;
+  return {
+    visible: reached && !state.growth.stageNoticesSeen.includes('R4'),
+    stage: 'R4',
+    title: GROWTH_STAGE_NOTICE_COPY.title,
+    body: GROWTH_STAGE_NOTICE_COPY.body,
+    hook: GROWTH_STAGE_NOTICE_COPY.hook,
+    rewardPending: reached && !state.growth.claimedFamilies.includes(GROWTH_PILOT.families.R4),
+  };
+}
+
 export function claimGrowthReward(state: GameState, stage: 'R2' | 'R3' | 'R4', config: GameConfig): HandlerResult {
   const family = GROWTH_PILOT.families[stage];
   const coins = GROWTH_PILOT.rewards[stage];
@@ -748,6 +802,8 @@ export function growthErrors(state: GameState): string[] {
     if (stage === null) errors.push('未达成阶段却有领奖记录');
   }
   if (g.tracked !== null && !STAGES.includes(g.tracked)) errors.push('growth.tracked 无效');
+  if (!Array.isArray(g.stageNoticesSeen) || g.stageNoticesSeen.some((id) => id !== 'R4')) errors.push('growth 完成提示记录无效');
+  else if (g.stageNoticesSeen.includes('R4') && g.stageR4 === null) errors.push('未达成 R4 却记过完成提示');
   if (!Number.isSafeInteger(g.businessMs) || g.businessMs < 0) errors.push('growth.businessMs 无效');
   if (!Number.isSafeInteger(g.machineLevelPeak) || g.machineLevelPeak < 1) errors.push('整机等级峰值无效');
   if (!Number.isSafeInteger(g.componentLevelPeak) || g.componentLevelPeak < 0) errors.push('插件等级峰值无效');
@@ -768,7 +824,7 @@ export function growthErrors(state: GameState): string[] {
   for (const row of g.samples) {
     if ((row.kind !== 'produce' && row.kind !== 'sell') || !Number.isSafeInteger(row.valueMinor) || row.valueMinor < 0) errors.push('产销窗口记录无效');
   }
-  for (const ids of [g.visitConversations, g.loadoutSpinIds, g.campaignBuyerIds, g.seenHookIds, g.claimedFamilies]) {
+  for (const ids of [g.visitConversations, g.loadoutSpinIds, g.campaignBuyerIds, g.seenHookIds, g.claimedFamilies, Array.isArray(g.stageNoticesSeen) ? g.stageNoticesSeen : []]) {
     if (new Set(ids).size !== ids.length) errors.push('growth 身份重复');
   }
   return errors;

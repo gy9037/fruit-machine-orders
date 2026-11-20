@@ -651,6 +651,8 @@ export interface TaskState {
 
 /** #209 成长事实。R1–R3 用累计事实；R4 的 live 是当前窗口的同一次评估，best 只供展示。 */
 export type GrowthStageId = 'R1' | 'R2' | 'R3' | 'R4';
+/** 会弹出完成提示的阶段。现在只有 R4，类型留着以后加。 */
+export type GrowthNoticeStage = 'R4';
 export interface GrowthFact { eventId: string; seq: number; businessMs: number }
 export interface GrowthWindowEntry {
   kind: 'produce' | 'sell';
@@ -690,6 +692,11 @@ export interface GrowthState {
   claimedFamilies: string[];
   tracked: GrowthStageId | null;
   introDismissed: boolean;
+  /**
+   * 完成提示已经向玩家展示过的阶段。目前只记 R4。
+   * 旧档迁移为空数组，所以已经永久达成的会补弹一次，不补发奖励。
+   */
+  stageNoticesSeen: GrowthNoticeStage[];
   /** 旧档保留旧长期任务。新档为 false，不再提供 500/2000/5000 转占位。 */
   legacyLifetime: boolean;
   /** 教学或来源不明的整果。扣果先冲这里，不进合格产销。 */
@@ -891,7 +898,7 @@ export interface GameState {
   community: CommunityState;
 }
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 /** 账本与命令表的保留条数（docs/plan/06-tech.md §4.3、§5.1 技术设定）。 */
 export const LEDGER_CAP = 500;
 export const PROCESSED_COMMANDS_CAP = 500;
