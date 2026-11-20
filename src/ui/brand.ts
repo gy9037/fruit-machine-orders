@@ -74,6 +74,7 @@ export function mountBrandCard(doc: Document = document, clock?: Partial<BrandCl
 
   const removeCard = (): void => {
     card.remove();
+    status.remove();
   };
   schedule(() => {
     if (reducedMotion(live)) {

@@ -168,7 +168,8 @@ try {
       const remain = Math.max(0, cardAt + 3500 - Date.now());
       if (remain > 0) await page.waitForTimeout(remain);
       const gone = await page.locator('.brand-card').count();
-      report(gone === 0, `${tag} 3.5 秒后标题卡数量 ${gone}`);
+      const statusGone = await page.locator('.brand-status').count();
+      report(gone === 0 && statusGone === 0, `${tag} 3.5 秒后标题卡数量 ${gone} 读屏状态 ${statusGone}`);
       await shot(page, `${tag}-after`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

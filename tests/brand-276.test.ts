@@ -70,7 +70,7 @@ describe('#276 对外游戏名', () => {
     expect(jobs[1]?.ms).toBe(BRAND_FADE_MS);
     jobs[1]?.fn();
     expect(doc.querySelector('.brand-card')).toBeNull();
-    expect(doc.querySelector('[role="status"]')?.textContent).toBe(GAME_TITLE);
+    expect(doc.querySelector('.brand-status')).toBeNull();
     window.close();
   });
 
@@ -89,6 +89,7 @@ describe('#276 对外游戏名', () => {
     jobs[0]?.fn();
     expect(card?.classList.contains('is-leaving')).toBe(false);
     expect(doc.querySelector('.brand-card')).toBeNull();
+    expect(doc.querySelector('.brand-status')).toBeNull();
     expect(jobs).toHaveLength(1);
     window.close();
   });
