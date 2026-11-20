@@ -1,6 +1,6 @@
 // #209：已达成 R4 的 v18 存档换到新包。先在旧版地址确认能读，再把同一份键值放进新版地址。
-// 用法：node scripts/check-old-save-209.mjs <旧版地址> <新版地址> <输出目录>
-// 两个地址可以是同一份构建；真的旧包对照由调用方换地址。
+// 用法：node scripts/check-old-save-209.mjs <旧版地址> <新版地址> <输出目录> [--allow-same-build]
+// 两个地址的入口脚本必须不同。开发机两边都是当前构建时，加上 --allow-same-build，结果不能当作换包证据。
 
 import { createServer } from 'vite';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -8,9 +8,10 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { playDay, teach } from './growth-pursue-269.mjs';
 
-const [oldUrl, newUrl, outArg] = process.argv.slice(2);
+const allowSameBuild = process.argv.includes('--allow-same-build');
+const [oldUrl, newUrl, outArg] = process.argv.slice(2).filter((arg) => arg !== '--allow-same-build');
 if (!oldUrl || !newUrl || !outArg) {
-  console.error('用法: node scripts/check-old-save-209.mjs <旧版地址> <新版地址> <输出目录>');
+  console.error('用法: node scripts/check-old-save-209.mjs <旧版地址> <新版地址> <输出目录> [--allow-same-build]');
   process.exit(2);
 }
 
@@ -166,6 +167,81 @@ function report(line, ok) {
   if (!ok) throw new Error(line);
 }
 
+function entryNames(html, url) {
+  const tags = html.match(/<script\b[^>]*>/gi) ?? [];
+  const names = [];
+  for (const tag of tags) {
+    if (!/type=["']module["']/i.test(tag)) continue;
+    const src = tag.match(/\bsrc=["']([^"']+)["']/i)?.[1];
+    if (!src) continue;
+    names.push(src.split('/').pop().split('?')[0]);
+  }
+  if (names.length === 0) throw new Error(`${url} 的 index.html 没有模块入口脚本`);
+  return names.join(',');
+}
+
+async function entryScript(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`无法读取 ${url}：${response.status}`);
+  return entryNames(await response.text(), url);
+}
+
+async function readSlot(page) {
+  return page.evaluate(() => {
+    const headRaw = localStorage.getItem('fmo:v1:head');
+    let head = null;
+    try {
+      head = headRaw ? JSON.parse(headRaw) : null;
+    } catch {
+      head = null;
+    }
+    const slotName = head && (head.slot === 'A' || head.slot === 'B') ? head.slot : null;
+    if (!slotName) return { ok: false, detail: 'head 没有指向槽' };
+    const key = slotName === 'A' ? 'fmo:v1:slotA' : 'fmo:v1:slotB';
+    const text = localStorage.getItem(key);
+    if (!text) return { ok: false, detail: `${key} 为空` };
+    const env = JSON.parse(text);
+    const payload = JSON.parse(env.payload);
+    return {
+      ok: true,
+      slot: slotName,
+      schemaVersion: env.schemaVersion,
+      payloadVersion: payload.schemaVersion,
+      cash: payload.wallet.cash,
+      claimedFamilies: payload.growth.claimedFamilies,
+    };
+  });
+}
+
+function checkOldSchema(name, slot) {
+  if (!slot.ok) throw new Error(`${name} ${slot.detail}`);
+  if (slot.payloadVersion !== slot.schemaVersion) throw new Error(`${name} 信封和 payload 的 schemaVersion 不一致`);
+  if (slot.schemaVersion === 18) {
+    report(`${name} 旧版读 v18`, true);
+    return;
+  }
+  if (allowSameBuild && slot.schemaVersion === 19) {
+    console.log(`警告 ${name} 旧版读到 v19（同一构建，不判失败）`);
+    return;
+  }
+  report(`${name} 旧版读 v18`, false);
+}
+
+const oldEntry = await entryScript(oldUrl);
+const newEntry = await entryScript(newUrl);
+if (oldEntry === newEntry) {
+  if (!allowSameBuild) {
+    console.error(`旧版和新版是同一份构建：${oldEntry}`);
+    process.exit(1);
+  }
+  console.log('警告：同一构建，结果不能当作换包证据');
+  console.log(`旧版入口 ${oldEntry}`);
+  console.log(`新版入口 ${newEntry}`);
+} else {
+  console.log(`旧版入口 ${oldEntry}`);
+  console.log(`新版入口 ${newEntry}`);
+}
+
 const saves = await buildSaves();
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'v18-unclaimed.json'), saves.unclaimed.slot);
@@ -190,6 +266,7 @@ try {
       await old.page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
       const second = await readFacts(old.page);
       report(`${name} 旧版刷新 钱=${second.wallet} R4=${second.claimed ? '已领' : '未领'}`, sameReward(first, second));
+      checkOldSchema(name, await readSlot(old.page));
       oldFacts = second;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -227,7 +304,35 @@ try {
       const afterAck = await newer.page.locator('[data-testid=growth-stage-notice]').count();
       const walletAfter = (await newer.page.locator('[data-testid=global-wallet] .num').innerText()).replace(/\s+/g, '');
       report(`${name} 知道了并刷新 不再弹 钱=${walletAfter}`, afterAck === 0 && walletAfter === oldFacts.wallet);
+      const ackedSlot = await readSlot(newer.page);
+      if (!ackedSlot.ok) throw new Error(`${name} ${ackedSlot.detail}`);
+      report(`${name} 新版写 v19`, ackedSlot.schemaVersion === 19 && ackedSlot.payloadVersion === 19);
       await newer.page.screenshot({ path: join(outDir, `${name}-3-new-acked-reload.png`), type: 'png' });
+      if (save.claimed) {
+        const familiesOk = Array.isArray(ackedSlot.claimedFamilies) && ackedSlot.claimedFamilies.includes('retail-v1:R4');
+        report(`${name} 确认后 claimedFamilies 仍含 retail-v1:R4 钱=${walletAfter}`, familiesOk && ackedSlot.cash === save.cash && walletAfter === oldFacts.wallet);
+        await newer.page.locator('[data-testid=quick-order-overlay]').click();
+        await newer.page.locator('[data-action=task-tab][data-arg=growth]').click();
+        await newer.page.waitForSelector('[data-testid=growth-stage][data-stage=R4]', { timeout: 5000 });
+        const row = newer.page.locator('[data-testid=growth-stage][data-stage=R4]');
+        const text = (await row.innerText()).replace(/\s+/g, ' ');
+        const claim = row.locator('[data-action=growth-claim]:not([disabled])');
+        const claimCount = await claim.count();
+        if (!text.includes('已领取')) throw new Error(`${name} 任务页 R4 行没有显示已领取：${text}`);
+        if (claimCount === 0) {
+          console.log(`通过 ${name} 没有领取入口`);
+        } else {
+          await claim.first().click();
+          await newer.page.waitForTimeout(300);
+          const afterClick = await readSlot(newer.page);
+          const walletClick = (await newer.page.locator('[data-testid=global-wallet] .num').innerText()).replace(/\s+/g, '');
+          report(
+            `${name} 再点领取后钱和领奖记录不变`,
+            afterClick.ok && afterClick.cash === ackedSlot.cash && walletClick === walletAfter
+              && JSON.stringify(afterClick.claimedFamilies) === JSON.stringify(ackedSlot.claimedFamilies),
+          );
+        }
+      }
       if (!save.claimed) {
         await newer.page.locator('[data-testid=quick-order-overlay]').click();
         await newer.page.locator('[data-action=task-tab][data-arg=growth]').click();
@@ -239,6 +344,21 @@ try {
         const row = (await newer.page.locator('[data-testid=growth-stage][data-stage=R4]').innerText()).replace(/\s+/g, ' ');
         report(`${name} 领取 R4 钱 ${walletAfter}→${walletPaid} 按钮消失`, after - before === saves.rewardCoins && row.includes('已领取'));
         await newer.page.screenshot({ path: join(outDir, `${name}-4-claimed.png`), type: 'png' });
+        const paidSlot = await readSlot(newer.page);
+        await newer.page.reload({ waitUntil: 'domcontentloaded' });
+        await newer.page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+        await newer.page.waitForTimeout(200);
+        const paidAgain = await readSlot(newer.page);
+        const walletKept = (await newer.page.locator('[data-testid=global-wallet] .num').innerText()).replace(/\s+/g, '');
+        await newer.page.locator('[data-testid=quick-order-overlay]').click();
+        await newer.page.locator('[data-action=task-tab][data-arg=growth]').click();
+        await newer.page.waitForSelector('[data-testid=growth-stage][data-stage=R4]', { timeout: 5000 });
+        const claimLeft = await newer.page.locator('[data-testid=growth-stage][data-stage=R4] [data-action=growth-claim]').count();
+        report(
+          `${name} 刷新后仍是已领 钱=${walletKept}`,
+          paidSlot.ok && paidAgain.ok && paidAgain.cash === paidSlot.cash && walletKept === walletPaid
+            && paidAgain.claimedFamilies.includes('retail-v1:R4') && claimLeft === 0,
+        );
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -257,4 +377,9 @@ if (failures.length > 0) {
   console.error(`失败 ${failures.length} 项`);
   process.exit(1);
 }
-console.log('旧档换包脚本通过');
+if (allowSameBuild) {
+  console.log('警告：同一构建，结果不能当作换包证据');
+  console.log('旧档换包脚本通过（警告：同一构建，结果不能当作换包证据）');
+} else {
+  console.log('旧档换包脚本通过');
+}
