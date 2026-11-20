@@ -185,11 +185,11 @@ try {
     try {
       const first = await readFacts(old.page);
       report(`${name} 旧版读取 钱=${first.wallet} R4=${first.claimed ? '已领' : '未领'}`, first.claimed === save.claimed);
+      await old.page.screenshot({ path: join(outDir, `${name}-1-old.png`), type: 'png' });
       await old.page.reload({ waitUntil: 'domcontentloaded' });
       await old.page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
       const second = await readFacts(old.page);
       report(`${name} 旧版刷新 钱=${second.wallet} R4=${second.claimed ? '已领' : '未领'}`, sameReward(first, second));
-      await old.page.screenshot({ path: join(outDir, `${name}-old.png`), type: 'png' });
       oldFacts = second;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -204,6 +204,18 @@ try {
     const newer = await openSave(browser, newUrl, save, `${name}新版`);
     try {
       await newer.page.waitForSelector('[data-testid=growth-stage-notice]', { timeout: 5000 });
+      const noticeTitle = (await newer.page.locator('[data-testid=growth-stage-notice-title]').innerText()).replace(/\s+/g, '');
+      const noticeVisible = await newer.page.evaluate(() => {
+        const card = document.querySelector('[data-testid=growth-stage-notice]');
+        if (!(card instanceof HTMLElement)) return false;
+        const style = getComputedStyle(card);
+        const box = card.getBoundingClientRect();
+        return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 2 && box.height > 2;
+      });
+      if (!noticeVisible || noticeTitle !== '第一阶段完成·零售站稳了') {
+        throw new Error(`${name} 完成卡不可见或标题不对：${noticeTitle}`);
+      }
+      await newer.page.screenshot({ path: join(outDir, `${name}-2-new-notice.png`), type: 'png' });
       const loaded = await readFacts(newer.page);
       report(`${name} 新版弹卡 钱=${loaded.wallet} R4=${loaded.claimed ? '已领' : '未领'}`, sameReward(loaded, oldFacts));
       if (await newer.page.locator('[data-testid=growth-stage-notice]').count() === 0) throw new Error(`${name} 读完任务页后完成卡没回来`);
@@ -215,6 +227,7 @@ try {
       const afterAck = await newer.page.locator('[data-testid=growth-stage-notice]').count();
       const walletAfter = (await newer.page.locator('[data-testid=global-wallet] .num').innerText()).replace(/\s+/g, '');
       report(`${name} 知道了并刷新 不再弹 钱=${walletAfter}`, afterAck === 0 && walletAfter === oldFacts.wallet);
+      await newer.page.screenshot({ path: join(outDir, `${name}-3-new-acked-reload.png`), type: 'png' });
       if (!save.claimed) {
         await newer.page.locator('[data-testid=quick-order-overlay]').click();
         await newer.page.locator('[data-action=task-tab][data-arg=growth]').click();
@@ -225,8 +238,8 @@ try {
         const after = Number(walletPaid.replace(/,/g, ''));
         const row = (await newer.page.locator('[data-testid=growth-stage][data-stage=R4]').innerText()).replace(/\s+/g, ' ');
         report(`${name} 领取 R4 钱 ${walletAfter}→${walletPaid} 按钮消失`, after - before === saves.rewardCoins && row.includes('已领取'));
+        await newer.page.screenshot({ path: join(outDir, `${name}-4-claimed.png`), type: 'png' });
       }
-      await newer.page.screenshot({ path: join(outDir, `${name}-new.png`), type: 'png' });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(message);
