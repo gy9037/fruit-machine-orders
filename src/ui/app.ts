@@ -1753,10 +1753,14 @@ export class App {
         if (!this.animLive(gen, sessionId, spinId)) return;
         if (this.prefs.reducedMotion || !isMachineView(this.ui.page) || this.opts.root.ownerDocument.visibilityState === 'hidden') {
           // Resolve the saved spin after the current store notification, even when no lamp can be shown.
-          this.timer(() => this.finishSpin(gen, sessionId, spinId), 0);
+          this.timer(() => {
+            if (this.animLive(gen, sessionId, spinId) && this.game.getState()?.machine.pendingSpin?.spinId === spinId) this.completePendingNow();
+          }, 0);
           return;
         }
-        this.music.playOnce(`spin-tick:${spinId}:${k}`, 'tick');
+        if (!this.quickOrdersOpen && this.ui.dialog === null && this.story === null) {
+          this.music.playOnce(`spin-tick:${spinId}:${k}`, 'tick');
+        }
         this.timer(() => step(k + 1), hop.ms);
       };
       this.invalidate();

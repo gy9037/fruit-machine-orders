@@ -2,8 +2,8 @@
 import { expect, it, vi } from 'vitest';
 import { spinPath } from '../src/ui/app';
 import type { GameAudio } from '../src/ui/game-audio';
-import { newState } from './helpers';
-import { mount, openMachine } from './t6-helpers';
+import { forceStop, newState, sampleConfig } from './helpers';
+import { fillCredits, mount, mountHistorical, openMachine } from './t6-helpers';
 
 it('#287 accelerates and then decelerates without changing the path or stop', () => {
   for (let from = 0; from < 24; from++) {
@@ -49,4 +49,48 @@ it('#287 plays one tick for the rendered lamp and drops a cancelled frame', asyn
   h.app.navigate('inventory');
   frames.shift()!();
   expect(heardAt).toEqual(['1']);
+});
+
+it.each([true, false])('#287 quick orders silence covered hops, reopen=%s', async reopen => {
+  const h = await mountHistorical({ config: forceStop(sampleConfig(), 'apple_big_1') });
+  openMachine(h);
+  h.click('[data-action=bet-inc][data-arg=apple]');
+  fillCredits(h);
+  const audio = (h.app as unknown as { music: GameAudio }).music;
+  const plays = vi.spyOn(audio, 'playOnce');
+  const ticks = () => plays.mock.calls.filter(([, kind]) => kind === 'tick');
+  h.click('[data-testid=spin]');
+  const pending = h.state().machine.pendingSpin!;
+  expect(ticks()).toHaveLength(1);
+  h.app.handle('orders-quick', '');
+  const first = h.app.ui.spin!.cell;
+  while (h.app.ui.spin?.cell === first && h.queue.length) h.queue.shift()!();
+  expect(h.app.ui.spin!.cell).not.toBe(first);
+  expect(ticks()).toHaveLength(1);
+  if (reopen) h.app.handle('orders-quick-close', '');
+  expect(ticks()).toHaveLength(1);
+  h.runTimers();
+  expect(h.state().machine.pendingSpin).toBeNull();
+  expect(h.state().machine.lastSpin?.spinId).toBe(pending.spinId);
+  expect(h.state().inventory.fruits.apple).toBe(pending.fruitGrant.apple);
+  if (reopen) expect(ticks().slice(1).map(([key]) => key)).not.toContain(`spin-tick:${pending.spinId}:1`);
+  expect(ticks().length > 1).toBe(reopen);
+});
+
+it('#287 settles an off-screen spin and starts the next spin after its actual stop', async () => {
+  const h = await mountHistorical({ config: forceStop(sampleConfig(), 'apple_big_1') });
+  openMachine(h);
+  h.click('[data-action=bet-inc][data-arg=apple]');
+  fillCredits(h);
+  h.app.navigate('workshop');
+  expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
+  const stop = h.state().machine.pendingSpin!.stops[0]!;
+  h.runTimers();
+  expect(h.app.ui.spin).toBeNull();
+  expect(h.state().machine.lastSpin?.stops[0]).toBe(stop);
+  openMachine(h);
+  h.click('[data-action=bet-inc][data-arg=apple]');
+  fillCredits(h);
+  h.click('[data-testid=spin]');
+  expect(h.app.ui.spin?.cell).toBe((stop + 1) % 24);
 });
