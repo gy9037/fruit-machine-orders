@@ -197,8 +197,7 @@
   top: calc(var(--banner-h, 0px) + 68px);
   left: 16px;
 }
-.growth-stage-notice.is-review { display: none; }
-.quick-orders:has(.growth-stage-review-toggle:checked) .growth-stage-notice.is-review {
+.growth-stage-notice.is-review {
   display: block;
   position: fixed;
   z-index: 5;
@@ -207,7 +206,11 @@
   left: calc(min(860px, 100vw - 32px) * 2 / 3 - 100vw + 36px);
   right: auto;
 }
-:root:has(.growth-stage-review-toggle:checked) .growth-stage-notice.is-live { display: none; }
+/* 任务页、手机和其他抽屉打开时，待确认卡不要留在弹层后面。回到店铺后这些标记消失，卡片恢复。 */
+[data-region=quicknav][aria-hidden=true] .growth-stage-notice.is-live,
+.app:has([data-testid=drawer]) .growth-stage-notice.is-live {
+  display: none;
+}
 .growth-stage-notice h4,
 .growth-stage-notice p { margin: 0; }
 .growth-stage-notice h4 {
@@ -260,19 +263,7 @@
   color: #1a1208;
   background: #f4e4c4;
 }
-.growth-stage-review-host { position: relative; display: inline-flex; }
-.growth-stage-review-toggle {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  border: 0;
-  pointer-events: none;
-}
-.quick-orders .growth-board label.growth-stage-review {
+.quick-orders .growth-board button.growth-stage-review {
   background: transparent;
   border-color: transparent;
   color: #f6e6c4;

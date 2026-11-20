@@ -210,9 +210,20 @@ function assertCard(data, label) {
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
 }
 
-async function openGame(browser, save, viewport) {
+function liveVisible() {
+  const card = document.querySelector('[data-testid=growth-stage-notice]');
+  if (!(card instanceof HTMLElement)) return false;
+  const style = getComputedStyle(card);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  const box = card.getBoundingClientRect();
+  return box.width > 2 && box.height > 2;
+}
+
+async function openGame(browser, save, viewport, waitForNotice) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript((seed) => {
+    if (localStorage.getItem('fmo-209-seeded') === '1') return;
+    localStorage.setItem('fmo-209-seeded', '1');
     localStorage.setItem('fmo:v1:slotA', seed.slot);
     localStorage.setItem('fmo:v1:head', seed.head);
     localStorage.setItem('fmo:v1:ui', seed.ui);
@@ -222,9 +233,32 @@ async function openGame(browser, save, viewport) {
   const page = await context.newPage();
   page.on('pageerror', (error) => console.error('PAGE', error));
   await page.goto(preview, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('[data-testid=growth-stage-notice]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+  if (waitForNotice) await page.waitForSelector('[data-testid=growth-stage-notice]', { timeout: 20000 });
   await page.waitForTimeout(200);
   return { context, page };
+}
+
+async function walletText(page) {
+  return (await page.locator('[data-testid=global-wallet] .num').innerText()).replace(/\s+/g, '');
+}
+
+async function rewardState(page) {
+  if (await page.locator('[data-testid=quick-orders-dialog]').count() === 0) {
+    await page.locator('[data-testid=quick-order-overlay]').click();
+  }
+  await page.locator('[data-action=task-tab][data-arg=growth]').click();
+  await page.waitForSelector('[data-testid=growth-stage][data-stage=R4]', { timeout: 5000 });
+  const row = page.locator('[data-testid=growth-stage][data-stage=R4]');
+  const text = (await row.innerText()).replace(/\s+/g, ' ');
+  const claimable = await row.locator('[data-action=growth-claim]').count();
+  await page.locator('[data-testid=quick-orders-close]').click();
+  await page.waitForTimeout(150);
+  return { text, claimed: text.includes('已领取'), claimable: claimable > 0 };
+}
+
+function printFacts(label, wallet, reward) {
+  console.log(`${label} 钱=${wallet} R4奖励=${reward.claimed ? '已领' : reward.claimable ? '未领' : '未见领取按钮'}`);
 }
 
 const save = await buildSave();
@@ -244,53 +278,111 @@ async function shot(page, name) {
 try {
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
-    const opened = await openGame(browser, save, viewport);
+    const acked = await openGame(browser, save, viewport, true);
     try {
-      assertCard(await opened.page.evaluate(measureCard, 'growth-stage-notice'), `${tag} 首次出现`);
-      await shot(opened.page, `${tag}-notice`);
+      assertCard(await acked.page.evaluate(measureCard, 'growth-stage-notice'), `${tag} 首次出现`);
+      await shot(acked.page, `${tag}-notice`);
+      const walletBefore = await walletText(acked.page);
+      const rewardBefore = await rewardState(acked.page);
+      printFacts(`${tag} 确认前`, walletBefore, rewardBefore);
+      if (!(await acked.page.evaluate(liveVisible))) throw new Error(`${tag} 读完任务页后待确认卡没有回来`);
 
-      await opened.page.locator('[data-testid=quick-order-overlay]').click();
-      await opened.page.locator('[data-action=task-tab][data-arg=growth]').click();
-      await opened.page.waitForSelector('[data-stage=R4] [data-testid=growth-stage-review]', { timeout: 5000 });
-      await opened.page.locator('[data-stage=R4] [data-testid=growth-stage-review]').scrollIntoViewIfNeeded();
-      const row = await opened.page.locator('[data-testid=growth-stage][data-stage=R4]').innerText();
-      if (!row.includes('回看')) throw new Error(`${tag} 任务页 R4 行没有回看`);
-      await shot(opened.page, `${tag}-r4-row`);
-      console.log(`${tag} 任务页 R4 行含回看`);
+      await acked.page.locator('[data-testid=growth-stage-ack]').click();
+      await acked.page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice]') === null);
+      const walletAck = await walletText(acked.page);
+      printFacts(`${tag} 点知道了`, walletAck, rewardBefore);
+      if (walletAck !== walletBefore) throw new Error(`${tag} 点知道了之后钱变了 ${walletBefore} → ${walletAck}`);
 
-      await opened.page.locator('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]').click();
-      await opened.page.locator('[data-testid=growth-open-R2]').click();
-      await opened.page.waitForSelector('[data-growth-task=r2-buyers]', { timeout: 5000 });
-      await opened.page.evaluate(() => {
-        const details = document.querySelector('[data-testid=task-phone] [data-testid=phone-chat-people]');
-        if (details instanceof HTMLDetailsElement) details.open = true;
-      });
-      const contrast = await opened.page.evaluate(() => document.body.innerText || '');
-      const contrastProblems = [];
-      if (!contrast.includes('买过果的客户')) contrastProblems.push('任务页没有「买过果的客户」');
-      if (!/熟客 \d+\/5/.test(contrast)) contrastProblems.push('手机页没有「熟客 x/5」');
-      if (contrastProblems.length > 0) throw new Error(`${tag} 对照：${contrastProblems.join('；')}`);
-      await shot(opened.page, `${tag}-regulars-vs-r2`);
-      console.log(`${tag} 熟客与买过果的客户同屏`);
+      await acked.page.reload({ waitUntil: 'domcontentloaded' });
+      await acked.page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+      await acked.page.waitForTimeout(200);
+      if (await acked.page.evaluate(liveVisible)) throw new Error(`${tag} 刷新后完成卡又出现了`);
+      const walletReload = await walletText(acked.page);
+      printFacts(`${tag} 刷新`, walletReload, rewardBefore);
+      if (walletReload !== walletBefore) throw new Error(`${tag} 刷新后钱变了 ${walletBefore} → ${walletReload}`);
 
-      await opened.page.locator('[data-testid=growth-stage-review]').click();
-      await opened.page.waitForFunction(() => {
-        const el = document.querySelector('[data-testid=growth-stage-notice-review]');
-        return el instanceof HTMLElement && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 20;
-      });
-      assertCard(await opened.page.evaluate(measureCard, 'growth-stage-notice-review'), `${tag} 回看`);
-      const reviewText = await opened.page.locator('[data-testid=growth-stage-notice-review]').innerText();
-      if (!reviewText.includes('（回看）')) throw new Error(`${tag} 回看标题没有（回看）`);
-      if (!reviewText.includes('关闭')) throw new Error(`${tag} 回看没有关闭`);
-      if (reviewText.includes('知道了')) throw new Error(`${tag} 回看还留着知道了`);
-      await shot(opened.page, `${tag}-review`);
+      const again = await acked.context.newPage();
+      again.on('pageerror', (error) => console.error('PAGE', error));
+      await again.goto(preview, { waitUntil: 'domcontentloaded' });
+      await again.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+      await again.waitForTimeout(200);
+      if (await again.evaluate(liveVisible)) throw new Error(`${tag} 同 origin 新页面又弹出完成卡`);
+      const walletNew = await walletText(again);
+      const rewardNew = await rewardState(again);
+      printFacts(`${tag} 新页面`, walletNew, rewardNew);
+      if (walletNew !== walletBefore || rewardNew.claimed !== rewardBefore.claimed || rewardNew.claimable !== rewardBefore.claimable) {
+        throw new Error(`${tag} 新页面的钱或领奖状态变了`);
+      }
+      console.log(`${tag} 点击实测通过`);
+
+      await again.locator('[data-testid=quick-order-overlay]').click();
+      await again.locator('[data-action=task-tab][data-arg=growth]').click();
+      const reviewWallet = await walletText(again);
+      for (let round = 1; round <= 2; round += 1) {
+        await again.locator('[data-testid=growth-stage-review]').click();
+        await again.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
+        const reviewText = await again.locator('[data-testid=growth-stage-notice-review]').innerText();
+        if (!reviewText.includes('（回看）') || !reviewText.includes('关闭') || reviewText.includes('知道了')) {
+          throw new Error(`${tag} 第 ${round} 次回看文案不对`);
+        }
+        if (round === 1) {
+          assertCard(await again.evaluate(measureCard, 'growth-stage-notice-review'), `${tag} 回看`);
+          await shot(again, `${tag}-review`);
+        }
+        await again.locator('[data-testid=growth-stage-review-close]').click();
+        await again.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice-review]') === null);
+      }
+      const reviewWalletAfter = await walletText(again);
+      const reviewReward = await rewardState(again);
+      printFacts(`${tag} 回看两次后`, reviewWalletAfter, reviewReward);
+      if (reviewWallet !== reviewWalletAfter || reviewReward.claimed !== rewardBefore.claimed || reviewReward.claimable !== rewardBefore.claimable) {
+        throw new Error(`${tag} 回看改变了钱或领奖状态`);
+      }
+      console.log(`${tag} 回看实测通过`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(message);
       failures.push(message);
-      await shot(opened.page, `${tag}-failed`).catch(() => {});
+      await shot(acked.page, `${tag}-failed`).catch(() => {});
     } finally {
-      await opened.context.close();
+      await acked.context.close();
+    }
+
+    const fresh = await openGame(browser, save, viewport, true);
+    try {
+      await fresh.page.locator('[data-testid=quick-order-overlay]').click();
+      await fresh.page.waitForSelector('[data-testid=quick-orders-dialog]', { timeout: 5000 });
+      if (await fresh.page.evaluate(liveVisible)) throw new Error(`${tag} 任务页打开时待确认卡还看得见`);
+      await shot(fresh.page, `${tag}-overlay-hidden`);
+      await fresh.page.locator('[data-testid=quick-orders-close]').click();
+      await fresh.page.waitForFunction(liveVisible);
+      await shot(fresh.page, `${tag}-overlay-restored`);
+      console.log(`${tag} 弹层打开时待确认卡隐藏，关闭后恢复`);
+
+      await fresh.page.locator('[data-testid=quick-order-overlay]').click();
+      await fresh.page.locator('[data-action=task-tab][data-arg=growth]').click();
+      await fresh.page.locator('[data-testid=growth-open-R2]').click();
+      await fresh.page.waitForSelector('[data-growth-task=r2-buyers]', { timeout: 5000 });
+      await fresh.page.locator('[data-testid=task-phone] [data-action=phone-tab][data-arg=customers]').click();
+      await fresh.page.waitForSelector('[data-testid=phone-regular-progress-customers]', { timeout: 5000 });
+      const progress = (await fresh.page.locator('[data-testid=phone-regular-progress-customers]').innerText()).replace(/\s+/g, '');
+      const buyers = await fresh.page.locator('[data-growth-task=r2-buyers]').innerText();
+      if (!progress.includes('熟客') || !progress.includes('/5')) throw new Error(`${tag} 客户页没有熟客 x/5：${progress}`);
+      if (!buyers.includes('买过果的客户')) throw new Error(`${tag} 任务页 R2 没有「买过果的客户」`);
+      await shot(fresh.page, `${tag}-regulars-vs-r2`);
+      console.log(`${tag} 客户页「${progress}」与任务页「买过果的客户」同屏`);
+
+      await fresh.page.locator('[data-testid=growth-stage][data-stage=R4] [data-testid=growth-stage-review]').scrollIntoViewIfNeeded();
+      const row = await fresh.page.locator('[data-testid=growth-stage][data-stage=R4]').innerText();
+      if (!row.includes('回看')) throw new Error(`${tag} 任务页 R4 行没有回看`);
+      await shot(fresh.page, `${tag}-r4-row`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(message);
+      failures.push(message);
+      await shot(fresh.page, `${tag}-failed`).catch(() => {});
+    } finally {
+      await fresh.context.close();
     }
   }
 } finally {
