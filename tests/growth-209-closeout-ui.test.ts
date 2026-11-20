@@ -89,6 +89,38 @@ describe('#209 完成提示点击', () => {
     expect(h.state().growth.stageNoticesSeen).toEqual(seen);
   });
 
+  it('R4 待确认时不显示成长气泡，确认后按原来的展开或收起恢复', async () => {
+    const open = reached();
+    open.growth.introDismissed = false;
+    const showing = await mount({ state: open, config, guide: false });
+    expect(showing.root.querySelector('[data-testid=growth-stage-notice]')).not.toBeNull();
+    expect(showing.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(showing.root.querySelector('[data-testid=growth-bubble-arrow]')).toBeNull();
+    showing.click('[data-testid=quick-order-overlay]');
+    showing.click('[data-action=task-tab][data-arg=growth]');
+    showing.click('[data-testid=growth-stage-review]');
+    expect(showing.root.querySelector('[data-testid=growth-stage-notice-review]')).not.toBeNull();
+    expect(showing.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(showing.state().growth.introDismissed).toBe(false);
+    showing.click('[data-testid=growth-stage-review-close]');
+    showing.click('[data-testid=quick-orders-close]');
+    showing.click('[data-testid=growth-stage-ack]');
+    expect(showing.root.querySelector('[data-testid=growth-summary]')).not.toBeNull();
+    expect(showing.state().growth.introDismissed).toBe(false);
+    showing.click('[data-testid=quick-order-overlay]');
+    showing.click('[data-testid=growth-stage-review]');
+    expect(showing.root.querySelector('[data-testid=growth-summary]')).not.toBeNull();
+
+    const folded = reached();
+    folded.growth.introDismissed = true;
+    const hidden = await mount({ state: folded, config, guide: false });
+    expect(hidden.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    hidden.click('[data-testid=growth-stage-ack]');
+    expect(hidden.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(hidden.root.querySelector('[data-testid=growth-chip]')).not.toBeNull();
+    expect(hidden.state().growth.introDismissed).toBe(true);
+  });
+
   it('任务页和手机打开时待确认卡隐藏，回到店铺后恢复', async () => {
     const h = await mount({ state: reached(), config, guide: false });
     expect(noticeHidden(h.root)).toBe(false);

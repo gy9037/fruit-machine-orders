@@ -5,7 +5,7 @@ import { publishBlockReason } from '../../domain/campaign';
 import { upgradePlan } from '../../domain';
 import { upgradeCostMinor, upgradeSalesNeedMinor } from '../../domain/machine-rules';
 import { availableFruit } from '../../domain/fruit-reserve';
-import { growthBoard, growthChrome } from '../../domain/growth';
+import { growthBoard, growthChrome, stageNoticeFor } from '../../domain/growth';
 import type { GrowthBoardStage, GrowthLine } from '../../domain/growth';
 import { renderLiveStageNotice, renderStageReviewButton } from './stage-notice';
 import { trial } from '../ctx';
@@ -169,6 +169,8 @@ export function renderGrowthSummary(ctx: Ctx): string {
   const view = growthChrome(ctx.state, ctx.config);
   if (!view.visible) return notice;
   const expanded = ctx.ui?.growthOpen ?? !ctx.state.growth.introDismissed;
+  // R4 完成卡还没确认时，不跟指向「任务」的气泡同时出现。收起记录不改，确认后再按原条件画。
+  if (stageNoticeFor(ctx.state).visible && expanded) return notice;
   const chip = `${esc(view.stageName)} ${esc(view.progress)}${view.achieved ? ' 已达成' : ''}`;
   if (!expanded) {
     return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>${notice}`;

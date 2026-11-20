@@ -64,7 +64,7 @@ async function buildSave() {
     ready.inventory.items = {};
     ready.machine.slots = Object.fromEntries(Object.keys(ready.machine.slots).map((slot) => [slot, null]));
     ready.counters.item = 0;
-    ready.growth.introDismissed = true;
+    ready.growth.introDismissed = false;
     ready.growth.legacyLifetime = true;
     ready.tasks.guide = false;
     ready.tasks.dailies.legacyOpen = true;
@@ -281,6 +281,9 @@ try {
     const acked = await openGame(browser, save, viewport, true);
     try {
       assertCard(await acked.page.evaluate(measureCard, 'growth-stage-notice'), `${tag} 首次出现`);
+      if (await acked.page.locator('[data-testid=growth-summary]').count() !== 0) {
+        throw new Error(`${tag} 完成卡还在时成长气泡不该出现`);
+      }
       await shot(acked.page, `${tag}-notice`);
       const walletBefore = await walletText(acked.page);
       const rewardBefore = await rewardState(acked.page);
@@ -289,6 +292,9 @@ try {
 
       await acked.page.locator('[data-testid=growth-stage-ack]').click();
       await acked.page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice]') === null);
+      await acked.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
+      await shot(acked.page, `${tag}-after-ack`);
+      console.log(`${tag} 点知道了后 原条件未收起，气泡出现`);
       const walletAck = await walletText(acked.page);
       printFacts(`${tag} 点知道了`, walletAck, rewardBefore);
       if (walletAck !== walletBefore) throw new Error(`${tag} 点知道了之后钱变了 ${walletBefore} → ${walletAck}`);
