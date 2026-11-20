@@ -1,9 +1,9 @@
-// #276：拍对外游戏名。1280×720 和 1440×900 各三张：加载画面、标题卡、标题卡消失后。
-// 另查 1024×640 不溢出，以及 ?nobrand=1 不出现标题卡。
+// #276：没有进店标题卡。1280×720 和 1440×900 各验新开、刷新、续档，加载完立刻截图。
+// 另查 1024×640 加载画面的游戏名不溢出。
 // 用法：node scripts/capture-brand-276.mjs <预览地址> <输出目录>
 // 截图写到参数给出的目录，不进仓库。
 
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -27,9 +27,15 @@ const WINDOWS = [
   { width: 1440, height: 900 },
 ];
 
-function withParam(href, key, value) {
+function withFresh(href) {
   const url = new URL(href);
-  url.searchParams.set(key, value);
+  url.searchParams.set('fresh', '1');
+  return url.toString();
+}
+
+function withoutFresh(href) {
+  const url = new URL(href);
+  url.searchParams.delete('fresh');
   return url.toString();
 }
 
@@ -62,26 +68,19 @@ function bootGate() {
   };
 }
 
-function measureTitle() {
-  const el = document.querySelector('[data-brand-title]');
+function measureBoot() {
+  const el = document.querySelector('.boot-title');
   if (!(el instanceof HTMLElement)) return { missing: true };
   const style = getComputedStyle(el);
-  const fontSize = parseFloat(style.fontSize);
-  const parsedLine = parseFloat(style.lineHeight);
-  const lineHeight = Number.isFinite(parsedLine) ? parsedLine : fontSize * 1.2;
   const rect = el.getBoundingClientRect();
-  const card = el.closest('.brand-card');
   const hides = (value) => value === 'hidden' || value === 'clip' || value === 'scroll' || value === 'auto';
   const clipped = (hides(style.overflowX) && el.scrollWidth > el.clientWidth + 1)
     || (hides(style.overflowY) && el.scrollHeight > el.clientHeight + 1);
   return {
     missing: false,
     text: (el.textContent || '').trim(),
-    fontSize,
-    lineHeight,
+    fontSize: parseFloat(style.fontSize),
     whiteSpace: style.whiteSpace,
-    height: rect.height,
-    oneLine: rect.height <= lineHeight * 1.5 + 0.5,
     left: rect.left,
     top: rect.top,
     right: rect.right,
@@ -90,11 +89,107 @@ function measureTitle() {
     vh: innerHeight,
     inView: rect.left >= -1 && rect.top >= -1 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1,
     clipped,
-    pointer: card instanceof HTMLElement ? getComputedStyle(card).pointerEvents : '',
-    hidden: card?.getAttribute('aria-hidden') ?? '',
-    role: card?.getAttribute('role'),
-    modal: card?.getAttribute('aria-modal'),
-    status: (document.querySelector('.brand-status')?.textContent || '').trim(),
+  };
+}
+
+function sampleEntry() {
+  const scene = document.querySelector('[data-testid=scene]');
+  const sceneStyle = scene instanceof HTMLElement ? getComputedStyle(scene) : null;
+  const sceneRect = scene instanceof HTMLElement ? scene.getBoundingClientRect() : null;
+  const sceneVisible = scene instanceof HTMLElement
+    && sceneStyle !== null
+    && sceneStyle.display !== 'none'
+    && sceneStyle.visibility !== 'hidden'
+    && sceneRect !== null
+    && sceneRect.width > 1
+    && sceneRect.height > 1;
+  const card = document.querySelector('[data-testid=prologue], [data-guide-card]');
+  let hit = null;
+  if (card instanceof HTMLElement) {
+    const rect = card.getBoundingClientRect();
+    const x = Math.min(innerWidth - 1, Math.max(0, rect.left + rect.width / 2));
+    const y = Math.min(innerHeight - 1, Math.max(0, rect.top + rect.height / 2));
+    // 操作引导纸卡平常不接点击，中心点会落到店景上。量这一下时让它自己能被点到，才能看出有没有别的层挡在前面。
+    const prev = card.style.pointerEvents;
+    if (getComputedStyle(card).pointerEvents === 'none') card.style.pointerEvents = 'auto';
+    const el = document.elementFromPoint(x, y);
+    card.style.pointerEvents = prev;
+    hit = {
+      inside: el instanceof Element && (el === card || card.contains(el)),
+      id: el instanceof Element ? (el.getAttribute('data-testid') || el.getAttribute('class') || el.tagName) : '',
+      kind: card.getAttribute('data-testid') || 'guide-card',
+    };
+  }
+  return {
+    brand: document.querySelectorAll('.brand-card').length,
+    sceneVisible,
+    guide: card instanceof HTMLElement,
+    hit,
+  };
+}
+
+function shownClick() {
+  const shown = (el) => {
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  const clickSel = (selector) => {
+    const el = [...document.querySelectorAll(selector)].find((node) => shown(node) && node.getAttribute('data-action') !== 'guide-skip');
+    if (!(el instanceof HTMLElement)) return '';
+    el.click();
+    return el.getAttribute('data-testid') || el.getAttribute('data-action') || selector;
+  };
+  const guide = document.querySelector('[data-testid=guide]');
+  const step = guide?.getAttribute('data-guide-step') ?? '';
+  if (shown(document.querySelector('[data-testid=door-destination-shop]'))) {
+    return { step, did: clickSel('[data-testid=door-destination-shop]') };
+  }
+  const dialog = document.querySelector('[data-testid=dialog]');
+  if (dialog && shown(dialog)) {
+    const coin = document.querySelector('[data-testid=credit-one]');
+    const poured = document.querySelector('[data-testid=coin-guide-done]');
+    if (coin && shown(coin) && !shown(poured)) return { step, did: clickSel('[data-testid=credit-one]') };
+    if (shown(poured)) return { step, did: clickSel('[data-testid=dialog-cancel]') };
+    const confirm = document.querySelector('[data-testid=dialog-confirm]');
+    if (confirm && shown(confirm)) return { step, did: clickSel('[data-testid=dialog-confirm]') };
+    return { step, did: 'dialog-wait' };
+  }
+  if (step === 'machine-start-try') {
+    const hit = document.querySelector('[data-action=guide-try-start]');
+    if (hit instanceof HTMLElement) {
+      hit.click();
+      return { step, did: 'guide-try-start' };
+    }
+  }
+  if (shown(document.querySelector('[data-testid=prologue-skip]'))) return { step, did: clickSel('[data-testid=prologue-skip]') };
+  if (shown(document.querySelector('[data-testid=guide-next]'))) return { step, did: clickSel('[data-testid=guide-next]') };
+  if (shown(document.querySelector('[data-action=guide-try-start]'))) return { step, did: clickSel('[data-action=guide-try-start]') };
+  if (shown(document.querySelector('[data-testid=spin-skip]'))) return { step, did: clickSel('[data-testid=spin-skip]') };
+  if (step === 'search-box' || step === 'wait-spin') return { step, did: 'wait' };
+  const target = guide?.getAttribute('data-guide-target') ?? '';
+  for (const part of target.split(' || ')) {
+    const selector = part.trim();
+    if (selector === '') continue;
+    const hit = clickSel(selector);
+    if (hit) return { step, did: hit };
+  }
+  return { step, did: '' };
+}
+
+function progressMark() {
+  const step = document.querySelector('[data-testid=guide]')?.getAttribute('data-guide-step') ?? '';
+  const fruits = (document.querySelector('[data-testid=settle-fruits]')?.textContent || '').replace(/\s+/g, ' ').trim();
+  const stock = (document.querySelector('[data-testid=mc-stock-apple] b')?.textContent || '').trim();
+  const settled = ['go-inventory', 'pick-apples', 'sell-apples', 'choose-fruits-tab', 'finish-return', 'finish-welcome'];
+  return {
+    step,
+    fruits,
+    stock,
+    done: fruits.includes('苹果') || (stock !== '' && Number(stock) > 0) || settled.includes(step),
   };
 }
 
@@ -108,12 +203,55 @@ function report(ok, line) {
   console.log(`${ok ? '通过' : '失败'} ${line}`);
 }
 
-async function open(browser, viewport, { gate = false } = {}) {
-  const context = await browser.newContext({ viewport });
-  if (gate) await context.addInitScript(bootGate);
-  const page = await context.newPage();
-  page.on('pageerror', (error) => console.error('PAGE', error));
-  return { context, page };
+async function watch(page, label) {
+  await page.waitForSelector('#app [data-testid=scene]', { timeout: 20000 });
+  await shot(page, label);
+  const title = await page.title();
+  report(title === DOCUMENT_TITLE, `${label} 标签「${title}」`);
+  const stamps = [];
+  const start = Date.now();
+  while (Date.now() - start <= 3000) {
+    stamps.push(await page.evaluate(sampleEntry));
+    const left = 3000 - (Date.now() - start);
+    if (left <= 0) break;
+    await page.waitForTimeout(Math.min(250, left));
+  }
+  const brandHits = stamps.filter((item) => item.brand > 0).length;
+  const sceneOk = stamps.length > 0 && stamps.every((item) => item.sceneVisible);
+  const guided = stamps.filter((item) => item.guide && item.hit?.inside);
+  const seen = stamps.find((item) => item.guide);
+  report(brandHits === 0, `${label} 3 秒 ${stamps.length} 次检查都没有标题卡`);
+  report(sceneOk, `${label} 场景可见`);
+  report(guided.length > 0, `${label} 引导 ${seen?.hit?.kind ?? '无'} 中心命中 ${guided.length > 0 ? seen?.hit?.id || guided[0].hit.id : (seen?.hit?.id ?? '未出现')}`);
+}
+
+async function play(page) {
+  const started = Date.now();
+  let last = '';
+  let stuck = 0;
+  let searchSince = 0;
+  for (let i = 0; i < 160; i += 1) {
+    if (Date.now() - started > 180000) throw new Error('走进度超过 3 分钟');
+    const mark = await page.evaluate(progressMark);
+    if (mark.done) {
+      console.log(`进度停在 ${mark.step || '无引导'} 结算「${mark.fruits}」库存「${mark.stock}」`);
+      return;
+    }
+    const action = await page.evaluate(shownClick);
+    const token = `${action.step}|${action.did}`;
+    if (token === last && action.did !== 'wait') stuck += 1;
+    else stuck = 0;
+    last = token;
+    if (action.step === 'search-box' || action.did === 'wait') {
+      if (searchSince === 0) searchSince = Date.now();
+      if (Date.now() - searchSince > 45000) throw new Error(`停在 ${action.step || action.did} 超过 45 秒`);
+    } else {
+      searchSince = 0;
+    }
+    if (stuck >= 8) throw new Error(`界面没有往下走：${token}`);
+    if (i === 159) throw new Error('步数用完，苹果还没入库');
+    await page.waitForTimeout(action.did === 'wait' ? 400 : 200);
+  }
 }
 
 const playwright = await loadPlaywright();
@@ -127,90 +265,48 @@ mkdirSync(outDir, { recursive: true });
 try {
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
-    const opened = await open(browser, viewport, { gate: true });
-    const { page } = opened;
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => console.error('PAGE', error));
     try {
-      await page.goto(preview, { waitUntil: 'domcontentloaded' });
-      await page.waitForSelector('.boot-title', { timeout: 20000 });
-      await page.waitForFunction(() => typeof window.__releaseBoot === 'function', { timeout: 5000 });
-      const loading = await page.locator('.boot-title').innerText();
-      const loadingLine = await page.locator('.boot').innerText();
-      report(loading.trim() === GAME_TITLE && loadingLine.trim() === '正在加载进度…', `${tag} 加载画面 「${loading.trim()}」/「${loadingLine.trim()}」`);
-      await shot(page, `${tag}-loading`);
-      const titleAtLoad = await page.title();
-      report(titleAtLoad === DOCUMENT_TITLE, `${tag} 标签「${titleAtLoad}」`);
+      await page.goto(withFresh(preview), { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => url.searchParams.get('fresh') !== '1', { timeout: 20000 });
+      await watch(page, `${tag}-新开`);
 
-      await page.evaluate(() => window.__releaseBoot());
-      await page.waitForSelector('.brand-card', { timeout: 20000 });
-      const cardAt = Date.now();
-      const together = await page.evaluate(() => ({
-        card: document.querySelector('.brand-card') !== null,
-        prologue: document.querySelector('[data-testid=prologue]') !== null,
-      }));
-      report(together.card && together.prologue, `${tag} 标题卡叠在开场上 card=${together.card} prologue=${together.prologue}`);
-      const box = await page.evaluate(measureTitle);
-      const wideOk = !box.missing && box.text === GAME_TITLE && box.inView && box.oneLine && !box.clipped && box.fontSize >= 28 && box.pointer === 'none' && box.hidden === 'true' && box.role === null && box.modal === null && box.status === GAME_TITLE;
-      report(wideOk, `${tag} 标题卡 字号 ${box.fontSize}px 高 ${box.height?.toFixed?.(1) ?? box.height} 行高 ${box.lineHeight} 一行 ${box.oneLine} 视口内 ${box.inView} 未裁切 ${!box.clipped} 点击穿透样式 ${box.pointer} 读屏 ${box.status}`);
-      writeFileSync(join(outDir, `${tag}-measure.json`), JSON.stringify(box, null, 2));
-      await shot(page, `${tag}-card`);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await watch(page, `${tag}-刷新`);
 
-      if (await page.locator('[data-testid=prologue-skip]').count()) {
-        await page.locator('[data-testid=prologue-skip]').evaluate((el) => el.click());
-      }
-      await page.waitForSelector('[data-testid=hs-machine]', { timeout: 10000 });
-      const still = await page.locator('.brand-card').count();
-      report(still === 1, `${tag} 点击前标题卡仍在 ${still}`);
-      await page.locator('[data-testid=hs-machine]').evaluate((el) => el.click());
-      await page.waitForSelector('[data-testid=spin]', { timeout: 10000 });
-      const onMachine = (await page.locator('[data-testid=global-title]').innerText()).includes('水果机');
-      report(onMachine, `${tag} 标题卡显示时点击场景按钮仍打开水果机`);
-
-      const remain = Math.max(0, cardAt + 3500 - Date.now());
-      if (remain > 0) await page.waitForTimeout(remain);
-      const gone = await page.locator('.brand-card').count();
-      const statusGone = await page.locator('.brand-status').count();
-      report(gone === 0 && statusGone === 0, `${tag} 3.5 秒后标题卡数量 ${gone} 读屏状态 ${statusGone}`);
-      await shot(page, `${tag}-after`);
+      await play(page);
+      await page.close();
+      const resumed = await context.newPage();
+      resumed.on('pageerror', (error) => console.error('PAGE', error));
+      await resumed.goto(withoutFresh(preview), { waitUntil: 'domcontentloaded' });
+      await watch(resumed, `${tag}-续档`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       report(false, `${tag} 异常 ${message}`);
-      await shot(page, `${tag}-failed`).catch(() => {});
+      await page.screenshot({ path: join(outDir, `${tag}-failed.png`), type: 'png' }).catch(() => {});
     } finally {
-      await opened.context.close();
+      await context.close();
     }
   }
 
-  const narrow = await open(browser, { width: 1024, height: 640 });
+  const narrow = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+  await narrow.addInitScript(bootGate);
+  const narrowPage = await narrow.newPage();
   try {
-    await narrow.page.goto(preview, { waitUntil: 'domcontentloaded' });
-    await narrow.page.waitForSelector('.brand-card', { timeout: 20000 });
-    const box = await narrow.page.evaluate(measureTitle);
-    const ok = !box.missing && box.text === GAME_TITLE && box.inView && !box.clipped && box.fontSize >= 28;
-    report(ok, `1024x640 游戏名 视口 ${box.vw}×${box.vh} 矩形 ${box.left?.toFixed?.(0)},${box.top?.toFixed?.(0)}–${box.right?.toFixed?.(0)},${box.bottom?.toFixed?.(0)} 视口内 ${box.inView} 未裁切 ${!box.clipped} 字号 ${box.fontSize} 折行 ${box.whiteSpace}`);
-    await shot(narrow.page, '1024x640-card');
+    await narrowPage.goto(withoutFresh(preview), { waitUntil: 'domcontentloaded' });
+    await narrowPage.waitForSelector('.boot-title', { timeout: 20000 });
+    const box = await narrowPage.evaluate(measureBoot);
+    const ok = !box.missing && box.text === GAME_TITLE && box.inView && !box.clipped;
+    report(ok, `1024x640 加载画面「${box.text ?? ''}」视口 ${box.vw}×${box.vh} 矩形 ${box.left?.toFixed?.(0)},${box.top?.toFixed?.(0)}–${box.right?.toFixed?.(0)},${box.bottom?.toFixed?.(0)} 视口内 ${box.inView} 未裁切 ${!box.clipped} 折行 ${box.whiteSpace}`);
+    await shot(narrowPage, '1024x640-loading');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report(false, `1024x640 异常 ${message}`);
-    await shot(narrow.page, '1024x640-failed').catch(() => {});
+    await shot(narrowPage, '1024x640-failed').catch(() => {});
   } finally {
-    await narrow.context.close();
-  }
-
-  const quiet = await open(browser, { width: 1280, height: 720 });
-  try {
-    await quiet.page.goto(withParam(preview, 'nobrand', '1'), { waitUntil: 'domcontentloaded' });
-    await quiet.page.waitForSelector('[data-testid=prologue], [data-testid=scene]', { timeout: 20000 });
-    await quiet.page.waitForTimeout(600);
-    const count = await quiet.page.locator('.brand-card').count();
-    const title = await quiet.page.title();
-    report(count === 0 && title === DOCUMENT_TITLE, `nobrand=1 标题卡数量 ${count} 标签「${title}」`);
-    await shot(quiet.page, 'nobrand');
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    report(false, `nobrand 异常 ${message}`);
-    await shot(quiet.page, 'nobrand-failed').catch(() => {});
-  } finally {
-    await quiet.context.close();
+    await narrow.close();
   }
 } finally {
   await browser.close();

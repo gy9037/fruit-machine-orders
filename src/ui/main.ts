@@ -4,7 +4,7 @@ import { boot } from '../app/bootstrap';
 import { freshResetTarget, isAppStorageKey } from '../app/fresh';
 import { browserPrefs } from '../app/prefs';
 import { App } from './app';
-import { DOCUMENT_TITLE, bootMarkup, mountBrandCard } from './brand';
+import { DOCUMENT_TITLE, bootMarkup } from './brand';
 import { openingCandidate } from './opening-candidate';
 import { render } from './render';
 import './style.css';
@@ -62,7 +62,6 @@ if (!freshReset() && root !== null) {
     void startBrowserGame(result.config, result.legacyConfigs).then((game) => {
       const manifest = openingCandidate();
       const app = new App({ root, game, config: result.config, prefs: browserPrefs(), ...(manifest ? { audio: { manifest } } : {}) });
-      mountBrandCard();
       import.meta.hot?.dispose(() => { app.dispose(); game.close(); });
     });
   }
