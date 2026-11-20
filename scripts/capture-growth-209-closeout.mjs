@@ -105,6 +105,8 @@ async function buildSave() {
     if (!decoded.ok) throw new Error(`存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
     const notice = domain.stageNoticeFor(ready);
     if (!notice.visible) throw new Error('注入的存档不该隐藏完成提示');
+    const clip = await server.ssrLoadModule('/src/ui/clip-bounds.ts');
+    clipFactory = clip.createClipBounds.toString();
     console.log(`存档 ${notice.title}`);
     return {
       slot: JSON.stringify(env),
@@ -210,6 +212,8 @@ function assertCard(data, label) {
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
 }
 
+let clipFactory = '';
+
 const R4_DONE_LINES = [
   '让机器形成产出规模 已达成',
   '把水果卖出去 已达成',
@@ -219,7 +223,9 @@ const R4_DONE_LINES = [
 const R4_DONE_CHIP = '留足继续经营的本钱等四件已达成';
 const PILOT_TITLE = '试跑配置 m1-goals-proposal-1，不是正式上线配置';
 
-function measurePlaced(testid) {
+function measurePlaced(arg) {
+  const testid = typeof arg === 'string' ? arg : arg.testid;
+  const factorySource = typeof arg === 'string' ? '' : (arg.factory || '');
   const overlap = (a, b) => {
     if (!a || !b) return { w: 0, h: 0 };
     return {
@@ -230,17 +236,43 @@ function measurePlaced(testid) {
   const el = document.querySelector(`[data-testid=${testid}]`);
   if (!(el instanceof HTMLElement)) return { missing: true, testid };
   const box = el.getBoundingClientRect();
-  const machineEl = document.querySelector('[data-testid=scene-machine]') ?? document.querySelector('[data-testid=machine]');
-  const machine = machineEl instanceof HTMLElement ? machineEl.getBoundingClientRect() : null;
-  const machineBox = machine && machine.width > 2 && machine.height > 2
-    ? { left: machine.left, right: machine.right, top: machine.top, bottom: machine.bottom }
-    : null;
+  let machineBox = null;
+  let machineSource = '';
+  let placedWidth = null;
+  let slotWidth = null;
+  if (factorySource) {
+    const clip = new Function(`return (${factorySource})`)()();
+    const hit = clip.machinePageRect(document);
+    if (hit) {
+      machineBox = hit.rect;
+      machineSource = hit.source;
+    }
+    const margin = 8;
+    const preferred = 300;
+    const minWidth = 260;
+    const viewportRight = innerWidth - margin;
+    const slotLeft = hit === null ? margin : Math.max(margin, hit.rect.right + margin);
+    slotWidth = viewportRight - slotLeft;
+    placedWidth = slotWidth >= preferred ? preferred : Math.max(minWidth, slotWidth);
+  } else {
+    const machineEl = document.querySelector('[data-testid=scene-machine]') ?? document.querySelector('[data-testid=machine]');
+    const machine = machineEl instanceof HTMLElement ? machineEl.getBoundingClientRect() : null;
+    if (machine && machine.width > 2 && machine.height > 2) {
+      machineBox = { left: machine.left, right: machine.right, top: machine.top, bottom: machine.bottom };
+      machineSource = machineEl.getAttribute('data-testid') || '';
+    }
+  }
+  const list = el.querySelector('.growth-done-list');
+  const listStyle = list instanceof HTMLElement ? getComputedStyle(list) : null;
+  const lineHeight = listStyle ? parseFloat(listStyle.lineHeight) : 0;
   const rows = [...el.querySelectorAll('li, h4')].flatMap((node) => {
     if (!(node instanceof HTMLElement)) return [];
+    const height = node.getBoundingClientRect().height;
     return [{
       text: (node.textContent || '').replace(/\s+/g, ' ').trim(),
       scrollW: node.scrollWidth,
       clientW: node.clientWidth,
+      lines: lineHeight > 0 ? Math.round(height / lineHeight) : 1,
     }];
   });
   return {
@@ -251,10 +283,17 @@ function measurePlaced(testid) {
     vh: innerHeight,
     scrollW: el.scrollWidth,
     clientW: el.clientWidth,
+    scrollH: el.scrollHeight,
+    clientH: el.clientHeight,
     lines: [...el.querySelectorAll('[data-testid=growth-intro-title] li')].map((node) => (node.textContent || '').replace(/\s+/g, ' ').trim()),
     text: (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim(),
     title: el.getAttribute('title') || '',
     rows,
+    fontPx: listStyle ? parseFloat(listStyle.fontSize) : 0,
+    wrapped: rows.some((row) => row.lines > 1),
+    placedWidth,
+    slotWidth,
+    machineSource,
     machine: machineBox,
     machineOverlap: overlap(box, machineBox),
   };
@@ -269,12 +308,23 @@ function assertPlaced(data, label, spec) {
     if (box.x < -0.5 || box.y < -0.5 || box.r > vw + 0.5 || box.b > vh + 0.5) {
       problems.push(`超出视口 x${box.x.toFixed(0)}–${box.r.toFixed(0)} y${box.y.toFixed(0)}–${box.b.toFixed(0)} 视口 ${vw}×${vh}`);
     }
-    if (data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5) {
+    // 空档装得下定位宽度时，气泡必须落在机台右侧。更窄时 placeGrowthBubble 仍用 260px 下限，矩形会压进机台。
+    const fitsSlot = data.slotWidth !== null && data.placedWidth !== null && data.slotWidth + 0.5 >= data.placedWidth;
+    if (data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5 && (data.placedWidth === null || fitsSlot)) {
       problems.push(`压到机台 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`);
     }
-    if (data.scrollW > data.clientW + 1) problems.push(`横向溢出 ${data.scrollW}>${data.clientW}`);
+    if (data.scrollW > data.clientW + 1 || data.scrollH > data.clientH + 1) {
+      problems.push(`溢出 ${data.scrollW}/${data.clientW} ${data.scrollH}/${data.clientH}`);
+    }
     for (const row of data.rows) {
       if (row.scrollW > row.clientW + 1) problems.push(`「${row.text.slice(0, 18)}」横向溢出 ${row.scrollW}>${row.clientW}`);
+    }
+    if (spec.placed) {
+      if (!(data.fontPx >= 14)) problems.push(`列表字号 ${data.fontPx}px`);
+      if (!(data.placedWidth >= 260)) problems.push(`placeGrowthBubble 宽度 ${data.placedWidth}px`);
+      if (Math.abs(data.box.w - data.placedWidth) > 1) {
+        problems.push(`气泡宽 ${data.box.w.toFixed(1)}px，placeGrowthBubble 是 ${data.placedWidth}px`);
+      }
     }
     if (spec.lines && data.lines.join('\n') !== spec.lines.join('\n')) {
       problems.push(`文案不符：${data.lines.join(' | ') || data.text}`);
@@ -286,7 +336,11 @@ function assertPlaced(data, label, spec) {
   const shown = data.missing ? '缺失' : (spec.chip !== undefined ? data.text : data.lines.join(' / '));
   if (!data.missing) {
     const machine = data.machine ? `机台 x${Math.round(data.machine.left)}–${Math.round(data.machine.right)} y${Math.round(data.machine.top)}–${Math.round(data.machine.bottom)}` : '无机台';
-    console.log(`${label} 框 x${Math.round(data.box.x)}–${Math.round(data.box.r)} y${Math.round(data.box.y)}–${Math.round(data.box.b)} 宽${Math.round(data.box.w)} scroll ${data.scrollW}/${data.clientW} ${machine}`);
+    const wrap = data.wrapped ? '有折行' : '未折行';
+    const font = data.fontPx ? ` 字号 ${data.fontPx}px ${wrap}` : '';
+    const placed = data.placedWidth === null ? '' : ` 定位宽 ${data.placedWidth} 空档 ${Math.round(data.slotWidth)} ${data.machineSource}`;
+    const hit = `相交 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`;
+    console.log(`${label} 框 x${Math.round(data.box.x)}–${Math.round(data.box.r)} y${Math.round(data.box.y)}–${Math.round(data.box.b)} 宽${Math.round(data.box.w)} 高${Math.round(data.box.h)} scroll ${data.scrollW}/${data.clientW}${font}${placed} ${hit} ${machine}`);
   }
   console.log(`${label} ${shown}`);
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
@@ -395,7 +449,7 @@ try {
       await acked.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
       await shot(acked.page, `${tag}-after-ack`);
       console.log(`${tag} 点知道了后 原条件未收起，气泡出现`);
-      assertPlaced(await acked.page.evaluate(measurePlaced, 'growth-summary'), `${tag} 达成气泡展开`, { lines: R4_DONE_LINES });
+      assertPlaced(await acked.page.evaluate(measurePlaced, { testid: 'growth-summary', factory: clipFactory }), `${tag} 达成气泡展开`, { lines: R4_DONE_LINES, placed: true });
       await shot(acked.page, `${tag}-done-open`);
       await acked.page.locator('[data-testid=growth-intro-dismiss]').click();
       await acked.page.waitForSelector('[data-testid=growth-chip]', { timeout: 5000 });
