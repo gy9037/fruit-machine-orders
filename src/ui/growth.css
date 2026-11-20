@@ -8,6 +8,24 @@
   background: #f3e0b0;
   border-color: #6a4b24;
 }
+/* 窄窗口顶栏排不下完整任务名。小标签改挂到顶栏下方靠右，不占这一行的宽度。 */
+@media (max-width: 1100px) {
+  .global-chrome .growth-chip {
+    position: fixed;
+    top: calc(var(--banner-h, 0px) + 62px);
+    right: 8px;
+    left: auto;
+    z-index: 8;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    height: auto;
+    min-height: 32px;
+    white-space: normal;
+    line-height: 1.35;
+    text-align: left;
+  }
+}
 .growth-anchor { position: relative; display: inline-flex; align-items: center; flex: none; gap: 6px; }
 .growth-anchor.is-open > [data-testid="quick-order-overlay"] {
   border: 2px solid #ffd76a;

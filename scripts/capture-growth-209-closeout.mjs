@@ -20,6 +20,12 @@ const WINDOWS = [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
 ];
+const NARROW = [
+  { width: 390, height: 844 },
+  { width: 480, height: 844 },
+  { width: 600, height: 900 },
+  { width: 768, height: 1024 },
+];
 
 function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -346,6 +352,49 @@ function assertPlaced(data, label, spec) {
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
 }
 
+function measureChromeFit() {
+  const boxOf = (el) => {
+    const rect = el.getBoundingClientRect();
+    return {
+      x: rect.left, y: rect.top, r: rect.right, b: rect.bottom,
+      w: rect.width, h: rect.height,
+      cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2,
+    };
+  };
+  const pack = (el) => {
+    if (!(el instanceof HTMLElement)) return null;
+    const box = boxOf(el);
+    const node = document.elementFromPoint(box.cx, box.cy);
+    return {
+      ...box,
+      hit: node instanceof Element && (node === el || el.contains(node)),
+      text: (el.innerText || '').replace(/\s+/g, ''),
+      scrollW: el.scrollWidth,
+      clientW: el.clientWidth,
+    };
+  };
+  const header = document.querySelector('[data-testid=global-chrome-top]');
+  return {
+    vw: innerWidth,
+    vh: innerHeight,
+    headerScroll: header instanceof HTMLElement ? header.scrollWidth : 0,
+    chip: pack(document.querySelector('[data-testid=growth-chip]')),
+    settings: pack(document.querySelector('[data-testid=quick-settings]')),
+    help: pack(document.querySelector('[data-testid=quick-help]')),
+  };
+}
+
+function assertInBar(box, name, vw, vh) {
+  const problems = [];
+  if (!box) problems.push(`没有${name}`);
+  else {
+    if (box.x < -0.5 || box.r > vw + 0.5) problems.push(`${name} 超出视口 x${box.x.toFixed(0)}–${box.r.toFixed(0)} 视口 ${vw}`);
+    if (box.y < -0.5 || box.b > vh + 0.5) problems.push(`${name} 超出视口下沿`);
+    if (!box.hit) problems.push(`${name} 中心没有点到自己`);
+  }
+  return problems;
+}
+
 function liveVisible() {
   const card = document.querySelector('[data-testid=growth-stage-notice]');
   if (!(card instanceof HTMLElement)) return false;
@@ -549,6 +598,45 @@ try {
       await shot(fresh.page, `${tag}-failed`).catch(() => {});
     } finally {
       await fresh.context.close();
+    }
+  }
+
+  for (const viewport of NARROW) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, save, viewport, true);
+    try {
+      await opened.page.locator('[data-testid=growth-stage-ack]').click();
+      await opened.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
+      await opened.page.locator('[data-testid=growth-intro-dismiss]').click();
+      await opened.page.waitForSelector('[data-testid=growth-chip]', { timeout: 5000 });
+      const data = await opened.page.evaluate(measureChromeFit);
+      const problems = [
+        ...assertInBar(data.settings, '设置', data.vw, data.vh),
+        ...assertInBar(data.help, '帮助', data.vw, data.vh),
+        ...assertInBar(data.chip, '小标签', data.vw, data.vh),
+      ];
+      if (data.chip && data.chip.text !== R4_DONE_CHIP) problems.push(`小标签「${data.chip.text}」`);
+      if (data.chip && data.chip.scrollW > data.chip.clientW + 1) problems.push(`小标签溢出 ${data.chip.scrollW}>${data.chip.clientW}`);
+      const fmt = (box) => box ? `x${Math.round(box.x)}–${Math.round(box.r)} y${Math.round(box.y)}–${Math.round(box.b)} 宽${Math.round(box.w)} 高${Math.round(box.h)}` : '无';
+      console.log(`${tag} 小标签 ${fmt(data.chip)} 设置 ${fmt(data.settings)} ? ${fmt(data.help)} 顶栏scroll ${data.headerScroll}`);
+      if (problems.length > 0) throw new Error(`${tag}：${problems.join('；')}`);
+      await shot(opened.page, `${tag}-chip`);
+      await opened.page.locator('[data-testid=quick-settings]').click();
+      await opened.page.waitForFunction(() => document.querySelector('[data-testid=global-title]')?.textContent === '设置');
+      await opened.page.locator('[data-testid=global-back]').click();
+      await opened.page.waitForFunction(() => document.querySelector('[data-testid=global-title]')?.textContent !== '设置');
+      await opened.page.locator('[data-testid=quick-help]').click();
+      await opened.page.waitForFunction(() => document.querySelector('[data-testid=global-title]')?.textContent === '帮助');
+      await opened.page.locator('[data-testid=global-back]').click();
+      await opened.page.waitForFunction(() => document.querySelector('[data-testid=global-title]')?.textContent !== '帮助');
+      console.log(`${tag} 设置和帮助都能点开再返回`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(message);
+      failures.push(message);
+      await shot(opened.page, `${tag}-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
     }
   }
 } finally {
