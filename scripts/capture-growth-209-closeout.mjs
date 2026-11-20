@@ -210,6 +210,88 @@ function assertCard(data, label) {
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
 }
 
+const R4_DONE_LINES = [
+  '让机器形成产出规模 已达成',
+  '把水果卖出去 已达成',
+  '让销路跟上产出 已达成',
+  '留足继续经营的本钱 已达成',
+];
+const R4_DONE_CHIP = '留足继续经营的本钱等四件已达成';
+const PILOT_TITLE = '试跑配置 m1-goals-proposal-1，不是正式上线配置';
+
+function measurePlaced(testid) {
+  const overlap = (a, b) => {
+    if (!a || !b) return { w: 0, h: 0 };
+    return {
+      w: Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)),
+      h: Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)),
+    };
+  };
+  const el = document.querySelector(`[data-testid=${testid}]`);
+  if (!(el instanceof HTMLElement)) return { missing: true, testid };
+  const box = el.getBoundingClientRect();
+  const machineEl = document.querySelector('[data-testid=scene-machine]') ?? document.querySelector('[data-testid=machine]');
+  const machine = machineEl instanceof HTMLElement ? machineEl.getBoundingClientRect() : null;
+  const machineBox = machine && machine.width > 2 && machine.height > 2
+    ? { left: machine.left, right: machine.right, top: machine.top, bottom: machine.bottom }
+    : null;
+  const rows = [...el.querySelectorAll('li, h4')].flatMap((node) => {
+    if (!(node instanceof HTMLElement)) return [];
+    return [{
+      text: (node.textContent || '').replace(/\s+/g, ' ').trim(),
+      scrollW: node.scrollWidth,
+      clientW: node.clientWidth,
+    }];
+  });
+  return {
+    missing: false,
+    testid,
+    box: { x: box.x, y: box.y, r: box.right, b: box.bottom, w: box.width, h: box.height },
+    vw: innerWidth,
+    vh: innerHeight,
+    scrollW: el.scrollWidth,
+    clientW: el.clientWidth,
+    lines: [...el.querySelectorAll('[data-testid=growth-intro-title] li')].map((node) => (node.textContent || '').replace(/\s+/g, ' ').trim()),
+    text: (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim(),
+    title: el.getAttribute('title') || '',
+    rows,
+    machine: machineBox,
+    machineOverlap: overlap(box, machineBox),
+  };
+}
+
+function assertPlaced(data, label, spec) {
+  const problems = [];
+  if (data.missing) problems.push('没有元素');
+  else {
+    const { box, vw, vh } = data;
+    if (box.w < 2 || box.h < 2) problems.push('没有尺寸');
+    if (box.x < -0.5 || box.y < -0.5 || box.r > vw + 0.5 || box.b > vh + 0.5) {
+      problems.push(`超出视口 x${box.x.toFixed(0)}–${box.r.toFixed(0)} y${box.y.toFixed(0)}–${box.b.toFixed(0)} 视口 ${vw}×${vh}`);
+    }
+    if (data.machineOverlap.w > 0.5 && data.machineOverlap.h > 0.5) {
+      problems.push(`压到机台 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`);
+    }
+    if (data.scrollW > data.clientW + 1) problems.push(`横向溢出 ${data.scrollW}>${data.clientW}`);
+    for (const row of data.rows) {
+      if (row.scrollW > row.clientW + 1) problems.push(`「${row.text.slice(0, 18)}」横向溢出 ${row.scrollW}>${row.clientW}`);
+    }
+    if (spec.lines && data.lines.join('\n') !== spec.lines.join('\n')) {
+      problems.push(`文案不符：${data.lines.join(' | ') || data.text}`);
+    }
+    if (spec.chip !== undefined && data.text !== spec.chip) problems.push(`小标签不符：${data.text}`);
+    if (data.text.includes('1/4') || data.text.includes('生意有起色')) problems.push(`出现了进度或阶段名：${data.text}`);
+    if (data.title !== PILOT_TITLE) problems.push(`title 变了：${data.title}`);
+  }
+  const shown = data.missing ? '缺失' : (spec.chip !== undefined ? data.text : data.lines.join(' / '));
+  if (!data.missing) {
+    const machine = data.machine ? `机台 x${Math.round(data.machine.left)}–${Math.round(data.machine.right)} y${Math.round(data.machine.top)}–${Math.round(data.machine.bottom)}` : '无机台';
+    console.log(`${label} 框 x${Math.round(data.box.x)}–${Math.round(data.box.r)} y${Math.round(data.box.y)}–${Math.round(data.box.b)} 宽${Math.round(data.box.w)} scroll ${data.scrollW}/${data.clientW} ${machine}`);
+  }
+  console.log(`${label} ${shown}`);
+  if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
+}
+
 function liveVisible() {
   const card = document.querySelector('[data-testid=growth-stage-notice]');
   if (!(card instanceof HTMLElement)) return false;
@@ -313,6 +395,12 @@ try {
       await acked.page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
       await shot(acked.page, `${tag}-after-ack`);
       console.log(`${tag} 点知道了后 原条件未收起，气泡出现`);
+      assertPlaced(await acked.page.evaluate(measurePlaced, 'growth-summary'), `${tag} 达成气泡展开`, { lines: R4_DONE_LINES });
+      await shot(acked.page, `${tag}-done-open`);
+      await acked.page.locator('[data-testid=growth-intro-dismiss]').click();
+      await acked.page.waitForSelector('[data-testid=growth-chip]', { timeout: 5000 });
+      assertPlaced(await acked.page.evaluate(measurePlaced, 'growth-chip'), `${tag} 达成小标签`, { chip: R4_DONE_CHIP });
+      await shot(acked.page, `${tag}-done-chip`);
       const walletAck = await walletText(acked.page);
       printFacts(`${tag} 点知道了`, walletAck, rewardBefore);
       if (walletAck !== walletBefore) throw new Error(`${tag} 点知道了之后钱变了 ${walletBefore} → ${walletAck}`);

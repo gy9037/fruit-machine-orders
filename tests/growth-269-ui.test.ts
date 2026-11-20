@@ -179,8 +179,11 @@ describe('#269 成长页入口', () => {
     state.growth.paidOpportunities = { a: ['1'], b: ['2'], c: ['3'], d: ['4'], e: ['5', '6'] };
     state.growth.tracked = 'R2';
     const h = await mount({ state, config, guide: false });
-    expect(h.text('[data-testid=growth-summary]')).toContain('招揽街坊');
-    expect(h.text('[data-testid=growth-summary]')).toContain('已达成');
+    const summary = h.text('[data-testid=growth-summary]');
+    expect(summary).toContain('办成一次老客带新 已达成');
+    expect(summary).toContain('积累一批买过果的客户 已达成');
+    expect(summary).toContain('让客户再来买一次 已达成');
+    expect(summary).not.toContain('招揽街坊');
     expect(h.text('[data-testid=growth-next]')).toContain('选下一个目标');
     h.click('[data-testid=growth-next]');
     expect(h.text('[data-stage=R2] h3')).toBe('招揽街坊');

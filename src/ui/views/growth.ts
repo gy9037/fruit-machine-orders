@@ -152,6 +152,32 @@ function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): 
   }).join('');
 }
 
+const DONE_WORD = '已达成';
+/** 2、3、4 件写成中文，小标签里不出现阿拉伯数字。 */
+const DONE_COUNT = ['', '', '两', '三', '四'] as const;
+
+/** 展开气泡的一行：任务名和「已达成」之间一个空格。 */
+export function growthDoneLine(title: string): string {
+  return `${title} ${DONE_WORD}`;
+}
+
+/** 收起小标签。一件贴在一起；多件用任务页顺序的最后一件，中间没有空格。 */
+export function growthDoneChip(titles: readonly string[]): string {
+  const last = titles[titles.length - 1] ?? '';
+  if (titles.length <= 1) return `${last}${DONE_WORD}`;
+  const count = DONE_COUNT[titles.length] ?? '';
+  return `${last}等${count}件${DONE_WORD}`;
+}
+
+function achievedTitle(titles: readonly string[]): string {
+  const rows = titles.map((title) => `<li>${esc(growthDoneLine(title))}</li>`).join('');
+  return `<ul class="growth-done-list" data-testid="growth-intro-title">${rows}</ul>`;
+}
+
+function progressTitle(view: ReturnType<typeof growthChrome>): string {
+  return `<h4 data-testid="growth-intro-title">${esc(view.stageName)} <span class="num" data-testid="growth-progress">${esc(view.progress)}</span></h4>`;
+}
+
 /** 气泡只说下一件没完成的事。完整条件留在任务面板的成长页签。 */
 function summaryBubble(ctx: Ctx, view: ReturnType<typeof growthChrome>): { lineTitle: string; action: string; label: string } {
   if (view.achieved) {
@@ -172,16 +198,17 @@ export function renderGrowthSummary(ctx: Ctx): string {
   // 只在这一次渲染真的画出完成卡时收起气泡。离开店铺的抽屉页不画卡，气泡按原条件出现。
   // 任务弹层打开时卡片 HTML 仍在，只是样式先藏起来，气泡继续收着。收起记录不改。
   if (notice !== '' && expanded) return notice;
-  const chip = `${esc(view.stageName)} ${esc(view.progress)}${view.achieved ? ' 已达成' : ''}`;
+  const chip = esc(view.achieved ? growthDoneChip(view.achievedTitles) : `${view.stageName} ${view.progress}`);
   if (!expanded) {
     return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>${notice}`;
   }
   const next = summaryBubble(ctx, view);
   const step = next.lineTitle === '' ? '' : `<p class="growth-next-line">下一步：${esc(next.lineTitle)}</p>`;
+  const heading = view.achieved ? achievedTitle(view.achievedTitles) : progressTitle(view);
   return `<span class="growth-bubble-arrow" data-testid="growth-bubble-arrow" aria-hidden="true"></span>
   <aside class="growth-summary" data-testid="growth-summary" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">
     <button type="button" class="growth-fold" data-action="growth-dismiss" data-testid="growth-intro-dismiss" aria-label="收起">×</button>
-    <h4 data-testid="growth-intro-title">${esc(view.stageName)} <span class="num" data-testid="growth-progress">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}</h4>
+    ${heading}
     ${step}
     <div class="growth-bubble-actions">
       <button type="button" class="growth-go" data-action="growth-go" data-arg="${esc(next.action)}" data-testid="growth-next">${esc(next.label)}</button>

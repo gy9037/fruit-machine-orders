@@ -621,6 +621,8 @@ export interface GrowthChrome {
   stageName: string;
   progress: string;
   achieved: boolean;
+  /** 当前展示的阶段已经达成时，按任务页顺序给出要写进气泡的任务名。未达成是空的。 */
+  achievedTitles: string[];
   gap: string;
   action: string | null;
   actionLabel: string | null;
@@ -758,6 +760,29 @@ export function growthBoard(state: GameState, config: GameConfig): GrowthBoardSt
   });
 }
 
+const R1_FACT_LINE: Record<string, 'r1Spin' | 'r1Sale' | 'r1Visit' | 'r1Goal'> = {
+  'r1-spin': 'r1Spin',
+  'r1-sale': 'r1Sale',
+  'r1-visit': 'r1Visit',
+  'r1-goal': 'r1Goal',
+};
+
+/**
+ * 阶段达成后气泡要列出的任务名，顺序与任务页成长页签一致。
+ * R2—R4 取该阶段全部任务，不读当前窗口的 line.done。
+ * R1 只取存档里已经记下的那几件（r1Spin、r1Sale、r1Visit、r1Goal）。
+ */
+export function achievedTaskTitles(state: GameState, config: GameConfig, stageId: GrowthStageId): string[] {
+  const lines = growthBoard(state, config).find((stage) => stage.id === stageId)?.lines ?? [];
+  if (stageId !== 'R1') return lines.map((line) => line.title);
+  return lines
+    .filter((line) => {
+      const key = R1_FACT_LINE[line.id];
+      return key !== undefined && state.growth[key] !== null;
+    })
+    .map((line) => line.title);
+}
+
 export function growthChrome(state: GameState, config: GameConfig): GrowthChrome {
   const visible = guideFactsComplete(state);
   const stageId = shownGrowthStage(state.growth);
@@ -775,6 +800,7 @@ export function growthChrome(state: GameState, config: GameConfig): GrowthChrome
     stageName: NAMES[stageId],
     progress,
     achieved: board.achieved,
+    achievedTitles: board.achieved ? achievedTaskTitles(state, config, stageId) : [],
     gap: visible ? gapFor(state, config, stageId, board.lines) : '',
     action: open?.route ?? null,
     actionLabel: open ? ROUTE_LABEL[open.route] ?? '去看看' : null,
