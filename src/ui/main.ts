@@ -4,9 +4,11 @@ import { boot } from '../app/bootstrap';
 import { freshResetTarget, isAppStorageKey } from '../app/fresh';
 import { browserPrefs } from '../app/prefs';
 import { App } from './app';
+import { DOCUMENT_TITLE, bootMarkup } from './brand';
 import { openingCandidate } from './opening-candidate';
 import { render } from './render';
 import './style.css';
+import './brand.css';
 import './scene.css';
 import './machine.css';
 import './ledger.css';
@@ -28,6 +30,8 @@ import './music.css';
 import './hud.css';
 import './growth.css';
 import './toast.css';
+
+document.title = DOCUMENT_TITLE;
 
 const root = document.getElementById('app');
 
@@ -54,7 +58,7 @@ if (!freshReset() && root !== null) {
   if (!result.ok) {
     render(root, result);
   } else {
-    root.innerHTML = '<p class="boot">正在加载进度…</p>';
+    root.innerHTML = bootMarkup();
     void startBrowserGame(result.config, result.legacyConfigs).then((game) => {
       const manifest = openingCandidate();
       const app = new App({ root, game, config: result.config, prefs: browserPrefs(), ...(manifest ? { audio: { manifest } } : {}) });
