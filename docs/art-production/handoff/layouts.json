@@ -1,0 +1,3002 @@
+{
+  "version": 1,
+  "canvas": [
+    1280,
+    800
+  ],
+  "sourceCommit": "687a0388ddd9b12b3b0c9828ad2066d02262a92a",
+  "geometryPolicy": "区域与主要热区占位，不是最终美术切片；精确像素属Agent技术推导",
+  "common": {
+    "minTarget": 44,
+    "layers": {
+      "background": 0,
+      "art": 10,
+      "data": 20,
+      "hotspot": 30,
+      "drawer": 100,
+      "modal": 200,
+      "toast": 300
+    },
+    "narrow": "<=760px 原生控件纵向重排；不是整页等比缩小。机台<=1000px 上机台/下日志库存。",
+    "returnPolicy": "子页返回父页；全局关闭回场景入口。确认层Esc只取消确认。",
+    "chrome": {
+      "back": [
+        24,
+        16,
+        184,
+        44
+      ],
+      "close": [
+        1212,
+        16,
+        44,
+        44
+      ],
+      "scope": "主场景外的全局返回/关闭热区；局部返回按各父页，原生层置顶"
+    }
+  },
+  "screens": [
+    {
+      "id": "scene",
+      "title": "修理铺主场景",
+      "task": "L13",
+      "reference": "references/scene.png",
+      "container": "scene",
+      "approval": "A空间布局已确认；无客坐修按后续批次沿用",
+      "states": [
+        {
+          "id": "0",
+          "label": "无客坐修",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "有客接待",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "机台站姿",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "door",
+          "label": "大门：外出目的地",
+          "rect": [
+            16,
+            110,
+            100,
+            540
+          ],
+          "kind": "action",
+          "binding": "当前来客独立显示",
+          "target": "door",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "warehouse",
+          "label": "仓库：直达库存",
+          "rect": [
+            542,
+            112,
+            162,
+            340
+          ],
+          "kind": "action",
+          "binding": "不经过仓库首页",
+          "target": "inventory",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "machine",
+          "label": "内墙机台",
+          "rect": [
+            808,
+            112,
+            244,
+            434
+          ],
+          "kind": "action",
+          "binding": "机台A",
+          "target": "machine",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "rong",
+          "label": "阿荣坐修/接待",
+          "rect": [
+            290,
+            202,
+            230,
+            228
+          ],
+          "kind": "art",
+          "binding": "无客低头修理；有客看向客户",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "counter",
+          "label": "接待柜台",
+          "rect": [
+            140,
+            430,
+            430,
+            270
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "visitor",
+          "label": "顾客占位（仅有客）",
+          "rect": [
+            132,
+            260,
+            150,
+            430
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "phone",
+          "label": "手机",
+          "rect": [
+            470,
+            356,
+            64,
+            88
+          ],
+          "kind": "action",
+          "binding": "四页签",
+          "target": "phone-orders",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "reception",
+          "label": "接待入口",
+          "rect": [
+            290,
+            245,
+            170,
+            110
+          ],
+          "kind": "action",
+          "binding": "无客时不打开空接待页",
+          "target": "visit",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "workshop",
+          "label": "改装",
+          "rect": [
+            1110,
+            288,
+            144,
+            260
+          ],
+          "kind": "action",
+          "binding": "三个通用槽",
+          "target": "workshop",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "funds",
+          "label": "可用/冻结资金",
+          "rect": [
+            730,
+            714,
+            280,
+            66
+          ],
+          "kind": "data",
+          "binding": "wallet / available",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "settings",
+          "label": "设置",
+          "rect": [
+            1032,
+            738,
+            68,
+            44
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "settings",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "recovery",
+          "label": "恢复",
+          "rect": [
+            1108,
+            738,
+            68,
+            44
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "recovery",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "help",
+          "label": "帮助",
+          "rect": [
+            1184,
+            738,
+            68,
+            44
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "help",
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "nav:machine",
+        "nav:inventory",
+        "nav:orders",
+        "nav:workshop",
+        "scene-visit",
+        "nav:settings",
+        "nav:recovery",
+        "nav:help"
+      ],
+      "notes": [
+        "单果盘，不恢复水果箱；门外弱化",
+        "旧仓库三入口及旧主场景序章对话框不再作为目标",
+        "图层重叠为人物/柜台遮挡；入口热区另层"
+      ],
+      "back": null,
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "machine",
+      "title": "完整机台操作页 C",
+      "task": "L01",
+      "reference": "references/machine.png",
+      "container": "drawer-wide",
+      "approval": "C方向已选，详细原型随包保留",
+      "states": [
+        {
+          "id": "0",
+          "label": "待机",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "有押分",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "跑灯中",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "结果",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "低资金",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "搜箱禁用",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "只读/保存失败",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "无记录",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "8",
+          "label": "长明细",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "result",
+          "label": "本局/最近一局日志",
+          "rect": [
+            100,
+            150,
+            472,
+            136
+          ],
+          "kind": "data",
+          "binding": "machine.lastSpin / pendingSpin",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "feedback",
+          "label": "扣款/禁用原因",
+          "rect": [
+            102,
+            302,
+            470,
+            90
+          ],
+          "kind": "data",
+          "binding": "available / trial / betCost",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "stock",
+          "label": "八水果、杂物、未装组件及三个槽",
+          "rect": [
+            32,
+            422,
+            560,
+            250
+          ],
+          "kind": "list",
+          "binding": "inventory / machine.slots",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "inventory",
+          "label": "去库存",
+          "rect": [
+            48,
+            680,
+            170,
+            44
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "inventory",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "workshop",
+          "label": "去改装",
+          "rect": [
+            232,
+            680,
+            170,
+            44
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "workshop",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "detail",
+          "label": "本局明细",
+          "rect": [
+            430,
+            238,
+            124,
+            44
+          ],
+          "kind": "action",
+          "binding": "lastSpin 明细",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "cabinet",
+          "label": "机台A：24灯轨道/中央无数字/六功能键/八押分列",
+          "rect": [
+            632,
+            72,
+            624,
+            712
+          ],
+          "kind": "art",
+          "binding": "实际控件与状态详见 detailed-machine/index.html",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "bet-dec",
+        "bet-set",
+        "bet-inc",
+        "bet-rule",
+        "bet-preset",
+        "bets-clear",
+        "spin",
+        "nav:inventory",
+        "nav:workshop"
+      ],
+      "notes": [
+        "不得新增多局历史；中央不放数字",
+        "全宽抽屉，桌面机台/日志/库存必须同屏",
+        "跑灯回scene不取消；离开机台视图按现有completePendingNow处理"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "door",
+      "title": "大门目的地弹层",
+      "task": "L02",
+      "reference": "references/door.png",
+      "container": "modal",
+      "approval": "蒙版目的地方向沿第三批可用反馈",
+      "states": [
+        {
+          "id": "0",
+          "label": "打开：无客背景",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "打开：有客背景",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "关闭",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "scrim",
+          "label": "全屏蒙版",
+          "rect": [
+            0,
+            0,
+            1280,
+            800
+          ],
+          "kind": "art",
+          "binding": "当前场景快照，不固定来客",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "panel",
+          "label": "出门去哪里",
+          "rect": [
+            430,
+            200,
+            570,
+            380
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "oldshop",
+          "label": "旧货铺",
+          "rect": [
+            454,
+            304,
+            520,
+            144
+          ],
+          "kind": "action",
+          "binding": "独立目的地",
+          "target": "shop-home",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "stay",
+          "label": "留在店里",
+          "rect": [
+            554,
+            496,
+            330,
+            58
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "scene",
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "UI-only:destination-open",
+        "UI-only:destination-select"
+      ],
+      "notes": [
+        "新增UI导航层，不新增领域旅行或费用"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "inventory",
+      "title": "库存与出售详情",
+      "task": "L03",
+      "reference": "references/inventory.png",
+      "container": "drawer",
+      "approval": "沿用代表图；原生字段/数量确认覆盖，不冒称单图终稿",
+      "states": [
+        {
+          "id": "0",
+          "label": "水果",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "杂物",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "组件",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "空列表",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "长列表",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "已安装不可出售",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "有搜箱任务",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "无搜箱任务",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "task",
+          "label": "搜箱任务条（无任务收起）",
+          "rect": [
+            370,
+            104,
+            850,
+            56
+          ],
+          "kind": "data",
+          "binding": "box任务与已揭晓件数",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "tabs",
+          "label": "水果 / 杂物 / 组件",
+          "rect": [
+            370,
+            174,
+            560,
+            54
+          ],
+          "kind": "data",
+          "binding": "invTab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "list",
+          "label": "物品列表",
+          "rect": [
+            370,
+            244,
+            560,
+            480
+          ],
+          "kind": "list",
+          "binding": "inventory.fruits / items",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "details",
+          "label": "名称/数量/单价/尾数",
+          "rect": [
+            960,
+            220,
+            280,
+            270
+          ],
+          "kind": "data",
+          "binding": "配置价格+实际试算",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "qty",
+          "label": "数量选择/预计所得",
+          "rect": [
+            978,
+            504,
+            244,
+            80
+          ],
+          "kind": "data",
+          "binding": "qty / quote",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "sell",
+          "label": "出售确认",
+          "rect": [
+            978,
+            602,
+            244,
+            48
+          ],
+          "kind": "action",
+          "binding": "sell-fruit / sell-junk / sell-component",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "remainder",
+          "label": "结算尾数",
+          "rect": [
+            978,
+            664,
+            244,
+            48
+          ],
+          "kind": "action",
+          "binding": "sell-remainder",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "inv-tab",
+        "sell-fruit",
+        "sell-remainder",
+        "sell-junk",
+        "sell-component",
+        "ws-pick"
+      ],
+      "notes": [
+        "仓库门直接进入本页；不提供箱子商店入口",
+        "待装组件可去改装；已装须先卸下；不把订单需求当冻结库存"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "shop-home",
+      "title": "旧货铺老板",
+      "task": "L04a",
+      "reference": "references/shop-home.png",
+      "container": "destination-wide",
+      "approval": "构图认可；一主灯与旧货陈列沿用",
+      "states": [
+        {
+          "id": "0",
+          "label": "老板待机",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "返回修理铺",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "owner",
+          "label": "旧货铺老板",
+          "rect": [
+            420,
+            180,
+            430,
+            380
+          ],
+          "kind": "art",
+          "binding": "NPC待最终人物资源",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "browse",
+          "label": "淘货",
+          "rect": [
+            300,
+            572,
+            350,
+            100
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "shop-boxes",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "buyback",
+          "label": "杂货收购",
+          "rect": [
+            680,
+            572,
+            350,
+            100
+          ],
+          "kind": "action",
+          "binding": "指定清单",
+          "target": "shop-buyback",
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "UI-only:shop-home",
+        "UI-only:shop-branch"
+      ],
+      "notes": [
+        "独立旧货铺，不关联仓库；两分支共享背景"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "shop-boxes",
+      "title": "淘货：选箱与购买",
+      "task": "L04b",
+      "reference": "references/shop-boxes.png",
+      "container": "destination-wide",
+      "approval": "第三批整体资源方向可用",
+      "states": [
+        {
+          "id": "0",
+          "label": "三箱可购",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "资金不足",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "已有搜箱任务",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "开奖中",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "不可写",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "确认报价变化",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "balance",
+          "label": "可用资金",
+          "rect": [
+            970,
+            20,
+            240,
+            52
+          ],
+          "kind": "data",
+          "binding": "available= cash - frozen",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "box0",
+          "label": "旧货箱",
+          "rect": [
+            150,
+            300,
+            320,
+            260
+          ],
+          "kind": "data",
+          "binding": "config BOX_TYPES",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "box1",
+          "label": "工坊箱",
+          "rect": [
+            510,
+            300,
+            320,
+            260
+          ],
+          "kind": "data",
+          "binding": "config BOX_TYPES",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "box2",
+          "label": "精选箱",
+          "rect": [
+            870,
+            300,
+            320,
+            260
+          ],
+          "kind": "data",
+          "binding": "config BOX_TYPES",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "buy0",
+          "label": "购买并搜箱",
+          "rect": [
+            160,
+            578,
+            300,
+            54
+          ],
+          "kind": "action",
+          "binding": "buy-box（先确认）",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "buy1",
+          "label": "购买并搜箱",
+          "rect": [
+            520,
+            578,
+            300,
+            54
+          ],
+          "kind": "action",
+          "binding": "buy-box（先确认）",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "buy2",
+          "label": "购买并搜箱",
+          "rect": [
+            880,
+            578,
+            300,
+            54
+          ],
+          "kind": "action",
+          "binding": "buy-box（先确认）",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "note",
+          "label": "可能杂物或组件，不保证升级",
+          "rect": [
+            300,
+            708,
+            700,
+            44
+          ],
+          "kind": "data",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "buy-box",
+        "nav:search",
+        "nav:inventory"
+      ],
+      "notes": [
+        "确认后才购箱定内容；已有任务可继续搜箱，不再买一箱",
+        "成功进入search；返回老板；全局关闭回大门焦点"
+      ],
+      "back": "shop-home",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "shop-buyback",
+      "title": "老板指定收购清单",
+      "task": "L04c",
+      "reference": "references/shop-buyback.png",
+      "container": "destination-wide",
+      "approval": "布局与收购数量含义暂定；交易契约待策划",
+      "states": [
+        {
+          "id": "0",
+          "label": "部分有货",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "全部无货",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "已收满",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "仅持有已装组件",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "选择组件实例",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "报价变化",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "owner",
+          "label": "店铺老板",
+          "rect": [
+            35,
+            165,
+            390,
+            520
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "requests",
+          "label": "收购清单：物品/类型/价格/老板还收",
+          "rect": [
+            480,
+            230,
+            480,
+            480
+          ],
+          "kind": "list",
+          "binding": "待产品定义 catalog，不能从背包反推",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "detail",
+          "label": "老板还收 / 我可出售 / 数量 / 报价",
+          "rect": [
+            982,
+            230,
+            262,
+            350
+          ],
+          "kind": "data",
+          "binding": "quota / eligible holdings / selected instance",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "sell",
+          "label": "出售给老板",
+          "rect": [
+            984,
+            614,
+            260,
+            60
+          ],
+          "kind": "action",
+          "binding": "产品契约未定；仅占位",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "PROPOSED:catalog-select",
+        "PROPOSED:buyback-submit"
+      ],
+      "notes": [
+        "旧图可售字段已废止，以老板还收数量为准",
+        "杂物与组件混排；类型/最终文案/额度/刷新/品质匹配待策划",
+        "先接UI占位；不得直接用SellItem冒充带额度的店铺收购"
+      ],
+      "back": "shop-home",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "search",
+      "title": "实体箱搜寻与占格蒙版",
+      "task": "L05",
+      "reference": "references/search.png",
+      "container": "drawer-wide",
+      "approval": "构图与第六轮蒙版均已确认",
+      "states": [
+        {
+          "id": "0",
+          "label": "无任务",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "整箱opening",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "逐件揭晓",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "离页继续",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "隐藏暂停",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "恢复任务",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "全部入库",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "crate",
+          "label": "实体箱内格盘：按实际entry.cells布局",
+          "rect": [
+            150,
+            156,
+            780,
+            560
+          ],
+          "kind": "list",
+          "binding": "box.layout / entries.cells，12/16/20格来自配置",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "current",
+          "label": "揭晓信息：只显示已知项",
+          "rect": [
+            960,
+            176,
+            280,
+            280
+          ],
+          "kind": "data",
+          "binding": "已揭晓名称与品质；未知不得进DOM",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "leave",
+          "label": "离开，稍后查看",
+          "rect": [
+            960,
+            500,
+            280,
+            54
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "scene",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "inventory",
+          "label": "查看库存",
+          "rect": [
+            960,
+            574,
+            280,
+            54
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "inventory",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "workshop",
+          "label": "入库后去改装",
+          "rect": [
+            960,
+            648,
+            280,
+            54
+          ],
+          "kind": "action",
+          "binding": "",
+          "target": "workshop",
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "nav:scene",
+        "nav:inventory",
+        "nav:workshop",
+        "nav:shop"
+      ],
+      "notes": [
+        "待开/当前按整件占格盖中性蒙版；当前只加固定弧循环圈",
+        "不显示问号/品质/名称/单件百分比/倒计时/搜寻中文字",
+        "离页可见继续；隐藏按实际暂停规则；整箱完成自动入库"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "workshop",
+      "title": "正面开门机台：组件安装",
+      "task": "L06",
+      "reference": "references/workshop.png",
+      "container": "drawer-wide",
+      "approval": "组件界面暂用，更多升级行为待产品",
+      "states": [
+        {
+          "id": "0",
+          "label": "空槽",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "候选选中",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "已安装",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "替换",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "卸下",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "不可安装",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "无候选",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "长效果",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "door",
+          "label": "前门向左打开：灯板/按键背面",
+          "rect": [
+            100,
+            90,
+            365,
+            620
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "body",
+          "label": "机台本体",
+          "rect": [
+            480,
+            80,
+            430,
+            650
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "slot0",
+          "label": "通用槽 1",
+          "rect": [
+            565,
+            200,
+            170,
+            125
+          ],
+          "kind": "action",
+          "binding": "machine.slots；不限定费用/产量/权重",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "slot1",
+          "label": "通用槽 2",
+          "rect": [
+            565,
+            355,
+            170,
+            125
+          ],
+          "kind": "action",
+          "binding": "machine.slots；不限定费用/产量/权重",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "slot2",
+          "label": "通用槽 3",
+          "rect": [
+            565,
+            510,
+            170,
+            125
+          ],
+          "kind": "action",
+          "binding": "machine.slots；不限定费用/产量/权重",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "candidates",
+          "label": "待装组件列表",
+          "rect": [
+            970,
+            140,
+            280,
+            180
+          ],
+          "kind": "list",
+          "binding": "warehouse components",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "effect",
+          "label": "所选件/效果前后/真实原因",
+          "rect": [
+            970,
+            336,
+            280,
+            220
+          ],
+          "kind": "data",
+          "binding": "trial / applied modifiers",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "install",
+          "label": "安装或替换确认",
+          "rect": [
+            970,
+            592,
+            280,
+            52
+          ],
+          "kind": "action",
+          "binding": "ws-install",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "uninstall",
+          "label": "卸下回仓",
+          "rect": [
+            970,
+            662,
+            280,
+            52
+          ],
+          "kind": "action",
+          "binding": "ws-uninstall",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "ws-select",
+        "ws-install",
+        "ws-uninstall",
+        "ws-pick"
+      ],
+      "notes": [
+        "部件与机台物理槽位连线；替换旧件回仓",
+        "图中效果数值不定义规则，三槽均通用"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "phone-orders",
+      "title": "手机预定",
+      "task": "L07",
+      "reference": "references/phone-orders.png",
+      "container": "phone-wide",
+      "approval": "手机突出/左下库存板比例确认；内容派生沿用",
+      "states": [
+        {
+          "id": "0",
+          "label": "待接",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "履约中足量",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "履约中缺货",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "将到期",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "搜箱暂停",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "历史",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "空",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "长列表",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "stock",
+          "label": "左下库存板：八水果/本单缺口",
+          "rect": [
+            220,
+            320,
+            310,
+            410
+          ],
+          "kind": "list",
+          "binding": "inventory.fruits 与订单需求同源",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "phone",
+          "label": "竖向手机壳",
+          "rect": [
+            560,
+            12,
+            430,
+            760
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "header",
+          "label": "手机标题/可用资金",
+          "rect": [
+            580,
+            80,
+            390,
+            64
+          ],
+          "kind": "data",
+          "binding": "available / phoneTab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "tabs",
+          "label": "群聊 / 预定 / 客户 / 价目",
+          "rect": [
+            580,
+            150,
+            390,
+            52
+          ],
+          "kind": "data",
+          "binding": "phone-tab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "content",
+          "label": "手机内容（内部纵向滚动）",
+          "rect": [
+            586,
+            214,
+            378,
+            334
+          ],
+          "kind": "list",
+          "binding": "phone.ts / orders.ts",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "actions",
+          "label": "主要/次要操作（单按钮至少44px）",
+          "rect": [
+            586,
+            560,
+            378,
+            144
+          ],
+          "kind": "action",
+          "binding": "领域试算及真实结果",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "hint",
+          "label": "操作后果/计时原因",
+          "rect": [
+            586,
+            718,
+            378,
+            36
+          ],
+          "kind": "data",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "phone-tab",
+        "order-tab",
+        "order-accept",
+        "order-reject",
+        "order-deliver",
+        "order-cancel",
+        "nav:visit"
+      ],
+      "notes": [
+        "不让库存板抢手机；窄屏手机优先、库存摘要折叠",
+        "手写数值/擦痕/水果磁贴为美术；动态字段仍原生",
+        "无自由聊天输入，不新增价格编辑；接单冻结赔偿、报酬含货款",
+        "取消/超时罚没冻结赔偿；搜箱/离线暂停只按系统事实"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "phone-chat",
+      "title": "手机群聊",
+      "task": "L09",
+      "reference": "references/phone-chat.png",
+      "container": "phone-wide",
+      "approval": "手机突出/左下库存板比例确认；内容派生沿用",
+      "states": [
+        {
+          "id": "0",
+          "label": "有动态",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "空记录",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "来客提醒",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "功能关闭",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "stock",
+          "label": "左下库存板：八水果/本单缺口",
+          "rect": [
+            220,
+            320,
+            310,
+            410
+          ],
+          "kind": "list",
+          "binding": "inventory.fruits 与订单需求同源",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "phone",
+          "label": "竖向手机壳",
+          "rect": [
+            560,
+            12,
+            430,
+            760
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "header",
+          "label": "手机标题/可用资金",
+          "rect": [
+            580,
+            80,
+            390,
+            64
+          ],
+          "kind": "data",
+          "binding": "available / phoneTab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "tabs",
+          "label": "群聊 / 预定 / 客户 / 价目",
+          "rect": [
+            580,
+            150,
+            390,
+            52
+          ],
+          "kind": "data",
+          "binding": "phone-tab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "content",
+          "label": "手机内容（内部纵向滚动）",
+          "rect": [
+            586,
+            214,
+            378,
+            334
+          ],
+          "kind": "list",
+          "binding": "phone.ts / orders.ts",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "actions",
+          "label": "主要/次要操作（单按钮至少44px）",
+          "rect": [
+            586,
+            560,
+            378,
+            144
+          ],
+          "kind": "action",
+          "binding": "领域试算及真实结果",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "hint",
+          "label": "操作后果/计时原因",
+          "rect": [
+            586,
+            718,
+            378,
+            36
+          ],
+          "kind": "data",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "phone-tab",
+        "order-tab",
+        "order-accept",
+        "order-reject",
+        "order-deliver",
+        "order-cancel",
+        "nav:visit"
+      ],
+      "notes": [
+        "不让库存板抢手机；窄屏手机优先、库存摘要折叠",
+        "手写数值/擦痕/水果磁贴为美术；动态字段仍原生",
+        "无自由聊天输入，不新增价格编辑；接单冻结赔偿、报酬含货款",
+        "取消/超时罚没冻结赔偿；搜箱/离线暂停只按系统事实"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "phone-customers",
+      "title": "手机客户",
+      "task": "L09",
+      "reference": "references/phone-customers.png",
+      "container": "phone-wide",
+      "approval": "手机突出/左下库存板比例确认；内容派生沿用",
+      "states": [
+        {
+          "id": "0",
+          "label": "未知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "已知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "无客户",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "长名字",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "stock",
+          "label": "左下库存板：八水果/本单缺口",
+          "rect": [
+            220,
+            320,
+            310,
+            410
+          ],
+          "kind": "list",
+          "binding": "inventory.fruits 与订单需求同源",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "phone",
+          "label": "竖向手机壳",
+          "rect": [
+            560,
+            12,
+            430,
+            760
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "header",
+          "label": "手机标题/可用资金",
+          "rect": [
+            580,
+            80,
+            390,
+            64
+          ],
+          "kind": "data",
+          "binding": "available / phoneTab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "tabs",
+          "label": "群聊 / 预定 / 客户 / 价目",
+          "rect": [
+            580,
+            150,
+            390,
+            52
+          ],
+          "kind": "data",
+          "binding": "phone-tab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "content",
+          "label": "手机内容（内部纵向滚动）",
+          "rect": [
+            586,
+            214,
+            378,
+            334
+          ],
+          "kind": "list",
+          "binding": "phone.ts / orders.ts",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "actions",
+          "label": "主要/次要操作（单按钮至少44px）",
+          "rect": [
+            586,
+            560,
+            378,
+            144
+          ],
+          "kind": "action",
+          "binding": "领域试算及真实结果",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "hint",
+          "label": "操作后果/计时原因",
+          "rect": [
+            586,
+            718,
+            378,
+            36
+          ],
+          "kind": "data",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "phone-tab",
+        "order-tab",
+        "order-accept",
+        "order-reject",
+        "order-deliver",
+        "order-cancel",
+        "nav:visit"
+      ],
+      "notes": [
+        "不让库存板抢手机；窄屏手机优先、库存摘要折叠",
+        "手写数值/擦痕/水果磁贴为美术；动态字段仍原生",
+        "无自由聊天输入，不新增价格编辑；接单冻结赔偿、报酬含货款",
+        "取消/超时罚没冻结赔偿；搜箱/离线暂停只按系统事实"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "phone-prices",
+      "title": "手机价目",
+      "task": "L09",
+      "reference": "references/phone-prices.png",
+      "container": "phone-wide",
+      "approval": "手机突出/左下库存板比例确认；内容派生沿用",
+      "states": [
+        {
+          "id": "0",
+          "label": "八水果",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "三箱",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "长说明",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "stock",
+          "label": "左下库存板：八水果/本单缺口",
+          "rect": [
+            220,
+            320,
+            310,
+            410
+          ],
+          "kind": "list",
+          "binding": "inventory.fruits 与订单需求同源",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "phone",
+          "label": "竖向手机壳",
+          "rect": [
+            560,
+            12,
+            430,
+            760
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "header",
+          "label": "手机标题/可用资金",
+          "rect": [
+            580,
+            80,
+            390,
+            64
+          ],
+          "kind": "data",
+          "binding": "available / phoneTab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "tabs",
+          "label": "群聊 / 预定 / 客户 / 价目",
+          "rect": [
+            580,
+            150,
+            390,
+            52
+          ],
+          "kind": "data",
+          "binding": "phone-tab",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "content",
+          "label": "手机内容（内部纵向滚动）",
+          "rect": [
+            586,
+            214,
+            378,
+            334
+          ],
+          "kind": "list",
+          "binding": "phone.ts / orders.ts",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "actions",
+          "label": "主要/次要操作（单按钮至少44px）",
+          "rect": [
+            586,
+            560,
+            378,
+            144
+          ],
+          "kind": "action",
+          "binding": "领域试算及真实结果",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "hint",
+          "label": "操作后果/计时原因",
+          "rect": [
+            586,
+            718,
+            378,
+            36
+          ],
+          "kind": "data",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "phone-tab",
+        "order-tab",
+        "order-accept",
+        "order-reject",
+        "order-deliver",
+        "order-cancel",
+        "nav:visit"
+      ],
+      "notes": [
+        "不让库存板抢手机；窄屏手机优先、库存摘要折叠",
+        "手写数值/擦痕/水果磁贴为美术；动态字段仍原生",
+        "无自由聊天输入，不新增价格编辑；接单冻结赔偿、报酬含货款",
+        "取消/超时罚没冻结赔偿；搜箱/离线暂停只按系统事实"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "visit",
+      "title": "接待主态",
+      "task": "L08",
+      "reference": "references/visit.png",
+      "container": "reception-overlay",
+      "approval": "接待三态布局认可；视线已定向修补",
+      "states": [
+        {
+          "id": "0",
+          "label": "新客未知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "已知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "无整果",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "社群已满",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "等候结束",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "不可写",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "结果入群",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "结果未入群",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "8",
+          "label": "已入群再访待产品",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "characters",
+          "label": "阿荣看向客户；保留人物与柜台",
+          "rect": [
+            90,
+            180,
+            530,
+            570
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "card",
+          "label": "姓名/等候/社群/已知偏好",
+          "rect": [
+            760,
+            180,
+            420,
+            220
+          ],
+          "kind": "data",
+          "binding": "activeVisit / Customer / discovered preference",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "gift",
+          "label": "赠送品尝",
+          "rect": [
+            774,
+            488,
+            194,
+            144
+          ],
+          "kind": "action",
+          "binding": "只进入选择",
+          "target": "gift",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "promotion",
+          "label": "推销",
+          "rect": [
+            982,
+            488,
+            194,
+            144
+          ],
+          "kind": "action",
+          "binding": "只进入介绍",
+          "target": "promotion",
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "discover",
+          "label": "了解偏好",
+          "rect": [
+            982,
+            420,
+            194,
+            48
+          ],
+          "kind": "action",
+          "binding": "visit-discover",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "dismiss",
+          "label": "送客",
+          "rect": [
+            800,
+            660,
+            340,
+            44
+          ],
+          "kind": "action",
+          "binding": "visit-dismiss",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "visit-discover",
+        "visit-gift",
+        "visit-recommend",
+        "visit-dismiss"
+      ],
+      "notes": [
+        "赠果消耗1枚整果，结束来访，未入群不返还",
+        "推销入口不提交，开始按钮提交一次；只按真实事件给结果",
+        "当前推销是尝试入群，非当面买卖；不承诺立即订单",
+        "无客不能开空接待；已入群再访表现由策划收口"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "gift",
+      "title": "赠送品尝",
+      "task": "L08",
+      "reference": "references/gift.png",
+      "container": "reception-overlay",
+      "approval": "接待三态布局认可；视线已定向修补",
+      "states": [
+        {
+          "id": "0",
+          "label": "新客未知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "已知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "无整果",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "社群已满",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "等候结束",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "不可写",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "结果入群",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "结果未入群",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "8",
+          "label": "已入群再访待产品",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "characters",
+          "label": "阿荣看向客户；保留人物与柜台",
+          "rect": [
+            90,
+            180,
+            530,
+            570
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "card",
+          "label": "姓名/等候/社群/已知偏好",
+          "rect": [
+            760,
+            180,
+            420,
+            220
+          ],
+          "kind": "data",
+          "binding": "activeVisit / Customer / discovered preference",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "choices",
+          "label": "八水果选择",
+          "rect": [
+            774,
+            416,
+            400,
+            194
+          ],
+          "kind": "list",
+          "binding": "整果持有/偏好",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "submit",
+          "label": "赠果确认",
+          "rect": [
+            774,
+            630,
+            400,
+            58
+          ],
+          "kind": "action",
+          "binding": "visit-gift",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "visit-discover",
+        "visit-gift",
+        "visit-recommend",
+        "visit-dismiss"
+      ],
+      "notes": [
+        "赠果消耗1枚整果，结束来访，未入群不返还",
+        "推销入口不提交，开始按钮提交一次；只按真实事件给结果",
+        "当前推销是尝试入群，非当面买卖；不承诺立即订单",
+        "无客不能开空接待；已入群再访表现由策划收口"
+      ],
+      "back": "visit",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "promotion",
+      "title": "推销介绍",
+      "task": "L08",
+      "reference": "references/promotion.png",
+      "container": "reception-overlay",
+      "approval": "接待三态布局认可；视线已定向修补",
+      "states": [
+        {
+          "id": "0",
+          "label": "新客未知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "已知偏好",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "无整果",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "社群已满",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "等候结束",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "不可写",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "结果入群",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "结果未入群",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "8",
+          "label": "已入群再访待产品",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "characters",
+          "label": "阿荣看向客户；保留人物与柜台",
+          "rect": [
+            90,
+            180,
+            530,
+            570
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "card",
+          "label": "姓名/等候/社群/已知偏好",
+          "rect": [
+            760,
+            180,
+            420,
+            220
+          ],
+          "kind": "data",
+          "binding": "activeVisit / Customer / discovered preference",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "choices",
+          "label": "介绍与互动后果",
+          "rect": [
+            774,
+            416,
+            400,
+            194
+          ],
+          "kind": "list",
+          "binding": "不扣果、一次互动、结果不保证",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "submit",
+          "label": "开始推销",
+          "rect": [
+            774,
+            630,
+            400,
+            58
+          ],
+          "kind": "action",
+          "binding": "visit-recommend",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "visit-discover",
+        "visit-gift",
+        "visit-recommend",
+        "visit-dismiss"
+      ],
+      "notes": [
+        "赠果消耗1枚整果，结束来访，未入群不返还",
+        "推销入口不提交，开始按钮提交一次；只按真实事件给结果",
+        "当前推销是尝试入群，非当面买卖；不承诺立即订单",
+        "无客不能开空接待；已入群再访表现由策划收口"
+      ],
+      "back": "visit",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "settings",
+      "title": "设置",
+      "task": "L11",
+      "reference": "references/settings.png",
+      "container": "system-folder",
+      "approval": "第六批布局和代表状态样式已确认",
+      "states": [
+        {
+          "id": "0",
+          "label": "默认",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "长内容",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "高对比",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "减少动态",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "folder",
+          "label": "资料夹底",
+          "rect": [
+            180,
+            100,
+            930,
+            640
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "left",
+          "label": "显示/存档",
+          "rect": [
+            280,
+            230,
+            450,
+            320
+          ],
+          "kind": "list",
+          "binding": "system.ts",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "right",
+          "label": "存档工具",
+          "rect": [
+            760,
+            230,
+            300,
+            320
+          ],
+          "kind": "list",
+          "binding": "system.ts / recoveryCheck",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "primary",
+          "label": "主要动作",
+          "rect": [
+            300,
+            580,
+            240,
+            54
+          ],
+          "kind": "action",
+          "binding": "按模式映射，见系统样板",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "secondary",
+          "label": "次要/危险操作",
+          "rect": [
+            600,
+            580,
+            350,
+            54
+          ],
+          "kind": "action",
+          "binding": "导入/新开需确认",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "pref-reduced",
+        "pref-contrast",
+        "export-save",
+        "import-save",
+        "new-game",
+        "save-retry",
+        "save-reconcile",
+        "takeover",
+        "refresh",
+        "export-raw",
+        "recovery-claim",
+        "prologue-replay"
+      ],
+      "notes": [
+        "新开保留两次确认；版本过新不写入；原文导出入口不丢",
+        "音频制作独立；真实声音能力落地后再补音量控件",
+        "完整故障细分与交互见 system-sample/index.html"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "help",
+      "title": "经营手册",
+      "task": "L11",
+      "reference": "references/help.png",
+      "container": "system-folder",
+      "approval": "第六批布局和代表状态样式已确认",
+      "states": [
+        {
+          "id": "0",
+          "label": "默认",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "长内容",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "高对比",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "减少动态",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "folder",
+          "label": "资料夹底",
+          "rect": [
+            180,
+            100,
+            930,
+            640
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "left",
+          "label": "目录",
+          "rect": [
+            280,
+            230,
+            450,
+            320
+          ],
+          "kind": "list",
+          "binding": "system.ts",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "right",
+          "label": "正文",
+          "rect": [
+            760,
+            230,
+            300,
+            320
+          ],
+          "kind": "list",
+          "binding": "system.ts / recoveryCheck",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "primary",
+          "label": "主要动作",
+          "rect": [
+            300,
+            580,
+            240,
+            54
+          ],
+          "kind": "action",
+          "binding": "按模式映射，见系统样板",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "secondary",
+          "label": "次要/危险操作",
+          "rect": [
+            600,
+            580,
+            350,
+            54
+          ],
+          "kind": "action",
+          "binding": "导入/新开需确认",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "pref-reduced",
+        "pref-contrast",
+        "export-save",
+        "import-save",
+        "new-game",
+        "save-retry",
+        "save-reconcile",
+        "takeover",
+        "refresh",
+        "export-raw",
+        "recovery-claim",
+        "prologue-replay"
+      ],
+      "notes": [
+        "新开保留两次确认；版本过新不写入；原文导出入口不丢",
+        "音频制作独立；真实声音能力落地后再补音量控件",
+        "完整故障细分与交互见 system-sample/index.html"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "recovery",
+      "title": "恢复与存档",
+      "task": "L11",
+      "reference": "references/recovery.png",
+      "container": "system-folder",
+      "approval": "第六批布局和代表状态样式已确认",
+      "states": [
+        {
+          "id": "0",
+          "label": "可写",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "保存失败",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "待核对",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "只读",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "不支持锁",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "两槽损坏",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "版本过新",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "7",
+          "label": "加载中",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "folder",
+          "label": "资料夹底",
+          "rect": [
+            180,
+            100,
+            930,
+            640
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "left",
+          "label": "存档状态/最近保存",
+          "rect": [
+            280,
+            230,
+            450,
+            320
+          ],
+          "kind": "list",
+          "binding": "system.ts",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "right",
+          "label": "机器校准资格/报价",
+          "rect": [
+            760,
+            230,
+            300,
+            320
+          ],
+          "kind": "list",
+          "binding": "system.ts / recoveryCheck",
+          "target": null,
+          "layer": 10,
+          "scroll": "internal"
+        },
+        {
+          "id": "primary",
+          "label": "主要动作",
+          "rect": [
+            300,
+            580,
+            240,
+            54
+          ],
+          "kind": "action",
+          "binding": "按模式映射，见系统样板",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        },
+        {
+          "id": "secondary",
+          "label": "次要/危险操作",
+          "rect": [
+            600,
+            580,
+            350,
+            54
+          ],
+          "kind": "action",
+          "binding": "导入/新开需确认",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "pref-reduced",
+        "pref-contrast",
+        "export-save",
+        "import-save",
+        "new-game",
+        "save-retry",
+        "save-reconcile",
+        "takeover",
+        "refresh",
+        "export-raw",
+        "recovery-claim",
+        "prologue-replay"
+      ],
+      "notes": [
+        "新开保留两次确认；版本过新不写入；原文导出入口不丢",
+        "音频制作独立；真实声音能力落地后再补音量控件",
+        "完整故障细分与交互见 system-sample/index.html"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    },
+    {
+      "id": "prologue",
+      "title": "独立序章：九镜演出",
+      "task": "L10",
+      "reference": "references/prologue.png",
+      "container": "standalone",
+      "approval": "故事与漫画方向认可；音频不通过，独立处理",
+      "states": [
+        {
+          "id": "0",
+          "label": "播放",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "1",
+          "label": "暂停",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "2",
+          "label": "第5镜教学停点",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "3",
+          "label": "条件满足续播",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "4",
+          "label": "跳过",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "5",
+          "label": "回看",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        },
+        {
+          "id": "6",
+          "label": "恢复",
+          "verification": "接入后按状态契约验证；本包只展示占位"
+        }
+      ],
+      "regions": [
+        {
+          "id": "frame",
+          "label": "独立镜头画面",
+          "rect": [
+            0,
+            0,
+            1280,
+            800
+          ],
+          "kind": "art",
+          "binding": "",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "subtitle",
+          "label": "独立字幕安全区",
+          "rect": [
+            128,
+            650,
+            1024,
+            104
+          ],
+          "kind": "data",
+          "binding": "timeline / story",
+          "target": null,
+          "layer": 10,
+          "scroll": "none"
+        },
+        {
+          "id": "skip",
+          "label": "跳过演出",
+          "rect": [
+            1130,
+            24,
+            126,
+            44
+          ],
+          "kind": "action",
+          "binding": "不替代领域事务",
+          "target": null,
+          "layer": 20,
+          "scroll": "none"
+        }
+      ],
+      "actions": [
+        "UI-only:prologue-player"
+      ],
+      "notes": [
+        "非主界面底部对白；第5镜后交教学试机",
+        "06须真实结果且整果；07试吃按消费口径；回看不重复发奖/扣果",
+        "操作目标提示与阶段反馈未随本次确认，另列视觉待看"
+      ],
+      "back": "scene",
+      "geometryStatus": "Agent设计坐标；用户已定方向不等于逐像素验收",
+      "runtimeVerified": false
+    }
+  ]
+}
