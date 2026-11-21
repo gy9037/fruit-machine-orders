@@ -1,1 +1,1 @@
-export function externalRefs(file: string, text: string): string[];
+export function externalRefs(file: string, input: string | Uint8Array): string[];
