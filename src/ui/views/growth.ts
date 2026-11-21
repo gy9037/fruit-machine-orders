@@ -7,6 +7,7 @@ import { upgradeCostMinor, upgradeSalesNeedMinor } from '../../domain/machine-ru
 import { availableFruit } from '../../domain/fruit-reserve';
 import { growthBoard, growthChrome } from '../../domain/growth';
 import type { GrowthBoardStage, GrowthLine } from '../../domain/growth';
+import { renderLiveStageNotice, renderStageReviewButton } from './stage-notice';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc } from '../format';
@@ -151,6 +152,32 @@ function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): 
   }).join('');
 }
 
+const DONE_WORD = '已达成';
+/** 2、3、4 件写成中文，小标签里不出现阿拉伯数字。 */
+const DONE_COUNT = ['', '', '两', '三', '四'] as const;
+
+/** 展开气泡的一行：任务名和「已达成」之间一个空格。 */
+export function growthDoneLine(title: string): string {
+  return `${title} ${DONE_WORD}`;
+}
+
+/** 收起小标签。一件贴在一起；多件用任务页顺序的最后一件，中间没有空格。 */
+export function growthDoneChip(titles: readonly string[]): string {
+  const last = titles[titles.length - 1] ?? '';
+  if (titles.length <= 1) return `${last}${DONE_WORD}`;
+  const count = DONE_COUNT[titles.length] ?? '';
+  return `${last}等${count}件${DONE_WORD}`;
+}
+
+function achievedTitle(titles: readonly string[]): string {
+  const rows = titles.map((title) => `<li>${esc(growthDoneLine(title))}</li>`).join('');
+  return `<ul class="growth-done-list" data-testid="growth-intro-title">${rows}</ul>`;
+}
+
+function progressTitle(view: ReturnType<typeof growthChrome>): string {
+  return `<h4 data-testid="growth-intro-title">${esc(view.stageName)} <span class="num" data-testid="growth-progress">${esc(view.progress)}</span></h4>`;
+}
+
 /** 气泡只说下一件没完成的事。完整条件留在任务面板的成长页签。 */
 function summaryBubble(ctx: Ctx, view: ReturnType<typeof growthChrome>): { lineTitle: string; action: string; label: string } {
   if (view.achieved) {
@@ -164,29 +191,36 @@ function summaryBubble(ctx: Ctx, view: ReturnType<typeof growthChrome>): { lineT
 
 export function renderGrowthSummary(ctx: Ctx): string {
   if (ctx.state === null) return '';
+  const notice = renderLiveStageNotice(ctx);
   const view = growthChrome(ctx.state, ctx.config);
-  if (!view.visible) return '';
+  if (!view.visible) return notice;
   const expanded = ctx.ui?.growthOpen ?? !ctx.state.growth.introDismissed;
-  const chip = `${esc(view.stageName)} ${esc(view.progress)}${view.achieved ? ' 已达成' : ''}`;
+  // 只在这一次渲染真的画出完成卡时收起气泡。离开店铺的抽屉页不画卡，气泡按原条件出现。
+  // 任务弹层打开时卡片 HTML 仍在，只是样式先藏起来，气泡继续收着。收起记录不改。
+  if (notice !== '' && expanded) return notice;
+  const chip = esc(view.achieved ? growthDoneChip(view.achievedTitles) : `${view.stageName} ${view.progress}`);
   if (!expanded) {
-    return `<button type="button" class="growth-chip" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>`;
+    // 窄窗口的小标签挂在顶栏下方，会压住完成卡。这一次画出完成卡时加上标记，由样式在窄窗口藏起。收起记录不改。
+    const covered = notice !== '' ? ' is-with-notice' : '';
+    return `<button type="button" class="growth-chip${covered}" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>${notice}`;
   }
   const next = summaryBubble(ctx, view);
   const step = next.lineTitle === '' ? '' : `<p class="growth-next-line">下一步：${esc(next.lineTitle)}</p>`;
+  const heading = view.achieved ? achievedTitle(view.achievedTitles) : progressTitle(view);
   return `<span class="growth-bubble-arrow" data-testid="growth-bubble-arrow" aria-hidden="true"></span>
   <aside class="growth-summary" data-testid="growth-summary" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">
     <button type="button" class="growth-fold" data-action="growth-dismiss" data-testid="growth-intro-dismiss" aria-label="收起">×</button>
-    <h4 data-testid="growth-intro-title">${esc(view.stageName)} <span class="num" data-testid="growth-progress">${esc(view.progress)}</span>${view.achieved ? ' 已达成' : ''}</h4>
+    ${heading}
     ${step}
     <div class="growth-bubble-actions">
       <button type="button" class="growth-go" data-action="growth-go" data-arg="${esc(next.action)}" data-testid="growth-next">${esc(next.label)}</button>
       <button type="button" class="growth-all" data-action="growth-go" data-arg="growth" data-testid="growth-all">全部目标 ›</button>
     </div>
     <p class="growth-pilot sr" data-testid="growth-pilot">${esc(view.pilotNotice)}</p>
-  </aside>`;
+  </aside>${notice}`;
 }
 
-function stageHead(stage: GrowthBoardStage, opened: boolean): string {
+function stageHead(ctx: Ctx, stage: GrowthBoardStage, opened: boolean): string {
   const collapsed = stage.achieved && !opened;
   const reward = stage.rewardCoins <= 0 ? '' : `<p class="task-reward"><span class="num">${stage.rewardCoins} 币</span></p>`;
   const claim = stage.claimable
@@ -195,11 +229,12 @@ function stageHead(stage: GrowthBoardStage, opened: boolean): string {
   const track = collapsed
     ? ''
     : `<button type="button" class="${stage.claimable ? 'task-link' : 'task-action'}" data-action="growth-track" data-arg="${esc(stage.id)}" data-testid="growth-track-${esc(stage.id)}">${stage.tracked ? '追踪中' : '追踪'}</button>`;
+  const review = stage.id === 'R4' && stage.achieved ? renderStageReviewButton(ctx) : '';
   const toggle = stage.achieved
     ? `<button type="button" class="task-link" data-action="growth-stage-toggle" data-arg="${esc(stage.id)}"${opened ? '' : ` data-testid="growth-open-${esc(stage.id)}"`}>${opened ? '收起' : '展开'}</button>`
     : '';
   const settled = collapsed ? `<span class="growth-settled" data-testid="growth-status-${esc(stage.id)}">已永久记下</span>` : '';
-  return `<div class="growth-stage-head"><h3>${esc(stage.name)}</h3>${settled}${reward}<div class="task-actions">${claim}${track}${toggle}</div></div>`;
+  return `<div class="growth-stage-head"><h3>${esc(stage.name)}</h3>${settled}${reward}<div class="task-actions">${claim}${track}${toggle}${review}</div></div>`;
 }
 
 function stageStatus(stage: GrowthBoardStage): string {
@@ -219,7 +254,7 @@ export function renderGrowthBoard(ctx: Ctx): string {
   const rows = ordered.map((stage) => {
     const opened = stage.achieved && ctx.ui.growthStageOpen === stage.id;
     const collapsed = stage.achieved && !opened;
-    const head = stageHead(stage, opened);
+    const head = stageHead(ctx, stage, opened);
     if (collapsed) {
       return `<li class="growth-stage is-ready is-collapsed${stage.claimable ? ' is-claimable' : ''}" data-testid="growth-stage" data-stage="${esc(stage.id)}" data-current="${stage === current ? 'true' : 'false'}">
         ${head}

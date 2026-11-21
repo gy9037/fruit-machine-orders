@@ -2,11 +2,35 @@
 .global-chrome .growth-chip {
   flex: none;
   min-width: 0;
-  max-width: 12em;
+  max-width: none;
   padding: 4px 8px;
   color: #1a1208;
   background: #f3e0b0;
   border-color: #6a4b24;
+}
+/* 顶栏按钮悬停会把文字改成浅色。小标签底色是米色，悬停和聚焦仍用深色字。描边沿用顶栏高亮。 */
+.global-chrome .growth-chip:hover,
+.global-chrome .growth-chip:focus-visible {
+  color: #1a1208;
+}
+/* 窄窗口顶栏排不下完整任务名。小标签改挂到顶栏下方靠右，不占这一行的宽度。 */
+@media (max-width: 1100px) {
+  .global-chrome .growth-chip {
+    position: fixed;
+    top: calc(var(--banner-h, 0px) + 62px);
+    right: 8px;
+    left: auto;
+    z-index: 8;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    height: auto;
+    min-height: 32px;
+    white-space: normal;
+    line-height: 1.35;
+    text-align: left;
+  }
+  .global-chrome .growth-chip.is-with-notice { display: none; }
 }
 .growth-anchor { position: relative; display: inline-flex; align-items: center; flex: none; gap: 6px; }
 .growth-anchor.is-open > [data-testid="quick-order-overlay"] {
@@ -55,6 +79,14 @@
   font-weight: 600;
 }
 .growth-summary h4 .num { color: #07a35a; margin-left: 6px; }
+.growth-summary .growth-done-list {
+  margin: 0 36px 6px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 23px;
+}
+.growth-summary .growth-done-list li { margin: 0; }
 .growth-summary .growth-next-line {
   margin: 0 0 12px;
   font-size: 16px;
@@ -176,3 +208,109 @@
 .high-contrast .growth-summary h4 .num { color: #7dffb2; }
 .high-contrast .global-chrome .growth-summary button.growth-go { background: #07a35a; color: #fff; }
 .high-contrast .growth-anchor.is-open > [data-testid="quick-order-overlay"] { border-color: #ffd76a; }
+
+/* #209 第一阶段完成提示。不遮全屏，挂在顶栏下方、机台左侧的空档。 */
+.growth-stage-notice {
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 14px 16px;
+  color: #1a1208;
+  background: #fff;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  font: 16px/1.45 var(--hud-font, sans-serif);
+  pointer-events: auto;
+}
+.growth-stage-notice.is-live {
+  position: fixed;
+  z-index: 6;
+  top: calc(var(--banner-h, 0px) + 68px);
+  left: 16px;
+}
+.growth-stage-notice.is-review {
+  display: block;
+  position: fixed;
+  z-index: 5;
+  top: 12px;
+  /* 任务弹层有 translateY，fixed 相对弹层。这个 left 把卡片送回视口左缘，不压右侧机台。 */
+  left: calc(min(860px, 100vw - 32px) * 2 / 3 - 100vw + 36px);
+  right: auto;
+}
+/* 任务页、手机和其他抽屉打开时，待确认卡不要留在弹层后面。回到店铺后这些标记消失，卡片恢复。 */
+[data-region=quicknav][aria-hidden=true] .growth-stage-notice.is-live,
+.app:has([data-testid=drawer]) .growth-stage-notice.is-live {
+  display: none;
+}
+.growth-stage-notice h4,
+.growth-stage-notice p { margin: 0; }
+.growth-stage-notice h4 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.growth-stage-notice-body {
+  font-size: 16px;
+  line-height: 1.45;
+  color: #333;
+}
+.growth-stage-notice-hook {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #5c4a31;
+}
+.growth-stage-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.growth-stage-notice button,
+.growth-stage-notice .growth-stage-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 6px;
+  font: 600 16px/1.2 var(--hud-font, sans-serif);
+  white-space: nowrap;
+  color: #fff;
+  background: #07a35a;
+  cursor: pointer;
+}
+.global-chrome .growth-stage-notice button {
+  height: auto;
+  color: #fff;
+  background: #07a35a;
+  border: 0;
+}
+.growth-stage-notice .growth-stage-claim,
+.global-chrome .growth-stage-notice button.growth-stage-claim {
+  color: #1a1208;
+  background: #f4e4c4;
+}
+.quick-orders .growth-board button.growth-stage-review {
+  background: transparent;
+  border-color: transparent;
+  color: #f6e6c4;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.high-contrast .growth-stage-notice,
+.high-contrast .growth-stage-notice button,
+.high-contrast .growth-stage-notice .growth-stage-close {
+  background: #000;
+  color: #fff;
+  border: 1px solid #fff;
+}
+.high-contrast .growth-stage-notice .growth-stage-ack,
+.high-contrast .global-chrome .growth-stage-notice button.growth-stage-ack { background: #07a35a; color: #fff; }

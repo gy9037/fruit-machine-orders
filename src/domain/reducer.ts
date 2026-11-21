@@ -5,7 +5,7 @@
 
 import { exceedsDailyCeiling } from './daily-ceiling';
 import { claimDailyReward, rollDailies } from './growth-dailies';
-import { claimGrowthReward, dismissGrowthIntro, growthStageEvents, trackGrowthStage, updateGrowth } from './growth';
+import { acknowledgeGrowthStage, claimGrowthReward, dismissGrowthIntro, growthStageEvents, trackGrowthStage, updateGrowth } from './growth';
 import { claimTask, completeGuide, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
@@ -196,6 +196,7 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
     case 'CompleteGuide': return wrap(cmd, completeGuide(state));
     case 'TrackGrowthStage': return wrap(cmd, trackGrowthStage(state, cmd.stage));
     case 'DismissGrowthIntro': return wrap(cmd, dismissGrowthIntro(state));
+    case 'AcknowledgeGrowthStage': return wrap(cmd, acknowledgeGrowthStage(state, cmd.stage));
     case 'ClaimGrowthReward': return wrap(cmd, claimGrowthReward(state, cmd.stage, config));
     case 'BuyFirstRepairBox': return wrap(cmd, buyFirstRepairBox(state, cmd, config));
     case 'RepairPart': return wrap(cmd, repairPart(state, cmd, config));

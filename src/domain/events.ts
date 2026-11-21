@@ -12,6 +12,8 @@ export type DomainEvent =
   /** 阶段第一次永久达成。Tick 盖章时也发，保存策略据此立即落盘。 */
   | { type: 'GrowthStageReached'; seq: number; stage: 'R1' | 'R2' | 'R3' | 'R4' }
   | { type: 'GrowthIntroDismissed'; seq: number }
+  /** 玩家确认看过该阶段的完成提示。不发奖。 */
+  | { type: 'GrowthStageAcknowledged'; seq: number; stage: 'R4' }
   | { type: 'GrowthRewardClaimed'; seq: number; stage: 'R2' | 'R3' | 'R4'; family: string; amount: Money }
   /** #209 本次来访交流。按 visitId 去重，不扣果。已知偏好也会发。 */
   | { type: 'VisitConversationCompleted'; seq: number; visitId: VisitId; customerId: CustomerId }

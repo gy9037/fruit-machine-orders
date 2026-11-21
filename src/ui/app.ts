@@ -2453,6 +2453,7 @@ export class App {
       return;
     }
     const arg = el.getAttribute('data-arg') ?? '';
+    if (action === 'growth-stage-review') e.preventDefault();
     this.handle(action, arg, el);
   }
 
@@ -2913,6 +2914,15 @@ export class App {
       case 'growth-dismiss':
         this.ui.growthOpen = false;
         this.act({ type: 'DismissGrowthIntro' });
+        return;
+      case 'growth-stage-ack':
+        if (trigger?.getAttribute('data-stage') === 'R4') {
+          this.act({ type: 'AcknowledgeGrowthStage', stage: 'R4' });
+        }
+        return;
+      case 'growth-stage-review':
+        this.ui.growthStageReview = !this.ui.growthStageReview;
+        this.render();
         return;
       case 'growth-expand':
         this.ui.growthOpen = true;

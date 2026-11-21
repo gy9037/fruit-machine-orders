@@ -568,7 +568,7 @@ describe('#269 旧档迁移', () => {
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) throw new Error(migrated.detail);
     const state = migrated.value as GameState;
-    expect(state.schemaVersion).toBe(18);
+    expect(state.schemaVersion).toBe(19);
     expect(state.tasks.carriedDailies).toEqual([]);
     expect(state.tasks.carriedClaimed).toEqual([]);
     expect(state.tasks.dailies.legacyOpen).toBe(true);

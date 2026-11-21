@@ -161,6 +161,11 @@ export interface UiState {
   campaignDetailsOpen?: boolean;
   /** 已永久完成的阶段，玩家点开后才展开条件。 */
   growthStageOpen?: string;
+  /**
+   * R4 完成提示的回看卡是否打开。只属本会话，不写存档。
+   * 点击接线在 app.ts；未接线时由卡片旁的勾选框自己记住。
+   */
+  growthStageReview?: boolean;
   phoneStockExpanded: boolean;
   visitView: 'home' | 'gift' | 'recommend';
   selectedGift: string | null;
