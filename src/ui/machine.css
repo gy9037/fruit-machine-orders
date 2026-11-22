@@ -8,7 +8,7 @@
   min-height: 0;
 }
 
-/* #267 整机升级。收起时只占结果纸下沿和存货上沿之间的空档；展开后向下展开，可以暂时盖住存货。 */
+/* #267 整机升级。#297：标识放在机台名称旁，展开说明从名称下沿落下。 */
 .mc-board .mc-growth {
   z-index: 7;
   margin: 0;
@@ -73,6 +73,71 @@
   background: #2c2116;
   border: 1px solid #d7b57a;
   border-radius: 4px;
+}
+
+/* #297：机台名称和整机等级同一行，基线对齐。等级不再占存货上沿。 */
+.mc-board .m35-machine-info {
+  z-index: 8;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 6px 0 0;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+}
+.mc-board .m35-machine-info .m35-title {
+  position: static;
+  flex: none;
+  width: auto;
+  height: auto;
+  line-height: 1;
+}
+.mc-board .m35-machine-info .mc-growth {
+  position: relative;
+  flex: 1 1 auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  pointer-events: auto;
+}
+.mc-board .m35-machine-info .mc-growth-toggle,
+.mc-board .m35-machine-info .mc-growth[data-open="true"] .mc-growth-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  padding: 0;
+  color: #f6e2b4;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: 700 18px/1 'Songti SC', serif;
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+}
+.mc-board .m35-machine-info .mc-growth-toggle:hover,
+.mc-board .m35-machine-info .mc-growth-toggle:focus-visible {
+  color: #fff6df;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mc-board .m35-machine-info .mc-growth-body {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: 420px;
+  padding: 8px 10px;
+  background: #f6e2b8;
+  border: 2px solid #6a4b24;
+  border-radius: 6px;
+  white-space: normal;
 }
 
 .mc-layout {
@@ -1245,41 +1310,34 @@
   .coin-manual-summary { min-height: 36px; }
 }
 
-/* #280：奖品一览主数字与中奖次数一样大；每押 1 分在板头。大／小分两行。 */
-.mc-board .m35-rewards { box-sizing: border-box; padding: 1px 6px 12px; }
-.mc-board .m35-rewards .m35-panel-head h2 { line-height: 1; font-size: 20px; }
-.mc-board .m35-rewards .m35-reward-grid { margin-top: 0; align-items: center; height: 84px; grid-template-rows: repeat(2, 42px); }
-.mc-board .m35-rewards .m35-panel-head > span { font-size: 14px; white-space: nowrap; }
-.mc-board .m35-rewards .m35-reward-mod { display: block; margin-top: 2px; font: 600 14px/1.15 'Songti SC', serif; color: #837051; white-space: nowrap; }
+/* #297：奖品一览字号从大到小是标题、数字、单位和说明。同一行基线对齐。
+   选择器比 stage.css 的 .mc-board .m35-rewards 更具体，否则后加载的 2px 顶内边距会把标题墨水挤出板子。 */
+.mc-board.m35-board .m35-rewards { box-sizing: border-box; padding: 6px 8px 4px; }
+.mc-board .m35-rewards .m35-panel-head { align-items: baseline; }
+.mc-board .m35-rewards .m35-panel-head h2 { line-height: 1; font-size: 26px; font-weight: 800; color: #2a1a10; }
+.mc-board .m35-rewards .m35-reward-grid { margin-top: 2px; align-items: center; height: 78px; grid-template-rows: repeat(2, 39px); }
+.mc-board .m35-rewards .m35-panel-head > span,
+.mc-board .m35-rewards .m35-reward-note { font-size: 13px; font-weight: 500; line-height: 1; color: #9a846c; white-space: nowrap; }
+.mc-board .m35-rewards .m35-reward-mod { display: block; margin-top: 2px; font: 500 13px/1.15 'Songti SC', serif; color: #9a846c; white-space: nowrap; }
 .mc-board .m35-rewards .m35-reward-symbol-img { width: 18px; height: 18px; }
 .mc-board .m35-rewards .m35-reward-amounts { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1; }
-.mc-board .m35-rewards .m35-reward-main { color: #773c24; font: 700 34px/1 var(--mono); white-space: nowrap; }
-.mc-board .m35-rewards .m35-reward-main i,
-.mc-board .m35-rewards .m35-reward-main em { font: 700 14px/1 'Songti SC', serif; font-style: normal; }
-.mc-board .m35-rewards .m35-reward-amounts small { margin-top: -3px; color: #7d6a50; font: 600 13px/1 'Songti SC', serif; white-space: nowrap; }
-.mc-board .m35-readout-label.mc-harvest-label { letter-spacing: 0.02em; font-size: 16px; }
-.mc-board .mc-bet-preview {
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 2px;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 4px 8px;
-  overflow: hidden;
-  pointer-events: none;
-  color: #ffe7b0;
-  background: #160d08ee;
-  border: 0;
-  border-radius: 8px;
-  font-size: 16px;
-  line-height: 22px;
-  white-space: normal;
+.mc-board .m35-rewards .m35-reward-main {
+  color: #773c24;
+  font: 700 20px/1 var(--mono);
+  white-space: nowrap;
+  vertical-align: baseline;
 }
-.mc-board .mc-bet-preview span { display: block; white-space: nowrap; }
-.mc-board .mc-bet-preview small { display: block; font-size: 14px; line-height: 20px; color: #f6ddaa; white-space: nowrap; }
+.mc-board .m35-rewards .m35-reward-rank,
+.mc-board .m35-rewards .m35-reward-unit,
+.mc-board .m35-rewards .m35-reward-main i,
+.mc-board .m35-rewards .m35-reward-main em { font: 500 13px/1 'Songti SC', serif; font-style: normal; color: #9a846c; vertical-align: baseline; }
+.mc-board .m35-rewards .m35-reward-amounts small { margin-top: 1px; color: #9a846c; font: 500 13px/1 'Songti SC', serif; white-space: nowrap; }
+/* #297：已押分不再加特效框。中奖图标沿用原先那圈高亮，押分数量仍在押分窗。 */
+.mc-board .m35-lamp.is-bet .m35-lamp-face { box-shadow: none; }
+.mc-board .m35-lamp.is-win .m35-lamp-face { box-shadow: inset 0 0 0 2px #ffd98a, inset 0 0 14px #ffb34766, 0 0 8px #ffb34755; }
+.mc-board .m35-lamp.is-win .m35-lamp-symbol,
+.mc-board .m35-lamp.is-win .m35-lamp-glyph { filter: drop-shadow(0 0 6px #ffd98a) drop-shadow(0 2px 2px #0007); }
+.mc-board .m35-readout-label.mc-harvest-label { letter-spacing: 0.02em; font-size: 16px; }
 .mc-board .mc-harvest-label.has-residue { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; z-index: 5; line-height: 1.05; background: #120806ee; border-radius: 4px; }
 .mc-board .mc-harvest-residue { font: 600 14px/1.1 'Songti SC', serif; color: #ffd7a8; letter-spacing: 0; white-space: nowrap; }
 .mc-board .mc-residue { margin: 2px 0 0; font: 600 14px/1.2 'Songti SC', serif; color: #6a5138; }

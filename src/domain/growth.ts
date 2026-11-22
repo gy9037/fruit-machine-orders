@@ -644,6 +644,7 @@ function coinGap(have: number, need: number, scale: number): string {
   return left === 0 ? base : `${base}，还差 ${shown(left)} 币`;
 }
 const ROUTE_LABEL: Record<string, string> = {
+  // #297：右上角「去机台」在到达机台页后由界面收起。这条路线仍表示任务该去哪，不表示提示是否展开。
   machine: '去机台',
   'machine-upgrade': '去升级整机',
   inventory: '去库存',

@@ -537,6 +537,7 @@ const ROUTES: Record<DailyTemplateId, { route: string; routeLabel: string }> = {
   repeat_sale: { route: 'phone', routeLabel: '去手机' },
   equipped_sale: { route: 'inventory', routeLabel: '去库存' },
   clear_surplus: { route: 'inventory', routeLabel: '去库存' },
+  // #297：右上角「去机台」到了机台就收起。这张卡完没完成仍看 dailyMetric，不看提示是否展开。
   independent_spin: { route: 'machine', routeLabel: '去机台' },
 };
 

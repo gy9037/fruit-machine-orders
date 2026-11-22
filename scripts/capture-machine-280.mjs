@@ -209,8 +209,8 @@ function measureScript(expected) {
   const fold = (value) => (value ?? '').replace(/\s+/g, '');
   const panel = document.querySelector('[data-testid=mc-rewards]');
   const preview = document.querySelector('[data-testid=bet-reward-preview]');
-  if (!(panel instanceof HTMLElement) || !(preview instanceof HTMLElement)) {
-    problems.push('奖品一览或押分预览不在页面上');
+  if (!(panel instanceof HTMLElement)) {
+    problems.push('奖品一览不在页面上');
     return problems;
   }
   for (const [id, line] of Object.entries(expected.panel)) {
@@ -218,47 +218,56 @@ function measureScript(expected) {
     const text = fold(cell?.textContent);
     if (!text.includes(fold(line))) problems.push(`奖品一览 ${id} 不是「${line}」，页面是「${cell?.textContent?.trim() ?? '缺'}」`);
   }
-  const shown = [...preview.querySelectorAll('[data-symbol]')].map((el) => el.textContent?.trim() ?? '');
-  if (expected.preview.length === 0) {
-    if (!preview.textContent?.includes('尚未押分')) problems.push('未押时预览没有写尚未押分');
-    if (shown.length !== 0) problems.push(`未押仍列出 ${shown.join('、')}`);
-  } else if (shown.join('\n') !== expected.preview.join('\n')) {
-    problems.push(`押分预览不一致\n页面：${shown.join(' | ')}\n模块：${expected.preview.join(' | ')}`);
+  // #297 去掉了灯环中央的押分预览框。框还在时仍核对原文案；不在时跳过。
+  if (preview instanceof HTMLElement) {
+    const shown = [...preview.querySelectorAll('[data-symbol]')].map((el) => el.textContent?.trim() ?? '');
+    if (expected.preview.length === 0) {
+      if (!preview.textContent?.includes('尚未押分')) problems.push('未押时预览没有写尚未押分');
+      if (shown.length !== 0) problems.push(`未押仍列出 ${shown.join('、')}`);
+    } else if (shown.join('\n') !== expected.preview.join('\n')) {
+      problems.push(`押分预览不一致\n页面：${shown.join(' | ')}\n模块：${expected.preview.join(' | ')}`);
+    }
+    if (!preview.textContent?.includes(expected.luck)) problems.push('预览缺少 LUCK 合计说明');
   }
-  if (!preview.textContent?.includes(expected.luck)) problems.push('预览缺少 LUCK 合计说明');
   if (!panel.textContent?.includes('每押 1 分 · 不含组件和尾数')) problems.push(`奖品一览板头是「${panel.querySelector('.m35-panel-head')?.textContent?.trim() ?? ''}」`);
-  const countSize = Number.parseFloat(getComputedStyle(document.querySelector('.m35-count-total b')).fontSize);
-  for (const main of document.querySelectorAll('.m35-reward-main')) {
-    const size = Number.parseFloat(getComputedStyle(main).fontSize);
-    if (size + 0.1 < countSize) problems.push(`奖品一览主数字 ${size}px 小于中奖次数 ${countSize}px`);
+  const titleSize = Number.parseFloat(getComputedStyle(panel.querySelector('.m35-panel-head h2')).fontSize);
+  const noteSize = Number.parseFloat(getComputedStyle(panel.querySelector('.m35-reward-note, .m35-panel-head > span')).fontSize);
+  const main = panel.querySelector('.m35-reward-main');
+  const unit = panel.querySelector('.m35-reward-unit, .m35-reward-main em');
+  const mainSize = main instanceof HTMLElement ? Number.parseFloat(getComputedStyle(main).fontSize) : 0;
+  const unitSize = unit instanceof HTMLElement ? Number.parseFloat(getComputedStyle(unit).fontSize) : 0;
+  if (!(titleSize > mainSize && mainSize > unitSize && unitSize + 0.1 >= noteSize - 0.1 && noteSize < titleSize)) {
+    problems.push(`奖品一览字号不是标题 ${titleSize} > 数字 ${mainSize} > 单位 ${unitSize}，说明 ${noteSize}`);
   }
-  const previewBox = preview.getBoundingClientRect();
   const hits = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
-  const cabinet = document.querySelector('[data-testid=machine]');
-  if (cabinet instanceof HTMLElement) {
-    const cab = cabinet.getBoundingClientRect();
-    if (previewBox.left < cab.left - 1 || previewBox.right > cab.right + 1 || previewBox.top < cab.top - 1 || previewBox.bottom > cab.bottom + 1) {
-      problems.push('押分预览超出机台框');
+  if (preview instanceof HTMLElement) {
+    const previewBox = preview.getBoundingClientRect();
+    const cabinet = document.querySelector('[data-testid=machine]');
+    if (cabinet instanceof HTMLElement) {
+      const cab = cabinet.getBoundingClientRect();
+      if (previewBox.left < cab.left - 1 || previewBox.right > cab.right + 1 || previewBox.top < cab.top - 1 || previewBox.bottom > cab.bottom + 1) {
+        problems.push('押分预览超出机台框');
+      }
+    }
+    for (const el of document.querySelectorAll('.m35-bet, [data-testid=machine-harvest-readout], [data-testid=machine-credit-readout]')) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      if (hits(previewBox, rect)) problems.push(`押分预览压到 ${el.getAttribute('data-testid') || el.className}`);
+    }
+    for (const panelEl of document.querySelectorAll('.m35-panel')) {
+      const outer = panelEl.getBoundingClientRect();
+      const style = getComputedStyle(panelEl);
+      const top = Number.parseFloat(style.borderTopWidth) || 0;
+      const right = Number.parseFloat(style.borderRightWidth) || 0;
+      const bottom = Number.parseFloat(style.borderBottomWidth) || 0;
+      const left = Number.parseFloat(style.borderLeftWidth) || 0;
+      const inner = { left: outer.left + left, top: outer.top + top, right: outer.right - right, bottom: outer.bottom - bottom };
+      const overlaps = hits(previewBox, outer);
+      const inside = previewBox.left >= inner.left - 0.5 && previewBox.top >= inner.top - 0.5 && previewBox.right <= inner.right + 0.5 && previewBox.bottom <= inner.bottom + 0.5;
+      if (overlaps && !inside) problems.push(`押分预览压到${panelEl.className}的边框`);
     }
   }
-  for (const el of document.querySelectorAll('.m35-bet, [data-testid=machine-harvest-readout], [data-testid=machine-credit-readout]')) {
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) continue;
-    if (hits(previewBox, rect)) problems.push(`押分预览压到 ${el.getAttribute('data-testid') || el.className}`);
-  }
-  for (const panelEl of document.querySelectorAll('.m35-panel')) {
-    const outer = panelEl.getBoundingClientRect();
-    const style = getComputedStyle(panelEl);
-    const top = Number.parseFloat(style.borderTopWidth) || 0;
-    const right = Number.parseFloat(style.borderRightWidth) || 0;
-    const bottom = Number.parseFloat(style.borderBottomWidth) || 0;
-    const left = Number.parseFloat(style.borderLeftWidth) || 0;
-    const inner = { left: outer.left + left, top: outer.top + top, right: outer.right - right, bottom: outer.bottom - bottom };
-    const overlaps = hits(previewBox, outer);
-    const inside = previewBox.left >= inner.left - 0.5 && previewBox.top >= inner.top - 0.5 && previewBox.right <= inner.right + 0.5 && previewBox.bottom <= inner.bottom + 0.5;
-    if (overlaps && !inside) problems.push(`押分预览压到${panelEl.className}的边框`);
-  }
-  for (const root of [panel, preview]) {
+  for (const root of [panel, preview].filter((el) => el instanceof HTMLElement)) {
     const box = root.getBoundingClientRect();
     if (box.width < 8 || box.height < 8) problems.push(`${root.getAttribute('data-testid')} 没有可见盒子`);
     if (root.scrollWidth > root.clientWidth + 1 || root.scrollHeight > root.clientHeight + 1) {

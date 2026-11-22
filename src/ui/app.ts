@@ -2970,7 +2970,11 @@ export class App {
           this.regions.drawer.querySelector<HTMLElement>('[data-testid=campaign-summary], [data-action=publish-campaign]:not([disabled])')?.focus();
           return;
         }
-        if (arg === 'machine' || arg === 'inventory' || arg === 'workshop' || arg === 'orders') return this.handle('nav', arg, trigger);
+        if (arg === 'machine' || arg === 'inventory' || arg === 'workshop' || arg === 'orders') {
+          // #297：点「去机台」到达机台后收起右上角提示。只改显隐，不改任务是否记下。
+          if (arg === 'machine') this.ui.growthOpen = false;
+          return this.handle('nav', arg, trigger);
+        }
         if (arg === 'phone') return this.handle('nav', 'orders', trigger);
         return;
       case 'task-claim':

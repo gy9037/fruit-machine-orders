@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // #269：做不到的目标不放按钮；做得到的会落到还能点的入口。
 import { describe, expect, it } from 'vitest';
-import { firstRepairView } from '../src/domain';
+import { apply, firstRepairView } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { sampleConfig } from './helpers';
 import { v2Driver } from './first-repair-helpers';
@@ -46,6 +46,26 @@ describe('#269 成长页入口', () => {
     h.click('[data-testid=growth-go-r1-goal]');
     expect(h.text('[data-testid=growth-track-R1]')).toContain('追踪');
     expect(h.root.querySelector('[data-testid=growth-track-R2]')).not.toBeNull();
+  });
+
+  it('点去机台到达机台后，右上角提示收起，试一局仍未记下', async () => {
+    let state = taught();
+    const inserted = apply(state, {
+      type: 'InsertCoins', amountMinor: 500,
+      meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 },
+    }, { config });
+    if (!inserted.ok) throw new Error(inserted.reason);
+    state = inserted.state;
+    const h = await mount({ state, config, guide: false });
+    expect(h.text('[data-testid=growth-next]')).toBe('去机台');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).not.toBeNull();
+    h.click('[data-testid=growth-next]');
+    expect(h.root.querySelector('[data-testid=machine-board]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-next]')).toBeNull();
+    expect(h.state().growth.r1Spin).toBeNull();
+    h.click('[data-testid=quick-machine]');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
   });
 
   it('没有可去的下一步时，气泡用「打开任务」进成长页', async () => {

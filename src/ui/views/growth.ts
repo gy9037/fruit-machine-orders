@@ -189,12 +189,18 @@ function summaryBubble(ctx: Ctx, view: ReturnType<typeof growthChrome>): { lineT
   return { lineTitle: line?.title ?? '', action: 'growth', label: '打开任务' };
 }
 
+/** #297：右上角成长气泡。点「去机台」后 growthOpen 为 false，到了机台就收成小标签。不看任务有没有记下。 */
+export function growthCornerExpanded(ctx: Ctx): boolean {
+  if (ctx.state === null) return false;
+  return ctx.ui?.growthOpen ?? !ctx.state.growth.introDismissed;
+}
+
 export function renderGrowthSummary(ctx: Ctx): string {
   if (ctx.state === null) return '';
   const notice = renderLiveStageNotice(ctx);
   const view = growthChrome(ctx.state, ctx.config);
   if (!view.visible) return notice;
-  const expanded = ctx.ui?.growthOpen ?? !ctx.state.growth.introDismissed;
+  const expanded = growthCornerExpanded(ctx);
   // 只在这一次渲染真的画出完成卡时收起气泡。离开店铺的抽屉页不画卡，气泡按原条件出现。
   // 任务弹层打开时卡片 HTML 仍在，只是样式先藏起来，气泡继续收着。收起记录不改。
   if (notice !== '' && expanded) return notice;

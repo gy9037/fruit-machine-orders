@@ -120,10 +120,25 @@ function symbolCut(symbolId: string): string | null {
   return symbolDrawAsset(symbolId, assetUrl) ?? assetUrl(`symbol-tile-${symbolId}`);
 }
 
+/** 已经揭晓的中奖格：主停或送灯里实际得分的那几格。跑灯过程中不标，避免提前露结果。 */
+function winningCellIndexes(ctx: Ctx, s: GameState): Set<number> {
+  const pending = s.machine.pendingSpin;
+  const phase = ctx.ui.spin?.phase;
+  const revealed = pending === null ? s.machine.lastSpin !== null : phase === 'land' || phase === 'static';
+  if (!revealed) return new Set();
+  const spin = pending ?? s.machine.lastSpin;
+  if (spin === null) return new Set();
+  const wins = new Set<number>();
+  for (const row of spin.base) if (row.rawScore > 0) wins.add(row.cellIndex);
+  for (const lamp of spin.luck?.lamps ?? []) if (lamp.result === 'payout') wins.add(lamp.cellIndex);
+  return wins;
+}
+
 function lamps(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
   const pending = s.machine.pendingSpin;
   const last = s.machine.lastSpin;
+  const wins = winningCellIndexes(ctx, s);
   // 主停：动画中只亮当前格；无动画时优先读 pending，否则读上局首格。
   const trainWalk = anim?.phase === 'train';
   const trainStill = !ctx.prefs.reducedMotion && anim?.phase === 'static' && pending?.luck?.playId === 'train';
@@ -152,7 +167,8 @@ function lamps(ctx: Ctx, s: GameState): string {
         const art = img(assetUrl(LUCK_ID(side, artState)), 'm35-luck-art');
         const frame = running ? img(assetUrl(LAMP_ID('RUN')), 'm35-lamp-frame') : gift === 'eaten' ? img(assetUrl(LAMP_ID('CONSUMED')), 'm35-lamp-frame') : '';
         const label = `LUCK ${side === 'LEFT' ? '左' : '右'}（抽奖格，不可押分，无倍率）。${LUCK_TOTAL_NOTE}${running ? '，跑灯中' : hit ? (pending === null ? '，本局主停' : '，主停') : gift === 'eaten' ? '，送灯被吃' : ''}`;
-        return `<div class="lamp m35-lamp m35-luck at icon-${iconTier(0).id}${lit ? ' is-hit' : ''}${running ? ' running' : ''}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="${state}" data-luck="${state === 'normal' ? 'normal' : lit ? 'lit' : 'normal'}"${gift === 'eaten' ? ' data-gift="eaten"' : ''} data-symbol="" data-multiplier="0" data-icon-tier="${iconTier(0).id}" ${atVars(rect, `--lamp-scale:1;--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
+        const win = wins.has(cell.index) ? ' is-win' : '';
+        return `<div class="lamp m35-lamp m35-luck at icon-${iconTier(0).id}${lit ? ' is-hit' : ''}${win}${running ? ' running' : ''}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="${state}" data-luck="${state === 'normal' ? 'normal' : lit ? 'lit' : 'normal'}"${gift === 'eaten' ? ' data-gift="eaten"' : ''} data-symbol="" data-multiplier="0" data-icon-tier="${iconTier(0).id}" ${atVars(rect, `--lamp-scale:1;--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
           ${art}
           ${frame}
         </div>`;
@@ -180,7 +196,8 @@ function lamps(ctx: Ctx, s: GameState): string {
       const face = assetUrl('R18-PROD-LAMP-FACE');
       const faceArt = face === null ? '' : `<img src="${esc(face)}" class="m35-lamp-face-art" alt="" aria-hidden="true" draggable="false" data-asset-id="R18-PROD-LAMP-FACE">`;
       const faceAttrs = face === null ? ' data-missing-id="R18-PROD-LAMP-FACE(缺件)"' : ' data-asset-id="R18-PROD-LAMP-FACE"';
-      return `<div class="lamp m35-lamp at icon-${tier.id} lamp-${state}${bet > 0 ? ' is-bet' : ''}${hit ? ' is-hit' : ''}${running ? ' running' : ''}${gift === undefined ? '' : ` is-gift gift-${gift}`}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="${state}"${gift === undefined ? '' : ` data-gift="${gift}"`} data-multiplier="${cell.multiplier}" data-icon-tier="${tier.id}" ${atVars(rect, `--lamp-scale:${tier.scale};--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
+      const win = wins.has(cell.index) ? ' is-win' : '';
+      return `<div class="lamp m35-lamp at icon-${tier.id} lamp-${state}${hit ? ' is-hit' : ''}${win}${running ? ' running' : ''}${gift === undefined ? '' : ` is-gift gift-${gift}`}" data-key="lamp-${cell.index}" data-cell-index="${cell.index}" data-state="${state}"${gift === undefined ? '' : ` data-gift="${gift}"`} data-multiplier="${cell.multiplier}" data-icon-tier="${tier.id}" ${atVars(rect, `--lamp-scale:${tier.scale};--lamp-symbol:${LAMP_SYMBOL_PX}px`)} role="img" aria-label="${esc(label)}" title="${esc(label)}">
         <span class="m35-lamp-face"${faceAttrs} aria-hidden="true">${faceArt}</span>
         ${symbol}
         ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
@@ -292,9 +309,8 @@ function machineGrowthPanel(ctx: Ctx): string {
   const switchButton = level < 2 || pending ? '' : `<button type="button" data-action="rule-profile" data-arg="${target}" data-testid="rule-profile">${target === 'mixed' ? '换到试跑规则档' : '换回经典档'}</button>`;
   const pendingPlay = s.machine.pendingSpin?.luck?.playId ?? s.machine.lastSpin?.luck?.playId ?? 'none';
   const open = ctx.ui.machineGrowthOpen === true;
-  // 收起时只占结果纸和存货之间的空档；展开后向下盖住存货，收起即恢复。
-  const rect = open ? [118, 204, 470, 268] as const : [118, 204, 470, 48] as const;
-  return `<section class="mc-growth at" data-testid="machine-growth" data-open="${open ? 'true' : 'false'}" data-pending-play="${pendingPlay}" ${at(rect)}>
+  // #297：标识跟在机台名称旁边。展开的说明从名称下沿落下，不再贴在存货标题旁。
+  return `<section class="mc-growth" data-testid="machine-growth" data-open="${open ? 'true' : 'false'}" data-pending-play="${pendingPlay}">
     <button type="button" class="mc-growth-toggle" data-action="machine-growth-toggle" data-testid="machine-growth-toggle" aria-expanded="${open ? 'true' : 'false'}">
       <span data-testid="machine-level">${esc(summary)}</span>
     </button>
@@ -890,23 +906,12 @@ function rewardTierMarkup(line: string): string {
     const num = matched[2] ?? '';
     const unit = matched[3] ?? '';
     if (!primary) return `<small> · ${esc(`${rank} ${num} ${unit}`.trim())}</small>`;
-    return `<b class="m35-reward-main">${rank === '' ? '' : `<i>${esc(rank)}</i> `}${esc(num)} <em>${esc(unit)}</em></b>`;
+    const rankHtml = rank === '' ? '' : `<i class="m35-reward-rank">${esc(rank)}</i> `;
+    return `<b class="m35-reward-main">${rankHtml}<span class="m35-reward-num">${esc(num)}</span> <em class="m35-reward-unit">${esc(unit)}</em></b>`;
   };
   const high = parts[0] ?? line;
   const low = parts[1];
   return low === undefined ? main(high, true) : `${main(high, true)}${main(low, false)}`;
-}
-
-/** 已押图案的单格命中预览。每个图案一行，LUCK 单独一行，放在灯环中空、押分键上方。不读 pendingSpin。 */
-function betPreview(ctx: Ctx, s: GameState): string {
-  const lines = betHitLines(ctx.config, s, awardOrder(ctx));
-  const body = lines.length === 0
-    ? '<span data-testid="bet-preview-empty">尚未押分</span>'
-    : lines.map((line) => `<span data-symbol="${esc(line.symbolId)}">${esc(line.text)}</span>`).join('');
-  const rows = (lines.length === 0 ? 1 : lines.length) + 1;
-  const height = 12 + rows * 22;
-  const bottom = 572;
-  return `<div class="mc-bet-preview at" data-testid="bet-reward-preview" aria-label="押分预览" ${at([906, bottom - height, 376, height])}>${body}<small>${esc(LUCK_TOTAL_NOTE)}</small></div>`;
 }
 
 /** 装了改产量或每分成本的组件时，固定参考不再等于实际所得。 */
@@ -968,10 +973,9 @@ function stockOverview(ctx: Ctx, s: GameState): string {
       <div class="m35-count-foot"><span data-testid="mc-luck-count">LUCK 触发 <b class="num">${counts.luck}</b> 次 <small>候选规则</small></span><span>中奖次数 · 未中为 0</span></div>
     </div>
     <div class="m35-panel m35-rewards at${modified ? ' is-modified' : ''}" ${at(modified ? [111, 823, 596, 156] : PANEL_RECT.rewards)} data-testid="mc-rewards">
-      <div class="m35-panel-head"><h2>奖品一览</h2><span>每押 1 分 · 不含组件和尾数${modified ? '<small class="m35-reward-mod">装了组件后实际以押分预览为准</small>' : ''}</span></div>
+      <div class="m35-panel-head"><h2>奖品一览</h2><span class="m35-reward-note">每押 1 分 · 不含组件和尾数${modified ? '<small class="m35-reward-mod">装了组件后实际以押分预览为准</small>' : ''}</span></div>
       <div class="m35-reward-grid">${rewardCards}</div>
     </div>
-    ${betPreview(ctx, s)}
     <div class="mc-legacy-copy">
       <p data-testid="mc-stock-info">材料 <b>${materials}</b> · 未装 <b>${comps}</b></p>
       ${ctx.config.components.slots.map((slot) => `<span title="${esc(`${names[slot] ?? '增强槽'} ${s.machine.slots[slot] ? '已装' : '空'}`)}">${esc(names[slot] ?? '增强槽')}</span>`).join('')}
@@ -1023,11 +1027,13 @@ export function renderMachine(ctx: Ctx): string {
     <span class="mc-band mc-band-l" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span><span class="mc-band mc-band-r" aria-hidden="true">${frame ? pageArt(FRAME_ID) : ''}</span>
     <div class="mc-compact-readout" data-testid="mc-compact-readout"><span>押分 <b class="num">${artDigits(String(Object.values(s.machine.bets).reduce((a, b) => a + b, 0)).padStart(2, '0'))}</b></span><span>余额 <b class="num">${esc(money(available(s), ctx.scale))}</b></span></div>
     <div class="mc-board m35-board${frame ? ' has-backdrop has-frame' : ''}${hasResult ? ' m35-has-result' : ''}" data-testid="machine-board">
-    ${machineGrowthPanel(ctx)}
     ${frame ? layer(FRAME_ID, [0, 0, 1586, 992], 'mc-backdrop m35-frame') : '<span class="m35-frame-fallback" aria-hidden="true"></span>'}
     <header class="mc-top">
       <button type="button" class="mc-back at" data-action="drawer-close" data-testid="machine-back" ${at([15, 10, 180, 56])}><span>← 返回店铺</span></button>
-      <span class="m35-title at" aria-hidden="true" ${at([220, 18, 280, 42])}>水果机台</span>
+      <div class="m35-machine-info at" data-testid="machine-info" ${at([210, 12, 530, 52])}>
+        <span class="m35-title">水果机台</span>
+        ${machineGrowthPanel(ctx)}
+      </div>
       <h1 class="sr-only" tabindex="-1">水果机</h1>
       <p class="mc-funds at" data-testid="machine-funds" ${at([1360, 12, 158, 54])} aria-label="${esc(`余额 ${money(available(s), ctx.scale)} 币，冻结 ${money(s.wallet.frozen, ctx.scale)}，总 ${money(s.wallet.cash, ctx.scale)}`)}"><span class="mc-funds-amount">${icon('coin', 'mc-funds-coin')}<span class="mc-funds-label">余额</span> <b class="num">${esc(money(available(s), ctx.scale))}</b><small>币</small></span><span class="mc-funds-sub" aria-hidden="true">冻结 ${esc(money(s.wallet.frozen, ctx.scale))} · 总 ${esc(money(s.wallet.cash, ctx.scale))}</span></p>
       <button type="button" class="mc-settings at" data-action="nav" data-arg="settings" aria-label="设置" ${at([1524, 8, 62, 62])}><span class="m35-gear" aria-hidden="true">⚙</span></button>

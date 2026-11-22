@@ -64,6 +64,10 @@ describe('整机面板 [happy-dom]', () => {
     openMachine(h);
     expect(h.text('[data-testid=machine-level]')).toContain('一级');
     expect(h.text('[data-testid=machine-level]')).toContain('还差');
+    const info = h.root.querySelector('[data-testid=machine-info]');
+    expect(info?.textContent).toContain('水果机台');
+    expect(info?.querySelector('[data-testid=machine-level]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=machine-level]')?.closest('#mc-stock-h, .m35-stock')).toBeNull();
     expect(h.root.querySelector('[data-testid=machine-rule]')).toBeNull();
     expect(h.root.querySelector('[data-testid=upgrade-machine]')).toBeNull();
     h.click('[data-testid=machine-growth-toggle]');
