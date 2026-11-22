@@ -208,6 +208,41 @@ async function openGame(browser, save, viewport) {
   return { context, page };
 }
 
+function overlaps(a, b) {
+  return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+}
+
+async function assertSellPresets(page, label) {
+  const data = await page.evaluate(() => {
+    const box = (el) => {
+      if (!(el instanceof HTMLElement)) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    return {
+      buttons: [...document.querySelectorAll('.inv-detail .inv-qty-preset')].map((el) => ({
+        text: (el.textContent || '').replace(/\s+/g, ''),
+        ...box(el),
+      })),
+      qty: box(document.querySelector('.inv-detail .inv-qty-value')),
+      est: box(document.querySelector('.inv-detail .inv-d-est')),
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+    };
+  });
+  if (data.buttons.length !== 2) throw new Error(`${label} 快捷按钮应有 2 个，实际 ${data.buttons.length}`);
+  if (data.qty === null || data.est === null) throw new Error(`${label} 缺少数量或预计获得`);
+  const problems = [];
+  for (const button of data.buttons) {
+    const inside = button.left >= 0 && button.top >= 0 && button.right <= data.vw + 0.5 && button.bottom <= data.vh + 0.5 && button.width > 1 && button.height > 1;
+    if (!inside) problems.push(`「${button.text}」不在视口内 ${button.left.toFixed(1)},${button.top.toFixed(1)}–${button.right.toFixed(1)},${button.bottom.toFixed(1)}`);
+    if (overlaps(button, data.qty)) problems.push(`「${button.text}」压住数量`);
+    if (overlaps(button, data.est)) problems.push(`「${button.text}」压住预计获得`);
+  }
+  console.log(`${label} 快捷按钮 ${data.buttons.map((button) => `${button.text} ${button.top.toFixed(0)}–${button.bottom.toFixed(0)}`).join('，')} 数量 ${data.qty.top.toFixed(0)}–${data.qty.bottom.toFixed(0)} 预计 ${data.est.top.toFixed(0)}–${data.est.bottom.toFixed(0)}`);
+  if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
+}
+
 async function shot(page, name) {
   await assertReadout(page, name);
   await page.screenshot({ path: join(outDir, `${name}.png`), type: 'png' });
@@ -245,6 +280,8 @@ try {
 
       await page.locator('[data-testid=quick-inventory]').click();
       await page.locator('[data-action=inv-select][data-arg=apple]').click();
+      await page.waitForSelector('.inv-detail .inv-qty-preset');
+      await assertSellPresets(page, `${tag}-inventory`);
       await page.locator('[data-action=sell-fruit][data-arg=apple]').click();
       await page.locator('[data-testid=sell-qty-10]').click();
       await page.waitForFunction(() => document.querySelector('[data-testid=sell-qty]')?.textContent?.trim() === '10');
