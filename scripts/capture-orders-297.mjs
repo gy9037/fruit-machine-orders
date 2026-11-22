@@ -395,8 +395,12 @@ try {
         }
         const dwellMs = 4_000;
         const first = await readReturnRemaining(page);
-        if (typeof page.clock?.fastForward === 'function') await page.clock.fastForward(dwellMs);
-        else await page.waitForTimeout(dwellMs);
+        // fastForward 把已有计时器拨到终点，每个只触发一次。经营循环是 250ms 的 setInterval，
+        // 那一次只重建基点，剩余时间不会变。runFor 按间隔逐次触发，回来后才会接着往下走。
+        if (typeof page.clock?.runFor === 'function') {
+          await page.clock.runFor(dwellMs);
+          await page.clock.runFor(32);
+        } else await page.waitForTimeout(dwellMs);
         const second = await readReturnRemaining(page);
         console.log(`${tag} 回来剩余 ${first.clock}，未点继续经营、过 ${dwellMs / 1000} 秒后 ${second.clock}`);
         if (hmsToMs(second.clock) >= hmsToMs(first.clock)) {
