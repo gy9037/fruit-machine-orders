@@ -1,11 +1,11 @@
 // 街坊预定：待接／履约中／记录（03-ui-ux.md §5）。倒计时只读 order.remainingMs（由领域 Tick 推进），UI 不自算到期。
 
-import { acceptedReward, opportunityForOrder, ORDER_WARNING_MS } from '../../domain';
+import { acceptedReward, COMMUNITY_PILOT, opportunityForOrder, ORDER_WARNING_MS } from '../../domain';
 import type { GameState, Order, OrderDemand } from '../../domain';
 import { icon } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx, Trial } from '../ctx';
-import { communityTime, duration, esc, money } from '../format';
+import { esc, hms, money } from '../format';
 import { customerArt } from '../page-art';
 import { demandLabel, demandLine, demandOwned, orderCustomer, orderTitle } from './shell';
 
@@ -64,9 +64,8 @@ function orderCard(ctx: Ctx, s: GameState, order: Order, idPrefix: string): stri
     const missing = missingText(ctx, s, order);
     const reason = deliver.ok ? '' : deliver.code === 'E_ORDER_INSUFFICIENT' ? missing : deliver.reason;
     const linked = opportunityForOrder(s, order.id);
-    const timerLabel = linked?.legacy
-      ? `旧单剩余时间 ${communityTime(remaining)}`
-      : `${near ? '即将超时 · ' : '还剩 '}${duration(remaining)}`;
+    const clock = hms(remaining);
+    const timerLabel = linked?.legacy ? `旧单剩余时间 ${clock}` : `${near ? '即将超时 · ' : '还剩 '}${clock}`;
     right = `<span class="timer ${near ? 'near' : ''}" data-testid="order-remaining" aria-label="${esc(timerLabel)}">${esc(timerLabel)}</span>`;
     pay = `<span>报酬 ${money2(order.reward)}</span>`;
     actions = `<button type="button" class="submit primary" data-action="order-deliver" data-arg="${esc(order.id)}"${deliver.ok ? '' : ' disabled'} title="${esc(deliver.ok ? '交齐后完成并解冻' : reason)}">提交</button>
@@ -84,7 +83,7 @@ function orderCard(ctx: Ctx, s: GameState, order: Order, idPrefix: string): stri
     ? `<p class="requirements requirements-history">${order.demands.map((d) => esc(demandLabel(ctx, d))).join('、')}</p>`
     : `<div class="requirements">${demands}</div>`;
   return `<article class="order-card status-${order.status}${history ? ' is-history' : ''}" data-key="${esc(order.id)}" data-testid="order-${esc(order.id)}" aria-label="${esc(orderTitle(order, s))}">
-    <header><span class="order-avatar" aria-hidden="true">${avatar}</span><b class="order-who">${esc(who)}</b>${right}</header>
+    <header><span class="order-avatar" aria-hidden="true">${avatar}</span><span class="order-who-wrap"><b class="order-who">${esc(who)}</b><small class="order-card-title">${esc(orderTitle(order, s))}</small></span>${right}</header>
     ${requirements}
     <div class="order-pay" data-testid="order-source-${esc(order.id)}" data-source="${order.sourceKind}">${pay}</div>
     <div class="submit-cell">${actions}</div>
@@ -113,6 +112,13 @@ export function orderBoard(ctx: Ctx, idPrefix = 'order'): string {
     <p class="muted rule-note">在群聊里接单或拒绝；拒绝不罚款。接单后冻结赔偿；一次交齐才算完成，离线、搜箱与逐件揭晓时履约计时暂停。</p>`;
 }
 
+/** 接单确认上的期限。社群新单按接单后锁定的 12 小时，旧单和普通单按订单自己的期限。 */
+export function acceptDeadlineText(order: Order, legacy: boolean | null): string {
+  if (legacy === true) return `旧单，接单后仍按原来的期限：${hms(order.durationMs)}（离线／搜箱暂停）`;
+  if (legacy === false) return `接单后 ${hms(COMMUNITY_PILOT.acceptedFulfillMs)} 内交货（离线、搜箱和揭晓不计）`;
+  return `${hms(order.durationMs)}（离线／搜箱暂停）`;
+}
+
 export function acceptBody(ctx: Ctx, orderId: string): string {
   const s = ctx.state;
   const order = s?.orders.byId[orderId];
@@ -120,16 +126,12 @@ export function acceptBody(ctx: Ctx, orderId: string): string {
   const sc = ctx.scale;
   const reward = acceptedReward(s, order, ctx.config);
   const linked = opportunityForOrder(s, order.id);
-  const deadline = linked?.legacy
-    ? `旧单，接单后仍按原来的期限：${duration(order.durationMs)}（离线／搜箱暂停）`
-    : linked !== null
-      ? '接单后 12 小时内交货（离线、搜箱和揭晓不计）'
-      : `${duration(order.durationMs)}（离线／搜箱暂停）`;
-  return `<ul class="demands">${order.demands.map((d) => `<li>${demandLine(ctx, s, d)}</li>`).join('')}</ul>
+  const deadline = acceptDeadlineText(order, linked === null ? null : linked.legacy);
+  return `<div class="accept-sheet" data-testid="accept-sheet"><ul class="demands">${order.demands.map((d) => `<li>${demandLine(ctx, s, d)}</li>`).join('')}</ul>
     <dl class="settle"><dt>期限</dt><dd class="num">${deadline}</dd>
     <dt>总报酬</dt><dd><span class="num" data-testid="accept-reward">${money(reward, sc)}</span> 币（已含货款${reward === order.reward ? '' : '与组件修正'}，接取时锁定）</dd>
     <dt>冻结赔偿</dt><dd><span class="num">${money(order.penalty, sc)}</span> 币；超时或取消时罚没，交齐后解冻</dd>
-    <dt>可用资金</dt><dd><span class="num">${money(available(s), sc)} → ${money(available(s) - order.penalty, sc)}</span> 币</dd></dl>`;
+    <dt>可用资金</dt><dd><span class="num">${money(available(s), sc)} → ${money(available(s) - order.penalty, sc)}</span> 币</dd></dl></div>`;
 }
 
 export function deliverBody(ctx: Ctx, orderId: string): string {
@@ -137,7 +139,7 @@ export function deliverBody(ctx: Ctx, orderId: string): string {
   const order = s?.orders.byId[orderId];
   if (s === null || order === undefined) return '<p>订单已失效</p>';
   return `<p>一次交出：${order.demands.map((d) => `${esc(demandLabel(ctx, d))} ${d.qty} 个`).join('、')}</p>
-    <p>获得 <b class="num">${money(order.reward, ctx.scale)}</b> 币，并解冻 <b class="num">${money(order.frozenAmount, ctx.scale)}</b> 币。剩余 ${duration(order.remainingMs ?? 0)}；若提交前已到期，以超时结果为准。</p>`;
+    <p>获得 <b class="num">${money(order.reward, ctx.scale)}</b> 币，并解冻 <b class="num">${money(order.frozenAmount, ctx.scale)}</b> 币。剩余 ${hms(order.remainingMs ?? 0)}；若提交前已到期，以超时结果为准。</p>`;
 }
 
 export function cancelBody(ctx: Ctx, orderId: string): string {

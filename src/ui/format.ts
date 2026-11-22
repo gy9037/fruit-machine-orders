@@ -36,12 +36,34 @@ export function communityTime(ms: number): string {
   return `${rest} 分`;
 }
 
-/** 剩余时长 m:ss（向上取整到秒，避免“0:00 仍未到期”）。 */
+/** 剩余时长 m:ss（向上取整到秒，避免“0:00 仍未到期”）。搜箱等非订单计时继续用这个。 */
 export function duration(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/** 订单时长与剩余时间：时:分:秒，三段都补足两位。向上取整到秒，与 duration 相同。 */
+export function hms(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+}
+
+/** 离开多久：给返回横幅用。不满 1 分钟写「不到 1 分钟」，否则按整分钟向下取。 */
+export function awayLength(ms: number): string {
+  const safe = Math.max(0, ms);
+  if (safe < 60_000) return '不到 1 分钟';
+  const minutes = Math.floor(safe / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${minutes} 分钟`;
+  if (rest === 0) return `${hours} 小时`;
+  return `${hours} 小时 ${rest} 分钟`;
 }
 
 export function seconds(ms: number): string {

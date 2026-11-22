@@ -15,7 +15,7 @@ import type { GameState, Order } from '../../domain';
 import { assetUrl, icon, img, symbolDrawAsset } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx } from '../ctx';
-import { duration, esc, fruitName, money, signedMoney, symbolName } from '../format';
+import { duration, esc, fruitName, hms, money, signedMoney, symbolName } from '../format';
 import { hudWallet } from '../hud';
 import { demandLabel, demandOwned, orderTitle, saveStatus } from './shell';
 import { BET_COLUMN_CENTERS, betOrder, ringPosition } from './machine';
@@ -163,7 +163,7 @@ function orderNote(ctx: Ctx, s: GameState | null): { who: string; ask: string; p
     const lines = active.demands.slice(0, 2).map((d) => `${esc(demandLabel(ctx, d))} ${demandOwned(s, d)}/${d.qty}`);
     const more = active.demands.length > 2 ? ` 等 ${active.demands.length} 项` : '';
     const ask = `${lines.join(' · ')}${more}`;
-    const pleading = `${ready ? '够了，可以交单' : '还没凑齐'} · 剩 ${duration(active.remainingMs ?? 0)}${near ? ' · 快到期' : ''}${s.boxes !== null ? ' · 搜箱暂停' : ''}`;
+    const pleading = `${ready ? '够了，可以交单' : '还没凑齐'} · 剩 ${hms(active.remainingMs ?? 0)}${near ? ' · 快到期' : ''}${s.boxes !== null ? ' · 搜箱暂停' : ''}`;
     const others = s.orders.active.length - 1;
     const moreAria = others > 0 ? `；另有 ${others} 单履约中` : '';
     return {

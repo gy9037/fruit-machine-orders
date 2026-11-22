@@ -3064,6 +3064,16 @@ export class App {
       case 'qty-dec':
         this.ui.qty = Math.max(1, this.ui.qty - 1);
         return this.render();
+      case 'sell-qty-10':
+      case 'sell-qty-all': {
+        const sellable = s === null ? 0 : availableFruit(s, arg);
+        const next = action === 'sell-qty-10' ? Math.min(10, sellable) : sellable;
+        if (next >= 1) this.ui.qty = next;
+        this.render();
+        const sel = `[data-action="${action}"][data-arg="${arg}"]`;
+        (this.regions.dialog.querySelector<HTMLElement>(sel) ?? this.regions.drawer.querySelector<HTMLElement>(sel))?.focus();
+        return;
+      }
 
       // 水果机
       case 'bet-inc':

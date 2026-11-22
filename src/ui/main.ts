@@ -24,6 +24,7 @@ import './system.css';
 import './viewport.css';
 import './page-art.css';
 import './stage.css';
+import './inventory-presets.css';
 import './guide.css';
 import './shop.css';
 import './music.css';
