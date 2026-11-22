@@ -7,10 +7,18 @@ import { upgradeCostMinor, upgradeSalesNeedMinor } from '../../domain/machine-ru
 import { availableFruit } from '../../domain/fruit-reserve';
 import { growthBoard, growthChrome } from '../../domain/growth';
 import type { GrowthBoardStage, GrowthLine } from '../../domain/growth';
+import { FIRST_JOIN_GUIDE, showFirstJoinGuide } from '../community-guide';
 import { renderLiveStageNotice, renderStageReviewButton } from './stage-notice';
 import { trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc } from '../format';
+
+function waitingVisit(ctx: Ctx): boolean {
+  const state = ctx.state;
+  if (state === null) return false;
+  const id = state.customers.activeVisitId;
+  return id !== null && state.customers.visits[id]?.status === 'waiting';
+}
 
 function sellableFruit(ctx: Ctx): boolean {
   const state = ctx.state;
@@ -204,11 +212,26 @@ export function renderGrowthSummary(ctx: Ctx): string {
   // 只在这一次渲染真的画出完成卡时收起气泡。离开店铺的抽屉页不画卡，气泡按原条件出现。
   // 任务弹层打开时卡片 HTML 仍在，只是样式先藏起来，气泡继续收着。收起记录不改。
   if (notice !== '' && expanded) return notice;
-  const chip = esc(view.achieved ? growthDoneChip(view.achievedTitles) : `${view.stageName} ${view.progress}`);
+  const firstJoin = showFirstJoinGuide(ctx.state);
+  const chip = esc(firstJoin ? FIRST_JOIN_GUIDE.chip : view.achieved ? growthDoneChip(view.achievedTitles) : `${view.stageName} ${view.progress}`);
   if (!expanded) {
     // 窄窗口的小标签挂在顶栏下方，会压住完成卡。这一次画出完成卡时加上标记，由样式在窄窗口藏起。收起记录不改。
     const covered = notice !== '' ? ' is-with-notice' : '';
     return `<button type="button" class="growth-chip${covered}" data-action="growth-expand" data-testid="growth-chip" title="${esc(view.pilotNotice)}">${chip}</button>${notice}`;
+  }
+  if (firstJoin) {
+    const go = waitingVisit(ctx) ? { action: 'reception', label: '去接待' } : { action: 'growth', label: '打开任务' };
+    return `<span class="growth-bubble-arrow" data-testid="growth-bubble-arrow" aria-hidden="true"></span>
+  <aside class="growth-summary" data-testid="growth-summary" data-guide="first-join" data-pilot="${esc(view.pilotId)}" data-stage="${esc(view.stageId)}" title="${esc(view.pilotNotice)}">
+    <button type="button" class="growth-fold" data-action="growth-dismiss" data-testid="growth-intro-dismiss" aria-label="收起">×</button>
+    <h4 data-testid="growth-intro-title">${esc(FIRST_JOIN_GUIDE.title)}</h4>
+    <p class="growth-next-line" data-testid="first-join-guide">下一步：${esc(FIRST_JOIN_GUIDE.step)}</p>
+    <div class="growth-bubble-actions">
+      <button type="button" class="growth-go" data-action="growth-go" data-arg="${esc(go.action)}" data-testid="growth-next">${esc(go.label)}</button>
+      <button type="button" class="growth-all" data-action="growth-go" data-arg="growth" data-testid="growth-all">全部目标 ›</button>
+    </div>
+    <p class="growth-pilot sr" data-testid="growth-pilot">${esc(view.pilotNotice)}</p>
+  </aside>${notice}`;
   }
   const next = summaryBubble(ctx, view);
   const step = next.lineTitle === '' ? '' : `<p class="growth-next-line">下一步：${esc(next.lineTitle)}</p>`;

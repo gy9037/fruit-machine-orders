@@ -526,6 +526,12 @@
   font: 400 22px/1.2 'Songti SC', serif;
   white-space: nowrap;
 }
+.visit-gift-invite {
+  margin: 0;
+  color: #3b2a15;
+  font-size: 15px;
+  line-height: 1.25;
+}
 .visit-gift-line b { font-size: 26px; font-weight: 800; }
 .visit-gift-wait { margin-left: auto; color: #3b2a15; }
 .visit-gift-wait b { font-size: 26px; font-family: 'Songti SC', serif; }

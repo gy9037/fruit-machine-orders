@@ -36,6 +36,15 @@ function rongArt(cls: string, opts: { size?: number; label?: string; decorative?
   return `<span class="${esc(cls)} fallback" ${a11y}>荣</span>`;
 }
 
+/** 门边来客提醒。客人还在等就给「去接待」；接待页现在不能开就禁用并写原因。人走了整条提醒一起收掉。 */
+function sceneArrival(ctx: Ctx, visitId: string): string {
+  const reason = ctx.block;
+  const go = reason === null
+    ? `<button type="button" class="scene-arrival-go" data-action="scene-visit" data-arg="${esc(visitId)}" data-testid="arrival-go">去接待</button>`
+    : `<button type="button" class="scene-arrival-go" data-testid="arrival-go" disabled title="${esc(reason)}">去接待</button><span class="scene-arrival-reason" data-testid="arrival-go-reason">${esc(reason)}</span>`;
+  return `<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · ${go}</span>`;
+}
+
 /** 在店访客层：真实来访优先；开发预览只在 flag 开启且没有真实来访时作为空场占位。 */
 function sceneVisitor(ctx: Ctx): string {
   const current = currentVisit(ctx);
@@ -370,7 +379,7 @@ export function renderScene(ctx: Ctx): string {
       const figure = stageGuestFigure(key, 'scene', 'scene-customer-art');
       return key && figure ? sceneGuestContour(key, figure.html, `<button type="button" class="sc-hotspot art-hotspot art-guest" data-action="scene-visit" data-arg="${esc(visitorView.visit.id)}" data-testid="hs-visit" data-key="hs-visit" aria-label="${esc(receptionAria)}"></button>`) : '';
     })()}
-    ${visitorView === null ? '' : '<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · 去接待</span>'}
+    ${visitorView === null ? '' : sceneArrival(ctx, visitorView.visit.id)}
     ${session}
   </div>`;
 
@@ -546,7 +555,7 @@ export function renderScene(ctx: Ctx): string {
         <button type="button" class="sc-sys sc-sys-help" data-action="nav" data-arg="help" data-key="sys-help" aria-keyshortcuts="?">帮助</button>
       </nav>
     </div>
-    ${visitorView === null ? '' : '<span class="scene-arrival" data-testid="scene-arrival" role="status" aria-live="polite">街坊来了 · 去接待</span>'}
+    ${visitorView === null ? '' : sceneArrival(ctx, visitorView.visit.id)}
 
     ${session}
   </div>`;
