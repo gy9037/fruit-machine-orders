@@ -38,6 +38,7 @@ import { acceptBody, cancelBody, deliverBody } from './views/orders';
 import { renderPhone } from './views/phone';
 import { renderMusicDock } from './views/music';
 import { orderTitle, renderBanner } from './views/shell';
+import { growthNextKey } from './views/growth';
 import { renderScene } from './views/scene';
 import { corruptHold, importSummary, isHelpTopic, migrationRetryOutcome, newGameBody, recoveryBody, renderHelp, renderRecovery, renderSessionPage, renderSettings } from './views/system';
 import { convertBody, partDetailBody, renderWorkshop, repairCandidates, upgradeBody } from './views/workshop';
@@ -2971,8 +2972,12 @@ export class App {
           return;
         }
         if (arg === 'machine' || arg === 'inventory' || arg === 'workshop' || arg === 'orders') {
-          // #297：点「去机台」到达机台后收起右上角提示。只改显隐，不改任务是否记下。
-          if (arg === 'machine') this.ui.growthOpen = false;
+          // #297：点「去机台」只收起当前这一条。记下阶段和下一步；下一步换成别的再展开。不写 growthOpen，也不改任务是否记下。
+          if (arg === 'machine') {
+            const step = growthNextKey(this.ctx());
+            if (step !== null) this.ui.growthCollapsedStep = step;
+            if (this.ui.growthOpen === true) delete this.ui.growthOpen;
+          }
           return this.handle('nav', arg, trigger);
         }
         if (arg === 'phone') return this.handle('nav', 'orders', trigger);

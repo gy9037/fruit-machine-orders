@@ -5,6 +5,7 @@ import { apply, firstRepairView } from '../src/domain';
 import type { GameState } from '../src/domain';
 import { sampleConfig } from './helpers';
 import { v2Driver } from './first-repair-helpers';
+import { driver } from './t4-helpers';
 import { mount } from './t6-helpers';
 
 const config = sampleConfig();
@@ -21,6 +22,28 @@ function taught(): GameState {
   d.ok({ type: 'CompleteSpin', spinId: d.s().machine.pendingSpin!.spinId });
   d.ok({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
   return d.s();
+}
+
+/** 教学完成后记下一次聊聊，试一局还没记。再开一局就会换成首位街坊入群说明。 */
+function readyToTry(): GameState {
+  const d = driver(config, taught());
+  d.ok({ type: 'StartCustomerFlow' });
+  d.advance(d.s().customers.nextVisitAtMs - d.s().timers.visitElapsedMs);
+  const visitId = d.s().customers.activeVisitId;
+  if (visitId === null) throw new Error('新档没有迎来街坊');
+  d.ok({ type: 'DiscoverPreference', visitId });
+  d.ok({ type: 'InsertCoins', amountMinor: 500 });
+  if (d.s().growth.r1Spin !== null || d.s().growth.r1Visit === null || d.s().growth.stageR1 !== null) {
+    throw new Error('这一档应该只记下聊聊，开张试卖还没完成');
+  }
+  return d.s();
+}
+
+function spinOnce(h: Awaited<ReturnType<typeof mount>>): void {
+  const spin = h.root.querySelector<HTMLButtonElement>('[data-testid=spin]');
+  if (spin?.disabled) h.click('[data-action=bet-inc][data-arg=apple]');
+  h.click('[data-testid=spin]');
+  h.runTimers();
 }
 
 describe('#269 成长页入口', () => {
@@ -63,9 +86,60 @@ describe('#269 成长页入口', () => {
     expect(h.root.querySelector('[data-testid=machine-board]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
     expect(h.root.querySelector('[data-testid=growth-next]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-chip]')).not.toBeNull();
     expect(h.state().growth.r1Spin).toBeNull();
+    expect(h.state().growth.introDismissed).toBe(false);
+    expect(h.app.ui.growthOpen).toBeUndefined();
+    expect(h.app.ui.growthCollapsedStep).toBe('R1:r1-spin');
     h.click('[data-testid=quick-machine]');
     expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    h.click('[data-testid=quick-scene]');
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.text('[data-testid=growth-chip]')).toContain('开张试卖');
+    expect(h.text('[data-testid=growth-chip]')).not.toContain('首位街坊入群');
+  });
+
+  it('去机台只收起试一局；下一步换成首位街坊入群说明后气泡展开', async () => {
+    const h = await mount({ state: readyToTry(), config, guide: false, reducedMotion: true });
+    expect(h.text('[data-testid=growth-summary]')).toContain('下一步：自己开机试一局');
+    expect(h.text('[data-testid=growth-next]')).toBe('去机台');
+    h.click('[data-testid=growth-next]');
+    expect(h.root.querySelector('[data-testid=machine-board]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    h.click('[data-testid=quick-scene]');
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.text('[data-testid=growth-chip]')).toContain('开张试卖');
+    h.click('[data-testid=quick-machine]');
+    spinOnce(h);
+    expect(h.state().growth.r1Spin).not.toBeNull();
+    expect(h.state().growth.stageR1).not.toBeNull();
+    expect(h.state().growth.introDismissed).toBe(false);
+    expect(h.app.ui.growthOpen).toBeUndefined();
+    expect(h.text('[data-testid=growth-summary]')).toContain('让第一位街坊进社群');
+    expect(h.text('[data-testid=first-join-guide]')).toContain('请他尝一枚整果');
+    expect(h.text('[data-testid=growth-summary]')).not.toContain('招揽街坊');
+    h.click('[data-testid=quick-scene]');
+    expect(h.text('[data-testid=growth-summary]')).toContain('让第一位街坊进社群');
+    expect(h.root.querySelector('[data-testid=growth-chip]')).toBeNull();
+  });
+
+  it('手动点×之后，下一步换成首位街坊入群说明也保持收起', async () => {
+    const h = await mount({ state: readyToTry(), config, guide: false, reducedMotion: true });
+    h.click('[data-testid=growth-intro-dismiss]');
+    expect(h.state().growth.introDismissed).toBe(true);
+    expect(h.app.ui.growthOpen).toBe(false);
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    h.click('[data-testid=quick-machine]');
+    spinOnce(h);
+    expect(h.state().growth.stageR1).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.root.querySelector('[data-testid=first-join-guide]')).toBeNull();
+    expect(h.text('[data-testid=growth-chip]')).toContain('首位街坊入群');
+    h.click('[data-testid=quick-scene]');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.text('[data-testid=growth-chip]')).toContain('首位街坊入群');
   });
 
   it('没有可去的下一步时，气泡用「打开任务」进成长页', async () => {
