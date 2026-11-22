@@ -502,9 +502,10 @@ async function walkManual(page, tag) {
 async function walkList(page, tab, tag) {
   await page.locator('[data-testid=quick-order-overlay]').click();
   await page.locator(`[data-action=task-tab][data-arg=${tab}]`).click();
-  const jump = page.locator(tab === 'daily' ? '#task-list [data-action=growth-go][data-arg=machine]' : '[data-testid=growth-go-r1-spin]');
-  if (await jump.count() !== 1) throw new Error(`${tag} ${tab} 列表没有唯一的去机台`);
-  await jump.click();
+  // 日常可能同时有「自己开机」和「自己开机（第 2 张）」两张卡，各带一个去机台；点第一个。
+  const jumps = page.locator(tab === 'daily' ? '#task-list [data-action=growth-go][data-arg=machine]' : '[data-testid=growth-go-r1-spin]');
+  if (await jumps.count() === 0) throw new Error(`${tag} ${tab} 列表没有去机台`);
+  await jumps.first().click();
   await page.waitForSelector('[data-testid=machine-board]', { timeout: 8000 });
   await expectText(page, '[data-testid=growth-summary]', '下一步：自己开机试一局', `${tag} 从${tab}列表去机台`);
   if (await page.locator('[data-testid=growth-chip]').count() !== 0) throw new Error(`${tag} 从${tab}列表去机台后提示被收起`);
