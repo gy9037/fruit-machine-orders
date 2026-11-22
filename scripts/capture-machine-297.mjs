@@ -1,6 +1,7 @@
 // #297：机台页五处调整的实走截图。1280×720 和 1440×900。
 // 进机台前（右上角「去机台」）、点进去之后、押分后、开奖中奖。每张截图前断言，失败退出非 0。
-// 用法：node scripts/capture-machine-297.mjs <预览地址> <输出目录>
+// 用法：node scripts/capture-machine-297.mjs <预览地址> <输出目录> [--before]
+// --before 对改前构建拍同样四张图：图名加 -before，跳过新功能断言；旧版没有的元素改走等价路径。
 // 截图写到参数给出的目录，不进仓库。
 
 import { createServer } from 'vite';
@@ -8,9 +9,11 @@ import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [preview, outArg] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const before = args.includes('--before');
+const [preview, outArg] = args.filter((arg) => arg !== '--before');
 if (!preview || !outArg) {
-  console.error('用法: node scripts/capture-machine-297.mjs <预览地址> <输出目录>');
+  console.error('用法: node scripts/capture-machine-297.mjs <预览地址> <输出目录> [--before]');
   process.exit(2);
 }
 
@@ -129,6 +132,10 @@ function fail(problems) {
   if (problems.length > 0) throw new Error(problems.join('；'));
 }
 
+function picture(tag, label) {
+  return join(outDir, `${tag}-${label}${before ? '-before' : ''}.png`);
+}
+
 async function shot(page, file) {
   await page.screenshot({ path: file, type: 'png' });
   console.log(`截图 ${file}`);
@@ -160,7 +167,7 @@ try {
     try {
       await page.goto(preview, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('[data-testid=growth-summary]', { timeout: 20000 });
-      const before = await page.evaluate(() => {
+      const beforeEnter = await page.evaluate(() => {
         const problems = [];
         const bubble = document.querySelector('[data-testid=growth-summary]');
         const next = document.querySelector('[data-testid=growth-next]');
@@ -170,68 +177,90 @@ try {
         if (document.querySelector('[data-testid=machine-board]')) problems.push('还没点去机台，机台页已经打开');
         return problems;
       });
-      fail(before);
-      await shot(page, join(outDir, `${tag}-进机台前.png`));
+      fail(beforeEnter);
+      await shot(page, picture(tag, '进机台前'));
 
       await page.locator('[data-testid=growth-next]').click();
       await page.waitForSelector('[data-testid=machine-board]', { timeout: 8000 });
-      const arrived = await page.evaluate(() => {
-        const problems = [];
-        if (!document.querySelector('[data-testid=machine-board]')) problems.push('点去机台后没有机台页');
-        if (document.querySelector('[data-testid=growth-summary]')) problems.push('到达机台后右上角提示还在');
-        if (document.querySelector('[data-testid=growth-next]')) problems.push('到达机台后去机台按钮还在');
-        if (document.querySelector('[data-testid=bet-reward-preview]')) problems.push('奖盘中央信息框还在');
-        const info = document.querySelector('[data-testid=machine-info]');
-        const level = info?.querySelector('[data-testid=machine-level]')?.textContent ?? '';
-        if (!info?.textContent?.includes('水果机台')) problems.push('机台信息里没有水果机台');
-        if (!level.includes('整机') || !level.includes('一级')) problems.push(`整机标识是「${level}」`);
-        const stock = document.querySelector('.m35-stock');
-        if (stock?.querySelector('[data-testid=machine-level]')) problems.push('整机标识还在存货旁边');
-        return problems;
-      });
-      fail(arrived);
-      await shot(page, join(outDir, `${tag}-进机台后.png`));
+      if (!before) {
+        const arrived = await page.evaluate(() => {
+          const problems = [];
+          if (!document.querySelector('[data-testid=machine-board]')) problems.push('点去机台后没有机台页');
+          if (document.querySelector('[data-testid=growth-summary]')) problems.push('到达机台后右上角提示还在');
+          if (document.querySelector('[data-testid=growth-next]')) problems.push('到达机台后去机台按钮还在');
+          if (document.querySelector('[data-testid=bet-reward-preview]')) problems.push('奖盘中央信息框还在');
+          const info = document.querySelector('[data-testid=machine-info]');
+          const level = info?.querySelector('[data-testid=machine-level]')?.textContent ?? '';
+          if (!info?.textContent?.includes('水果机台')) problems.push('机台信息里没有水果机台');
+          if (!level.includes('整机') || !level.includes('一级')) problems.push(`整机标识是「${level}」`);
+          const stock = document.querySelector('.m35-stock');
+          if (stock?.querySelector('[data-testid=machine-level]')) problems.push('整机标识还在存货旁边');
+          return problems;
+        });
+        fail(arrived);
+      }
+      await shot(page, picture(tag, '进机台后'));
 
       await page.locator('[data-action=bet-inc][data-arg=apple]').click();
       await page.waitForFunction(() => document.querySelector('[data-testid=bet-apple] .m35-bet-input')?.value === '1');
-      const bet = await page.evaluate(() => {
-        const problems = [];
-        if (document.querySelector('.m35-lamp.is-bet')) problems.push('已押分格子还有特效框');
-        const input = document.querySelector('[data-testid=bet-apple] .m35-bet-input');
-        const value = input instanceof HTMLInputElement ? input.value : '';
-        if (value !== '1') problems.push(`苹果押分是「${value}」`);
-        const style = input instanceof HTMLElement ? getComputedStyle(input) : null;
-        if (!style || style.display === 'none' || style.visibility === 'hidden' || Number.parseFloat(style.fontSize) < 8) {
-          problems.push('押分数量看不见');
-        }
-        return problems;
-      });
-      fail(bet);
-      await shot(page, join(outDir, `${tag}-押分后.png`));
+      if (!before) {
+        const bet = await page.evaluate(() => {
+          const problems = [];
+          if (document.querySelector('.m35-lamp.is-bet')) problems.push('已押分格子还有特效框');
+          const input = document.querySelector('[data-testid=bet-apple] .m35-bet-input');
+          const value = input instanceof HTMLInputElement ? input.value : '';
+          if (value !== '1') problems.push(`苹果押分是「${value}」`);
+          const style = input instanceof HTMLElement ? getComputedStyle(input) : null;
+          if (!style || style.display === 'none' || style.visibility === 'hidden' || Number.parseFloat(style.fontSize) < 8) {
+            problems.push('押分数量看不见');
+          }
+          return problems;
+        });
+        fail(bet);
+      }
+      await shot(page, picture(tag, '押分后'));
 
       const spinDisabled = await page.locator('[data-testid=spin]').isDisabled();
       if (spinDisabled) throw new Error('启动按钮不可用，开不出中奖');
-      await page.locator('[data-testid=spin]').click();
-      await page.waitForSelector('.m35-lamp.is-win', { timeout: 8000 });
-      const won = await page.evaluate(() => {
-        const problems = [];
-        const lamps = [...document.querySelectorAll('.m35-lamp.is-win')];
-        if (lamps.length === 0) problems.push('中奖格没有高亮');
-        if (document.querySelector('.m35-lamp.is-bet')) problems.push('开奖后已押分格子又出现特效框');
-        const apple = document.querySelector('[data-testid=bet-apple] .m35-bet-input');
-        if (!(apple instanceof HTMLInputElement) || apple.value !== '1') problems.push('开奖后押分数量不在');
-        const hit = lamps.some((el) => (el.getAttribute('aria-label') ?? '').includes('苹果'));
-        if (!hit) problems.push(`中奖格不是苹果：${lamps.map((el) => el.getAttribute('aria-label')).join(' | ')}`);
-        return problems;
-      });
-      fail(won);
-      await shot(page, join(outDir, `${tag}-开奖中奖.png`));
+      if (before) {
+        console.log('旧版没有 .m35-lamp.is-win，改为等待机台分变化后的落点灯 .m35-lamp.is-hit');
+        const creditBefore = await page.locator('[data-testid=machine-credit-readout]').getAttribute('data-value');
+        await page.locator('[data-testid=spin]').click();
+        await page.waitForFunction((previous) => {
+          const credit = document.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('data-value');
+          return credit !== previous && document.querySelector('.m35-lamp.is-hit') instanceof HTMLElement;
+        }, creditBefore, { timeout: 8000 });
+        const landed = await page.evaluate(() => {
+          const hit = document.querySelector('.m35-lamp.is-hit');
+          if (!(hit instanceof HTMLElement)) return ['开奖后没有落点灯'];
+          if (!(hit.getAttribute('aria-label') ?? '').includes('苹果')) return ['落点不是苹果，没有到中奖画面'];
+          if (!document.querySelector('[data-testid=machine-board]')) return ['开奖后不在机台页'];
+          return [];
+        });
+        fail(landed);
+      } else {
+        await page.locator('[data-testid=spin]').click();
+        await page.waitForSelector('.m35-lamp.is-win', { timeout: 8000 });
+        const won = await page.evaluate(() => {
+          const problems = [];
+          const lamps = [...document.querySelectorAll('.m35-lamp.is-win')];
+          if (lamps.length === 0) problems.push('中奖格没有高亮');
+          if (document.querySelector('.m35-lamp.is-bet')) problems.push('开奖后已押分格子又出现特效框');
+          const apple = document.querySelector('[data-testid=bet-apple] .m35-bet-input');
+          if (!(apple instanceof HTMLInputElement) || apple.value !== '1') problems.push('开奖后押分数量不在');
+          const hit = lamps.some((el) => (el.getAttribute('aria-label') ?? '').includes('苹果'));
+          if (!hit) problems.push(`中奖格不是苹果：${lamps.map((el) => el.getAttribute('aria-label')).join(' | ')}`);
+          return problems;
+        });
+        fail(won);
+      }
+      await shot(page, picture(tag, '开奖中奖'));
       console.log(`${tag} 四处画面通过`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`${tag}：${message}`);
       failures.push(`${tag}：${message}`);
-      await shot(page, join(outDir, `${tag}-failed.png`)).catch(() => {});
+      await shot(page, picture(tag, 'failed')).catch(() => {});
     } finally {
       await context.close();
     }
