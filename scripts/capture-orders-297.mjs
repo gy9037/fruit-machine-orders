@@ -1,6 +1,7 @@
 // #297：订单标题、时:分:秒、缺货接单确认、卖果快捷数量、返回提示。
 // 1280×720 和 1440×900。每张截图前确认页面里有「第 N 号订单」和 00: 开头的计时。
-// 用法：node scripts/capture-orders-297.mjs <预览地址> <输出目录>
+// 用法：node scripts/capture-orders-297.mjs <预览地址> <输出目录> [--before]
+// --before 对 94f9eaf 的旧构建拍同样的群聊、接单确认和履约中订单，文件名加 -before。
 // 截图写到参数给出的目录，不进仓库。
 
 import { createServer } from 'vite';
@@ -8,9 +9,10 @@ import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [preview, outArg] = process.argv.slice(2);
+const before = process.argv.includes('--before');
+const [preview, outArg] = process.argv.slice(2).filter((arg) => arg !== '--before');
 if (!preview || !outArg) {
-  console.error('用法: node scripts/capture-orders-297.mjs <预览地址> <输出目录>');
+  console.error('用法: node scripts/capture-orders-297.mjs <预览地址> <输出目录> [--before]');
   process.exit(2);
 }
 
@@ -246,8 +248,9 @@ async function assertSellPresets(page, label) {
 }
 
 async function shot(page, name) {
-  await assertReadout(page, name);
-  await page.screenshot({ path: join(outDir, `${name}.png`), type: 'png' });
+  const file = before ? `${name}-before` : name;
+  if (!before) await assertReadout(page, name);
+  await page.screenshot({ path: join(outDir, `${file}.png`), type: 'png' });
 }
 
 const save = await buildSave();
@@ -296,31 +299,50 @@ try {
     try {
       await clickSceneHotspot(page, 'scene-order-note');
       await page.locator('#phone-tab-chat').click();
-      await page.waitForSelector(`[data-testid=chat-order-title-${save.offeredId}]`);
+      if (before) {
+        console.log('旧版没有群聊订单标题，改为等待订单气泡');
+        await page.waitForSelector(`[data-testid=chat-message-${save.offeredId}]`);
+      } else {
+        await page.waitForSelector(`[data-testid=chat-order-title-${save.offeredId}]`);
+      }
       await shot(page, `${tag}-chat`);
 
       await page.locator(`[data-action=order-accept][data-arg="${save.offeredId}"]`).click();
-      await page.waitForSelector('[data-testid=accept-sheet]');
-      await assertContrast(page, `${tag}-accept`);
+      if (before) {
+        console.log('旧版没有接单确认表，改为等待确认框');
+        await page.waitForSelector('[data-testid=dialog]');
+      } else {
+        await page.waitForSelector('[data-testid=accept-sheet]');
+        await assertContrast(page, `${tag}-accept`);
+      }
       await shot(page, `${tag}-accept`);
       await page.locator('[data-testid=dialog-cancel]').click();
 
       await page.locator('#phone-tab-orders').click();
-      await page.waitForSelector(`[data-testid=order-${save.activeId}] .order-card-title`);
+      if (before) {
+        console.log('旧版没有订单卡片标题，改为等待订单卡片');
+        await page.waitForSelector(`[data-testid=order-${save.activeId}]`);
+      } else {
+        await page.waitForSelector(`[data-testid=order-${save.activeId}] .order-card-title`);
+      }
       await shot(page, `${tag}-active`);
 
-      await page.locator('[data-testid=quick-inventory]').click();
-      await page.locator('[data-action=inv-select][data-arg=apple]').click();
-      await page.waitForSelector('.inv-detail .inv-qty-preset');
-      await assertSellPresets(page, `${tag}-inventory`);
-      await page.locator('[data-action=sell-fruit][data-arg=apple]').click();
-      await page.locator('[data-testid=sell-qty-10]').click();
-      await page.waitForFunction(() => document.querySelector('[data-testid=sell-qty]')?.textContent?.trim() === '10');
-      await shot(page, `${tag}-sell-10`);
-      await page.locator('[data-testid=sell-qty-all]').click();
-      await page.waitForFunction(() => document.querySelector('[data-testid=sell-qty]')?.textContent?.trim() === '24');
-      await shot(page, `${tag}-sell-all`);
-      await page.locator('[data-testid=dialog-cancel]').click();
+      if (before) {
+        console.log('旧版没有「10 个」和「全部」，改为跳过卖果确认');
+      } else {
+        await page.locator('[data-testid=quick-inventory]').click();
+        await page.locator('[data-action=inv-select][data-arg=apple]').click();
+        await page.waitForSelector('.inv-detail .inv-qty-preset');
+        await assertSellPresets(page, `${tag}-inventory`);
+        await page.locator('[data-action=sell-fruit][data-arg=apple]').click();
+        await page.locator('[data-testid=sell-qty-10]').click();
+        await page.waitForFunction(() => document.querySelector('[data-testid=sell-qty]')?.textContent?.trim() === '10');
+        await shot(page, `${tag}-sell-10`);
+        await page.locator('[data-testid=sell-qty-all]').click();
+        await page.waitForFunction(() => document.querySelector('[data-testid=sell-qty]')?.textContent?.trim() === '24');
+        await shot(page, `${tag}-sell-all`);
+        await page.locator('[data-testid=dialog-cancel]').click();
+      }
 
       await page.locator('[data-testid=quick-scene]').click();
       await page.waitForSelector('[data-testid=scene-order-note]');
