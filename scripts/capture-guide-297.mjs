@@ -477,6 +477,41 @@ async function walkFold(page, save, tag) {
   console.log(`${tag} 折叠实走通过：试一局收起 → 开一局后 ${save.name} 的入群说明展开 → 入群后出现招揽街坊`);
 }
 
+/** 复核补测：点×，再点小标签展开，点气泡里的去机台，开一局后首位入群说明按手动展开重新出现。 */
+async function walkManual(page, tag) {
+  await page.locator('[data-testid=growth-intro-dismiss]').click();
+  await page.waitForSelector('[data-testid=growth-chip]', { timeout: 5000 });
+  if (await page.locator('[data-testid=growth-summary]').count() !== 0) throw new Error(`${tag} 点×后提示还在`);
+  await page.locator('[data-testid=growth-chip]').click();
+  await expectText(page, '[data-testid=growth-summary]', '下一步：自己开机试一局', `${tag} 小标签展开`);
+  await shot(page, `${tag}-manual-reopened`);
+  await page.locator('[data-testid=growth-next]').click();
+  await page.waitForSelector('[data-testid=machine-board]', { timeout: 8000 });
+  if (await page.locator('[data-testid=growth-summary]').count() !== 0) throw new Error(`${tag} 手动展开后点去机台，提示没收起`);
+  await page.locator('[data-action=bet-inc][data-arg=apple]').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid=bet-apple] .m35-bet-input')?.value === '1');
+  await page.locator('[data-testid=spin]').click();
+  await page.waitForSelector('.m35-lamp.is-win', { timeout: 8000 });
+  await page.waitForSelector('[data-testid=first-join-guide]', { timeout: 8000 });
+  await expectText(page, '[data-testid=first-join-guide]', '请他尝一枚整果', `${tag} 手动展开后开一局`);
+  await shot(page, `${tag}-manual-spun`);
+  console.log(`${tag} 手动开合实走通过：× → 小标签展开 → 去机台收起 → 开一局后首位入群说明展开`);
+}
+
+/** 复核补测：从日常、成长任务列表点去机台，右上角提示不收起。 */
+async function walkList(page, tab, tag) {
+  await page.locator('[data-testid=quick-order-overlay]').click();
+  await page.locator(`[data-action=task-tab][data-arg=${tab}]`).click();
+  const jump = page.locator(tab === 'daily' ? '#task-list [data-action=growth-go][data-arg=machine]' : '[data-testid=growth-go-r1-spin]');
+  if (await jump.count() !== 1) throw new Error(`${tag} ${tab} 列表没有唯一的去机台`);
+  await jump.click();
+  await page.waitForSelector('[data-testid=machine-board]', { timeout: 8000 });
+  await expectText(page, '[data-testid=growth-summary]', '下一步：自己开机试一局', `${tag} 从${tab}列表去机台`);
+  if (await page.locator('[data-testid=growth-chip]').count() !== 0) throw new Error(`${tag} 从${tab}列表去机台后提示被收起`);
+  await shot(page, `${tag}-list-${tab}`);
+  console.log(`${tag} 从${tab}列表去机台，右上角提示仍展开`);
+}
+
 const save = await buildSave();
 const foldSave = await buildFoldSave();
 const playwright = await loadPlaywright();
@@ -516,6 +551,23 @@ try {
       await shot(opened.page, `${tag}-fold-failed`).catch(() => {});
     } finally {
       await opened.context.close();
+    }
+  }
+  for (const viewport of WINDOWS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    for (const run of [(page) => walkManual(page, tag), (page) => walkList(page, 'daily', tag), (page) => walkList(page, 'growth', tag)]) {
+      const opened = await openFoldGame(browser, foldSave, viewport);
+      try {
+        await run(opened.page);
+        if (opened.errors.length > 0) throw new Error(opened.errors.join('；'));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(message);
+        failures.push(`${tag} 复核补测：${message}`);
+        await shot(opened.page, `${tag}-review-failed`).catch(() => {});
+      } finally {
+        await opened.context.close();
+      }
     }
   }
 } finally {

@@ -2914,6 +2914,7 @@ export class App {
         return;
       case 'growth-dismiss':
         this.ui.growthOpen = false;
+        delete this.ui.growthCollapsedStep;
         this.act({ type: 'DismissGrowthIntro' });
         return;
       case 'growth-stage-ack':
@@ -2927,6 +2928,7 @@ export class App {
         return;
       case 'growth-expand':
         this.ui.growthOpen = true;
+        delete this.ui.growthCollapsedStep;
         this.render();
         return;
       case 'growth-stage-toggle':
@@ -2972,11 +2974,11 @@ export class App {
           return;
         }
         if (arg === 'machine' || arg === 'inventory' || arg === 'workshop' || arg === 'orders') {
-          // #297：点「去机台」只收起当前这一条。记下阶段和下一步；下一步换成别的再展开。不写 growthOpen，也不改任务是否记下。
-          if (arg === 'machine') {
+          // #297：只有右上角气泡里的「去机台」收起当前这一条。记下阶段和下一步；下一步换成别的再展开。
+          // 任务列表里的同名按钮不收。不动玩家手动开合（growthOpen），也不改任务是否记下。
+          if (arg === 'machine' && trigger?.getAttribute('data-testid') === 'growth-next') {
             const step = growthNextKey(this.ctx());
             if (step !== null) this.ui.growthCollapsedStep = step;
-            if (this.ui.growthOpen === true) delete this.ui.growthOpen;
           }
           return this.handle('nav', arg, trigger);
         }

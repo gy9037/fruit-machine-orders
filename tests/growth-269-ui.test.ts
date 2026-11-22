@@ -142,6 +142,64 @@ describe('#269 成长页入口', () => {
     expect(h.text('[data-testid=growth-chip]')).toContain('首位街坊入群');
   });
 
+  it('点×后再点小标签展开，气泡里点去机台只收起试一局；下一步换了按手动展开重新出现', async () => {
+    const h = await mount({ state: readyToTry(), config, guide: false, reducedMotion: true });
+    h.click('[data-testid=growth-intro-dismiss]');
+    expect(h.state().growth.introDismissed).toBe(true);
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    h.click('[data-testid=growth-chip]');
+    expect(h.app.ui.growthOpen).toBe(true);
+    expect(h.text('[data-testid=growth-summary]')).toContain('下一步：自己开机试一局');
+    h.click('[data-testid=growth-next]');
+    expect(h.root.querySelector('[data-testid=machine-board]')).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.app.ui.growthOpen).toBe(true);
+    expect(h.app.ui.growthCollapsedStep).toBe('R1:r1-spin');
+    spinOnce(h);
+    expect(h.state().growth.stageR1).not.toBeNull();
+    expect(h.app.ui.growthOpen).toBe(true);
+    expect(h.text('[data-testid=growth-summary]')).toContain('让第一位街坊进社群');
+    expect(h.text('[data-testid=first-join-guide]')).toContain('请他尝一枚整果');
+    expect(h.root.querySelector('[data-testid=growth-chip]')).toBeNull();
+    h.click('[data-testid=quick-scene]');
+    expect(h.text('[data-testid=growth-summary]')).toContain('让第一位街坊进社群');
+  });
+
+  it('自动收起后玩家点小标签就展开，点×就收起，以后都按手动开合', async () => {
+    const h = await mount({ state: readyToTry(), config, guide: false, reducedMotion: true });
+    h.click('[data-testid=growth-next]');
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    h.click('[data-testid=growth-chip]');
+    expect(h.app.ui.growthCollapsedStep).toBeUndefined();
+    expect(h.text('[data-testid=growth-summary]')).toContain('下一步：自己开机试一局');
+    h.click('[data-testid=growth-intro-dismiss]');
+    expect(h.app.ui.growthOpen).toBe(false);
+    expect(h.app.ui.growthCollapsedStep).toBeUndefined();
+    spinOnce(h);
+    expect(h.state().growth.stageR1).not.toBeNull();
+    expect(h.root.querySelector('[data-testid=growth-summary]')).toBeNull();
+    expect(h.text('[data-testid=growth-chip]')).toContain('首位街坊入群');
+  });
+
+  it('从日常和成长任务列表点去机台，不收起右上角提示', async () => {
+    for (const tab of ['daily', 'growth'] as const) {
+      const h = await mount({ state: readyToTry(), config, guide: false, reducedMotion: true });
+      expect(h.text('[data-testid=growth-summary]')).toContain('下一步：自己开机试一局');
+      h.click('[data-testid=quick-order-overlay]');
+      h.click(`[data-action=task-tab][data-arg=${tab}]`);
+      const jump = tab === 'daily'
+        ? '#task-list [data-action=growth-go][data-arg=machine]'
+        : '[data-testid=growth-go-r1-spin]';
+      expect(h.root.querySelector(jump)?.textContent).toBe('去机台');
+      h.click(jump);
+      expect(h.root.querySelector('[data-testid=machine-board]')).not.toBeNull();
+      expect(h.app.ui.growthCollapsedStep).toBeUndefined();
+      expect(h.app.ui.growthOpen).toBeUndefined();
+      expect(h.text('[data-testid=growth-summary]')).toContain('下一步：自己开机试一局');
+      expect(h.root.querySelector('[data-testid=growth-chip]')).toBeNull();
+    }
+  });
+
   it('没有可去的下一步时，气泡用「打开任务」进成长页', async () => {
     const state = taught();
     const fact = { eventId: 'stage:R1', seq: state.seq, businessMs: 0 };

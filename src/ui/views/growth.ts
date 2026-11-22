@@ -211,12 +211,15 @@ export function growthNextKey(ctx: Ctx): string | null {
   return `${view.stageId}:${line?.id ?? 'none'}`;
 }
 
-/** #297：点「去机台」只收起记下的那一条。玩家点「×」仍收起整个会话，点小标签再展开。不看任务有没有记下。 */
+/**
+ * #297：气泡里点「去机台」只收起记下的那一条；下一步换了，回到玩家手动开合的状态。
+ * 玩家点「×」收起整个会话，点小标签再展开，这两下都会清掉自动收起的记录。不看任务有没有记下。
+ */
 export function growthCornerExpanded(ctx: Ctx): boolean {
   if (ctx.state === null) return false;
-  if (ctx.ui?.growthOpen !== undefined) return ctx.ui.growthOpen;
   const folded = ctx.ui?.growthCollapsedStep;
   if (folded !== undefined && folded === growthNextKey(ctx)) return false;
+  if (ctx.ui?.growthOpen !== undefined) return ctx.ui.growthOpen;
   return !ctx.state.growth.introDismissed;
 }
 
