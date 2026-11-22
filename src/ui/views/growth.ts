@@ -197,10 +197,27 @@ function summaryBubble(ctx: Ctx, view: ReturnType<typeof growthChrome>): { lineT
   return { lineTitle: line?.title ?? '', action: 'growth', label: '打开任务' };
 }
 
-/** #297：右上角成长气泡。点「去机台」后 growthOpen 为 false，到了机台就收成小标签。不看任务有没有记下。 */
+/**
+ * 右上角这一条提示的标识：阶段加下一步。
+ * 首位街坊入群说明单独成条，不跟招揽街坊的任务行共用一个键。
+ */
+export function growthNextKey(ctx: Ctx): string | null {
+  if (ctx.state === null) return null;
+  const view = growthChrome(ctx.state, ctx.config);
+  if (!view.visible) return null;
+  if (showFirstJoinGuide(ctx.state)) return `${view.stageId}:first-join`;
+  if (view.achieved) return `${view.stageId}:achieved`;
+  const line = view.lines.find((item) => !item.done);
+  return `${view.stageId}:${line?.id ?? 'none'}`;
+}
+
+/** #297：点「去机台」只收起记下的那一条。玩家点「×」仍收起整个会话，点小标签再展开。不看任务有没有记下。 */
 export function growthCornerExpanded(ctx: Ctx): boolean {
   if (ctx.state === null) return false;
-  return ctx.ui?.growthOpen ?? !ctx.state.growth.introDismissed;
+  if (ctx.ui?.growthOpen !== undefined) return ctx.ui.growthOpen;
+  const folded = ctx.ui?.growthCollapsedStep;
+  if (folded !== undefined && folded === growthNextKey(ctx)) return false;
+  return !ctx.state.growth.introDismissed;
 }
 
 export function renderGrowthSummary(ctx: Ctx): string {

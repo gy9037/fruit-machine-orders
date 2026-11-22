@@ -1,4 +1,5 @@
 // #297：从新档实走首位街坊入群引导、来客「去接待」、赠果说明和入群后的招揽街坊。
+// 另用同一份更早的新档实走：点「去机台」只收起「试一局」，开一局回店后首位入群说明展开，接待赠果直到入群，再出现招揽街坊。
 // 1280×720 和 1440×900。每步断言关键文字，失败退出非 0。截图只写到参数给出的目录。
 // 用法：node scripts/capture-guide-297.mjs <预览地址> <输出目录>
 
@@ -161,6 +162,129 @@ async function buildSave() {
   }
 }
 
+/** 下一次赠尝按当前客人的真实转化率入群。 */
+function primeJoin(domain, state, config, fruitId) {
+  const visit = state.customers.visits[state.customers.activeVisitId];
+  const customer = state.customers.byId[visit.customerId];
+  const matched = customer.preference.discovered && customer.preference.fruitId === fruitId;
+  const rate = matched ? config.customers.conversion.giftMatched : config.customers.conversion.gift;
+  let rng = state.customers.rng.conversion;
+  for (let i = 0; i < 20000; i += 1) {
+    const draw = domain.nextInt(rng, rate.den);
+    if (draw.value < rate.num) {
+      state.customers = { ...state.customers, rng: { ...state.customers.rng, conversion: rng } };
+      return;
+    }
+    rng = draw.rng;
+  }
+  throw new Error('找不到入群的转化流');
+}
+
+/**
+ * 同一份新档：教学完成、记下一次聊聊，试一局还没记。
+ * 下一停是苹果大格，赠这枚苹果会入群。点「去机台」时气泡仍是「自己开机试一局」。
+ */
+async function buildFoldSave() {
+  const server = await createServer({
+    root, configFile: join(root, 'vite.config.ts'),
+    server: { middlewareMode: true }, appType: 'custom', logLevel: 'error',
+  });
+  try {
+    const domain = await server.ssrLoadModule('/src/domain/index.ts');
+    const guide = await server.ssrLoadModule('/src/ui/community-guide.ts');
+    const envelope = await server.ssrLoadModule('/src/persistence/envelope.ts');
+    const raw = JSON.parse(readFileSync(join(root, 'config/m1.config.json'), 'utf8'));
+    const validated = domain.validateConfig(raw);
+    if (!validated.ok) throw new Error(validated.errors.join('\n'));
+    const config = validated.config;
+    const today = localDate();
+    let state = domain.createInitialState({ sessionId: 'guide-297-fold', seed: [297, 11, 22, 4], config, createdOn: today });
+    const send = (body) => {
+      state = must(domain.apply(state, {
+        ...body,
+        meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 },
+      }, { config, today }), body.type).state;
+    };
+    const repair = (role) => {
+      const part = domain.firstRepairView(state).parts.find((item) => item.role === role);
+      if (part?.repair == null) throw new Error(`没有${role}的修理命令`);
+      send(part.repair);
+    };
+    repair('drive');
+    send({ type: 'BuyFirstRepairBox' });
+    let guard = 0;
+    while (state.boxes !== null) {
+      send({ type: 'Tick', online: true, deltaMs: 1000 });
+      if (++guard > 120) throw new Error('开箱没有结束');
+    }
+    repair('power');
+    send({ type: 'InsertCoins', amountMinor: 100 });
+    send({ type: 'SetBet', symbolId: 'apple', amount: 1 });
+    send({ type: 'StartSpin' });
+    send({ type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    send({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
+    if (!domain.guideFactsComplete(state)) throw new Error('教学事实还没完成');
+    send({ type: 'StartCustomerFlow' });
+    const wait = state.customers.nextVisitAtMs - state.timers.visitElapsedMs;
+    let left = wait;
+    while (left > 0) {
+      const step = Math.min(left, 1000);
+      send({ type: 'Tick', online: true, deltaMs: step });
+      left -= step;
+    }
+    const visitId = state.customers.activeVisitId;
+    if (visitId === null) throw new Error('新档没有迎来街坊');
+    send({ type: 'DiscoverPreference', visitId });
+    send({ type: 'SetBet', symbolId: 'apple', amount: 0 });
+    send({ type: 'InsertCoins', amountMinor: 500 });
+    if (state.growth.introDismissed) throw new Error('新档不该已经收起成长提示');
+    if (state.growth.r1Spin !== null) throw new Error('试一局已经记下，气泡不会再写去机台');
+    if (state.growth.r1Visit === null) throw new Error('聊聊还没记下，开一局到不了首位街坊入群');
+    if (state.growth.stageR1 !== null) throw new Error('开张试卖已经记下');
+    if (guide.showFirstJoinGuide(state)) throw new Error('还没试一局，不该出现首位街坊入群说明');
+    const index = config.machine.cells.findIndex((cell) => cell.id === 'apple_big_1');
+    if (index < 0) throw new Error('没有 apple_big_1');
+    const weights = domain.currentModifiers(state, config).weights;
+    let rng = state.rng;
+    let seeded = false;
+    for (let i = 0; i < 100_000; i += 1) {
+      const draw = domain.pickWeighted(rng, weights);
+      if (draw.value === index) {
+        state = { ...state, rng };
+        seeded = true;
+        break;
+      }
+      rng = draw.rng;
+    }
+    if (!seeded) throw new Error('找不到苹果大格的种子');
+    primeJoin(domain, state, config, 'apple');
+    const name = state.customers.byId[state.customers.visits[visitId].customerId].name;
+    const violations = domain.checkInvariants(state, config);
+    if (violations.length > 0) throw new Error(violations.join('\n'));
+    const env = envelope.buildEnvelope(state, {
+      seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+      writer: { writerId: 'guide-297-fold', writerGeneration: 1 },
+    });
+    const decoded = envelope.decodeEnvelope(JSON.stringify(env), { config });
+    if (!decoded.ok) throw new Error(`存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
+    if (decoded.state.growth.r1Spin !== null || guide.showFirstJoinGuide(decoded.state)) {
+      throw new Error('存档读回后试一局提示变了');
+    }
+    console.log(`折叠实走新档 ${name} 在店。下一停苹果，点去机台前仍是试一局。`);
+    return {
+      name,
+      visitId,
+      slot: JSON.stringify(env),
+      head: JSON.stringify({ slot: 'A', seq: env.seq }),
+      ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
+      guide: JSON.stringify({ done: true, skipped: true }),
+      settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: true }),
+    };
+  } finally {
+    await server.close();
+  }
+}
+
 async function textOf(page, selector) {
   const locator = page.locator(selector).first();
   if (await locator.count() === 0) return '';
@@ -272,7 +396,89 @@ async function walk(page, save, tag) {
   console.log(`${tag} 实走通过：${save.name}这次没有加入 → ${guest}加入了社群`);
 }
 
+async function openFoldGame(browser, save, viewport) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript((seed) => {
+    localStorage.setItem('fmo:v1:slotA', seed.slot);
+    localStorage.setItem('fmo:v1:head', seed.head);
+    localStorage.setItem('fmo:v1:ui', seed.ui);
+    localStorage.setItem('fmo:v1:guide', seed.guide);
+    localStorage.setItem('fmo:v1:settings', seed.settings);
+  }, save);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(preview, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid=growth-summary]', { timeout: 20000 });
+  return { context, page, errors };
+}
+
+/** 点「去机台」收起试一局，开一局后首位入群说明展开，接待赠果直到入群，再出现招揽街坊。 */
+async function walkFold(page, save, tag) {
+  await expectText(page, '[data-testid=growth-summary]', '下一步：自己开机试一局', `${tag} 试一局`);
+  await expectText(page, '[data-testid=growth-next]', '去机台', `${tag} 去机台`);
+  if (await page.locator('[data-testid=machine-board]').count() !== 0) throw new Error(`${tag} 还没点去机台，机台已经打开`);
+  await shot(page, `${tag}-fold-before`);
+
+  await page.locator('[data-testid=growth-next]').click();
+  await page.waitForSelector('[data-testid=machine-board]', { timeout: 8000 });
+  if (await page.locator('[data-testid=growth-summary]').count() !== 0) throw new Error(`${tag} 到达机台后提示还在`);
+  if (await page.locator('[data-testid=growth-chip]').count() === 0) throw new Error(`${tag} 到达机台后没有收成小标签`);
+  const chip = await textOf(page, '[data-testid=growth-chip]');
+  if (chip.includes('首位街坊')) throw new Error(`${tag} 试一局不该收成首位街坊：${chip}`);
+  await shot(page, `${tag}-fold-machine`);
+
+  await page.locator('[data-action=bet-inc][data-arg=apple]').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid=bet-apple] .m35-bet-input')?.value === '1');
+  if (await page.locator('[data-testid=spin]').isDisabled()) throw new Error(`${tag} 启动按钮不可用`);
+  await page.locator('[data-testid=spin]').click();
+  await page.waitForSelector('.m35-lamp.is-win', { timeout: 8000 });
+  await page.waitForSelector('[data-testid=first-join-guide]', { timeout: 8000 });
+  await expectText(page, '[data-testid=first-join-guide]', '请他尝一枚整果', `${tag} 开奖后首位入群`);
+  await expectAbsent(page, '[data-testid=growth-summary]', '招揽街坊', `${tag} 开奖后`);
+  if (await page.locator('[data-testid=machine-board]').count() === 0) throw new Error(`${tag} 开奖后离开了机台`);
+  await shot(page, `${tag}-fold-spun`);
+
+  await page.locator('[data-testid=quick-scene]').click();
+  await page.waitForSelector('[data-testid=scene]', { timeout: 5000 });
+  await expectText(page, '[data-testid=first-join-guide]', '请他尝一枚整果', `${tag} 回店后首位入群`);
+  await expectText(page, '[data-testid=first-join-guide]', '可能答应，也可能不答应', `${tag} 回店后首位入群`);
+  await expectAbsent(page, '[data-testid=growth-summary]', '招揽街坊', `${tag} 回店后`);
+  if (await page.locator('[data-testid=growth-summary]').count() === 0) throw new Error(`${tag} 回店后首位街坊入群说明没有展开`);
+  await shot(page, `${tag}-fold-shop`);
+
+  const go = page.locator('[data-testid=arrival-go]');
+  await expectText(page, '[data-testid=arrival-go]', '去接待', `${tag} 去接待`);
+  const visitId = await go.getAttribute('data-arg');
+  if (visitId !== save.visitId) throw new Error(`${tag} 去接待指向 ${visitId}，不是在店的 ${save.visitId}`);
+  await go.click();
+  await page.waitForSelector(`[data-testid=visit-page][data-visit-id="${save.visitId}"]`, { timeout: 5000 });
+  await expectText(page, '[data-testid=visit-page]', save.name, `${tag} 接待页`);
+  await shot(page, `${tag}-fold-reception`);
+
+  await page.locator('[data-testid=visit-open-gift]').click();
+  await page.waitForSelector('[data-testid=gift-join-note]', { timeout: 5000 });
+  await expectText(page, '[data-testid=gift-join-note]', '送果会邀请对方进社群，对方可能答应，也可能不答应。', `${tag} 赠果前`);
+  await page.locator('[data-testid=visit-gift-btn-apple]').click();
+  await expectText(page, '[data-testid=gift-join-note]', '送果会邀请对方进社群', `${tag} 选中苹果`);
+  await shot(page, `${tag}-fold-gift`);
+
+  await page.locator('[data-testid=visit-gift-confirm]').click();
+  await page.locator('[data-testid=dialog-confirm]').click();
+  await page.waitForSelector('[data-testid=gift-join-result]', { timeout: 5000 });
+  await expectText(page, '[data-testid=gift-join-result]', `${save.name}加入了社群`, `${tag} 入群`);
+  await shot(page, `${tag}-fold-joined`);
+
+  await page.locator('[data-testid=visit-gift-result] [data-testid=visit-back]').click();
+  await page.waitForSelector('[data-testid=growth-summary]', { timeout: 5000 });
+  await expectText(page, '[data-testid=growth-summary]', '招揽街坊', `${tag} 招揽街坊`);
+  await expectAbsent(page, '[data-testid=growth-summary]', '让第一位街坊进社群', `${tag} 招揽街坊`);
+  await shot(page, `${tag}-fold-recruit`);
+  console.log(`${tag} 折叠实走通过：试一局收起 → 开一局后 ${save.name} 的入群说明展开 → 入群后出现招揽街坊`);
+}
+
 const save = await buildSave();
+const foldSave = await buildFoldSave();
 const playwright = await loadPlaywright();
 const browser = await playwright.chromium.launch({
   headless: true,
@@ -293,6 +499,21 @@ try {
       console.error(message);
       failures.push(`${tag}：${message}`);
       await shot(opened.page, `${tag}-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+  for (const viewport of WINDOWS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openFoldGame(browser, foldSave, viewport);
+    try {
+      await walkFold(opened.page, foldSave, tag);
+      if (opened.errors.length > 0) throw new Error(opened.errors.join('；'));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(message);
+      failures.push(`${tag} 折叠：${message}`);
+      await shot(opened.page, `${tag}-fold-failed`).catch(() => {});
     } finally {
       await opened.context.close();
     }

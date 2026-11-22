@@ -155,8 +155,13 @@ export interface UiState {
   /** 手机社群四页签；默认“预定”兼容原有订单入口。 */
   phoneTab: PhoneTab;
   taskTab?: import('./views/tasks').TaskTab;
-  /** 成长摘要本会话是否展开。未设置时，没收起过的提示默认展开；收起会写入存档。 */
+  /** 玩家点「×」或小标签后，本会话是否展开。未设置时看存档里的 introDismissed。点「去机台」不写这里。 */
   growthOpen?: boolean;
+  /**
+   * 点「去机台」自动收起的那一条提示，形如「阶段:下一步」。
+   * 只在下一步还是这一条时收起；换成别的（例如首位街坊入群）就展开。不写存档。
+   */
+  growthCollapsedStep?: string;
   /** 推广活动是否展开。只有从成长页跳进来时先打开；玩家收起后保持收起。 */
   campaignDetailsOpen?: boolean;
   /** 已永久完成的阶段，玩家点开后才展开条件。 */
