@@ -10,7 +10,7 @@ import type { CommunityMember, CommunityOpportunity, Customer, GameState, Order,
 import { inventoryFruitIcon } from '../assets';
 import { available, trial } from '../ctx';
 import type { Ctx, PhoneTab } from '../ctx';
-import { communityTime, duration, esc, fruitName, itemName, money } from '../format';
+import { communityTime, duration, esc, fruitName, hms, itemName, money } from '../format';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
 import { isRegular, regularProgress, regularProgressText } from '../regular-progress';
 import { customerArt, pageArt, selfAvatarArt } from '../page-art';
@@ -98,18 +98,35 @@ function acceptedText(ctx: Ctx, order: Order): string {
   return `<span class="pay">报酬 <b class="num">${money(reward, ctx.scale)}</b> 币</span>`;
 }
 
-function offerTiming(s: GameState, order: Order): string {
+/** 群聊里一张订单的计时。时长和剩余都写成时:分:秒。 */
+export function chatOrderClock(s: GameState, order: Order): string {
   const opp = opportunityForOrder(s, order.id);
   if (opp !== null && !opp.legacy && order.status === 'offered') {
-    return `<p class="demand-time" data-testid="demand-remaining-${esc(order.id)}">需求还剩 ${communityTime(pendingRemainingMs(s, opp))}。接单后 12 小时内交货。</p>`;
+    return `需求还剩 ${hms(pendingRemainingMs(s, opp))}。接单后 ${hms(COMMUNITY_PILOT.acceptedFulfillMs)} 内交货。`;
   }
-  if (opp?.legacy && order.status === 'offered') {
-    return `<p class="demand-time" data-testid="legacy-offer-${esc(order.id)}">这是旧单，接单后仍按原来的期限。</p>`;
+  if (opp?.legacy && order.status === 'offered') return `这是旧单，接单后仍按原来的期限：${hms(order.durationMs)}。`;
+  if (order.status === 'active') {
+    const label = opp?.legacy ? '旧单剩余时间' : '还剩';
+    return `${label} ${hms(order.remainingMs ?? 0)}。`;
   }
-  if (opp?.legacy && order.status === 'active') {
-    return `<p class="demand-time" data-testid="legacy-remaining-${esc(order.id)}">旧单剩余时间 ${communityTime(order.remainingMs ?? 0)}。</p>`;
-  }
+  if (order.status === 'offered') return `接单后 ${hms(order.durationMs)} 内交货（离线／搜箱暂停）。`;
   return '';
+}
+
+function offerTiming(s: GameState, order: Order): string {
+  const text = chatOrderClock(s, order);
+  if (text === '') return '';
+  const opp = opportunityForOrder(s, order.id);
+  const testid = opp !== null && !opp.legacy && order.status === 'offered'
+    ? `demand-remaining-${order.id}`
+    : opp?.legacy && order.status === 'offered'
+      ? `legacy-offer-${order.id}`
+      : opp?.legacy && order.status === 'active'
+        ? `legacy-remaining-${order.id}`
+        : order.status === 'active'
+          ? `active-remaining-${order.id}`
+          : `offer-duration-${order.id}`;
+  return `<p class="demand-time" data-testid="${esc(testid)}">${esc(text)}</p>`;
 }
 
 function basketShortage(s: GameState, opp: CommunityOpportunity): string {
@@ -307,7 +324,7 @@ function chatTab(ctx: Ctx, s: GameState): string {
   for (const order of orders) {
     const customer = order.customerId === null ? undefined : s.customers.byId[order.customerId];
     if (customer === undefined) continue;
-    blocks.push(customerMessage(customer, order, `${esc(requestText(ctx, order))}${chatInline(ctx, order)}`));
+    blocks.push(customerMessage(customer, order, `<p class="chat-order-title" data-testid="chat-order-title-${esc(order.id)}">${esc(orderTitle(order, s))}</p>${esc(requestText(ctx, order))}${chatInline(ctx, order)}`));
     if (order.status === 'active') {
       blocks.push(selfMessage('好嘞，这单我接了，备齐就送来。', `chat-reply-accepted-${order.id}`));
     } else if (order.status === 'rejected') {

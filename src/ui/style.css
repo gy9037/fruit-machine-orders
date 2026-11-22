@@ -1385,6 +1385,26 @@ textarea {
   padding: 0;
   color: #402d1d;
 }
+/* #297 接单确认：纸面 #eddfc2 上把短缺、期限、报酬写成深色粗体，正文对比度不低于 4.5:1。 */
+.confirm-dialog .accept-sheet,
+.confirm-dialog .accept-sheet .demand,
+.confirm-dialog .accept-sheet .demand b,
+.confirm-dialog .accept-sheet .num,
+.confirm-dialog .accept-sheet .settle,
+.confirm-dialog .accept-sheet .settle dt,
+.confirm-dialog .accept-sheet .settle dd {
+  color: #2a1c10;
+  font-weight: 700;
+}
+.confirm-dialog .accept-sheet .short {
+  color: #6b2416;
+  font-weight: 700;
+}
+.confirm-dialog .accept-sheet .enough {
+  color: #1d5c32;
+  font-weight: 700;
+}
+
 .confirm-dialog .dialog-body p { margin: 0 0 calc(14px * var(--cd-u)); }
 .confirm-dialog .dialog-body p:last-child { margin-bottom: 0; }
 .confirm-dialog .dialog-body small { font-size: calc(25px * var(--cd-u)); color: #6d583c; }
@@ -1471,6 +1491,22 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.qty-presets {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0 0;
+}
+
+.qty-presets .qty-preset {
+  min-height: 40px;
+  padding: 4px 14px;
+  border: 2px solid #6b4a2a;
+  border-radius: 8px;
+  background: #f4e6c4;
+  color: #2a1c10;
+  font-weight: 700;
 }
 
 .qty-row output {

@@ -22,6 +22,9 @@ import { hudWallet } from '../hud';
 
 const byId = (a: ItemInstance, b: ItemInstance): number => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+export const SELL_QTY_TEN = '10 个';
+export const SELL_QTY_ALL = '全部';
+
 function activeOrders(s: GameState): Order[] {
   return s.orders.active.map((id) => s.orders.byId[id]).filter((o): o is Order => o !== undefined);
 }
@@ -192,6 +195,10 @@ function fruitDetail(ctx: Ctx, s: GameState, f: FruitDef): string {
     <button type="button" class="inv-step inv-step-dec" data-action="inv-qty-dec" aria-label="减少出售数量"${qty <= 1 ? ' disabled' : ''}>${inventoryControlArt('minus')}<span>−</span></button>
     <output class="inv-qty-value" data-testid="inv-qty">${inventoryControlArt('quantity')}<span>${qty}</span></output>
     <button type="button" class="inv-step inv-step-inc" data-action="inv-qty-inc" aria-label="增加出售数量"${qty >= sellable || sellable === 0 ? ' disabled' : ''}>${inventoryControlArt('plus')}<span>+</span></button>
+    <div class="inv-qty-presets">
+      <button type="button" class="inv-qty-preset" data-action="sell-qty-10" data-arg="${esc(f.id)}" data-testid="inv-qty-10"${sellable < 1 ? ' disabled' : ''}>${SELL_QTY_TEN}</button>
+      <button type="button" class="inv-qty-preset" data-action="sell-qty-all" data-arg="${esc(f.id)}" data-testid="inv-qty-all"${sellable < 1 ? ' disabled' : ''}>${SELL_QTY_ALL}</button>
+    </div>
     <p class="inv-d-est">预计获得 <b class="num">${amount === null ? '—' : money(amount, sc)}</b> 币</p>
     <div class="inv-d-notes">
       ${reserved > 0 ? `<p class="inv-d-reason" data-testid="inv-sell-limit" style="font-size:21px;line-height:26px;white-space:nowrap">${reserveNote}</p>` : ''}
@@ -359,6 +366,7 @@ export function sellFruitBody(ctx: Ctx, fruitId: string): string {
   const s = ctx.state;
   if (s === null) return '';
   const owned = s.inventory.fruits[fruitId] ?? 0;
+  const sellable = availableFruit(s, fruitId);
   const qty = Math.min(Math.max(1, ctx.ui.qty), Math.max(1, owned));
   const t = trial(ctx, { type: 'SellFruit', fruitId, qty });
   const amount = t.ok ? (t.events.find((e) => e.type === 'FruitSold')?.amount ?? 0) : null;
@@ -368,6 +376,10 @@ export function sellFruitBody(ctx: Ctx, fruitId: string): string {
   return `<div class="qty-row"><button type="button" class="step" data-action="qty-dec" aria-label="减少数量"${qty <= 1 ? ' disabled' : ''}>−</button>
     <output class="num big" data-testid="sell-qty">${qty}</output>
     <button type="button" class="step" data-action="qty-inc" aria-label="增加数量"${qty >= owned ? ' disabled' : ''}>+</button><span>／拥有 ${owned} 个</span></div>
+    <div class="qty-presets">
+      <button type="button" class="qty-preset" data-action="sell-qty-10" data-arg="${esc(fruitId)}" data-testid="sell-qty-10"${sellable < 1 ? ' disabled' : ''}>${SELL_QTY_TEN}</button>
+      <button type="button" class="qty-preset" data-action="sell-qty-all" data-arg="${esc(fruitId)}" data-testid="sell-qty-all"${sellable < 1 ? ' disabled' : ''}>${SELL_QTY_ALL}</button>
+    </div>
     <p>减少 ${esc(fruitName(fruitId))} <b class="num">${qty}</b> 个 → 获得 <b class="num" data-testid="sell-quote">${amount === null ? '—' : money(amount, ctx.scale)}</b> 币</p>
     ${warn.map((w) => `<p class="reason">${icon('info')}${esc(w)}（仍可继续）</p>`).join('')}
     ${t.ok ? '' : `<p class="reason">${esc(t.reason)}</p>`}`;
