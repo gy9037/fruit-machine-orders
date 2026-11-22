@@ -120,17 +120,18 @@ function symbolCut(symbolId: string): string | null {
   return symbolDrawAsset(symbolId, assetUrl) ?? assetUrl(`symbol-tile-${symbolId}`);
 }
 
-/** 已经揭晓的中奖格：主停或送灯里实际得分的那几格。跑灯过程中不标，避免提前露结果。 */
-function winningCellIndexes(ctx: Ctx, s: GameState): Set<number> {
-  const pending = s.machine.pendingSpin;
-  const phase = ctx.ui.spin?.phase;
-  const revealed = pending === null ? s.machine.lastSpin !== null : phase === 'land' || phase === 'static';
-  if (!revealed) return new Set();
-  const spin = pending ?? s.machine.lastSpin;
-  if (spin === null) return new Set();
+/** 这一帧该亮的中奖格。只认已经画出来的主停和送灯，不读还没揭晓的后续落点。
+ *  主停要等跑灯停住、mainStop 指向它，并且这一格确实得分。
+ *  送灯只算 gifts 里已经出现、结果是押中的格；空灯和被吃的灯不亮。 */
+function revealedWinIndexes(
+  spin: PendingSpin | SpinRecord | null,
+  mainStop: number | null,
+  gifts: ReadonlyMap<number, 'payout' | 'empty' | 'eaten'>,
+): Set<number> {
   const wins = new Set<number>();
-  for (const row of spin.base) if (row.rawScore > 0) wins.add(row.cellIndex);
-  for (const lamp of spin.luck?.lamps ?? []) if (lamp.result === 'payout') wins.add(lamp.cellIndex);
+  if (spin === null) return wins;
+  if (mainStop !== null && spin.base.some((row) => row.cellIndex === mainStop && row.rawScore > 0)) wins.add(mainStop);
+  for (const [index, result] of gifts) if (result === 'payout') wins.add(index);
   return wins;
 }
 
@@ -138,7 +139,6 @@ function lamps(ctx: Ctx, s: GameState): string {
   const anim = ctx.ui.spin;
   const pending = s.machine.pendingSpin;
   const last = s.machine.lastSpin;
-  const wins = winningCellIndexes(ctx, s);
   // 主停：动画中只亮当前格；无动画时优先读 pending，否则读上局首格。
   const trainWalk = anim?.phase === 'train';
   const trainStill = !ctx.prefs.reducedMotion && anim?.phase === 'static' && pending?.luck?.playId === 'train';
@@ -151,6 +151,7 @@ function lamps(ctx: Ctx, s: GameState): string {
     const lit = new Set(trainStill ? pending.luck.lamps.map((lamp) => lamp.cellIndex) : (anim?.trainLit ?? []));
     for (const lamp of pending.luck.lamps) if (lit.has(lamp.cellIndex)) gifts.set(lamp.cellIndex, lamp.result);
   }
+  const wins = revealedWinIndexes(pending ?? last, mainStop, gifts);
   return ctx.config.machine.cells
     .map((cell) => {
       const pos = ringPosition(cell.index);
