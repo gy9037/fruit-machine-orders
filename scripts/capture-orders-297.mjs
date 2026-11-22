@@ -247,6 +247,32 @@ async function assertSellPresets(page, label) {
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
 }
 
+function hmsToMs(text) {
+  const parts = text.split(':').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) throw new Error(`剩余时间不是时:分:秒：${text}`);
+  return ((parts[0] * 60 + parts[1]) * 60 + parts[2]) * 1000;
+}
+
+async function readReturnRemaining(page) {
+  const read = await page.evaluate(() => {
+    const banner = document.querySelector('[data-testid=banner-offline]');
+    const note = document.querySelector('[data-testid=scene-order-note]');
+    const bannerText = (banner?.textContent || '').replace(/\s+/g, ' ').trim();
+    const aria = note?.getAttribute('aria-label') || '';
+    const button = banner?.querySelector('[data-action=offline-dismiss]')?.textContent?.replace(/\s+/g, '') ?? '';
+    const bannerClock = /还剩\s*(\d{2}:\d{2}:\d{2})/.exec(bannerText)?.[1] ?? null;
+    const noteClock = /剩\s*(\d{2}:\d{2}:\d{2})/.exec(aria)?.[1] ?? null;
+    return { bannerText, aria, button, bannerClock, noteClock };
+  });
+  if (read.button !== '继续经营') throw new Error(`返回横幅按钮不是「继续经营」：${read.button || '无'}`);
+  if (read.bannerClock === null) throw new Error(`返回横幅没有剩余时间：${read.bannerText}`);
+  if (read.noteClock === null) throw new Error(`柜台手机没有剩余时间：${read.aria}`);
+  if (read.bannerClock !== read.noteClock) {
+    throw new Error(`横幅剩余 ${read.bannerClock} 和柜台手机 ${read.noteClock} 不一致`);
+  }
+  return { clock: read.bannerClock };
+}
+
 async function shot(page, name) {
   const file = before ? `${name}-before` : name;
   if (!before) await assertReadout(page, name);
@@ -363,6 +389,20 @@ try {
       const banner = await page.locator('[data-testid=banner-offline]').innerText();
       console.log(`${tag} 返回 ${banner.replace(/\s+/g, ' ')}`);
       if (!banner.includes('欢迎回来') || !banner.includes('继续经营')) throw new Error(`${tag} 返回提示不对：${banner}`);
+      if (!before) {
+        if (!banner.includes('回来后已经接着计时') || banner.includes('点「继续经营」后接着计时')) {
+          throw new Error(`${tag} 返回提示和实际计时不一致：${banner}`);
+        }
+        const dwellMs = 4_000;
+        const first = await readReturnRemaining(page);
+        if (typeof page.clock?.fastForward === 'function') await page.clock.fastForward(dwellMs);
+        else await page.waitForTimeout(dwellMs);
+        const second = await readReturnRemaining(page);
+        console.log(`${tag} 回来剩余 ${first.clock}，未点继续经营、过 ${dwellMs / 1000} 秒后 ${second.clock}`);
+        if (hmsToMs(second.clock) >= hmsToMs(first.clock)) {
+          throw new Error(`${tag} 回来后未点按钮，剩余时间没有减少：${first.clock} -> ${second.clock}`);
+        }
+      }
       await shot(page, `${tag}-return`);
     } finally {
       await opened.context.close();

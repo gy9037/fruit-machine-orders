@@ -169,26 +169,39 @@ describe('#297 返回提示', () => {
     expect(awayLength(3 * 60_000)).toBe('3 分钟');
     expect(awayLength(65 * 60_000)).toBe('1 小时 5 分钟');
     expect(awayLength(2_000)).toBe('不到 1 分钟');
-    expect(welcomeBackText(3 * 60_000)).toBe('欢迎回来。你离开了 3 分钟，这段时间订单不计时、不补新单、搜箱也暂停了。点「继续经营」后接着计时。');
+    expect(welcomeBackText(3 * 60_000)).toBe('欢迎回来。你离开了 3 分钟，这段时间订单不计时、不补新单、搜箱也暂停了。回来后已经接着计时。');
     expect(welcomeBackText(65 * 60_000)).toContain('1 小时 5 分钟');
+    expect(welcomeBackText(65 * 60_000)).toContain('回来后已经接着计时');
   });
 
-  it('离开前后订单剩余时间相同', async () => {
+  it('回来后不点按钮也接着计时，继续经营只关掉横幅', async () => {
     const h = await mount({ state: withCustomerOffers(newState()) });
     const id = h.state().orders.offered[0]!;
     expect(h.game.dispatch({ type: 'AcceptOrder', orderId: id }).ok).toBe(true);
+    expect(h.state().orders.byId[id]!.status).toBe('active');
     const before = h.state().orders.byId[id]!.remainingMs;
+    expect(before).toBeGreaterThan(0);
     h.game.setVisible(false);
     setHidden(true);
     h.tick(3 * 60_000);
-    setHidden(false);
-    const banner = h.text('[data-testid=banner-offline]');
-    expect(banner).toContain('欢迎回来。你离开了 3 分钟，这段时间订单不计时、不补新单、搜箱也暂停了。点「继续经营」后接着计时。');
-    expect(h.state().orders.byId[id]!.remainingMs).toBe(before);
-    expect(banner).toContain(hms(before ?? 0));
-    h.click('[data-action=offline-dismiss]');
-    expect(h.root.querySelector('[data-testid=banner-offline]')).toBeNull();
     h.game.setVisible(true);
     setHidden(false);
+    const welcome = '欢迎回来。你离开了 3 分钟，这段时间订单不计时、不补新单、搜箱也暂停了。回来后已经接着计时。';
+    const banner = h.text('[data-testid=banner-offline]');
+    expect(banner).toContain(welcome);
+    expect(banner).toContain('继续经营');
+    expect(h.state().orders.byId[id]!.remainingMs).toBe(before);
+    expect(banner).toContain(hms(before ?? 0));
+    h.advance(3_000);
+    const ticking = h.state().orders.byId[id]!.remainingMs ?? 0;
+    expect(ticking).toBeLessThan(before!);
+    const still = h.text('[data-testid=banner-offline]');
+    expect(still).toContain(welcome);
+    expect(still).toContain(hms(ticking));
+    expect(h.root.querySelector('[data-testid=banner-offline] [data-action=offline-dismiss]')?.textContent).toContain('继续经营');
+    h.click('[data-action=offline-dismiss]');
+    expect(h.root.querySelector('[data-testid=banner-offline]')).toBeNull();
+    expect(h.state().orders.byId[id]!.remainingMs).toBe(ticking);
+    expect(h.root.querySelector('[data-testid=scene-order-note]')?.getAttribute('aria-label')).toContain(hms(ticking));
   });
 });

@@ -17,9 +17,9 @@ export function templateOrderName(templateId: string): string {
   return `${stem}型订单`;
 }
 
-/** 切到后台再回来时的横幅。离开时长用玩家能读的「3 分钟」「1 小时 5 分钟」。 */
+/** 切到后台再回来时的横幅。离开时长用玩家能读的「3 分钟」「1 小时 5 分钟」。离开期间不计时；回到前台后已经接着计时，按钮只关掉横幅。 */
 export function welcomeBackText(hiddenMs: number): string {
-  return `欢迎回来。你离开了 ${awayLength(hiddenMs)}，这段时间订单不计时、不补新单、搜箱也暂停了。点「继续经营」后接着计时。`;
+  return `欢迎回来。你离开了 ${awayLength(hiddenMs)}，这段时间订单不计时、不补新单、搜箱也暂停了。回来后已经接着计时。`;
 }
 
 /** 客户单只读取已入群客户记录；公开单不编造客户名。 */
