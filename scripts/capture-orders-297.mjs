@@ -154,10 +154,12 @@ async function assertReadout(page, label) {
   const text = await page.evaluate(() => (document.body.textContent || '').replace(/\s+/g, ' '));
   const title = /第 \d+ 号订单（[^）]*型订单）/.exec(text);
   const clock = /(?:^|[^0-9])(00:\d{2}:\d{2})/.exec(text);
-  if (title === null || clock === null) {
+  // 卖果确认框只说订单标题，不带订单计时；真图下库存页也看不到柜台手机，所以这两张只查标题。
+  const needClock = !/-sell-/.test(label);
+  if (title === null || (needClock && clock === null)) {
     throw new Error(`${label} 缺少新标题或 00: 开头的计时。标题 ${title?.[0] ?? '无'} 计时 ${clock?.[1] ?? '无'}`);
   }
-  console.log(`${label} 标题「${title[0]}」计时 ${clock[1]}`);
+  console.log(`${label} 标题「${title[0]}」计时 ${clock?.[1] ?? '（本页不显示）'}`);
 }
 
 async function assertContrast(page, label) {
