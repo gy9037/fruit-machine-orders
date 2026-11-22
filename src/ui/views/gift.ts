@@ -8,6 +8,7 @@
 import type { Customer, GameState, Visit } from '../../domain';
 import type { Ctx, GiftResult } from '../ctx';
 import { trial } from '../ctx';
+import { GIFT_JOIN_COPY, giftJoinOutcome } from '../community-guide';
 import { giftFruitIcon, icon } from '../assets';
 import { duration, esc, fruitName } from '../format';
 import { fruitPlate } from '../fruit-plate';
@@ -121,6 +122,7 @@ export function giftPaper(ctx: Ctx, view: GiftView): string {
     <p class="visit-gift-summary at" style="${at(955, 686, 501, 34)}" data-testid="visit-gift-summary"><span>${esc(summaryLeft)}</span><span>${esc(summaryRight)}</span></p>
     <span class="visit-gift-rule at" style="${at(955, 730, 501, 1)}" aria-hidden="true"></span>
     ${allBlocked ? reasonLine(noFruitReason, 'visit-gift-empty', 'visit-at-reason visit-gift-empty') : `<p class="visit-foot-note at" style="${at(955, 744, 501, 24)}">每次消耗 1 枚整果；未入群不返还。赠尝不收费。</p>`}
+    ${allBlocked || showReason ? '' : `<p class="visit-gift-invite at" data-testid="gift-join-note" style="${at(955, 768, 501, 36)}">${esc(GIFT_JOIN_COPY.invite)}</p>`}
     <div class="visit-submit at" style="${at(948, 808, 508, 78)}">
       <button type="button" class="primary" data-action="visit-gift" data-arg="${esc(selected?.id ?? '')}" data-testid="visit-gift-confirm"${giftReason === null ? '' : ' disabled'}>${esc(cta)}</button>
     </div>
@@ -146,6 +148,7 @@ export function giftResultPaper(ctx: Ctx): string | null {
   const response = result.converted && joined
     ? `${customer.name}尝了${fruit}，聊得不错，加入了街坊群（${joinedTotal}/${capacity}）。`
     : `${customer.name}尝了${fruit}，这次没多聊，没有入群。`;
+  const outcome = giftJoinOutcome(customer.name, result.converted && joined);
   return `<div class="visit-gift-result at" style="${at(948, 268, 514, 650)}" data-testid="visit-gift-result" data-gift-state="result">
     <p class="visit-gift-line"><b>${esc(customer.name)}</b> · 已结束接待<span class="visit-gift-wait"><i class="visit-gift-done">已赠尝</i></span></p>
     <div class="visit-gift-result-hero">
@@ -153,6 +156,7 @@ export function giftResultPaper(ctx: Ctx): string | null {
       <div class="visit-gift-result-copy">
         <h2>已赠尝 · ${esc(fruit)} 1 枚</h2>
         <p data-testid="visit-gift-response">${esc(response)}</p>
+        <p data-testid="gift-join-result">${esc(outcome)}</p>
         <p class="visit-gift-result-social">社群：${joined ? `已入群 · ${joinedTotal}/${capacity}` : '未入群'} · 本次不收费</p>
       </div>
     </div>
