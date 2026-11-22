@@ -255,6 +255,35 @@ const browser = await playwright.chromium.launch({
   executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
+// 真图下仓库轮廓压住柜台手机中心，照 capture-growth-268 的做法点手机热区里真正露出的点。
+async function clickSceneHotspot(page, testid) {
+  await page.waitForSelector(`[data-testid=${testid}]`, { timeout: 20000 });
+  const point = await page.evaluate((id) => {
+    const el = document.querySelector(`[data-testid="${id}"]`);
+    if (!(el instanceof HTMLElement)) return null;
+    const box = el.getBoundingClientRect();
+    const onHotspot = (x, y) => {
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+      return document.elementFromPoint(x, y)?.closest(`[data-testid="${id}"]`) != null;
+    };
+    const hits = [];
+    for (let y = box.top + 4; y < box.bottom; y += 8) {
+      for (let x = box.left + 4; x < box.right; x += 8) {
+        if (!onHotspot(x, y)) continue;
+        const inside = [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([dx, dy]) => onHotspot(x + dx, y + dy));
+        if (inside) hits.push({ x, y });
+      }
+    }
+    if (hits.length === 0) return null;
+    const cx = hits.reduce((sum, hit) => sum + hit.x, 0) / hits.length;
+    const cy = hits.reduce((sum, hit) => sum + hit.y, 0) / hits.length;
+    hits.sort((a, b) => ((a.x - cx) ** 2 + (a.y - cy) ** 2) - ((b.x - cx) ** 2 + (b.y - cy) ** 2));
+    return hits[0];
+  }, testid);
+  if (!point) throw new Error(`在 ${testid} 的外框里找不到落在它形状上的点`);
+  await page.mouse.click(point.x, point.y);
+}
+
 mkdirSync(outDir, { recursive: true });
 
 try {
@@ -263,7 +292,7 @@ try {
     const opened = await openGame(browser, save, viewport);
     const { page } = opened;
     try {
-      await page.locator('[data-testid=scene-order-note]').click();
+      await clickSceneHotspot(page, 'scene-order-note');
       await page.locator('#phone-tab-chat').click();
       await page.waitForSelector(`[data-testid=chat-order-title-${save.offeredId}]`);
       await shot(page, `${tag}-chat`);
