@@ -123,7 +123,7 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     expect(assetUrl('crate-wood')).not.toBeNull();
     expect(assetUrl('icon-coin')).not.toBeNull();
     if (hasArt) {
-      for (const id of ['STOOL-REGISTERED', 'R59-TALK-COUNTER-OVERLAY', 'R59-REPAIR-COUNTER-OVERLAY', 'R23-GIFT-PLATE']) expect(assetUrl(id), id).not.toBeNull();
+      for (const id of ['STOOL-REGISTERED', 'R59-TALK-COUNTER-OVERLAY', 'R59-REPAIR-COUNTER-OVERLAY', 'R23-GIFT-PLATE', 'ARONG-RECEIVE-WHOLE']) expect(assetUrl(id), id).not.toBeNull();
       for (const guest of ['A_HAI', 'A_QIN', 'A_FEN', 'LAO_CHEN', 'LIANG_SHU', 'XIAO_MAN', 'WAN_LI', 'ZHOU_BO']) expect(assetUrl(`R59-GUEST-${guest}-CONTACT`)).not.toBeNull();
     } else expect(assetUrl('STOOL-REGISTERED')).toBeNull();
   });

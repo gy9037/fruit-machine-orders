@@ -77,14 +77,15 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const owner = scene.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner.getAttribute('data-activity')).toBe('repair');
-      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+R18-PROD-REPAIR-MOTOR-CUT+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
-      const layers = ['ARONG-BASE-REPAIR', 'R18-PROD-REPAIR-MOTOR-CUT', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR'];
+      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
+      expect(byId(owner, 'R18-PROD-REPAIR-MOTOR-CUT')).toBeNull();
+      const layers = ['ARONG-BASE-REPAIR', 'ARONG-ARMS-REPAIR', 'ARONG-TOOL-REPAIR'];
       for (const id of layers) {
         const img = byId(owner, id)!;
         expect(img, id).not.toBeNull();
         expect(inline(img), id).toBe('left:0px;top:0px;width:1586px;height:992px');
       }
-      // 本体 → 电机抠件 → 前臂 → 工具（DOM 顺序保证电机在围裙前、前臂/工具压电机）。
+      // #297 撤风扇：本体 → 前臂 → 工具，不再叠电机抠件。
       const order = [...owner.querySelectorAll('img')].map((i) => i.getAttribute('data-asset-id'));
       expect(order).toEqual(layers);
       // R22 净底清掉的仓库门牌与下注排由实时 DOM 补回；下注顺序仍按投注键 BAR→苹果。
@@ -106,7 +107,8 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
       expect(css).toContain('.scene-owner-motor, .scene-owner-arm, .scene-owner-tool { z-index: 3; }');
       expect(css).toContain('.scene-table-front { z-index: 4; }');
       expect(css).toContain('.scene-phone-art { z-index: 5; }');
-      expect(css).toContain('.scene-illustrated .stage-owner-tool { transform: translateX(-2px); transform-origin: 394px 391px; }');
+      // #297：螺丝刀层原位叠放，去掉对准旧电机端子的 -2px 微调。
+      expect(css).not.toContain('.stage-owner-tool { transform');
     } finally {
       spy.mockRestore();
       h.game.close();
@@ -184,7 +186,7 @@ describe('R32 第三批层：阿荣三层、凳／软影／手机／码牌／桌
       const scene = h.root.querySelector<HTMLElement>('[data-testid=scene]')!;
       const owner = scene.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner.getAttribute('data-activity')).toBe('repair');
-      expect(owner.getAttribute('data-missing')).toBe('ARONG-BASE-REPAIR,R18-PROD-REPAIR-MOTOR-CUT,ARONG-ARMS-REPAIR,ARONG-TOOL-REPAIR');
+      expect(owner.getAttribute('data-missing')).toBe('ARONG-BASE-REPAIR,ARONG-ARMS-REPAIR,ARONG-TOOL-REPAIR');
       expect(byId(owner, 'arong-repair-v2')).not.toBeNull();
       expect(owner.classList.contains('scene-owner-layered')).toBe(false);
     } finally {

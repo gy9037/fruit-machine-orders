@@ -19,39 +19,54 @@ function fixture(waiting = false) {
   return { config, state: d.s() };
 }
 
-describe('registered counter group across reception states', () => {
-  it('switches repair to talk on real arrival and back after dismissal without duplicate props', async () => {
+const REPAIR = 'ARONG-BASE-REPAIR+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR';
+const WHOLE = 'ARONG-RECEIVE-WHOLE';
+
+// #297：固定场景 R18 不随来客切换；阿荣按状态换层（维修三层 ↔ 接待整图），不再画 R59 整张柜台图。
+describe('fixed counter scene with layered owner across reception states', () => {
+  it('switches repair layers to the whole reception figure on arrival and back after dismissal', async () => {
     vi.spyOn(assets, 'assetUrl').mockImplementation(id => `/mock/${id}.png`);
     const h = await mount(fixture());
-    const source = () => h.root.querySelector('[data-testid=scene-character]')?.getAttribute('data-source');
-    expect(source()).toBe('R59-REPAIR-COUNTER-OVERLAY');
+    const owner = () => h.root.querySelector('[data-testid=scene-character]');
+    expect(owner()?.getAttribute('data-source')).toBe(REPAIR);
+    expect(owner()?.querySelector('[data-asset-id="R18-PROD-REPAIR-MOTOR-CUT"]')).toBeNull();
     h.advance(1000);
     expect(h.state().customers.activeVisitId).not.toBeNull();
-    expect(source()).toBe('R59-TALK-COUNTER-OVERLAY');
+    expect(owner()?.getAttribute('data-source')).toBe(WHOLE);
     h.click('[data-testid=hs-reception]');
     const visit = () => h.root.querySelector('.visit-stage')!;
     expect(visit().querySelector('.visit-scene-art')?.getAttribute('data-asset-id')).toBe('R18-PROD-SCENE-BG');
-    expect(visit().querySelectorAll('[data-asset-id="R59-TALK-COUNTER-OVERLAY"]')).toHaveLength(1);
-    expect(visit().querySelector('[data-asset-id="R59-REPAIR-COUNTER-OVERLAY"]')).toBeNull();
-    for (const id of ['ARONG-BASE', 'ARONG-FACE', 'ARONG-EYES-OPEN', 'ARONG-ARMS-RECEIVE', 'R18-PROD-REPAIR-MOTOR-CUT', 'TABLE-FRONT', 'PHONE-PROP', 'QR-PLATE', 'QR-FACE', 'scene-door-patch']) {
-      expect(visit().querySelector(`[data-asset-id="${id}"]`)).toBeNull();
+    expect(visit().querySelector('[data-testid=visit-owner]')?.getAttribute('data-source')).toBe(WHOLE);
+    expect(visit().querySelectorAll(`[data-asset-id="${WHOLE}"]`)).toHaveLength(1);
+    for (const id of ['R59-TALK-COUNTER-OVERLAY', 'R59-REPAIR-COUNTER-OVERLAY', 'arong-reception', 'ARONG-BASE', 'ARONG-FACE', 'ARONG-EYES-OPEN', 'ARONG-ARMS-RECEIVE', 'R18-PROD-REPAIR-MOTOR-CUT', 'TABLE-FRONT', 'PHONE-PROP', 'QR-PLATE', 'QR-FACE', 'scene-door-patch']) {
+      expect(visit().querySelector(`[data-asset-id="${id}"]`), id).toBeNull();
     }
+    expect(visit().querySelector('.stage-counter-overlay')).toBeNull();
     expect(visit().querySelector('[data-testid=visit-stool]')).not.toBeNull();
     expect(visit().querySelector('[data-testid=visit-payment-qr]')?.getAttribute('aria-label')).toContain('不能真实支付');
     h.click('[data-testid=visit-dismiss]');
     expect(h.state().customers.activeVisitId).toBeNull();
-    expect(source()).toBe('R59-REPAIR-COUNTER-OVERLAY');
+    expect(owner()?.getAttribute('data-source')).toBe(REPAIR);
   });
 
-  it.each(group)('falls back as a complete group when %s is unavailable', async missing => {
+  it('falls back to the old reception layers and marks the gap when the whole figure is missing', async () => {
+    vi.spyOn(assets, 'assetUrl').mockImplementation(id => id === WHOLE ? null : `/mock/${id}.png`);
+    const h = await mount(fixture(true));
+    h.click('[data-testid=hs-reception]');
+    const owner = h.root.querySelector('.visit-stage [data-testid=visit-owner]')!;
+    expect(owner.getAttribute('data-missing-whole')).toBe(WHOLE);
+    expect(owner.getAttribute('data-eye-source')).toBe('ARONG-EYES-OPEN');
+    expect(owner.querySelector('[data-asset-id=ARONG-BASE]')).not.toBeNull();
+  });
+
+  it.each(group)('keeps the scene group fallback when %s is unavailable', async missing => {
     vi.spyOn(assets, 'assetUrl').mockImplementation(id => id === missing ? null : `/mock/${id}.png`);
     const h = await mount(fixture(true));
     h.click('[data-testid=hs-reception]');
     const visit = h.root.querySelector('.visit-stage')!;
     expect(visit.querySelector('.visit-scene-art')?.getAttribute('data-asset-id')).toBe('scene-counter-fanless');
     expect(visit.querySelector('.stage-counter-overlay')).toBeNull();
-    expect(visit.querySelector('[data-testid=visit-owner]')?.getAttribute('data-counter-missing')).toContain(missing);
-    expect(visit.querySelector('[data-asset-id=ARONG-BASE]')).not.toBeNull();
+    expect(visit.querySelector('[data-testid=visit-owner]')?.getAttribute('data-source')).toBe(WHOLE);
     expect(visit.querySelector('[data-asset-id=TABLE-FRONT]')).not.toBeNull();
   });
 });

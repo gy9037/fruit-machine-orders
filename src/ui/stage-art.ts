@@ -23,9 +23,9 @@ export const STAGE_LAYER = {
   tableFront: 'TABLE-FRONT',
   fgRight: 'SCENE-FG-RIGHT',
   repairBase: 'ARONG-BASE-REPAIR',
-  repairMotor: 'R18-PROD-REPAIR-MOTOR-CUT',
   repairArms: 'ARONG-ARMS-REPAIR',
   repairTool: 'ARONG-TOOL-REPAIR',
+  talkWhole: 'ARONG-RECEIVE-WHOLE',
   talkBase: 'ARONG-BASE',
   talkApron: 'ARONG-APRON',
   talkFace: 'ARONG-FACE',
@@ -41,9 +41,9 @@ export const TALK_LAYERS = [
   STAGE_LAYER.talkArms,
 ] as const;
 
+/** #297：撤风扇后维修态不再叠电机抠件 `R18-PROD-REPAIR-MOTOR-CUT`，手和螺丝刀落在维修垫上。 */
 export const REPAIR_LAYERS = [
   STAGE_LAYER.repairBase,
-  STAGE_LAYER.repairMotor,
   STAGE_LAYER.repairArms,
   STAGE_LAYER.repairTool,
 ] as const;
@@ -93,7 +93,7 @@ export function hasLayers(...ids: string[]): boolean {
 }
 
 const COUNTER_GROUP = ['R18-PROD-SCENE-BG', 'R59-TALK-COUNTER-OVERLAY', 'R59-REPAIR-COUNTER-OVERLAY'] as const;
-/** Background and both poses switch as one registered group, including on image-load failure. */
+/** R18 与两张 R59 柜台图作为一组判定：访客分层、命中区和柜台道具仍依赖它；阿荣不再画 R59 整图（#297）。 */
 export function counterOverlayReady(): boolean {
   return hasLayers(...COUNTER_GROUP);
 }
@@ -141,25 +141,21 @@ export interface StageOwnerOptions {
 }
 
 /**
- * 阿荣：交谈态 = R12 整图（补缝）＋ R21 本体／围裙／脸／眼／前臂；
- * 修理态 = R21 本体／前臂／螺丝刀，缺任一层整组退回 R12 `arong-repair-v2`。
+ * 阿荣（#297）：固定场景 R18-PROD-SCENE-BG 上叠角色层，不再用 R59 整张柜台图，
+ * 来客前后背景和桌面不变，只换阿荣这一层。
+ * 修理态 = R21 本体／前臂／螺丝刀（无电机层），缺任一层整组退回 R12 `arong-repair-v2`。
+ * 交谈态 = 整图 `ARONG-RECEIVE-WHOLE`（头脸、眼、躯干和双手同一张，不再单独叠脸眼层）；
+ * 缺整图时退回 R12 补缝＋ R21 本体／围裙／脸／眼／前臂，并在 DOM 上标缺的 ID。
  * 两种状态都返回 1586×992 全舞台容器，内部层按完整画布原位叠加。
  */
 export function stageOwnerFigure({ activity, label, className, testid, dataActivity }: StageOwnerOptions): string {
   const test = testid === undefined ? '' : ` data-testid="${esc(testid)}"`;
   const activityValue = dataActivity ?? activity;
-  const ready = counterOverlayReady();
-  const missing = COUNTER_GROUP.filter(id => assetUrl(id) === null);
-  const base = `class="${esc(className)} stage-owner${ready ? ' stage-counter-overlay' : ''}"${test} data-activity="${activityValue}"${ready ? '' : ` data-counter-missing="${missing.join(',')}"`} role="img" aria-label="${esc(label)}" style="left:0;top:0;width:1586px;height:992px"`;
-  if (ready) {
-    const id = activity === 'repair' ? 'R59-REPAIR-COUNTER-OVERLAY' : 'R59-TALK-COUNTER-OVERLAY';
-    return `<div ${base} data-source="${id}">${pageArt(id, 'stage-counter-image')}</div>`;
-  }
+  const base = `class="${esc(className)} stage-owner"${test} data-activity="${activityValue}" role="img" aria-label="${esc(label)}" style="left:0;top:0;width:1586px;height:992px"`;
   if (activity === 'repair') {
     if (hasLayers(...REPAIR_LAYERS)) {
       return `<div ${base} data-source="${REPAIR_LAYERS.join('+')}">
         ${stageLayer(STAGE_LAYER.repairBase, 'stage-owner-base')}
-        ${stageLayer(STAGE_LAYER.repairMotor, 'stage-owner-motor')}
         ${stageLayer(STAGE_LAYER.repairArms, 'stage-owner-arm')}
         ${stageLayer(STAGE_LAYER.repairTool, 'stage-owner-tool')}
       </div>`;
@@ -168,12 +164,18 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
       <span class="stage-owner-fallback" style="${rectStyle([290, 243, 348, 247])}">${pageArt('arong-repair-v2')}</span>
     </div>`;
   }
+  if (hasLayers(STAGE_LAYER.talkWhole)) {
+    return `<div ${base} data-source="${STAGE_LAYER.talkWhole}">
+      ${stageLayer(STAGE_LAYER.talkWhole, 'stage-owner-whole')}
+    </div>`;
+  }
+  const noWhole = ` data-missing-whole="${STAGE_LAYER.talkWhole}"`;
   const underlay =
     assetUrl('arong-reception') === null
       ? ''
       : `<span class="stage-owner-underlay" style="${rectStyle([ARONG_TALK_PLACE.left, ARONG_TALK_PLACE.top, ARONG_TALK_PLACE.width, ARONG_TALK_PLACE.height])}"><img src="${esc(assetUrl('arong-reception') ?? '')}" data-asset-id="arong-reception" alt="" aria-hidden="true" draggable="false"></span>`;
   if (hasLayers(...TALK_LAYERS)) {
-    return `<div ${base} data-source="${TALK_LAYERS.join('+')}" data-source-underlay="arong-reception" data-eye-source="${STAGE_LAYER.talkEyes}">
+    return `<div ${base}${noWhole} data-source="${TALK_LAYERS.join('+')}" data-source-underlay="arong-reception" data-eye-source="${STAGE_LAYER.talkEyes}">
       ${underlay}
       ${stageLayer(STAGE_LAYER.talkBase, 'stage-owner-base')}
       ${stageLayer(STAGE_LAYER.talkApron, 'stage-owner-apron')}
@@ -182,7 +184,7 @@ export function stageOwnerFigure({ activity, label, className, testid, dataActiv
       ${stageLayer(STAGE_LAYER.talkArms, 'stage-owner-arm')}
     </div>`;
   }
-  return `<div ${base} data-missing="${TALK_LAYERS.join(',')}">${underlay}</div>`;
+  return `<div ${base}${noWhole} data-missing="${TALK_LAYERS.join(',')}">${underlay}</div>`;
 }
 
 /**

@@ -84,7 +84,7 @@ describe('#141 R12 主场景补片与人物', () => {
       const phone = scene.querySelector('.scene-phone-art')!;
       const qr = scene.querySelector('[data-testid=scene-payment-qr]')!;
       expect(assetId(seat)).toBe('STOOL');
-      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+R18-PROD-REPAIR-MOTOR-CUT+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
+      expect(owner.getAttribute('data-source')).toBe('ARONG-BASE-REPAIR+ARONG-ARMS-REPAIR+ARONG-TOOL-REPAIR');
       for (const [a, b] of [[backdrop, seat], [seat, owner], [owner, table], [table, phone], [phone, qr]] as const) {
         expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       }
@@ -106,7 +106,7 @@ describe('#141 R12 主场景补片与人物', () => {
     try {
       const owner = () => h.root.querySelector<HTMLElement>('[data-testid=scene-character]')!;
       expect(owner().getAttribute('data-activity')).toBe('repair');
-      expect(owner().getAttribute('data-missing')).toBe('ARONG-BASE-REPAIR,R18-PROD-REPAIR-MOTOR-CUT,ARONG-ARMS-REPAIR,ARONG-TOOL-REPAIR');
+      expect(owner().getAttribute('data-missing')).toBe('ARONG-BASE-REPAIR,ARONG-ARMS-REPAIR,ARONG-TOOL-REPAIR');
       expect(assetId(owner().querySelector('img'))).toBe('arong-repair-v2');
       expect(owner().querySelector('img')?.getAttribute('src')).toBe('/mock/arong-repair-v2.png');
     } finally {

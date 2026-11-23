@@ -8,10 +8,8 @@
 /* 主场景阿荣：R33 起与接待共用 stage-art 全舞台层；容器始终 1586×992，内部按 manifest 原位叠加。 */
 .scene-owner-art { position: absolute; left: 290px; top: 243px; width: 348px; height: 247px; overflow: visible; z-index: 3; pointer-events: none; }
 .scene-owner-art > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
-/* 全舞台阿荣：R12 整图只作补缝底层，R21 本体／围裙／脸／眼／前臂在上层。 */
+/* 全舞台阿荣（#297）：接待态为整图 ARONG-RECEIVE-WHOLE；缺整图时 R12 补缝底层＋ R21 本体／围裙／脸／眼／前臂。 */
 .stage-owner { position: absolute; overflow: visible; pointer-events: none; }
-.scene-illustrated .stage-counter-overlay, .visit-stage .stage-owner.stage-counter-overlay { z-index: 1; }
-.stage-counter-overlay > .stage-counter-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .stage-owner-underlay { position: absolute; display: block; overflow: hidden; }
 .stage-owner-underlay > img { display: block; width: 100%; height: 100%; object-fit: fill; }
 .stage-owner-fallback { position: absolute; display: block; }
@@ -43,8 +41,7 @@
 .scene-layer { position: absolute; pointer-events: none; }
 .scene-owner-art.scene-owner-layered { inset: 0; width: auto; height: auto; }
 .scene-owner-motor, .scene-owner-arm, .scene-owner-tool { z-index: 3; }
-/* R22 量化：刀尖 T=[414,422]、最近铜端子 C=[412,422]，先按纯平移 dx=-2 微调；握点 G=[394,391] 为原点。 */
-.scene-illustrated .stage-owner-tool { transform: translateX(-2px); transform-origin: 394px 391px; }
+/* #297：撤风扇后螺丝刀层按完整画布原位叠放，去掉对准旧电机端子的 dx=-2 微调。 */
 .scene-stool-shadow { z-index: 2; opacity: 0.28; }
 /* R38：主场景层序 BG → 凳影/凳 → 阿荣本体 → 电机抠件 → 前臂/工具 → 桌沿/手机/码牌。
    凳是前景静物但层序在阿荣之前；R22 净底保留 R18 原柜体，桌沿不再按 R12 窄柜裁左沿。 */
