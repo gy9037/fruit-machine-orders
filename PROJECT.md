@@ -1,6 +1,20 @@
-# 水果机订单经营与开箱升级：当前状态
+# 《这台水果机不对劲》项目状态
 
-## 当前恢复入口（2026-11-04；优先于下方历史）
+## 2026-11-23 内部试玩入口
+
+本机试玩地址为 `http://127.0.0.1:18917/`。11 月 23 日 14:53（UTC+8）只读请求首页和本地清单内全部 563 个文件，HTTP 内容与 11 月 21 日固定私包 `94f9eaf53ff9b83b08b63dad773da7031a7cba54` 一致。包目录为 `.local/acceptance-206-94f9eaf/`，配置为 `m1-economy-6`，新档 schema 19。启服、换包与验包归 #287 原作者。[固定包交接](https://github.com/gy9037/fruit-machine-orders/issues/206#issuecomment-7057934378)
+
+| 恢复时要找的版本 | 11 月 23 日核对结果 |
+| --- | --- |
+| R59 文档目标 | `fix/r59-integration-183`，基线 `61e39e590c5e1a02215a3f6b022ac7f890816287`。#212、#214 已合入该分支，18889 的历史包固定在 `77507dcba66b8ecd3a9e80433a44086945248a17`。[R59 PR #199](https://github.com/gy9037/fruit-machine-orders/pull/199) |
+| 后续集成源码 | #295、#296 共用 `integration/206-playtest-18917`，head 为 `8445e3c59be62dab3570b72bf33e15c9fd6afdff`，含 18917 固定包之后的 #297 改动。该版本须另行绑定实测包。[集成 PR #296](https://github.com/gy9037/fruit-machine-orders/pull/296) |
+| main | `9956bc9eb3fc67b93307a63d2e5f6f8defc09ff8`。面向 main 的整合仍在草稿 PR 中。[整合 PR #295](https://github.com/gy9037/fruit-machine-orders/pull/295) |
+
+**已交付至 18917**。固定包整合了游戏名与取消进店标题卡、跑灯与遮挡静音、R4 达成提示与回看、成长气泡。11 月 21 日已记录新开与续档、已领与未领旧档、八客及跑灯五种模式的浏览器证据。用户最终观感、听感另待签收。[包与存档](https://github.com/gy9037/fruit-machine-orders/issues/206#issuecomment-7057934378) · [八客](https://github.com/gy9037/fruit-machine-orders/pull/295) · [跑灯](https://github.com/gy9037/fruit-machine-orders/pull/292#issuecomment-7061138005)
+
+**正式 v1.0 仍待完整 M1、R7 与 T7**。#209 跟进门口果筐，#83/#262 跟进正式参数与自然游玩节奏，#297 跟进后续试玩返工。#41 的真实环境、两台物理设备完整循环及 #18 五人外测仍需在指定候选上验收。门槛、责任、历史证据及 v18 存档回退见[发布计划](docs/plan/09-release-plan.md)。
+
+## 2026-11-04 历史快照 · R59 / 18889
 
 当前为 **R59 验收候选，未达到正式 v1.0 发布门槛**。候选任务分支 `fix/r59-integration-183`，Draft PR #199；最近固定游戏包源码为 `77507dcba66b8ecd3a9e80433a44086945248a17`，音乐、苹果镜头和回报率修复 PR #207/#211/#213 已合入候选。后续仅文档更新不改变这个固定包身份。main 未包含本轮候选整合，不能把候选测试记作 main 已交付。
 
@@ -14,7 +28,7 @@
 - #209 第一阶段经营摘要、永久达成及收束尚未实现；具体开台资格和经营证据/旧库存统计两项规则已提请确认，未获答复。现首修、三级材料与五熟客进度不重造；新档按R5A v2、旧三部位仅v1兼容。独立门口果筐尚缺可直接消费的独立透明资源及场景落点，不能以背景烘焙装饰代替。
 - #210 首果06已用正确RGBA苹果保留原人物/出口，加载失败退事实文字、回放不发奖；两模型审与12张限定图审通过。该项已在775固定包完成技术/限定设计验收，不代表用户最终视觉签收。
 
-正式发布门槛及后续执行见 [09-release-plan.md](docs/plan/09-release-plan.md)。持续验收的本地入口为 `.local/acceptance-r58/STATUS.md`、`.local/acceptance-r59/STATUS.md`；最新进度以对应 Issue／PR 和固定包版本记录为准。历史快照仅用于追溯，不能覆盖本节。
+正式发布门槛及后续执行见 [09-release-plan.md](docs/plan/09-release-plan.md)。持续验收的本地入口为 `.local/acceptance-r58/STATUS.md`、`.local/acceptance-r59/STATUS.md`；最新进度以对应 Issue／PR 和固定包版本记录为准。
 
 ## 2026-10-27 历史快照（不是当前候选状态）
 
@@ -24,7 +38,7 @@
 最近核对：2026-10-27；PR #137 Squash Merge 为 `001c9ddc1c34f84577821cfb91fd02a3d4db6d39`（tree `b49d2779887b0a9f571f054a1cb39fd8d0d7403a`），净差异仅 `src/ui/**` 与 `tests/**`。最终 `npm run check` 100 文件/2009 passed + 2 expected-fail，exit 0；32 张四尺寸浏览器截图根页无滚动；新手引导完整实走；GPT-6 Astra 与 DeepSeek V4 Pro 各三轮最终均建议合并。候选入口与证据见 `.local/m1-rc-20261027/`、`.local/reviews/onboarding-136/`。
 来源：IDEA-0007，https://github.com/gy9037/idea-lab
 
-## 当前重点
+### 10 月 27 日工作重点
 
 1. **本地上线候选 2**：`.local/m1-rc-20261027/`，固定 `http://127.0.0.1:18765/`。README/SAVE-AND-ROLLBACK/VERSION/RESULT/QA-SUMMARY 说明启动、存档、限制与回退；`verify.py` 校验 290 文件/426,543,204 bytes，app 195 文件/418,645,925 bytes。候选约 400MB，含私有美术，仅本地使用，不外发、不发布。
 2. **#136 已合并**：剧情后 5 步聚光引导（打开机台→修部位/买首修箱/搜箱→投币/校准→真实押分/补机台分/启动→下一步），热点去文字标签+贴合线框，顶部 HUD/快捷入口与场景模糊填边，机台 art/compact readout、角色独立站位、搜箱单 spinner/完成列表。首果不再由校准直接给，必须真实押分、补币、启动、等结算。最终视觉仍待用户逐页确认。
@@ -32,7 +46,7 @@
 4. **产品未决**：#83 LUCK 主停/送灯权重、22 格/BAR25 迁位、新 RTP；1.08 仅检验目标，现行 cap 0.99；G1 完整成长、C1 五熟客自然可达性、阶段阈值、07 自食消费、旧无候选客户续接。实现已按已批部分落地，未批参数不猜。
 5. **美术/音频**：#112 recycler 线尾仍原生回退；活动搜箱态和接待完整赠尝/推介链未在本轮 32 页矩阵重跑；#75 最终 take/混音/听审继续，无 VO 音乐开场按用户方向保留。
 
-## 任务进度
+### 任务进度
 
 | 工作线 | 已完成 | 剩余与入口 |
 | --- | --- | --- |
@@ -48,7 +62,7 @@
 | R7/T7 | #41/#18 保留 | 200%/读屏/后台/真机、5×50 外部试玩、费用、结论 |
 | 版本/迁移 | #51 目标完整 M1+P0/P1 美术+T7；#100 本地候选验收部分通过 | 正式 v1.0 tag/发布、公网压缩/托管、Workspace V1 迁移继续暂停 |
 
-## 已确认方向与实施边界
+### 已确认方向与实施边界
 
 - 玩家扮演 2015 年南方临江小城修理铺老板；非像素角色，散客/社群→供应商两阶段，不恢复旧欠租/三阶段方案。入口见[设计索引](docs/design/README.md)与[世界设定](docs/story/00-world.md)。
 - 四果/果篮方向、37 项目录、占格、37/41 池、周期收购、停新 salvage、三部位首修/12+1/20 苹果、三级效果/16 条纯材料边、精确分账、60% 低价兜售均已确认并落地；具体数值平衡、LUCK 概率/灯盘、1.08 目标、G1/C1/阶段阈值、07 自食、旧客户续接仍按 #83/#39 保留。
@@ -57,7 +71,7 @@
 - **系统视觉基准仍为第六批三张已确认图。** `art-ui-parts-r1` 已撤回，不作接入候选；P01/P02 按固定坐标位图切片接入。私有位图/SVG/录音仅留本地排除目录，公开构建不含私有素材。
 - 结算、存档、订单计时、资金/库存、首修/升级和迁移是关键区域；规则或数据变更需可核对案例、边界验证和独立复审。低风险实现合并按 DR-003/004/006；规则、经济参数、费用、发布、权限、最终视觉和试玩结论保持原确认边界。
 
-## 验证与关键区域
+### 验证与关键区域
 
 - 验证入口：`npm ci && npm run check`。最终 100 文件/2009 passed + 2 个既有 expected-fail，typecheck/build/check-dist 通过；日志在 `.local/m1-rc-20261027/provenance/final-check.log`。
 - Orca 真实浏览器：1280×720、1440×900、390×844、640×400 × scene/machine/inventory/shop/orders/settings/help/recovery = 32 张截图，根页 `scrollHeight == innerHeight`；390/640/800 设置三页签可见；新手引导 open-machine→repair→buy→search→return→repair→insert→calibrate→bet→fill-credit→spin→next 完整实走。未覆盖活动搜箱长状态、接待完整赠尝/推介链、真实 200%/读屏/非 Chromium/真机；1920 agent-browser 截图有平铺伪影，不作视觉通过证据。
@@ -65,7 +79,7 @@
 - 资金/库存/存档/订单计时/迁移为关键区域；旧档保护沿用 #103/#121，坏槽原文不静默覆盖，无候选旧客户整档暂缓/整包拒绝。
 - 私有人声、原录音、未发布美术和真实参数只保存在 `.local/`、`private/` 或本地环境；公共文档、测试和分享包使用公开规则或虚构案例。
 
-## 事实源与恢复入口
+### 事实源与恢复入口
 
 - 执行规则：[AGENTS.md](AGENTS.md)、[锁定规范 v1.0](.standards/v1.0/STANDARD.md)。
 - 需求与来源：[requirements.md](docs/requirements.md)、[原机调研](docs/research/fruit-machine.md)；[first-stage.md](docs/first-stage.md) 保留立项历史，不覆盖后续已确认决定。
