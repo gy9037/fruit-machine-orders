@@ -58,6 +58,8 @@ html, body, #app { height: 100%; min-height: 0; }
 .mc-housing .lamp-hit .lamp-mult::after { content: none; }
 .mc-legacy-detail { display: none; }
 .mc-deck .bet-flag, .mc-deck .bet-info { display: none; }
+/* #141 R5B：紧凑布局的押分卡没有圆形键空间，尺寸档图标只用于水果机整页舞台。 */
+.mc-deck .bet-key-token { display: none; }
 .mc-deck .bet-ctl { display: grid; grid-template-columns: 44px minmax(30px, 1fr) 44px; gap: 0; }
 .mc-deck .bet-ctl .step, .mc-deck .bet-input { min-width: 0; width: 100%; min-height: 44px; height: 44px; padding: 2px; font-size: 16px; }
 .mc-deck .bet-ctl .link { grid-column: 1 / -1; min-height: 44px; padding: 2px; }
@@ -110,9 +112,6 @@ html, body, #app { height: 100%; min-height: 0; }
 .shop-owner-figure { height: 160px; width: 180px; flex: none; }
 .search-layout { min-height: 0; }
 .physical-box { max-height: 65dvh; overflow: auto; overscroll-behavior: contain; }
-.visit-ledger { height: 100%; min-height: 0; align-items: stretch; }
-.visit-panel { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.visit-panel .page-head { position: sticky; top: 0; background: #eee0c8; z-index: 2; }
 .sys-folder { min-height: 0; }
 @media (max-width: 760px) {
   .phone-desk { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
@@ -126,15 +125,6 @@ html, body, #app { height: 100%; min-height: 0; }
   .shop-door-desc { grid-column: 2 / -1; grid-row: 2; }
   .shop-door-go { grid-column: 3; grid-row: 1; border: 0; padding: 0; margin: 0; font-size: 12px; }
   .shop-door b { font-size: 18px; }
-  .visit-ledger { display: grid; grid-template-rows: minmax(150px, 32%) minmax(0, 1fr); }
-  .visit-stage { display: block; height: auto; min-height: 0; width: min(100%, calc((100dvh - 70px) * .32)); max-width: 100%; aspect-ratio: 905 / 902; justify-self: center; }
-  .visit-stage > .page-backdrop { width: 100%; object-fit: contain; }
-  .visit-panel { max-width: none; height: 100%; }
-  .visit-panel:has(.panel-art) { padding: 12px; }
-  .visit-panel:has(.panel-art) > .panel-art { display: block; }
-  .visit-panel .visit-choices button { min-height: 60px; padding: 8px; }
-  .visit-panel .visit-card { padding: 4px 0; }
-  .visit-panel .visit-facts { padding: 8px; margin: 8px 0; }
   .inventory-ledger .card-grid.three { grid-template-columns: 1fr; }
 }
 @media (max-width: 1000px) {
@@ -143,7 +133,9 @@ html, body, #app { height: 100%; min-height: 0; }
   .mc-side > * { order: 0; }
   .mc-record { grid-column: 1; grid-row: 1; padding: 4px; min-height: 54px; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
   .mc-record-head { display: none; }
-  .mc-record .mc-result-summary { font-size: 16px; margin: 0; }
+  .mc-record .mc-result-line { margin: 0; gap: 4px; }
+  .mc-record .mc-result-line > b { font-size: 15px; }
+  .mc-record .mc-line-label { font-size: 11px; }
   .mc-record .mc-result-foot { margin: 0; padding: 0; display: block; }
   .mc-record .mc-result-meta { display: none; }
   .mc-record .mc-detail-btn { padding: 4px 8px; min-height: 44px; }
@@ -226,6 +218,7 @@ html, body, #app { height: 100%; min-height: 0; }
   .machine-page:has(> .repair-current) .mc-credit-panel .mc-credit-actions { grid-row: 2; grid-column: 2; }
   .machine-page:has(> .repair-current) .mc-layout { grid-template-rows: minmax(148px, 1fr) 64px auto; }
   .machine-page:has(> .repair-current) .mc-housing { height: 100%; }
+  .mc-deck .bet-key-token { display: none; }
   .mc-deck .bet-card, .mc-deck .bet-card.bet-on { padding: 0; border-width: 1px; }
   .mc-deck .bets { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; }
   .mc-deck .bet-rule-label { min-height: 44px; }
@@ -283,3 +276,9 @@ html, body, #app { height: 100%; min-height: 0; }
   .search-info { padding: 10px; }
   .search-info h2 { font-size: 16px; margin: 0; }
 }
+
+/* #240: an explicitly opened history dialog owns its scroll area. The old
+   page dropdown's absolute dark popover must not escape/collapse this body. */
+.repair-history-dialog .repair-details { position:static; width:auto; max-height:none; overflow:visible; background:transparent; color:inherit; border:0; box-shadow:none; padding:0; }
+.repair-history-dialog .first-repair { margin:0; padding:0; }
+.repair-history-dialog .repair-details button { color:#f6ebd2; background:#2a2432; }

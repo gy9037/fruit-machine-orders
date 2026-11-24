@@ -10,12 +10,14 @@ describe('占位页面', () => {
     expect(root.querySelector('h1')?.textContent).toBe('M1 工程骨架');
     expect(root.textContent).toContain('尚无游戏逻辑');
     expect(root.textContent).toContain('样例配置');
+    expect(root.textContent).not.toContain('m1@');
   });
 
   it('配置无效时显示错误且不启动', () => {
     const root = document.createElement('div');
-    render(root, { ok: false, errors: ['params.START_CASH: 缺失'] });
+    render(root, { ok: false, errors: ['params.START_CASH: 缺失，it_000002 / H1-OUTLINE-RECEPTION'] });
     expect(root.querySelector('.status.error')?.textContent).toContain('游戏未启动');
+    expect(root.textContent).not.toMatch(/START_CASH|it_000002|H1-OUTLINE-RECEPTION/);
   });
 
   it('存档状态行：写者／只读／单槽恢复提示', () => {

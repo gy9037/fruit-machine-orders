@@ -3,27 +3,35 @@
 // recordRejection 生成“消耗序号 + 记录拒绝”的候选状态并持久化。同 ID 重放由 Store 在 apply 之前处理。
 // 共用记账容量耗尽（stage:'capacity'，#121）与身份拒绝同样不记录、不消耗序号、不提交。
 
+import { exceedsDailyCeiling } from './daily-ceiling';
+import { claimDailyReward, rollDailies } from './growth-dailies';
+import { acknowledgeGrowthStage, claimGrowthReward, dismissGrowthIntro, growthStageEvents, trackGrowthStage, updateGrowth } from './growth';
+import { claimTask, completeGuide, updateTasks } from './tasks';
 import { buyBox, collectBox, installComponent, sellItem, uninstallComponent } from './boxes';
 import { COMMAND_TYPES, commandId, paramsHash } from './commands';
 import type { Command } from './commands';
 import type { GameConfig } from './config';
 import { insertCoins, withdrawCoins } from './credit';
-import { discoverPreference, dismissVisit, giftTaste, recommend, startCustomerFlow } from './customers';
+import { discoverPreference, dismissVisit, giftTaste, recommend, recommendPurchase, startCustomerFlow } from './customers';
 import { grantDailyIncome } from './daily-income';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
-import { clearBets, completeSpin, sellFruit, sellRemainder, setBet, SPIN_LOCK_ALLOWED, startSpin } from './machine';
+import { clearBets, completeSpin, eraseAwardCounts, sellFruit, sellRemainder, setBet, setRuleProfile, SPIN_LOCK_ALLOWED, startSpin, upgradeMachine } from './machine';
 import type { HandlerResult } from './machine';
+import { claimCommunityGift, declineCommunityBasket, fulfillCommunityBasket, publishCampaign, startRevisit, stopCampaign } from './community';
 import { acceptOrder, cancelOrder, deliverOrder, rejectOrder, tick } from './orders';
 import { claimRecovery } from './recovery';
 import { lowPriceQuote, sellBuyback, sellLowPrice } from './shop';
-import { buyFirstRepairBox, completeCalibration, firstRepairCommandBlock, protectRepairSale, reclaimRepairItem, recordTeachingInsert, repairPart, startCalibration } from './first-repair';
+import { buyFirstRepairBox, completeCalibration, firstRepairCommandBlock, protectRepairSale, reclaimRepairItem, recordTeachingInsert, recordTeachingSale, recordTeachingSpin, recordTeachingSpinComplete, repairPart, startCalibration } from './first-repair';
 import { PROCESSED_COMMANDS_CAP } from './types';
 import type { GameState, ProcessedCommand } from './types';
 import { convertLegacyComponent, upgradeComponent } from './workshop';
 
 export interface ApplyContext {
   config: GameConfig;
+  today?: string;
+  /** 当前选择界面的临时访客上下文，不保存到领域状态。 */
+  pausedVisitId?: string | null;
 }
 
 export type RejectStage = 'identity' | 'rule' | 'capacity';
@@ -76,13 +84,15 @@ function accept(state: GameState, cmd: Command, resultRef: string | null = null)
 }
 
 /**
- * 规则拒绝的持久化记录：消耗序号、写入 resultCode:'rejected'，其他状态不变。
+ * 规则拒绝的持久化记录：消耗序号、写入 resultCode:'rejected'，经营资产不变；仅在跨日时同步任务日期高水位并清除过期日常进度。
  * 纯函数；只对已通过身份校验的命令调用。
  */
-export function recordRejection(state: GameState, cmd: Command, reason: RejectReason): { state: GameState; events: DomainEvent[] } {
+export function recordRejection(state: GameState, cmd: Command, reason: RejectReason, today: string | undefined, config: GameConfig): { state: GameState; events: DomainEvent[] } {
   const next = consume(state, cmd, { resultCode: 'rejected', rejectReason: reason });
-  const recorded = { ...next, stats: { ...next.stats, commandsRejected: next.stats.commandsRejected + 1 } };
-  return { state: recorded, events: [{ type: 'CommandRejected', seq: recorded.seq, commandType: String(cmd.type), reason }] };
+  const recorded = rollDailies({ ...next, stats: { ...next.stats, commandsRejected: next.stats.commandsRejected + 1 } }, today, config);
+  const events: DomainEvent[] = [{ type: 'CommandRejected', seq: recorded.seq, commandType: String(cmd.type), reason }];
+  if (recorded.tasks.daily.day !== null && recorded.tasks.daily.day !== state.tasks.daily.day) events.push({ type: 'TaskDayChanged', seq: recorded.seq, date: recorded.tasks.daily.day });
+  return { state: recorded, events };
 }
 
 /** 领域处理器结果 → ApplyResult：成功时在处理器产出的状态上消耗序号并写入命令表。 */
@@ -98,9 +108,9 @@ function wrap(cmd: Command, result: HandlerResult): ApplyResult {
 export function advanceClock(state: GameState, deltaMs: number, online: boolean, ctx: ApplyContext): ApplyResult {
   if (!Number.isSafeInteger(state.seq + 1)) return reject('capacity', 'E_COUNTER_EXHAUSTED', 'seq');
   const cmd: Command = { type: 'Tick', meta: { sessionId: state.sessionId, seq: state.lastCommandSeq }, deltaMs, online };
-  const result = tick(state, cmd, ctx.config);
+  const result = tick(state, cmd, ctx.config, ctx.pausedVisitId ?? null);
   if (!result.ok) return reject('rule', result.reason, result.detail);
-  return { ok: true, state: { ...result.state, seq: result.state.seq + 1 }, events: result.events };
+  return { ok: true, ...trackTasks(state, { ...result.state, seq: result.state.seq + 1 }, result.events, ctx.today, ctx.config) };
 }
 
 /**
@@ -117,7 +127,53 @@ export function apply(state: GameState, cmd: Command, ctx: ApplyContext): ApplyR
   } else if (result.stage === 'rule' && !Number.isSafeInteger(state.stats.commandsRejected + 1)) {
     return reject('capacity', 'E_COUNTER_EXHAUSTED', 'commandsRejected');
   }
-  return result;
+  if (!result.ok) return result;
+  const tracked = trackTasks(state, result.state, result.events, ctx.today, ctx.config);
+  const overflow = dailyCeilingBreach(state, tracked.state, ctx.config);
+  if (overflow !== null) return reject('rule', 'E_INVALID_PARAMS', overflow);
+  return { ...result, state: tracked.state, events: tracked.events };
+}
+
+function dailyCeilingBreach(before: GameState, after: GameState, config: GameConfig): string | null {
+  const metrics: Array<[Parameters<typeof exceedsDailyCeiling>[1], number, number]> = [
+    ['sell_any', before.growth.paidFruitBaseMinor, after.growth.paidFruitBaseMinor],
+    ['equipped_sale', before.growth.equippedSaleMinor, after.growth.equippedSaleMinor],
+    ['fulfil', before.growth.paidOrderCount, after.growth.paidOrderCount],
+    ['repeat_sale', before.growth.existingBuyerPurchases, after.growth.existingBuyerPurchases],
+    ['clear_surplus', before.growth.surplusSoldQty, after.growth.surplusSoldQty],
+    ['independent_spin', before.growth.nonTeachingSpins, after.growth.nonTeachingSpins],
+    ['revisit', before.growth.visitConversations.length, after.growth.visitConversations.length],
+  ];
+  for (const [template, prev, next] of metrics) {
+    if (next !== prev && exceedsDailyCeiling(next, template, config)) return `${template} overflow`;
+  }
+  for (const card of after.tasks.dailies.cards) {
+    if (!exceedsDailyCeiling(card.baseline, card.template, config) && !exceedsDailyCeiling(card.goal, card.template, config)) continue;
+    const old = before.tasks.dailies.cards.find((row) => row.id === card.id);
+    if (old === undefined || old.baseline !== card.baseline || old.goal !== card.goal) return `${card.template} goal overflow`;
+  }
+  return null;
+}
+
+function dailyBoardMoved(before: GameState, after: GameState): boolean {
+  return before.tasks.dailies !== after.tasks.dailies
+    || before.tasks.daily !== after.tasks.daily
+    || before.tasks.legacyDailyPending !== after.tasks.legacyDailyPending
+    || before.tasks.legacyDailyClaimed !== after.tasks.legacyDailyClaimed
+    || before.tasks.claimed !== after.tasks.claimed;
+}
+
+function trackTasks(before: GameState, after: GameState, events: DomainEvent[], today: string | undefined, config: GameConfig): { state: GameState; events: DomainEvent[] } {
+  // 领奖命令自己已经分配过。其他命令用命令前的资源和累计值分配，这条命令里的合格事件记在分配之后。
+  const base = dailyBoardMoved(before, after)
+    ? after
+    : { ...after, tasks: rollDailies({ ...before, tasks: after.tasks }, today, config).tasks };
+  const state = updateGrowth(before, updateTasks(before, base, events, today), events, config);
+  const reached = growthStageEvents(before, state);
+  const dated = state.tasks.daily.day !== null && state.tasks.daily.day !== before.tasks.daily.day
+    ? [{ type: 'TaskDayChanged' as const, seq: state.seq, date: state.tasks.daily.day }]
+    : [];
+  return { state, events: reached.length === 0 && dated.length === 0 ? events : [...events, ...reached, ...dated] };
 }
 
 function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
@@ -131,6 +187,17 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
 
   const { config } = ctx;
   switch (cmd.type) {
+    case 'ClaimTask': {
+      const rolled = rollDailies(state, ctx.today, config);
+      const daily = claimDailyReward(rolled, cmd.taskId, ctx.today, config);
+      if (daily !== null) return wrap(cmd, daily);
+      return wrap(cmd, claimTask(rolled, cmd.taskId, ctx.today, config));
+    }
+    case 'CompleteGuide': return wrap(cmd, completeGuide(state));
+    case 'TrackGrowthStage': return wrap(cmd, trackGrowthStage(state, cmd.stage));
+    case 'DismissGrowthIntro': return wrap(cmd, dismissGrowthIntro(state));
+    case 'AcknowledgeGrowthStage': return wrap(cmd, acknowledgeGrowthStage(state, cmd.stage));
+    case 'ClaimGrowthReward': return wrap(cmd, claimGrowthReward(state, cmd.stage, config));
     case 'BuyFirstRepairBox': return wrap(cmd, buyFirstRepairBox(state, cmd, config));
     case 'RepairPart': return wrap(cmd, repairPart(state, cmd, config));
     case 'ReclaimRepairItem': return wrap(cmd, reclaimRepairItem(state, cmd, config));
@@ -150,19 +217,37 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
     case 'ClearBets':
       return wrap(cmd, clearBets(state, config));
     case 'StartSpin':
-      return wrap(cmd, startSpin(state, config));
+      return wrap(cmd, recordTeachingSpin(state, startSpin(state, config), cmd));
     case 'CompleteSpin':
-      return wrap(cmd, completeSpin(state, cmd));
+      return wrap(cmd, recordTeachingSpinComplete(state, completeSpin(state, cmd), cmd));
+    case 'UpgradeMachine':
+      return wrap(cmd, upgradeMachine(state, cmd, config));
+    case 'SetRuleProfile':
+      return wrap(cmd, setRuleProfile(state, cmd, config));
+    case 'EraseAwardCounts':
+      return wrap(cmd, eraseAwardCounts(state, config));
     case 'SellFruit':
-      return wrap(cmd, sellFruit(state, cmd, config, `sell:${commandId(cmd.meta)}`));
+      return wrap(cmd, recordTeachingSale(state, sellFruit(state, cmd, config, `sell:${commandId(cmd.meta)}`), cmd));
     case 'SellRemainder':
       return wrap(cmd, sellRemainder(state, cmd, config, `sell:${commandId(cmd.meta)}`));
     case 'AcceptOrder':
       return wrap(cmd, acceptOrder(state, cmd, config));
     case 'RejectOrder':
-      return wrap(cmd, rejectOrder(state, cmd));
+      return wrap(cmd, rejectOrder(state, cmd, config));
     case 'DeliverOrder':
       return wrap(cmd, deliverOrder(state, cmd));
+    case 'FulfillCommunityBasket':
+      return wrap(cmd, fulfillCommunityBasket(state, cmd, config));
+    case 'DeclineCommunityBasket':
+      return wrap(cmd, declineCommunityBasket(state, cmd));
+    case 'PublishCampaign':
+      return wrap(cmd, publishCampaign(state, cmd, config));
+    case 'StopCampaign':
+      return wrap(cmd, stopCampaign(state, cmd));
+    case 'StartRevisit':
+      return wrap(cmd, startRevisit(state, cmd, config));
+    case 'ClaimCommunityGift':
+      return wrap(cmd, claimCommunityGift(state, cmd));
     case 'CancelOrder':
       return wrap(cmd, cancelOrder(state, cmd, config));
     case 'BuyBox':
@@ -196,6 +281,8 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
       return wrap(cmd, giftTaste(state, cmd, config));
     case 'Recommend':
       return wrap(cmd, recommend(state, cmd, config));
+    case 'RecommendPurchase':
+      return wrap(cmd, recommendPurchase(state, cmd, config));
     case 'DismissVisit':
       return wrap(cmd, dismissVisit(state, cmd, config));
     case 'ClaimRecovery':
@@ -203,7 +290,7 @@ function run(state: GameState, cmd: Command, ctx: ApplyContext): ApplyResult {
     case 'GrantDailyIncome':
       return wrap(cmd, grantDailyIncome(state, cmd.date, config));
     case 'Tick':
-      return wrap(cmd, tick(state, cmd, config));
+      return wrap(cmd, tick(state, cmd, config, ctx.pausedVisitId ?? null));
     default: {
       // 来自导入或外部输入的命令类型；已定义但未实现的玩法命令与未知类型分开报告。
       const type = (cmd as { type?: unknown }).type;

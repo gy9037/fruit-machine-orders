@@ -1,15 +1,25 @@
 // 领域层公开入口。domain 不 import app／persistence／ui。
 
 export * from './types';
+export * from './tasks';
+export * from './growth-pilot';
+export * from './growth-systems-pilot';
+export * from './growth-dailies-pilot';
+export * from './growth-dailies';
+export * from './growth';
 export * from './first-repair';
+export * from './tutorial';
 export * from './commands';
 export * from './events';
 export * from './errors';
 export * from './rng';
 export * from './math';
 export * from './state';
+export * from './machine-rules';
 export * from './machine';
 export * from './orders';
+export * from './community';
+export * from './fruit-reserve';
 export * from './customers';
 export * from './boxes';
 export * from './box-grid';
@@ -22,6 +32,8 @@ export * from './upgrade-rules';
 export * from './credit';
 export * from './workshop';
 export * from './machine-migration';
+export * from './point-migration';
+export * from './luck-migration';
 export * from './recovery';
 export * from './reducer';
 export * from './invariants';

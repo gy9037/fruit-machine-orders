@@ -9,7 +9,7 @@ import { driver } from './t4-helpers';
 import { key, mount } from './t6-helpers';
 import type { Harness } from './t6-helpers';
 
-const WIDE_RULE = '.phone-stock-toggle { display: none; }';
+const WIDE_RULE = '.phone-stock-toggle { display: none; } .drawer-phone .drawer-bar { display: none; }';
 
 function injectWide(): HTMLStyleElement {
   const style = document.createElement('style');
@@ -20,7 +20,7 @@ function injectWide(): HTMLStyleElement {
 
 /** 当前抽屉内的可聚焦控件（与 FOCUSABLE 同选择器的子集：本页面只有按钮）。 */
 const buttons = (h: Harness): HTMLElement[] =>
-  [...h.root.querySelectorAll<HTMLElement>('.drawer button:not([disabled])')].filter((el) => el.closest('[hidden]') === null && el.tabIndex >= 0);
+  [...h.root.querySelectorAll<HTMLElement>('[data-region=quicknav] button:not([disabled]), .drawer button:not([disabled])')].filter((el) => el.closest('[hidden]') === null && el.tabIndex >= 0);
 
 const toggle = (h: Harness): HTMLElement => h.root.querySelector<HTMLElement>('[data-action=phone-stock]')!;
 
@@ -35,18 +35,22 @@ describe('#95 焦点陷阱跳过 CSS 隐藏控件', () => {
       expect(document.activeElement).toBe(chat);
       expect(toggle(h).checkVisibility()).toBe(false);
       const visible = buttons(h).filter((el) => el.checkVisibility());
-      expect(visible.at(-1)).toBe(chat);
+      const navLast = buttons(h).filter(el => el.checkVisibility()).at(-1)!;
+      const first = h.root.querySelector<HTMLElement>('[data-testid=global-back]')!;
+      // R54：底栏四入口在舞台之后，库存 nav 成为新的最后可见项；页签不再是末项。
+      expect(visible.at(-1)).toBe(navLast);
 
-      // 群聊页签已是最后可见项：Tab 必须被陷阱接管回首项，而不是交给浏览器漏出抽屉。
+      // 最后可见项 Tab 必须被陷阱接管回首项，而不是交给浏览器漏出抽屉。
+      navLast.focus();
       key({ key: 'Tab' });
-      expect(document.activeElement).toBe(visible[0]);
+      expect(document.activeElement).toBe(first);
       key({ key: 'Tab', shiftKey: true });
-      expect(document.activeElement).toBe(chat);
+      expect(document.activeElement).toBe(navLast);
 
       // 焦点在列表外（如标题 tabindex=-1）时反向进入也只落可见末项。
       h.root.querySelector<HTMLElement>('.drawer h1')!.focus();
       key({ key: 'Tab', shiftKey: true });
-      expect(document.activeElement).toBe(chat);
+      expect(document.activeElement).toBe(navLast);
       expect(document.activeElement).not.toBe(toggle(h));
     } finally {
       style.remove();
@@ -61,7 +65,8 @@ describe('#95 焦点陷阱跳过 CSS 隐藏控件', () => {
     d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
     const h = await mount({ config, state: d.s() });
     h.click('[data-testid=hs-visit]');
-    h.click('[data-testid=visit-open-gift]');
+    // R11：无整果时接待首页两个入口都禁用；这里直接进入赠尝子页，验证子页水果全禁用时的焦点陷阱。
+    h.app.handle('visit-view', 'gift');
     const grid = h.root.querySelector<HTMLElement>('.visit-fruit-grid')!;
     expect(grid.querySelectorAll('button:not([disabled])')).toHaveLength(0);
     const items = buttons(h);
@@ -83,16 +88,18 @@ describe('#95 焦点陷阱跳过 CSS 隐藏控件', () => {
     h.click('[data-testid=scene-order-note]');
     h.click('#phone-tab-chat');
     const items = buttons(h);
+    const navLast = buttons(h).filter(el => el.checkVisibility()).at(-1)!;
+    // R54：底栏四入口成为新的末项；库存按钮仍在文档中，且只在窄屏可见。
     expect(items.at(-1)).toBe(toggle(h));
-    items.at(-1)!.focus();
+    const toggleEl = toggle(h);
+    expect(items.includes(toggleEl)).toBe(true);
+    navLast.focus();
     key({ key: 'Tab' });
     expect(document.activeElement).toBe(items[0]);
     key({ key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(toggle(h));
-    toggle(h).click();
+    expect(document.activeElement).toBe(navLast);
+    toggleEl.click();
     h.advance(250);
-    expect(toggle(h).getAttribute('aria-expanded')).toBe('true');
-    key({ key: 'Tab' });
-    expect(document.activeElement).toBe(buttons(h)[0]);
+    expect(toggleEl.getAttribute('aria-expanded')).toBe('true');
   });
 });

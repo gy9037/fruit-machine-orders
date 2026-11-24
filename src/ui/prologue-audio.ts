@@ -435,11 +435,24 @@ export class PrologueAudio {
     };
   }
 
+  /** Music-only startup may advance its clock only after resume and decoding have succeeded.
+   * `ready` alone is emitted before loadAll, so loading===0 is not sufficient. */
+  musicReady(): boolean {
+    return this.state === 'ready' && this.ctx?.state === 'running' && this.manifest.cues.length > 0
+      && this.manifest.cues.every(c => c.layer === 'mus' && this.buffers.has(c.asset));
+  }
+
   /**
    * 开声：须在点击等用户手势的处理函数内同步调用。可重复调用以重试被拒绝的播放或失败资源；不重复任何业务。
    */
   async unlock(): Promise<AudioStatus> {
-    if (this.state === 'disposed' || this.state === 'unlocking') return this.status();
+    if (this.state === 'disposed') return this.status();
+    // 自动播放尝试可能仍在等待浏览器放行；新的可信手势必须再次同步 resume。
+    // 保留原解锁事务负责加载与排程，避免第二次请求重复创建音源。
+    if (this.state === 'unlocking') {
+      if (this.ctx?.state !== 'running') void this.ctx?.resume().catch(() => undefined);
+      return this.status();
+    }
     // 已开声时再点只重试失败资源：不切到 unlocking（否则期间 sync 会按“未开声”停掉正在说的台词）。
     if (this.state === 'ready' && this.ctx?.state === 'running') {
       this.loadAll();

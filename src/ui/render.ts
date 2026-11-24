@@ -1,5 +1,6 @@
 // T0／T5 占位页面：现只在配置校验失败时由 main.ts 使用（游戏不启动）；完整界面见 app.ts。
 
+import { playerDiagnostic } from './format';
 import type { BootResult } from '../app/bootstrap';
 import type { GameStatus } from '../app/game';
 
@@ -20,10 +21,10 @@ export function render(root: HTMLElement, result: BootResult): void {
   status.className = 'status';
   if (result.ok) {
     const sample = result.config.isSample ? '（样例配置）' : '';
-    status.textContent = `配置 ${result.config.key}${sample} 校验通过`;
+    status.textContent = `随包配置${sample} 校验通过`;
   } else {
     status.classList.add('error');
-    status.textContent = `配置校验失败，游戏未启动：${result.errors.join('；')}`;
+    status.textContent = '配置校验失败，游戏未启动。请保留本地资源并联系协作方检查配置。';
   }
   stage.append(status);
   root.append(stage);
@@ -52,6 +53,6 @@ export function renderSession(root: HTMLElement, status: GameStatus): void {
   }
   const notice = status.notices.includes('backup-slot-used') ? '；已从备份槽恢复，可能损失最近一次保存' : '';
   const mode = status.mode === 'migration-backup-failed' && !status.fruitMigrationUnsaved ? '存档：损坏槽原文备份失败，两个存档槽未改动' : MODE_TEXT[status.mode];
-  line.textContent = `${mode}${notice}${status.lastError ? `（${status.lastError}）` : ''}`;
+  line.textContent = `${mode}${notice}${status.lastError ? `（${playerDiagnostic(status.lastError)}）` : ''}`;
   line.classList.toggle('error', status.mode !== 'writer' && status.mode !== 'starting');
 }

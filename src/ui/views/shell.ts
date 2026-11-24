@@ -4,10 +4,23 @@
 import { demandAvailable } from '../../domain';
 import type { Customer, GameState, Order, OrderDemand } from '../../domain';
 import type { Ctx } from '../ctx';
-import { clock, duration, esc, fruitName, itemName } from '../format';
-import { catalogMigrationText, corruptHold, fruitMigrationText, machineMigrationText, migrationLabel, slotBackupText } from './system';
+import { awayLength, clock, esc, fruitName, hms, itemName, playerDiagnostic } from '../format';
+import { catalogMigrationText, corruptHold, fruitMigrationText, machineMigrationText, migrationLabel, pointMigrationText, slotBackupText } from './system';
 
 export const TEMPLATE_NAMES: Record<string, string> = { small: '小单', medium: '中单', large: '大单', salvage: '回收单' };
+
+/** 档位全名从简称推出来：小单→小型订单，中单→中型订单，回收单→回收型订单。 */
+export function templateOrderName(templateId: string): string {
+  const short = TEMPLATE_NAMES[templateId];
+  if (short === undefined) return '预定';
+  const stem = short.endsWith('单') ? short.slice(0, -1) : short;
+  return `${stem}型订单`;
+}
+
+/** 切到后台再回来时的横幅。离开时长用玩家能读的「3 分钟」「1 小时 5 分钟」。离开期间不计时；回到前台后已经接着计时，按钮只关掉横幅。 */
+export function welcomeBackText(hiddenMs: number): string {
+  return `欢迎回来。你离开了 ${awayLength(hiddenMs)}，这段时间订单不计时、不补新单、搜箱也暂停了。回来后已经接着计时。`;
+}
 
 /** 客户单只读取已入群客户记录；公开单不编造客户名。 */
 export function orderCustomer(order: Order, state: GameState | null | undefined): Customer | null {
@@ -24,10 +37,10 @@ export function orderSource(order: Order, state: GameState | null | undefined): 
 
 export function orderTitle(order: Order, state?: GameState | null): string {
   const n = Number(order.id.replace(/\D/g, ''));
-  const serial = Number.isFinite(n) ? n : order.id;
+  const serial = Number.isFinite(n) ? n : '待核对';
   const customer = order.sourceKind === 'customer' ? orderCustomer(order, state) : null;
   const who = order.sourceKind === 'customer' ? (customer === null ? '客户预定' : `${customer.name}的预定`) : '街坊预定';
-  return `${who} #${serial} · ${TEMPLATE_NAMES[order.templateId] ?? order.templateId}`;
+  return `${who} · 第 ${serial} 号订单（${templateOrderName(order.templateId)}）`;
 }
 
 /** 需求“已有”数量：领域 demandAvailable（与交单校验同源），UI 不自行判断实例可用性。 */
@@ -37,11 +50,11 @@ export function demandLabel(ctx: Ctx, d: OrderDemand): string {
   return d.kind === 'fruit' ? fruitName(d.fruitId) : itemName(ctx.config, d.defId);
 }
 
-/** “苹果 已有6／需要8（缺2）”。 */
+/** “苹果 已有6／需要8（还缺2）”。只用于接单确认。 */
 export function demandLine(ctx: Ctx, state: GameState, d: OrderDemand): string {
   const owned = demandOwned(state, d);
   const short = Math.max(0, d.qty - owned);
-  const tail = short > 0 ? `<span class="short">缺 ${short}</span>` : '<span class="enough">够</span>';
+  const tail = short > 0 ? `<span class="short">还缺 ${short}</span>` : '<span class="enough">够</span>';
   return `<span class="demand"><b>${esc(demandLabel(ctx, d))}</b> 已有 <span class="num">${owned}</span>／需要 <span class="num">${d.qty}</span> ${tail}</span>`;
 }
 
@@ -72,14 +85,35 @@ export function saveStatus(ctx: Ctx): { text: string; cls: string } {
   }
 }
 
+/** 回来后仍列出履约剩余和搜箱进度；剩余时间用时:分:秒，不再写「仍剩 N 秒」。 */
+function offlineReturnDetails(ctx: Ctx): string {
+  const s = ctx.state;
+  if (s === null) return '';
+  const lines: string[] = [];
+  for (const id of s.orders.active) {
+    const order = s.orders.byId[id];
+    if (order) lines.push(`${orderTitle(order, s)} 还剩 ${hms(order.remainingMs ?? 0)}`);
+  }
+  if (s.boxes !== null) lines.push(`搜箱已揭晓 ${s.boxes.revealIndex}/${s.boxes.entries.length}，回来后继续`);
+  return lines.map((line) => `<span class="detail">${esc(line)}</span>`).join('');
+}
+
 /** 异常横幅：保存失败、核对、只读、备份、离线等；主画面顶部临时出现，不常驻面板。 */
 export function renderBanner(ctx: Ctx): string {
   const { status } = ctx;
   const parts: string[] = [];
-  const detail = status.lastError ? `<span class="detail">${esc(status.lastError)}</span>` : '';
+  const detail = status.lastError ? `<span class="detail">${esc(playerDiagnostic(status.lastError))}</span>` : '';
   if (status.mode === 'save-failed') {
-    parts.push(`<div class="banner error" role="alert" data-testid="banner-save-failed">
-      <b>进度尚未保存，请保持页面打开。</b> 经营操作已暂停，仍可浏览。${detail}
+    // #172: keep the global alert compact; the recovery page retains the complete error.
+    // Count Unicode code points so truncation cannot split a surrogate pair.
+    const errorChars = Array.from(playerDiagnostic(status.lastError ?? ''));
+    const summarized = errorChars.length > 60;
+    const saveDetail = summarized
+      ? `<span class="detail">${esc(errorChars.slice(0, 60).join(''))}… 完整错误请查看恢复页。</span>`
+      : detail;
+    const message = '<b>进度尚未保存，请保持页面打开。</b> 经营操作已暂停，仍可浏览。';
+    parts.push(`<div class="banner error${summarized ? ' has-error-summary' : ''}" role="alert" data-testid="banner-save-failed">
+      ${summarized ? `<span class="banner-message">${message}</span>` : message}${saveDetail}
       <span class="banner-actions"><button type="button" class="primary" data-action="save-retry">重试保存</button>
       <button type="button" data-action="nav" data-arg="recovery">查看恢复</button></span></div>`);
   } else if (status.mode === 'verify') {
@@ -142,20 +176,27 @@ export function renderBanner(ctx: Ctx): string {
   if (status.mode !== 'migration-backup-failed' && status.notices.includes('catalog-rules-migrated') && catalog !== null && !ctx.ui.catalogNoticeDismissed) {
     const saved = !status.fruitMigrationUnsaved;
     parts.push(`<div class="banner info" role="status" data-testid="banner-catalog-rules" data-saved="${saved}">
-      <b>${saved ? '旧货铺改为周期收购。' : '目录收购规则预览，尚未写入存档。'}</b> ${esc(catalogMigrationText(ctx, catalog))}。
+      <b>${saved ? '杂货铺改为周期收购。' : '目录收购规则预览，尚未写入存档。'}</b> ${esc(catalogMigrationText(ctx, catalog))}。
       <span class="banner-actions"><button type="button" data-action="go-buyback">看收购清单</button><button type="button" data-action="catalog-notice-dismiss">知道了</button></span></div>`);
   }
   const machine = ctx.state?.flags.machineMigration ?? null;
   if (status.mode !== 'migration-backup-failed' && status.notices.includes('machine-rules-migrated') && machine !== null && !ctx.ui.machineNoticeDismissed) {
     const saved = !status.fruitMigrationUnsaved;
     parts.push(`<div class="banner info" role="status" data-testid="banner-machine-rules" data-saved="${saved}">
-      <b>${saved ? '机台改为投币换分，增强件可用材料升级。' : '机台分账与升级规则预览，尚未写入存档。'}</b> ${esc(machineMigrationText(ctx, machine))}。
+      <b>${saved ? '水果机改为投币换分，增强件可用材料升级。' : '机台分账与升级规则预览，尚未写入存档。'}</b> ${esc(machineMigrationText(ctx, machine))}。
       <span class="banner-actions"><button type="button" data-action="nav" data-arg="workshop">去改装</button><button type="button" data-action="machine-notice-dismiss">知道了</button></span></div>`);
+  }
+  const point = ctx.state?.flags.pointRuleMigration ?? null;
+  if (status.mode !== 'migration-backup-failed' && status.notices.includes('point-rules-migrated') && point !== null && !ctx.ui.pointNoticeDismissed) {
+    const saved = !status.fruitMigrationUnsaved;
+    parts.push(`<div class="banner info" role="status" data-testid="banner-point-rules" data-saved="${saved}">
+      <b>${saved ? '铃／星／77／BAR 改为直接加机台积分。' : '特殊符号积分规则预览，尚未写入存档。'}</b> ${esc(pointMigrationText(ctx, point))}。
+      <span class="banner-actions"><button type="button" data-action="nav" data-arg="machine">去水果机</button><button type="button" data-action="point-notice-dismiss">知道了</button></span></div>`);
   }
   if (ctx.ui.offline !== null) {
     parts.push(`<div class="banner info" role="status" data-testid="banner-offline">
-      <b>欢迎回来。</b> 页面隐藏期间履约计时、补单与搜箱均已暂停（${esc(duration(ctx.ui.offline.hiddenMs))}）。
-      ${ctx.ui.offline.lines.map((l) => `<span class="detail">${esc(l)}</span>`).join('')}
+      ${esc(welcomeBackText(ctx.ui.offline.hiddenMs))}
+      ${offlineReturnDetails(ctx)}
       <span class="banner-actions"><button type="button" data-action="offline-dismiss">继续经营</button></span></div>`);
   }
   return parts.join('');

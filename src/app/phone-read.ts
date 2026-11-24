@@ -1,0 +1,58 @@
+import type { GameState } from '../domain';
+
+export type PhoneChannel = 'chat' | 'orders' | 'customers';
+export type PhoneMarks = Record<PhoneChannel, string>;
+export interface PhoneRead { session: string; seen: PhoneMarks; latest: PhoneMarks; unread: Record<PhoneChannel, boolean>; customerLedgerSeq?: number }
+
+function latestCustomerIncome(s: GameState) {
+  return s.ledger.slice().reverse().find(e => {
+    const id = e.reason === 'customer_purchase' ? s.customers.visits[e.refId]?.customerId : e.reason === 'order_reward' ? s.orders.byId[e.refId]?.customerId : null;
+    return id != null && s.customers.byId[id] !== undefined;
+  });
+}
+
+/** Semantic snapshots: ticking countdowns, cash and scene animation are not new messages. */
+export function phoneMarks(s: GameState, customerLedgerSeq = 0): PhoneMarks {
+  const customers = Object.values(s.customers.byId).sort((a, b) => a.id.localeCompare(b.id));
+  const orders = Object.values(s.orders.byId).sort((a, b) => a.id.localeCompare(b.id));
+  return {
+    chat: JSON.stringify([
+      customers.filter(c => c.joined !== null).map(c => [c.id, c.joined]),
+      orders.filter(o => o.customerId !== null).map(o => [o.id, o.customerId, o.status]),
+      s.customers.activeVisitId,
+    ]),
+    orders: JSON.stringify(orders.filter(o => o.status !== 'offered' && o.status !== 'rejected').map(o => [o.id, o.status])),
+    customers: JSON.stringify([customers.map(c => [c.id, c.name, c.preference, c.joined, c.fulfillment]),
+      Math.max(customerLedgerSeq, latestCustomerIncome(s)?.seq ?? 0)]),
+  };
+}
+
+export function phoneUnread(s: GameState, read: PhoneRead | undefined): Record<PhoneChannel, boolean> {
+  return readPhone(s, read).unread;
+}
+
+/** First opening of an old save takes a baseline, rather than lighting all three tabs. */
+export function readPhone(s: GameState, previous: PhoneRead | undefined, visible?: PhoneChannel): PhoneRead {
+  // A same-session backup can rewind command sequence. Rebaseline its read state
+  // so the former future watermark cannot suppress newly committed purchases.
+  const old = previous?.session === s.sessionId && (previous.customerLedgerSeq ?? 0) <= s.seq ? previous : undefined;
+  // A rolling ledger cannot lower an observed income watermark (UI state only).
+  const customerLedgerSeq = Math.max(old?.customerLedgerSeq ?? 0, latestCustomerIncome(s)?.seq ?? 0);
+  const current = phoneMarks(s, customerLedgerSeq);
+  let latest = old?.latest;
+  if (old && old.customerLedgerSeq === undefined) {
+    // Normalize the previous full-ledger UI mark once without inventing unread.
+    try {
+      const [profile, ledger] = JSON.parse(old.latest.customers) as [unknown, unknown[]];
+      const entry = latestCustomerIncome(s);
+      const same = !entry || JSON.stringify(ledger.at(-1)) === JSON.stringify([entry.reason, entry.refId, entry.delta]);
+      latest = { ...old.latest, customers: JSON.stringify([profile, same ? customerLedgerSeq : 0]) };
+    } catch { latest = { ...old.latest, customers: current.customers }; }
+  }
+  const seen = old ? { ...old.seen } : { ...current };
+  const unread = Object.fromEntries((['chat', 'orders', 'customers'] as const).map(k => [k,
+    old !== undefined && (old.unread[k] || current[k] !== latest![k]),
+  ])) as Record<PhoneChannel, boolean>;
+  if (visible !== undefined) { seen[visible] = current[visible]; unread[visible] = false; }
+  return { session: s.sessionId, seen, latest: current, unread, customerLedgerSeq };
+}

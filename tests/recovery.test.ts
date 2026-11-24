@@ -6,7 +6,7 @@ import type { GameConfig, GameState } from '../src/domain';
 import { SaveManager } from '../src/persistence/saves';
 import { MemoryStorage } from '../src/persistence/storage';
 import { forceStop, newState, sampleConfig } from './helpers';
-import { driver, fixedBox, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, fixedBox, withItems } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { wall } from './t5-helpers';
 
@@ -142,7 +142,7 @@ describe('AC-049 资格、清算与补足', () => {
   });
 
   it('冷却中拒绝并记录；冷却不因刷新清零', () => {
-    const lose = forceStop(config, 'orange_1');
+    const lose = forceStop(config, 'orange_small');
     const d = driver(lose, poor(0, { cfg: lose }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
@@ -216,8 +216,8 @@ describe('冷却只计有效经营时间', () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'gray' });
     const d = driver(cfg, withCooldown(poor(1200, { cfg }), 30_000));
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    // 入场 2 秒 + 两件 gray 各 3 秒 = 8 秒。
-    d.advance(8_000);
+    // 已批入场 1 秒 + 两件 gray 各 1 秒 = 3 秒。
+    d.advance(3_000);
     expect(d.s().boxes).toBeNull();
     expect(d.s().timers.recoveryCooldownMs).toBe(30_000);
     d.advance(1_000);
@@ -235,7 +235,7 @@ describe('冷却只计有效经营时间', () => {
 
 describe('AC-050 领取后收入边界', () => {
   it('回收与订单收入全额入账、无扣还；买箱／接单不受周转限制', () => {
-    const win = forceStop(config, 'apple_1');
+    const win = forceStop(config, 'apple_big_1');
     const d = driver(win, poor(0, { cfg: win }));
     d.ok({ type: 'ClaimRecovery' });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });

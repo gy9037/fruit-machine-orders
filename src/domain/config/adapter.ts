@@ -7,11 +7,13 @@ import { bpRatio, exactWeights, isRatio, reduceRatio } from '../math';
 import type { Ratio } from '../math';
 import { catalogUpgradeRules } from '../catalog/upgrade-adapter';
 import type { LegacyPathInput } from '../catalog/upgrade-adapter';
-import { CATALOG_PARAM_KEYS, COMPONENT_SOURCE_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, PAUSE_CONTEXTS, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
+import { CATALOG_PARAM_KEYS, COMPONENT_SOURCE_KEYS, INTEGER_PARAM_KEYS, LOW_PRICE_SALE_KEY, LUCK_AWARDS_KEY, PAUSE_CONTEXTS, POINT_REWARD_KEY, STRUCTURED_PARAM_KEYS, SYMBOL_MAP_KEYS } from './types';
 import type {
   BoxTypeDef,
   BuybackFactor,
   CellDef,
+  CellTier,
+  LuckAwards,
   ComponentEffect,
   CustomerCandidate,
   CustomerConfig,
@@ -76,6 +78,16 @@ class Reader {
   int(path: string, value: unknown): number {
     if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
     this.fail(path, `必须是非负整数，实际为 ${JSON.stringify(value)}`);
+    return 0;
+  }
+
+  /** 品质揭晓秒数允许小数，领域仍只接受精确到整数毫秒的时长。 */
+  milliseconds(path: string, value: unknown): number {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      const ms = value * 1000, rounded = Math.round(ms);
+      if (Number.isSafeInteger(rounded) && Math.abs(ms - rounded) <= Number.EPSILON * Math.max(1, Math.abs(ms)) * 4) return rounded;
+    }
+    this.fail(path, '必须是非负、可换算为安全整数毫秒的秒数');
     return 0;
   }
 
@@ -169,7 +181,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
 
   const required = new Set<string>([...INTEGER_PARAM_KEYS, ...STRUCTURED_PARAM_KEYS]);
   for (const key of required) if (!(key in params)) r.fail(`params.${key}`, '缺失');
-  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY]);
+  const known = new Set<string>([...required, ...SYMBOL_MAP_KEYS, ...CATALOG_PARAM_KEYS, ...COMPONENT_SOURCE_KEYS, LOW_PRICE_SALE_KEY, POINT_REWARD_KEY, LUCK_AWARDS_KEY, 'PUBLIC_ORDERS_ENABLED']);
   for (const key of Object.keys(params)) if (!known.has(key)) r.fail(`params.${key}`, '未知参数');
   // 目录版：ITEM_CATALOG 与 SHOP_BUYBACK 同时出现；同时缺省为旧品质表配置。
   const catalogKeys = CATALOG_PARAM_KEYS.filter((key) => key in params);
@@ -216,16 +228,60 @@ export function adaptConfig(raw: unknown): AdaptResult {
       ? []
       : r.arr('migrates_from', raw.migrates_from).map((key, i) => r.str(`migrates_from[${i}]`, key));
 
+  // #141 R5B：可选的特殊符号直接积分清单；缺省为空（旧规则）。逐项读成字符串，引用由 checkGameConfig 校验。
+  const pointSymbols =
+    POINT_REWARD_KEY in params
+      ? r.arr(`params.${POINT_REWARD_KEY}`, p(POINT_REWARD_KEY)).map((sid, i) => r.str(`params.${POINT_REWARD_KEY}[${i}]`, sid))
+      : [];
+
+  const cellTier = (path: string, raw: unknown, symbolId: string | null, multiplier: number): CellTier => {
+    if (symbolId === null) return 'luck';
+    if (raw !== undefined) {
+      const found = ['big', 'small', 'bar60', 'bar120'].find((t) => t === raw);
+      if (found === undefined) r.fail(`${path}.tier`, `未知档位 ${JSON.stringify(raw)}`);
+      return (found ?? 'big') as CellTier;
+    }
+    // 旧配置未写 tier：沿用现行图标档口径（2—3 为小，其余为大）；BAR 的 25／50／100 不再细分为 60／120。
+    return multiplier <= 3 ? 'small' : 'big';
+  };
+
   const cells: CellDef[] = r.objects('params.SLOT_TABLE', p('SLOT_TABLE')).map(([path, cell], index) => {
     const cellId = r.str(`${path}.id`, cell.id);
     provenance[`machine.cells.${cellId}.multiplier`] = r.str(`${path}.source`, cell.source);
-    return {
-      index,
-      id: cellId,
-      symbolId: r.str(`${path}.symbol`, cell.symbol),
-      multiplier: r.int(`${path}.multiplier`, cell.multiplier),
-    };
+    // LUCK 格：显式 luck:true，无 symbol、无倍率；其余格仍要求 symbol 与正整数倍率。
+    if (cell.luck !== undefined) {
+      if (r.bool(`${path}.luck`, cell.luck) !== true) r.fail(`${path}.luck`, '必须为 true');
+      if (cell.symbol !== undefined) r.fail(`${path}.symbol`, 'LUCK 格不得有图案');
+      if (cell.multiplier !== undefined) r.fail(`${path}.multiplier`, 'LUCK 格不得有倍率');
+      return { index, id: cellId, tier: 'luck' as const, symbolId: null, multiplier: 0 };
+    }
+    const symbolId = r.str(`${path}.symbol`, cell.symbol);
+    const multiplier = r.int(`${path}.multiplier`, cell.multiplier);
+    return { index, id: cellId, tier: cellTier(path, cell.tier, symbolId, multiplier), symbolId, multiplier };
   });
+
+  // G-LUCK 赠送表（可选）：只有 specialsEnabled=true 的新配置才提供；旧配置缺省为 null。
+  let luck: LuckAwards | null = null;
+  if (LUCK_AWARDS_KEY in params) {
+    const path = `params.${LUCK_AWARDS_KEY}`;
+    const rawLuck = r.obj(path, p(LUCK_AWARDS_KEY));
+    for (const key of Object.keys(rawLuck)) {
+      if (!['gift_count_weights', 'gift_weights', 'profile', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知特殊奖参数');
+    }
+    provenance['machine.luck.giftWeights'] = r.str(`${path}.source`, rawLuck.source);
+    const giftCounts = r.intMap(`${path}.gift_count_weights`, rawLuck.gift_count_weights)
+      .map(([lamps, weight]) => {
+        const parsed = Number(lamps);
+        if (!Number.isSafeInteger(parsed) || String(parsed) !== lamps) r.fail(`${path}.gift_count_weights.${lamps}`, '灯数键必须是整数');
+        return { lamps: parsed, weight };
+      })
+      .sort((a, b) => a.lamps - b.lamps);
+    const giftWeights: Record<string, number[]> = {};
+    for (const [pid, list] of r.entries(`${path}.gift_weights`, rawLuck.gift_weights)) {
+      giftWeights[pid] = r.arr(`${path}.gift_weights.${pid}`, list).map((w, i) => r.int(`${path}.gift_weights.${pid}[${i}]`, w));
+    }
+    luck = { giftCounts, giftWeights, profileId: r.str(`${path}.profile`, rawLuck.profile) };
+  }
 
   const profiles: Record<string, StopProfile> = {};
   for (const [pid, value] of r.entries('params.PROFILE_TABLE', p('PROFILE_TABLE'))) {
@@ -252,7 +308,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
   const qualities: QualityDef[] = r.entries('params.QUALITY_TABLE', p('QUALITY_TABLE')).map(([qid, value]) => {
     const path = `params.QUALITY_TABLE.${qid}`;
     const q = r.obj(path, value);
-    const revealMs = r.int(`${path}.reveal_seconds`, q.reveal_seconds) * 1000;
+    const revealMs = r.milliseconds(`${path}.reveal_seconds`, q.reveal_seconds);
     if (catalogMode) {
       for (const key of Object.keys(q)) if (key !== 'reveal_seconds') r.fail(`${path}.${key}`, '目录版品质表只含 reveal_seconds');
       return { id: qid, revealMs, legacy: null };
@@ -491,7 +547,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
   if (LOW_PRICE_SALE_KEY in params) {
     const path = `params.${LOW_PRICE_SALE_KEY}`;
     const sale = r.obj(path, p(LOW_PRICE_SALE_KEY));
-    for (const key of Object.keys(sale)) if (!['num', 'den', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知兜售参数');
+    for (const key of Object.keys(sale)) if (!['num', 'den', 'source'].includes(key)) r.fail(`${path}.${key}`, '未知回收参数');
     provenance['shop.lowPriceSale'] = r.str(`${path}.source`, sale.source);
     const ratio = { num: r.int(`${path}.num`, sale.num), den: r.int(`${path}.den`, sale.den) };
     if (!isRatio(ratio)) r.fail(path, '比例分母必须为正');
@@ -516,6 +572,9 @@ export function adaptConfig(raw: unknown): AdaptResult {
     revisitCooldownMs: r.int('params.CUSTOMERS.revisit_cooldown_seconds', customerRaw.revisit_cooldown_seconds) * 1000,
     conversion: {
       recommend: r.bp('params.CUSTOMERS.recommend_bp', customerRaw.recommend_bp),
+      // #141：随包旧配置（economy-1..3）没有购买参数，沿用项目默认 60%／匹配 80%，保证旧档重放仍可加载。
+      purchase: r.bp('params.CUSTOMERS.purchase_bp', customerRaw.purchase_bp ?? 6000),
+      purchaseMatched: r.bp('params.CUSTOMERS.purchase_matched_bp', customerRaw.purchase_matched_bp ?? 8000),
       gift: r.bp('params.CUSTOMERS.gift_bp', customerRaw.gift_bp),
       giftMatched: r.bp('params.CUSTOMERS.gift_matched_bp', customerRaw.gift_matched_bp),
     },
@@ -552,7 +611,9 @@ export function adaptConfig(raw: unknown): AdaptResult {
       profiles,
       stopWeights: { profileId: defaultProfile, weights: [...(active?.weights ?? [])] },
       specialsEnabled: r.bool('params.SPECIAL_AWARDS_ENABLED', p('SPECIAL_AWARDS_ENABLED')),
+      luck,
       scoreToFruit: { scoreValueMinor: n('SCORE_VALUE_MINOR'), remainderPolicy: 'per_fruit_minor_carry_redeemable' },
+      pointSymbols,
     },
     fruits,
     orders: {
@@ -592,6 +653,7 @@ export function adaptConfig(raw: unknown): AdaptResult {
       sellItemChannel: normalRecycle && !catalogMode,
       warehouseCap,
       customerFlow,
+      publicOrders: params.PUBLIC_ORDERS_ENABLED === undefined ? false : r.bool('params.PUBLIC_ORDERS_ENABLED', params.PUBLIC_ORDERS_ENABLED),
     },
     recovery: {
       mode: 'A',

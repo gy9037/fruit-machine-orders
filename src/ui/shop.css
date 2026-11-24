@@ -1,0 +1,498 @@
+/* #139 Page2 · 商店四页（L04a 首页 / L04b 购箱 / L04c 周期收购 / 低价兜售）
+   固定 1586×992 设计舞台：舞台内 1px = 1 设计像素，整组按 --shop-scale 等比 contain，根页不滚动。
+   R7：首页/收购/回收用 `.local/design-r6` 干净层（9 件）作整页底或分区底，实时控件覆盖在上层；
+   购箱页仍以 L04b 设计底承载木箱。缺图（公开构建）时同坐标回退原生材质色与文字。 */
+
+.drawer.drawer-shop {
+  top: var(--banner-h, 0px); bottom: 0; left: 0; width: 100vw; display: block; padding: 0; border: 0; box-shadow: none;
+  background: #17100b var(--mat-wood, none) center / cover no-repeat;
+}
+.drawer-shop .drawer-bar { display: none; }
+.drawer-shop .drawer-body { position: absolute; inset: 0; height: auto; padding: 0 !important; overflow: hidden; display: block; }
+.drawer-shop .drawer-body > .repair-goal { display: none; }
+.drawer-shop .drawer-body > .page { position: absolute; inset: 0; width: auto; max-width: none; height: auto; margin: 0; padding: 0 !important; }
+
+.shop-bench, .shop-ledger { position: absolute; inset: 0; }
+.shop-stage {
+  position: absolute; left: 50%; top: 50%; width: 1586px; height: 992px; overflow: hidden; isolation: isolate;
+  transform: translate(-50%, -50%) scale(var(--shop-scale, 1)); transform-origin: center;
+  background: #241a12; color: #f3e4c4;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif; font-size: 22px; line-height: 1.35;
+}
+.shop-stage .num { font-variant-numeric: tabular-nums; }
+.shop-stage button { font-family: inherit; cursor: pointer; }
+.shop-stage button:active:not(:disabled) { transform: none; }
+.shop-stage button:focus-visible, .shop-stage summary:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
+.shop-stage button[disabled] { cursor: not-allowed; }
+.shop-stage:not(:has(.shop-page-art)) { background: radial-gradient(1000px 640px at 50% 36%, #4a3320, #17100b 78%); }
+
+.shop-page-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; object-fit: fill; pointer-events: none; }
+
+/* ── R27 旧货铺首页：R18 上下 56px 画外栏 + 中间 1586×992 舞台 ───────────── */
+.shop-bench.shop-home-page {
+  display: grid; grid-template-rows: 56px minmax(0, 1fr) 56px; padding: 0;
+  height: auto; min-height: 0; overflow: hidden; background: #0b0d0c;
+}
+.shop-home-stage-wrap { position: relative; min-height: 0; overflow: hidden; }
+.shop-home-page .shop-stage { transform: translate(-50%, -50%) scale(var(--shop-home-scale, 1)); }
+
+/* 画外栏：固定屏幕像素，不随舞台缩放；返回/页面名/钱包/设置与底栏四入口。 */
+.shop-chrome {
+  position: relative; z-index: 20; display: flex; align-items: center; gap: 12px; box-sizing: border-box;
+  padding: 0 16px; background: #0d0e0d; color: #d9cbb0;
+  font: 500 15px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; border-bottom: 1px solid #3a2f22;
+}
+.shop-chrome-top { grid-row: 1; }
+.shop-chrome-bottom { grid-row: 3; justify-content: center; border-top: 1px solid #3a2f22; border-bottom: 0; }
+.shop-chrome-back {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px;
+  border: 1px solid #7a633e; border-radius: 6px; background: #17130f; color: #ead7ad;
+  font: 700 15px/1 'Songti SC', 'STSong', serif; letter-spacing: 1px; white-space: nowrap; cursor: pointer;
+}
+.shop-chrome-back > span[aria-hidden='true'] { font-size: 18px; line-height: 1; transform: translateY(-1px); }
+.shop-chrome-back:hover, .shop-chrome-back:focus-visible {
+  border-color: #d9b36a; color: #fff2d1; outline: none; box-shadow: 0 0 0 2px #d9b36a55;
+}
+.shop-chrome-rule { width: 1px; height: 22px; background: #3a2f22; }
+.shop-chrome-title { margin: 0; color: #b9ad97; font: 500 15px/1 'Songti SC', 'STSong', serif; letter-spacing: 1px; white-space: nowrap; }
+.shop-chrome-right { display: flex; align-items: center; gap: 12px; margin-left: auto; min-width: 0; }
+.shop-chrome-wallet-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.shop-chrome-wallet-label, .shop-chrome-wallet-unit { color: #b9ad97; font: 500 14px/1 'Songti SC', 'STSong', serif; }
+.shop-chrome .shop-chrome-wallet {
+  position: static; display: inline-flex; align-items: center; gap: 7px; width: auto; min-width: 0; height: auto;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #e9d7b0;
+  font: 600 15px/1 'Songti SC', 'STSong', serif; white-space: nowrap;
+}
+.shop-chrome .shop-chrome-wallet .hud-wallet-amount { gap: 6px; font: 700 15px/1 'Songti SC', 'STSong', serif; color: #e9d7b0; }
+/* 设计顺序是“金币 · 余额 · 数字 · 币”；hudWallet 自带的 💰 保留在文本里，视觉改用同尺寸金币。 */
+.shop-chrome .shop-chrome-wallet .hud-wallet-amount > span[aria-hidden='true'] {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.shop-chrome-coin {
+  position: relative; flex: none; display: inline-block; width: 17px; height: 17px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #d9a93f 62%, #9a6a1c);
+  box-shadow: inset 0 0 0 1px #8a5a1c88, 0 1px 2px #0008;
+}
+.shop-chrome-coin::after {
+  content: '¥'; position: absolute; inset: 0; display: grid; place-items: center;
+  font: 700 11px/1 Georgia, 'Times New Roman', serif; color: #5a3a10;
+}
+.shop-chrome .shop-chrome-wallet .hud-wallet-sub { display: none; }
+.shop-chrome-gear {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #6b5836;
+  border-radius: 6px; background: transparent; color: #d9c79f; cursor: pointer;
+}
+.shop-chrome-gear svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.shop-chrome-gear:hover, .shop-chrome-gear:focus-visible {
+  color: #fff2d1; border-color: #d9b36a; outline: none; box-shadow: 0 0 0 2px #d9b36a55;
+}
+.shop-chrome-nav {
+  display: flex; align-items: stretch; width: min(420px, calc(100vw - 32px)); height: 40px; padding: 2px;
+  box-sizing: border-box; border: 1px solid #4a3a28; border-radius: 6px; background: #17130f;
+}
+.shop-chrome-nav-item {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+  padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #b9ad97;
+  cursor: pointer; font: 600 14px/1 'Songti SC', 'STSong', serif;
+}
+.shop-chrome-nav-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.shop-chrome-nav-item.is-home { border-color: #7a633e; background: #1c1812; color: #f1dfb4; }
+.shop-chrome-nav-item:hover, .shop-chrome-nav-item:focus-visible {
+  color: #fff2d1; background: #241c12; outline: none; box-shadow: inset 0 0 0 1px #d9b36a88;
+}
+
+/* ── 标题 / 返回 / 关闭 ─────────────────────────────── */
+.shop-sr-title {
+  margin: 0; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.shop-stage:not(:has(.shop-page-art)) .shop-sr-title {
+  left: 443px; top: 12px; width: 700px; height: 86px; clip: auto; overflow: visible; display: grid; place-items: center;
+  font: 700 50px/1 'Songti SC', serif; letter-spacing: .06em; color: #f5e5c6; text-shadow: 0 2px 5px #000a; z-index: 4; outline: none;
+}
+.shop-title-art { position: absolute; z-index: 2; display: block; pointer-events: none; }
+.shop-title-cover { width: 100%; height: 100%; object-fit: fill; display: block; }
+.shop-title-live {
+  position: absolute; z-index: 3; margin: 0; display: grid; place-items: center;
+  font: 700 54px/1 'Songti SC', serif; letter-spacing: .12em; color: #f6e7c6; text-shadow: 0 2px 5px #000c;
+  white-space: nowrap; pointer-events: none;
+}
+.shop-hit {
+  position: absolute; z-index: 8; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 9px;
+  background: transparent; color: #f3e4c4;
+}
+.shop-hit-label { position: relative; z-index: 1; font: 700 24px/1 'Songti SC', serif; letter-spacing: .03em; color: #f6e7c6; }
+.shop-stage:has(.shop-page-art) .shop-hit-label { color: transparent; text-shadow: none; }
+/* 设计底烘焙的“返回老板”必须被实时文案覆盖：返回牌给不透明小底，只显示当前真实去处。 */
+.shop-stage:has(.shop-page-art) .shop-hit-back .shop-hit-label {
+  width: calc(100% - 8px); height: 74%; display: grid; place-items: center;
+  color: #f7e8c8; text-shadow: 0 1px 3px #000;
+  border-radius: 6px; background: #171008f2; border: 1px solid #c89a5c66;
+}
+.shop-stage:not(:has(.shop-page-art)) .shop-hit { background: linear-gradient(180deg, #2b211a, #1a1310); border-color: #a8794a; box-shadow: inset 0 1px 0 #ffffff1a; }
+.shop-hit-close .shop-hit-label { font-size: 40px; }
+.shop-hit:hover, .shop-hit:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66; outline: none; }
+
+/* ── 资金牌：原画铆钉牌/金币保留，文字区实时 ───────────── */
+.shop-funds {
+  position: absolute; z-index: 5; margin: 0; display: flex; align-items: center; justify-content: center; padding: 0 0 0 54px;
+  color: #f3e4c4; font: 600 22px/1 'Songti SC', serif; white-space: nowrap;
+}
+.shop-funds-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-funds-text { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; }
+.shop-funds-text b { font: 700 26px/1 'Songti SC', serif; color: #ffe9b8; }
+.shop-stage:not(:has(.shop-page-art)) .shop-funds { background: linear-gradient(#2c241b, #1b1611); border: 2px solid #6b5536; border-radius: 6px; padding: 0 10px; }
+
+/* ── L04a 首页：三入口 / 底部纸面 ───────────────────── */
+/* 8.2：首页招牌是干净层的无字金属牌，实时店名直接压在牌面上。 */
+.shop-sign-live {
+  position: absolute; z-index: 2; display: grid; place-items: center; pointer-events: none;
+  font: 700 62px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; letter-spacing: .12em; text-indent: .12em;
+  color: #7a1a12; text-shadow: 0 1px 0 #fff6, 0 2px 3px #0003;
+}
+.shop-sign-text { position: relative; z-index: 1; }
+/* R8 购箱：干净层中央是无字招牌，实时“淘货”压回牌面。 */
+.shop-sign-boxes .shop-sign-text { color: #22352c; text-shadow: 0 1px 0 #fff5, 0 2px 2px #0005; font-size: 60px; }
+/* R8 购箱：干净层清掉了箱面字，箱型名按原箱面位置实时压回。 */
+.shop-box-name {
+  position: absolute; z-index: 2; display: grid; place-items: center; pointer-events: none;
+  text-align: center; white-space: nowrap;
+  font: 700 56px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: .08em; text-indent: .08em; color: #2b2230;
+  text-shadow: 0 1px 0 #ffffffb0, 0 0 8px #fff5dcc0, 0 2px 3px #00000055;
+}
+.shop-box-name.is-tutorial { font-size: 48px; letter-spacing: .04em; text-indent: .04em; }
+.shop-stage:not(:has(.shop-page-art)) .shop-box-name { display: none; }
+.shop-stage:not(:has(.shop-page-art)) .shop-sign-live { display: none; }
+/* R27：三入口按 R18 D[175,717,380,125] 起，步长 425/470；牌面无烘焙字，文案实时。
+   低资金、已有箱、禁用只换第三行以下的状态文案，不改变卡片矩形与文字基线。 */
+.shop-entry {
+  position: absolute; z-index: 4; display: block; padding: 0; border: 2px solid transparent; border-radius: 10px;
+  background: transparent; color: #f6e7c6; text-align: center;
+}
+.shop-entry-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-entry-text { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; height: 100%; gap: 9px; }
+.shop-entry-text b { font: 700 48px/1 'Songti SC', serif; letter-spacing: .1em; text-indent: .1em; color: #f8e9c6; text-shadow: 0 2px 4px #000b; }
+.shop-entry-desc {
+  display: flex; align-items: center; justify-content: center; gap: 0; min-width: 0;
+  font-size: 21px; line-height: 1.2; letter-spacing: .06em; color: #e8cf98; text-shadow: 0 1px 2px #0009;
+}
+.shop-entry-desc::before, .shop-entry-desc::after {
+  content: ''; flex: none; width: 44px; height: 10px; margin: 0 9px; background: center / 100% 100% no-repeat;
+}
+.shop-entry-desc::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 44 10'%3E%3Cpath d='M1 5h38M33 1l6 4-6 4' fill='none' stroke='%23d8b46a' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.shop-entry-desc::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 44 10'%3E%3Cpath d='M9 1 2 5l7 4M9 5h26M35 1l6 4-6 4' fill='none' stroke='%23d8b46a' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.shop-entry-desc.is-plain::before, .shop-entry-desc.is-plain::after { display: none; }
+/* 第三入口是 300×125 窄牌：标题 46px、说明 20px，整行不换行。 */
+.shop-entry-narrow .shop-entry-text { gap: 8px; padding: 0 16px; }
+.shop-entry-narrow .shop-entry-text b { font-size: 46px; }
+.shop-entry-narrow .shop-entry-desc { font-size: 20px; white-space: nowrap; }
+.shop-stage:not(:has(.shop-entry-art)) .shop-entry { background: linear-gradient(180deg, #244a3b, #163127); border-color: #b08a4a; box-shadow: inset 0 0 0 3px #0d2018; }
+.shop-entry:hover, .shop-entry:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 3px #ffd08a66, 0 0 22px #ffcf8a44; outline: none; }
+/* 配置或存档真实缺项时保留同一矩形，只压暗牌面并写真实原因；不是可点击的假入口。 */
+.shop-entry.is-disabled { cursor: not-allowed; }
+.shop-entry.is-disabled .shop-entry-art { filter: grayscale(.6) brightness(.7); }
+.shop-entry.is-disabled .shop-entry-text b { color: #d8c8a4; }
+.shop-entry.is-disabled .shop-entry-desc { color: #e7d3a6; font-size: 18px; letter-spacing: .02em; }
+.shop-entry.is-disabled:hover { border-color: transparent; box-shadow: none; }
+.shop-entry.is-disabled::after { content: ''; position: absolute; inset: 3px; z-index: 0; border-radius: 7px; background: #0b080555; pointer-events: none; }
+
+/* R18 底部对话纸：缺“对话纸”净件，用旧纸材质与同坐标派生面承载；署名改为老板，不再是梁叔。 */
+.shop-boss-paper {
+  position: absolute; z-index: 5; box-sizing: border-box; display: grid; grid-template-columns: 150px 2px minmax(0, 1fr);
+  align-items: center; padding: 0 30px 0 62px; color: #3b2a19;
+  background: #e8d5ad var(--mat-paper, none) center / cover no-repeat;
+  border: 1px solid #a8895c; box-shadow: 0 8px 18px #0007, inset 0 0 28px #8a5a1d2e;
+  clip-path: polygon(0% 3.5%, 2% 1.5%, 6% 3%, 12% 1%, 20% 2.5%, 30% 1%, 45% 2.5%, 60% 1%, 75% 2.5%, 88% 1%, 96% 3%, 100% 1.5%, 99.5% 96%, 96% 98%, 88% 96.5%, 76% 99%, 64% 97%, 50% 99%, 36% 97%, 24% 99%, 12% 97%, 4% 99%, 0.5% 96.5%);
+}
+.shop-boss-name { justify-self: center; font: 700 40px/1 'Songti SC', serif; letter-spacing: .12em; text-indent: .12em; color: #9a2e1e; text-shadow: 0 1px 0 #fff8; white-space: nowrap; }
+.shop-boss-name b { font-weight: inherit; }
+.shop-boss-rule { width: 2px; height: 46px; background: #8a6d4a66; }
+.shop-boss-line { min-width: 0; margin: 0; padding-left: 34px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 25px/1.2 'Songti SC', serif; color: #3b2a19; text-shadow: 0 1px 0 #fff7; }
+.shop-stage:not(:has(.shop-page-art)) .shop-boss-paper { background: #efe0c2; }
+
+.shop-rail {
+  position: absolute; z-index: 6; display: grid; align-content: start; gap: 4px; box-sizing: border-box; max-height: 148px;
+  padding: 6px 12px; color: #3b2a19;
+  background: #e9d7b0 var(--mat-paper, none) center / 340px auto; border: 1px solid #6b4a2a; border-radius: 5px;
+  box-shadow: inset 0 0 12px #6b4a2a44, 0 4px 12px #0008;
+}
+.shop-owner-line { margin: 0; font-size: 19px; line-height: 1.25; color: #4a3622; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shop-owner-line b { color: #6a2a16; }
+.shop-rail-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.shop-search { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; padding-bottom: 4px; border-bottom: 1px dashed #b99b6e88; }
+.shop-search > b { flex: none; font: 700 20px/1 'Songti SC', serif; color: #6a2a16; letter-spacing: .08em; }
+.shop-search > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; color: #3b2a19; }
+.shop-search-lock > b, .shop-search-lock > span, .shop-search-active > b { color: #8e2f26; }
+.shop-small {
+  flex: none; min-height: 34px; padding: 0 10px; font: 700 16px/1 'Songti SC', serif; color: #fff3dd;
+  background: #8e2f26; border: 2px solid #5a1a12; border-radius: 4px;
+}
+.shop-small:not(.primary) { color: #8e2f26; background: #f4e5c7; border-color: #b08a4a; }
+.shop-small:hover, .shop-small:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 2px #ffd08a66; outline: none; }
+.shop-more { position: relative; flex: none; }
+.shop-more > summary { min-height: 34px; display: grid; place-items: center; padding: 0 10px; font: 700 17px/1 'Songti SC', serif; color: #4a3622; background: #eedcba; border: 1px solid #a88a5c; border-radius: 4px; cursor: pointer; list-style: none; }
+.shop-more > summary::-webkit-details-marker { display: none; }
+.shop-more > summary:hover, .shop-more > summary:focus-visible { border-color: #8e2f26; }
+.shop-more-body {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20; width: 760px; max-height: 560px; overflow: auto;
+  padding: 14px 16px; color: #3b2a19; background: #f3e4c3; border: 2px solid #b79868; border-radius: 4px; box-shadow: 0 10px 34px #000b;
+}
+/* 06 购箱：弹层挂到整条底部状态带，居中浮在三只价签上方，不盖购买键。
+   760×400 设计像素在 1280/1440 的 contain 舞台内均完整可见；内容超高时在纸内滚动。 */
+.shop-rail-boxes .shop-more { position: static; }
+.shop-rail-boxes .shop-more-body {
+  left: 50%; right: auto; bottom: calc(100% + 278px); transform: translateX(-50%);
+  width: min(760px, calc(100% - 32px)); max-height: 400px;
+}
+.shop-more-body .first-repair { margin: 0; padding: 0; }
+.shop-more-body .repair-details { position: static; width: auto; max-height: none; padding: 8px 0 0; background: none; border: 0; box-shadow: none; }
+.shop-more-body .repair-current { display: block; }
+.shop-more-body .repair-current > h2, .shop-more-body .repair-current > p { display: block; margin: 0 0 6px; font-size: 20px; }
+.shop-more-body button { min-height: 40px; margin: 2px 6px 2px 0; padding: 0 12px; font-size: 18px; }
+.shop-rail-custody { min-width: 0; overflow-x: auto; }
+.shop-rail-custody [data-testid='repair-custody'] { display: flex; align-items: center; gap: 8px; }
+.shop-rail-custody [data-testid='repair-custody'] > h2,
+.shop-rail-custody [data-testid='repair-custody'] > p { display: none; }
+.shop-rail-custody [data-testid='repair-custody'] > div { display: flex; align-items: center; gap: 6px; flex: none; }
+.shop-rail-custody [data-testid='repair-custody'] .repair-art { width: 30px; height: 30px; }
+.shop-rail-custody [data-testid='repair-custody'] p { margin: 0; max-width: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.shop-rail-custody [data-testid='repair-custody'] button { min-height: 32px; padding: 0 8px; font-size: 14px; }
+
+/* ── L04b 购箱：三箱、三价签、三购买键 ──────────────── */
+.shop-cards { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.shop-stage .shop-card { position: absolute; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
+.shop-tag { position: absolute; pointer-events: auto; }
+.shop-tag-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-tag-text { position: absolute; inset: 5px 7px 4px; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 3px; text-align: center; color: #3b2a19; }
+.shop-price { font: 700 34px/1 'Songti SC', serif; color: #3b2a19; }
+/* 价签只留主价格 + 件数/容量一行；品质只进 title/读屏，不占第二行（R54 06）。 */
+.shop-tag-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; row-gap: 2px; min-width: 0; font-size: 17px; line-height: 1.1; color: #4a3622; }
+.shop-tag-sep { color: #8a6d4a; }
+.shop-tag-count { display: flex; align-items: center; gap: 5px; font-size: 17px; line-height: 1.1; color: #4a3622; white-space: nowrap; }
+.shop-tag-count .num { font-size: 18px; font-weight: 700; }
+.shop-tag-grid {
+  width: 30px; height: 20px; box-sizing: border-box; border: 2px solid #4a3622;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, #4a3622 5px 6px),
+    repeating-linear-gradient(0deg, transparent 0 5px, #4a3622 5px 6px);
+}
+.shop-tag-line { font-size: 16px; line-height: 1.1; color: #5a4430; white-space: nowrap; }
+.shop-tag-qual { font-size: 14px; line-height: 1.1; color: #6a5138; }
+.shop-stage .shop-tag-qual.is-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.shop-stage:not(:has(.shop-tag-art)) .shop-tag { background: #f2e2c4; border: 2px solid #a88a5c; border-radius: 3px; box-shadow: 0 4px 10px #0008; }
+/* 教学旧货箱是唯一一次的特殊箱：价格 + 件数/保底一行 + 材料一行，避免压到纸边。 */
+.shop-card-tutorial .shop-tag-text { gap: 2px; }
+.shop-card-tutorial .shop-tag-facts { flex-wrap: nowrap; }
+.shop-card-tutorial .shop-tag-count { font-size: 15px; }
+.shop-card-tutorial .shop-tag-count .num { font-size: 16px; }
+.shop-card-tutorial .shop-tag-line { font-size: 15px; line-height: 1.1; }
+.shop-card-tutorial .shop-tag-material { font-size: 13px; }
+.shop-buy {
+  position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0; border: 0; background: none;
+  color: #f8e9c6; font: 700 30px/1 'Songti SC', serif; letter-spacing: .1em; text-shadow: 0 2px 3px #06231a;
+}
+.shop-buy-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-buy > span { position: relative; z-index: 1; }
+.shop-stage:not(:has(.shop-buy-art)) .shop-buy { background: linear-gradient(180deg, #2f5b40, #1b3b2b); border: 2px solid #b08a4a; border-radius: 8px; }
+.shop-buy[disabled] { filter: grayscale(.55) brightness(.8); }
+.shop-buy[disabled]::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 8px; background: #1b120b66; }
+.shop-buy:not([disabled]):hover, .shop-buy:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; }
+/* 8.2：原因区固定两行（提示 + 动作），高度由卡片预留位控制；内容只在自己的格内裁切，不挤动邻卡。
+   R21：换成与价签同材质的浅纸签，放在购买键正下方；三卡三态的基准位置仍由 SHOP_LAYOUT 固定。 */
+.shop-box-reason {
+  position: absolute; pointer-events: auto; z-index: 2; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  align-content: center; gap: 2px; overflow: hidden; box-sizing: border-box;
+  padding: 3px 7px; font-size: 14px; line-height: 1.2; color: #4a3622; background: #f1e1c0ee; border: 1px solid #a88a5c; border-radius: 4px;
+  box-shadow: 0 3px 8px #0006;
+}
+.shop-box-reason:empty { display: none; }
+.shop-box-reason b { color: #8a2f1f; }
+.shop-reason-line { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 只读/保存失败原因可能超过一行：在自己的固定格内折两行，不撑高也不挤邻卡。 */
+.shop-reason-line-wrap { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
+.shop-reason-actions { display: flex; min-width: 0; gap: 6px; overflow: hidden; }
+.shop-reason-actions .shop-small { min-height: 24px; height: 24px; padding: 0 7px; font-size: 13px; line-height: 22px; color: #8a2f1f; background: #f8edd6; border-color: #b08a4a; }
+.shop-rail-boxes { grid-template-rows: auto auto auto; }
+.shop-tutorial-box {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px;
+  background: #f6e7c6; border: 1px solid #a8742c; border-radius: 4px; box-shadow: inset 0 0 8px #8a5a1d33;
+}
+.shop-tutorial-box > b { flex: none; font: 700 18px/1.1 'Songti SC', serif; color: #6a2a16; }
+.shop-tutorial-box > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; color: #5a4430; }
+.shop-tutorial-box .shop-tutorial-reason { flex: none; font-size: 13px; color: #8e2f26; }
+.shop-rail-note { margin: 0; font-size: 15px; line-height: 1.25; color: #5a4430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── L04c 收购 / 低价：清单、详情、数量、成交 ─────────── */
+.shop-round {
+  position: absolute; z-index: 5; display: grid; align-content: center; gap: 3px; padding: 2px 12px; color: #3b2a19;
+  background: none;
+}
+.shop-round > b { font: 700 22px/1.1 'Songti SC', serif; color: #4a2f1c; }
+.shop-round > span { font-size: 15px; line-height: 1.2; color: #5a4430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-stage:not(:has(.shop-page-art)) .shop-round { background: #ead7b3; border: 1px solid #b99b6e; border-radius: 3px; }
+
+.shop-list, .shop-detail { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.shop-paper-hold { position: absolute; z-index: 0; overflow: hidden; display: block; pointer-events: none; }
+.shop-paper-tile { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 详情卡是 369×653 净件，按原尺寸铺满自身槽位，不再平铺派生纸。 */
+.shop-detail-hold .shop-paper-tile { object-fit: fill; }
+.shop-stage:not(:has(.shop-paper-tile)) .shop-paper-hold { background: #efe0c2; border: 1px solid #b99b6e; }
+.shop-list-empty {
+  position: absolute; z-index: 4; left: 609px; top: 430px; width: 570px; margin: 0; padding: 18px;
+  text-align: center; font-size: 22px; color: #4a3622; background: #f3e4c3cc; border: 1px dashed #a88a5c; border-radius: 6px;
+}
+.shop-stage .buyback-list {
+  position: absolute; z-index: 2; left: 609px; top: 282px; width: 570px; height: 563px; box-sizing: border-box;
+  margin: 0; padding: 3px 10px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 140px; gap: 0;
+  overflow-y: auto; overscroll-behavior: contain; pointer-events: auto;
+  scrollbar-width: thin; scrollbar-color: #b08a4a99 transparent;
+}
+.shop-stage .buyback-list::-webkit-scrollbar { width: 10px; }
+.shop-stage .buyback-list::-webkit-scrollbar-thumb { background: #b08a4a99; border-radius: 5px; }
+/* 一行 = 净件 L04c-buyback-row（550×140 原尺寸）；R54 05 回到「大图 + 名称/类别 + 关键价格」：
+   品质只由名称标签与读屏表达，不再铺整行品质色；额度/系数/仓库数收进详情与读屏。 */
+.shop-stage .buyback-row {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 6px;
+  height: 140px; box-sizing: border-box; margin: 0; padding: 7px 8px 7px 10px; border: 0; border-radius: 0;
+  background: none; color: #3b2a19; isolation: isolate;
+}
+.bb-row-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-stage .buyback-row:not(.is-selected) { border-radius: 6px; box-shadow: inset 0 0 0 2px #d9c39aaa; }
+.shop-stage .buyback-row:not(.is-selected) .bb-row-art { filter: saturate(.82) brightness(1.01); }
+.shop-stage .buyback-row.is-selected { border-radius: 6px; box-shadow: inset 0 0 0 3px #8a5a12, inset 0 0 0 5px #f6d98a, 0 0 16px #d8a24a55; }
+.shop-stage .buyback-row.is-selected .bb-row-art { filter: saturate(1.04) brightness(1.03); }
+.shop-stage .buyback-row > :not(.bb-row-art) { position: relative; z-index: 2; }
+.shop-stage .bb-action { grid-column: 2; grid-row: 1; z-index: 3; }
+.shop-stage .bb-select { grid-column: 1; grid-row: 1; }
+.shop-stage .bb-select {
+  display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 11px; width: 100%; height: 100%;
+  padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.shop-stage .bb-thumb { display: grid; place-items: center; width: 128px; height: 126px; }
+.shop-stage .bb-thumb .item-visual { width: 116px; height: 116px; border-radius: 3px; }
+.shop-stage .bb-thumb .item-frame { border: 1px solid #c9b68d; background: radial-gradient(circle at 50% 42%, #f7efdc 0, #e7d9b9 72%); }
+.shop-stage .bb-main { display: grid; gap: 6px; min-width: 0; }
+.shop-stage .buyback-row.is-selected .bb-main { padding-right: 54px; }
+.shop-stage .bb-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 21px; line-height: 1.1; }
+.shop-stage .bb-name b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 24px/1.1 'Songti SC', serif; }
+.shop-stage .bb-kind { flex: none; min-height: 22px; padding: 0 6px; font-size: 14px; }
+.shop-stage .quality { flex: none; font-size: 14px; }
+.shop-stage .bb-facts { display: flex; align-items: baseline; gap: 14px; min-width: 0; font-size: 16px; line-height: 1.35; color: #5a4430; }
+.shop-stage .bb-facts > span { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-stage .bb-facts i { font-style: normal; color: #7a6446; }
+.shop-stage .bb-facts b { font-size: 20px; color: #8a2f1f; }
+.shop-stage .bb-avail { font-weight: 700; color: #4a3622; }
+.shop-stage .buyback-row[data-avail='held'] .bb-avail { color: #7a6446; font-weight: 600; }
+.shop-stage .buyback-row[data-avail='quota'] .bb-avail { color: #8a2f1f; }
+.shop-stage .buyback-row[data-sellable='0'][data-avail='ok'] .bb-avail { color: #8a2f1f; }
+.shop-stage .bb-quota { display: flex; align-items: baseline; gap: 3px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; line-height: 1.2; color: #6b573a; }
+.shop-stage .bb-quota i { font-style: normal; color: #7a6446; }
+.shop-stage .bb-quota b { font-size: 14px; color: #6a2a16; }
+.shop-stage .bb-quota.is-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.shop-stage .bb-action { display: grid; justify-items: stretch; gap: 3px; }
+.shop-stage .shop-sell-mini {
+  display: flex; align-items: center; justify-content: center; gap: 3px; width: 36px; height: 36px; padding: 0;
+  font: 700 16px/1 'Songti SC', serif; color: #3f5a3d; background: #f2e5c6; border: 2px solid #8a6a43; border-radius: 50%;
+  box-shadow: inset 0 1px 0 #fff8, 0 2px 4px #0002;
+}
+.shop-stage .shop-sell-mini .icon { width: 20px; height: 20px; }
+.shop-stage .shop-sell-mini[disabled] { background: #e4d6b9; border-color: #b8a789; color: #8a7a64; box-shadow: none; }
+.shop-stage .shop-sell-mini:not([disabled]):hover, .shop-stage .shop-sell-mini:focus-visible { border-color: #ffd08a; box-shadow: 0 0 0 2px #ffd08a66; outline: none; }
+.shop-stage .buyback-row > .bb-current {
+  position: absolute; z-index: 4; right: 56px; top: 8px; padding: 2px 6px; border-radius: 3px;
+  background: #3b2a19e8; border: 1px solid #d8b46a; color: #ffe6ae;
+  font: 700 13px/1.2 'Songti SC', serif; letter-spacing: .06em; pointer-events: none;
+}
+
+.shop-detail-title {
+  position: absolute; z-index: 2; margin: 0; display: flex; align-items: center; gap: 8px; overflow: hidden;
+  font: 700 30px/1.1 'Songti SC', serif; color: #3b2a19; white-space: nowrap;
+}
+.shop-detail-title .quality { font-size: 14px; }
+.shop-detail-art { position: absolute; z-index: 1; display: grid; place-items: center; }
+.shop-detail-art .item-visual { width: 126px; height: 126px; }
+.shop-detail-facts {
+  position: absolute; z-index: 2; margin: 0; display: grid; grid-template-rows: repeat(3, 30px); width: 320px;
+  border-top: 1px solid #cdb58b; border-bottom: 1px solid #cdb58b; padding: 0;
+}
+.shop-detail-facts > div { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dotted #cdb58b88; }
+.shop-detail-facts > div:last-child { border-bottom: 0; }
+.shop-detail-facts dt { font-size: 18px; color: #5a4430; }
+.shop-detail-facts dd { margin: 0; font-size: 18px; color: #5a4430; }
+.shop-detail-facts dd b { font-size: 24px; color: #8a2f1f; }
+.shop-qty-label { position: absolute; z-index: 2; margin: 0; font: 600 18px/26px 'Songti SC', serif; color: #5a4430; }
+.shop-qty-hold { position: absolute; z-index: 2; }
+.shop-qty { display: grid; grid-template-columns: 64px 140px 64px; align-items: center; gap: 4px; height: 56px; }
+.shop-step {
+  pointer-events: auto; height: 56px; padding: 0; display: grid; place-items: center; font: 700 32px/1 'Songti SC', serif;
+  color: #3b2a19; background: linear-gradient(180deg, #f8ecd4, #e4cfa8); border: 2px solid #8a6a43; border-radius: 6px;
+  box-shadow: inset 0 1px 0 #fff9, 0 2px 4px #0003;
+}
+.shop-step[disabled] { filter: grayscale(.55) brightness(.92); color: #8a7a64; }
+.shop-qty output { display: grid; place-items: center; height: 56px; font: 700 30px/1 'Songti SC', serif; color: #3b2a19; background: #f8ecd4; border: 1px solid #b99b6e; border-radius: 4px; }
+.shop-estimate { position: absolute; z-index: 2; margin: 0; font-size: 19px; color: #5a4430; }
+.shop-estimate b { font-size: 24px; color: #8a2f1f; }
+.shop-detail-notes { position: absolute; pointer-events: auto; z-index: 2; overflow: auto; overscroll-behavior: contain; font-size: 13px; line-height: 1.3; color: #6b573a; }
+.shop-detail-notes p { margin: 0 0 3px; }
+.shop-detail-notes .reason, .shop-warn { color: #8a2f1f; }
+.shop-detail-notes .icon { width: 14px; height: 14px; vertical-align: -2px; }
+.shop-detail-reason { position: absolute; z-index: 3; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 24px; color: #8a2f1f; }
+.shop-detail-empty { position: absolute; left: 1215px; top: 430px; width: 320px; margin: 0; text-align: center; font-size: 20px; color: #6b573a; }
+.shop-sell {
+  position: absolute; pointer-events: auto; z-index: 4; display: grid; place-items: center; padding: 0; border: 0; background: none;
+  color: #fff3dd; font: 700 34px/1 'Songti SC', serif; letter-spacing: .1em; text-shadow: 0 2px 3px #06231a;
+}
+.shop-sell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-sell > span { position: relative; z-index: 1; }
+.shop-stage:not(:has(.shop-sell-art)) .shop-sell { background: linear-gradient(180deg, #2f5b40, #1b3b2b); border: 2px solid #b08a4a; border-radius: 10px; }
+.shop-sell[disabled] { filter: grayscale(.6) brightness(.8); }
+.shop-sell[disabled]::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 10px; background: #1b120b66; }
+.shop-sell:not([disabled]):hover, .shop-sell:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
+
+.shop-fine { position: absolute; z-index: 2; margin: 0; }
+.shop-bottom {
+  position: absolute; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 0 14px; overflow: visible;
+  color: #e9d8b8;
+}
+.shop-bottom-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; }
+.shop-bottom-text { position: relative; z-index: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
+.shop-bottom-text b { color: #ffe2ae; font-weight: 700; }
+.shop-more-bottom { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 2; }
+.shop-more-bottom > summary { min-height: 30px; font-size: 15px; }
+.shop-more-bottom .shop-more-body { right: 0; }
+.shop-bottom:not(:has(.shop-bottom-art)) {
+  background: #ead7b3ee; color: #4a3622; border: 1px solid #b99b6e; border-radius: 5px;
+  box-shadow: inset 0 0 12px #6b4a2a22, 0 4px 12px #0006;
+}
+.shop-bottom:not(:has(.shop-bottom-art)) .shop-bottom-text b { color: #6a2a16; }
+
+/* 详情缺纸底的公开构建回退：同坐标不透明纸面。 */
+.shop-stage:not(:has(.shop-page-art)) .shop-list::before,
+.shop-stage:not(:has(.shop-page-art)) .shop-detail::before { content: ''; position: absolute; background: #efe0c2; border: 1px solid #b99b6e; }
+.shop-stage:not(:has(.shop-page-art)) .shop-list::before { left: 609px; top: 282px; width: 570px; height: 563px; }
+.shop-stage:not(:has(.shop-page-art)) .shop-detail::before { left: 1187px; top: 258px; width: 369px; height: 636px; }
+
+/* ── 高对比 / 减少动态 ─────────────────────────────── */
+.high-contrast .shop-stage { background: #000; color: #fff; }
+.high-contrast .shop-rail, .high-contrast .shop-round, .high-contrast .shop-more-body { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-owner-line, .high-contrast .shop-search > span, .high-contrast .shop-rail-note { color: #fff; }
+.high-contrast .shop-tag-text, .high-contrast .shop-price, .high-contrast .shop-tag-line, .high-contrast .shop-tag-qual { color: #fff; }
+.high-contrast .shop-stage .buyback-row { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-detail-title, .high-contrast .shop-detail-facts dt, .high-contrast .shop-detail-facts dd,
+.high-contrast .shop-qty-label, .high-contrast .shop-estimate, .high-contrast .shop-detail-notes { color: #fff; }
+.high-contrast .shop-qty output { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-chrome { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-chrome-title, .high-contrast .shop-chrome-wallet-label, .high-contrast .shop-chrome-wallet-unit,
+.high-contrast .shop-chrome-nav-item { color: #fff; }
+.high-contrast .shop-chrome-back, .high-contrast .shop-chrome-gear, .high-contrast .shop-chrome-nav { background: #000; color: #fff; border-color: #fff; }
+.high-contrast .shop-chrome .shop-chrome-wallet .hud-wallet-amount { color: #fff; }
+.high-contrast .shop-boss-paper { background: #000; color: #fff; border-color: #fff; box-shadow: none; }
+.high-contrast .shop-boss-name { color: #ffb4a8; }
+.high-contrast .shop-boss-rule { background: #fff; }
+.high-contrast .shop-boss-line { color: #fff; text-shadow: none; }
+.high-contrast .shop-entry .shop-entry-text b, .high-contrast .shop-entry-desc { color: #fff; }
+.reduce-motion .shop-entry, .reduce-motion .shop-buy, .reduce-motion .shop-sell { transition: none; }

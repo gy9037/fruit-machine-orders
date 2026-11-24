@@ -1,7 +1,7 @@
 /* 主界面 A 开发灰盒（Issue #58）。
    坐标契约：docs/art/main-a-graybox/layout.json，1280×800，左上原点。
-   左：顾客入口与接待柜台；后：仓库门；右：内墙机台与修理台。
-   本文件只固定空间、层级与可点击区；最终插画、角色外观、机台近景与材质仍待美术替换。 */
+   左：顾客入口与接待柜台；后：仓库门；右：内墙水果机与修理台。
+   本文件只固定空间、层级与可点击区；最终插画、角色外观、水果机近景与材质仍待美术替换。 */
 
 .scene {
   position: relative;
@@ -431,7 +431,7 @@
   pointer-events: none;
 }
 
-/* ============ 内墙机台 ============ */
+/* ============ 内墙水果机 ============ */
 
 .sc-machine {
   position: absolute;
@@ -913,6 +913,47 @@
   .fruit.f3 { left: 40px; background: radial-gradient(circle at 36% 32%, #d8f0b8, #7fb04a 66%, #3f6a24); }
 }
 
+/* 8.2 顾客到店：门边固定徽标；只提示、不自动打开接待，来访结束随 currentVisit 消失。 */
+.scene-arrival {
+  position: absolute; left: 18px; top: 96px; z-index: 66;
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px;
+  font: 700 16px/1 'Songti SC', serif; letter-spacing: .06em; color: #3a1c06;
+  background: linear-gradient(180deg, #ffdf9c, #f0ae45);
+  border: 2px solid #7a4a12; border-radius: 999px;
+  box-shadow: 0 8px 22px #000a, inset 0 0 0 2px #fff5;
+  pointer-events: auto; animation: arrival-pop .3s ease-out;
+}
+.scene-arrival-go {
+  appearance: none;
+  margin: 0 0 0 2px;
+  padding: 2px 10px;
+  border: 2px solid #7a4a12;
+  border-radius: 999px;
+  background: #fff8e8;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.scene-arrival-go:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.scene-arrival-reason {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  max-width: 240px;
+  white-space: normal;
+}
+.scene-arrival::before {
+  content: ''; width: 9px; height: 9px; border-radius: 50%; background: #c02a1a;
+  box-shadow: 0 0 10px #ff6a3d;
+}
+@keyframes arrival-pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.reduce-motion .scene-arrival { animation: none; }
+@media (prefers-reduced-motion: reduce) { .scene-arrival { animation: none; } }
+
 /* ============ 场景画布内热点 ============ */
 
 .sc-hotspot {
@@ -1125,6 +1166,127 @@
   .session-page { margin: 0; background: rgba(16, 26, 27, 0.96); border-color: #ffb3a0; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); }
 }
 
+/* ============ R32／R18-UI-01 主场景画外栏（固定 56 屏幕像素，不随舞台缩放） ============ */
+
+/* 上栏：当前位置／页面名／余额／设置；下栏：店铺／机台／手机／库存。
+   与系统页、杂货铺、序章同一套画外语汇；场景内的接待、出门、改装仍走画面热点。 */
+.scene-chrome {
+  position: relative;
+  z-index: 12;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 16px;
+  background: #0d0e0d;
+  color: #d9cbb0;
+  font: 500 15px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+}
+
+.scene-chrome-top { border-bottom: 1px solid #3a2f22; }
+.scene-chrome-bottom { justify-content: center; border-top: 1px solid #3a2f22; }
+
+.scene-chrome-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #7a633e;
+  border-radius: 6px;
+  background: #17130f;
+  color: #ead7ad;
+  font: 700 15px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.scene-chrome-crumb > span { font-size: 22px; line-height: 1; transform: translateY(-1px); }
+.scene-chrome-rule { width: 1px; height: 22px; background: #3a2f22; }
+.scene-chrome-title { color: #b9ad97; font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+.scene-chrome-right { display: flex; align-items: center; gap: 14px; margin-left: auto; min-width: 0; }
+
+.scene-chrome-wallet-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.scene-chrome-wallet-label,
+.scene-chrome-wallet-unit { color: #b9ad97; font: 500 14px/1 'Songti SC', 'STSong', serif; }
+
+.scene-chrome .scene-chrome-wallet {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #e9d7b0;
+  font: 700 15px/1 'Songti SC', 'STSong', serif;
+}
+.scene-chrome .scene-chrome-wallet .hud-wallet-amount { gap: 6px; font: 700 15px/1 'Songti SC', 'STSong', serif; color: #e9d7b0; }
+.scene-chrome .scene-chrome-wallet .hud-wallet-amount > span[aria-hidden='true'] { font-size: 18px; }
+.scene-chrome .scene-chrome-wallet .hud-wallet-sub { display: none; }
+
+.scene-chrome-gear {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #6b5836;
+  border-radius: 50%;
+  background: transparent;
+  color: #d9c79f;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.scene-chrome-gear:hover,
+.scene-chrome-gear:focus-visible {
+  color: #fff2d1;
+  border-color: #d9b36a;
+  outline: none;
+  box-shadow: 0 0 0 2px #d9b36a55;
+}
+
+.scene-chrome-nav {
+  display: flex;
+  align-items: stretch;
+  width: min(420px, calc(100vw - 32px));
+  height: 40px;
+  padding: 2px;
+  box-sizing: border-box;
+  border: 1px solid #4a3a28;
+  border-radius: 7px;
+  background: #121310;
+}
+.scene-chrome-nav-item {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: #bdb096;
+  font: 600 14px/1 'Songti SC', 'STSong', serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.scene-chrome-nav-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.scene-chrome-nav-item.is-home { border-color: #7a633e; background: #1c1812; color: #f1dfb4; cursor: default; }
+.scene-chrome-nav-item:not(.is-home):hover,
+.scene-chrome-nav-item:not(.is-home):focus-visible {
+  color: #ffe9bb;
+  border-color: #a88a4c;
+  outline: none;
+  box-shadow: 0 0 0 2px #d9b36a44;
+}
+
 /* ============ 窄屏等价入口（位于缩放画布外） ============ */
 
 .scene-quicknav {
@@ -1183,7 +1345,7 @@
   color: #fff0d0;
 }
 
-/* UI-01：旧货铺独立页（老板／淘货／收购）。灰盒布局，不是最终美术。 */
+/* UI-01：杂货铺独立页（老板／淘货／收购）。灰盒布局，不是最终美术。 */
 
 .shop-home,
 .shop-buyback {

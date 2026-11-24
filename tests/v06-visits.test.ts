@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // v0.6 2a：来访调度、等候／送客／到期、偏好发现、RNG 隔离与容量（系统 §3.2；NS §2.5）。
-// 不测试赠送／推介／转化入群（见 v06-conversion.test.ts）、订单归属或社群 UI；这些属于 2b／2c。
+// 不测试赠送／推荐／转化入群（见 v06-conversion.test.ts）、订单归属或社群 UI；这些属于 2b／2c。
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, CONVERSION_RNG_LABEL, createRng, deriveRng, isRngState, VISITOR_RNG_LABEL, advanceVisitors } from '../src/domain';
 import { historicalInitialState as createInitialState } from './helpers';
@@ -8,7 +8,7 @@ import { migratePayload } from '../src/persistence/migrations';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import type { Customer, CustomerConfig, DomainEvent, GameConfig, GameState, Visit } from '../src/domain';
 import { mountHistorical as mount } from './t6-helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { MemoryStorage } from '../src/persistence/storage';
 import { sampleConfig, SEED } from './helpers';
 
@@ -59,6 +59,7 @@ function v3VisitPayload(): Record<string, any> {
   d.advance(s.customers.nextVisitAtMs - s.timers.visitElapsedMs);
   const raw = JSON.parse(JSON.stringify(d.s())) as Record<string, any>;
   raw.schemaVersion = 3;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.customers.started;
   delete raw.customers.rng;
@@ -282,10 +283,10 @@ describe('暂停、等候与送客', () => {
     expect(d.s().customers.activeVisitId).toBeNull();
 
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.advance(1_000);
+    d.advance(500);
     expect(d.s().boxes?.status).toBe('opening');
     expect(d.s().timers.visitElapsedMs).toBe(500);
-    d.advance(1_500);
+    d.advance(1_000);
     expect(d.s().boxes?.status).toBe('revealing');
     expect(d.s().timers.visitElapsedMs).toBe(500);
     expect(d.s().customers.activeVisitId).toBeNull();
@@ -342,6 +343,7 @@ describe('偏好发现', () => {
     const events = d.ok({ type: 'DiscoverPreference', visitId: visit.id });
     expect(events).toEqual([
       expect.objectContaining({ type: 'PreferenceDiscovered', visitId: visit.id, customerId }),
+      expect.objectContaining({ type: 'VisitConversationCompleted', visitId: visit.id, customerId }),
     ]);
     const after = d.s();
     expect(after.customers.byId[customerId]!.preference).toMatchObject({ discovered: true, discoveredByVisitId: visit.id });

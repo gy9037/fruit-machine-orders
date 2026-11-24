@@ -1,0 +1,25 @@
+import { expect, it } from 'vitest';
+import { advancePersistPolicy } from '../src/app/game';
+import { makeTab, MockLockManager, seedStorage, saveManager } from './t5-helpers';
+import { MemoryStorage } from '../src/persistence/storage';
+import { newState, sampleConfig } from './helpers';
+it('跨本地0点的空帧立即保存，未定期flush就崩溃再回拨也不会读回前日奖励', async () => {
+  const config = sampleConfig(), storage = new MemoryStorage(), locks = new MockLockManager();
+  const initial = newState(config); initial.tasks.daily.day = '2026-11-06'; initial.tasks.daily.counters.spins = 30;
+  seedStorage(storage, initial, { writerId: 'seed', writerGeneration: 1 }, config);
+  let date = '2026-11-06';
+  const game = makeTab({ storage, locks, config, tabId: 'before', today: () => date });
+  await game.start(); game.frame(0, true);
+  date = '2026-11-07'; game.frame(1, true);
+  expect(game.hasUnsavedProgress()).toBe(false);
+  const loaded = saveManager(storage, config).load();
+  expect(loaded.kind).toBe('ok'); if (loaded.kind !== 'ok') throw Error(loaded.kind);
+  expect(loaded.state.tasks.daily.day).toBe('2026-11-07');
+  expect(loaded.state.tasks.daily.counters.spins).toBe(0);
+  locks.crash(); date = '2026-11-06';
+  const restarted = makeTab({ storage, locks, config, tabId: 'after', today: () => date });
+  await restarted.start();
+  expect(restarted.dispatch({ type: 'ClaimTask', taskId: 'daily-spins-30' })).toMatchObject({ ok: false, reason: 'E_TASK_DATE_ROLLBACK' });
+  expect(advancePersistPolicy([{ type: 'TaskDayChanged', seq: 1, date: '2026-11-07' }])).toBe('now');
+  restarted.close(); game.close();
+});

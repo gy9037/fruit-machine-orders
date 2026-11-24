@@ -16,7 +16,7 @@ import type { SlotName, WriterIdentity } from '../persistence/envelope';
 import type { LoadNotice, LoadResult, SaveManager, SaveReport, SlotDiagnosis } from '../persistence/saves';
 import { createStore } from './store';
 import { localDate } from './local-date';
-import type { DispatchResult, PersistTiming, Store } from './store';
+import type { DispatchResult, PersistTiming, Store, StoreOptions } from './store';
 import { WriterLock } from './writer';
 import type { ChannelFactory, LockManagerLike, TakeoverResult } from './writer';
 
@@ -110,6 +110,8 @@ export interface GameOptions {
   now?: () => number;
   /** 新档创建日，浏览器默认本地自然日；与单调经营时钟分开。 */
   today?: () => string;
+  /** 提交前检查。浏览器接线传入读档用的 checkState；测试不传则不查。 */
+  commitCheck?: StoreOptions['commitCheck'];
 }
 
 /**
@@ -117,6 +119,8 @@ export interface GameOptions {
  * 收购换轮（#115：消耗收购 RNG、换报价与额度，须与 RNG 一起提交后才发布）。
  */
 const SAVE_NOW_EVENTS: ReadonlySet<DomainEvent['type']> = new Set([
+  'GrowthStageReached',
+  'TaskDayChanged',
   'OrderExpired',
   'OrderOffered',
   'RefillTicked',
@@ -138,7 +142,7 @@ export function tickPersistPolicy(cmd: Command, events: DomainEvent[]): PersistT
 }
 
 /** 规则迁移（四果 #103、目录 #115、机台 #120）：写者认领前须先保存迁移前两槽原文。 */
-const RULE_MIGRATION_NOTICES: readonly LoadNotice[] = ['fruit-rules-migrated', 'catalog-rules-migrated', 'machine-rules-migrated'];
+const RULE_MIGRATION_NOTICES: readonly LoadNotice[] = ['fruit-rules-migrated', 'catalog-rules-migrated', 'machine-rules-migrated', 'point-rules-migrated', 'luck-rules-migrated'];
 
 /** 一次 reconcile 内最多核对轮数（防止持续结果未知时无界重试）。 */
 const MAX_RECONCILE_ROUNDS = 3;
@@ -172,6 +176,7 @@ export class Game {
   };
   private lastReport: SaveReport | null = null;
   private lastFrameAt: number | null = null;
+  private visitSelectionId: string | null = null;
   private frameCarry = 0;
   private clockNow = 0;
   private lastSaveAt = 0;
@@ -351,17 +356,21 @@ export class Game {
   }
 
   private setStore(state: GameState | null): void {
+    this.visitSelectionId = null;
     this.storeEpoch++;
     this.store =
       state === null
         ? null
         : createStore({
             initial: state,
+            today: this.opts.today ?? localDate,
             config: this.opts.config,
             persist: (candidate) => this.persist(candidate),
             persistPolicy: tickPersistPolicy,
             advancePolicy: advancePersistPolicy,
+            pausedVisitId: () => this.visitSelectionId,
             assertInvariants: this.opts.assertInvariants ?? false,
+            ...(this.opts.commitCheck === undefined ? {} : { commitCheck: this.opts.commitCheck }),
           });
     this.store?.subscribe((s, events) => this.emit(s, events));
     this.lastFrameAt = null;
@@ -530,13 +539,28 @@ export class Game {
   /** 加载／接管／导入后：按已保存快照完成开奖（不重抽、不再扣款），与命令表、序号一致。 */
   private completePendingSpin(): void {
     const repair = this.getState()?.firstRepair;
-    if (repair?.mode === 'required' && repair.calibration.status === 'pending' && this.st.mode === 'writer') {
+    if (repair?.mode === 'required' && repair.version === 1 && repair.calibration.status === 'pending' && this.st.mode === 'writer') {
       this.dispatch({ type: 'CompleteCalibration', calibrationId: repair.calibration.snapshot.id });
       return;
     }
     const pending = this.getState()?.machine.pendingSpin ?? null;
     if (pending === null || this.st.mode !== 'writer') return;
     this.dispatch({ type: 'CompleteSpin', spinId: pending.spinId });
+  }
+
+  /**
+   * #221：先结清旧上下文，再切换选择状态；只认仍在等候的同一来访。
+   * UI关闭/换页清除，换档/接管由setStore清除，不进入存档或刷新后续用。
+   */
+  setVisitSelection(visitId: string | null): boolean {
+    const settled = this.settle(null);
+    if (visitId === null) { this.visitSelectionId = null; return true; }
+    if (settled !== null && !settled.ok) return false;
+    const state = this.getState();
+    const visit = state?.customers.visits[visitId];
+    const valid = state?.customers.activeVisitId === visitId && visit?.status === 'waiting';
+    this.visitSelectionId = valid ? visitId : null;
+    return valid;
   }
 
   // ── 计时 ────────────────────────────────────────────

@@ -1,6 +1,9 @@
 // 命令拒绝原因。拒绝不修改状态（docs/plan/06-tech.md §4.1 第 5 条）。
 
 export type RejectReason =
+  | 'E_TASK_NOT_READY'
+  | 'E_TASK_ALREADY_CLAIMED'
+  | 'E_TASK_DATE_ROLLBACK'
   | 'E_FIRST_REPAIR_REQUIRED'
   | 'E_REPAIR_UNAVAILABLE'
   | 'E_REPAIR_RECEIPT_CHANGED'

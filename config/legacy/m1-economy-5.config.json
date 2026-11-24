@@ -1,0 +1,519 @@
+{
+  "id": "m1",
+  "version": "m1-economy-5",
+  "sample_notice": "[样例] 现行配置 m1-economy-5：#141 R5B 在 m1-economy-4 基础上把铃／星／77／BAR 从四果篮改为同一奖励价值直接加机台积分（1 分注按现倍率，含组件修正；RTP 数值不变、去果篮尾数损耗），四果单果、机台分账、组件升级与其余规则不变；旧档按 m1-economy-4 快照完成并逐跳迁移。#120 在 m1-economy-3 基础上把机台改为钱包投币→精确机台分账（每分成本 credit_cost，下注只扣整数分、退币留不足 0.01 币尾数），组件改为目录已批三级路径与 16 条纯材料升级配方，旧节能电路保留 0.90／0.85 并可自愿单向转新版一级；奖励上界同步到已批 1.22，RTP 上限仍 0.99。m1-economy-3 在 m1-economy-2（#103 四果）基础上按 #115 接入 #111 已批 37 项目录、六品质揭晓时长、固定尺寸 4 列按需加高的新箱与店铺周期收购，并停止新生成 salvage 订单（已有订单快照保留）；#117 另加基础价 60% 常设低价兜售（DR-012）。物品、品质、逐品种掉率、基础价、额度与占格来自 src/domain/catalog，不在本文件复制。现行经济来源为本文件、目录模块与 docs/plan/02-economy.md；tools/economy-sim 为 m1-economy-1 历史规则模型。由 src/domain/config/adapter.ts 转为 GameConfig 并校验。R4 按已选 A 读取，B 恢复参数保留但不读取。旧档按 migrates_from 逐跳迁移，旧配置原样保存在 config/legacy/。",
+  "schema_version": "m1-economy-5",
+  "migrates_from": ["m1@m1-economy-1", "m1@m1-economy-2", "m1@m1-economy-3", "m1@m1-economy-4"],
+  "status": "[已确认首轮基线，见 docs/decisions/DR-002-M1规则包与经济基线.md] 样例配置，正式冻结在 T2；B 恢复参数保留但不读取",
+  "source_policy": {
+    "default_numeric": "[项目设定]",
+    "SLOT_TABLE.multiplier": "[资料] S1；重复格与权重是项目设定",
+    "MAX_BET_PER_SYMBOL": "[资料] S1 每项 1—50 分",
+    "SYMBOL_REWARD_MAP": "[已确认] #83/#103 第 1 项：水果符号给对应单果；[已确认 #141 R5B 2026-10-28] 铃／星／7／BAR 不再出果篮，按同一奖励价值直接加机台积分（倍率 1 分注 铃 2/20/20、星 2/30/30、77 2/40/40、BAR 25/50/100，含组件修正；RTP 数值不变，不再有果篮尾数损耗）：见 POINT_REWARD_SYMBOLS",
+    "ORDER_TIERS": "[已确认] #83/#103 第 1 项：中单西瓜 8＋木瓜 24、大单苹果 48＋橘子 30＋木瓜 28＋西瓜 12，基础值与系数／期限沿用；[已确认] 2026-10-25 #115 停止新生成 salvage（权重 0，模板只供已有订单快照引用），水果模板 45/25/10 在剩余模板内归一",
+    "QUALITY_TABLE": "[已确认] 揭晓仍按品质（R2 页面、R3 第 2 组）：灰 3、绿 2、蓝 4、紫 3、金 5、红 6 秒；扫描器 ×0.75 沿用",
+    "BOX_TYPES": "[已确认] 三箱价格与 2–3／3–4／4–5 件等权件数沿用；最少 3／4／5 行、4 列按需加高（R3 第 2 组）；逐品种掉率见 ITEM_CATALOG",
+    "simulation_results": "[推导] 固定种子模型输出；非试玩证据",
+    "COMPONENT_YIELD_BP_BOUNDS": "[已确认] #120：技术上界 1.15→1.22 同步到 R4 已批增产三级奖励 1.15／1.18／1.22（comment6384999971），只为能表达与校验已批等级；下界 0.85 保留给旧节能；不据此放宽 RTP 上限",
+    "COMPONENT_RTP_CAP": "[已确认] 02-economy §6 单押 RTP ≤ 0.99 保持为生产上限；1.08 仅为未冻结检验目标（R4 第 19 行、APPROVED 引用），超限组合按装配拒绝并列 #83"
+  },
+  "params": {
+    "MIN_BET": 1,
+    "MAX_BET_PER_SYMBOL": 50,
+    "BET_COIN_MINOR": 100,
+    "MONEY_SCALE": 100,
+    "START_CASH": 8000,
+    "SCORE_VALUE_MINOR": 100,
+    "FRUIT_PRICES": {
+      "apple": 25,
+      "orange": 40,
+      "papaya": 50,
+      "pear": 80,
+      "watermelon": 100,
+      "grape": 125,
+      "peach": 160,
+      "dragonfruit": 200
+    },
+    "SYMBOL_REWARD_MAP": {
+      "apple": ["apple"],
+      "orange": ["orange"],
+      "papaya": ["papaya"],
+      "bell": ["apple", "orange", "papaya", "watermelon"],
+      "watermelon": ["watermelon"],
+      "star": ["apple", "orange", "papaya", "watermelon"],
+      "seven": ["apple", "orange", "papaya", "watermelon"],
+      "bar": ["apple", "orange", "papaya", "watermelon"]
+    },
+    "POINT_REWARD_SYMBOLS": ["bell", "star", "seven", "bar"],
+    "REWARD_REMAINDER_POLICY": "per_fruit_minor_carry_redeemable",
+    "SLOT_TABLE": [
+      {
+        "id": "apple_1",
+        "symbol": "apple",
+        "multiplier": 5,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "apple_2",
+        "symbol": "apple",
+        "multiplier": 5,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "apple_3",
+        "symbol": "apple",
+        "multiplier": 5,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "orange_1",
+        "symbol": "orange",
+        "multiplier": 2,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "orange_2",
+        "symbol": "orange",
+        "multiplier": 10,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "orange_3",
+        "symbol": "orange",
+        "multiplier": 10,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "papaya_1",
+        "symbol": "papaya",
+        "multiplier": 2,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "papaya_2",
+        "symbol": "papaya",
+        "multiplier": 15,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "papaya_3",
+        "symbol": "papaya",
+        "multiplier": 15,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "bell_1",
+        "symbol": "bell",
+        "multiplier": 2,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "bell_2",
+        "symbol": "bell",
+        "multiplier": 20,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "bell_3",
+        "symbol": "bell",
+        "multiplier": 20,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "watermelon_1",
+        "symbol": "watermelon",
+        "multiplier": 2,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "watermelon_2",
+        "symbol": "watermelon",
+        "multiplier": 20,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "watermelon_3",
+        "symbol": "watermelon",
+        "multiplier": 20,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "star_1",
+        "symbol": "star",
+        "multiplier": 2,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "star_2",
+        "symbol": "star",
+        "multiplier": 30,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "star_3",
+        "symbol": "star",
+        "multiplier": 30,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "seven_1",
+        "symbol": "seven",
+        "multiplier": 2,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "seven_2",
+        "symbol": "seven",
+        "multiplier": 40,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "seven_3",
+        "symbol": "seven",
+        "multiplier": 40,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "bar_1",
+        "symbol": "bar",
+        "multiplier": 25,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "bar_2",
+        "symbol": "bar",
+        "multiplier": 50,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      },
+      {
+        "id": "bar_3",
+        "symbol": "bar",
+        "multiplier": 100,
+        "source": "[资料] S1 倍率集合；[项目设定] 格数、重复和排列"
+      }
+    ],
+    "PROFILE_TABLE": {
+      "conservative": {
+        "label": "保守",
+        "target_rtp": 0.82,
+        "slot_weights": [
+          546664,
+          546667,
+          546667,
+          1275000,
+          282500,
+          282500,
+          1256410,
+          189573,
+          189573,
+          1248148,
+          142593,
+          142593,
+          1248148,
+          142593,
+          142593,
+          802381,
+          109921,
+          109921,
+          429825,
+          91754,
+          91754,
+          91111,
+          63778,
+          27333
+        ],
+        "source": "[项目设定] 敏感性配置；不是原厂概率"
+      },
+      "baseline": {
+        "label": "基准",
+        "target_rtp": 0.9,
+        "slot_weights": [
+          599997,
+          600000,
+          600000,
+          1125000,
+          337500,
+          337500,
+          1153846,
+          223077,
+          223077,
+          1166667,
+          166667,
+          166667,
+          1166667,
+          166667,
+          166667,
+          750000,
+          125000,
+          125000,
+          394737,
+          102632,
+          102632,
+          100000,
+          70000,
+          30000
+        ],
+        "source": "[项目设定] 敏感性配置；不是原厂概率"
+      },
+      "generous": {
+        "label": "宽松",
+        "target_rtp": 0.96,
+        "slot_weights": [
+          640000,
+          640000,
+          640000,
+          1012500,
+          378750,
+          378750,
+          1076923,
+          248205,
+          248205,
+          1105556,
+          184722,
+          184722,
+          1105556,
+          184722,
+          184722,
+          710714,
+          136310,
+          136310,
+          368421,
+          110789,
+          110789,
+          106667,
+          74667,
+          32000
+        ],
+        "source": "[项目设定] 敏感性配置；不是原厂概率"
+      }
+    },
+    "DEFAULT_PROFILE": "baseline",
+    "SPECIAL_AWARDS_ENABLED": false,
+    "ORDER_POOL_CAP": 4,
+    "ORDER_INITIAL_COUNT": 4,
+    "ORDER_REFILL_SECONDS": 90,
+    "ORDER_REFILL_COUNT": 2,
+    "ORDER_ACTIVE_CAP": 2,
+    "ORDER_OFFLINE_REFILL_CAP": 0,
+    "ORDER_CANCEL_FORFEIT_BP": 10000,
+    "ORDER_ACCEPT_RESERVE": 100,
+    "ORDER_TIERS": [
+      {
+        "id": "small",
+        "weight": 45,
+        "needs": {
+          "apple": 24,
+          "orange": 10
+        },
+        "reward_bp": 14000,
+        "bond_bp": 2000,
+        "deadline_seconds": 180
+      },
+      {
+        "id": "medium",
+        "weight": 25,
+        "needs": {
+          "watermelon": 8,
+          "papaya": 24
+        },
+        "reward_bp": 15000,
+        "bond_bp": 2000,
+        "deadline_seconds": 300
+      },
+      {
+        "id": "large",
+        "weight": 10,
+        "needs": {
+          "apple": 48,
+          "orange": 30,
+          "papaya": 28,
+          "watermelon": 12
+        },
+        "reward_bp": 16000,
+        "bond_bp": 2000,
+        "deadline_seconds": 480
+      },
+      {
+        "id": "salvage",
+        "weight": 0,
+        "needs": {
+          "junk_gray": 3,
+          "junk_green": 1
+        },
+        "reward_bp": 15000,
+        "bond_bp": 2000,
+        "deadline_seconds": 240
+      }
+    ],
+    "ORDER_TIMER_PAUSE_CONTEXTS": [
+      "offline",
+      "search",
+      "reveal"
+    ],
+    "REFILL_TIMER_PAUSE_CONTEXTS": [
+      "offline",
+      "search",
+      "reveal"
+    ],
+    "BOX_TYPES": [
+      {
+        "id": "scrap",
+        "label": "旧货箱",
+        "price": 1200,
+        "counts": {
+          "2": 1,
+          "3": 1
+        },
+        "min_rows": 3
+      },
+      {
+        "id": "workshop",
+        "label": "工坊箱",
+        "price": 3000,
+        "counts": {
+          "3": 1,
+          "4": 1
+        },
+        "min_rows": 4
+      },
+      {
+        "id": "premium",
+        "label": "精选箱",
+        "price": 6000,
+        "counts": {
+          "4": 1,
+          "5": 1
+        },
+        "min_rows": 5
+      }
+    ],
+    "QUALITY_TABLE": {
+      "gray": { "reveal_seconds": 3 },
+      "green": { "reveal_seconds": 2 },
+      "blue": { "reveal_seconds": 4 },
+      "purple": { "reveal_seconds": 3 },
+      "gold": { "reveal_seconds": 5 },
+      "red": { "reveal_seconds": 6 }
+    },
+    "BOX_OPEN_SECONDS": 2,
+    "COMPONENT_UPGRADES": {
+      "catalog": "catalog-111",
+      "source": "[已确认] #101 comment6384999971（R4 用户决定：三级效果表、纯材料零币费、初装只需本体、等级随物品、精确余分与旧节能自愿转换）；comment6385816165（APPROVED 第 1 项：16 条配方作首轮实现与验证基准）。效果与配方数据在 src/domain/catalog，不在本文件复制；[项目设定] 经济平衡未验收，不是原厂参数",
+      "legacy_paths": [
+        {
+          "id": "efficiency_legacy",
+          "item": "efficiency",
+          "family": "efficiency",
+          "credit_cost_bp": 9000,
+          "yield_bp": 8500,
+          "convert_to": "efficiency",
+          "source": "[已确认] R4 用户决定：旧节能电路保留原效果（m1-economy-3 cost_bp 9000／yield_bp 8500 按每分成本 0.90、奖励 0.85 解释），只有一级、无升级边，可自愿单向转新版一级，与新版同族互斥（扩展合同 v2 §1）"
+        }
+      ]
+    },
+    "ITEM_CATALOG": {
+      "id": "catalog-111",
+      "source": "[已确认] #111 已批 37 项目录（APPROVED 第 1—3 项）：品种、品质、逐品种精确掉率、基础价、每轮额度与固定占格；[项目设定] 经济平衡未验收，不是原厂参数"
+    },
+    "SHOP_BUYBACK": {
+      "source": "[已确认] 店铺周期收购：每 10 分钟有效经营刷新一轮、每轮 12 行，系数 1.00／1.10／1.25 权重 5／3／2；额度按品种每轮、不结转（R3 第 3 组、APPROVED 第 3 项）；跨牌补满与同轮去重为 2026-10-25 统筹落地细则",
+      "refresh_seconds": 600,
+      "rows": 12,
+      "factors": [
+        { "num": 1, "den": 1, "weight": 5 },
+        { "num": 11, "den": 10, "weight": 3 },
+        { "num": 5, "den": 4, "weight": 2 }
+      ]
+    },
+    "LOW_PRICE_SALE": {
+      "source": "[已确认] 2026-10-25 用户新增常设低价兜售：仓库材料、旧杂物与未安装增强件按目录基础价 × 60% 即时成交，不看本轮清单、不占也不补周期额度、不叠加回收修正；取代旧“物品不设任何常驻出售”的排他限制（DR-012），不恢复 100% 常驻出售",
+      "num": 3,
+      "den": 5
+    },
+    "COMPONENT_SLOTS": 3,
+    "COMPONENT_INSTALL_FEE": 0,
+    "COMPONENT_DUPLICATE_STACK": false,
+    "COMPONENT_RTP_CAP": 0.99,
+    "COMPONENT_COST_BP_BOUNDS": [
+      9000,
+      12000
+    ],
+    "COMPONENT_YIELD_BP_BOUNDS": [
+      8500,
+      12200
+    ],
+    "RECOVERY_THRESHOLD": 100,
+    "RECOVERY_TARGET": 1200,
+    "RECOVERY_COOLDOWN_SECONDS": 180,
+    "RECOVERY_WITHHOLD_BP": 5000,
+    "RECOVERY_BLOCK_SPENDING": [
+      "box",
+      "order_bond"
+    ],
+    "RECOVERY_INCLUDE_INSTALLED": false,
+    "NORMAL_RECYCLE_ENABLED": true,
+    "WAREHOUSE_CAP": null,
+    "CUSTOMER_FLOW_ENABLED": true,
+    "CUSTOMERS": {
+      "source": "[项目设定] NS §2.5 项目默认候选；[已确认 #141] 请他尝果 70%/85% 入群、推荐购买 60%/80% 成交、成交后沿用 40% 入群；[待验证] 来访节奏、容量与归属权重未经试玩或用户确认",
+      "capacity": 8,
+      "candidates": [
+        { "key": "lao_chen", "name": "老陈", "preference_fruit_id": "apple" },
+        { "key": "xiao_man", "name": "小满", "preference_fruit_id": "orange" },
+        { "key": "liang_shu", "name": "梁叔", "preference_fruit_id": "papaya" },
+        { "key": "wan_li", "name": "万利", "preference_fruit_id": "watermelon" },
+        { "key": "a_fen", "name": "阿芬", "preference_fruit_id": "apple" },
+        { "key": "a_qin", "name": "阿琴", "preference_fruit_id": "orange" },
+        { "key": "zhou_bo", "name": "周伯", "preference_fruit_id": "apple" },
+        { "key": "a_hai", "name": "阿海", "preference_fruit_id": "watermelon" }
+      ],
+      "first_visit_seconds": [
+        60,
+        90
+      ],
+      "repeat_visit_seconds": [
+        120,
+        180
+      ],
+      "wait_seconds": 90,
+      "revisit_cooldown_seconds": 300,
+      "recommend_bp": 4000,
+      "purchase_bp": 6000,
+      "purchase_matched_bp": 8000,
+      "gift_bp": 7000,
+      "gift_matched_bp": 8500,
+      "attribution_weights": {
+        "public": 1,
+        "joined": 4,
+        "regular": 1
+      }
+    }
+  },
+  "simulation": {
+    "source": "[项目设定] 代理策略与采样预算",
+    "seed": 20261019,
+    "draws": 200000,
+    "sessions": 1500,
+    "active_seconds": 1800,
+    "decision_seconds": 12,
+    "cash_checkpoints": [
+      0,
+      300,
+      600,
+      900,
+      1200,
+      1500,
+      1800
+    ],
+    "policies": [
+      "recycle",
+      "prudent",
+      "aggressive"
+    ],
+    "prudent_box_reserve": 3000,
+    "aggressive_box_reserve": 500,
+    "box_interval_seconds": 60,
+    "prudent_order_coverage_bp": 7000,
+    "aggressive_order_coverage_bp": 1000
+  }
+}

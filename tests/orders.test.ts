@@ -7,9 +7,10 @@ import { apply, checkInvariants, demandValue, MAX_TICK_MS, ORDER_HISTORY_CAP, OR
 import type { BoxSession, Command, DomainEvent, GameConfig, GameState, ItemInstance, Order } from '../src/domain';
 import { readSnapshot, snapshotPersister } from '../src/persistence/snapshot';
 import { MemoryStorage } from '../src/persistence/storage';
-import { newState, sampleConfig } from './helpers';
+import { newState, sampleConfig, withOrderCustomer } from './helpers';
 
-const config = sampleConfig();
+// These original economic/history contracts explicitly exercise the restored public source.
+const config = sampleConfig(); config.features.publicOrders = true;
 const KEY = 'fmo:t3';
 const { poolCap, refillIntervalMs, activeCap, acceptReserveMinor } = config.orders;
 

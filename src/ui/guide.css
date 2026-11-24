@@ -1,4 +1,7 @@
-/* 新手上手引导：聚光高亮真实目标 + 角落提示卡；不拦截目标点击。 */
+/* R34 聚光引导：R18/R13 的纸本提示卡与目标轮廓；#148 按最新反馈恢复独立挖洞蒙版。
+   轮廓坐标由 app.syncGuide 按真实目标 DOM 计算，1586×992 舞台缩放到任何视口都贴合目标本身；
+   引导层不铺整页底图，不拦截目标点击。 */
+
 .guide {
   position: fixed;
   inset: 0;
@@ -6,78 +9,402 @@
   pointer-events: none;
 }
 
+/* R25 设计轮廓光：整张 1586×992 透明件贴到当前页舞台，不铺黑、不裁目标。 */
+.guide-dim { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; fill: rgba(9, 14, 16, 0.58); }
+.guide[data-guide-step="open-workshop"] [data-guide-dim-path] { filter: blur(9px); }
+.guide-outline {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+}
+.guide-outline img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* #142：序章退出后引导首次出现：轮廓光与纸卡轻微淡入；只在节点创建时播一次，换步不重播。 */
+.guide-spot { animation: guide-spot-reveal 240ms ease-out both; }
+.guide-card { animation: guide-card-reveal 240ms ease-out both; }
+@keyframes guide-spot-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes guide-card-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* #147：只给目标描金色轮廓光，不再压暗其余画面（去掉整页扩散阴影暗场）。
+   临时 CSS：R25 候选轮廓 PNG（R18-PROD-GUIDE-*）待设计确认后替换，本样式不是终版。 */
 .guide-spot {
   position: fixed;
-  border: 2px solid #ffd08a;
-  border-radius: 12px;
-  box-shadow: 0 0 0 9999px rgba(8, 6, 4, 0.62), 0 0 24px rgba(255, 208, 138, 0.4);
+  z-index: 1;
+  box-sizing: border-box;
+  border: 3px solid #ffd28a;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 244, 210, 0.55),
+    inset 0 0 18px rgba(255, 200, 110, 0.28),
+    0 0 0 1px rgba(80, 48, 12, 0.6),
+    0 0 14px rgba(255, 208, 138, 0.85),
+    0 0 34px rgba(255, 176, 80, 0.45);
   pointer-events: none;
-  transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
+  transition: left 0.16s ease, top 0.16s ease, width 0.16s ease, height 0.16s ease;
+}
+
+/* 目标类型只改轮廓形状与光色；全部不铺暗场、不往目标里填色块。 */
+.guide[data-guide-kind=machine] .guide-spot {
+  border-color: #ffd28a;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 244, 210, 0.5),
+    inset 0 0 22px rgba(95, 224, 214, 0.22),
+    0 0 0 1px rgba(80, 48, 12, 0.6),
+    0 0 12px rgba(255, 208, 138, 0.9),
+    0 0 34px rgba(95, 224, 214, 0.38);
+}
+
+.guide[data-guide-kind=door] .guide-spot {
+  border-radius: 90px 90px 12px 12px;
+}
+
+.guide[data-guide-kind=workshop] .guide-spot {
+  border-color: #f0c477;
+  border-radius: 12px;
+}
+
+.guide[data-guide-kind=box] .guide-spot {
+  border-color: #e8bd78;
+  border-radius: 9px;
+}
+
+.guide[data-guide-kind=shop] .guide-spot {
+  border-color: #ffd08a;
+  border-radius: 8px;
+}
+
+.guide[data-guide-kind=coin] .guide-spot {
+  border-color: #e8a965;
+  border-radius: 8px;
 }
 
 .guide-card {
   position: fixed;
-  width: min(360px, calc(100vw - 24px));
-  padding: 14px 16px;
-  background: #1d1812f2;
-  color: #ffedcf;
-  border: 1px solid #b78a4a;
-  border-radius: 10px;
-  box-shadow: 0 18px 50px #000a;
-  pointer-events: auto;
+  z-index: 2;
+  box-sizing: border-box;
+  width: min(460px, 27.5vw);
+  padding: 15px 20px 17px;
+  background:
+    radial-gradient(130% 150% at 0% 0%, #fffaf0 0%, #f8f0dc 42%, transparent 72%),
+    linear-gradient(160deg, #f6ecd4 0%, #efe1c1 100%);
+  color: #3b2a17;
+  border: 1px solid #c6a56a;
+  border-radius: 5px;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 1px rgba(255, 250, 235, 0.8);
+  /* 卡片只显示说明，不承接点击；避免极端落位时压住目标按钮/押分卡。 */
+  pointer-events: none;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
 }
 
 .guide-kicker {
-  margin: 0 0 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 6px;
   font-size: 12px;
-  letter-spacing: 0.08em;
-  color: #d9b87a;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  color: #8a6a3d;
+}
+
+.guide-eyebrow {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.guide-step {
+  margin-left: auto;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #9b7a4a;
+  white-space: nowrap;
 }
 
 .guide-card h2 {
-  margin: 0 0 6px;
-  font-size: 20px;
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #3a2813;
 }
 
-.guide-card p {
-  margin: 0 0 10px;
+.guide-body {
+  margin: 0;
   font-size: 15px;
-  line-height: 1.55;
-  color: #f4e5c8;
+  line-height: 1.65;
+  color: #4a3620;
 }
 
-.guide-card button {
-  min-height: 44px;
+/* 老板介绍：头像用现有 shop-boss 资产；构建里没有该图时退回老板名字圆牌，不新造整页图。 */
+.guide-speaker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
 }
 
+.guide-speaker-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid #b58b50;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #fff6dc, #ddb773 68%, #9a6a35);
+  box-shadow: inset 0 0 0 2px rgba(255, 250, 235, 0.55);
+}
+
+.guide-speaker-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+
+.guide-speaker-fallback {
+  color: #5a2d15;
+  font: 700 16px/1 'Songti SC', 'STSong', serif;
+}
+
+.guide-speaker-name {
+  color: #6a2a16;
+  font: 700 16px/1.2 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.08em;
+}
+
+/* 多步介绍才有的“继续”：按钮自己接点击，卡片其余区域仍不挡目标。 */
 .guide-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+  pointer-events: auto;
 }
 
-.guide-actions button {
-  background: #2b241b;
-  color: #ffedcf;
-  border: 1px solid #6d5636;
-  border-radius: 6px;
-  padding: 8px 12px;
+.guide-next {
+  min-height: 40px;
+  padding: 0 18px;
+  color: #fff3dd;
+  background: linear-gradient(#8a5a33, #5d3a21);
+  border: 2px solid #3f2717;
+  border-radius: 5px;
+  font: 700 16px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
 }
 
-.guide-card .primary {
-  background: #b8863d;
-  color: #1b130a;
-  border: 0;
-  border-radius: 6px;
-  padding: 8px 16px;
-  font-weight: 700;
+.guide-next:hover,
+.guide-next:focus-visible {
+  border-color: #ffd08a;
+  outline: 2px solid #ffd08a99;
+  box-shadow: 0 0 0 2px #ffd08a55;
 }
 
-.guide-card button[data-action='guide-skip'] {
+/* 不在序章恢复“开始故事”：只留一个不阻塞的开声入口。 */
+.guide-audio {
+  position: fixed;
+  top: 126px;
+  right: 12px;
+  z-index: 82;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.guide-music {
+  min-height: 38px;
+  padding: 7px 12px;
+  color: #ffe8bd;
+  background: #1d1812e6;
+  border: 1px solid #b98f57;
+  border-radius: 999px;
+  font: 700 13px/1 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.guide-music:hover,
+.guide-music:focus-visible {
+  color: #fff6e0;
+  border-color: #ffd08a;
+  outline: 2px solid #ffd08a99;
+}
+
+.guide-audio-note {
+  max-width: 190px;
+  padding: 3px 7px;
+  color: #f6e7c6;
+  background: rgba(10, 18, 15, 0.84);
+  border: 1px solid rgba(255, 208, 138, 0.34);
+  border-radius: 4px;
+  font: 600 11px/1.35 'Songti SC', 'STSong', serif;
+  text-align: right;
+  text-shadow: 0 1px 2px #000c;
+  pointer-events: none;
+}
+
+/* “先按一下启动”的透明命中区：只记录已试过并换下一步，不提交 StartSpin。 */
+.guide-target-hit {
+  position: fixed;
+  z-index: 81;
+  display: none;
+  padding: 0;
   background: transparent;
-  color: #c9b68e;
-  border: 1px solid #6d5636;
-  border-radius: 6px;
-  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
+.guide-target-hit:focus-visible {
+  outline: 3px solid #ffd08a;
+  outline-offset: 4px;
+}
+
+.guide-target-hit[data-pressed=true] {
+  background: rgba(255, 208, 138, 0.08);
+}
+
+/* 目标缺失或按钮真的禁用时，把真实原因放在同一张纸上；不挡住目标，也不伪造进度。 */
+.guide-reason {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(198, 165, 106, 0.45);
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 600;
+  color: #8a2f1f;
+}
+
+.guide-reason[hidden] {
+  display: none;
+}
+
+/* 跳过固定在右上，不放进卡片操作区；卡片落位时把它当避让块。 */
+.guide-skip-fixed {
+  position: fixed;
+  top: 76px;
+  right: 12px;
+  z-index: 82;
+  min-height: 44px;
+  padding: 8px 14px;
+  pointer-events: auto;
+  background: #1d1812e6;
+  color: #e8d6b4;
+  border: 1px solid #8a6a43;
+  border-radius: 999px;
+  font: 600 14px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.guide-skip-fixed:hover,
+.guide-skip-fixed:focus-visible {
+  color: #fff1d5;
+  border-color: #ffd08a;
+  outline: 2px solid #ffd08a99;
+}
+
+/* 减少动态：去掉位移过渡与淡入，金线保持静态可识别；不靠闪烁或位移动画传达目标。 */
+.reduce-motion .guide-spot {
+  transition: none;
+  animation: none;
+}
+.reduce-motion .guide-card {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-spot {
+    transition: none;
+    animation: none;
+  }
+  .guide-card {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .guide-card {
+    width: min(460px, calc(100vw - 24px));
+    padding: 13px 16px 15px;
+  }
+
+  .guide-card h2 {
+    font-size: 20px;
+  }
+}
+
+@media (max-height: 620px) {
+  .guide-card {
+    padding: 11px 16px 13px;
+  }
+
+  .guide-card h2 {
+    font-size: 19px;
+    margin-bottom: 5px;
+  }
+
+  .guide-body {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .guide-skip-fixed {
+    top: 64px;
+  }
+
+  .guide-audio {
+    top: 112px;
+  }
+}
+
+.high-contrast .guide-speaker-name,
+.high-contrast .guide-audio-note {
+  color: #1b1209;
+}
+
+.high-contrast .guide-next {
+  color: #fff;
+  background: #000;
+  border-color: #fff;
+}
+
+.high-contrast .guide-music {
+  color: #fff;
+  background: #000;
+  border-color: #fff;
+}
+
+.high-contrast .guide-card {
+  background: #fffdf6;
+  border-color: #5a3c16;
+  color: #1b1209;
+}
+
+.high-contrast .guide-body {
+  color: #1b1209;
+}
+
+.high-contrast .guide-spot {
+  border-color: #ffe9a8;
+  box-shadow: 0 0 0 2px #000, 0 0 20px #ffe9a8;
+}
+
+/* #148：道具选择描边留在信息外沿，不把按钮用的小光效压进标题。 */
+.guide[data-guide-step$="-pick"] .guide-spot {
+  border: 2px solid #ffe3a2;
+  box-shadow: 0 0 12px rgba(255, 208, 138, .8), 0 0 25px rgba(255, 176, 80, .35);
+}

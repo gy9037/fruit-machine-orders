@@ -67,6 +67,18 @@ export const CATALOG_PARAM_KEYS = ['ITEM_CATALOG', 'SHOP_BUYBACK'] as const;
 export const LOW_PRICE_SALE_KEY = 'LOW_PRICE_SALE';
 
 /**
+ * 特殊符号直接加机台积分（#141 R5B）：列出的图案不出水果／果篮，把本局同一奖励价值加到机台积分。
+ * 可选参数：缺省或空数组为旧规则（按 SYMBOL_REWARD_MAP 铸造水果）；出现时必须有机台分账。
+ */
+export const POINT_REWARD_KEY = 'POINT_REWARD_SYMBOLS';
+
+/**
+ * G-LUCK 特殊奖参数（候选）：只在 SPECIAL_AWARDS_ENABLED=true 的新配置出现。
+ * 旧配置缺省即 null，仍按 24 普通格与旧倍率运行。
+ */
+export const LUCK_AWARDS_KEY = 'LUCK_AWARDS';
+
+/**
  * 组件效果来源，恰好其一（#120）：COMPONENTS 为旧逐件效果（m1-economy-1—3，每局 cost 折扣）；
  * COMPONENT_UPGRADES 为目录三级路径与机台分账（m1-economy-4 起，只在目录版出现）。
  */
@@ -84,12 +96,31 @@ export interface SymbolDef {
   fruits: string[];
 }
 
+/** 格位档位：普通图按大／小，BAR 按 60／120；LUCK 不是押分项。 */
+export type CellTier = 'big' | 'small' | 'bar60' | 'bar120' | 'luck';
+
 export interface CellDef {
   /** 外圈格位序号 0..23，PendingSpin.stops 引用此序号。 */
   index: number;
   id: string;
-  symbolId: string;
+  tier: CellTier;
+  /** LUCK 格为 null：不可押分、无倍率、无普通派奖。 */
+  symbolId: string | null;
+  /** LUCK 格为 0。 */
   multiplier: number;
+}
+
+/**
+ * G-LUCK 候选规则（specialsEnabled=true 的配置）：赠送灯数与送灯落点权重。
+ * 规则仍是候选，最终由用户确认；数值来自 .local/luck-final-proposal/weights.json 基准档。
+ */
+export interface LuckAwards {
+  /** 停中 LUCK 后抽赠送灯数：lamps 0—3，权重非负整数且和 > 0。 */
+  giftCounts: Array<{ lamps: number; weight: number }>;
+  /** 送灯落点权重，按 profile id；与 mainStop 权重是独立数组，不共享引用。 */
+  giftWeights: Record<string, number[]>;
+  /** 当前生效的赠送权重档位；须存在于 giftWeights 与 profiles。 */
+  profileId: string;
 }
 
 export interface StopProfile {
@@ -270,8 +301,12 @@ export interface CustomerConfig {
   /** 同一失败来访者的再访冷却（有效经营时间）。 */
   revisitCooldownMs: number;
   conversion: {
-    /** 免费推介成功率。 */
+    /** 旧版免费推介成功率；#141 起同时作为推荐购买成交后的入群率（40%），旧档重放仍用它。 */
     recommend: Ratio;
+    /** 推荐购买的成交率（客户买下 1 枚）。 */
+    purchase: Ratio;
+    /** 已发现偏好且所售水果匹配时的成交率。 */
+    purchaseMatched: Ratio;
     /** 普通赠送成功率。 */
     gift: Ratio;
     /** 已发现偏好匹配时的赠送成功率。 */
@@ -301,7 +336,14 @@ export interface GameConfig {
     /** 当前生效的停格权重（默认 profile）。 */
     stopWeights: { profileId: string; weights: number[] };
     specialsEnabled: boolean;
+    /** 特殊奖开启时的 LUCK 赠送表；旧配置（specialsEnabled=false）为 null。 */
+    luck: LuckAwards | null;
     scoreToFruit: { scoreValueMinor: number; remainderPolicy: 'per_fruit_minor_carry_redeemable' };
+    /**
+     * 直接加机台积分的图案（#141 R5B）：这些图案的奖励价值不铸造水果／果篮，CompleteSpin 时按同一价值加到机台积分；
+     * 奖励水果列表仍保留在符号定义里（旧档与旧配置的快照解释、规则说明用），但不再参与结算。
+     */
+    pointSymbols: string[];
   };
   fruits: FruitDef[];
   orders: {
@@ -346,7 +388,7 @@ export interface GameConfig {
    * normalRecycle：水果与尾数普通回收（NORMAL_RECYCLE_ENABLED）。sellItemChannel：物品常驻出售（SellItem）；
    * 目录版关闭（不设 100% 常驻道具收购，物品经周期收购或低价兜售出售），旧配置随 normalRecycle。
    */
-  features: { normalRecycle: boolean; sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean };
+  features: { normalRecycle: boolean; sellItemChannel: boolean; warehouseCap: number | null; customerFlow: boolean; publicOrders: boolean };
   recovery: {
     mode: 'A';
     threshold: number;

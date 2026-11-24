@@ -8,6 +8,7 @@
 // 不足 0.01 币的机台尾数不可退，不计入。
 
 import { itemBasePrice } from './boxes';
+import { availableFruit, reservedFruit } from './fruit-reserve';
 import { currentModifiers } from './components';
 import type { GameConfig } from './config';
 import { creditBalance } from './credit';
@@ -39,7 +40,7 @@ export function liquidationQuote(state: GameState, config: GameConfig): Liquidat
   const recycle = currentModifiers(state, config).recycle;
   const quote: LiquidationQuote = { fruits: [], remainders: [], items: [], unpriced: [], total: 0 };
   for (const fruit of config.fruits) {
-    const qty = state.inventory.fruits[fruit.id] ?? 0;
+    const qty = availableFruit(state, fruit.id);
     if (qty > 0) {
       const amount = scaleFloor(fruit.priceMinor * qty, recycle);
       quote.fruits.push({ fruitId: fruit.id, qty, amount });
@@ -102,7 +103,7 @@ export function claimRecovery(state: GameState, config: GameConfig, ref: string)
   const seq = state.seq + 1;
 
   const fruits = { ...state.inventory.fruits };
-  for (const f of quote.fruits) fruits[f.fruitId] = 0;
+  for (const f of quote.fruits) fruits[f.fruitId] = reservedFruit(state, f.fruitId);
   const remainders = { ...state.inventory.remainders };
   for (const r of quote.remainders) remainders[r.fruitId] = 0;
   const items = { ...state.inventory.items };

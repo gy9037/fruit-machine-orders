@@ -63,7 +63,7 @@ function compatibilityError(state: GameState, legacy: GameConfig, next: GameConf
     if (!next.boxes.types.some((n) => n.id === b.id)) return `箱型 ${b.id} 未保留`;
   }
   if (state.boxes !== null && legacy.boxes.openMs !== next.boxes.openMs) return '开箱入场时长变化';
-  if (!sameJson(legacy.shop, next.shop) || !sameJson(legacy.lowPriceSale, next.lowPriceSale)) return '收购或低价兜售规则不同';
+  if (!sameJson(legacy.shop, next.shop) || !sameJson(legacy.lowPriceSale, next.lowPriceSale)) return '收购或物品回收规则不同';
   return null;
 }
 

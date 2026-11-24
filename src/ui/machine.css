@@ -1,11 +1,143 @@
 /* PLACEHOLDER ART（开发版 UI）— 最终美术见 docs/plan/rpg/art-handoff.md。
-   L01-C：全宽机台抽屉；桌面左侧短结果卡／反馈／低位存货，右侧完整机台 A；窄屏按
-   机台 → 短结果卡 → 存货 → 反馈重排。中央只做静态果画占位，不放数字窗。
+   L01-C：全宽水果机抽屉；桌面左侧短结果卡／反馈／低位存货，右侧完整水果机 A；窄屏按
+   水果机 → 短结果卡 → 存货 → 反馈重排。中央只做静态果画占位，不放数字窗。
    视觉参考 C 灰盒；规则、扣款与结算仍由领域层决定，本文件不定义概率或倍率。 */
 
 .machine-page {
   display: block;
   min-height: 0;
+}
+
+/* #267 整机升级。#297：标识放在机台名称旁，展开说明从名称下沿落下。 */
+.mc-board .mc-growth {
+  z-index: 7;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  color: #1a1208;
+  background: #f6e2b8;
+  border: 2px solid #6a4b24;
+  border-radius: 6px;
+}
+.mc-board .mc-growth-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px;
+  color: #1a1208;
+  background: #f6e2b8;
+  border: 0;
+  border-radius: 4px;
+  font: 700 18px/1.15 sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.mc-board .mc-growth[data-open="true"] .mc-growth-toggle { height: 40px; }
+.mc-board .mc-growth-body { padding: 0 10px 8px; }
+.mc-board .mc-growth-body p { margin: 0 0 3px; font: 16px/1.25 sans-serif; }
+.mc-board .mc-growth-body button {
+  min-height: 32px;
+  margin: 2px 6px 2px 0;
+  padding: 2px 8px;
+  color: #f6e7c8;
+  background: #2c2116;
+  border: 1px solid #d7b57a;
+  border-radius: 4px;
+  font: 700 16px/1.1 sans-serif;
+}
+.luck-banner {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 360px;
+  padding: 8px 12px;
+  color: #1a1208;
+  background: #f6e2b8;
+  border: 2px solid #6a4b24;
+  border-radius: 8px;
+}
+.luck-banner strong { font: 700 22px/1.2 sans-serif; }
+.luck-banner button {
+  min-height: 32px;
+  padding: 4px 10px;
+  color: #f6e7c8;
+  background: #2c2116;
+  border: 1px solid #d7b57a;
+  border-radius: 4px;
+}
+
+/* #297：机台名称和整机等级同一行，基线对齐。等级不再占存货上沿。 */
+.mc-board .m35-machine-info {
+  z-index: 8;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 6px 0 0;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+}
+.mc-board .m35-machine-info .m35-title {
+  position: static;
+  flex: none;
+  width: auto;
+  height: auto;
+  line-height: 1;
+}
+.mc-board .m35-machine-info .mc-growth {
+  position: relative;
+  flex: 1 1 auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  pointer-events: auto;
+}
+.mc-board .m35-machine-info .mc-growth-toggle,
+.mc-board .m35-machine-info .mc-growth[data-open="true"] .mc-growth-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  padding: 0;
+  color: #f6e2b4;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: 700 18px/1 'Songti SC', serif;
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+}
+.mc-board .m35-machine-info .mc-growth-toggle:hover,
+.mc-board .m35-machine-info .mc-growth-toggle:focus-visible {
+  color: #fff6df;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mc-board .m35-machine-info .mc-growth-body {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: 420px;
+  padding: 8px 10px;
+  background: #f6e2b8;
+  border: 2px solid #6a4b24;
+  border-radius: 6px;
+  white-space: normal;
 }
 
 .mc-layout {
@@ -36,7 +168,7 @@
   gap: 12px;
 }
 
-/* ── 右侧：蓝色实体机台（上灯盘、下按钮台） ─────────── */
+/* ── 右侧：蓝色实体水果机（上灯盘、下按钮台） ─────────── */
 
 .mc-cabinet {
   position: relative;
@@ -386,8 +518,8 @@
 
 .mc-deck .bet-card.bet-on {
   padding: 2px 1px;
-  border: 2px solid #d9342b;
-  box-shadow: 0 0 0 1px rgba(255, 240, 190, 0.6), 0 0 8px rgba(217, 52, 43, 0.28);
+  border: 2px solid #d6b06a;
+  box-shadow: inset 0 0 0 2px #f9e0a7;
 }
 
 .mc-deck .bet-head {
@@ -543,11 +675,29 @@
   line-height: 1.3;
 }
 
-.mc-result-summary {
-  margin: 8px 0 0;
-  font: 650 25px/1.2 var(--font);
+.mc-result-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 6px 0 0;
+  min-width: 0;
   color: #293d31;
   overflow-wrap: anywhere;
+}
+
+.mc-line-label {
+  flex: none;
+  font: 600 13px/1.2 var(--font);
+  color: #5d665c;
+}
+
+.mc-result-line > b {
+  min-width: 0;
+  font: 650 22px/1.25 var(--font);
+}
+
+.mc-result-line.points > b {
+  font-variant-numeric: tabular-nums;
 }
 
 .mc-result-foot {
@@ -848,7 +998,7 @@
   vertical-align: -2px;
 }
 
-/* ── 窄屏：机台 → 短结果卡 → 存货 → 反馈 ────────────── */
+/* ── 窄屏：水果机 → 短结果卡 → 存货 → 反馈 ────────────── */
 
 @media (max-width: 1000px) {
   .mc-layout {
@@ -936,8 +1086,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .mc-result-summary {
-    font-size: 22px;
+  .mc-result-line > b {
+    font-size: 20px;
   }
 
   .mc-result-foot {
@@ -976,7 +1126,7 @@
   padding-top: 8px;
 }
 
-/* L01-C 退出入口也保持 44px 点击区；顶部条高度与机台 800 画布兼容。 */
+/* L01-C 退出入口也保持 44px 点击区；顶部条高度与水果机 800 画布兼容。 */
 .drawer-wide .drawer-bar {
   min-height: 56px;
   padding-top: 6px;
@@ -987,8 +1137,213 @@
   min-height: 44px;
 }
 
-/* L01-C 结算明细独立于机台抽屉，关闭按钮同样保留触控尺寸。 */
+/* L01-C 结算明细独立于水果机抽屉，关闭按钮同样保留触控尺寸。 */
 .dialog[data-key^="dlg-detail-"] .dialog-actions button {
   min-height: 44px;
   min-width: 44px;
 }
+
+/* #139 R2 投币操作：旧漆金属面板、独立读数窗与实体按键。美术缺失保留同布局原生底。 */
+.dialog.coin-dialog { position: fixed; isolation: isolate; width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 28px 34px 24px; border: 2px solid #a88751; border-radius: 15px; background: #123645; color: #f4e6c8; box-shadow: 0 28px 100px #000b, inset 0 0 0 5px #09232d; }
+.coin-dialog .coin-dialog-skin { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: fill; pointer-events: none; border-radius: 13px; }
+.coin-dialog > h2 { color: #f5dc9e; text-align: center; font-size: 25px; letter-spacing: .18em; text-shadow: 0 2px 2px #000; padding-bottom: 16px; margin: 0; border-bottom: 1px solid #d9b16c66; }
+.coin-dialog .dialog-body { padding-top: 18px; }
+.coin-operation { display: grid; gap: 18px; }
+.coin-tip { padding: 8px 12px; border: 1px solid #9f825188; border-radius: 5px; background: #0b2027cc; color: #f0dcae; font-size: 13px; line-height: 1.45; }
+/* 新手投币引导：投币弹窗内的静态说明，不另起遮罩；铜槽与“投 1 币”键同时加亮。 */
+.coin-guide { position: relative; display: grid; gap: 6px; padding: 12px 14px 16px; border: 1px solid #d8a24a; border-radius: 7px; background: linear-gradient(160deg, #2b1c0d, #14100b 60%); box-shadow: inset 0 0 0 1px #ffdc9a33, 0 4px 12px #0007; color: #f3dfb3; }
+.coin-guide-title { color: #ffe0a1; font: 700 18px/1.1 'Songti SC', 'STSong', serif; letter-spacing: .06em; }
+.coin-guide p { margin: 0; font-size: 13px; line-height: 1.45; color: #e7d3a9; }
+.coin-guide strong { color: #ffe0a1; }
+.coin-guide-steps { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.coin-guide-steps > span { display: inline-flex; align-items: baseline; gap: 5px; }
+.coin-guide-steps i { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid #c9964c; border-radius: 50%; color: #ffe4b0; font: 700 11px/1 ui-monospace, monospace; font-style: normal; }
+.coin-guide-pointer { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); padding: 1px 8px; border: 1px solid #d8a24a; border-radius: 999px; background: #2b1c0d; color: #ffdc9a; font: 700 11px/1.3 'Songti SC', serif; white-space: nowrap; }
+.coin-quick-feeder.is-guided { outline: 2px solid #d8a24a; outline-offset: 4px; border-radius: 9px; background: radial-gradient(60% 70% at 50% 46%, #d8a24a1a, transparent 72%); }
+.coin-guide-tag { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); z-index: 2; padding: 1px 8px; border-radius: 999px; background: #d8a24a; color: #2b1c0d; font: 700 11px/1.4 'Songti SC', serif; white-space: nowrap; }
+.high-contrast .coin-guide { background: #000; border-color: #fff; color: #fff; }
+.high-contrast .coin-guide p, .high-contrast .coin-guide-title { color: #fff; }
+.coin-operation h3, .coin-operation p { margin: 0; }
+.coin-operation h3 { font-size: 18px; color: #f5e1b8; letter-spacing: .08em; }
+.coin-operation .muted { color: #c1c6b8; font-size: 12px; }
+.coin-operation .reason { color: #ffca9c; font-size: 13px; }
+.coin-balances { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.coin-balances > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border: 1px solid #9f8251; border-radius: 5px; background: #081b20e8; box-shadow: inset 0 3px 9px #0009, 0 1px 0 #dfc28155; }
+.coin-balances small { color: #c0b498; font-size: 12px; white-space: nowrap; }
+.coin-balances strong { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.coin-balances b { font: 600 28px/1.1 ui-monospace, monospace; color: #ffd779; text-shadow: 0 0 12px #ffbb4244; overflow-wrap: anywhere; }
+.coin-balances em { color: #b8a883; font-size: 12px; font-style: normal; }
+/* R40：投币弹窗里的可见补够/退币；不恢复被 R18 布局隐藏的左栏 creditPanel。 */
+.coin-credit-actions { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid #ac8b5655; border-bottom: 1px solid #ac8b5655; }
+.coin-credit-actions h3 { font-size: 16px; color: #f5e1b8; letter-spacing: .08em; }
+.coin-credit-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.coin-credit-row button { min-height: 40px; padding: 0 14px; border: 1px solid #9a7d4a; border-radius: 6px; background: #102e39cc; color: #f0dcae; font-size: 14px; font-weight: 700; }
+.coin-credit-row button.primary { border-color: #bd9958; background: linear-gradient(#f6d994, #c99443); color: #3b250f; }
+.coin-credit-row button:disabled { opacity: .5; cursor: not-allowed; }
+.coin-credit-note { margin: 0; font-size: 12px; line-height: 1.35; color: #c1c6b8; }
+.coin-quick { display: grid; grid-template-columns: 1fr 170px; align-items: center; gap: 10px 18px; padding: 20px 0; border-bottom: 1px solid #ac8b5655; }
+.coin-quick > div > p { margin-top: 8px; font-size: 13px; color: #d1c6ac; }
+.coin-quick > p { grid-column: 1 / -1; min-height: 32px; }
+.coin-operation button.primary { min-height: 48px; padding: 10px 18px; border: 1px solid #bd9958; border-radius: 7px; background: linear-gradient(#f6d994, #c99443); color: #3b250f; box-shadow: inset 0 2px 1px #fff3d8, inset 0 -3px 1px #8d5c26, 0 4px 0 #091d25, 0 5px 8px #0005; font-size: 16px; font-weight: 800; }
+.coin-operation button.primary:not(:disabled):hover { filter: brightness(1.1); }
+.coin-operation button.primary:not(:disabled):active { transform: translateY(2px); box-shadow: inset 0 1px 3px #5b401b99, 0 2px 0 #091d25; }
+.coin-operation button.primary:disabled { opacity: .45; cursor: not-allowed; }
+.coin-operation button:focus-visible, .coin-manual input:focus-visible { outline: 3px solid #ffdf8b; outline-offset: 4px; }
+.coin-operation .coin-one { display: inline-flex; min-height: 66px; align-items: center; justify-content: center; gap: 10px; font-size: 20px; }
+.coin-one .icon { width: 29px; height: 29px; filter: drop-shadow(0 1px 1px #79521a); }
+/* R55：手动输入默认折叠，首屏优先铜槽与“投入 1 币”；展开后金额输入/确认仍在原 DOM。 */
+.coin-manual { border: 1px solid #9f825166; border-radius: 7px; background: #0b202766; }
+.coin-manual-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; list-style: none; cursor: pointer; color: #f0dcae; }
+.coin-manual-summary::-webkit-details-marker { display: none; }
+.coin-manual-title { font: 700 17px/1.2 'Songti SC', 'STSong', serif; letter-spacing: .06em; }
+.coin-manual-hint { color: #c1c6b8; font-size: 12px; }
+.coin-manual[open] .coin-manual-summary { border-bottom: 1px solid #ac8b5655; }
+.coin-manual-body { display: grid; gap: 10px; padding: 10px 12px 12px; }
+.coin-manual .coin-input { font-size: 13px; color: #d1c6ac; }
+.coin-manual-row { display: flex; gap: 14px; }
+.coin-manual-row input { width: 0; flex: 1; min-width: 0; min-height: 54px; border: 2px solid #9a7d4a; border-radius: 6px; padding: 8px 14px; background: #f2e7ca; box-shadow: inset 0 3px 8px #58442e44; color: #35271d; font-size: 24px; }
+.coin-manual-feedback { min-height: 42px; }
+.coin-preview { padding-top: 4px; font-size: 13px; color: #f0dbad; min-height: 22px; }
+.coin-exchange { border-top: 1px solid #ac8b5655; padding-top: 12px; }
+.coin-dialog .dialog-actions { margin-top: 18px; justify-content: center; }
+.coin-dialog .dialog-actions button { min-width: 120px; min-height: 40px; color: #e3d1a7; background: #102e39bb; border: 1px solid #998359; border-radius: 5px; }
+@media (max-width: 520px) {
+  .dialog.coin-dialog { padding: 24px 20px 18px; }
+  .coin-balances > span { flex-direction: column; align-items: flex-start; }
+  .coin-quick { grid-template-columns: 1fr 145px; gap: 10px; }
+}
+
+/* #139 R4：左端入口的长条导币槽，空槽进入；点击后竖币紧挨排列。 */
+.dialog.coin-dialog { padding: 24px 30px 20px; }
+/* #147：新手说明加高后，正文区自己滚动，底部“完成”始终可见。 */
+.dialog.coin-dialog { display: flex; flex-direction: column; overflow: hidden; }
+.coin-dialog > h2 { flex: none; }
+.coin-dialog > .dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.coin-dialog > .dialog-actions { flex: none; }
+.coin-dialog > h2 { padding-bottom: 12px; }
+.coin-dialog .dialog-body { padding-top: 12px; }
+/* R11：1280×720 下投币弹窗新增引导后仍需完整露出兑换说明与底部取消；短视口收紧间距。 */
+@media (max-height: 800px) {
+  .dialog.coin-dialog { padding: 16px 26px 12px; }
+  .coin-dialog > h2 { font-size: 22px; padding-bottom: 8px; }
+  .coin-dialog .dialog-body { padding-top: 8px; }
+  .coin-operation { gap: 9px; }
+  .coin-tip { padding: 6px 10px; font-size: 12px; line-height: 1.35; }
+  .coin-balances > span { padding: 8px 12px; }
+  .coin-balances b { font-size: 24px; }
+  .coin-operation .coin-feeder { height: 122px; min-height: 122px; }
+  .coin-feeder-label { font-size: 11px; }
+  .coin-manual-summary { min-height: 38px; }
+  .coin-manual-body { gap: 6px; padding: 8px 10px 10px; }
+  .coin-manual-row input { min-height: 46px; font-size: 21px; }
+  .coin-manual-feedback { min-height: 30px; }
+  .coin-exchange { padding-top: 7px; font-size: 12px; }
+  .coin-dialog .dialog-actions { margin-top: 7px; }
+  .coin-dialog .dialog-actions button { min-height: 36px; }
+}
+.coin-operation { gap: 12px; }
+.coin-quick.coin-quick-feeder { position: relative; display: grid; grid-template-columns: 1fr; gap: 3px; padding: 0 0 12px; }
+.coin-quick-feeder > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.coin-quick-feeder > p { grid-column: auto; text-align: center; min-height: 18px; }
+.coin-quick-feeder .coin-receipt { color: #ffe0a1; font-size: 14px; }
+.coin-operation .coin-feeder { position: relative; width: 100%; height: 142px; min-height: 142px; padding: 0; background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: #e6d6b1; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.coin-chute-visual { display: block; aspect-ratio: 150 / 60; }
+.coin-chute-scene { position: absolute; width: 310px; max-width: 100%; top: 5px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.coin-guide-tray { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.coin-feeder-label { position: absolute; left: 0; right: 0; bottom: 0; color: #e8d4a1; font-size: 12px; font-weight: 700; letter-spacing: .15em; text-shadow: 0 1px 3px #000; }
+.coin-feeder:not(:disabled):hover .coin-guide-tray { filter: brightness(1.1); }
+.coin-feeder:disabled { opacity: .55; cursor: not-allowed; }
+.coin-feeder:focus-visible { outline: 2px solid #f8d787; outline-offset: 1px; }
+.coin-fx-stage { position: absolute; inset: 0; pointer-events: none; overflow: hidden; clip-path: inset(0 0 0 2%); }
+/* R11：金币加大到接近投币口，沿左侧开口落入铜槽后再消失；不在槽沿撞一下就消失。 */
+.coin-token-upright { position: absolute; left: var(--coin-x); top: var(--coin-y); width: 15.5%; height: 60%; transition: left 100ms linear, top 100ms linear; }
+.coin-token-art { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(1px 2px 1px #0008); }
+.coin-sliding { animation: coin-slide-left var(--coin-slide-ms, 360ms) cubic-bezier(.3, .75, .4, 1) both; }
+@keyframes coin-slide-left {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  72% { transform: translate(-108%, 12%) scale(.9); opacity: 1; }
+  100% { transform: translate(-124%, 20%) scale(.78); opacity: 0; }
+}
+.coin-tray-fallback { position: absolute; inset: 5% 2%; border: 6px ridge #9c753c; border-radius: 7px; background: linear-gradient(#17110b,#5c462b 24%,#b18a4d 50%,#392b19 76%,#8e6935); box-shadow: inset 0 5px 7px #000b, 0 3px 4px #0008; }
+.coin-tray-fallback::before { content: ''; position: absolute; left: 1%; top: 6%; width: 14%; height: 88%; border-radius: 50%; background: #0e0a06; box-shadow: inset -5px 0 3px #6e522c; }
+.coin-token-fallback { display: block; width: 46%; height: 88%; margin: 5% auto; border-radius: 50%; border: 3px ridge #dce3e5; background: linear-gradient(100deg,#69787f,#eef3f3 38%,#9aa7ad 60%,#596a73); box-shadow: -3px 0 #bdc8cd, 1px 2px 2px #0008; }
+.coin-manual-feedback { min-height: 32px; }
+.coin-dialog .dialog-actions { margin-top: 12px; }
+.reduce-motion .coin-token-upright { display: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { .coin-token-upright { display: none; animation: none; } }
+
+/* C2 大铜槽：托盘是静态图，canvas 只画硬币层；失败/缺件时回退到旧静态槽。 */
+.coin-chute-visual.has-c2 { overflow: hidden; }
+.coin-c2-tray { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.coin-c2-canvas-host { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.coin-c2-canvas { display: block; width: 100%; height: 100%; }
+.coin-chute-visual.has-c2 > .coin-guide-tray,
+.coin-chute-visual.has-c2 > .coin-tray-fallback { display: none; }
+.coin-chute-visual.has-c2.c2-failed > .coin-guide-tray,
+.coin-chute-visual.has-c2.c2-failed > .coin-tray-fallback { display: block; }
+.coin-chute-visual.has-c2.c2-failed > .coin-c2-tray,
+.coin-chute-visual.has-c2.c2-failed > .coin-c2-canvas-host { display: none; }
+
+/* #150：旧马达装好后，机柜顶沿一条可见的青→红调校灯带，不只靠小字。 */
+.mc-board > .mc-tuned-band {
+  z-index: 7;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5fe0d6 0%, #fff3c4 50%, #ff6c4a 100%);
+  box-shadow: 0 0 18px #5fe0d6, 0 0 34px #ff6c4a;
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* #150：投 1 币后保留完成提示，不整块消失。 */
+.coin-guide.coin-guide-done {
+  border-color: rgba(95, 224, 214, 0.7);
+  background: linear-gradient(160deg, #102b2a, #0c1513 72%);
+}
+.coin-guide-done .coin-guide-title { color: #bff7ef; }
+
+/* R55：1280×720 首屏同时露出 C2 铜槽、投 1 币、余额/机台分、手动输入摘要与“完成”。
+   旧短视口规则被后面的全局 12px gap / 142px feeder 覆盖，这里在文件末尾重新声明。 */
+@media (max-height: 800px) {
+  .coin-operation { gap: 6px; }
+  .coin-operation .coin-feeder { height: 122px; min-height: 122px; }
+  .coin-chute-scene { width: 290px; }
+  .coin-manual-summary { min-height: 36px; }
+}
+
+/* #297：奖品一览字号从大到小是标题、数字、单位和说明。同一行基线对齐。
+   选择器比 stage.css 的 .mc-board .m35-rewards 更具体，否则后加载的 2px 顶内边距会把标题墨水挤出板子。 */
+.mc-board.m35-board .m35-rewards { box-sizing: border-box; padding: 6px 8px 4px; }
+.mc-board .m35-rewards .m35-panel-head { align-items: baseline; }
+.mc-board .m35-rewards .m35-panel-head h2 { line-height: 1; font-size: 26px; font-weight: 800; color: #2a1a10; }
+.mc-board .m35-rewards .m35-reward-grid { margin-top: 2px; align-items: center; height: 78px; grid-template-rows: repeat(2, 39px); }
+.mc-board .m35-rewards .m35-panel-head > span,
+.mc-board .m35-rewards .m35-reward-note { font-size: 13px; font-weight: 500; line-height: 1; color: #9a846c; white-space: nowrap; }
+.mc-board .m35-rewards .m35-reward-mod { display: block; margin-top: 2px; font: 500 13px/1.15 'Songti SC', serif; color: #9a846c; white-space: nowrap; }
+.mc-board .m35-rewards .m35-reward-symbol-img { width: 18px; height: 18px; }
+.mc-board .m35-rewards .m35-reward-amounts { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1; }
+.mc-board .m35-rewards .m35-reward-main {
+  color: #773c24;
+  font: 700 20px/1 var(--mono);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+.mc-board .m35-rewards .m35-reward-rank,
+.mc-board .m35-rewards .m35-reward-unit,
+.mc-board .m35-rewards .m35-reward-main i,
+.mc-board .m35-rewards .m35-reward-main em { font: 500 13px/1 'Songti SC', serif; font-style: normal; color: #9a846c; vertical-align: baseline; }
+.mc-board .m35-rewards .m35-reward-amounts small { margin-top: 1px; color: #9a846c; font: 500 13px/1 'Songti SC', serif; white-space: nowrap; }
+/* #297：已押分不再加特效框。中奖图标沿用原先那圈高亮，押分数量仍在押分窗。 */
+.mc-board .m35-lamp.is-bet .m35-lamp-face { box-shadow: none; }
+.mc-board .m35-lamp.is-win .m35-lamp-face { box-shadow: inset 0 0 0 2px #ffd98a, inset 0 0 14px #ffb34766, 0 0 8px #ffb34755; }
+.mc-board .m35-lamp.is-win .m35-lamp-symbol,
+.mc-board .m35-lamp.is-win .m35-lamp-glyph { filter: drop-shadow(0 0 6px #ffd98a) drop-shadow(0 2px 2px #0007); }
+.mc-board .m35-readout-label.mc-harvest-label { letter-spacing: 0.02em; font-size: 16px; }
+.mc-board .mc-harvest-label.has-residue { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; z-index: 5; line-height: 1.05; background: #120806ee; border-radius: 4px; }
+.mc-board .mc-harvest-residue { font: 600 14px/1.1 'Songti SC', serif; color: #ffd7a8; letter-spacing: 0; white-space: nowrap; }
+.mc-board .mc-residue { margin: 2px 0 0; font: 600 14px/1.2 'Songti SC', serif; color: #6a5138; }
+.mc-board .mc-gain-residue { font: 600 14px/1.2 'Songti SC', serif; color: #6a5138; }
+.mc-board .m35-record .mc-result-line.fruits.is-point > b { font-size: 28px; line-height: 1.05; letter-spacing: 0; }
+.mc-board .m35-record .mc-result-line.fruits.has-both > b { white-space: normal; font-size: 20px; line-height: 1.2; }
+.mc-board .m35-record .mc-result-line.fruits.has-both > b .mc-gain { display: block; }
+.mc-board .m35-record-point b { font-size: 13px; line-height: 16px; white-space: nowrap; text-align: right; }
+.mc-board .m35-record-point b span { display: block; white-space: nowrap; line-height: 16px; }

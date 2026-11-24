@@ -23,8 +23,13 @@ function stableSerial(id: string, prefix: 'or' | 'cu' | 'vs'): number | null {
   return n;
 }
 
+import { communityErrors } from './community';
+import { dailySnapshotErrors } from './growth-dailies';
+import { growthErrors } from './growth';
+import { taskErrors } from './tasks';
+
 export function checkInvariants(state: GameState, config?: GameConfig): string[] {
-  const v: string[] = [];
+  const v: string[] = [...taskErrors(state.tasks), ...dailySnapshotErrors(state, config), ...growthErrors(state), ...communityErrors(state, config)];
   const nonNeg = (path: string, n: unknown): void => {
     if (!isSafeNonNegative(n)) v.push(`${path} 必须是非负安全整数`);
   };
@@ -47,6 +52,8 @@ export function checkInvariants(state: GameState, config?: GameConfig): string[]
   checkFruitMigration(state, v, nonNeg);
   checkCatalogMigration(state, v, nonNeg);
   checkMachineMigration(state, v, nonNeg);
+  checkPointMigration(state, config, v, nonNeg);
+  checkLuckMigration(state, v, nonNeg);
   checkLedger(state, v);
   checkProcessed(state, v);
   v.push(...checkFirstRepair(state, config));
@@ -154,7 +161,34 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
     }
   }
 
+  // 累计中奖次数：只含配置图案；未知图案、负数或不安全整数都拒绝。
+  const counts = machine.awardCounts;
+  if (counts === undefined || counts === null) {
+    v.push('machine.awardCounts 缺失');
+  } else {
+    if (!isSafeNonNegative(counts.luck)) v.push('machine.awardCounts.luck 必须是非负安全整数');
+    if (config) {
+      for (const s of config.machine.symbols) {
+        const row = counts.symbols[s.id];
+        if (row === undefined) v.push(`machine.awardCounts.symbols.${s.id} 缺失`);
+        else {
+          nonNeg(`machine.awardCounts.symbols.${s.id}.small`, row.small);
+          nonNeg(`machine.awardCounts.symbols.${s.id}.big`, row.big);
+        }
+      }
+      for (const id of Object.keys(counts.symbols)) {
+        if (!config.machine.symbols.some((s) => s.id === id)) v.push(`machine.awardCounts.symbols.${id} 不是配置中的图案`);
+      }
+      if (counts.luck > state.stats.spins) v.push('machine.awardCounts.luck 不得超过已开奖局数');
+    }
+  }
+
   // 机台分账（#120）：升级模式必有约分的非负安全整数余额，旧配置为 null。
+  if (machine.level !== 1 && machine.level !== 2) v.push('machine.level 只能是 1 或 2');
+  if (machine.ruleProfile !== 'classic' && machine.ruleProfile !== 'mixed') v.push('machine.ruleProfile 无效');
+  if (machine.ruleProfile === 'mixed' && machine.level < 2) v.push('未升到二级不能使用混合规则档');
+  if (machine.level === 1 && machine.upgradeTxnId !== null) v.push('一级整机不能留下升级事务');
+  if (machine.level === 2 && (typeof machine.upgradeTxnId !== 'string' || machine.upgradeTxnId.length === 0)) v.push('二级整机缺少升级事务');
   if (machine.credit !== null && !isReducedRatio(machine.credit.value)) v.push('machine.credit.value 必须是约分的非负安全整数分数');
   if (config && (config.upgrades === null) !== (machine.credit === null)) {
     v.push(config.upgrades === null ? 'machine.credit 旧配置下不应有机台账' : 'machine.credit 升级模式缺少机台账');
@@ -193,13 +227,22 @@ function checkMachine(state: GameState, config: GameConfig | undefined, v: strin
   if (pending !== null) {
     if (state.boxes !== null) v.push('pendingSpin 与搜箱会话不能同时存在');
     checkSpin('machine.pendingSpin', pending, config, v, nonNeg);
+    for (const id of pending.componentSnapshot) {
+      const item = state.inventory.items[id];
+      if (item === undefined || item.kind !== 'component' || item.location !== 'installed' || item.slot === null || state.machine.slots[item.slot] !== id) {
+        v.push(`machine.pendingSpin.componentSnapshot ${id} 不是已合法安装的插件`);
+      }
+    }
     // 迁移前已定的待开奖保留原配置快照完成（四果 #103、目录 #115），其余必须与存档配置一致。
     // 目录迁移来源还须是当前配置声明可迁入的配置；记录本身由 checkCatalogMigration 校验指向当前配置。
     // 机台迁移（#120）同理：迁移前钱包扣款的待开奖按原快照完成，不再扣机台。
     const declared = (from: string | undefined): boolean => from !== undefined && pending.configId === from && (config === undefined || config.migratesFrom.includes(from));
     const fromCatalog = declared(state.flags.catalogMigration?.fromConfigId);
     const fromMachine = declared(state.flags.machineMigration?.fromConfigId);
-    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId && !fromCatalog && !fromMachine) {
+    // #141 R5B：m1-economy-4 的待开奖保留原快照完成（特殊符号按当时果篮结果），由积分规则迁移记录声明。
+    const fromPoint = declared(state.flags.pointRuleMigration?.fromConfigId);
+    const fromLuck = declared(state.flags.luckRuleMigration?.fromConfigId);
+    if (pending.configId !== state.configId && pending.configId !== state.flags.fruitRuleMigration?.fromConfigId && !fromCatalog && !fromMachine && !fromPoint && !fromLuck) {
       v.push('machine.pendingSpin.configId 与存档配置不一致');
     }
   }
@@ -226,6 +269,74 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
     if (!isReducedRatio(spin.credit.rate) || spin.credit.rate.num === 0) v.push(`${path}.credit.rate 必须是约分的正分数`);
   }
   if (config && spin.stops.some((i) => config.machine.cells[i] === undefined)) v.push(`${path}.stops 引用了不存在的格位`);
+  // G-LUCK 快照：主停 + 送灯顺序、去重、灯数与结果必须自洽；旧局 luck=null 只允许单停。
+  if (spin.luck === undefined) v.push(`${path}.luck 缺失`);
+  else if (spin.luck === null) {
+    if (spin.stops.length !== 1) v.push(`${path}.stops 无 LUCK 结果时只能有一个主停`);
+  } else {
+    const luck = spin.luck;
+    if (luck.triggered !== true) v.push(`${path}.luck.triggered 主停 LUCK 必须为 true`);
+    if (!Number.isSafeInteger(luck.giftCount) || luck.giftCount < 0 || luck.giftCount > 3) v.push(`${path}.luck.giftCount 必须在 0—3`);
+    if (luck.ateMain !== (luck.giftCount === 0)) v.push(`${path}.luck.ateMain 与赠送灯数不一致`);
+    if (luck.lamps.length !== luck.giftCount) v.push(`${path}.luck.lamps 数量与 giftCount 不一致`);
+    if (spin.stops.length !== 1 + luck.giftCount) v.push(`${path}.stops 数量与 LUCK 灯数不一致`);
+    const trainPlay = luck.playId === 'train';
+    if (!trainPlay && new Set(spin.stops).size !== spin.stops.length) v.push(`${path}.stops 同一局格位重复`);
+    if (trainPlay && config) {
+      const dupes = spin.stops.filter((cell, index) => spin.stops.indexOf(cell) !== index);
+      if (dupes.some((cell) => config.machine.cells[cell]?.symbolId !== null)) v.push(`${path}.stops 火车路线重复了普通格`);
+    } else if (trainPlay && new Set(spin.stops).size !== spin.stops.length && !config) {
+      // 没有配置时无法辨认 LUCK 格，重复格留给有配置的检查。
+    }
+    if (config) {
+      const main = config.machine.cells[spin.stops[0] ?? -1];
+      if (main?.symbolId !== null) v.push(`${path}.stops[0] 不是 LUCK 格`);
+      luck.lamps.forEach((lamp, i) => {
+        if (lamp.cellIndex !== spin.stops[i + 1]) v.push(`${path}.luck.lamps[${i}] 与 stops 顺序不一致`);
+        const cell = config.machine.cells[lamp.cellIndex];
+        if (cell === undefined) {
+          v.push(`${path}.luck.lamps[${i}] 引用了不存在的格位`);
+          return;
+        }
+        if (lamp.result === 'eaten') {
+          if (cell.symbolId !== null) v.push(`${path}.luck.lamps[${i}] 被吃灯必须落在 LUCK`);
+        } else {
+          if (cell.symbolId === null) v.push(`${path}.luck.lamps[${i}] 非被吃灯不能落在 LUCK`);
+          const bet = cell.symbolId === null ? 0 : (spin.betSnapshot[cell.symbolId] ?? 0);
+          if (lamp.result === 'empty' && bet !== 0) v.push(`${path}.luck.lamps[${i}] 空灯必须是未押图案`);
+          if (lamp.result === 'payout' && bet === 0) v.push(`${path}.luck.lamps[${i}] 中奖灯必须已押`);
+        }
+      });
+    }
+    // LUCK 与普通格各自一条路径：主停 + 送灯中的 LUCK 不产生 BasePayout。
+    if (config) {
+      const symbolStops = spin.stops.filter((i) => config.machine.cells[i]?.symbolId !== null);
+      if (symbolStops.length !== spin.base.length || symbolStops.some((i, k) => spin.base[k]?.cellIndex !== i)) {
+        v.push(`${path}.base 与 stops 的普通格不一致`);
+      }
+    }
+  }
+  const rule = spin.rule;
+  if (rule === undefined) v.push(`${path}.rule 缺失`);
+  else {
+    if (rule.profile !== 'classic' && rule.profile !== 'mixed') v.push(`${path}.rule.profile 无效`);
+    if (rule.settlementId !== spin.spinId) v.push(`${path}.rule.settlementId 与 spinId 不一致`);
+    if (rule.profile === 'mixed' && rule.pilot !== true) v.push(`${path}.rule 混合档必须标成试跑`);
+    if (rule.profile === 'classic' && rule.pilot !== false) v.push(`${path}.rule 经典档不能标成试跑`);
+    if (config && rule.weightProfileId !== 'legacy' && rule.mainWeights.length !== config.machine.cells.length) v.push(`${path}.rule.mainWeights 长度与格数不一致`);
+    if (rule.mainWeights.some((w) => !isSafeNonNegative(w))) v.push(`${path}.rule.mainWeights 必须是非负安全整数`);
+    if ((rule.mainOutcome === 'luck') !== (spin.luck !== null)) v.push(`${path}.rule.mainOutcome 与 LUCK 结果不一致`);
+    if (spin.luck?.playId === 'train') {
+      const train = rule.train;
+      if (train === null || train.route.length !== 3 || train.route[0] !== train.start) v.push(`${path}.rule.train 路线无效`);
+      else if (train.route.some((cell, index) => cell !== (train.start + index) % (config?.machine.cells.length ?? train.route.length + train.start))) {
+        if (config && train.route.some((cell, index) => cell !== (train.start + index) % config.machine.cells.length)) v.push(`${path}.rule.train 不是顺时针连续 3 格`);
+      }
+      if (train !== null && (spin.stops.slice(1).some((cell, index) => cell !== train.route[index]) || spin.luck.lamps.some((lamp, index) => lamp.cellIndex !== train.route[index]))) {
+        v.push(`${path}.rule.train 与 stops／lamps 不一致`);
+      }
+    } else if (rule.train !== null) v.push(`${path}.rule.train 出现在非火车局`);
+  }
   if (spin.weights !== null) {
     const { base, effective } = spin.weights;
     if (config && (base.length !== config.machine.cells.length || effective.length !== config.machine.cells.length)) {
@@ -241,6 +352,19 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
     if ((spin.betSnapshot[b.symbolId] ?? 0) !== b.bet) v.push(`${path}.base 押分与快照不一致`);
   }
   const fruits = new Set([...Object.keys(spin.valueAfterModifiers), ...Object.keys(spin.fruitGrant), ...Object.keys(spin.newRemainders)]);
+  nonNeg(`${path}.pointGrant`, spin.pointGrant);
+  if (spin.pointGrant > 0) {
+    // G-LUCK 同一局可同时送出水果灯与积分灯；只有普通单格局仍要求“水果与积分分离”。
+    if (fruits.size > 0 && spin.luck === null) v.push(`${path}.pointGrant 与水果奖励不能同时存在（上局水果与上局得分分离）`);
+    if (spin.credit === null) v.push(`${path}.pointGrant 需要机台分账`);
+  }
+  // 与当前配置一致时，特殊符号中奖必须是积分局、四果中奖必须是水果局（旧配置快照按当时规则，不追改）。
+  // 例外：m1-economy-4 原文没有积分符号，但 R5B 初版曾在未升版的 e4 下写过 pointGrant 局（未发布、仅工作树）；
+  // 这类快照按“已发奖的旧局”接受，不重算、不补发。当前配置有积分符号时仍逐局核对。
+  if (config && spin.configId === config.key && config.machine.pointSymbols.length > 0) {
+    const pointHit = spin.base.some((b) => b.rawScore > 0 && config.machine.pointSymbols.includes(b.symbolId));
+    if (pointHit !== (spin.pointGrant > 0)) v.push(`${path}.pointGrant 与命中图案的奖励方式不一致`);
+  }
   for (const fruit of fruits) {
     const value = spin.valueAfterModifiers[fruit];
     const qty = spin.fruitGrant[fruit];
@@ -322,7 +446,13 @@ function checkOrders(state: GameState, config: GameConfig | undefined, v: string
   }
   if (orders.history.length > ORDER_HISTORY_CAP) v.push(`orders.history 超过 ${ORDER_HISTORY_CAP} 条`);
   if (config) {
-    if (orders.offered.length > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
+    // Public offers are retained archival records; generation still enforces its
+    // eligible pool cap, including public offers when that source is enabled.
+    const communityPending = state.community.openIds.filter((id) => {
+      const opp = state.community.opportunities[id];
+      return opp?.status === 'pending' && opp.orderId === null;
+    }).length;
+    if (orders.offered.filter(id => orders.byId[id]?.sourceKind !== 'public').length + communityPending > config.orders.poolCap) v.push('待接订单超过 ORDER_POOL_CAP');
     if (orders.active.length > config.orders.activeCap) v.push('履约中订单超过 ORDER_ACTIVE_CAP');
   }
 }
@@ -516,6 +646,20 @@ function checkCustomers(state: GameState, config: GameConfig | undefined, v: str
               v.push(`${path}.interaction.fruitId 不是配置中的水果 ${interaction.fruitId}`);
             }
           }
+          if (interaction.kind === 'purchase') {
+            nonNeg(`${path}.interaction.qty`, interaction.qty);
+            if (interaction.qty !== 1) v.push(`${path}.interaction.qty 必须为 1`);
+            if (config && !config.fruits.some((f) => f.id === interaction.fruitId)) {
+              v.push(`${path}.interaction.fruitId 不是配置中的水果 ${interaction.fruitId}`);
+            }
+            if (!Number.isSafeInteger(interaction.priceMinor) || interaction.priceMinor <= 0) {
+              v.push(`${path}.interaction.priceMinor 必须为正整数`);
+            }
+            // 没成交就不可能形成入群结果；成交后是否入群仍由 joined 证据与结束原因核对。
+            if (!interaction.bought && interaction.converted) {
+              v.push(`${path}.interaction 未成交却记录为转化成功`);
+            }
+          }
         }
       } else if (interaction !== null) {
         v.push(`${path} 未结算互动却记录为 ${String(visit.endReason)}`);
@@ -580,7 +724,10 @@ function checkBox(state: GameState, config: GameConfig | undefined, v: string[],
   }
   if (box.status === 'opening') {
     if (box.revealIndex !== 0 || box.revealElapsedMs !== 0) v.push('boxes 入场阶段不应有揭晓进度');
-    if (config && state.timers.boxOpenElapsedMs >= config.boxes.openMs) v.push('boxes 入场进度已满却仍在 opening');
+    // #217同配置版本从2秒改为1秒：保留旧档1～2秒的合法进度，下一Tick按新阈值转段。
+    // 新命令不会产生此区间；仅兼容本次已知旧上限，不接受超出旧2秒或其他配置。
+    const openingLimit = config?.key === 'm1@m1-economy-6' && config.boxes.openMs === 1000 ? 2000 : config?.boxes.openMs;
+    if (openingLimit !== undefined && state.timers.boxOpenElapsedMs >= openingLimit) v.push('boxes 入场进度已满却仍在 opening');
   }
   if (box.status === 'revealing') {
     if (state.timers.boxOpenElapsedMs !== 0) v.push('boxes 揭晓阶段 timers.boxOpenElapsedMs 必须为 0');
@@ -622,7 +769,12 @@ function checkFruitMigration(state: GameState, v: string[], nonNeg: NonNeg): voi
   if (record === null) return;
   const path = 'flags.fruitRuleMigration';
   // 四果迁移后又经目录迁移（#115）、机台迁移（#120）时，四果记录指向下一跳的来源配置，形成连续链。
-  const expectedTarget = state.flags.catalogMigration?.fromConfigId ?? state.flags.machineMigration?.fromConfigId ?? state.configId;
+  const expectedTarget =
+    state.flags.catalogMigration?.fromConfigId ??
+    state.flags.machineMigration?.fromConfigId ??
+    state.flags.pointRuleMigration?.fromConfigId ??
+    state.flags.luckRuleMigration?.fromConfigId ??
+    state.configId;
   if (record.toConfigId !== expectedTarget) v.push(`${path}.toConfigId 与存档配置不一致`);
   if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
   nonNeg(`${path}.atSeq`, record.atSeq);
@@ -700,8 +852,9 @@ function checkCatalogMigration(state: GameState, v: string[], nonNeg: NonNeg): v
   const record = state.flags.catalogMigration;
   if (record === null) return;
   const path = 'flags.catalogMigration';
-  // 之后又经机台迁移（#120）时，目录记录指向机台迁移的来源配置。
-  if (record.toConfigId !== (state.flags.machineMigration?.fromConfigId ?? state.configId)) v.push(`${path}.toConfigId 与存档配置不一致`);
+  // 之后又经机台迁移（#120）／积分迁移（#141）／LUCK 迁移时，目录记录指向下一跳的来源配置。
+  const nextFrom = state.flags.machineMigration?.fromConfigId ?? state.flags.pointRuleMigration?.fromConfigId ?? state.flags.luckRuleMigration?.fromConfigId ?? state.configId;
+  if (record.toConfigId !== nextFrom) v.push(`${path}.toConfigId 与存档配置不一致`);
   if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
   nonNeg(`${path}.atSeq`, record.atSeq);
   if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
@@ -718,7 +871,8 @@ function checkMachineMigration(state: GameState, v: string[], nonNeg: NonNeg): v
   const record = state.flags.machineMigration;
   if (record === null) return;
   const path = 'flags.machineMigration';
-  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  // 之后又经特殊符号积分迁移（#141 R5B）／LUCK 迁移时，机台记录指向下一跳的来源配置。
+  if (record.toConfigId !== (state.flags.pointRuleMigration?.fromConfigId ?? state.flags.luckRuleMigration?.fromConfigId ?? state.configId)) v.push(`${path}.toConfigId 与存档配置不一致`);
   if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
   nonNeg(`${path}.atSeq`, record.atSeq);
   if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
@@ -726,6 +880,40 @@ function checkMachineMigration(state: GameState, v: string[], nonNeg: NonNeg): v
   nonNeg(`${path}.legacyComponents`, record.legacyComponents);
   if (record.legacyComponents > record.components) v.push(`${path}.legacyComponents 超过组件数`);
   if (state.machine.credit === null) v.push(`${path} 存在但没有机台账`);
+}
+
+/**
+ * 特殊符号积分规则迁移记录自洽（#141 R5B）：指向当前配置、来源不同、序号不超前；记录的目标积分符号与当前配置一致。
+ * 旧局快照不因该记录被追改：pendingSpin／lastSpin 的 configId 与果篮结果按原样保留。
+ */
+function checkPointMigration(state: GameState, config: GameConfig | undefined, v: string[], nonNeg: NonNeg): void {
+  const record = state.flags.pointRuleMigration;
+  if (record === null || record === undefined) return;
+  const path = 'flags.pointRuleMigration';
+  if (record.toConfigId !== (state.flags.luckRuleMigration?.fromConfigId ?? state.configId)) v.push(`${path}.toConfigId 与存档配置不一致`);
+  if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
+  nonNeg(`${path}.atSeq`, record.atSeq);
+  if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
+  for (const id of record.fromPointSymbols) if (typeof id !== 'string' || id === '') v.push(`${path}.fromPointSymbols 含无效图案`);
+  if (record.toPointSymbols.length === 0) v.push(`${path}.toPointSymbols 不能为空`);
+  if (config !== undefined && record.toPointSymbols.join(',') !== config.machine.pointSymbols.join(',')) {
+    v.push(`${path}.toPointSymbols 与当前配置的积分符号不一致`);
+  }
+}
+
+/**
+ * G-LUCK 规则迁移记录自洽：指向当前配置、来源不同、序号不超前；只记录 5→6 的开关变化。
+ * 旧局快照按原 configId 保留，不因该记录重抽或追改。
+ */
+function checkLuckMigration(state: GameState, v: string[], nonNeg: NonNeg): void {
+  const record = state.flags.luckRuleMigration;
+  if (record === null || record === undefined) return;
+  const path = 'flags.luckRuleMigration';
+  if (record.toConfigId !== state.configId) v.push(`${path}.toConfigId 与存档配置不一致`);
+  if (record.fromConfigId === record.toConfigId) v.push(`${path} 来源与目标配置相同`);
+  nonNeg(`${path}.atSeq`, record.atSeq);
+  if (record.atSeq > state.seq) v.push(`${path}.atSeq 超过 seq`);
+  if (record.fromSpecialsEnabled !== false || record.toSpecialsEnabled !== true) v.push(`${path} 特殊奖开关记录无效`);
 }
 
 function checkLedger(state: GameState, v: string[]): void {

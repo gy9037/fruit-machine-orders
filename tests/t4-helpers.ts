@@ -99,7 +99,7 @@ export function driver(cfg: GameConfig, initial?: GameState) {
       return r.events;
     },
     /**
-     * 机台分账（#120）测试便利：按当前押分把机台补到恰好够开一局（真实 InsertCoins 命令，投入差额整分币），
+     * 机台分账（#120）测试便利：按当前押分把水果机补到恰好够开一局（真实 InsertCoins 命令，投入差额整分币），
      * 再 StartSpin。旧配置不投币。只用于“需要一局开奖”的既有用例；分账本身见 credit-120.test.ts。
      */
     fundAndSpin(): DomainEvent[] {
@@ -132,3 +132,9 @@ export function driver(cfg: GameConfig, initial?: GameState) {
 
 export const types = (events: DomainEvent[]): string[] => events.map((e) => e.type);
 export const available = (s: GameState): number => s.wallet.cash - s.wallet.frozen;
+
+/** Historical public-contract setup for existing money/freeze/replay regressions.
+ * Current hidden/default policy tests must use driver(), not this explicit opt-in. */
+export function publicOrderDriver(cfg: GameConfig, initial?: GameState) {
+  return driver({ ...cfg, features: { ...cfg.features, publicOrders: true } }, initial);
+}

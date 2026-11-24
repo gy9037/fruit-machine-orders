@@ -47,6 +47,7 @@ export interface MountOptions {
   today?: () => string;
   guide?: boolean;
   audio?: AppOptions['audio'];
+  music?: AppOptions['music'];
 }
 
 let mounted: HTMLElement[] = [];
@@ -84,6 +85,7 @@ export async function mount(opts: MountOptions = {}): Promise<Harness> {
     ...(opts.defaultNow ? {} : { now: () => clock }),
     ...(opts.today ? { today: opts.today } : {}),
     ...(opts.audio ? { audio: opts.audio } : {}),
+    ...(opts.music ? { music: opts.music } : {}),
   });
   apps.push(app);
   return {
@@ -129,21 +131,29 @@ export const key = (init: KeyboardEventInit): void => {
   document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
 };
 
-/** R1：主画面是场景；机台操作在抽屉里。 */
+/** R1：主画面是场景；水果机操作在抽屉里。 */
 export function openMachine(h: Harness): void {
   h.click('[data-action=nav][data-arg=machine]');
 }
 
-/** UI-01：场景大门 → 目的地遮罩 → 旧货铺老板。 */
+/** UI-01：场景大门 → 目的地遮罩 → 杂货铺老板。 */
 export function openShop(h: Harness): void {
   h.click('[data-testid=hs-door]');
   h.click('[data-testid=door-destination-shop]');
 }
 
-/** UI-01：进入旧货铺后再打开“淘货”选箱页。 */
+/** UI-01：进入杂货铺后再打开“淘货”选箱页。 */
 export function openShopBoxes(h: Harness): void {
   openShop(h);
   h.click('[data-testid=shop-browse]');
+}
+
+/** #147 改装页真实安装修理件：待装零件候选 → 机芯修理位 → 确认安装 → 确认层。 */
+export function installRepairPart(h: Pick<Harness, 'click'>, role: 'drive' | 'power'): void {
+  h.click(`[data-testid=ws-repair-cand-${role}]`);
+  h.click('[data-testid=ws-repair-bay]');
+  h.click('[data-testid=ws-confirm]');
+  h.click('[data-testid=dialog-confirm]');
 }
 
 /** 模拟页面隐藏／显示（visibilityState + visibilitychange）。 */
@@ -155,9 +165,15 @@ export function setHidden(hidden: boolean): void {
 export { newState };
 
 /**
- * #120 机台分账：开奖前按真实界面“投 X 币补够本次押分”按钮把机台补到够押（真实 InsertCoins 命令）；
+ * #120 机台分账：开奖前按真实界面“投 X 币补够本次押分”按钮把水果机补到够押（真实 InsertCoins 命令）；
  * 已够或旧配置时没有该按钮，不操作。只用于“需要一局开奖”的既有界面用例；投退币界面另测。
  */
 export function fillCredits(h: Pick<Harness, 'root' | 'click'>): void {
   if (h.root.querySelector('[data-testid=credit-fill]') !== null) h.click('[data-testid=credit-fill]');
+}
+
+/** Explicit historical public-contract UI; default mount() remains current/default-off. */
+export function mountPublicContract(opts: MountOptions = {}) {
+  const config = opts.config ?? sampleConfig();
+  return mount({ ...opts, config: { ...config, features: { ...config.features, publicOrders: true } } });
 }

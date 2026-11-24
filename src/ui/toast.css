@@ -1,0 +1,14 @@
+/* #190 Keep the feedback rail reserved even when empty: dismissing a notice
+   must not rescale the artwork. Long text scrolls inside this fixed rail. */
+.app .game-content { padding-bottom: var(--toast-h, 0px); }
+.app .game-content > .toast-stack {
+  position: fixed; inset: auto 0 56px; width: 100%; height: 52px; max-height: 52px;
+  gap: 0; padding: 0; overflow: auto; overscroll-behavior: contain;
+  background: #0d0e0d; z-index: 80;
+}
+.app .toast { width: 100%; min-height: 52px; margin: 0; border-radius: 0; padding: 4px 12px; align-items: center; }
+.toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast-remaining { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.app .toast [data-action="toast-dismiss"] { position: sticky; top: 4px; align-self: flex-start; flex: none; min-width: 44px; min-height: 44px; padding: 4px; }
+.app .game-content .drawer { bottom: var(--toast-h, 0px); }
+.app .game-content .music-dock { bottom: calc(var(--toast-h, 0px) + 56px); }

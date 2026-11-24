@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkInvariants, fruitMigrationHolds, migrateFruitRules, offerOrders } from '../src/domain';
+import { apply, checkInvariants, fruitMigrationHolds, migrateFruitRules, offerOrders } from '../src/domain';
 import type { GameState, Order } from '../src/domain';
 import { decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
@@ -30,14 +30,14 @@ function affectedState(): GameState {
 // ── P1-1 受影响旧客户档暂缓迁移 ─────────────────────────
 
 describe('#103 修复 P1-1：已入群／已发现退役果偏好、无候选覆盖的旧客户档暂缓迁移 [合法虚构前置档]', () => {
-  it('对照：旧规则下该客户可获归属订单，新规则下为 0（不迁移的理由，不是自动有损迁移授权）', () => {
+  it('对照：订单来源允许已入群客户回退，仍不授权改写已知退役偏好或越过暂缓保护', () => {
     const s = affectedState();
     const count = (cfg: typeof config): number => {
       const made = offerOrders(s, { ...cfg, orders: { ...cfg.orders, poolCap: 200 } }, 200, s.seq + 1).state;
       return made.orders.offered.map((id) => made.orders.byId[id]!).filter((o: Order) => o.customerId === 'cu_000001').length;
     };
     expect(count(legacy)).toBeGreaterThan(0);
-    expect(count(config)).toBe(0);
+    expect(count(config)).toBeGreaterThan(0); // #255 falls back to joined customers; preference rewriting remains unauthorized.
     expect(fruitMigrationHolds(s, config)).toEqual([{ customerId: 'cu_000001', name: '街坊', fruitId: 'pear' }]);
     expect(migrateFruitRules(s, legacy, config)).toMatchObject({ ok: false });
   });
@@ -296,12 +296,17 @@ describe('#103 修复：迁移备份刷新后可发现、可导出，沿三份�
 
 // ── P2 横幅避让 ─────────────────────────────────────────
 
-describe('#103 修复 P2：抽屉从横幅下沿开始 [CSS 规则检查，几何由浏览器 QA 复验]', () => {
-  it('所有抽屉 top 取 --banner-h；手机外壳高度扣除横幅；App 实测横幅高度写入变量', async () => {
+describe('#103 修复 P2 → #139：抽屉从横幅下沿开始，手机舞台按横幅以下视口等比缩放 [源码/规则检查，几何由 1280/1440 截图复验]', () => {
+  it('所有抽屉 top 取 --banner-h；手机舞台缩放读取扣横幅后的视口；App 实测横幅高度写入变量', async () => {
     const style = readFileSync(join(process.cwd(), 'src/ui/style.css'), 'utf8');
     expect(style).toMatch(/\.drawer \{\s*position: fixed;\s*top: var\(--banner-h, 0px\);/);
+    // #139：手机改为固定 1586×992 舞台，外壳高度不再由 CSS 100dvh 计算；
+    // 横幅避让由 app.ts 的 --phone-scale 读取「innerHeight − 横幅高度」保证。
+    const app = readFileSync(join(process.cwd(), 'src/ui/app.ts'), 'utf8');
+    expect(app).toContain('- this.regions.banner.offsetHeight');
+    expect(app).toContain("el.style.setProperty('--phone-scale'");
     const phone = readFileSync(join(process.cwd(), 'src/ui/phone.css'), 'utf8');
-    expect(phone).toContain('calc(100dvh - 100px - var(--banner-h, 0px))');
+    expect(phone).toContain('scale(var(--phone-scale, 1))');
     const h = await mount({ storage: seededStorage(buildLegacy().text) });
     h.click('[data-testid=scene-order-note]');
     expect(h.root.querySelector('[data-testid=banner-fruit-rules]')).not.toBeNull();
@@ -317,17 +322,28 @@ describe('#103 修复 P2：抽屉从横幅下沿开始 [CSS 规则检查，几�
 describe('#103 修复：真实已完成订单／客户履约历史在迁移中原样保留 [合法虚构前置档：真实命令]', () => {
   it('旧规则下真实交付公开单与梁叔客户单、拒绝、取消、到期后迁移：历史、履约摘要、统计、账本逐项不变', () => {
     const d = legacyDriver(legacySeed());
+    const publicSmall = d.s().orders.offered.map(id => d.s().orders.byId[id]!).find(o => o.templateId === 'small')!;
+    expect(publicSmall.sourceKind).toBe('public');
+    d.spin('apple', 'apple_1', true, 5); d.spin('orange', 'orange_2');
+    d.send({ type: 'AcceptOrder', orderId: publicSmall.id }); d.send({ type: 'DeliverOrder', orderId: publicSmall.id });
     d.replace(withCustomers(d.s(), true));
-    // 只拒绝待接单、按真实补单节奏刷新，直到出现归属梁叔（梨偏好）的中单。
+    // 有具名成员后，逐成员调度不再按偏好权重刷中单。这里仍用原来的归属补单造出梁叔的中单，
+    // 之后的接单、交付、取消、到期和迁移都走真实命令。
+    let state = d.s();
     let customerOrder: Order | undefined;
-    for (let i = 0; i < 30 && customerOrder === undefined; i++) {
-      const offered = d.s().orders.offered.map((id) => d.s().orders.byId[id]!);
+    for (let i = 0; i < 40 && customerOrder === undefined; i++) {
+      const offered = state.orders.offered.map((id) => state.orders.byId[id]!);
       customerOrder = offered.find((o) => o.customerId === 'cu_000001' && o.templateId === 'medium');
       if (customerOrder !== undefined) break;
-      for (const o of offered) d.send({ type: 'RejectOrder', orderId: o.id });
-      d.tick(90_000);
+      for (const o of offered) {
+        const rejected = apply(state, { type: 'RejectOrder', orderId: o.id, meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 } }, { config: legacy });
+        if (!rejected.ok) throw new Error(`${rejected.reason} ${rejected.detail ?? ''}`);
+        state = rejected.state;
+      }
+      state = offerOrders(state, legacy, legacy.orders.poolCap, state.seq + 1).state;
     }
     if (customerOrder === undefined) throw new Error('未生成梁叔客户单');
+    d.replace(state);
     const small = d.s().orders.offered.map((id) => d.s().orders.byId[id]!).find((o) => o.templateId === 'small');
     // 备货：梨 25、西瓜 20、苹果 100、橘子 25（固定落点、真实开奖）。
     d.spin('bell', 'bell_2');
@@ -336,10 +352,7 @@ describe('#103 修复：真实已完成订单／客户履约历史在迁移中�
     d.spin('orange', 'orange_2');
     d.send({ type: 'AcceptOrder', orderId: customerOrder.id });
     d.send({ type: 'DeliverOrder', orderId: customerOrder.id });
-    if (small !== undefined) {
-      d.send({ type: 'AcceptOrder', orderId: small.id });
-      d.send({ type: 'DeliverOrder', orderId: small.id });
-    }
+    expect(d.s().orders.byId[publicSmall.id]!.status).toBe('delivered');
     // 取消一张、让一张到期（真实计时）。
     const next = (): Order => d.s().orders.byId[d.s().orders.offered[0]!]!;
     if (d.s().orders.offered.length === 0) d.tick(90_000);

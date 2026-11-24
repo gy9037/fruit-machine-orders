@@ -1,3 +1,4 @@
+import { expectedMigratedOrders } from './helpers';
 import { describe, expect, it } from 'vitest';
 import { commandId, checkInvariants } from '../src/domain';
 import type { GameState } from '../src/domain';
@@ -6,7 +7,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { ready118, completed118 } from './first-repair-helpers';
 import { sampleConfig, historicalInitialState, SEED } from './helpers';
 import { makeTab, MockLockManager, saveManager } from './t5-helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 import { localDate } from '../src/app/local-date';
 
 const config = sampleConfig();
@@ -18,7 +19,7 @@ describe('#118 R1 retained evidence', () => {
     d.ok({ type: 'Noop' });
     const state = structuredClone(d.s());
     const f = state.firstRepair;
-    if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('fixture');
+    if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending') throw new Error('fixture');
     expect(decodeEnvelope(JSON.stringify(buildEnvelope(state, { seq: 1, savedAt: 1, gameVersion: 'test', writer: { writerId: 'test', writerGeneration: 1 } })), { config: sampleConfig() }).ok).toBe(true);
     const id = commandId({ sessionId: state.sessionId, seq: state.lastCommandSeq });
     f.calibration = { ...f.calibration, status: 'completed', complete: { commandId: id, ref: `calibration-grant:${id}`, seq: state.seq } };
@@ -55,7 +56,8 @@ describe('#118 R1 retained evidence', () => {
     expect(saves.validateImport(encode(d.s())).ok).toBe(true);
   });
   it('schema8 pending plus frozen order and waiting customer migrate intact and settle original spin once', async () => {
-    const d = driver(config, historicalInitialState({ config, seed: SEED, sessionId: 'old-round1', createdOn: localDate() }));
+    const today = '2026-11-06';
+    const d = driver(config, historicalInitialState({ config, seed: SEED, sessionId: 'old-round1', createdOn: today }));
     d.ok({ type: 'StartCustomerFlow' });
     d.advance(d.s().customers.nextVisitAtMs - d.s().timers.visitElapsedMs);
     expect(d.s().customers.activeVisitId).not.toBeNull();
@@ -64,20 +66,28 @@ describe('#118 R1 retained evidence', () => {
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 }); d.fundAndSpin();
     const pending = structuredClone(d.s());
     const { firstRepair, ...old } = pending;
-    const raw = encode({ ...old, schemaVersion: 8 } as GameState);
+    // v10 前的存档没有 pointGrant：显式投影掉，再编码为 v8 历史文本。
+    const spins = structuredClone(old.machine) as Record<string, any>;
+    for (const spin of [spins.pendingSpin, spins.lastSpin]) if (spin) delete spin.pointGrant;
+    const flags = { ...(old.flags as unknown as Record<string, unknown>) };
+    delete flags.pointRuleMigration; // v11
+    const raw = encode({ ...old, flags, machine: spins as GameState['machine'], schemaVersion: 8 } as unknown as GameState);
     const decoded = decodeEnvelope(raw, { config });
     if (!decoded.ok) throw new Error(decoded.detail);
-    expect(decoded.state).toEqual({ ...pending, firstRepair: { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: pending.seq } });
+    expect(decoded.state).toEqual({ ...pending, orders: expectedMigratedOrders(pending.orders), firstRepair: { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: pending.seq } });
     d.ok({ type: 'CompleteSpin', spinId: pending.machine.pendingSpin!.spinId });
     const storage = new MemoryStorage(); storage.put(SAVE_KEYS.slotA, raw); const locks = new MockLockManager();
-    const a = makeTab({ storage, locks, tabId: 'old-migration' }); await a.start();
-    const expected = { ...d.s(), firstRepair: decoded.state.firstRepair };
+    const a = makeTab({ storage, locks, tabId: 'old-migration', today: () => today }); await a.start();
+    // 真实Game注入本地日期，加载后完成历史pending也属于今天；纯Store oracle未注入墙钟。
+    const fruits = Object.values(pending.machine.pendingSpin!.fruitGrant).reduce((n, qty) => n + qty, 0);
+    expect(pending.tasks.daily.counters.spins).toBe(0);
+    const expected = { ...d.s(), orders: expectedMigratedOrders(d.s().orders), firstRepair: decoded.state.firstRepair, tasks: { ...d.s().tasks, daily: { ...d.s().tasks.daily, counters: { ...d.s().tasks.daily.counters, spins: 1, fruits: Math.min(500, fruits), fruitSpins: fruits > 0 ? 1 : 0 } } } };
     expect(a.getState()).toEqual(expected);
     expect(a.getState()!.wallet).toEqual(pending.wallet);
-    expect(a.getState()!.orders).toEqual(pending.orders); expect(a.getState()!.customers).toEqual(pending.customers);
+    expect(a.getState()!.orders).toEqual(expectedMigratedOrders(pending.orders)); expect(a.getState()!.customers).toEqual(pending.customers);
     expect(checkInvariants(a.getState()!, config)).toEqual([]);
     a.close();
-    const b = makeTab({ storage, locks, tabId: 'old-reload' }); await b.start();
+    const b = makeTab({ storage, locks, tabId: 'old-reload', today: () => today }); await b.start();
     expect(b.getState()).toEqual(expected); b.close();
   });
 });

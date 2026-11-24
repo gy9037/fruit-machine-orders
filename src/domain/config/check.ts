@@ -3,8 +3,10 @@
 
 import { BOX_ITEM_SIZES } from '../box-layout';
 import { ratioLe } from '../math';
+import { singleBetExpectedValue } from '../rtp';
 import type { Ratio } from '../math';
 import type { ComponentEffect, GameConfig } from './types';
+import { POINT_REWARD_KEY } from './types';
 
 export const MACHINE_CELL_COUNT = 24;
 export const MACHINE_SYMBOL_COUNT = 8;
@@ -14,7 +16,7 @@ export const MAX_RTP_CAP: Ratio = { num: 99, den: 100 };
 
 /**
  * [资料] S1 说明书各图案倍率集合（docs/research/fruit-machine.md；02-economy §2.2）。
- * BAR 25／50／100 已确认。这里只约束倍率取值，格数与权重是项目设定。
+ * BAR 25／50／100 为旧配置（specialsEnabled=false）的集合；这里只约束倍率取值，格数与权重是项目设定。
  */
 export const S1_MULTIPLIERS: Readonly<Record<string, readonly number[]>> = {
   apple: [5],
@@ -25,6 +27,21 @@ export const S1_MULTIPLIERS: Readonly<Record<string, readonly number[]>> = {
   star: [2, 30],
   seven: [2, 40],
   bar: [25, 50, 100],
+};
+
+/**
+ * G-LUCK 候选规则（specialsEnabled=true）的倍率集合：7 个图案统一 ×3 小图，取消 BAR25，BAR 只用 60／120。
+ * 这是候选配置，不是原厂参数；旧配置仍用 S1_MULTIPLIERS 校验。
+ */
+export const LUCK_S1_MULTIPLIERS: Readonly<Record<string, readonly number[]>> = {
+  apple: [3, 5],
+  orange: [3, 10],
+  papaya: [3, 15],
+  bell: [3, 20],
+  watermelon: [3, 20],
+  star: [3, 30],
+  seven: [3, 40],
+  bar: [60, 120],
 };
 
 /** provenance 中必须出现的来源标签之一。 */
@@ -56,7 +73,11 @@ export function checkGameConfig(config: GameConfig): string[] {
   if (machine.bet.max < machine.bet.min) err('params.MAX_BET_PER_SYMBOL', '不得小于 MIN_BET');
   if (!isPositiveInt(machine.bet.coinMinor)) err('params.BET_COIN_MINOR', '必须为正');
   if (!isPositiveInt(machine.scoreToFruit.scoreValueMinor)) err('params.SCORE_VALUE_MINOR', '必须为正');
-  if (machine.specialsEnabled) err('params.SPECIAL_AWARDS_ENABLED', 'M1 未定义特殊奖规则，必须为 false');
+  if (isPositiveInt(machine.scoreToFruit.scoreValueMinor) && isPositiveInt(machine.bet.max) && machine.cells.some(cell => isPositiveInt(cell.multiplier) && BigInt(machine.bet.max) * BigInt(cell.multiplier) * BigInt(machine.scoreToFruit.scoreValueMinor) > BigInt(Number.MAX_SAFE_INTEGER))) {
+    err('params.SCORE_VALUE_MINOR', '最大押分与格位倍率的奖励乘积超出安全整数，无法安全结算');
+  }
+  const luckMode = machine.specialsEnabled;
+  const multipliers = luckMode ? LUCK_S1_MULTIPLIERS : S1_MULTIPLIERS;
 
   // 水果与图案
   const fruitIds = new Set(config.fruits.map((f) => f.id));
@@ -72,11 +93,20 @@ export function checkGameConfig(config: GameConfig): string[] {
     if (s.fruits.length === 0) err(path, '至少需要一种奖励水果');
     for (const fid of s.fruits) if (!fruitIds.has(fid)) err(path, `引用了不存在的水果 ${fid}`);
     for (const fid of duplicates(s.fruits)) err(path, `水果 ${fid} 在同一图案中重复`);
-    if (!(s.id in S1_MULTIPLIERS)) err(path, '不是 S1 图案');
+    if (!(s.id in multipliers)) err(path, '不是 S1 图案');
   }
   // 单果图案之间不得共用水果；果篮可与单果图案共享水果（#103 等价值果篮）。
   for (const fid of duplicates(machine.symbols.filter((s) => s.fruits.length === 1).map((s) => s.fruits[0] ?? ''))) {
     err('params.SYMBOL_REWARD_MAP', `水果 ${fid} 被多个单果图案映射`);
+  }
+  // #141 R5B：特殊符号直接加机台积分——必须是有机台分账的模式；只能列多果（特殊）图案，四果单果不得改为积分。
+  uniq(`params.${POINT_REWARD_KEY}`, machine.pointSymbols);
+  for (const sid of machine.pointSymbols) {
+    const path = `params.${POINT_REWARD_KEY}.${sid}`;
+    const symbol = machine.symbols.find((s) => s.id === sid);
+    if (symbol === undefined) err(path, `引用了不存在的图案 ${sid}`);
+    else if (symbol.fruits.length < 2) err(path, '四果单果图案必须继续出果，不能直接加积分');
+    if (config.upgrades === null) err(path, '直接加机台积分需要机台分账（升级模式配置）');
   }
   const produced = producedFruitIds(config);
   for (const key of config.migratesFrom) if (key === config.key) err('migrates_from', '不得包含当前配置自身');
@@ -87,16 +117,71 @@ export function checkGameConfig(config: GameConfig): string[] {
     err('params.SLOT_TABLE', `必须恰好 ${MACHINE_CELL_COUNT} 格，实际 ${machine.cells.length}`);
   }
   uniq('params.SLOT_TABLE', machine.cells.map((c) => c.id));
+  const luckCells = machine.cells.filter((c) => c.symbolId === null);
   for (const c of machine.cells) {
     const path = `params.SLOT_TABLE[${c.index}]`;
-    if (!symbolIds.has(c.symbolId)) err(`${path}.symbol`, `引用了不存在的图案 ${c.symbolId}`);
-    const allowed = S1_MULTIPLIERS[c.symbolId];
-    if (allowed !== undefined && !allowed.includes(c.multiplier)) {
-      err(`${path}.multiplier`, `${c.multiplier} 不在 S1 ${c.symbolId} 倍率集合 ${allowed.join('/')}`);
+    const symbolId = c.symbolId;
+    if (symbolId === null) {
+      if (c.tier !== 'luck') err(`${path}.tier`, '无图案格必须是 LUCK');
+      if (c.multiplier !== 0) err(`${path}.multiplier`, 'LUCK 格不得有倍率');
+      continue;
     }
+    if (c.tier === 'luck') err(`${path}.tier`, '有图案格不能标为 LUCK');
+    if (!symbolIds.has(symbolId)) err(`${path}.symbol`, `引用了不存在的图案 ${symbolId}`);
+    const allowed = multipliers[symbolId];
+    if (allowed !== undefined && !allowed.includes(c.multiplier)) {
+      err(`${path}.multiplier`, `${c.multiplier} 不在${luckMode ? ' G-LUCK' : ' S1'} ${symbolId} 倍率集合 ${allowed.join('/')}`);
+    }
+    if (symbolId === 'bar' && luckMode) {
+      const want = c.multiplier === 60 ? 'bar60' : c.multiplier === 120 ? 'bar120' : null;
+      if (want !== c.tier) err(`${path}.tier`, `BAR 倍率 ${c.multiplier} 与档位 ${c.tier} 不一致`);
+    } else if (c.tier !== 'big' && c.tier !== 'small') {
+      err(`${path}.tier`, `普通图案档位必须是 big／small，实际 ${c.tier}`);
+    } else if (luckMode && (c.multiplier === 3) !== (c.tier === 'small')) {
+      err(`${path}.tier`, `倍率 ${c.multiplier} 与档位 ${c.tier} 不一致（小图统一 ×3）`);
+    }
+  }
+  if (luckMode) {
+    if (luckCells.length !== 2) err('params.SLOT_TABLE', `G-LUCK 必须恰好 2 个 LUCK 格，实际 ${luckCells.length}`);
+    if (machine.cells.length - luckCells.length !== 22) err('params.SLOT_TABLE', 'G-LUCK 必须恰好 22 个普通格');
+  } else if (luckCells.length > 0) {
+    err('params.SLOT_TABLE', 'SPECIAL_AWARDS_ENABLED=false 的旧配置不得含 LUCK 格');
   }
   for (const s of machine.symbols) {
     if (!machine.cells.some((c) => c.symbolId === s.id)) err('params.SLOT_TABLE', `图案 ${s.id} 没有任何格位`);
+  }
+  // G-LUCK 赠送表：开关与配置必须一致；旧配置不得残留，新配置必须完整。
+  if (luckMode) {
+    const luck = machine.luck;
+    if (luck === null) {
+      err('params.LUCK_AWARDS', 'SPECIAL_AWARDS_ENABLED=true 时必须提供赠送表');
+    } else {
+      if (luck.profileId === '') err('params.LUCK_AWARDS.profile', '必须指定赠送权重档位');
+      if (luck.giftCounts.length === 0) err('params.LUCK_AWARDS.gift_count_weights', '至少需要一档灯数');
+      const seen = new Set<number>();
+      for (const item of luck.giftCounts) {
+        if (!Number.isSafeInteger(item.lamps) || item.lamps < 0 || item.lamps > 3) err('params.LUCK_AWARDS.gift_count_weights', `灯数 ${item.lamps} 必须在 0—3`);
+        if (seen.has(item.lamps)) err('params.LUCK_AWARDS.gift_count_weights', `灯数 ${item.lamps} 重复`);
+        seen.add(item.lamps);
+        if (!Number.isSafeInteger(item.weight) || item.weight <= 0) err('params.LUCK_AWARDS.gift_count_weights', '权重必须为正整数');
+      }
+      if (luck.giftCounts.reduce((a, b) => a + b.weight, 0) <= 0) err('params.LUCK_AWARDS.gift_count_weights', '权重和必须 > 0');
+      const giftIds = Object.keys(luck.giftWeights);
+      const maxLamps = Math.max(0, ...luck.giftCounts.map((g) => g.lamps));
+      if (!giftIds.includes(luck.profileId)) err('params.LUCK_AWARDS.profile', `赠送权重缺少档位 ${luck.profileId}`);
+      for (const pid of giftIds) {
+        const weights = luck.giftWeights[pid] ?? [];
+        if (weights.length !== machine.cells.length) err(`params.LUCK_AWARDS.gift_weights.${pid}`, `长度 ${weights.length} 与格数 ${machine.cells.length} 不一致`);
+        if (weights.some((w) => !Number.isSafeInteger(w) || w < 0)) err(`params.LUCK_AWARDS.gift_weights.${pid}`, '权重必须是非负整数');
+        if (weights.reduce((a, b) => a + b, 0) <= 0) err(`params.LUCK_AWARDS.gift_weights.${pid}`, '权重和必须 > 0');
+        if (weights.filter((w) => w > 0).length < maxLamps) err(`params.LUCK_AWARDS.gift_weights.${pid}`, `正权重格位少于最大灯数 ${maxLamps}`);
+        if (!(pid in machine.profiles)) err(`params.LUCK_AWARDS.gift_weights.${pid}`, `引用了不存在的 profile ${pid}`);
+      }
+      // 送灯不重复：最多 3 灯，池中至少留 20 格。
+      if (maxLamps >= machine.cells.length - 1) err('params.LUCK_AWARDS.gift_count_weights', '最大灯数必须小于格数−1');
+    }
+  } else if (machine.luck !== null) {
+    err('params.LUCK_AWARDS', 'SPECIAL_AWARDS_ENABLED=false 的旧配置不得提供赠送表');
   }
 
   // 停格权重与基础 RTP
@@ -291,7 +376,7 @@ export function checkGameConfig(config: GameConfig): string[] {
 
   // 低价兜售（#117，DR-012）：目录版必有且固定基础价 60%；每种物品的成交价必须是整数最小单位，不取整。
   const { lowPriceSale } = config;
-  if (catalogMode !== (lowPriceSale !== null)) err('params.LOW_PRICE_SALE', '目录版必须且只能与低价兜售同时启用');
+  if (catalogMode !== (lowPriceSale !== null)) err('params.LOW_PRICE_SALE', '目录版必须且只能与物品回收同时启用');
   if (lowPriceSale !== null) {
     const { num, den } = lowPriceSale.ratio;
     if (num !== 3 || den !== 5) err('params.LOW_PRICE_SALE', `已批准固定 60%（3/5），配置为 ${num}/${den}`);
@@ -345,6 +430,8 @@ export function checkGameConfig(config: GameConfig): string[] {
   if (!isPositiveInt(customers.revisitCooldownMs)) err('params.CUSTOMERS.revisit_cooldown_seconds', '必须为正');
   for (const [name, rate] of [
     ['recommend_bp', customers.conversion.recommend],
+    ['purchase_bp', customers.conversion.purchase],
+    ['purchase_matched_bp', customers.conversion.purchaseMatched],
     ['gift_bp', customers.conversion.gift],
     ['gift_matched_bp', customers.conversion.giftMatched],
   ] as const) {
@@ -353,6 +440,10 @@ export function checkGameConfig(config: GameConfig): string[] {
   // 匹配偏好只应提高成功率：85% = 70% + 15pp（NS §2.5），不得反向。
   if (!ratioLe(customers.conversion.gift, customers.conversion.giftMatched)) {
     err('params.CUSTOMERS.gift_matched_bp', '不得低于 gift_bp');
+  }
+  // #141 推荐购买：匹配偏好同样只应提高成交率（80% ≥ 60%）。
+  if (!ratioLe(customers.conversion.purchase, customers.conversion.purchaseMatched)) {
+    err('params.CUSTOMERS.purchase_matched_bp', '不得低于 purchase_bp');
   }
   for (const [name, weight] of Object.entries(customers.attributionWeights)) {
     if (!isPositiveInt(weight)) err(`params.CUSTOMERS.attribution_weights.${name}`, '必须为正整数');
@@ -397,6 +488,7 @@ export function requiredProvenanceKeys(config: GameConfig): string[] {
     'source_policy.default_numeric',
     ...config.machine.cells.map((c) => `machine.cells.${c.id}.multiplier`),
     ...Object.keys(config.machine.profiles).map((id) => `machine.profiles.${id}.weights`),
+    ...(config.machine.luck === null ? [] : ['machine.luck.giftWeights']),
     ...config.items.map((i) => `items.${i.id}`),
     ...config.orders.templates.map((t) => `orders.templates.${t.id}`),
     ...config.boxes.types.map((b) => `boxes.types.${b.id}`),
@@ -424,20 +516,8 @@ function isRatioWithin(r: Ratio, cap: Ratio): boolean {
   return BigInt(r.num) * BigInt(cap.den) <= BigInt(cap.num) * BigInt(r.den);
 }
 
-/**
- * 单押某图案的基础 RTP = Σ(该图案格权重×倍率)/总权重 × SCORE_VALUE_MINOR / BET_COIN_MINOR。
- * 按基础回收价计价（尾数可独立回收，价值守恒）；BigInt 精确比较，不做浮点舍入。
- */
+/** Main and LUCK gifts share the same exact expectation as runtime loadout checks. */
 export function singleBetRtpWithin(config: GameConfig, weights: readonly number[], symbolId: string, cap: Ratio): boolean {
-  const { cells, scoreToFruit, bet } = config.machine;
-  let hit = 0n;
-  let total = 0n;
-  cells.forEach((c, i) => {
-    const w = BigInt(weights[i] ?? 0);
-    total += w;
-    if (c.symbolId === symbolId) hit += w * BigInt(c.multiplier);
-  });
-  return (
-    hit * BigInt(scoreToFruit.scoreValueMinor) * BigInt(cap.den) <= BigInt(cap.num) * total * BigInt(bet.coinMinor)
-  );
+  const payout = singleBetExpectedValue(config, weights, symbolId, 1);
+  return payout !== null && payout.num * BigInt(cap.den) <= BigInt(cap.num) * payout.den * BigInt(config.machine.bet.coinMinor);
 }

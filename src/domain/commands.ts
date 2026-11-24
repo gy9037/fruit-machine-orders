@@ -7,6 +7,13 @@ export interface CommandMeta {
 }
 
 export type Command =
+  | { type: 'ClaimTask'; meta: CommandMeta; taskId: string }
+  | { type: 'CompleteGuide'; meta: CommandMeta }
+  | { type: 'TrackGrowthStage'; meta: CommandMeta; stage: 'R1' | 'R2' | 'R3' | 'R4' }
+  | { type: 'DismissGrowthIntro'; meta: CommandMeta }
+  /** 玩家看过某一阶段的完成提示。不发奖，不改领奖记录。 */
+  | { type: 'AcknowledgeGrowthStage'; meta: CommandMeta; stage: import('./types').GrowthNoticeStage }
+  | { type: 'ClaimGrowthReward'; meta: CommandMeta; stage: 'R2' | 'R3' | 'R4' }
   | { type: 'BuyFirstRepairBox'; meta: CommandMeta }
   | { type: 'RepairPart'; meta: CommandMeta; role: import('./first-repair-types').RepairRole; itemId: string }
   | { type: 'ReclaimRepairItem'; meta: CommandMeta; itemId: string; saleRef: string }
@@ -19,6 +26,12 @@ export type Command =
   | { type: 'ClearBets'; meta: CommandMeta }
   | { type: 'StartSpin'; meta: CommandMeta }
   | { type: 'CompleteSpin'; meta: CommandMeta; spinId: string }
+  /** #267 整机 Lv1→Lv2。txnId 相同只扣一次；扣款和等级一起保存。 */
+  | { type: 'UpgradeMachine'; meta: CommandMeta; txnId: string }
+  /** #267 在已解锁的经典档和混合试跑档之间切换。超限则保持原状。 */
+  | { type: 'SetRuleProfile'; meta: CommandMeta; profile: 'classic' | 'mixed' }
+  /** 擦除累计中奖次数；不清余额、库存、押分或结算历史。开奖中不可用（通用 pending 锁）。 */
+  | { type: 'EraseAwardCounts'; meta: CommandMeta }
   | { type: 'SellFruit'; meta: CommandMeta; fruitId: string; qty: number }
   | { type: 'SellRemainder'; meta: CommandMeta; fruitId: string }
   // 订单（T3）
@@ -26,6 +39,16 @@ export type Command =
   | { type: 'RejectOrder'; meta: CommandMeta; orderId: string }
   | { type: 'CancelOrder'; meta: CommandMeta; orderId: string }
   | { type: 'DeliverOrder'; meta: CommandMeta; orderId: string }
+  /** #268 普通社群小篮：确认时立刻查库存、收款、交货。库存不足只拒绝，不接单。 */
+  | { type: 'FulfillCommunityBasket'; meta: CommandMeta; opportunityId: string }
+  /** #268 收起未接的小篮。服务结果仍要到原来的 12 小时时点才记。 */
+  | { type: 'DeclineCommunityBasket'; meta: CommandMeta; opportunityId: string }
+  /** #268 老客带新：同一事务扣 2 币并预留 6 个苹果。 */
+  | { type: 'PublishCampaign'; meta: CommandMeta; referrerId: string }
+  | { type: 'StopCampaign'; meta: CommandMeta }
+  /** #268 给已经离开的普通成员发回访券。 */
+  | { type: 'StartRevisit'; meta: CommandMeta; memberId: string }
+  | { type: 'ClaimCommunityGift'; meta: CommandMeta; rewardId: string }
   // 箱子与组件（T4）
   | { type: 'BuyBox'; meta: CommandMeta; boxTypeId: string }
   | { type: 'CollectBox'; meta: CommandMeta; boxId: string }
@@ -51,7 +74,13 @@ export type Command =
   | { type: 'DiscoverPreference'; meta: CommandMeta; visitId: string }
   // 客户转化（v0.6 2b）：赠送消耗 1 枚整果，推介不扣果；两者都只对当前 waiting 来访。
   | { type: 'GiftTaste'; meta: CommandMeta; visitId: string; fruitId: string }
+  /** 旧版免费推介（只保留给旧档命令重放；当前 UI 不再发出，改用 RecommendPurchase）。 */
   | { type: 'Recommend'; meta: CommandMeta; visitId: string }
+  /**
+   * #141 推荐购买：向当前 waiting 来访推荐买 1 枚所选整果，按目录基础价成交；
+   * 客户不买则不扣库存、不入账、不入群；成交后才扣 1 枚并收款。
+   */
+  | { type: 'RecommendPurchase'; meta: CommandMeta; visitId: string; fruitId: string }
   | { type: 'DismissVisit'; meta: CommandMeta; visitId: string }
   // 恢复与计时（T3／T5）
   | { type: 'ClaimRecovery'; meta: CommandMeta }
@@ -61,6 +90,12 @@ export type Command =
 export type CommandType = Command['type'];
 
 export const COMMAND_TYPES: readonly CommandType[] = [
+  'ClaimTask',
+  'CompleteGuide',
+  'TrackGrowthStage',
+  'DismissGrowthIntro',
+  'AcknowledgeGrowthStage',
+  'ClaimGrowthReward',
   'BuyFirstRepairBox', 'RepairPart', 'ReclaimRepairItem', 'StartCalibration', 'CompleteCalibration',
   'Noop',
   'Debug',
@@ -68,12 +103,21 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'ClearBets',
   'StartSpin',
   'CompleteSpin',
+  'UpgradeMachine',
+  'SetRuleProfile',
+  'EraseAwardCounts',
   'SellFruit',
   'SellRemainder',
   'AcceptOrder',
   'RejectOrder',
   'CancelOrder',
   'DeliverOrder',
+  'FulfillCommunityBasket',
+  'DeclineCommunityBasket',
+  'PublishCampaign',
+  'StopCampaign',
+  'StartRevisit',
+  'ClaimCommunityGift',
   'BuyBox',
   'CollectBox',
   'SellItem',
@@ -89,6 +133,7 @@ export const COMMAND_TYPES: readonly CommandType[] = [
   'DiscoverPreference',
   'GiftTaste',
   'Recommend',
+  'RecommendPurchase',
   'DismissVisit',
   'ClaimRecovery',
   'GrantDailyIncome',

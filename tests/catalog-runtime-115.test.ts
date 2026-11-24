@@ -1,3 +1,6 @@
+import { legacyPayloadBeforeCustomerPolicy, legacyConfig } from './helpers';
+import { withOrderCustomer } from './helpers';
+import { expectedMigratedOrders } from './helpers';
 // #115 验收：37 项目录掉落、固定尺寸新箱／旧箱快照、周期收购与持久化、停新 salvage、清算与迁移链。
 // 证据分类：
 // - [单元] 领域纯函数与 Store 驱动，固定种子；期望值按目录分数、手算布局或规则文字独立写出，不从实现反推；
@@ -11,6 +14,7 @@ import {
   drawRound,
   liquidationQuote,
   migrateCatalogRules,
+  migrateFruitRules,
   offerOrders,
   SCHEMA_VERSION,
 } from '../src/domain';
@@ -27,7 +31,8 @@ import fixtureV1 from './fixtures/saves/v1-basic.json';
 
 // #115 迁移以其目标配置 m1-economy-3 为当前配置回归（#120 起它是迁往 m1-economy-4 的中间一跳，续跳见 machine-migration-120）。
 const config = economy3Config();
-const e2 = economy2Config();
+// This constructor executes the historical economy-2 public-order program.
+const e2 = economy2Config(); e2.features.publicOrders = true;
 const legacyConfigs = bundledLegacyConfigs(config);
 const ACTIVE = CATALOG.items.map((i) => i.id);
 const JUNK = ['junk_gray', 'junk_green', 'junk_blue', 'junk_purple'];
@@ -52,9 +57,11 @@ function described(state: GameState): Array<[string, BoxSession['entries'][numbe
 function asV6Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
 }
 
@@ -542,7 +549,7 @@ describe('#115 出售路径 [单元]', () => {
 
 describe('#115 订单：停新 salvage，已有旧杂物单照常交付 [单元＋合法前置档]', () => {
   it('新订单不再出现 salvage；水果模板 45/25/10 在剩余模板内归一', () => {
-    let s = fresh();
+    let s = withOrderCustomer(fresh(), config);
     s = { ...s, orders: { offered: [], active: [], byId: {}, history: [] } };
     const tally: Record<string, number> = {};
     const N = 4000;
@@ -631,12 +638,12 @@ describe('#115 迁移：先备份原文、可重入、每个旧版本都实测 [
     return { ...rest, flags: flagRest };
   };
 
-  it('m1-economy-2 v6 档：资产、机台、订单、客户、尾数、已装效果全部不变，只补收购状态与记录', () => {
+  it('m1-economy-2 v6 档：资产、水果机、订单、客户、尾数、已装效果全部不变，只补收购状态与记录', () => {
     const old = e2Legal(withItems(fresh(SEED, e2), e2, [{ defId: 'ledger', slot: 'slot_2' }, { defId: 'junk_green' }]));
     const d = decode(asV6Text(old));
     expect(d).toMatchObject({ migratedFrom: 6, configMigratedFrom: e2.key, configSteps: ['catalog'] });
     expect(d.state.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(stripCatalog(d.state)).toEqual(stripCatalog(old));
+    expect(stripCatalog(d.state)).toEqual(stripCatalog({ ...old, orders: expectedMigratedOrders(old.orders), timers: { ...old.timers, refillElapsedMs: Object.values(old.customers.byId).some(c => c.joined !== null) ? old.timers.refillElapsedMs : 0 } }));
     expect(checkInvariants(d.state, config)).toEqual([]);
   });
 
@@ -649,11 +656,11 @@ describe('#115 迁移：先备份原文、可重入、每个旧版本都实测 [
       expect(chain.state.flags.fruitRuleMigration).toMatchObject({ fromConfigId: 'm1@m1-economy-1', toConfigId: e2.key });
       expect(chain.state.flags.catalogMigration).toMatchObject({ fromConfigId: e2.key, toConfigId: config.key });
       // 对照：当前配置为 m1-economy-2 时的四果迁移结果，再单独做目录迁移。
-      const fruitOnly = decodeEnvelope(text, { config: e2, legacyConfigs });
+      const fruitOnly = migrateFruitRules(legacyPayloadBeforeCustomerPolicy(text, legacyConfig()), legacyConfig(), e2);
       if (!fruitOnly.ok) throw new Error(fruitOnly.detail);
       const stepwise = migrateCatalogRules(fruitOnly.state, e2, config);
       if (!stepwise.ok) throw new Error(stepwise.detail);
-      expect(chain.state).toEqual(stepwise.state);
+      expect(chain.state).toEqual({ ...stepwise.state, orders: expectedMigratedOrders(stepwise.state.orders), timers: { ...stepwise.state.timers, refillElapsedMs: Object.values(stepwise.state.customers.byId).some(c => c.joined !== null) ? stepwise.state.timers.refillElapsedMs : 0 } });
       expect(checkInvariants(chain.state, config)).toEqual([]);
     }
     const v1 = decode(JSON.stringify(fixtureV1));

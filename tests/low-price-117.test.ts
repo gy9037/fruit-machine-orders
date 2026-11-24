@@ -1,4 +1,4 @@
-// #117 低价兜售（DR-012）：仓库物品按目录基础价 × 3/5 即时成交；周期收购、救济资格与清算口径不变。
+// #117 物品回收（DR-012）：仓库物品按目录基础价 × 3/5 即时成交；周期收购、救济资格与清算口径不变。
 // 期望金额为手算（100 = 1 币）：基础价 1／3／8 币 → 60／180／480，不从实现反推。
 // 证据分类：[单元] Store 驱动＋不变量；[合法前置档] withItems／withBuybackRows 只改测试状态；[注入] MemoryStorage 写入故障与结果未知。
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import { economy2Config, newState, rawSampleConfig, sampleConfig } from './helpers';
 import { withBuybackRows } from './shop-115-helpers';
-import { driver, itemId, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, itemId, withItems } from './t4-helpers';
 import { makeTab, MockLockManager, seedStorage, settle } from './t5-helpers';
 
 const config = sampleConfig();

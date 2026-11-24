@@ -3,13 +3,14 @@
 import { expect } from 'vitest';
 import { createStore } from '../src/app/store';
 import type { Store } from '../src/app/store';
-import { checkInvariants, createInitialState } from '../src/domain';
+import { checkInvariants } from '../src/domain';
 import type { Command, GameConfig, GameState, Order } from '../src/domain';
 import { buildEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
-import { forceStop, legacyConfig } from './helpers';
+import { forceStop, legacyConfig, historicalInitialState as createInitialState } from './helpers';
 
-export const legacy: GameConfig = legacyConfig();
+// This driver recreates the pre-#255 program, whose public source was enabled.
+export const legacy: GameConfig = legacyConfig(); legacy.features.publicOrders = true;
 export const FOUR = ['apple', 'orange', 'papaya', 'watermelon'];
 export const RETIRED = ['pear', 'grape', 'peach', 'dragonfruit'];
 
@@ -62,8 +63,10 @@ export const needsRetired = (o: Order): boolean => o.demands.some((x) => x.kind 
 export function asV5Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 5;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
 }
 
@@ -71,8 +74,10 @@ export function asV5Text(state: GameState, seq = 7): string {
 export function asV3Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 3;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.flags.fruitRuleMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   delete raw.customers.started;
   delete raw.customers.rng;
   delete raw.customers.nextVisitAtMs;

@@ -2,14 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { bpRatio } from '../src/domain';
 import { fruitName } from '../src/ui/format';
-import { sampleConfig, newState } from './helpers';
+import { sampleConfig, newState, withCustomerOffers } from './helpers';
 import { driver } from './t4-helpers';
 import { key, mount } from './t6-helpers';
 
 function fixture() {
   const config = sampleConfig();
   config.customers.firstVisitMs = { min: 1000, max: 1000 };
-  config.customers.conversion = { gift: bpRatio(10000), giftMatched: bpRatio(10000), recommend: bpRatio(10000) };
+  config.customers.conversion = { gift: bpRatio(10000), giftMatched: bpRatio(10000), recommend: bpRatio(10000), purchase: bpRatio(10000), purchaseMatched: bpRatio(10000) };
   const state = newState(config);
   state.inventory.fruits.apple = 50;
   state.inventory.remainders.apple = 20;
@@ -28,7 +28,7 @@ describe('UI-04 接待子页的事务和焦点', () => {
     expect(h.root.querySelector('[data-testid=scene-character]')?.getAttribute('data-activity')).toBe('greeting');
     const open = h.root.querySelector<HTMLElement>('[data-testid=visit-open-gift]')!;
     open.click();
-    expect(document.activeElement?.textContent).toBe('赠送品尝');
+    expect(document.activeElement?.textContent).toBe('请他尝果');
     h.click('[data-testid=visit-gift-btn-apple]');
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
     expect(h.state()).toEqual(original);
@@ -47,12 +47,20 @@ describe('UI-04 接待子页的事务和焦点', () => {
     expect(h.state()).toEqual(original);
   });
 
-  it('确认期间过期会撤销旧确认、回接待热点；旧按钮不能扣果或转化', async () => {
+  it('选择确认期间暂停；返回后过期回接待热点，旧按钮不能扣果或转化', async () => {
     const h = await mount(fixture());
     h.click('[data-testid=hs-visit]');h.click('[data-testid=visit-open-gift]');h.click('[data-testid=visit-gift-btn-apple]');h.click('[data-testid=visit-gift-confirm]');
     const confirm = h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
     const rng = structuredClone(h.state().customers.rng.conversion);
+    const visitId = h.state().customers.activeVisitId!;
+    const remaining = h.state().customers.visits[visitId]!.remainingMs!;
     h.advance(h.config.customers.waitMs);
+    expect(h.state().customers.visits[visitId]!.remainingMs).toBe(remaining);
+    expect(h.root.querySelector('[data-testid=dialog-confirm]')).toBe(confirm);
+    key({ key: 'Escape' }); // 关确认仍在选择中，第二次Esc返回接待后续原剩余。
+    key({ key: 'Escape' });
+    expect(h.app.ui.visitView).toBe('home');
+    h.advance(remaining);
     expect(h.root.querySelector('[data-testid=dialog]')).toBeNull();
     expect(h.app.ui.page).toBe('scene');
     expect(h.text()).toContain('等不到招呼');
@@ -85,18 +93,19 @@ describe('UI-04 接待子页的事务和焦点', () => {
     const initial = h.state(); const id = initial.customers.activeVisitId!;
     h.click('[data-testid=hs-visit]');h.click(`[data-testid=visit-open-${method}]`);
     if (method === 'gift') {h.click('[data-testid=visit-gift-btn-apple]');h.click('[data-testid=visit-gift-confirm]');}
-    const action = h.root.querySelector<HTMLButtonElement>(method === 'gift' ? '[data-testid=dialog-confirm]' : '[data-testid=visit-recommend]')!;
+    else {h.click('[data-testid=visit-purchase-btn-apple]');h.click('[data-testid=visit-purchase-confirm]');}
+    const action = h.root.querySelector<HTMLButtonElement>('[data-testid=dialog-confirm]')!;
     action.click();action.click();
-    expect(h.state().inventory.fruits.apple).toBe(method === 'gift' ? 49 : 50);
-    expect(h.state().customers.visits[id]!.interaction?.kind).toBe(method);
+    expect(h.state().inventory.fruits.apple).toBe(49);
+    expect(h.state().customers.visits[id]!.interaction?.kind).toBe(method === 'gift' ? 'gift' : 'purchase');
     expect(h.state().customers.activeVisitId).toBeNull();
     expect(h.text()).toContain('加入了街坊群');
     const after = structuredClone(h.state());
     h.game.close();const loaded = await mount({config:h.config,storage:h.storage});
     expect(loaded.state()).toEqual(after);
     loaded.click('[data-testid=scene-order-note]');
-    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain(`${method === 'gift' ? 49 : 50} 枚`);
-    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain('0.20');
+    expect(loaded.text('[data-testid=phone-stock-apple]')).toContain('49 个');
+    expect(loaded.text('[data-testid=phone-stock-apple]')).not.toContain('尾数');
   });
 });
 
@@ -113,20 +122,21 @@ describe('UI-04 手机同源库存和嵌套页签', () => {
   });
 
   it('嵌套订单页签有独立键盘/ARIA；接单交付后库存和焦点同步', async () => {
-    const f=fixture(); const order=f.state.orders.byId[f.state.orders.offered[0]!]!;
+    const f=fixture(); f.state=withCustomerOffers(f.state, f.config); const order=f.state.orders.byId[f.state.orders.offered[0]!]!;
     for(const demand of order.demands) if(demand.kind==='fruit') f.state.inventory.fruits[demand.fruitId]=demand.qty+3;
     const h=await mount(f);h.app.navigate('orders');
-    const tab=h.root.querySelector('#order-tab-offered')!;arrow(tab,'ArrowRight');
+    const tab=h.root.querySelector('#order-tab-history')!;arrow(tab,'Home');
     expect(h.app.ui.orderTab).toBe('active');expect(h.app.ui.phoneTab).toBe('orders');
     expect(document.activeElement?.id).toBe('order-tab-active');
     expect(h.root.querySelector('#order-panel')?.getAttribute('aria-labelledby')).toBe('order-tab-active');
-    expect(h.root.querySelector('#order-tab-offered')?.getAttribute('tabindex')).toBe('-1');
+    expect(h.root.querySelector('#order-tab-offered')).toBeNull();
     arrow(h.root.querySelector('#order-tab-active')!,'Home');
+    h.click('#phone-tab-chat');
     h.click(`[data-action=order-accept][data-arg=${order.id}]`);h.click('[data-testid=dialog-confirm]');
-    expect(document.activeElement?.id).toBe('order-tab-active');
+    expect(document.activeElement?.id).toBe('phone-tab-chat'); h.click('#phone-tab-orders');
     h.click(`[data-action=order-deliver][data-arg=${order.id}]`);h.click('[data-testid=dialog-confirm]');
     expect(document.activeElement?.id).toBe('order-tab-history');
-    for(const demand of order.demands) if(demand.kind==='fruit') expect(h.text(`[data-testid=phone-stock-${demand.fruitId}]`)).toContain('3 枚');
+    for(const demand of order.demands) if(demand.kind==='fruit') expect(h.text(`[data-testid=phone-stock-${demand.fruitId}]`)).toContain('3 个');
     expect(h.root.querySelector('#order-panel [data-action=order-deliver]')).toBeNull();
     h.click('[data-action=phone-stock]');h.advance(250);
     expect(h.root.querySelector('[data-action=phone-stock]')?.getAttribute('aria-expanded')).toBe('true');

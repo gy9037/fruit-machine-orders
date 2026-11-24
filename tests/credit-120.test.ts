@@ -1,4 +1,4 @@
-// #120 机台分账验收：投币→精确机台分、整数下注、退币与不足 0.01 币尾数、换装按原成本结清、救济计入机台价值。
+// #120 机台分账验收：投币→精确机台分、整数下注、退币与不足 0.01 币尾数、换装按原成本结清、救济计入水果机价值。
 // 来源：R4 用户决定（整数下注、精确余分、尾数保留、换装保原成本价值不重估、旧节能自愿转换）；扩展合同 v2 §4；task-01 验收第 1—3 条。
 // 证据分类：[单元] 现行配置 m1-economy-4 + Store 驱动（不变量断言、快照持久化）；期望值按规则手算写出，不从实现反推。
 import fc from 'fast-check';
@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { apply, balanceAt, coinsNeeded, creditBalance, legacyConversion } from '../src/domain';
 import type { Command, GameState, Ratio } from '../src/domain';
-import { forceStop, newState, sampleConfig } from './helpers';
-import { driver, itemId, types, withItems } from './t4-helpers';
+import { forceStop, seedNextStop, newState, sampleConfig } from './helpers';
+import { publicOrderDriver as driver, itemId, types, withItems } from './t4-helpers';
 
 const config = sampleConfig();
 const r = (num: number, den = 1): Ratio => ({ num, den });
@@ -73,7 +73,7 @@ describe('每分成本与投币换分 [单元]', () => {
     expect(value(d.s())).toEqual(r(3, 5));
   });
 
-  it('0.5 分 × 1.164 = 0.582 币：退 0.58 币，0.002 币尾数以金币价值留机台；反复退币不制造也不吞掉尾数', () => {
+  it('0.5 分 × 1.164 = 0.582 币：退 0.58 币，0.002 币尾数以金币价值留水果机；反复退币不制造也不吞掉尾数', () => {
     const d = eff2Bulk();
     d.ok({ type: 'InsertCoins', amountMinor: 291 });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 2 });
@@ -108,7 +108,7 @@ describe('每分成本与投币换分 [单元]', () => {
       expect(a.send({ type: 'InsertCoins', amountMinor })).toMatchObject({ ok: false, reason: 'E_INVALID_PARAMS' });
     }
     expect(a.send({ type: 'InsertCoins', amountMinor: Number.MAX_SAFE_INTEGER })).toMatchObject({ ok: false, reason: 'E_INSUFFICIENT_FUNDS' });
-    // 余额分母为 5 时，接近上限的投入使分子越出安全整数：整笔拒绝，钱包与机台不变。
+    // 余额分母为 5 时，接近上限的投入使分子越出安全整数：整笔拒绝，钱包与水果机不变。
     const big = eff2Bulk(Number.MAX_SAFE_INTEGER - 10);
     big.ok({ type: 'InsertCoins', amountMinor: 291 });
     big.ok({ type: 'SetBet', symbolId: 'apple', amount: 1 });
@@ -151,9 +151,9 @@ describe('每分成本与投币换分 [单元]', () => {
 
 describe('奖励与旧节能 [单元]', () => {
   it('奖励仍按本局押分 × 倍率 × yield：新节能不减产；旧节能 0.90 每分成本、0.85 奖励（投 9 币得 10 分）', () => {
-    const cfg = forceStop(config, 'apple_1');
+    const cfg = config;
     const run = (spec: Parameters<typeof withItems>[2], coins: number) => {
-      const d = driver(cfg, withItems(newState(cfg), cfg, spec));
+      const d = driver(cfg, seedNextStop(withItems(newState(cfg), cfg, spec), cfg, 'apple_big_1'));
       d.ok({ type: 'InsertCoins', amountMinor: coins });
       d.ok({ type: 'SetBet', symbolId: 'apple', amount: 10 });
       d.ok({ type: 'StartSpin' });
@@ -208,7 +208,7 @@ describe('换装结清与往返不变量 [单元]', () => {
     expect(types(events)).toEqual(['ComponentUninstalled', 'CoinsWithdrawn']);
     expect(d.s().wallet.cash).toBe(cash + 58);
     expect(creditBalance(d.s(), config)).toMatchObject({ value: r(1, 5), rate: r(97), whole: 0, fraction: r(1, 485), refundable: 0 });
-    // 再装回：成本又变，但机台只有尾数（无整分币可退），尾数原样保留。
+    // 再装回：成本又变，但水果机只有尾数（无整分币可退），尾数原样保留。
     const back = d.ok({ type: 'InstallComponent', itemId: itemId(2), slotId: 'slot_2' });
     expect(types(back)).toEqual(['ComponentInstalled']);
     expect(value(d.s())).toEqual(r(1, 5));
@@ -235,7 +235,7 @@ describe('换装结清与往返不变量 [单元]', () => {
     expect(before.machine.credit!.value).toEqual(r(1000));
   });
 
-  it('属性：任意投／退／押／装卸序列，钱包 + 机台价值 + 已押分价值 ≡ 期初（精确有理数，不制造不吞掉）', () => {
+  it('属性：任意投／退／押／装卸序列，钱包 + 水果机价值 + 已押分价值 ≡ 期初（精确有理数，不制造不吞掉）', () => {
     const op = fc.oneof(
       fc.record({ k: fc.constant('insert' as const), n: fc.integer({ min: 1, max: 400 }) }),
       fc.record({ k: fc.constant('withdraw' as const) }),
@@ -289,7 +289,7 @@ describe('换装结清与往返不变量 [单元]', () => {
 });
 
 describe('救济资格计入机台可退价值 [单元]', () => {
-  it('钱包投空进机台不能套领：机台可退 5 币、钱包 0 → 不需校准（未计入前会被判可领）', () => {
+  it('钱包投空进水果机不能套领：机台可退 5 币、钱包 0 → 不需校准（未计入前会被判可领）', () => {
     const base = newState(config);
     const s0 = { ...base, orders: { ...base.orders, offered: [], byId: {} }, wallet: { ...base.wallet, cash: 500 }, ledgerOpeningCash: 500 };
     const d = driver(config, s0);
@@ -299,7 +299,7 @@ describe('救济资格计入机台可退价值 [单元]', () => {
     expect(value(d.s())).toEqual(r(500));
   });
 
-  it('只看可退整分币：机台 0.5 币＋钱包 0：补助 0.5 币、机台余额不动', () => {
+  it('只看可退整分币：水果机 0.5 币＋钱包 0：补助 0.5 币、机台余额不动', () => {
     const base = newState(config);
     const s0: GameState = {
       ...base,
@@ -310,7 +310,7 @@ describe('救济资格计入机台可退价值 [单元]', () => {
     };
     const d = driver(config, s0);
     const events = d.ok({ type: 'ClaimRecovery' });
-    // 可退 floor(50.5) = 50；资产 0 + 50 < 100 → 补 50；机台 50.5 不清算。
+    // 可退 floor(50.5) = 50；资产 0 + 50 < 100 → 补 50；水果机 50.5 不清算。
     expect(events[0]).toMatchObject({ type: 'RecoveryClaimed', liquidated: 0, grant: 50 });
     expect(d.s().wallet.cash).toBe(50);
     expect(value(d.s())).toEqual(r(101, 2));

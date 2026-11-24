@@ -108,6 +108,24 @@ export function afterBet(value: Ratio, rate: Ratio, bet: number): Ratio | null {
   return toSafeRatio(num, BigInt(value.den) * BigInt(rate.den));
 }
 
+/**
+ * 机台价值 + 整数最小单位（#141 R5B 特殊符号积分）：value + amount = (num + amount×den)／den，约分后返回；
+ * 越界返回 null。与投币同一口径：只加金币价值，不动钱包、不重估已押的分。
+ */
+export function addValue(value: Ratio, amount: Money): Ratio | null {
+  if (!isSafeNonNegative(amount)) return null;
+  return toSafeRatio(BigInt(value.num) + BigInt(amount) * BigInt(value.den), BigInt(value.den));
+}
+
+/**
+ * 一局积分奖励折算成机台整分数（只用于表现，按当局每分成本）：floor(amount／rate)。不足 1 分的部分随金币价值留在机台。
+ * rate 为当局快照的每分成本（最小单位／分）。
+ */
+export function pointsFor(amount: Money, rate: Ratio): number {
+  if (!isSafeNonNegative(amount) || rate.num <= 0) return 0;
+  return Number((BigInt(amount) * BigInt(rate.den)) / BigInt(rate.num));
+}
+
 /** 押 bet 分需要再投入的最少整分币（最小单位）；已够为 0。供“还差多少”提示与预填投币金额。 */
 export function coinsNeeded(value: Ratio, rate: Ratio, bet: number): Money {
   // 需 value + x ≥ bet×rate，x 为整数：x = ceil(bet×rate − value)，不小于 0。

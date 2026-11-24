@@ -35,6 +35,7 @@ describe('#118 permanent facts and schema9', () => {
     const old = historicalInitialState({ config, sessionId: 'backup118', seed: SEED });
     const raw = structuredClone(old) as unknown as Record<string, unknown>;
     raw.schemaVersion = 8; delete raw.firstRepair;
+    if (raw.flags) delete (raw.flags as Record<string, unknown>).pointRuleMigration; // v11
     const original = text(raw as unknown as GameState);
     const storage = new MemoryStorage(); storage.put(SAVE_KEYS.slotA, original); storage.put(SAVE_KEYS.slotB, original);
     storage.onWrite = key => key.startsWith(SAVE_KEYS.backupPrefix) ? (mode === 'quota' ? 'throw' : mode === 'fail' ? 'fail' : 'ok') : 'ok';
@@ -82,6 +83,7 @@ describe('#118 permanent facts and schema9', () => {
     old.flags.firstUpgradeCompleted = upgraded;
     const raw = structuredClone(old) as unknown as Record<string, unknown>;
     raw.schemaVersion = 8; delete raw.firstRepair;
+    if (raw.flags) delete (raw.flags as Record<string, unknown>).pointRuleMigration; // v11
     const original = text(raw as unknown as GameState);
     const r = decodeEnvelope(original, { config });
     if (!r.ok) throw new Error(r.detail);
@@ -105,7 +107,7 @@ describe('#118 permanent facts and schema9', () => {
     if (kind === 'duplicate') s.inventory.items.it_000002 = structuredClone(f.parts.power.holding.receipt.item);
     if (kind === 'wrong-price') f.parts.power.holding.receipt.receivedMinor++;
     if (kind === 'wrong-box') f.parts.drive.origin!.source = { kind: 'box', boxId: 'bx_999999' };
-    if (kind === 'fake-complete') f.calibration = completed118().s().firstRepair.mode === 'required' ? (completed118().s().firstRepair as Extract<GameState['firstRepair'], { mode: 'required' }>).calibration : { status: 'not-started' };
+    if (kind === 'fake-complete') (f as any).calibration = completed118().s().firstRepair.mode === 'required' ? (completed118().s().firstRepair as any).calibration : { status: 'not-started' };
     if (kind === 'future-ref') f.parts.power.holding.receipt.sale.seq = s.seq + 1;
     if (kind === 'extra') Object.assign(f, { bypass: true });
     const original = text(s);

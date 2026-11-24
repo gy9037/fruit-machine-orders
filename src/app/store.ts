@@ -2,6 +2,8 @@
 // apply 保持纯函数；Store 负责序号分配、同 ID 重放、规则拒绝记录与持久化。双槽存档、只读与 unknown 核对由 app/game.ts 接入。
 // 持久化时机（06-tech §8.3）：玩家命令与规则拒绝立即保存；persistPolicy 返回 'defer' 的命令（定期 Tick）只更新内存并标记待保存，
 // 由 flush() 定期／隐藏／关页时写入。延后写入只可能回退少量计时，不涉及资产变化。
+// 提交前检查由调用方传入。不传则不查，和默认只在内存里提交一样。
+// 传入时，立即保存和延迟保存都在改内存、写档之前检查。读不回的状态不提交、不标记待保存，也不会留到以后 flush。
 
 import { advanceClock, apply, checkInvariants, commandId, paramsHash, recordRejection } from '../domain';
 import type { Command, CommandMeta, DomainEvent, GameConfig, GameState, RejectReason } from '../domain';
@@ -50,6 +52,7 @@ export type PersistTiming = 'now' | 'defer';
 
 export interface StoreOptions {
   initial: GameState;
+  today?: () => string;
   config: GameConfig;
   /** 默认只在内存中提交。抛错视为结果未知。 */
   persist?: (candidate: GameState) => PersistOutcome;
@@ -59,6 +62,17 @@ export interface StoreOptions {
   persistPolicy?: (cmd: Command, events: DomainEvent[]) => PersistTiming;
   /** 内部计时推进的保存时机；默认立即保存。 */
   advancePolicy?: (events: DomainEvent[]) => PersistTiming;
+  /** 只影响当前waiting访客的临时选择状态，订单/搜箱使用原时域。 */
+  pausedVisitId?: () => string | null;
+  /**
+   * 提交前检查候选状态。不传则不查。
+   * 正式运行传入读档用的 checkState：不通过则拒绝这条命令，内存和存档都保持原样。
+   */
+  commitCheck?: (
+    candidate: Record<string, unknown>,
+    config: GameConfig,
+    sourceSchema?: number,
+  ) => { ok: true } | { ok: false; detail: string };
 }
 
 function fail(
@@ -76,6 +90,9 @@ export function createStore({
   assertInvariants = false,
   persistPolicy = () => 'now',
   advancePolicy = () => 'now',
+  pausedVisitId = () => null,
+  today,
+  commitCheck,
 }: StoreOptions): Store {
   let state = initial;
   let allocated = initial.lastCommandSeq;
@@ -94,6 +111,13 @@ export function createStore({
     if (assertInvariants) {
       const violations = checkInvariants(candidate, config);
       if (violations.length > 0) throw new Error(`不变量失败：\n${violations.join('\n')}`);
+    }
+    if (commitCheck !== undefined) {
+      const readable = commitCheck(candidate as unknown as Record<string, unknown>, config, candidate.schemaVersion);
+      if (!readable.ok) {
+        if (assertInvariants) throw new Error(`不变量失败：\n${readable.detail}`);
+        return 'E_PERSIST_REJECTED';
+      }
     }
     if (timing === 'now') {
       const outcome = safePersist(candidate);
@@ -130,11 +154,12 @@ export function createStore({
       }
 
       // 2. 新命令：身份拒绝（含已淘汰的旧 ID → E_EXPIRED_COMMAND）与记账容量耗尽（#121）不消耗序号、不持久化、不发布。
-      const result = apply(state, cmd, { config });
+      const date = today?.();
+      const result = apply(state, cmd, { config, pausedVisitId: pausedVisitId(), ...(date === undefined ? {} : { today: date }) });
       if (!result.ok) {
         if (result.stage !== 'rule') return fail(result.reason, { detail: result.detail });
         // 3. 规则拒绝：消耗序号并把拒绝记录与状态一起提交。
-        const rejected = recordRejection(state, cmd, result.reason);
+        const rejected = recordRejection(state, cmd, result.reason, date, config);
         const failure = commit(rejected.state, rejected.events);
         if (failure !== null) return fail(failure);
         return fail(result.reason, { detail: result.detail, recorded: true });
@@ -145,7 +170,7 @@ export function createStore({
       return { ok: true, state: result.state, events: result.events, replayed: false };
     },
     advance(deltaMs, online) {
-      const result = advanceClock(state, deltaMs, online, { config });
+      const result = advanceClock(state, deltaMs, online, { config, pausedVisitId: pausedVisitId(), ...(today ? { today: today() } : {}) });
       if (!result.ok) return fail(result.reason, { detail: result.detail });
       const failure = commit(result.state, result.events, advancePolicy(result.events));
       if (failure !== null) return fail(failure);

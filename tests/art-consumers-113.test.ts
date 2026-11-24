@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newState, sampleConfig } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { mount, mountHistorical, openShopBoxes } from './t6-helpers';
-import { bought118 } from './first-repair-helpers';
+import { bought118, fresh118 } from './first-repair-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 import { ITEM_BODY_DEF_IDS, itemBodyArt } from '../src/ui/item-art';
 import { bodyPlacement, itemVisual } from '../src/ui/item-visual';
@@ -82,7 +82,7 @@ describe('#113 B geometry and disclosure contract', () => {
   });
 
   it('first repair hides box origins, then shows real originals; custody image survives sale and reclaim', async () => {
-    const h = await mount(); h.app.navigate('workshop');
+    const h = await mount({ state: fresh118() }); h.app.navigate('workshop');
     h.click('[data-testid=repair-box]'); h.click('[data-testid=dialog-confirm]');
     h.app.navigate('workshop'); art.lookups.length = 0; h.app.render();
     for (const role of ['drive', 'dispense']) {
@@ -101,6 +101,8 @@ describe('#113 B geometry and disclosure contract', () => {
 
     const d = bought118(); d.ok({ type: 'SellLowPrice', itemIds: ['it_000002'] });
     const a = await mount({ state: d.s() }); a.app.navigate('shop');
+    // R27：首页只留老板一句；修理机器原件保管在购箱页底部纸面。
+    a.click('[data-testid=shop-browse]');
     expect(src(a.root.querySelector('[data-testid=repair-custody]'))).toContain('enclosed_switching_psu');
     expect(a.state().inventory.items.it_000002).toBeUndefined();
     a.click('[data-testid=repair-custody] [data-action=repair-reclaim]');
@@ -115,6 +117,7 @@ describe('#113 B geometry and disclosure contract', () => {
     const h = await mountHistorical({ config: cfg }); openShopBoxes(h);
     art.lookups.length = 0;
     h.click('[data-action=buy-box][data-arg=scrap]'); h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
     const box = h.state().boxes!;
     expect(h.root.querySelector('[data-testid=box-entry-0]')!.outerHTML).not.toMatch(/cable_tie|item-body|data-quality|Lv/);
     expect(art.lookups).not.toContain('item-body-cable_tie');
@@ -125,7 +128,7 @@ describe('#113 B geometry and disclosure contract', () => {
     expect(el.style.gridRow).toBe(`${box.entries[0]!.cells.y + 1} / span ${box.entries[0]!.cells.h}`);
     expect(h.root.querySelector('[data-testid=box-entry-1]')!.innerHTML).not.toContain('item-body');
     while (h.state().boxes) h.advance(1000);
-    expect(h.root.querySelectorAll('.done-list .item-body')).toHaveLength(2);
+    expect(h.root.querySelectorAll('.box-board .box-item.done .item-body')).toHaveLength(2);
     h.game.close();
   });
 
@@ -139,7 +142,9 @@ describe('#113 B geometry and disclosure contract', () => {
     expect(h.text('[data-testid=dialog] .item-level')).toContain('Lv1');
     expect(src(h.root.querySelector('[data-testid=dialog]'))).toContain('ledger');
     h.click('[data-testid=dialog-confirm]');
-    expect(h.text('.preview-col > .ws-detail-art .item-level')).toContain('Lv2');
+    h.click(`[data-action=ws-part-info][data-arg=${id}]`);
+    expect(h.text('[data-testid=ws-part-detail] .item-level')).toContain('Lv2');
+    h.click('[data-testid=dialog-cancel]');
     h.click('[data-action=ws-install][data-arg=slot_1]'); h.click('[data-testid=dialog-confirm]');
     expect(h.state().machine.slots.slot_1).toBe(id);
     expect(h.text('[data-testid=slot-slot_1] .item-level')).toContain('Lv2');
@@ -153,7 +158,9 @@ describe('#113 B geometry and disclosure contract', () => {
     const s = withItems(newState(cfg), cfg, [{ defId: 'efficiency', slot: 'slot_1' }, { defId: 'apple_focus' }]);
     const h = await mount({ config: cfg, state: s }); h.app.navigate('workshop');
     expect(h.root.querySelector('.ws-art-base')).not.toBeNull();
-    expect(h.root.querySelectorAll('.ws-art-layer')).toHaveLength(4);
+    // #139 Page2：L06 净底本身已含门背灯板/电路、三槽与夹板纸面；四件覆盖层来自水果机页 C 的另一套
+    // 门背构图（[277,126] 起会换成错位黑框），只在 WORKSHOP_LAYERS 保留源坐标，不再合成到整页。
+    expect(h.root.querySelectorAll('.ws-art-layer')).toHaveLength(0);
     expect(h.root.querySelectorAll('.ws-slot-hit')).toHaveLength(3);
     expect(Object.keys(WORKSHOP_SLOTS)).toEqual(cfg.components.slots);
     expect(WORKSHOP_LAYERS).toHaveLength(4);
@@ -162,7 +169,7 @@ describe('#113 B geometry and disclosure contract', () => {
     h.click(`[data-action=ws-select][data-arg=${chosen.id}]`);
     const button = h.root.querySelector<HTMLButtonElement>('[data-action=ws-uninstall][data-arg=slot_1]')!;
     button.focus();
-    h.root.querySelector('.preview-col .ws-detail-art img')!.dispatchEvent(new Event('error'));
+    h.root.querySelector('.ws-mounted-body.preview img')!.dispatchEvent(new Event('error'));
     expect(h.root.querySelector('[data-action=ws-uninstall][data-arg=slot_1]')).toBe(button);
     expect(document.activeElement).toBe(button);
     h.root.querySelector('.ws-art-base')!.dispatchEvent(new Event('error'));

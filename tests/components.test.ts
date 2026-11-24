@@ -18,7 +18,7 @@ import {
 } from '../src/domain';
 import type { GameConfig, GameState } from '../src/domain';
 import { economy3Config, forceStop, newState } from './helpers';
-import { driver, itemId, types, withItems } from './t4-helpers';
+import { publicOrderDriver as driver, itemId, types, withItems } from './t4-helpers';
 import { withBuybackRows } from './shop-115-helpers';
 
 const config = economy3Config();
@@ -427,7 +427,7 @@ describe('AC-042 RTP 99% 拒装（经济 §6；系统 §7.3）', () => {
         const cost = BigInt(scaleFloor(totalBet * bet.coinMinor, mods.cost));
         let ev = 0n;
         cells.forEach((c, i) => {
-          const b = bets[c.symbolId] ?? 0;
+          const b = c.symbolId === null ? 0 : (bets[c.symbolId] ?? 0);
           ev += BigInt(mods.weights[i]!) * BigInt(scaleFloor(b * c.multiplier * scoreToFruit.scoreValueMinor, mods.yield));
         });
         // ev × R / W ≤ cap × cost

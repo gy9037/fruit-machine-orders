@@ -11,7 +11,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { money } from '../src/ui/format';
 import { settlementDetail } from '../src/ui/views/machine';
 import { demandOwned } from '../src/ui/views/shell';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { forceStop, newState, sampleConfig, withCustomerOffers } from './helpers';
 import { fixedBox, withItems } from './t4-helpers';
 import { saveManager } from './t5-helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine, openShopBoxes, setHidden } from './t6-helpers';
@@ -118,7 +118,7 @@ describe('P0 导入／新开：备份失败不宣称已备份，提供下载兜�
 describe('P1 跑灯回调绑定会话与动画代次', () => {
   for (const how of ['import', 'new'] as const) {
     it(`旧局停灯保持中${how === 'import' ? '导入' : '新开'}，新局同编号 spinId：旧回调不提前完成、不改落点表现`, async () => {
-      const config = forceStop(sampleConfig(), 'apple_1');
+      const config = forceStop(sampleConfig(), 'apple_big_1');
       const h = await mount({ config });
       const exported = h.game.exportSave()!;
       openMachine(h);
@@ -134,23 +134,19 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
         expect(h.game.importSave(exported).ok).toBe(true);
       } else {
         expect(h.game.startNewGame({ confirmed: true }).ok).toBe(true);
-        // 新档必须真实首修，校准不使用普通spin计数；保留同编号旧回调回归。
-        const repair = (role: 'power' | 'drive' | 'dispense') => {
-          const f = h.state().firstRepair;
-          if (f.mode !== 'required') throw new Error('required');
-          expect(h.game.dispatch({ type: 'RepairPart', role, itemId: f.parts[role].origin!.itemId }).ok).toBe(true);
-        };
-        repair('power');
+        // 新档走教学旧马达＋单供电教程：装运转→买箱→搜箱→修供电→投币→押苹果1分→真实首抽。
+        const f0 = h.state().firstRepair;
+        if (f0.mode !== 'required' || f0.version !== 2) throw new Error('v2');
+        expect(h.game.dispatch({ type: 'RepairPart', role: 'drive', itemId: f0.parts.drive.origin!.itemId }).ok).toBe(true);
         expect(h.game.dispatch({ type: 'BuyFirstRepairBox' }).ok).toBe(true);
         while (h.state().boxes) h.advance(1000);
-        repair('drive');
-        h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }); repair('dispense');
-        h.game.dispatch({ type: 'StartCalibration' });
-        const f = h.state().firstRepair;
-        if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
-        h.game.dispatch({ type: 'CompleteCalibration', calibrationId: f.calibration.snapshot.id });
-        // 新首果自动反馈；玩家回经营后继续原跑灯回调隔离验证。
-        h.click('[data-action=prologue-skip]');
+        const f1 = h.state().firstRepair;
+        if (f1.mode !== 'required' || f1.version !== 2) throw new Error('v2');
+        expect(h.game.dispatch({ type: 'RepairPart', role: 'power', itemId: f1.parts.power.origin!.itemId }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'InsertCoins', amountMinor: 100 }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 }).ok).toBe(true);
+        expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
+        h.runTimers();
         openMachine(h);
       }
       expect(h.app.ui.spin).toBeNull();
@@ -159,7 +155,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
       fillCredits(h);
       h.click('[data-testid=spin]');
       const pending = h.state().machine.pendingSpin!;
-      expect(pending.spinId).toBe(oldId);
+      expect(pending.spinId).toBe(how === 'new' ? 'sp_000002' : oldId);
       const shown = { ...h.app.ui.spin! };
       expect(shown.phase).toBe('run');
       const before = completes(h.state());
@@ -179,7 +175,7 @@ describe('P1 跑灯回调绑定会话与动画代次', () => {
 
 describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定开奖', () => {
   const ways: Record<string, (h: Harness) => void> = {
-    离开机台: (h) => h.click('[data-action=nav][data-arg=orders]'),
+    离开水果机: (h) => h.click('[data-action=nav][data-arg=orders]'),
     页面隐藏: () => setHidden(true),
     pagehide: () => window.dispatchEvent(new Event('pagehide')),
     运行中开启减少动态: (h) => {
@@ -193,7 +189,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
   };
   for (const [name, leave] of Object.entries(ways)) {
     it(`${name}：pending 立即完成、水果入库一次、不重抽`, async () => {
-      const config = forceStop(sampleConfig(), 'apple_1');
+      const config = forceStop(sampleConfig(), 'apple_big_1');
       const h = await mount({ config });
       openMachine(h);
       h.click('[data-action=bet-inc][data-arg=apple]');
@@ -216,7 +212,7 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
   }
 
   it('离开时保存失败：保留真实失败状态（pending 未入库、横幅），重试后按快照完成', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');
@@ -244,15 +240,16 @@ describe('P1 离页／隐藏／关页／开启减少动态：立即完成已定�
 describe('P1 订单列表预计报酬含组件修正', () => {
   it('安装履约账本：列表、确认层与接取结果一致', async () => {
     const config = sampleConfig();
-    const seeded = withItems(newState(config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
+    const seeded = withItems(withCustomerOffers(newState(config), config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
     const h = await mount({ config, state: seeded });
     h.click('[data-action=nav][data-arg=orders]');
+    h.click('#phone-tab-chat');
     const id = h.state().orders.offered[0]!;
     const base = h.state().orders.byId[id]!.reward;
     const expected = Math.floor((base * 10300) / 10000);
     expect(expected).toBeGreaterThan(base);
-    expect(h.text(`[data-testid=reward-${id}]`)).toBe(money(expected));
-    expect(h.text(`[data-testid=order-${id}]`)).toContain('含组件修正');
+    expect(h.text(`[data-testid=chat-request-${id}] .pay b`)).toBe(money(expected));
+    expect(h.text(`[data-testid=chat-request-${id}]`)).toContain('含组件修正');
     h.click(`[data-action=order-accept][data-arg=${id}]`);
     expect(h.text('[data-testid=accept-reward]')).toBe(money(expected));
     h.click('[data-testid=dialog-confirm]');
@@ -261,7 +258,7 @@ describe('P1 订单列表预计报酬含组件修正', () => {
 
   it('14 → 14.42：领域预览与接取锁定同源', () => {
     const config = sampleConfig();
-    const s0 = withItems(newState(config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
+    const s0 = withItems(withCustomerOffers(newState(config), config), config, [{ defId: 'ledger', slot: 'slot_1' }]);
     const id = s0.orders.offered[0]!;
     const s = { ...s0, orders: { ...s0.orders, byId: { ...s0.orders.byId, [id]: { ...s0.orders.byId[id]!, reward: 1400 } } } };
     expect(acceptedReward(s, s.orders.byId[id]!, config)).toBe(1442);
@@ -272,7 +269,7 @@ describe('P1 订单列表预计报酬含组件修正', () => {
 });
 
 describe('P1 搜箱期间清空押分禁用', () => {
-  it('买箱后回机台：ClearBets 与押分编辑禁用，原因可读', async () => {
+  it('买箱后回水果机：ClearBets 与押分编辑禁用，原因可读', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     openMachine(h);
@@ -355,11 +352,13 @@ describe('P1 提醒阈值来自领域常量', () => {
       const src = readFileSync(file, 'utf8');
       expect(src, file).not.toMatch(/30_?000|30 秒/);
     }
-    const h = await mount();
+    const h = await mount({ state: withCustomerOffers(newState()) });
     h.click('[data-action=nav][data-arg=orders]');
+    h.click('#phone-tab-chat');
     const id = h.state().orders.offered[0]!;
     h.click(`[data-action=order-accept][data-arg=${id}]`);
     h.click('[data-testid=dialog-confirm]');
+    h.click('#phone-tab-orders');
     const duration = h.state().orders.byId[id]!.durationMs;
     h.advance(duration - ORDER_WARNING_MS - 1000);
     h.app.render();
@@ -387,40 +386,43 @@ describe('P1 离线横幅使用单调时钟', () => {
 });
 
 describe('P1 路由切换焦点', () => {
-  it('点击导航后焦点落到新页主标题；机台页落到机台标题；确认层关闭回到触发控件', async () => {
-    const h = await mount();
+  it('点击导航后焦点落到新页主标题；水果机页落到水果机标题；确认层关闭回到触发控件', async () => {
+    const h = await mount({ state: withCustomerOffers(newState()) });
     const opener = h.root.querySelector<HTMLElement>('[data-action=nav][data-arg=orders]')!;
     opener.focus();
     opener.click();
     expect(document.activeElement?.tagName).toBe('H1');
-    expect(document.activeElement?.textContent).toBe('街坊预定');
+    expect(document.activeElement?.textContent).toBe('订单');
     h.click('[data-testid=drawer-close]');
     expect(document.activeElement).toBe(opener);
     h.click('[data-action=nav][data-arg=machine]');
-    expect(document.activeElement?.textContent).toBe('机台');
+    expect(document.activeElement?.textContent).toBe('水果机');
     h.click('[data-action=nav][data-arg=workshop]');
     expect(document.activeElement?.textContent).toBe('改装');
     h.click('[data-action=nav][data-arg=orders]');
-    const btn = h.root.querySelector<HTMLButtonElement>('[data-action=order-reject]')!;
+    h.click('#phone-tab-chat');
+    const btn = h.root.querySelector<HTMLButtonElement>('#phone-panel-chat [data-action=order-reject]')!;
     btn.focus();
     btn.click();
     h.click('[data-action=dialog-cancel]');
     expect(document.activeElement).toBe(btn);
   });
 
-  it('确认购买后跳到搜箱页并聚焦其标题', async () => {
+  it('确认购买后留在淘货页并聚焦“继续搜箱”，再进入搜箱', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 1, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('shop-continue-search');
+    h.click('[data-testid=shop-continue-search]');
     expect(document.activeElement?.textContent).toBe('搜箱');
   });
 });
 
 describe('P1 结算明细列出全部命中格', () => {
   it('多命中记录：逐格展示，按水果汇总', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     h.click('[data-action=bet-inc][data-arg=apple]');

@@ -9,7 +9,7 @@ import { fnv1a32 } from '../src/persistence/checksum';
 import { migratePayload } from '../src/persistence/migrations';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
 import { legacyConfig, newState, rawSampleConfig, sampleConfig, SEED } from './helpers';
-import { driver } from './t4-helpers';
+import { publicOrderDriver as driver } from './t4-helpers';
 
 const config = sampleConfig();
 
@@ -52,7 +52,7 @@ const PRESERVED_KEYS = [
 describe('新档客户空板', () => {
   it('客户板为空、计数器归零、现有补单全部是公开单', () => {
     const s = fresh();
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(19);
     expect(s.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(s.customers.rng.visitor).toEqual(deriveRng(s.rng, VISITOR_RNG_LABEL));
     expect(s.customers.rng.conversion).toEqual(deriveRng(s.rng, CONVERSION_RNG_LABEL));
@@ -97,7 +97,7 @@ describe('v2→v3 迁移', () => {
     const decoded = decodeEnvelope(JSON.stringify(fixtureV1), { config: legacy });
     expect(decoded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!decoded.ok) return;
-    expect(decoded.state.schemaVersion).toBe(9);
+    expect(decoded.state.schemaVersion).toBe(SCHEMA_VERSION);
     expect(decoded.state.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(decoded.state.customers.rng.visitor).toEqual(deriveRng(decoded.state.rng, VISITOR_RNG_LABEL));
     expect(decoded.state.customers.rng.conversion).toEqual(deriveRng(decoded.state.rng, CONVERSION_RNG_LABEL));
@@ -258,13 +258,20 @@ describe('客户配置（NS §2.5 项目默认候选）', () => {
       repeatVisitMs: { min: 120_000, max: 180_000 },
       waitMs: 90_000,
       revisitCooldownMs: 300_000,
-      conversion: { recommend: bpRatio(4000), gift: bpRatio(7000), giftMatched: bpRatio(8500) },
+      conversion: {
+        recommend: bpRatio(4000),
+        purchase: bpRatio(6000),
+        purchaseMatched: bpRatio(8000),
+        gift: bpRatio(7000),
+        giftMatched: bpRatio(8500),
+      },
       attributionWeights: { public: 1, joined: 4, regular: 1 },
     });
     const source = config.provenance['customers.params'] ?? '';
     expect(source).toContain('项目默认候选');
     expect(source).toContain('[项目设定]');
-    expect(source).not.toContain('[已确认]');
+    // #141 只确认了赠尝／购买概率；候选角色名单仍是项目默认，不借确认概率改成已确认名单。
+    expect(source).not.toContain('[已确认] 候选');
   });
 
   function errorsAfter(mutate: (p: Record<string, any>) => void): string[] {
@@ -281,7 +288,7 @@ describe('客户配置（NS §2.5 项目默认候选）', () => {
     ['后续区间为 0', (p) => (p.CUSTOMERS.repeat_visit_seconds = [0, 180]), 'params.CUSTOMERS.repeat_visit_seconds'],
     ['等候为 0', (p) => (p.CUSTOMERS.wait_seconds = 0), 'params.CUSTOMERS.wait_seconds'],
     ['再访冷却为 0', (p) => (p.CUSTOMERS.revisit_cooldown_seconds = 0), 'params.CUSTOMERS.revisit_cooldown_seconds'],
-    ['推介概率为 0', (p) => (p.CUSTOMERS.recommend_bp = 0), 'params.CUSTOMERS.recommend_bp'],
+    ['推荐概率为 0', (p) => (p.CUSTOMERS.recommend_bp = 0), 'params.CUSTOMERS.recommend_bp'],
     ['赠送概率超过 100%', (p) => (p.CUSTOMERS.gift_bp = 10001), 'params.CUSTOMERS.gift_bp'],
     ['匹配概率低于普通赠送', (p) => (p.CUSTOMERS.gift_matched_bp = 6000), 'params.CUSTOMERS.gift_matched_bp'],
     ['归属权重为 0', (p) => (p.CUSTOMERS.attribution_weights.joined = 0), 'params.CUSTOMERS.attribution_weights.joined'],

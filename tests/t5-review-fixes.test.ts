@@ -9,7 +9,7 @@ import type { SaveEnvelope } from '../src/persistence/envelope';
 import { MemoryStorage } from '../src/persistence/storage';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
 import { newState, sampleConfig } from './helpers';
-import { driver, fixedBox } from './t4-helpers';
+import { publicOrderDriver as driver, fixedBox } from './t4-helpers';
 import { MockLockManager, makeTab, saveManager, seedStorage, settle } from './t5-helpers';
 
 const config = sampleConfig();
@@ -287,7 +287,7 @@ describe('P1-03 加载／导入嵌套结构校验', () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'gray' });
     const d = driver(cfg);
     d.ok({ type: 'BuyBox', boxTypeId: 'scrap' });
-    d.advance(3500);
+    d.advance(1500);
     return d.s();
   }
 
@@ -514,7 +514,7 @@ describe('AC-048 伪造与重复命令（应用层）', () => {
   it('搜箱期伪造命令被拒：E_BOX_ACTIVE，资产不变；伪造入库不重复入库', async () => {
     const cfg = fixedBox(config, 'scrap', { count: 2, quality: 'gray' });
     const storage = new MemoryStorage();
-    seedStorage(storage, newState(cfg)); // 显式历史经营资格；新档首修另验。
+    seedStorage(storage, newState(cfg)); // 显式历史经营资格；新档开台准备另验。
     const game = makeTab({ storage, locks: new MockLockManager(), config: cfg, tabId: 'g' });
     await game.start();
     game.dispatch({ type: 'SetBet', symbolId: 'apple', amount: 1 });

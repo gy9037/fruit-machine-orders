@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, checkTransition } from '../src/domain';
 import type { GameState, ItemInstance, Order } from '../src/domain';
-import { newState, sampleConfig } from './helpers';
+import { newState, sampleConfig, withCustomerOffers } from './helpers';
 
 const config = sampleConfig();
 
@@ -147,6 +147,8 @@ describe('不变量：识别违反', () => {
           s.orders.byId[id] = order(id);
           s.orders.offered.push(id);
         }
+        // 隐藏公开单不占客户池；把五条待接记录归到真实入群客户再验证超限。
+        withCustomerOffers(s, config);
       },
       '待接订单超过 ORDER_POOL_CAP',
     ],
@@ -184,7 +186,8 @@ describe('不变量：识别违反', () => {
       s.boxes = { boxId: 'b', boxTypeId: 'scrap', pricePaid: 0, layout: { w: 1, h: 1 }, entries: [], revealIndex: 0, revealElapsedMs: 0, status: 'revealing' };
       s.machine.pendingSpin = {
         spinId: 'sp', cost: 100, credit: null, betSnapshot: {}, configId: s.configId, componentSnapshot: [], stops: [], base: [],
-        valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, modifiersApplied: [], weights: null,
+        valueAfterModifiers: {}, fruitGrant: {}, newRemainders: {}, pointGrant: 0, luck: null, modifiersApplied: [], weights: null,
+        rule: { ruleVersion: 'classic', profile: 'classic', pilot: false, weightProfileId: 'legacy', mainOutcome: 'normal', mainWeights: [], luckWeights: null, giftWeights: null, trainStartWeights: null, train: null, settlementId: 'sp' },
       };
     }, 'pendingSpin 与搜箱会话不能同时存在'],
     ['含 undefined 字段', (s) => Object.assign(s.flags, { extra: undefined }), 'GameState 不能无损 JSON 往返'],

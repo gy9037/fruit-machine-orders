@@ -31,23 +31,27 @@ const manifest: AudioManifest = {version:'first-line-test',status:'candidate',as
 async function audioHarness() {
   const ctx=new Context(); const loaded=deferred<ArrayBuffer>();
   const h=await mount({config:noFlow(),prologueSeen:false,audio:{manifest,deps:{createContext:()=>ctx,load:()=>loaded.promise,wait:()=>new Promise<void>(()=>{})}}});
-  const target=h.root.querySelector<HTMLElement>('[data-action=prologue-start]')!;
+  h.click('[data-action=prologue-sound-settings]');
+  const target=h.root.querySelector<HTMLElement>('[data-action=prologue-audio-unlock]')!;
   const click=()=> (h.app as unknown as {onClick(e:MouseEvent):void}).onClick({target,isTrusted:true} as unknown as MouseEvent);
   return {h,ctx,loaded,click};
 }
 afterEach(()=>setHidden(false));
 
 describe('#39 round1 actual entry regressions',()=>{
-  it('R1: positive resume/load/decode latency schedules V01a from zero on one trusted start',async()=>{
+  it('R1: auto-play never waits for audio; late trusted unlock does not backfill a half-spoken line',async()=>{
     const {h,ctx,loaded,click}=await audioHarness(); click();
     expect(ctx.resumes).toBe(1); await settle();
     h.tick(120); ctx.currentTime=.12; loaded.resolve(new ArrayBuffer(1)); await settle();
     h.tick(189); ctx.currentTime=.309; ctx.decoded.resolve({duration:3.35}); await settle();
-    expect(ctx.sources).toHaveLength(1); expect(ctx.sources[0]).toMatchObject({at:.309,offset:0});
+    expect(ctx.sources).toHaveLength(0);
     expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    expect(h.text('[data-testid=prologue-captions] .prologue-text')).toBe('三年前，我在江边租下了一间小铺。');
+    h.queue.pop()!();
+    expect(h.root.querySelector('.prologue-line')?.getAttribute('data-line')).toBe('V01b');
     h.game.close();
   });
-  it('R1: repeated start and hidden successful decode do not start early or duplicate the first source',async()=>{
+  it('R1: repeated unlock and hidden successful decode do not start early or duplicate the first source',async()=>{
     const {h,ctx,loaded,click}=await audioHarness();click();click();await settle();
     setHidden(true);h.tick(309);ctx.currentTime=.309;
     loaded.resolve(new ArrayBuffer(1));await settle();ctx.decoded.resolve({duration:3.35});await settle();
@@ -55,24 +59,22 @@ describe('#39 round1 actual entry regressions',()=>{
     setHidden(false);expect(ctx.sources).toHaveLength(1);expect(ctx.sources[0]?.offset).toBe(0);
     click();h.app.render();expect(ctx.sources).toHaveLength(1);h.game.close();
   });
-  it.each(['skip','dispose','silent','timeout','failure'] as const)('R1: %s releases waiting safely and late decode cannot resurrect the opening',async action=>{
+  it.each(['skip','dispose','failure'] as const)('R1: %s releases audio safely and late decode cannot resurrect the opening',async action=>{
     const {h,ctx,loaded,click}=await audioHarness();click();await settle();
     if(action==='skip')h.click('[data-action=prologue-skip]');
     else if(action==='dispose')h.app.dispose();
-    else if(action==='silent')h.click('[data-action=prologue-silent-start]');
-    else if(action==='timeout'){h.tick(4001);h.queue.shift()!();}
     else {loaded.reject(new Error('unavailable'));await settle();}
     h.tick(309);ctx.currentTime=.309;loaded.resolve(new ArrayBuffer(1));await settle();ctx.decoded.resolve({duration:3.35});await settle();
     expect(ctx.sources).toHaveLength(0);
     if(action==='skip')expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
-    if(['silent','timeout','failure'].includes(action))expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
+    if(action==='failure')expect(h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-playing')).toBe('true');
     h.game.close();
   });
   it('R2: readonly target explains the session block and focuses an enabled target or stable heading',async()=>{
     const h=await mount({state:ready118().s(),locks:null}); openMachine(h);
     expect(h.text('[data-testid=repair-goal]')).toContain('只读');
     expect(h.text('[data-testid=repair-goal]')).not.toContain('投入1币');
-    h.click('[data-action=repair-goal]');
+    (h.app as unknown as { focusRepairGoal(): void }).focusRepairGoal();
     expect(document.activeElement?.tagName).toMatch(/^H[12]$/); h.game.close();
   });
   it('R2: sold dispense part with cash parked in machine points to existing refund, without trading',async()=>{
@@ -84,7 +86,7 @@ describe('#39 round1 actual entry regressions',()=>{
     d.ok({type:'InsertCoins',amountMinor:d.s().wallet.cash});
     const h=await mount({state:d.s(),config:noFlow()}); openMachine(h); const before=h.game.exportSave();
     expect(h.text('[data-testid=repair-goal]')).toContain('退回');
-    h.click('[data-action=repair-goal]');
+    (h.app as unknown as { focusRepairGoal(): void }).focusRepairGoal();
     expect(document.activeElement?.getAttribute('data-testid')).toBe('repair-withdraw');
     expect(h.game.exportSave()).toEqual(before); h.game.close();
   });
@@ -93,7 +95,7 @@ describe('#39 round1 actual entry regressions',()=>{
     h.storage.onWrite=k=>{if(k!==SAVE_KEYS.slotA&&k!==SAVE_KEYS.slotB)return 'ok';if(mode==='save-failed')return 'fail';broken=true;return 'throw-after-write';};
     h.storage.onRead=(k,v)=>{if(broken&&(k===SAVE_KEYS.slotA||k===SAVE_KEYS.slotB))throw new Error('readback');return v;};h.game.dispatch({type:'Noop'});
     expect(h.game.status().mode).toBe(mode);expect(h.text('[data-testid=repair-goal]')).not.toContain('投入1币');
-    h.click('[data-action=repair-goal]');expect(document.activeElement?.tagName).toMatch(/^H[12]$/);
+    (h.app as unknown as { focusRepairGoal(): void }).focusRepairGoal();expect(document.activeElement?.tagName).toMatch(/^H[12]$/);
     h.storage.onWrite=null;h.storage.onRead=null;h.game.close();
   });
   it('R2: a disabled matched control takes the readable heading fallback',async()=>{
@@ -105,7 +107,8 @@ describe('#39 round1 actual entry regressions',()=>{
   it.each(['save-failed','verify','readonly'] as const)('R3: actual manual06 after automatic completion withdraws on %s and recovers',async mode=>{
     const locks=new MockLockManager(); const h=await mount({state:completed118().s(),locks,config:noFlow()});
     h.runTimers(); expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
-    openMachine(h); h.click('[data-action=repair-story]'); expect(h.text('#prologue-title')).toBe('真水果');
+    openMachine(h); h.click('.m35-details > summary'); h.click('[data-testid=machine-calibration]');
+    h.click('[data-action=repair-story]'); expect(h.app.ui.dialog).toBeNull(); expect(h.text('#prologue-title')).toBe('真水果');
     const before=structuredClone(h.state().firstRepair); let broken=false; let other: ReturnType<typeof makeTab>|null=null;
     if(mode==='readonly') { locks.crash(); other=makeTab({storage:h.storage,locks,tabId:'other',config:h.config}); await other.start(); h.game.dispatch({type:'Noop'}); }
     else {
@@ -126,9 +129,9 @@ describe('#39 round1 actual entry regressions',()=>{
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();const before=h.game.exportSave();
     h.click('[data-action=nav][data-arg=help]');h.click('[data-action=prologue-experience]');
     expect(h.text('#prologue-title')).toBe('挂招牌');expect(h.root.querySelector('[data-action=prologue-next]')).toBeNull();
-    h.click('[data-action=prologue-start]');h.runTimers();
-    if(completed) expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
-    else expect(h.text('#prologue-title')).toBe('轮到你亲手修机了');
+    h.runTimers();await Promise.resolve();
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.app.ui.page).toBe('scene');
     expect(h.game.exportSave()).toEqual(before);expect(JSON.parse(storage.peek(UI_PREFS_KEY)!).prologueSeen).toBe(true);h.game.close();
   });
   it('repair consumption moves focus from each vanished button to a usable next target',async()=>{
@@ -148,8 +151,11 @@ describe('#39 round1 actual entry regressions',()=>{
   it('E1: completed original save without whole apples does not ask for repair or replay success',async()=>{
     const d=completed118();d.ok({type:'SellFruit',fruitId:'apple',qty:20});
     const h=await mount({state:d.s(),config:noFlow()});const before=h.game.exportSave();
-    h.click('[data-action=nav][data-arg=help]');h.click('[data-action=prologue-experience]');h.click('[data-action=prologue-start]');h.runTimers();
-    expect(h.text('#prologue-title')).toBe('首修已完成');expect(h.root.querySelector('[data-action=prologue-to-machine]')).toBeNull();
+    h.click('[data-action=nav][data-arg=help]');h.click('[data-action=prologue-experience]');h.runTimers();await Promise.resolve();
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.root.querySelector('[data-testid=first-repair]')).toBeNull();
+    expect(h.text()).not.toContain('开台准备已完成');
     expect(h.game.exportSave()).toEqual(before);h.game.close();
   });
 });

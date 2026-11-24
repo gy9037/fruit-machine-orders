@@ -1,7 +1,8 @@
+import { expectedMigratedOrders } from './helpers';
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../src/app/store';
 import { localDate } from '../src/app/local-date';
-import { apply, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriveRng, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../src/domain';
+import { apply, checkInvariants, CONVERSION_RNG_LABEL, createInitialState, deriveRng, firstRepairView, SCHEMA_VERSION, VISITOR_RNG_LABEL } from '../src/domain';
 import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { fnv1a32 } from '../src/persistence/checksum';
 import fixtureV1 from './fixtures/saves/v1-basic.json';
@@ -66,12 +67,16 @@ describe('R5 自然日修理收入', () => {
 });
 
 describe('R5 教程件与旧档迁移', () => {
-  it('新档保留一件绿色 recycler并增加蓝色首修原件；唯一箱 ID 不覆盖它们', () => {
+  it('新档保留绿色 recycler；教学旧马达与蓝色供电配件各自占用单调实例 ID，旧货箱固定开两件', () => {
     const d = driver(config, fresh());
     expect(d.s().inventory.items.it_000001).toEqual({ id: 'it_000001', defId: 'recycler', kind: 'component', quality: 'green', location: 'warehouse', slot: null, source: { kind: 'tutorial' }, upgrade: { pathId: 'recycler', level: 1 } });
+    expect(d.s().inventory.items.it_000002).toMatchObject({ defId: 'brushed_dc_gearmotor', quality: 'gold', kind: 'material', location: 'warehouse', source: { kind: 'tutorial' } });
     expect(d.s().counters.item).toBe(2);
+    expect(d.s().inventory.items.it_000003).toBeUndefined();
+    d.ok(firstRepairView(d.s()).parts.find(p => p.role === 'drive')!.repair!);
     d.ok({ type: 'BuyFirstRepairBox' });
-    expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001')).toBe(true);
+    expect(d.s().boxes!.entries.map((e) => e.itemId)).toEqual(['it_000003', 'it_000004']);
+    expect(d.s().boxes!.entries.every((e) => e.itemId !== 'it_000001' && e.itemId !== 'it_000002')).toBe(true);
     expect(d.s().inventory.items.it_000001?.source).toEqual({ kind: 'tutorial' });
   });
 
@@ -99,7 +104,8 @@ describe('R5 教程件与旧档迁移', () => {
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.detail);
     expect(decoded.state.inventory.items.it_000001).toBeUndefined();
-    expect(decoded.state.inventory.items.it_000002?.defId).toBe('enclosed_switching_psu');
+    expect(decoded.state.inventory.items.it_000002).toMatchObject({ defId: 'brushed_dc_gearmotor', source: { kind: 'tutorial' } });
+    expect(decoded.state.firstRepair).toMatchObject({ mode: 'required', version: 2 });
     expect(decoded.state.flags).toMatchObject({ tutorialItemId: 'it_000001', firstUpgradeCompleted: false });
   });
 
@@ -111,22 +117,24 @@ describe('R5 教程件与旧档迁移', () => {
     if (!decoded.ok) throw new Error(decoded.detail);
     const before = JSON.parse(fixtureV1.payload) as Record<string, any>;
     const after = decoded.state as Record<string, any>;
-    expect(after.schemaVersion).toBe(9);
+    expect(after.schemaVersion).toBe(SCHEMA_VERSION);
     // v6→v7（#115）只补空收购状态与空目录迁移记录；按样本自身旧配置解码不建收购状态。
     expect(after.shop).toBeNull();
     expect(after.flags.catalogMigration).toBeNull();
     for (const key of ['sessionId', 'configId', 'rng', 'seq', 'lastCommandSeq', 'wallet', 'ledgerOpeningCash', 'ledger', 'processedCommands', 'stats'] as const) {
       expect(after[key]).toEqual(before[key]);
     }
-    // v7→v8（#120）只补空机台账、物品与开奖快照的空路径／空机台扣分；旧配置下不建机台账。
+    // v7→v8（#120）只补空水果机账、物品与开奖快照的空路径／空机台扣分；旧配置下不建水果机账。
     expect(after.inventory).toEqual({
       ...before.inventory,
       items: Object.fromEntries(Object.entries(before.inventory.items as Record<string, object>).map(([id, it]) => [id, { ...it, upgrade: null }])),
     });
-    const spin = (x: object | null): object | null => (x === null ? null : { ...x, credit: null });
-    expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), credit: null });
+    const legacyRule = (spinId: string) => ({ ruleVersion: 'classic', profile: 'classic', pilot: false, weightProfileId: 'legacy', mainOutcome: 'normal', mainWeights: [], luckWeights: null, giftWeights: null, trainStartWeights: null, train: null, settlementId: spinId });
+    const spin = (x: { spinId: string } | null): object | null => (x === null ? null : { ...x, credit: null, pointGrant: 0, luck: null, rule: legacyRule(x.spinId) });
+    const awardCounts = { symbols: Object.fromEntries(Object.keys(before.machine.bets as Record<string, number>).map((id) => [id, { small: 0, big: 0 }])), luck: 0 };
+    expect(after.machine).toEqual({ ...before.machine, pendingSpin: spin(before.machine.pendingSpin), lastSpin: spin(before.machine.lastSpin), awardCounts, credit: null, level: 1, ruleProfile: 'classic', upgradeTxnId: null });
     expect(after.timers).toEqual({ ...before.timers, visitElapsedMs: 0 });
-    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null });
+    expect(after.flags).toEqual({ ...before.flags, dailyIncomeDate: null, tutorialItemId: null, firstUpgradeCompleted: false, fruitRuleMigration: null, catalogMigration: null, machineMigration: null, pointRuleMigration: null, luckRuleMigration: null });
     expect(after.customers).toMatchObject({ started: false, nextVisitAtMs: 0, byId: {}, visits: {}, activeVisitId: null });
     expect(after.customers.rng.visitor).toEqual(deriveRng(before.rng, VISITOR_RNG_LABEL));
     expect(after.customers.rng.conversion).toEqual(deriveRng(before.rng, CONVERSION_RNG_LABEL));
@@ -134,12 +142,12 @@ describe('R5 教程件与旧档迁移', () => {
     expect(after.orders.offered).toEqual(before.orders.offered);
     expect(after.orders.active).toEqual(before.orders.active);
     expect(after.orders.history).toEqual(before.orders.history);
-    expect(Object.keys(after.orders.byId)).toEqual(Object.keys(before.orders.byId));
+    expect(Object.keys(after.orders.byId).sort()).toEqual(Object.keys(before.orders.byId).sort());
     for (const [id, order] of Object.entries(before.orders.byId as Record<string, object>)) {
       expect(after.orders.byId[id]).toEqual({ ...order, sourceKind: 'public', customerId: null });
     }
     expect(checkInvariants(decoded.state, legacy)).toEqual([]);
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(19);
   });
 
   it.each(['missing-date', 'bad-date', 'bad-source', 'extra-source'])('信封拒绝损坏的新字段：%s', (kind) => {

@@ -246,7 +246,7 @@ describe('#111 目录身份与计数', () => {
     }
   });
 
-  it('首修三件角色为供电/运转/出果，其他品种无首修角色', () => {
+  it('开台准备三件角色为供电/运转/出果，其他品种无开台准备角色', () => {
     const roles = Object.fromEntries(
       CATALOG.items.filter((i) => i.firstRepairRole !== null).map((i) => [i.id, i.firstRepairRole]),
     );
@@ -481,7 +481,7 @@ describe('#111 只读与一致性检查反例', () => {
     ['配方引用未知物品', (d) => (d.recipes[0].recipe[0].itemId = 'unobtainium'), /未知或非活跃物品/],
     ['配方引用旧杂物', (d) => (d.recipes[0].recipe[0].itemId = 'junk_gray'), /未知或非活跃物品/],
     ['配方含增强件', (d) => (d.recipes[0].recipe[0].itemId = 'scanner'), /增强件不能作材料/],
-    ['配方含首修件', (d) => (d.recipes[0].recipe[0].itemId = 'rotary_solenoid'), /首修必要件不能作材料/],
+    ['配方含开台准备件', (d) => (d.recipes[0].recipe[0].itemId = 'rotary_solenoid'), /修理机器必要件不能作材料/],
     ['数量为零', (d) => (d.recipes[0].recipe[0].qty = 0), /数量必须为正整数/],
     ['数量非整数', (d) => (d.recipes[0].recipe[0].qty = 1.5), /数量必须为正整数/],
     ['重复材料', (d) => d.recipes[0].recipe.push({ ...d.recipes[0].recipe[0] }), /重复材料/],
@@ -491,7 +491,7 @@ describe('#111 只读与一致性检查反例', () => {
     ['缺升级边', (d) => d.recipes.splice(1, 1), /recipes\.efficiency: 缺 2→3/],
     ['路径不是增强件', (d) => (d.recipes[0].pathId = 'cable_tie'), /不是增强件 cable_tie/],
     ['缺等级效果', (d) => d.levelEffects.splice(0, 1), /levelEffects\.efficiency: 缺 Lv1/],
-    ['增强件带首修角色', (d) => (d.items.find((i: any) => i.id === 'ledger').firstRepairRole = 'power'), /增强件不是首修件/],
+    ['增强件带开台准备角色', (d) => (d.items.find((i: any) => i.id === 'ledger').firstRepairRole = 'power'), /增强件不是修理机器件/],
   ])('%s 被拒绝', (_name, fn, pattern) => {
     const errors = mutate(fn);
     expect(errors.join('\n')).toMatch(pattern);

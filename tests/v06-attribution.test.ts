@@ -8,7 +8,7 @@ import {
   offerOrders,
 } from '../src/domain';
 import type { Customer, DomainEvent, GameConfig, GameState, Order, Visit } from '../src/domain';
-import { driver } from './t4-helpers';
+import { driver, publicOrderDriver } from './t4-helpers';
 import { newState, sampleConfig, SEED } from './helpers';
 
 const base = sampleConfig();
@@ -139,7 +139,7 @@ describe('模板兼容与来源', () => {
     expect(made.orders).toHaveLength(100);
     const customerOrders = made.orders.filter((order) => order.sourceKind === 'customer');
     expect(customerOrders.length).toBeGreaterThan(0);
-    expect(made.orders.some((order) => order.sourceKind === 'public')).toBe(true);
+    expect(made.orders.some((order) => order.sourceKind === 'public')).toBe(false);
     for (const order of customerOrders) {
       expect(order.customerId).toBe('cu_000001');
       expect(order.demands.some((demand) => demand.kind === 'fruit' && demand.fruitId === fruitId)).toBe(true);
@@ -164,20 +164,22 @@ describe('模板兼容与来源', () => {
     ['medium', 'orange', 'xiao_man'],
     // 无候选身份的 v3 旧客户若偏好历史水果（梨），新订单都不含梨，保持公开（#103 未授权改写这类客户）。
     ['large', 'pear', undefined],
-  ] as const)('%s 模板需求不含偏好时全部公开，不硬塞客户', (templateId, fruitId, candidateKey) => {
+  ] as const)('%s 模板需求不含偏好时回退已入群客户，不退公开', (templateId, fruitId, candidateKey) => {
     const config = configFor({ template: templateId, poolCap: 30 });
     const state = blankState(config, [{ candidateKey, fruitId, joined: true }]);
     const made = generate(state, config, 30);
-    expect(made.orders.every((order) => order.sourceKind === 'public' && order.customerId === null)).toBe(true);
-    expect(attributionEvents(made.events)).toEqual([]);
+    expect(made.orders).toHaveLength(30);
+    expect(made.orders.every((order) => order.sourceKind === 'customer' && order.customerId === 'cu_000001')).toBe(true);
+    expect(attributionEvents(made.events)).toHaveLength(30);
   });
 
-  it('杂物单（salvage）不归属水果偏好客户', () => {
+  it('杂物单（salvage）也只能归属已入群客户', () => {
     const config = configFor({ template: 'salvage', poolCap: 30 });
     const state = blankState(config, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }]);
     const made = generate(state, config, 30);
-    expect(made.orders.every((order) => order.sourceKind === 'public' && order.customerId === null)).toBe(true);
-    expect(attributionEvents(made.events)).toEqual([]);
+    expect(made.orders).toHaveLength(30);
+    expect(made.orders.every((order) => order.sourceKind === 'customer' && order.customerId === 'cu_000001')).toBe(true);
+    expect(attributionEvents(made.events)).toHaveLength(30);
   });
 });
 
@@ -196,15 +198,25 @@ describe('客户资格与权重', () => {
 
     const onlyUnjoined = blankState(config, [{ candidateKey: 'a_fen', fruitId: 'apple', joined: false }]);
     const madeUnjoined = generate(onlyUnjoined, config, 30);
-    expect(madeUnjoined.orders.every((order) => order.sourceKind === 'public')).toBe(true);
+    expect(madeUnjoined.orders).toEqual([]);
+    expect(madeUnjoined.state.rng).toEqual(onlyUnjoined.rng);
   });
 
-  it('已入群但偏好未发现时全部公开，不读取客户归属', () => {
+  it('已入群但偏好未发现时使用入群客户回退', () => {
     const config = configFor({ template: 'small', poolCap: 30 });
     const state = blankState(config, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true, discovered: false }]);
     const made = generate(state, config, 30);
-    expect(made.orders.every((order) => order.sourceKind === 'public' && order.customerId === null)).toBe(true);
-    expect(attributionEvents(made.events)).toEqual([]);
+    expect(made.orders).toHaveLength(30);
+    expect(made.orders.every((order) => order.sourceKind === 'customer' && order.customerId === 'cu_000001')).toBe(true);
+    expect(attributionEvents(made.events)).toHaveLength(30);
+  });
+
+  it('匹配和不匹配客户同时入群时，保持偏好匹配优先', () => {
+    const config = configFor({ template: 'small', poolCap: 80 });
+    const s = blankState(config, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }, { candidateKey: 'liang_shu', fruitId: 'papaya', joined: true }]);
+    const made = generate(s, config, 80);
+    expect(made.orders).toHaveLength(80);
+    expect(made.orders.every(o => o.customerId === 'cu_000001' && o.sourceKind === 'customer')).toBe(true);
   });
 
   it('RefillTicked.offered 只数订单，不把归属事件算作补单', () => {
@@ -216,7 +228,7 @@ describe('客户资格与权重', () => {
     expect(refill).toBeDefined();
     if (refill?.type !== 'RefillTicked') return;
     const added = events.filter((event) => event.type === 'OrderOffered').length;
-    expect(added).toBe(config.orders.refillCount);
+    expect(added).toBe(1);
     expect(refill.offered).toBe(added);
     expect(events.filter((event) => event.type === 'CustomerOrderAttributed')).toHaveLength(added);
   });
@@ -226,11 +238,11 @@ describe('客户资格与权重', () => {
     const state = blankState(config, [{ candidateKey: 'a_fen', fruitId: 'apple', joined: false, discovered: true }]);
     expect(checkInvariants(state, config)).toEqual([]);
     const made = generate(state, config, 30);
-    expect(made.orders.every((order) => order.sourceKind === 'public' && order.customerId === null)).toBe(true);
+    expect(made.orders).toEqual([]);
     expect(attributionEvents(made.events)).toEqual([]);
   });
 
-  it('两个兼容客户按 1:4:4 分配，双方都出现且公开单保留', () => {
+  it('两个兼容客户沿用4:4权重，双方都出现且没有公开单', () => {
     const count = 2000;
     const config = configFor({ template: 'small', poolCap: count });
     const state = blankState(config, [
@@ -241,34 +253,28 @@ describe('客户资格与权重', () => {
     const publicOrders = made.orders.filter((order) => order.sourceKind === 'public').length;
     const first = made.orders.filter((order) => order.customerId === 'cu_000001').length;
     const second = made.orders.filter((order) => order.customerId === 'cu_000002').length;
-    expect(publicOrders).toBeGreaterThan(0);
+    expect(publicOrders).toBe(0);
     expect(first).toBeGreaterThan(0);
     expect(second).toBeGreaterThan(0);
-    expect(publicOrders / count).toBeGreaterThan(0.06);
-    expect(publicOrders / count).toBeLessThan(0.16);
-    expect(first / count).toBeGreaterThan(0.38);
-    expect(first / count).toBeLessThan(0.5);
-    expect(second / count).toBeGreaterThan(0.38);
-    expect(second / count).toBeLessThan(0.5);
+
+    expect(first / count).toBeGreaterThan(0.45);
+    expect(first / count).toBeLessThan(0.55);
+    expect(second / count).toBeGreaterThan(0.45);
+    expect(second / count).toBeLessThan(0.55);
   });
 
-  it('没有兼容客户时直接公开，不额外抽归属随机', () => {
+  it('没有匹配偏好时从已入群客户回退；无入群者不生成且不抽随机', () => {
     const config = configFor({ template: 'small', poolCap: 30 });
     const plain = createInitialState({ sessionId: 'v06-attribution', seed: SEED, config, createdOn: '2026-10-21' });
-    const noCompatible = blankState(config, [{ candidateKey: 'liang_shu', fruitId: 'pear', joined: true }]);
-    const a = generate(plain, config, 30);
-    const b = generate(noCompatible, config, 30);
-
-    expect(b.orders.every((order) => order.sourceKind === 'public' && order.customerId === null)).toBe(true);
-    expect(b.events.map((event) => event.type)).toEqual(a.events.map((event) => event.type));
-    expect(b.events.map((event) => ('orderId' in event ? event.orderId : null))).toEqual(
-      a.events.map((event) => ('orderId' in event ? event.orderId : null)),
-    );
-    expect(b.state.rng).toEqual(a.state.rng);
-    expect(b.orders.map((order) => order.templateId)).toEqual(a.orders.map((order) => order.templateId));
+    const fallback = blankState(config, [{ fruitId: 'pear', joined: true }]);
+    const a = generate(plain, config, 30), b = generate(fallback, config, 30);
+    expect(a.orders).toEqual([]); expect(a.state.rng).toEqual(plain.rng);
+    expect(b.orders).toHaveLength(30);
+    expect(b.orders.every(o => o.sourceKind === 'customer' && o.customerId === 'cu_000001')).toBe(true);
+    expect(attributionEvents(b.events)).toHaveLength(30);
   });
 
-  it('权重公开 1／每个已入群客户 4：公开与客户都出现，客户占比接近 80%', () => {
+  it('移除公开候选权重：只有一位匹配客户时2000单全部归属该客', () => {
     const count = 2000;
     const config = configFor({ template: 'small', poolCap: count });
     const state = blankState(config, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }]);
@@ -276,10 +282,9 @@ describe('客户资格与权重', () => {
     const customer = made.orders.filter((order) => order.sourceKind === 'customer').length;
     const publicOrders = count - customer;
 
-    expect(publicOrders).toBeGreaterThan(0);
+    expect(publicOrders).toBe(0);
     expect(customer).toBeGreaterThan(0);
-    expect(customer / count).toBeGreaterThan(0.76);
-    expect(customer / count).toBeLessThan(0.84);
+    expect(customer).toBe(count);
   });
 });
 
@@ -292,7 +297,7 @@ describe('供给与归属不变量', () => {
       { candidateKey: 'lao_chen', fruitId: 'apple', joined: true },
       { candidateKey: 'wan_li', fruitId: 'watermelon', joined: true },
     ]);
-    const a = generate(plain, config, count);
+    const a = generate(withCustomers(plain, [{ fruitId: 'pear', joined: true }]), config, count);
     const b = generate(attributed, config, count);
 
     expect(b.orders).toHaveLength(count);
@@ -304,7 +309,7 @@ describe('供给与归属不变量', () => {
 
   it('旧 offered／active／history 不变，不追认已有公开单', () => {
     const config = configFor({ poolCap: 10, initialCount: 4 });
-    const d = driver(config);
+    const d = publicOrderDriver(config); // Construct the original accepted public contracts.
     d.ok({ type: 'AcceptOrder', orderId: d.s().orders.offered[0]! });
     d.ok({ type: 'RejectOrder', orderId: d.s().orders.offered[0]! });
     const before = d.s();
@@ -362,18 +367,17 @@ describe('供给与归属不变量', () => {
 });
 
 describe('flag 关闭与旧档', () => {
-  it('customerFlow=false 时全部公开，不读取客户、不消耗归属随机', () => {
+  it('customerFlow=false不生成不可操作的订单，也不消耗模板随机', () => {
     const config = configFor({ template: 'small', poolCap: 30, customerFlow: false });
     const plain = createInitialState({ sessionId: 'v06-attribution', seed: SEED, config, createdOn: '2026-10-21' });
-    const withJoined = withCustomers(plain, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }]);
-    const a = generate(plain, config, 30);
-    const b = generate(withJoined, config, 30);
-
-    expect(b.orders.every((order) => order.sourceKind === 'public' && order.customerId === null)).toBe(true);
-    expect(attributionEvents(b.events)).toEqual([]);
-    expect(b.orders).toEqual(a.orders);
-    expect(b.state.rng).toEqual(a.state.rng);
-    expect(b.state.customers).toEqual(withJoined.customers);
+    const joined = withCustomers(plain, [{ candidateKey: 'lao_chen', fruitId: 'apple', joined: true }]);
+    const a = generate(plain, config, 30), b = generate(joined, config, 30);
+    expect(a.orders).toEqual([]); expect(b.orders).toEqual([]); expect(b.events).toEqual([]);
+    expect(b.state.rng).toEqual(joined.rng); expect(b.state.customers).toEqual(joined.customers);
+    joined.timers.refillElapsedMs = config.orders.refillIntervalMs - 1;
+    const d = driver(config, joined); const events = d.advance(1);
+    expect(d.s().orders.offered).toEqual([]); expect(d.s().timers.refillElapsedMs).toBe(0);
+    expect(d.s().rng).toEqual(joined.rng); expect(events.some(e => e.type === 'OrderOffered')).toBe(false);
   });
 
   it('旧档只有公开单：加载与补单都不回溯归属', () => {

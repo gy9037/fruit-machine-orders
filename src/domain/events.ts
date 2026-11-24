@@ -5,6 +5,28 @@ import type { Ratio } from './math';
 import type { BasePayout, BoxEntry, BoxId, CustomerId, CustomerJoinEvidence, FruitId, ItemDefId, ItemId, Money, OrderId, QualityId, SlotId, SpinId, SymbolId, VisitEndReason, VisitId } from './types';
 
 export type DomainEvent =
+  | { type: 'TaskDayChanged'; seq: number; date: string }
+  | { type: 'TaskRewardClaimed'; seq: number; taskId: string; amount: Money }
+  | { type: 'GuideCompleted'; seq: number }
+  | { type: 'GrowthStageTracked'; seq: number; stage: 'R1' | 'R2' | 'R3' | 'R4' }
+  /** 阶段第一次永久达成。Tick 盖章时也发，保存策略据此立即落盘。 */
+  | { type: 'GrowthStageReached'; seq: number; stage: 'R1' | 'R2' | 'R3' | 'R4' }
+  | { type: 'GrowthIntroDismissed'; seq: number }
+  /** 玩家确认看过该阶段的完成提示。不发奖。 */
+  | { type: 'GrowthStageAcknowledged'; seq: number; stage: 'R4' }
+  | { type: 'GrowthRewardClaimed'; seq: number; stage: 'R2' | 'R3' | 'R4'; family: string; amount: Money }
+  /** #209 本次来访交流。按 visitId 去重，不扣果。已知偏好也会发。 */
+  | { type: 'VisitConversationCompleted'; seq: number; visitId: VisitId; customerId: CustomerId }
+  /** #267 整机等级。本片的现有命令不会发出。 */
+  | { type: 'MachineLevelReached'; seq: number; eventId: string; level: number }
+  /** #267 开局配装快照已结算。本片的现有开奖不会发出。 */
+  | { type: 'QualifiedLoadoutSpinSettled'; seq: number; eventId: string; spinId: string; componentIds: string[] }
+  /** #268 活动里的合格首单。 */
+  | { type: 'CampaignFirstOrderPaid'; seq: number; eventId: string; buyerId: string; campaignId: string; purchaseOpportunityId: string; amountMinor: Money }
+  /** #268 一次独立购买机会履约。同一次机会的多张凭据共用 purchaseOpportunityId。 */
+  | { type: 'CommunityPurchaseFulfilled'; seq: number; eventId: string; memberId: string; purchaseOpportunityId: string; amountMinor: Money }
+  /** #268 尚未从钱包扣除的活动现金义务，amountMinor 是当前总额。 */
+  | { type: 'CampaignPaymentReserved'; seq: number; eventId: string; amountMinor: Money }
   | { type: 'RepairCompleted'; seq: number; role: import('./types').RepairRole; itemId: string }
   | { type: 'RepairItemReclaimed'; seq: number; itemId: string; amount: Money }
   | { type: 'CalibrationStarted'; seq: number; calibrationId: string }
@@ -24,9 +46,13 @@ export type DomainEvent =
       /** 机台分开奖（#120）扣的整数分；旧钱包扣注局为 null。 */
       credits: number | null;
       stops: number[];
+      /** G-LUCK 本局结果；主停普通图案或旧局为 null。 */
+      luck: import('./types').LuckSpinResult | null;
       base: BasePayout[];
       fruitGrant: Record<FruitId, number>;
       newRemainders: Record<FruitId, Money>;
+      /** 特殊符号直接加机台积分的奖励价值（#141 R5B）；四果局为 0。 */
+      pointGrant: Money;
     }
   | {
       type: 'SpinCompleted';
@@ -34,10 +60,17 @@ export type DomainEvent =
       spinId: SpinId;
       fruitGrant: Record<FruitId, number>;
       newRemainders: Record<FruitId, Money>;
+      /** 本次加到机台积分的奖励价值（#141 R5B）；四果局为 0。 */
+      pointGrant: Money;
+      /** G-LUCK 本局结果；主停普通图案或旧局为 null。 */
+      luck: import('./types').LuckSpinResult | null;
       /** false：落点图案未押（空奖）。 */
       won: boolean;
     }
+  | { type: 'AwardCountsErased'; seq: number; luck: number; symbols: number }
   | { type: 'FruitSold'; seq: number; fruitId: FruitId; qty: number; amount: Money }
+  /** 赠果离开库存。只冲教学果余额，不计合格销量。排在同一笔的卖出事件之后。 */
+  | { type: 'CommunityGiftFruit'; seq: number; fruitId: FruitId; qty: number }
   | { type: 'RemainderSold'; seq: number; fruitId: FruitId; amount: Money }
   // 订单与计时（T3）
   | { type: 'OrderOffered'; seq: number; orderId: OrderId; templateId: string }
@@ -116,6 +149,24 @@ export type DomainEvent =
       converted: boolean;
     }
   | { type: 'RecommendSettled'; seq: number; visitId: VisitId; customerId: CustomerId; converted: boolean }
+  /**
+   * #141 推荐购买结算：bought=false 表示客户没买（不扣库存、不入账、不入群）；
+   * 成交后是否入群由随后的 CustomerJoined 事件表示，本事件只报成交事实与金额。
+   */
+  | {
+      type: 'PurchaseSettled';
+      seq: number;
+      visitId: VisitId;
+      customerId: CustomerId;
+      fruitId: FruitId;
+      qty: number;
+      amount: Money;
+      bought: boolean;
+      /** 成交后是否在本次来访首次入群；已入群者再成交、或群满跳过入群抽签时为 false。 */
+      joined: boolean;
+      /** 成交但因群满未抽入群时为 'capacity'；其余为 null。 */
+      joinSkipped: 'capacity' | null;
+    }
   | {
       type: 'CustomerJoined';
       seq: number;

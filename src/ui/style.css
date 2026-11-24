@@ -61,6 +61,7 @@ code {
 }
 
 .boot {
+  margin: 0;
   padding: 32px;
 }
 
@@ -145,6 +146,22 @@ kbd {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* #172: a continuous storage-error token must wrap within its bounded summary. */
+.banner[data-testid="banner-save-failed"] .detail {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.banner.has-error-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+}
+.banner.has-error-summary .banner-message,
+.banner.has-error-summary .detail { grid-column: 1; }
+.banner.has-error-summary .banner-actions { grid-column: 2; grid-row: 1 / 3; }
 
 .banner-actions {
   display: flex;
@@ -316,7 +333,7 @@ button:disabled {
   color: var(--muted);
 }
 
-/* ── 机台 ─────────────────────────────────────────── */
+/* ── 水果机 ─────────────────────────────────────────── */
 
 .machine-page {
   display: grid;
@@ -745,15 +762,48 @@ button:disabled {
   flex: none;
 }
 
+/* #141 R8 品质：不再显示 “Q3 蓝” 文本 tag。品质 = 底图颜色 + 名称颜色 + 形状徽记 + 描边，
+   四者同时存在，不只靠颜色区分（形状/边框/物品图标仍可辨认）。 */
 .quality {
-  display: inline-block;
-  border: 1px dashed #a09487;
+  --q-line: #8b857a;
+  --q-bg: #e9e4da;
+  --q-ink: #4f4a42;
+  --q-name: #6f685c;
+  --q-name-light: #d6d2c8;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 2px;
+  border: 1px solid var(--q-line);
   border-radius: 4px;
-  padding: 0 5px;
-  font-size: 13px;
-  color: var(--paper);
+  background: var(--q-bg);
+  color: var(--q-ink);
+  font: 700 12px/1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   white-space: nowrap;
 }
+.quality[data-quality='gray'] { --q-line: #8b857a; --q-bg: #e9e4da; --q-ink: #4f4a42; --q-name: #6f685c; --q-name-light: #d6d2c8; }
+.quality[data-quality='green'] { --q-line: #3f7a3a; --q-bg: #e4efdc; --q-ink: #2f5f2b; --q-name: #3f7a3a; --q-name-light: #a6d8a0; }
+.quality[data-quality='blue'] { --q-line: #2e5f92; --q-bg: #e2ecf7; --q-ink: #244d78; --q-name: #2e5f92; --q-name-light: #9dc8ef; }
+.quality[data-quality='purple'] { --q-line: #724a8f; --q-bg: #eee5f5; --q-ink: #5c3a74; --q-name: #724a8f; --q-name-light: #cba9e3; }
+.quality[data-quality='gold'] { --q-line: #96701a; --q-bg: #f7eed2; --q-ink: #7a5a12; --q-name: #8a6518; --q-name-light: #f0cd7a; }
+.quality[data-quality='red'] { --q-line: #a0362c; --q-bg: #f8e4df; --q-ink: #842b22; --q-name: #a0362c; --q-name-light: #f0a49b; }
+.quality-shape { display: block; font-size: 12px; line-height: 1; }
+/* 名称着色与形状徽记同源；深色卡（搜箱已揭晓）用亮色变体。 */
+[data-quality='gray'] { --q-name: #6f685c; --q-name-light: #d6d2c8; }
+[data-quality='green'] { --q-name: #3f7a3a; --q-name-light: #a6d8a0; }
+[data-quality='blue'] { --q-name: #2e5f92; --q-name-light: #9dc8ef; }
+[data-quality='purple'] { --q-name: #724a8f; --q-name-light: #cba9e3; }
+[data-quality='gold'] { --q-name: #8a6518; --q-name-light: #f0cd7a; }
+[data-quality='red'] { --q-name: #a0362c; --q-name-light: #f0a49b; }
+.inv-stage .inv-card[data-quality] .inv-card-name,
+.inv-stage .inv-item-title[data-quality] { color: var(--q-name); }
+.shop-stage .bb-name[data-quality] b,
+.shop-stage .shop-detail-title[data-quality] { color: var(--q-name); }
+.search-stage .box-item[data-quality] .item-name,
+.search-stage .search-done-row[data-quality] b { color: var(--q-name-light); }
 
 .shop-card {
   display: grid;
@@ -1122,6 +1172,20 @@ textarea {
   z-index: 90;
 }
 
+/* R32：大门弹层的遮罩只压 1586×992 舞台，上下 56px 画外栏保持原亮度（R18-UI-21 同口径）。
+   元素本身仍是整屏透明拦截层，点空白处关闭大门的行为不变。 */
+.door-backdrop { background: transparent; }
+.door-backdrop::before {
+  content: '';
+  position: absolute;
+  left: var(--shade-left, 0px);
+  top: var(--shade-top, 0px);
+  width: calc(1586px * var(--shade-scale, 1));
+  height: calc(992px * var(--shade-scale, 1));
+  background: rgba(11, 9, 18, 0.72);
+  pointer-events: none;
+}
+
 .dialog {
   position: fixed;
   z-index: 91;
@@ -1151,76 +1215,298 @@ textarea {
   margin-top: 12px;
 }
 
-/* UI-01：大门目的地弹层。全屏遮罩由 .backdrop 提供；目的地是普通按钮，不产生领域命令。 */
-
-.dialog-lead {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 14px;
+/* UI-01 / #139 R6：大门 L02 目的地弹层。全屏遮罩由 .backdrop 提供；目的地是普通按钮，不产生领域命令。
+   R20：固定 1586×992 舞台原位层。弹层按 R18/L02 设计坐标 (532,249,706,475) 随场景缩放，
+   比舞台中心右 91、上 20；R18-DOOR-CLEAN 去掉画内 X 后由留店/遮罩/Esc 关闭。
+   标题/店名/副标题为实时文字，覆盖在设计净区上。 */
+.dialog.door-dialog {
+  --door-w: calc(706px * var(--door-scale, 1));
+  --door-u: calc(var(--door-w) / 706);
+  position: fixed;
+  isolation: isolate;
+  left: calc(var(--door-left, 0px) + 532px * var(--door-scale, 1));
+  top: calc(var(--door-top, 0px) + 249px * var(--door-scale, 1));
+  transform: none;
+  width: var(--door-w);
+  height: calc(475px * var(--door-scale, 1));
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: calc(18 * var(--door-u));
+  background: #123f45;
+  box-shadow: 0 30px 90px #000c;
+  overflow: hidden;
 }
 
-.door-destinations {
+.door-skin { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+
+.door-dialog .door-title {
+  position: absolute;
+  left: 0;
+  top: calc(14 * var(--door-u));
+  width: 100%;
+  height: calc(68 * var(--door-u));
+  margin: 0;
   display: grid;
-  gap: 10px;
+  place-items: center;
+  color: #f6e3bd;
+  font: 700 calc(50 * var(--door-u)) / 1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 3px #0008;
+  outline: none;
 }
 
-.door-destination {
-  min-height: 84px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 3px 12px;
-  align-items: center;
-  padding: 12px 14px;
+.door-dialog .door-body { position: absolute; inset: 0; z-index: 1; padding: 0; }
+
+.door-dialog .door-destination {
+  position: absolute;
+  left: calc(30 * var(--door-u));
+  top: calc(129 * var(--door-u));
+  width: calc(646 * var(--door-u));
+  height: calc(178 * var(--door-u));
+  display: block;
+  padding: 0;
+  border: calc(2 * var(--door-u)) solid transparent;
+  border-radius: calc(14 * var(--door-u));
+  background: transparent;
+  color: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+.door-dialog .door-destination:hover,
+.door-dialog .door-destination:focus-visible {
+  border-color: #c99a55;
+  background: rgba(255, 214, 150, 0.1);
+}
+
+.door-dialog .door-destination:focus-visible { outline: 2px solid #ffe2ad; outline-offset: calc(1 * var(--door-u)); }
+
+.door-dialog .door-thumb-art {
+  position: absolute;
+  left: calc(8 * var(--door-u));
+  top: calc(11 * var(--door-u));
+  width: calc(276 * var(--door-u));
+  height: calc(157 * var(--door-u));
+  border-radius: calc(5 * var(--door-u));
+}
+
+.door-dialog .door-dest-text {
+  position: absolute;
+  left: calc(311 * var(--door-u));
+  top: calc(43 * var(--door-u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--door-u));
+  max-width: calc(276 * var(--door-u));
+}
+
+.door-dialog .door-dest-text b { color: #3a2a18; font: 700 calc(46 * var(--door-u)) / 1.1 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; white-space: nowrap; }
+.door-dialog .door-dest-text span { color: #6d5539; font: 500 calc(23 * var(--door-u)) / 1.2 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif; white-space: nowrap; }
+
+.door-dialog .door-actions { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; display: block; pointer-events: none; }
+
+.door-stay {
+  position: absolute;
+  left: calc(155 * var(--door-u));
+  top: calc(367 * var(--door-u));
+  width: calc(397 * var(--door-u));
+  height: calc(78 * var(--door-u));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.door-stay-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.door-stay:hover .door-stay-art { filter: brightness(1.06); }
+.door-stay:focus-visible { outline: 2px solid #6f4a22; outline-offset: calc(1 * var(--door-u)); }
+
+/* 通用确认弹窗（R18-UI-22）：1586×992 舞台坐标 D[430,260,740,≥400] 的原生纸本框。
+   深绿 7px 边框 + 2px 金线，米色纸面；标题 42、正文 29、按钮 30 设计像素，随 --dlg-scale 缩放。
+   R18-SYSTEM-CLEAN 只取局部纸纹净件（R18-CONFIRM-PAPER），缺图用同色纸面。
+   正文区独立滚动，按钮区 flex 固定；长文只滚正文，不把按钮挤出框。 */
+.dialog.confirm-dialog {
+  --cd-u: var(--dlg-scale, 1);
+  position: fixed;
+  isolation: isolate;
+  left: calc(var(--dlg-left, 0px) + 430px * var(--cd-u));
+  top: calc(var(--dlg-top, 0px) + 260px * var(--cd-u));
+  transform: none;
+  width: calc(740px * var(--cd-u));
+  min-height: calc(400px * var(--cd-u));
+  max-height: min(calc(700px * var(--cd-u)), calc(100vh - 24px));
+  margin: 0;
+  padding: calc(40px * var(--cd-u)) calc(45px * var(--cd-u));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: calc(7px * var(--cd-u)) solid #32463e;
+  outline: calc(2px * var(--cd-u)) solid #ac8e56;
+  border-radius: calc(6px * var(--cd-u));
+  background: #eddfc2;
+  box-shadow: 0 calc(15px * var(--cd-u)) calc(60px * var(--cd-u)) #0008;
+  color: #402d1d;
+  font: calc(29px * var(--cd-u)) / 1.6 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  overflow: hidden;
+}
+
+/* 纸纹只铺在框内（R18-SYSTEM-CLEAN 的局部裁片），不盖文字与按钮。 */
+.confirm-dialog .dialog-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.confirm-dialog > h2,
+.confirm-dialog > .dialog-body,
+.confirm-dialog > .reason,
+.confirm-dialog > .dialog-actions { position: relative; z-index: 1; }
+
+.confirm-dialog h2 {
+  flex: none;
+  margin: 0 0 calc(20px * var(--cd-u));
+  font: 600 calc(42px * var(--cd-u)) / 1.2 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0;
+  color: #402d1d;
+  outline: none;
+}
+
+.confirm-dialog .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  color: #402d1d;
+}
+/* #297 接单确认：纸面 #eddfc2 上把短缺、期限、报酬写成深色粗体，正文对比度不低于 4.5:1。 */
+.confirm-dialog .accept-sheet,
+.confirm-dialog .accept-sheet .demand,
+.confirm-dialog .accept-sheet .demand b,
+.confirm-dialog .accept-sheet .num,
+.confirm-dialog .accept-sheet .settle,
+.confirm-dialog .accept-sheet .settle dt,
+.confirm-dialog .accept-sheet .settle dd {
+  color: #2a1c10;
+  font-weight: 700;
+}
+.confirm-dialog .accept-sheet .short {
+  color: #6b2416;
+  font-weight: 700;
+}
+.confirm-dialog .accept-sheet .enough {
+  color: #1d5c32;
+  font-weight: 700;
+}
+
+.confirm-dialog .dialog-body p { margin: 0 0 calc(14px * var(--cd-u)); }
+.confirm-dialog .dialog-body p:last-child { margin-bottom: 0; }
+.confirm-dialog .dialog-body small { font-size: calc(25px * var(--cd-u)); color: #6d583c; }
+.confirm-dialog .dialog-body .muted { color: #6d583c; }
+
+/* 禁用原因与执行中状态行都在按钮上方；长文只滚正文，不给状态行挤掉按钮。 */
+.confirm-dialog .reason {
+  flex: none;
+  margin: calc(12px * var(--cd-u)) 0 0;
+  font-size: calc(21px * var(--cd-u));
+  line-height: 1.35;
+  color: #8a3b22;
+}
+.confirm-dialog .reason.is-busy { color: #5b4526; }
+
+.confirm-dialog .dialog-actions {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(26px * var(--cd-u));
+  margin: calc(35px * var(--cd-u)) 0 0;
+  padding: 0;
+}
+.confirm-dialog .paper-btn {
+  box-sizing: border-box;
+  padding: calc(14px * var(--cd-u)) calc(27px * var(--cd-u));
+  border: calc(2px * var(--cd-u)) solid #9d8052;
+  border-radius: calc(5px * var(--cd-u));
+  color: #f6e7c8;
+  font: calc(30px * var(--cd-u)) / 1.15 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 calc(2px * var(--cd-u)) #c0a36955, 0 calc(2px * var(--cd-u)) calc(4px * var(--cd-u)) #452e2126;
+}
+.confirm-dialog .paper-btn.secondary { background: #eaddbf; color: #4a331c; }
+.confirm-dialog .paper-btn.primary { background: linear-gradient(115deg, #294343, #33463c); }
+.confirm-dialog .paper-btn.danger { background: #8b352a; }
+.confirm-dialog .paper-btn:not([disabled]):hover { filter: brightness(1.07); }
+.confirm-dialog .paper-btn:active:not([disabled]) { transform: none; filter: brightness(.96); }
+.confirm-dialog .paper-btn:focus-visible {
+  outline: calc(3px * var(--cd-u)) solid #ffcf7a;
+  outline-offset: calc(2px * var(--cd-u));
+}
+.confirm-dialog .paper-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 舞台遮罩（设计 77%）与全屏点击拦截分离：遮罩按当前页舞台铺满，上下 56px 画外栏保持原亮度；
+   但整页仍被透明拦截层挡住，避免确认期间误触导航。 */
+.dialog-shade {
+  position: fixed;
+  z-index: 90;
+  left: var(--shade-left, 0px);
+  top: var(--shade-top, 0px);
+  width: calc(1586px * var(--shade-scale, 1));
+  height: calc(992px * var(--shade-scale, 1));
+  background: #080b0bc4;
+  pointer-events: none;
+}
+.dialog-blocker { position: fixed; inset: 0; z-index: 90; background: transparent; }
+
+.dialog:not(.door-dialog) .door-destination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: linear-gradient(180deg, rgba(255, 196, 120, 0.1), rgba(255, 196, 120, 0.03));
   color: var(--text);
+  text-align: left;
   cursor: pointer;
 }
-
-.door-destination:hover,
-.door-destination:focus-visible {
-  border-color: var(--brass);
-  background: rgba(255, 196, 120, 0.14);
-}
-
-.door-destination b {
-  grid-column: 1;
-  color: var(--brass);
-  font-size: 17px;
-}
-
-.door-destination span {
-  grid-column: 1;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.door-destination i {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  color: var(--hit);
-  font-style: normal;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-@media (max-width: 480px) {
-  .door-destination {
-    grid-template-columns: 1fr;
-  }
-
-  .door-destination i {
-    grid-column: 1;
-    grid-row: auto;
-  }
-}
+.dialog:not(.door-dialog) .door-destination:hover,
+.dialog:not(.door-dialog) .door-destination:focus-visible { border-color: var(--brass); outline: none; }
+.dialog:not(.door-dialog) .door-thumb-art { flex: none; width: 96px; height: 55px; border-radius: 4px; }
+.dialog:not(.door-dialog) .door-dest-text { display: flex; flex-direction: column; gap: 3px; }
+.dialog:not(.door-dialog) .door-dest-text b { color: var(--brass); font-size: 17px; }
+.dialog:not(.door-dialog) .door-dest-text span { color: var(--muted); font-size: 13px; }
 
 .qty-row {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.qty-presets {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0 0;
+}
+
+.qty-presets .qty-preset {
+  min-height: 40px;
+  padding: 4px 14px;
+  border: 2px solid #6b4a2a;
+  border-radius: 8px;
+  background: #f4e6c4;
+  color: #2a1c10;
+  font-weight: 700;
 }
 
 .qty-row output {
@@ -1381,7 +1667,7 @@ textarea {
   }
 }
 
-/* 仅供读屏与焦点落点的标题（机台页视觉上以机台本身为主区域）。 */
+/* 仅供读屏与焦点落点的标题（水果机页视觉上以水果机本身为主区域）。 */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1558,3 +1844,22 @@ textarea {
     backdrop-filter: none;
   }
 }
+
+/* #240: outlined read-only part facts; only this dialog grows within the stage. */
+.dialog.confirm-dialog.part-detail-dialog {
+  left:calc(var(--dlg-left, 0px) + 218px * var(--cd-u));
+  top:calc(var(--dlg-top, 0px) + 70px * var(--cd-u));
+  width:calc(1150px * var(--cd-u));
+  min-height:calc(700px * var(--cd-u));
+  max-height:min(calc(850px * var(--cd-u)), calc(100vh - 24px));
+  padding:calc(28px * var(--cd-u));
+  font-size:calc(25px * var(--cd-u)); line-height:1.45;
+}
+.part-detail-grid { display:grid; grid-template-columns:minmax(0, .85fr) minmax(0, 1.5fr); gap:calc(16px * var(--cd-u)); }
+.part-detail-section { min-width:0; border:calc(2px * var(--cd-u)) solid #8b7656; border-radius:calc(4px * var(--cd-u)); padding:calc(16px * var(--cd-u)); }
+.part-detail-identity { grid-row:span 2; }
+.part-detail-upgrade { grid-column:1 / -1; }
+.part-detail-section h3, .part-detail-section h4 { margin:0 0 calc(10px * var(--cd-u)); font-size:1em; }
+.part-detail-section ul { margin:0 0 calc(8px * var(--cd-u)); padding-left:1.2em; }
+.part-detail-dialog .dialog-body p { margin-bottom:calc(8px * var(--cd-u)); }
+.part-detail-dialog .dialog-actions { margin-top:calc(16px * var(--cd-u)); }

@@ -1,3 +1,4 @@
+import { legacyPayloadBeforeCustomerPolicy, expectedMigratedOrders, legacyConfig } from './helpers';
 // #115 首轮双审修复回归：
 // - F1 m1-economy-2 下已扣款的待开奖存档迁到目录版后必须可加载，按原快照只补发一次；伪造来源仍拒绝。
 // - F2 收购换轮在真实 Game 保存策略下即时提交后才发布；保存 committed／rejected／unknown 三种结果各自采纳或保持最后提交态。
@@ -8,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { advancePersistPolicy } from '../src/app/game';
 import { createStore } from '../src/app/store';
-import { advanceClock, checkInvariants, migrateCatalogRules } from '../src/domain';
+import { advanceClock, checkInvariants, migrateCatalogRules, migrateFruitRules } from '../src/domain';
 import { historicalInitialState as createInitialState } from './helpers';
 import type { Command, DomainEvent, GameConfig, GameState } from '../src/domain';
 import { buildEnvelope, decodeEnvelope, SAVE_KEYS } from '../src/persistence/envelope';
@@ -48,9 +49,11 @@ function startSpin(initial: GameState, cfg: GameConfig): GameState {
 function asV6Text(state: GameState, seq = 7): string {
   const raw = structuredClone(state) as unknown as Record<string, any>;
   raw.schemaVersion = 6;
+  if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
   delete raw.firstRepair;
   delete raw.shop;
   delete raw.flags.catalogMigration;
+  for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
   return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq, savedAt: 1, gameVersion: 'legacy-v6', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
 }
 
@@ -204,7 +207,8 @@ describe('#115 修复 F2：收购换轮在真实 Game 保存策略下先提交�
   async function mounted(storage: MemoryStorage, initial: GameState) {
     seedStorage(storage, initial);
     const locks = new MockLockManager();
-    const game = makeTab({ storage, locks, tabId: 'f2-a' });
+    // 本测试只跨收购轮，墙钟固定在夹具创建日，不混入#240跨日刷新事件。
+    const game = makeTab({ storage, locks, tabId: 'f2-a', today: () => initial.tasks.daily.day! });
     await game.start();
     expect(game.status().mode).toBe('writer');
     const published: Array<{ round: number; storedRound: number | null; events: DomainEvent['type'][] }> = [];
@@ -308,8 +312,10 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
   function asV4Text(state: GameState): string {
     const raw = structuredClone(state) as unknown as Record<string, any>;
     raw.schemaVersion = 4;
+    if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
     delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
+    for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
     delete raw.customers.rng.conversion;
     return JSON.stringify(buildEnvelope(raw as unknown as GameState, { seq: 7, savedAt: 1, gameVersion: 'legacy-v4', writer: { writerId: 'old-tab', writerGeneration: 3 } }));
   }
@@ -318,8 +324,10 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
   function asV2Text(state: GameState): string {
     const raw = structuredClone(state) as unknown as Record<string, any>;
     raw.schemaVersion = 2;
+    if (raw.flags) { delete raw.flags.pointRuleMigration; } // v11
     delete raw.firstRepair;
     delete raw.flags.fruitRuleMigration;
+    for (const spin of [raw.machine?.pendingSpin, raw.machine?.lastSpin]) if (spin) delete spin.pointGrant; // v10
     delete raw.customers;
     delete raw.counters.customer;
     delete raw.counters.visit;
@@ -341,11 +349,11 @@ describe('#115 迁移链：m1-economy-1 的 v4／v2 档逐跳四果 → 目录�
     if (!chain.ok) throw new Error(`${chain.failure}: ${chain.detail}`);
     expect(chain).toMatchObject({ migratedFrom: version, configMigratedFrom: 'm1@m1-economy-1', configSteps: ['fruit', 'catalog'] });
     expect(chain.state.flags.catalogMigration).toMatchObject({ fromConfigId: e2.key, toConfigId: config.key });
-    const fruitOnly = decodeEnvelope(text, { config: e2, legacyConfigs });
+    const fruitOnly = migrateFruitRules(legacyPayloadBeforeCustomerPolicy(text, legacyConfig()), legacyConfig(), e2);
     if (!fruitOnly.ok) throw new Error(fruitOnly.detail);
     const stepwise = migrateCatalogRules(fruitOnly.state, e2, config);
     if (!stepwise.ok) throw new Error(stepwise.detail);
-    expect(chain.state).toEqual(stepwise.state);
+    expect(chain.state).toEqual({ ...stepwise.state, orders: expectedMigratedOrders(stepwise.state.orders), timers: { ...stepwise.state.timers, refillElapsedMs: Object.values(stepwise.state.customers.byId).some(c => c.joined !== null) ? stepwise.state.timers.refillElapsedMs : 0 } });
     expect(chain.state.machine.pendingSpin).toEqual(built.state.machine.pendingSpin);
     expect(chain.state.wallet.cash).toBe(built.state.wallet.cash);
     expect(checkInvariants(chain.state, config)).toEqual([]);

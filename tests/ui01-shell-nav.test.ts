@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// Issue #76 / UI-01 共用壳与导航：仓库直达库存、无仓库中转页；大门目的地遮罩→旧货铺；
-// Esc/关闭/焦点返回；旧货铺→搜箱的会话级返回目标；收购页为本轮周期清单（#115）。
+// Issue #76 / UI-01 共用壳与导航：仓库直达库存、无仓库中转页；大门目的地遮罩→杂货铺；
+// Esc/关闭/焦点返回；杂货铺→搜箱的会话级返回目标；收购页为本轮周期清单（#115）。
 import { describe, expect, it } from 'vitest';
 import { sampleConfig } from './helpers';
 import { fixedBox } from './t4-helpers';
@@ -53,7 +53,7 @@ describe('UI-01 仓库直达库存', () => {
   });
 });
 
-describe('UI-01 大门与旧货铺', () => {
+describe('UI-01 大门与杂货铺', () => {
   it('大门先开目的地遮罩：Tab 锁在弹层、Esc 取消回焦大门、目的地不扣费', async () => {
     const h = await mount();
     const before = structuredClone(h.state());
@@ -62,7 +62,7 @@ describe('UI-01 大门与旧货铺', () => {
     door.click();
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
     expect(h.text('[data-testid=dialog]')).toContain('出门去哪里');
-    expect(h.text('[data-testid=dialog]')).toContain('街口旧货铺');
+    expect(h.text('[data-testid=dialog]')).toContain('街口杂货铺');
     expect(document.activeElement?.id).toBe('dialog-title');
 
     key({ key: 'Tab' });
@@ -77,7 +77,7 @@ describe('UI-01 大门与旧货铺', () => {
     expect(h.root.querySelector('[data-testid=page-shop]')).not.toBeNull();
     expect(h.root.querySelector('[data-testid=shop-home]')).not.toBeNull();
     expect(h.app.ui.shopView).toBe('home');
-    expect(document.activeElement?.textContent).toBe('旧货铺');
+    expect(document.activeElement?.textContent).toBe('杂货铺');
     expect(h.state()).toEqual(before);
 
     key({ key: 'Escape' });
@@ -85,10 +85,10 @@ describe('UI-01 大门与旧货铺', () => {
     expect(document.activeElement).toBe(door);
   });
 
-  it('旧货铺老板两入口都接返回；收购页列本轮清单，只有“卖给老板”，不出现常驻出售动作', async () => {
+  it('杂货铺老板两入口都接返回；收购页列本轮清单，只有“卖给老板”，不出现常驻出售动作', async () => {
     const h = await mount();
     openShop(h);
-    expect(h.text('[data-testid=shop-owner]')).toContain('旧货铺老板');
+    expect(h.text('[data-testid=shop-owner]')).toContain('老板');
     h.click('[data-testid=shop-buyback]');
     const page = h.root.querySelector('[data-testid=shop-buyback-page]')!;
     expect(page.querySelectorAll('.buyback-row')).toHaveLength(12);
@@ -106,19 +106,17 @@ describe('UI-01 大门与旧货铺', () => {
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
   });
 
-  it('无搜箱任务时老板页只报空态；有任务时显示真实状态和继续搜箱', async () => {
+  it('购箱页无搜箱任务时只报空态；有任务时显示真实状态和继续搜箱', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
-    openShop(h);
+    openShopBoxes(h);
     expect(h.text('[data-testid=shop-search-status]')).toContain('当前没有搜箱任务');
     expect(h.root.querySelector('[data-testid=shop-continue-search]')).toBeNull();
     expect(h.state().boxes).toBeNull();
 
-    h.click('[data-testid=shop-browse]');
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
     expect(h.state().boxes).not.toBeNull();
-    h.click('[data-testid=back-shop]');
     expect(h.text('[data-testid=shop-search-status]')).toMatch(/开箱中|已揭晓/);
     const cont = h.root.querySelector<HTMLElement>('[data-testid=shop-continue-search]')!;
     expect(cont.getAttribute('data-action')).toBe('nav');
@@ -127,7 +125,7 @@ describe('UI-01 大门与旧货铺', () => {
 });
 
 describe('UI-01 搜箱会话级返回目标', () => {
-  it('旧货铺购买后搜箱显示返回旧货铺；关闭抽屉仍回场景；快捷键入口只回场景', async () => {
+  it('杂货铺购买后搜箱显示返回杂货铺；关闭抽屉仍回场景；快捷键入口只回场景', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     const door = h.root.querySelector<HTMLElement>('[data-testid=hs-door]')!;
@@ -135,10 +133,11 @@ describe('UI-01 搜箱会话级返回目标', () => {
     openShopBoxes(h);
     h.click('[data-action=buy-box][data-arg=scrap]');
     h.click('[data-testid=dialog-confirm]');
+    h.click('[data-testid=shop-continue-search]');
 
     expect(h.app.ui.searchReturn).toBe('shop');
     expect(h.root.querySelector('[data-testid=back-shop]')).not.toBeNull();
-    expect(h.text('[data-testid=back-shop]')).toBe('返回旧货铺');
+    expect(h.text('[data-testid=back-shop]')).toBe('返回杂货铺');
     expect(h.root.querySelector('[data-testid=drawer]')?.getAttribute('aria-label')).toBe('搜箱');
 
     h.click('[data-testid=back-shop]');
@@ -156,7 +155,7 @@ describe('UI-01 搜箱会话级返回目标', () => {
     expect(h.root.querySelector('[data-testid=back-shop]')).toBeNull();
   });
 
-  it('从其他页面进入搜箱也不会继承“返回旧货铺”', async () => {
+  it('从其他页面进入搜箱也不会继承“返回杂货铺”', async () => {
     const config = fixedBox(sampleConfig(), 'scrap', { count: 2, quality: 'green', componentBp: 10000 });
     const h = await mount({ config });
     key({ key: '3', code: 'Digit3', altKey: true });

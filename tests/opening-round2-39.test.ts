@@ -14,10 +14,26 @@ function experience(h: Harness) {
   h.click('[data-action=prologue-experience]');
   expect(h.text('#prologue-title')).toBe('挂招牌');
 }
+/** 推进到 05 停点即停：自动交接会在短淡出后回店铺，停点卡片仍按真实事实核对。 */
+function toGate(h: Harness) {
+  for (let i = 0; i < 500; i++) {
+    if (h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase') === 'gate') return;
+    if (h.queue.length === 0) break;
+    h.queue.shift()!();
+  }
+}
+function manualFromRecord(h: Harness): void {
+  const detail = h.root.querySelector<HTMLDetailsElement>('.m35-details')!;
+  if (!detail.open) h.click('.m35-details > summary');
+  h.click('[data-testid=machine-calibration]');
+  expect(h.text('[data-testid=dialog]')).toContain('首次校准已提交');
+  h.click('[data-action=repair-story]');
+  expect(h.app.ui.dialog).toBeNull(); // No retained modal may block fact recovery after 06 withdraws.
+}
 async function manual() {
   const h = await mount({ state: completed118().s(), config: config() });
   h.runTimers(); absent(h); // 已播自动06，再走真实手动按钮。
-  openMachine(h); h.click('[data-action=repair-story]');
+  openMachine(h); manualFromRecord(h);
   expect(h.text('#prologue-title')).toBe('真水果');
   return h;
 }
@@ -38,7 +54,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
     if (how === 'button') h.click('[data-action=prologue-skip]'); else key({ key: 'Escape' });
     absent(h); recover(h); absent(h); h.runTimers(); absent(h);
     expect(h.state()).toEqual(before);
-    openMachine(h); h.click('[data-action=repair-story]');
+    openMachine(h); manualFromRecord(h);
     expect(h.text('#prologue-title')).toBe('真水果');
     h.runTimers(); absent(h); expect(h.state()).toEqual(before); h.game.close();
   });
@@ -49,15 +65,15 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
   });
   it('replacement story owns the next presentation; returning from its gate cannot revive older manual06', async () => {
     const h = await manual(); const before = structuredClone(h.state()); fail(h);
-    experience(h); h.click('[data-action=prologue-start]'); h.runTimers();
-    expect(h.text('#prologue-title')).toBe('首修已完成');
+    experience(h); toGate(h);
+    expect(h.text('#prologue-title')).toBe('开台准备已完成');
     h.click('[data-action=prologue-exit]'); recover(h); absent(h);
     expect(h.state()).toEqual(before); h.game.close();
   });
   it('a different session invalidates withdrawn intent even if the old save later returns', async () => {
     const locks = new MockLockManager();
     const h = await mount({ state: completed118().s(), config: config(), locks });
-    h.runTimers(); openMachine(h); h.click('[data-action=repair-story]');
+    h.runTimers(); openMachine(h); manualFromRecord(h);
     const old = h.game.exportSave()!;
     locks.crash(); const other = makeTab({ storage: h.storage, locks, config: h.config, tabId: 'replacement' });
     await other.start(); h.game.dispatch({ type: 'Noop' });
@@ -67,7 +83,7 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
     expect(other.importSave(old).outcome).toBe('committed'); h.game.refresh();
     expect(h.state().sessionId).toBe('repair-test');
     other.close(); await settle(); await h.game.requestTakeover(); absent(h);
-    openMachine(h); h.click('[data-action=repair-story]'); expect(h.text('#prologue-title')).toBe('真水果');
+    openMachine(h); manualFromRecord(h); expect(h.text('#prologue-title')).toBe('真水果');
     h.game.close();
   });
   it.each(['readonly', 'save-failed', 'verify'] as const)('20 apples with %s explains the session block, retains safe exit and never requests repair', async mode => {
@@ -84,8 +100,8 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
       h.game.dispatch({ type: 'Noop' });
     }
     expect(h.game.status().mode).toBe(mode); const before = structuredClone(h.state());
-    experience(h); h.click('[data-action=prologue-start]'); h.runTimers();
-    expect(h.text('#prologue-title')).toBe('首修已完成');
+    experience(h); toGate(h);
+    expect(h.text('#prologue-title')).toBe('开台准备已完成');
     expect(h.text('[data-testid=prologue-gate]')).toContain('20');
     expect(h.text('[data-testid=prologue-gate]')).toContain(h.ctx().block);
     expect(h.text('[data-testid=prologue-gate]')).not.toContain('没有可用于');
@@ -96,11 +112,15 @@ describe('#39 round2 cancellation and eligibility explanation', () => {
   it.each([0, 20])('writer with %i apples distinguishes empty stock from eligible06', async apples => {
     const d = completed118(); if (!apples) d.ok({ type: 'SellFruit', fruitId: 'apple', qty: 20 });
     const h = await mount({ state: d.s(), config: config() }); h.runTimers();
-    const before = structuredClone(h.state()); experience(h); h.click('[data-action=prologue-start]');
-    for (let i = 0; i < 200 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-shot') !== '06' && h.queue.length; i++) h.queue.shift()!();
+    const before = structuredClone(h.state()); experience(h);
+    for (let i = 0; i < 200; i++) {
+      const p = h.root.querySelector<HTMLElement>('[data-testid=prologue]');
+      if (p === null || p.getAttribute('data-shot') === '06' || p.getAttribute('data-phase') === 'gate' || h.queue.length === 0) break;
+      h.queue.shift()!();
+    }
     if (apples) expect(h.text('#prologue-title')).toBe('真水果');
     else {
-      expect(h.text('#prologue-title')).toBe('首修已完成');
+      expect(h.text('#prologue-title')).toBe('开台准备已完成');
       expect(h.text('[data-testid=prologue-gate]')).toContain('没有可用于');
       expect(h.root.querySelector('[data-action=prologue-to-machine]')).toBeNull();
     }

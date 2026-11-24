@@ -7,7 +7,7 @@ import { MemoryStorage } from '../src/persistence/storage';
 import { SAVE_KEYS } from '../src/persistence/envelope';
 import { orderTitle } from '../src/ui/views/shell';
 import { GATE_SHOT, PROLOGUE_SHOTS } from '../src/ui/views/prologue';
-import { SEED, sampleConfig } from './helpers';
+import { SEED, publicOrderConfig as sampleConfig } from './helpers';
 import { key, mountHistorical as mount, newState } from './t6-helpers';
 
 const noCustomerFlow = () => {
@@ -29,16 +29,16 @@ describe('R5 开场与临时修理铺', () => {
     expect(h.app.ui.page).toBe('scene');
     key({ key: 'Tab' });
     expect(h.root.querySelector('[data-testid=prologue]')?.contains(document.activeElement)).toBe(true);
-    h.click('[data-action=prologue-start]');
     for (const shot of PROLOGUE_SHOTS.slice(0, GATE_SHOT + 1)) {
       expect(h.text('#prologue-title')).toBe(shot.title);
       while (h.text('#prologue-title') === shot.title && h.queue.length) h.queue.pop()!();
     }
-    expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
-    expect(h.state()).toEqual(state);
-    h.click('[data-action=prologue-exit]');
-    expect(h.state()).toEqual(state);
+    // 05 播完自动回店铺，由聚光引导指向机台；资产不变。05 后先走短淡出，再撤层导航。
+    h.runTimers();
+    await Promise.resolve();
     expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
+    expect(h.app.ui.page).toBe('scene');
+    expect(h.state()).toEqual(state);
     expect(createPrefs(storage, false).get().prologueSeen).toBe(true);
     expect(h.root.querySelector('.game-content')?.hasAttribute('inert')).toBe(false);
     h.game.close();
@@ -162,11 +162,11 @@ describe('R5 开场与临时修理铺', () => {
     const state = newState();
     state.flags.dailyIncomeDate = null;
     const h = await mount({ state, prologueSeen: false });
-    h.click('[data-action=prologue-start]');
-    h.runTimers();
-    // 计时器跑完只播到 05 后停点，不会自行结束序章。
-    expect(h.root.querySelector('[data-testid=prologue-gate]')).not.toBeNull();
-    h.click('[data-action=prologue-exit]');
+    // 只推进到覆盖层撤层；提示自己的展示计时留给后续断言，不被一次排空。
+    for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]') !== null && h.queue.length > 0; i++) h.queue.shift()!();
+    await Promise.resolve();
+    // 05 播完自动回店铺，收入提示在覆盖层结束后展示。
+    expect(h.root.querySelector('[data-testid=prologue]')).toBeNull();
     expect(h.text()).toContain('修理铺收入 +20 币');
     expect(h.state().wallet.cash).toBe(10000);
   });
@@ -210,9 +210,17 @@ describe('R5 开场与临时修理铺', () => {
     let date = '2026-10-21';
     const h = await mount({ today: () => date });
     let writes = 0;
+    let rolloverWrites = 0;
+    let incomeWrites = 0;
     let unreadable: string | null = null;
-    h.storage.onWrite = (key) => {
-      if (key === SAVE_KEYS.slotA || key === SAVE_KEYS.slotB) { writes++; unreadable = key; return 'throw'; }
+    h.storage.onWrite = (key, text) => {
+      if (key === SAVE_KEYS.slotA || key === SAVE_KEYS.slotB) {
+        writes++;
+        const candidate = JSON.parse(JSON.parse(text).payload);
+        if (candidate.flags.dailyIncomeDate === date) incomeWrites++;
+        else rolloverWrites++;
+        unreadable = key; return 'throw';
+      }
       return 'ok';
     };
     h.storage.onRead = (key, stored) => {
@@ -222,7 +230,10 @@ describe('R5 开场与临时修理铺', () => {
     date = '2026-10-22';
     h.advance(250);
     for (let n = 0; n < 10; n++) await Promise.resolve();
-    expect(writes).toBe(2);
+    // #240：跨日高水位先单独尝试立即保存1次；日收入仍最多自动尝试2次。
+    expect(rolloverWrites).toBe(1);
+    expect(incomeWrites).toBe(2);
+    expect(writes).toBe(3);
     expect(h.state().wallet.cash).toBe(8000);
     h.storage.onWrite = null;
     h.app.act({ type: 'SetBet', symbolId: 'apple', amount: 1 });

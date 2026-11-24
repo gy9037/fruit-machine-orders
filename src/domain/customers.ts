@@ -4,10 +4,14 @@
 // 离线／搜箱／揭晓不推进访客时钟。
 
 import type { Command } from './commands';
+import { ensureNamedMember, memberInCommunity, restoreMember } from './community';
+import { availableFruit } from './fruit-reserve';
+import { dailyCounterCeiling } from './growth-dailies';
 import type { GameConfig } from './config';
 import type { RejectReason } from './errors';
 import type { DomainEvent } from './events';
 import type { HandlerResult } from './machine';
+import { addLedger } from './machine';
 import { isSafeNonNegative } from './math';
 import type { Ratio } from './math';
 import { deriveRng, nextInt, pickWeighted } from './rng';
@@ -139,44 +143,59 @@ export function dismissVisit(state: GameState, cmd: Cmd<'DismissVisit'>, config:
   return { ok: true, state: ended.state, events: [ended.event], ref: visit.id };
 }
 
-/** 了解偏好：只记录当前 waiting 来访的发现证据，不改资产；重复调用原样返回（幂等）。 */
+/**
+ * 了解偏好，并记下这次来访已经交流过。
+ * 已知偏好不再发 PreferenceDiscovered，但仍发一次 VisitConversationCompleted（按 visitId 幂等）。
+ * 交流不扣果、不结束来访。
+ */
 export function discoverPreference(state: GameState, cmd: Cmd<'DiscoverPreference'>, config: GameConfig): HandlerResult {
+  if (state.growth.visitConversations.length >= dailyCounterCeiling('revisit', config)) return fail('E_INVALID_PARAMS', 'revisit overflow');
   if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
   const visit = requireActive(state, cmd.visitId);
   if ('ok' in visit) return visit;
   const customer = state.customers.byId[visit.customerId];
   if (customer === undefined) throw new Error(`discoverPreference: 未知客户 ${visit.customerId}`);
-  if (customer.preference.discovered) return { ok: true, state, events: [], ref: visit.id };
-  const preference = { ...customer.preference, discovered: true, discoveredByVisitId: visit.id };
+  const seen = state.growth.visitConversations.includes(visit.id);
+  if (customer.preference.discovered && seen) return { ok: true, state, events: [], ref: visit.id };
+  const preference = customer.preference.discovered ? customer.preference : { ...customer.preference, discovered: true, discoveredByVisitId: visit.id };
+  const events: DomainEvent[] = [];
+  if (!customer.preference.discovered) {
+    events.push({ type: 'PreferenceDiscovered', seq: state.seq + 1, visitId: visit.id, customerId: customer.id, fruitId: preference.fruitId });
+  }
+  if (!seen) events.push({ type: 'VisitConversationCompleted', seq: state.seq + 1, visitId: visit.id, customerId: customer.id });
   return {
     ok: true,
     state: {
       ...state,
+      growth: seen ? state.growth : { ...state.growth, visitConversations: [...state.growth.visitConversations, visit.id] },
       customers: {
         ...state.customers,
         byId: { ...state.customers.byId, [customer.id]: { ...customer, preference } },
       },
     },
-    events: [{ type: 'PreferenceDiscovered', seq: state.seq + 1, visitId: visit.id, customerId: customer.id, fruitId: preference.fruitId }],
+    events,
     ref: visit.id,
   };
 }
 
 // ── 赠送／推介与转化入群（系统 §3.2；NS §2.5） ─────────
 
-type Settlement = { kind: 'gift'; fruitId: string } | { kind: 'recommend' };
+type Settlement = { kind: 'gift'; fruitId: string } | { kind: 'recommend' } | { kind: 'purchase'; fruitId: string; priceMinor: number };
 
 /** 匹配加成只承认已发现且水果一致的偏好；未发现时按普通赠送。 */
 function conversionRate(customer: Customer, settlement: Settlement, config: GameConfig): Ratio {
   if (settlement.kind === 'recommend') return config.customers.conversion.recommend;
   const matched = customer.preference.discovered && customer.preference.fruitId === settlement.fruitId;
+  if (settlement.kind === 'purchase') {
+    return matched ? config.customers.conversion.purchaseMatched : config.customers.conversion.purchase;
+  }
   return matched ? config.customers.conversion.giftMatched : config.customers.conversion.gift;
 }
 
 /** 未入群客户在已入群人数达容量时不能转化；已入群者再访不受容量限制。 */
 function capacityFailure(state: GameState, customer: Customer, config: GameConfig): Failure | null {
-  if (customer.joined !== null) return null;
-  const joined = Object.values(state.customers.byId).filter((item) => item.joined !== null).length;
+  if (customer.joined !== null && memberInCommunity(state, customer.id)) return null;
+  const joined = Object.values(state.customers.byId).filter((item) => item.joined !== null && memberInCommunity(state, item.id)).length;
   return joined >= config.customers.capacity ? fail('E_CUSTOMER_CAP', `${joined}/${config.customers.capacity}`) : null;
 }
 
@@ -188,7 +207,7 @@ function settleInteraction(
   state: GameState,
   visit: Visit,
   customer: Customer,
-  settlement: Settlement,
+  settlement: { kind: 'gift'; fruitId: string } | { kind: 'recommend' },
   config: GameConfig,
   seq: number,
 ): HandlerResult {
@@ -213,6 +232,8 @@ function settleInteraction(
     // 入群证据只在首次成功转化时写入；已入群者再访成功不覆盖首次证据、不重复发 CustomerJoined。
     next = {
       ...next,
+      ...(!config.features.publicOrders && !Object.values(state.customers.byId).some(c => c.joined !== null)
+        ? { timers: { ...next.timers, refillElapsedMs: 0 }, community: { ...next.community, ordinaryElapsedMs: 0 } } : {}),
       customers: {
         ...next.customers,
         byId: {
@@ -221,6 +242,9 @@ function settleInteraction(
         },
       },
     };
+    next = ensureNamedMember(next, customer.id);
+  } else if (converted) {
+    next = restoreMember(next, customer.id);
   }
 
   const events: DomainEvent[] = [];
@@ -257,17 +281,17 @@ export function giftTaste(state: GameState, cmd: Cmd<'GiftTaste'>, config: GameC
   if (blocked !== null) return blocked;
 
   const fruitId = typeof cmd.fruitId === 'string' ? cmd.fruitId : '';
-  const stock = fruitId === '' ? 0 : (state.inventory.fruits[fruitId] ?? 0);
+  const stock = fruitId === '' ? 0 : availableFruit(state, fruitId);
   if (!isSafeNonNegative(stock) || stock < 1) return fail('E_INSUFFICIENT_STOCK', String(cmd.fruitId));
 
   const consumed: GameState = {
     ...state,
-    inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [fruitId]: stock - 1 } },
+    inventory: { ...state.inventory, fruits: { ...state.inventory.fruits, [fruitId]: (state.inventory.fruits[fruitId] ?? 0) - 1 } },
   };
   return settleInteraction(consumed, visit, customer, { kind: 'gift', fruitId }, config, state.seq + 1);
 }
 
-/** 免费推介：只对当前 waiting 来访；不扣水果，合法提交时抽取一次转化。 */
+/** 免费推介（旧档重放）：只对当前 waiting 来访；不扣水果，合法提交时抽取一次转化。当前 UI 已改用 `RecommendPurchase`。 */
 export function recommend(state: GameState, cmd: Cmd<'Recommend'>, config: GameConfig): HandlerResult {
   if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
   const visit = requireActive(state, cmd.visitId);
@@ -277,6 +301,124 @@ export function recommend(state: GameState, cmd: Cmd<'Recommend'>, config: GameC
   const blocked = capacityFailure(state, customer, config);
   if (blocked !== null) return blocked;
   return settleInteraction(state, visit, customer, { kind: 'recommend' }, config, state.seq + 1);
+}
+
+/**
+ * 推荐购买（#141）：只对当前 waiting 来访，且必须有一枚所选整果。
+ * 先从 conversion 流抽一次成交；不成交则整笔不扣库存、不入账、不入群（只结束来访并进入冷却）。
+ * 成交才扣 1 枚整果、按目录基础价入钱包并记 `customer_purchase` 账本；
+ * 未入群客户成交后按原免费推介转化率再抽一次是否入群（成交后才可能抽第二次）。
+ * 群满不阻止交易：仍照常成交、扣果收款，只跳过入群抽签（事件 `joinSkipped:'capacity'`）。
+ * 不占订单、不占收购额度、不产生预定；也不改偏好、好感或关系。
+ */
+export function recommendPurchase(state: GameState, cmd: Cmd<'RecommendPurchase'>, config: GameConfig): HandlerResult {
+  if (!config.features.customerFlow) return fail('E_CUSTOMER_FLOW_DISABLED');
+  const visit = requireActive(state, cmd.visitId);
+  if ('ok' in visit) return visit;
+  const customer = state.customers.byId[visit.customerId];
+  if (customer === undefined) throw new Error(`recommendPurchase: 未知客户 ${visit.customerId}`);
+
+  const fruitId = typeof cmd.fruitId === 'string' ? cmd.fruitId : '';
+  const fruit = config.fruits.find((item) => item.id === fruitId);
+  if (fruit === undefined) return fail('E_INVALID_PARAMS', `fruitId ${String(cmd.fruitId)}`);
+  const price = fruit.priceMinor;
+  if (!Number.isSafeInteger(price) || price <= 0) return fail('E_INVALID_PARAMS', `price ${String(price)}`);
+  const stock = availableFruit(state, fruitId);
+  if (!isSafeNonNegative(stock) || stock < 1) return fail('E_INSUFFICIENT_STOCK', fruitId);
+  if (!Number.isSafeInteger(state.wallet.cash + price)) return fail('E_INVALID_PARAMS', 'cash overflow');
+
+  const seq = state.seq + 1;
+  const rate = conversionRate(customer, { kind: 'purchase', fruitId, priceMinor: price }, config);
+  const sale = nextInt(state.customers.rng.conversion, rate.den);
+  const bought = sale.value < rate.num;
+  let conversion = sale.rng;
+  let firstJoin = false;
+  let converted = false;
+  // 群满只阻止入群，不阻止成交与收款；满员时跳过入群抽签。
+  const joined = Object.values(state.customers.byId).filter((item) => item.joined !== null).length;
+  const joinRoom = joined < config.customers.capacity;
+  if (bought) {
+    if (customer.joined !== null) {
+      // 已入群客户再成交：不重复抽入群，也不覆盖首次入群证据。
+      converted = true;
+    } else if (joinRoom) {
+      const join = nextInt(conversion, config.customers.conversion.recommend.den);
+      conversion = join.rng;
+      firstJoin = join.value < config.customers.conversion.recommend.num;
+      converted = firstJoin;
+    }
+    // 群满且未入群：成交照常，converted 保持 false，不发 CustomerJoined。
+  }
+
+  const interaction: VisitInteraction = {
+    kind: 'purchase',
+    fruitId,
+    qty: 1,
+    bought,
+    priceMinor: price,
+    converted,
+  };
+  const drawn: GameState = {
+    ...state,
+    customers: { ...state.customers, rng: { ...state.customers.rng, conversion } },
+  };
+  const ended = endVisit(drawn, visit.id, converted ? 'converted' : 'declined', config, seq, interaction);
+  let next = ended.state;
+
+  if (bought) {
+    // 库存与钱包同事务变化；只有成交才扣果、收款。
+    next = addLedger(
+      {
+        ...next,
+        wallet: { ...next.wallet, cash: next.wallet.cash + price },
+        inventory: { ...next.inventory, fruits: { ...next.inventory.fruits, [fruitId]: (next.inventory.fruits[fruitId] ?? 0) - 1 } },
+      },
+      seq,
+      price,
+      'customer_purchase',
+      visit.id,
+    );
+  }
+  if (firstJoin) {
+    const after = next.customers.byId[customer.id];
+    if (after === undefined) throw new Error(`recommendPurchase: 未知客户 ${customer.id}`);
+    next = {
+      ...next,
+      ...(!config.features.publicOrders && !Object.values(state.customers.byId).some(c => c.joined !== null)
+        ? { timers: { ...next.timers, refillElapsedMs: 0 }, community: { ...next.community, ordinaryElapsedMs: 0 } } : {}),
+      customers: {
+        ...next.customers,
+        byId: {
+          ...next.customers.byId,
+          [customer.id]: { ...after, joined: { visitId: visit.id, seq, method: 'purchase' }, cooldownUntilMs: 0 },
+        },
+      },
+    };
+    next = ensureNamedMember(next, customer.id);
+  } else if (bought && customer.joined !== null) {
+    const occupying = Object.values(next.customers.byId).filter((item) => item.joined !== null && memberInCommunity(next, item.id)).length;
+    if (occupying < config.customers.capacity) next = restoreMember(next, customer.id);
+  }
+
+  const events: DomainEvent[] = [
+    {
+      type: 'PurchaseSettled',
+      seq,
+      visitId: visit.id,
+      customerId: visit.customerId,
+      fruitId,
+      qty: 1,
+      amount: bought ? price : 0,
+      bought,
+      joined: firstJoin,
+      joinSkipped: bought && customer.joined === null && !joinRoom ? 'capacity' : null,
+    },
+  ];
+  if (firstJoin) {
+    events.push({ type: 'CustomerJoined', seq, visitId: visit.id, customerId: visit.customerId, method: 'purchase' });
+  }
+  events.push(ended.event);
+  return { ok: true, state: next, events, ref: visit.id };
 }
 
 function candidateCustomer(state: GameState, candidateKey: string): Customer | undefined {

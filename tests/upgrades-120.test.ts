@@ -91,7 +91,7 @@ describe('8 路径真实 Lv1→2→3 [单元]', () => {
     expect(d.send({ type: 'UpgradeComponent', itemId: itemId(1), materialIds: [] })).toMatchObject({ ok: false, reason: 'E_UPGRADE_UNAVAILABLE' });
   });
 
-  it('账本 Lv1→2 扣扎带 3＋胶带 1，钱包不变；卸下再装仍 Lv2；低价兜售按基础价 60%，不返材料', () => {
+  it('账本 Lv1→2 扣扎带 3＋胶带 1，钱包不变；卸下再装仍 Lv2；物品回收按基础价 60%，不返材料', () => {
     const start = withItems(newState(config), config, [{ defId: 'ledger', slot: 'slot_1' }, ...mats(APPROVED.ledger![0])]);
     const d = driver(config, start);
     const cash = d.s().wallet.cash;
@@ -129,7 +129,7 @@ describe('升级反例：任何拒绝都不消耗材料、不改等级 [单元]'
     expect(d.s().inventory).toEqual(before);
   });
 
-  it('首修必要原件（开关电源）不在任何配方：作材料提交即与配方不符', () => {
+  it('开台准备必要原件（开关电源）不在任何配方：作材料提交即与配方不符', () => {
     const d = setup([{ defId: 'enclosed_switching_psu' }]);
     expect(d.send({ type: 'UpgradeComponent', itemId: itemId(1), materialIds: [...lv2Ids.slice(0, 4), itemId(7)] })).toMatchObject({ ok: false, reason: 'E_UPGRADE_MATERIALS' });
     expect(Object.keys(d.s().inventory.items)).toHaveLength(7);
@@ -179,7 +179,7 @@ describe('升级反例：任何拒绝都不消耗材料、不改等级 [单元]'
 });
 
 describe('已装升级与同族 [单元]', () => {
-  it('已装节能 Lv1→2：每分成本 0.99→0.97，机台余额按原 0.99 结清退整分币，尾数留机台', () => {
+  it('已装节能 Lv1→2：每分成本 0.99→0.97，机台余额按原 0.99 结清退整分币，尾数留水果机', () => {
     const d = driver(config, withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1' }, ...mats(APPROVED.efficiency![0])]));
     d.ok({ type: 'InsertCoins', amountMinor: 250 });
     d.ok({ type: 'SetBet', symbolId: 'apple', amount: 2 });
@@ -195,23 +195,25 @@ describe('已装升级与同族 [单元]', () => {
     expect(creditBalance(d.s(), config)).toMatchObject({ value: { num: 0, den: 1 }, rate: { num: 97, den: 1 } });
   });
 
-  it('已装件升级后组合超 RTP 0.99：拒绝，不吃材料、不改等级与余额（增产 Lv3＋回收 Lv2＋节能 Lv2→3）', () => {
+  it('已装件升级后组合超测试上限 0.90：拒绝，不吃材料、不改等级与余额（增产 Lv3＋回收 Lv2＋节能 Lv2→3）', () => {
     const start = withItems(newState(config), config, [
       { defId: 'bulk', upgrade: { pathId: 'bulk', level: 3 }, slot: 'slot_1' },
       { defId: 'recycler', upgrade: { pathId: 'recycler', level: 2 }, slot: 'slot_2' },
       { defId: 'efficiency', upgrade: { pathId: 'efficiency', level: 2 }, slot: 'slot_3' },
       ...mats(APPROVED.efficiency![1]),
     ]);
-    const d = driver(config, start);
+    // 生产上限仍是 0.99；本场景改用测试副本 0.90 以覆盖“升级后超上限”的拒绝路径（G-LUCK 权重降低了基础 RTP）。
+    const tight = { ...config, components: { ...config.components, rtpCap: { num: 90, den: 100 } } };
+    const d = driver(tight, start);
     d.ok({ type: 'InsertCoins', amountMinor: 333 });
     const before = d.s();
-    const plan = upgradePlan(before, config, itemId(3))!;
+    const plan = upgradePlan(before, tight, itemId(3))!;
     expect(plan.materialIds).not.toBeNull();
     expect(d.send({ type: 'UpgradeComponent', itemId: itemId(3), materialIds: plan.materialIds! })).toMatchObject({ ok: false, reason: 'E_RTP_CAP' });
     expect(d.s().inventory).toEqual(before.inventory);
     expect(d.s().machine).toEqual(before.machine);
     expect(d.s().wallet).toEqual(before.wallet);
-    // 同一件在仓库里可以升级（不影响机台）；装回去时再按组合拒绝。
+    // 同一件在仓库里可以升级（不影响水果机）；装回去时再按组合拒绝。
     d.ok({ type: 'UninstallComponent', slotId: 'slot_3' });
     d.ok({ type: 'UpgradeComponent', itemId: itemId(3), materialIds: plan.materialIds! });
     expect(d.send({ type: 'InstallComponent', itemId: itemId(3), slotId: 'slot_3' })).toMatchObject({ ok: false, reason: 'E_RTP_CAP' });
@@ -239,7 +241,7 @@ describe('已装升级与同族 [单元]', () => {
     expect(d.send({ type: 'InstallComponent', itemId: itemId(2), slotId: 'slot_2' })).toMatchObject({ ok: false, reason: 'E_COMPONENT_DUPLICATE' });
   });
 
-  it('仓库旧节能转换不动机台；转换后可装且只能单向', () => {
+  it('仓库旧节能转换不动水果机；转换后可装且只能单向', () => {
     const d = driver(config, withItems(newState(config), config, [{ defId: 'efficiency', upgrade: { pathId: 'efficiency_legacy', level: 1 } }]));
     d.ok({ type: 'InsertCoins', amountMinor: 123 });
     expect(types(d.ok({ type: 'ConvertLegacyComponent', itemId: itemId(1) }))).toEqual(['ComponentConverted']);

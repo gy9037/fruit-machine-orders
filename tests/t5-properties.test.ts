@@ -1,4 +1,4 @@
-// L3 属性测试（T5；#117 加入低价兜售动作）：存档往返与故障下的提交语义、R4 A 资产守恒与幂等、冷却不被刷新清零、
+// L3 属性测试（T5；#117 加入物品回收动作）：存档往返与故障下的提交语义、R4 A 资产守恒与幂等、冷却不被刷新清零、
 // pendingSpin 恢复幂等、无 Web Locks 全只读。
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';

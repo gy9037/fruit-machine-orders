@@ -1,3 +1,4 @@
+import { openingMusicManifest } from '../src/ui/opening-candidate';
 // @vitest-environment happy-dom
 // Real App/Game/StoryPlayer + fake audio nodes. isTrusted is supplied to the handler explicitly;
 // this checks synchronous call order, NOT native browser activation or audible PCM.
@@ -87,12 +88,46 @@ afterEach(() => { setHidden(false); vi.restoreAllMocks(); });
 // 技术夹具只由本测试显式注入；首次需先开始。翻镜生命周期在回看入口验证。
 async function mount(opts: MountOptions = {}) {
   const h = await mountApp({ ...opts, audio: opts.audio ?? sound().audio });
-  h.root.querySelector<HTMLElement>('[data-action=prologue-start]')?.click();
   h.root.querySelector<HTMLElement>('[data-action=prologue-sound-settings]')?.click();
   return h;
 }
 
 describe('#119 real audio consumer', () => {
+  it('#148 a trusted click retries resume while the initial music autoplay attempt is pending', async () => {
+    const rig = sound();
+    let release!: () => void;
+    const resume = vi.fn(() => {
+      if (resume.mock.calls.length === 1) return new Promise<void>((resolve) => { release = resolve; });
+      rig.ctx.state = 'running';
+      return Promise.resolve();
+    });
+    rig.ctx.resume = resume;
+    const h = await mountApp({ prologueSeen: false, audio: { ...rig.audio, manifest: openingMusicManifest('./music.mp3') } });
+    expect(internals(h).audio?.status().state).toBe('unlocking');
+    input(h);
+    expect(resume).toHaveBeenCalledTimes(2);
+    release();
+    await settle();
+    expect(internals(h).audio?.status().state).toBe('ready');
+    expect(internals(h).audio!.status().active).toBeGreaterThan(0);
+    expect(rig.calls.filter(call => call === 'context')).toHaveLength(1);
+    h.app.dispose(); h.game.close();
+  });
+
+  it('#148 music-only opening creates its audio source during the animation and pauses with the story', async () => {
+    const rig = sound();
+    const h = await mountApp({ prologueSeen: false, audio: { ...rig.audio, manifest: openingMusicManifest('./music.mp3') } });
+    await settle();
+    expect(h.root.querySelector('[data-testid=prologue]')).not.toBeNull();
+    expect(rig.calls).toContain('context');
+    expect(rig.calls).toContain('load');
+    expect(internals(h).audio?.status()).toMatchObject({ state: 'ready' });
+    expect(internals(h).audio!.status().active).toBeGreaterThan(0);
+    h.app.handle('prologue-toggle', '');
+    expect(internals(h).audio!.status().active).toBe(0);
+    h.app.dispose(); h.game.close();
+  });
+
   it('validates the public manifest; supplied trusted click creates Context before any await/load; synthetic input does not unlock', async () => {
     expect(validateAudioManifest(TECHNICAL_AUDIO).ok).toBe(true);
     const s = sound(); const h = await mount({ prologueSeen: false, audio: s.audio });
@@ -160,7 +195,9 @@ describe('#119 real audio consumer', () => {
     h.tick(lineMs(0, 1)); h.queue.pop()!();
     expect(story.audioCursor()).toMatchObject({ shot: '02', t: 0, take });
     expect(sync).toHaveBeenCalled();
-    h.runTimers(); expect(story.audioCursor()).toBeNull();
+    // 逐条推进到停点，不把自动交接的淡出和撤层一起排空；到停点时游标已清空、音频仍可查。
+    for (let i = 0; i < 500 && h.root.querySelector('[data-testid=prologue]')?.getAttribute('data-phase') !== 'gate' && h.queue.length; i++) h.queue.shift()!();
+    expect(story.audioCursor()).toBeNull();
     expect(internals(h).audio?.status().active).toBe(0);
     expect(story.view().phase).toBe('gate');
     h.app.dispose(); h.game.close();
@@ -185,7 +222,7 @@ describe('#119 real audio consumer', () => {
     const s = sound(); const h = await mount({ state: ready118().s(), audio: s.audio });
     h.game.dispatch({ type: 'StartCalibration' });
     const f = h.state().firstRepair;
-    if (f.mode !== 'required' || f.calibration.status !== 'pending') throw new Error('pending');
+    if (f.mode !== 'required' || f.version !== 1 || f.calibration.status !== 'pending') throw new Error('pending');
     expect(internals(h).audioFacts()).toEqual(NO_FACTS);
     h.app.handle('prologue-replay', '');
     for (let i = 0; i < 5; i++) h.click('[data-action=prologue-next]');
@@ -212,7 +249,7 @@ describe('#119 real audio consumer', () => {
     h.app.dispose(); h.game.close();
   });
 
-  it('readonly completed state provides no success facts; 06/08 replay held and07 skipped; replay does not consume', async () => {
+  it('readonly completed state provides no success facts; 06/07/08 replay held and replay does not consume', async () => {
     const s = sound(); const h = await mount({ state: completed118().s(), locks: null, audio: s.audio });
     const before = h.game.exportSave();
     expect(internals(h).audioFacts()).toEqual(NO_FACTS);
@@ -221,8 +258,9 @@ describe('#119 real audio consumer', () => {
     h.click('[data-action=prologue-more]'); input(h); await settle();
     expect(internals(h).audio?.status()).toMatchObject({ active: 0, held: ['technical-V06a'] });
     h.click('[data-action=prologue-next]');
-    expect(internals(h).story?.audioCursor()?.shot).toBe('08');
-    expect(internals(h).audio?.status().held).toHaveLength(3);
+    // 07 只是回看样例：画面可看，但 selfTasted 未成立，声音仍被事实门扣住。
+    expect(internals(h).story?.audioCursor()?.shot).toBe('07');
+    expect(internals(h).audio?.status().held).toHaveLength(2);
     expect(internals(h).audio?.status().active).toBe(0);
     expect(h.text()).toContain('故事样例'); expect(h.game.exportSave()).toEqual(before);
     h.app.dispose(); h.game.close();

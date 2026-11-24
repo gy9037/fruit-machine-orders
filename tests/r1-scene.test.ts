@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-// R1 验收：主画面是 E 场景，资金/订单/机台状态来自真实 GameState；所有现有页面从场景热点进入抽屉，
-// 关闭后回到场景；不出现常驻左导航/右经营栏/顶栏属性卡；机台仍保留 T2/T3 的 24 灯与 8 项下注。
+// R1 验收：主画面是 E 场景，资金/订单/水果机状态来自真实 GameState；所有现有页面从场景热点进入抽屉，
+// 关闭后回到场景；不出现常驻左导航/右经营栏/顶栏属性卡；水果机仍保留 T2/T3 的 24 灯与 8 项下注。
 import { describe, expect, it } from 'vitest';
 import { apply } from '../src/domain';
 import type { Command, GameState } from '../src/domain';
 import { money } from '../src/ui/format';
-import { forceStop, newState, sampleConfig } from './helpers';
+import { forceStop, newState, publicOrderConfig as sampleConfig } from './helpers';
 import { fillCredits, key, mountHistorical as mount, openMachine } from './t6-helpers';
 
 const acceptFirst = (base: GameState): { state: GameState; id: string } => {
@@ -16,7 +16,7 @@ const acceptFirst = (base: GameState): { state: GameState; id: string } => {
 };
 
 describe('R1 场景主画面（E）', () => {
-  it('以荣记场景为首页：修理铺铭牌、收银机、底部独白、24 灯机台都在；没有常驻管理栏', async () => {
+  it('以荣记场景为首页：修理铺铭牌、收银机、底部独白、24 灯水果机都在；没有常驻管理栏', async () => {
     const h = await mount();
     const s = h.state();
     expect(h.root.querySelector('[data-testid=page-scene]')).not.toBeNull();
@@ -32,7 +32,7 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelectorAll('[data-testid=scene-lamps] .sc-lamp')).toHaveLength(24);
     expect(h.root.querySelector('.sc-char-img')?.getAttribute('src')).toContain('rong-back-hair');
     expect(h.root.querySelector('.sc-char-img')?.getAttribute('class')).not.toContain('pixel');
-    // 场景本身不复制下注控件；机台操作在 R2 才会搬进场景。
+    // 场景本身不复制下注控件；水果机操作在 R2 才会搬进场景。
     expect(h.root.querySelector('[data-testid=spin]')).toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe('R1 场景主画面（E）', () => {
     const drawer = h.root.querySelector<HTMLElement>('[data-testid=drawer]')!;
     expect(h.root.querySelector('.scene-shell')?.getAttribute('aria-hidden')).toBe('true');
     expect(h.root.querySelector('.scene-shell')?.hasAttribute('inert')).toBe(true);
-    const items = [...drawer.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+    const items = [...h.root.querySelectorAll<HTMLElement>('.game-content button:not([disabled]), .game-content [href], .game-content input:not([disabled]), .game-content select:not([disabled]), .game-content textarea:not([disabled]), .game-content [tabindex]:not([tabindex="-1"])')].filter(el => el.closest('[hidden], [inert]') === null && el.tabIndex >= 0);
     expect(items.length).toBeGreaterThan(1);
     const h1 = drawer.querySelector<HTMLElement>('h1')!;
     expect(document.activeElement).toBe(h1);
@@ -82,7 +82,7 @@ describe('R1 场景主画面（E）', () => {
     const h = await mount({ state });
     const phone = h.root.querySelector('[data-testid=scene-order-note]');
     expect(phone?.getAttribute('aria-label')).toContain('街坊预定');
-    expect(phone?.getAttribute('aria-label')).toContain('#');
+    expect(phone?.getAttribute('aria-label')).toContain('号订单');
     expect(phone?.getAttribute('aria-label')).toContain('剩');
     h.advance(3000);
     h.click('[data-testid=scene-order-note]');
@@ -91,8 +91,8 @@ describe('R1 场景主画面（E）', () => {
     expect(h.root.querySelector(`[data-testid=order-${id}]`)).not.toBeNull();
   });
 
-  it('机台抽屉保留 24 灯与 8 项下注；停灯后场景中央屏与灯位反映真实结果', async () => {
-    const config = forceStop(sampleConfig(), 'apple_1');
+  it('水果机抽屉保留 24 灯与 8 项下注；停灯后场景中央屏与灯位反映真实结果', async () => {
+    const config = forceStop(sampleConfig(), 'apple_big_1');
     const h = await mount({ config });
     openMachine(h);
     expect(h.root.querySelectorAll('.lamp')).toHaveLength(24);

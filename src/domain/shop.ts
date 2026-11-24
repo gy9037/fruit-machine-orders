@@ -192,7 +192,7 @@ export function lowPriceQuote(config: GameConfig, defId: ItemDefId): { basePrice
 export function sellLowPrice(state: GameState, cmd: Cmd<'SellLowPrice'>, config: GameConfig, ref: string): HandlerResult {
   if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
   if (state.configId !== config.key) return fail('E_CONFIG_MISMATCH', `${state.configId} ≠ ${config.key}`);
-  if (config.lowPriceSale === null) return fail('E_CONFIG_MISMATCH', '没有低价兜售');
+  if (config.lowPriceSale === null) return fail('E_CONFIG_MISMATCH', '没有物品回收');
   if (!Array.isArray(cmd.itemIds) || cmd.itemIds.length === 0) return fail('E_INVALID_PARAMS', 'itemIds');
   if (new Set(cmd.itemIds).size !== cmd.itemIds.length) return fail('E_INVALID_PARAMS', 'itemIds 重复');
 
@@ -205,7 +205,7 @@ export function sellLowPrice(state: GameState, cmd: Cmd<'SellLowPrice'>, config:
     if (item.location === 'installed') return fail('E_ITEM_INSTALLED', item.id);
     if (itemBasePrice(item, config) === null) return fail('E_CONFIG_MISMATCH', `${item.id} 无售价`);
     const quote = lowPriceQuote(config, item.defId);
-    if (quote === null) return fail('E_CONFIG_MISMATCH', `${item.defId} 兜售价不是整数最小单位`);
+    if (quote === null) return fail('E_CONFIG_MISMATCH', `${item.defId} 回收价不是整数最小单位`);
     const line = lines.get(item.defId) ?? { qty: 0, ...quote };
     lines.set(item.defId, { ...line, qty: line.qty + 1 });
     amount += quote.unitPrice;

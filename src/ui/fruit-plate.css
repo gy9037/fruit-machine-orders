@@ -1,0 +1,50 @@
+/* R54：接待两子页共用果盘。R24 空盘 600×400，盘面可见区约 y130—269；
+   按 514 宽铺进 514×200 容器，再上移 111px 让盘沿落在容器下缘。
+   四果 = R19 同源图标，后排小、前排大并略重叠；最上层再裁一次盘沿盖住果实底缘。 */
+.fruit-plate-hero {
+  position: absolute;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.fruit-plate-base,
+.fruit-plate-front {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+}
+.fruit-plate-base { z-index: 0; }
+.fruit-plate-front { z-index: 5; clip-path: inset(60% 0 0 0); }
+.fruit-plate-img { display: block; width: 100%; height: auto; }
+.fruit-plate-fruits {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.fruit-plate-fruit {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: rotate(var(--rot, 0deg));
+  filter: drop-shadow(0 6px 5px #2a180b5c);
+}
+.fruit-plate-fruit .gift-fruit-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: none;
+}
+/* 缺 R24 盘件时只退回原生盘底，四果仍在；不使用旧椭圆盘冒充写实盘。 */
+.fruit-plate-hero.is-fallback .fruit-plate-native {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 14px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 38%, #f6e9cb 0 44%, #d8b98a 45% 62%, #8c6438 63% 72%, #4b321d 73% 100%);
+  box-shadow: 0 7px 12px #2a180b44, inset 0 2px 3px #fff6dc99;
+}
