@@ -7,7 +7,7 @@ import type { GameConfig } from './config';
 import { componentEffects } from './upgrade-rules';
 import { SYSTEMS_PILOT } from './growth-systems-pilot';
 import type { SystemsProfileId } from './growth-systems-pilot';
-import { ruleFor } from './machine-rules';
+import { MIXED_RULE_VERSION, ruleFor } from './machine-rules';
 import type { ItemInstance } from './types';
 
 export interface RtpAuditHit {
@@ -161,14 +161,14 @@ export function auditSystemsRtp(config: GameConfig): RtpAuditReport {
 
 export function formatAudit(report: RtpAuditReport): string {
   const lines = [
-    `试跑 ${report.pilotId}。玩家可切换的是 ${report.playProfile}。这不是正式配置。`,
+    `正式档 ${MIXED_RULE_VERSION} 使用 ${report.playProfile}；conservative、generous 仅作审计对照。`,
     `互斥或系数越界、未进入 RTP 比较的组合：${report.invalidCombos}`,
   ];
   for (const profile of report.profiles) {
     lines.push(`${profile.id} 目标 ${profile.target}：合法 ${profile.legalCombos}，受限 ${profile.restrictedCombos}`);
     for (const row of profile.bare) lines.push(`  裸机 ${row.symbolId} 押 ${row.bet} 期望 ${row.rtp} ${row.legal ? '合法' : '受限'}`);
   }
-  lines.push(report.crossings.length === 0 ? '经典档与基准试跑档没有合法/超限交叉。' : `档位交叉 ${report.crossings.length} 组`);
+  lines.push(report.crossings.length === 0 ? '经典档与基准档没有合法/超限交叉。' : `档位交叉 ${report.crossings.length} 组`);
   for (const row of report.crossings) lines.push(`交叉 ${row.parts} 经典 ${row.classic} / 基准 ${row.baseline}`);
   if (report.hits.length === 0) lines.push('没有受限组合。');
   for (const hit of report.hits) {
