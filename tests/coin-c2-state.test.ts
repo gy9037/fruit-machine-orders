@@ -6,7 +6,7 @@ import { c2CoinState, c2RenderedCoinState, c2WaitingX } from '../src/ui/coin-c2'
 describe('C2 硬币状态曲线', () => {
   it('#218按先后紧贴成叠：两个队首紧挨后面币卷，补位不向右', () => {
     const xs=Array.from({length:8},(_,i)=>c2WaitingX(i));
-    expect(xs).toEqual([1000,1022,1100,1122,1144,1166,1188,1210]);
+    expect(xs).toEqual([1000,1022,1100,1111,1122,1133,1144,1155]);
     const width=394*470/1266;
     for(let rank=1;rank<8;rank++) {
       expect(c2WaitingX(rank-1)).toBeLessThanOrEqual(c2WaitingX(rank));

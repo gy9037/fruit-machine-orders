@@ -19,12 +19,13 @@ const baseline = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/coin-c2-
 };
 
 describe('#309 67fda29 全字段基准', () => {
-  it('c2CoinState 与 c2RenderedCoinState 的全部字段，对槽位、整数和分数 position、每 10ms 都相等', () => {
+  it('c2CoinState 全字段仍与 67fda29 逐项相等；c2RenderedCoinState 只有等待卷 x 改用新间距', () => {
     expect(baseline.commit).toBe('67fda29dc9d738df8349eb11f00552609025d0d6');
     expect(baseline.slots).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(baseline.positions).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 6.5, 7]);
     expect(baseline.fields).toEqual(['i', 'position', 'x', 'y', 'angle', 'phase', 'fall', 'falling', 'alpha', 'release', 'fallAt']);
     expect(baseline.states['curve:0:0']).toHaveLength(128);
+    const releaseAt = baseline.fields.indexOf('release');
     for (const fn of ['curve', 'rendered'] as const) {
       for (const slot of baseline.slots) {
         for (const position of baseline.positions) {
@@ -38,17 +39,30 @@ describe('#309 67fda29 全字段基准', () => {
               expect(state).toBeNull();
               continue;
             }
-            expect(baseline.fields.map((field) => state[field])).toEqual(row);
+            const release = row[releaseAt] as number;
+            // 本单唯一有意改变的值：position > 2 且还在等待时，渲染 x 用卷间距 11。其余字段、曲线和已推进的 x 仍对照 67fda29。
+            const rollX = fn === 'rendered' && position > 2 && ms < release;
+            baseline.fields.forEach((field, index) => {
+              expect(field === 'x' && rollX ? state.x : state[field]).toEqual(field === 'x' && rollX ? rollWaitingX(position) : row[index]);
+            });
           }
         }
       }
     }
   });
 
-  it('c2WaitingX 在 0..7、步长 0.25 与 67fda29 相等', () => {
+  it('c2WaitingX：0..2 含其间分数仍等于 67fda29；2 以上只改成卷间距 11 的 smooth 插值', () => {
+    expect(C2_WAITING_ROLL_GAP).toBe(11);
     expect(baseline.waitingX.map(([position]) => position)).toEqual(Array.from({ length: 29 }, (_, i) => i / 4));
-    for (const [position, x] of baseline.waitingX) expect(c2WaitingX(position)).toBe(x);
-    expect(baseline.waitingX.filter(([position]) => Number.isInteger(position)).map(([, x]) => x)).toEqual([1000, 1022, 1100, 1122, 1144, 1166, 1188, 1210]);
+    for (const [position, baselineX] of baseline.waitingX) {
+      if (position <= 2) expect(c2WaitingX(position)).toBe(baselineX);
+      else {
+        // 本单唯一有意改变的值。起点仍是 1100，插值仍是原来的 smooth，只把卷间距从 22 改成 C2_WAITING_ROLL_GAP。
+        expect(c2WaitingX(position)).toBe(rollWaitingX(position));
+        expect(c2WaitingX(position)).not.toBe(baselineX);
+      }
+    }
+    expect([c2WaitingX(0), c2WaitingX(1), c2WaitingX(2)]).toEqual([1000, 1022, 1100]);
   });
 
   it('一次入队 8 枚时，每 10ms 的 slot、position、localMs 与 67fda29 相等', () => {
@@ -62,6 +76,17 @@ describe('#309 67fda29 全字段基准', () => {
     expect(queue.snapshot()).toMatchObject({ accepted: 8, completed: 8, pending: 0, visible: 0, busy: false });
   });
 });
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** 等待卷 x：rank < 2 仍是 1000 + rank * 22；rank ≥ 2 是 1100 + (rank - 2) * 卷间距，中间沿用原来的 smooth。 */
+function rollWaitingX(position: number): number {
+  const at = (rank: number) => rank < 2 ? 1000 + rank * 22 : 1100 + (rank - 2) * C2_WAITING_ROLL_GAP;
+  const rank = Math.max(0, Math.min(7, position));
+  const low = Math.floor(rank);
+  const high = Math.ceil(rank);
+  return at(low) + (at(high) - at(low)) * smooth(rank - low);
+}
 
 function rendered(ms: number, slot: number, position = slot): CoinState {
   const state = c2RenderedCoinState(ms, slot, position);
@@ -142,7 +167,7 @@ function expectOverlapStack(states: readonly CoinState[]): void {
 
 describe('#309 最右侧等待卷', () => {
   it('静止后同高同角，卷间距等于 C2_WAITING_ROLL_GAP，起点和前两枚不动', () => {
-    expect(C2_WAITING_ROLL_GAP).toBe(22);
+    expect(C2_WAITING_ROLL_GAP).toBe(11);
     expect(c2WaitingX(0)).toBe(1000);
     expect(c2WaitingX(1)).toBe(1022);
     expect(c2WaitingX(2)).toBe(1100);

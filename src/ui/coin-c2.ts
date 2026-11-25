@@ -103,7 +103,7 @@ export function c2CoinState(ms: number, i = 0, position = i): CoinState | null {
 }
 
 /** 最右侧等待卷（position ≥ 2）的相邻间距。卷的起点仍是 1100；前两枚不读这个值。 */
-export const C2_WAITING_ROLL_GAP = 22;
+export const C2_WAITING_ROLL_GAP = 11;
 
 /** Queue order follows x: two front coins, then a tightly overlapping roll.
  * Every gap is smaller than a token width; removing any predecessor only moves left.
@@ -128,7 +128,7 @@ export function c2RenderedCoinState(ms: number, i = 0, position = i): CoinState 
  * 绘制顺序，数组前者在下层。
  * 未下落的币按 x 分成重叠链：相邻币心距小于一个币宽就留在同一条链里，链内 x 大的后画，所以卷里越靠右越在上层。
  * 链和链之间是左边那条后画。队首要盖住后面那枚，得等推进把币心距拉开到一个币宽；
- * position 刚掉到 2 以下时两币还叠着约 22px，这时不换层。78 也不够：那时还叠着大约半个币宽。
+ * position 刚掉到 2 以下时，它和后一枚仍只隔一个卷间距，这时不换层。和卷起点拉开到 78 也不够：那时还叠着大约半个币宽。
  * 下落币仍在最下层，落得越深越靠下。
  */
 export function c2CoinDrawOrder(states: readonly CoinState[]): CoinState[] {
