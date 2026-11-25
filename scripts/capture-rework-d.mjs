@@ -203,6 +203,33 @@ function measureReview() {
   };
 }
 
+function measureStageActions() {
+  const wanted = ['领取', '展开', '回看'];
+  const list = document.querySelector('[data-testid=task-list]');
+  const cards = [...document.querySelectorAll('[data-testid=growth-stage]')].filter((card) => card.classList.contains('is-ready') || card.classList.contains('is-claimable'));
+  const saved = list instanceof HTMLElement ? list.scrollTop : 0;
+  const rows = cards.map((card) => {
+    if (!(card instanceof HTMLElement)) return null;
+    if (list instanceof HTMLElement) list.scrollTop = card.offsetTop - list.offsetTop;
+    const cardBox = card.getBoundingClientRect();
+    const buttons = [...card.querySelectorAll('.growth-stage-head .task-actions button')];
+    const actions = wanted.flatMap((label) => {
+      const button = buttons.find((el) => (el.textContent || '').replace(/\s+/g, '') === label);
+      if (!(button instanceof HTMLElement)) return [];
+      const box = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const self = hit instanceof Element && (hit === button || button.contains(hit));
+      const overflowRight = box.right - cardBox.right;
+      const overflowLeft = cardBox.left - box.left;
+      const inside = overflowLeft <= 0.5 && overflowRight <= 0.5 && box.top >= cardBox.top - 0.5 && box.bottom <= cardBox.bottom + 0.5;
+      return [{ label, inside, self, overflowRight, overflowLeft, hit: hit instanceof Element ? ((hit.textContent || '').replace(/\s+/g, '').slice(0, 6) || hit.tagName) : '无' }];
+    });
+    return { stage: card.getAttribute('data-stage') || '', actions };
+  }).filter(Boolean);
+  if (list instanceof HTMLElement) list.scrollTop = saved;
+  return rows;
+}
+
 function measurePanelText() {
   const panel = document.querySelector('.task-panel-body');
   const help = document.querySelector('[data-testid=task-help]');
@@ -299,6 +326,17 @@ try {
     try {
       await opened.page.locator('[data-testid=quick-order-overlay]').click();
       await opened.page.locator('[data-action=task-tab][data-arg=growth]').click();
+      if (FOUR.some((item) => item.width === viewport.width && item.height === viewport.height)) {
+        const rows = await opened.page.evaluate(measureStageActions);
+        const bits = rows.flatMap((row) => row.actions.map((action) => {
+          const edge = action.overflowRight > 0.5 ? `右出${action.overflowRight.toFixed(1)}` : action.overflowLeft > 0.5 ? `左出${action.overflowLeft.toFixed(1)}` : '内';
+          return `${row.stage}${action.label}${edge}${action.self ? '中' : `命中${action.hit}`}`;
+        }));
+        console.log(`${tag} 操作键 ${bits.join(' ') || '无'}`);
+        const problems = rows.flatMap((row) => row.actions.filter((action) => !action.inside || !action.self).map((action) => `${row.stage}「${action.label}」右出${action.overflowRight.toFixed(1)}px 命中${action.hit}`));
+        if (!rows.some((row) => row.stage === 'R4' && row.actions.some((action) => action.label === '回看'))) problems.push('R4 没有回看');
+        if (problems.length > 0) fail(`${tag} 操作键越出卡片：${problems.join('；')}`);
+      }
       await opened.page.locator('[data-testid=growth-stage-review]').scrollIntoViewIfNeeded();
       await opened.page.evaluate(() => {
         window.__taskPhone = document.querySelector('[data-testid=task-phone]');

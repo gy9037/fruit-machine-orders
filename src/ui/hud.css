@@ -633,3 +633,13 @@
 .guide-welcome-shade { position: fixed; inset: 0; background: #090e1094; pointer-events: none; }
 /* Unread dots stay on the tab icon; do not add a third flex row or shift its label. */
 .phone-tab > .notification-dot { position: absolute; top: 8px; left: calc(50% + 10px); margin: 0; }
+/* 窄卡里「领取 / 展开 / 回看」排成一行时，回看会被卡片右缘裁掉。500px 以下在卡片内换行。 */
+@media (max-width: 500px) {
+  .quick-orders .growth-stage-head .task-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
