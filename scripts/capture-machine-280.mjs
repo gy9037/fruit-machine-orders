@@ -160,6 +160,16 @@ async function buildSaves() {
     state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
     return state;
   };
+  const carriedOrange = () => {
+    let state = baseState(domain, config, 'm280-carry');
+    state.inventory.remainders = { ...state.inventory.remainders, orange: 20 };
+    state = send(domain, config, state, { type: 'SetBet', symbolId: 'orange', amount: 1 });
+    state = seedStop(domain, config, state, 'orange_small');
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: 100 });
+    state = send(domain, config, state, { type: 'StartSpin' });
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
   const residue = () => {
     let state = baseState(domain, config, 'm280-residue');
     const def = config.items.find((item) => item.id === 'efficiency');
@@ -185,6 +195,7 @@ async function buildSaves() {
     apple: settle('m280-apple', 'apple_big_1'),
     points: settle('m280-points', 'bell_big_1'),
     orange: settleSymbol('m280-orange', 'orange', 1, 'orange_small', 100),
+    carry: carriedOrange(),
     residue: residue(),
   };
   const packed = {};
@@ -347,6 +358,7 @@ const shots = [
   ['apple', '结算苹果'],
   ['points', '结算积分'],
   ['orange', '结算橘子'],
+  ['carry', '尾数橘子8个'],
   ['residue', '节能三级积分'],
 ];
 const failures = [];
@@ -378,6 +390,26 @@ try {
           if (text?.trim() !== '机台积分 +40 分') problems.push(`积分结算文案是「${text}」`);
           if (!summary?.includes('机台积分 +')) problems.push(`积分局大字是「${summary}」`);
         }
+        if (name === 'carry') {
+          const shown = await page.evaluate(() => {
+            const lamp = [...document.querySelectorAll('.m35-lamp')].find((el) => {
+              const text = el.getAttribute('aria-label') ?? '';
+              return text.includes('本局落点') && text.includes('橘子');
+            });
+            return {
+              yield: lamp?.querySelector('.m35-lamp-yield')?.textContent ?? '',
+              mult: lamp?.querySelector('.m35-lamp-inner-mult')?.textContent ?? '',
+              label: lamp?.getAttribute('aria-label') ?? '',
+            };
+          });
+          const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
+          const digits = await page.locator('[data-testid=machine-harvest-readout]').getAttribute('data-value');
+          if (shown.mult !== '×3') problems.push(`小橘子倍率标是「${shown.mult}」`);
+          if (shown.yield !== '8个') problems.push(`小橘子灯上可见数字是「${shown.yield}」，入库应为 8个`);
+          if (!shown.label.includes('本局得橘子 8 个')) problems.push(`尾数橘子落点提示是「${shown.label}」`);
+          if (!gain?.includes('橘子 +8 个')) problems.push(`尾数橘子所得栏是「${gain}」`);
+          if (digits !== '0008') problems.push(`尾数橘子数码 data-value 是「${digits}」`);
+        }
         if (name === 'orange') {
           const label = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].map((el) => el.getAttribute('aria-label') ?? '').find((text) => text.includes('本局落点') && text.includes('橘子')) ?? '');
           if (!label.includes('本局得橘子 7 个')) problems.push(`橘子落点提示是「${label}」`);
@@ -405,7 +437,16 @@ try {
           if (ledNote?.trim() !== '另有零头 0.05 币存进机台') problems.push(`数码屏零头句是「${ledNote}」`);
           if (digits !== '0021') problems.push(`零头积分数码 data-value 是「${digits}」`);
           if (credit !== '0022') problems.push(`可用机台分 data-value 是「${credit}」`);
-          if (!head?.includes('装了组件后实际以押分预览为准')) problems.push(`组件提示是「${head}」`);
+          if (head?.includes('押分预览')) problems.push(`奖表仍指向押分预览：「${head}」`);
+          if (!head?.includes('装了组件后看灯上的数字')) problems.push(`组件提示是「${head}」`);
+          const bellYield = await page.evaluate(() => {
+            const lamp = [...document.querySelectorAll('.m35-lamp')].find((el) => {
+              const text = el.getAttribute('aria-label') ?? '';
+              return text.includes('本局落点') && text.includes('铃铛');
+            });
+            return lamp?.querySelector('.m35-lamp-yield')?.textContent ?? '';
+          });
+          if (bellYield !== '21分') problems.push(`铃铛灯上可见数字是「${bellYield}」，不是实得 21分`);
         }
         if (problems.length > 0) failures.push(`${tag} ${label}：${problems.join('；')}`);
         else console.log(`通过 ${tag} ${label} → ${file}`);
