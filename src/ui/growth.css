@@ -168,6 +168,8 @@
 .growth-lines .task-progress-line,
 .growth-lines .task-gap,
 .growth-lines .growth-note { grid-column: 1 / -1; margin: 0; }
+.growth-lines .growth-line-progress { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; max-width: 100%; }
+.growth-keep { white-space: nowrap; }
 .growth-lines .growth-note { font-size: 16px; line-height: 1.45; color: #e4d2aa; }
 .growth-lines details.growth-note summary { cursor: pointer; line-height: 1.4; }
 .growth-lines details.growth-note p { margin: 4px 0 0; }

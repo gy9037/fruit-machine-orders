@@ -601,7 +601,8 @@
 .task-phone { position: absolute; right: calc(100% + 20px); top: 50%; transform: translateY(-50%); width: min(440px, calc(100vw - min(860px, 100vw - 32px) * 2 / 3 - 64px)); height: min(720px, calc(100dvh - 144px)); padding: 16px; overflow: auto; border: 3px solid #a7a59b; border-radius: 32px; background: #e9e3ce; color: #303b32; }
 @media (max-width: 760px) {
   .quick-orders { right: 8px; width: calc((100vw - 40px) * .54); height: calc((100dvh - 128px) * 2 / 3); }
-  .task-panel-body { padding: 8px; }
+  .task-panel-body { padding: 8px; overflow-x: clip; }
+  .task-tabs { flex-wrap: wrap; }
   .task-phone { right: calc(100% + 8px); width: calc((100vw - 40px) * .46); padding: 8px; }
   .task-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .task-row > h3,

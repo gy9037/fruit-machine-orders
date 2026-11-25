@@ -150,10 +150,11 @@ function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): 
       ? ''
       : `<span class="task-actions"><button type="button" class="task-action" data-action="growth-go" data-arg="${esc(go.route)}" data-testid="growth-go-${esc(line.id)}">${esc(go.label)}</button></span>`;
     const progressBits = [parts.condition, parts.gap, status].filter((part) => part !== '');
+    const progress = progressBits.map((part) => `<span class="growth-keep">${esc(part)}</span>`).join('<span class="growth-keep"> · </span>');
     return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
       <span class="growth-line-name">${esc(line.title)}</span>
       ${button}
-      ${progressBits.length === 0 ? '' : `<p class="task-progress-line"><span class="growth-line-progress num">${esc(progressBits.join(' · '))}</span></p>`}
+      ${progressBits.length === 0 ? '' : `<p class="task-progress-line"><span class="growth-line-progress num">${progress}</span></p>`}
       ${cash === '' ? '' : `<p class="task-gap" data-testid="growth-gap-${esc(line.id)}">${esc(cash)}</p>`}
       ${explanation === '' ? '' : explanation.length > 24
         ? `<details class="growth-note"><summary>说明</summary><p data-testid="growth-gap-${esc(line.id)}">${esc(explanation)}</p></details>`

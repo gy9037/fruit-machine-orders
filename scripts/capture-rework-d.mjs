@@ -22,6 +22,12 @@ const SHOTS = [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ];
+const FOUR = [
+  { width: 390, height: 844 },
+  { width: 480, height: 844 },
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+];
 const REVIEW_VIEWPORTS = [
   ...SHOTS,
   { width: 480, height: 844 },
@@ -197,6 +203,28 @@ function measureReview() {
   };
 }
 
+function measurePanelText() {
+  const panel = document.querySelector('.task-panel-body');
+  const help = document.querySelector('[data-testid=task-help]');
+  const tab = document.querySelector('#task-tab-lifetime');
+  if (!(panel instanceof HTMLElement) || !(help instanceof HTMLElement)) return { missing: true };
+  const panelBox = panel.getBoundingClientRect();
+  const helpBox = help.getBoundingClientRect();
+  const tabBox = tab instanceof HTMLElement ? tab.getBoundingClientRect() : null;
+  return {
+    missing: false,
+    scrollLeft: panel.scrollLeft,
+    listScroll: document.querySelector('[data-testid=task-list]')?.scrollLeft ?? 0,
+    helpLeft: helpBox.left,
+    helpRight: helpBox.right,
+    panelLeft: panelBox.left,
+    panelRight: panelBox.right,
+    tabText: (tab?.textContent || '').replace(/\s+/g, ''),
+    tabLeft: tabBox ? tabBox.left : null,
+    tabRight: tabBox ? tabBox.right : null,
+  };
+}
+
 function measureDaily() {
   const linesOf = (el) => {
     if (!(el instanceof HTMLElement)) return 0;
@@ -339,7 +367,7 @@ try {
     }
   }
 
-  for (const viewport of [SHOTS[0], SHOTS[2]]) {
+  for (const viewport of FOUR) {
     const tag = `${viewport.width}x${viewport.height}`;
     const opened = await openGame(browser, saves.spin, viewport);
     try {
@@ -347,9 +375,30 @@ try {
       await opened.page.locator('[data-action=task-tab][data-arg=growth]').click();
       await opened.page.waitForSelector('[data-growth-task=r1-spin]', { timeout: 5000 });
       const text = (await opened.page.locator('[data-growth-task=r1-spin]').innerText()).replace(/\s+/g, ' ');
-      console.log(`${tag} 开机条件 ${text}`);
-      if (!text.includes('1/1局 · 已记下')) fail(`${tag} 没有「1/1局 · 已记下」：${text}`);
+      const keptLines = await opened.page.locator('[data-growth-task=r1-spin]').evaluate((el, phrase) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node) {
+          const value = node.textContent || '';
+          const at = value.indexOf(phrase);
+          if (at >= 0) {
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + phrase.length);
+            const tops = new Set();
+            for (const rect of range.getClientRects()) {
+              if (rect.width > 0.5 && rect.height > 0.5) tops.add(Math.round(rect.top));
+            }
+            return tops.size;
+          }
+          node = walker.nextNode();
+        }
+        return 0;
+      }, '已记下');
+      console.log(`${tag} 开机条件 ${text} 「已记下」${keptLines} 行`);
+      if (!text.includes('1/1局') || !text.includes('已记下')) fail(`${tag} 没有「1/1局 · 已记下」：${text}`);
       if (text.includes('已记下一局')) fail(`${tag} 仍显示「已记下一局」：${text}`);
+      if (keptLines !== 1) fail(`${tag} 「已记下」跨了 ${keptLines} 行`);
       await shot(opened.page, `${tag}-spin`);
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));
@@ -359,7 +408,7 @@ try {
     }
   }
 
-  for (const viewport of [SHOTS[0], SHOTS[2]]) {
+  for (const viewport of FOUR) {
     const tag = `${viewport.width}x${viewport.height}`;
     const opened = await openGame(browser, saves.legacy, viewport);
     try {
@@ -376,9 +425,16 @@ try {
           return node instanceof Element && (node === el || el.contains(node)) ? '点得到' : `点到 ${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
         });
       }
-      console.log(`${tag} 旧版任务选中 ${selected} 领取按钮 ${count} ${hit}`);
+      const fit = await opened.page.evaluate(measurePanelText);
+      const helpInside = !fit.missing && fit.helpLeft >= fit.panelLeft - 1 && fit.helpRight <= fit.panelRight + 1;
+      const tabInside = fit.tabLeft !== null && fit.tabLeft >= fit.panelLeft - 1 && fit.tabRight <= fit.panelRight + 1;
+      console.log(`${tag} 旧版任务选中 ${selected} 领取按钮 ${count} ${hit} 正文 scroll ${fit.missing ? '无' : fit.scrollLeft.toFixed(1)}/${fit.listScroll.toFixed(1)} 说明 ${fit.missing ? '' : fit.helpLeft.toFixed(0) + '-' + fit.helpRight.toFixed(0)} 板 ${fit.missing ? '' : fit.panelLeft.toFixed(0) + '-' + fit.panelRight.toFixed(0)} 页签 ${fit.tabText}`);
       if (selected !== 'true') fail(`${tag} 旧版任务没有被选中`);
       if (count < 1 || hit !== '点得到') fail(`${tag} 旧日常领取按钮不可达（${hit}）`);
+      if (fit.missing || fit.scrollLeft > 1 || fit.listScroll > 1 || !helpInside) {
+        fail(`${tag} 任务板正文被横向滚动：scroll ${fit.scrollLeft} 说明 ${fit.helpLeft}-${fit.helpRight} 板 ${fit.panelLeft}-${fit.panelRight}`);
+      }
+      if (!tabInside || !fit.tabText.includes('旧版任务')) fail(`${tag} 「旧版任务」页签不在板内`);
       await shot(opened.page, `${tag}-legacy`);
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));

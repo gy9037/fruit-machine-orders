@@ -14,7 +14,9 @@ describe('#279 成长条件不重复写记下', () => {
     state.growth.r1Spin = { eventId: 'spin:1', seq: state.seq, businessMs: 0 };
     const html = renderGrowthBoard({ state, config, ui: { page: 'scene', taskTab: 'growth' } } as Ctx);
     const line = html.match(/data-growth-task="r1-spin"[\s\S]*?<\/li>/)?.[0] ?? '';
-    expect(line).toContain('1/1局 · 已记下');
+    const text = line.replace(/<[^>]+>/g, '');
+    expect(text).toContain('1/1局 · 已记下');
+    expect(line).toContain('class="growth-keep">已记下');
     expect(line).not.toContain('已记下一局');
   });
 });
