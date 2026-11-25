@@ -914,8 +914,9 @@
 }
 
 /* 8.2 顾客到店：门边固定徽标；只提示、不自动打开接待，来访结束随 currentVisit 消失。 */
+/* 门热点从左缘铺到约 160 设计像素。提示改放到门右侧，避免底板盖住可点区。 */
 .scene-arrival {
-  position: absolute; left: 18px; top: 96px; z-index: 66;
+  position: absolute; left: 176px; top: 108px; z-index: 66;
   display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px;
   font: 700 16px/1 'Songti SC', serif; letter-spacing: .06em; color: #3a1c06;
   background: linear-gradient(180deg, #ffdf9c, #f0ae45);
