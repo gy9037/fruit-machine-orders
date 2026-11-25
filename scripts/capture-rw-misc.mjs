@@ -212,44 +212,44 @@ async function measureDoor(page, tag) {
   await page.waitForSelector('[data-testid=scene-arrival]', { timeout: 10000 });
   await page.waitForSelector('[data-testid=hs-door]', { timeout: 10000 });
   const measured = await page.evaluate(() => {
-    const door = document.querySelector('[data-testid=hs-door]');
     const plate = document.querySelector('[data-testid=scene-arrival]');
-    if (!(door instanceof HTMLElement) || !(plate instanceof HTMLElement)) return { error: '缺少门或来客提示' };
-    const doorBox = door.getBoundingClientRect();
+    if (!(plate instanceof HTMLElement)) return { error: '缺少来客提示' };
     const plateBox = plate.getBoundingClientRect();
-    const counts = {};
-    for (const step of [1, 2, 4, 8]) {
-      let covered = 0;
-      let doorHits = 0;
-      for (let y = doorBox.top; y < doorBox.bottom; y += step) {
-        for (let x = doorBox.left; x < doorBox.right; x += step) {
-          const px = Math.min(window.innerWidth - 1, Math.max(0, x + step / 2));
-          const py = Math.min(window.innerHeight - 1, Math.max(0, y + step / 2));
+    const x0 = Math.floor(plateBox.left);
+    const y0 = Math.floor(plateBox.top);
+    const x1 = Math.ceil(plateBox.right);
+    const y1 = Math.ceil(plateBox.bottom);
+    const previous = plate.style.visibility;
+    plate.style.visibility = 'hidden';
+    let total = 0;
+    let doorPixels = 0;
+    try {
+      for (let y = y0; y < y1; y += 1) {
+        for (let x = x0; x < x1; x += 1) {
+          const px = x + 0.5;
+          const py = y + 0.5;
+          if (px < plateBox.left || px >= plateBox.right || py < plateBox.top || py >= plateBox.bottom) continue;
+          if (px < 0 || py < 0 || px >= window.innerWidth || py >= window.innerHeight) continue;
+          total += 1;
           const el = document.elementFromPoint(px, py);
-          if (el?.closest('[data-testid=scene-arrival]')) covered += 1;
-          else if (el?.closest('[data-testid=hs-door]')) doorHits += 1;
+          if (el?.closest('[data-testid=hs-door]')) doorPixels += 1;
         }
       }
-      counts[step] = { covered, doorHits };
+    } finally {
+      plate.style.visibility = previous;
     }
-    const gap = (a, b) => {
-      const dx = a.right < b.left ? b.left - a.right : b.right < a.left ? a.left - b.right : 0;
-      const dy = a.bottom < b.top ? b.top - a.bottom : b.bottom < a.top ? a.top - b.bottom : 0;
-      return dx === 0 && dy === 0 ? 0 : Math.hypot(dx, dy);
-    };
     return {
-      counts,
-      door: { x: doorBox.x, y: doorBox.y, w: doorBox.width, h: doorBox.height },
       plate: { x: plateBox.x, y: plateBox.y, w: plateBox.width, h: plateBox.height },
-      separation: gap(doorBox, plateBox),
+      total,
+      doorPixels,
     };
   });
-  console.log(`${tag} 门/提示 ${JSON.stringify(measured)}`);
   if (measured.error) {
     check(false, `${tag} ${measured.error}`);
     return;
   }
-  check(measured.counts[1].covered === 0, `${tag} 来客提示盖住门热点的 1px 采样 ${measured.counts[1].covered}（目标 0）`);
+  console.log(`${tag} 提示牌矩形内像素 ${measured.total}，其中藏起提示后命中门 ${measured.doorPixels}，外框 ${JSON.stringify(measured.plate)}`);
+  check(measured.doorPixels === 0, `${tag} 提示牌下面原本属于门的可点像素 ${measured.doorPixels}（目标 0，牌内共 ${measured.total}）`);
   const point = await page.evaluate(() => {
     const door = document.querySelector('[data-testid=hs-door]');
     const box = door.getBoundingClientRect();
