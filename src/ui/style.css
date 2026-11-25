@@ -1848,10 +1848,10 @@ textarea {
 /* #240: outlined read-only part facts; only this dialog grows within the stage. */
 .dialog.confirm-dialog.part-detail-dialog {
   left:calc(var(--dlg-left, 0px) + 218px * var(--cd-u));
-  top:calc(var(--dlg-top, 0px) + 70px * var(--cd-u));
+  top:max(12px, calc(var(--dlg-top, 0px) + 24px * var(--cd-u)));
   width:calc(1150px * var(--cd-u));
   min-height:calc(700px * var(--cd-u));
-  max-height:min(calc(850px * var(--cd-u)), calc(100vh - 24px));
+  max-height:min(calc(980px * var(--cd-u)), calc(100vh - 24px));
   padding:calc(28px * var(--cd-u));
   font-size:calc(25px * var(--cd-u)); line-height:1.45;
 }
