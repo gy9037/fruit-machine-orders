@@ -267,12 +267,52 @@ function compactYield(parts: readonly string[]): string {
   }).join('、');
 }
 
+function lampProducesFruit(ctx: Ctx, symbolId: string, fruitId: string): boolean {
+  if (symbolIsPoint(ctx.config, symbolId)) return false;
+  return symbolFruits(ctx.config, symbolId).includes(fruitId);
+}
+
+/**
+ * 这盏已揭晓灯自己的可见所得。快照只有整局 fruitGrant／pointGrant，没有逐灯个数。
+ * 一种水果只归到第一盏产出它的灯；一种积分只归到第一盏积分灯。一盏灯凑不齐单一数量时留空，合计仍在结果卡。
+ * 返回 null 表示这格不是已揭晓的得分灯。
+ */
+function settledLampYield(ctx: Ctx, s: GameState, cellIndex: number): string | null {
+  if (s.machine.pendingSpin !== null) return null;
+  const spin = s.machine.lastSpin;
+  if (spin === null) return null;
+  const winners = spin.base.filter((row) => row.rawScore > 0);
+  if (!winners.some((row) => row.cellIndex === cellIndex)) return null;
+  const parts: string[] = [];
+  const fruitIds = [
+    ...ctx.config.fruits.map((fruit) => fruit.id),
+    ...Object.keys(spin.fruitGrant).filter((id) => !ctx.config.fruits.some((fruit) => fruit.id === id)),
+  ];
+  const seen = new Set<string>();
+  for (const id of fruitIds) {
+    const qty = spin.fruitGrant[id] ?? 0;
+    if (qty <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    const owners = winners.filter((row) => lampProducesFruit(ctx, row.symbolId, id));
+    if (owners[0]?.cellIndex !== cellIndex) continue;
+    parts.push(`${fruitName(id)} ${qty} 个`);
+  }
+  if (spin.pointGrant > 0 && spin.credit !== null) {
+    const owners = winners.filter((row) => symbolIsPoint(ctx.config, row.symbolId));
+    if (owners[0]?.cellIndex === cellIndex) {
+      const snap = snapshotPoints(spin.pointGrant, spin.credit.rate, ctx.scale);
+      parts.push(`${POINT_REWARD_NAME} ${snap.points} 分`);
+    }
+  }
+  return parts.length === 1 ? compactYield(parts) : '';
+}
+
 function lampYieldText(ctx: Ctx, s: GameState, cellIndex: number, live: readonly RewardAmount[]): string {
   if (s.machine.pendingSpin !== null) return '';
-  const settled = settledYield(ctx, s, cellIndex);
-  if (settled !== null) return compactYield(settled.parts);
+  const settled = settledLampYield(ctx, s, cellIndex);
+  if (settled !== null) return settled;
   const labels = live.filter((amount) => amount.qty > 0).map((amount) => amount.label);
-  return labels.length === 0 ? '' : compactYield(labels);
+  return labels.length === 1 ? compactYield(labels) : '';
 }
 
 function lampYieldMarkup(ctx: Ctx, s: GameState, cellIndex: number, live: readonly RewardAmount[]): string {

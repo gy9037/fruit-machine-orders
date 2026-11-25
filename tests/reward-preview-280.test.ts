@@ -543,6 +543,44 @@ describe('#280 奖励按实际所得', () => {
     h.game.close();
   });
 
+  it('混合火车每盏灯只显示自己那一果：苹果 32 与木瓜 30 不在每盏灯上重复', async () => {
+    const state = newState(config);
+    state.machine = {
+      ...state.machine,
+      level: 2,
+      upgradeTxnId: 'train-mixed-280',
+      ruleProfile: 'mixed',
+      bets: { ...state.machine.bets, apple: 1, papaya: 1 },
+    };
+    state.growth = { ...state.growth, machineLevelPeak: 2 };
+    const d = driver(config, state);
+    d.ok({ type: 'InsertCoins', amountMinor: 500 });
+    const ready = d.s();
+    ready.rng = createRng([123, 267, 3, 1]);
+    const h = await mount({ config, state: ready });
+    openMachine(h);
+    expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
+    const pending = h.state().machine.pendingSpin!;
+    expect(pending.rule?.train?.route).toEqual([4, 5, 6]);
+    expect(h.game.dispatch({ type: 'CompleteSpin', spinId: pending.spinId }).ok).toBe(true);
+    h.app.ui.spin = null;
+    h.app.render();
+    const grant = h.state().machine.lastSpin?.fruitGrant ?? {};
+    expect(grant.apple).toBe(32);
+    expect(grant.papaya).toBe(30);
+    const textAt = (index: number) => h.root.querySelector(`.m35-lamp[data-cell-index="${index}"] .m35-lamp-yield`)?.textContent ?? '';
+    expect(textAt(4)).toBe('32个');
+    expect(textAt(5)).toBe('');
+    expect(textAt(6)).toBe('30个');
+    const painted = [...h.root.querySelectorAll('.m35-lamp-yield')].map((el) => el.textContent ?? '');
+    expect(painted.filter((text) => text === '32个')).toHaveLength(1);
+    expect(painted.some((text) => text.includes('32') && text.includes('30'))).toBe(false);
+    // 灯格几何在 scripts/capture-machine-280.mjs 的「混合火车」场景里用 getClientRects 核对。这里的 DOM 不排版。
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('苹果 +32 个');
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('木瓜 +30 个');
+    h.game.close();
+  });
+
   it('旧尾数 0.20 币、小橘子押 1 分：灯上可见数字与入库 8 个一致，不只是 ×3', async () => {
     const carried = newState(config);
     carried.inventory.remainders.orange = 20;
