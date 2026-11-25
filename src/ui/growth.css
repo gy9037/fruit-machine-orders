@@ -229,25 +229,29 @@
   top: calc(var(--banner-h, 0px) + 68px);
   left: 16px;
 }
+/* 回看卡放在任务板外面，fixed 相对视口，不跟 .quick-orders 的宽度或 transform 走。
+   窄屏任务板可能并排，也可能改成全宽；卡片只占左侧一条，关钮留在视口里。 */
 .growth-stage-notice.is-review {
   display: block;
   position: fixed;
-  z-index: 5;
-  top: 12px;
-  /* 任务弹层有 translateY，fixed 相对弹层。这个 left 把卡片送回视口左缘，不压右侧机台。 */
-  left: calc(min(860px, 100vw - 32px) * 2 / 3 - 100vw + 36px);
+  z-index: 82;
+  top: 68px;
+  left: 8px;
   right: auto;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 140px);
+  overflow: auto;
 }
-/* 窄窗任务板改靠右、变窄，上面的 left 仍按宽板计算，390 宽时右缘会伸出视口。按窄板内边距把卡片收进左右 8px。 */
 @media (max-width: 760px) {
   .growth-stage-notice.is-review {
-    --review-pad: calc(100vw - 8px - (100vw - 40px) * 0.54 + 2px);
-    width: min(320px, calc(100vw - 16px));
-    left: min(
-      calc(8px - var(--review-pad)),
-      calc(100vw - 8px - min(320px, 100vw - 16px) - var(--review-pad))
-    );
+    width: min(280px, calc(46vw - 16px));
   }
+  /* 阶段名和按钮排在一行时，点「回看」会把这一行横着滚到按钮，标题只剩右边几个字。窄窗标题独占一行，列表不再横向滚动。 */
+  .growth-stage-head { flex-wrap: wrap; row-gap: 4px; }
+  .growth-stage-head h3 { flex: 1 1 100%; }
+  .growth-stage-head .task-reward,
+  .growth-stage-head .task-actions { margin-left: 0; }
+  .quick-orders .task-list { overflow-x: clip; padding-left: 20px; }
 }
 /* 任务页、手机和其他抽屉打开时，待确认卡不要留在弹层后面。回到店铺后这些标记消失，卡片恢复。 */
 [data-region=quicknav][aria-hidden=true] .growth-stage-notice.is-live,

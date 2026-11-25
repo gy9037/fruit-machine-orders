@@ -133,5 +133,16 @@ describe('#255 奖励汇总、日常提醒和普通果篮已读', () => {
 
     const campaign = withBasket(state, 'po_000003', 'campaign');
     expect(phoneUnread(campaign, readPhone(campaign, baseline)).chat).toBe(false);
+
+    const accepted = structuredClone(ordinary);
+    const taken = accepted.community.opportunities.po_000001;
+    if (taken) taken.status = 'accepted';
+    accepted.community.openIds = accepted.community.openIds.filter((id) => id !== 'po_000001');
+    expect(phoneUnread(accepted, readPhone(accepted, seen)).chat).toBe(false);
+    const expired = structuredClone(ordinary);
+    expired.community.openIds = [];
+    expect(phoneUnread(expired, readPhone(expired, seen)).chat).toBe(false);
+    const another = withBasket(ordinary, 'po_000004', 'ordinary');
+    expect(phoneUnread(another, readPhone(another, seen)).chat).toBe(true);
   });
 });

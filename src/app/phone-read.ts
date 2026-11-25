@@ -22,6 +22,28 @@ function ordinaryBasketIds(s: GameState): string[] {
   return ids;
 }
 
+function basketIds(mark: string): string[] | null {
+  try {
+    const rows = JSON.parse(mark) as unknown;
+    if (!Array.isArray(rows) || !Array.isArray(rows[3])) return null;
+    return rows[3].filter((id): id is string => typeof id === 'string');
+  } catch { return null; }
+}
+
+/** 群聊其余内容照旧比较。普通果篮只在出现新编号时算未读，过期或被接走不重新点亮。 */
+function chatHasUnread(current: string, latest: string): boolean {
+  const nextBaskets = basketIds(current);
+  const prevBaskets = basketIds(latest);
+  if (nextBaskets === null || prevBaskets === null) return current !== latest;
+  try {
+    const next = JSON.parse(current) as unknown[];
+    const prev = JSON.parse(latest) as unknown[];
+    if (JSON.stringify(next.slice(0, 3)) !== JSON.stringify(prev.slice(0, 3))) return true;
+  } catch { return current !== latest; }
+  const seen = new Set(prevBaskets);
+  return nextBaskets.some((id) => !seen.has(id));
+}
+
 /** 旧的三段群聊标记没有果篮。补上当前果篮再比较，避免升级当次把已经在的果篮当成未读。 */
 function alignChatMark(previous: string, current: string): string {
   try {
@@ -76,7 +98,7 @@ export function readPhone(s: GameState, previous: PhoneRead | undefined, visible
   if (latest !== undefined) latest = { ...latest, chat: alignChatMark(latest.chat, current.chat) };
   const seen = old ? { ...old.seen } : { ...current };
   const unread = Object.fromEntries((['chat', 'orders', 'customers'] as const).map(k => [k,
-    old !== undefined && (old.unread[k] || current[k] !== latest![k]),
+    old !== undefined && (old.unread[k] || (k === 'chat' ? chatHasUnread(current.chat, latest!.chat) : current[k] !== latest![k])),
   ])) as Record<PhoneChannel, boolean>;
   if (visible !== undefined) { seen[visible] = current[visible]; unread[visible] = false; }
   return { session: s.sessionId, seen, latest: current, unread, customerLedgerSeq };

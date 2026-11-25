@@ -154,9 +154,32 @@ async function buildSaves() {
 function measureReview() {
   const card = document.querySelector('[data-testid=growth-stage-notice-review]');
   const phone = document.querySelector('[data-testid=task-phone]');
+  const close = document.querySelector('[data-testid=growth-stage-review-close]');
+  const title = document.querySelector('[data-testid=growth-stage][data-stage=R4] h3');
   if (!(card instanceof HTMLElement)) return { missing: true };
   const box = card.getBoundingClientRect();
-  const phoneBox = phone instanceof HTMLElement ? phone.getBoundingClientRect() : null;
+  let closeHit = '无按钮';
+  if (close instanceof HTMLElement) {
+    const hitBox = close.getBoundingClientRect();
+    const node = document.elementFromPoint(hitBox.left + hitBox.width / 2, hitBox.top + hitBox.height / 2);
+    closeHit = node instanceof Element && (node === close || close.contains(node))
+      ? '点得到'
+      : `点到 ${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
+  }
+  let stage = '无标题';
+  if (title instanceof HTMLElement) {
+    const text = (title.textContent || '').replace(/\s+/g, '');
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const rects = [...range.getClientRects()].filter((rect) => rect.width > 0.5 && rect.height > 0.5);
+    const inside = rects.length > 0 && rects.every((rect) => rect.left >= -0.5 && rect.right <= innerWidth + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5);
+    const sample = rects[0];
+    const node = sample ? document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, sample.left + 4)), sample.top + sample.height / 2) : null;
+    const covered = !(node instanceof Element) || !(node === title || title.contains(node));
+    const panel = document.querySelector('.quick-orders');
+    const panelBox = panel instanceof HTMLElement ? panel.getBoundingClientRect() : null;
+    stage = `${text} ${inside ? '在视口内' : '超出视口'}${covered ? ' 被挡住' : ' 点得到'} 字${sample ? sample.left.toFixed(0) + '-' + sample.right.toFixed(0) : '无'} 板${panelBox ? panelBox.left.toFixed(0) + '-' + panelBox.right.toFixed(0) : '无'} 命中${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
+  }
   return {
     missing: false,
     vw: innerWidth,
@@ -169,7 +192,8 @@ function measureReview() {
     overflowRight: box.right - innerWidth,
     overflowLeft: -box.left,
     phoneKeep: phone instanceof HTMLElement && phone === window.__taskPhone ? 'phone' : '',
-    phoneBox,
+    closeHit,
+    stage,
   };
 }
 
@@ -255,13 +279,17 @@ try {
       await opened.page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
       const data = await opened.page.evaluate(measureReview);
       const overflow = data.missing ? null : data.overflowRight;
-      console.log(`${tag} 回看 右缘超出 ${data.missing ? '无卡片' : overflow.toFixed(2)}px 左 ${data.missing ? '' : data.left.toFixed(2)} 右 ${data.missing ? '' : data.right.toFixed(2)} 宽 ${data.missing ? '' : data.width.toFixed(2)} 视口 ${data.vw} 手机身份 ${data.phoneKeep || '丢失'}`);
+      console.log(`${tag} 回看 右缘超出 ${data.missing ? '无卡片' : overflow.toFixed(2)}px 左 ${data.missing ? '' : data.left.toFixed(2)} 右 ${data.missing ? '' : data.right.toFixed(2)} 宽 ${data.missing ? '' : data.width.toFixed(2)} 视口 ${data.vw} 关闭 ${data.closeHit || '无'} 阶段 ${data.stage || '无'} 手机身份 ${data.phoneKeep || '丢失'}`);
       if (data.missing) fail(`${tag} 没有回看卡`);
       else {
         if (data.overflowRight > 0.5 || data.overflowLeft > 0.5 || data.bottom > data.vh + 0.5 || data.top < -0.5) {
           fail(`${tag} 回看卡越界 右缘 +${data.overflowRight.toFixed(2)}px 左 ${data.left.toFixed(2)} 下 ${data.bottom.toFixed(2)} 视口 ${data.vw}×${data.vh}`);
         }
+        if (data.closeHit !== '点得到') fail(`${tag} 关闭按钮不可点（${data.closeHit}）`);
         if (data.phoneKeep !== 'phone') fail(`${tag} 打开回看重建了任务手机`);
+        if (!String(data.stage).includes('生意有起色') || String(data.stage).includes('超出') || String(data.stage).includes('被挡住')) {
+          fail(`${tag} 成长页阶段名被裁：${data.stage}`);
+        }
       }
       if (SHOTS.some((item) => item.width === viewport.width && item.height === viewport.height)) {
         await shot(opened.page, `${tag}-review`);
@@ -273,6 +301,11 @@ try {
       if (active !== 'growth-stage-review') fail(`${tag} 关闭后焦点在 ${active}`);
       const phoneStill = await opened.page.evaluate(() => document.querySelector('[data-testid=task-phone]') === window.__taskPhone ? 'phone' : '');
       if (phoneStill !== 'phone') fail(`${tag} 关闭回看后任务手机被换掉`);
+      await opened.page.locator('[data-testid=growth-stage-review]').click();
+      await opened.page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
+      await opened.page.keyboard.press('Escape');
+      await opened.page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice-review]') === null && document.querySelector('[data-testid=quick-orders-dialog]') === null);
+      console.log(`${tag} Esc 已关掉回看和任务板`);
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));
       await shot(opened.page, `${tag}-review-failed`).catch(() => {});
