@@ -603,7 +603,16 @@
   .quick-orders { right: 8px; width: calc((100vw - 40px) * .54); height: calc((100dvh - 128px) * 2 / 3); }
   .task-panel-body { padding: 8px; }
   .task-phone { right: calc(100% + 8px); width: calc((100vw - 40px) * .46); padding: 8px; }
-  .task-row { grid-template-columns: 1fr; gap: 6px; }
+  .task-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .task-row > h3,
+  .task-row > .task-reward,
+  .task-row > .task-progress-line,
+  .task-row > .task-actions,
+  .task-row > .task-meter,
+  .task-row > .task-gap,
+  .task-row > .task-note { grid-column: 1; grid-row: auto; }
+  .task-row > h3,
+  .task-row > .task-progress-line .num { white-space: nowrap; overflow-wrap: normal; }
   .task-reward { display: flex; justify-content: space-between; }
 }
 /* #255: one design canvas matches the full phone page; source art stays intact. */

@@ -1,0 +1,366 @@
+// 返工组 D：任务页 / 成长页（#209 #255 #269 #279）。
+// 1280×720、1440×900、390×844 截图，并核对回看卡片不越界、日常卡标题和进度不断行、
+// 回看不换掉任务手机、关闭后焦点回到「回看」。
+// 用法：node scripts/capture-rework-d.mjs <预览地址> <输出目录>
+// 截图写到参数给出的目录，不进仓库。
+
+import { createServer } from 'vite';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const [preview, outArg] = process.argv.slice(2);
+if (!preview || !outArg) {
+  console.error('用法: node scripts/capture-rework-d.mjs <预览地址> <输出目录>');
+  process.exit(2);
+}
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(outArg);
+const SHOTS = [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+];
+const REVIEW_VIEWPORTS = [
+  ...SHOTS,
+  { width: 480, height: 844 },
+  { width: 600, height: 900 },
+  { width: 768, height: 1024 },
+];
+
+function localDate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+async function loadPlaywright() {
+  const spec = process.env.PLAYWRIGHT_MODULE || 'playwright';
+  if (spec === 'playwright') return import('playwright');
+  const abs = isAbsolute(spec) ? spec : resolve(spec);
+  const dir = statSync(abs, { throwIfNoEntry: false });
+  if (dir?.isDirectory()) {
+    const pkg = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8'));
+    const exp = pkg.exports?.['.'];
+    const entry = typeof exp === 'string' ? exp : (exp?.import ?? exp?.default ?? pkg.module ?? pkg.main ?? 'index.js');
+    return import(pathToFileURL(join(abs, entry)).href);
+  }
+  return import(pathToFileURL(abs).href);
+}
+
+function must(result, label) {
+  if (result?.ok) return result;
+  throw new Error(`${label} 失败：${result?.reason ?? result?.failure ?? 'unknown'} ${result?.detail ?? ''}`);
+}
+
+async function buildSaves() {
+  const server = await createServer({
+    root, configFile: join(root, 'vite.config.ts'),
+    server: { middlewareMode: true }, appType: 'custom', logLevel: 'error',
+  });
+  try {
+    const domain = await server.ssrLoadModule('/src/domain/index.ts');
+    const envelope = await server.ssrLoadModule('/src/persistence/envelope.ts');
+    const raw = JSON.parse(readFileSync(join(root, 'config/m1.config.json'), 'utf8'));
+    const validated = domain.validateConfig(raw);
+    if (!validated.ok) throw new Error(validated.errors.join('\n'));
+    const config = validated.config;
+    const today = localDate();
+    const fact = (eventId) => ({ eventId, seq: 1, businessMs: 0 });
+    const base = (sessionId, createdOn = today) => {
+      const state = domain.createInitialState({ sessionId, seed: [209, 255, 269, 279], config, createdOn });
+      state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+      state.flags.firstUpgradeCompleted = true;
+      state.flags.tutorialItemId = null;
+      state.inventory.items = {};
+      state.counters.item = 0;
+      state.growth.legacyLifetime = false;
+      state.growth.introDismissed = true;
+      state.tasks.guide = false;
+      return state;
+    };
+    const pack = (state, writerId) => {
+      const violations = domain.checkInvariants(state, config);
+      if (violations.length > 0) throw new Error(`${writerId}\n${violations.join('\n')}`);
+      const env = envelope.buildEnvelope(state, {
+        seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+        writer: { writerId, writerGeneration: 1 },
+      });
+      const decoded = envelope.decodeEnvelope(JSON.stringify(env), { config });
+      if (!decoded.ok) throw new Error(`${writerId} 存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
+      return {
+        slot: JSON.stringify(env),
+        head: JSON.stringify({ slot: 'A', seq: env.seq }),
+        ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
+        guide: JSON.stringify({ done: true, skipped: true }),
+        settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: true }),
+      };
+    };
+
+    const review = base('rw-d-review');
+    review.growth.r1Spin = fact('spin');
+    review.growth.r1Goal = fact('goal');
+    review.growth.stageR1 = fact('R1');
+    review.growth.stageR2 = fact('R2');
+    review.growth.stageR3 = fact('R3');
+    review.growth.stageR4 = fact('R4');
+    review.growth.stageNoticesSeen = ['R4'];
+    review.tasks.dailies.legacyOpen = true;
+
+    const spin = base('rw-d-spin');
+    spin.growth.r1Spin = fact('spin');
+
+    const daily = base('rw-d-daily', '2026-11-25');
+    daily.tasks.guide = true;
+    daily.tasks.daily.day = '2026-11-25';
+    const scale = config.currency.moneyScale;
+    daily.tasks.dailies = {
+      ruleVersion: 'dailies-v1',
+      day: '2026-11-25',
+      stage: 'R1',
+      seed: daily.rng,
+      cards: [{
+        id: 'dy:2026-11-25:1',
+        template: 'sell_any',
+        target: 2,
+        rewardCoins: 1,
+        baseline: 0,
+        goal: 2 * scale,
+      }],
+      recentDays: [],
+      legacyOpen: false,
+      claimed: [],
+    };
+
+    const legacy = base('rw-d-legacy', '2026-11-14');
+    legacy.tasks.dailies.legacyOpen = true;
+    legacy.tasks.daily.counters.spins = 10;
+    const rolled = domain.apply(legacy, {
+      type: 'Noop',
+      meta: { sessionId: legacy.sessionId, seq: legacy.lastCommandSeq + 1 },
+    }, { config, today: '2026-11-15' });
+    const legacyState = must(rolled, '日切旧日常').state;
+
+    return {
+      review: pack(review, 'rw-d-review'),
+      spin: pack(spin, 'rw-d-spin'),
+      daily: pack(daily, 'rw-d-daily'),
+      legacy: pack(legacyState, 'rw-d-legacy'),
+    };
+  } finally {
+    await server.close();
+  }
+}
+
+function measureReview() {
+  const card = document.querySelector('[data-testid=growth-stage-notice-review]');
+  const phone = document.querySelector('[data-testid=task-phone]');
+  if (!(card instanceof HTMLElement)) return { missing: true };
+  const box = card.getBoundingClientRect();
+  const phoneBox = phone instanceof HTMLElement ? phone.getBoundingClientRect() : null;
+  return {
+    missing: false,
+    vw: innerWidth,
+    vh: innerHeight,
+    right: box.right,
+    left: box.left,
+    top: box.top,
+    bottom: box.bottom,
+    width: box.width,
+    overflowRight: box.right - innerWidth,
+    overflowLeft: -box.left,
+    phoneKeep: phone instanceof HTMLElement && phone === window.__taskPhone ? 'phone' : '',
+    phoneBox,
+  };
+}
+
+function measureDaily() {
+  const linesOf = (el) => {
+    if (!(el instanceof HTMLElement)) return 0;
+    const node = [...el.childNodes].find((child) => child.nodeType === Node.TEXT_NODE && (child.textContent || '').trim() !== '');
+    const range = document.createRange();
+    if (node) range.selectNodeContents(node);
+    else range.selectNodeContents(el);
+    const tops = new Set();
+    for (const rect of range.getClientRects()) {
+      if (rect.width > 0.5 && rect.height > 0.5) tops.add(Math.round(rect.top));
+    }
+    return tops.size || (el.getClientRects().length > 0 ? 1 : 0);
+  };
+  const card = [...document.querySelectorAll('[data-testid=daily-card]')].find((el) => el.querySelector('h3')?.textContent?.includes('卖出水果'));
+  if (!(card instanceof HTMLElement)) return { missing: true };
+  const title = card.querySelector('h3');
+  const progress = card.querySelector('[data-testid=task-progress]');
+  const titleBox = title instanceof HTMLElement ? title.getBoundingClientRect() : null;
+  const progressBox = progress instanceof HTMLElement ? progress.getBoundingClientRect() : null;
+  return {
+    missing: false,
+    vw: innerWidth,
+    title: title instanceof HTMLElement ? (title.textContent || '').replace(/\s+/g, '') : '',
+    progress: progress instanceof HTMLElement ? (progress.textContent || '').replace(/\s+/g, ' ').trim() : '',
+    titleLines: linesOf(title),
+    progressLines: linesOf(progress),
+    titleW: titleBox ? titleBox.width : 0,
+    progressW: progressBox ? progressBox.width : 0,
+  };
+}
+
+async function openGame(browser, save, viewport) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript((seed) => {
+    localStorage.setItem('fmo:v1:slotA', seed.slot);
+    localStorage.setItem('fmo:v1:head', seed.head);
+    localStorage.setItem('fmo:v1:ui', seed.ui);
+    localStorage.setItem('fmo:v1:guide', seed.guide);
+    localStorage.setItem('fmo:v1:settings', seed.settings);
+  }, save);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => console.error('PAGE', error));
+  await page.goto(preview, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
+  await page.waitForTimeout(200);
+  return { context, page };
+}
+
+async function shot(page, name) {
+  await page.screenshot({ path: join(outDir, `${name}.png`), type: 'png' });
+}
+
+const saves = await buildSaves();
+const playwright = await loadPlaywright();
+const browser = await playwright.chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || '/usr/local/bin/google-chrome',
+  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+});
+mkdirSync(outDir, { recursive: true });
+const failures = [];
+
+function fail(message) {
+  console.error(message);
+  failures.push(message);
+}
+
+try {
+  for (const viewport of REVIEW_VIEWPORTS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, saves.review, viewport);
+    try {
+      await opened.page.locator('[data-testid=quick-order-overlay]').click();
+      await opened.page.locator('[data-action=task-tab][data-arg=growth]').click();
+      await opened.page.locator('[data-testid=growth-stage-review]').scrollIntoViewIfNeeded();
+      await opened.page.evaluate(() => {
+        window.__taskPhone = document.querySelector('[data-testid=task-phone]');
+      });
+      await opened.page.locator('[data-testid=growth-stage-review]').click();
+      await opened.page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
+      const data = await opened.page.evaluate(measureReview);
+      const overflow = data.missing ? null : data.overflowRight;
+      console.log(`${tag} 回看 右缘超出 ${data.missing ? '无卡片' : overflow.toFixed(2)}px 左 ${data.missing ? '' : data.left.toFixed(2)} 右 ${data.missing ? '' : data.right.toFixed(2)} 宽 ${data.missing ? '' : data.width.toFixed(2)} 视口 ${data.vw} 手机身份 ${data.phoneKeep || '丢失'}`);
+      if (data.missing) fail(`${tag} 没有回看卡`);
+      else {
+        if (data.overflowRight > 0.5 || data.overflowLeft > 0.5 || data.bottom > data.vh + 0.5 || data.top < -0.5) {
+          fail(`${tag} 回看卡越界 右缘 +${data.overflowRight.toFixed(2)}px 左 ${data.left.toFixed(2)} 下 ${data.bottom.toFixed(2)} 视口 ${data.vw}×${data.vh}`);
+        }
+        if (data.phoneKeep !== 'phone') fail(`${tag} 打开回看重建了任务手机`);
+      }
+      if (SHOTS.some((item) => item.width === viewport.width && item.height === viewport.height)) {
+        await shot(opened.page, `${tag}-review`);
+      }
+      await opened.page.locator('[data-testid=growth-stage-review-close]').click();
+      await opened.page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice-review]') === null);
+      const active = await opened.page.evaluate(() => document.activeElement?.getAttribute('data-testid') || document.activeElement?.tagName || '无');
+      console.log(`${tag} 关闭后焦点 ${active}`);
+      if (active !== 'growth-stage-review') fail(`${tag} 关闭后焦点在 ${active}`);
+      const phoneStill = await opened.page.evaluate(() => document.querySelector('[data-testid=task-phone]') === window.__taskPhone ? 'phone' : '');
+      if (phoneStill !== 'phone') fail(`${tag} 关闭回看后任务手机被换掉`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      await shot(opened.page, `${tag}-review-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+
+  for (const viewport of SHOTS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, saves.daily, viewport);
+    try {
+      await opened.page.locator('[data-testid=quick-order-overlay]').click();
+      await opened.page.locator('[data-action=task-tab][data-arg=daily]').click();
+      await opened.page.waitForSelector('[data-testid=daily-card]', { timeout: 5000 });
+      const data = await opened.page.evaluate(measureDaily);
+      console.log(`${tag} 日常卡 「${data.title || '无'}」 ${data.titleLines ?? 0} 行；「${data.progress || '无'}」 ${data.progressLines ?? 0} 行`);
+      if (data.missing) fail(`${tag} 没有卖出水果日常卡`);
+      else {
+        if (data.title !== '卖出水果') fail(`${tag} 标题是「${data.title}」`);
+        if (data.progress !== '0 / 2 币') fail(`${tag} 进度是「${data.progress}」`);
+        if (data.titleLines !== 1) fail(`${tag} 「卖出水果」断成 ${data.titleLines} 行`);
+        if (data.progressLines !== 1) fail(`${tag} 「0 / 2 币」断成 ${data.progressLines} 行`);
+      }
+      await shot(opened.page, `${tag}-daily`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      await shot(opened.page, `${tag}-daily-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+
+  for (const viewport of [SHOTS[0], SHOTS[2]]) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, saves.spin, viewport);
+    try {
+      await opened.page.locator('[data-testid=quick-order-overlay]').click();
+      await opened.page.locator('[data-action=task-tab][data-arg=growth]').click();
+      await opened.page.waitForSelector('[data-growth-task=r1-spin]', { timeout: 5000 });
+      const text = (await opened.page.locator('[data-growth-task=r1-spin]').innerText()).replace(/\s+/g, ' ');
+      console.log(`${tag} 开机条件 ${text}`);
+      if (!text.includes('1/1局 · 已记下')) fail(`${tag} 没有「1/1局 · 已记下」：${text}`);
+      if (text.includes('已记下一局')) fail(`${tag} 仍显示「已记下一局」：${text}`);
+      await shot(opened.page, `${tag}-spin`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      await shot(opened.page, `${tag}-spin-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+
+  for (const viewport of [SHOTS[0], SHOTS[2]]) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, saves.legacy, viewport);
+    try {
+      await opened.page.locator('[data-testid=quick-order-overlay]').click();
+      await opened.page.locator('#task-tab-lifetime').click();
+      const selected = await opened.page.locator('#task-tab-lifetime').getAttribute('aria-selected');
+      const claim = opened.page.locator('[data-testid=legacy-daily] [data-action=task-claim]');
+      const count = await claim.count();
+      let hit = '无按钮';
+      if (count > 0) {
+        hit = await claim.first().evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const node = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return node instanceof Element && (node === el || el.contains(node)) ? '点得到' : `点到 ${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
+        });
+      }
+      console.log(`${tag} 旧版任务选中 ${selected} 领取按钮 ${count} ${hit}`);
+      if (selected !== 'true') fail(`${tag} 旧版任务没有被选中`);
+      if (count < 1 || hit !== '点得到') fail(`${tag} 旧日常领取按钮不可达（${hit}）`);
+      await shot(opened.page, `${tag}-legacy`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      await shot(opened.page, `${tag}-legacy-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+if (failures.length > 0) {
+  console.error(`失败 ${failures.length} 项`);
+  for (const message of failures) console.error(`- ${message}`);
+  process.exit(1);
+}
+console.log('截图脚本通过');

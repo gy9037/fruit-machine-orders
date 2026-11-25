@@ -15,7 +15,8 @@ function card(notice: StageNotice, review: boolean): string {
   const ack = review
     ? `<button type="button" class="growth-stage-close" data-action="growth-stage-review" data-stage="R4" data-testid="growth-stage-review-close">${esc(COPY.close)}</button>`
     : `<button type="button" class="growth-stage-ack" data-action="growth-stage-ack" data-stage="R4" data-testid="growth-stage-ack">${esc(COPY.ack)}</button>`;
-  return `<aside class="growth-stage-notice${review ? ' is-review' : ' is-live'}" data-testid="${review ? 'growth-stage-notice-review' : 'growth-stage-notice'}" data-stage="R4" data-review="${review ? 'true' : 'false'}" role="status">
+  const key = review ? ' data-key="growth-stage-review"' : '';
+  return `<aside class="growth-stage-notice${review ? ' is-review' : ' is-live'}"${key} data-testid="${review ? 'growth-stage-notice-review' : 'growth-stage-notice'}" data-stage="R4" data-review="${review ? 'true' : 'false'}" role="status">
     <h4 data-testid="${review ? 'growth-stage-notice-review-title' : 'growth-stage-notice-title'}">${esc(title)}</h4>
     <p class="growth-stage-notice-body" data-testid="${review ? 'growth-stage-notice-review-body' : 'growth-stage-notice-body'}">${esc(notice.body)}</p>
     <p class="growth-stage-notice-hook" data-testid="${review ? 'growth-stage-notice-review-hook' : 'growth-stage-notice-hook'}">${esc(notice.hook)}</p>

@@ -142,7 +142,9 @@ function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): 
         : (line.done ? '已记下' : '');
     const parts = splitRemain(settled ? '' : line.progress);
     const cash = settled || cashNote === null ? '' : cashNote;
-    const explanation = settled || cashNote !== null ? '' : line.note;
+    // 进度行已经写了「已记下」时，不再另附「已记下一局」这类同义说明。
+    const recordedNote = line.done && line.note.startsWith('已记下');
+    const explanation = settled || cashNote !== null || recordedNote ? '' : line.note;
     const go = settled || cash !== '' ? null : growthGo(ctx, line);
     const button = go === null
       ? ''

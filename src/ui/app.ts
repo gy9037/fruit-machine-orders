@@ -2925,6 +2925,9 @@ export class App {
       case 'growth-stage-review':
         this.ui.growthStageReview = !this.ui.growthStageReview;
         this.render();
+        if (!this.ui.growthStageReview) {
+          this.regions.quickorders.querySelector<HTMLElement>('[data-testid=growth-stage-review]')?.focus();
+        }
         return;
       case 'growth-expand':
         this.ui.growthOpen = true;

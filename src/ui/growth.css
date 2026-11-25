@@ -238,6 +238,17 @@
   left: calc(min(860px, 100vw - 32px) * 2 / 3 - 100vw + 36px);
   right: auto;
 }
+/* 窄窗任务板改靠右、变窄，上面的 left 仍按宽板计算，390 宽时右缘会伸出视口。按窄板内边距把卡片收进左右 8px。 */
+@media (max-width: 760px) {
+  .growth-stage-notice.is-review {
+    --review-pad: calc(100vw - 8px - (100vw - 40px) * 0.54 + 2px);
+    width: min(320px, calc(100vw - 16px));
+    left: min(
+      calc(8px - var(--review-pad)),
+      calc(100vw - 8px - min(320px, 100vw - 16px) - var(--review-pad))
+    );
+  }
+}
 /* 任务页、手机和其他抽屉打开时，待确认卡不要留在弹层后面。回到店铺后这些标记消失，卡片恢复。 */
 [data-region=quicknav][aria-hidden=true] .growth-stage-notice.is-live,
 .app:has([data-testid=drawer]) .growth-stage-notice.is-live {
