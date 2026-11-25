@@ -1,6 +1,6 @@
 // C2 投币渲染（表现层）：托盘是本地/私有构建的静态图，canvas 只画硬币层。
 // 状态曲线、入口遮罩和阴影来自 design-coin-c2-handoff-20261102/motion.js。
-// 最右侧等待卷（#309）改为越靠右越在上层；下落、队首、推进和口沿仍按该手递的层次。
+// 最右侧等待卷（#309）在重叠时越靠右越在上层；和后一枚拉开到一个币宽之后才换到上层。
 // 队列按 coin-queue.ts 的 FIFO/连续十币后加速/8 枚上限运行，不按 count 创建大量 DOM 或图片。
 import { assetUrl } from './assets';
 import { CoinQueue } from './coin-queue';
@@ -35,7 +35,9 @@ const MOUTH_PATH = 'M247 163 C180 163 137 250 137 377 C137 503 180 600 245 603 C
 // 每帧不再跑 canvas filter（软件渲染下会把 60fps 拖到个位数），改为加载时预渲染
 // 带阴影的 token 亮度和接触阴影两张小图。
 const TOKEN_H = 394;
-const TOKEN_W = (TOKEN_H * CROP[2]) / CROP[3];
+/** 硬币贴图宽度。币心距小于它就是明显重叠；上下关系只允许在间距达到它之后互换。 */
+export const C2_TOKEN_W = (TOKEN_H * CROP[2]) / CROP[3];
+const TOKEN_W = C2_TOKEN_W;
 const SPRITE_PAD = 16;
 const SPRITE_SCALE = 2;
 const SHADOW_PAD = 24;
@@ -122,37 +124,26 @@ export function c2RenderedCoinState(ms: number, i = 0, position = i): CoinState 
   return { ...state, x: c2WaitingX(position) };
 }
 
-/** 已落定、还没推进的最右侧等待卷。槽位 0 的等待相是「放稳」，不能只认「叠放等待」。 */
-function c2SettledWaitingRoll(state: CoinState): boolean {
-  return !state.falling && state.position >= 2 && (state.phase === '叠放等待' || state.phase === '放稳');
-}
-
-/** 正沿中段曲线落入这一卷；落定后改走卷内层次。 */
-function c2DroppingOntoWaitingRoll(state: CoinState): boolean {
-  return !state.falling && state.position >= 2 && state.phase === '中段放入';
-}
-
 /**
- * 绘制层次，数值小的先画、在下层。
- * 0 下落（落得越深越靠下，与改前相同）；
- * 1 静止等待卷（position 小的先画，越靠右越在上层）；
- * 2 落入该卷的中段放入（整卷之上，卷内同样越靠右越在上层）；
- * 3 其余（队首、第 1 位、推进、口沿）仍是 position 大的先画。
+ * 绘制顺序，数组前者在下层。
+ * 未下落的币按 x 分成重叠链：相邻币心距小于一个币宽就留在同一条链里，链内 x 大的后画，所以卷里越靠右越在上层。
+ * 链和链之间是左边那条后画。队首要盖住后面那枚，得等推进把币心距拉开到一个币宽；
+ * position 刚掉到 2 以下时两币还叠着约 22px，这时不换层。78 也不够：那时还叠着大约半个币宽。
+ * 下落币仍在最下层，落得越深越靠下。
  */
-function c2DrawLayer(state: CoinState): [number, number] {
-  if (state.falling) return [0, -state.fall];
-  if (c2DroppingOntoWaitingRoll(state)) return [2, state.position];
-  if (c2SettledWaitingRoll(state)) return [1, state.position];
-  return [3, -state.position];
-}
-
-/** 绘制顺序，数组前者在下层。只反转最右侧等待卷；下落币彼此的顺序不变。 */
 export function c2CoinDrawOrder(states: readonly CoinState[]): CoinState[] {
-  return [...states].sort((a, b) => {
-    const [aLayer, aKey] = c2DrawLayer(a);
-    const [bLayer, bKey] = c2DrawLayer(b);
-    return aLayer - bLayer || aKey - bKey;
-  });
+  const falling = states.filter((state) => state.falling).sort((a, b) => b.fall - a.fall || a.x - b.x || a.position - b.position);
+  const resting = states.filter((state) => !state.falling).sort((a, b) => a.x - b.x || a.position - b.position);
+  const chains: CoinState[][] = [];
+  for (const coin of resting) {
+    const chain = chains[chains.length - 1];
+    const prev = chain?.[chain.length - 1];
+    if (chain === undefined || prev === undefined || coin.x - prev.x >= C2_TOKEN_W) chains.push([coin]);
+    else chain.push(coin);
+  }
+  const stacked: CoinState[] = [];
+  for (let index = chains.length - 1; index >= 0; index--) stacked.push(...chains[index]!);
+  return [...falling, ...stacked];
 }
 
 interface CoinC2Options {
@@ -389,7 +380,7 @@ export class CoinC2Renderer {
       );
     }
     ctx.globalAlpha = 1;
-    // 下落仍在最下层。等待卷越靠右越在上层；正落入该卷的币盖在整卷上。队首和推进仍压在更上面。
+    // 重叠的币按 x 叠，右边在上；拉开到一个币宽之后，左边那枚才画到上层。下落币仍在最下面。
     const sorted = c2CoinDrawOrder(states);
     for (const s of sorted) {
       ctx.save();

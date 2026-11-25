@@ -1,30 +1,65 @@
-// #309：67fda29 上的投币口轨迹与等待 x 是改叠放之前的基准。位置 0 每 10ms 的采样见 fixture。
+// #309：绘制顺序可以改；状态曲线、等待 x 和队列节奏对照 67fda29 的全字段基准。
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { C2_WAITING_ROLL_GAP, c2CoinDrawOrder, c2CoinState, c2RenderedCoinState, c2WaitingX } from '../src/ui/coin-c2';
+import { CoinQueue } from '../src/ui/coin-queue';
+import { C2_TOKEN_W, C2_WAITING_ROLL_GAP, c2CoinDrawOrder, c2CoinState, c2RenderedCoinState, c2WaitingX } from '../src/ui/coin-c2';
 import type { CoinState } from '../src/ui/coin-c2';
-import baseline from './fixtures/coin-c2-position0-67fda29.json';
 
-describe('#309 改动前基准', () => {
-  it('位置 0 在 0–2000ms 每 10ms 的 x/y/angle/phase/fall 与 67fda29 逐项相等', () => {
+const baseline = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/coin-c2-67fda29.json.gz', import.meta.url))).toString()) as {
+  commit: string;
+  msStep: number;
+  msEnd: number;
+  positions: number[];
+  slots: number[];
+  fields: Array<keyof CoinState>;
+  waitingX: Array<[number, number]>;
+  states: Record<string, unknown[][]>;
+  queue: { sampleMs: number; burst8: Array<[number, Array<[number, number, number]>]> };
+};
+
+describe('#309 67fda29 全字段基准', () => {
+  it('c2CoinState 与 c2RenderedCoinState 的全部字段，对槽位、整数和分数 position、每 10ms 都相等', () => {
     expect(baseline.commit).toBe('67fda29dc9d738df8349eb11f00552609025d0d6');
-    expect(baseline.rows.map((row) => row.ms)).toEqual(Array.from({ length: 201 }, (_, i) => i * 10));
-    for (const row of baseline.rows) {
-      const curve = c2CoinState(row.ms, 0, 0);
-      const rendered = c2RenderedCoinState(row.ms, 0, 0);
-      if (row.state === null || curve === null || rendered === null) {
-        expect(row.state).toBeNull();
-        expect(curve).toBeNull();
-        expect(rendered).toBeNull();
-        continue;
+    expect(baseline.slots).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(baseline.positions).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 6.5, 7]);
+    expect(baseline.fields).toEqual(['i', 'position', 'x', 'y', 'angle', 'phase', 'fall', 'falling', 'alpha', 'release', 'fallAt']);
+    expect(baseline.states['curve:0:0']).toHaveLength(128);
+    for (const fn of ['curve', 'rendered'] as const) {
+      for (const slot of baseline.slots) {
+        for (const position of baseline.positions) {
+          const rows = baseline.states[`${fn}:${slot}:${position}`];
+          expect(rows).toBeDefined();
+          for (let ms = 0; ms <= baseline.msEnd; ms += baseline.msStep) {
+            const state = fn === 'curve' ? c2CoinState(ms, slot, position) : c2RenderedCoinState(ms, slot, position);
+            const row = rows![ms / baseline.msStep];
+            if (state === null || row === undefined) {
+              expect(row).toBeUndefined();
+              expect(state).toBeNull();
+              continue;
+            }
+            expect(baseline.fields.map((field) => state[field])).toEqual(row);
+          }
+        }
       }
-      expect(rendered).toEqual(curve);
-      expect({ x: curve.x, y: curve.y, angle: curve.angle, phase: curve.phase, fall: curve.fall }).toEqual(row.state);
     }
   });
 
-  it('c2WaitingX(0..7) 与 67fda29 相等', () => {
-    expect(baseline.waitingX).toEqual([1000, 1022, 1100, 1122, 1144, 1166, 1188, 1210]);
-    expect(Array.from({ length: 8 }, (_, position) => c2WaitingX(position))).toEqual(baseline.waitingX);
+  it('c2WaitingX 在 0..7、步长 0.25 与 67fda29 相等', () => {
+    expect(baseline.waitingX.map(([position]) => position)).toEqual(Array.from({ length: 29 }, (_, i) => i / 4));
+    for (const [position, x] of baseline.waitingX) expect(c2WaitingX(position)).toBe(x);
+    expect(baseline.waitingX.filter(([position]) => Number.isInteger(position)).map(([, x]) => x)).toEqual([1000, 1022, 1100, 1122, 1144, 1166, 1188, 1210]);
+  });
+
+  it('一次入队 8 枚时，每 10ms 的 slot、position、localMs 与 67fda29 相等', () => {
+    expect(baseline.queue.sampleMs).toBe(10);
+    const queue = new CoinQueue();
+    queue.enqueue('burst', 8, 0);
+    expect(baseline.queue.burst8.length).toBeGreaterThan(200);
+    for (const [now, visuals] of baseline.queue.burst8) {
+      expect(queue.visuals(now).map((visual) => [visual.slot, visual.position, visual.localMs])).toEqual(visuals);
+    }
+    expect(queue.snapshot()).toMatchObject({ accepted: 8, completed: 8, pending: 0, visible: 0, busy: false });
   });
 });
 
@@ -34,9 +69,75 @@ function rendered(ms: number, slot: number, position = slot): CoinState {
   return state;
 }
 
-/** 改前的绘制顺序：下落在下、落得越深越靠下；其余 position 大的先画。 */
-function legacyDrawOrder(states: readonly CoinState[]): CoinState[] {
-  return [...states].sort((a, b) => (a.falling !== b.falling ? (a.falling ? -1 : 1) : a.falling ? b.fall - a.fall : b.position - a.position));
+interface TaggedCoin extends CoinState {
+  key: string;
+}
+
+/** 两帧币心距都小于币宽时，绘制先后不能反。间距跨过币宽的那一步不再算明显重叠。 */
+function overlappingFlips(step: number, events: ReadonlyArray<{ at: number; id: string; count: number }>): string[] {
+  const queue = new CoinQueue();
+  let event = 0;
+  let prev: Map<string, { x: number; rank: number }> | null = null;
+  const flips: string[] = [];
+  for (let now = 0; now <= 8000; now += step) {
+    while (event < events.length && events[event]!.at === now) {
+      const next = events[event]!;
+      queue.enqueue(next.id, next.count, now);
+      event++;
+    }
+    const tagged: TaggedCoin[] = queue.visuals(now).flatMap((visual) => {
+      const state = c2RenderedCoinState(visual.localMs, visual.slot, visual.position);
+      return state === null ? [] : [{ ...state, key: `${visual.slot}:${visual.born}` }];
+    });
+    const order = c2CoinDrawOrder(tagged) as TaggedCoin[];
+    const rank = new Map(order.map((state, index) => [state.key, { x: state.x, rank: index }]));
+    if (prev !== null) {
+      for (const [keyA, currA] of rank) {
+        for (const [keyB, currB] of rank) {
+          if (keyA >= keyB) continue;
+          const prevA = prev.get(keyA);
+          const prevB = prev.get(keyB);
+          if (prevA === undefined || prevB === undefined) continue;
+          const gapPrev = Math.abs(prevA.x - prevB.x);
+          const gapCurr = Math.abs(currA.x - currB.x);
+          if (gapPrev >= C2_TOKEN_W || gapCurr >= C2_TOKEN_W) continue;
+          const before = prevA.rank - prevB.rank;
+          const after = currA.rank - currB.rank;
+          if (before === 0 || after === 0 || before * after > 0) continue;
+          flips.push(`${now}ms ${keyA} / ${keyB} gap ${gapPrev.toFixed(2)}→${gapCurr.toFixed(2)}`);
+        }
+      }
+    }
+    prev = rank;
+    if (event >= events.length && !queue.snapshot().busy) break;
+  }
+  return flips;
+}
+
+function queueStates(now: number, events: ReadonlyArray<{ at: number; id: string; count: number }>): TaggedCoin[] {
+  const queue = new CoinQueue();
+  for (const event of events) queue.enqueue(event.id, event.count, event.at);
+  return queue.visuals(now).flatMap((visual) => {
+    const state = c2RenderedCoinState(visual.localMs, visual.slot, visual.position);
+    return state === null ? [] : [{ ...state, key: `${visual.slot}:${visual.born}` }];
+  });
+}
+
+/** 重叠的未下落币必须 x 大的更靠后；下落币在所有未下落币之下，落得越深越靠前。 */
+function expectOverlapStack(states: readonly CoinState[]): void {
+  const order = c2CoinDrawOrder(states);
+  const falling = order.filter((state) => state.falling);
+  const resting = order.filter((state) => !state.falling);
+  expect(order.slice(0, falling.length)).toEqual(falling);
+  const falls = [...falling].sort((a, b) => b.fall - a.fall || a.x - b.x);
+  expect(falling).toEqual(falls);
+  for (const left of resting) {
+    for (const right of resting) {
+      if (left === right || left.x >= right.x) continue;
+      if (right.x - left.x >= C2_TOKEN_W) continue;
+      expect(order.indexOf(left)).toBeLessThan(order.indexOf(right));
+    }
+  }
 }
 
 describe('#309 最右侧等待卷', () => {
@@ -66,68 +167,66 @@ describe('#309 最右侧等待卷', () => {
     expect(reusedSlot.x).toBe(c2WaitingX(6));
   });
 
-  it('卷内越靠右越在上层，中段放入盖在整卷上；下落、队首、推进、口沿仍按原层次', () => {
-    const fallDeep = rendered(1200, 0, 0);
-    const fallShallow = rendered(900, 0, 0);
-    const roll2 = rendered(250, 2, 2);
-    const roll4 = rendered(250, 4, 4);
-    const roll6 = rendered(250, 0, 6);
-    const drop5 = rendered(100, 5, 5);
-    const drop7 = rendered(50, 7, 7);
-    const pos1 = rendered(250, 1, 1);
-    const mouth = rendered(250, 0, 0);
-    const push = rendered(400, 0, 0);
-    const rim = rendered(820, 0, 0);
-    expect(fallDeep.falling).toBe(true);
-    expect(fallShallow.falling).toBe(true);
-    expect(fallDeep.fall).toBeGreaterThan(fallShallow.fall);
-    expect(roll2.phase).toBe('叠放等待');
-    expect(roll6.phase).toBe('放稳');
-    expect(roll6.position).toBe(6);
-    expect(drop5.phase).toBe('中段放入');
-    expect(drop5.y).toBe(c2CoinState(100, 5, 5)!.y);
-    expect(drop5.angle).toBe(c2CoinState(100, 5, 5)!.angle);
-    expect(drop5.x).toBe(c2WaitingX(5));
-    expect(drop7.phase).toBe('中段放入');
-    expect(pos1.position).toBe(1);
-    expect(mouth.phase).toBe('放稳');
-    expect(mouth.position).toBe(0);
-    expect(push.phase).toBe('贴槽推进');
-    expect(rim.phase).toBe('进入口沿');
-
-    const names = new Map<CoinState, string>([
-      [fallDeep, 'fallDeep'],
-      [fallShallow, 'fallShallow'],
-      [roll2, 'roll2'],
-      [roll4, 'roll4'],
-      [roll6, 'roll6'],
-      [drop5, 'drop5'],
-      [drop7, 'drop7'],
-      [pos1, 'pos1'],
-      [mouth, 'mouth'],
-      [push, 'push'],
-      [rim, 'rim'],
-    ]);
-    const input = [roll6, mouth, fallShallow, drop5, push, roll2, pos1, rim, drop7, fallDeep, roll4];
-    const before = [...input];
-    const order = c2CoinDrawOrder(input);
-    expect(input).toEqual(before);
-    expect(order.map((state) => names.get(state))).toEqual([
-      'fallDeep', 'fallShallow', 'roll2', 'roll4', 'roll6', 'drop5', 'drop7', 'pos1', 'mouth', 'push', 'rim',
-    ]);
+  it('重叠时按 x 叠放：卷内和中段放入都是越靠右越在上层，下落币仍在最下面', () => {
+    const drop = rendered(100, 5, 5);
+    expect(drop.phase).toBe('中段放入');
+    expect(drop.y).toBe(c2CoinState(100, 5, 5)!.y);
+    expect(drop.angle).toBe(c2CoinState(100, 5, 5)!.angle);
+    expect(drop.x).toBe(c2WaitingX(5));
+    const mixed = [
+      rendered(1200, 0, 0), rendered(900, 0, 0), rendered(250, 2, 2), rendered(250, 4, 4),
+      rendered(250, 0, 6), drop, rendered(50, 7, 7), rendered(250, 1, 1), rendered(250, 0, 0),
+      rendered(400, 0, 0), rendered(820, 0, 0),
+    ];
+    const before = [...mixed];
+    expectOverlapStack(mixed);
+    expect(c2CoinDrawOrder(mixed)).toEqual(expect.arrayContaining(mixed));
+    expect(mixed).toEqual(before);
+    const waiting = queueStates(250, [{ at: 0, id: 'burst', count: 8 }]);
+    expect(waiting.map((state) => state.phase).every((phase) => phase === '放稳' || phase === '叠放等待')).toBe(true);
+    expectOverlapStack(waiting);
+    expect(c2CoinDrawOrder(waiting).map((state) => state.x)).toEqual([...waiting].map((state) => state.x).sort((a, b) => a - b));
   });
 
-  it('没有等待卷时，下落、推进、口沿和队首的绘制顺序与改前相同', () => {
-    const states = [
-      rendered(250, 0, 0),
-      rendered(400, 0, 0),
-      rendered(820, 0, 0),
-      rendered(250, 1, 1),
-      rendered(100, 1, 1),
-      rendered(1200, 0, 0),
-      rendered(900, 0, 0),
-    ];
-    expect(states.map((state) => state.phase)).toEqual(['放稳', '贴槽推进', '进入口沿', '叠放等待', '中段放入', '加速下落', '加速下落']);
-    expect(c2CoinDrawOrder(states)).toEqual(legacyDrawOrder(states));
+  it('一次入队 8 枚，每 1ms 走完：币心距小于币宽时绘制先后不翻转', () => {
+    expect(overlappingFlips(1, [{ at: 0, id: 'burst', count: 8 }])).toEqual([]);
+  });
+
+  it('每 60ms 入队一枚共 8 枚，每 1ms 走完：币心距小于币宽时绘制先后不翻转', () => {
+    expect(overlappingFlips(1, Array.from({ length: 8 }, (_, i) => ({ at: i * 60, id: `c${i}`, count: 1 })))).toEqual([]);
+  });
+
+  it('position 刚低于 2 时卷最左仍压在后一枚下面，拉开到一个币宽之后才换到上面', () => {
+    const events = [{ at: 0, id: 'burst', count: 8 }];
+    const ranks = (now: number): { left: number; right: number; gap: number } => {
+      const states = queueStates(now, events);
+      const order = c2CoinDrawOrder(states) as TaggedCoin[];
+      const left = states.find((state) => state.key.startsWith('2:'));
+      const right = states.find((state) => state.key.startsWith('3:'));
+      if (left === undefined || right === undefined) throw new Error(`missing pair at ${now}`);
+      return {
+        left: order.indexOf(left),
+        right: order.indexOf(right),
+        gap: Math.abs(left.x - right.x),
+      };
+    };
+    const at280 = ranks(280);
+    const at281 = ranks(281);
+    expect(at280.gap).toBeLessThan(C2_TOKEN_W);
+    expect(at281.gap).toBeLessThan(C2_TOKEN_W);
+    expect(at280.left).toBeLessThan(at280.right);
+    expect(at281.left).toBeLessThan(at281.right);
+    let swapped = false;
+    for (let now = 282; now <= 4000; now++) {
+      const pair = ranks(now);
+      if (pair.gap < C2_TOKEN_W) {
+        expect(pair.left).toBeLessThan(pair.right);
+        continue;
+      }
+      expect(pair.left).toBeGreaterThan(pair.right);
+      swapped = true;
+      break;
+    }
+    expect(swapped).toBe(true);
   });
 });
