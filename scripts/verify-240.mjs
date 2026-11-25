@@ -17,6 +17,12 @@ const WINDOWS = [
   { tag: '1280x720', width: 1280, height: 720 },
   { tag: '1440x900', width: 1440, height: 900 },
 ];
+/** 67fda29 上按 .dialog-body 与底栏以上视口相交量到的首屏可见像素。 */
+const DETAIL_BEFORE = {
+  '1280x720': { totalVis: 194181, upgrade: 35.6 },
+  '1440x900': { totalVis: 348128, upgrade: 57.1 },
+  '390x844': { totalVis: 31148, upgrade: 0 },
+};
 const REVEAL_MS = { gray: 1000, green: 1500, blue: 2000, purple: 3000, gold: 4000, red: 5000 };
 const ID_RE = /\bit_\d+\b|\bbx_\d+\b|\bord_\d+\b|\bcu_\d+\b|\bsp_\d+\b|\bm\d+@|fmo:/;
 
@@ -176,8 +182,55 @@ async function buildSaves(server) {
   };
 }
 
+const DETAIL_METRICS = `(() => {
+  const dialog = document.querySelector('.part-detail-dialog');
+  const body = dialog?.querySelector('.dialog-body');
+  const bar = document.querySelector('.global-chrome-bottom');
+  const sections = [...document.querySelectorAll('.part-detail-section')];
+  if (!dialog || !body) return { missing: true };
+  body.scrollTop = 0;
+  const edge = (el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return {
+      top: r.top + parseFloat(cs.borderTopWidth || 0),
+      left: r.left + parseFloat(cs.borderLeftWidth || 0),
+      right: r.right - parseFloat(cs.borderRightWidth || 0),
+      bottom: r.bottom - parseFloat(cs.borderBottomWidth || 0),
+    };
+  };
+  const bodyClip = edge(body);
+  const barTop = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+  const view = { top: 0, left: 0, right: window.innerWidth, bottom: Math.min(window.innerHeight, barTop) };
+  const shownOf = (el) => {
+    const r = el.getBoundingClientRect();
+    let top = r.top, left = r.left, right = r.right, bottom = r.bottom;
+    for (const c of [bodyClip, view]) {
+      top = Math.max(top, c.top); left = Math.max(left, c.left);
+      right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
+    }
+    const area = Math.max(0, r.width) * Math.max(0, r.height);
+    const vis = Math.max(0, right - left) * Math.max(0, bottom - top);
+    return { area: Math.round(area), vis: Math.round(vis), ratio: area > 0 ? Math.round(vis / area * 1000) / 10 : 0 };
+  };
+  const rows = sections.map((section) => ({ label: section.getAttribute('aria-label'), border: getComputedStyle(section).borderTopWidth, ...shownOf(section) }));
+  const d = dialog.getBoundingClientRect();
+  const totalArea = rows.reduce((sum, row) => sum + row.area, 0);
+  const totalVis = rows.reduce((sum, row) => sum + row.vis, 0);
+  return {
+    bodyH: Math.round(body.clientHeight), scrollH: body.scrollHeight,
+    dialog: { top: Math.round(d.top * 10) / 10, bottom: Math.round(d.bottom * 10) / 10, left: Math.round(d.left * 10) / 10, right: Math.round(d.right * 10) / 10, h: Math.round(d.height), w: Math.round(d.width) },
+    barTop: Math.round(barTop * 10) / 10, vw: window.innerWidth, vh: window.innerHeight,
+    coversBar: d.bottom > barTop + 1,
+    offscreen: d.top < -1 || d.left < -1 || d.right > window.innerWidth + 1 || d.bottom > window.innerHeight + 1,
+    rows, totalArea, totalVis,
+    totalRatio: totalArea > 0 ? Math.round(totalVis / totalArea * 1000) / 10 : 0,
+  };
+})()`;
+
 function startChrome(port, userDir) {
-  const chrome = spawn('/usr/bin/google-chrome', [
+  const chromeBin = process.env.CHROME_PATH || '/usr/bin/google-chrome';
+  const chrome = spawn(chromeBin, [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
     `--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -347,9 +400,10 @@ async function main() {
 
     const gaps = saves.waiting.slice(1).map((x, i) => Math.round((x - saves.waiting[i]) * 10) / 10);
     const waitingSeparated = saves.queuedX !== saves.curveX && saves.headMoving && Math.abs(saves.headMoving.x - (saves.headWaiting?.x ?? 0)) > 50;
-    row(2, '公开函数 c2WaitingX / c2RenderedCoinState（无私有硬币图）',
-      `等待 x=${saves.waiting.map((n) => Math.round(n)).join(',')} 间距=${gaps.join('/')} 队首推进 x=${Math.round(saves.headMoving?.x ?? -1)} 等待位改写=${waitingSeparated}`,
-      '需私有资源复核');
+    row(2, '公开函数 c2WaitingX / c2RenderedCoinState',
+      `已核：等待币 x=${saves.waiting.map((n) => Math.round(n)).join(',')}，间距=${gaps.join('/')}，与投入曲线分离=${waitingSeparated}，队首推进 x=${Math.round(saves.headMoving?.x ?? -1)}。跳过：没有私有硬币图，未断言槽内并排像素是否符合参考图。`,
+      waitingSeparated ? '需私有资源复核' : '不通过');
+    if (!waitingSeparated) failed = true;
 
     row(1, 'StoryPlayer 构造即播放；音乐面板源码含「关闭音乐」、不含开场确认',
       `playing=${saves.storyPlaying} shot=${saves.storyShot} 关闭音乐=${saves.soundHasOff} 确认文案=${saves.soundHasConfirm} 公开构建无 .local/audio-r5`,
@@ -467,11 +521,33 @@ async function main() {
           `空档 session=${emptyHarvest.session} text=${emptyHarvest.harvest} data-value=${emptyHarvest.harvestValue} aria=${emptyHarvest.harvestAria}；教学后 text=${machine.harvest}`,
           harvestOk ? '通过' : '不通过');
         if (!harvestOk) failed = true;
-        const repairGone = !machine.repair.includes('修理机器已完成');
-        row(10, `${viewport.tag} 机台顶部下拉`,
-          repairGone ? '机台可见标题里没有「修理机器已完成」' : `仍有：${machine.repair.slice(0, 180)}`,
-          repairGone ? '通过' : '不通过');
-        if (!repairGone) failed = true;
+        const repairSlot = await page.eval(`(() => {
+          const slot = document.querySelector('.mc-board > .first-repair, .mc-board > .repair-history, .machine-page > .first-repair');
+          const button = document.querySelector('[data-testid=machine-calibration]');
+          return { dropdown: slot ? (slot.querySelector('summary')?.textContent || slot.textContent || '').slice(0, 80) : '', hasButton: !!button };
+        })()`);
+        if (repairSlot.hasButton) {
+          await page.eval(`document.querySelector('[data-testid=machine-calibration]')?.click()`);
+          await page.eval(`new Promise((resolve) => {
+            const started = Date.now();
+            const tick = () => document.querySelector('[data-key="dlg-repair-history"]') || Date.now() - started > 3000 ? resolve(true) : setTimeout(tick, 40);
+            tick();
+          })`);
+        }
+        const repairOpen = await page.eval(`(() => {
+          const dialog = document.querySelector('[data-key="dlg-repair-history"]');
+          const slot = document.querySelector('.mc-board > .first-repair, .mc-board > .repair-history, .machine-page > .first-repair');
+          return {
+            title: dialog?.querySelector('h2')?.textContent || '',
+            dropdown: slot ? (slot.querySelector('summary')?.textContent || '').slice(0, 80) : '',
+          };
+        })()`);
+        await page.eval(`document.querySelector('[data-key="dlg-repair-history"] [data-testid=dialog-cancel]')?.click()`);
+        const repairOk = repairSlot.dropdown === '' && repairSlot.hasButton && repairOpen.title === '修理与开台记录' && repairOpen.dropdown === '';
+        row(10, `${viewport.tag} 打开机台修理记录位置`,
+          `顶栏下拉=${repairSlot.dropdown || '无'} 查看修理记录=${repairSlot.hasButton} 点开后标题=${repairOpen.title || '无'} 点开后下拉=${repairOpen.dropdown || '无'}`,
+          repairOk ? '通过' : '不通过');
+        if (!repairOk) failed = true;
 
         await page.eval(`document.querySelector('[data-testid=quick-order-overlay]')?.click()`);
         await page.eval(`new Promise((resolve) => {
@@ -518,11 +594,10 @@ async function main() {
         const ordersOpen = await page.eval(`document.querySelector('[data-testid=task-phone] [data-action=phone-tab][data-arg=orders]')?.getAttribute('aria-selected') === 'true'`);
         await page.eval(`document.querySelector('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]')?.click()`);
         const chatOpen = await page.eval(`document.querySelector('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]')?.getAttribute('aria-selected') === 'true'`);
-        const heightOk = heightRatio > 0.62 && heightRatio < 0.72;
         const taskOk = tasks.button === '任务' && tasks.title === '任务' && titlesOk && widthOk && onRight && phoneLeft && phoneTabs && ordersOpen && chatOpen;
         row(6, `${viewport.tag} 任务按钮、表、手机`,
-          `按钮=${tasks.button} 标题=${tasks.title} 新手=${tasks.rows.join('、')} 宽=${Math.round(tasks.panel?.width || 0)}/${Math.round(expectedW)} 右距=${Math.round((tasks.vw - (tasks.panel?.right || 0)) * 10) / 10} 高=${Math.round(tasks.panel?.height || 0)} 相对原高 ${Math.round(heightRatio * 1000) / 10}%（2/3≈66.7%） 手机在左=${phoneLeft} 页签=${tasks.tabs.join('/')} 订单可开=${ordersOpen} 群聊可开=${chatOpen}`,
-          !taskOk ? '不通过' : heightOk ? '通过' : '不通过（高度在 hud.css，并行分支 fix/rw-tasks、fix/rw-phone 在改，本分支不改）');
+          `按钮=${tasks.button} 标题=${tasks.title} 新手=${tasks.rows.join('、')} 宽=${Math.round(tasks.panel?.width || 0)}/${Math.round(expectedW)} 右距=${Math.round((tasks.vw - (tasks.panel?.right || 0)) * 10) / 10} 高=${Math.round(tasks.panel?.height || 0)} 相对原高 ${Math.round(heightRatio * 1000) / 10}%（2/3≈66.7%，高度是否再缩正在问用户，本次不改 hud.css） 手机在左=${phoneLeft} 页签=${tasks.tabs.join('/')} 订单可开=${ordersOpen} 群聊可开=${chatOpen}`,
+          taskOk ? '待用户确认' : '不通过');
         if (!taskOk) failed = true;
         await page.eval(`document.querySelector('[data-testid=quick-orders-close]')?.click()`);
 
@@ -536,31 +611,20 @@ async function main() {
           const tick = () => document.querySelector('[data-testid=ws-part-detail]') ? resolve(true) : setTimeout(tick, 50);
           tick();
         })`);
-        const detail = await page.eval(`(() => {
-          const dialog = document.querySelector('.part-detail-dialog');
-          const grid = document.querySelector('[data-testid=ws-part-detail]');
-          const sections = [...document.querySelectorAll('.part-detail-section')];
-          const box = dialog?.getBoundingClientRect();
-          const visible = sections.map((section) => {
-            const r = section.getBoundingClientRect();
-            const style = getComputedStyle(section);
-            const overlap = box ? Math.max(0, Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top)) : 0;
-            const shown = r.height > 0 ? overlap / r.height : 0;
-            return { label: section.getAttribute('aria-label'), border: style.borderTopWidth, shown: Math.round(shown * 100) };
-          });
-          const scale = parseFloat(getComputedStyle(document.querySelector('.app') || document.documentElement).getPropertyValue('--dlg-scale')) || 1;
-          return { width: box?.width || 0, height: box?.height || 0, scale, visible, text: (grid?.innerText || '').slice(0, 240) };
-        })()`);
+        const detail = await page.eval(DETAIL_METRICS);
+        const detailText = await page.eval(`document.querySelector('[data-testid=ws-part-detail]')?.innerText || ''`);
         await shot(page, `${viewport.tag}-part-detail`);
-        const defaultW = 740 * detail.scale;
-        const detailOk = detail.width > defaultW + 40
-          && detail.visible.length >= 4
-          && detail.visible.every((section) => parseFloat(section.border) >= 1 && section.shown >= 85);
-        row(7, `${viewport.tag} 零件详情框`,
-          `宽 ${Math.round(detail.width)} > 普通框 ${Math.round(defaultW)} 高 ${Math.round(detail.height)} 分区 ${detail.visible.map((s) => `${s.label}:${s.border}/${s.shown}%`).join(' ')}`,
+        const before = DETAIL_BEFORE[viewport.tag];
+        const upgrade = detail.rows?.find((section) => section.label === '升级条件');
+        const bordered = (detail.rows || []).every((section) => parseFloat(section.border) >= 1);
+        const detailOk = !detail.missing && detail.rows?.length >= 4 && bordered
+          && upgrade && upgrade.ratio >= 99.5 && detail.totalVis > before.totalVis
+          && !detail.coversBar && !detail.offscreen;
+        row(7, `${viewport.tag} 零件详情正文区`,
+          `修前可见 ${before.totalVis}px（升级条件 ${before.upgrade}%） 修后可见 ${detail.totalVis}px（${detail.totalRatio}%） 升级条件 ${upgrade?.ratio ?? '无'}% 正文高 ${detail.bodyH}/${detail.scrollH} 框底 ${detail.dialog?.bottom}/底栏 ${detail.barTop} 越界=${detail.offscreen} 盖底栏=${detail.coversBar} 分区 ${detail.rows?.map((section) => `${section.label}:${section.ratio}%`).join(' ')}`,
           detailOk ? '通过' : '不通过');
         if (!detailOk) failed = true;
-        const detailIds = ID_RE.test(detail.text);
+        const detailIds = ID_RE.test(detailText);
         await page.eval(`document.querySelector('[data-testid=dialog-cancel]')?.click()`);
 
         const pages = ['scene', 'machine', 'inventory', 'shop', 'search', 'workshop'];
@@ -597,12 +661,43 @@ async function main() {
         await shot(page, `${viewport.tag}-scene`);
         const glow = stool.stools.some((item) => (item.filter && item.filter !== 'none') || (item.shadow && item.shadow !== 'none'));
         row(9, `${viewport.tag} 凳子光效与客人贴合`,
-          `插画场景=${stool.illustrated} 凳子=${stool.stools.length} 光效=${glow} 客人图=${stool.guest?.loaded ?? '无'} 凳图=${stool.stools.map((item) => item.loaded).join(',') || '无'}`,
+          `已核：插画场景=${stool.illustrated}，凳子节点=${stool.stools.length}，节点光效=${glow}。跳过：公开构建没有客人与凳子图层，未断言臀线贴凳面，也未断言凳子像素上没有光晕。`,
           glow ? '不通过' : '需私有资源复核');
         if (glow) failed = true;
       } finally {
         await closePage(page);
       }
+    }
+
+    const narrow = { tag: '390x844', width: 390, height: 844 };
+    const narrowSeed = `localStorage.setItem('fmo:v1:slotA', ${JSON.stringify(saves.slot)});
+      localStorage.setItem('fmo:v1:head', ${JSON.stringify(saves.head)});
+      localStorage.setItem('fmo:v1:ui', ${JSON.stringify(saves.ui)});
+      localStorage.setItem('fmo:v1:guide', ${JSON.stringify(saves.guide)});
+      localStorage.setItem('fmo:v1:settings', ${JSON.stringify(saves.settings)});`;
+    const narrowPage = await openPage(port, browser, origin, narrow, narrowSeed);
+    try {
+      await narrowPage.eval(`document.querySelector('[data-testid=quick-workshop]')?.click()`);
+      await narrowPage.eval(`new Promise((resolve) => {
+        const tick = () => document.querySelector('[data-action=ws-part-info]') ? resolve(true) : setTimeout(tick, 50);
+        tick();
+      })`);
+      await narrowPage.eval(`document.querySelector('[data-action=ws-part-info][data-arg=${JSON.stringify(saves.ledgerId)}]')?.click()`);
+      await narrowPage.eval(`new Promise((resolve) => {
+        const tick = () => document.querySelector('[data-testid=ws-part-detail]') ? resolve(true) : setTimeout(tick, 50);
+        tick();
+      })`);
+      const detail = await narrowPage.eval(DETAIL_METRICS);
+      await shot(narrowPage, `${narrow.tag}-part-detail`);
+      const before = DETAIL_BEFORE[narrow.tag];
+      const upgrade = detail.rows?.find((section) => section.label === '升级条件');
+      const narrowOk = !detail.missing && !detail.coversBar && !detail.offscreen && detail.totalVis > before.totalVis;
+      row(7, `${narrow.tag} 零件详情不越界`,
+        `修前可见 ${before.totalVis}px（升级条件 ${before.upgrade}%） 修后可见 ${detail.totalVis}px（升级条件 ${upgrade?.ratio ?? '无'}%） 框 ${detail.dialog?.left},${detail.dialog?.top}–${detail.dialog?.right},${detail.dialog?.bottom} 视口 ${detail.vw}×${detail.vh} 底栏 ${detail.barTop} 越界=${detail.offscreen} 盖底栏=${detail.coversBar}`,
+        narrowOk ? '通过' : '不通过');
+      if (!narrowOk) failed = true;
+    } finally {
+      await closePage(narrowPage);
     }
   } finally {
     chrome.kill('SIGKILL');
@@ -611,10 +706,12 @@ async function main() {
 
   console.log('---');
   console.log(`截图目录 ${outDir}`);
-  const coordinate = report.filter((item) => item.verdict.startsWith('不通过（高度'));
-  console.log(failed
-    ? 'verify-240: 有公开断言未通过'
-    : `verify-240: 公开断言通过${coordinate.length ? `；第6项高度未到原框的 2/3（${coordinate.map((item) => item.method.split(' ')[0]).join('、')}），规则在 hud.css，未改` : ''}`);
+  const pending = report.filter((item) => item.verdict === '待用户确认');
+  if (pending.length > 0) {
+    console.log('待用户确认（不算通过，也不因此失败）：');
+    for (const item of pending) console.log(`  [${item.item}] ${item.method}｜${item.result}`);
+  }
+  console.log(failed ? 'verify-240: 有公开断言未通过' : 'verify-240: 其余公开断言通过');
   process.exit(failed ? 1 : 0);
 }
 
