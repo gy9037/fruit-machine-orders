@@ -111,6 +111,12 @@ async function buildSaves() {
 }
 
 function measureInPage() {
+  const readFact = (el) => {
+    const valued = el.matches('[data-value], [aria-label]') ? el : el.querySelector('[data-value], [aria-label]');
+    const fromAttr = valued?.getAttribute('data-value') || valued?.getAttribute('aria-label') || '';
+    if (fromAttr !== '') return fromAttr.replace(/\s+/g, ' ').trim();
+    return (el.textContent || '').replace(/\s+/g, ' ').trim();
+  };
   const rectOf = (el) => {
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
@@ -148,7 +154,7 @@ function measureInPage() {
     const r = rectOf(el);
     if (r.width < 2 || r.height < 2) continue;
     if (hits(c, r)) {
-      covered.push(el.getAttribute('data-testid') || el.getAttribute('aria-label') || (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24));
+      covered.push(el.getAttribute('data-testid') || readFact(el).slice(0, 24));
     }
   }
   return {
@@ -186,6 +192,41 @@ function assertNear(data, label) {
     : `步骤 ${data.step}「${data.title}」距离 ${data.dist.toFixed(2)}px 卡 ${data.card.x.toFixed(1)},${data.card.y.toFixed(1)} ${data.card.w.toFixed(1)}×${data.card.h.toFixed(1)} 键 ${data.back.x.toFixed(1)},${data.back.y.toFixed(1)} ${data.back.w.toFixed(1)}×${data.back.h.toFixed(1)} 采样 ${data.backSamples}/${data.backSampleCount}`;
   console.log(`${label} ${line}`);
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
+}
+
+/**
+ * 私有美术下热点外框是整张场景，clip-path 才是可点形状，外框中心会落到别的 .scene-contour-target 上。
+ * 在外框里取样，只点 elementFromPoint 确实落在该热点上、且四周也在形状内的点。
+ */
+async function clickSceneHotspot(page, testid) {
+  await page.waitForSelector(`[data-testid=${testid}]`, { timeout: 20000 });
+  const point = await page.evaluate((id) => {
+    const el = document.querySelector(`[data-testid="${id}"]`);
+    if (!(el instanceof HTMLElement)) return null;
+    const box = el.getBoundingClientRect();
+    const onHotspot = (x, y) => {
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+      return document.elementFromPoint(x, y)?.closest(`[data-testid="${id}"]`) != null;
+    };
+    const hits = [];
+    for (let y = box.top + 4; y < box.bottom; y += 8) {
+      for (let x = box.left + 4; x < box.right; x += 8) {
+        if (!onHotspot(x, y)) continue;
+        const inside = [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([dx, dy]) => onHotspot(x + dx, y + dy));
+        if (inside) hits.push({ x, y });
+      }
+    }
+    if (hits.length === 0) return null;
+    const cx = hits.reduce((sum, hit) => sum + hit.x, 0) / hits.length;
+    const cy = hits.reduce((sum, hit) => sum + hit.y, 0) / hits.length;
+    hits.sort((a, b) => ((a.x - cx) ** 2 + (a.y - cy) ** 2) - ((b.x - cx) ** 2 + (b.y - cy) ** 2));
+    return hits[0];
+  }, testid);
+  if (!point) throw new Error(`在 ${testid} 的外框里找不到落在它形状上的点`);
+  const still = await page.evaluate((p) => document.elementFromPoint(p.x, p.y)?.closest(`[data-testid="${p.id}"]`) != null, { ...point, id: testid });
+  if (!still) throw new Error(`点 (${Math.round(point.x)}, ${Math.round(point.y)}) 在点击前已经不在 ${testid} 上`);
+  console.log(`点 ${testid} 于 ${point.x.toFixed(1)},${point.y.toFixed(1)}`);
+  await page.mouse.click(point.x, point.y);
 }
 
 async function openMachine(browser, save, viewport) {
@@ -252,7 +293,7 @@ try {
         if (name === 'trial' && viewport.width === 1280) {
           await opened.page.locator('[data-testid=global-back]').click();
           await opened.page.waitForFunction(() => document.querySelector('[data-testid=guide]')?.getAttribute('data-guide-step') === 'open-workshop');
-          await opened.page.locator('[data-testid=hs-workshop]').click();
+          await clickSceneHotspot(opened.page, 'hs-workshop');
           await opened.page.waitForSelector('[data-testid=page-workshop]', { timeout: 10000 });
           const workshop = await opened.page.evaluate(() => document.querySelector('[data-testid=guide]')?.getAttribute('data-guide-step') ?? '');
           console.log(`${label} 重入工作台后步骤 ${workshop}`);
