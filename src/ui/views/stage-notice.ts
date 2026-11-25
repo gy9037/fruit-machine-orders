@@ -18,7 +18,6 @@ function card(notice: StageNotice, review: boolean): string {
   return `<aside class="growth-stage-notice${review ? ' is-review' : ' is-live'}" data-testid="${review ? 'growth-stage-notice-review' : 'growth-stage-notice'}" data-stage="R4" data-review="${review ? 'true' : 'false'}" role="status">
     <h4 data-testid="${review ? 'growth-stage-notice-review-title' : 'growth-stage-notice-title'}">${esc(title)}</h4>
     <p class="growth-stage-notice-body" data-testid="${review ? 'growth-stage-notice-review-body' : 'growth-stage-notice-body'}">${esc(notice.body)}</p>
-    <p class="growth-stage-notice-hook" data-testid="${review ? 'growth-stage-notice-review-hook' : 'growth-stage-notice-hook'}">${esc(notice.hook)}</p>
     <div class="growth-stage-notice-actions">${ack}${claim}</div>
   </aside>`;
 }
