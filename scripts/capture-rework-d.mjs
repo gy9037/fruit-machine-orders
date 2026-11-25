@@ -31,9 +31,12 @@ const FOUR = [
 const REVIEW_VIEWPORTS = [
   ...SHOTS,
   { width: 480, height: 844 },
+  { width: 501, height: 844 },
+  { width: 520, height: 844 },
   { width: 600, height: 900 },
   { width: 768, height: 1024 },
 ];
+const ACTION_WIDTHS = new Set([390, 480, 501, 520, 600, 768, 1280, 1440]);
 
 function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -222,9 +225,22 @@ function measureStageActions() {
       const overflowRight = box.right - cardBox.right;
       const overflowLeft = cardBox.left - box.left;
       const inside = overflowLeft <= 0.5 && overflowRight <= 0.5 && box.top >= cardBox.top - 0.5 && box.bottom <= cardBox.bottom + 0.5;
-      return [{ label, inside, self, overflowRight, overflowLeft, hit: hit instanceof Element ? ((hit.textContent || '').replace(/\s+/g, '').slice(0, 6) || hit.tagName) : '无' }];
+      return [{
+        label,
+        inside,
+        self,
+        overflowRight,
+        overflowLeft,
+        marginRight: cardBox.right - box.right,
+        hit: hit instanceof Element ? ((hit.textContent || '').replace(/\s+/g, '').slice(0, 6) || hit.tagName) : '无',
+      }];
     });
-    return { stage: card.getAttribute('data-stage') || '', actions };
+    return {
+      stage: card.getAttribute('data-stage') || '',
+      ready: card.classList.contains('is-ready'),
+      claimable: card.classList.contains('is-claimable'),
+      actions,
+    };
   }).filter(Boolean);
   if (list instanceof HTMLElement) list.scrollTop = saved;
   return rows;
@@ -326,14 +342,18 @@ try {
     try {
       await opened.page.locator('[data-testid=quick-order-overlay]').click();
       await opened.page.locator('[data-action=task-tab][data-arg=growth]').click();
-      if (FOUR.some((item) => item.width === viewport.width && item.height === viewport.height)) {
+      if (ACTION_WIDTHS.has(viewport.width)) {
         const rows = await opened.page.evaluate(measureStageActions);
         const bits = rows.flatMap((row) => row.actions.map((action) => {
-          const edge = action.overflowRight > 0.5 ? `右出${action.overflowRight.toFixed(1)}` : action.overflowLeft > 0.5 ? `左出${action.overflowLeft.toFixed(1)}` : '内';
-          return `${row.stage}${action.label}${edge}${action.self ? '中' : `命中${action.hit}`}`;
+          const place = action.self ? '中' : `命中${action.hit}`;
+          return `${row.stage}${action.label}余量${action.marginRight.toFixed(1)} ${place}`;
         }));
         console.log(`${tag} 操作键 ${bits.join(' ') || '无'}`);
         const problems = rows.flatMap((row) => row.actions.filter((action) => !action.inside || !action.self).map((action) => `${row.stage}「${action.label}」右出${action.overflowRight.toFixed(1)}px 命中${action.hit}`));
+        for (const row of rows) {
+          if (row.ready && !row.actions.some((action) => action.label === '展开')) problems.push(`${row.stage} 没有展开`);
+          if (row.claimable && !row.actions.some((action) => action.label === '领取')) problems.push(`${row.stage} 可领取但没有领取`);
+        }
         if (!rows.some((row) => row.stage === 'R4' && row.actions.some((action) => action.label === '回看'))) problems.push('R4 没有回看');
         if (problems.length > 0) fail(`${tag} 操作键越出卡片：${problems.join('；')}`);
       }
