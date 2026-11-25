@@ -516,9 +516,15 @@ async function main() {
           `小图标 ${machine.small} 内标 ${machine.inner[0] || '无'} 关时外围 ${machine.outer} 开时外围 ${toggled.outer} 小图标外围 ${toggled.outerOnSmall}`,
           lampsOk ? '通过' : '不通过');
         if (!lampsOk) failed = true;
-        const harvestOk = emptyHarvest.harvest.includes('0000') && emptyHarvest.harvestValue === '0000';
-        row(5, `${viewport.tag} 本局收获空读数`,
-          `空档 session=${emptyHarvest.session} text=${emptyHarvest.harvest} data-value=${emptyHarvest.harvestValue} aria=${emptyHarvest.harvestAria}；教学后 text=${machine.harvest}`,
+        const textAgrees = (text, value) => text === '' || text === value;
+        const harvestOk = emptyHarvest.harvestValue === '0000'
+          && emptyHarvest.harvestAria === '尚无收获记录'
+          && textAgrees(emptyHarvest.harvest, '0000')
+          && machine.harvestValue === '0020'
+          && machine.harvestAria === '本局收获 · 苹果 20'
+          && textAgrees(machine.harvest, '0020');
+        row(5, `${viewport.tag} 本局收获读数`,
+          `空档 data-value=${emptyHarvest.harvestValue} aria=${emptyHarvest.harvestAria} text=${emptyHarvest.harvest || '（图片数字，无文本）'}；教学后 data-value=${machine.harvestValue} aria=${machine.harvestAria} text=${machine.harvest || '（图片数字，无文本）'}`,
           harvestOk ? '通过' : '不通过');
         if (!harvestOk) failed = true;
         const repairSlot = await page.eval(`(() => {
