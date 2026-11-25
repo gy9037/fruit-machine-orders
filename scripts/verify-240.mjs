@@ -590,20 +590,20 @@ async function main() {
         })()`);
         await shot(page, `${viewport.tag}-tasks`);
         const expectedW = Math.min(860, tasks.vw - 32) * 2 / 3;
-        const widthOk = tasks.panel && Math.abs(tasks.panel.width - expectedW) < 3;
-        const onRight = tasks.panel && Math.abs(tasks.vw - tasks.panel.right - 16) < 3;
+        const widthOk = tasks.panel && Math.abs(tasks.panel.width - expectedW) <= 1;
+        const onRight = tasks.panel && Math.abs(tasks.vw - tasks.panel.right - 16) <= 1;
         const phoneLeft = tasks.phone && tasks.panel && tasks.phone.right <= tasks.panel.left + 2;
         const heightRatio = tasks.panel ? tasks.panel.height / tasks.originalH : 0;
         const titlesOk = saves.beginner.every((title) => tasks.rows.some((rowText) => rowText.includes(title)));
-        const phoneTabs = tasks.tabs.includes('群聊') && tasks.tabs.includes('订单');
+        const phoneTabs = tasks.tabs.join('/') === '群聊/订单/客户/价目';
         await page.eval(`document.querySelector('[data-testid=task-phone] [data-action=phone-tab][data-arg=orders]')?.click()`);
         const ordersOpen = await page.eval(`document.querySelector('[data-testid=task-phone] [data-action=phone-tab][data-arg=orders]')?.getAttribute('aria-selected') === 'true'`);
         await page.eval(`document.querySelector('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]')?.click()`);
         const chatOpen = await page.eval(`document.querySelector('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]')?.getAttribute('aria-selected') === 'true'`);
         const taskOk = tasks.button === '任务' && tasks.title === '任务' && titlesOk && widthOk && onRight && phoneLeft && phoneTabs && ordersOpen && chatOpen;
         row(6, `${viewport.tag} 任务按钮、表、手机`,
-          `按钮=${tasks.button} 标题=${tasks.title} 新手=${tasks.rows.join('、')} 宽=${Math.round(tasks.panel?.width || 0)}/${Math.round(expectedW)} 右距=${Math.round((tasks.vw - (tasks.panel?.right || 0)) * 10) / 10} 高=${Math.round(tasks.panel?.height || 0)} 相对原高 ${Math.round(heightRatio * 1000) / 10}%（2/3≈66.7%，高度是否再缩正在问用户，本次不改 hud.css） 手机在左=${phoneLeft} 页签=${tasks.tabs.join('/')} 订单可开=${ordersOpen} 群聊可开=${chatOpen}`,
-          taskOk ? '待用户确认' : '不通过');
+          `按钮=${tasks.button} 标题=${tasks.title} 新手=${tasks.rows.join('、')} 宽=${Math.round((tasks.panel?.width || 0) * 10) / 10}/${Math.round(expectedW * 10) / 10} 右距=${Math.round((tasks.vw - (tasks.panel?.right || 0)) * 10) / 10} 高=${Math.round(tasks.panel?.height || 0)} 相对原高 ${Math.round(heightRatio * 1000) / 10}% 手机在左=${phoneLeft} 页签=${tasks.tabs.join('/')} 订单可开=${ordersOpen} 群聊可开=${chatOpen}`,
+          taskOk ? '通过' : '不通过');
         if (!taskOk) failed = true;
         await page.eval(`document.querySelector('[data-testid=quick-orders-close]')?.click()`);
 
@@ -712,12 +712,7 @@ async function main() {
 
   console.log('---');
   console.log(`截图目录 ${outDir}`);
-  const pending = report.filter((item) => item.verdict === '待用户确认');
-  if (pending.length > 0) {
-    console.log('待用户确认（不算通过，也不因此失败）：');
-    for (const item of pending) console.log(`  [${item.item}] ${item.method}｜${item.result}`);
-  }
-  console.log(failed ? 'verify-240: 有公开断言未通过' : 'verify-240: 其余公开断言通过');
+  console.log(failed ? 'verify-240: 有公开断言未通过' : 'verify-240: 公开断言通过');
   process.exit(failed ? 1 : 0);
 }
 
