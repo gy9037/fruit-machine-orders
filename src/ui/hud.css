@@ -643,25 +643,45 @@
     width: min(210px, 100%);
     margin: 8px 0 0;
   }
-  .phone-stage .message .bubble:has(.inline-request),
+  /* 整页手机不再把 1586 舞台缩进视口。屏宽按容器减去左右各 12px，库存板改到屏下。 */
+  .phone-stage-wrap { container-type: size; }
+  .phone-stage {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    transform: none;
+    --phone-scale: calc((100cqw - 24px) / 478px);
+  }
+  .phone-stage-art,
+  .phone-stage .phone-net { display: none; }
+  .phone-stage > .phone-shell {
+    left: 12px;
+    top: 8px;
+    transform: scale(var(--phone-scale));
+    transform-origin: top left;
+  }
+  .phone-stage > .phone-stock {
+    left: 12px;
+    right: 12px;
+    top: calc(16px + 777px * var(--phone-scale));
+    width: auto;
+    height: auto;
+    max-height: max(0px, calc(100% - 24px - 777px * var(--phone-scale)));
+    padding-top: 8px;
+    z-index: 2;
+    overflow: auto;
+  }
   .task-phone .message .bubble:has(.inline-request) {
     display: flex;
     flex-direction: column;
     align-items: stretch;
   }
-  .phone-stage .inline-request:has([data-action='order-reject']),
   .task-phone .inline-request:has([data-action='order-reject']) { order: -1; }
-  /* 整页手机在 390 下屏宽约 118 CSS 像素。收紧气泡边距，两个 44 像素键才能并排落在屏内。 */
-  .phone-stage .phone-chat { padding: 0 6px; }
-  .phone-stage .message { gap: 6px; }
-  .phone-stage .message .avatar,
-  .phone-stage .self-avatar { width: 32px; height: 32px; }
-  .phone-stage .message .msg,
-  .phone-stage .message .msg:has(.inline-request),
-  .phone-stage .message.self .msg { max-width: calc(100% - 40px); }
-  .phone-stage .message .bubble { padding: 6px 8px; }
-  .phone-stage .message .bubble { font-size: max(21px, calc(14px / var(--phone-scale, 1))); }
-  .task-phone .message .bubble { font-size: max(21px, calc(14px / var(--task-phone-scale, 1))); }
+  .phone-stage .message .bubble { font-size: max(21px, calc(12px / var(--phone-scale, 1))); }
+  .phone-stage .community-summary { font-size: max(21px, calc(12px / var(--phone-scale, 1))); }
+  .task-phone .message .bubble { font-size: max(21px, calc(12px / var(--task-phone-scale, 1))); }
+  .task-phone .community-summary { font-size: max(21px, calc(12px / var(--task-phone-scale, 1))); }
   .phone-stage .inline-request button[data-action='order-reject'],
   .phone-stage .inline-request button[data-action='order-accept'] {
     font-size: max(21px, calc(14px / var(--phone-scale, 1)));

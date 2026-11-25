@@ -214,21 +214,47 @@ async function readLayout(page, rootSelector) {
       box: box(list),
       tabs: [...list.querySelectorAll('[role=tab], button')].map((el) => ({ ...box(el), hiddenReason: hiddenReason(el) })),
     }));
+    const renderedFont = (el) => {
+      if (!(el instanceof HTMLElement)) return null;
+      let scale = 1;
+      for (let node = el; node instanceof Element; node = node.parentElement) {
+        const transform = getComputedStyle(node).transform;
+        if (!transform || transform === 'none') continue;
+        const matrix = new DOMMatrixReadOnly(transform);
+        scale *= Math.hypot(matrix.a, matrix.b);
+      }
+      const font = px(getComputedStyle(el).fontSize);
+      return font === null ? null : font * scale;
+    };
+    const textOf = (el, kind) => {
+      if (!(el instanceof HTMLElement)) return null;
+      return {
+        kind,
+        text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32),
+        font: renderedFont(el),
+      };
+    };
     const shell = root?.querySelector('.phone-shell') ?? null;
     const phone = root?.matches?.('[data-testid=task-phone]') ? root : root?.querySelector?.('[data-testid=task-phone]') ?? null;
+    const stock = root?.querySelector('[data-testid=phone-stock]') ?? null;
     return {
       vw: window.innerWidth,
       vh: window.innerHeight,
       scale: {
-        phone: getComputedStyle(document.querySelector('.app')).getPropertyValue('--phone-scale').trim(),
+        phone: getComputedStyle(document.querySelector('.phone-stage') ?? document.querySelector('.app')).getPropertyValue('--phone-scale').trim(),
         task: phone instanceof HTMLElement ? phone.style.getPropertyValue('--task-phone-scale') : '',
       },
       shell: box(shell),
       device: box(phone),
+      stock: box(stock),
       panel: box(document.querySelector('.quick-orders')),
       buttons,
       titles,
       tabSets,
+      texts: [
+        textOf(root?.querySelector('.community-pilot'), '群公告'),
+        textOf(root?.querySelector('.message .bubble'), '订单说明'),
+      ].filter(Boolean),
     };
   }, rootSelector);
 }
@@ -256,6 +282,8 @@ function report(label, data) {
   if (data.device) console.log(`手机外框 ${fmt(data.device)}`);
   if (data.shell) console.log(`屏体 ${fmt(data.shell)}`);
   if (data.panel) console.log(`任务框 ${fmt(data.panel)}`);
+  if (data.stock && data.stock.w > 1) console.log(`库存板 ${fmt(data.stock)}`);
+  for (const text of data.texts ?? []) console.log(`${text.kind} 渲染字号 ${round(text.font)} CSS 像素 「${text.text}」`);
   for (const button of data.buttons) {
     const hit = button.sample ? `${button.sample.hits}/${button.sample.total}` : '—';
     console.log(`${button.action} 命中区 ${round(button.w)}×${round(button.h)} 字号 ${button.font} 正文 ${button.bodyFont ?? button.cardFont} 采样 ${hit} 「${button.text}」`);
@@ -336,6 +364,23 @@ function assertLayout(label, data, failures) {
       if (flags.length > 0) failures.push(`${label} 页签${flags.join('、')}「${tab.text}」${fmt(tab)}`);
     }
   }
+  if (narrow) {
+    for (const kind of ['群公告', '订单说明']) {
+      const text = (data.texts ?? []).find((item) => item.kind === kind);
+      if (!text || text.font === null) failures.push(`${label} 没有量到${kind}`);
+      else if (text.font < 12 - 0.05) failures.push(`${label} ${kind}渲染字号 ${round(text.font)} CSS 像素，小于 12`);
+    }
+    if (label.includes('手机群聊') && data.shell) {
+      const left = data.shell.l;
+      const right = data.vw - data.shell.r;
+      if (left < 8 - 0.5 || left > 16 + 0.5 || right < 8 - 0.5 || right > 16 + 0.5) {
+        failures.push(`${label} 手机屏左右边距 ${round(left)}/${round(right)}，不在 8–16`);
+      }
+      if (data.stock && data.stock.w > 1 && data.stock.h > 1 && data.stock.t < data.shell.b - 1 && data.stock.l < data.shell.r - 1 && data.stock.r > data.shell.l + 1) {
+        failures.push(`${label} 库存面板仍占手机横向空间 ${fmt(data.stock)}`);
+      }
+    }
+  }
 }
 
 async function openTaskChat(page) {
@@ -344,7 +389,7 @@ async function openTaskChat(page) {
   await page.locator('[data-testid=task-phone] [data-action=phone-tab][data-arg=chat]').click();
   await page.waitForSelector('[data-testid=task-phone] [data-action=order-reject]');
   await page.locator('[data-testid=quick-orders-dialog] [data-action=task-tab][data-arg=growth]').click();
-  await page.locator('[data-testid=task-phone] .inline-request').first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await page.locator('[data-testid=task-phone] [data-action=order-reject]').first().evaluate((el) => el.scrollIntoView({ block: 'start', inline: 'nearest' }));
 }
 
 async function openPhoneChat(page) {
@@ -352,7 +397,7 @@ async function openPhoneChat(page) {
   await page.waitForSelector('#phone-tab-chat');
   await page.locator('#phone-tab-chat').click();
   await page.waitForSelector('#phone-panel-chat [data-action=order-reject]');
-  await page.locator('#phone-panel-chat .inline-request').first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await page.locator('#phone-panel-chat [data-action=order-reject]').first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
 }
 
 async function walletText(page) {
