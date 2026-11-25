@@ -200,10 +200,19 @@ async function readLayout(page, rootSelector) {
     const titles = root === null ? [] : [...root.querySelectorAll('#quick-orders-title, .task-row > h3, .growth-line-name')]
       .filter((el) => el.closest('.task-phone-source, .phone-stage') === null)
       .map(box);
+    const hiddenReason = (el) => {
+      if (getComputedStyle(el).display === 'none') return 'display:none';
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (getComputedStyle(node).display === 'none') return 'display:none';
+      }
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return '0×0';
+      return '';
+    };
     const tabSets = root === null ? [] : [...root.querySelectorAll('.task-tabs, .phone-tabs, .order-tabs')].map((list) => ({
       kind: list.classList.contains('task-tabs') ? 'task' : list.classList.contains('phone-tabs') ? 'phone' : 'order',
       box: box(list),
-      tabs: [...list.querySelectorAll('[role=tab], button')].map(box),
+      tabs: [...list.querySelectorAll('[role=tab], button')].map((el) => ({ ...box(el), hiddenReason: hiddenReason(el) })),
     }));
     const shell = root?.querySelector('.phone-shell') ?? null;
     const phone = root?.matches?.('[data-testid=task-phone]') ? root : root?.querySelector?.('[data-testid=task-phone]') ?? null;
@@ -233,6 +242,15 @@ function viewportBox(data) {
   return { l: 0, t: 0, r: data.vw, b: data.vh };
 }
 
+function tabFlags(tab, set, data) {
+  if (tab.hiddenReason) return [];
+  const flags = [];
+  if (outside(tab, viewportBox(data))) flags.push('越出视口');
+  if (set.kind !== 'task' && data.shell && outside(tab, data.shell)) flags.push('越出屏体');
+  if (set.kind === 'task' && data.panel && outside(tab, data.panel)) flags.push('越出任务框');
+  return flags;
+}
+
 function report(label, data) {
   console.log(`\n== ${label} viewport ${data.vw}×${data.vh} phone-scale ${data.scale.phone || '—'} task-scale ${data.scale.task || '—'} ==`);
   if (data.device) console.log(`手机外框 ${fmt(data.device)}`);
@@ -246,14 +264,13 @@ function report(label, data) {
     console.log(`标题 ${title.wrapped ? '折行' : '单行'} ${round(title.w)}×${round(title.h)} 「${title.text}」`);
   }
   for (const set of data.tabSets) {
-    const view = viewportBox(data);
-    const past = set.tabs.filter((tab) => outside(tab, view) || (data.shell && set.kind !== 'task' && outside(tab, data.shell)));
-    console.log(`页签 ${set.kind} ${set.tabs.length} 个${past.length ? ` 越界 ${past.length}` : ''}`);
-    for (const tab of set.tabs) {
-      const flags = [];
-      if (outside(tab, view)) flags.push('越出视口');
-      if (set.kind !== 'task' && data.shell && outside(tab, data.shell)) flags.push('越出屏体');
-      if (set.kind === 'task' && data.panel && outside(tab, data.panel)) flags.push('越出任务框');
+    const skipped = set.tabs.filter((tab) => tab.hiddenReason);
+    const visible = set.tabs.filter((tab) => !tab.hiddenReason);
+    const past = visible.filter((tab) => tabFlags(tab, set, data).length > 0);
+    console.log(`页签 ${set.kind} ${set.tabs.length} 个，可见 ${visible.length}，跳过不可见 ${skipped.length}${past.length ? `，越界 ${past.length}` : ''}`);
+    for (const tab of skipped) console.log(`  跳过（不可见，${tab.hiddenReason}）「${tab.text}」`);
+    for (const tab of visible) {
+      const flags = tabFlags(tab, set, data);
       console.log(`  ${fmt(tab)} ${flags.join(' ')} 「${tab.text}」`);
     }
   }
@@ -305,7 +322,6 @@ function assertLayout(label, data, failures) {
       }
     }
   }
-  const view = viewportBox(data);
   if (label.includes('任务')) {
     if (!data.titles.some((title) => title.text === '任务')) failures.push(`${label} 没有任务标题`);
     if (narrow && !data.titles.some((title) => title.text.includes('自己开机'))) failures.push(`${label} 没有成长任务标题`);
@@ -315,11 +331,9 @@ function assertLayout(label, data, failures) {
   }
   for (const set of data.tabSets) {
     for (const tab of set.tabs) {
-      if (tab.w < 1 || tab.h < 1) continue;
-      if (outside(tab, view)) failures.push(`${label} 页签越出视口「${tab.text}」${fmt(tab)}`);
-      if (set.kind === 'phone' && data.shell && outside(tab, data.shell)) {
-        failures.push(`${label} 页签越出手机屏「${tab.text}」${fmt(tab)}`);
-      }
+      if (tab.hiddenReason) continue;
+      const flags = tabFlags(tab, set, data);
+      if (flags.length > 0) failures.push(`${label} 页签${flags.join('、')}「${tab.text}」${fmt(tab)}`);
     }
   }
 }
