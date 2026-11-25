@@ -440,6 +440,9 @@
   font: 400 20px/1 'Songti SC', serif;
   cursor: pointer;
 }
+/* 接单/拒绝和气泡正文同一字号。窄屏命中区在 hud.css 里按缩放补到 44 CSS 像素。 */
+.inline-request button[data-action='order-reject'],
+.inline-request button[data-action='order-accept'] { font-size: 21px; }
 .inline-request .decline { background: #f7f7f2; color: #4a4d44; border: 1px solid #d4d8cc; }
 .inline-request button[disabled] { opacity: 0.55; cursor: not-allowed; }
 .inline-request .pay { margin-left: auto; color: #8d6a27; font-size: 19px; white-space: nowrap; }
