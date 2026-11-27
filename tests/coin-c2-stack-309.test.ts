@@ -88,6 +88,16 @@ function rollWaitingX(position: number): number {
   return at(low) + (at(high) - at(low)) * smooth(rank - low);
 }
 
+function fixtureRendered(slot: number, position: number, localMs: number): CoinState {
+  const row = baseline.states[`rendered:${slot}:${position}`]?.[localMs / baseline.msStep];
+  if (row === undefined) throw new Error(`fixture missing rendered:${slot}:${position} @ ${localMs}`);
+  const state = {} as CoinState;
+  baseline.fields.forEach((field, index) => {
+    (state as unknown as Record<string, unknown>)[field] = row[index];
+  });
+  return state;
+}
+
 function rendered(ms: number, slot: number, position = slot): CoinState {
   const state = c2RenderedCoinState(ms, slot, position);
   if (state === null) throw new Error(`missing coin state ${ms}/${slot}/${position}`);
@@ -190,6 +200,28 @@ describe('#309 最右侧等待卷', () => {
     expect(reusedSlot.y).toBe(368);
     expect(reusedSlot.angle).toBe(2);
     expect(reusedSlot.x).toBe(c2WaitingX(6));
+  });
+
+  it('#309 用户确认（2026-11-26）：前两枚 position 1 在 position 0 之后绘制，与 67fda29 相反', () => {
+    // 67fda29 是 position 0 在上。用户确认前两枚也按改后的右压左，这是有意改变。
+    // 旧顺序从基准 fixture 的 position 读出（未下落币 position 大的先画），新顺序必须等于它的反转。
+    for (const now of [0, 250, 280]) {
+      const frame = baseline.queue.burst8.find(([time]) => time === now);
+      expect(frame).toBeDefined();
+      const states = frame![1]
+        .filter(([, position]) => position === 0 || position === 1)
+        .map(([slot, position, localMs]) => fixtureRendered(slot, position, localMs));
+      expect(states.map((state) => state.falling)).toEqual([false, false]);
+      const legacy = [...states].sort((a, b) => b.position - a.position).map((state) => state.position);
+      const current = c2CoinDrawOrder(states).map((state) => state.position);
+      expect(legacy).toEqual([1, 0]);
+      expect(current).toEqual([...legacy].reverse());
+    }
+    const pushing = baseline.queue.burst8.find(([time]) => time === 280)![1]
+      .filter(([, position]) => position === 0 || position === 1)
+      .map(([slot, position, localMs]) => fixtureRendered(slot, position, localMs));
+    expect(pushing.find((state) => state.position === 0)?.phase).toBe('贴槽推进');
+    expect(pushing.find((state) => state.position === 1)?.phase).toBe('叠放等待');
   });
 
   it('重叠时按 x 叠放：卷内和中段放入都是越靠右越在上层，下落币仍在最下面', () => {
