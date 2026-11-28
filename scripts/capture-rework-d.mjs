@@ -1,7 +1,10 @@
 // 返工组 D：任务页 / 成长页（#209 #255 #269 #279）。
 // 1280×720、1440×900、390×844 截图，并核对回看卡片不越界、日常卡标题和进度不断行、
 // 回看不换掉任务手机、关闭后焦点回到「回看」。
+// 纯键盘走一遍回看，并读 Chromium 可访问性树（CDP）和 aria 快照：回看卡在「任务」对话框里，正文和「关闭」读得到。
+// 「卖出水果」日常卡的存档日是 2026-11-25，浏览器时钟固定在当天，跨日运行结果不变。
 // 用法：node scripts/capture-rework-d.mjs <预览地址> <输出目录>
+// 环境变量：PLAYWRIGHT_MODULE（playwright 包目录，默认 import 'playwright'），CHROME_PATH（浏览器可执行文件）。
 // 截图写到参数给出的目录，不进仓库。
 
 import { createServer } from 'vite';
@@ -37,6 +40,9 @@ const REVIEW_VIEWPORTS = [
   { width: 768, height: 1024 },
 ];
 const ACTION_WIDTHS = new Set([390, 480, 501, 520, 600, 768, 1280, 1440]);
+const KEYBOARD_VIEWPORTS = [...SHOTS, { width: 480, height: 844 }];
+// 「卖出水果」存档写的是 2026-11-25。浏览器时钟固定在当天本地中午，任何一天运行都读到同一个游戏日。
+const DAILY_CLOCK = new Date(2026, 10, 25, 12, 0, 0);
 
 function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -87,11 +93,11 @@ async function buildSaves() {
       state.tasks.guide = false;
       return state;
     };
-    const pack = (state, writerId) => {
+    const pack = (state, writerId, savedAt = Date.now()) => {
       const violations = domain.checkInvariants(state, config);
       if (violations.length > 0) throw new Error(`${writerId}\n${violations.join('\n')}`);
       const env = envelope.buildEnvelope(state, {
-        seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+        seq: Math.max(1, state.seq), savedAt, gameVersion: '0.0.0',
         writer: { writerId, writerGeneration: 1 },
       });
       const decoded = envelope.decodeEnvelope(JSON.stringify(env), { config });
@@ -152,7 +158,7 @@ async function buildSaves() {
     return {
       review: pack(review, 'rw-d-review'),
       spin: pack(spin, 'rw-d-spin'),
-      daily: pack(daily, 'rw-d-daily'),
+      daily: pack(daily, 'rw-d-daily', DAILY_CLOCK.getTime()),
       legacy: pack(legacyState, 'rw-d-legacy'),
     };
   } finally {
@@ -299,7 +305,7 @@ function measureDaily() {
   };
 }
 
-async function openGame(browser, save, viewport) {
+async function openGame(browser, save, viewport, fixedTime = null) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript((seed) => {
     localStorage.setItem('fmo:v1:slotA', seed.slot);
@@ -310,10 +316,72 @@ async function openGame(browser, save, viewport) {
   }, save);
   const page = await context.newPage();
   page.on('pageerror', (error) => console.error('PAGE', error));
+  // 只固定 Date，计时器照常走。
+  if (fixedTime !== null) await page.clock.setFixedTime(fixedTime);
   await page.goto(preview, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-testid=quick-order-overlay]', { timeout: 20000 });
   await page.waitForTimeout(200);
   return { context, page };
+}
+
+const activeName = (page) => page.evaluate(() => {
+  const el = document.activeElement;
+  return el?.getAttribute('data-testid') || el?.id || el?.tagName || '无';
+});
+
+/** 只按 Tab（或 Shift+Tab）走到目标，返回按了几次；走不到返回 -1。 */
+async function tabTo(page, target, max = 80) {
+  for (let n = 0; n <= max; n += 1) {
+    if (await activeName(page) === target) return n;
+    if (n < max) await page.keyboard.press('Tab');
+  }
+  return -1;
+}
+
+/** Chromium 自己的可访问性树（CDP），不是 Playwright 推算的。按 DOM 节点找回看卡各部分，读角色、名字、是否被忽略和祖先对话框。 */
+async function axReview(page) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('DOM.enable');
+    await cdp.send('Accessibility.enable');
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+    const backend = async (selector) => {
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+      if (!nodeId) return null;
+      return (await cdp.send('DOM.describeNode', { nodeId })).node.backendNodeId;
+    };
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+    const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+    const value = (node, key) => node?.[key]?.value ?? '';
+    const describe = (node) => {
+      if (!node) return { found: false };
+      const reasons = (node.ignoredReasons || []).map((r) => r.name);
+      let dialog = '';
+      for (let up = byId.get(node.parentId); up; up = byId.get(up.parentId)) {
+        if (value(up, 'role') === 'dialog') { dialog = String(value(up, 'name')); break; }
+      }
+      const text = node.childIds?.map((id) => byId.get(id)).filter((child) => value(child, 'role') === 'StaticText' && !child.ignored).map((child) => value(child, 'name')).join('') ?? '';
+      const focused = node.properties?.some((p) => p.name === 'focused' && p.value?.value === true) === true;
+      return { found: true, role: value(node, 'role'), name: String(value(node, 'name')), ignored: node.ignored === true, reasons, dialog, text, focused };
+    };
+    const at = async (selector) => {
+      const id = await backend(selector);
+      return describe(id === null ? null : nodes.find((node) => node.backendDOMNodeId === id));
+    };
+    return {
+      card: await at('[data-testid=growth-stage-notice-review]'),
+      title: await at('[data-testid=growth-stage-notice-review-title]'),
+      body: await at('[data-testid=growth-stage-notice-review-body]'),
+      close: await at('[data-testid=growth-stage-review-close]'),
+    };
+  } finally {
+    await cdp.detach();
+  }
+}
+
+function axLine(label, node) {
+  if (!node.found) return `${label} 无节点`;
+  return `${label} ${node.role}「${node.name}」${node.ignored ? `被忽略(${node.reasons.join(',')})` : '可读'} 对话框「${node.dialog || '无'}」${node.focused ? ' 有焦点' : ''}${node.text ? ` 文本「${node.text.slice(0, 24)}」` : ''}`;
 }
 
 async function shot(page, name) {
@@ -400,10 +468,95 @@ try {
     }
   }
 
+  // PR #306 复核：纯键盘走一遍回看，并读 Chromium 可访问性树。回看卡要在 aria-modal 任务对话框里，
+  // 打开时焦点进卡片标题，正文和「关闭」不被模态范围忽略；关闭后焦点回到「回看」。
+  for (const viewport of KEYBOARD_VIEWPORTS) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const opened = await openGame(browser, saves.review, viewport);
+    const { page } = opened;
+    try {
+      const toEntry = await tabTo(page, 'quick-order-overlay');
+      if (toEntry < 0) throw new Error(`${tag} 键盘 Tab 走不到任务入口`);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('[data-testid=quick-orders-dialog]', { timeout: 5000 });
+      const opening = await activeName(page);
+      const toTabs = await tabTo(page, 'task-tab-beginner');
+      if (toTabs < 0) throw new Error(`${tag} 键盘 Tab 走不到任务页签`);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await page.waitForSelector('#task-tab-growth[aria-selected=true]', { timeout: 5000 });
+      const toReview = await tabTo(page, 'growth-stage-review');
+      if (toReview < 0) throw new Error(`${tag} 键盘 Tab 走不到「回看」`);
+      const layout = await page.evaluate(() => {
+        const box = (sel) => {
+          const el = document.querySelector(sel);
+          if (!(el instanceof HTMLElement)) return '无';
+          const r = el.getBoundingClientRect();
+          return `${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}×${r.height.toFixed(1)}`;
+        };
+        return `任务板 ${box('.quick-orders')} 手机 ${box('[data-testid=task-phone]')}`;
+      });
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
+      const afterOpen = await activeName(page);
+      const ax = await axReview(page);
+      const snapshot = await page.getByRole('dialog', { name: '任务' }).ariaSnapshot();
+      const regionLines = snapshot.split('\n');
+      const start = regionLines.findIndex((line) => line.includes('region') && line.includes('（回看）'));
+      const regionSnap = start < 0 ? '（对话框快照里没有回看区域）' : regionLines.slice(start, start + 6).join('\n');
+      console.log(`${tag} 键盘 Tab×${toEntry} 到任务入口，Enter 后焦点 ${opening}；Tab×${toTabs} 到页签，→→ 到成长；Tab×${toReview} 到回看；${layout}`);
+      console.log(`${tag} 可访问性树 ${axLine('卡片', ax.card)}；${axLine('标题', ax.title)}；${axLine('正文', ax.body)}；${axLine('关闭', ax.close)}`);
+      console.log(`${tag} aria 快照（任务对话框内）\n${regionSnap}`);
+      await page.keyboard.press('Tab');
+      const afterTab = await activeName(page);
+      const cardBox = await page.evaluate(measureReview);
+      let afterClose = '未关闭';
+      let dialogStill = 1;
+      if (afterTab === 'growth-stage-review-close') {
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice-review]') === null, null, { timeout: 5000 });
+        afterClose = await activeName(page);
+        dialogStill = await page.locator('[data-testid=quick-orders-dialog]').count();
+      }
+      console.log(`${tag} 键盘 Enter 打开回看后焦点 ${afterOpen}；Tab 到 ${afterTab}；Enter 关闭后焦点 ${afterClose}，任务对话框 ${dialogStill ? '仍开着' : '已关'}；回看卡 左 ${cardBox.missing ? '无' : cardBox.left.toFixed(1)} 宽 ${cardBox.missing ? '' : cardBox.width.toFixed(1)}`);
+      if (opening !== 'quick-orders-title') fail(`${tag} 打开任务板后焦点在 ${opening}`);
+      if (afterOpen !== 'growth-stage-notice-review-title') fail(`${tag} 打开回看后焦点在 ${afterOpen}，不在回看卡标题`);
+      if (afterTab !== 'growth-stage-review-close') fail(`${tag} 回看卡标题后 Tab 到 ${afterTab}，不是「关闭」`);
+      if (afterClose !== 'growth-stage-review') fail(`${tag} 关闭回看后焦点在 ${afterClose}`);
+      if (dialogStill !== 1) fail(`${tag} 关闭回看时把任务对话框也关了`);
+      for (const [label, node] of [['卡片', ax.card], ['标题', ax.title], ['正文', ax.body], ['关闭', ax.close]]) {
+        if (!node.found || node.ignored) fail(`${tag} 读屏够不到回看${label}：${axLine(label, node)}`);
+        else if (node.dialog !== '任务') fail(`${tag} 回看${label}不在「任务」对话框里：${axLine(label, node)}`);
+      }
+      if (ax.card.found && (ax.card.role !== 'region' || !ax.card.name.includes('（回看）'))) fail(`${tag} 回看卡不是带名字的区域：${axLine('卡片', ax.card)}`);
+      if (ax.body.found && ax.body.text.trim() === '') fail(`${tag} 回看正文没有可读文本`);
+      if (ax.close.found && (ax.close.role !== 'button' || ax.close.name !== '关闭')) fail(`${tag} 关闭键名字不对：${axLine('关闭', ax.close)}`);
+      if (!ax.title.found || !ax.title.focused) fail(`${tag} 可访问性树里回看标题没有焦点：${axLine('标题', ax.title)}`);
+      if (start < 0 || !regionSnap.includes('button "关闭"')) fail(`${tag} aria 快照里回看区域缺正文或关闭键`);
+      if (cardBox.missing || cardBox.overflowLeft > 0.5 || cardBox.overflowRight > 0.5 || cardBox.top < -0.5 || cardBox.bottom > cardBox.vh + 0.5) fail(`${tag} 键盘打开的回看卡越界`);
+      if (afterClose === 'growth-stage-review' && SHOTS.some((item) => item.width === viewport.width && item.height === viewport.height)) {
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
+        await shot(page, `${tag}-review-keyboard`);
+      }
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      await shot(page, `${tag}-review-keyboard-failed`).catch(() => {});
+    } finally {
+      await opened.context.close();
+    }
+  }
+
   for (const viewport of SHOTS) {
     const tag = `${viewport.width}x${viewport.height}`;
-    const opened = await openGame(browser, saves.daily, viewport);
+    const opened = await openGame(browser, saves.daily, viewport, DAILY_CLOCK);
     try {
+      const today = await opened.page.evaluate(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      });
+      console.log(`${tag} 日常卡 浏览器日期 ${today}`);
+      if (today !== '2026-11-25') fail(`${tag} 固定时钟没生效，浏览器日期 ${today}`);
       await opened.page.locator('[data-testid=quick-order-overlay]').click();
       await opened.page.locator('[data-action=task-tab][data-arg=daily]').click();
       await opened.page.waitForSelector('[data-testid=daily-card]', { timeout: 5000 });

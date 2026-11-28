@@ -562,7 +562,8 @@
 @media (max-width: 800px) { .global-chrome-bottom { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; } .global-chrome-bottom button { flex-shrink: 0; } }
 
 /* #240：原860×(视窗高−144)订单框，宽高均取2/3；左侧手机同开同关。 */
-.quick-orders { inset: auto 16px auto auto; top: 50%; transform: translateY(-50%); width: calc(min(860px, 100vw - 32px) * 2 / 3); height: min(640px, calc(100dvh - 120px)); max-height: none; padding: 0; overflow: visible; box-sizing: border-box; }
+/* 竖直居中用 top/bottom:0 + margin-block:auto，不用 transform：transform 会让对话框里 fixed 的回看卡改按对话框定位。 */
+.quick-orders { inset: 0 16px 0 auto; margin-block: auto; width: calc(min(860px, 100vw - 32px) * 2 / 3); height: min(640px, calc(100dvh - 120px)); max-height: none; padding: 0; overflow: visible; box-sizing: border-box; }
 .task-panel-body { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 10px 12px; overflow: hidden; font-size: 16px; line-height: 1.45; }
 .task-panel-body > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
 .task-panel-body > header h2 { margin: 0; font-size: 18px; line-height: 1.4; }

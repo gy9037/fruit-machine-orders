@@ -231,7 +231,7 @@
   top: calc(var(--banner-h, 0px) + 68px);
   left: 16px;
 }
-/* 回看卡放在任务板外面，fixed 相对视口，不跟 .quick-orders 的宽度或 transform 走。
+/* 回看卡在任务对话框里（读屏的模态范围内），对话框不用 transform，fixed 仍相对视口，不跟 .quick-orders 的宽度走。
    窄屏任务板可能并排，也可能改成全宽；卡片只占左侧一条，关钮留在视口里。 */
 .growth-stage-notice.is-review {
   display: block;

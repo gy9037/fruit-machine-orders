@@ -58,4 +58,27 @@ describe('#209 回看不重建手机，关闭后回到回看按钮', () => {
     expect(h.root.querySelector('[data-testid=task-phone]')).toBe(phone);
     expect(h.root.ownerDocument.activeElement).toBe(h.root.querySelector('[data-testid=growth-stage-review]'));
   });
+
+  // PR #306 复核：回看卡曾放在 aria-modal 任务对话框外面，按模态范围浏览的读屏够不到。
+  it('回看卡在任务对话框里，打开后焦点进卡片标题，读屏能按名字找到正文和关闭键', async () => {
+    const h = await mount({ state: reached(), config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    h.click('[data-testid=growth-stage-review]');
+    const dialog = h.root.querySelector<HTMLElement>('[data-testid=quick-orders-dialog]');
+    const card = h.root.querySelector<HTMLElement>('[data-testid=growth-stage-notice-review]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(card).not.toBeNull();
+    expect(dialog?.contains(card)).toBe(true);
+    expect(card?.getAttribute('role')).toBe('region');
+    const titleId = card?.getAttribute('aria-labelledby') ?? '';
+    const title = h.root.ownerDocument.getElementById(titleId);
+    expect(title).toBe(h.root.querySelector('[data-testid=growth-stage-notice-review-title]'));
+    const bodyId = card?.getAttribute('aria-describedby') ?? '';
+    expect(h.root.ownerDocument.getElementById(bodyId)).toBe(h.root.querySelector('[data-testid=growth-stage-notice-review-body]'));
+    expect(h.root.ownerDocument.activeElement).toBe(title);
+    expect(dialog?.contains(h.root.querySelector('[data-testid=growth-stage-review-close]'))).toBe(true);
+    const trigger = h.root.querySelector('[data-testid=growth-stage-review]');
+    expect(trigger?.getAttribute('aria-controls')).toBe(card?.id);
+  });
 });
