@@ -139,14 +139,15 @@ function measureCard(testid) {
       h: Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)),
     };
   };
+  const pageText = document.body instanceof HTMLElement ? document.body.innerText : '';
+  const forbidden = ['下一步', '筹备', '后续版本开放'].filter((phrase) => pageText.includes(phrase));
+  const hookNode = document.querySelector('.growth-stage-notice-hook');
   const card = document.querySelector(`[data-testid=${testid}]`);
-  if (!(card instanceof HTMLElement)) return { missing: true, testid };
+  if (!(card instanceof HTMLElement)) return { missing: true, testid, forbidden, hookPresent: hookNode instanceof HTMLElement };
   const style = getComputedStyle(card);
   const box = card.getBoundingClientRect();
   const body = card.querySelector('.growth-stage-notice-body');
-  const hook = card.querySelector('.growth-stage-notice-hook');
   const font = body instanceof HTMLElement ? parseFloat(getComputedStyle(body).fontSize) : 0;
-  const hookFont = hook instanceof HTMLElement ? parseFloat(getComputedStyle(hook).fontSize) : 0;
   const texts = [...card.querySelectorAll('h4, p, button, label')].map((el) => {
     if (!(el instanceof HTMLElement)) return null;
     const rect = el.getBoundingClientRect();
@@ -177,14 +178,14 @@ function measureCard(testid) {
     vw: innerWidth,
     vh: innerHeight,
     font,
-    hookFont,
+    hookPresent: hookNode instanceof HTMLElement,
+    forbidden,
     scroll: card.scrollHeight,
     client: card.clientHeight,
     scrollW: card.scrollWidth,
     clientW: card.clientWidth,
     texts,
     body: body instanceof HTMLElement ? (body.textContent || '').trim() : '',
-    hook: hook instanceof HTMLElement ? (hook.textContent || '').trim() : '',
     machine: machineBox,
     machineOverlap: overlap(box, machineBox),
     walletOverlap: overlap(box, walletBox && walletBox.width > 2 ? walletBox : null),
@@ -207,19 +208,24 @@ function assertCard(data, label) {
     if (data.walletOverlap.w > 0.5 && data.walletOverlap.h > 0.5) problems.push('卡片挡住余额');
     if (data.bannerOverlap.w > 0.5 && data.bannerOverlap.h > 0.5) problems.push('卡片挡住存档提示');
     if (data.font < 14) problems.push(`正文字号 ${data.font}px`);
-    if (data.hookFont < 14) problems.push(`钩子字号 ${data.hookFont}px`);
+    if (data.hookPresent) problems.push('钩子元素还在');
+    if (data.forbidden.length > 0) problems.push(`页面出现「${data.forbidden.join('」「')}」`);
     if (data.scroll > data.client + 1 || data.scrollW > data.clientW + 1) problems.push(`卡片内部滚动 ${data.scroll}/${data.client} ${data.scrollW}/${data.clientW}`);
     for (const text of data.texts) {
       if (text.outside) problems.push(`「${text.text.slice(0, 18)}」溢出卡片`);
       if (text.scrollW > text.clientW + 1 || text.scrollH > text.clientH + 1) problems.push(`「${text.text.slice(0, 18)}」文字溢出`);
     }
-    if (/\d/.test(data.body) || /\d/.test(data.hook)) problems.push('正文或钩子含有数字');
+    if (/\d/.test(data.body)) problems.push('正文含有数字');
   }
   const summary = data.missing
     ? '缺失'
     : `x${Math.round(data.box.x)}–${Math.round(data.box.r)} y${Math.round(data.box.y)}–${Math.round(data.box.b)} 字号 ${data.font} 机台重叠 ${data.machineOverlap.w.toFixed(1)}×${data.machineOverlap.h.toFixed(1)}`;
   console.log(`${label} ${summary}`);
   if (!data.missing) console.log(`${label} 正文 ${data.body}`);
+  const banned = data.forbidden ?? [];
+  if (!data.hookPresent && banned.length === 0) {
+    console.log(`${label} 页面没有「下一步」「筹备」「后续版本开放」`);
+  }
   if (problems.length > 0) throw new Error(`${label}：${problems.join('；')}`);
 }
 
@@ -477,7 +483,6 @@ function measureCardHits() {
   const targets = [
     ['标题', 'growth-stage-notice-title'],
     ['正文', 'growth-stage-notice-body'],
-    ['钩子', 'growth-stage-notice-hook'],
     ['知道了', 'growth-stage-ack'],
     ['去领奖励', 'growth-stage-claim'],
   ];
@@ -509,7 +514,10 @@ function measureCardHits() {
     h: Math.max(0, Math.min(cardBox.b, chipBox.b) - Math.max(cardBox.y, chipBox.y)),
   };
   const fmt = (box) => box ? `x${Math.round(box.x)}–${Math.round(box.r)} y${Math.round(box.y)}–${Math.round(box.b)}` : '不在页面';
-  return { card: fmt(cardBox), chip: fmt(chipBox), chipOnPage: chipBox !== null, overlap, hits };
+  const pageText = document.body instanceof HTMLElement ? document.body.innerText : '';
+  const forbidden = ['下一步', '筹备', '后续版本开放'].filter((phrase) => pageText.includes(phrase));
+  const hookPresent = document.querySelector('.growth-stage-notice-hook') instanceof HTMLElement;
+  return { card: fmt(cardBox), chip: fmt(chipBox), chipOnPage: chipBox !== null, overlap, hits, forbidden, hookPresent };
 }
 
 function assertInBar(box, name, vw, vh) {
@@ -669,6 +677,12 @@ try {
         if (!reviewText.includes('（回看）') || !reviewText.includes('关闭') || reviewText.includes('知道了')) {
           throw new Error(`${tag} 第 ${round} 次回看文案不对`);
         }
+        const pageText = await again.locator('body').innerText();
+        const banned = ['下一步', '筹备', '后续版本开放'].filter((phrase) => pageText.includes(phrase));
+        if (banned.length > 0 || await again.locator('.growth-stage-notice-hook').count() > 0) {
+          throw new Error(`${tag} 第 ${round} 次回看仍有钩子${banned.length > 0 ? `：页面出现「${banned.join('」「')}」` : ''}`);
+        }
+        console.log(`${tag} 第 ${round} 次回看页面没有「下一步」「筹备」「后续版本开放」`);
         if (round === 1) {
           assertCard(await again.evaluate(measureCard, 'growth-stage-notice-review'), `${tag} 回看`);
           await shot(again, `${tag}-review`);
@@ -798,8 +812,13 @@ try {
       if (before.overlap.w > 0.5 && before.overlap.h > 0.5) {
         problems.push(`完成卡和小标签相交 ${before.overlap.w.toFixed(1)}×${before.overlap.h.toFixed(1)}`);
       }
+      if (before.hookPresent) problems.push('钩子元素还在');
+      if (before.forbidden.length > 0) problems.push(`页面出现「${before.forbidden.join('」「')}」`);
       const hitLine = before.hits.map((row) => `${row.name}${row.missing ? '缺失' : row.points.every((point) => point.inside) ? '通过' : '未过'}`).join(' ');
       console.log(`${tag} 确认前 小标签${before.chipOnPage ? '在页面' : '不在页面'} ${before.chip} 完成卡 ${before.card} ${hitLine}`);
+      if (!before.hookPresent && before.forbidden.length === 0) {
+        console.log(`${tag} 完成卡与小标签同屏时页面没有「下一步」「筹备」「后续版本开放」`);
+      }
       if (problems.length > 0) throw new Error(`${tag} 确认前：${problems.join('；')}`);
       await shot(opened.page, `${tag}-card-and-chip`);
       await opened.page.locator('[data-testid=growth-stage-ack]').click();

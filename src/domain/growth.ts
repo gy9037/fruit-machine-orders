@@ -517,7 +517,6 @@ export function acknowledgeGrowthStage(state: GameState, stage: string): Handler
 export const GROWTH_STAGE_NOTICE_COPY = {
   title: '第一阶段完成 · 零售站稳了',
   body: '机台升过级，买过果的客户愿意回头，卖果的钱也接得上了。阿荣看着门口那几筐水果，想得更远了一点。',
-  hook: '下一步：筹备一家自己的水果店（后续版本开放）',
   reviewMark: '（回看）',
   ack: '知道了',
   claim: '去领奖励',
@@ -531,7 +530,6 @@ export interface StageNotice {
   stage: 'R4';
   title: string;
   body: string;
-  hook: string;
   /** R4 奖励还没领。提示本身不发奖。 */
   rewardPending: boolean;
 }
@@ -544,7 +542,6 @@ export function stageNoticeFor(state: GameState): StageNotice {
     stage: 'R4',
     title: GROWTH_STAGE_NOTICE_COPY.title,
     body: GROWTH_STAGE_NOTICE_COPY.body,
-    hook: GROWTH_STAGE_NOTICE_COPY.hook,
     rewardPending: reached && !state.growth.claimedFamilies.includes(GROWTH_PILOT.families.R4),
   };
 }

@@ -256,12 +256,6 @@
   line-height: 1.45;
   color: #333;
 }
-.growth-stage-notice-hook {
-  margin-top: 8px;
-  font-size: 15px;
-  line-height: 1.45;
-  color: #5c4a31;
-}
 .growth-stage-notice-actions {
   display: flex;
   flex-wrap: wrap;
