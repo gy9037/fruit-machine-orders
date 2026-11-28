@@ -643,7 +643,13 @@
     width: min(210px, 100%);
     margin: 8px 0 0;
   }
-  /* 整页手机不再把 1586 舞台缩进视口。屏宽按容器减去左右各 12px，库存板改到屏下。 */
+  /* 整页手机不再把 1586 舞台缩进视口。屏宽按容器减去左右各 12px，库存板改到屏下。
+     #305：屏下先留出库存条（收起时只有「查看水果」，展开时连四行水果），屏体按剩余高度截短，
+     屏内列表自己滚动；否则 375×667、500×740 的库存条被挤到 10px，按钮落在可视区外。
+     有 R23 整板时宽屏用 72px 顶距让开烘焙标题，窄屏不画整板，这里同样只留 8px。
+     屏体至少保留 560 设计像素高（群公告、推广和成员栏之下还有约 110 设计像素给消息）；
+     500×740 这类宽而矮的窗口按这条缩小屏宽并居中，375、390 宽仍按屏宽贴边 12px。
+     缩放只按收起时的库存条算，展开只截短屏高，免得点开时屏体横向跳动。 */
   .phone-stage-wrap { container-type: size; }
   .phone-stage {
     left: 0;
@@ -651,27 +657,39 @@
     width: 100%;
     height: 100%;
     transform: none;
-    --phone-scale: calc((100cqw - 24px) / 478px);
+    --phone-scale: min((100cqw - 24px) / 478px, (100cqh - 86px) / 560px);
+    --phone-side: calc((100cqw - 478px * var(--phone-scale)) / 2);
+    --phone-stock-h: 62px;
+    --phone-shell-h: max(160px, min(777px * var(--phone-scale), 100cqh - 24px - var(--phone-stock-h)));
   }
+  .phone-stage:has(.phone-stock-body.is-expanded) { --phone-stock-h: 200px; }
   .phone-stage-art,
   .phone-stage .phone-net { display: none; }
   .phone-stage > .phone-shell {
-    left: 12px;
+    left: var(--phone-side);
     top: 8px;
+    height: calc(var(--phone-shell-h) / var(--phone-scale));
     transform: scale(var(--phone-scale));
     transform-origin: top left;
   }
-  .phone-stage > .phone-stock {
-    left: 12px;
-    right: 12px;
-    top: calc(16px + 777px * var(--phone-scale));
+  .phone-stage > .phone-shell .phone-content { height: auto; bottom: 83px; }
+  .phone-stage > .phone-stock,
+  .phone-stage.has-stock-board > .phone-stock {
+    left: var(--phone-side);
+    right: var(--phone-side);
+    top: calc(16px + var(--phone-shell-h));
     width: auto;
     height: auto;
-    max-height: max(0px, calc(100% - 24px - 777px * var(--phone-scale)));
-    padding-top: 8px;
+    max-height: var(--phone-stock-h);
+    padding: 8px 12px;
     z-index: 2;
-    overflow: auto;
+    overflow: hidden;
+    border: 1px solid #b9a17c;
+    border-radius: 6px;
+    background: #f2e6cc;
   }
+  .phone-stage > .phone-stock .phone-stock-toggle { min-height: 44px; margin: 0; }
+  .phone-stage > .phone-stock .phone-stock-body.is-expanded { margin-top: 4px; }
   .task-phone .message .bubble:has(.inline-request) {
     display: flex;
     flex-direction: column;
