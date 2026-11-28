@@ -168,6 +168,8 @@
 .growth-lines .task-progress-line,
 .growth-lines .task-gap,
 .growth-lines .growth-note { grid-column: 1 / -1; margin: 0; }
+.growth-lines .growth-line-progress { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; max-width: 100%; }
+.growth-keep { white-space: nowrap; }
 .growth-lines .growth-note { font-size: 16px; line-height: 1.45; color: #e4d2aa; }
 .growth-lines details.growth-note summary { cursor: pointer; line-height: 1.4; }
 .growth-lines details.growth-note p { margin: 4px 0 0; }
@@ -229,14 +231,29 @@
   top: calc(var(--banner-h, 0px) + 68px);
   left: 16px;
 }
+/* 回看卡在任务对话框里（读屏的模态范围内），对话框不用 transform，fixed 仍相对视口，不跟 .quick-orders 的宽度走。
+   窄屏任务板可能并排，也可能改成全宽；卡片只占左侧一条，关钮留在视口里。 */
 .growth-stage-notice.is-review {
   display: block;
   position: fixed;
-  z-index: 5;
-  top: 12px;
-  /* 任务弹层有 translateY，fixed 相对弹层。这个 left 把卡片送回视口左缘，不压右侧机台。 */
-  left: calc(min(860px, 100vw - 32px) * 2 / 3 - 100vw + 36px);
+  z-index: 82;
+  top: 68px;
+  left: 8px;
   right: auto;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 140px);
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  .growth-stage-notice.is-review {
+    width: min(280px, calc(46vw - 16px));
+  }
+  /* 阶段名和按钮排在一行时，点「回看」会把这一行横着滚到按钮，标题只剩右边几个字。窄窗标题独占一行，列表不再横向滚动。 */
+  .growth-stage-head { flex-wrap: wrap; row-gap: 4px; }
+  .growth-stage-head h3 { flex: 1 1 100%; }
+  .growth-stage-head .task-reward,
+  .growth-stage-head .task-actions { margin-left: 0; }
+  .quick-orders .task-list { overflow-x: clip; padding-left: 20px; }
 }
 /* 任务页、手机和其他抽屉打开时，待确认卡不要留在弹层后面。回到店铺后这些标记消失，卡片恢复。 */
 [data-region=quicknav][aria-hidden=true] .growth-stage-notice.is-live,
