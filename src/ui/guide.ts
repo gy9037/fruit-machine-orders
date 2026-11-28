@@ -280,6 +280,47 @@ export function placeGuideCard(args: {
   return { left: best.left, top: best.top, clean: best.clean };
 }
 
+/**
+ * #184：顶部「返回店铺」在画外栏，不在机台舞台安全区里。
+ * 卡片贴在按钮下沿（默认空隙 8px，最短距离不超过 16），宽度收到右侧真实热点之前，不盖住按钮。
+ */
+export function fitGuideCardBeside(args: {
+  cardW: number;
+  cardH: number;
+  viewport: { width: number; height: number };
+  target: GuideRect;
+  blockers: readonly GuideRect[];
+  gap?: number;
+  margin?: number;
+  minCardW?: number;
+}): { left: number; top: number; width: number; height: number; distance: number; ok: boolean } {
+  const gap = args.gap ?? 8;
+  const margin = args.margin ?? 8;
+  const minCardW = args.minCardW ?? 180;
+  const { target, blockers, viewport, cardH } = args;
+  const top = target.top + target.height + gap;
+  const maxRight = viewport.width - margin;
+  let left = Math.max(margin, target.left);
+  if (left > maxRight - minCardW) left = Math.max(margin, maxRight - minCardW);
+  const bandBottom = top + cardH;
+  let limit = maxRight;
+  let blockedOnLeft = false;
+  for (const blocker of blockers) {
+    if (blocker.width <= 0 || blocker.height <= 0) continue;
+    const vertical = Math.min(bandBottom, blocker.top + blocker.height) - Math.max(top, blocker.top);
+    if (vertical <= 0) continue;
+    if (blocker.left >= left + 1) limit = Math.min(limit, blocker.left - gap);
+    else if (blocker.left + blocker.width > left + 1) blockedOnLeft = true;
+  }
+  const width = Math.min(args.cardW, Math.max(0, limit - left));
+  const box: GuideRect = { left, top, width, height: cardH };
+  const distance = edgeDistance(box, target);
+  const overlapsTarget = overlap(box, target) > 0;
+  const inside = top >= 0 && left >= margin - 0.5 && left + width <= viewport.width - margin + 0.5 && top + cardH <= viewport.height - margin + 0.5;
+  const ok = !blockedOnLeft && !overlapsTarget && width + 0.5 >= minCardW && distance <= 16 && inside;
+  return { left, top, width, height: cardH, distance, ok };
+}
+
 /** 禁用按钮的真实原因：先读 title/aria-describedby，再读同一张卡里的原因行；读不到才用中性提示。 */
 export function guideDisabledReason(el: HTMLElement): string {
   const clean = (text: string | null | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim();
