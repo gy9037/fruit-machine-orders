@@ -1848,10 +1848,12 @@ textarea {
 /* #240: outlined read-only part facts; only this dialog grows within the stage. */
 .dialog.confirm-dialog.part-detail-dialog {
   left:calc(var(--dlg-left, 0px) + 218px * var(--cd-u));
-  top:calc(var(--dlg-top, 0px) + 70px * var(--cd-u));
+  /* 贴在 56px 顶栏下，底边停在 56px 底栏上，正文才能放下升级条件。 */
+  top:56px;
   width:calc(1150px * var(--cd-u));
-  min-height:calc(700px * var(--cd-u));
-  max-height:min(calc(850px * var(--cd-u)), calc(100vh - 24px));
+  min-height:0;
+  height:auto;
+  max-height:calc(100vh - 112px);
   padding:calc(28px * var(--cd-u));
   font-size:calc(25px * var(--cd-u)); line-height:1.45;
 }
