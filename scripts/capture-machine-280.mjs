@@ -160,6 +160,37 @@ async function buildSaves() {
     state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
     return state;
   };
+  const mixedTrain = () => {
+    let state = baseState(domain, config, 'm280-train');
+    state.machine = {
+      ...state.machine,
+      level: 2,
+      upgradeTxnId: 'train-mixed-280',
+      ruleProfile: 'mixed',
+      bets: { ...state.machine.bets, apple: 1, papaya: 1 },
+    };
+    state.growth = { ...state.growth, machineLevelPeak: 2 };
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: 500 });
+    state.rng = domain.createRng([123, 267, 3, 1]);
+    state = send(domain, config, state, { type: 'StartSpin' });
+    const grant = state.machine.pendingSpin.fruitGrant;
+    if (grant.apple !== 32 || grant.papaya !== 30) throw new Error(`混合火车入库不是苹果 32、木瓜 30：${JSON.stringify(grant)}`);
+    if (JSON.stringify(state.machine.pendingSpin.rule?.train?.route) !== JSON.stringify([4, 5, 6])) {
+      throw new Error(`混合火车路线不是 [4,5,6]：${JSON.stringify(state.machine.pendingSpin.rule?.train?.route)}`);
+    }
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
+  const carriedOrange = () => {
+    let state = baseState(domain, config, 'm280-carry');
+    state.inventory.remainders = { ...state.inventory.remainders, orange: 20 };
+    state = send(domain, config, state, { type: 'SetBet', symbolId: 'orange', amount: 1 });
+    state = seedStop(domain, config, state, 'orange_small');
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: 100 });
+    state = send(domain, config, state, { type: 'StartSpin' });
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
   const residue = () => {
     let state = baseState(domain, config, 'm280-residue');
     const def = config.items.find((item) => item.id === 'efficiency');
@@ -185,6 +216,8 @@ async function buildSaves() {
     apple: settle('m280-apple', 'apple_big_1'),
     points: settle('m280-points', 'bell_big_1'),
     orange: settleSymbol('m280-orange', 'orange', 1, 'orange_small', 100),
+    carry: carriedOrange(),
+    train: mixedTrain(),
     residue: residue(),
   };
   const packed = {};
@@ -309,10 +342,17 @@ function measureScript(expected) {
   }
   const gainValue = document.querySelector('[data-testid=mc-result-gain] b');
   if (gainValue instanceof HTMLElement) {
-    const gainStyle = getComputedStyle(gainValue);
-    const line = Number.parseFloat(gainStyle.lineHeight);
-    const gainHeight = gainValue.getBoundingClientRect().height;
-    if (Number.isFinite(line) && gainHeight > line * 1.25) problems.push(`本局所得栏折成多行 ${Math.round(gainHeight)}px > ${Math.round(line)}px`);
+    const rows = [...gainValue.querySelectorAll('span')];
+    const targets = rows.length > 0 ? rows : [gainValue];
+    for (const el of targets) {
+      if (!(el instanceof HTMLElement)) continue;
+      const gainStyle = getComputedStyle(el);
+      const line = Number.parseFloat(gainStyle.lineHeight);
+      const gainHeight = el.getBoundingClientRect().height;
+      if (Number.isFinite(line) && line > 0 && gainHeight > line * 1.25) {
+        problems.push(`本局所得栏折成多行 ${Math.round(gainHeight)}px > ${Math.round(line)}px「${el.textContent?.trim() ?? ''}」`);
+      }
+    }
   }
   return problems;
 }
@@ -347,9 +387,12 @@ const shots = [
   ['apple', '结算苹果'],
   ['points', '结算积分'],
   ['orange', '结算橘子'],
+  ['carry', '尾数橘子8个'],
+  ['train', '混合火车'],
   ['residue', '节能三级积分'],
 ];
-const failures = [];
+const ownFailures = [];
+const priorFailures = [];
 try {
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
@@ -378,6 +421,26 @@ try {
           if (text?.trim() !== '机台积分 +40 分') problems.push(`积分结算文案是「${text}」`);
           if (!summary?.includes('机台积分 +')) problems.push(`积分局大字是「${summary}」`);
         }
+        if (name === 'carry') {
+          const shown = await page.evaluate(() => {
+            const lamp = [...document.querySelectorAll('.m35-lamp')].find((el) => {
+              const text = el.getAttribute('aria-label') ?? '';
+              return text.includes('本局落点') && text.includes('橘子');
+            });
+            return {
+              yield: lamp?.querySelector('.m35-lamp-yield')?.textContent ?? '',
+              mult: lamp?.querySelector('.m35-lamp-inner-mult')?.textContent ?? '',
+              label: lamp?.getAttribute('aria-label') ?? '',
+            };
+          });
+          const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
+          const digits = await page.locator('[data-testid=machine-harvest-readout]').getAttribute('data-value');
+          if (shown.mult !== '×3') problems.push(`小橘子倍率标是「${shown.mult}」`);
+          if (shown.yield !== '8个') problems.push(`小橘子灯上可见数字是「${shown.yield}」，入库应为 8个`);
+          if (!shown.label.includes('本局得橘子 8 个')) problems.push(`尾数橘子落点提示是「${shown.label}」`);
+          if (!gain?.includes('橘子 +8 个')) problems.push(`尾数橘子所得栏是「${gain}」`);
+          if (digits !== '0008') problems.push(`尾数橘子数码 data-value 是「${digits}」`);
+        }
         if (name === 'orange') {
           const label = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].map((el) => el.getAttribute('aria-label') ?? '').find((text) => text.includes('本局落点') && text.includes('橘子')) ?? '');
           if (!label.includes('本局得橘子 7 个')) problems.push(`橘子落点提示是「${label}」`);
@@ -405,10 +468,54 @@ try {
           if (ledNote?.trim() !== '另有零头 0.05 币存进机台') problems.push(`数码屏零头句是「${ledNote}」`);
           if (digits !== '0021') problems.push(`零头积分数码 data-value 是「${digits}」`);
           if (credit !== '0022') problems.push(`可用机台分 data-value 是「${credit}」`);
-          if (!head?.includes('装了组件后实际以押分预览为准')) problems.push(`组件提示是「${head}」`);
+          if (head?.includes('押分预览')) problems.push(`奖表仍指向押分预览：「${head}」`);
+          if (!head?.includes('装了组件后看灯上的数字')) problems.push(`组件提示是「${head}」`);
+          const bellYield = await page.evaluate(() => {
+            const lamp = [...document.querySelectorAll('.m35-lamp')].find((el) => {
+              const text = el.getAttribute('aria-label') ?? '';
+              return text.includes('本局落点') && text.includes('铃铛');
+            });
+            return lamp?.querySelector('.m35-lamp-yield')?.textContent ?? '';
+          });
+          if (bellYield !== '21分') problems.push(`铃铛灯上可见数字是「${bellYield}」，不是实得 21分`);
         }
-        if (problems.length > 0) failures.push(`${tag} ${label}：${problems.join('；')}`);
-        else console.log(`通过 ${tag} ${label} → ${file}`);
+        const fit = await page.evaluate(() => {
+          const problems = [];
+          const shown = {};
+          for (const lamp of document.querySelectorAll('.m35-lamp')) {
+            const index = lamp.getAttribute('data-cell-index') ?? '';
+            const yieldEl = lamp.querySelector('.m35-lamp-yield');
+            const text = yieldEl?.textContent ?? '';
+            shown[index] = text;
+            if (!(yieldEl instanceof HTMLElement) || !text.trim()) continue;
+            const box = lamp.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(yieldEl);
+            for (const rect of range.getClientRects()) {
+              if (rect.width < 1 || rect.height < 1) continue;
+              const left = box.left - rect.left;
+              const right = rect.right - box.right;
+              const top = box.top - rect.top;
+              const bottom = rect.bottom - box.bottom;
+              if (left > 0.5 || right > 0.5 || top > 0.5 || bottom > 0.5) {
+                problems.push(`灯 ${index}「${text}」越出灯格 左${left.toFixed(1)} 右${right.toFixed(1)} 上${top.toFixed(1)} 下${bottom.toFixed(1)}，灯格 ${box.width.toFixed(1)}×${box.height.toFixed(1)}`);
+              }
+            }
+          }
+          return { problems, shown };
+        });
+        if (fit.problems.length > 0) ownFailures.push(`${tag} ${label} 灯格几何：${fit.problems.join('；')}`);
+        if (name === 'train') {
+          const trainProblems = [];
+          if (fit.shown['4'] !== '32个') trainProblems.push(`苹果灯可见数字是「${fit.shown['4'] ?? ''}」，应为 32个`);
+          if (fit.shown['5']) trainProblems.push(`第二盏苹果灯重复显示「${fit.shown['5']}」`);
+          if (fit.shown['6'] !== '30个') trainProblems.push(`木瓜灯可见数字是「${fit.shown['6'] ?? ''}」，应为 30个`);
+          const repeated = Object.values(fit.shown).filter((text) => text.includes('32') && text.includes('30'));
+          if (repeated.length > 0) trainProblems.push(`整局合计重复出现在灯上：${repeated.join('、')}`);
+          if (trainProblems.length > 0) ownFailures.push(`${tag} ${label} 逐灯所得：${trainProblems.join('；')}`);
+        }
+        if (problems.length > 0) priorFailures.push(`${tag} ${label}：${problems.join('；')}`);
+        if (problems.length === 0 && fit.problems.length === 0 && !(name === 'train' && ownFailures.some((line) => line.startsWith(`${tag} ${label}`)))) console.log(`通过 ${tag} ${label} → ${file}`);
       } finally {
         await context.close();
       }
@@ -436,7 +543,7 @@ try {
       if (dialog.includes('币机台积分')) problems.push('规则弹窗仍写币机台积分');
       const file = join(outDir, `${tag}-规则弹窗.png`);
       await page.screenshot({ path: file });
-      if (problems.length > 0) failures.push(`${tag} 规则弹窗：${problems.join('；')}`);
+      if (problems.length > 0) priorFailures.push(`${tag} 规则弹窗：${problems.join('；')}`);
       else console.log(`通过 ${tag} 规则弹窗 → ${file}`);
     } finally {
       await context.close();
@@ -447,8 +554,7 @@ try {
 }
 
 writeFileSync(join(outDir, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);
-if (failures.length > 0) {
-  console.error(failures.join('\n'));
-  process.exit(1);
-}
+console.log(ownFailures.length > 0 ? `本单断言失败：\n${ownFailures.join('\n')}` : '本单断言：通过');
+console.log(priorFailures.length > 0 ? `既有检查失败：\n${priorFailures.join('\n')}` : '既有检查：通过');
+if (ownFailures.length > 0 || priorFailures.length > 0) process.exit(1);
 console.log(`截图目录 ${outDir}`);
