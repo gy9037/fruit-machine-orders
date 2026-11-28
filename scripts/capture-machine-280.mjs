@@ -548,6 +548,96 @@ try {
     } finally {
       await context.close();
     }
+    // #304：上局入库后从正常入口加押、减押、清押。押分一动，中奖格不再报上局数，灯上只剩下一局预览。
+    const lampsNow = (page) => page.evaluate(() => {
+      const out = {};
+      const problems = [];
+      for (const lamp of document.querySelectorAll('.m35-lamp')) {
+        const index = lamp.getAttribute('data-cell-index') ?? '';
+        const el = lamp.querySelector('.m35-lamp-yield');
+        out[index] = { text: el?.textContent ?? '', kind: el?.getAttribute('data-yield-kind') ?? '', label: lamp.getAttribute('aria-label') ?? '' };
+        if (!(el instanceof HTMLElement) || !(el.textContent ?? '').trim()) continue;
+        const box = lamp.getBoundingClientRect();
+        const own = el.getBoundingClientRect();
+        if (own.left < box.left - 0.5 || own.right > box.right + 0.5 || own.top < box.top - 0.5 || own.bottom > box.bottom + 0.5) problems.push(`灯 ${index}「${el.textContent}」越出灯格`);
+        if (el.scrollWidth > el.clientWidth + 1) problems.push(`灯 ${index}「${el.textContent}」被截断`);
+      }
+      return { lamps: out, problems, head: document.querySelector('[data-testid=mc-rewards] .m35-panel-head')?.textContent ?? '', gain: document.querySelector('[data-testid=mc-result-gain]')?.textContent ?? '' };
+    });
+    const adjustScenes = [
+      { name: 'orange', label: '橘子', cell: '11', settled: '7个', settledLabel: '本局得橘子 7 个', pastLabel: '上局得橘子 7 个', gain: '橘子 +7 个', symbol: 'orange', same: ['0', '12'] },
+      { name: 'train', label: '混合火车', cell: '4', settled: '32个', settledLabel: '本局整局得', pastLabel: '上局整局得', gain: '苹果 +32 个', symbol: 'apple', same: ['5', '10', '16', '22'] },
+      { name: 'residue', label: '节能三级积分', cell: '1', settled: '21分', settledLabel: '本局得机台积分 21 分', pastLabel: '上局得机台积分 21 分', gain: '机台积分 +21 分', symbol: 'bell', same: ['13', '23'], note: true },
+    ];
+    for (const scene of adjustScenes) {
+      const adjust = await browser.newContext({ viewport });
+      await adjust.addInitScript((seed) => {
+        localStorage.setItem('fmo:v1:slotA', seed.slot);
+        localStorage.setItem('fmo:v1:head', seed.head);
+        localStorage.setItem('fmo:v1:ui', seed.ui);
+        localStorage.setItem('fmo:v1:guide', seed.guide);
+        localStorage.setItem('fmo:v1:settings', seed.settings);
+      }, packed[scene.name]);
+      const page = await adjust.newPage();
+      page.on('pageerror', (error) => console.error('PAGE', error));
+      const problems = [];
+      try {
+        await openMachine(page);
+        const before = await lampsNow(page);
+        const won = before.lamps[scene.cell];
+        if (won?.text !== scene.settled || won?.kind !== 'settled') problems.push(`上局入库：中奖格是「${won?.text}」(${won?.kind})，应为 ${scene.settled} settled`);
+        if (!won?.label.includes(scene.settledLabel)) problems.push(`上局入库：中奖格读屏「${won?.label}」`);
+        if (scene.note && !before.head.includes('深底是上局实得')) problems.push(`上局入库：奖表提示「${before.head}」`);
+        problems.push(...before.problems.map((line) => `上局入库：${line}`));
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-1上局入库.png`) });
+
+        await page.locator(`[data-action=bet-inc][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        const raised = await lampsNow(page);
+        const now = raised.lamps[scene.cell];
+        if (now?.kind !== 'preview' || now?.text === scene.settled) problems.push(`加押后：中奖格是「${now?.text}」(${now?.kind})，仍像上局数`);
+        if (!now?.label.includes(scene.pastLabel) || now?.label.includes(scene.settledLabel)) problems.push(`加押后：中奖格读屏「${now?.label}」`);
+        for (const index of scene.same) {
+          const lamp = raised.lamps[index];
+          if (lamp?.kind !== 'preview' || !lamp.text) problems.push(`加押后：同图案灯 ${index} 是「${lamp?.text}」(${lamp?.kind})`);
+        }
+        if (Object.values(raised.lamps).some((lamp) => lamp.kind === 'settled')) problems.push('加押后：仍有深底上局数');
+        if (scene.note && (raised.head.includes('上局实得') || !raised.head.includes('看灯上的数字'))) problems.push(`加押后：奖表提示「${raised.head}」`);
+        if (!raised.gain.includes(scene.gain)) problems.push(`加押后：结果卡「${raised.gain}」`);
+        problems.push(...raised.problems.map((line) => `加押后：${line}`));
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-2加押预览.png`) });
+
+        await page.locator(`[data-action=bet-dec][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        const back = await lampsNow(page);
+        if (back.lamps[scene.cell]?.kind !== 'settled' || back.lamps[scene.cell]?.text !== scene.settled) problems.push(`减回上局押分：中奖格是「${back.lamps[scene.cell]?.text}」(${back.lamps[scene.cell]?.kind})`);
+        await page.locator(`[data-action=bet-dec][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        const lowered = await lampsNow(page);
+        if (lowered.lamps[scene.cell]?.text === scene.settled || lowered.lamps[scene.cell]?.kind === 'settled') problems.push(`减押后：中奖格仍是「${lowered.lamps[scene.cell]?.text}」`);
+        if (!lowered.lamps[scene.cell]?.label.includes(scene.pastLabel)) problems.push(`减押后：中奖格读屏「${lowered.lamps[scene.cell]?.label}」`);
+        problems.push(...lowered.problems.map((line) => `减押后：${line}`));
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-3减押预览.png`) });
+
+        // 单押一种时减押已到 0，「清空」键会变回「上次」。先加回上局押分，再用清空键清押。
+        await page.locator(`[data-action=bet-inc][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        await page.locator('[data-testid=bets-clear]').click();
+        await page.waitForTimeout(120);
+        const cleared = await lampsNow(page);
+        const leftovers = Object.entries(cleared.lamps).filter(([, lamp]) => lamp.text);
+        if (leftovers.length > 0) problems.push(`清押后：灯上仍有 ${leftovers.map(([index, lamp]) => `${index}「${lamp.text}」`).join('、')}`);
+        if (!cleared.lamps[scene.cell]?.label.includes(scene.pastLabel) || cleared.lamps[scene.cell]?.label.includes('下一局')) problems.push(`清押后：中奖格读屏「${cleared.lamps[scene.cell]?.label}」`);
+        if (scene.note && cleared.head.includes('看灯上的数字')) problems.push(`清押后：奖表提示「${cleared.head}」`);
+        if (!cleared.gain.includes(scene.gain)) problems.push(`清押后：结果卡「${cleared.gain}」`);
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-4清押.png`) });
+        console.log(`#304 ${tag} ${scene.label}：上局入库 ${won?.text}(${won?.kind}) → 加押 ${now?.text}(${now?.kind}) → 减回 ${back.lamps[scene.cell]?.text}(${back.lamps[scene.cell]?.kind}) → 减押 ${lowered.lamps[scene.cell]?.text || '空'}(${lowered.lamps[scene.cell]?.kind || '-'}) → 清押 灯上 ${leftovers.length} 个数字`);
+      } finally {
+        await adjust.close();
+      }
+      if (problems.length > 0) ownFailures.push(`${tag} #304 ${scene.label}：${problems.join('；')}`);
+      else console.log(`通过 ${tag} #304 ${scene.label} 三态`);
+    }
   }
 } finally {
   await browser.close();
