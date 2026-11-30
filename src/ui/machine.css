@@ -121,6 +121,12 @@
   letter-spacing: 0.04em;
   text-align: left;
   white-space: nowrap;
+  overflow: hidden;
+}
+.mc-board .m35-machine-info .mc-growth-toggle span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mc-board .m35-machine-info .mc-growth-toggle:hover,
 .mc-board .m35-machine-info .mc-growth-toggle:focus-visible {
