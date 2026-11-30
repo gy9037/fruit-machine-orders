@@ -22,6 +22,7 @@ const WINDOWS = [
 ];
 const AWARD_ORDER = ['bar', 'seven', 'star', 'bell', 'watermelon', 'papaya', 'orange', 'apple'];
 const TODAY = '2026-11-17';
+const LEGEND = '灯上数字是按现在押分命中可得，上局所得看上局收获';
 
 function awardIds(config) {
   const rank = (id) => {
@@ -127,6 +128,23 @@ function finish(domain, envelope, config, state, id) {
   return { save: pack(envelope, state, id), state: decoded.state ?? state };
 }
 
+/** 灯面应写的数字：每盏已押灯按当前押分、组件和旧尾数的单灯命中可得（与 UI 紧凑写法相同，只有单一数量时才写）。 */
+function lampTexts(previewMod, config, state) {
+  const out = {};
+  for (const cell of config.machine.cells) {
+    if (cell.symbolId === null || (state.machine.bets[cell.symbolId] ?? 0) <= 0) continue;
+    const live = previewMod.cellReward(config, state, cell.index).live.filter((amount) => amount.qty > 0);
+    if (live.length === 1) out[String(cell.index)] = `${live[0].qty}${live[0].unit}`;
+  }
+  return out;
+}
+
+function withBet(state, symbolId, delta) {
+  const next = structuredClone(state);
+  next.machine.bets = { ...next.machine.bets, [symbolId]: Math.max(0, (next.machine.bets[symbolId] ?? 0) + delta) };
+  return next;
+}
+
 function expectLines(previewMod, config, state) {
   const panel = Object.fromEntries(awardIds(config).map((id) => [
     id,
@@ -160,6 +178,37 @@ async function buildSaves() {
     state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
     return state;
   };
+  const mixedTrain = () => {
+    let state = baseState(domain, config, 'm280-train');
+    state.machine = {
+      ...state.machine,
+      level: 2,
+      upgradeTxnId: 'train-mixed-280',
+      ruleProfile: 'mixed',
+      bets: { ...state.machine.bets, apple: 1, papaya: 1 },
+    };
+    state.growth = { ...state.growth, machineLevelPeak: 2 };
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: 500 });
+    state.rng = domain.createRng([123, 267, 3, 1]);
+    state = send(domain, config, state, { type: 'StartSpin' });
+    const grant = state.machine.pendingSpin.fruitGrant;
+    if (grant.apple !== 32 || grant.papaya !== 30) throw new Error(`混合火车入库不是苹果 32、木瓜 30：${JSON.stringify(grant)}`);
+    if (JSON.stringify(state.machine.pendingSpin.rule?.train?.route) !== JSON.stringify([4, 5, 6])) {
+      throw new Error(`混合火车路线不是 [4,5,6]：${JSON.stringify(state.machine.pendingSpin.rule?.train?.route)}`);
+    }
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
+  const carriedOrange = () => {
+    let state = baseState(domain, config, 'm280-carry');
+    state.inventory.remainders = { ...state.inventory.remainders, orange: 20 };
+    state = send(domain, config, state, { type: 'SetBet', symbolId: 'orange', amount: 1 });
+    state = seedStop(domain, config, state, 'orange_small');
+    state = send(domain, config, state, { type: 'InsertCoins', amountMinor: 100 });
+    state = send(domain, config, state, { type: 'StartSpin' });
+    state = send(domain, config, state, { type: 'CompleteSpin', spinId: state.machine.pendingSpin.spinId });
+    return state;
+  };
   const residue = () => {
     let state = baseState(domain, config, 'm280-residue');
     const def = config.items.find((item) => item.id === 'efficiency');
@@ -185,6 +234,8 @@ async function buildSaves() {
     apple: settle('m280-apple', 'apple_big_1'),
     points: settle('m280-points', 'bell_big_1'),
     orange: settleSymbol('m280-orange', 'orange', 1, 'orange_small', 100),
+    carry: carriedOrange(),
+    train: mixedTrain(),
     residue: residue(),
   };
   const packed = {};
@@ -192,7 +243,17 @@ async function buildSaves() {
   for (const [name, state] of Object.entries(scenes)) {
     const done = finish(domain, envelope, config, state, name);
     packed[name] = done.save;
-    expected[name] = expectLines(previewMod, config, done.state);
+    expected[name] = { ...expectLines(previewMod, config, done.state), lamps: lampTexts(previewMod, config, done.state) };
+  }
+  // #311：改押、调回原值、再减押时，每一步灯面应写的数字都按当时押分重算，不读上局快照。
+  expected.adjust = {};
+  for (const [name, symbolId] of [['orange', 'orange'], ['train', 'apple'], ['residue', 'bell']]) {
+    const state = finish(domain, envelope, config, scenes[name], name).state;
+    expected.adjust[name] = {
+      settled: lampTexts(previewMod, config, state),
+      raised: lampTexts(previewMod, config, withBet(state, symbolId, 1)),
+      lowered: lampTexts(previewMod, config, withBet(state, symbolId, -1)),
+    };
   }
   const appleCell = config.machine.cells.find((cell) => cell.symbolId === 'apple' && cell.multiplier === 5);
   const ruleView = previewMod.cellReward(config, scenes.bet, appleCell.index);
@@ -309,10 +370,17 @@ function measureScript(expected) {
   }
   const gainValue = document.querySelector('[data-testid=mc-result-gain] b');
   if (gainValue instanceof HTMLElement) {
-    const gainStyle = getComputedStyle(gainValue);
-    const line = Number.parseFloat(gainStyle.lineHeight);
-    const gainHeight = gainValue.getBoundingClientRect().height;
-    if (Number.isFinite(line) && gainHeight > line * 1.25) problems.push(`本局所得栏折成多行 ${Math.round(gainHeight)}px > ${Math.round(line)}px`);
+    const rows = [...gainValue.querySelectorAll('span')];
+    const targets = rows.length > 0 ? rows : [gainValue];
+    for (const el of targets) {
+      if (!(el instanceof HTMLElement)) continue;
+      const gainStyle = getComputedStyle(el);
+      const line = Number.parseFloat(gainStyle.lineHeight);
+      const gainHeight = el.getBoundingClientRect().height;
+      if (Number.isFinite(line) && line > 0 && gainHeight > line * 1.25) {
+        problems.push(`本局所得栏折成多行 ${Math.round(gainHeight)}px > ${Math.round(line)}px「${el.textContent?.trim() ?? ''}」`);
+      }
+    }
   }
   return problems;
 }
@@ -347,9 +415,12 @@ const shots = [
   ['apple', '结算苹果'],
   ['points', '结算积分'],
   ['orange', '结算橘子'],
+  ['carry', '尾数橘子8个'],
+  ['train', '混合火车'],
   ['residue', '节能三级积分'],
 ];
-const failures = [];
+const ownFailures = [];
+const priorFailures = [];
 try {
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
@@ -378,10 +449,32 @@ try {
           if (text?.trim() !== '机台积分 +40 分') problems.push(`积分结算文案是「${text}」`);
           if (!summary?.includes('机台积分 +')) problems.push(`积分局大字是「${summary}」`);
         }
+        if (name === 'carry') {
+          const shown = await page.evaluate(() => {
+            const lamp = [...document.querySelectorAll('.m35-lamp')].find((el) => {
+              const text = el.getAttribute('aria-label') ?? '';
+              return text.includes('本局落点') && text.includes('橘子');
+            });
+            return {
+              yield: lamp?.querySelector('.m35-lamp-yield')?.textContent ?? '',
+              mult: lamp?.querySelector('.m35-lamp-inner-mult')?.textContent ?? '',
+              label: lamp?.getAttribute('aria-label') ?? '',
+            };
+          });
+          const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
+          const digits = await page.locator('[data-testid=machine-harvest-readout]').getAttribute('data-value');
+          if (shown.mult !== '×3') problems.push(`小橘子倍率标是「${shown.mult}」`);
+          const carryCell = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].find((el) => (el.getAttribute('aria-label') ?? '').includes('本局落点'))?.getAttribute('data-cell-index') ?? '');
+          const want = expected.carry.lamps[carryCell] ?? '';
+          if (shown.yield !== want || want === '8个') problems.push(`小橘子灯上可见数字是「${shown.yield}」，应为下一次命中可得「${want}」，不是上局 8个`);
+          if (!shown.label.includes('上局得橘子 8 个')) problems.push(`尾数橘子落点提示是「${shown.label}」`);
+          if (!gain?.includes('橘子 +8 个')) problems.push(`尾数橘子所得栏是「${gain}」`);
+          if (digits !== '0008') problems.push(`尾数橘子数码 data-value 是「${digits}」`);
+        }
         if (name === 'orange') {
           const label = await page.evaluate(() => [...document.querySelectorAll('.m35-lamp')].map((el) => el.getAttribute('aria-label') ?? '').find((text) => text.includes('本局落点') && text.includes('橘子')) ?? '');
-          if (!label.includes('本局得橘子 7 个')) problems.push(`橘子落点提示是「${label}」`);
-          if (label.includes('本局得橘子 8 个') || label.includes('本局押 1 分得橘子 8 个')) problems.push('橘子落点把下一局的 8 个写成了本局');
+          if (!label.includes('上局得橘子 7 个')) problems.push(`橘子落点提示是「${label}」`);
+          if (label.includes('上局得橘子 8 个') || label.includes('本局押 1 分得橘子 8 个')) problems.push('橘子落点把下一局的 8 个写成了上局');
           const gain = await page.locator('[data-testid=mc-result-gain]').textContent();
           if (!gain?.includes('橘子 +7 个')) problems.push(`橘子所得栏是「${gain}」`);
           const digits = await page.locator('[data-testid=machine-harvest-readout]').getAttribute('data-value');
@@ -395,9 +488,9 @@ try {
           const head = await page.locator('[data-testid=mc-rewards] .m35-panel-head').textContent();
           const summary = await page.locator('[data-testid=mc-result-summary]').textContent();
           if (!summary?.includes('机台积分 +')) problems.push(`积分局大字是「${summary}」`);
-          if (!label.includes('本局得机台积分 21 分')) problems.push(`零头积分落点提示是「${label}」`);
+          if (!label.includes('上局得机台积分 21 分')) problems.push(`零头积分落点提示是「${label}」`);
           if (!label.includes('另有零头 0.05 币存进机台')) problems.push(`零头积分落点没有零头句：「${label}」`);
-          if (label.includes('本局得机台积分 22 分')) problems.push('零头积分仍把整分差 22 写成上局积分');
+          if (label.includes('上局得机台积分 22 分')) problems.push('零头积分仍把整分差 22 写成上局积分');
           const residue = await page.locator('[data-testid=mc-result-residue]').textContent();
           const ledNote = await page.locator('[data-testid=harvest-residue]').textContent();
           if (!gain?.includes('机台积分 +21 分')) problems.push(`零头积分所得栏是「${gain}」`);
@@ -405,10 +498,55 @@ try {
           if (ledNote?.trim() !== '另有零头 0.05 币存进机台') problems.push(`数码屏零头句是「${ledNote}」`);
           if (digits !== '0021') problems.push(`零头积分数码 data-value 是「${digits}」`);
           if (credit !== '0022') problems.push(`可用机台分 data-value 是「${credit}」`);
-          if (!head?.includes('装了组件后实际以押分预览为准')) problems.push(`组件提示是「${head}」`);
+          if (head?.includes('押分预览')) problems.push(`奖表仍指向押分预览：「${head}」`);
+          if (!head?.includes(LEGEND)) problems.push(`奖表图例是「${head}」`);
+          const bellYield = await page.evaluate(() => {
+            const lamp = [...document.querySelectorAll('.m35-lamp')].find((el) => {
+              const text = el.getAttribute('aria-label') ?? '';
+              return text.includes('本局落点') && text.includes('铃铛');
+            });
+            return { text: lamp?.querySelector('.m35-lamp-yield')?.textContent ?? '', index: lamp?.getAttribute('data-cell-index') ?? '' };
+          });
+          if (bellYield.text !== expected.residue.lamps[bellYield.index]) problems.push(`铃铛灯上可见数字是「${bellYield.text}」，应为下一次命中可得「${expected.residue.lamps[bellYield.index]}」`);
         }
-        if (problems.length > 0) failures.push(`${tag} ${label}：${problems.join('；')}`);
-        else console.log(`通过 ${tag} ${label} → ${file}`);
+        const fit = await page.evaluate(() => {
+          const problems = [];
+          const shown = {};
+          for (const lamp of document.querySelectorAll('.m35-lamp')) {
+            const index = lamp.getAttribute('data-cell-index') ?? '';
+            const yieldEl = lamp.querySelector('.m35-lamp-yield');
+            const text = yieldEl?.textContent ?? '';
+            shown[index] = text;
+            if (!(yieldEl instanceof HTMLElement) || !text.trim()) continue;
+            const box = lamp.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(yieldEl);
+            for (const rect of range.getClientRects()) {
+              if (rect.width < 1 || rect.height < 1) continue;
+              const left = box.left - rect.left;
+              const right = rect.right - box.right;
+              const top = box.top - rect.top;
+              const bottom = rect.bottom - box.bottom;
+              if (left > 0.5 || right > 0.5 || top > 0.5 || bottom > 0.5) {
+                problems.push(`灯 ${index}「${text}」越出灯格 左${left.toFixed(1)} 右${right.toFixed(1)} 上${top.toFixed(1)} 下${bottom.toFixed(1)}，灯格 ${box.width.toFixed(1)}×${box.height.toFixed(1)}`);
+              }
+            }
+          }
+          return { problems, shown };
+        });
+        if (fit.problems.length > 0) ownFailures.push(`${tag} ${label} 灯格几何：${fit.problems.join('；')}`);
+        if (name === 'train') {
+          const trainProblems = [];
+          for (const index of ['4', '5', '6']) {
+            if (fit.shown[index] !== expected.train.lamps[index]) trainProblems.push(`灯 ${index} 可见数字是「${fit.shown[index] ?? ''}」，应为单灯命中可得「${expected.train.lamps[index] ?? ''}」`);
+          }
+          if (fit.shown['4'] !== '20个') trainProblems.push(`苹果 ×5 灯押 1 分命中可得应为 20个，页面是「${fit.shown['4'] ?? ''}」`);
+          const whole = Object.entries(fit.shown).filter(([, text]) => text === '32个' || text.includes('、'));
+          if (whole.length > 0) trainProblems.push(`整局合计或多果出现在灯上：${whole.map(([index, text]) => `${index}「${text}」`).join('、')}`);
+          if (trainProblems.length > 0) ownFailures.push(`${tag} ${label} 逐灯所得：${trainProblems.join('；')}`);
+        }
+        if (problems.length > 0) priorFailures.push(`${tag} ${label}：${problems.join('；')}`);
+        if (problems.length === 0 && fit.problems.length === 0 && !(name === 'train' && ownFailures.some((line) => line.startsWith(`${tag} ${label}`)))) console.log(`通过 ${tag} ${label} → ${file}`);
       } finally {
         await context.close();
       }
@@ -436,10 +574,106 @@ try {
       if (dialog.includes('币机台积分')) problems.push('规则弹窗仍写币机台积分');
       const file = join(outDir, `${tag}-规则弹窗.png`);
       await page.screenshot({ path: file });
-      if (problems.length > 0) failures.push(`${tag} 规则弹窗：${problems.join('；')}`);
+      if (problems.length > 0) priorFailures.push(`${tag} 规则弹窗：${problems.join('；')}`);
       else console.log(`通过 ${tag} 规则弹窗 → ${file}`);
     } finally {
       await context.close();
+    }
+    // #304 / #311：上局入库后从正常入口加押、调回原值、减押、清押。每一步灯面都只写当时押分的命中可得，与模块重算逐灯相同。
+    const lampsNow = (page) => page.evaluate(() => {
+      const out = {};
+      const problems = [];
+      for (const lamp of document.querySelectorAll('.m35-lamp')) {
+        const index = lamp.getAttribute('data-cell-index') ?? '';
+        const el = lamp.querySelector('.m35-lamp-yield');
+        out[index] = { text: el?.textContent ?? '', kind: el?.getAttribute('data-yield-kind') ?? '', label: lamp.getAttribute('aria-label') ?? '' };
+        if (!(el instanceof HTMLElement) || !(el.textContent ?? '').trim()) continue;
+        const box = lamp.getBoundingClientRect();
+        const own = el.getBoundingClientRect();
+        if (own.left < box.left - 0.5 || own.right > box.right + 0.5 || own.top < box.top - 0.5 || own.bottom > box.bottom + 0.5) problems.push(`灯 ${index}「${el.textContent}」越出灯格`);
+        if (el.scrollWidth > el.clientWidth + 1) problems.push(`灯 ${index}「${el.textContent}」被截断`);
+      }
+      return { lamps: out, problems, head: document.querySelector('[data-testid=mc-rewards] .m35-panel-head')?.textContent ?? '', gain: document.querySelector('[data-testid=mc-result-gain]')?.textContent ?? '' };
+    });
+    /** 页面灯面与模块重算逐灯比对；有数字就要有图例，没有就不出图例；不能出现 settled。 */
+    const compare = (step, seen, want, problems) => {
+      const shown = Object.fromEntries(Object.entries(seen.lamps).filter(([, lamp]) => lamp.text).map(([index, lamp]) => [index, lamp.text]));
+      if (JSON.stringify(shown) !== JSON.stringify(want)) problems.push(`${step}：灯面 ${JSON.stringify(shown)}，应为 ${JSON.stringify(want)}`);
+      const odd = Object.entries(seen.lamps).filter(([, lamp]) => lamp.text && lamp.kind !== 'preview');
+      if (odd.length > 0) problems.push(`${step}：有非当前命中可得的灯 ${odd.map(([index, lamp]) => `${index}(${lamp.kind})`).join('、')}`);
+      const legend = seen.head.includes(LEGEND);
+      if (legend !== Object.keys(want).length > 0) problems.push(`${step}：奖表图例「${seen.head}」`);
+      problems.push(...seen.problems.map((line) => `${step}：${line}`));
+    };
+    const adjustScenes = [
+      { name: 'orange', label: '橘子', cell: '11', settled: '7个', pastLabel: '上局得橘子 7 个', gain: '橘子 +7 个', symbol: 'orange' },
+      { name: 'train', label: '混合火车', cell: '4', settled: '32个', pastLabel: '上局整局得', gain: '苹果 +32 个', symbol: 'apple' },
+      { name: 'residue', label: '节能三级积分', cell: '1', settled: '21分', pastLabel: '上局得机台积分 21 分', gain: '机台积分 +21 分', symbol: 'bell' },
+    ];
+    for (const scene of adjustScenes) {
+      const want = expected.adjust[scene.name];
+      const adjust = await browser.newContext({ viewport });
+      await adjust.addInitScript((seed) => {
+        localStorage.setItem('fmo:v1:slotA', seed.slot);
+        localStorage.setItem('fmo:v1:head', seed.head);
+        localStorage.setItem('fmo:v1:ui', seed.ui);
+        localStorage.setItem('fmo:v1:guide', seed.guide);
+        localStorage.setItem('fmo:v1:settings', seed.settings);
+      }, packed[scene.name]);
+      const page = await adjust.newPage();
+      page.on('pageerror', (error) => console.error('PAGE', error));
+      const problems = [];
+      const checkLabel = (step, seen) => {
+        const label = seen.lamps[scene.cell]?.label ?? '';
+        if (!label.includes(scene.pastLabel) || label.includes('本局得') || label.includes('本局整局得')) problems.push(`${step}：中奖格读屏「${label}」`);
+        if (!seen.gain.includes(scene.gain)) problems.push(`${step}：结果卡「${seen.gain}」`);
+      };
+      try {
+        await openMachine(page);
+        const before = await lampsNow(page);
+        compare('上局入库', before, want.settled, problems);
+        checkLabel('上局入库', before);
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-1上局入库.png`) });
+
+        await page.locator(`[data-action=bet-inc][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        const raised = await lampsNow(page);
+        compare('加押后', raised, want.raised, problems);
+        checkLabel('加押后', raised);
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-2加押预览.png`) });
+
+        await page.locator(`[data-action=bet-dec][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        const back = await lampsNow(page);
+        compare('调回原值', back, want.settled, problems);
+        checkLabel('调回原值', back);
+        if (back.lamps[scene.cell]?.text === scene.settled && want.settled[scene.cell] !== scene.settled) problems.push(`调回原值：中奖格切回上局「${scene.settled}」`);
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-3调回原值.png`) });
+
+        await page.locator(`[data-action=bet-dec][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        const lowered = await lampsNow(page);
+        compare('减押后', lowered, want.lowered, problems);
+        checkLabel('减押后', lowered);
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-4减押预览.png`) });
+
+        // 单押一种时减押已到 0，「清空」键会变回「上次」。先加回上局押分，再用清空键清押。
+        await page.locator(`[data-action=bet-inc][data-arg=${scene.symbol}]`).click();
+        await page.waitForTimeout(120);
+        await page.locator('[data-testid=bets-clear]').click();
+        await page.waitForTimeout(120);
+        const cleared = await lampsNow(page);
+        compare('清押后', cleared, {}, problems);
+        if (cleared.lamps[scene.cell]?.label.includes('下一局')) problems.push(`清押后：中奖格读屏「${cleared.lamps[scene.cell]?.label}」`);
+        checkLabel('清押后', cleared);
+        await page.screenshot({ path: join(outDir, `${tag}-304-${scene.label}-5清押.png`) });
+        const at = (seen) => seen.lamps[scene.cell]?.text || '空';
+        console.log(`#304 ${tag} ${scene.label}：上局入库（结果卡 ${scene.gain}）中奖格 ${at(before)} → 加押 ${at(raised)} → 调回原值 ${at(back)} → 减押 ${at(lowered)} → 清押 灯上 ${Object.values(cleared.lamps).filter((lamp) => lamp.text).length} 个数字`);
+      } finally {
+        await adjust.close();
+      }
+      if (problems.length > 0) ownFailures.push(`${tag} #304 ${scene.label}：${problems.join('；')}`);
+      else console.log(`通过 ${tag} #304 ${scene.label} 改押与调回`);
     }
   }
 } finally {
@@ -447,8 +681,7 @@ try {
 }
 
 writeFileSync(join(outDir, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);
-if (failures.length > 0) {
-  console.error(failures.join('\n'));
-  process.exit(1);
-}
+console.log(ownFailures.length > 0 ? `本单断言失败：\n${ownFailures.join('\n')}` : '本单断言：通过');
+console.log(priorFailures.length > 0 ? `既有检查失败：\n${priorFailures.join('\n')}` : '既有检查：通过');
+if (ownFailures.length > 0 || priorFailures.length > 0) process.exit(1);
 console.log(`截图目录 ${outDir}`);

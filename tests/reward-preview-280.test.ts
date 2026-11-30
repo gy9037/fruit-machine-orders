@@ -285,8 +285,8 @@ describe('#280 奖励按实际所得', () => {
     expect(h.root.querySelector<HTMLInputElement>('[data-testid=bet-orange] .m35-bet-input')?.value).toBe('1');
     const won = h.root.querySelector(`.m35-lamp[data-cell-index="${result.cell.index}"]`);
     expect(won?.classList.contains('is-win')).toBe(true);
-    expect(label).toContain('本局得橘子 7 个');
-    expect(label).not.toContain('本局得橘子 8 个');
+    expect(label).toContain('上局得橘子 7 个');
+    expect(label).not.toContain('上局得橘子 8 个');
     expect(label).not.toContain('本局押 1 分得橘子 8 个');
     expect(label).toContain('下一局押 1 分得橘子 8 个');
     expect(h.text('[data-testid=mc-result-gain]')).toContain('橘子 +7 个');
@@ -313,7 +313,7 @@ describe('#280 奖励按实际所得', () => {
     expect(snap.points).toBe(21);
     expect(snap.residue).toBe('另有零头 0.05 币存进机台');
     expect(pending.pointGrant * pending.credit!.rate.den - snap.points * pending.credit!.rate.num).toBe(5);
-    const sentence = '本局得机台积分 21 分，另有零头 0.05 币存进机台';
+    const sentence = '上局得机台积分 21 分，另有零头 0.05 币存进机台';
     const show = async (current: GameState) => {
       const view = await mount({ config, state: current });
       openMachine(view);
@@ -328,7 +328,10 @@ describe('#280 奖励按实际所得', () => {
     expect(settled.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('data-value')).toBe('0021');
     expect(settled.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('aria-label')).toContain('另有零头 0.05 币存进机台');
     expect(settled.root.querySelector('[data-testid=machine-credit-readout]')?.getAttribute('data-value')).toBe('0022');
-    expect(settled.text('[data-testid=mc-rewards]')).toContain('装了组件后实际以押分预览为准');
+    expect(settled.text('[data-testid=mc-rewards]')).not.toContain('押分预览');
+    expect(settled.text('[data-testid=mc-rewards]')).toContain('灯上数字是按现在押分命中可得');
+    // #311：灯面写下一次押 1 分命中可得（含新零头），上局 21 分只在读屏、上局收获和明细。
+    expect(settled.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"] .m35-lamp-yield`)?.textContent).toBe(`${pointQty(cellReward(config, d.s(), cell.index).live)}分`);
     settled.click('[data-testid=machine-detail]');
     expect(settled.text('[data-testid=settle-points]')).toContain('机台积分 +21 分');
     expect(settled.text('[data-testid=settle-points]')).toContain('另有零头 0.05 币存进机台');
@@ -386,7 +389,7 @@ describe('#280 奖励按实际所得', () => {
     expect(h.root.querySelector('[data-testid=machine-harvest-readout]')?.getAttribute('data-value')).toBe(String(stored).padStart(4, '0'));
     for (const cell of pair) {
       const lamp = h.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"]`)?.getAttribute('aria-label') ?? '';
-      expect(lamp).toContain(`本局整局得橘子 ${stored} 个`);
+      expect(lamp).toContain(`上局整局得橘子 ${stored} 个`);
       expect(lamp).not.toContain(`橘子 ${separate} 个`);
     }
     h.game.close();
@@ -448,7 +451,7 @@ describe('#280 奖励按实际所得', () => {
     const h = await mount({ config, state: decoded.state });
     openMachine(h);
     const label = h.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"]`)?.getAttribute('aria-label') ?? '';
-    expect(label).toContain('本局得苹果 50 个、橘子 31 个、木瓜 25 个、西瓜 12 个');
+    expect(label).toContain('上局得苹果 50 个、橘子 31 个、木瓜 25 个、西瓜 12 个');
     expect(label).not.toContain('机台积分');
     const gain = h.text('[data-testid=mc-result-gain]');
     expect(gain).toContain('苹果 +50 个');
@@ -535,9 +538,104 @@ describe('#280 奖励按实际所得', () => {
     const stored = h.state().machine.lastSpin?.fruitGrant.apple;
     const first = h.root.querySelector('.m35-lamp[data-cell-index="4"]')?.getAttribute('aria-label') ?? '';
     const second = h.root.querySelector('.m35-lamp[data-cell-index="5"]')?.getAttribute('aria-label') ?? '';
-    expect(first).toContain(`本局整局得苹果 ${stored} 个`);
-    expect(second).toContain(`本局整局得苹果 ${stored} 个`);
+    expect(first).toContain(`上局整局得苹果 ${stored} 个`);
+    expect(second).toContain(`上局整局得苹果 ${stored} 个`);
     expect(h.text('[data-testid=mc-result-gain]')).toContain(`苹果 +${stored} 个`);
+    h.game.close();
+  });
+
+  it('混合火车入库后每盏灯只写自己单灯命中可得：整局苹果 32、木瓜 30 只在上局收获', async () => {
+    const state = newState(config);
+    state.machine = {
+      ...state.machine,
+      level: 2,
+      upgradeTxnId: 'train-mixed-280',
+      ruleProfile: 'mixed',
+      bets: { ...state.machine.bets, apple: 1, papaya: 1 },
+    };
+    state.growth = { ...state.growth, machineLevelPeak: 2 };
+    const d = driver(config, state);
+    d.ok({ type: 'InsertCoins', amountMinor: 500 });
+    const ready = d.s();
+    ready.rng = createRng([123, 267, 3, 1]);
+    const h = await mount({ config, state: ready });
+    openMachine(h);
+    expect(h.game.dispatch({ type: 'StartSpin' }).ok).toBe(true);
+    const pending = h.state().machine.pendingSpin!;
+    expect(pending.rule?.train?.route).toEqual([4, 5, 6]);
+    expect(h.game.dispatch({ type: 'CompleteSpin', spinId: pending.spinId }).ok).toBe(true);
+    h.app.ui.spin = null;
+    h.app.render();
+    const grant = h.state().machine.lastSpin?.fruitGrant ?? {};
+    expect(grant.apple).toBe(32);
+    expect(grant.papaya).toBe(30);
+    const textAt = (index: number) => h.root.querySelector(`.m35-lamp[data-cell-index="${index}"] .m35-lamp-yield`)?.textContent ?? '';
+    const single = (index: number) => {
+      const live = cellReward(config, h.state(), index).live.filter((amount) => amount.qty > 0);
+      expect(live).toHaveLength(1);
+      return `${live[0]!.qty}${live[0]!.unit}`;
+    };
+    expect(textAt(4)).toBe('20个');
+    for (const index of [4, 5, 6]) expect(textAt(index)).toBe(single(index));
+    const painted = [...h.root.querySelectorAll('.m35-lamp-yield')].map((el) => el.textContent ?? '');
+    expect(painted).not.toContain('32个');
+    expect(painted.some((text) => text.includes('、'))).toBe(false);
+    // 灯格几何在 scripts/capture-machine-280.mjs 的「混合火车」场景里用 getClientRects 核对。这里的 DOM 不排版。
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('苹果 +32 个');
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('木瓜 +30 个');
+    h.game.close();
+  });
+
+  it('旧尾数 0.20 币、小橘子押 1 分：开转前灯上写 8 个、真入库 8 个，不只是 ×3；入库后改写下一次命中可得', async () => {
+    const carried = newState(config);
+    carried.inventory.remainders.orange = 20;
+    carried.machine.bets.orange = 1;
+    const cell = cellBy('orange', 3);
+    const preview = cellReward(config, carried, cell.index);
+    expect(fruitQty(preview.live, 'orange')).toBe(8);
+    const before = await mount({ config, state: structuredClone(carried) });
+    openMachine(before);
+    const shown = before.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"] .m35-lamp-yield`)?.textContent ?? '';
+    const mult = before.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"] .m35-lamp-inner-mult`)?.textContent ?? '';
+    expect(mult).toBe('×3');
+    expect(shown).toBe('8个');
+    before.game.close();
+
+    const result = play('orange_small', { orange: 1 }, carried);
+    expect(result.after.inventory.fruits.orange).toBe(8);
+    const settled = await mount({ config, state: result.after });
+    openMachine(settled);
+    const won = settled.root.querySelector(`.m35-lamp[data-cell-index="${result.cell.index}"]`);
+    expect(won?.querySelector('.m35-lamp-inner-mult')?.textContent).toBe('×3');
+    const next = fruitQty(cellReward(config, result.after, result.cell.index).live, 'orange');
+    expect(next).toBe(7);
+    expect(won?.querySelector('.m35-lamp-yield')?.textContent ?? '').toBe(`${next}个`);
+    expect(won?.getAttribute('aria-label') ?? '').toContain('上局得橘子 8 个');
+    expect(settled.text('[data-testid=mc-result-gain]')).toContain('橘子 +8 个');
+    settled.game.close();
+  });
+
+  it('装了组件后奖表不再指向已移除的押分预览，图例指向灯上的当前命中可得；上局 21 分在上局收获', async () => {
+    const base = withItems(newState(config), config, [{ defId: 'efficiency', slot: 'slot_1', upgrade: { pathId: 'efficiency', level: 3 } }]);
+    const cell = config.machine.cells.find((item) => item.id === 'bell_big_1')!;
+    let state: GameState = { ...base, machine: { ...base.machine, bets: { ...base.machine.bets, bell: 1 } } };
+    state = seedNextStop(state, config, 'bell_big_1');
+    const d = driver(config, state);
+    d.ok({ type: 'InsertCoins', amountMinor: 185 });
+    d.ok({ type: 'StartSpin' });
+    const pending = d.s().machine.pendingSpin!;
+    d.ok({ type: 'CompleteSpin', spinId: pending.spinId });
+    const snap = snapshotPoints(pending.pointGrant, pending.credit!.rate, 100);
+    expect(snap.points).toBe(21);
+    expect(snap.residue).toBe('另有零头 0.05 币存进机台');
+    const h = await mount({ config, state: d.s() });
+    openMachine(h);
+    expect(h.root.querySelector('[data-testid=bet-reward-preview]')).toBeNull();
+    const head = h.text('[data-testid=mc-rewards]');
+    expect(head).not.toContain('押分预览');
+    expect(head).toContain('灯上数字是按现在押分命中可得，上局所得看上局收获');
+    expect(h.root.querySelector(`.m35-lamp[data-cell-index="${cell.index}"] .m35-lamp-yield`)?.textContent).toBe(`${pointQty(cellReward(config, h.state(), cell.index).live)}分`);
+    expect(h.text('[data-testid=mc-result-gain]')).toContain('机台积分 +21 分');
     h.game.close();
   });
 
