@@ -1,9 +1,10 @@
 # DR-003：T5—T7 实现 PR 的常设合并授权
 
-- 状态：Accepted
+- 状态：Superseded
 - 日期：2026-10-19
 - 决定者：用户（Gavin）
 - 关联：[Issue #2](https://github.com/gy9037/fruit-machine-orders/issues/2)、[DR-002](DR-002-M1规则包与经济基线.md)、[AGENTS.md](../../AGENTS.md)
+- 替代关系：被 [DR-017](DR-017-升级规范v2.0与合并通知调整.md) 替代（2026-11-30）
 
 ## 背景
 
