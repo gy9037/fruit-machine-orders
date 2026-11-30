@@ -2329,7 +2329,9 @@ export class App {
     const active = this.opts.root.ownerDocument.activeElement;
     // Chrome 会让无可聚焦子项的滚动容器（如果品全禁用的接待水果栅格）可 Tab 聚焦；它不在列表里，
     // 按文档顺序移到该方向最近的一项，避免跳过相邻项或在它与末项之间来回。
-    if (active instanceof HTMLElement && dlg.contains(active) && !items.includes(active) && !active.hasAttribute('tabindex')) {
+    // 回看卡标题（tabindex=-1，打开时拿焦点）在对话框中段，Tab 同样接着走到卡里的「关闭」，不跳回对话框开头。
+    const flowOn = active instanceof HTMLElement && (!active.hasAttribute('tabindex') || active.closest('.growth-stage-notice.is-review') !== null);
+    if (active instanceof HTMLElement && dlg.contains(active) && !items.includes(active) && flowOn) {
       const ahead = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
       const near = items.filter((el) => (active.compareDocumentPosition(el) & ahead) !== 0);
       e.preventDefault();
@@ -2965,6 +2967,10 @@ export class App {
       case 'growth-stage-review':
         this.ui.growthStageReview = !this.ui.growthStageReview;
         this.render();
+        // 打开时焦点进回看卡标题，读屏先读到卡片；关闭后回到「回看」。
+        this.regions.quickorders.querySelector<HTMLElement>(this.ui.growthStageReview
+          ? '[data-testid=growth-stage-notice-review-title]'
+          : '[data-testid=growth-stage-review]')?.focus();
         return;
       case 'growth-expand':
         this.ui.growthOpen = true;
