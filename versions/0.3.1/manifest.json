@@ -1,0 +1,11 @@
+{
+  "workspace_version": "0.3.1",
+  "standard_version": "v2.0",
+  "generator_version": "0.1.0",
+  "core_digest": "sha256:eaeed1556e8a26c4c871236fe2199eb2a5e5194733245aabeb2b716b7b7d6b65",
+  "overrides_digest": "sha256:0bc60047b3232f1106abdf50622c3adf7c8ed4722ede90dff428af67df0e577f",
+  "agents_digest": "sha256:fcc4cf30cd3f833d16440372afa8202656c8d4481336e579104b5ba3f70b646a",
+  "standard_digest": "sha256:1ff86cca01b22e3a1dc448891d8a986dc0f5d398de63438645d73fa564281302",
+  "skills_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "roles_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

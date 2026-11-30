@@ -1,5 +1,68 @@
 # 《这台水果机不对劲》项目状态
 
+## Critical Areas
+合并即部署：否
+- AGENTS.md
+- PROJECT.md
+- overrides.md
+- .workspace.lock
+- .standards/**
+- versions/**
+- .codex/**
+- .github/**
+- package.json
+- package-lock.json
+- .nvmrc
+- tsconfig.json
+- vite.config.ts
+- index.html
+- scripts/check-dist*
+- config/**
+- src/persistence/**
+- src/app/store.ts
+- src/app/writer.ts
+- src/app/browser.ts
+- src/app/fresh.ts
+- src/app/config.ts
+- src/domain/*migration*.ts
+- src/domain/state.ts
+- src/domain/invariants.ts
+- src/domain/recovery.ts
+- src/domain/machine.ts
+- src/domain/machine-rules.ts
+- src/domain/rtp.ts
+- src/domain/rtp-audit.ts
+- src/domain/rng.ts
+- src/domain/credit.ts
+- src/domain/orders.ts
+- src/domain/order-gate.ts
+- src/domain/shop.ts
+- src/domain/fruit-reserve.ts
+- src/domain/daily-income.ts
+- src/domain/daily-ceiling.ts
+- src/domain/first-repair*.ts
+- src/domain/upgrades.ts
+- src/domain/upgrade-rules.ts
+- src/domain/components.ts
+- src/domain/catalog/**
+- src/domain/config/**
+- docs/requirements.md
+- docs/first-stage.md
+- docs/research/**
+- docs/plan/**
+- docs/design/numbers-spec.md
+- docs/decisions/**
+
+## Critical Areas 说明
+
+规范 v2.0 起，上方清单决定合并档位：PR 改到清单内任一路径（含重命名前路径），或拿不准是否涉及，走第二档由用户确认；格式由工作台读取，只能写路径行，说明写在本节。
+
+- 协作规则自身：AGENTS.md、PROJECT.md、overrides.md、规范快照与锁、执行端规则、PR 模板。
+- 依赖与构建：依赖清单与锁文件、Node 版本、TypeScript／Vite 配置、dist 检查脚本（对应原 DR-003 第 3 项）。
+- 关键数据与玩法：结算（机台、RTP、随机数、分账）、存档与迁移（persistence、存档写入、清档入口、各类 migration）、订单计时、资金与库存（收购、兜售、日收入上限）、首修与升级、目录与配置（含 `config/` 经济参数）。
+- 规则与经济文档：requirements、first-stage、原机调研、plan、数值规格和全部 DR（对应原 DR-003 第 2 项）。
+- 其余待识别：UI、美术与音频接入目前不登记；改动若实际影响上述数据或规则，按涉及处理。
+
 ## 2026-11-24 统一候选与内部试玩入口
 
 本节是 #295 合入 main 前的当前入口，优先于下方历史快照。
@@ -93,8 +156,8 @@
 
 ### 事实源与恢复入口
 
-- 执行规则：[AGENTS.md](AGENTS.md)、[锁定规范 v1.0](.standards/v1.0/STANDARD.md)。
+- 执行规则：[AGENTS.md](AGENTS.md)、[锁定规范 v2.0](.standards/v2.0/STANDARD.md)（2026-11-30 起；v1.0 快照保留追溯）。
 - 需求与来源：[requirements.md](docs/requirements.md)、[原机调研](docs/research/fruit-machine.md)；[first-stage.md](docs/first-stage.md) 保留立项历史，不覆盖后续已确认决定。
 - 规划：[总览](docs/plan/00-overview.md)、[实现拆分](docs/plan/08-implementation.md)、[机台分账](docs/plan/09-machine-credit-upgrades.md)、[首修](docs/plan/10-first-repair.md)、[美术消费者](docs/plan/11-art-consumers.md)、[音频](docs/plan/12-audio-consumer.md)、[开场](docs/plan/13-opening-experience.md)。
 - 本地恢复：`.local/m1-rc-20261027/`、`.local/reviews/onboarding-136/`、`.local/merge-readiness/HANDOFF.md` 顶部、`.local/SESSION.md` 最新段；私有素材不随 Git 克隆。
-- 决策：[DR-003 合并授权](docs/decisions/DR-003-T5-T7实现PR合并授权.md)、[DR-004 独立审查](docs/decisions/DR-004-代码审查分派与多模型比对.md)、[DR-006 通知边界](docs/decisions/DR-006-项目通知与确认边界.md)、[DR-010 UI 与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)、[DR-012 低价兜售](docs/decisions/DR-012-低价兜售常设渠道.md)。
+- 决策：[DR-017 升级 v2.0 与合并通知](docs/decisions/DR-017-升级规范v2.0与合并通知调整.md)（取代 DR-003 合并授权）、[DR-004 独立审查](docs/decisions/DR-004-代码审查分派与多模型比对.md)、[DR-006 通知边界](docs/decisions/DR-006-项目通知与确认边界.md)、[DR-010 UI 与美术分离](docs/decisions/DR-010-开发版UI与美术分离.md)、[DR-012 低价兜售](docs/decisions/DR-012-低价兜售常设渠道.md)。
