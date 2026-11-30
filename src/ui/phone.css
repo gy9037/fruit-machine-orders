@@ -907,6 +907,8 @@
   .phone-stock { padding-top: 8px; }
   .phone-stock-list { grid-auto-rows: auto; }
   .phone-stock-list li { min-height: 32px; font-size: 16px; }
+  /* #190：毛笔数字的 1.15 倍只用于桌面纸板；窄屏保持原字号，不加大行高。 */
+  .phone-stock-list li .num { font-size: 1em; }
   .phone-stock-body:not(.is-expanded) .phone-stock-list { display: none; }
 }
 @media (max-width: 440px) {
