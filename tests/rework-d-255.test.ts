@@ -94,6 +94,11 @@ function withBasket(state: GameState, id: string, kind: 'ordinary' | 'campaign')
   return next;
 }
 
+/** 带 block:null 的日常页：领取按真实试算决定，不被「没有已加载的进度」挡掉。 */
+function dailyPage(state: GameState, today = state.tasks.daily.day ?? NEXT): string {
+  return renderTasks({ state, config, block: null, today, ui: { page: 'scene', taskTab: 'daily' }, prefs: {} } as unknown as Ctx);
+}
+
 describe('#255 奖励汇总、日常提醒和普通果篮已读', () => {
   it('只有 R4 奖励可领时，顶栏任务入口标出可领', () => {
     const state = r4Ready();
@@ -144,5 +149,31 @@ describe('#255 奖励汇总、日常提醒和普通果篮已读', () => {
     expect(phoneUnread(expired, readPhone(expired, seen)).chat).toBe(false);
     const another = withBasket(ordinary, 'po_000004', 'ordinary');
     expect(phoneUnread(another, readPhone(another, seen)).chat).toBe(true);
+  });
+
+  // PR #306 复核：日常页签红点要和页里的「领取」键对得上。结转日常领不了（如日期回拨，E_TASK_DATE_ROLLBACK）时
+  // 页里不出键，原先只看 carriedDailies.length 就亮红点，点进去没有可领。
+  it('结转日常领不了时（日期回拨），日常页签不亮红点，页里也没有领取键', () => {
+    const state = legacyPendingOnly();
+    state.tasks.legacyDailyPending = [];
+    state.tasks.dailies.legacyOpen = false;
+    const id = `dy:${DAY}:1`;
+    state.tasks.carriedDailies = [{ day: DAY, id, template: 'sell_any', rewardCoins: 1, stage: 'R1' }];
+    expect(state.tasks.daily.day).toBe(NEXT);
+    const daily = dailyPage(state, DAY);
+    expect(daily).toContain(`data-testid="carried-daily" data-task="${id}"`);
+    expect(daily).not.toContain(`data-action="task-claim" data-arg="${id}"`);
+    expect(daily).not.toContain('data-testid="task-category-daily-dot"');
+  });
+
+  it('结转日常领得了时，日常页签亮红点，页里有对应的领取键', () => {
+    const state = legacyPendingOnly();
+    state.tasks.legacyDailyPending = [];
+    state.tasks.dailies.legacyOpen = false;
+    const id = `dy:${DAY}:1`;
+    state.tasks.carriedDailies = [{ day: DAY, id, template: 'sell_any', rewardCoins: 1, stage: 'R1' }];
+    const daily = dailyPage(state);
+    expect(daily).toContain(`data-action="task-claim" data-arg="${id}"`);
+    expect(daily).toContain('data-testid="task-category-daily-dot"');
   });
 });

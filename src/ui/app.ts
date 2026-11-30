@@ -109,8 +109,8 @@ export const LAND_HOLD_MS = 700;
  */
 export const PROLOGUE_LEAVE_MS = 260;
 const MIN_HOPS = 30;
-/** 回看卡留在手机左边时的最小宽度；空处更窄就改压在任务板上。 */
-const REVIEW_MIN_ROOM = 240;
+/** 回看卡留在手机左边时的最小宽度（一张可读卡）；空处更窄才改压在任务板上。1280 私有美术下空处约 215px，要留在左侧。 */
+const REVIEW_MIN_ROOM = 160;
 
 /** 跑灯路径：从 from 顺时针走到 to，至少 MIN_HOPS 跳；返回每跳的格位与停留时长。 */
 export function spinPath(from: number, to: number, cells: number): Array<{ cell: number; ms: number }> {
@@ -483,7 +483,7 @@ export class App {
 
   /**
    * R4 回看卡默认放在任务手机左边的空处（左右各留 8px），宽度不超过空处。
-   * 空处放不下 REVIEW_MIN_ROOM 宽的卡（窄屏、1024×768 这类）时改压在右侧任务板上，不挡手机。
+   * 空处放不下 REVIEW_MIN_ROOM 宽的卡（390–600 这类窄屏）时才改压在右侧任务板上，不挡手机。
    * 每次重绘和 resize 后都经 fitScene 重算。
    */
   private placeStageReview(taskPhone: HTMLElement | null): void {

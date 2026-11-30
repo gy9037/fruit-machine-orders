@@ -50,7 +50,11 @@ export function renderTasks(ctx: Ctx): string {
   const s = { ...ctx.state, tasks: tasksOnDate(ctx.state.tasks, today) };
   const claimable = rewardTasks(ctx);
   const growthClaim = growthBoard(s, ctx.config).some((stage) => stage.claimable);
-  const currentDailyReady = s.tasks.carriedDailies.length > 0 || dailyCardViews(s, ctx.config).some((card) => card.done && !card.claimed);
+  // 日常页签红点和页里的「领取」键用同一次试算：领不了（日期回拨、旧日常页开着等）就不亮。旧日常待领只点旧版任务页签。
+  const canClaim = (taskId: string): boolean => trial({ ...ctx, today, state: s }, { type: 'ClaimTask', taskId }).ok === true;
+  const currentDailyReady = !s.tasks.dailies.legacyOpen && (
+    s.tasks.carriedDailies.some((row) => canClaim(row.id))
+    || dailyCardViews(s, ctx.config).some((card) => card.done && !card.claimed && canClaim(card.id)));
   const legacyTab = s.growth.legacyLifetime || s.tasks.legacyDailyPending.length > 0;
   const tabs: Array<[TaskTab, string]> = [['beginner', '新手'], ['daily', '日常'], ['growth', '成长']];
   if (legacyTab) tabs.push(['lifetime', '旧版任务']);

@@ -207,6 +207,16 @@ function measureReview() {
       }
     }
   }
+  // 回看卡不藏时，任务板右上「关闭任务与手机」的中心点打到谁。卡留在手机左侧时必须是关闭键自己。
+  const boardClose = document.querySelector('[data-testid=quick-orders-close]');
+  let boardCloseHit = '无按钮';
+  if (boardClose instanceof HTMLElement) {
+    const b = boardClose.getBoundingClientRect();
+    const node = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    boardCloseHit = node instanceof Element && (node === boardClose || boardClose.contains(node))
+      ? '点得到'
+      : `点到 ${node instanceof Element ? (node.closest('[data-testid]')?.getAttribute('data-testid') || node.tagName) : '无'}`;
+  }
   // 阶段名这项查的是点「回看」后这一行有没有被横着滚走、裁掉。窄屏回看卡按设计压在任务板上，取点时先把卡藏起来。
   const cardVisibility = card.style.visibility;
   card.style.visibility = 'hidden';
@@ -245,6 +255,7 @@ function measureReview() {
     phoneSamples,
     phoneBlocker,
     placement,
+    boardCloseHit,
   };
 }
 
@@ -469,7 +480,7 @@ try {
       await opened.page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
       const data = await opened.page.evaluate(measureReview);
       const overflow = data.missing ? null : data.overflowRight;
-      console.log(`${tag} 回看 右缘超出 ${data.missing ? '无卡片' : overflow.toFixed(2)}px 左 ${data.missing ? '' : data.left.toFixed(2)} 右 ${data.missing ? '' : data.right.toFixed(2)} 宽 ${data.missing ? '' : data.width.toFixed(2)} 视口 ${data.vw} 关闭 ${data.closeHit || '无'} 阶段 ${data.stage || '无'} 手机身份 ${data.phoneKeep || '丢失'} 位置 ${data.placement || ''} 手机相交 ${data.missing ? '' : data.phoneOverlap.toFixed(0)}px² 手机取点被挡 ${data.missing ? '' : `${data.phoneBlocked}/${data.phoneSamples}`}`);
+      console.log(`${tag} 回看 右缘超出 ${data.missing ? '无卡片' : overflow.toFixed(2)}px 左 ${data.missing ? '' : data.left.toFixed(2)} 右 ${data.missing ? '' : data.right.toFixed(2)} 宽 ${data.missing ? '' : data.width.toFixed(2)} 视口 ${data.vw} 关闭 ${data.closeHit || '无'} 阶段 ${data.stage || '无'} 手机身份 ${data.phoneKeep || '丢失'} 位置 ${data.placement || ''} 任务板关闭 ${data.boardCloseHit || ''} 手机相交 ${data.missing ? '' : data.phoneOverlap.toFixed(0)}px² 手机取点被挡 ${data.missing ? '' : `${data.phoneBlocked}/${data.phoneSamples}`}`);
       if (data.missing) fail(`${tag} 没有回看卡`);
       else {
         if (data.overflowRight > 0.5 || data.overflowLeft > 0.5 || data.bottom > data.vh + 0.5 || data.top < -0.5) {
@@ -477,6 +488,8 @@ try {
         }
         if (data.closeHit !== '点得到') fail(`${tag} 关闭按钮不可点（${data.closeHit}）`);
         if (data.phoneKeep !== 'phone') fail(`${tag} 打开回看重建了任务手机`);
+        if (data.vw >= 1280 && data.placement !== '手机左侧') fail(`${tag} 桌面宽度下回看卡压到了任务板上（${data.placement}）`);
+        if (data.placement === '手机左侧' && data.boardCloseHit !== '点得到') fail(`${tag} 回看卡留在手机左侧，任务板「关闭任务与手机」却被挡（${data.boardCloseHit}）`);
         if (data.phoneOverlap > 0.5 || data.phoneBlocked > 0) {
           fail(`${tag} 回看卡压住任务手机：相交 ${data.phoneOverlap.toFixed(0)}px²，手机取点 ${data.phoneBlocked}/${data.phoneSamples} 被挡（${data.phoneBlocker || '无'}）`);
         }

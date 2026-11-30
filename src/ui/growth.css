@@ -244,7 +244,7 @@
   max-height: calc(100dvh - 140px);
   overflow: auto;
 }
-/* 手机左边放不下（窄屏、1024×768 这类）：卡片改压在右侧任务板上（相对 .quick-orders 定位），不挡手机。 */
+/* 手机左边放不下 160px 宽的卡（390–600 这类窄屏）：卡片改压在右侧任务板上（相对 .quick-orders 定位），不挡手机。 */
 .growth-stage-notice.is-review.is-over-board {
   position: absolute;
   inset: 8px;

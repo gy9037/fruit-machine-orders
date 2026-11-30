@@ -117,4 +117,18 @@ describe('#209 回看不重建手机，关闭后回到回看按钮', () => {
     expect(card()?.classList.contains('is-over-board')).toBe(false);
     expect(card()?.style.getPropertyValue('--review-room')).toBe('329px');
   });
+
+  // PR #306 第二轮复核：私有美术下 1280×720 手机左缘约 231px，左边空处约 215px，仍够放一张可读的卡。
+  // 门槛定 240 时卡片整块盖住任务板（页签、回看、「关闭任务与手机」），这里要求留在手机左侧并按空处限宽。
+  it('手机左边空处约 215px（1280 私有美术）时，回看卡留在手机左侧，不盖任务板', async () => {
+    const h = await mount({ state: reached(), config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    const phone = h.root.querySelector<HTMLElement>('[data-testid=task-phone]');
+    phone!.getBoundingClientRect = () => ({ left: 231, right: 573, top: 72, bottom: 648, width: 342, height: 576, x: 231, y: 72, toJSON: () => ({}) }) as DOMRect;
+    h.click('[data-testid=growth-stage-review]');
+    const card = h.root.querySelector<HTMLElement>('[data-testid=growth-stage-notice-review]');
+    expect(card?.classList.contains('is-over-board')).toBe(false);
+    expect(card?.style.getPropertyValue('--review-room')).toBe('215px');
+  });
 });
