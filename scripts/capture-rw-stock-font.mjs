@@ -1,5 +1,5 @@
 // #190（PR #303 返工）：手机「当前库存」纸板果名与数量数字用 A 稿马善政毛笔字的实机断言。
-// 状态与 A 稿相同：苹果 20 个，橘子、木瓜、西瓜 0 个。桌面 1280×720、1440×900 直接看库存板；
+// 状态与 A 稿相同：苹果 20 个，橘子、木瓜、西瓜 0 个；另跑一份有活动预留的存档，核对「其中预留 N 个」的 N。桌面 1280×720、1440×900 直接看库存板；
 // 窄屏 375×667、390×844 走「查看水果」展开后再看（#305 回测：可读、可点）。
 // 窄屏完整可见依赖 #305 的库存条；未合入 #305 时窄屏第四行本来就被裁（改字体前约 82%），这两项会如实报 FAIL。
 // 用法：node scripts/capture-rw-stock-font.mjs <预览地址> <输出目录>
@@ -62,31 +62,88 @@ async function buildSave() {
     const validated = domain.validateConfig(raw);
     if (!validated.ok) throw new Error(validated.errors.join('\n'));
     const config = validated.config;
-    const state = domain.createInitialState({ sessionId: 'rw-stock-font', seed: [190, 3, 0, 3], config, createdOn: localDate() });
-    state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
-    state.inventory.items = {};
-    state.counters.item = 0;
-    state.flags.tutorialItemId = null;
-    state.flags.firstUpgradeCompleted = true;
-    state.growth.legacyLifetime = true;
-    state.growth.introDismissed = true;
-    state.tasks.guide = true;
-    for (const id of Object.keys(state.inventory.fruits)) state.inventory.fruits[id] = 0;
-    state.inventory.fruits.apple = 20;
-    const violations = domain.checkInvariants(state, config);
-    if (violations.length > 0) throw new Error(violations.join('\n'));
-    const env = envelope.buildEnvelope(state, {
-      seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
-      writer: { writerId: 'rw-stock-font', writerGeneration: 1 },
-    });
-    const decoded = envelope.decodeEnvelope(JSON.stringify(env), { config });
-    if (!decoded.ok) throw new Error(`存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
+    const rngMod = await server.ssrLoadModule('/src/domain/rng.ts');
+    const base = (sessionId) => {
+      const state = domain.createInitialState({ sessionId, seed: [190, 3, 0, 3], config, createdOn: localDate() });
+      state.firstRepair = { mode: 'legacy', version: 1, fromSchema: 8, fromConfigId: config.key, atSeq: 0 };
+      state.inventory.items = {};
+      state.counters.item = 0;
+      state.flags.tutorialItemId = null;
+      state.flags.firstUpgradeCompleted = true;
+      state.growth.legacyLifetime = true;
+      state.growth.introDismissed = true;
+      state.tasks.guide = true;
+      for (const id of Object.keys(state.inventory.fruits)) state.inventory.fruits[id] = 0;
+      return state;
+    };
+    const pack = (state, id) => {
+      const violations = domain.checkInvariants(state, config);
+      if (violations.length > 0) throw new Error(`${id}\n${violations.join('\n')}`);
+      const env = envelope.buildEnvelope(state, {
+        seq: Math.max(1, state.seq), savedAt: Date.now(), gameVersion: '0.0.0',
+        writer: { writerId: id, writerGeneration: 1 },
+      });
+      const decoded = envelope.decodeEnvelope(JSON.stringify(env), { config });
+      if (!decoded.ok) throw new Error(`${id} 存档读不回：${decoded.failure} ${decoded.detail ?? ''}`);
+      return {
+        slot: JSON.stringify(env),
+        head: JSON.stringify({ slot: 'A', seq: env.seq }),
+        ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
+        guide: JSON.stringify({ done: true, skipped: true }),
+        settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: true }),
+      };
+    };
+
+    // 与 A 稿同状态：苹果 20 个，其余 0 个。
+    const plain = base('rw-stock-font');
+    plain.inventory.fruits.apple = 20;
+
+    // 有活动预留（Codex 审查）：熟客发起老客带新、三人都应邀，苹果 20 个其中预留若干个。
+    const reserve = base('rw-stock-reserve');
+    reserve.inventory.fruits.apple = 20;
+    reserve.wallet.cash = reserve.ledgerOpeningCash = 100_000;
+    reserve.ledger = [];
+    const candidate = config.customers.candidates[0];
+    reserve.customers.byId.cu_000001 = {
+      id: 'cu_000001', candidateKey: candidate.key, name: candidate.name,
+      preference: { fruitId: candidate.preferenceFruitId, discovered: true, discoveredByVisitId: 'vs_000001' },
+      joined: { visitId: 'vs_000001', seq: 1, method: 'gift' },
+      fulfillment: { deliveredOrders: 0, firstDeliveredOrderId: null, lastDeliveredOrderId: null },
+      cooldownUntilMs: 0,
+    };
+    reserve.customers.visits.vs_000001 = {
+      id: 'vs_000001', customerId: 'cu_000001', status: 'ended', remainingMs: null,
+      interaction: { kind: 'gift', fruitId: candidate.preferenceFruitId, qty: 1, converted: true }, endReason: 'converted',
+    };
+    reserve.counters.customer = Math.max(reserve.counters.customer, 1);
+    reserve.counters.visit = Math.max(reserve.counters.visit, 1);
+    const named = domain.ensureNamedMember(reserve, 'cu_000001');
+    named.community.members.cu_000001.paidPurchases = 1;
+    named.community.inviteRng = (() => {
+      for (let seed = 1; seed < 8000; seed++) {
+        let rng = rngMod.createRng([seed, 2, 3, 4]);
+        let ok = true;
+        for (let i = 0; i < 3; i += 1) {
+          const draw = rngMod.nextInt(rng, 10_000);
+          if (draw.value >= domain.CAMPAIGN_PILOT.joinChanceBp) { ok = false; break; }
+          rng = draw.rng;
+        }
+        if (ok) return rngMod.createRng([seed, 2, 3, 4]);
+      }
+      throw new Error('找不到三人都应邀的随机序列');
+    })();
+    const published = domain.apply(named, {
+      type: 'PublishCampaign', referrerId: 'cu_000001',
+      meta: { sessionId: named.sessionId, seq: named.lastCommandSeq + 1 },
+    }, { config });
+    if (!published.ok) throw new Error(`PublishCampaign ${published.reason} ${published.detail ?? ''}`);
+    const reservedApples = domain.reservedFruit(published.state, 'apple');
+    if (reservedApples <= 0) throw new Error('预留苹果为 0');
+
     return {
-      slot: JSON.stringify(env),
-      head: JSON.stringify({ slot: 'A', seq: env.seq }),
-      ui: JSON.stringify({ highContrast: false, showLampMultipliers: false, prologueSeen: true, music: 'off' }),
-      guide: JSON.stringify({ done: true, skipped: true }),
-      settings: JSON.stringify({ volume: 0, muted: true, reducedMotion: true }),
+      plain: pack(plain, 'rw-stock-font'),
+      reserve: pack(published.state, 'rw-stock-reserve'),
+      reservedApples,
     };
   } finally {
     await server.close();
@@ -151,6 +208,14 @@ async function readStock(page) {
         numVisible: num ? visibleArea(num) : 0,
         nameHits: name ? hits(name, li) : 0,
         numHits: num ? hits(num, li) : 0,
+        // 行内全部数字（库存数、预留数），各自的字体、可见比例和命中。
+        nums: [...li.querySelectorAll('.num')].map((el) => ({
+          text: el.textContent?.trim() ?? '',
+          font: getComputedStyle(el).fontFamily,
+          size: getComputedStyle(el).fontSize,
+          visible: visibleArea(el),
+          hits: hits(el, li),
+        })),
       };
     });
     const faces = [...document.fonts].filter((f) => f.family.replace(/['"]/g, '') === 'Ma Shan Zheng').map((f) => f.status);
@@ -179,7 +244,23 @@ function assertRows(tag, stock) {
   }
 }
 
-const save = await buildSave();
+/** 有预留时：苹果行的库存数与预留数都用马善政、完整可见、可点。 */
+function assertReserve(tag, stock, reservedApples) {
+  const apple = stock.rows[0];
+  check(apple !== undefined && apple.text.includes(`其中预留 ${reservedApples} 个`), `${tag} 预留 苹果行「${apple?.text ?? ''}」应含「其中预留 ${reservedApples} 个」`);
+  const texts = (apple?.nums ?? []).map((n) => n.text);
+  check(JSON.stringify(texts) === JSON.stringify(['20', String(reservedApples)]), `${tag} 预留 苹果行数字 ${JSON.stringify(texts)}（应为库存 20、预留 ${reservedApples}）`);
+  for (const n of apple?.nums ?? []) {
+    check(n.font.startsWith('"Ma Shan Zheng"'), `${tag} 预留 数字「${n.text}」字体 ${n.font} ${n.size}`);
+    check(n.visible > 0.99 && n.hits === 9, `${tag} 预留 数字「${n.text}」可见 ${(n.visible * 100).toFixed(1)}%，命中 ${n.hits}/9`);
+  }
+}
+
+const saves = await buildSave();
+const CASES = [
+  { key: 'plain', save: saves.plain },
+  { key: 'reserve', save: saves.reserve },
+];
 const playwright = await loadPlaywright();
 const browser = await playwright.chromium.launch({
   headless: true,
@@ -189,7 +270,7 @@ const browser = await playwright.chromium.launch({
 mkdirSync(outDir, { recursive: true });
 const origin = new URL(preview).origin;
 try {
-  for (const viewport of WINDOWS) {
+  for (const { key, save } of CASES) for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
     await context.addInitScript((seed) => {
@@ -224,14 +305,15 @@ try {
       }
       await page.waitForTimeout(200);
       console.log(`${tag} ${JSON.stringify(stock)}`);
-      assertRows(tag, stock);
+      if (key === 'plain') assertRows(tag, stock);
+      else assertReserve(tag, stock, saves.reservedApples);
       const external = fontRequests.filter((url) => new URL(url).origin !== origin);
       check(fontRequests.length > 0 && external.length === 0, `${tag} 字体请求 ${JSON.stringify(fontRequests)}（只能来自 ${origin}）`);
-      await page.screenshot({ path: join(outDir, `${tag}-phone-stock.png`), type: 'png' });
+      await page.screenshot({ path: join(outDir, `${tag}-${key}-phone-stock.png`), type: 'png' });
       if (stock.panel) {
         const p = stock.panel;
         await page.screenshot({
-          path: join(outDir, `${tag}-phone-stock-crop.png`), type: 'png',
+          path: join(outDir, `${tag}-${key}-phone-stock-crop.png`), type: 'png',
           clip: { x: Math.max(0, p.l), y: Math.max(0, p.t), width: Math.min(p.w, viewport.width - Math.max(0, p.l)), height: Math.min(p.h, viewport.height - Math.max(0, p.t)) },
         });
       }
