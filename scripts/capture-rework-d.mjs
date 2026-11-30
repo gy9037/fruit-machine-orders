@@ -38,6 +38,7 @@ const REVIEW_VIEWPORTS = [
   { width: 520, height: 844 },
   { width: 600, height: 900 },
   { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
 ];
 const ACTION_WIDTHS = new Set([390, 480, 501, 520, 600, 768, 1280, 1440]);
 const KEYBOARD_VIEWPORTS = [...SHOTS, { width: 480, height: 844 }];
@@ -181,6 +182,34 @@ function measureReview() {
       ? '点得到'
       : `点到 ${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
   }
+  // 回看卡不能压在任务手机上：两块矩形不相交，手机可见区域按 9×9 网格取点，elementFromPoint 都要落在手机里。
+  let phoneOverlap = 0;
+  let phoneBlocked = 0;
+  let phoneSamples = 0;
+  let phoneBlocker = '';
+  if (phone instanceof HTMLElement) {
+    const p = phone.getBoundingClientRect();
+    phoneOverlap = Math.max(0, Math.min(box.right, p.right) - Math.max(box.left, p.left)) * Math.max(0, Math.min(box.bottom, p.bottom) - Math.max(box.top, p.top));
+    const left = Math.max(0, p.left);
+    const right = Math.min(innerWidth, p.right);
+    const top = Math.max(0, p.top);
+    const bottom = Math.min(innerHeight, p.bottom);
+    for (let i = 1; i <= 9; i += 1) {
+      for (let j = 1; j <= 9; j += 1) {
+        const x = left + (right - left) * i / 10;
+        const y = top + (bottom - top) * j / 10;
+        const node = document.elementFromPoint(x, y);
+        phoneSamples += 1;
+        if (!(node instanceof Element) || !phone.contains(node)) {
+          phoneBlocked += 1;
+          if (!phoneBlocker) phoneBlocker = node instanceof Element ? (node.closest('[data-testid]')?.getAttribute('data-testid') || node.tagName) : '无';
+        }
+      }
+    }
+  }
+  // 阶段名这项查的是点「回看」后这一行有没有被横着滚走、裁掉。窄屏回看卡按设计压在任务板上，取点时先把卡藏起来。
+  const cardVisibility = card.style.visibility;
+  card.style.visibility = 'hidden';
   let stage = '无标题';
   if (title instanceof HTMLElement) {
     const text = (title.textContent || '').replace(/\s+/g, '');
@@ -195,6 +224,8 @@ function measureReview() {
     const panelBox = panel instanceof HTMLElement ? panel.getBoundingClientRect() : null;
     stage = `${text} ${inside ? '在视口内' : '超出视口'}${covered ? ' 被挡住' : ' 点得到'} 字${sample ? sample.left.toFixed(0) + '-' + sample.right.toFixed(0) : '无'} 板${panelBox ? panelBox.left.toFixed(0) + '-' + panelBox.right.toFixed(0) : '无'} 命中${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
   }
+  card.style.visibility = cardVisibility;
+  const placement = card.classList.contains('is-over-board') ? '压在任务板上' : '手机左侧';
   return {
     missing: false,
     vw: innerWidth,
@@ -209,6 +240,11 @@ function measureReview() {
     phoneKeep: phone instanceof HTMLElement && phone === window.__taskPhone ? 'phone' : '',
     closeHit,
     stage,
+    phoneOverlap,
+    phoneBlocked,
+    phoneSamples,
+    phoneBlocker,
+    placement,
   };
 }
 
@@ -433,7 +469,7 @@ try {
       await opened.page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
       const data = await opened.page.evaluate(measureReview);
       const overflow = data.missing ? null : data.overflowRight;
-      console.log(`${tag} 回看 右缘超出 ${data.missing ? '无卡片' : overflow.toFixed(2)}px 左 ${data.missing ? '' : data.left.toFixed(2)} 右 ${data.missing ? '' : data.right.toFixed(2)} 宽 ${data.missing ? '' : data.width.toFixed(2)} 视口 ${data.vw} 关闭 ${data.closeHit || '无'} 阶段 ${data.stage || '无'} 手机身份 ${data.phoneKeep || '丢失'}`);
+      console.log(`${tag} 回看 右缘超出 ${data.missing ? '无卡片' : overflow.toFixed(2)}px 左 ${data.missing ? '' : data.left.toFixed(2)} 右 ${data.missing ? '' : data.right.toFixed(2)} 宽 ${data.missing ? '' : data.width.toFixed(2)} 视口 ${data.vw} 关闭 ${data.closeHit || '无'} 阶段 ${data.stage || '无'} 手机身份 ${data.phoneKeep || '丢失'} 位置 ${data.placement || ''} 手机相交 ${data.missing ? '' : data.phoneOverlap.toFixed(0)}px² 手机取点被挡 ${data.missing ? '' : `${data.phoneBlocked}/${data.phoneSamples}`}`);
       if (data.missing) fail(`${tag} 没有回看卡`);
       else {
         if (data.overflowRight > 0.5 || data.overflowLeft > 0.5 || data.bottom > data.vh + 0.5 || data.top < -0.5) {
@@ -441,6 +477,9 @@ try {
         }
         if (data.closeHit !== '点得到') fail(`${tag} 关闭按钮不可点（${data.closeHit}）`);
         if (data.phoneKeep !== 'phone') fail(`${tag} 打开回看重建了任务手机`);
+        if (data.phoneOverlap > 0.5 || data.phoneBlocked > 0) {
+          fail(`${tag} 回看卡压住任务手机：相交 ${data.phoneOverlap.toFixed(0)}px²，手机取点 ${data.phoneBlocked}/${data.phoneSamples} 被挡（${data.phoneBlocker || '无'}）`);
+        }
         if (!String(data.stage).includes('生意有起色') || String(data.stage).includes('超出') || String(data.stage).includes('被挡住')) {
           fail(`${tag} 成长页阶段名被裁：${data.stage}`);
         }

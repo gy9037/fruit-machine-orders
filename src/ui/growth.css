@@ -232,7 +232,7 @@
   left: 16px;
 }
 /* 回看卡在任务对话框里（读屏的模态范围内），对话框不用 transform，fixed 仍相对视口，不跟 .quick-orders 的宽度走。
-   窄屏任务板可能并排，也可能改成全宽；卡片只占左侧一条，关钮留在视口里。 */
+   卡片放在任务手机左边的空处，宽度不超过空处（--review-room 由 App.placeStageReview 量出）。 */
 .growth-stage-notice.is-review {
   display: block;
   position: fixed;
@@ -240,14 +240,18 @@
   top: 68px;
   left: 8px;
   right: auto;
-  width: min(320px, calc(100vw - 16px));
+  width: min(320px, calc(100vw - 16px), var(--review-room, 320px));
   max-height: calc(100dvh - 140px);
   overflow: auto;
 }
+/* 手机左边放不下（窄屏、1024×768 这类）：卡片改压在右侧任务板上（相对 .quick-orders 定位），不挡手机。 */
+.growth-stage-notice.is-review.is-over-board {
+  position: absolute;
+  inset: 8px;
+  width: auto;
+  max-height: none;
+}
 @media (max-width: 760px) {
-  .growth-stage-notice.is-review {
-    width: min(280px, calc(46vw - 16px));
-  }
   /* 阶段名和按钮排在一行时，点「回看」会把这一行横着滚到按钮，标题只剩右边几个字。窄窗标题独占一行，列表不再横向滚动。 */
   .growth-stage-head { flex-wrap: wrap; row-gap: 4px; }
   .growth-stage-head h3 { flex: 1 1 100%; }

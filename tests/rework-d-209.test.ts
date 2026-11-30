@@ -99,4 +99,22 @@ describe('#209 回看不重建手机，关闭后回到回看按钮', () => {
     expect(card?.querySelectorAll('p').length).toBe(1);
     expect(h.root.ownerDocument.activeElement).toBe(h.root.querySelector('[data-testid=growth-stage-notice-review-title]'));
   });
+
+  // PR #306 审查：窄屏和 1024×768 时回看卡的左侧条带压在任务手机上。手机左边放不下一张卡就改压在任务板上。
+  it('手机左边空处放不下回看卡时，卡片改到任务板上，不压手机；放得下时留在左侧并按空处限宽', async () => {
+    const h = await mount({ state: reached(), config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    const phone = h.root.querySelector<HTMLElement>('[data-testid=task-phone]');
+    expect(phone).not.toBeNull();
+    let phoneLeft = 38;
+    phone!.getBoundingClientRect = () => ({ left: phoneLeft, right: phoneLeft + 149, top: 291, bottom: 553, width: 149, height: 262, x: phoneLeft, y: 291, toJSON: () => ({}) }) as DOMRect;
+    h.click('[data-testid=growth-stage-review]');
+    const card = (): HTMLElement | null => h.root.querySelector<HTMLElement>('[data-testid=growth-stage-notice-review]');
+    expect(card()?.classList.contains('is-over-board')).toBe(true);
+    phoneLeft = 345;
+    h.root.ownerDocument.defaultView!.dispatchEvent(new Event('resize'));
+    expect(card()?.classList.contains('is-over-board')).toBe(false);
+    expect(card()?.style.getPropertyValue('--review-room')).toBe('329px');
+  });
 });

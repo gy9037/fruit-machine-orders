@@ -109,6 +109,8 @@ export const LAND_HOLD_MS = 700;
  */
 export const PROLOGUE_LEAVE_MS = 260;
 const MIN_HOPS = 30;
+/** 回看卡留在手机左边时的最小宽度；空处更窄就改压在任务板上。 */
+const REVIEW_MIN_ROOM = 240;
 
 /** 跑灯路径：从 from 顺时针走到 to，至少 MIN_HOPS 跳；返回每跳的格位与停留时长。 */
 export function spinPath(from: number, to: number, cells: number): Array<{ cell: number; ms: number }> {
@@ -479,10 +481,26 @@ export class App {
     return null;
   }
 
+  /**
+   * R4 回看卡默认放在任务手机左边的空处（左右各留 8px），宽度不超过空处。
+   * 空处放不下 REVIEW_MIN_ROOM 宽的卡（窄屏、1024×768 这类）时改压在右侧任务板上，不挡手机。
+   * 每次重绘和 resize 后都经 fitScene 重算。
+   */
+  private placeStageReview(taskPhone: HTMLElement | null): void {
+    const card = this.regions.quickorders.querySelector<HTMLElement>('.growth-stage-notice.is-review');
+    if (card === null) return;
+    const room = taskPhone === null ? 0 : Math.floor(taskPhone.getBoundingClientRect().left - 16);
+    const overBoard = room < REVIEW_MIN_ROOM;
+    card.classList.toggle('is-over-board', overBoard);
+    if (overBoard) card.style.removeProperty('--review-room');
+    else card.style.setProperty('--review-room', `${room}px`);
+  }
+
   /** 画面与热区共享变换；导航留在未缩放的布局行。 */
   private fitScene(): void {
     const taskPhone = this.regions.quickorders.querySelector<HTMLElement>('[data-testid="task-phone"]');
     if (taskPhone !== null) taskPhone.style.setProperty('--task-phone-scale', String((taskPhone.getBoundingClientRect().width || 543) / 543));
+    this.placeStageReview(taskPhone);
     const doc = this.opts.root.ownerDocument;
     const el = this.opts.root.querySelector<HTMLElement>('.app');
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
