@@ -613,8 +613,7 @@
   .task-row > .task-meter,
   .task-row > .task-gap,
   .task-row > .task-note { grid-column: 1; grid-row: auto; }
-  .task-row > h3,
-  .task-row > .task-progress-line .num { white-space: nowrap; overflow-wrap: normal; }
+  .task-row > .task-progress-line .num { max-width: 100%; overflow-wrap: anywhere; }
   .task-reward { display: flex; justify-content: space-between; }
 }
 /* #255: one design canvas matches the full phone page; source art stays intact. */

@@ -42,7 +42,7 @@ export function renderGlobalChrome(ctx: Ctx, slots: GlobalChromeSlots = {}): str
 /** #223 的订单事实/真实拒因共用 orderBoard；无需切页或强制完成机台流程。 */
 export function renderQuickOrders(ctx: Ctx): string {
   return `<div class="quick-orders-backdrop" data-action="orders-quick-close" aria-hidden="true"></div>
-    <section class="quick-orders" data-key="quick-orders" role="dialog" aria-modal="true" aria-labelledby="quick-orders-title" data-testid="quick-orders-dialog">
+    <section class="quick-orders" data-key="quick-orders" role="dialog" aria-modal="true" aria-label="任务" data-testid="quick-orders-dialog">
       <div class="task-panel-body">
       <header><h2 id="quick-orders-title" tabindex="-1">任务</h2><button type="button" data-action="orders-quick-close" data-testid="quick-orders-close">关闭任务与手机</button></header>
       ${renderTasks(ctx)}</div>

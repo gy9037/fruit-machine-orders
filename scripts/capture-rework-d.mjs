@@ -147,6 +147,17 @@ async function buildSaves() {
       claimed: [],
     };
 
+    const longDaily = structuredClone(daily);
+    longDaily.growth.r1Spin = fact('spin');
+    longDaily.growth.r1Goal = fact('goal');
+    longDaily.growth.stageR1 = fact('R1');
+    longDaily.growth.stageR2 = fact('R2');
+    longDaily.tasks.dailies.stage = 'R3';
+    longDaily.tasks.dailies.cards = [0, 1].map((index) => ({
+      id: `dy:2026-11-25:${index + 1}`, template: 'equipped_sale',
+      target: 4, rewardCoins: 3, baseline: index * 4 * scale, goal: (index + 1) * 4 * scale,
+    }));
+
     const legacy = base('rw-d-legacy', '2026-11-14');
     legacy.tasks.dailies.legacyOpen = true;
     legacy.tasks.daily.counters.spins = 10;
@@ -160,6 +171,7 @@ async function buildSaves() {
       review: pack(review, 'rw-d-review'),
       spin: pack(spin, 'rw-d-spin'),
       daily: pack(daily, 'rw-d-daily', DAILY_CLOCK.getTime()),
+      longDaily: pack(longDaily, 'rw-d-long-daily', DAILY_CLOCK.getTime()),
       legacy: pack(legacyState, 'rw-d-legacy'),
     };
   } finally {
@@ -232,7 +244,7 @@ function measureReview() {
     const covered = !(node instanceof Element) || !(node === title || title.contains(node));
     const panel = document.querySelector('.quick-orders');
     const panelBox = panel instanceof HTMLElement ? panel.getBoundingClientRect() : null;
-    stage = `${text} ${inside ? '在视口内' : '超出视口'}${covered ? ' 被挡住' : ' 点得到'} 字${sample ? sample.left.toFixed(0) + '-' + sample.right.toFixed(0) : '无'} 板${panelBox ? panelBox.left.toFixed(0) + '-' + panelBox.right.toFixed(0) : '无'} 命中${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
+    stage = `${text} ${inside ? '在视口内' : '超出视口'}${card.classList.contains('is-over-board') ? '' : covered ? ' 被挡住' : ' 点得到'} 字${sample ? sample.left.toFixed(0) + '-' + sample.right.toFixed(0) : '无'} 板${panelBox ? panelBox.left.toFixed(0) + '-' + panelBox.right.toFixed(0) : '无'} 命中${node instanceof Element ? (node.getAttribute('data-testid') || node.tagName) : '无'}`;
   }
   card.style.visibility = cardVisibility;
   const placement = card.classList.contains('is-over-board') ? '压在任务板上' : '手机左侧';
@@ -500,18 +512,41 @@ try {
       if (SHOTS.some((item) => item.width === viewport.width && item.height === viewport.height)) {
         await shot(opened.page, `${tag}-review`);
       }
+      if (viewport.width === 1280) {
+        await opened.page.locator('[data-testid=quick-orders-close]').focus();
+        await opened.page.setViewportSize({ width: 390, height: 844 });
+        await opened.page.waitForSelector('.task-panel-body[inert]');
+        if (await activeName(opened.page) !== 'growth-stage-notice-review-title') fail('缩窄时焦点没有离开被遮挡的任务板');
+        await opened.page.setViewportSize(viewport);
+        await opened.page.waitForSelector('.task-panel-body:not([inert])');
+        await opened.page.locator('[data-testid=quick-orders-close]').focus();
+        if (await activeName(opened.page) !== 'quick-orders-close') fail('放宽后任务板无法重新聚焦');
+      }
       await opened.page.locator('[data-testid=growth-stage-review-close]').click();
       await opened.page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice-review]') === null);
       const active = await opened.page.evaluate(() => document.activeElement?.getAttribute('data-testid') || document.activeElement?.tagName || '无');
       console.log(`${tag} 关闭后焦点 ${active}`);
       if (active !== 'growth-stage-review') fail(`${tag} 关闭后焦点在 ${active}`);
+      const stageVisible = await opened.page.locator('[data-testid=growth-stage][data-stage=R4] h3').evaluate((heading) => {
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const rect = range.getBoundingClientRect();
+        return heading.contains(document.elementFromPoint(rect.left + 4, rect.top + rect.height / 2));
+      });
+      if (!stageVisible) fail(`${tag} 关闭回看后阶段标题仍不可见`);
       const phoneStill = await opened.page.evaluate(() => document.querySelector('[data-testid=task-phone]') === window.__taskPhone ? 'phone' : '');
       if (phoneStill !== 'phone') fail(`${tag} 关闭回看后任务手机被换掉`);
       await opened.page.locator('[data-testid=growth-stage-review]').click();
       await opened.page.waitForSelector('[data-testid=growth-stage-notice-review]', { timeout: 5000 });
       await opened.page.keyboard.press('Escape');
       await opened.page.waitForFunction(() => document.querySelector('[data-testid=growth-stage-notice-review]') === null && document.querySelector('[data-testid=quick-orders-dialog]') === null);
-      console.log(`${tag} Esc 已关掉回看和任务板`);
+      if (await activeName(opened.page) !== 'quick-order-overlay') fail(`${tag} Esc 后焦点没有回到任务入口`);
+      await opened.page.keyboard.press('Enter');
+      await opened.page.waitForSelector('[data-testid=quick-orders-dialog]');
+      if (await activeName(opened.page) !== 'quick-orders-title' || await opened.page.locator('.growth-stage-notice.is-review').count()) {
+        fail(`${tag} Esc 后重开任务板时回看或焦点未复位`);
+      }
+      console.log(`${tag} Esc 关闭后回到入口；重开任务板后焦点在标题`);
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));
       await shot(opened.page, `${tag}-review-failed`).catch(() => {});
@@ -559,6 +594,22 @@ try {
       console.log(`${tag} 键盘 Tab×${toEntry} 到任务入口，Enter 后焦点 ${opening}；Tab×${toTabs} 到页签，→→ 到成长；Tab×${toReview} 到回看；${layout}`);
       console.log(`${tag} 可访问性树 ${axLine('卡片', ax.card)}；${axLine('标题', ax.title)}；${axLine('正文', ax.body)}；${axLine('关闭', ax.close)}`);
       console.log(`${tag} aria 快照（任务对话框内）\n${regionSnap}`);
+      if (await page.locator('.growth-stage-notice.is-over-board').count()) {
+        for (const [key, region] of [['Shift+Tab', '.task-phone'], ['Tab', '.is-review'], ['Tab', '.task-phone'], ['Shift+Tab', '.is-review']]) {
+          await page.keyboard.press(key);
+          const focused = await page.evaluate((expectedRegion) => {
+            const el = document.activeElement;
+            const box = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            return { name: el.dataset.testid || el.id || el.tagName, visible: el.contains(hit) && el.closest(expectedRegion) !== null };
+          }, region);
+          console.log(`${tag} ${key} 焦点 ${focused.name} 可见 ${focused.visible}`);
+          if (!focused.visible) fail(`${tag} ${key} 焦点被遮挡：${focused.name}`);
+        }
+        // 通过真实关闭和重开恢复初始标题焦点，再验原来的正向路径。
+        await page.locator('[data-testid=growth-stage-review-close]').press('Enter');
+        await page.locator('[data-testid=growth-stage-review]').press('Enter');
+      }
       await page.keyboard.press('Tab');
       const afterTab = await activeName(page);
       const cardBox = await page.evaluate(measureReview);
@@ -597,6 +648,34 @@ try {
     } finally {
       await opened.context.close();
     }
+  }
+
+  const longGame = await openGame(browser, saves.longDaily, { width: 390, height: 844 }, DAILY_CLOCK);
+  try {
+    await longGame.page.locator('[data-testid=quick-order-overlay]').click();
+    await longGame.page.locator('[data-action=task-tab][data-arg=daily]').click();
+    const title = longGame.page.getByRole('heading', { name: '卖掉配装产出的果（第 2 张）', exact: true });
+    const row = longGame.page.locator('[data-testid=daily-card]').filter({ has: title });
+    const progress = row.getByText('第 1 张完成后开始算', { exact: true });
+    await row.scrollIntoViewIfNeeded();
+    const visibleLines = (element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => {
+        const y = rect.top + rect.height / 2;
+        const visible = [rect.left + 1, rect.right - 1].every((x) => element.contains(document.elementFromPoint(x, y)));
+        return { left: rect.left, right: rect.right, visible };
+      });
+    };
+    for (const text of [title, progress]) {
+      const lines = await text.evaluate(visibleLines);
+      const label = await text.innerText();
+      console.log('390x844', label, JSON.stringify(lines));
+      if (!lines.length || lines.some((line) => !line.visible)) fail(`390x844「${label}」有文字被裁`);
+    }
+    await shot(longGame.page, '390x844-long-daily');
+  } finally {
+    await longGame.context.close();
   }
 
   for (const viewport of SHOTS) {

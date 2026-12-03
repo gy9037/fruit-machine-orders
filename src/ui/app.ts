@@ -488,9 +488,18 @@ export class App {
    */
   private placeStageReview(taskPhone: HTMLElement | null): void {
     const card = this.regions.quickorders.querySelector<HTMLElement>('.growth-stage-notice.is-review');
-    if (card === null) return;
+    const board = this.regions.quickorders.querySelector<HTMLElement>('.task-panel-body');
+    if (card === null) {
+      board?.removeAttribute('inert');
+      return;
+    }
     const room = taskPhone === null ? 0 : Math.floor(taskPhone.getBoundingClientRect().left - 16);
     const overBoard = room < REVIEW_MIN_ROOM;
+    // 覆板时让回看和旁边仍可用的手机共享焦点环，关闭或移到宽屏就恢复任务板。
+    if (overBoard && board?.contains(card.ownerDocument.activeElement)) {
+      card.querySelector<HTMLElement>('h4')?.focus();
+    }
+    board?.toggleAttribute('inert', overBoard);
     card.classList.toggle('is-over-board', overBoard);
     if (overBoard) card.style.removeProperty('--review-room');
     else card.style.setProperty('--review-room', `${room}px`);
@@ -2074,6 +2083,7 @@ export class App {
   private closeQuickOrders(focus = true): void {
     if (!this.quickOrdersOpen) return;
     this.quickOrdersOpen = false;
+    this.ui.growthStageReview = false;
     this.ui.orderTab = this.quickOrdersPreviousTab;
     const back = this.quickOrdersReturn;
     this.quickOrdersReturn = null;
