@@ -119,7 +119,8 @@ describe('#190 手机库存纸板：果名与数量用 A 稿马善政毛笔字',
     expect(existsSync(FONT_PATH)).toBe(true);
     expect(existsSync('src/assets/fonts/OFL.txt')).toBe(true);
     const codes = woffCodepoints(readFileSync(FONT_PATH));
-    const needed = new Set([...Object.values(FRUIT_NAMES).join(''), ...'0123456789']);
+    // 「未知水果」是 fruitName() 的回退名（src/ui/format.ts），库存板也可能画出它。
+    const needed = new Set([...Object.values(FRUIT_NAMES).join(''), ...'未知水果', ...'0123456789']);
     const missing = [...needed].filter((ch) => !codes.has(ch.codePointAt(0)!));
     expect(missing).toEqual([]);
   });
