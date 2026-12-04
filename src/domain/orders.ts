@@ -276,8 +276,10 @@ export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: G
   const seq = state.seq + 1;
   const reward = acceptedReward(state, order, config);
   const accepted = noteAccepted(state, order.id);
-  const durationMs = accepted.durationMs ?? order.durationMs;
-  const active: Order = { ...order, status: 'active', reward, durationMs, remainingMs: durationMs, frozenAmount: order.penalty };
+  // 接单后的实际剩余：只有非旧的社群预约由 noteAccepted 改为 COMMUNITY_PILOT.acceptedFulfillMs；
+  // 旧预约、无社群机会的订单 noteAccepted 返回 null，保持 order.durationMs。写入订单和 OrderAccepted 事件共用这一份（#268）。
+  const remainingMs: number = accepted.durationMs ?? order.durationMs;
+  const active: Order = { ...order, status: 'active', reward, durationMs: remainingMs, remainingMs, frozenAmount: order.penalty };
   const next = addLedger(
     {
       ...state,
@@ -298,7 +300,7 @@ export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: G
   return {
     ok: true,
     state: next,
-    events: [{ type: 'OrderAccepted', seq, orderId: order.id, frozen: order.penalty, remainingMs: durationMs }],
+    events: [{ type: 'OrderAccepted', seq, orderId: order.id, frozen: order.penalty, remainingMs }],
     ref: order.id,
   };
 }
