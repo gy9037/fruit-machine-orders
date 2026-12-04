@@ -619,6 +619,9 @@
 .mc-board .m35-luck[data-gift='eaten']::after { border-style: dashed; }
 .m35-lamp-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 2; pointer-events: none; }
 .m35-lamp-inner-mult, .m35-lamp-mult { position: absolute; left: 0; right: 0; bottom: 1px; z-index: 3; text-align: center; color: #3a2412; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; }
+.m35-lamp-yield { position: absolute; left: 1px; right: 1px; top: 1px; z-index: 3; max-width: calc(100% - 2px); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; text-align: center; color: #6b2a12; font: 800 15px/16px var(--mono); text-shadow: 0 1px 0 #fff6c9; pointer-events: none; white-space: nowrap; }
+/* #304 / #311：灯面数字只写按现在押分命中可得；上局实得在上局收获卡。中奖灯的高亮框 ::after 在 z-index 4，会盖住顶部 6px，数字压在框上。 */
+.mc-board .m35-lamp:is(.is-hit, .is-gift) .m35-lamp-yield.is-preview { z-index: 5; background: #f5e6bf; border-radius: 2px; }
 /* 内标常驻；开关只控制所有普通格的外围倍率，图标大小和中心不变。 */
 .mc-board .m35-lamp .m35-lamp-mult { left: auto; right: auto; bottom: auto; width: 38px; height: 14px; box-sizing: border-box; border: 1px solid #9d7943; border-radius: 2px; background: #f5e6bf; font-size: 12px; line-height: 12px; white-space: nowrap; pointer-events: none; }
 .mc-board .m35-lamp .m35-lamp-mult[data-edge='top'] { left: 50%; top: -15px; transform: translateX(-50%); }

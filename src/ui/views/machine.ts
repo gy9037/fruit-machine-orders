@@ -9,9 +9,10 @@ import { betPresetTarget } from '../bets';
 import { available, dryRun, trial } from '../ctx';
 import type { Ctx } from '../ctx';
 import { esc, exactMoney, fractionText, fruitName, instanceLabel, money, ratioText, SLOT_NAMES, symbolName } from '../format';
-import { BASKET_NAME, fruitList, mainFruits, symbolFruits, symbolIsPoint, symbolRewardName, visibleFruits } from '../fruits';
+import { BASKET_NAME, fruitList, mainFruits, POINT_REWARD_NAME, symbolFruits, symbolIsPoint, symbolRewardName, visibleFruits } from '../fruits';
 import { iconTier, symbolIconTier, topMultiplier } from '../lamp-size';
 import { betHitLines, cellReward, LUCK_TOTAL_NOTE, referenceTierLabel, referenceTierLine, rewardJoin, snapshotPoints, symbolTiers } from '../reward-preview';
+import type { RewardAmount } from '../reward-preview';
 import { renderFirstRepair } from './first-repair';
 import { artDigits, coinC2Chute, coinC2Slot, coinChute, pageArt } from '../page-art';
 import { guideUiState } from '../guide';
@@ -204,20 +205,26 @@ function lamps(ctx: Ctx, s: GameState): string {
         ${img(assetUrl(LAMP_ID(frameState)), 'm35-lamp-frame')}
         ${tier.id === 'sm' ? `<span class="m35-lamp-inner-mult num" aria-hidden="true">×${cell.multiplier}</span>` : ''}
         ${ctx.prefs.showLampMultipliers && tier.id !== 'sm' ? `<span class="m35-lamp-mult num" data-edge="${labelEdge}" aria-hidden="true">×${cell.multiplier}</span>` : ''}
+        ${lampYieldMarkup(s, reward.live)}
       </div>`;
     })
     .join('');
 }
 
-/** 已经入库的落点或送灯。只读 lastSpin 里实际有的水果和积分，不按当前图案类型推断，也不读当前余额。揭晓未完成时不写。 */
-function settledCellText(ctx: Ctx, s: GameState, cellIndex: number): string {
-  if (s.machine.pendingSpin !== null) return '';
+interface SettledYield {
+  parts: string[];
+  residue: string;
+  round: boolean;
+}
+
+/** 已经入库的落点或送灯。只读 lastSpin 快照，不按当前图案类型推断，也不读当前余额。揭晓未完成时不写。 */
+function settledYield(ctx: Ctx, s: GameState, cellIndex: number): SettledYield | null {
+  if (s.machine.pendingSpin !== null) return null;
   const spin = s.machine.lastSpin;
-  if (spin === null) return '';
+  if (spin === null) return null;
   const hit = spin.base.find((row) => row.cellIndex === cellIndex && row.rawScore > 0);
-  if (hit === undefined) return '';
+  if (hit === undefined) return null;
   const same = spin.base.filter((row) => row.rawScore > 0 && row.symbolId === hit.symbolId).length;
-  const prefix = same > 1 ? '；本局整局得' : '；本局得';
   const parts: string[] = [];
   const seen = new Set<string>();
   for (const fruit of ctx.config.fruits) {
@@ -233,11 +240,57 @@ function settledCellText(ctx: Ctx, s: GameState, cellIndex: number): string {
   let residue = '';
   if (spin.pointGrant > 0 && spin.credit !== null) {
     const snap = snapshotPoints(spin.pointGrant, spin.credit.rate, ctx.scale);
-    parts.push(`机台积分 ${snap.points} 分`);
+    parts.push(`${POINT_REWARD_NAME} ${snap.points} 分`);
     residue = snap.residue;
   }
-  if (parts.length === 0) return '';
-  return `${prefix}${parts.join('、')}${residue === '' ? '' : `，${residue}`}`;
+  if (parts.length === 0) return null;
+  return { parts, residue, round: same > 1 };
+}
+
+function settledCellText(ctx: Ctx, s: GameState, cellIndex: number): string {
+  const got = settledYield(ctx, s, cellIndex);
+  if (got === null) return '';
+  const prefix = got.round ? '；上局整局得' : '；上局得';
+  return `${prefix}${got.parts.join('、')}${got.residue === '' ? '' : `，${got.residue}`}`;
+}
+
+/** 灯上可见的所得数字写法：单项只写数量和单位，多项带名称。 */
+function compactYield(parts: readonly string[]): string {
+  return parts.map((part) => {
+    const matched = /^(.*)\s+(\d+)\s+(个|分)$/.exec(part);
+    if (matched === null) return part.replace(/\s+/g, '');
+    const name = matched[1] ?? '';
+    const qty = matched[2] ?? '';
+    const unit = matched[3] ?? '';
+    if (parts.length === 1 || name === POINT_REWARD_NAME) return `${qty}${unit}`;
+    return `${name}${qty}${unit}`;
+  }).join('、');
+}
+
+/**
+ * #304 / #311：灯面数字只有一种口径——按现在的押分、组件和旧尾数，命中这盏灯能得多少（与 settle 同源的 cellReward.live）。
+ * 上局实得只在「上局收获」卡、明细和读屏「上局得…」里回看，不画到灯面上：否则押分调回上局原值、或旧尾数变了以后，
+ * 灯面会把上局数当成这次命中可得。开奖过程中不写；凑不成单一数量（如四果篮）时留空，读屏仍有完整句子。
+ */
+function lampYield(s: GameState, live: readonly RewardAmount[]): string | null {
+  if (s.machine.pendingSpin !== null) return null;
+  const labels = live.filter((amount) => amount.qty > 0).map((amount) => amount.label);
+  return labels.length === 1 ? compactYield(labels) : null;
+}
+
+/** 至少一盏灯上写着当前命中可得，奖表才出图例。 */
+function anyLampYield(ctx: Ctx, s: GameState): boolean {
+  if (s.machine.pendingSpin !== null) return false;
+  return ctx.config.machine.cells.some((cell) => cell.symbolId !== null
+    && (s.machine.bets[cell.symbolId] ?? 0) > 0
+    && lampYield(s, cellReward(ctx.config, s, cell.index).live) !== null);
+}
+
+function lampYieldMarkup(s: GameState, live: readonly RewardAmount[]): string {
+  const shown = lampYield(s, live);
+  if (shown === null) return '';
+  const text = esc(shown);
+  return `<span class="m35-lamp-yield num is-preview" data-yield="${text}" data-yield-kind="preview" aria-hidden="true">${text}</span>`;
 }
 
 function centerDisplay(ctx: Ctx, s: GameState, ui: SpinUi): string {
@@ -917,15 +970,6 @@ function rewardTierMarkup(line: string): string {
   return low === undefined ? main(high, true) : `${main(high, true)}${main(low, false)}`;
 }
 
-/** 装了改产量或每分成本的组件时，固定参考不再等于实际所得。 */
-function rewardOutputModified(ctx: Ctx, s: GameState): boolean {
-  const mods = currentModifiers(s, ctx.config);
-  if (mods.yield.num !== mods.yield.den) return true;
-  const rate = mods.creditRate;
-  const coin = ctx.config.machine.bet.coinMinor;
-  return rate !== null && rate.num !== coin * rate.den;
-}
-
 /** R18 左侧净板：上局收获 → 存货 → 中奖次数 → 奖品一览。所得读展示换算，不写概率。 */
 function stockOverview(ctx: Ctx, s: GameState): string {
   const names = SLOT_NAMES(ctx.config);
@@ -952,7 +996,9 @@ function stockOverview(ctx: Ctx, s: GameState): string {
   const erase = trial(ctx, { type: 'EraseAwardCounts' });
   const anyCount = counts.luck > 0 || Object.values(counts.symbols).some((r) => r.small + r.big > 0);
   const eraseReason = anyCount ? (erase.ok ? null : erase.reason) : '还没有可擦除的中奖次数';
-  const modified = rewardOutputModified(ctx, s);
+  // 灯上有当前命中可得的数字时出图例：奖表是每押 1 分的固定参考，灯面才含押分、组件和旧尾数。
+  const lampLegend = anyLampYield(ctx, s);
+  const lampNote = '灯上数字是按现在押分命中可得，上局所得看上局收获';
   const rewardCards = order
     .map((id) => {
       const tiers = symbolTiers(ctx.config, s, id);
@@ -975,8 +1021,8 @@ function stockOverview(ctx: Ctx, s: GameState): string {
       <div class="m35-count-grid">${countCards}</div>
       <div class="m35-count-foot"><span data-testid="mc-luck-count">LUCK 触发 <b class="num">${counts.luck}</b> 次 <small>候选规则</small></span><span>中奖次数 · 未中为 0</span></div>
     </div>
-    <div class="m35-panel m35-rewards at${modified ? ' is-modified' : ''}" ${at(modified ? [111, 823, 596, 156] : PANEL_RECT.rewards)} data-testid="mc-rewards">
-      <div class="m35-panel-head"><h2>奖品一览</h2><span class="m35-reward-note">每押 1 分 · 不含组件和尾数${modified ? '<small class="m35-reward-mod">装了组件后实际以押分预览为准</small>' : ''}</span></div>
+    <div class="m35-panel m35-rewards at${lampLegend ? ' is-modified' : ''}" ${at(lampLegend ? [111, 823, 596, 156] : PANEL_RECT.rewards)} data-testid="mc-rewards">
+      <div class="m35-panel-head"><h2>奖品一览</h2><span class="m35-reward-note">每押 1 分 · 不含组件和尾数${lampLegend ? `<small class="m35-reward-mod">${esc(lampNote)}</small>` : ''}</span></div>
       <div class="m35-reward-grid">${rewardCards}</div>
     </div>
     <div class="mc-legacy-copy">

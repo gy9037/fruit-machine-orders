@@ -19,7 +19,7 @@ import { GameAudio, browserGameAudioDeps } from './game-audio';
 import type { GameAudioDeps, MusicAsset } from './game-audio';
 import { gameMusicAssets } from './game-music-assets';
 import { openingMusicManifest } from './opening-candidate';
-import { advanceGuideIntro, finishGuide, GUIDE_FALLBACK, guideDisabledReason, guideTargetState, markCoinIntroSeen, markMachineStartTried, placeGuideCard, renderGuide, resetGuide, skipGuide } from './guide';
+import { advanceGuideIntro, finishGuide, fitGuideCardBeside, GUIDE_FALLBACK, guideDisabledReason, guideTargetState, markCoinIntroSeen, markMachineStartTried, placeGuideCard, renderGuide, resetGuide, skipGuide } from './guide';
 import { betPresetTarget } from './bets';
 import { CoinFeeder } from './coin-feeder';
 import { renderGlobalChrome, renderQuickOrders } from './global-chrome';
@@ -739,6 +739,7 @@ export class App {
   /**
    * R34：聚光引导按 1586×992 舞台安全区落位。卡片先避开目标、跳过、音乐和本步读数，
    * 再从零交叠候选里取离目标最近的一处；目标缺失/禁用时把真实原因写进卡片，不伪造进度。
+   * #184：目标是画外「返回店铺」时，卡片改贴按钮下沿，不跟舞台安全区一起被推远。
    */
   private syncGuide(): void {
     if (!this.guideEnabled) return;
@@ -804,6 +805,9 @@ export class App {
       if (right - left >= 320 && bottom - top >= 180) safe = { left, top, width: right - left, height: bottom - top };
     }
     // 原因行先落 DOM，再量卡片，避免“禁用/缺目标”时卡片高度变了却按旧高度避让。
+    // 上一步若为返回键收过宽度，先清掉再量自然宽度。
+    card.style.width = '';
+    card.style.maxWidth = '';
     const cardW = card.offsetWidth || 380;
     const cardH = card.offsetHeight || 180;
     let targetRect: { left: number; top: number; width: number; height: number } | null = null;
@@ -934,6 +938,42 @@ export class App {
     if (keep !== undefined && keep !== '') {
       for (const el of this.opts.root.querySelectorAll<HTMLElement>(keep)) addBlocker(el);
     }
+    // 返回键在舞台上方的画外栏里。安全区从舞台顶再往下收，卡片会被夹在舞台左上角
+    // （1280×720 离按钮 117.17px，1440×900 离 54.56px）。改贴按钮下沿，并躲开同一高度带上的真实控件。
+    const besideTarget = targetRect !== null && targetRect.width >= 8 && targetRect.height >= 8
+      && targetRect.top + targetRect.height <= safe.top + 0.5;
+    let beside: ReturnType<typeof fitGuideCardBeside> | null = null;
+    if (besideTarget && targetRect !== null) {
+      const hotspots: Array<{ left: number; top: number; width: number; height: number }> = [];
+      for (const el of this.opts.root.querySelectorAll<HTMLElement>('button, a[href], summary, input, select, textarea, [role="button"]')) {
+        if (el.closest('[data-guide-card]') !== null) continue;
+        if (target !== null && (el === target || el.contains(target) || target.contains(el))) continue;
+        if (el.getClientRects().length === 0) continue;
+        if (el.closest('[inert], [aria-hidden="true"]') !== null) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        hotspots.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+      }
+      let height = cardH;
+      beside = fitGuideCardBeside({ cardW, cardH: height, viewport: { width: vw, height: vh }, target: targetRect, blockers: [...blockers, ...hotspots] });
+      for (let pass = 0; pass < 3 && beside.ok; pass += 1) {
+        card.style.width = `${beside.width}px`;
+        card.style.maxWidth = `${beside.width}px`;
+        const measured = card.offsetHeight || height;
+        if (Math.abs(measured - height) < 1) break;
+        height = measured;
+        beside = fitGuideCardBeside({ cardW, cardH: height, viewport: { width: vw, height: vh }, target: targetRect, blockers: [...blockers, ...hotspots] });
+      }
+    }
+    if (beside?.ok === true) {
+      card.style.left = `${beside.left}px`;
+      card.style.top = `${beside.top}px`;
+      card.style.visibility = 'visible';
+      layer.dataset.guideClean = 'true';
+      return;
+    }
+    card.style.width = '';
+    card.style.maxWidth = '';
     const p = placeGuideCard({ cardW, cardH, safe, target: targetRect, blockers });
     card.style.left = `${p.left}px`;
     card.style.top = `${p.top}px`;

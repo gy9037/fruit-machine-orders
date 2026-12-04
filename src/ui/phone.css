@@ -440,6 +440,9 @@
   font: 400 20px/1 'Songti SC', serif;
   cursor: pointer;
 }
+/* 接单/拒绝和气泡正文同一字号。窄屏命中区在 hud.css 里按缩放补到 44 CSS 像素。 */
+.inline-request button[data-action='order-reject'],
+.inline-request button[data-action='order-accept'] { font-size: 21px; }
 .inline-request .decline { background: #f7f7f2; color: #4a4d44; border: 1px solid #d4d8cc; }
 .inline-request button[disabled] { opacity: 0.55; cursor: not-allowed; }
 .inline-request .pay { margin-left: auto; color: #8d6a27; font-size: 19px; white-space: nowrap; }
@@ -893,7 +896,8 @@
 
 /* 窄屏：仍保留同一舞台等比缩小；库存展开按钮只在窄屏作为可达回退出现。 */
 @media (max-width: 760px) {
-  .phone-stock-toggle {
+  /* page-art.css 给 .phone-stock-toggle 的浅字落在浅底上（对比度约 1.04），这里提高选择器优先级压回深字。 */
+  .phone-stock > .phone-stock-toggle {
     display: block;
     flex: none;
     min-height: 36px;

@@ -311,7 +311,11 @@ describe('#209 完成提示', () => {
     expect(html).toContain('data-stage="R4"');
     expect(html).not.toContain(COPY.ack);
     expect(html).not.toContain('去领奖励');
-    expect(html).not.toContain('开始筹备');
+    expect(html).not.toContain('growth-stage-notice-hook');
+    expect(html).not.toContain('growth-stage-notice-review-hook');
+    expect(html).not.toContain('下一步');
+    expect(html).not.toContain('筹备');
+    expect(html).not.toContain('后续版本开放');
     expect(board).toContain('data-action="growth-stage-review"');
     expect(board).toContain('买过果的客户');
     expect(growthBoard(state, config).find((stage) => stage.id === 'R2')?.lines.map((line) => line.title)).toEqual([
@@ -324,18 +328,22 @@ describe('#209 完成提示', () => {
     expect(state.growth.claimedFamilies).toEqual(before.growth.claimedFamilies);
   });
 
-  it('钩子和正文没有阿拉伯数字，确认不生成任务或订单', () => {
+  it('完成卡不出现下一步钩子，正文没有阿拉伯数字，确认不生成任务或订单', () => {
     expect(COPY.body).not.toMatch(/\d/);
-    expect(COPY.hook).not.toMatch(/\d/);
     expect(COPY.title).not.toMatch(/\d/);
-    expect(COPY.hook).not.toContain('开始筹备');
+    expect(COPY).not.toHaveProperty('hook');
     const store = commitReach(readyForR4());
     must(store.advance(1, true));
+    const notice = stageNoticeFor(store.getState());
+    expect(notice).not.toHaveProperty('hook');
     const html = renderLiveStageNotice(view(store.getState()));
     expect(piece(html, 'growth-stage-notice-body')).toBe(COPY.body);
-    expect(piece(html, 'growth-stage-notice-hook')).toBe(COPY.hook);
     expect(piece(html, 'growth-stage-notice-body')).not.toMatch(/\d/);
-    expect(piece(html, 'growth-stage-notice-hook')).not.toMatch(/\d/);
+    expect(html).toContain(COPY.title);
+    expect(html).not.toContain('growth-stage-notice-hook');
+    expect(html).not.toContain('下一步');
+    expect(html).not.toContain('筹备');
+    expect(html).not.toContain('后续版本开放');
     expect(html).not.toContain('12000');
     expect(html).not.toContain('10000');
     expect(html).not.toContain('20000');
