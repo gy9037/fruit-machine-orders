@@ -53,7 +53,21 @@ function join(state: GameState, cfg: GameConfig): GameState {
   return next;
 }
 
-function freshReservation(templateId: string) {
+function accept(state: GameState, cfg: GameConfig, orderId: string) {
+  const order = state.orders.byId[orderId]!;
+  const result = apply(state, {
+    type: 'AcceptOrder',
+    orderId,
+    meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 },
+  }, { config: cfg });
+  if (!result.ok) throw new Error(`${orderId} 接单失败 ${result.reason} ${result.detail ?? ''}`);
+  expect(checkInvariants(result.state, cfg)).toEqual([]);
+  const event = result.events.find((item) => item.type === 'OrderAccepted');
+  if (event?.type !== 'OrderAccepted') throw new Error(`${orderId} 没有 OrderAccepted`);
+  return { order, event, state: result.state, active: result.state.orders.byId[orderId]! };
+}
+
+function pendingReservation(templateId: string) {
   const cfg = withTemplate(config, templateId);
   const template = cfg.orders.templates.find((item) => item.id === templateId)!;
   let state = join(playable(cfg), cfg);
@@ -63,16 +77,12 @@ function freshReservation(templateId: string) {
   const order = state.orders.byId[opp!.orderId!]!;
   expect(order.templateId).toBe(templateId);
   expect(order.durationMs).toBe(template.durationMs);
-  const result = apply(state, {
-    type: 'AcceptOrder',
-    orderId: order.id,
-    meta: { sessionId: state.sessionId, seq: state.lastCommandSeq + 1 },
-  }, { config: cfg });
-  if (!result.ok) throw new Error(`${templateId} 接单失败 ${result.reason} ${result.detail ?? ''}`);
-  expect(checkInvariants(result.state, cfg)).toEqual([]);
-  const event = result.events.find((item) => item.type === 'OrderAccepted');
-  if (event?.type !== 'OrderAccepted') throw new Error(`${templateId} 没有 OrderAccepted`);
-  return { template, order, event, active: result.state.orders.byId[order.id]! };
+  return { cfg, template, state, opp: opp!, order };
+}
+
+function freshReservation(templateId: string) {
+  const { cfg, template, state, order } = pendingReservation(templateId);
+  return { template, ...accept(state, cfg, order.id) };
 }
 
 describe('#268 新预约接单事件的实际剩余', () => {
@@ -90,5 +100,53 @@ describe('#268 新预约接单事件的实际剩余', () => {
     expect(active.remainingMs).toBe(COMMUNITY_PILOT.acceptedFulfillMs);
     expect(event.remainingMs).toBe(active.remainingMs);
     expect(event.remainingMs).toBe(43_200_000);
+  });
+
+  // 评审第 1 轮：事件必须与写入订单的期限同源；不走试点改期的路径不得发 12 小时。
+  it('旧预约（legacy 机会）接单：事件与订单都保持模板期限，不发 12 小时', () => {
+    const { cfg, template, state, opp, order } = pendingReservation('small');
+    const legacy = structuredClone(state);
+    legacy.community.opportunities[opp.id]!.legacy = true;
+    const { event, active } = accept(legacy, cfg, order.id);
+    expect(active.remainingMs).toBe(template.durationMs);
+    expect(event.remainingMs).toBe(active.remainingMs);
+    expect(event.remainingMs).not.toBe(COMMUNITY_PILOT.acceptedFulfillMs);
+  });
+
+  it('没有社群机会的订单（非试点）接单：事件与订单都保持模板期限', () => {
+    const { cfg, template, state, opp, order } = pendingReservation('medium');
+    const plain = structuredClone(state);
+    delete plain.community.opportunities[opp.id];
+    plain.community.openIds = plain.community.openIds.filter((id) => id !== opp.id);
+    const { event, active } = accept(plain, cfg, order.id);
+    expect(active.remainingMs).toBe(template.durationMs);
+    expect(event.remainingMs).toBe(active.remainingMs);
+    expect(event.remainingMs).not.toBe(COMMUNITY_PILOT.acceptedFulfillMs);
+  });
+
+  it('同街坊已有进行中的预约时再接一张无机会的新单：事件等于该单实际剩余', () => {
+    const { cfg, template, state, order } = pendingReservation('small');
+    const first = accept(state, cfg, order.id);
+    expect(first.event.remainingMs).toBe(first.active.remainingMs);
+    expect(first.active.remainingMs).toBe(COMMUNITY_PILOT.acceptedFulfillMs);
+    const next = structuredClone(first.state);
+    next.counters.order += 1;
+    const secondId = `or_${String(next.counters.order).padStart(6, '0')}`;
+    expect(next.orders.byId[secondId]).toBeUndefined();
+    next.orders.byId[secondId] = {
+      ...structuredClone(order),
+      id: secondId,
+      status: 'offered',
+      durationMs: template.durationMs,
+      remainingMs: template.durationMs,
+      frozenAmount: 0,
+    };
+    next.orders.offered = [...next.orders.offered, secondId];
+    const second = accept(next, cfg, secondId);
+    expect(second.active.customerId).toBe(order.customerId);
+    expect(second.active.remainingMs).toBe(template.durationMs);
+    expect(second.event.remainingMs).toBe(second.active.remainingMs);
+    expect(second.event.remainingMs).not.toBe(COMMUNITY_PILOT.acceptedFulfillMs);
+    expect(second.state.orders.byId[order.id]!.remainingMs).toBe(COMMUNITY_PILOT.acceptedFulfillMs);
   });
 });
