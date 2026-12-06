@@ -1,7 +1,8 @@
 // #190（PR #303 私图验收）：私图下店铺订单便笺（手机）用 H5 轮廓命中。改前按钮铺满 1586×992 再按路径裁切，
 // DOM 框就是整张场景，「便笺中心」落在仓库热点上（四种窗口 19×19 采样仅 1/361 命中便笺，Playwright 点中心超时）。
 // 公开构建没有私有轮廓几何，这里用虚构几何（仓库盖住场景中心、手机为八边形）和真实的 sceneContourMarkup、stage.css，
-// 在真浏览器里按四种窗口核对：便笺中心点命中谁、19×19 采样、轮廓内外的命中、Playwright 直接点便笺是否进入。
+// 在真浏览器里按四种窗口核对：每层裁切都从场景原点铺满 1586×992、便笺中心点命中谁、19×19 采样、
+// 轮廓内外（含遮挡组）的命中、Playwright 直接点便笺是否进入。MUTATE_CLIP=1 时故意把裁切层缩小，应当失败。
 // 用法：node scripts/capture-contour-center.mjs
 // Playwright 用 PLAYWRIGHT_MODULE；浏览器可用 CHROME_PATH。断言失败时退出码非 0。
 import { createServer } from 'vite';
@@ -18,7 +19,11 @@ const WINDOWS = [
 ];
 // 虚构几何：仓库是盖住场景中心 (793,496) 的大块；手机在 R21 手机层的框内，八边形，外接框 596–658 × 450–532。
 const WAREHOUSE = { id: 'warehouse', assetId: 'fake-warehouse', d: 'M700 100L1000 100L1000 700L700 700Z', anchor: [850, 400] };
-const PHONE = { id: 'phone', assetId: 'fake-phone', d: 'M596 470L616 450L638 450L658 470L658 512L638 532L616 532L596 512Z', anchor: [627, 491] };
+// 手机另带一组遮挡（右下角被桌面物件挡住），走与私图相同的嵌套裁切。路径都是场景绝对坐标，离原点很远。
+const PHONE_OCCLUDER = 'M640 515L670 515L670 545L640 545Z';
+const PHONE = { id: 'phone', assetId: 'fake-phone', d: 'M596 470L616 450L638 450L658 470L658 512L638 532L616 532L596 512Z', anchor: [627, 491], occlusionComponents: [[PHONE_OCCLUDER]] };
+// MUTATE_CLIP=1：故意让裁切层不铺满场景（只为证明本脚本能抓到「裁切参考盒不是场景原点」这类错误）。
+const MUTATE = process.env.MUTATE_CLIP === '1';
 
 async function loadPlaywright() {
   const spec = process.env.PLAYWRIGHT_MODULE || 'playwright';
@@ -55,12 +60,22 @@ try {
       html,body{margin:0;overflow:hidden}
       .scene{position:absolute;left:0;top:0;width:1586px;height:992px;transform-origin:0 0;transform:scale(${scale})}
       .sc-hotspot{position:absolute;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+      ${MUTATE ? '.scene-contour-clip{inset:auto!important;left:500px!important;top:400px!important;width:300px!important;height:200px!important}' : ''}
     </style></head><body><div class="scene scene-illustrated" data-testid="scene">${markup}</div></body></html>`);
     await page.evaluate(() => {
       window.__clicked = [];
       document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) window.__clicked.push(b.dataset.testid); });
     });
-    const r = await page.evaluate(({ phoneD, scale }) => {
+    const layers = await page.evaluate(() => {
+      const scene = document.querySelector('[data-testid=scene]').getBoundingClientRect();
+      const off = [...document.querySelectorAll('.scene-contour-target, .scene-contour-clip')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.max(Math.abs(r.left - scene.left), Math.abs(r.top - scene.top), Math.abs(r.width - scene.width), Math.abs(r.height - scene.height));
+      });
+      return { count: off.length, worst: Math.max(...off) };
+    });
+    check(layers.count >= 4 && layers.worst < 0.5, `${tag} ${layers.count} 层轮廓/裁切层都从场景原点铺满 1586×992（最大偏差 ${layers.worst.toFixed(2)}px）`);
+    const r = await page.evaluate(({ phoneD, occD, scale }) => {
       const note = document.querySelector('[data-testid=scene-order-note]');
       const box = note.getBoundingClientRect();
       const who = (x, y) => {
@@ -76,22 +91,24 @@ try {
       // 轮廓内外：在场景坐标里判点是否在八边形内（离边 1px 以上），再换算成视口坐标取命中。
       const ctx = document.createElement('canvas').getContext('2d');
       const path = new Path2D(phoneD);
-      let inside = 0, insideHit = 0, outside = 0, outsideHit = 0;
+      const occ = new Path2D(occD);
+      const inside = (x, y) => ctx.isPointInPath(path, x, y) && !ctx.isPointInPath(occ, x, y);
+      let inCount = 0, insideHit = 0, outside = 0, outsideHit = 0;
       for (let x = 590; x <= 664; x += 2) for (let y = 444; y <= 538; y += 2) {
         const sx = x * scale, sy = y * scale;
-        const inPath = ctx.isPointInPath(path, x, y);
-        const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ctx.isPointInPath(path, x + dx, y + dy) !== inPath);
+        const inPath = inside(x, y);
+        const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside(x + dx, y + dy) !== inPath);
         if (near) continue;
         const hit = who(sx, sy) === 'scene-order-note';
-        if (inPath) { inside += 1; if (hit) insideHit += 1; } else { outside += 1; if (hit) outsideHit += 1; }
+        if (inPath) { inCount += 1; if (hit) insideHit += 1; } else { outside += 1; if (hit) outsideHit += 1; }
       }
-      return { box: { l: box.left, t: box.top, w: box.width, h: box.height }, center, grid, inside, insideHit, outside, outsideHit };
-    }, { phoneD: PHONE.d, scale });
+      return { box: { l: box.left, t: box.top, w: box.width, h: box.height }, center, grid, inside: inCount, insideHit, outside, outsideHit };
+    }, { phoneD: PHONE.d, occD: PHONE_OCCLUDER, scale });
     console.log(`${tag} 便笺框 ${JSON.stringify(r.box)}`);
     check(r.center === 'scene-order-note', `${tag} 便笺中心点命中 ${r.center}（应为 scene-order-note）`);
-    check(r.grid >= 300, `${tag} 便笺框 19×19 采样命中便笺 ${r.grid}/361（八边形占外接框约 90%，目标 ≥300）`);
-    check(r.insideHit === r.inside && r.inside > 0, `${tag} 轮廓内 ${r.insideHit}/${r.inside} 点命中便笺`);
-    check(r.outsideHit === 0, `${tag} 轮廓外 ${r.outsideHit}/${r.outside} 点误中便笺（应为 0）`);
+    check(r.grid >= 280, `${tag} 便笺框 19×19 采样命中便笺 ${r.grid}/361（八边形减去右下遮挡约占外接框 85%，目标 ≥280）`);
+    check(r.insideHit === r.inside && r.inside > 0, `${tag} 轮廓内（扣除遮挡）${r.insideHit}/${r.inside} 点命中便笺`);
+    check(r.outsideHit === 0, `${tag} 轮廓外或被遮挡处 ${r.outsideHit}/${r.outside} 点误中便笺（应为 0）`);
     let clicked = false;
     try {
       await page.locator('[data-testid=scene-order-note]').click({ timeout: 3000 });

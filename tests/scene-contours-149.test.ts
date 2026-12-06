@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clippedSceneButton, sceneContour, sceneContourMarkup } from '../src/ui/scene-contours';
 
@@ -79,5 +80,17 @@ describe('#190 场景轮廓按钮只占自身路径外接框', () => {
     expect(arc.w).toBeLessThan(41);
     expect(arc.h).toBeLessThan(11);
     expect(pathBounds('not a path')).toBeNull();
+  });
+
+  it('裁切层的参考盒是场景原点 1586×992（场景绝对坐标的路径才对得上）', () => {
+    const css = readFileSync('src/ui/stage.css', 'utf8');
+    const rule = css.match(/\.scene-contour-target,\s*\.scene-contour-clip\s*\{([^}]*)\}/);
+    expect(rule, 'stage.css 应有 .scene-contour-target, .scene-contour-clip 规则').not.toBeNull();
+    const body = rule![1]!.replace(/\s+/g, '');
+    expect(body).toContain('position:absolute');
+    expect(body).toContain('inset:0');
+    expect(body).toContain('width:1586px');
+    expect(body).toContain('height:992px');
+    expect(body).toContain('pointer-events:none');
   });
 });
