@@ -191,6 +191,20 @@ async function readStock(page) {
       }
       return n;
     };
+    // 没命中的采样点实际落在谁身上（私图验收：375/390 普通库存西瓜数字仅 3/9，公开素材复现不出，靠这里定位）。
+    const misses = (el, li) => {
+      const r = el.getBoundingClientRect();
+      const out = [];
+      for (const fx of [0.25, 0.5, 0.75]) {
+        for (const fy of [0.25, 0.5, 0.75]) {
+          const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+          if (hit !== null && li.contains(hit)) continue;
+          const name = hit === null ? 'null' : `${hit.tagName.toLowerCase()}${hit.dataset?.testid ? `#${hit.dataset.testid}` : ''}${typeof hit.className === 'string' && hit.className.trim() ? `.${hit.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`;
+          out.push(`(${fx},${fy})→${name}`);
+        }
+      }
+      return out;
+    };
     // 文字实际占的区域（逐字），而不是元素盒：盒子可以被挤到几像素宽，字却溢出去压住别的字。
     const textRects = (root) => {
       const out = [];
@@ -257,6 +271,8 @@ async function readStock(page) {
         numVisible: num ? visibleArea(num) : 0,
         nameHits: name ? hits(name, li) : 0,
         numHits: num ? hits(num, li) : 0,
+        nameMiss: name ? misses(name, li) : [],
+        numMiss: num ? misses(num, li) : [],
         // 行内全部数字（库存数、预留数），各自的字体、可见比例和命中。
         nums: [...li.querySelectorAll('.num')].map((el) => ({
           text: el.textContent?.trim() ?? '',
@@ -264,6 +280,7 @@ async function readStock(page) {
           size: getComputedStyle(el).fontSize,
           visible: visibleArea(el),
           hits: hits(el, li),
+          miss: misses(el, li),
         })),
       };
     });
@@ -289,7 +306,7 @@ function assertRows(tag, stock) {
       `${tag}「${row.text}」果名 ${row.nameFont} ${row.nameSize}；数量 ${row.numFont} ${row.numSize}`);
     check(row.nameVisible > 0.99 && row.numVisible > 0.99,
       `${tag}「${row.text}」果名可见 ${(row.nameVisible * 100).toFixed(1)}%，数量可见 ${(row.numVisible * 100).toFixed(1)}%`);
-    check(row.nameHits === 9 && row.numHits === 9, `${tag}「${row.text}」命中 果名 ${row.nameHits}/9，数量 ${row.numHits}/9`);
+    check(row.nameHits === 9 && row.numHits === 9, `${tag}「${row.text}」命中 果名 ${row.nameHits}/9，数量 ${row.numHits}/9${[...row.nameMiss, ...row.numMiss].length ? `；未命中点 ${[...row.nameMiss, ...row.numMiss].join(' ')}` : ''}`);
   }
 }
 
@@ -318,7 +335,7 @@ function assertReserve(tag, stock, reservedApples) {
   check(JSON.stringify(texts) === JSON.stringify(['20', String(reservedApples)]), `${tag} 预留 苹果行数字 ${JSON.stringify(texts)}（应为库存 20、预留 ${reservedApples}）`);
   for (const n of apple?.nums ?? []) {
     check(n.font.startsWith('"Ma Shan Zheng"'), `${tag} 预留 数字「${n.text}」字体 ${n.font} ${n.size}`);
-    check(n.visible > 0.99 && n.hits === 9, `${tag} 预留 数字「${n.text}」可见 ${(n.visible * 100).toFixed(1)}%，命中 ${n.hits}/9`);
+    check(n.visible > 0.99 && n.hits === 9, `${tag} 预留 数字「${n.text}」可见 ${(n.visible * 100).toFixed(1)}%，命中 ${n.hits}/9${n.miss.length ? `；未命中点 ${n.miss.join(' ')}` : ''}`);
   }
 }
 
