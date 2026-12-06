@@ -383,8 +383,31 @@ try {
         return { ok: hit !== null && note.contains(hit), who };
       });
       check(noteHit.ok, `${tag} 订单便笺中心点命中便笺自身（实际 ${noteHit.who}）`);
-      await page.locator('[data-testid=scene-order-note]').click();
-      await page.waitForSelector('[data-testid=phone-page] [data-testid=phone-stock]', { timeout: 10000 });
+      // 实际点击行为：在便笺框中心按真实鼠标点一下，记录点到的元素和打开的页面（私图复跑时可直接回传）。
+      const noteBox = await page.locator('[data-testid=scene-order-note]').boundingBox();
+      await page.evaluate(() => {
+        window.__lastClick = null;
+        document.addEventListener('click', (e) => {
+          const t = e.target;
+          const b = t.closest?.('button,[data-action]');
+          window.__lastClick = `${t.tagName.toLowerCase()}${t.dataset?.testid ? `#${t.dataset.testid}` : ''}${typeof t.className === 'string' && t.className.trim() ? `.${t.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}${b ? ` → ${b.dataset.testid ?? b.dataset.action ?? b.tagName.toLowerCase()}` : ''}`;
+        }, { capture: true, once: true });
+      });
+      await page.mouse.click(noteBox.x + noteBox.width / 2, noteBox.y + noteBox.height / 2);
+      const opened = await page.waitForSelector('[data-testid=phone-page] [data-testid=phone-stock]', { timeout: 5000 }).then(() => true, () => false);
+      const noteClick = await page.evaluate(() => ({
+        target: window.__lastClick,
+        page: document.querySelector('[data-testid=phone-page]') ? '手机页（phone-page）' : (document.querySelector('[data-testid=scene]') ? '仍在店铺' : document.querySelector('[data-testid$=-page], .page')?.className ?? '未知'),
+      }));
+      check(opened, `${tag} 点便笺框中心 (${(noteBox.x + noteBox.width / 2).toFixed(1)},${(noteBox.y + noteBox.height / 2).toFixed(1)}) 实际点到 ${noteClick.target}，打开 ${noteClick.page}`);
+      if (!opened) {
+        // 中心被别的热点拦截时，改用键盘进入，继续检查库存（与私图验收的做法一致）。
+        await page.goto(preview, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('[data-testid=scene-order-note]', { timeout: 20000 });
+        await page.locator('[data-testid=scene-order-note]').focus();
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('[data-testid=phone-page] [data-testid=phone-stock]', { timeout: 10000 });
+      }
       let stock = await readStock(page);
       if (stock.toggle !== null) {
         console.log(`${tag} 窄屏入口 ${JSON.stringify(stock.toggle)}`);
@@ -397,6 +420,32 @@ try {
       }
       await page.waitForTimeout(200);
       console.log(`${tag} ${JSON.stringify(stock)}`);
+      // 实际点击行为：在最后一行（西瓜）库存数字中心按真实鼠标点一下，记录点到的元素；库存行本身没有动作，点完应仍在手机页、展开状态不变。
+      {
+        const lastNum = page.locator('[data-testid=phone-page] .phone-stock-list li:last-child .num').first();
+        const nb = await lastNum.boundingBox();
+        if (nb) {
+          const before = await page.evaluate(() => document.querySelector('[data-testid=phone-page] [data-action=phone-stock]')?.getAttribute('aria-expanded') ?? null);
+          await page.evaluate(() => {
+            window.__lastClick = null;
+            document.addEventListener('click', (e) => {
+              const t = e.target;
+              const li = t.closest?.('li');
+              window.__lastClick = `${t.tagName.toLowerCase()}${t.dataset?.testid ? `#${t.dataset.testid}` : ''}${typeof t.className === 'string' && t.className.trim() ? `.${t.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}${li?.dataset.testid ? ` ⊂ ${li.dataset.testid}` : ''}`;
+            }, { capture: true, once: true });
+          });
+          await page.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2);
+          await page.waitForTimeout(150);
+          const after = await page.evaluate(() => ({
+            target: window.__lastClick,
+            phone: document.querySelector('[data-testid=phone-page] [data-testid=phone-stock]') !== null,
+            expanded: document.querySelector('[data-testid=phone-page] [data-action=phone-stock]')?.getAttribute('aria-expanded') ?? null,
+          }));
+          const lastText = stock.rows[stock.rows.length - 1]?.text ?? '';
+          check(after.phone && after.expanded === before && (after.target ?? '').includes('.num'),
+            `${tag}「${lastText}」点数字中心 (${(nb.x + nb.width / 2).toFixed(1)},${(nb.y + nb.height / 2).toFixed(1)}) 实际点到 ${after.target}；仍在手机页 ${after.phone}，展开 ${before}→${after.expanded}`);
+        }
+      }
       if (key === 'plain') assertRows(tag, stock);
       else assertReserve(tag, stock, saves.reservedApples);
       assertLayout(tag, stock);
