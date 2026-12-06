@@ -6,6 +6,7 @@ import { isReducedRatio } from './credit';
 import { isCalendarDate } from './daily-income';
 import { checkFirstRepair } from './first-repair-invariants';
 import { REPAIR_BOX_ID } from './first-repair';
+import { LEGACY_MIXED_RULE_VERSION, MIXED_RULE_VERSION } from './machine-rules';
 import { isSafeNonNegative } from './math';
 import { isRngState } from './rng';
 import { pathRule } from './upgrade-rules';
@@ -321,7 +322,11 @@ function checkSpin(path: string, spin: PendingSpin, config: GameConfig | undefin
   else {
     if (rule.profile !== 'classic' && rule.profile !== 'mixed') v.push(`${path}.rule.profile 无效`);
     if (rule.settlementId !== spin.spinId) v.push(`${path}.rule.settlementId 与 spinId 不一致`);
-    if (rule.profile === 'mixed' && rule.pilot !== true) v.push(`${path}.rule 混合档必须标成试跑`);
+    if (rule.profile === 'mixed') {
+      const legacy = rule.ruleVersion === LEGACY_MIXED_RULE_VERSION && rule.pilot === true;
+      const official = rule.ruleVersion === MIXED_RULE_VERSION && rule.pilot === false;
+      if (!legacy && !official) v.push(`${path}.rule 混合档必须是旧标识且 pilot 为 true，或正式标识且 pilot 为 false`);
+    }
     if (rule.profile === 'classic' && rule.pilot !== false) v.push(`${path}.rule 经典档不能标成试跑`);
     if (config && rule.weightProfileId !== 'legacy' && rule.mainWeights.length !== config.machine.cells.length) v.push(`${path}.rule.mainWeights 长度与格数不一致`);
     if (rule.mainWeights.some((w) => !isSafeNonNegative(w))) v.push(`${path}.rule.mainWeights 必须是非负安全整数`);

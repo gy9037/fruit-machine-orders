@@ -11,14 +11,17 @@ import {
   createRng,
   firstRepairView,
   installedComponents,
+  LEGACY_MIXED_RULE_VERSION,
   MIXED_RULE_VERSION,
   ruleFor,
   settleStops,
   startSpin,
   SYSTEMS_PILOT,
+  SYSTEMS_PILOT_ID,
   trainRoute,
 } from '../src/domain';
 import type { GameConfig, GameState, PendingSpin } from '../src/domain';
+import { buildEnvelope, decodeEnvelope } from '../src/persistence/envelope';
 import { migratePayload } from '../src/persistence/migrations';
 import { newState, sampleConfig } from './helpers';
 import { driver, withItems } from './t4-helpers';
@@ -178,8 +181,13 @@ describe('混合 LUCK', () => {
     for (const play of plays) {
       const state = until(base, (pending) => pending.luck?.playId === play);
       const pending = state.machine.pendingSpin!;
-      expect(pending.rule.pilot).toBe(true);
+      expect(pending.rule.pilot).toBe(false);
+      expect(pending.rule.ruleVersion).toBe('m1-luck-baseline-1');
       expect(pending.rule.ruleVersion).toBe(MIXED_RULE_VERSION);
+      expect(MIXED_RULE_VERSION).not.toBe(SYSTEMS_PILOT_ID);
+      expect(LEGACY_MIXED_RULE_VERSION).toBe(SYSTEMS_PILOT_ID);
+      expect(pending.rule.weightProfileId).toBe('baseline');
+      expect(pending.rule.mainWeights).toEqual([...SYSTEMS_PILOT.profiles.baseline.weights]);
       expect(pending.rule.mainOutcome).toBe('luck');
       expect(pending.rule.luckWeights).toEqual(SYSTEMS_PILOT.outcomes);
       expect(pending.rule.mainWeights.reduce((sum, weight) => sum + weight, 0)).toBeGreaterThan(0);
@@ -269,7 +277,7 @@ describe('混合 LUCK', () => {
 });
 
 describe('切换、旧局和重放', () => {
-  it('合法配装可以换到试跑档再换回经典档；超限配装被拒且原状态不变', () => {
+  it('合法配装可以换到二级档再换回经典档；超限配装被拒且原状态不变', () => {
     const run = driver(config, upgraded());
     run.ok({ type: 'UpgradeMachine', txnId: 'switch' });
     const mild = withItems(run.s(), config, [{ defId: 'scanner', upgrade: { pathId: 'scanner', level: 1 }, slot: 'slot_1' }]);
@@ -278,6 +286,9 @@ describe('切换、旧局和重放', () => {
     switched.ok({ type: 'SetRuleProfile', profile: 'mixed' });
     expect(switched.s().machine.ruleProfile).toBe('mixed');
     switched.ok({ type: 'SetRuleProfile', profile: 'classic' });
+    expect(switched.s().machine.ruleProfile).toBe('classic');
+    const notAudited = apply(switched.s(), { type: 'SetRuleProfile', profile: 'generous' as 'mixed', meta: { sessionId: switched.s().sessionId, seq: switched.s().lastCommandSeq + 1 } }, { config });
+    expect(notAudited.ok).toBe(false);
     expect(switched.s().machine.ruleProfile).toBe('classic');
 
     const armed = driver(config, upgraded());
@@ -322,7 +333,7 @@ describe('切换、旧局和重放', () => {
         break;
       }
     }
-    expect(refused, '三级节能、增产和回收一起装应被试跑档拒绝').toBe(true);
+    expect(refused, '三级节能、增产和回收一起装应被二级档拒绝').toBe(true);
     blocked.ok({ type: 'SetRuleProfile', profile: 'classic' });
     expect(blocked.s().machine.ruleProfile).toBe('classic');
   });
@@ -408,6 +419,76 @@ describe('切换、旧局和重放', () => {
     expect(done.ok).toBe(true);
     if (!done.ok) throw new Error(done.reason);
     for (const [fruit, qty] of Object.entries(pending.fruitGrant)) expect(done.state.inventory.fruits[fruit]).toBe((run.s().inventory.fruits[fruit] ?? 0) + qty);
+  });
+
+  it('旧二级档 pending 读档后按原快照兑现，不重抽、不重发', () => {
+    const drawn = until(arm(legacy()), (pending) => pending.luck?.playId === 'gift1');
+    const pending = drawn.machine.pendingSpin!;
+    const snapshot = structuredClone(pending);
+    const legacyState: GameState = {
+      ...drawn,
+      machine: {
+        ...drawn.machine,
+        pendingSpin: {
+          ...pending,
+          rule: { ...pending.rule, ruleVersion: LEGACY_MIXED_RULE_VERSION, pilot: true },
+        },
+      },
+    };
+    expect(checkInvariants(legacyState, config)).toEqual([]);
+    const env = buildEnvelope(legacyState, { seq: legacyState.seq, savedAt: 1, gameVersion: 'test', writer: { writerId: 'w', writerGeneration: 1 } });
+    const decoded = decodeEnvelope(JSON.stringify(env), { config });
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) throw new Error(decoded.detail);
+    const loaded = decoded.state;
+    const loadedPending = loaded.machine.pendingSpin;
+    expect(loadedPending?.rule.ruleVersion).toBe('m1-growth-systems-candidate-2');
+    expect(loadedPending?.rule.pilot).toBe(true);
+    expect(loadedPending?.stops).toEqual(snapshot.stops);
+    expect(loadedPending?.luck).toEqual(snapshot.luck);
+    expect(loadedPending?.fruitGrant).toEqual(snapshot.fruitGrant);
+    expect(loadedPending?.pointGrant).toBe(snapshot.pointGrant);
+    expect(loadedPending?.rule.mainWeights).toEqual(snapshot.rule.mainWeights);
+    expect(loadedPending?.rule.luckWeights).toEqual(snapshot.rule.luckWeights);
+    expect(loaded.rng).toEqual(legacyState.rng);
+    const done = apply(loaded, { type: 'CompleteSpin', meta: { sessionId: loaded.sessionId, seq: loaded.lastCommandSeq + 1 }, spinId: snapshot.spinId }, { config });
+    expect(done.ok).toBe(true);
+    if (!done.ok) throw new Error(done.reason);
+    expect(done.state.rng).toEqual(loaded.rng);
+    expect(done.state.machine.lastSpin?.stops).toEqual(snapshot.stops);
+    expect(done.state.machine.lastSpin?.fruitGrant).toEqual(snapshot.fruitGrant);
+    expect(done.state.machine.lastSpin?.luck).toEqual(snapshot.luck);
+    expect(done.state.machine.lastSpin?.rule.ruleVersion).toBe(LEGACY_MIXED_RULE_VERSION);
+    expect(done.state.machine.lastSpin?.rule.pilot).toBe(true);
+    expect(done.state.machine.pendingSpin).toBeNull();
+    for (const [fruit, qty] of Object.entries(snapshot.fruitGrant)) {
+      expect(done.state.inventory.fruits[fruit]).toBe((loaded.inventory.fruits[fruit] ?? 0) + qty);
+    }
+    const fruits = { ...done.state.inventory.fruits };
+    const again = apply(done.state, { type: 'CompleteSpin', meta: { sessionId: done.state.sessionId, seq: done.state.lastCommandSeq + 1 }, spinId: snapshot.spinId }, { config });
+    expect(again.ok).toBe(false);
+    expect(done.state.inventory.fruits).toEqual(fruits);
+    expect(checkInvariants(done.state, config)).toEqual([]);
+  });
+
+  it('新标识配 pilot true、旧标识配 pilot false 都会被不变式拒绝', () => {
+    const drawn = until(arm(legacy()), (pending) => pending.luck !== null);
+    const pending = drawn.machine.pendingSpin!;
+    const withRule = (ruleVersion: string, pilot: boolean): GameState => ({
+      ...drawn,
+      machine: { ...drawn.machine, pendingSpin: { ...pending, rule: { ...pending.rule, ruleVersion, pilot } } },
+    });
+    const officialOn = checkInvariants(withRule(MIXED_RULE_VERSION, true), config);
+    const legacyOff = checkInvariants(withRule(LEGACY_MIXED_RULE_VERSION, false), config);
+    expect(officialOn.some((line) => line.includes('混合档必须是旧标识且 pilot 为 true，或正式标识且 pilot 为 false'))).toBe(true);
+    expect(legacyOff.some((line) => line.includes('混合档必须是旧标识且 pilot 为 true，或正式标识且 pilot 为 false'))).toBe(true);
+    expect(checkInvariants(withRule(MIXED_RULE_VERSION, false), config)).toEqual([]);
+    expect(checkInvariants(withRule(LEGACY_MIXED_RULE_VERSION, true), config)).toEqual([]);
+    const classic = withRule('classic', false);
+    if (classic.machine.pendingSpin) {
+      classic.machine.pendingSpin = { ...classic.machine.pendingSpin, rule: { ...classic.machine.pendingSpin.rule, profile: 'classic', ruleVersion: 'classic', pilot: false } };
+    }
+    expect(checkInvariants(classic, config).some((line) => line.includes('经典档不能标成试跑'))).toBe(false);
   });
 
   it('刷新、再完成和重放不重发', () => {
