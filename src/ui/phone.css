@@ -796,6 +796,14 @@
 .phone-item-name { line-height: 1.3; overflow-wrap: anywhere; word-break: break-word; }
 .phone-price-note { flex: none; margin: 0 2px; color: #89846e; font-size: 14px; line-height: 1.4; }
 
+@font-face {
+  font-family: 'Ma Shan Zheng';
+  src: url('../assets/fonts/MaShanZheng-stock.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ── 左库存板：phone-clean 空纸板 + 实时“当前库存”标题；R23-PHONE-BOARD 到货时优先整板（标题随资产烘焙）。 ── */
 .phone-stage > .phone-stock {
   position: absolute;
@@ -860,7 +868,13 @@
 }
 .phone-stock-list li .fruit-img,
 .phone-stock-list li .fruit-chip { width: 34px; height: 34px; object-fit: contain; }
-.phone-stock-list li b { font-weight: 600; }
+/* #190 A 稿：果名与数量数字用马善政毛笔字；子集只含果名与 0–9（见 src/assets/fonts/README.md），缺字回退宋体。 */
+.phone-stock-list li b,
+.phone-stock-list li .num {
+  font-family: 'Ma Shan Zheng', 'Songti SC', 'STSong', serif;
+  font-weight: 400;
+}
+.phone-stock-list li .num { font-size: 1.15em; }
 /* R55：1280 下“个”贴右框；只把数量列向内收，纸面分隔线仍到框沿。 */
 .phone-stock-list li > span { padding-right: 12px; font-size: 24px; white-space: nowrap; }
 .phone-stock-toggle { display: none; }

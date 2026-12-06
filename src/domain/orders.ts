@@ -298,7 +298,7 @@ export function acceptOrder(state: GameState, cmd: Cmd<'AcceptOrder'>, config: G
   return {
     ok: true,
     state: next,
-    events: [{ type: 'OrderAccepted', seq, orderId: order.id, frozen: order.penalty, remainingMs: order.durationMs }],
+    events: [{ type: 'OrderAccepted', seq, orderId: order.id, frozen: order.penalty, remainingMs: durationMs }],
     ref: order.id,
   };
 }

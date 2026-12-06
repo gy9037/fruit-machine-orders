@@ -400,6 +400,8 @@ function resultCard(ctx: Ctx, s: GameState): string {
   let fruitLine = '尚无记录';
   /** 结果纸上的水果行 HTML：多种水果时每项单独不可断行，避免“西瓜／+12”被拆开。 */
   let fruitHtml = esc(fruitLine);
+  const countNum = (text: string): string => `<span class="mc-count-num">${esc(text)}</span>`;
+  const fruitCount = (fruit: string, qty: number): string => `<span class="mc-gain"><span class="mc-gain-name">${esc(fruitName(fruit))}</span> ${countNum(`+${qty}`)} 个</span>`;
   let summaryLabel = '上局水果';
   let summaryClass = '';
   let pointLine = '—';
@@ -431,14 +433,14 @@ function resultCard(ctx: Ctx, s: GameState): string {
     if (wins.length === 0) {
       const where = last.base.map((h) => symbolName(h.symbolId)).join('、');
       fruitLine = '0 个';
-      fruitHtml = esc(fruitLine);
+      fruitHtml = `${countNum('0')} 个`;
       meta = `落在${esc(where)}，本次未押该项，获得 0 水果、0 积分`;
       const first = last.base[0];
       mark = first === undefined ? '' : img(symbolCut(first.symbolId), 'mc-record-symbol');
     } else {
       const pointSnap = last.pointGrant > 0 && last.credit !== null ? snapshotPoints(last.pointGrant, last.credit.rate, sc) : null;
       const pointText = pointSnap === null ? '' : `机台积分 +${pointSnap.points} 分`;
-      const fruitSpans = grants.map(([fruit, qty]) => `<span class="mc-gain">${esc(`${fruitName(fruit)} +${qty} 个`)}</span>`).join('');
+      const fruitSpans = grants.map(([fruit, qty]) => fruitCount(fruit, qty)).join('');
       if (grants.length > 0 && pointText !== '') {
         fruitLine = `${grants.map(([fruit, qty]) => `${fruitName(fruit)} +${qty} 个`).join(' · ')} · ${pointText}`;
         fruitHtml = `${fruitSpans}<span class="mc-gain">${esc(pointText)}</span>`;
@@ -455,7 +457,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
         summaryClass = grants.length > 1 ? ' multi' : '';
       } else {
         fruitLine = '0 个';
-        fruitHtml = esc(fruitLine);
+        fruitHtml = `${countNum('0')} 个`;
       }
       const top = [...grants].sort((x, y) => y[1] - x[1])[0];
       const pointSymbol = wins.find((h) => symbolIsPoint(ctx.config, h.symbolId))?.symbolId;
@@ -487,7 +489,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
       }
       if (wins.length === 0) {
         fruitLine = '0 个';
-        fruitHtml = esc(fruitLine);
+        fruitHtml = `${countNum('0')} 个`;
       }
       if (luck.giftCount === 0 && grants.length === 0) {
         const side = LUCK_SIDE[last.stops[0] ?? -1] ?? 'LEFT';
