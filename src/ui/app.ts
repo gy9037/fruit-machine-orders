@@ -109,6 +109,8 @@ export const LAND_HOLD_MS = 700;
  */
 export const PROLOGUE_LEAVE_MS = 260;
 const MIN_HOPS = 30;
+/** 回看卡留在手机左边时的最小宽度（一张可读卡）；空处更窄才改压在任务板上。1280 私有美术下空处约 215px，要留在左侧。 */
+const REVIEW_MIN_ROOM = 160;
 
 /** 跑灯路径：从 from 顺时针走到 to，至少 MIN_HOPS 跳；返回每跳的格位与停留时长。 */
 export function spinPath(from: number, to: number, cells: number): Array<{ cell: number; ms: number }> {
@@ -479,10 +481,35 @@ export class App {
     return null;
   }
 
+  /**
+   * R4 回看卡默认放在任务手机左边的空处（左右各留 8px），宽度不超过空处。
+   * 空处放不下 REVIEW_MIN_ROOM 宽的卡（390–600 这类窄屏）时才改压在右侧任务板上，不挡手机。
+   * 每次重绘和 resize 后都经 fitScene 重算。
+   */
+  private placeStageReview(taskPhone: HTMLElement | null): void {
+    const card = this.regions.quickorders.querySelector<HTMLElement>('.growth-stage-notice.is-review');
+    const board = this.regions.quickorders.querySelector<HTMLElement>('.task-panel-body');
+    if (card === null) {
+      board?.removeAttribute('inert');
+      return;
+    }
+    const room = taskPhone === null ? 0 : Math.floor(taskPhone.getBoundingClientRect().left - 16);
+    const overBoard = room < REVIEW_MIN_ROOM;
+    // 覆板时让回看和旁边仍可用的手机共享焦点环，关闭或移到宽屏就恢复任务板。
+    if (overBoard && board?.contains(card.ownerDocument.activeElement)) {
+      card.querySelector<HTMLElement>('h4')?.focus();
+    }
+    board?.toggleAttribute('inert', overBoard);
+    card.classList.toggle('is-over-board', overBoard);
+    if (overBoard) card.style.removeProperty('--review-room');
+    else card.style.setProperty('--review-room', `${room}px`);
+  }
+
   /** 画面与热区共享变换；导航留在未缩放的布局行。 */
   private fitScene(): void {
     const taskPhone = this.regions.quickorders.querySelector<HTMLElement>('[data-testid="task-phone"]');
     if (taskPhone !== null) taskPhone.style.setProperty('--task-phone-scale', String((taskPhone.getBoundingClientRect().width || 543) / 543));
+    this.placeStageReview(taskPhone);
     const doc = this.opts.root.ownerDocument;
     const el = this.opts.root.querySelector<HTMLElement>('.app');
     const shell = this.opts.root.querySelector<HTMLElement>('.scene-shell');
@@ -2056,6 +2083,7 @@ export class App {
   private closeQuickOrders(focus = true): void {
     if (!this.quickOrdersOpen) return;
     this.quickOrdersOpen = false;
+    this.ui.growthStageReview = false;
     this.ui.orderTab = this.quickOrdersPreviousTab;
     const back = this.quickOrdersReturn;
     this.quickOrdersReturn = null;
@@ -2329,7 +2357,9 @@ export class App {
     const active = this.opts.root.ownerDocument.activeElement;
     // Chrome 会让无可聚焦子项的滚动容器（如果品全禁用的接待水果栅格）可 Tab 聚焦；它不在列表里，
     // 按文档顺序移到该方向最近的一项，避免跳过相邻项或在它与末项之间来回。
-    if (active instanceof HTMLElement && dlg.contains(active) && !items.includes(active) && !active.hasAttribute('tabindex')) {
+    // 回看卡标题（tabindex=-1，打开时拿焦点）在对话框中段，Tab 同样接着走到卡里的「关闭」，不跳回对话框开头。
+    const flowOn = active instanceof HTMLElement && (!active.hasAttribute('tabindex') || active.closest('.growth-stage-notice.is-review') !== null);
+    if (active instanceof HTMLElement && dlg.contains(active) && !items.includes(active) && flowOn) {
       const ahead = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
       const near = items.filter((el) => (active.compareDocumentPosition(el) & ahead) !== 0);
       e.preventDefault();
@@ -2965,6 +2995,10 @@ export class App {
       case 'growth-stage-review':
         this.ui.growthStageReview = !this.ui.growthStageReview;
         this.render();
+        // 打开时焦点进回看卡标题，读屏先读到卡片；关闭后回到「回看」。
+        this.regions.quickorders.querySelector<HTMLElement>(this.ui.growthStageReview
+          ? '[data-testid=growth-stage-notice-review-title]'
+          : '[data-testid=growth-stage-review]')?.focus();
         return;
       case 'growth-expand':
         this.ui.growthOpen = true;
