@@ -48,3 +48,11 @@
   background: radial-gradient(ellipse at 50% 38%, #f6e9cb 0 44%, #d8b98a 45% 62%, #8c6438 63% 72%, #4b321d 73% 100%);
   box-shadow: 0 7px 12px #2a180b44, inset 0 2px 3px #fff6dc99;
 }
+/* #215/#297：R18 一体果盘（原稿已含四果），位置与大小由 fruit-plate.ts 的 WHOLE_PLATE 内联给出。 */
+.fruit-plate-hero.is-whole .fruit-plate-whole {
+  position: absolute;
+  display: block;
+  max-width: none;
+  object-fit: fill;
+  pointer-events: none;
+}

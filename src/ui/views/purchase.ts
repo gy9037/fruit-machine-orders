@@ -11,7 +11,7 @@ import type { Ctx, PurchaseResult } from '../ctx';
 import { trial } from '../ctx';
 import { giftFruitIcon, icon } from '../assets';
 import { duration, esc, fruitName, money } from '../format';
-import { fruitPlate } from '../fruit-plate';
+import { fruitPlate, WHOLE_PLATE } from '../fruit-plate';
 import { visibleFruits } from '../fruits';
 
 export interface PurchaseView {
@@ -76,7 +76,7 @@ function purchaseCards(ctx: Ctx, view: PurchaseView, selectedId: string | null):
 
 /** 果盘沿用接待舞台同一组生产母版四果，只作装饰；库存真假由卡片与主键决定。 */
 function hero(ctx: Ctx): string {
-  return fruitPlate(ctx, { className: 'visit-purchase-hero at', testid: 'visit-purchase-hero', style: at(948, 352, 514, 200) });
+  return fruitPlate(ctx, { className: 'visit-purchase-hero at', testid: 'visit-purchase-hero', whole: WHOLE_PLATE.purchase, style: at(948, 352, 514, 200) });
 }
 
 /** 推荐购买选择页：身份、四果、价格、选中行、说明与主键。全部读真实状态与试算结果。 */

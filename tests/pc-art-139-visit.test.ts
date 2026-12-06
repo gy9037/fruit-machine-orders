@@ -170,14 +170,16 @@ describe('#139 接待三视图共用舞台', () => {
     h.click('[data-testid=visit-open-gift]');
     const giftPlate = h.root.querySelector('[data-testid=visit-gift-hero]')!;
     expect(giftPlate.classList.contains('fruit-plate-hero')).toBe(true);
-    expect(giftPlate.querySelectorAll('.fruit-plate-fruit')).toHaveLength(4);
+    // #215：私有构建有 R18 一体果盘时只出这一张（原稿含四果），分支细节见 whole-plate-215.test.ts。
+    const giftWhole = giftPlate.classList.contains('is-whole');
+    expect(giftPlate.querySelectorAll('.fruit-plate-fruit')).toHaveLength(giftWhole ? 0 : 4);
     // 私有构建有 R24 盘件时输出盘沿裁片；公开构建缺件走显式 fallback，不用旧椭圆盘冒充。
-    expect(giftPlate.querySelector('.fruit-plate-front') !== null || giftPlate.classList.contains('is-fallback')).toBe(true);
+    expect(giftWhole || giftPlate.querySelector('.fruit-plate-front') !== null || giftPlate.classList.contains('is-fallback')).toBe(true);
     h.click('[data-testid=visit-back]');
     h.click('[data-testid=visit-open-recommend]');
     const purchasePlate = h.root.querySelector('[data-testid=visit-purchase-hero]')!;
     expect(purchasePlate.classList.contains('fruit-plate-hero')).toBe(true);
-    expect(purchasePlate.querySelectorAll('.fruit-plate-fruit')).toHaveLength(4);
+    expect(purchasePlate.querySelectorAll('.fruit-plate-fruit')).toHaveLength(purchasePlate.classList.contains('is-whole') ? 0 : 4);
     const plateCss = readFileSync('src/ui/fruit-plate.css', 'utf8');
     expect(plateCss).toContain('clip-path: inset(60% 0 0 0)');
     expect(plateCss).toContain('.fruit-plate-hero.is-fallback');

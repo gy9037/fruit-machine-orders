@@ -11,7 +11,7 @@ import { trial } from '../ctx';
 import { GIFT_JOIN_COPY, giftJoinOutcome } from '../community-guide';
 import { giftFruitIcon, icon } from '../assets';
 import { duration, esc, fruitName } from '../format';
-import { fruitPlate } from '../fruit-plate';
+import { fruitPlate, WHOLE_PLATE } from '../fruit-plate';
 import { preferenceUpdateNote, visibleFruits } from '../fruits';
 
 export interface GiftView {
@@ -67,7 +67,7 @@ function giftCards(ctx: Ctx, view: GiftView, selectedId: string | null): string 
 }
 
 function hero(ctx: Ctx): string {
-  return fruitPlate(ctx, { className: 'visit-gift-hero at', testid: 'visit-gift-hero', style: at(948, 336, 514, 200) });
+  return fruitPlate(ctx, { className: 'visit-gift-hero at', testid: 'visit-gift-hero', whole: WHOLE_PLATE.gift, style: at(948, 336, 514, 200) });
 }
 
 /** 赠尝选择页：身份、四果、选中行、说明与主键。全部读真实状态与试算结果。 */
