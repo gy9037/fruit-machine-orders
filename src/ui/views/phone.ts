@@ -514,7 +514,7 @@ function stockNote(ctx: Ctx, s: GameState): string {
   const rows = fruits
     .map(
       (f) =>
-        `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${inventoryFruitIcon(f.id, fruitName(f.id), 34)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 个${reservedFruit(s, f.id) > 0 ? `，其中预留 <strong class="num">${reservedFruit(s, f.id)}</strong> 个` : ''}</span></li>`,
+        `<li data-key="stock-${f.id}" data-testid="phone-stock-${f.id}">${inventoryFruitIcon(f.id, fruitName(f.id), 34)}<b>${esc(fruitName(f.id))}</b><span><strong class="num">${s.inventory.fruits[f.id] ?? 0}</strong> 个${reservedFruit(s, f.id) > 0 ? `<small class="phone-stock-reserve">其中预留 <strong class="num">${reservedFruit(s, f.id)}</strong> 个</small>` : ''}</span></li>`,
     )
     .join('');
   return `<aside class="phone-stock" data-testid="phone-stock" aria-labelledby="phone-stock-title">

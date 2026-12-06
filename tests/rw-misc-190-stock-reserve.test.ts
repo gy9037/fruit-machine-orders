@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // #190（PR #303 Codex 审查小修）：库存纸板有活动预留时，「其中预留 N 个」的 N 也用 A 稿马善政，
 // 与库存数量同样走 `.phone-stock-list li .num` 选择器；「个」与其余说明文字不在本单范围内。
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   apply,
@@ -79,5 +80,26 @@ describe('#190 库存纸板：预留数也用马善政', () => {
     expect(row.textContent?.replace(/\s+/g, ' ')).toContain(`其中预留 ${reserved} 个`);
     const nums = [...row.querySelectorAll('.num')].map((el) => el.textContent?.trim());
     expect(nums).toEqual([String(state.inventory.fruits.apple), String(reserved)]);
+  });
+
+  // 私图验收（#190 issuecomment-7454468983）：「，其中预留 6 个」与库存数挤在同一行、不换行，
+  // 桌面果名栏被挤到 6–8px、两字纵排。预留说明改到库存数下面单独一行。
+  it('预留说明单独成块，放在库存数下一行，不再与库存数同行挤占果名栏', async () => {
+    const state = reservedState();
+    const reserved = reservedFruit(state, 'apple');
+    const h = await mount({ config, state });
+    h.click('[data-testid=scene-order-note]');
+    const row = h.root.querySelector<HTMLElement>('[data-testid=phone-page] [data-testid=phone-stock-apple]')!;
+    const note = row.querySelector<HTMLElement>(':scope > span > .phone-stock-reserve');
+    expect(note, '预留说明应是库存数 span 内的 .phone-stock-reserve').not.toBeNull();
+    expect(note!.textContent?.replace(/\s+/g, ' ').trim()).toBe(`其中预留 ${reserved} 个`);
+    expect(note!.querySelector('.num')?.textContent).toBe(String(reserved));
+    const plain = h.root.querySelector<HTMLElement>('[data-testid=phone-page] [data-testid=phone-stock-orange]')!;
+    expect(plain.querySelector('.phone-stock-reserve'), '没有预留的行不出说明').toBeNull();
+
+    const css = readFileSync('src/ui/phone.css', 'utf8');
+    const rule = css.match(/\.phone-stock-list li \.phone-stock-reserve\s*\{([^}]*)\}/);
+    expect(rule, 'phone.css 应有 .phone-stock-list li .phone-stock-reserve 规则').not.toBeNull();
+    expect(rule![1]).toMatch(/display\s*:\s*block/);
   });
 });

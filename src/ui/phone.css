@@ -877,6 +877,10 @@
 .phone-stock-list li .num { font-size: 1.15em; }
 /* R55：1280 下“个”贴右框；只把数量列向内收，纸面分隔线仍到框沿。 */
 .phone-stock-list li > span { padding-right: 12px; font-size: 24px; white-space: nowrap; }
+/* #190 私图验收：预留说明与库存数同行不换行时，桌面果名栏被挤到 6–8px、两字纵排。说明另起一行，靠右对齐，
+   字号小一档；行高收紧，两行仍放得下 58px 的纸面格。 */
+.phone-stock-list li > span:has(.phone-stock-reserve) { line-height: 1.15; text-align: right; }
+.phone-stock-list li .phone-stock-reserve { display: block; font-size: 18px; }
 .phone-stock-toggle { display: none; }
 
 /* 公开构建缺少净景时：不画假手机，只留同尺寸空白屏与纸板，文字和控件保持可用。 */
@@ -913,6 +917,10 @@
   .phone-stock-list li { min-height: 32px; font-size: 16px; }
   /* #190：毛笔数字的 1.15 倍只用于桌面纸板；窄屏保持原字号，不加大行高。 */
   .phone-stock-list li .num { font-size: 1em; }
+  /* 窄屏展开条高度固定、行被压到约 33px，放不下第二行；这里果名栏本来够宽（44–59px），预留说明仍跟在库存数后面同一行。 */
+  .phone-stock-list li > span:has(.phone-stock-reserve) { line-height: normal; }
+  .phone-stock-list li .phone-stock-reserve { display: inline; font-size: inherit; }
+  .phone-stock-list li .phone-stock-reserve::before { content: '，'; }
   .phone-stock-body:not(.is-expanded) .phone-stock-list { display: none; }
 }
 @media (max-width: 440px) {

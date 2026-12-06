@@ -1,5 +1,7 @@
 // #190（PR #303 返工）：手机「当前库存」纸板果名与数量数字用 A 稿马善政毛笔字的实机断言。
-// 状态与 A 稿相同：苹果 20 个，橘子、木瓜、西瓜 0 个；另跑一份有活动预留的存档，核对「其中预留 N 个」的 N。桌面 1280×720、1440×900 直接看库存板；
+// 状态与 A 稿相同：苹果 20 个，橘子、木瓜、西瓜 0 个；另跑一份有活动预留的存档，核对「其中预留 N 个」的 N。
+// 两种状态都按逐字文字区域核对果名横排、与行内其他字不重叠、不溢出果名栏、行内文字不越出本行（私图验收：有预留时桌面果名栏只剩 6–8px）。
+// 另报订单便笺中心点命中谁（私图验收：1280×720 下中心点被库存入口拦截）。桌面 1280×720、1440×900 直接看库存板；
 // 窄屏 375×667、390×844 走「查看水果」展开后再看（#305 回测：可读、可点）。
 // 窄屏完整可见依赖 #305 的库存条；未合入 #305 时窄屏第四行本来就被裁（改字体前约 82%），这两项会如实报 FAIL。
 // 用法：node scripts/capture-rw-stock-font.mjs <预览地址> <输出目录>
@@ -189,12 +191,59 @@ async function readStock(page) {
       }
       return n;
     };
+    // 文字实际占的区域（逐字），而不是元素盒：盒子可以被挤到几像素宽，字却溢出去压住别的字。
+    const textRects = (root) => {
+      const out = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? '';
+        for (let i = 0; i < text.length; i += 1) {
+          if (/\s/.test(text[i])) continue;
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const r = range.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) out.push({ ch: text[i], l: r.left, t: r.top, r: r.right, b: r.bottom });
+        }
+      }
+      return out;
+    };
+    const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+    const layout = (li, name) => {
+      if (!name) return null;
+      const glyphs = textRects(name);
+      const box = name.getBoundingClientRect();
+      const others = [...li.children].filter((el) => el !== name).flatMap((el) => textRects(el));
+      const tops = glyphs.map((g) => g.t);
+      let worst = 0;
+      let against = '';
+      for (const g of glyphs) for (const o of others) {
+        const a = overlap(g, o);
+        if (a > worst) { worst = a; against = `${g.ch}×${o.ch}`; }
+      }
+      return {
+        chars: glyphs.length,
+        textWidth: glyphs.length ? Math.max(...glyphs.map((g) => g.r)) - Math.min(...glyphs.map((g) => g.l)) : 0,
+        topSpread: tops.length ? Math.max(...tops) - Math.min(...tops) : 0,
+        leftToRight: glyphs.every((g, i) => i === 0 || g.l >= glyphs[i - 1].r - 0.5),
+        spill: glyphs.length ? Math.max(0, Math.max(...glyphs.map((g) => g.r)) - box.right, box.left - Math.min(...glyphs.map((g) => g.l))) : 0,
+        overlapArea: worst,
+        overlapWith: against,
+        // 行内任一字越出本行格子的最大距离（越出就会压到上下行）。
+        rowSpill: (() => {
+          const row = li.getBoundingClientRect();
+          const all = [...glyphs, ...others];
+          return all.length ? Math.max(0, ...all.map((g) => Math.max(row.top - g.t, g.b - row.bottom, row.left - g.l, g.r - row.right))) : 0;
+        })(),
+      };
+    };
     const rows = panel === null ? [] : [...panel.querySelectorAll('.phone-stock-list li')].map((li) => {
       const name = li.querySelector(':scope > b');
       const num = li.querySelector('.num');
       const nameStyle = name ? getComputedStyle(name) : null;
       const numStyle = num ? getComputedStyle(num) : null;
       return {
+        nameLayout: layout(li, name),
         name: name?.textContent?.trim() ?? '',
         num: num?.textContent?.trim() ?? '',
         text: (li.textContent || '').replace(/\s+/g, ' ').trim(),
@@ -241,6 +290,23 @@ function assertRows(tag, stock) {
     check(row.nameVisible > 0.99 && row.numVisible > 0.99,
       `${tag}「${row.text}」果名可见 ${(row.nameVisible * 100).toFixed(1)}%，数量可见 ${(row.numVisible * 100).toFixed(1)}%`);
     check(row.nameHits === 9 && row.numHits === 9, `${tag}「${row.text}」命中 果名 ${row.nameHits}/9，数量 ${row.numHits}/9`);
+  }
+}
+
+/**
+ * 每行果名横排、不与行内其他文字重叠、不溢出自己的栏（#190 私图验收：有预留时果名栏只剩 6–8px，两字纵排）。
+ * 量的是逐字的文字区域：横排 = 各字顶边差 < 2px 且从左到右；重叠 = 果名任一字与行内其他任一字相交面积 > 0.5px²。
+ */
+function assertLayout(tag, stock) {
+  for (const row of stock.rows) {
+    const l = row.nameLayout;
+    const label = `${tag}「${row.text}」果名`;
+    if (l === null) { check(false, `${label} 缺少果名元素`); continue; }
+    check(l.chars === [...row.name].length && l.topSpread < 2 && l.leftToRight,
+      `${label} 横排：${l.chars} 字，顶边差 ${l.topSpread.toFixed(1)}px，${l.leftToRight ? '从左到右' : '顺序错乱'}，文字宽 ${l.textWidth.toFixed(1)}px`);
+    check(l.overlapArea <= 0.5, `${label} 与行内其他文字重叠 ${l.overlapArea.toFixed(1)}px²${l.overlapWith ? `（${l.overlapWith}）` : ''}`);
+    check(l.spill <= 0.5, `${label} 溢出自身栏 ${l.spill.toFixed(1)}px`);
+    check(l.rowSpill <= 0.5, `${tag}「${row.text}」行内文字越出本行 ${l.rowSpill.toFixed(1)}px`);
   }
 }
 
@@ -291,6 +357,15 @@ try {
       await page.waitForSelector('[data-testid=scene-order-note]', { timeout: 20000 });
       const dismiss = page.locator('[data-testid=growth-intro-dismiss]');
       if (await dismiss.count()) await dismiss.click();
+      // 私图验收：1280×720 下便笺中心点被库存入口拦截。先如实报中心点命中谁，再点击进入。
+      const noteHit = await page.evaluate(() => {
+        const note = document.querySelector('[data-testid=scene-order-note]');
+        const r = note.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const who = hit ? `${hit.tagName.toLowerCase()}${hit.dataset?.testid ? `[data-testid=${hit.dataset.testid}]` : ''}${hit.className && typeof hit.className === 'string' ? `.${hit.className.trim().split(/\s+/).join('.')}` : ''}` : 'null';
+        return { ok: hit !== null && note.contains(hit), who };
+      });
+      check(noteHit.ok, `${tag} 订单便笺中心点命中便笺自身（实际 ${noteHit.who}）`);
       await page.locator('[data-testid=scene-order-note]').click();
       await page.waitForSelector('[data-testid=phone-page] [data-testid=phone-stock]', { timeout: 10000 });
       let stock = await readStock(page);
@@ -307,6 +382,7 @@ try {
       console.log(`${tag} ${JSON.stringify(stock)}`);
       if (key === 'plain') assertRows(tag, stock);
       else assertReserve(tag, stock, saves.reservedApples);
+      assertLayout(tag, stock);
       const external = fontRequests.filter((url) => new URL(url).origin !== origin);
       check(fontRequests.length > 0 && external.length === 0, `${tag} 字体请求 ${JSON.stringify(fontRequests)}（只能来自 ${origin}）`);
       await page.screenshot({ path: join(outDir, `${tag}-${key}-phone-stock.png`), type: 'png' });
