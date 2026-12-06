@@ -142,16 +142,19 @@ function lineButtons(ctx: Ctx, stage: GrowthBoardStage, achievedView: boolean): 
         : (line.done ? '已记下' : '');
     const parts = splitRemain(settled ? '' : line.progress);
     const cash = settled || cashNote === null ? '' : cashNote;
-    const explanation = settled || cashNote !== null ? '' : line.note;
+    // 进度行已经写了「已记下」时，不再另附「已记下一局」这类同义说明。
+    const recordedNote = line.done && line.note.startsWith('已记下');
+    const explanation = settled || cashNote !== null || recordedNote ? '' : line.note;
     const go = settled || cash !== '' ? null : growthGo(ctx, line);
     const button = go === null
       ? ''
       : `<span class="task-actions"><button type="button" class="task-action" data-action="growth-go" data-arg="${esc(go.route)}" data-testid="growth-go-${esc(line.id)}">${esc(go.label)}</button></span>`;
     const progressBits = [parts.condition, parts.gap, status].filter((part) => part !== '');
+    const progress = progressBits.map((part) => `<span class="growth-keep">${esc(part)}</span>`).join('<span class="growth-keep"> · </span>');
     return `<li data-testid="growth-line" data-growth-task="${esc(line.id)}">
       <span class="growth-line-name">${esc(line.title)}</span>
       ${button}
-      ${progressBits.length === 0 ? '' : `<p class="task-progress-line"><span class="growth-line-progress num">${esc(progressBits.join(' · '))}</span></p>`}
+      ${progressBits.length === 0 ? '' : `<p class="task-progress-line"><span class="growth-line-progress num">${progress}</span></p>`}
       ${cash === '' ? '' : `<p class="task-gap" data-testid="growth-gap-${esc(line.id)}">${esc(cash)}</p>`}
       ${explanation === '' ? '' : explanation.length > 24
         ? `<details class="growth-note"><summary>说明</summary><p data-testid="growth-gap-${esc(line.id)}">${esc(explanation)}</p></details>`

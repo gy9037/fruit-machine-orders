@@ -11,6 +11,51 @@ function latestCustomerIncome(s: GameState) {
   });
 }
 
+/** 群聊里新出现的普通果篮。活动篮和回访篮不写进这条标记。 */
+function ordinaryBasketIds(s: GameState): string[] {
+  const ids: string[] = [];
+  for (const id of s.community.openIds) {
+    const opp = s.community.opportunities[id];
+    if (opp !== undefined && opp.kind === 'ordinary' && opp.status === 'pending') ids.push(opp.id);
+  }
+  ids.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return ids;
+}
+
+function basketIds(mark: string): string[] | null {
+  try {
+    const rows = JSON.parse(mark) as unknown;
+    if (!Array.isArray(rows) || !Array.isArray(rows[3])) return null;
+    return rows[3].filter((id): id is string => typeof id === 'string');
+  } catch { return null; }
+}
+
+/** 群聊其余内容照旧比较。普通果篮只在出现新编号时算未读，过期或被接走不重新点亮。 */
+function chatHasUnread(current: string, latest: string): boolean {
+  const nextBaskets = basketIds(current);
+  const prevBaskets = basketIds(latest);
+  if (nextBaskets === null || prevBaskets === null) return current !== latest;
+  try {
+    const next = JSON.parse(current) as unknown[];
+    const prev = JSON.parse(latest) as unknown[];
+    if (JSON.stringify(next.slice(0, 3)) !== JSON.stringify(prev.slice(0, 3))) return true;
+  } catch { return current !== latest; }
+  const seen = new Set(prevBaskets);
+  return nextBaskets.some((id) => !seen.has(id));
+}
+
+/** 旧的三段群聊标记没有果篮。补上当前果篮再比较，避免升级当次把已经在的果篮当成未读。 */
+function alignChatMark(previous: string, current: string): string {
+  try {
+    const oldRows = JSON.parse(previous) as unknown;
+    const nextRows = JSON.parse(current) as unknown;
+    if (Array.isArray(oldRows) && oldRows.length === 3 && Array.isArray(nextRows) && nextRows.length === 4) {
+      return JSON.stringify([...oldRows, nextRows[3]]);
+    }
+  } catch { /* 坏标记保持原样，让差异按未读处理。 */ }
+  return previous;
+}
+
 /** Semantic snapshots: ticking countdowns, cash and scene animation are not new messages. */
 export function phoneMarks(s: GameState, customerLedgerSeq = 0): PhoneMarks {
   const customers = Object.values(s.customers.byId).sort((a, b) => a.id.localeCompare(b.id));
@@ -20,6 +65,7 @@ export function phoneMarks(s: GameState, customerLedgerSeq = 0): PhoneMarks {
       customers.filter(c => c.joined !== null).map(c => [c.id, c.joined]),
       orders.filter(o => o.customerId !== null).map(o => [o.id, o.customerId, o.status]),
       s.customers.activeVisitId,
+      ordinaryBasketIds(s),
     ]),
     orders: JSON.stringify(orders.filter(o => o.status !== 'offered' && o.status !== 'rejected').map(o => [o.id, o.status])),
     customers: JSON.stringify([customers.map(c => [c.id, c.name, c.preference, c.joined, c.fulfillment]),
@@ -49,9 +95,10 @@ export function readPhone(s: GameState, previous: PhoneRead | undefined, visible
       latest = { ...old.latest, customers: JSON.stringify([profile, same ? customerLedgerSeq : 0]) };
     } catch { latest = { ...old.latest, customers: current.customers }; }
   }
+  if (latest !== undefined) latest = { ...latest, chat: alignChatMark(latest.chat, current.chat) };
   const seen = old ? { ...old.seen } : { ...current };
   const unread = Object.fromEntries((['chat', 'orders', 'customers'] as const).map(k => [k,
-    old !== undefined && (old.unread[k] || current[k] !== latest![k]),
+    old !== undefined && (old.unread[k] || (k === 'chat' ? chatHasUnread(current.chat, latest!.chat) : current[k] !== latest![k])),
   ])) as Record<PhoneChannel, boolean>;
   if (visible !== undefined) { seen[visible] = current[visible]; unread[visible] = false; }
   return { session: s.sessionId, seen, latest: current, unread, customerLedgerSeq };
