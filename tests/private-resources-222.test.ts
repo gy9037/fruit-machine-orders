@@ -2,8 +2,8 @@
 import { guestStoolOcclusion } from '../src/ui/guest-stool-occlusion';
 // 不mock资源；只有此模式消费实际私包。无私包时明确验证公开缺件变体，不跳过测试。
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { assetUrl } from '../src/ui/assets';
 import { buildAssetIndex } from '../src/ui/asset-index';
 import { gameMusicAssets } from '../src/ui/game-music-assets';
@@ -238,5 +238,40 @@ describe(hasArt || hasMusic ? '#222 实际私有资源集成' : '#222 公开缺�
     expect(h.state()).toEqual(before);
     expect(h.state().wallet.cash).toBe(cash);
     expect(h.root.querySelector('[data-testid=dialog]')).not.toBeNull();
+  });
+});
+
+// #215：R18 一体果盘只在 private-resources 模式能被真实 assetUrl 看到（默认模式由 publicUnitResources 去掉私件）。
+// 工作树带 Git 排除的 R18-WHOLE-PLATE 时出一体盘并按原稿预览摆放；没有时与公开构建一样退回分层盘 + 四果。
+const wholeDir = (dir: string): boolean => readdirSync(dir, { withFileTypes: true }).some((e) =>
+  e.isDirectory() ? wholeDir(join(dir, e.name)) : /^R18-WHOLE-PLATE\.(?:svg|png|webp)$/.test(e.name));
+const hasWhole = wholeDir('assets/plan-art');
+describe(hasWhole ? '#215 实际私件：一体果盘' : '#215 无一体果盘私件', () => {
+  const px = (style: string, prop: string): number => Number(new RegExp(`(?:^|;)${prop}:(-?[\\d.]+)px`).exec(style)?.[1]);
+  it.each([
+    { open: 'visit-open-gift', hero: 'visit-gift-hero', frameY: 336, inkTop: 332 + 24 / 11, inkBottom: 520 - 24 / 11 },
+    { open: 'visit-open-recommend', hero: 'visit-purchase-hero', frameY: 352, inkTop: 336 + 20 / 9, inkBottom: 520 - 20 / 9 },
+  ])('$hero 按真实资源选分支', async (page) => {
+    expect(assetUrl('R18-WHOLE-PLATE') !== null).toBe(hasWhole);
+    const cfg = sampleConfig(); cfg.features.customerFlow = true;
+    cfg.customers.candidates = [cfg.customers.candidates[0]!];
+    cfg.customers.firstVisitMs = { min: 1000, max: 1000 };
+    const initial = newState(cfg, 'whole-plate-215-private');
+    initial.inventory.fruits = { ...initial.inventory.fruits, apple: 2 };
+    const d = driver(cfg, initial);
+    d.ok({ type: 'StartCustomerFlow' }); d.advance(1000);
+    const h = await mount({ config: cfg, state: d.s() });
+    h.click('[data-testid=hs-reception]');
+    h.click(`[data-testid=${page.open}]`);
+    const hero = h.root.querySelector(`[data-testid=${page.hero}]`)!;
+    expect(hero.classList.contains('is-whole')).toBe(hasWhole);
+    if (!hasWhole) { expect(hero.querySelectorAll('.fruit-plate-fruit')).toHaveLength(4); return; }
+    expect(hero.querySelectorAll('img')).toHaveLength(1);
+    expect(hero.querySelector('.fruit-plate-fruit')).toBeNull();
+    const style = hero.querySelector('img[data-asset-id=R18-WHOLE-PLATE]')!.getAttribute('style') ?? '';
+    const scale = px(style, 'width') / 480;
+    expect(px(style, 'left') + px(style, 'width') / 2).toBeCloseTo(257, 2);
+    expect(page.frameY + px(style, 'top') + 5 * scale).toBeCloseTo(page.inkTop, 2);
+    expect(page.frameY + px(style, 'top') + 207 * scale).toBeCloseTo(page.inkBottom, 2);
   });
 });

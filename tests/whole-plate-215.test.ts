@@ -90,3 +90,32 @@ describe('#215 R18 一体果盘接入赠尝与推荐购买', () => {
     expect(hero.querySelectorAll('.fruit-plate-fruit')).toHaveLength(4);
   });
 });
+
+// 原稿预览布局数据（runtime-preview.json，私有构建在 1280×720 与 1440×900 实测的屏幕 px）。
+// 两档舞台缩放不同：s = heroWidth / 514（约 0.5605 与 0.7419），纵向原点由四果卡顶 520 反推。
+// 每档各自换回设计 px 后，必须都落在 WHOLE_PLATE 的同一组常数上。
+const PREVIEW = [
+  { view: 'gift', width: 1280, headerBottom: 242.0806427001953, cardsTop: 347.45159912109375, inkTop: 243.30351699620996, inkBottom: 346.2287248250791, rimCenter: 870.9193725585938, newRimWidth: 213.49337663512952, heroX: 726.875, heroWidth: 288.0887451171875 },
+  { view: 'recommend', width: 1280, headerBottom: 244.3225860595703, cardsTop: 347.45159912109375, inkTop: 245.5681062481039, inkBottom: 346.20607893256016, rimCenter: 870.9193725585938, newRimWidth: 208.7490621524117, heroX: 726.875, heroWidth: 288.0887451171875 },
+  { view: 'gift', width: 1440, headerBottom: 302.32257080078125, cardsTop: 441.80645751953125, inkTop: 303.94133912644116, inkBottom: 440.1876891938713, rimCenter: 1025.6774291992188, newRimWidth: 282.6100033576892, heroX: 835, heroWidth: 381.3548583984375 },
+  { view: 'recommend', width: 1440, headerBottom: 305.29034423828125, cardsTop: 441.80645751953125, inkTop: 306.9390900734109, inkBottom: 440.15771168440165, rimCenter: 1025.6774291992188, newRimWidth: 276.3297151237877, heroX: 835, heroWidth: 381.3548583984375 },
+] as const;
+
+describe('#215 原稿预览两档视口换算到设计坐标', () => {
+  it.each(PREVIEW)('$view @ $width：按本档舞台缩放换回设计 px，落在 WHOLE_PLATE 同一组值', async (r) => {
+    const { WHOLE_PLATE } = await import('../src/ui/fruit-plate');
+    const fit = r.view === 'gift' ? WHOLE_PLATE.gift : WHOLE_PLATE.purchase;
+    const frameY = r.view === 'gift' ? 336 : 352;
+    const headerDesign = r.view === 'gift' ? 332 : 336;
+    const s = r.heroWidth / 514;
+    const oy = r.cardsTop - 520 * s;
+    const design = (y: number) => (y - oy) / s;
+    expect(design(r.headerBottom)).toBeCloseTo(headerDesign, 2);
+    const inkTop = design(r.inkTop), inkBottom = design(r.inkBottom);
+    const scale = (inkBottom - inkTop) / 202; // 原稿透明边界 y5—206（含）
+    expect(scale).toBeCloseTo(fit.scale, 4);
+    expect(inkTop - 5 * scale - frameY).toBeCloseTo(fit.top, 2);
+    expect(948 + (r.rimCenter - r.heroX) / s).toBeCloseTo(948 + 257, 2); // 盘心 = 果盘框中线
+    expect(r.newRimWidth / s / fit.scale).toBeCloseTo(419, 1); // 盘沿 419 原稿 px
+  });
+});
