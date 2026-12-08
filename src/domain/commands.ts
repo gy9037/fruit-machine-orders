@@ -28,7 +28,7 @@ export type Command =
   | { type: 'CompleteSpin'; meta: CommandMeta; spinId: string }
   /** #267 整机 Lv1→Lv2。txnId 相同只扣一次；扣款和等级一起保存。 */
   | { type: 'UpgradeMachine'; meta: CommandMeta; txnId: string }
-  /** #267 在已解锁的经典档和混合试跑档之间切换。超限则保持原状。 */
+  /** #267 在已解锁的经典档和二级档之间切换。超限则保持原状。 */
   | { type: 'SetRuleProfile'; meta: CommandMeta; profile: 'classic' | 'mixed' }
   /** 擦除累计中奖次数；不清余额、库存、押分或结算历史。开奖中不可用（通用 pending 锁）。 */
   | { type: 'EraseAwardCounts'; meta: CommandMeta }

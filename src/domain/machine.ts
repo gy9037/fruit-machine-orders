@@ -242,7 +242,7 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
   // No-LUCK legacy configurations retain their pre-existing StartSpin policy. Existing items are never removed.
   // Pending completion is intentionally handled separately using its locked snapshot.
   const profile = machine.ruleProfile === 'mixed' ? 'mixed' : 'classic';
-  if (profile === 'mixed' && machine.level < 2) return fail('E_INVALID_PARAMS', '混合规则档尚未解锁');
+  if (profile === 'mixed' && machine.level < 2) return fail('E_INVALID_PARAMS', '二级档尚未解锁');
   const activeRule = ruleFor(config, profile);
   const installed = installedComponents(machine.slots, state.inventory.items, config);
   if (config.machine.luck !== null && Object.values(machine.slots).some(id => id !== null) && checkLoadout(installed, config, activeRule)?.kind === 'rtp') return fail('E_RTP_CAP', '请到改装工作台卸下或调整组件');
@@ -337,7 +337,7 @@ export function startSpin(state: GameState, config: GameConfig): HandlerResult {
     rule: {
       ruleVersion: profile === 'mixed' ? MIXED_RULE_VERSION : 'classic',
       profile,
-      pilot: profile === 'mixed',
+      pilot: false,
       weightProfileId: profile === 'mixed' ? 'baseline' : config.machine.stopWeights.profileId,
       mainOutcome: hitLuck ? 'luck' : 'normal',
       mainWeights: [...mods.weights],
@@ -601,7 +601,7 @@ export function setRuleProfile(state: GameState, cmd: Cmd<'SetRuleProfile'>, con
   if (state.machine.pendingSpin !== null) return fail('E_PENDING_SPIN');
   if (boxBusy(state)) return fail('E_BOX_ACTIVE');
   if (cmd.profile !== 'classic' && cmd.profile !== 'mixed') return fail('E_INVALID_PARAMS', '规则档无效');
-  if (cmd.profile === 'mixed' && state.machine.level < 2) return fail('E_INVALID_PARAMS', '整机还是一级，不能使用试跑规则档');
+  if (cmd.profile === 'mixed' && state.machine.level < 2) return fail('E_INVALID_PARAMS', '整机还是一级，不能使用二级档');
   if (cmd.profile === state.machine.ruleProfile) return { ok: true, state, events: [], ref: cmd.profile };
   const installed = installedComponents(state.machine.slots, state.inventory.items, config);
   const target = ruleFor(config, cmd.profile);

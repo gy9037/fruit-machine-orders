@@ -72,7 +72,8 @@ describe('整机面板 [happy-dom]', () => {
     expect(h.root.querySelector('[data-testid=upgrade-machine]')).toBeNull();
     h.click('[data-testid=machine-growth-toggle]');
     expect(h.text('[data-testid=machine-upgrade-progress]')).toContain('40');
-    expect(h.text('[data-testid=machine-rule]')).toContain('试跑规则档');
+    expect(h.text('[data-testid=machine-rule]')).toContain('升到二级后可以换到二级档，也可以再换回经典档。');
+    expect(h.text('[data-testid=machine-growth]')).not.toMatch(/试跑|候选|candidate/);
     expect(h.root.querySelector('[data-testid=upgrade-machine]')?.textContent).toContain('升到二级');
     expect(h.root.querySelector('[data-testid=rule-profile]')).toBeNull();
     expect(h.state().wallet.cash).toBe(1000);
@@ -81,17 +82,18 @@ describe('整机面板 [happy-dom]', () => {
     expect(h.root.querySelector('[data-testid=upgrade-machine]')).toBeNull();
   });
 
-  it('升级后收起显示经典档，展开可以换到试跑规则档', async () => {
+  it('升级后收起显示经典档，展开可以换到二级档', async () => {
     const h = await mount({ state: levelTwo(), guide: false });
     openMachine(h);
     expect(h.text('[data-testid=machine-level]')).toContain('二级');
     expect(h.text('[data-testid=machine-level]')).toContain('经典');
     expect(h.root.querySelector('[data-testid=rule-profile]')).toBeNull();
     h.click('[data-testid=machine-growth-toggle]');
-    expect(h.text('[data-testid=machine-rule]')).toContain('试跑规则档');
+    expect(h.text('[data-testid=machine-rule]')).toContain('可以换到二级档。默认仍是经典档。');
+    expect(h.text('[data-testid=machine-growth]')).not.toMatch(/试跑|候选|candidate/);
     expect(h.root.querySelector('[data-testid=upgrade-machine]')).toBeNull();
-    expect(h.root.querySelector('[data-testid=rule-profile]')?.textContent).toContain('换到试跑规则档');
-    expect(h.text('[data-testid=machine-pilot]')).toContain('m1-growth-systems-candidate-2');
+    expect(h.root.querySelector('[data-testid=rule-profile]')?.textContent).toBe('换到二级档');
+    expect(h.text('[data-testid=machine-pilot]')).toBe('二级档 m1-luck-baseline-1。项目设定，不是原厂参数。');
   });
 
   it('超限配装展开后写明期望，原档位和余额不变', async () => {
@@ -107,7 +109,8 @@ describe('整机面板 [happy-dom]', () => {
     expect(h.text('[data-testid=machine-rule]')).toContain('期望');
     expect(h.text('[data-testid=machine-rule]')).toContain('原档位');
     expect(h.text('[data-testid=machine-rule]')).not.toMatch(/[A-Z][a-z]+[A-Z][A-Za-z]*/);
-    expect(h.root.querySelector('[data-testid=rule-profile]')?.textContent).toContain('换到试跑规则档');
+    expect(h.root.querySelector('[data-testid=rule-profile]')?.textContent).toBe('换到二级档');
+    expect(h.text('[data-testid=machine-growth]')).not.toMatch(/试跑|候选|candidate/);
     h.click('[data-testid=rule-profile]');
     expect(h.state().machine.level).toBe(2);
     expect(h.state().machine.ruleProfile).toBe('classic');
@@ -130,9 +133,55 @@ describe('整机面板 [happy-dom]', () => {
     const h = await mount({ state: trainDone(), guide: false });
     openMachine(h);
     const text = h.text('[data-testid=mc-result-luck]');
+    expect(text).toContain('二级档 · 火车：');
     expect(text).toContain('火车');
     expect(text).not.toMatch(/第\d+格/);
     expect(text).toMatch(/未押|押中/);
     expect(text).not.toContain('空灯');
+    expect(text).not.toMatch(/试跑|候选|candidate/);
+    h.click('[data-testid=machine-detail]');
+    const detail = h.text('[data-testid=settle-luck]');
+    expect(detail).toBe('主停 LUCK · 火车 · 二级档');
+    expect(detail).not.toMatch(/试跑|候选|candidate/);
+  });
+
+  it('升级和换档提示写成二级档，经典档文字仍在', async () => {
+    const h = await mount({ state: ready(8000), guide: false });
+    openMachine(h);
+    h.click('[data-testid=machine-growth-toggle]');
+    h.click('[data-testid=upgrade-machine]');
+    const toast = () => h.root.querySelector('.toast-text')?.textContent ?? '';
+    expect(toast()).toBe('整机升到二级。仍是经典档，可以换到二级档。');
+    expect(h.text('[data-testid=machine-level]')).toContain('经典');
+    h.click('[data-action=toast-dismiss]');
+    h.click('[data-testid=rule-profile]');
+    expect(toast()).toBe('已换到二级档。');
+    expect(h.text('[data-testid=machine-level]')).toContain('二级档');
+    expect(h.root.querySelector('[data-testid=rule-profile]')?.textContent).toBe('换回经典档');
+    h.click('[data-action=toast-dismiss]');
+    h.click('[data-testid=rule-profile]');
+    expect(toast()).toBe('已换回经典档。');
+    expect(h.text('[data-testid=machine-level]')).toContain('经典');
+    expect(h.text('[data-testid=machine-growth]')).not.toMatch(/试跑|候选|candidate/);
+  });
+
+  it('旧标识的开奖记录按二级档显示，不写试跑', async () => {
+    const done = trainDone();
+    const last = done.machine.lastSpin;
+    if (last === null) throw new Error('没有上局');
+    const state: GameState = {
+      ...done,
+      machine: {
+        ...done.machine,
+        lastSpin: { ...last, rule: { ...last.rule, ruleVersion: 'm1-growth-systems-candidate-2', pilot: true } },
+      },
+    };
+    const h = await mount({ state, guide: false });
+    openMachine(h);
+    const text = h.text('[data-testid=mc-result-luck]');
+    expect(text.startsWith('二级档 · ')).toBe(true);
+    expect(text).not.toMatch(/试跑|候选|candidate/);
+    h.click('[data-testid=machine-detail]');
+    expect(h.text('[data-testid=settle-luck]')).toBe('主停 LUCK · 火车 · 二级档');
   });
 });
