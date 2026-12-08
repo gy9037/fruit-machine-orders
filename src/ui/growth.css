@@ -247,7 +247,10 @@
 /* 手机左边放不下 160px 宽的卡（390–600 这类窄屏）：卡片改压在右侧任务板上（相对 .quick-orders 定位），不挡手机。 */
 .growth-stage-notice.is-review.is-over-board {
   position: absolute;
-  inset: 8px;
+  top: var(--review-over-top, 8px);
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
   width: auto;
   max-height: none;
 }

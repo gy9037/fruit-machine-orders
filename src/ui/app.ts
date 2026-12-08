@@ -501,8 +501,19 @@ export class App {
     }
     board?.toggleAttribute('inert', overBoard);
     card.classList.toggle('is-over-board', overBoard);
-    if (overBoard) card.style.removeProperty('--review-room');
-    else card.style.setProperty('--review-room', `${room}px`);
+    if (overBoard) {
+      card.style.removeProperty('--review-room');
+      const dialog = this.regions.quickorders.querySelector<HTMLElement>('.quick-orders');
+      const dialogRect = dialog?.getBoundingClientRect();
+      const boardRect = board?.getBoundingClientRect();
+      const overTop = boardRect && boardRect.height > 0 && dialogRect && dialogRect.height > 0
+        ? Math.max(8, Math.ceil(boardRect.top - dialogRect.top) + 8)
+        : Math.max(8, (board?.offsetTop ?? 0) + 8);
+      card.style.setProperty('--review-over-top', `${overTop}px`);
+    } else {
+      card.style.removeProperty('--review-over-top');
+      card.style.setProperty('--review-room', `${room}px`);
+    }
   }
 
   /** 画面与热区共享变换；导航留在未缩放的布局行。 */
