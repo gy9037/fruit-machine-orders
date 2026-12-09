@@ -22,10 +22,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify public-mode only (no .local private assets)
+      - name: Verify only released .local assets are present
         run: |
-          if [ -d ".local" ]; then
-            echo "Error: .local/ detected in repository. Public Pages must never include private assets." >&2
+          extra=$(find .local -mindepth 1 -maxdepth 1 ! -name audio-r5 ! -name audio-sfx-281 2>/dev/null || true)
+          if [ -n "$extra" ]; then
+            echo "Error: unexpected .local content: $extra" >&2
             exit 1
           fi
 

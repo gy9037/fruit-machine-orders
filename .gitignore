@@ -1,19 +1,20 @@
-.local/
+# .local 只放本机数据；以下两类音频随仓库发布（游戏上线前全部素材公开，2026-12-09 用户决定）。
+.local/*
+!.local/audio-r5/
+!.local/audio-sfx-281/
 private/
 .env
 .env.*
 !.env.example
 .DS_Store
 
-# #113 本地候选素材：不随源码/公开构建交付。
+# #113 本地候选素材：不随源码/公开构建交付。local-private、local-r25 已于 2026-12-09 入库（上线前公开测试）。
 assets/plan-art/local-items/
 assets/plan-art/local-workshop/
 assets/plan-art/local-opening/
 assets/plan-art/local-coin-c2/
 assets/plan-art/local-shop/
 assets/plan-art/local-r24/
-assets/plan-art/local-r25/
-assets/plan-art/local-private/
 assets/opening-candidate/
 assets/opening-music/
 
