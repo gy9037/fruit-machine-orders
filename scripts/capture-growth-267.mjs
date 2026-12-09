@@ -384,6 +384,13 @@ async function sampleHotspots(page) {
   });
 }
 
+async function assertOfficialCopy(page, label) {
+  const text = await page.locator('body').innerText();
+  if (text.includes('候选') || text.includes('试跑规则档')) {
+    throw new Error(`${label} 页面文字含有「候选」或「试跑规则档」`);
+  }
+}
+
 async function checkShot(page, file, mode = 'full') {
   const problems = [...await audit(page), ...(mode === 'expand' ? [] : await sampleHotspots(page))];
   const kept = mode === 'expand'
@@ -410,14 +417,15 @@ const failures = [];
 try {
   for (const viewport of WINDOWS) {
     const tag = `${viewport.width}x${viewport.height}`;
-    const shot = async (save, name, note, check, settings) => {
+    const shot = async (save, name, note, check, settings, mode) => {
       const opened = await open(browser, save, viewport, settings);
       try {
         if (check) await check(opened.page);
+        await assertOfficialCopy(opened.page, `${tag}-${name}`);
         const file = join(outDir, `${tag}-${name}.png`);
         await opened.page.screenshot({ path: file, type: 'png' });
         notes.push(`${tag}-${name}.png：${note}`);
-        failures.push(...await checkShot(opened.page, file));
+        failures.push(...await checkShot(opened.page, file, mode));
       } finally {
         await opened.context.close();
       }
@@ -427,7 +435,7 @@ try {
       const text = await page.locator('[data-testid=machine-growth]').innerText();
       if (!text.includes('还差')) throw new Error(`${tag} 没有显示缺口：${text}`);
     });
-    await shot(saves.ready, 'rule', '升到二级后仍是经典档，点开才能换到试跑规则档。', async (page) => {
+    await shot(saves.ready, 'rule', '升到二级后仍是经典档，点开才能换到二级档。', async (page) => {
       const text = await page.locator('[data-testid=machine-growth]').innerText();
       if (!text.includes('二级') || !text.includes('经典')) throw new Error(`${tag} 没有收起的档位：${text}`);
     });
@@ -438,6 +446,7 @@ try {
     const expanded = await open(browser, saves.refused, viewport);
     try {
       await expanded.page.locator('[data-testid=machine-growth-toggle]').click();
+      await assertOfficialCopy(expanded.page, `${tag}-expanded`);
       const text = await expanded.page.locator('[data-testid=machine-rule]').innerText();
       if (!text.includes('期望')) throw new Error(`${tag} 展开后没有拒绝说明：${text}`);
       const file = join(outDir, `${tag}-expanded.png`);
@@ -457,6 +466,7 @@ try {
       const started = Date.now();
       await spin.click();
       await train.page.waitForSelector('[data-testid=luck-play-banner]', { timeout: 15000 });
+      await assertOfficialCopy(train.page, `${tag}-train-mid`);
       const file = join(outDir, `${tag}-train-mid.png`);
       const shotStarted = Date.now();
       await train.page.screenshot({ path: file, type: 'png' });
@@ -474,6 +484,22 @@ try {
       if (!text.includes('火车') || !text.includes('未押')) throw new Error(`${tag} 没有火车结果：${text}`);
       if (/第\d+格/.test(text)) throw new Error(`${tag} 火车结果写了格位编号：${text}`);
     });
+    await shot(saves.gap, 'level1-panel', '一级机台展开后说明可以换到二级档。', async (page) => {
+      await page.locator('[data-testid=machine-growth-toggle]').click();
+      const text = await page.locator('[data-testid=machine-rule]').innerText();
+      if (!text.includes('二级档')) throw new Error(`${tag} 一级面板没有二级档说明：${text}`);
+    }, undefined, 'expand');
+    await shot(saves.ready, 'classic-panel', '二级后经典档展开，可以换到二级档。', async (page) => {
+      await page.locator('[data-testid=machine-growth-toggle]').click();
+      const text = await page.locator('[data-testid=machine-growth]').innerText();
+      if (!text.includes('经典') || !text.includes('换到二级档')) throw new Error(`${tag} 经典档面板：${text}`);
+    }, undefined, 'expand');
+    await shot(saves.trainDone, 'mixed-panel', '换到二级档后的面板和一次开奖记录。', async (page) => {
+      await page.locator('[data-testid=machine-growth-toggle]').click();
+      const panel = await page.locator('[data-testid=machine-growth]').innerText();
+      const record = await page.locator('[data-testid=mc-result-luck]').innerText();
+      if (!panel.includes('二级档') || !record.includes('二级档')) throw new Error(`${tag} 二级档面板或记录：${panel} / ${record}`);
+    }, undefined, 'expand');
     await shot(saves.eat, 'eat', '吃灯结果，没有把 LUCK 画成火车。', async (page) => {
       const text = await page.locator('[data-testid=mc-result-luck]').innerText();
       if (!text.includes('吃灯')) throw new Error(`${tag} 没有吃灯结果：${text}`);
@@ -517,6 +543,7 @@ try {
       console.log(`${tag} 减少动态：过程中${report.walks.length === 0 ? '没有' : '出现了'}车头或走车元素（观察到 ${report.walks.length} 次）`);
       if (!shown) throw new Error(`${tag} 减少动态没有短于正常火车的五分之一：${Math.round(report.elapsed)}ms / ${Math.round(limit)}ms ${report.text}`);
       if (report.walks.length > 0) throw new Error(`${tag} 减少动态出现了走车元素：${report.walks.join('、')}`);
+      await assertOfficialCopy(reduced.page, `${tag}-reduced`);
       const file = join(outDir, `${tag}-reduced.png`);
       await reduced.page.screenshot({ path: file, type: 'png' });
       notes.push(`${tag}-reduced.png：减少动态效果时直接显示三格和结果，不再走车。`);

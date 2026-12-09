@@ -85,7 +85,7 @@ export interface GiftLamp {
   result: GiftLampResult;
 }
 
-/** LUCK 内部玩法。经典档只有吃灯和送灯；混合试跑档另有火车。 */
+/** LUCK 内部玩法。经典档只有吃灯和送灯；二级档另有火车。 */
 export type LuckPlayId = 'eat' | 'gift1' | 'gift2' | 'gift3' | 'train';
 
 export interface LuckOutcomeWeights {
@@ -113,10 +113,10 @@ export interface LuckSpinResult {
 
 /** 开机时锁定的规则档和两层权重。播放只读这份快照。 */
 export interface SpinRuleSnapshot {
-  /** classic，或试跑配置 id。 */
+  /** classic、旧二级档 m1-growth-systems-candidate-2，或正式二级档 m1-luck-baseline-1。 */
   ruleVersion: string;
   profile: 'classic' | 'mixed';
-  /** 混合档为 true。经典档为 false。 */
+  /** 旧二级档为 true。正式二级档和经典档为 false。 */
   pilot: boolean;
   /** 普通落点权重档。旧局迁移为 legacy。 */
   weightProfileId: string;

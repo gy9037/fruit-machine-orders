@@ -796,6 +796,14 @@
 .phone-item-name { line-height: 1.3; overflow-wrap: anywhere; word-break: break-word; }
 .phone-price-note { flex: none; margin: 0 2px; color: #89846e; font-size: 14px; line-height: 1.4; }
 
+@font-face {
+  font-family: 'Ma Shan Zheng';
+  src: url('../assets/fonts/MaShanZheng-stock.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ── 左库存板：phone-clean 空纸板 + 实时“当前库存”标题；R23-PHONE-BOARD 到货时优先整板（标题随资产烘焙）。 ── */
 .phone-stage > .phone-stock {
   position: absolute;
@@ -860,9 +868,19 @@
 }
 .phone-stock-list li .fruit-img,
 .phone-stock-list li .fruit-chip { width: 34px; height: 34px; object-fit: contain; }
-.phone-stock-list li b { font-weight: 600; }
+/* #190 A 稿：果名与数量数字用马善政毛笔字；子集只含果名与 0–9（见 src/assets/fonts/README.md），缺字回退宋体。 */
+.phone-stock-list li b,
+.phone-stock-list li .num {
+  font-family: 'Ma Shan Zheng', 'Songti SC', 'STSong', serif;
+  font-weight: 400;
+}
+.phone-stock-list li .num { font-size: 1.15em; }
 /* R55：1280 下“个”贴右框；只把数量列向内收，纸面分隔线仍到框沿。 */
 .phone-stock-list li > span { padding-right: 12px; font-size: 24px; white-space: nowrap; }
+/* #190 私图验收：预留说明与库存数同行不换行时，桌面果名栏被挤到 6–8px、两字纵排。说明另起一行，靠右对齐，
+   字号小一档；行高收紧，两行仍放得下 58px 的纸面格。 */
+.phone-stock-list li > span:has(.phone-stock-reserve) { line-height: 1.15; text-align: right; }
+.phone-stock-list li .phone-stock-reserve { display: block; font-size: 18px; }
 .phone-stock-toggle { display: none; }
 
 /* 公开构建缺少净景时：不画假手机，只留同尺寸空白屏与纸板，文字和控件保持可用。 */
@@ -897,6 +915,12 @@
   .phone-stock { padding-top: 8px; }
   .phone-stock-list { grid-auto-rows: auto; }
   .phone-stock-list li { min-height: 32px; font-size: 16px; }
+  /* #190：毛笔数字的 1.15 倍只用于桌面纸板；窄屏保持原字号，不加大行高。 */
+  .phone-stock-list li .num { font-size: 1em; }
+  /* 窄屏展开条高度固定、行被压到约 33px，放不下第二行；这里果名栏本来够宽（44–59px），预留说明仍跟在库存数后面同一行。 */
+  .phone-stock-list li > span:has(.phone-stock-reserve) { line-height: normal; }
+  .phone-stock-list li .phone-stock-reserve { display: inline; font-size: inherit; }
+  .phone-stock-list li .phone-stock-reserve::before { content: '，'; }
   .phone-stock-body:not(.is-expanded) .phone-stock-list { display: none; }
 }
 @media (max-width: 440px) {

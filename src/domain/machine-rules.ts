@@ -1,9 +1,9 @@
 // #267 混合 LUCK 的两层抽样和规则档上下文。结算仍走 machine.settleStops。
-// 经典档不经过这里的权重。概率插件只改主停；火车起点权重保持试跑表。
+// 经典档不经过这里的权重。概率插件只改主停；火车起点权重保持二级档的表。
 
 import type { LoadoutRule } from './components';
 import type { GameConfig } from './config';
-import { SYSTEMS_PILOT, SYSTEMS_PILOT_ID, SYSTEMS_PLAY_PROFILE } from './growth-systems-pilot';
+import { SYSTEMS_PILOT, SYSTEMS_PLAY_PROFILE } from './growth-systems-pilot';
 import type { SystemsProfileId } from './growth-systems-pilot';
 import { pickWeighted } from './rng';
 import type { RngState } from './rng';
@@ -40,7 +40,7 @@ export function mixedSpec(config: GameConfig): MixedLuckSpec {
   };
 }
 
-/** 经典档用配置里的权重。混合档用指定的三套试跑权重之一，玩家档是基准。 */
+/** 经典档用配置里的权重。混合档用指定的三套权重之一，玩家档是基准；保守和宽松只给审计。 */
 export function ruleFor(config: GameConfig, profile: 'classic' | 'mixed', weightProfile: SystemsProfileId = SYSTEMS_PLAY_PROFILE): LoadoutRule {
   if (profile !== 'mixed') return {};
   return { baseWeights: [...SYSTEMS_PILOT.profiles[weightProfile].weights], mixed: mixedSpec(config) };
@@ -136,6 +136,9 @@ export function upgradeSalesNeedMinor(scale: number): number {
   return SYSTEMS_PILOT.upgrade.paidFruitBaseValueCoins * scale;
 }
 
-export const MIXED_RULE_VERSION = SYSTEMS_PILOT_ID;
-export const MIXED_PROFILE_LABEL = '试跑规则档';
+/** 新局二级档。与社群、每日任务仍用的 SYSTEMS_PILOT_ID 分开，数值相同的权重表不改。 */
+export const MIXED_RULE_VERSION = 'm1-luck-baseline-1';
+/** 旧档二级档。只用于读档：必须配 pilot true。新局不再写入。 */
+export const LEGACY_MIXED_RULE_VERSION = 'm1-growth-systems-candidate-2';
+export const MIXED_PROFILE_LABEL = '二级档';
 export const CLASSIC_PROFILE_LABEL = '经典档';

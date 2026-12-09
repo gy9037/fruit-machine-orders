@@ -501,8 +501,19 @@ export class App {
     }
     board?.toggleAttribute('inert', overBoard);
     card.classList.toggle('is-over-board', overBoard);
-    if (overBoard) card.style.removeProperty('--review-room');
-    else card.style.setProperty('--review-room', `${room}px`);
+    if (overBoard) {
+      card.style.removeProperty('--review-room');
+      const dialog = this.regions.quickorders.querySelector<HTMLElement>('.quick-orders');
+      const dialogRect = dialog?.getBoundingClientRect();
+      const boardRect = board?.getBoundingClientRect();
+      const overTop = boardRect && boardRect.height > 0 && dialogRect && dialogRect.height > 0
+        ? Math.max(8, Math.ceil(boardRect.top - dialogRect.top) + 8)
+        : Math.max(8, (board?.offsetTop ?? 0) + 8);
+      card.style.setProperty('--review-over-top', `${overTop}px`);
+    } else {
+      card.style.removeProperty('--review-over-top');
+      card.style.setProperty('--review-room', `${room}px`);
+    }
   }
 
   /** 画面与热区共享变换；导航留在未缩放的布局行。 */
@@ -3186,13 +3197,13 @@ export class App {
         const cur = this.game.getState();
         if (cur === null) return;
         const txnId = `machine:${cur.sessionId}:${cur.lastCommandSeq + 1}`;
-        if (this.act({ type: 'UpgradeMachine', txnId })) this.toast('ok', '整机升到二级。仍是经典档，可以换到试跑规则档。');
+        if (this.act({ type: 'UpgradeMachine', txnId })) this.toast('ok', '整机升到二级。仍是经典档，可以换到二级档。');
         return;
       }
       case 'rule-profile': {
         if (arg !== 'classic' && arg !== 'mixed') return;
         const switched = this.act({ type: 'SetRuleProfile', profile: arg });
-        if (switched) this.toast('ok', arg === 'mixed' ? '已换到试跑规则档。' : '已换回经典档。');
+        if (switched) this.toast('ok', arg === 'mixed' ? '已换到二级档。' : '已换回经典档。');
         return;
       }
       case 'machine-erase-counts':

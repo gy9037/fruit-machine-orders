@@ -2,7 +2,7 @@
 // 结果只读 pendingSpin／lastSpin；跑灯只是表现，发奖由 CompleteSpin 命令提交。
 // #120 机台分账：投币换机台分、押分只扣整数分；余额、可押整数分、还差金额都读领域 creditBalance／coinsNeeded，UI 不另算。
 
-import { betCost, tutorialFacts, coinsNeeded, creditBalance, currentModifiers, scaleFloor, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState, upgradeCostMinor, upgradeSalesNeedMinor, CLASSIC_PROFILE_LABEL, MIXED_PROFILE_LABEL, MIXED_RULE_VERSION, SYSTEMS_PILOT_NOTICE } from '../../domain';
+import { betCost, tutorialFacts, coinsNeeded, creditBalance, currentModifiers, scaleFloor, tutorialDriveRepaired, tutorialPhase, tutorialSale, tutorialState, upgradeCostMinor, upgradeSalesNeedMinor, CLASSIC_PROFILE_LABEL, MIXED_PROFILE_LABEL, MIXED_RULE_VERSION } from '../../domain';
 import type { CreditBalance, GameState, PendingSpin, SpinRecord } from '../../domain';
 import { assetUrl, fruitIcon, icon, img, inventoryFruitIcon, symbolDrawAsset, symbolDrawId } from '../assets';
 import { betPresetTarget } from '../bets';
@@ -352,15 +352,15 @@ function machineGrowthPanel(ctx: Ctx): string {
     ? '开奖中，结束后再升级。'
     : level >= 2 ? '整机已经是二级。' : salesMet ? (gap > 0 ? `还差 ${money(gap, ctx.scale)} 币。升级花 ${money(cost, ctx.scale)} 币，不耗材料。` : `可以花 ${money(cost, ctx.scale)} 币升级，不耗材料。`) : `营业水果还差 ${money(need - sales, ctx.scale)} 币基础价值。`;
   const switchNote = level < 2
-    ? '升到二级后可以换到试跑规则档，也可以再换回经典档。'
+    ? '升到二级后可以换到二级档，也可以再换回经典档。'
     : pending
       ? '开奖中，结束后再换档。'
-      : switched?.ok ? (target === 'mixed' ? '可以换到试跑规则档。默认仍是经典档。' : '可以换回经典档。') : (switched?.reason ?? '');
+      : switched?.ok ? (target === 'mixed' ? '可以换到二级档。默认仍是经典档。' : '可以换回经典档。') : (switched?.reason ?? '');
   const summary = level < 2
     ? (!salesMet ? `整机 一级 · 营业还差 ${money(need - sales, ctx.scale)} 币` : gap > 0 ? `整机 一级 · 还差 ${money(gap, ctx.scale)} 币` : '整机 一级 · 可升到二级')
     : `整机 二级 · ${profileName}`;
   const upgradeButton = level >= 2 || !salesMet || pending ? '' : `<button type="button" data-action="upgrade-machine" data-testid="upgrade-machine">升到二级 · ${money(cost, ctx.scale)} 币</button>`;
-  const switchButton = level < 2 || pending ? '' : `<button type="button" data-action="rule-profile" data-arg="${target}" data-testid="rule-profile">${target === 'mixed' ? '换到试跑规则档' : '换回经典档'}</button>`;
+  const switchButton = level < 2 || pending ? '' : `<button type="button" data-action="rule-profile" data-arg="${target}" data-testid="rule-profile">${target === 'mixed' ? '换到二级档' : '换回经典档'}</button>`;
   const pendingPlay = s.machine.pendingSpin?.luck?.playId ?? s.machine.lastSpin?.luck?.playId ?? 'none';
   const open = ctx.ui.machineGrowthOpen === true;
   // #297：标识跟在机台名称旁边。展开的说明从名称下沿落下，不再贴在存货标题旁。
@@ -373,7 +373,7 @@ function machineGrowthPanel(ctx: Ctx): string {
       <p>${esc(upgradeNote)}</p>
       ${upgradeButton}
       <p data-testid="machine-rule">${esc(switchNote)}</p>
-      ${profile === 'mixed' || level >= 2 ? `<p class="mc-pilot" data-testid="machine-pilot">${esc(SYSTEMS_PILOT_NOTICE)}</p>` : ''}
+      ${profile === 'mixed' || level >= 2 ? `<p class="mc-pilot" data-testid="machine-pilot">${esc(`二级档 ${MIXED_RULE_VERSION}。项目设定，不是原厂参数。`)}</p>` : ''}
       ${switchButton}
     </div>` : ''}
   </section>`;
@@ -400,6 +400,8 @@ function resultCard(ctx: Ctx, s: GameState): string {
   let fruitLine = '尚无记录';
   /** 结果纸上的水果行 HTML：多种水果时每项单独不可断行，避免“西瓜／+12”被拆开。 */
   let fruitHtml = esc(fruitLine);
+  const countNum = (text: string): string => `<span class="mc-count-num">${esc(text)}</span>`;
+  const fruitCount = (fruit: string, qty: number): string => `<span class="mc-gain"><span class="mc-gain-name">${esc(fruitName(fruit))}</span> ${countNum(`+${qty}`)} 个</span>`;
   let summaryLabel = '上局水果';
   let summaryClass = '';
   let pointLine = '—';
@@ -431,14 +433,14 @@ function resultCard(ctx: Ctx, s: GameState): string {
     if (wins.length === 0) {
       const where = last.base.map((h) => symbolName(h.symbolId)).join('、');
       fruitLine = '0 个';
-      fruitHtml = esc(fruitLine);
+      fruitHtml = `${countNum('0')} 个`;
       meta = `落在${esc(where)}，本次未押该项，获得 0 水果、0 积分`;
       const first = last.base[0];
       mark = first === undefined ? '' : img(symbolCut(first.symbolId), 'mc-record-symbol');
     } else {
       const pointSnap = last.pointGrant > 0 && last.credit !== null ? snapshotPoints(last.pointGrant, last.credit.rate, sc) : null;
       const pointText = pointSnap === null ? '' : `机台积分 +${pointSnap.points} 分`;
-      const fruitSpans = grants.map(([fruit, qty]) => `<span class="mc-gain">${esc(`${fruitName(fruit)} +${qty} 个`)}</span>`).join('');
+      const fruitSpans = grants.map(([fruit, qty]) => fruitCount(fruit, qty)).join('');
       if (grants.length > 0 && pointText !== '') {
         fruitLine = `${grants.map(([fruit, qty]) => `${fruitName(fruit)} +${qty} 个`).join(' · ')} · ${pointText}`;
         fruitHtml = `${fruitSpans}<span class="mc-gain">${esc(pointText)}</span>`;
@@ -455,7 +457,7 @@ function resultCard(ctx: Ctx, s: GameState): string {
         summaryClass = grants.length > 1 ? ' multi' : '';
       } else {
         fruitLine = '0 个';
-        fruitHtml = esc(fruitLine);
+        fruitHtml = `${countNum('0')} 个`;
       }
       const top = [...grants].sort((x, y) => y[1] - x[1])[0];
       const pointSymbol = wins.find((h) => symbolIsPoint(ctx.config, h.symbolId))?.symbolId;
@@ -469,25 +471,25 @@ function resultCard(ctx: Ctx, s: GameState): string {
     // G-LUCK 短卡：吃灯／1—3 灯与每个送灯的“中奖／空灯／被吃”。只读 lastSpin.luck，不按当前配置重抽。
     if (last.luck !== null && last.luck !== undefined) {
       const luck = last.luck;
-      const pilot = last.rule?.pilot === true ? '试跑规则档 · ' : '';
+      const tier = last.rule?.profile === 'mixed' ? '二级档 · ' : '';
       if (luck.playId === 'train') {
         tag = 'LUCK · 火车';
         const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join(' · ');
         meta = esc(detail);
-        lastLuckLine = `${pilot}火车：${detail}`;
+        lastLuckLine = `${tier}火车：${detail}`;
       } else if (luck.giftCount === 0) {
         tag = '吃灯';
         meta = '停中 LUCK，本次没有送出灯';
-        lastLuckLine = `${pilot}LUCK · 吃灯：本次没有送出灯`;
+        lastLuckLine = `${tier}LUCK · 吃灯：本次没有送出灯`;
       } else {
         tag = `LUCK · 送${luck.giftCount}灯`;
         const detail = luck.lamps.map((lamp) => luckLampText(ctx, lamp.cellIndex, lamp.result)).join(' · ');
         meta = esc(detail);
-        lastLuckLine = `${pilot}送${luck.giftCount}灯：${detail}`;
+        lastLuckLine = `${tier}送${luck.giftCount}灯：${detail}`;
       }
       if (wins.length === 0) {
         fruitLine = '0 个';
-        fruitHtml = esc(fruitLine);
+        fruitHtml = `${countNum('0')} 个`;
       }
       if (luck.giftCount === 0 && grants.length === 0) {
         const side = LUCK_SIDE[last.stops[0] ?? -1] ?? 'LEFT';
@@ -589,8 +591,8 @@ export function settlementDetail(ctx: Ctx, s: GameState, last: SpinRecord): stri
   ];
   if (last.luck !== null && last.luck !== undefined) {
     const play = last.luck.playId === 'train' ? '火车' : last.luck.giftCount === 0 ? '吃灯（0 灯）' : `送${last.luck.giftCount}灯`;
-    const pilot = last.rule?.pilot === true ? ` · ${MIXED_RULE_VERSION}` : '';
-    rows.push(`<dt>LUCK 触发</dt><dd data-testid="settle-luck">主停 LUCK · ${play}${pilot}</dd>`);
+    const tier = last.rule?.profile === 'mixed' ? ' · 二级档' : '';
+    rows.push(`<dt>LUCK 触发</dt><dd data-testid="settle-luck">主停 LUCK · ${play}${tier}</dd>`);
     for (const [i, lamp] of last.luck.lamps.entries()) {
       const title = last.luck.playId === 'train' ? `火车 ${i + 1}` : `送灯 ${i + 1}`;
       rows.push(`<dt>${title}</dt><dd data-testid="settle-gift-${i}">${esc(luckLampText(ctx, lamp.cellIndex, lamp.result))}</dd>`);
@@ -1017,7 +1019,7 @@ function stockOverview(ctx: Ctx, s: GameState): string {
     <div class="m35-panel m35-counts at" ${at(PANEL_RECT.counts)} data-testid="mc-win-counts">
       <div class="m35-panel-head"><h2>中奖次数</h2><button type="button" class="m35-count-erase" data-action="machine-erase-counts" data-testid="mc-count-erase"${eraseReason === null ? '' : ` disabled title="${esc(eraseReason)}"`}>擦除</button></div>
       <div class="m35-count-grid">${countCards}</div>
-      <div class="m35-count-foot"><span data-testid="mc-luck-count">LUCK 触发 <b class="num">${counts.luck}</b> 次 <small>候选规则</small></span><span>中奖次数 · 未中为 0</span></div>
+      <div class="m35-count-foot"><span data-testid="mc-luck-count">LUCK 触发 <b class="num">${counts.luck}</b> 次</span><span>中奖次数 · 未中为 0</span></div>
     </div>
     <div class="m35-panel m35-rewards at${lampLegend ? ' is-modified' : ''}" ${at(lampLegend ? [111, 823, 596, 156] : PANEL_RECT.rewards)} data-testid="mc-rewards">
       <div class="m35-panel-head"><h2>奖品一览</h2><span class="m35-reward-note">每押 1 分 · 不含组件和尾数${lampLegend ? `<small class="m35-reward-mod">${esc(lampNote)}</small>` : ''}</span></div>
@@ -1060,7 +1062,7 @@ export function renderMachine(ctx: Ctx): string {
   const harvest = harvestView(s, ctx.scale);
   // 缺件不冒充生产件：R22 已补减分键三态、灯面与押分窗框，本轮不再列这三项。
   const missing = [
-    'G-LUCK 特殊奖为候选规则，待用户确认；不是原厂参数',
+    'G-LUCK 特殊奖为项目设定，不是原厂参数',
   ];
   // #147：机台页不再浮一个“改装工作台”一次性入口；改装统一从店铺场景里的真实工作台（hs-workshop）进。
   const tut = tutorialState(s);

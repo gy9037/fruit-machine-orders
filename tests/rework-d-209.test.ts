@@ -131,4 +131,21 @@ describe('#209 回看不重建手机，关闭后回到回看按钮', () => {
     expect(card?.classList.contains('is-over-board')).toBe(false);
     expect(card?.style.getPropertyValue('--review-room')).toBe('215px');
   });
+
+  // 500px 以下窄屏：手机与任务板上下排列，覆板回看卡只覆盖下方任务内容区，不遮挡上方手机。
+  it('500px 以下上下排列时，覆板回看卡从任务内容区顶部开始，不遮挡上方手机', async () => {
+    const h = await mount({ state: reached(), config, guide: false });
+    h.click('[data-testid=quick-order-overlay]');
+    h.click('[data-action=task-tab][data-arg=growth]');
+    const dialog = h.root.querySelector<HTMLElement>('[data-testid=quick-orders-dialog]')!;
+    const phone = h.root.querySelector<HTMLElement>('[data-testid=task-phone]')!;
+    const board = h.root.querySelector<HTMLElement>('.task-panel-body')!;
+    dialog.getBoundingClientRect = () => ({ left: 8, right: 382, top: 64, bottom: 780, width: 374, height: 716, x: 8, y: 64, toJSON: () => ({}) }) as DOMRect;
+    phone.getBoundingClientRect = () => ({ left: 90, right: 300, top: 72, bottom: 441, width: 210, height: 369, x: 90, y: 72, toJSON: () => ({}) }) as DOMRect;
+    board.getBoundingClientRect = () => ({ left: 8, right: 382, top: 441, bottom: 780, width: 374, height: 339, x: 8, y: 441, toJSON: () => ({}) }) as DOMRect;
+    h.click('[data-testid=growth-stage-review]');
+    const card = h.root.querySelector<HTMLElement>('[data-testid=growth-stage-notice-review]');
+    expect(card?.classList.contains('is-over-board')).toBe(true);
+    expect(card?.style.getPropertyValue('--review-over-top')).toBe('385px');
+  });
 });
