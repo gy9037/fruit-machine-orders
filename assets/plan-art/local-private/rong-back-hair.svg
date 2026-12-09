@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 440" role="img" aria-label="阿荣，修机师，背身站在机台前，无正脸">
+  <defs>
+    <linearGradient id="jacket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#29433f"/>
+      <stop offset=".45" stop-color="#1d312f"/>
+      <stop offset="1" stop-color="#12201f"/>
+    </linearGradient>
+    <linearGradient id="jeans" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#293542"/>
+      <stop offset=".5" stop-color="#202a35"/>
+      <stop offset="1" stop-color="#151c24"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a2420"/>
+      <stop offset="1" stop-color="#0f0d0c"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d9a078"/>
+      <stop offset="1" stop-color="#9d6547"/>
+    </linearGradient>
+    <linearGradient id="apron" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7a5237"/>
+      <stop offset="1" stop-color="#3f2a1d"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b9c1bd"/>
+      <stop offset=".5" stop-color="#6f7a76"/>
+      <stop offset="1" stop-color="#3b4442"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.2"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="120" cy="425" rx="70" ry="11" fill="#000" opacity=".38" filter="url(#soft)"/>
+
+  <!-- legs -->
+  <path d="M88 238 C84 278 84 322 88 382 L110 382 C112 330 114 284 116 246 Z" fill="url(#jeans)"/>
+  <path d="M132 246 C134 286 136 330 138 382 L160 382 C162 322 160 278 154 238 Z" fill="url(#jeans)"/>
+  <path d="M100 258 C99 300 100 342 101 378" stroke="#3b4c5d" stroke-width="1.5" opacity=".55" fill="none"/>
+  <path d="M121 260 C121 304 122 344 122 380" stroke="#101820" stroke-width="2" opacity=".7" fill="none"/>
+  <path d="M142 258 C143 300 143 342 143 378" stroke="#3b4c5d" stroke-width="1.2" opacity=".4" fill="none"/>
+
+  <!-- boots -->
+  <path d="M86 378 L112 378 L112 402 C112 410 106 414 98 414 L78 414 C74 414 73 409 76 405 L86 394 Z" fill="#241d1a"/>
+  <path d="M138 378 L162 378 L170 394 L180 405 C183 409 182 414 178 414 L158 414 C150 414 144 410 144 402 L138 378 Z" fill="#241d1a"/>
+  <path d="M78 412 L112 412" stroke="#5a4638" stroke-width="2" opacity=".5"/>
+  <path d="M144 412 L180 412" stroke="#5a4638" stroke-width="2" opacity=".5"/>
+
+  <!-- jacket body -->
+  <path d="M60 142 C70 124 94 116 120 116 C146 116 170 124 180 142 L172 250 C154 260 138 263 120 263 C102 263 86 260 68 250 Z" fill="url(#jacket)"/>
+  <!-- jacket hem -->
+  <path d="M68 248 C88 259 103 262 120 262 C137 262 154 259 172 248 L171 258 C152 269 137 272 120 272 C103 272 88 269 69 258 Z" fill="#0d1817"/>
+  <!-- back seam -->
+  <path d="M120 126 L120 260" stroke="#0e1a19" stroke-width="2" opacity=".65"/>
+  <path d="M82 150 C80 188 80 222 82 250" stroke="#3d5a54" stroke-width="1.2" opacity=".35" fill="none"/>
+  <path d="M158 150 C160 188 160 222 158 250" stroke="#3d5a54" stroke-width="1.2" opacity=".3" fill="none"/>
+  <!-- collar -->
+  <path d="M100 120 C108 128 112 130 120 130 C128 130 132 128 140 120 L146 132 C136 141 128 144 120 144 C112 144 104 141 94 132 Z" fill="#162624"/>
+  <!-- shoulders rim -->
+  <path d="M62 143 C74 124 95 117 118 116" stroke="#e7b06e" stroke-width="3" opacity=".55" fill="none" stroke-linecap="round"/>
+  <path d="M178 143 C167 124 146 117 123 116" stroke="#5fd2c8" stroke-width="2" opacity=".35" fill="none" stroke-linecap="round"/>
+
+  <!-- apron straps -->
+  <path d="M92 132 C90 160 88 190 87 216" stroke="url(#apron)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M148 132 C150 160 152 190 153 216" stroke="url(#apron)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M92 132 C90 160 88 190 87 216" stroke="#a87a52" stroke-width="1.2" opacity=".4" fill="none"/>
+  <path d="M148 132 C150 160 152 190 153 216" stroke="#a87a52" stroke-width="1.2" opacity=".35" fill="none"/>
+  <!-- apron waist knot -->
+  <path d="M96 224 C108 232 132 232 144 224 L142 236 C132 242 108 242 98 236 Z" fill="#4b3222"/>
+  <path d="M104 232 C98 248 96 260 98 274" stroke="#4b3222" stroke-width="7" stroke-linecap="round"/>
+  <path d="M136 232 C142 248 146 258 145 270" stroke="#4b3222" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- left arm -->
+  <path d="M66 146 C56 170 52 202 54 236 C55 248 60 255 66 255 C72 255 76 248 76 238 C76 210 80 180 86 158 Z" fill="url(#jacket)"/>
+  <path d="M58 234 C57 246 60 254 66 254 C72 254 75 247 75 238" fill="none" stroke="#0d1817" stroke-width="2" opacity=".6"/>
+  <!-- right arm slightly bent -->
+  <path d="M174 146 C184 170 188 198 186 228 C185 242 180 250 174 250 C168 250 164 243 164 233 C164 206 160 180 154 158 Z" fill="url(#jacket)"/>
+  <path d="M183 228 C184 242 180 249 174 249 C168 249 165 242 165 233" fill="none" stroke="#0d1817" stroke-width="2" opacity=".6"/>
+
+  <!-- hands -->
+  <path d="M64 250 C60 256 60 266 64 272 C67 277 73 277 76 272 C79 266 78 256 74 251 Z" fill="url(#skin)"/>
+  <path d="M166 246 C162 252 162 262 166 268 C169 273 175 273 178 268 C181 262 180 252 176 247 Z" fill="url(#skin)"/>
+  <!-- bracelet -->
+  <path d="M63 258 C68 261 73 261 77 258" stroke="#b33a2f" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+
+  <!-- wrench in back pocket -->
+  <path d="M154 214 L160 246 L166 244 L160 212 Z" fill="url(#metal)" opacity=".9"/>
+  <path d="M157 206 C153 202 153 196 158 193 C163 190 169 192 170 198 L167 202 L163 199 L160 203 Z" fill="url(#metal)"/>
+
+  <!-- neck -->
+  <path d="M105 100 C105 115 109 122 120 122 C131 122 135 115 135 100 Z" fill="url(#skin)"/>
+  <path d="M106 108 C110 115 114 118 120 118 C126 118 130 115 134 108" fill="none" stroke="#7a4b37" stroke-width="2" opacity=".35"/>
+  <!-- ears -->
+  <path d="M92 73 C88 70 85 76 87 83 C89 90 94 92 97 88 Z" fill="#b97955"/>
+  <path d="M148 73 C152 70 155 76 153 83 C151 90 146 92 143 88 Z" fill="#b97955"/>
+  <!-- head: back view, hair covers the whole skull -->
+  <path d="M91 71 C91 45 103 33 120 33 C137 33 149 45 149 71 C149 84 147 94 143 102 C139 108 134 111 129 111 L111 111 C106 111 101 108 97 102 C93 94 91 84 91 71 Z" fill="url(#hair)"/>
+  <!-- hair texture -->
+  <path d="M96 58 C102 43 112 37 122 37" stroke="#4a3d33" stroke-width="1.6" opacity=".4" fill="none"/>
+  <path d="M144 59 C138 46 130 40 120 38" stroke="#4a3d33" stroke-width="1.1" opacity=".28" fill="none"/>
+  <path d="M103 45 C108 39 114 36 120 35" stroke="#6b5747" stroke-width="1" opacity=".25" fill="none"/>
+  <path d="M112 104 C115 108 119 109 122 109 C126 109 130 107 133 104" stroke="#0b0a09" stroke-width="2" opacity=".55" fill="none"/>
+  <path d="M100 96 C103 102 107 106 112 108" stroke="#0b0a09" stroke-width="1.2" opacity=".35" fill="none"/>
+  <path d="M140 96 C137 102 133 106 128 108" stroke="#0b0a09" stroke-width="1.2" opacity=".35" fill="none"/>
+  <!-- neck shadow under hair -->
+  <path d="M103 103 C110 114 130 114 137 103 C134 118 128 124 120 124 C112 124 106 118 103 103 Z" fill="#5f3a29" opacity=".42"/>
+  <!-- warm rim light on left -->
+  <path d="M93 64 C93 45 104 36 118 34" stroke="#ffc47e" stroke-width="2.5" opacity=".65" fill="none" stroke-linecap="round"/>
+  <path d="M91 82 C91 93 94 102 99 109" stroke="#ffc47e" stroke-width="2" opacity=".4" fill="none" stroke-linecap="round"/>
+  <!-- cool rim on right -->
+  <path d="M147 64 C147 47 137 38 124 35" stroke="#6ee0d4" stroke-width="2" opacity=".35" fill="none" stroke-linecap="round"/>
+  <path d="M149 84 C149 95 146 104 141 110" stroke="#6ee0d4" stroke-width="1.5" opacity=".3" fill="none" stroke-linecap="round"/>
+</svg>
