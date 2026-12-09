@@ -1,0 +1,36 @@
+[
+  {
+    "name": "spin-tick",
+    "source": "自制抽奖 44100 1_爱给网_aigei_com.mp3",
+    "sourceSha256": "aa08be6f468dfa00a859911c2965665da6f4781a63d5199786f61d0d17c4045b",
+    "start": 1.007,
+    "end": 1.047,
+    "loopCrossfadeMs": 0,
+    "fadeInMs": 2,
+    "fadeOutMs": 8,
+    "duration": 0.04,
+    "sampleRate": 44100,
+    "channels": 1,
+    "peakDbFS": -12,
+    "rmsDbFS": -21.07230299149418,
+    "sha256": "492e3d18fbb386d0d618a0aa3863b3ff72cb2036f41bf1066500504af92d9b41",
+    "bytes": 3572
+  },
+  {
+    "name": "coin",
+    "source": "80投币机吐币_爱给网_aigei_com.mp3",
+    "sourceSha256": "fb5d49847a6210bb72dc48387350b9967572f4defa537c1555b09d2108b3237f",
+    "start": 0.314,
+    "end": 0.494,
+    "loopCrossfadeMs": 0,
+    "fadeInMs": 5,
+    "fadeOutMs": 25,
+    "duration": 0.18,
+    "sampleRate": 44100,
+    "channels": 1,
+    "peakDbFS": -12,
+    "rmsDbFS": -24.271746960813296,
+    "sha256": "62d659ffd7c4b98525264d04458d55edbded6ce999b99d432772abe22211181f",
+    "bytes": 15920
+  }
+]
