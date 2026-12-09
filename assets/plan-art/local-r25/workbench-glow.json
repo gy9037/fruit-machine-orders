@@ -1,0 +1,26 @@
+{
+  "id": "R18-PROD-GUIDE-WORKBENCH",
+  "revision": "r59-workbench-184",
+  "canvas": [
+    1586,
+    992
+  ],
+  "origin": [
+    0,
+    0
+  ],
+  "target": "hs-workshop",
+  "glowD": "M1271 447 L1305 461 L1358 493 L1410 529 L1460 565 L1510 604 L1586 647 M1586 679 L1510 634 L1460 596 L1410 560 L1358 523 L1305 489 L1271 469 L1271 447 M1272 471 L1285 480 L1284 729 Q1279 735 1270 730 L1267 721 L1268 486 M1450 590 L1463 600 L1469 992 M1450 590 L1444 608 L1445 992",
+  "spotD": "M1274 437 L1320 400 L1380 365 L1490 390 L1586 430 L1586 992 L1256 992 L1256 738 L1264 738 L1274 680 Z",
+  "hitD": "M1274 437 L1320 400 L1380 365 L1490 390 L1586 430 L1586 992 L1256 992 L1256 738 L1264 738 L1274 680 Z",
+  "anchor": [
+    1410,
+    540
+  ],
+  "occlusionD": null,
+  "offscreen": [
+    "bottom support ends clipped by scene canvas; do not add closing bottom stroke",
+    "right tabletop exits canvas; do not invent right wall contour"
+  ],
+  "layer": "single active workbench outline, above scene art and guide dimmer, below guide card; pointer-events:none"
+}

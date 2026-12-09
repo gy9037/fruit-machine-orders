@@ -1,0 +1,1261 @@
+{
+ "canvas": [
+  1586,
+  992
+ ],
+ "applicability": "只有固定坐姿",
+ "overall_status": "r4-plus-occlusion-shadows-extended-to-R18-bottom-and-person-hit-path",
+ "base": {
+  "file": "inputs/main-scene-registered.png",
+  "source": "inputs/R18-PROD-SCENE-BG.png",
+  "registration_matrix": [
+   [
+    0.8233289759613381,
+    0.0012902860243411522,
+    144.45786743958135
+   ],
+   [
+    0.00021922707148726045,
+    0.8187541910347692,
+    62.00314858627136
+   ]
+  ],
+  "notes": "真实主景底图，新的图像对齐；不含认可图中人物作为底层。UI/机台/阿荣不在本轮复刻或确认范围。"
+ },
+ "scene_coordinates": {
+  "R18_native_size": [
+   1586,
+   992
+  ],
+  "R18_to_screenshot_matrix": [
+   [
+    0.8233289759613381,
+    0.0012902860243411522,
+    144.45786743958135
+   ],
+   [
+    0.00021922707148726045,
+    0.8187541910347692,
+    62.00314858627136
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "screenshot_to_R18_matrix": [
+   [
+    1.214581836439938,
+    -0.0019140762711656301,
+    -175.33722316751727
+   ],
+   [
+    -0.0003252126486800957,
+    1.2213683063454017,
+    -75.68170105120383
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "window_layouts": [
+   {
+    "viewport": [
+     1280,
+     720
+    ],
+    "stage_drawn_pixels": [
+     888.927490234375,
+     556
+    ],
+    "stage_top_left": [
+     195.53628540039062,
+     56
+    ],
+    "R18_native_to_screen_scale": 0.5604839156584962,
+    "resource_screenshot_pixel_to_screen_singular_scales": [
+     0.6846582948180451,
+     0.680652869986805
+    ],
+    "display": "缩小",
+    "reserved_top_bottom_bars_px": 112,
+    "reserved_feedback_rail_px": 52,
+    "source": "read-only candidate layout probe, no r2 assets loaded"
+   },
+   {
+    "viewport": [
+     1440,
+     900
+    ],
+    "stage_drawn_pixels": [
+     1176.709716796875,
+     736
+    ],
+    "stage_top_left": [
+     131.6451416015625,
+     56
+    ],
+    "R18_native_to_screen_scale": 0.7419355086991646,
+    "resource_screenshot_pixel_to_screen_singular_scales": [
+     0.9063102188296109,
+     0.9010080739746047
+    ],
+    "display": "缩小",
+    "reserved_top_bottom_bars_px": 112,
+    "reserved_feedback_rail_px": 52,
+    "source": "read-only candidate layout probe, no r2 assets loaded"
+   }
+  ],
+  "source_files": [
+   "src/ui/app.ts:141",
+   "src/ui/app.ts:462",
+   "src/ui/stage.css:319",
+   "src/ui/viewport.css:3",
+   "src/ui/toast.css:3"
+  ],
+  "note": "当前代码反馈条始终保留52px，因此实际主景高度为H-164。只读查代码和旧候选布局，不把r2接入游戏。"
+ },
+ "states": {
+  "sitting-fixed": {
+   "status": "candidate-review-required",
+   "description": "默认：估计透明接触影，无地板补片。"
+  },
+  "empty-inferred": {
+   "status": "inferred-not-approved",
+   "description": "默认空凳：四凳脚估计透明影，推测补全，无人鞋影。"
+  },
+  "sitting-floor-patch-comparison": {
+   "status": "仅对照用",
+   "description": "透明影关闭，启用旧带底色地板补片作对照。"
+  },
+  "empty-floor-patch-comparison": {
+   "status": "仅对照用",
+   "description": "空凳带底色补片对照，不是默认状态。"
+  }
+ },
+ "layers": [
+  {
+   "id": "contact-floor-patch",
+   "file": "assets/contact-floor-patch.png",
+   "crop_box": [
+    199,
+    749,
+    589,
+    870
+   ],
+   "x": 199,
+   "y": 749,
+   "width": 390,
+   "height": 121,
+   "scale": 1,
+   "rotation": 0,
+   "order": 10,
+   "states": [
+    "sitting-floor-patch-comparison"
+   ],
+   "status": "仅对照用",
+   "origin": "r1-floor-colour-patch-unchanged",
+   "notes": "带地板颜色，不是shadow；默认坐姿/空凳均禁用，只用于对照状态。",
+   "sha256": "8913298034595b7bb367dc28b60da575953febfad4ad7264b2f7074bfcecc94d",
+   "bytes": 37199,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     64.9309191569273,
+     839.0584430844148
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     64.9309191569273,
+     839.0584430844148
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      64.9309191569273,
+      839.0584430844148
+     ],
+     [
+      538.617835368503,
+      838.9316101514295
+     ],
+     [
+      538.3862321396921,
+      986.7171752192231
+     ],
+     [
+      64.69931592811626,
+      986.8440081522084
+     ]
+    ],
+    "note": "共同逆相机登记，不对任何单独人体部位改像素或单独变形。"
+   }
+  },
+  {
+   "id": "stool-contact-floor-patch",
+   "file": "assets/stool-contact-floor-patch.png",
+   "crop_box": [
+    203,
+    812,
+    398,
+    870
+   ],
+   "x": 203,
+   "y": 812,
+   "width": 195,
+   "height": 58,
+   "scale": 1,
+   "rotation": 0,
+   "order": 10,
+   "states": [
+    "empty-floor-patch-comparison"
+   ],
+   "status": "仅对照用",
+   "origin": "r1-floor-colour-patch-unchanged",
+   "notes": "带地板颜色，不是shadow；默认坐姿/空凳均禁用，只用于对照状态。",
+   "sha256": "bed91a1de966d8c60916aafbcff60354a36fa1741a948df1f722c2a46e63bf06",
+   "bytes": 8689,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     69.66865969760363,
+     916.0033455335803
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     69.66865969760363,
+     916.0033455335803
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      69.66865969760363,
+      916.0033455335803
+     ],
+     [
+      306.5121178033915,
+      915.9399290670876
+     ],
+     [
+      306.40110137966394,
+      986.779290835121
+     ],
+     [
+      69.55764327387602,
+      986.8427073016136
+     ]
+    ],
+    "note": "共同逆相机登记，不对任何单独人体部位改像素或单独变形。"
+   }
+  },
+  {
+   "id": "stool-back-visible",
+   "file": "assets/stool-back-visible.png",
+   "crop_box": [
+    248,
+    704,
+    363,
+    825
+   ],
+   "x": 248,
+   "y": 704,
+   "width": 115,
+   "height": 121,
+   "scale": 1,
+   "rotation": 0,
+   "order": 30,
+   "states": [
+    "sitting-fixed",
+    "sitting-floor-patch-comparison"
+   ],
+   "status": "visible-pixels-soft-matted",
+   "origin": "approved-screenshot-plus-authorized-semitransparent-unmixing",
+   "notes": "后部可见木件，使用本图新软alpha；与前景支持集互斥。",
+   "sha256": "29090e2b7c5022fdb48b2c0e2fa15779ae47530a9caa6e949f3a4ee993f249ba",
+   "bytes": 8153,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "matting_colour_audit": {
+    "recoloured_pixels": 664,
+    "max_abs_RGB_change": 185,
+    "new_opaque_RGB_changed_pixels": 0,
+    "whole_component_audit_reference": "matting-check.json"
+   },
+   "scene_placement": {
+    "R18_top_left": [
+     124.53156257468669,
+     784.0809338790863
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     124.53156257468669,
+     784.0809338790863
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      124.53156257468669,
+      784.0809338790863
+     ],
+     [
+      264.20847376527956,
+      784.043534424488
+     ],
+     [
+      263.9768705364685,
+      931.8290994922817
+     ],
+     [
+      124.29995934587565,
+      931.8664989468799
+     ]
+    ],
+    "note": "共同逆相机登记，不对任何单独人体部位改像素或单独变形。"
+   },
+   "r3_lock": "byte-identical-to-r2"
+  },
+  {
+   "id": "liangshu-visible",
+   "file": "assets/liangshu-visible.png",
+   "crop_box": [
+    187,
+    312,
+    567,
+    854
+   ],
+   "x": 187,
+   "y": 312,
+   "width": 380,
+   "height": 542,
+   "scale": 1,
+   "rotation": 0,
+   "order": 50,
+   "states": [
+    "sitting-fixed",
+    "sitting-floor-patch-comparison"
+   ],
+   "status": "fixed-pose-candidate",
+   "origin": "approved-screenshot-plus-authorized-semitransparent-unmixing",
+   "notes": "只有固定坐姿；不移动/拉伸/重画。闭式软边，颜色只改新半透明且r1也非不透明的窄带；两轮不透明RGB均锁定。",
+   "sha256": "bcd5c9e13aa87091a7804bf4a8d564cd1a135dbedeefc3e4caddcbd83cf77f3d",
+   "bytes": 212487,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "matting_colour_audit": {
+    "recoloured_pixels": 5516,
+    "max_abs_RGB_change": 191,
+    "new_opaque_RGB_changed_pixels": 0,
+    "whole_component_audit_reference": "matting-check.json"
+   },
+   "scene_placement": {
+    "R18_top_left": [
+     51.19238845014743,
+     305.32439576325834
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     51.19238845014743,
+     305.32439576325834
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      51.19238845014743,
+      305.32439576325834
+     ],
+     [
+      512.7334862973238,
+      305.2008149567599
+     ],
+     [
+      511.6960569583521,
+      967.1824369959677
+     ],
+     [
+      50.154959111175664,
+      967.3060178024662
+     ]
+    ],
+    "note": "共同逆相机登记，不对任何单独人体部位改像素或单独变形。"
+   },
+   "r3_lock": "byte-identical-to-r2"
+  },
+  {
+   "id": "stool-front-visible",
+   "file": "assets/stool-front-visible.png",
+   "crop_box": [
+    214,
+    673,
+    381,
+    867
+   ],
+   "x": 214,
+   "y": 673,
+   "width": 167,
+   "height": 194,
+   "scale": 1,
+   "rotation": 0,
+   "order": 60,
+   "states": [
+    "sitting-fixed",
+    "sitting-floor-patch-comparison"
+   ],
+   "status": "visible-pixels-soft-matted",
+   "origin": "approved-screenshot-plus-authorized-semitransparent-unmixing",
+   "notes": "凳沿、近侧木腿及横撑。内部人体/木件接触保留认可像素，不加第二条透明接缝。",
+   "sha256": "902e0b612ce0dfdcead1af5997899bb02bd8f9b91a270d7c232ca429afe850e4",
+   "bytes": 35950,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "matting_colour_audit": {
+    "recoloured_pixels": 2385,
+    "max_abs_RGB_change": 201,
+    "new_opaque_RGB_changed_pixels": 0,
+    "whole_component_audit_reference": "matting-check.json"
+   },
+   "scene_placement": {
+    "R18_top_left": [
+     83.29511650013495,
+     746.229573612434
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     83.29511650013495,
+     746.229573612434
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      83.29511650013495,
+      746.229573612434
+     ],
+     [
+      286.1302831856046,
+      746.1752631001044
+     ],
+     [
+      285.7589523889984,
+      983.1207145311124
+     ],
+     [
+      82.92378570352882,
+      983.175025043442
+     ]
+    ],
+    "note": "共同逆相机登记，不对任何单独人体部位改像素或单独变形。"
+   },
+   "r3_lock": "byte-identical-to-r2"
+  },
+  {
+   "id": "stool-empty-post-infill",
+   "file": "assets/stool-empty-post-infill.png",
+   "crop_box": [
+    277,
+    696,
+    381,
+    827
+   ],
+   "x": 277,
+   "y": 696,
+   "width": 104,
+   "height": 131,
+   "scale": 1,
+   "rotation": 0,
+   "order": 20,
+   "states": [
+    "empty-inferred",
+    "empty-floor-patch-comparison"
+   ],
+   "status": "inferred-not-approved",
+   "origin": "visible-rear-post-wood-texture-samples",
+   "notes": "仅空凳：可见后腿的连续直边包络，缺失木纹用本腿可见木纹推补。脚底原有位置不动。",
+   "sha256": "b7a9ad5cad652c878516f6ebcc29091bfe3bf7e9020b6086a70ac5fdee0aba9e",
+   "bytes": 3326,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     159.76974844161424,
+     774.3005562615114
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     159.76974844161424,
+     774.3005562615114
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      159.76974844161424,
+      774.3005562615114
+     ],
+     [
+      286.0862594313678,
+      774.2667341460486
+     ],
+     [
+      285.8355154398451,
+      934.2659822772962
+     ],
+     [
+      159.51900445009153,
+      934.2998043927589
+     ]
+    ],
+    "note": "共同相机逆登记；人物资源不重采样。"
+   }
+  },
+  {
+   "id": "stool-empty-visible",
+   "file": "assets/stool-empty-visible.png",
+   "crop_box": [
+    214,
+    673,
+    381,
+    867
+   ],
+   "x": 214,
+   "y": 673,
+   "width": 167,
+   "height": 194,
+   "scale": 1,
+   "rotation": 0,
+   "order": 30,
+   "states": [
+    "empty-inferred",
+    "empty-floor-patch-comparison"
+   ],
+   "status": "empty-only-soft-matte-not-approved",
+   "origin": "r2-visible-wood-RGB-unchanged-empty-only-alpha-revision",
+   "notes": "仅空凳可见木件副本：后腿未知带闭式抠图，右上端背景尖角清除；RGB全部沿用r2，不能代替锁定坐姿木件。",
+   "sha256": "8605c1acebf0eecd7f8cc02902b64ab1e38e6f69bef58277a19af7387619be59",
+   "bytes": 37343,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     83.29511650013495,
+     746.229573612434
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     83.29511650013495,
+     746.229573612434
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      83.29511650013495,
+      746.229573612434
+     ],
+     [
+      286.1302831856046,
+      746.1752631001044
+     ],
+     [
+      285.7589523889984,
+      983.1207145311124
+     ],
+     [
+      82.92378570352882,
+      983.175025043442
+     ]
+    ],
+    "note": "共同相机逆登记；人物资源不重采样。"
+   }
+  },
+  {
+   "id": "stool-empty-seat-infill",
+   "file": "assets/stool-empty-seat-infill.png",
+   "crop_box": [
+    220,
+    667,
+    377,
+    692
+   ],
+   "x": 220,
+   "y": 667,
+   "width": 157,
+   "height": 25,
+   "scale": 1,
+   "rotation": 0,
+   "order": 40,
+   "states": [
+    "empty-inferred",
+    "empty-floor-patch-comparison"
+   ],
+   "status": "inferred-not-approved",
+   "origin": "approved-companion-raster-seat-homography",
+   "notes": "四角间为直线；旧栅格完整凳面单应投影，按可见凳沿调色；1.15px羽化。上表面/接触接缝为推测，并非从认可图直接提取。",
+   "sha256": "ff1c05e38837613643cbf89aa61d0fcf2d3891049d33cfb07745aa4a8ac88844",
+   "bytes": 4721,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     90.59409197640161,
+     738.8994124984695
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     90.59409197640161,
+     738.8994124984695
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      90.59409197640161,
+      738.8994124984695
+     ],
+     [
+      281.2834402974719,
+      738.8483541126267
+     ],
+     [
+      281.2355883906927,
+      769.3825617712617
+     ],
+     [
+      90.54624006962247,
+      769.4336201571045
+     ]
+    ],
+    "note": "共同相机逆登记；人物资源不重采样。"
+   }
+  },
+  {
+   "id": "stool-reflection-estimated",
+   "file": "assets/stool-reflection-estimated.png",
+   "crop_box": [
+    214,
+    822,
+    381,
+    870
+   ],
+   "x": 214,
+   "y": 822,
+   "width": 167,
+   "height": 48,
+   "scale": 1,
+   "rotation": 0,
+   "order": 5,
+   "states": [
+    "sitting-fixed",
+    "empty-inferred"
+   ],
+   "status": "estimated-not-pixel-recovered",
+   "origin": "fixed-post-vertical-reflection",
+   "notes": "估计淡倒影：锁定凳腿下端原像素竖直翻转，5px指数渐隐、1.05px模糊，identity geometry except vertical reflection；不是认可图直接提取。",
+   "sha256": "3668bf209d0298ce8cc2a2209cf774960a6ed1fa1d50c551417b48e7eda13add",
+   "bytes": 2686,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     83.00991913573131,
+     928.2134512578988
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     83.00991913573131,
+     928.2134512578988
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      83.00991913573131,
+      928.2134512578988
+     ],
+     [
+      285.84508582120094,
+      928.1591407455692
+     ],
+     [
+      285.75321016018495,
+      986.7848194501485
+     ],
+     [
+      82.91804347471536,
+      986.8391299624781
+     ]
+    ],
+    "note": "沿用共同场景逆矩阵，无人物/木件重采样。"
+   }
+  },
+  {
+   "id": "sitting-occlusion-shadow-estimated",
+   "file": "assets/sitting-occlusion-shadow-estimated.png",
+   "crop_box": [
+    199,
+    773,
+    549,
+    875
+   ],
+   "x": 199,
+   "y": 773,
+   "width": 350,
+   "height": 102,
+   "scale": 1,
+   "rotation": 0,
+   "order": 10,
+   "states": [
+    "sitting-fixed"
+   ],
+   "status": "estimated-not-pixel-recovered-r5-extended-to-R18-bottom",
+   "origin": "ground-only-low-frequency-ratio",
+   "notes": "估计透明暗色RGBA；凳子投影整块地面；坐姿另含人腿和鞋周围地面，范围外0。 r5：在原底行下面按每列最后6行的递减趋势外推5行（截图行870–874），覆盖到R18底边（截图约874.3行）；原有行逐字节不变；只减不增。",
+   "sha256": "af09e7225e86290219106961d9cc7c2193399ff2011803d4f206f7acec8a9bfe",
+   "bytes": 7652,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     64.88498132641934,
+     868.3712824367043
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     64.88498132641934,
+     868.3712824367043
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      64.88498132641934,
+      868.3712824367043
+     ],
+     [
+      489.9886240803976,
+      868.2574580096663
+     ],
+     [
+      489.8029586820945,
+      986.7301837251703
+     ],
+     [
+      64.69931592811626,
+      986.8440081522083
+     ]
+    ],
+    "note": "沿用共同场景逆矩阵，无人物/木件重采样。"
+   }
+  },
+  {
+   "id": "sitting-contact-shadow-estimated",
+   "file": "assets/sitting-contact-shadow-estimated.png",
+   "crop_box": [
+    213,
+    801,
+    567,
+    868
+   ],
+   "x": 213,
+   "y": 801,
+   "width": 354,
+   "height": 67,
+   "scale": 1,
+   "rotation": 0,
+   "order": 15,
+   "states": [
+    "sitting-fixed"
+   ],
+   "status": "estimated-not-pixel-recovered",
+   "origin": "frozen-sole-distance-profile-estimate",
+   "notes": "估计透明暗色RGBA；凳脚/鞋底窄深影；带外0。",
+   "sha256": "b8c4bb243382cbd02a99339bdc753e50d18387207dd02c1ec511918ea771f530",
+   "bytes": 2044,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     81.83553290098581,
+     902.5650420372941
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     81.83553290098581,
+     902.5650420372941
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      81.83553290098581,
+      902.5650420372941
+     ],
+     [
+      511.79750300072385,
+      902.4499167596614
+     ],
+     [
+      511.66925989055574,
+      984.2815932848033
+     ],
+     [
+      81.70728979081771,
+      984.396718562436
+     ]
+    ],
+    "note": "沿用共同场景逆矩阵，无人物/木件重采样。"
+   }
+  },
+  {
+   "id": "empty-occlusion-shadow-estimated",
+   "file": "assets/empty-occlusion-shadow-estimated.png",
+   "crop_box": [
+    199,
+    799,
+    400,
+    875
+   ],
+   "x": 199,
+   "y": 799,
+   "width": 201,
+   "height": 76,
+   "scale": 1,
+   "rotation": 0,
+   "order": 10,
+   "states": [
+    "empty-inferred"
+   ],
+   "status": "estimated-not-pixel-recovered-r5-extended-to-R18-bottom",
+   "origin": "ground-only-low-frequency-ratio",
+   "notes": "估计透明暗色RGBA；凳子投影整块地面；坐姿另含人腿和鞋周围地面，范围外0。 r5：在原底行下面按每列最后6行的递减趋势外推5行（截图行870–874），覆盖到R18底边（截图约874.3行）；原有行逐字节不变；只减不增。",
+   "sha256": "bfaa7d72e8da723827d4ad88903d4f66b8b5db8bb1aa2ae7f657d2db96a87ae2",
+   "bytes": 4591,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     64.83521534336904,
+     900.1268584016848
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     64.83521534336904,
+     900.1268584016848
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      64.83521534336904,
+      900.1268584016848
+     ],
+     [
+      308.96616446779655,
+      900.0614906593
+     ],
+     [
+      308.8302650525438,
+      986.7786404098237
+     ],
+     [
+      64.69931592811628,
+      986.8440081522083
+     ]
+    ],
+    "note": "沿用共同场景逆矩阵，无人物/木件重采样。"
+   }
+  },
+  {
+   "id": "empty-contact-shadow-estimated",
+   "file": "assets/empty-contact-shadow-estimated.png",
+   "crop_box": [
+    213,
+    814,
+    382,
+    868
+   ],
+   "x": 213,
+   "y": 814,
+   "width": 169,
+   "height": 54,
+   "scale": 1,
+   "rotation": 0,
+   "order": 15,
+   "states": [
+    "empty-inferred"
+   ],
+   "status": "estimated-not-pixel-recovered",
+   "origin": "frozen-sole-distance-profile-estimate",
+   "notes": "估计透明暗色RGBA；凳脚/鞋底窄深影；带外0。",
+   "sha256": "16e25b13121143f6714cce31ff5a018b28155670cf5e1b981d49aff610dc9ba3",
+   "bytes": 878,
+   "bit_depth": 8,
+   "color_mode": "RGBA",
+   "scene_placement": {
+    "R18_top_left": [
+     81.81064990946066,
+     918.4428300197843
+    ],
+    "matrix": [
+     1.214581836439938,
+     -0.0003252126486800957,
+     -0.0019140762711656301,
+     1.2213683063454017,
+     81.81064990946066,
+     918.4428300197843
+    ],
+    "scale_x": 1.2145818799788999,
+    "scale_y": 1.2213698061737923,
+    "R18_transformed_corners": [
+     [
+      81.81064990946066,
+      918.4428300197843
+     ],
+     [
+      287.07498026781013,
+      918.3878690821574
+     ],
+     [
+      286.9716201491672,
+      984.341757624809
+     ],
+     [
+      81.70728979081773,
+      984.396718562436
+     ]
+    ],
+    "note": "沿用共同场景逆矩阵，无人物/木件重采样。"
+   }
+  }
+ ],
+ "matting_audit": {
+  "object-union": {
+   "unknown_band_pixels": 16162,
+   "inside_band_max_px": 3,
+   "outside_band_max_px": 3,
+   "seconds": 0.2491762638092041
+  },
+  "person": {
+   "unknown_band_pixels": 11590,
+   "inside_band_max_px": 3,
+   "outside_band_max_px": 3,
+   "seconds": 0.22684407234191895,
+   "recoloured_pixels": 5516,
+   "max_abs_RGB_change": 191,
+   "new_opaque_RGB_changed_pixels": 0,
+   "r1_opaque_RGB_changed_pixels": 0,
+   "r1_opaque_alpha_changed_pixels": 1780,
+   "semitransparent_pixels": 7288,
+   "alpha_levels_used": 256
+  },
+  "wood": {
+   "unknown_band_pixels": 5240,
+   "inside_band_max_px": 2,
+   "outside_band_max_px": 2,
+   "seconds": 0.14551377296447754,
+   "recoloured_pixels": 3049,
+   "max_abs_RGB_change": 201,
+   "new_opaque_RGB_changed_pixels": 0,
+   "r1_opaque_RGB_changed_pixels": 0,
+   "r1_opaque_alpha_changed_pixels": 820,
+   "semitransparent_pixels": 3889,
+   "alpha_levels_used": 256
+  },
+  "wood_colour_transferred_from_person_pixels": 106,
+  "method": "Closed-form matting on local 3px inner/outer trimaps; multilevel foreground estimation applied only where new 0<alpha<255 AND both r1 person/wood alpha<255. Opaque RGB locked in both r1 and r2. Internal cloth/wood contacts preserve original mixture without a second seam."
+ },
+ "transparent_contact_shadow": {
+  "version": "r4",
+  "layers": [
+   "occlusion-shadow-estimated",
+   "contact-shadow-estimated"
+  ],
+  "method": "shadow-estimation.json"
+ },
+ "completion": {
+  "status": "推测、未确认",
+  "source_seat_quad": [
+   [
+    87.5,
+    752.0
+   ],
+   [
+    189.0,
+    719.0
+   ],
+   [
+    320.5,
+    732.0
+   ],
+   [
+    229.0,
+    768.0
+   ]
+  ],
+  "target_seat_quad": [
+   [
+    222.0,
+    679.5
+   ],
+   [
+    260.0,
+    667.0
+   ],
+   [
+    377.0,
+    682.0
+   ],
+   [
+    334.0,
+    692.0
+   ]
+  ],
+  "seat_edges": "four straight geometric line segments with 1.15px coverage feather; inferred surface overlaps only narrow former seated-contact seam; facade and posts preserved",
+  "seat_homography": [
+   [
+    -0.21266702211592264,
+    -0.7099463897712398,
+    498.1996701784128
+   ],
+   [
+    -0.08840894993208903,
+    -1.230187483307208,
+    766.6703121051975
+   ],
+   [
+    -0.00011189302194100333,
+    -0.0016419569281525465,
+    1.0
+   ]
+  ],
+  "rim_sample_median_RGB": [
+   109.0,
+   55.0,
+   31.0
+  ],
+  "source_seat_median_RGB": [
+   207.0,
+   127.0,
+   79.0
+  ],
+  "seat_RGB_gain": [
+   0.6968599033816425,
+   0.6043307086614174,
+   0.5664556962025317
+  ],
+  "front_and_side_seam_feather_px": 1.15,
+  "visible_wood_RGB_difference_pixels": 0,
+  "opaque_visible_RGBA_difference_pixels": 0,
+  "empty_only_apron_outline": [
+   [
+    221.0,
+    678.5
+   ],
+   [
+    260.0,
+    667.0
+   ],
+   [
+    377.0,
+    682.0
+   ],
+   [
+    377.0,
+    688.0
+   ],
+   [
+    333.0,
+    707.0
+   ],
+   [
+    221.0,
+    694.0
+   ]
+  ],
+  "apron_alpha_trimmed_pixels": 29,
+  "posterior_posts": [
+   {
+    "part": "back_left",
+    "inferred_envelope": [
+     [
+      304.1507568359375,
+      727.3677368164062
+     ],
+     [
+      303.6227111816406,
+      783.1864013671875
+     ],
+     [
+      302.17718505859375,
+      816.6253662109375
+     ],
+     [
+      301.1531677246094,
+      818.6317138671875
+     ],
+     [
+      300.1341552734375,
+      819.635986328125
+     ],
+     [
+      296.0672912597656,
+      821.646484375
+     ],
+     [
+      286.9267578125,
+      821.6458740234375
+     ],
+     [
+      282.86322021484375,
+      820.6354370117188
+     ],
+     [
+      280.8255920410156,
+      818.6261596679688
+     ],
+     [
+      277.3715515136719,
+      775.8340454101562
+     ],
+     [
+      277.8092956542969,
+      734.3786010742188
+     ],
+     [
+      278.90985107421875,
+      688.3562622070312
+     ],
+     [
+      300.0606689453125,
+      690.3528442382812
+     ]
+    ],
+    "opaque_visible_RGB_changed_pixels": 0,
+    "old_visible_soft_alpha_changed_pixels": 567,
+    "foot_rows_locked_from_y": 814,
+    "min_opaque_width_before_locked_foot_rows": 22,
+    "missing_cross_section_rows": 0,
+    "foreground_method": "closed-form alpha in 1.8px band; fixed RGB from r2; inferred straight-envelope wood fills alpha gaps behind visible layer; opaque source colours retained"
+   },
+   {
+    "part": "back_right",
+    "inferred_envelope": [
+     [
+      377.230712890625,
+      830.607666015625
+     ],
+     [
+      374.18475341796875,
+      833.6231689453125
+     ],
+     [
+      372.15838623046875,
+      834.6304321289062
+     ],
+     [
+      362.03515625,
+      834.6490478515625
+     ],
+     [
+      356.97064208984375,
+      833.6493530273438
+     ],
+     [
+      355.9549255371094,
+      830.6484375
+     ],
+     [
+      344.46356201171875,
+      793.3670654296875
+     ],
+     [
+      341.85101318359375,
+      709.3673095703125
+     ],
+     [
+      341.8529052734375,
+      708.3668823242188
+     ],
+     [
+      344.3984375,
+      689.3579711914062
+     ],
+     [
+      362.52215576171875,
+      687.3504028320312
+     ],
+     [
+      377.3171691894531,
+      815.5673828125
+     ]
+    ],
+    "opaque_visible_RGB_changed_pixels": 0,
+    "old_visible_soft_alpha_changed_pixels": 380,
+    "foot_rows_locked_from_y": 827,
+    "min_opaque_width_before_locked_foot_rows": 24,
+    "missing_cross_section_rows": 0,
+    "foreground_method": "closed-form alpha in 1.8px band; fixed RGB from r2; inferred straight-envelope wood fills alpha gaps behind visible layer; opaque source colours retained"
+   }
+  ],
+  "textures": "complete old raster seat surface, colour calibrated to visible apron; missing posts inferred from their own visible opaque wood samples, not copied from figure pixels"
+ },
+ "completion_recipes": {
+  "details": "completion-check.json",
+  "empty_order": [
+   "stool-empty-post-infill",
+   "stool-empty-visible",
+   "stool-empty-seat-infill"
+  ],
+  "warning": "空凳推测、未确认；两张坐姿木件不参与空凳状态，以免补面再被旧人体接触线切开。"
+ },
+ "person_hit_path": "M534.0 850.5L513.0 850.5L502.0 848.5L490.0 848.5L487.0 850.5L466.0 850.5L453.0 848.5L450.5 846.0L449.5 839.0L451.5 829.0L454.5 826.0L454.5 820.0L456.5 815.0L455.5 798.0L457.5 792.0L450.5 785.0L450.5 778.0L453.5 770.0L453.5 762.0L442.5 726.0L441.5 713.0L438.5 702.0L438.5 695.0L440.5 692.0L436.0 688.5L432.0 690.5L422.0 688.5L408.5 690.0L412.5 750.0L416.5 761.0L416.5 771.0L421.0 776.5L427.0 778.5L431.0 782.5L437.0 782.5L442.0 779.5L446.5 782.0L449.5 790.0L449.5 796.0L447.5 798.0L447.5 801.0L441.0 805.5L434.0 807.5L400.0 808.5L394.0 813.5L378.0 816.5L376.5 814.0L374.5 789.0L372.5 782.0L370.5 757.0L362.5 701.0L362.5 696.0L365.0 693.5L371.0 691.5L372.0 689.5L373.5 690.0L373.0 682.5L358.0 686.5L343.0 685.5L334.0 688.5L325.0 688.5L283.0 685.5L261.0 681.5L251.0 681.5L249.0 679.5L239.0 678.5L232.0 679.5L229.5 678.0L234.0 674.5L237.0 674.5L237.5 673.0L232.5 669.0L229.0 660.5L221.0 663.5L210.0 663.5L203.0 661.5L197.0 657.5L192.0 657.5L188.5 655.0L190.5 645.0L189.5 630.0L194.5 608.0L193.0 605.5L190.5 605.0L190.5 599.0L203.5 581.0L210.0 575.5L213.0 575.5L221.0 571.5L224.5 565.0L224.5 562.0L219.5 556.0L219.5 545.0L224.5 538.0L222.5 528.0L223.5 494.0L221.5 487.0L223.5 472.0L228.5 464.0L228.5 461.0L231.5 460.0L230.5 458.0L232.5 454.0L249.0 435.5L264.0 425.5L280.0 418.5L283.5 414.0L283.5 409.0L287.0 409.5L296.0 399.5L298.5 399.0L295.5 388.0L291.5 381.0L289.5 371.0L290.5 349.0L292.5 344.0L298.0 337.5L301.5 336.0L303.0 332.5L305.0 332.5L319.0 320.5L337.0 315.5L346.0 315.5L356.0 318.5L360.0 321.5L366.0 320.5L368.0 323.5L372.5 325.0L380.5 335.0L380.5 347.0L378.5 350.0L378.5 358.0L381.5 362.0L380.5 387.0L378.5 389.0L377.5 396.0L373.5 403.0L371.5 411.0L366.0 413.5L356.0 414.5L352.5 422.0L362.0 434.5L365.0 433.5L367.5 435.0L368.5 441.0L373.0 443.5L376.0 448.5L384.0 455.5L386.0 455.5L389.0 458.5L390.0 457.5L394.5 463.0L393.5 465.0L395.5 468.0L396.5 479.0L399.5 483.0L399.5 489.0L404.5 499.0L404.5 506.0L407.5 513.0L407.5 520.0L405.5 524.0L413.5 532.0L415.5 536.0L415.5 543.0L420.5 548.0L420.5 551.0L423.5 556.0L422.5 565.0L426.5 569.0L427.5 574.0L426.5 589.0L427.5 592.0L434.5 598.0L434.5 604.0L437.5 610.0L443.0 612.5L473.0 618.5L483.0 623.5L492.5 635.0L495.5 648.0L497.5 669.0L495.5 688.0L497.0 688.5L498.0 686.5L499.5 688.0L503.5 704.0L511.5 762.0L511.5 775.0L513.5 781.0L512.5 789.0L516.5 796.0L516.5 803.0L533.0 816.5L545.0 818.5L550.0 822.5L558.0 821.5L560.5 827.0L563.5 829.0L564.5 833.0L563.5 837.0L559.5 840.0L560.5 844.0L559.0 845.5Z",
+ "package": "liang-r5",
+ "derived_from": {
+  "package": "liang-r4",
+  "zip_sha256": "5678e78e9f03ff731676f53b24e3b65d31b086b32a727ce8e1e0ee8614f2dc4d"
+ }
+}

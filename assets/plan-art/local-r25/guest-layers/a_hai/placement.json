@@ -1,0 +1,250 @@
+{
+ "canvas": [
+  1586,
+  992
+ ],
+ "character": "a_hai",
+ "round": "r1",
+ "stage": "游戏接入包（技术回贴待复核 11-16）",
+ "scene_coordinates": {
+  "R18_native_size": [
+   1586,
+   992
+  ],
+  "R18_to_screenshot_matrix": [
+   [
+    0.8233289759613381,
+    0.0012902860243411522,
+    144.45786743958135
+   ],
+   [
+    0.00021922707148726045,
+    0.8187541910347692,
+    62.00314858627136
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "screenshot_to_R18_matrix": [
+   [
+    1.214581836439938,
+    -0.0019140762711656301,
+    -175.33722316751727
+   ],
+   [
+    -0.0003252126486800957,
+    1.2213683063454017,
+    -75.68170105120383
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "window_layouts": [
+   {
+    "viewport": [
+     1280,
+     720
+    ],
+    "stage_drawn_pixels": [
+     888.927490234375,
+     556
+    ],
+    "stage_top_left": [
+     195.53628540039062,
+     56
+    ],
+    "R18_native_to_screen_scale": 0.5604839156584962,
+    "resource_screenshot_pixel_to_screen_singular_scales": [
+     0.6846582948180451,
+     0.680652869986805
+    ],
+    "display": "缩小",
+    "reserved_top_bottom_bars_px": 112,
+    "reserved_feedback_rail_px": 52,
+    "source": "read-only candidate layout probe, no r2 assets loaded"
+   },
+   {
+    "viewport": [
+     1440,
+     900
+    ],
+    "stage_drawn_pixels": [
+     1176.709716796875,
+     736
+    ],
+    "stage_top_left": [
+     131.6451416015625,
+     56
+    ],
+    "R18_native_to_screen_scale": 0.7419355086991646,
+    "resource_screenshot_pixel_to_screen_singular_scales": [
+     0.9063102188296109,
+     0.9010080739746047
+    ],
+    "display": "缩小",
+    "reserved_top_bottom_bars_px": 112,
+    "reserved_feedback_rail_px": 52,
+    "source": "read-only candidate layout probe, no r2 assets loaded"
+   }
+  ],
+  "source_files": [
+   "src/ui/app.ts:141",
+   "src/ui/app.ts:462",
+   "src/ui/stage.css:319",
+   "src/ui/viewport.css:3",
+   "src/ui/toast.css:3"
+  ],
+  "note": "当前代码反馈条始终保留52px，因此实际主景高度为H-164。只读查代码和旧候选布局，不把r2接入游戏。"
+ },
+ "candidate": {
+  "file": "11-14 群发候选包 a_hai-candidate.zip 里的 candidate.png",
+  "sha256": "33c6884d442b5db1822b846b7a100229ec12a4bc839900b1e52e39fa47c6658d"
+ },
+ "candidate_shift_applied_px": [
+  0,
+  0
+ ],
+ "layers": [
+  {
+   "id": "stool-reflection-estimated",
+   "file": "assets/stool-reflection-estimated.png",
+   "x": 214,
+   "y": 822,
+   "width": 167,
+   "height": 48,
+   "scale": 1,
+   "rotation": 0,
+   "order": 5,
+   "sha256": "3668bf209d0298ce8cc2a2209cf774960a6ed1fa1d50c551417b48e7eda13add",
+   "states": [
+    "sitting-fixed"
+   ],
+   "source": "liang-r5 empty-inferred（锁定，像素不改）"
+  },
+  {
+   "id": "empty-occlusion-shadow-estimated",
+   "file": "assets/empty-occlusion-shadow-estimated.png",
+   "x": 199,
+   "y": 799,
+   "width": 201,
+   "height": 76,
+   "scale": 1,
+   "rotation": 0,
+   "order": 10,
+   "sha256": "bfaa7d72e8da723827d4ad88903d4f66b8b5db8bb1aa2ae7f657d2db96a87ae2",
+   "states": [
+    "sitting-fixed"
+   ],
+   "source": "liang-r5 empty-inferred（锁定，像素不改）"
+  },
+  {
+   "id": "empty-contact-shadow-estimated",
+   "file": "assets/empty-contact-shadow-estimated.png",
+   "x": 213,
+   "y": 814,
+   "width": 169,
+   "height": 54,
+   "scale": 1,
+   "rotation": 0,
+   "order": 15,
+   "sha256": "16e25b13121143f6714cce31ff5a018b28155670cf5e1b981d49aff610dc9ba3",
+   "states": [
+    "sitting-fixed"
+   ],
+   "source": "liang-r5 empty-inferred（锁定，像素不改）"
+  },
+  {
+   "id": "ahai-contact-shadow-estimated",
+   "file": "assets/ahai-contact-shadow-estimated.png",
+   "x": 363,
+   "y": 773,
+   "width": 208,
+   "height": 100,
+   "scale": 1,
+   "rotation": 0,
+   "sha256": "8f684ce710c106f9d0a52c3217bb7ce1d236c9d5f44a7f6005b08209d511e09f",
+   "order": 16,
+   "states": [
+    "sitting-fixed"
+   ]
+  },
+  {
+   "id": "stool-empty-post-infill",
+   "file": "assets/stool-empty-post-infill.png",
+   "x": 277,
+   "y": 696,
+   "width": 104,
+   "height": 131,
+   "scale": 1,
+   "rotation": 0,
+   "order": 20,
+   "sha256": "b7a9ad5cad652c878516f6ebcc29091bfe3bf7e9020b6086a70ac5fdee0aba9e",
+   "states": [
+    "sitting-fixed"
+   ],
+   "source": "liang-r5 empty-inferred（锁定，像素不改）"
+  },
+  {
+   "id": "stool-empty-visible",
+   "file": "assets/stool-empty-visible.png",
+   "x": 214,
+   "y": 673,
+   "width": 167,
+   "height": 194,
+   "scale": 1,
+   "rotation": 0,
+   "order": 30,
+   "sha256": "8605c1acebf0eecd7f8cc02902b64ab1e38e6f69bef58277a19af7387619be59",
+   "states": [
+    "sitting-fixed"
+   ],
+   "source": "liang-r5 empty-inferred（锁定，像素不改）"
+  },
+  {
+   "id": "stool-empty-seat-infill",
+   "file": "assets/stool-empty-seat-infill.png",
+   "x": 220,
+   "y": 667,
+   "width": 157,
+   "height": 25,
+   "scale": 1,
+   "rotation": 0,
+   "order": 40,
+   "sha256": "ff1c05e38837613643cbf89aa61d0fcf2d3891049d33cfb07745aa4a8ac88844",
+   "states": [
+    "sitting-fixed"
+   ],
+   "source": "liang-r5 empty-inferred（锁定，像素不改）"
+  },
+  {
+   "id": "ahai-visible",
+   "file": "assets/ahai-visible.png",
+   "x": 219,
+   "y": 313,
+   "width": 347,
+   "height": 540,
+   "scale": 1,
+   "rotation": 0,
+   "sha256": "84ddf8a28848c2c3fc918bf129cc4a3c03c28d54ec54e8a9fe890cbfdaa5f7da",
+   "order": 50,
+   "states": [
+    "sitting-fixed"
+   ]
+  }
+ ],
+ "person_hit_path": "M296.5 320.5L296.5 326.5L291.5 331.5L291.5 333.5L288.5 334.5L286.5 337.5L283.5 337.5L282.5 348.5L280.5 349.5L279.5 364.5L281.5 368.5L280.5 375.5L285.5 379.5L287.5 383.5L290.5 401.5L292.5 403.5L291.5 406.5L287.5 406.5L282.5 412.5L282.5 414.5L286.5 415.5L287.5 417.5L279.5 417.5L274.5 421.5L271.5 421.5L262.5 425.5L260.5 428.5L253.5 430.5L247.5 435.5L230.5 456.5L230.5 461.5L225.5 469.5L225.5 486.5L227.5 488.5L227.5 530.5L225.5 536.5L225.5 543.5L227.5 548.5L226.5 559.5L228.5 567.5L225.5 571.5L220.5 584.5L220.5 596.5L224.5 605.5L221.5 624.5L224.5 631.5L223.5 641.5L226.5 646.5L229.5 658.5L238.5 670.5L236.5 673.5L251.5 680.5L267.5 683.5L279.5 683.5L285.5 686.5L299.5 689.5L331.5 691.5L333.5 689.5L352.5 687.5L355.5 690.5L366.5 692.5L361.5 695.5L361.5 701.5L364.5 707.5L378.5 819.5L379.5 815.5L392.5 812.5L397.5 808.5L415.5 808.5L432.5 806.5L441.5 803.5L443.5 799.5L446.5 798.5L448.5 813.5L446.5 827.5L443.5 834.5L443.5 844.5L444.5 847.5L447.5 849.5L455.5 851.5L481.5 851.5L485.5 849.5L498.5 849.5L504.5 851.5L535.5 851.5L550.5 848.5L551.5 846.5L559.5 842.5L564.5 836.5L564.5 830.5L559.5 821.5L555.5 818.5L540.5 818.5L528.5 814.5L510.5 800.5L510.5 796.5L505.5 789.5L507.5 783.5L508.5 701.5L507.5 673.5L505.5 668.5L505.5 644.5L503.5 636.5L499.5 630.5L486.5 619.5L475.5 615.5L446.5 611.5L439.5 602.5L437.5 602.5L434.5 599.5L430.5 599.5L425.5 593.5L418.5 575.5L408.5 563.5L402.5 549.5L402.5 544.5L398.5 541.5L402.5 537.5L402.5 528.5L397.5 520.5L395.5 507.5L391.5 497.5L387.5 470.5L378.5 456.5L366.5 448.5L356.5 439.5L353.5 439.5L343.5 430.5L344.5 423.5L347.5 420.5L351.5 420.5L352.5 416.5L355.5 413.5L362.5 413.5L365.5 410.5L366.5 405.5L368.5 403.5L368.5 394.5L371.5 385.5L371.5 381.5L368.5 375.5L368.5 372.5L370.5 370.5L370.5 364.5L368.5 362.5L368.5 356.5L363.5 350.5L363.5 346.5L366.5 345.5L369.5 341.5L369.5 332.5L361.5 324.5L356.5 322.5L352.5 318.5L334.5 314.5L316.5 315.5L314.5 317.5L307.5 318.5L300.5 323.5L298.5 322.5L298.5 320.5Z",
+ "person_hit_path_source": {
+  "layer": "ahai-visible",
+  "alpha_threshold": 0.5,
+  "contour": "external, approxPolyDP 1.0 px",
+  "points": 161,
+  "opaque_covered": 0.9977,
+  "outside_opaque_ratio": 0.0398
+ }
+}

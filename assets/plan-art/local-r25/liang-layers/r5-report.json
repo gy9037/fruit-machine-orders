@@ -1,0 +1,45 @@
+{
+ "extended": {
+  "sitting-occlusion-shadow-estimated": {
+   "old_rows": [
+    773,
+    869
+   ],
+   "new_rows": [
+    773,
+    874
+   ],
+   "old_sha256": "966481574a68042aface45183de1e29802d97fb95bd869be9ded23f115e20b68",
+   "rows_kept_identical": 97,
+   "alpha_mean_last_old_row": 32.09,
+   "alpha_mean_new_rows": [
+    30.65,
+    29.26,
+    27.89,
+    26.59,
+    25.31
+   ]
+  },
+  "empty-occlusion-shadow-estimated": {
+   "old_rows": [
+    799,
+    869
+   ],
+   "new_rows": [
+    799,
+    874
+   ],
+   "old_sha256": "dd97140185011545dc1db37e875bbe65f5c069df8b6bed6b4e77e83568c9174d",
+   "rows_kept_identical": 71,
+   "alpha_mean_last_old_row": 50.42,
+   "alpha_mean_new_rows": [
+    48.46,
+    46.5,
+    44.63,
+    42.85,
+    41.01
+   ]
+  }
+ },
+ "person_hit_path_points": 204
+}

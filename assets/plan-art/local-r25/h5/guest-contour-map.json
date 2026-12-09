@@ -1,0 +1,294 @@
+{
+  "version": "850a24f-design-contract",
+  "status": "implementation guidance, not new visual approval",
+  "entries": [
+    {
+      "customerKey": "lao_chen",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-LAO_CHEN-BODY",
+        "GUEST-LAO_CHEN-FOREARM"
+      ],
+      "underlay": "customer-lao_chen-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.4,
+        "tx": 70.0,
+        "ty": 336.0
+      },
+      "underlayRect": [
+        70.0,
+        336.0,
+        409.6,
+        614.4000000000001
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-LAO_CHEN-BACK.svg",
+      "rimDesignPx": 1.6,
+      "blurDesignPx": 1.2000000000000002,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    },
+    {
+      "customerKey": "xiao_man",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-XIAO_MAN-BODY",
+        "GUEST-XIAO_MAN-FOREARM"
+      ],
+      "underlay": "customer-xiao_man-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.39148936170212767,
+        "tx": 72.9787234042553,
+        "ty": 348.59574468085106
+      },
+      "underlayRect": [
+        72.9787234042553,
+        348.59574468085106,
+        400.88510638297873,
+        601.327659574468
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-XIAO_MAN-BACK.svg",
+      "rimDesignPx": 1.5659574468085107,
+      "blurDesignPx": 1.174468085106383,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    },
+    {
+      "customerKey": "liang_shu",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-LIANG_SHU-BODY",
+        "GUEST-LIANG_SHU-FOREARM"
+      ],
+      "underlay": "customer-liang_shu-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.4088888888888889,
+        "tx": 66.88888888888889,
+        "ty": 322.84444444444443
+      },
+      "underlayRect": [
+        66.88888888888889,
+        322.84444444444443,
+        418.70222222222225,
+        628.0533333333334
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-LIANG_SHU-BACK.svg",
+      "rimDesignPx": 1.6355555555555557,
+      "blurDesignPx": 1.2266666666666668,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    },
+    {
+      "customerKey": "wan_li",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-WAN_LI-BODY",
+        "GUEST-WAN_LI-FOREARM"
+      ],
+      "underlay": "customer-wan_li-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.4,
+        "tx": 70.0,
+        "ty": 336.0
+      },
+      "underlayRect": [
+        70.0,
+        336.0,
+        409.6,
+        614.4000000000001
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-WAN_LI-BACK.svg",
+      "rimDesignPx": 1.6,
+      "blurDesignPx": 1.2000000000000002,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    },
+    {
+      "customerKey": "a_fen",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-A_FEN-BODY",
+        "GUEST-A_FEN-FOREARM"
+      ],
+      "underlay": "customer-a_fen-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.4043956043956044,
+        "tx": 68.46153846153845,
+        "ty": 329.49450549450546
+      },
+      "underlayRect": [
+        68.46153846153845,
+        329.49450549450546,
+        414.1010989010989,
+        621.1516483516484
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-A_FEN-BACK.svg",
+      "rimDesignPx": 1.6175824175824176,
+      "blurDesignPx": 1.2131868131868133,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    },
+    {
+      "customerKey": "a_qin",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-A_QIN-BODY",
+        "GUEST-A_QIN-FOREARM"
+      ],
+      "underlay": "customer-a_qin-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.41818181818181815,
+        "tx": 34.363636363636374,
+        "ty": 300.72727272727275
+      },
+      "underlayRect": [
+        34.363636363636374,
+        300.72727272727275,
+        428.2181818181818,
+        642.3272727272727
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-A_QIN-BACK.svg",
+      "rimDesignPx": 1.6727272727272726,
+      "blurDesignPx": 1.2545454545454544,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    },
+    {
+      "customerKey": "zhou_bo",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-ZHOU_BO-BODY",
+        "GUEST-ZHOU_BO-FOREARM"
+      ],
+      "underlay": "customer-zhou_bo-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.4,
+        "tx": 50.0,
+        "ty": 336.0
+      },
+      "underlayRect": [
+        50.0,
+        336.0,
+        409.6,
+        614.4000000000001
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-ZHOU_BO-BACK.svg",
+      "rimDesignPx": 1.6,
+      "blurDesignPx": 1.2000000000000002,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    },
+    {
+      "customerKey": "a_hai",
+      "pose": "back-seated",
+      "consumers": [
+        "scene-customer-art",
+        "visit-guest"
+      ],
+      "canvas": [
+        1586,
+        992
+      ],
+      "layers": [
+        "GUEST-A_HAI-BODY",
+        "GUEST-A_HAI-FOREARM"
+      ],
+      "underlay": "customer-a_hai-back",
+      "underlaySourceCanvas": [
+        1024,
+        1536
+      ],
+      "underlayTransform": {
+        "scale": 0.4,
+        "tx": 70.0,
+        "ty": 336.0
+      },
+      "underlayRect": [
+        70.0,
+        336.0,
+        409.6,
+        614.4000000000001
+      ],
+      "h3Reference": "../../design-hover-h3-20261101/assets/character-references/H3-ALPHA-A_HAI-BACK.svg",
+      "rimDesignPx": 1.6,
+      "blurDesignPx": 1.2000000000000002,
+      "actualMask": "union(SourceAlpha of registered underlay + BODY + FOREARM); filter once on whole guest group"
+    }
+  ]
+}
